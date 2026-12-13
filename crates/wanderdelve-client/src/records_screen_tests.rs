@@ -1,0 +1,183 @@
+use egui_kittest::kittest::Queryable;
+use serde_json::{Value, json};
+use wanderdelve_source::land::{Chunk, Land};
+use wanderdelve_source::{Manifest, Package};
+
+use crate::App;
+use crate::screens::records::RecordsScreen;
+use crate::screens::start::Start;
+use crate::testing::{self, click, fileless, wait_for, wait_until_shows};
+
+/// Package `hills`, with item Bread and loot table Box, which gives Bread.
+fn package() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let object = |v: Value| v.as_object().unwrap().clone();
+    let bread =
+        json!({"id": "bread", "name": "Bread", "quality": "common", "itemLevel": 5, "slot": "", "stack": 20});
+    package.records.insert("items", "bread", object(bread)).unwrap();
+    let pool = json!({"chance": 0.5, "items": ["bread"]});
+    let table = json!({"name": "Box", "bands": [{"from": 1, "gold": 5, "pools": [pool]}]});
+    package
+        .records
+        .insert("loot-tables", "box", object(table))
+        .unwrap();
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    dir
+}
+
+fn opened(dir: &tempfile::TempDir) -> egui_kittest::Harness<'static, App> {
+    let mut app = App::new(Start::default(), fileless());
+    app.open(RecordsScreen::open(dir.path()));
+    let mut harness = testing::harness(app);
+    wait_for(&mut harness, "Records of hills");
+    harness
+}
+
+/// The package's records of `kind` as it's saved.
+fn saved(harness: &mut egui_kittest::Harness<'_, App>, dir: &tempfile::TempDir, kind: &str) -> Vec<Value> {
+    click(harness, "Save (Ctrl+S)");
+    let read = Package::read(dir.path()).unwrap();
+    read.records
+        .of(kind)
+        .map(|(_, r)| Value::Object(r.clone()))
+        .collect()
+}
+
+/// Puts `text` in place of what's in the field labelled `label`, and leaves it.
+fn retype(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run();
+    harness.get_by_label(label).click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.get_by_label(label).type_text(text);
+    harness.run();
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+}
+
+/// Clicks what's labelled `label`, scrolled to first.
+fn press(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run();
+    click(harness, label);
+}
+
+fn helm(items: &[Value]) -> Value {
+    items.iter().find(|i| i["name"] == "Iron Helm").cloned().unwrap()
+}
+
+#[test]
+fn an_item_is_added_set_and_given_stats_three_ways() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    retype(&mut harness, "New item", "Iron Helm");
+    click(&mut harness, "Add item");
+    wait_until_shows(&mut harness, "Budget ");
+    press(&mut harness, "Slot");
+    click(&mut harness, "Head");
+    retype(&mut harness, "Item level", "200");
+    press(&mut harness, "Quality");
+    click(&mut harness, "epic");
+    press(&mut harness, "Armor type");
+    click(&mut harness, "plate");
+    let item = helm(&saved(&mut harness, &dir, "items"));
+    assert_eq!(
+        (&item["slot"], &item["itemLevel"], &item["armorType"]),
+        (&json!("head"), &json!(200), &json!("plate"))
+    );
+    assert!(
+        item["stats"]["critRating"].as_f64().is_some_and(|h| h > 0.0),
+        "standard stats: {item}"
+    );
+
+    press(&mut harness, "critRating");
+    press(&mut harness, "masteryRating");
+    let item = helm(&saved(&mut harness, &dir, "items"));
+    assert!(item["stats"].get("critRating").is_none(), "{item}");
+    assert!(
+        item["stats"]["masteryRating"].as_f64().is_some_and(|h| h > 0.0),
+        "{item}"
+    );
+
+    press(&mut harness, "Free");
+    press(&mut harness, "Add stat");
+    click(&mut harness, "versatilityRating");
+    retype(&mut harness, "versatilityRating", "5000");
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    let item = helm(&saved(&mut harness, &dir, "items"));
+    assert_eq!(item["stats"]["versatilityRating"], json!(5000));
+    press(&mut harness, "Fit to budget");
+    let item = helm(&saved(&mut harness, &dir, "items"));
+    assert!(
+        item["stats"]["versatilityRating"].as_f64().unwrap() < 5000.0,
+        "{item}"
+    );
+    assert!(harness.query_by_label("Fit to budget").is_none(), "within it now");
+
+    click(&mut harness, "Undo (Ctrl+Z)");
+    wait_until_shows(&mut harness, "Fit to budget");
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    wait_for(&mut harness, "Leave without saving?");
+    click(&mut harness, "Stay");
+}
+
+#[test]
+fn an_item_a_loot_table_names_is_removed_only_when_asked_twice() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Bread · common 5 · Not worn");
+    retype(&mut harness, "Stack size", "40");
+    assert_eq!(saved(&mut harness, &dir, "items")[0]["stack"], json!(40));
+    press(&mut harness, "Remove item");
+    wait_until_shows(&mut harness, "loot table box name it.");
+    click(&mut harness, "Cancel");
+    assert_eq!(saved(&mut harness, &dir, "items").len(), 1);
+    press(&mut harness, "Remove item");
+    click(&mut harness, "Remove anyway");
+    assert!(saved(&mut harness, &dir, "items").is_empty());
+}
+
+#[test]
+fn a_loot_table_gets_bands_and_pools_and_refuses_what_the_game_wouldnt_read() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Loot tables");
+    click(&mut harness, "Box");
+    retype(&mut harness, "Gold", "12");
+    retype(&mut harness, "Count", "1-3");
+    press(&mut harness, "Add band");
+    let table = &saved(&mut harness, &dir, "loot-tables")[0];
+    assert_eq!(table["bands"][0]["gold"], json!(12));
+    assert_eq!(table["bands"][0]["pools"][0]["count"], json!([1, 3]));
+    assert_eq!(table["bands"][1]["from"], json!(11));
+
+    let first_chance = harness.query_all_by_label("Chance").next().unwrap();
+    first_chance.click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness
+        .query_all_by_label("Chance")
+        .next()
+        .unwrap()
+        .type_text("7");
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+    wait_until_shows(&mut harness, "no chance from 0 to 1");
+    assert_eq!(
+        saved(&mut harness, &dir, "loot-tables")[0]["bands"][0]["pools"][0]["chance"],
+        json!(0.5)
+    );
+
+    retype(&mut harness, "New loot table", "Sack");
+    click(&mut harness, "Add table");
+    press(&mut harness, "Remove loot table");
+    let tables = saved(&mut harness, &dir, "loot-tables");
+    assert_eq!(tables.len(), 1, "only Box is left");
+}

@@ -14,5 +14,6 @@ pub mod options;
 pub mod packages;
 pub mod play;
 pub mod playing;
+pub mod records;
 pub mod server;
 pub mod start;

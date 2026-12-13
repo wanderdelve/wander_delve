@@ -208,6 +208,8 @@ mod quests_tests;
 #[cfg(test)]
 mod reconnect_tests;
 #[cfg(test)]
+mod records_screen_tests;
+#[cfg(test)]
 mod records_tests;
 #[cfg(test)]
 mod records_view_tests;

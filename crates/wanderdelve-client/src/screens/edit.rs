@@ -225,6 +225,7 @@ mod structures;
 mod templates;
 mod units;
 mod zones;
+pub(crate) use zones::parse_levels;
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
 struct FlowShown {
@@ -712,6 +713,14 @@ impl EditScreen {
             };
             if ui.add_enabled(!busy, egui::Button::new(label)).clicked() {
                 nav = self.play_test(packages);
+            }
+            if ui
+                .add_enabled(!busy, egui::Button::new("Records…"))
+                .on_hover_text("The package's items and loot tables")
+                .clicked()
+            {
+                let folder = self.editing.as_ref().expect("open").folder().to_path_buf();
+                nav = Nav::open(crate::screens::records::RecordsScreen::open(&folder));
             }
         });
         nav

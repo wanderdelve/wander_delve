@@ -40,7 +40,7 @@ fn levels_text(levels: Option<[u32; 2]>) -> String {
 }
 
 /// Levels as typed: "3-7", "5", or nothing for its hubs'.
-pub(super) fn parse_levels(text: &str) -> Result<Option<[u32; 2]>, String> {
+pub(crate) fn parse_levels(text: &str) -> Result<Option<[u32; 2]>, String> {
     let text = text.trim();
     if text.is_empty() {
         return Ok(None);

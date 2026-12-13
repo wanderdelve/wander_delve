@@ -2220,3 +2220,16 @@ fn spawn_areas_are_drawn_spawn_scatter_let_mobs_go_and_are_removed() {
     assert_eq!(spawns.len(), n);
     assert!(spawns.iter().all(|s| s.get("spawnArea").is_none()));
 }
+
+#[test]
+fn records_opens_the_package_s_records_and_back_returns_to_the_land() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Records…");
+    wait_for(&mut harness, "Records of hills");
+    click(&mut harness, "Loot tables");
+    wait_for(&mut harness, "Pick a loot table, or add one");
+    click(&mut harness, "‹ Back");
+    wait_for(&mut harness, "Edit hills · main");
+}
