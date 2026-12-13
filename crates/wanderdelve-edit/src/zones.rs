@@ -3,7 +3,7 @@
 //! never overlapping another. One drawn or reshaped over its neighbours is cut back to where they
 //! end, and its points snap onto theirs. A zone holds its name, levels (or its hubs'), group size,
 //! and labels for what lies beyond stretches of its edge; a stretch along a neighbour names it by
-//! itself. Its size is judged against the guidance in docs/zones.md. Changing an outline moves
+//! itself. Drawing or changing one grows its locations' regions again (`locations.rs`). Its size is judged against the guidance in docs/zones.md. Changing an outline moves
 //! nothing: hubs, camps, dungeons, locations, NPCs and spawn areas left outside every zone stay
 //! where they are, for the window to mark red.
 
@@ -290,6 +290,7 @@ impl Editing {
     /// Keeps `zone`, and gives what was inside `was` and is now in no zone.
     fn zone_done(&mut self, zone: Zone, cut: bool, was: &[[f64; 2]]) -> Result<ZoneDone, String> {
         self.put_rows(KIND, std::slice::from_ref(&zone), &[])?;
+        self.grow_regions(std::slice::from_ref(&zone.id))?;
         let left_out = self.left_out(&[was.to_vec()]);
         Ok(ZoneDone { zone, cut, left_out })
     }
@@ -363,6 +364,7 @@ impl Editing {
         }
         let gone: Vec<Zone> = ids.iter().map(|id| self.zone(id)).collect::<Result<_, _>>()?;
         self.put_rows(KIND, &[], &gone)?;
+        self.grow_regions(&[])?;
         let was: Vec<Outline> = gone.into_iter().map(|z| z.points).collect();
         Ok(self.left_out(&was))
     }

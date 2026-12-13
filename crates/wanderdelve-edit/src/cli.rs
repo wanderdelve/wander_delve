@@ -292,6 +292,13 @@ pub enum Command {
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
+    /// Draws named locations in zones, each growing a region round it, and changes and removes
+    /// them.
+    #[command(subcommand)]
+    Location(LocationCommand),
+    /// Grows a zone's regions round its locations, or edits their boundaries by hand.
+    #[command(subcommand)]
+    Region(RegionCommand),
     /// Draws zones, each its own outline never overlapping another, and changes, checks and removes
     /// them.
     #[command(subcommand)]
@@ -1085,6 +1092,101 @@ pub enum ArrivalCommand {
     },
 }
 
+/// What `location` does. A location is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum LocationCommand {
+    /// Lists the Land's locations, with their regions. Changes nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+    },
+    /// Draws a location, cut back to where the others end, grows its zone's regions again, and
+    /// saves the Land. Prints it.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        name: String,
+        /// X,Z in feet, three or more, round its outline.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true, required = true)]
+        points: Vec<[f64; 2]>,
+    },
+    /// Renames a location or gives it a new outline, and saves the Land. Prints it.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true)]
+        points: Vec<[f64; 2]>,
+    },
+    /// Takes locations away, and saves the Land.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+}
+
+/// What `region` does, to the regions of the zone picked by `--zone`.
+#[derive(Subcommand, Debug)]
+pub enum RegionCommand {
+    /// Grows the zone's regions round its locations again, unless it keeps them, and saves the
+    /// Land. Prints them.
+    Grow {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+    },
+    /// Moves a boundary point in every region that has it, and saves the Land. The zone keeps its
+    /// regions from then on.
+    Move {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        from: [f64; 2],
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        to: [f64; 2],
+    },
+    /// Adds a boundary point on the edge from A to B, in every region with that edge.
+    AddPoint {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        a: [f64; 2],
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        b: [f64; 2],
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+    },
+    /// Takes a boundary point out of every region that has it.
+    RemovePoint {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+    },
+    /// Sets whether the zone keeps its regions as they are; letting them go grows them again.
+    Keep {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+        #[arg(long, action = clap::ArgAction::Set)]
+        keep: bool,
+    },
+}
+
 /// What `zone` does. A zone is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum ZoneCommand {
@@ -1651,6 +1753,8 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Location(c) => location(c),
+        Command::Region(c) => region(c),
         Command::Arrival(c) => arrival(c),
         Command::Loot(LootCommand::Tables { land, among }) => {
             Printed::json(&serde_json::to_value(opened_among(&land, &among)?.loot_tables())?)
@@ -2180,6 +2284,78 @@ fn arrival(command: ArrivalCommand) -> Result<Printed> {
             let mut editing = editing(&land)?;
             editing.remove_arrival(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs a `location` command.
+fn location(command: LocationCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        LocationCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.locations())?),
+        LocationCommand::Add { land, name, points } => {
+            let mut editing = editing(&land)?;
+            let l = editing.add_location(&name, &points).map_err(msg)?;
+            saved(editing, serde_json::to_value(l)?)
+        }
+        LocationCommand::Change {
+            land,
+            id,
+            name,
+            points,
+        } => {
+            let mut editing = editing(&land)?;
+            let points = (!points.is_empty()).then_some(points);
+            let l = editing
+                .change_location(&id, name.as_deref(), points.as_deref())
+                .map_err(msg)?;
+            saved(editing, serde_json::to_value(l)?)
+        }
+        LocationCommand::Remove { land, ids } => {
+            let mut editing = editing(&land)?;
+            editing.remove_locations(&ids).map_err(msg)?;
+            saved(editing, json!({ "removed": ids }))
+        }
+    }
+}
+
+/// Runs a `region` command.
+fn region(command: RegionCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        RegionCommand::Grow { land, zone } => {
+            let mut editing = editing(&land)?;
+            editing.grow_regions(std::slice::from_ref(&zone)).map_err(msg)?;
+            let regions = editing.zone_regions(&zone).map_err(msg)?;
+            saved(editing, serde_json::to_value(regions)?)
+        }
+        RegionCommand::Move { land, zone, from, to } => {
+            let mut editing = editing(&land)?;
+            let changed = editing.move_region_point(&zone, from, to).map_err(msg)?;
+            saved(editing, serde_json::to_value(changed)?)
+        }
+        RegionCommand::AddPoint { land, zone, a, b, at } => {
+            let mut editing = editing(&land)?;
+            let changed = editing.add_region_point(&zone, a, b, at).map_err(msg)?;
+            saved(editing, serde_json::to_value(changed)?)
+        }
+        RegionCommand::RemovePoint { land, zone, at } => {
+            let mut editing = editing(&land)?;
+            let changed = editing.remove_region_point(&zone, at).map_err(msg)?;
+            saved(editing, serde_json::to_value(changed)?)
+        }
+        RegionCommand::Keep { land, zone, keep } => {
+            let mut editing = editing(&land)?;
+            editing.keep_regions(&zone, keep).map_err(msg)?;
+            saved(editing, json!({ "zone": zone, "keep": keep }))
         }
     }
 }

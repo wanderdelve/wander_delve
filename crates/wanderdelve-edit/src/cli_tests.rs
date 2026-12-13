@@ -1345,3 +1345,51 @@ fn zone_adds_changes_checks_and_removes_zones() {
     delvedit(&["zone", "remove", f, "--id", &id]).unwrap();
     assert_eq!(delvedit(&["zone", "list", f]).unwrap(), json!([]));
 }
+
+#[test]
+fn location_and_region_draw_locations_and_edit_their_regions() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let pts = |x: i32, z: i32, side: i32| {
+        [(x, z), (x + side, z), (x + side, z + side), (x, z + side)]
+            .iter()
+            .flat_map(|(a, b)| ["--point".to_string(), format!("{a},{b}")])
+            .collect::<Vec<_>>()
+    };
+    let run = |head: &[&str], tail: Vec<String>| {
+        let mut args: Vec<String> = head.iter().map(|s| s.to_string()).collect();
+        args.extend(tail);
+        delvedit(&args.iter().map(String::as_str).collect::<Vec<_>>()).unwrap()
+    };
+    let zone = run(&["zone", "add", f, "--name", "Glen"], pts(0, 0, 1200));
+    let zone = zone["zone"]["id"].as_str().unwrap().to_string();
+    let inn = run(&["location", "add", f, "--name", "Inn"], pts(150, 550, 100));
+    let mill = run(&["location", "add", f, "--name", "Mill"], pts(950, 550, 100));
+    let id = mill["id"].as_str().unwrap().to_string();
+    assert!(inn["region"].is_array());
+    let regions = delvedit(&["region", "grow", f, "--zone", &zone]).unwrap();
+    assert_eq!(regions.as_object().unwrap().len(), 2);
+    assert!(
+        delvedit(&[
+            "region", "move", f, "--zone", &zone, "--from", "1,1", "--to", "2,2"
+        ])
+        .is_err()
+    );
+    delvedit(&["region", "keep", f, "--zone", &zone, "--keep", "true"]).unwrap();
+    assert_eq!(
+        delvedit(&["zone", "list", f]).unwrap()[0]["regionsProtected"],
+        true
+    );
+    delvedit(&["region", "keep", f, "--zone", &zone, "--keep", "false"]).unwrap();
+    let renamed = delvedit(&["location", "change", f, "--id", &id, "--name", "Old Mill"]).unwrap();
+    assert_eq!(renamed["name"], "Old Mill");
+    delvedit(&["location", "remove", f, "--id", &id]).unwrap();
+    assert_eq!(
+        delvedit(&["location", "list", f])
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}

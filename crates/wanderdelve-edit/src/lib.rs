@@ -28,6 +28,9 @@ pub mod growing;
 mod growing_tests;
 #[cfg(test)]
 mod lib_tests;
+pub mod locations;
+#[cfg(test)]
+mod locations_tests;
 pub mod looks;
 #[cfg(test)]
 mod looks_tests;
@@ -50,6 +53,9 @@ mod painting_tests;
 pub mod placing;
 #[cfg(test)]
 mod placing_tests;
+pub mod regions;
+#[cfg(test)]
+mod regions_tests;
 pub mod repaint;
 #[cfg(test)]
 mod repaint_tests;
