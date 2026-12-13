@@ -41,6 +41,9 @@ pub mod noise;
 pub mod ops;
 #[cfg(test)]
 mod ops_tests;
+pub mod outlines;
+#[cfg(test)]
+mod outlines_tests;
 pub mod painting;
 #[cfg(test)]
 mod painting_tests;
@@ -89,6 +92,9 @@ mod units_tests;
 pub mod water;
 #[cfg(test)]
 mod water_tests;
+pub mod zones;
+#[cfg(test)]
+mod zones_tests;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

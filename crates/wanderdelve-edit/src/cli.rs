@@ -292,6 +292,10 @@ pub enum Command {
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
+    /// Draws zones, each its own outline never overlapping another, and changes, checks and removes
+    /// them.
+    #[command(subcommand)]
+    Zone(ZoneCommand),
     /// Routes roads, trails and footpaths between their pins, changes, checks and removes them,
     /// and levels the ground across them.
     #[command(subcommand)]
@@ -1081,6 +1085,70 @@ pub enum ArrivalCommand {
     },
 }
 
+/// What `zone` does. A zone is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum ZoneCommand {
+    /// Lists the Land's zones. Changes nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+    },
+    /// Draws a zone, cut back to where the zones round it end and snapped onto them, and saves the
+    /// Land. Prints it.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        name: String,
+        /// X,Z in feet, three or more, round its outline.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true, required = true)]
+        points: Vec<[f64; 2]>,
+    },
+    /// Changes a zone, and saves the Land. Prints it, with what the change left outside every zone,
+    /// which stays where it is.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: Option<String>,
+        /// A new outline: X,Z in feet, three or more.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true)]
+        points: Vec<[f64; 2]>,
+        /// LOW,HIGH, or "hubs" to take its hubs' levels.
+        #[arg(long)]
+        levels: Option<String>,
+        /// How many players its mobs are built for.
+        #[arg(long)]
+        group_size: Option<u32>,
+        /// What lies beyond stretches of its edge, as JSON: [{"from": [x, z], "to": [x, z],
+        /// "label": "..."}, ...].
+        #[arg(long)]
+        beyond: Option<String>,
+    },
+    /// Takes zones away, and saves the Land. Prints what that left outside every zone.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+    /// How a zone compares with the guidance for its size, and the stretches of its edge along
+    /// its neighbours. Changes nothing.
+    Check {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+    },
+    /// Lists the hubs, camps, dungeons, locations, NPCs and spawn areas in no zone. Changes nothing.
+    Strays {
+        #[command(flatten)]
+        land: OnLand,
+    },
+}
+
 /// What `road` does. A road is picked by its id. Roads paint the cells they cover and never move
 /// the ground.
 #[derive(Subcommand, Debug)]
@@ -1582,6 +1650,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Unit(c) => unit(c),
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
+        Command::Zone(c) => zone(c),
         Command::Arrival(c) => arrival(c),
         Command::Loot(LootCommand::Tables { land, among }) => {
             Printed::json(&serde_json::to_value(opened_among(&land, &among)?.loot_tables())?)
@@ -2112,6 +2181,72 @@ fn arrival(command: ArrivalCommand) -> Result<Printed> {
             editing.remove_arrival(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
         }
+    }
+}
+
+/// Runs a `zone` command.
+fn zone(command: ZoneCommand) -> Result<Printed> {
+    use crate::zones::ZoneChange;
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        ZoneCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.zones())?),
+        ZoneCommand::Add { land, name, points } => {
+            let mut editing = editing(&land)?;
+            let done = editing.add_zone(&name, &points).map_err(msg)?;
+            saved(editing, serde_json::to_value(done)?)
+        }
+        ZoneCommand::Change {
+            land,
+            id,
+            name,
+            points,
+            levels,
+            group_size,
+            beyond,
+        } => {
+            let levels = match levels.as_deref() {
+                None => None,
+                Some("hubs") => Some(None),
+                Some(text) => {
+                    let [low, high] = place(text).map_err(msg)?;
+                    Some(Some([low as u32, high as u32]))
+                }
+            };
+            let beyond = beyond
+                .map(|b| serde_json::from_str(&b).map_err(|e| msg(format!("beyond as JSON: {e}"))))
+                .transpose()?;
+            let mut editing = editing(&land)?;
+            let done = editing
+                .change_zone(
+                    &id,
+                    &ZoneChange {
+                        name,
+                        points: (!points.is_empty()).then_some(points),
+                        levels,
+                        group_size: group_size.map(Some),
+                        beyond,
+                    },
+                )
+                .map_err(msg)?;
+            saved(editing, serde_json::to_value(done)?)
+        }
+        ZoneCommand::Remove { land, ids } => {
+            let mut editing = editing(&land)?;
+            let left_out = editing.remove_zones(&ids).map_err(msg)?;
+            saved(editing, json!({ "removed": ids, "left_out": left_out }))
+        }
+        ZoneCommand::Check { land, id } => {
+            let editing = editing(&land)?;
+            Printed::json(&json!({
+                "guidance": editing.zone_guidance(&id).map_err(msg)?,
+                "neighbours": editing.zone_neighbours(&id).map_err(msg)?,
+            }))
+        }
+        ZoneCommand::Strays { land } => Printed::json(&serde_json::to_value(editing(&land)?.strays())?),
     }
 }
 

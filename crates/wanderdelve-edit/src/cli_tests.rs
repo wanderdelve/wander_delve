@@ -1301,3 +1301,47 @@ fn road_routes_changes_checks_levels_and_removes_roads() {
     delvedit(&["road", "remove", f, "--id", &id]).unwrap();
     assert_eq!(delvedit(&["road", "list", f]).unwrap(), json!([]));
 }
+
+#[test]
+fn zone_adds_changes_checks_and_removes_zones() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let square = [
+        "--point",
+        "0,0",
+        "--point",
+        "1000,0",
+        "--point",
+        "1000,1000",
+        "--point",
+        "0,1000",
+    ];
+    let mut args = vec!["zone", "add", f, "--name", "Glen"];
+    args.extend(square);
+    let glen = delvedit(&args).unwrap();
+    let id = glen["zone"]["id"].as_str().unwrap().to_string();
+    let changed = delvedit(&[
+        "zone",
+        "change",
+        f,
+        "--id",
+        &id,
+        "--levels",
+        "3,6",
+        "--group-size",
+        "2",
+        "--beyond",
+        r#"[{"from": [0, 0], "to": [1000, 0], "label": "the sea"}]"#,
+    ])
+    .unwrap();
+    assert_eq!(changed["zone"]["levels"], json!([3, 6]));
+    assert_eq!(changed["zone"]["beyond"][0]["label"], "the sea");
+    assert_eq!(delvedit(&["zone", "list", f]).unwrap()[0]["groupSize"], 2);
+    let check = delvedit(&["zone", "check", f, "--id", &id]).unwrap();
+    assert_eq!(check["guidance"]["word"], "passage");
+    assert_eq!(delvedit(&["zone", "strays", f]).unwrap(), json!([]));
+    delvedit(&["zone", "change", f, "--id", &id, "--levels", "hubs"]).unwrap();
+    assert!(delvedit(&["zone", "list", f]).unwrap()[0].get("levels").is_none());
+    delvedit(&["zone", "remove", f, "--id", &id]).unwrap();
+    assert_eq!(delvedit(&["zone", "list", f]).unwrap(), json!([]));
+}
