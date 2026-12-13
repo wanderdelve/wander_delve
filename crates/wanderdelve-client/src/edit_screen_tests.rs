@@ -261,10 +261,10 @@ fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
     wait_for(&mut harness, Tool::Fill.tip());
     // The level starts 10 ft over the ground in the middle of the view: over the flat ground
     // round the hollow, so it would spill; set it just under that ground instead.
-    let level = harness.get_by_label_contains("Level");
+    let level = harness.get_by_label("Level ft");
     level.click();
     harness.run();
-    harness.get_by_label_contains("Level").type_text("9");
+    harness.get_by_label("Level ft").type_text("9");
     harness.key_press(egui::Key::Enter);
     harness.run();
     hold(&mut harness, at);
@@ -1938,4 +1938,60 @@ fn locations_drawn_in_a_zone_grow_its_regions_which_edit_by_hand_and_grow_again(
     assert!(locations.iter().any(|l| l["name"] == "Old Mill"));
     click_in_pane(&mut harness, "Remove location");
     assert_eq!(records_saved(&mut harness, &dir, "locations").len(), 1);
+}
+
+/// Runs frames till the road being kept is routed and kept.
+fn routed(harness: &mut egui_kittest::Harness<'_, App>) {
+    harness.step();
+    testing::wait_until(harness, "the road", "been kept", |h| {
+        h.query_by_label("Routing…").is_none()
+    });
+}
+
+#[test]
+fn roads_are_laid_by_their_pins_routed_kept_reshaped_and_taken_away() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Roads");
+    let m = middle(&harness);
+    for x in [-150.0, 0.0, 150.0] {
+        hold(&mut harness, m + egui::vec2(x, 40.0));
+    }
+    testing::wait_until(&mut harness, "the route", "showed its length", |h| {
+        h.query_all_by_label_contains(" ft").count() >= 2
+    });
+    harness.key_press(egui::Key::Enter);
+    routed(&mut harness);
+    let roads = records_saved(&mut harness, &dir, "roads");
+    assert_eq!(roads.len(), 1);
+    assert_eq!(roads[0]["kind"], "trail");
+    assert_eq!(roads[0]["pins"].as_array().unwrap().len(), 3);
+    let start = roads[0]["points"][0].clone();
+    // Picked as it's kept, its middle pin drags and the road routes again.
+    drag(
+        &mut harness,
+        m + egui::vec2(0.0, 40.0),
+        m + egui::vec2(0.0, -20.0),
+    );
+    routed(&mut harness);
+    let roads = records_saved(&mut harness, &dir, "roads");
+    assert_eq!(roads.len(), 1);
+    assert_eq!(roads[0]["points"][0], start, "its first pin stays");
+    let middle_z = |r: &serde_json::Value| {
+        r["points"][r["pins"][1].as_u64().unwrap() as usize][1]
+            .as_f64()
+            .unwrap()
+    };
+    assert!(
+        middle_z(&roads[0]) > start[1].as_f64().unwrap() + 20.0,
+        "its middle pin went away from the camera"
+    );
+    click(&mut harness, "Kind");
+    click(&mut harness, "road");
+    assert_eq!(records_saved(&mut harness, &dir, "roads")[0]["kind"], "road");
+    click(&mut harness, "Remove road");
+    assert!(records_saved(&mut harness, &dir, "roads").is_empty());
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(records_saved(&mut harness, &dir, "roads").len(), 1);
 }

@@ -103,3 +103,22 @@ fn water_fills_at_the_level_set_and_drains_with_a_click() {
         Some(Op::Drain { at: [10.0, 20.0] })
     );
 }
+
+#[test]
+fn the_level_road_brush_levels_round_where_it_s_held_and_nothing_else_does() {
+    let mut brush = Brush {
+        tool: Tool::LevelRoad,
+        radius: 20.0,
+        strength: 0.5,
+        ..Brush::default()
+    };
+    let (at, radius, share) = brush.road_level([10.0, 5.0, 30.0], 0.1).unwrap();
+    assert_eq!((at, radius), ([10.0, 30.0], 20.0));
+    assert!(share > 0.0 && share <= 1.0);
+    assert!(
+        brush.dab([10.0, 5.0, 30.0], 0.1).is_none(),
+        "no ground op of its own"
+    );
+    brush.pick(Tool::Smooth);
+    assert!(brush.road_level([10.0, 5.0, 30.0], 0.1).is_none());
+}

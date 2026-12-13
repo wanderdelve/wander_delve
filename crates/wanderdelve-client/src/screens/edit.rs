@@ -172,6 +172,9 @@ pub struct EditScreen {
     /// The Locations tool's outlines and region points.
     locating: crate::editor::outline_tool::OutlineTool,
     regioning: locations::RegionEdit,
+    /// The Roads tool's clicks, and its routing.
+    roading: crate::editor::road_tool::RoadTool,
+    roads: roads::Roading,
     /// The grid placing snaps to.
     grid: SnapGrid,
     /// The Pick tool: the objects picked, and their dragging.
@@ -206,6 +209,7 @@ mod locations;
 mod markers;
 mod objects;
 mod pick;
+mod roads;
 mod save_template;
 mod settings;
 mod slabs;
@@ -369,6 +373,8 @@ impl EditScreen {
             zone_text: None,
             locating: Default::default(),
             regioning: Default::default(),
+            roading: Default::default(),
+            roads: Default::default(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -448,6 +454,8 @@ impl EditScreen {
             zone_text: None,
             locating: Default::default(),
             regioning: Default::default(),
+            roading: Default::default(),
+            roads: Default::default(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -628,7 +636,7 @@ impl EditScreen {
 
     /// Whether erosion's running, so nothing else may change the ground.
     fn busy(&self) -> bool {
-        self.job.is_some() || self.grow.progress().is_some() || self.gathering.busy()
+        self.job.is_some() || self.grow.progress().is_some() || self.gathering.busy() || self.roads.busy()
     }
 
     fn save(&mut self) {
@@ -788,6 +796,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Location {
                 self.location_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Road {
+                self.road_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Pick {
@@ -1293,6 +1305,9 @@ impl EditScreen {
         if self.brush.tool == Tool::Location {
             self.location_keys(ui);
         }
+        if self.brush.tool == Tool::Road {
+            self.road_keys(ui);
+        }
     }
 
     /// The terrain in 3D, flown over, filling what's left of the screen.
@@ -1567,6 +1582,7 @@ impl EditScreen {
         self.gather_input(&input, response.hovered());
         self.zone_input(&camera, rect, &input, response.hovered());
         self.location_input(&camera, rect, &input, response.hovered());
+        self.road_input(ui.ctx(), &camera, rect, &input, response.hovered());
         if let Some(tiles) = &self.tiles {
             tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
@@ -1596,7 +1612,11 @@ impl EditScreen {
         }
         if self.stroking && !matches!(self.brush.tool, Tool::Biome | Tool::Paint) {
             if down {
-                if let Some(op) = cursor.and_then(|at| self.brush.dab(feet(at), f64::from(dt))) {
+                if let Some((at, radius, share)) =
+                    cursor.and_then(|at| self.brush.road_level(feet(at), f64::from(dt)))
+                {
+                    self.problem = editing.level_road(at, radius, share).err();
+                } else if let Some(op) = cursor.and_then(|at| self.brush.dab(feet(at), f64::from(dt))) {
                     self.problem = editing.apply(&op).err();
                 }
                 ui.ctx().request_repaint();
@@ -1745,6 +1765,7 @@ impl EditScreen {
         self.draw_gathering(ui.painter(), &camera, rect);
         self.draw_zones(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_locations(ui.painter(), &camera, rect, pointer.filter(|_| over));
+        self.draw_roads(ui.painter(), &camera, rect, pointer.filter(|_| over));
         if self.brush.tool == Tool::Pick
             && let Some(middle) = self.picked_middle()
         {
@@ -1837,6 +1858,7 @@ impl Screen for EditScreen {
         self.show_biomes();
         self.take_job();
         self.take_fill();
+        self.road_jobs(ui.ctx());
         if let Some(editing) = &mut self.editing {
             self.grow.take(editing);
         }
@@ -1873,6 +1895,9 @@ impl Screen for EditScreen {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Zone && self.zoning.escape() {
+            escaped = false;
+        }
+        if escaped && self.brush.tool == Tool::Road && self.roading.escape() {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Location && (self.region_escape() || self.locating.escape()) {

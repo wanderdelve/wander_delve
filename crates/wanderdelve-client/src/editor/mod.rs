@@ -54,6 +54,9 @@ mod ridge_tests;
 pub mod ridge_tool;
 #[cfg(test)]
 mod ridge_tool_tests;
+pub mod road_tool;
+#[cfg(test)]
+mod road_tool_tests;
 pub mod scene;
 #[cfg(test)]
 mod scene_tests;
