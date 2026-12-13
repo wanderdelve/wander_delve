@@ -383,3 +383,65 @@ fn an_origin_is_added_offered_with_its_classes_and_arrivals_and_asks_before_goin
         json!([{"origin": "sleeper", "arrivals": ["dock"]}])
     );
 }
+
+#[test]
+fn a_profession_is_added_set_ranked_given_entries_listed_and_removed() {
+    let dir = package();
+    let mut read = Package::read(dir.path()).unwrap();
+    let settings = json!({"professions": {}});
+    read.records
+        .insert("world", "settings", settings.as_object().unwrap().clone())
+        .unwrap();
+    read.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Professions");
+    retype(&mut harness, "New profession", "Weaving");
+    click(&mut harness, "Add profession");
+    wait_until_shows(&mut harness, "listed as weaving, its own");
+    retype(&mut harness, "Description", "Cloth from thread.");
+    press(&mut harness, "Kind");
+    click(&mut harness, "secondary");
+    retype(&mut harness, "Rank 1 up to", "80");
+    press(&mut harness, "Add rank");
+    press(&mut harness, "Add recipe");
+    let p = saved(&mut harness, &dir, "professions")[0].clone();
+    assert_eq!(
+        (&p["description"], &p["kind"]),
+        (&json!("Cloth from thread."), &json!("secondary"))
+    );
+    assert_eq!(
+        (p["ranks"][0]["max"].clone(), p["ranks"].as_array().unwrap().len()),
+        (json!(80), 5)
+    );
+    let recipe = p["recipes"][0]["id"].as_str().unwrap().to_string();
+
+    press(&mut harness, &format!("Edit {recipe}"));
+    let mut edited = p["recipes"][0].clone();
+    edited["gray"] = json!(55);
+    retype(&mut harness, &format!("{recipe} as JSON"), &edited.to_string());
+    press(&mut harness, &format!("Keep {recipe}"));
+    press(&mut harness, &format!("Copy {recipe}"));
+    let p = saved(&mut harness, &dir, "professions")[0].clone();
+    assert_eq!(p["recipes"][0]["gray"], json!(55));
+    assert_eq!(p["recipes"].as_array().unwrap().len(), 2);
+    press(&mut harness, &format!("Take away {recipe}"));
+    assert_eq!(
+        saved(&mut harness, &dir, "professions")[0]["recipes"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    press(&mut harness, "Unlist from the World");
+    assert_eq!(saved(&mut harness, &dir, "world")[0]["professions"], json!({}));
+    retype(&mut harness, "List as", "weave");
+    press(&mut harness, "List in the World");
+    assert_eq!(
+        saved(&mut harness, &dir, "world")[0]["professions"],
+        json!({"weave": "weaving"})
+    );
+    press(&mut harness, "Remove profession");
+    assert!(saved(&mut harness, &dir, "professions").is_empty());
+    assert_eq!(saved(&mut harness, &dir, "world")[0]["professions"], json!({}));
+}

@@ -15,6 +15,7 @@ mod factions;
 mod items;
 mod loot;
 mod origins;
+mod professions;
 
 /// Words in the red problems show in.
 fn red(text: impl Into<String>) -> egui::RichText {
@@ -29,10 +30,18 @@ enum Tab {
     Dialogues,
     Factions,
     Origins,
+    Professions,
 }
 
 impl Tab {
-    const ALL: [Tab; 5] = [Tab::Items, Tab::Loot, Tab::Dialogues, Tab::Factions, Tab::Origins];
+    const ALL: [Tab; 6] = [
+        Tab::Items,
+        Tab::Loot,
+        Tab::Dialogues,
+        Tab::Factions,
+        Tab::Origins,
+        Tab::Professions,
+    ];
 
     fn name(self) -> &'static str {
         match self {
@@ -41,6 +50,7 @@ impl Tab {
             Tab::Dialogues => "Dialogue",
             Tab::Factions => "Factions",
             Tab::Origins => "Origins",
+            Tab::Professions => "Professions",
         }
     }
 }
@@ -60,6 +70,7 @@ pub struct RecordsScreen {
     dialogues: dialogues::Dialogues,
     factions: factions::Factions,
     origins: origins::Origins,
+    professions: professions::Professions,
 }
 
 impl RecordsScreen {
@@ -83,6 +94,7 @@ impl RecordsScreen {
             dialogues: Default::default(),
             factions: Default::default(),
             origins: Default::default(),
+            professions: Default::default(),
         }
     }
 
@@ -270,6 +282,7 @@ impl Screen for RecordsScreen {
             Tab::Dialogues => self.dialogue_tab(ui),
             Tab::Factions => self.faction_tab(ui),
             Tab::Origins => self.origin_tab(ui),
+            Tab::Professions => self.profession_tab(ui),
         }
         if self.leaving {
             let asked = self.ask_to_leave(ui.ctx());

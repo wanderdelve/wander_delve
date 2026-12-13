@@ -1,0 +1,385 @@
+//! The Professions tab: the professions the World lists and the package's own, a new one by name,
+//! and the one picked's name, kind, words, ranks, what it needs and gathers, and its entries: its
+//! recipes, items, nodes, corpses, catches and drops, each kept whole. Another package's profession
+//! changes only through the World's change to it: its entries and notes.
+
+use serde_json::{Map, Value, json};
+use wanderdelve_edit::catalog_professions::ENTRY_LISTS;
+
+use super::items::combo;
+use super::{RecordsScreen, red};
+
+/// The Professions tab's state.
+#[derive(Default)]
+pub(super) struct Professions {
+    new_name: String,
+    picked: Option<String>,
+    /// The list of entries shown.
+    list: usize,
+    /// The entry being edited, by its list and id, and its words.
+    editing: Option<(String, String, String)>,
+    /// The name an unlisted one's to be listed under.
+    listing: String,
+}
+
+/// A line saying what an entry is, its id and the name or item it gives.
+fn summary(e: &Value) -> String {
+    let s = |k: &str| e.get(k).and_then(Value::as_str).unwrap_or_default();
+    let id = s("id");
+    let rest = [s("name"), s("item"), s("makes")]
+        .into_iter()
+        .find(|t| !t.is_empty());
+    match rest {
+        Some(r) => format!("{id} · {r}"),
+        None => id.to_string(),
+    }
+}
+
+impl RecordsScreen {
+    pub(super) fn profession_tab(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::left("profession list")
+            .resizable(false)
+            .default_size(280.0)
+            .show(ui, |ui| self.profession_list(ui));
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| self.profession_form(ui));
+        });
+    }
+
+    fn profession_list(&mut self, ui: &mut egui::Ui) {
+        let mut add = false;
+        ui.horizontal(|ui| {
+            let label = ui.label("New profession");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.professions.new_name)
+                    .hint_text("its name")
+                    .desired_width(120.0),
+            )
+            .labelled_by(label.id);
+            add = ui
+                .add_enabled(
+                    !self.professions.new_name.trim().is_empty(),
+                    egui::Button::new("Add profession"),
+                )
+                .clicked();
+        });
+        if add && let Ok(c) = &mut self.catalog {
+            let done = c.add_profession(&self.professions.new_name).map(|id| {
+                self.professions.picked = Some(id);
+                self.professions.new_name.clear();
+            });
+            self.finish(done);
+        }
+        ui.separator();
+        let Ok(c) = &mut self.catalog else {
+            return;
+        };
+        let rows = c.professions();
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for r in rows {
+                let how = match (r.own, r.changed, r.listed) {
+                    (_, _, false) => "not listed",
+                    (true, _, _) => "own",
+                    (false, true, _) => "changed",
+                    (false, false, _) => "as it is",
+                };
+                let picked = self.professions.picked.as_deref() == Some(r.name.as_str());
+                if ui
+                    .selectable_label(picked, format!("{} · {how}", r.title))
+                    .clicked()
+                {
+                    self.professions.picked = Some(r.name);
+                    self.professions.editing = None;
+                    self.typing = None;
+                }
+            }
+        });
+    }
+
+    fn change_profession(&mut self, name: &str, key: &str, value: Value) {
+        let Ok(c) = &mut self.catalog else {
+            return;
+        };
+        let done = c.change_profession(name, &Map::from_iter([(key.to_string(), value)]));
+        self.finish(done);
+    }
+
+    fn profession_form(&mut self, ui: &mut egui::Ui) {
+        let Some(name) = self.professions.picked.clone() else {
+            ui.label(crate::theme::muted("Pick a profession, or add one"));
+            return;
+        };
+        let Ok(c) = &mut self.catalog else {
+            return;
+        };
+        let p = match c.profession(&name) {
+            Ok(p) => p,
+            Err(e) => {
+                ui.label(red(e));
+                return;
+            }
+        };
+        let row = c.professions().into_iter().find(|r| r.name == name);
+        let own = row.as_ref().is_none_or(|r| r.own);
+        let listed = row.as_ref().is_some_and(|r| r.listed);
+        let problems = c.check_profession(&name).unwrap_or_default();
+        let s = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+        ui.heading(s("name"));
+        let id = row.as_ref().map_or(name.clone(), |r| r.id.clone());
+        ui.label(crate::theme::muted(if own {
+            format!("listed as {name}, its own")
+        } else {
+            format!("listed as {name}, from {id}: only its entries and notes change here")
+        }));
+        for problem in problems {
+            ui.label(red(problem));
+        }
+        let fid = |part: &str| egui::Id::unique(("profession", name.clone(), part.to_string()));
+        let mut set: Option<(&str, Value)> = None;
+        egui::Grid::new("profession fields")
+            .num_columns(2)
+            .show(ui, |ui| {
+                let words: &[(&str, &str)] = if own {
+                    &[
+                        ("name", "Name"),
+                        ("icon", "Icon"),
+                        ("description", "Description"),
+                        ("notes", "Notes"),
+                    ]
+                } else {
+                    &[("notes", "Notes")]
+                };
+                for (key, label) in words {
+                    if let Some(t) = self.field(ui, fid(key), label, &s(key), "") {
+                        let t = t.trim().to_string();
+                        let v = if t.is_empty() && *key != "name" {
+                            Value::Null
+                        } else {
+                            json!(t)
+                        };
+                        set = Some((key, v));
+                    }
+                    ui.end_row();
+                }
+                if own {
+                    let kinds = [("primary", "primary"), ("secondary", "secondary")].into_iter();
+                    combo(ui, "Kind", &s("kind"), kinds, |k| set = Some(("kind", json!(k))));
+                    ui.end_row();
+                    for (key, label) in [("needs", "Needs"), ("gathers", "Gathers")] {
+                        let now = p.get(key).map(Value::to_string).unwrap_or_default();
+                        if let Some(t) = self.field(ui, fid(key), label, &now, "as JSON") {
+                            match t.trim() {
+                                "" => set = Some((key, Value::Null)),
+                                t => match serde_json::from_str::<Value>(t) {
+                                    Ok(v) => set = Some((key, v)),
+                                    Err(e) => {
+                                        self.problem =
+                                            Some(format!("{} isn't JSON: {e}", label.to_lowercase()))
+                                    }
+                                },
+                            }
+                        }
+                        ui.end_row();
+                    }
+                }
+            });
+        if own {
+            self.profession_ranks(ui, &p, &mut set);
+        }
+        if let Some((key, value)) = set {
+            self.change_profession(&name, key, value);
+            return;
+        }
+        ui.separator();
+        self.profession_entries(ui, &name, &p);
+        ui.separator();
+        self.profession_listing(ui, &name, &id, own, listed);
+    }
+
+    /// Its ranks, each a row of name, highest skill, level to learn it and cost.
+    fn profession_ranks(
+        &mut self,
+        ui: &mut egui::Ui,
+        p: &Map<String, Value>,
+        set: &mut Option<(&str, Value)>,
+    ) {
+        ui.strong("Ranks");
+        let ranks: Vec<Value> = p
+            .get("ranks")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut now = ranks.clone();
+        egui::Grid::new("ranks").num_columns(8).show(ui, |ui| {
+            for (n, rank) in ranks.iter().enumerate() {
+                let fid = |key: &str| egui::Id::unique(("rank", n, key.to_string()));
+                let name = rank
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                if let Some(t) = self.field(ui, fid("name"), &format!("Rank {}", n + 1), &name, "") {
+                    now[n]["name"] = json!(t.trim());
+                }
+                for (key, what) in [("max", "up to"), ("level", "from level"), ("cost", "costs")] {
+                    let v = rank
+                        .get(key)
+                        .and_then(Value::as_i64)
+                        .map(|v| v.to_string())
+                        .unwrap_or_default();
+                    if let Some(t) = self.field(ui, fid(key), &format!("Rank {} {what}", n + 1), &v, "") {
+                        match t.trim().parse::<i64>() {
+                            Ok(v) => now[n][key] = json!(v),
+                            Err(_) => self.problem = Some(format!("a rank's {what} is a whole number")),
+                        }
+                    }
+                }
+                ui.end_row();
+            }
+        });
+        ui.horizontal(|ui| {
+            if ui.button("Add rank").clicked() {
+                let last = ranks
+                    .last()
+                    .cloned()
+                    .unwrap_or_else(|| json!({"max": 0, "level": 1, "cost": 10}));
+                let max = last.get("max").and_then(Value::as_i64).unwrap_or(0) + 75;
+                let level = last.get("level").and_then(Value::as_i64).unwrap_or(1) + 15;
+                let cost = last.get("cost").and_then(Value::as_i64).unwrap_or(10) * 10;
+                now.push(json!({"name": "New rank", "max": max, "level": level, "cost": cost}));
+            }
+            if ranks.len() > 1 && ui.button("Take away last rank").clicked() {
+                now.pop();
+            }
+        });
+        if now != ranks && set.is_none() {
+            *set = Some(("ranks", json!(now)));
+        }
+    }
+
+    /// Its entries, a list at a time: each a line, opened to edit whole, copied or taken away.
+    fn profession_entries(&mut self, ui: &mut egui::Ui, name: &str, p: &Map<String, Value>) {
+        ui.horizontal(|ui| {
+            for (n, (list, _)) in ENTRY_LISTS.iter().enumerate() {
+                let count = p.get(*list).and_then(Value::as_array).map_or(0, Vec::len);
+                let label = format!("{list} ({count})");
+                if ui.selectable_label(self.professions.list == n, label).clicked() {
+                    self.professions.list = n;
+                    self.professions.editing = None;
+                }
+            }
+        });
+        let (list, one) = ENTRY_LISTS[self.professions.list];
+        let entries: Vec<Value> = p.get(list).and_then(Value::as_array).cloned().unwrap_or_default();
+        let mut done = None;
+        for e in &entries {
+            let id = e
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            let open = self
+                .professions
+                .editing
+                .as_ref()
+                .is_some_and(|(l, i, _)| l == list && *i == id);
+            ui.horizontal(|ui| {
+                ui.label(summary(e));
+                if !open && ui.small_button(format!("Edit {id}")).clicked() {
+                    let text = serde_json::to_string_pretty(e).unwrap_or_default();
+                    self.professions.editing = Some((list.to_string(), id.clone(), text));
+                }
+                if ui.small_button(format!("Copy {id}")).clicked()
+                    && let Ok(c) = &mut self.catalog
+                {
+                    done = Some(c.add_entry(name, list, Some(e)).map(drop));
+                }
+                if ui.small_button(format!("Take away {id}")).clicked()
+                    && let Ok(c) = &mut self.catalog
+                {
+                    done = Some(c.remove_entry(name, list, &id));
+                }
+            });
+            if open && let Some((_, _, text)) = &mut self.professions.editing {
+                let label = ui.label(format!("{id} as JSON"));
+                ui.add(
+                    egui::TextEdit::multiline(text)
+                        .desired_rows(8)
+                        .desired_width(f32::INFINITY),
+                )
+                .labelled_by(label.id);
+                let mut keep = false;
+                let mut cancel = false;
+                ui.horizontal(|ui| {
+                    keep = ui.button(format!("Keep {id}")).clicked();
+                    cancel = ui.button("Cancel").clicked();
+                });
+                if keep {
+                    match serde_json::from_str::<Value>(text) {
+                        Ok(v) => {
+                            if let Ok(c) = &mut self.catalog {
+                                let put = c.put_entry(name, list, &v);
+                                if put.is_ok() {
+                                    self.professions.editing = None;
+                                }
+                                done = Some(put);
+                            }
+                        }
+                        Err(e) => self.problem = Some(format!("that isn't JSON: {e}")),
+                    }
+                } else if cancel {
+                    self.professions.editing = None;
+                }
+            }
+        }
+        if ui.button(format!("Add {one}")).clicked()
+            && let Ok(c) = &mut self.catalog
+        {
+            done = Some(c.add_entry(name, list, None).map(drop));
+        }
+        if let Some(done) = done {
+            self.finish(done);
+        }
+    }
+
+    /// Where the World lists it, and taking it away.
+    fn profession_listing(&mut self, ui: &mut egui::Ui, name: &str, id: &str, own: bool, listed: bool) {
+        let mut done = None;
+        ui.horizontal(|ui| {
+            if listed {
+                if ui.button("Unlist from the World").clicked()
+                    && let Ok(c) = &mut self.catalog
+                {
+                    done = Some(c.unlist_profession(name));
+                }
+            } else {
+                let label = ui.label("List as");
+                ui.add(egui::TextEdit::singleline(&mut self.professions.listing).desired_width(120.0))
+                    .labelled_by(label.id);
+                if ui.button("List in the World").clicked()
+                    && let Ok(c) = &mut self.catalog
+                {
+                    let under = self.professions.listing.trim().to_string();
+                    let under = if under.is_empty() { id.to_string() } else { under };
+                    done = Some(c.list_profession(&under, id).map(|()| {
+                        self.professions.picked = Some(under.clone());
+                        self.professions.listing.clear();
+                    }));
+                }
+            }
+        });
+        if own
+            && ui.button("Remove profession").clicked()
+            && let Ok(c) = &mut self.catalog
+        {
+            let removed = c.remove_profession(id);
+            if removed.is_ok() {
+                self.professions.picked = None;
+            }
+            done = Some(removed);
+        }
+        if let Some(done) = done {
+            self.finish(done);
+        }
+    }
+}
