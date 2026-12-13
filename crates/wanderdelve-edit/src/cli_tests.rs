@@ -1464,3 +1464,29 @@ fn pin_and_route_sketch_hubs_camps_and_routes() {
         1
     );
 }
+
+#[test]
+fn gather_lists_removes_and_clears_points() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let listed = delvedit(&["gather", "list", f]).unwrap();
+    assert_eq!(listed, json!({"points": [], "targets": []}));
+    let mut args = vec!["zone", "add", f, "--name", "Glen"];
+    args.extend([
+        "--point",
+        "0,0",
+        "--point",
+        "1000,0",
+        "--point",
+        "1000,1000",
+        "--point",
+        "0,1000",
+    ]);
+    let zone = delvedit(&args).unwrap()["zone"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let cleared = delvedit(&["gather", "clear", f, "--profession", "herbalism", "--zone", &zone]).unwrap();
+    assert_eq!(cleared["removed"], 0);
+    assert!(delvedit(&["gather", "remove", f, "--id", "nopoint1"]).is_err());
+}

@@ -464,6 +464,37 @@ impl Terrain {
         })
     }
 
+    /// The water's type at (x, z), an index into `WATER_TYPES`, or None where it's dry or off the
+    /// ground.
+    pub fn water_kind_at(&self, x: f64, z: f64) -> Option<usize> {
+        let (gx, gz) = ((x / CELL_FT).floor() as i64, (z / CELL_FT).floor() as i64);
+        let n = CELLS as i64;
+        let (cx, cz) = (
+            i32::try_from(gx.div_euclid(n)).ok()?,
+            i32::try_from(gz.div_euclid(n)).ok()?,
+        );
+        let (i, j) = (gx.rem_euclid(n) as usize, gz.rem_euclid(n) as usize);
+        self.read(|g| {
+            let water = g
+                .chunk(cx, cz)?
+                .water
+                .get((j / SMALL_CELLS) * SMALL + i / SMALL_CELLS);
+            let bit = (j % SMALL_CELLS) * SMALL_CELLS + i % SMALL_CELLS;
+            (water.kind > 0 && water.wet >> bit & 1 == 1).then(|| usize::from(water.kind - 1))
+        })
+    }
+
+    /// Whether (x, z) is on a slab, or within `by` ft of one across the ground.
+    pub fn on_slab(&self, x: f64, z: f64, by: f64) -> bool {
+        let all = self.slabs.read().expect("the editor's slabs");
+        let steep = (50f64).to_radians().tan();
+        all.iter().filter(|s| s.near(x, z, by)).any(|s| {
+            [(0.0, 0.0), (by, 0.0), (-by, 0.0), (0.0, by), (0.0, -by)]
+                .iter()
+                .any(|(dx, dz)| !s.footholds(x + dx, z + dz, steep).is_empty())
+        })
+    }
+
     /// How steep cell (gx, gz)'s steeper face is, degrees, measured on the face as the game
     /// measures it, or None off the ground.
     pub fn steepness(&self, gx: i64, gz: i64) -> Option<f64> {

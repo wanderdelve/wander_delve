@@ -292,6 +292,9 @@ pub enum Command {
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
+    /// Places gathering points, fills zones with them, and says how each zone is covered.
+    #[command(subcommand)]
+    Gather(GatherCommand),
     /// Pins hubs, dungeons and camps on the layout sketch, and changes and removes them.
     #[command(subcommand)]
     Pin(PinCommand),
@@ -1098,6 +1101,76 @@ pub enum ArrivalCommand {
     },
 }
 
+/// What `gather` does. A profession is one of the World's that gathers from nodes, by its name
+/// there.
+#[derive(Subcommand, Debug)]
+pub enum GatherCommand {
+    /// Lists the professions that gather from nodes, and their nodes. Changes nothing.
+    Professions {
+        #[command(flatten)]
+        on: Surfaced,
+    },
+    /// Lists the Land's gathering points and targets. Changes nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+    },
+    /// Places a point by hand, and saves the Land. Prints it.
+    Add {
+        #[command(flatten)]
+        on: Surfaced,
+        #[arg(long)]
+        profession: String,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// A kind of node that spawns there; any that suit its zone without.
+        #[arg(long = "node")]
+        nodes: Vec<String>,
+    },
+    /// Takes points away, and saves the Land.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+    /// Fills a zone with a profession's points, keeping those placed by hand, sets its target, and
+    /// saves the Land. Prints its skill bands, with advice for those nothing in the zone suits.
+    Fill {
+        #[command(flatten)]
+        on: Surfaced,
+        #[arg(long)]
+        profession: String,
+        #[arg(long)]
+        zone: String,
+        /// The same seed places the same points; a new one each time without.
+        #[arg(long)]
+        seed: Option<u64>,
+    },
+    /// Takes a profession's points in a zone away, or with --filled only those a fill placed, and
+    /// saves the Land.
+    Clear {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        profession: String,
+        #[arg(long)]
+        zone: String,
+        #[arg(long)]
+        filled: bool,
+    },
+    /// Says how a zone is covered for a profession. Changes nothing.
+    Coverage {
+        #[command(flatten)]
+        on: Surfaced,
+        #[arg(long)]
+        profession: String,
+        #[arg(long)]
+        zone: String,
+    },
+}
+
 /// What `pin` does, to the pins of `--kind`: hubs, dungeons or camps. A pin is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum PinCommand {
@@ -1845,6 +1918,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Gather(c) => gather(c),
         Command::Pin(c) => pin(c),
         Command::Route(c) => route(c),
         Command::Location(c) => location(c),
@@ -2378,6 +2452,71 @@ fn arrival(command: ArrivalCommand) -> Result<Printed> {
             let mut editing = editing(&land)?;
             editing.remove_arrival(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs a `gather` command.
+fn gather(command: GatherCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        GatherCommand::Professions { on } => {
+            let mut editing = surfaced(&on)?;
+            Printed::json(&serde_json::to_value(&*editing.node_professions().map_err(msg)?)?)
+        }
+        GatherCommand::List { land } => {
+            let editing = editing(&land)?;
+            Printed::json(&json!({ "points": editing.gather_points(), "targets": editing.gather_targets() }))
+        }
+        GatherCommand::Add {
+            on,
+            profession,
+            at,
+            nodes,
+        } => {
+            let mut editing = surfaced(&on)?;
+            let p = editing.add_gather_point(&profession, at, &nodes).map_err(msg)?;
+            saved(editing, serde_json::to_value(p)?)
+        }
+        GatherCommand::Remove { land, ids } => {
+            let mut editing = editing(&land)?;
+            editing.remove_gather_points(&ids).map_err(msg)?;
+            saved(editing, json!({ "removed": ids }))
+        }
+        GatherCommand::Fill {
+            on,
+            profession,
+            zone,
+            seed,
+        } => {
+            let seed = seed.unwrap_or_else(|| {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos() as u64)
+            });
+            let mut editing = surfaced(&on)?;
+            let report = editing.fill_gathering(&profession, &zone, seed).map_err(msg)?;
+            saved(editing, serde_json::to_value(report)?)
+        }
+        GatherCommand::Clear {
+            land,
+            profession,
+            zone,
+            filled,
+        } => {
+            let mut editing = editing(&land)?;
+            let n = editing.clear_gathering(&profession, &zone, filled).map_err(msg)?;
+            saved(editing, json!({ "removed": n }))
+        }
+        GatherCommand::Coverage { on, profession, zone } => {
+            let mut editing = surfaced(&on)?;
+            Printed::json(&serde_json::to_value(
+                editing.gather_coverage(&profession, &zone).map_err(msg)?,
+            )?)
         }
     }
 }

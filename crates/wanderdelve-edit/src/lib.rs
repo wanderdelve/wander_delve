@@ -20,6 +20,12 @@ mod details_tests;
 pub mod erosion;
 #[cfg(test)]
 mod erosion_tests;
+pub mod gather_fill;
+#[cfg(test)]
+mod gather_fill_tests;
+pub mod gathering;
+#[cfg(test)]
+mod gathering_tests;
 pub mod graveyards;
 #[cfg(test)]
 mod graveyards_tests;

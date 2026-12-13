@@ -68,6 +68,8 @@ pub struct Plans {
     plans: BTreeMap<String, Option<Arc<Structure>>>,
     /// Other packages' records, by slug, read as they're asked for.
     pub(crate) others: BTreeMap<String, Records>,
+    /// The professions that gather from nodes, read as they're asked for.
+    pub(crate) professions: Option<Arc<Vec<crate::gathering::NodeProfession>>>,
 }
 
 /// `v` to a millionth of a foot, as the old editor kept moved anchors.

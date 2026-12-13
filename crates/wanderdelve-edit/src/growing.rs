@@ -46,6 +46,8 @@ pub struct Objects {
     footprints: HashMap<String, Footprint>,
     heights: HashMap<String, f64>,
     trees: HashSet<String>,
+    /// Each kind's tags, as its metadata gives them.
+    tags: HashMap<String, Vec<String>>,
     /// Each kind's name and collection, `<slug>:<collection>`, as its metadata gives them.
     names: HashMap<String, String>,
     collection_of: HashMap<String, String>,
@@ -92,6 +94,13 @@ impl Objects {
                 }
                 out.collection_of
                     .insert(kind.clone(), format!("{slug}:{collection}"));
+                if let Some(tags) = l.meta.get("tags").and_then(|t| t.as_array()) {
+                    let tags = tags
+                        .iter()
+                        .filter_map(|t| t.as_str().map(str::to_string))
+                        .collect();
+                    out.tags.insert(kind.clone(), tags);
+                }
                 let name = l.meta.get("name").and_then(|n| n.as_str()).unwrap_or(&l.id);
                 out.names.insert(kind.clone(), name.to_string());
                 let asset = wanderdelve_source::assets::read_one(&member.folder, "objects", &l.id)
@@ -134,6 +143,11 @@ impl Objects {
     /// Kind `kind`'s height at scale 1, or 0 for one no package has.
     pub fn height(&self, kind: &str) -> f64 {
         self.heights.get(kind).copied().unwrap_or(0.0)
+    }
+
+    /// Kind `kind`'s tags; none for one no package has.
+    pub fn tags(&self, kind: &str) -> &[String] {
+        self.tags.get(kind).map_or(&[], Vec::as_slice)
     }
 
     pub fn is_tree(&self, kind: &str) -> bool {
