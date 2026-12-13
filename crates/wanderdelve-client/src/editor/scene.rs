@@ -1,21 +1,22 @@
-//! A scene to picture apart from the Land: objects and structures standing on nothing, such as a
+//! A scene to picture apart from the Land: objects, structures and slabs standing on nothing, such as a
 //! template being saved, turning in its window.
 
 use std::sync::Arc;
 
 use wanderdelve_ground::DrawnTile;
 use wanderdelve_render::ground::TileSource;
-use wanderdelve_render::ground::tiles::{GhostStructure, PlacedObject};
+use wanderdelve_render::ground::tiles::{GhostSlab, GhostStructure, PlacedObject};
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_render::objects::images::Image;
 use wanderdelve_render::objects::pictures::Picture;
 use wanderdelve_render::objects::recipe::Recipe;
 
-/// Objects and structures, drawn from `catalogue`, with no ground under them.
+/// Objects, structures and slabs, drawn from `catalogue`, with no ground under them.
 pub struct Scene {
     pub catalogue: Arc<Catalogue>,
     pub objects: Vec<PlacedObject>,
     pub structures: Vec<GhostStructure>,
+    pub slabs: Vec<GhostSlab>,
 }
 
 impl TileSource for Scene {
@@ -29,6 +30,10 @@ impl TileSource for Scene {
 
     fn ghost_structures(&self) -> Vec<GhostStructure> {
         self.structures.clone()
+    }
+
+    fn ghost_slabs(&self) -> Vec<GhostSlab> {
+        self.slabs.clone()
     }
 
     fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {

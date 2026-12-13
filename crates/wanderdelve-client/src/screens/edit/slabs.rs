@@ -292,11 +292,8 @@ impl EditScreen {
             }
         }
         if let Some(draw) = self.slab.draw() {
-            self.ghost_slabs = editing
-                .draw_pieces(&draw, &stuff)
-                .iter()
-                .filter_map(ghost_of)
-                .collect();
+            let ghosts = editing.draw_pieces(&draw, &stuff);
+            self.ghost_slabs.extend(ghosts.iter().filter_map(ghost_of));
         }
     }
 

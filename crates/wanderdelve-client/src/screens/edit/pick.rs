@@ -1,4 +1,4 @@
-//! The editor's Pick tool on the screen: objects and structures picked by a click on them or a box
+//! The editor's Pick tool on the screen: objects, structures and slabs picked by a click on them or a box
 //! round them, dragged over the ground together, turned, raised, lowered and taken away by keys,
 //! each one change to undo, and rings under those picked. A structure can't be moved to overlap
 //! another, and then nothing picked moves.
@@ -235,7 +235,8 @@ impl EditScreen {
         {
             let objects = picked::objects(&self.pick.picked);
             let structures = picked::structure_ids(&self.pick.picked);
-            match editing.capture_template("copied", &objects, &structures, &[], false) {
+            let slabs = picked::slab_ids(&self.pick.picked);
+            match editing.capture_template("copied", &objects, &structures, &slabs, false) {
                 Ok(t) => {
                     self.copied = Some(t);
                     self.template_ghost = None;
@@ -339,7 +340,7 @@ impl EditScreen {
         if let Some(copied) = &self.copied
             && self.pasting.is_some()
         {
-            let n = copied.objects.len() + copied.structures.len();
+            let n = copied.objects.len() + copied.structures.len() + copied.slabs.len();
             ui.label(format!("Pasting {n}: click to place, C and V turn, Escape stops"));
             self.turn_tools(ui);
             return;

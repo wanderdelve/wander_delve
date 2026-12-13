@@ -1307,7 +1307,7 @@ fn what_s_picked_saves_as_a_template_and_replaces_one_showing_what_changes() {
     click(&mut harness, "Save as template…");
     assert!(
         harness
-            .query_by_label_contains("2 objects and 0 structures, over 2 cells")
+            .query_by_label_contains("2 objects, 0 structures and 0 slabs, over 2 cells")
             .is_some()
     );
     let turning = |h: &egui_kittest::Harness<'_, App>| {
@@ -1363,7 +1363,9 @@ fn slabs_saved(
     dir: &tempfile::TempDir,
 ) -> Vec<serde_json::Value> {
     click(harness, "Save (Ctrl+S)");
-    let read = Package::read(dir.path()).unwrap();
+    // A package of its own, or among others.
+    let hills = dir.path().join("hills");
+    let read = Package::read(if hills.exists() { &hills } else { dir.path() }).unwrap();
     read.lands["main"]
         .records
         .of(wanderdelve_edit::templates::SLABS)
@@ -1526,4 +1528,52 @@ fn the_pick_tool_picks_a_slab_changes_its_surface_turns_and_takes_it_away() {
         back.len() == pieces && bricks(&back).is_empty(),
         "each its own change"
     );
+}
+
+#[test]
+fn a_slab_copied_pastes_showing_its_ghost() {
+    let (dir, mut editing) = with_structures();
+    let y = editing.terrain().height_at(2048.0, 3128.0).unwrap();
+    let stuff = wanderdelve_edit::slab_shapes::Stuff {
+        thickness: 1.0,
+        surface: serde_json::json!("stone"),
+    };
+    let floor = wanderdelve_edit::slabs::Draw::Floor {
+        a: [2020.0, y, 3100.0],
+        b: [2076.0, y, 3156.0],
+        yaw: 0.0,
+    };
+    let drawn = editing.draw_slabs(&floor, &stuff).unwrap().len();
+    editing.end_stroke();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    click(&mut harness, "Pick");
+    harness.run();
+    let at = middle(&harness);
+    hold(&mut harness, at);
+    wait_for(&mut harness, "Picked slab");
+    harness.event(egui::Event::Copy);
+    harness.run();
+    harness.event(egui::Event::Paste(String::new()));
+    harness.run();
+    wait_for(
+        &mut harness,
+        "Pasting 1: click to place, C and V turn, Escape stops",
+    );
+    let to = at + egui::vec2(-80.0, 0.0);
+    harness.event(egui::Event::PointerMoved(to));
+    harness.run_steps(3);
+    let ghosts = harness
+        .state()
+        .shared()
+        .view
+        .as_ref()
+        .and_then(|v| v.ground.as_ref())
+        .map(|g| g.ghost_slabs().len());
+    assert_eq!(ghosts, Some(1), "its ghost under the pointer");
+    hold(&mut harness, to);
+    let slabs = slabs_saved(&mut harness, &dir);
+    assert_eq!(slabs.len(), drawn + 1);
+    let east: Vec<f64> = slabs.iter().map(|r| r["at"][0].as_f64().unwrap()).collect();
+    assert!(east.iter().any(|x| *x > 2150.0), "pasted east of it: {east:?}");
 }

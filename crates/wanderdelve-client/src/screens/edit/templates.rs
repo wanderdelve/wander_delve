@@ -4,7 +4,7 @@
 
 use egui::{Key, Modifiers};
 use wanderdelve_edit::templates::{Stamped, Template};
-use wanderdelve_render::ground::tiles::GhostStructure;
+use wanderdelve_render::ground::tiles::{GhostSlab, GhostStructure};
 
 use super::EditScreen;
 use crate::editor::brush::Tool;
@@ -203,6 +203,11 @@ impl EditScreen {
                 })
             })
             .collect();
+        let slabs = shown.laid.slabs.iter().filter_map(|s| {
+            let slab = wanderdelve_ground::Slab::read(serde_json::Value::Object(s.clone())).ok()?;
+            Some(GhostSlab { slab, wrong: false })
+        });
+        self.ghost_slabs.extend(slabs);
         self.ghosts.extend(shown.laid.objects.iter().cloned());
         self.ghost_structures.extend(structures);
         true

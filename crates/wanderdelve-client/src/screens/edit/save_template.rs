@@ -4,8 +4,9 @@
 
 use std::sync::Arc;
 
+use wanderdelve_edit::slab_shapes::SlabShape;
 use wanderdelve_edit::templates::Template;
-use wanderdelve_render::ground::tiles::{GhostStructure, PlacedObject};
+use wanderdelve_render::ground::tiles::{GhostSlab, GhostStructure, PlacedObject};
 
 use crate::Shared;
 use crate::editor::scene::{Scene, framing};
@@ -114,12 +115,23 @@ impl EditScreen {
                 clash: false,
             });
         }
+        for s in &laid.slabs {
+            let shape: Option<SlabShape> = serde_json::from_value(serde_json::Value::Object(s.clone())).ok();
+            points.extend(shape.iter().flat_map(SlabShape::top));
+        }
+        let slabs: Vec<GhostSlab> = laid
+            .slabs
+            .iter()
+            .filter_map(|s| wanderdelve_ground::Slab::read(serde_json::Value::Object(s.clone())).ok())
+            .map(|slab| GhostSlab { slab, wrong: false })
+            .collect();
         let (aim, size) = framing(&points);
         self.scenes += 1;
         let scene = Scene {
             catalogue,
             objects: placed,
             structures,
+            slabs,
         };
         Some((format!("template {}", self.scenes), Arc::new(scene), aim, size))
     }
@@ -129,7 +141,8 @@ impl EditScreen {
         let editing = self.editing.as_mut().ok_or("nothing's open")?;
         let objects = picked::objects(&self.pick.picked);
         let structures = picked::structure_ids(&self.pick.picked);
-        editing.capture_template("new template", &objects, &structures, &[], with_ground)
+        let slabs = picked::slab_ids(&self.pick.picked);
+        editing.capture_template("new template", &objects, &structures, &slabs, with_ground)
     }
 
     /// The window saving what's picked as a template, while it's open.
@@ -181,9 +194,10 @@ impl EditScreen {
                 let f = footprint(t);
                 let count = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
                 ui.label(format!(
-                    "{} and {}, over {}: {} × {} ft",
+                    "{}, {} and {}, over {}: {} × {} ft",
                     count(t.objects.len(), "object"),
                     count(t.structures.len(), "structure"),
+                    count(t.slabs.len(), "slab"),
                     count(f.cells, "cell"),
                     f.across,
                     f.deep
