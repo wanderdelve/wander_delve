@@ -1620,3 +1620,83 @@ fn loot_picks_its_table_from_a_list_and_items_from_suggestions() {
     let loot = saved(&mut harness, &dir)[1].settings.clone().unwrap()["loot"].clone();
     assert_eq!(loot, json!({"items": [{"item": "food/broth"}]}));
 }
+
+/// The graveyards the Land's saved with, or its arrivals.
+fn records_saved(
+    harness: &mut egui_kittest::Harness<'_, App>,
+    dir: &tempfile::TempDir,
+    kind: &str,
+) -> Vec<serde_json::Value> {
+    click(harness, "Save (Ctrl+S)");
+    let read = Package::read(dir.path()).unwrap();
+    read.lands["main"]
+        .records
+        .of(kind)
+        .map(|(_, r)| serde_json::Value::Object(r.clone()))
+        .collect()
+}
+
+#[test]
+fn graveyards_are_added_by_a_click_renamed_dragged_and_taken_away() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Graveyards");
+    wait_for(&mut harness, "No graveyards yet");
+    let at = middle(&harness);
+    hold(&mut harness, at);
+    let added = records_saved(&mut harness, &dir, "graveyards");
+    assert_eq!(added.len(), 1);
+    assert_eq!(added[0]["name"], "Graveyard");
+    harness.get_by_label("Name").click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.get_by_label("Name").type_text("Hollow rest");
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+    drag(&mut harness, at, at + egui::vec2(-60.0, 0.0));
+    let moved = records_saved(&mut harness, &dir, "graveyards");
+    assert_eq!(moved[0]["name"], "Hollow rest");
+    assert!(
+        moved[0]["at"][0].as_f64().unwrap() > added[0]["at"][0].as_f64().unwrap() + 100.0,
+        "dragged east"
+    );
+    harness.key_press(egui::Key::Delete);
+    harness.run();
+    assert!(records_saved(&mut harness, &dir, "graveyards").is_empty());
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(
+        records_saved(&mut harness, &dir, "graveyards")[0]["at"],
+        moved[0]["at"],
+        "a change each to undo"
+    );
+}
+
+#[test]
+fn an_arrival_faces_where_its_handle_s_dragged() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Arrivals");
+    wait_for(&mut harness, "No arrivals yet");
+    type_into(&mut harness, "Next one's name", "Dock");
+    let at = middle(&harness);
+    hold(&mut harness, at);
+    let added = records_saved(&mut harness, &dir, "arrivals");
+    assert_eq!(
+        (added[0]["name"].as_str(), added[0]["yaw"].as_f64()),
+        (Some("Dock"), Some(0.0))
+    );
+    // Its handle reaches 48 points' worth of feet out toward +z, up the screen and foreshortened
+    // by the camera's tilt, and is dragged round to the screen's right, toward -x.
+    drag(
+        &mut harness,
+        at + egui::vec2(0.0, -29.0),
+        at + egui::vec2(80.0, 0.0),
+    );
+    let yaw = records_saved(&mut harness, &dir, "arrivals")[0]["yaw"]
+        .as_f64()
+        .unwrap();
+    let off = (yaw + std::f64::consts::FRAC_PI_2).rem_euclid(std::f64::consts::TAU);
+    assert!(off.min(std::f64::consts::TAU - off) < 0.3, "faces -x: {yaw}");
+}

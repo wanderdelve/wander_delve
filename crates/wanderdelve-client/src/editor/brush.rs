@@ -28,11 +28,13 @@ pub enum Tool {
     Structure,
     Template,
     Slab,
+    Graveyard,
+    Arrival,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 20] = [
+    pub const ALL: [Tool; 22] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -52,6 +54,8 @@ impl Tool {
         Tool::Structure,
         Tool::Template,
         Tool::Slab,
+        Tool::Graveyard,
+        Tool::Arrival,
         Tool::Pick,
     ];
 
@@ -76,6 +80,8 @@ impl Tool {
             Tool::Structure => "Structure",
             Tool::Template => "Template",
             Tool::Slab => "Slab",
+            Tool::Graveyard => "Graveyards",
+            Tool::Arrival => "Arrivals",
             Tool::Pick => "Pick",
         }
     }
@@ -108,6 +114,12 @@ impl Tool {
                 "Click to place the structure chosen, on a 4 ft grid  ·  C and V turn it  ·  red where it would overlap another"
             }
             Tool::Slab => "Draw floors, ramps and stairs in slabs",
+            Tool::Graveyard => {
+                "Click the ground to add a graveyard, or one to pick it  ·  drag to move  ·  Delete takes away"
+            }
+            Tool::Arrival => {
+                "Click the ground to add where characters arrive, or one to pick it  ·  drag it to move, its handle to face  ·  Delete takes away"
+            }
             Tool::Pick => {
                 "Click a thing to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
@@ -126,7 +138,13 @@ impl Tool {
     pub fn places(self) -> bool {
         matches!(
             self,
-            Tool::Object | Tool::Structure | Tool::Template | Tool::Slab | Tool::Pick
+            Tool::Object
+                | Tool::Structure
+                | Tool::Template
+                | Tool::Slab
+                | Tool::Graveyard
+                | Tool::Arrival
+                | Tool::Pick
         )
     }
 
@@ -220,6 +238,8 @@ impl Brush {
             | Tool::Structure
             | Tool::Template
             | Tool::Slab
+            | Tool::Graveyard
+            | Tool::Arrival
             | Tool::Pick => None,
         }
     }

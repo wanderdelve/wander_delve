@@ -161,6 +161,9 @@ pub struct EditScreen {
     slab: crate::editor::slab_tool::SlabTool,
     ghost_slabs: Vec<wanderdelve_render::ground::tiles::GhostSlab>,
     slab_snap: Option<[f64; 3]>,
+    /// The Graveyards and Arrivals tools' state, and a picked one's name as it's typed.
+    marking: crate::editor::markers::Markers,
+    marker_name: Option<String>,
     /// The grid placing snaps to.
     grid: SnapGrid,
     /// The Pick tool: the objects picked, and their dragging.
@@ -190,6 +193,7 @@ pub struct EditScreen {
     view_rect: Option<egui::Rect>,
 }
 
+mod markers;
 mod objects;
 mod pick;
 mod save_template;
@@ -347,6 +351,8 @@ impl EditScreen {
             slab: Default::default(),
             ghost_slabs: Vec::new(),
             slab_snap: None,
+            marking: Default::default(),
+            marker_name: None,
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -419,6 +425,8 @@ impl EditScreen {
             slab: Default::default(),
             ghost_slabs: Vec::new(),
             slab_snap: None,
+            marking: Default::default(),
+            marker_name: None,
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -743,6 +751,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Slab {
                 self.slab_tools(ui);
+                return;
+            }
+            if matches!(self.brush.tool, Tool::Graveyard | Tool::Arrival) {
+                self.marker_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Pick {
@@ -1239,6 +1251,9 @@ impl EditScreen {
         if self.brush.tool == Tool::Pick {
             self.pick_keys(ui);
         }
+        if matches!(self.brush.tool, Tool::Graveyard | Tool::Arrival) {
+            self.marker_keys(ui);
+        }
     }
 
     /// The terrain in 3D, flown over, filling what's left of the screen.
@@ -1508,6 +1523,7 @@ impl EditScreen {
         };
         self.pick_input(&camera, rect, &input, response.hovered());
         self.slab_input(ui, &camera, rect, &input, response.hovered());
+        self.marker_input(&camera, rect, &input, response.hovered());
         if let Some(tiles) = &self.tiles {
             tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
@@ -1682,6 +1698,7 @@ impl EditScreen {
         }
         self.draw_pick_box(ui.painter());
         self.draw_slab_lines(ui.painter(), &camera, rect);
+        self.draw_markers(ui.painter(), &camera, rect);
         if self.brush.tool == Tool::Pick
             && let Some(middle) = self.picked_middle()
         {
@@ -1800,6 +1817,12 @@ impl Screen for EditScreen {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Slab && self.slab.escape() {
+            escaped = false;
+        }
+        if escaped
+            && matches!(self.brush.tool, Tool::Graveyard | Tool::Arrival)
+            && self.marking.picked.take().is_some()
+        {
             escaped = false;
         }
         // Escape stops pasting, then lets go of what's picked, before it's Back.
