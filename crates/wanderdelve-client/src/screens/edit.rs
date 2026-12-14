@@ -179,6 +179,7 @@ pub struct EditScreen {
     placing: places::Placing,
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
+    questing: quests::Questing,
     /// The Spawn areas tool's outline, area picked and question.
     spawning: spawn_areas::Spawning,
     /// The grid placing snaps to.
@@ -216,6 +217,7 @@ mod markers;
 mod objects;
 mod pick;
 mod places;
+mod quests;
 mod roads;
 mod save_template;
 mod settings;
@@ -387,6 +389,7 @@ impl EditScreen {
             roads: Default::default(),
             placing: Default::default(),
             uniting: Default::default(),
+            questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
@@ -471,6 +474,7 @@ impl EditScreen {
             roads: Default::default(),
             placing: Default::default(),
             uniting: Default::default(),
+            questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
@@ -688,6 +692,7 @@ impl EditScreen {
             {
                 self.harden();
                 self.pick.clear();
+                self.questing.refresh();
                 self.editing.as_mut().expect("open").undo();
             }
             if ui
@@ -696,6 +701,7 @@ impl EditScreen {
             {
                 self.harden();
                 self.pick.clear();
+                self.questing.refresh();
                 self.editing.as_mut().expect("open").redo();
             }
             if ui
@@ -828,6 +834,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Place {
                 self.place_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Quest {
+                self.quest_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Unit {
@@ -1303,6 +1313,7 @@ impl EditScreen {
             )
         });
         if redo || undo {
+            self.questing.refresh();
             self.harden();
             self.pick.clear();
             // What the ghost would overlap, and what pokes into what's picked, may have changed.
@@ -1626,6 +1637,7 @@ impl EditScreen {
         self.location_input(&camera, rect, &input, response.hovered());
         self.road_input(ui.ctx(), &camera, rect, &input, response.hovered());
         self.place_input(&camera, rect, &input, response.hovered());
+        self.quest_input(&camera, rect, &input, response.hovered());
         self.unit_input(&camera, rect, &input, response.hovered());
         self.spawn_input(&camera, rect, &input, response.hovered());
         if let Some(tiles) = &self.tiles {
@@ -1812,6 +1824,7 @@ impl EditScreen {
         self.draw_locations(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_roads(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_places(ui.painter(), &camera, rect);
+        self.draw_quest(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_units(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_spawn_areas(ui.painter(), &camera, rect, pointer.filter(|_| over));
         if self.brush.tool == Tool::Pick
@@ -1948,6 +1961,9 @@ impl Screen for EditScreen {
         if escaped && self.brush.tool == Tool::SpawnArea && self.spawn_escape() {
             escaped = false;
         }
+        if escaped && self.brush.tool == Tool::Quest && self.questing.escape() {
+            escaped = false;
+        }
         if escaped && self.brush.tool == Tool::Unit && self.unit_escape() {
             escaped = false;
         }
@@ -1996,6 +2012,7 @@ impl Screen for EditScreen {
         self.zone_window(ui.ctx());
         self.location_window(ui.ctx());
         self.place_window(ui.ctx());
+        self.quest_window(ui.ctx(), shared);
         self.unit_window(ui.ctx());
         self.unit_list_window(ui.ctx());
         self.spawn_window(ui.ctx());

@@ -225,3 +225,46 @@ fn the_object_a_ray_meets_first_is_found() {
         "over them"
     );
 }
+
+#[test]
+fn land_quests_undo_an_object_id_together_with_the_reference() {
+    let (dir, mut e) = open();
+    let p = e.place_object(rock(120., 180.)).unwrap();
+    e.end_stroke();
+    let quest = e.new_quest("The stone").unwrap();
+    e.end_stroke();
+    let id = e.quest_object_id(&p).unwrap();
+    let mut row = e.land_rows("quests").next().unwrap().1.clone();
+    row.insert("giverObject".into(), serde_json::json!(id));
+    e.edit_quest(&quest, Some(row)).unwrap();
+    e.end_stroke();
+    e.undo();
+    assert!(all(&e)[0].id.is_none());
+    assert!(
+        !e.land_rows("quests")
+            .next()
+            .unwrap()
+            .1
+            .contains_key("giverObject")
+    );
+    e.redo();
+    let mut catalog = crate::catalog::Catalog::open(dir.path()).unwrap();
+    let known = e.quest_references(&mut catalog).unwrap();
+    assert!(known.objects.unwrap().contains(&id));
+    assert!(known.quests.unwrap().contains(&quest));
+    assert!(catalog.land_records("quests").unwrap().is_empty());
+    let scaled = e
+        .change_objects(
+            &all(&e),
+            &Change {
+                scale: Some(1.25),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(scaled[0].id.as_ref(), Some(&id));
+    e.save().unwrap();
+    let e = Editing::open(dir.path(), None).unwrap();
+    assert_eq!(all(&e)[0].id.as_ref(), Some(&id));
+    assert_eq!(e.land_rows("quests").next().unwrap().1["giverObject"], id);
+}

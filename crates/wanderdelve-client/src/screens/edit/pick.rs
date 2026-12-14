@@ -92,7 +92,7 @@ impl EditScreen {
 
     /// The object, structure or slab under `p` on the screen, the nearest, nearer than the ground
     /// there.
-    fn thing_under(
+    pub(super) fn thing_under(
         &mut self,
         camera: &Camera,
         rect: egui::Rect,

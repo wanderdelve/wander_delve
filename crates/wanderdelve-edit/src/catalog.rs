@@ -353,6 +353,26 @@ impl Catalog {
         Ok(())
     }
 
+    /// Run a reference query with the editor's current Land records, leaving the catalog intact.
+    pub(crate) fn with_land_records<T>(
+        &mut self,
+        editing: &crate::Editing,
+        query: impl FnOnce(&mut Self) -> Result<T, String>,
+    ) -> Result<T, String> {
+        self.read_lands()?;
+        let land = editing.land();
+        let current = editing.package.lands[land].records.clone();
+        let old = self.lands.as_mut().unwrap().insert(land.into(), current);
+        let result = query(self);
+        let lands = self.lands.as_mut().unwrap();
+        if let Some(old) = old {
+            lands.insert(land.into(), old);
+        } else {
+            lands.remove(land);
+        }
+        result
+    }
+
     fn read_lands(&mut self) -> Result<(), String> {
         if self.lands.is_none() {
             let f = Folder::open(&self.folder).map_err(|e| e.to_string())?;

@@ -270,6 +270,23 @@ impl Editing {
         })
     }
 
+    /// Assigns an id to an object a quest refers to, in the quest's stroke.
+    pub fn quest_object_id(&mut self, picked: &Placement) -> Result<String, String> {
+        if let Some(id) = &picked.id {
+            return Ok(id.clone());
+        }
+        let mut taken = self
+            .terrain
+            .read_placed(|all| all.all().filter_map(|p| p.id.clone()).collect());
+        let id = new_id(picked, &mut taken);
+        self.alter(std::slice::from_ref(picked), |p| {
+            p.id = Some(id.clone());
+            p.settings = Some(Map::new());
+            Ok(())
+        })?;
+        Ok(id)
+    }
+
     /// Makes `change` to the objects `picked`. Gives them as they stand after.
     pub fn change_objects(
         &mut self,
@@ -286,6 +303,31 @@ impl Editing {
         let mut taken: BTreeSet<String> = self
             .terrain
             .read_placed(|placed| placed.all().filter_map(|p| p.id.clone()).collect());
+        // A plain object can still need its id as a quest target.
+        let mut referenced = BTreeSet::new();
+        for (_, q) in self.land_rows(crate::catalog_quests::QUESTS) {
+            for key in ["giverObject", "turnInObject"] {
+                if let Some(id) = q.get(key).and_then(Value::as_str) {
+                    referenced.insert(id.to_owned());
+                }
+            }
+            for o in ["objectives", "sourceItems"]
+                .iter()
+                .flat_map(|k| q.get(*k).and_then(Value::as_array).into_iter().flatten())
+            {
+                if let Some(id) = o["use"].as_str() {
+                    referenced.insert(id.to_owned());
+                }
+                for entry in ["act", "drops"]
+                    .iter()
+                    .flat_map(|k| o[*k].as_array().into_iter().flatten())
+                {
+                    if let Some(id) = entry["object"].as_str() {
+                        referenced.insert(id.to_owned());
+                    }
+                }
+            }
+        }
         self.alter(picked, |p| {
             if let Some(scale) = change.scale {
                 p.scale = (scale * 100.0).round() / 100.0;
@@ -343,7 +385,7 @@ impl Editing {
             if let Some(problem) = settings_problem(&settings) {
                 return Err(problem);
             }
-            if settings.is_empty() {
+            if settings.is_empty() && !p.id.as_ref().is_some_and(|id| referenced.contains(id)) {
                 p.settings = None;
                 p.id = None;
             } else {

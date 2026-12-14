@@ -606,6 +606,10 @@ impl Catalog {
 
     /// What the quest checks need of the World, for quests on Land `land`.
     pub fn quest_known(&mut self, land: &str) -> Result<Known, String> {
+        self.known_with_objects(land, placed_objects(self.folder(), land)?)
+    }
+
+    fn known_with_objects(&mut self, land: &str, objects: BTreeSet<String>) -> Result<Known, String> {
         let ids = |rows: Vec<crate::catalog::LandRecord>, only: Option<&str>| -> BTreeSet<String> {
             rows.into_iter()
                 .filter(|(l, _, _)| only.is_none_or(|o| o == l))
@@ -683,7 +687,7 @@ impl Catalog {
         }
         Ok(Known {
             npcs: Some(npcs),
-            objects: Some(placed_objects(self.folder(), land)?),
+            objects: Some(objects),
             areas: Some(ids(self.land_records("regions")?, Some(land))),
             zones: Some(ids(self.land_records("zones")?, Some(land))),
             hubs: Some(ids(self.land_records("hubs")?, Some(land))),
@@ -931,5 +935,62 @@ impl Catalog {
             return Err(format!("{} name it", uses.join(", ")));
         }
         self.set_land_record(&land, QUESTS, id, None)
+    }
+}
+
+impl crate::Editing {
+    /// Check against unsaved spawns, areas and objects, including the Land's caves.
+    pub fn quest_references(&self, catalog: &mut Catalog) -> Result<Known, String> {
+        let mut objects: BTreeSet<String> = self
+            .terrain
+            .read_placed(|ps| ps.all().filter_map(|p| p.id.clone()).collect());
+        let caves = &self.package.lands[&self.land].caves;
+        for cave in caves.nets().filter_map(|key| caves.get(key)) {
+            objects.extend(cave.objects.iter().filter_map(|p| p.id.clone()));
+        }
+        catalog.with_land_records(self, |c| c.known_with_objects(&self.land, objects))
+    }
+
+    /// Records as they stand in the open Land, including unsaved edits.
+    pub fn land_rows(&self, kind: &str) -> impl Iterator<Item = (&str, &Map<String, Value>)> {
+        self.package.lands[&self.land].records.of(kind)
+    }
+
+    /// Creates an id across all Lands, just as the command line does.
+    pub fn new_quest(&mut self, name: &str) -> Result<String, String> {
+        let mut taken: BTreeSet<String> = self
+            .package
+            .lands
+            .values()
+            .flat_map(|l| l.records.of(QUESTS).map(|(id, _)| id.to_owned()))
+            .collect();
+        let id = crate::building::new_id(name, [taken.len() as f64, 3.0, 0.0], &mut taken);
+        let q = json!({"id":id,"name":name.trim(),"level":1,"objectives":[]});
+        self.edit_quest(&id, Some(q.as_object().unwrap().clone()))?;
+        Ok(id)
+    }
+
+    /// A quest change belongs to the same stroke history as the Land's other records.
+    pub fn edit_quest(&mut self, id: &str, row: Option<Map<String, Value>>) -> Result<(), String> {
+        let old = self.package.lands[&self.land].records.get(QUESTS, id).cloned();
+        if row == old {
+            return Ok(());
+        }
+        if let Some(mut row) = row {
+            if row
+                .get("name")
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.trim().is_empty())
+            {
+                return Err("a quest needs a name".into());
+            }
+            row.insert("id".into(), json!(id));
+            row.entry("objectives").or_insert_with(|| json!([]));
+            self.put_rows(QUESTS, &[row], &[])
+        } else if let Some(old) = old {
+            self.put_rows(QUESTS, &[], &[old])
+        } else {
+            Ok(())
+        }
     }
 }

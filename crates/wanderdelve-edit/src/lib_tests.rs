@@ -211,3 +211,32 @@ fn whats_placed_is_kept_by_tile_and_saved_with_the_ground() {
     let read = Package::read(dir.path()).unwrap();
     assert_eq!(read.lands["main"].placements.chunk(0, 0), [tree]);
 }
+
+#[test]
+fn land_quests_share_terrain_history_and_save_only_on_the_open_land() {
+    let dir = package(&["east", "west"]);
+    let mut e = Editing::open(dir.path(), Some("east")).unwrap();
+    e.set_height((10, 10), 80);
+    e.end_stroke();
+    let id = e.new_quest("Find the ford").unwrap();
+    e.end_stroke();
+    e.undo();
+    assert_eq!(e.land_rows("quests").count(), 0);
+    assert_eq!(e.terrain().read(|g| g.height(10, 10)), Some(80));
+    e.undo();
+    assert_eq!(e.terrain().read(|g| g.height(10, 10)), Some(40));
+    e.redo();
+    e.redo();
+    e.save().unwrap();
+    let read = Package::read(dir.path()).unwrap();
+    assert_eq!(read.lands["east"].ground.height(10, 10), Some(80));
+    assert_eq!(
+        read.lands["east"].records.get("quests", &id).unwrap()["name"],
+        "Find the ford"
+    );
+    assert!(read.lands["west"].records.get("quests", &id).is_none());
+    e.edit_quest(&id, None).unwrap();
+    e.end_stroke();
+    e.undo();
+    assert_eq!(e.land_rows("quests").count(), 1);
+}

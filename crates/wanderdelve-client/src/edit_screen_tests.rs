@@ -2244,3 +2244,27 @@ fn records_opens_the_package_s_records_and_back_returns_to_the_land() {
     click(&mut harness, "‹ Back");
     wait_for(&mut harness, "Edit hills · main");
 }
+
+#[test]
+fn land_quests_add_objectives_undo_redo_and_save() {
+    let dir = package();
+    let mut h = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut h, "Edit hills · main");
+    click(&mut h, "Quests");
+    retype(&mut h, "New quest", "The crossing");
+    click(&mut h, "Add quest");
+    click(&mut h, "Objectives");
+    click(&mut h, "Add objective");
+    click(&mut h, "Undo (Ctrl+Z)");
+    assert!(h.query_by_label("Remove objective").is_none());
+    click(&mut h, "Redo (Ctrl+Shift+Z)");
+    wait_for(&mut h, "Remove objective");
+    click(&mut h, "Rewards");
+    retype(&mut h, "Copper", "25");
+    click(&mut h, "Save (Ctrl+S)");
+    let e = Editing::open(dir.path(), None).unwrap();
+    let (_, q) = e.land_rows("quests").next().unwrap();
+    assert_eq!(q["name"], "The crossing");
+    assert_eq!(q["objectives"][0]["id"], "a");
+    assert_eq!(q["rewards"]["money"], 25);
+}

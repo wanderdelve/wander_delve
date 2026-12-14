@@ -80,7 +80,7 @@ fn typed_number(typed: &str) -> Option<Value> {
 
 impl EditScreen {
     /// Every mob and NPC as a marker, facing its way.
-    fn unit_markers(&self) -> Vec<Marker> {
+    pub(super) fn unit_markers(&self) -> Vec<Marker> {
         let Some(editing) = &self.editing else {
             return Vec::new();
         };
@@ -770,7 +770,7 @@ impl EditScreen {
         rect: egui::Rect,
         pointer: Option<egui::Pos2>,
     ) {
-        if self.brush.tool != Tool::Unit {
+        if !matches!(self.brush.tool, Tool::Unit | Tool::Quest) {
             return;
         }
         let picked = self.uniting.markers.picked.clone();
