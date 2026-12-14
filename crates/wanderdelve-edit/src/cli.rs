@@ -3,6 +3,7 @@
 //! undo: whoever runs it keeps the folder's history.
 
 mod definitions;
+mod finds;
 mod stories;
 
 use std::path::PathBuf;
@@ -36,6 +37,12 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Command {
+    /// List or change secrets and readables on a Land.
+    #[command(subcommand)]
+    Finds(finds::Finds),
+    /// Annotate the Land's zones, hubs, NPCs and other subjects.
+    #[command(subcommand)]
+    Note(finds::Note),
     /// Prints what the package holds as JSON. With no kind, the kinds of record it and each of its
     /// Lands hold. With a kind, its records' ids, or with an id too, that record. Kind `package`
     /// is its manifest, and kind `land` a Land's settings.
@@ -2385,6 +2392,19 @@ fn picked(
 /// What `check` looks at.
 #[derive(Subcommand, Debug)]
 pub enum Check {
+    /// Find places characters can enter but cannot walk or swim out of.
+    Traps {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        #[arg(long, required_unless_present = "at")]
+        zone: Option<String>,
+        #[arg(long,value_parser=place,allow_hyphen_values=true,requires="radius")]
+        at: Option<[f64; 2]>,
+        #[arg(long, requires = "at")]
+        radius: Option<f64>,
+    },
     /// Prints the cells within a radius steeper than the 50° characters can walk, steepest first,
     /// each at its middle with its steeper face's slope in degrees.
     Steepness {
@@ -2805,6 +2825,21 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 .map_err(anyhow::Error::msg)?;
             editing.save().map_err(anyhow::Error::msg)?;
             Printed::json(&json!({ "changed": changed }))
+        }
+        Command::Finds(c) => finds::finds(c),
+        Command::Note(c) => finds::note(c),
+        Command::Check(Check::Traps {
+            land,
+            among,
+            zone,
+            at,
+            radius,
+        }) => {
+            let e = opened_among(&land, &among)?;
+            Printed::json(
+                &e.traps(zone.as_deref(), at.zip(radius))
+                    .map_err(anyhow::Error::msg)?,
+            )
         }
         Command::Check(Check::Steepness { land, brush }) => steepness(&land, &brush),
         Command::Check(Check::Heights { land, points }) => heights(&land, &points),

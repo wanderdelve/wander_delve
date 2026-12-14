@@ -49,6 +49,7 @@ mod details_tests;
 pub mod erosion;
 #[cfg(test)]
 mod erosion_tests;
+pub mod finds;
 pub mod gather_fill;
 #[cfg(test)]
 mod gather_fill_tests;
@@ -130,6 +131,7 @@ mod templates_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;
+pub mod traps;
 pub mod units;
 #[cfg(test)]
 mod units_tests;
