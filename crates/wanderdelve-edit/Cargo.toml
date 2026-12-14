@@ -28,6 +28,7 @@ wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
 wanderdelve-rules = { version = "0.1.0", path = "../wanderdelve-rules" }
 wanderdelve-sim = { version = "0.1.0", path = "../wanderdelve-sim" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
+serde_yaml_ng = "0.10.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"

@@ -16,7 +16,16 @@ use crate::growing::chunk_tiles;
 /// How far over or under the ground a placement on it can stand, ft.
 const LIFT: (f64, f64) = (-8.0, 7.75);
 /// The settings a placement may have, beside its light: its readable text, loot and secret.
-const SETTINGS: [&str; 7] = ["label", "text", "look", "inLibrary", "set", "loot", "secret"];
+const SETTINGS: [&str; 8] = [
+    "lore",
+    "label",
+    "text",
+    "look",
+    "inLibrary",
+    "set",
+    "loot",
+    "secret",
+];
 
 /// A change to things picked; what it leaves out stays as it is.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -32,7 +41,7 @@ pub struct Change {
     pub night: Option<OwnOr<bool>>,
     /// Kept at its height, `[x, y, z]`, rather than standing on the ground as it changes.
     pub keep_height: Option<bool>,
-    /// Its settings to set, each null to take away: `label`, `text`, `look`, `inLibrary`, `set`,
+    /// Its settings to set, each null to take away: `lore`, `label`, `text`, `look`, `inLibrary`, `set`,
     /// `loot` and `secret`.
     pub settings: Option<Map<String, Value>>,
 }
@@ -91,7 +100,7 @@ fn settings_problem(s: &Map<String, Value>) -> Option<String> {
             return Some(format!("its {key} {v} isn't one"));
         }
     }
-    None
+    crate::catalog_lore::readable_problems(s).into_iter().next()
 }
 
 impl Editing {

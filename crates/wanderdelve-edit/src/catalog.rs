@@ -17,6 +17,8 @@ use wanderdelve_source::{Manifest, PackageSet, Records};
 
 /// What a step changed: each record by where it is (empty for the package's own records, else its
 /// Land's key), kind and id, as it was before the step and as it is now.
+/// Two kinds outside the record format share that history. @lore holds a Markdown asset
+/// by slug. @object holds a readable's settings by placement file and object id.
 type Step = BTreeMap<(String, String, String), (Option<Map<String, Value>>, Option<Map<String, Value>>)>;
 
 /// A Land's record: its Land's key, its id, and the record.
@@ -27,8 +29,11 @@ pub struct Catalog {
     folder: PathBuf,
     manifest: Manifest,
     records: Records,
+    lore_changes: BTreeMap<String, Option<Map<String, Value>>>,
     /// An asset kind and id, with the editable fields together as the author sees them.
     pub(crate) asset_changes: BTreeMap<(String, String), Option<Map<String, Value>>>,
+    /// Changes to readable settings by placement file and object id.
+    pub(crate) object_changes: BTreeMap<String, BTreeMap<String, Map<String, Value>>>,
     done: Vec<Step>,
     undone: Vec<Step>,
     step: Step,
@@ -59,7 +64,9 @@ impl Catalog {
             folder: folder.to_path_buf(),
             manifest,
             records,
+            lore_changes: BTreeMap::new(),
             asset_changes: BTreeMap::new(),
+            object_changes: BTreeMap::new(),
             done: Vec::new(),
             undone: Vec::new(),
             step: Step::new(),
@@ -155,6 +162,19 @@ impl Catalog {
                 self.asset_changes.insert((land.clone(), id.clone()), to.clone());
                 continue;
             }
+            if kind == "@object" {
+                if let Some(settings) = to {
+                    self.object_changes
+                        .entry(land.clone())
+                        .or_default()
+                        .insert(id.clone(), settings.clone());
+                }
+                continue;
+            }
+            if kind == "@lore" {
+                self.lore_changes.insert(id.clone(), to.clone());
+                continue;
+            }
             let records = if land.is_empty() {
                 &mut self.records
             } else {
@@ -207,6 +227,16 @@ impl Catalog {
                 crate::catalog_definitions::write_asset(&f, kind, id, Some(r))?;
             }
         }
+        for (path, changes) in &self.object_changes {
+            crate::catalog_lore::write_settings(&f, path, changes)?;
+        }
+        self.object_changes.clear();
+        // Save renamed assets and their references before removing the old names.
+        for (id, entry) in &self.lore_changes {
+            if let Some(r) = entry {
+                crate::catalog_lore::write_entry(&f, id, Some(r))?;
+            }
+        }
         self.records.write(&f, "records").map_err(|e| e.to_string())?;
         for land in std::mem::take(&mut self.lands_changed) {
             if let Some(records) = self.lands.as_ref().and_then(|l| l.get(&land)) {
@@ -215,6 +245,12 @@ impl Catalog {
                     .map_err(|e| format!("land {land}: {e}"))?;
             }
         }
+        for (id, entry) in &self.lore_changes {
+            if entry.is_none() {
+                crate::catalog_lore::write_entry(&f, id, None)?;
+            }
+        }
+        self.lore_changes.clear();
         for ((kind, id), r) in &self.asset_changes {
             if r.is_none() {
                 crate::catalog_definitions::write_asset(&f, kind, id, None)?;
@@ -405,6 +441,10 @@ impl Catalog {
 }
 
 impl Catalog {
+    pub(crate) fn lore_changes(&self) -> &BTreeMap<String, Option<Map<String, Value>>> {
+        &self.lore_changes
+    }
+
     pub(crate) fn edit_asset(
         &mut self,
         kind: &str,
@@ -415,6 +455,34 @@ impl Catalog {
         let key = (kind.into(), "@asset".into(), id.into());
         self.step.entry(key).or_insert((before, None)).1 = after.clone();
         self.asset_changes.insert((kind.into(), id.into()), after);
+        self.changed = true;
+    }
+
+    pub(crate) fn edit_settings(
+        &mut self,
+        path: &str,
+        id: &str,
+        before: Map<String, Value>,
+        after: Map<String, Value>,
+    ) {
+        let key = (path.into(), "@object".into(), id.into());
+        self.step.entry(key).or_insert((Some(before), None)).1 = Some(after.clone());
+        self.object_changes
+            .entry(path.into())
+            .or_default()
+            .insert(id.into(), after);
+        self.changed = true;
+    }
+
+    pub(crate) fn edit_lore(
+        &mut self,
+        id: &str,
+        before: Option<Map<String, Value>>,
+        after: Option<Map<String, Value>>,
+    ) {
+        let key = (String::new(), "@lore".into(), id.into());
+        self.step.entry(key).or_insert((before, None)).1 = after.clone();
+        self.lore_changes.insert(id.into(), after);
         self.changed = true;
     }
 }

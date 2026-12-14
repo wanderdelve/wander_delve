@@ -324,7 +324,7 @@ fn cleaned(r: &mut Map<String, Value>) {
 
 /// What's wrong with an item, as sentences.
 pub fn item_problems(r: &Map<String, Value>) -> Vec<String> {
-    let mut out = Vec::new();
+    let mut out = crate::catalog_lore::readable_problems(r);
     let s = |k: &str| r.get(k).and_then(Value::as_str).unwrap_or("");
     if s("name").trim().is_empty() {
         out.push("it has no name".into());

@@ -3,10 +3,12 @@
 //! undo: whoever runs it keeps the folder's history.
 
 mod definitions;
+mod stories;
 
 use std::path::PathBuf;
 
 use definitions::DefinitionCommand;
+use stories::{AchievementCommand, LoreCommand};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
@@ -337,6 +339,12 @@ pub enum Command {
         #[command(flatten)]
         on: OnPackage,
     },
+    /// Searches and edits Markdown lore assets.
+    #[command(subcommand)]
+    Lore(LoreCommand),
+    /// Edits World achievements, stock choices and the sender of reward letters.
+    #[command(subcommand, visible_alias = "achievements")]
+    Achievement(AchievementCommand),
     /// Edits the package's reputation factions.
     #[command(subcommand)]
     Faction(FactionCommand),
@@ -2673,6 +2681,8 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::StructureCollection(c) => definitions::run(Definition::StructureCollection, c),
         Command::TemplatePlan(c) => definitions::run(Definition::Template, c),
         Command::UnitChoices { on } => Printed::json(&catalog(&on)?.unit_choices()),
+        Command::Lore(c) => stories::lore(c),
+        Command::Achievement(c) => stories::achievement(c),
         Command::Faction(c) => faction(c),
         Command::Dialogue(c) => dialogue(c),
         Command::Item(c) => item(c),

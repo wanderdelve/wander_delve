@@ -12,6 +12,7 @@ pub mod building;
 #[cfg(test)]
 mod building_tests;
 pub mod catalog;
+pub mod catalog_achievements;
 pub mod catalog_classes;
 #[cfg(test)]
 mod catalog_classes_tests;
@@ -25,6 +26,7 @@ mod catalog_factions_tests;
 pub mod catalog_items;
 #[cfg(test)]
 mod catalog_items_tests;
+pub mod catalog_lore;
 pub mod catalog_objects;
 pub mod catalog_origins;
 #[cfg(test)]
