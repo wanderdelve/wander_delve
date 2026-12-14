@@ -264,7 +264,7 @@ impl Catalog {
 
 impl Catalog {
     /// An object built into a floor stands in the way even when no Land is open.
-    fn built_object(&self, name: &str) -> Result<Fields, String> {
+    pub fn built_object(&self, name: &str) -> Result<Fields, String> {
         let (package, id) = wanderdelve_source::names::split(self.slug(), name);
         if package == self.slug() {
             return self.definition(Definition::Object, id);
@@ -279,7 +279,7 @@ impl Catalog {
         serde_json::from_slice(&a.bytes).map_err(|e| e.to_string())
     }
 
-    fn build_floors(&self, r: &mut Fields, old: Option<&Fields>) -> Result<(), String> {
+    pub fn build_floors(&self, r: &mut Fields, old: Option<&Fields>) -> Result<(), String> {
         let floors = r
             .get_mut("floors")
             .and_then(Value::as_array_mut)

@@ -86,7 +86,7 @@ fn look_colors() -> Field {
 }
 
 /// A character recipe's settings, for a unit's look. A setting left out comes from its body.
-pub(super) fn look_fields() -> Vec<Field> {
+pub(in crate::screens) fn look_fields() -> Vec<Field> {
     const SIZE: &str = "size and build";
     const SHAPE: &str = "shape";
     const FACE: &str = "face and hair";

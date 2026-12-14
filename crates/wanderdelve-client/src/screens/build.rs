@@ -1,0 +1,553 @@
+//! Open a package source folder. Only one editor owns its records at a time.
+mod fields;
+mod plan;
+mod preview;
+mod units;
+
+use super::{edit::EditScreen, records::RecordsScreen};
+use crate::{
+    Shared,
+    form::Obj,
+    screen::{Nav, Screen},
+    theme,
+};
+use serde_json::{Value, json};
+use std::path::Path;
+use wanderdelve_edit::{
+    catalog::{Catalog, Named},
+    catalog_definitions::Definition as Kind,
+};
+
+#[derive(Default)]
+pub struct Build {
+    folder: String,
+    package: Option<(String, Vec<String>)>,
+    error: Option<String>,
+}
+
+const TABS: [(Kind, &str); 6] = [
+    (Kind::Creature, "Creatures"),
+    (Kind::Npc, "NPCs"),
+    (Kind::Object, "Objects"),
+    (Kind::Structure, "Structures"),
+    (Kind::Template, "Templates"),
+    (Kind::StructureCollection, "Collections"),
+];
+
+impl Screen for Build {
+    fn title(&self) -> &str {
+        "Build"
+    }
+    fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
+        let mut nav = Nav::Stay;
+        ui.label("Open the source folder containing package.json.");
+        ui.horizontal_wrapped(|ui| {
+            let label = ui.label("Package folder");
+            let path = ui
+                .add(egui::TextEdit::singleline(&mut self.folder).desired_width(420.))
+                .labelled_by(label.id);
+            if path.changed() {
+                self.package = None;
+                self.error = None;
+            }
+            let browse = ui.button("Browse…").clicked() && choose_folder(&mut self.folder);
+            if browse
+                || ui.button("Open package").clicked()
+                || path.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+            {
+                self.package = None;
+                self.error = None;
+                match Catalog::open(Path::new(&self.folder))
+                    .and_then(|mut c| Ok((c.slug().to_string(), c.lands()?)))
+                {
+                    Ok(p) => self.package = Some(p),
+                    Err(e) => self.error = Some(e),
+                }
+            }
+        });
+        if let Some((name, lands)) = &self.package {
+            ui.heading(name);
+            let folder = Path::new(&self.folder);
+            ui.horizontal_wrapped(|ui| {
+                for (kind, title) in TABS {
+                    if ui.button(title).clicked() {
+                        match Library::open(folder, kind, shared) {
+                            Ok(lib) => nav = Nav::open(lib),
+                            Err(e) => self.error = Some(e),
+                        }
+                    }
+                }
+                if ui.button("Records").clicked() {
+                    nav = Nav::open(RecordsScreen::open(folder));
+                }
+            });
+            if !lands.is_empty() {
+                ui.heading("Lands");
+                for land in lands {
+                    if ui.button(land).clicked() {
+                        nav = Nav::open(EditScreen::open(folder, Some(land.clone())));
+                    }
+                }
+            }
+        }
+        if let Some(e) = &self.error {
+            ui.colored_label(egui::Color32::LIGHT_RED, e);
+        }
+        nav
+    }
+}
+
+fn choose_folder(folder: &mut String) -> bool {
+    if let Some(path) = rfd::FileDialog::new()
+        .set_title("Package source folder")
+        .pick_folder()
+    {
+        *folder = path.to_string_lossy().into_owned();
+        true
+    } else {
+        false
+    }
+}
+
+fn word<'a>(v: &'a Value, k: &str) -> &'a str {
+    v[k].as_str().unwrap_or_default()
+}
+
+struct Library {
+    catalog: Catalog,
+    kind: Kind,
+    rows: Vec<Named>,
+    choices: fields::Choices,
+    filter: String,
+    name: String,
+    id: String,
+    original: Value,
+    draft: Value,
+    preview: preview::Preview,
+    error: Option<String>,
+    removing: Option<Vec<String>>,
+    leaving: bool,
+}
+
+impl Library {
+    fn open(folder: &Path, kind: Kind, shared: &Shared) -> Result<Self, String> {
+        let mut catalog = Catalog::open(folder)?;
+        let error = catalog.read_among(&[shared.folders.packages()]).err();
+        let rows = catalog.definitions(kind)?;
+        let choices = fields::Choices::read(&mut catalog, kind)?;
+        Ok(Self {
+            catalog,
+            kind,
+            rows,
+            choices,
+            filter: String::new(),
+            name: String::new(),
+            id: String::new(),
+            original: Value::Null,
+            draft: Value::Null,
+            preview: Default::default(),
+            error,
+            removing: None,
+            leaving: false,
+        })
+    }
+
+    fn select(&mut self, id: &str) -> Result<(), String> {
+        let mut v = Value::Object(self.catalog.definition(self.kind, id)?);
+        if let Some(base) = v["$overrides"]
+            .as_str()
+            .and_then(|id| self.catalog.named(self.kind.kind(), id))
+        {
+            let mut expanded = base;
+            for (k, value) in v.as_object().unwrap() {
+                if value.is_null() {
+                    expanded.remove(k);
+                } else {
+                    expanded.insert(k.clone(), value.clone());
+                }
+            }
+            v = Value::Object(expanded);
+        }
+        self.id = id.into();
+        self.original = v.clone();
+        self.draft = v;
+        self.removing = None;
+        self.error = None;
+        self.preview = Default::default();
+        Ok(())
+    }
+
+    fn refresh(&mut self) -> Result<(), String> {
+        self.rows = self.catalog.definitions(self.kind)?;
+        self.choices = fields::Choices::read(&mut self.catalog, self.kind)?;
+        self.error = None;
+        self.removing = None;
+        if self.rows.iter().any(|r| r.id == self.id) {
+            self.select(&self.id.clone())?;
+        } else {
+            self.draft = Value::Null;
+            self.original = Value::Null;
+        }
+        Ok(())
+    }
+
+    fn apply(&mut self) -> Result<(), String> {
+        if self.original == self.draft {
+            return Ok(());
+        }
+        let mut changes = Obj::new();
+        for source in [&self.original, &self.draft] {
+            for k in source.as_object().unwrap().keys() {
+                if self.original[k] != self.draft[k] {
+                    changes.insert(k.clone(), self.draft[k].clone());
+                }
+            }
+        }
+        self.catalog.change_definition(self.kind, &self.id, &changes)?;
+        self.catalog.end_step();
+        self.refresh()
+    }
+
+    fn add(&mut self, copy: bool) -> Result<(), String> {
+        let mut fields = Obj::new();
+        if self.kind == Kind::Template && !copy {
+            fields.insert("slabs".into(), json!([fields::starter_slab()]));
+            fields.insert("structures".into(), json!([]));
+        }
+        if copy {
+            fields = self.draft.as_object().unwrap().clone();
+            for k in [
+                "id",
+                "$overrides",
+                "name",
+                "revision",
+                "revisionOf",
+                "$written",
+                "file",
+            ] {
+                fields.remove(k);
+            }
+        }
+        let r = self
+            .catalog
+            .add_definition(self.kind, self.name.trim(), &fields)?;
+        self.id = r["id"].as_str().unwrap().into();
+        self.catalog.end_step();
+        self.name.clear();
+        self.filter.clear();
+        self.refresh()
+    }
+
+    fn save(&mut self) -> Result<(), String> {
+        self.apply()?;
+        self.catalog.save()?;
+        self.error = None;
+        Ok(())
+    }
+
+    fn draw(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Result<Nav, String> {
+        let mut nav = Nav::Stay;
+        let pending = self.draft != self.original;
+        let dirty = pending || self.catalog.changed();
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+            || ui.button("‹ Back").clicked()
+        {
+            if dirty {
+                self.leaving = true;
+            } else {
+                return Ok(Nav::Back);
+            }
+        }
+        ui.horizontal_wrapped(|ui| -> Result<(), String> {
+            ui.label(theme::heading(self.catalog.slug(), 22.));
+            if ui.add_enabled(pending, egui::Button::new("Apply")).clicked() {
+                self.apply()?;
+            }
+            if ui
+                .add_enabled(pending, egui::Button::new("Revert draft"))
+                .clicked()
+            {
+                self.draft = self.original.clone();
+                self.error = None;
+            }
+            if ui.add_enabled(!pending, egui::Button::new("Undo")).clicked() && self.catalog.undo() {
+                self.refresh()?;
+            }
+            if ui.add_enabled(!pending, egui::Button::new("Redo")).clicked() && self.catalog.redo() {
+                self.refresh()?;
+            }
+            if ui.add_enabled(dirty, egui::Button::new("Save")).clicked()
+                || ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S))
+            {
+                self.save()?;
+            }
+            ui.label(if pending {
+                "Draft changes"
+            } else if self.catalog.changed() {
+                "Not saved"
+            } else {
+                "Saved"
+            });
+            Ok(())
+        })
+        .inner?;
+        ui.horizontal_wrapped(|ui| -> Result<(), String> {
+            for (kind, title) in TABS {
+                if ui
+                    .add_enabled(!pending, egui::Button::selectable(self.kind == kind, title))
+                    .clicked()
+                    && self.kind != kind
+                {
+                    self.kind = kind;
+                    self.id.clear();
+                    self.filter.clear();
+                    self.name.clear();
+                    self.refresh()?;
+                }
+            }
+            Ok(())
+        })
+        .inner?;
+        if let Some(err) = &self.error {
+            ui.colored_label(egui::Color32::LIGHT_RED, err);
+        }
+        ui.separator();
+        ui.horizontal_top(|ui| -> Result<(), String> {
+            ui.vertical(|ui| -> Result<(), String> {
+                ui.set_width(200.);
+                let label = ui.label("Find by name or id");
+                ui.text_edit_singleline(&mut self.filter).labelled_by(label.id);
+                let label = ui.label("New name");
+                ui.text_edit_singleline(&mut self.name).labelled_by(label.id);
+                ui.horizontal(|ui| -> Result<(), String> {
+                    let ready = !pending && !self.name.trim().is_empty();
+                    if ui.add_enabled(ready, egui::Button::new("Add")).clicked() {
+                        self.add(false)?;
+                    }
+                    if ui
+                        .add_enabled(ready && !self.draft.is_null(), egui::Button::new("Duplicate"))
+                        .clicked()
+                    {
+                        self.add(true)?;
+                    }
+                    Ok(())
+                })
+                .inner?;
+                if !self.choices.bases.is_empty() && !pending {
+                    let mut base = None;
+                    egui::ComboBox::from_label("Override")
+                        .selected_text("From another package")
+                        .show_ui(ui, |ui| {
+                            for b in &self.choices.bases {
+                                if ui
+                                    .selectable_label(false, format!("{} ({})", b.name, b.id))
+                                    .clicked()
+                                {
+                                    base = Some(b.id.clone());
+                                }
+                            }
+                        });
+                    if let Some(base) = base {
+                        let fields = Obj::from_iter([("$overrides".into(), json!(base))]);
+                        let r = self.catalog.add_definition(self.kind, "", &fields)?;
+                        self.id = r["id"].as_str().unwrap().into();
+                        self.catalog.end_step();
+                        self.refresh()?;
+                    }
+                }
+                let needle = self.filter.to_lowercase();
+                let mut picked = None;
+                egui::ScrollArea::vertical().id_salt("library").show(ui, |ui| {
+                    for r in &self.rows {
+                        if !format!("{} {}", r.name, r.id).to_lowercase().contains(&needle) {
+                            continue;
+                        }
+                        ui.push_id(&r.id, |ui| {
+                            let label = if r.name.is_empty() { &r.id } else { &r.name };
+                            if ui
+                                .add_enabled(!pending, egui::Button::selectable(self.id == r.id, label))
+                                .on_hover_text(&r.id)
+                                .clicked()
+                            {
+                                picked = Some(r.id.clone());
+                            }
+                        });
+                    }
+                });
+                if let Some(id) = picked {
+                    self.select(&id)?;
+                }
+                Ok(())
+            })
+            .inner?;
+            ui.separator();
+            if self.draft.is_null() {
+                ui.label("Select a definition or give a new one a name.");
+                return Ok(());
+            }
+            let width = (ui.available_width() * 0.55).max(300.);
+            ui.vertical(|ui| -> Result<(), String> {
+                ui.set_width(width);
+                ui.horizontal_wrapped(|ui| -> Result<(), String> {
+                    ui.strong(word(&self.draft, "name"));
+                    ui.weak(&self.id);
+                    if ui.add_enabled(!pending, egui::Button::new("Check")).clicked() {
+                        self.catalog.check_definition(self.kind, &self.id)?;
+                        self.error = Some("No problems found.".into());
+                    }
+                    if ui.add_enabled(!pending, egui::Button::new("Remove")).clicked() {
+                        self.removing = Some(self.catalog.definition_uses(self.kind, &self.id)?);
+                    }
+                    Ok(())
+                })
+                .inner?;
+                if let Some(uses) = &self.removing {
+                    ui.label(format!(
+                        "Remove this definition? Used by {}",
+                        if uses.is_empty() {
+                            "nothing".into()
+                        } else {
+                            uses.join(", ")
+                        }
+                    ));
+                    if ui.button("Confirm removal").clicked() {
+                        self.catalog.remove_definition(self.kind, &self.id, true)?;
+                        self.catalog.end_step();
+                        self.refresh()?;
+                        return Ok(());
+                    }
+                    if ui.button("Keep").clicked() {
+                        self.removing = None;
+                    }
+                }
+                egui::ScrollArea::vertical()
+                    .id_salt((self.kind.kind(), &self.id))
+                    .show(ui, |ui| {
+                        ui.push_id((self.kind.kind(), &self.id), |ui| {
+                            if matches!(self.kind, Kind::Creature | Kind::Npc) {
+                                units::draw(ui, &mut self.draft, self.kind, &self.choices);
+                            } else {
+                                fields::draw(ui, &mut self.draft, self.kind, &self.choices);
+                            }
+                        });
+                    });
+                Ok(())
+            })
+            .inner?;
+            ui.separator();
+            ui.vertical(|ui| {
+                if !self.draft.is_null() {
+                    self.preview
+                        .draw(ui, shared, &mut self.catalog, self.kind, &mut self.draft);
+                }
+            });
+            Ok(())
+        })
+        .inner?;
+        if self.leaving {
+            egui::Modal::new(egui::Id::unique("leave library"))
+                .show(ui.ctx(), |ui| -> Result<(), String> {
+                    ui.label("Save changes before leaving?");
+                    if ui.button("Save and leave").clicked() {
+                        self.save()?;
+                        nav = Nav::Back;
+                    }
+                    if ui.button("Leave without saving").clicked() {
+                        nav = Nav::Back;
+                    }
+                    if ui.button("Stay").clicked() {
+                        self.leaving = false;
+                    }
+                    Ok(())
+                })
+                .inner?;
+        }
+        Ok(nav)
+    }
+}
+impl Screen for Library {
+    fn title(&self) -> &str {
+        "Package definitions"
+    }
+    fn has_header(&self) -> bool {
+        false
+    }
+    fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
+        self.draw(ui, shared).unwrap_or_else(|err| {
+            self.error = Some(err);
+            self.leaving = false;
+            Nav::Stay
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        App,
+        screens::start::Start,
+        testing::{self, click},
+    };
+    use egui_kittest::kittest::Queryable;
+    use wanderdelve_source::{Manifest, Package};
+
+    fn package() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        Package::new(Manifest::new("workshop", "Workshop"))
+            .write(dir.path())
+            .unwrap();
+        dir
+    }
+
+    #[test]
+    fn build_opens_each_editor_in_one_package_without_a_land() {
+        let dir = package();
+        let mut h = testing::harness(App::new(Start::default(), testing::fileless()));
+        click(&mut h, "Build");
+        let path = h.get_by_label("Package folder");
+        path.click();
+        path.type_text(dir.path().to_str().unwrap());
+        h.run();
+        click(&mut h, "Open package");
+        for (kind, title) in TABS {
+            click(&mut h, title);
+            h.get_by_label("New name").click();
+            h.run();
+            h.get_by_label("New name").type_text("Pine");
+            h.run();
+            click(&mut h, "Add");
+            click(&mut h, "Save");
+            let c = Catalog::open(dir.path()).unwrap();
+            let rows = c.definitions(kind).unwrap();
+            assert_eq!(rows.len(), 1, "{title}");
+            assert_eq!(rows[0].name, "Pine");
+            click(&mut h, "‹ Back");
+        }
+    }
+
+    #[test]
+    fn build_drafts_validate_before_apply_and_undo_as_one_step() {
+        let dir = package();
+        let mut lib = Library::open(dir.path(), Kind::Object, &testing::fileless()).unwrap();
+        lib.name = "Stone".into();
+        lib.add(false).unwrap();
+        lib.save().unwrap();
+        lib.draft["pieces"][0]["size"] = json!([0, 2, 4]);
+        assert!(lib.apply().is_err());
+        assert!(!lib.catalog.changed());
+        lib.draft["pieces"][0]["size"] = json!([3, 2, 4]);
+        lib.draft["palette"][0]["color"] = json!("#114477");
+        lib.apply().unwrap();
+        assert!(lib.catalog.undo());
+        lib.refresh().unwrap();
+        assert_eq!(lib.draft["pieces"][0]["size"], json!([1, 1, 1]));
+        assert!(lib.catalog.redo());
+        lib.refresh().unwrap();
+        lib.save().unwrap();
+        let c = Catalog::open(dir.path()).unwrap();
+        let obj = c.definition(Kind::Object, &lib.id).unwrap();
+        assert_eq!(obj["palette"][0]["color"], "#114477");
+        assert_eq!(obj["pieces"][0]["size"], json!([3, 2, 4]));
+    }
+}

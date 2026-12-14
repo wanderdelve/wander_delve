@@ -10,7 +10,7 @@ use crate::Shared;
 use crate::screen::{Nav, Screen};
 use crate::theme;
 
-mod class_fields;
+pub(super) mod class_fields;
 mod classes;
 mod dialogues;
 mod factions;

@@ -90,7 +90,12 @@ impl Screen for Start {
             {
                 nav = Nav::open(ManageScreen::default());
             }
-            item(ui, "Build", false, false).on_disabled_hover_text("Building comes with the editors.");
+            if item(ui, "Build", true, false)
+                .on_hover_text("Edit a package source folder.")
+                .clicked()
+            {
+                nav = Nav::open(super::build::Build::default());
+            }
             if item(ui, "Options", true, false).clicked() {
                 nav = Nav::open(OptionsScreen::default());
             }

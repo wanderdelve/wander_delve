@@ -23,7 +23,7 @@ fn play_waits_for_a_game_join_is_ready_and_the_rest_are_coming() {
     assert!(disabled(&harness, "Play"));
     assert!(!disabled(&harness, "Join"));
     assert!(!disabled(&harness, "Manage"));
-    assert!(disabled(&harness, "Build"));
+    assert!(!disabled(&harness, "Build"));
     assert!(!disabled(&harness, "Options"));
     assert!(!disabled(&harness, "Quit"));
 
