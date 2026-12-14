@@ -1,0 +1,286 @@
+//! Creature and NPC definitions, as in bestiary/creatureFile.js and npcFile.js.
+//! A placement's name, stock and dialogue stay on the Land.
+use crate::{
+    catalog::Catalog,
+    catalog_definitions::{Definition, Fields},
+};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use wanderdelve_world::{
+    creatures::Creature,
+    kits::{AbilityPick, Kit},
+};
+
+pub const CATEGORIES: [&str; 10] = [
+    "beast",
+    "humanoid",
+    "undead",
+    "elemental",
+    "demon",
+    "dragonkin",
+    "giant",
+    "mechanical",
+    "aberration",
+    "critter",
+];
+
+fn pick_id(v: &Value) -> &str {
+    v.as_str().or_else(|| v["id"].as_str()).unwrap_or("")
+}
+
+impl Catalog {
+    /// Choices for the units editor. The kit records include the ranges and defaults
+    /// of their ability parameters. Other packages' names stay qualified.
+    pub fn unit_choices(&mut self) -> Value {
+        let kits = self
+            .nameable("kits")
+            .into_iter()
+            .filter_map(|row| {
+                let mut kit = self.named("kits", &row.id)?;
+                kit.insert("id".into(), json!(row.id));
+                Some(kit)
+            })
+            .collect::<Vec<_>>();
+        json!({"categories":CATEGORIES,"bodies":self.bodies(),"kits":kits,
+            "abilities":self.nameable("abilities"),"statuses":self.nameable("statuses"),
+            "factions":self.nameable("factions"),"items":self.nameable("items")})
+    }
+
+    fn check_pick(&mut self, pick: &mut AbilityPick, from: &str) -> Result<(), String> {
+        let id = &wanderdelve_source::names::qualify(from, &pick.id);
+        if pick.id.is_empty() {
+            return Err("an ability needs an id".into());
+        }
+        if pick.id.contains(':') && self.set().is_none() {
+            return Ok(());
+        }
+        let Some((kit, name)) = id.split_once('/') else {
+            if !pick.params.is_empty() {
+                return Err(format!("{id} is not a kit ability"));
+            }
+            if self.named("abilities", id).is_none() {
+                return Err(format!("no ability {id}"));
+            }
+            return Ok(());
+        };
+        let r = self.named("kits", kit).ok_or_else(|| format!("no kit {kit}"))?;
+        let kit: Kit = serde_json::from_value(json!(r)).map_err(|e| e.to_string())?;
+        let choice = kit
+            .abilities
+            .iter()
+            .find(|a| a.id == name)
+            .ok_or_else(|| format!("no kit ability {id}"))?;
+        for (key, n) in &mut pick.params {
+            let p = choice
+                .params
+                .get(key)
+                .ok_or_else(|| format!("{id} has no parameter {key}"))?;
+            *n = n.max(p.min).min(p.max);
+        }
+        pick.params.retain(|k, v| choice.params[k].default != *v);
+        Ok(())
+    }
+
+    pub(crate) fn prepare_unit(
+        &mut self,
+        what: Definition,
+        r: &mut Fields,
+        before: Option<&Fields>,
+    ) -> Result<(), String> {
+        let Some(target) = r.get("$overrides").and_then(Value::as_str).map(str::to_string) else {
+            let slug = self.slug().to_owned();
+            return self.check_unit(what, r, before, &slug);
+        };
+        let (from, _) = target
+            .split_once(':')
+            .ok_or("an override needs a package-qualified id")?;
+        if from == self.slug() {
+            return Err("only another package's definition can be overridden".into());
+        }
+        let base = self.named(what.kind(), &target).ok_or_else(|| {
+            format!("no {target} among the packages read. Give --packages to read dependencies")
+        })?;
+        let merge = |patch: &Fields| {
+            let mut unit = base.clone();
+            for (k, v) in patch {
+                if k == "$overrides" || k == "id" {
+                    continue;
+                }
+                if v.is_null() {
+                    unit.remove(k);
+                } else {
+                    unit.insert(k.clone(), v.clone());
+                }
+            }
+            unit
+        };
+        let mut effective = merge(r);
+        let previous = before.map(merge);
+        self.check_unit(what, &mut effective, previous.as_ref(), from)?;
+        // Keep only the patch, so future updates to the source package still apply.
+        for k in ["abilities", "tactics", "onDeath"] {
+            if r.contains_key(k) || previous.as_ref().is_some_and(|b| b.get(k) != effective.get(k)) {
+                r.insert(k.into(), effective.get(k).cloned().unwrap_or(Value::Null));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_unit(
+        &mut self,
+        what: Definition,
+        r: &mut Fields,
+        before: Option<&Fields>,
+        from: &str,
+    ) -> Result<(), String> {
+        if r.get("name")
+            .and_then(Value::as_str)
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            return Err("give a name".into());
+        }
+        let npc = what == Definition::Npc;
+        let schema = if npc {
+            include_str!("../../../schema/npc.schema.json")
+        } else {
+            include_str!("../../../schema/creature.schema.json")
+        };
+        let allowed: Value = serde_json::from_str(schema).expect("unit schema");
+        if let Some(key) = r.keys().find(|k| allowed["properties"][*k].is_null()) {
+            return Err(format!("unknown {} field {key}", what.kind()));
+        }
+        let c: Creature = serde_json::from_value(json!(r)).map_err(|e| e.to_string())?;
+        if r.contains_key("creatureType") && !CATEGORIES.contains(&c.creature_type.as_str()) {
+            return Err("choose a creature category".into());
+        }
+        if !c.look.is_object() || c.look["body"].as_str().is_none_or(|s| s.trim().is_empty()) {
+            return Err("look needs a body".into());
+        }
+        if r.contains_key("reaction")
+            && c.reaction != "neutral"
+            && c.reaction != if npc { "friendly" } else { "hostile" }
+        {
+            return Err(format!("invalid reaction for {}", what.kind()));
+        }
+        if r.contains_key("classification")
+            && !["trivial", "normal", "elite", "boss"].contains(&c.classification.as_str())
+        {
+            return Err("invalid classification".into());
+        }
+        if let Some(levels) = r.get("levels")
+            && (levels[0].as_u64().unwrap_or(0) == 0 || levels[1].as_u64() < levels[0].as_u64())
+        {
+            return Err("levels need a positive minimum and maximum in order".into());
+        }
+        for k in ["reach", "health", "damage", "speed"] {
+            if r.get(k).is_some_and(|v| v.as_f64().is_none_or(|n| n <= 0.)) {
+                return Err(format!("{k} must be positive"));
+            }
+        }
+        if c.armor < 0.
+            || c.aggro_radius < 0.
+            || r.get("attack")
+                .and_then(|v| v.get("speed"))
+                .is_some_and(|v| v.as_f64().is_none_or(|n| n <= 0.))
+        {
+            return Err("invalid armor, aggro radius or attack speed".into());
+        }
+        if r.contains_key("variants") && !(1..=16).contains(&c.variants) {
+            return Err("variants must be 1 through 16".into());
+        }
+        if let Some(loot) = c.loot
+            && (loot.gold_share() < 0.
+                || ![loot.junk, loot.gear]
+                    .into_iter()
+                    .all(|n| (0.0..=1.0).contains(&n))
+                || loot
+                    .items
+                    .iter()
+                    .any(|i| i.item.is_empty() || !(0.0..=1.0).contains(&i.chance)))
+        {
+            return Err("give nonnegative gold and loot chances from 0 to 1".into());
+        }
+        let mut picked = BTreeSet::new();
+        let mut abilities = Vec::new();
+        for mut p in c.abilities {
+            if !picked.insert(p.id.clone()) {
+                return Err(format!("{} is picked twice", p.id));
+            }
+            self.check_pick(&mut p, from)?;
+            abilities.push(if p.params.is_empty() {
+                json!(p.id)
+            } else {
+                json!({"id":p.id,"params":p.params})
+            });
+        }
+        if abilities.is_empty() {
+            r.remove("abilities");
+        } else {
+            r.insert("abilities".into(), json!(abilities));
+        }
+        let removed = |id: &str| {
+            !picked.contains(id)
+                && before
+                    .and_then(|b| b.get("abilities"))
+                    .and_then(Value::as_array)
+                    .is_some_and(|a| a.iter().any(|p| pick_id(p) == id))
+        };
+        if removed(&c.on_death) {
+            r.remove("onDeath");
+        } else if !c.on_death.is_empty() && !picked.contains(&c.on_death) {
+            self.check_pick(
+                &mut AbilityPick {
+                    id: c.on_death,
+                    ..Default::default()
+                },
+                from,
+            )?;
+        }
+        let r_on_death = r
+            .get("onDeath")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        if let Some(t) = r.get_mut("tactics") {
+            match c.tactics.r#type.as_str() {
+                "random" => {}
+                "rotation" | "priority" => {
+                    let mut order = c.tactics.abilities;
+                    if order.is_empty() {
+                        return Err("give abilities in tactical order".into());
+                    }
+                    order.retain(|a| !removed(a) && r_on_death.as_str() != a);
+                    if let Some(id) = order.iter().find(|a| !picked.contains(*a)) {
+                        return Err(format!("tactics use unpicked {id}"));
+                    }
+                    if order.is_empty() {
+                        r.remove("tactics");
+                    } else {
+                        t["abilities"] = json!(order);
+                    }
+                }
+                _ => return Err("choose random, priority or rotation tactics".into()),
+            }
+        }
+        if !c.stealthed.is_empty() && (self.set().is_some() || !c.stealthed.contains(':')) {
+            let status = wanderdelve_source::names::qualify(from, &c.stealthed);
+            let found = match status.split_once('/') {
+                Some((kit, id)) => self
+                    .named("kits", kit)
+                    .and_then(|k| k.get("statuses").cloned())
+                    .is_some_and(|v| {
+                        v.as_array().is_some_and(|a| {
+                            a.iter().any(|s| {
+                                s["id"] == id || s["id"] == wanderdelve_source::names::own_id(&status)
+                            })
+                        })
+                    }),
+                None => self.named("statuses", &status).is_some(),
+            };
+            if !found {
+                return Err(format!("no stealth status {}", c.stealthed));
+            }
+        }
+        Ok(())
+    }
+}

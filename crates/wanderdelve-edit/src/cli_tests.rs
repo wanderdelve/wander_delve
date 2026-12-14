@@ -1844,3 +1844,279 @@ fn quest_adds_quests_and_objectives_on_a_land() {
     );
     delvedit(&["quest", "remove", f, "--id", &id]).unwrap();
 }
+
+#[test]
+fn package_definitions_share_a_folder_without_a_land() {
+    let dir = package(&[]);
+    let at = dir.path().to_str().unwrap();
+    let add = |cmd: &str, name: &str, fields: Value| {
+        delvedit(&[cmd, "add", at, "--name", name, "--fields", &fields.to_string()]).unwrap()
+    };
+    let unit = add(
+        "npc",
+        "Keeper",
+        json!({"levels":[4,9],"says":["Greetings"],"look":{"body":"humanoid","height":[5.5,6]}}),
+    );
+    let object = add(
+        "object-kind",
+        "Bench",
+        json!({"collection":"furniture","set":"seats","lofi":true,"pieces":[{"type":"box","size":[6,2,2],"at":[0,1,0],"turn":[0,0,0],"color":0}]}),
+    );
+    let plan = add("structure-plan", "Lodge", json!({}));
+    let template = add(
+        "template-plan",
+        "Furnished lodge",
+        json!({"structures":[{"structure":plan["id"],"at":[0,0,0]}],"objects":[{"type":object["id"],"at":[0,-4]}]}),
+    );
+    let get = |cmd: &str, v: &Value| delvedit(&[cmd, "show", at, "--id", v["id"].as_str().unwrap()]).unwrap();
+    assert_eq!(get("npc", &unit)["definition"]["levels"], json!([4, 9]));
+    let shown = get("object-kind", &object);
+    assert_eq!(shown["details"]["footholds"], json!([2.0]));
+    assert!(shown["details"]["triangles"].as_u64().unwrap() > 0);
+    assert_eq!(shown["definition"]["footprint"]["rect"], json!([6.0, 2.0]));
+    assert_eq!(shown["uses"].as_array().unwrap().len(), 1);
+    assert!(
+        delvedit(&[
+            "object-kind",
+            "remove",
+            at,
+            "--id",
+            object["id"].as_str().unwrap()
+        ])
+        .is_err()
+    );
+    let id = plan["id"].as_str().unwrap();
+    delvedit(&[
+        "structure-plan",
+        "part",
+        at,
+        "--id",
+        id,
+        "--path",
+        "/floors/0/walls/1/openings",
+        "--value",
+        r#"{"kind":"window","along":3,"width":4,"height":5,"sill":3}"#,
+    ])
+    .unwrap();
+    let new = get("structure-plan", &plan);
+    assert_eq!(
+        new["definition"]["floors"][0]["walls"][1]["openings"][0]["kind"],
+        "window"
+    );
+    let saved = get("template-plan", &template);
+    let old = &saved["definition"]["structures"][0]["structure"];
+    assert_ne!(old, id);
+    let revision = get("structure-plan", &json!({"id":old}));
+    assert_eq!(revision["definition"]["revisionOf"], id);
+    assert!(
+        revision["definition"]["floors"][0]["walls"][1]
+            .get("openings")
+            .is_none()
+    );
+    assert!(dir.path().join("records/items/pebble.json").exists());
+    assert!(!dir.path().join("lands").exists());
+}
+
+#[test]
+fn removing_an_unused_swatch_keeps_the_pieces_colour() {
+    use crate::{
+        catalog_definitions::Definition::Object,
+        catalog_items_tests::{catalog, fields},
+    };
+    let (_dir, mut c) = catalog();
+    let r = c
+        .add_definition(
+            Object,
+            "Post",
+            &fields(json!({
+                "palette":[{"color":"#112233"},{"color":"#abcdef"}],
+                "pieces":[{"type":"box","at":[0,4,0],"turn":[0,0,0],"size":[1,8,1],"color":1}]
+            })),
+        )
+        .unwrap();
+    let id = r["id"].as_str().unwrap();
+    assert!(c.edit_part(Object, id, "/palette", Some(1), None).is_err());
+    let changed = c.edit_part(Object, id, "/palette", Some(0), None).unwrap();
+    assert_eq!(changed["pieces"][0]["color"], 0);
+    assert_eq!(changed["palette"][0]["color"], "#abcdef");
+}
+
+#[test]
+fn objects_bake_separate_posts_and_reject_invalid_changes() {
+    use crate::{
+        catalog_definitions::Definition::Object,
+        catalog_items_tests::{catalog, fields},
+    };
+    let (dir, mut c) = catalog();
+    let post = |x| json!({"type":"box","at":[x,4,0],"turn":[0,0,0],"size":[1,8,1],"color":0});
+    let r=c.add_definition(Object,"Arch",&fields(json!({"pieces":[post(-4),post(4)],"light":{"at":[0,7,0],"also":[[4,7,0]],"color":"#ffaa11","strength":1,"radius":20}}))).unwrap();
+    let id = r["id"].as_str().unwrap();
+    assert_eq!(r["footprint"]["outlines"].as_array().unwrap().len(), 2);
+    assert_eq!(r["solid"]["pieces"].as_array().unwrap().len(), 2);
+    c.save().unwrap();
+    assert!(
+        c.edit_part(Object, id, "/pieces", Some(0), Some(post(200)))
+            .is_err()
+    );
+    assert!(
+        c.change_definition(
+            Object,
+            id,
+            &fields(json!({"light":{"at":[0,0,0],"color":"#ff0000","radius":151,"strength":1}}))
+        )
+        .is_err()
+    );
+    assert!(!c.changed());
+    c.change_definition(
+        Object,
+        id,
+        &fields(json!({"walkThrough":true,"blocksSight":false})),
+    )
+    .unwrap();
+    assert_eq!(c.definition(Object, id).unwrap()["solid"]["pieces"], json!([]));
+    c.save().unwrap();
+    assert!(c.undo());
+    c.save().unwrap();
+    let reopened = crate::catalog::Catalog::open(dir.path()).unwrap();
+    assert_eq!(reopened.definition(Object, id).unwrap()["solid"], r["solid"]);
+    c.remove_definition(Object, id, false).unwrap();
+    c.save().unwrap();
+    assert!(c.definitions(Object).unwrap().is_empty());
+    assert!(c.undo());
+    c.save().unwrap();
+    assert_eq!(c.definitions(Object).unwrap().len(), 1);
+}
+
+#[test]
+fn units_keep_kit_parameters_in_range_and_drop_unused_tactics() {
+    use crate::{
+        catalog_definitions::Definition::{Creature, Npc},
+        catalog_items_tests::{catalog, fields},
+    };
+    let (_dir, mut c) = catalog();
+    c.set_record(
+        "kits",
+        "beast",
+        Some(fields(
+            json!({"abilities":[{"id":"howl","params":{"time":{"min":1,"max":5,"default":2}}}]}),
+        )),
+    )
+    .unwrap();
+    let r=c.add_definition(Creature,"Wolf",&fields(json!({"levels":[1,6],"abilities":[{"id":"beast/howl","params":{"time":15}}],"onDeath":"beast/howl","tactics":{"type":"priority","abilities":["beast/howl"]},"loot":{"junk":0.5}}))).unwrap();
+    let id = r["id"].as_str().unwrap();
+    assert_eq!(r["abilities"][0]["params"]["time"], 5.0);
+    for bad in [
+        json!({"levels":[9,1]}),
+        json!({"loot":{"gear":1.2}}),
+        json!({"abilities":["beast/sing"]}),
+        json!({"health":0}),
+    ] {
+        assert!(c.change_definition(Creature, id, &fields(bad)).is_err());
+    }
+    let changed = c.edit_part(Creature, id, "/abilities", Some(0), None).unwrap();
+    for key in ["onDeath", "abilities", "tactics"] {
+        assert!(!changed.contains_key(key));
+    }
+    for bad in [json!({"reaction":"hostile"}), json!({"loot":{"junk":0.5}})] {
+        assert!(c.add_definition(Npc, "Cook", &fields(bad)).is_err());
+    }
+}
+
+#[test]
+fn plan_revisions_follow_placed_structures_through_undo() {
+    use crate::{catalog::Catalog, catalog_definitions::Definition::Structure, catalog_items_tests::fields};
+    let dir = package(&["east", "west"]);
+    let mut c = Catalog::open(dir.path()).unwrap();
+    let plan = c.add_definition(Structure, "Tower", &fields(json!({}))).unwrap();
+    let id = plan["id"].as_str().unwrap();
+    for land in ["east", "west"] {
+        c.set_land_record(
+            land,
+            "placed-structures",
+            "keep",
+            Some(fields(json!({"structure":id,"at":[0,0,0],"turn":0}))),
+        )
+        .unwrap();
+    }
+    c.save().unwrap();
+    c.change_definition(Structure, id, &fields(json!({"name":"Watchtower"})))
+        .unwrap();
+    assert_eq!(c.definitions(Structure).unwrap().len(), 1);
+    c.end_step();
+    let upstairs = json!({"id":"loft","y":10,"height":10,"areas":[[[-10,-20],[10,-20],[10,0],[-10,0]]]});
+    c.edit_part(Structure, id, "/floors", None, Some(upstairs))
+        .unwrap();
+    let p=c.edit_part(Structure,id,"/connections",None,Some(json!({"kind":"stairs","lower":"ground","upper":"loft","width":4,"foot":[4,-2],"head":[4,-16]}))).unwrap();
+    assert_eq!(
+        c.plan_details(&p, [-5., -5.]).unwrap()["footholds"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    c.save().unwrap();
+    let key = |c: &mut Catalog, land| {
+        c.land_record(land, "placed-structures", "keep").unwrap().unwrap()["structure"].clone()
+    };
+    let old = key(&mut c, "east");
+    assert_ne!(old, id);
+    assert_eq!(old, key(&mut c, "west"));
+    assert_eq!(c.definitions(Structure).unwrap().len(), 2);
+    assert!(c.undo());
+    c.save().unwrap();
+    assert_eq!(key(&mut c, "east"), id);
+    assert_eq!(c.definitions(Structure).unwrap().len(), 1);
+    assert!(c.redo());
+    assert_eq!(key(&mut c, "east"), old);
+}
+
+#[test]
+fn a_plan_bakes_a_cut_floor_double_doors_and_an_object_from_the_same_package() {
+    use crate::{
+        catalog_definitions::Definition::{Object, Structure},
+        catalog_items_tests::{catalog, fields},
+    };
+    let (dir, mut c) = catalog();
+    let asset = dir.path().join("assets/openings");
+    std::fs::create_dir_all(&asset).unwrap();
+    std::fs::write(asset.join("pair.json"), r#"{"file":"pair.opening.json"}"#).unwrap();
+    std::fs::write(
+        asset.join("pair.opening.json"),
+        r#"{"id":"pair","name":"Pair","door":"double"}"#,
+    )
+    .unwrap();
+    c.read_among(&[]).unwrap();
+    let o = c.add_definition(Object, "Altar", &fields(json!({}))).unwrap();
+    let floor = json!({"id":"ground","height":12,"y":0,
+        "pieces":[{"op":"add","rect":[-10,-20,10,0]},{"op":"hole","rect":[-2,-12,2,-8]}],
+        "objects":[{"type":o["id"],"at":[-4,-15],"scale":1}],
+        "walls":[{"from":[-10,0],"to":[10,0],"openings":[{"kind":"doorway","along":7,"width":6,"height":9,"style":"pair","door":{"open":0.5}}]}]});
+    let r = c
+        .add_definition(Structure, "Hall", &fields(json!({"floors":[floor]})))
+        .unwrap();
+    let f = &r["floors"][0];
+    assert_eq!(f["objects"][0]["height"], 1.);
+    assert_eq!(f["doors"].as_array().unwrap().len(), 2);
+    assert_eq!(f["doors"][0]["footprint"]["rect"], json!([3., 0.2]));
+    assert_eq!(f["holes"].as_array().unwrap().len(), 1);
+    assert_eq!(c.plan_details(&r, [0., -10.]).unwrap()["footholds"], json!([]));
+    assert_eq!(c.plan_details(&r, [4., -10.]).unwrap()["footholds"], json!([0.0]));
+    c.save().unwrap();
+}
+
+#[test]
+fn bad_stairs_and_missing_ground_do_not_change_a_plan() {
+    use crate::{
+        catalog_definitions::Definition::Structure,
+        catalog_items_tests::{catalog, fields},
+    };
+    let (_dir, mut c) = catalog();
+    let p = c.add_definition(Structure, "Hut", &fields(json!({}))).unwrap();
+    let id = p["id"].as_str().unwrap();
+    assert!(
+        c.change_definition(Structure, id, &fields(json!({"ground":"missing"})))
+            .is_err()
+    );
+    assert!(c.edit_part(Structure,id,"/connections",None,Some(json!({"kind":"stairs","lower":"ground","upper":"missing","width":4,"foot":[1,1],"head":[1,9]}))).is_err());
+    assert_eq!(c.definition(Structure, id).unwrap(), p);
+}

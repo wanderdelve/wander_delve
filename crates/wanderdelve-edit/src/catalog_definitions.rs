@@ -1,0 +1,448 @@
+//! Package definitions. Units and plans are records. An object or template keeps its
+//! library fields in metadata alongside the file that play reads.
+use crate::catalog::{Catalog, Named};
+use serde_json::{Map, Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use wanderdelve_source::{assets, files::Folder, pretty, records::is_id, written};
+
+pub type Fields = Map<String, Value>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Definition {
+    Creature,
+    Npc,
+    Object,
+    Structure,
+    Template,
+    StructureCollection,
+}
+
+impl Definition {
+    pub fn kind(self) -> &'static str {
+        match self {
+            Self::Creature => "creatures",
+            Self::Npc => "npcs",
+            Self::Object => "objects",
+            Self::Structure => "structures",
+            Self::Template => "templates",
+            Self::StructureCollection => "structure-collections",
+        }
+    }
+    fn asset(self) -> bool {
+        matches!(self, Self::Object | Self::Template)
+    }
+}
+
+fn folder(c: &Catalog) -> Result<Folder, String> {
+    Folder::open(c.folder()).map_err(|e| e.to_string())
+}
+pub(crate) fn text<'a>(r: &'a Fields, key: &str) -> &'a str {
+    r.get(key).and_then(Value::as_str).unwrap_or("")
+}
+const META: [&str; 6] = ["name", "tags", "collection", "set", "source", "notes"];
+
+/// Write only the named pair. A mixed package can have unrelated assets of any size.
+pub(crate) fn write_asset(f: &Folder, kind: &str, id: &str, record: Option<&Fields>) -> Result<(), String> {
+    let err = |e: wanderdelve_source::Error| e.to_string();
+    let old = assets::meta(f, kind, id).map_err(err)?;
+    let suffix = if kind == "objects" { "object" } else { "structure" };
+    let (dir, base) = id
+        .rsplit_once('/')
+        .map_or((String::new(), id), |(dir, base)| (format!("{dir}/"), base));
+    let name = old
+        .as_ref()
+        .and_then(|m| m.get("file"))
+        .and_then(Value::as_str)
+        .map_or_else(|| format!("{base}.{suffix}.json"), str::to_owned);
+    if !wanderdelve_source::files::is_name(&name) || name.strip_suffix(".json").is_none_or(is_id) {
+        return Err(format!("invalid asset filename {name}"));
+    }
+    let path = format!("assets/{kind}/{dir}{name}");
+    let meta_path = format!("assets/{kind}/{id}.json");
+    let Some(r) = record else {
+        if old.is_some() {
+            f.remove(&path).map_err(err)?;
+            f.remove(&meta_path).map_err(err)?;
+        }
+        return Ok(());
+    };
+    let mut meta = old.unwrap_or_default();
+    let mut body = r.clone();
+    for key in META {
+        if let Some(value) = r.get(key) {
+            meta.insert(key.into(), value.clone());
+        } else {
+            meta.remove(key);
+        }
+        if kind == "objects" {
+            body.remove(key);
+        }
+    }
+    if kind == "objects" {
+        body.remove("id");
+    }
+    meta.insert("file".into(), json!(name));
+    let disk = f.read(&meta_path).map_err(err)?;
+    let stamped = written::to_write(&meta, disk.as_deref(), None);
+    let body = Value::Object(body);
+    let previous = f.read(&path).map_err(err)?;
+    if previous.is_some() && disk.is_none() {
+        return Err(format!("{path} already exists"));
+    }
+    let previous_body = previous
+        .as_deref()
+        .and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok());
+    if previous_body.as_ref() != Some(&body) {
+        f.write(&path, &pretty(&body)).map_err(err)?;
+    }
+    let bytes = pretty(&stamped);
+    if disk.as_deref() != Some(&bytes) {
+        f.write(&meta_path, &bytes).map_err(err)?;
+    }
+    Ok(())
+}
+
+impl Catalog {
+    /// Lists just this package's definitions, including unsaved additions and edits.
+    pub fn definitions(&self, what: Definition) -> Result<Vec<Named>, String> {
+        let kind = what.kind();
+        let mut names = BTreeMap::new();
+        if what.asset() {
+            for a in assets::list(&folder(self)?, kind).map_err(|e| e.to_string())? {
+                names.insert(a.id, text(&a.meta, "name").to_string());
+            }
+            for ((k, id), v) in &self.asset_changes {
+                if k == kind {
+                    if let Some(r) = v {
+                        names.insert(id.clone(), text(r, "name").into());
+                    } else {
+                        names.remove(id);
+                    }
+                }
+            }
+        } else {
+            for (id, r) in self.of(kind) {
+                names.insert(
+                    id.into(),
+                    r.get("name")
+                        .or_else(|| r.get("$overrides"))
+                        .and_then(Value::as_str)
+                        .unwrap_or(id)
+                        .into(),
+                );
+            }
+        }
+        let mut rows: Vec<_> = names.into_iter().map(|(id, name)| Named { id, name }).collect();
+        rows.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
+        Ok(rows)
+    }
+
+    pub fn definition(&self, what: Definition, id: &str) -> Result<Fields, String> {
+        let kind = what.kind();
+        let missing = || format!("no {kind} entry {id} in {}", self.slug());
+        if !what.asset() {
+            return self.get(kind, id).cloned().ok_or_else(missing);
+        }
+        if let Some(v) = self.asset_changes.get(&(kind.into(), id.into())) {
+            return v.clone().ok_or_else(missing);
+        }
+        let a = assets::read_one(&folder(self)?, kind, id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(missing)?;
+        let mut r: Fields = serde_json::from_slice(&a.bytes).map_err(|e| format!("{kind}/{id}: {e}"))?;
+        for k in META {
+            if let Some(v) = a.meta.get(k) {
+                r.insert(k.into(), v.clone());
+            }
+        }
+        r.insert("id".into(), json!(id));
+        Ok(r)
+    }
+
+    pub(crate) fn fresh_definition_id(&self, what: Definition, name: &str) -> Result<String, String> {
+        let mut taken = self
+            .definitions(what)?
+            .into_iter()
+            .map(|r| r.id)
+            .collect::<BTreeSet<_>>();
+        Ok(crate::building::new_id(
+            name,
+            [taken.len() as f64, 0., 0.],
+            &mut taken,
+        ))
+    }
+
+    pub fn add_definition(
+        &mut self,
+        what: Definition,
+        name: &str,
+        fields: &Fields,
+    ) -> Result<Fields, String> {
+        let id = match fields.get("id") {
+            Some(Value::String(id)) if is_id(id) => id.clone(),
+            Some(_) => return Err("invalid definition id".into()),
+            None => self.fresh_definition_id(what, name)?,
+        };
+        if self.definitions(what)?.iter().any(|n| n.id == id) {
+            return Err(format!("{id} already exists"));
+        }
+        let defaults = match what {
+            Definition::Creature | Definition::Npc if fields.contains_key("$overrides") => json!({}),
+            Definition::Creature => {
+                json!({"creatureType":"beast","look":{"body":"wolf"},"reaction":"hostile"})
+            }
+            Definition::Npc => {
+                json!({"creatureType":"humanoid","look":{"body":"humanoid"},"reaction":"friendly"})
+            }
+            Definition::Object => {
+                json!({"palette":[{"color":"#987654"}],"pieces":[{"type":"box","size":[1,1,1],"at":[0,0.5,0],"turn":[0,0,0],"color":0}]})
+            }
+            Definition::Structure => crate::catalog_structures::starter_plan(),
+            Definition::Template => json!({"objects":[],"slabs":[]}),
+            Definition::StructureCollection => json!({}),
+        };
+        let mut r = defaults.as_object().unwrap().clone();
+        if !fields.contains_key("$overrides") || !name.is_empty() {
+            r.insert("name".into(), json!(name.trim()));
+        }
+        r.extend(fields.clone());
+        r.insert("id".into(), json!(id));
+        self.store_definition(what, &id, None, r)
+    }
+
+    /// Null clears a field. Nested arrays are replaced as a whole or edited with edit_part.
+    pub fn change_definition(
+        &mut self,
+        what: Definition,
+        id: &str,
+        fields: &Fields,
+    ) -> Result<Fields, String> {
+        let before = self.definition(what, id)?;
+        let mut r = before.clone();
+        for (k, v) in fields {
+            if k == "id" {
+                return Err("a definition's id stays the same".into());
+            }
+            if v.is_null() && !before.contains_key("$overrides") {
+                r.remove(k);
+            } else {
+                r.insert(k.clone(), v.clone());
+            }
+        }
+        self.store_definition(what, id, Some(before), r)
+    }
+
+    /// Edit a list by JSON pointer, such as /pieces or /floors/0/walls/2/openings.
+    /// No index appends. No value removes the indexed entry.
+    pub fn edit_part(
+        &mut self,
+        what: Definition,
+        id: &str,
+        path: &str,
+        index: Option<usize>,
+        value: Option<Value>,
+    ) -> Result<Fields, String> {
+        let before = self.definition(what, id)?;
+        let mut v = json!(before);
+        // A palette index names the same swatch after a preceding swatch is taken away.
+        if what == Definition::Object
+            && path == "/palette"
+            && value.is_none()
+            && let Some(i) = index
+        {
+            for p in v["pieces"].as_array_mut().ok_or("missing pieces")? {
+                let colour = p["color"].as_u64().unwrap_or_default() as usize;
+                if colour == i {
+                    return Err(format!("a piece uses colour {i}"));
+                }
+                if colour > i {
+                    p["color"] = json!(colour - 1);
+                }
+            }
+        }
+        let (parent, key) = path.rsplit_once('/').ok_or("give a list path starting with /")?;
+        let m = v
+            .pointer_mut(parent)
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| format!("no object at {parent}"))?;
+        let list = m
+            .entry(key)
+            .or_insert(json!([]))
+            .as_array_mut()
+            .ok_or("expected a list")?;
+        match (index, value) {
+            (None, Some(item)) => list.push(item),
+            (Some(i), Some(item)) if i < list.len() => list[i] = item,
+            (Some(i), None) if i < list.len() => {
+                list.remove(i);
+            }
+            _ => return Err(format!("no such entry in {path}")),
+        }
+        let Value::Object(r) = v else { unreachable!() };
+        self.store_definition(what, id, Some(before), r)
+    }
+
+    fn store_definition(
+        &mut self,
+        what: Definition,
+        id: &str,
+        before: Option<Fields>,
+        mut r: Fields,
+    ) -> Result<Fields, String> {
+        if text(&r, "name").trim().is_empty()
+            && !(matches!(what, Definition::Creature | Definition::Npc) && r.contains_key("$overrides"))
+        {
+            return Err("give a name".into());
+        }
+        if r.get("tags").is_some_and(|v| {
+            !v.as_array().is_some_and(|tags| {
+                tags.iter()
+                    .all(|t| t.as_str().is_some_and(|s| !s.trim().is_empty()))
+            })
+        }) {
+            return Err("tags must be a list of names".into());
+        }
+        if r.contains_key("file") || r.contains_key("$written") {
+            return Err("the package manages file and stamp fields".into());
+        }
+        match what {
+            Definition::Creature | Definition::Npc => self.prepare_unit(what, &mut r, before.as_ref())?,
+            Definition::Structure => self.prepare_plan(id, &mut r, before.as_ref())?,
+            Definition::Object => crate::catalog_objects::prepare_object(&mut r, before.as_ref())?,
+            Definition::Template => self.check_template(&r)?,
+            Definition::StructureCollection => {}
+        }
+        if what.asset() {
+            self.edit_asset(what.kind(), id, before, Some(r.clone()));
+        } else {
+            self.set_record(what.kind(), id, Some(r.clone()))?;
+        }
+        Ok(r)
+    }
+
+    pub fn remove_definition(&mut self, what: Definition, id: &str, anyway: bool) -> Result<(), String> {
+        let before = self.definition(what, id)?;
+        if !anyway {
+            let uses = self.definition_uses(what, id)?;
+            if !uses.is_empty() {
+                return Err(format!("{id} is used by {}", uses.join(", ")));
+            }
+        }
+        if what.asset() {
+            self.edit_asset(what.kind(), id, Some(before), None);
+            Ok(())
+        } else {
+            self.set_record(what.kind(), id, None)
+        }
+    }
+}
+
+/// Find references by their field name, including references nested in a spawn
+/// area, quest objective, template or floor.
+fn mentions(v: &Value, keys: &[&str], id: &str, qualified: &str) -> bool {
+    match v {
+        Value::Array(a) => a.iter().any(|v| mentions(v, keys, id, qualified)),
+        Value::Object(m) => m.iter().any(|(k, v)| {
+            (keys.contains(&k.as_str()) && (v == id || v == qualified)) || mentions(v, keys, id, qualified)
+        }),
+        _ => false,
+    }
+}
+
+impl Catalog {
+    pub fn definition_uses(&mut self, what: Definition, id: &str) -> Result<Vec<String>, String> {
+        let keys: &[&str] = match what {
+            Definition::Creature => &["creature", "kill", "mob"],
+            Definition::Npc => &["npc"],
+            Definition::Object => &["type", "object", "objectKind", "near"],
+            Definition::Template => &["template"],
+            Definition::Structure => &["structure", "revisionOf"],
+            Definition::StructureCollection => &["collection"],
+        };
+        let qualified = format!("{}:{id}", self.slug());
+        let used = |r: &Fields| mentions(&json!(r), keys, id, &qualified);
+        let mut uses = Vec::new();
+        for kind in [
+            "placed-structures",
+            "spawns",
+            "spawn-areas",
+            "quests",
+            "hubs",
+            "camps",
+            "zones",
+        ] {
+            for (land, key, r) in self.land_records(kind)? {
+                if used(&r) {
+                    uses.push(format!("{land}/{kind}/{key}"));
+                }
+            }
+        }
+        for kind in ["structures", "items", "professions", "classes", "origins"] {
+            for (key, r) in self.of(kind) {
+                if used(r) {
+                    uses.push(format!("{kind}/{key}"));
+                }
+            }
+        }
+        if matches!(what, Definition::Object | Definition::Structure) {
+            for row in self.definitions(Definition::Template)? {
+                if used(&self.definition(Definition::Template, &row.id)?) {
+                    uses.push(format!("templates/{}", row.id));
+                }
+            }
+        }
+        if matches!(what, Definition::Object | Definition::Template) {
+            let f = folder(self)?;
+            for land in self.lands()? {
+                for (dir, suffix) in [("placements", ".jsonl"), ("caves", ".objects.jsonl")] {
+                    let root = format!("lands/{land}/{dir}");
+                    for file in f.files(&root).map_err(|e| e.to_string())? {
+                        if !file.ends_with(suffix) {
+                            continue;
+                        }
+                        let path = format!("{root}/{file}");
+                        let bytes = f
+                            .read(&path)
+                            .map_err(|e| e.to_string())?
+                            .ok_or("missing placement file")?;
+                        if wanderdelve_source::placements::read_lines(&bytes, &path)
+                            .map_err(|e| e.to_string())?
+                            .iter()
+                            .any(|p| match what {
+                                Definition::Object => p.kind == id || p.kind == qualified,
+                                _ => p.settings.as_ref().is_some_and(used),
+                            })
+                        {
+                            uses.push(path);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(uses)
+    }
+}
+
+impl Catalog {
+    pub fn check_definition(&mut self, what: Definition, id: &str) -> Result<(), String> {
+        let mut r = self.definition(what, id)?;
+        if text(&r, "name").trim().is_empty()
+            && !(matches!(what, Definition::Creature | Definition::Npc) && r.contains_key("$overrides"))
+        {
+            return Err("give a name".into());
+        }
+        match what {
+            Definition::Creature | Definition::Npc => self.prepare_unit(what, &mut r, None),
+            Definition::Structure => {
+                let details = self.plan_details(&r, [0., 0.])?;
+                if let Some(p) = details["problems"][0].as_str() {
+                    return Err(p.into());
+                }
+                Ok(())
+            }
+            Definition::Object => crate::catalog_objects::prepare_object(&mut r, None),
+            Definition::Template => self.check_template(&r),
+            Definition::StructureCollection => Ok(()),
+        }
+    }
+}

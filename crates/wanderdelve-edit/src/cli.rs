@@ -2,7 +2,11 @@
 //! and prints what it found as JSON or changes the package. It knows nothing of git and has no
 //! undo: whoever runs it keeps the folder's history.
 
+mod definitions;
+
 use std::path::PathBuf;
+
+use definitions::DefinitionCommand;
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
@@ -14,6 +18,7 @@ use wanderdelve_source::{Land, Manifest, Records};
 use crate::biomes::climate::{Area, Climate};
 use crate::biomes::kinds::Kind as GroundKind;
 use crate::biomes::paint::{Only, Shape as Painted};
+use crate::catalog_definitions::Definition;
 use crate::erosion::Shape;
 use crate::ops::Op;
 use crate::ridge::Peak;
@@ -309,6 +314,29 @@ pub enum Command {
     /// Edits the package's origins, and which the World offers, with their classes and arrivals.
     #[command(subcommand)]
     Origin(OriginCommand),
+    /// Edits creature kinds, looks, kit abilities, tactics and loot.
+    #[command(subcommand)]
+    Creature(DefinitionCommand),
+    /// Edits NPC kinds, looks, stats and lines.
+    #[command(subcommand)]
+    Npc(DefinitionCommand),
+    /// Builds object assets from palettes, pieces and lights.
+    #[command(subcommand)]
+    ObjectKind(DefinitionCommand),
+    /// Edits structures and preserves the plans that placements still use.
+    #[command(subcommand)]
+    StructurePlan(DefinitionCommand),
+    /// Groups plans into named collections.
+    #[command(subcommand)]
+    StructureCollection(DefinitionCommand),
+    /// Edits templates of objects, slabs and structures relative to an anchor.
+    #[command(subcommand)]
+    TemplatePlan(DefinitionCommand),
+    /// Lists looks, kits, abilities, statuses and loot choices for unit kinds.
+    UnitChoices {
+        #[command(flatten)]
+        on: OnPackage,
+    },
     /// Edits the package's reputation factions.
     #[command(subcommand)]
     Faction(FactionCommand),
@@ -2638,6 +2666,13 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Class(c) => class(c),
         Command::Profession(c) => profession(c),
         Command::Origin(c) => origin(c),
+        Command::Creature(c) => definitions::run(Definition::Creature, c),
+        Command::Npc(c) => definitions::run(Definition::Npc, c),
+        Command::ObjectKind(c) => definitions::run(Definition::Object, c),
+        Command::StructurePlan(c) => definitions::run(Definition::Structure, c),
+        Command::StructureCollection(c) => definitions::run(Definition::StructureCollection, c),
+        Command::TemplatePlan(c) => definitions::run(Definition::Template, c),
+        Command::UnitChoices { on } => Printed::json(&catalog(&on)?.unit_choices()),
         Command::Faction(c) => faction(c),
         Command::Dialogue(c) => dialogue(c),
         Command::Item(c) => item(c),

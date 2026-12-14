@@ -27,6 +27,8 @@ pub struct Catalog {
     folder: PathBuf,
     manifest: Manifest,
     records: Records,
+    /// An asset kind and id, with the editable fields together as the author sees them.
+    pub(crate) asset_changes: BTreeMap<(String, String), Option<Map<String, Value>>>,
     done: Vec<Step>,
     undone: Vec<Step>,
     step: Step,
@@ -57,6 +59,7 @@ impl Catalog {
             folder: folder.to_path_buf(),
             manifest,
             records,
+            asset_changes: BTreeMap::new(),
             done: Vec::new(),
             undone: Vec::new(),
             step: Step::new(),
@@ -148,6 +151,10 @@ impl Catalog {
     fn apply(&mut self, step: &Step, forward: bool) {
         for ((land, kind, id), (before, after)) in step {
             let to = if forward { after } else { before };
+            if kind == "@asset" {
+                self.asset_changes.insert((land.clone(), id.clone()), to.clone());
+                continue;
+            }
             let records = if land.is_empty() {
                 &mut self.records
             } else {
@@ -195,6 +202,11 @@ impl Catalog {
     pub fn save(&mut self) -> Result<(), String> {
         self.end_step();
         let f = Folder::open(&self.folder).map_err(|e| e.to_string())?;
+        for ((kind, id), r) in &self.asset_changes {
+            if let Some(r) = r {
+                crate::catalog_definitions::write_asset(&f, kind, id, Some(r))?;
+            }
+        }
         self.records.write(&f, "records").map_err(|e| e.to_string())?;
         for land in std::mem::take(&mut self.lands_changed) {
             if let Some(records) = self.lands.as_ref().and_then(|l| l.get(&land)) {
@@ -203,6 +215,12 @@ impl Catalog {
                     .map_err(|e| format!("land {land}: {e}"))?;
             }
         }
+        for ((kind, id), r) in &self.asset_changes {
+            if r.is_none() {
+                crate::catalog_definitions::write_asset(&f, kind, id, None)?;
+            }
+        }
+        self.asset_changes.clear();
         self.changed = false;
         Ok(())
     }
@@ -383,5 +401,20 @@ impl Catalog {
             .map(|n| format!("{base}-{n}"))
             .find(|id| !taken.contains(id.as_str()))
             .expect("a free id")
+    }
+}
+
+impl Catalog {
+    pub(crate) fn edit_asset(
+        &mut self,
+        kind: &str,
+        id: &str,
+        before: Option<Map<String, Value>>,
+        after: Option<Map<String, Value>>,
+    ) {
+        let key = (kind.into(), "@asset".into(), id.into());
+        self.step.entry(key).or_insert((before, None)).1 = after.clone();
+        self.asset_changes.insert((kind.into(), id.into()), after);
+        self.changed = true;
     }
 }

@@ -15,6 +15,7 @@ pub mod catalog;
 pub mod catalog_classes;
 #[cfg(test)]
 mod catalog_classes_tests;
+pub mod catalog_definitions;
 pub mod catalog_dialogues;
 #[cfg(test)]
 mod catalog_dialogues_tests;
@@ -24,6 +25,7 @@ mod catalog_factions_tests;
 pub mod catalog_items;
 #[cfg(test)]
 mod catalog_items_tests;
+pub mod catalog_objects;
 pub mod catalog_origins;
 #[cfg(test)]
 mod catalog_origins_tests;
@@ -33,6 +35,8 @@ mod catalog_professions_tests;
 pub mod catalog_quests;
 #[cfg(test)]
 mod catalog_quests_tests;
+pub mod catalog_structures;
+pub mod catalog_units;
 pub mod class_sim;
 pub mod cli;
 #[cfg(test)]
