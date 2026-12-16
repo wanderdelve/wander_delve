@@ -19,6 +19,7 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
             "clutter",
             "sea",
             "ground",
+            "moving",
             "shapes",
             "particles"
         ]
@@ -2036,4 +2037,102 @@ fn a_ghost_slab_is_drawn_where_it_lies_and_red_where_it_s_wrong() {
     assert!(!(g > r + 10 && g > b + 10), "stone, not the lawn: {r}, {g}, {b}");
     let [r, g, b, _] = middle(true);
     assert!(r > g + 60 && r > b + 60, "red: {r}, {g}, {b}");
+}
+
+/// One object, "thing", of recipe `0`, standing at (100, 100) over the lawn, or none.
+struct Standing(Option<&'static str>);
+
+impl crate::ground::TileSource for Standing {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        if self.0.is_none() || (tx, tz) != (0, 0) {
+            return Vec::new();
+        }
+        vec![crate::ground::tiles::PlacedObject {
+            kind: "thing".into(),
+            at: [100.0, 0.0, 100.0],
+            yaw: 0.0,
+            scale: 1.0,
+            height: 8.0,
+            looks: None,
+            night: None,
+        }]
+    }
+    fn object_recipe(&self, _kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        let recipe = crate::objects::recipe::Recipe::parse(self.0?.as_bytes());
+        Some(std::sync::Arc::new(recipe.unwrap()))
+    }
+}
+
+/// `thing` from 20 ft off by midnight, where what shines stands out.
+fn thing_at_night(gpu: &Gpu, thing: Option<&'static str>, name: &str) -> image::RgbaImage {
+    let camera = Camera {
+        at: Vec3::new(100.0, 4.0, 80.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let mut renderer = Renderer::new(gpu);
+    renderer.ground = Some(std::sync::Arc::new(Standing(thing)));
+    renderer.sky = crate::sky::Sky::at(&crate::day_night::sky_at(crate::day_night::MIDNIGHT));
+    renderer.settle(gpu, &camera);
+    let picture = Offscreen::new(gpu, 128, 128);
+    renderer.draw(gpu, &camera, &picture.view(), (128, 128));
+    let image = picture.read(gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/{name}.png")).unwrap();
+    }
+    image
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn an_object_thats_only_a_flowing_surface_is_drawn_and_shines_by_its_glow() {
+    let gpu = Gpu::headless().unwrap();
+    // A fall of lava, 8 ft wide and 8 tall, and one of sand.
+    let fall = |surface: &str| -> &'static str {
+        format!(
+            r##"{{"palette": [{{"color": "#ff8020"}}], "pieces": [{{"type": "flowingSurface", "size": [8, 8, 0.1],
+                "at": [0, 4, 0], "surface": "{surface}", "speed": 2, "strips": [[[0, 4, 0, 8], [0, -4, 0, 8]]]}}]}}"##
+        )
+        .leak()
+    };
+    let middle = |image: &image::RgbaImage| {
+        let sum = (54..74)
+            .flat_map(|x| (54..74).map(move |y| (x, y)))
+            .map(|(x, y)| u32::from(image.get_pixel(x, y).0[0]))
+            .sum::<u32>();
+        sum / 400
+    };
+    let none = middle(&thing_at_night(&gpu, None, "fall-none"));
+    let lava = middle(&thing_at_night(&gpu, Some(fall("lava")), "fall-lava"));
+    let sand = middle(&thing_at_night(&gpu, Some(fall("sand")), "fall-sand"));
+    assert!(lava > 150, "lava shines by itself: {lava}");
+    assert!(sand + 50 < lava, "sand is lit by the night alone: {sand}");
+    assert!(sand.abs_diff(none) > 5, "but shows: {sand} against {none}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_clouds_puffs_show_where_its_box_is_and_glow_at_night() {
+    let gpu = Gpu::headless().unwrap();
+    let embers = r##"{"palette": [{"color": "#ff8020"}], "pieces": [{"type": "cloud", "size": [6, 6, 6], "at": [0, 4, 0],
+        "puff": "soft", "count": 60, "cycle": 4, "motion": "wander", "sizes": [3, 3], "opacity": 0.8, "glow": 1}]}"##;
+    let none = thing_at_night(&gpu, None, "cloud-none");
+    let cloud = thing_at_night(&gpu, Some(embers), "cloud");
+    let red = |image: &image::RgbaImage, x: u32, y: u32| i32::from(image.get_pixel(x, y).0[0]);
+    assert!(red(&cloud, 64, 64) > red(&none, 64, 64) + 80, "its middle shines");
+    for (x, y) in [(4, 64), (124, 64), (64, 4)] {
+        assert_eq!(
+            cloud.get_pixel(x, y),
+            none.get_pixel(x, y),
+            "past its box at {x}, {y}"
+        );
+    }
 }

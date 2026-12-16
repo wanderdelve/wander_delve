@@ -11,6 +11,7 @@ use crate::passes::caves::CavePass;
 use crate::passes::characters::CharacterPass;
 use crate::passes::clutter::ClutterPass;
 use crate::passes::ground::GroundPass;
+use crate::passes::moving::MovingPass;
 use crate::passes::objects::ObjectPass;
 use crate::passes::particles::ParticlePass;
 use crate::passes::sea::SeaPass;
@@ -126,17 +127,21 @@ impl Renderer {
             queue: &gpu.queue,
             frame_layout: &frame_layout,
         };
+        let objects = ObjectPass::new(&context);
+        let moving = objects.moving();
         let passes: Vec<Box<dyn Pass>> = vec![
             Box::new(SkyPass::new(&context)),
             Box::new(SkylinePass::new(&context)),
             Box::new(CavePass::new(&context)),
             Box::new(SlabPass::new(&context)),
-            Box::new(ObjectPass::new(&context)),
+            Box::new(objects),
             Box::new(CharacterPass::new(&context)),
             Box::new(ClutterPass::new(&context)),
             // After the slabs' lids, which hide it inside boats.
             Box::new(SeaPass::new(&context)),
             Box::new(GroundPass::new(&context)),
+            // After the water, which waterfalls and foam show over.
+            Box::new(MovingPass::new(&context, moving)),
             // Over everything, writing no depth.
             Box::new(ShapePass::new(&context)),
             Box::new(ParticlePass::new(&context)),

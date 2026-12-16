@@ -9,7 +9,6 @@
 // (`ranges`) gets it from its copy's own number and its palette colour, so a copy's pieces of one
 // colour agree and the copy's the same every time it's drawn.
 
-const FADE_FT: f32 = 40.0;
 // How far in from a face's edge its paint reaches, at most.
 const EDGE_FT: f32 = 0.22;
 // What's see-through on a picture: below this opacity.
@@ -65,13 +64,6 @@ struct ObjectOut {
     @location(7) way: vec3<f32>,
 }
 
-// `p` turned by `yaw` about up, as three.js turns it.
-fn turned(p: vec3<f32>, yaw: f32) -> vec3<f32> {
-    let c = cos(yaw);
-    let s = sin(yaw);
-    return vec3<f32>(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
-}
-
 // A well-mixed hash of a number (PCG's).
 fn mixed(n: u32) -> u32 {
     let state = n * 747796405u + 2891336453u;
@@ -107,12 +99,7 @@ fn picked(swatch: vec3<u32>, own: u32) -> vec3<f32> {
 
 @vertex
 fn vs(in: ObjectIn) -> ObjectOut {
-    let gone = distance(in.foot.xz, frame.camera.xz);
-    var shrink = 1.0 - smoothstep(in.reach.y, in.reach.z, gone);
-    if in.reach.x > 0.0 {
-        shrink *= smoothstep(in.reach.x - FADE_FT, in.reach.x, gone);
-    }
-    let at = in.foot + turned(in.at * in.scale * shrink, in.yaw);
+    let at = in.foot + turned(in.at * in.scale * grown(in.foot, in.reach), in.yaw);
     var out: ObjectOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;

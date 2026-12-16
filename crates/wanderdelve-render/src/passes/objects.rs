@@ -28,6 +28,7 @@ use crate::objects::lofi::lofi_recipe;
 use crate::objects::pictures::{Picture, PictureSet, picture_sets};
 use crate::objects::recipe::Recipe;
 use crate::objects::tiled::{TiledSet, tiled_sets};
+use crate::passes::moving::{Moving, MovingPart, SharedMoving, moving_parts};
 use crate::passes::{Context, Pass, Prepare, halved, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 use wanderdelve_ground::own::own_roll;
@@ -122,6 +123,17 @@ pub struct Copy {
     pub own: u32,
 }
 
+impl Copy {
+    /// Where the shaders that draw copies read each of its fields.
+    pub(crate) const ATTRIBUTES: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
+        3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32x3,
+        11 => Float32x4, 12 => Float32x4, 13 => Float32x4, 15 => Uint32
+    ];
+}
+
+/// The objects' shader.
+pub(crate) const SHADER: &str = concat!(include_str!("placed.wgsl"), "\n", include_str!("objects.wgsl"));
+
 /// What a copy's own number is picked with, apart from its size and tint.
 const OWN_SALT: u32 = 0x1f83d9ab;
 
@@ -164,11 +176,12 @@ pub struct Decoded {
     pub crisp: bool,
 }
 
-/// A tile's objects, made: the meshes of the kinds first met in it, the pictures first worn in
-/// it, and its copies by kind.
+/// A tile's objects, made: the meshes of the kinds first met in it and their moving parts, the
+/// pictures first worn in it, and its copies by kind.
 pub struct Made {
     pub tile: (i64, i64),
     pub meshes: Vec<(String, Vec<Part>)>,
+    pub moving: Vec<(String, Vec<MovingPart>)>,
     pub pictures: Vec<Decoded>,
     pub copies: Vec<(String, Vec<Copy>)>,
 }
@@ -371,6 +384,7 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
     let mut made = Made {
         tile,
         meshes: Vec::new(),
+        moving: Vec::new(),
         pictures: Vec::new(),
         copies: Vec::new(),
     };
@@ -403,7 +417,12 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
                         made.pictures.push(decoded);
                     }
                 }
-                let any = !parts.is_empty();
+                let params = looks.map_or(&[][..], |l| &l.colors);
+                let moving = recipe.map(|r| moving_parts(r, params)).unwrap_or_default();
+                let any = !parts.is_empty() || !moving.is_empty();
+                if !moving.is_empty() {
+                    made.moving.push((kind.clone(), moving));
+                }
                 if any {
                     made.meshes.push((kind, parts));
                 }
@@ -488,7 +507,7 @@ impl Worker {
 type KindCopies = (String, Vec<Copy>);
 
 /// A kind's copies in every tile drawn: the kind, their buffer, and how many.
-type Batch = (String, wgpu::Buffer, u32);
+pub(crate) type Batch = (String, wgpu::Buffer, u32);
 
 /// A part of a kind on the GPU: what it wears, its mesh and how many corners.
 type GpuPart = (Wears, wgpu::Buffer, u32);
@@ -522,6 +541,8 @@ pub struct ObjectPass {
     ghosts_asked: bool,
     /// The key of the light through the caves the batches hold.
     caves_key: u64,
+    /// What the moving pass draws of the same objects.
+    moving: SharedMoving,
 }
 
 /// The objects' pipeline: with `layouts` the frame's, a picture's where it wears one, and the
@@ -558,10 +579,7 @@ fn pipeline(
                 Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<Copy>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![
-                        3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32x3,
-                        11 => Float32x4, 12 => Float32x4, 13 => Float32x4, 15 => Uint32
-                    ],
+                    attributes: &Copy::ATTRIBUTES,
                 }),
             ],
         },
@@ -606,7 +624,7 @@ fn pipeline(
 impl ObjectPass {
     pub fn new(context: &Context<'_>) -> ObjectPass {
         let device = context.device;
-        let module = shader(context, "objects", include_str!("objects.wgsl"));
+        let module = shader(context, "objects", SHADER);
         let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("object picture"),
             entries: &[
@@ -703,7 +721,13 @@ impl ObjectPass {
             ghosts: Vec::new(),
             ghosts_asked: false,
             caves_key: 0,
+            moving: SharedMoving::default(),
         }
+    }
+
+    /// What it shares with the moving pass.
+    pub fn moving(&self) -> SharedMoving {
+        self.moving.clone()
     }
 
     /// A decoded picture on the GPU, ready to wear.
@@ -829,6 +853,11 @@ impl Pass for ObjectPass {
             self.drawn.clear();
             self.batches.clear();
             self.ghosts.clear();
+            self.moving
+                .lock()
+                .expect("the moving pieces' lock")
+                .batches
+                .clear();
             return;
         };
         let fresh = !self
@@ -848,9 +877,21 @@ impl Pass for ObjectPass {
         let worker = self.worker.as_ref().expect("just made");
         let device = &prepare.gpu.device;
         let mut changed = false;
+        let mut ghosts_changed = fresh;
         let made: Vec<Made> = worker.done.try_iter().collect();
+        if fresh {
+            *self.moving.lock().expect("the moving pieces' lock") = Moving {
+                fresh: true,
+                ..Default::default()
+            };
+        }
         let had_ranges = self.ranges.len();
-        for made in made {
+        for mut made in made {
+            self.moving
+                .lock()
+                .expect("the moving pieces' lock")
+                .made
+                .append(&mut made.moving);
             for picture in &made.pictures {
                 let group = self.upload(prepare.gpu, picture);
                 self.pictures.insert(picture.key.clone(), group);
@@ -877,6 +918,7 @@ impl Pass for ObjectPass {
             }
             if made.tile == GHOSTS {
                 self.ghosts_asked = false;
+                ghosts_changed = true;
                 self.ghosts = batches(device, made.copies.iter().map(|(k, c)| (k.as_str(), c.clone())));
                 continue;
             }
@@ -924,6 +966,10 @@ impl Pass for ObjectPass {
         }
         if changed {
             self.batch(device, caves);
+        }
+        if changed || ghosts_changed {
+            self.moving.lock().expect("the moving pieces' lock").batches =
+                self.batches.iter().chain(&self.ghosts).cloned().collect();
         }
     }
 

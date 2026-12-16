@@ -9,6 +9,7 @@ pub mod characters;
 pub mod clutter;
 pub mod ground;
 pub mod ground_paint;
+pub mod moving;
 pub mod objects;
 pub mod particles;
 pub mod sea;
@@ -76,7 +77,9 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("caves", source(include_str!("caves.wgsl"))),
         ("characters", source(include_str!("characters.wgsl"))),
         ("slabs", source(include_str!("slabs.wgsl"))),
-        ("objects", source(include_str!("objects.wgsl"))),
+        ("objects", source(objects::SHADER)),
+        ("flowing", source(moving::FLOWING)),
+        ("clouds", source(moving::CLOUDS)),
         ("clutter", source(include_str!("clutter.wgsl"))),
         ("water", source(include_str!("water.wgsl"))),
         ("particles", source(include_str!("particles.wgsl"))),

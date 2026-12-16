@@ -72,6 +72,13 @@ pub struct Piece {
     /// Words written on its faces.
     #[serde(default)]
     pub texts: Vec<super::decals::Text>,
+    /// How a flowing surface looks and moves, as `objects/flowing.rs` reads it, in the piece's own
+    /// fields.
+    #[serde(flatten)]
+    pub flow: super::flowing::Flow,
+    /// How a cloud looks and moves, as `objects/clouds.rs` reads it, in the piece's own fields.
+    #[serde(flatten)]
+    pub cloud: super::clouds::Cloud,
     /// Built crude, with fewer sides round, as in a lo-fi rendition.
     #[serde(skip)]
     pub crude: bool,
@@ -171,8 +178,8 @@ impl Piece {
             .collect()
     }
 
-    /// Whether it's drawn with a picture, apart from the rest: leaf cards, a barked tube set, a
-    /// leafset wearing a sheet, flowing water and clouds.
+    /// Whether it's drawn apart from the plain pieces: with a picture, as leaf cards, a barked tube
+    /// set and a leafset wearing a sheet are, or moving, as flowing surfaces and clouds are.
     pub fn pictured(&self) -> bool {
         matches!(self.kind.as_str(), "cards" | "flowingSurface" | "cloud")
             || (self.kind == "tubes" && self.bark.is_some())

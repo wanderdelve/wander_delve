@@ -3,8 +3,10 @@
 
 pub mod build;
 pub mod cards;
+pub mod clouds;
 pub mod csg;
 pub mod decals;
+pub mod flowing;
 pub mod images;
 pub mod leafsets;
 pub mod lettering;
@@ -218,5 +220,9 @@ impl TileSource for WithObjects {
     }
 }
 
+#[cfg(test)]
+mod clouds_tests;
+#[cfg(test)]
+mod flowing_tests;
 #[cfg(test)]
 mod tests;
