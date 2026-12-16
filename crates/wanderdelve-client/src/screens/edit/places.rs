@@ -3,12 +3,13 @@
 //! picks it to name, sort, level, show on the map or take away, and dragging one moves it. A hub
 //! picked joins or leaves its zone's route.
 
-use egui::{Key, Modifiers};
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::outlines::inside;
 use wanderdelve_edit::sketch::{PINS, Pin, PinChange, pin_kind};
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::details;
+use super::overlay::take_away;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::markers::{Act, Marker, Markers};
@@ -120,17 +121,7 @@ impl EditScreen {
         let (Some((kind, pin)), Some(view)) = (self.place_picked(), self.view_rect) else {
             return;
         };
-        egui::Window::new("Place")
-            .title_bar(false)
-            .resizable(false)
-            .constrain_to(view)
-            .pivot(egui::Align2::RIGHT_TOP)
-            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
-            .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(view.height() - 60.0)
-                    .show(ui, |ui| self.place_details(ui, kind, &pin));
-            });
+        details(ctx, "Place", view, |ui| self.place_details(ui, kind, &pin));
     }
 
     fn place_details(&mut self, ui: &mut egui::Ui, kind: &'static str, pin: &Pin) {
@@ -218,7 +209,7 @@ impl EditScreen {
             && let Some(editing) = &mut self.editing
         {
             let done = editing.change_pin(kind, &pin.id, &change).map(drop);
-            self.finish_place(done);
+            self.keep(done);
         }
         if kind == "hubs" {
             self.hub_route(ui, pin);
@@ -286,7 +277,7 @@ impl EditScreen {
             } else {
                 editing.set_route(&zone.id, &hubs, &legs).map(drop)
             };
-            self.finish_place(done);
+            self.keep(done);
         }
     }
 
@@ -298,20 +289,7 @@ impl EditScreen {
         if done.is_ok() {
             self.placing.markers.picked = None;
         }
-        self.finish_place(done);
-    }
-
-    /// Ends a change made, or says why it wasn't.
-    fn finish_place(&mut self, done: Result<(), String>) {
-        match done {
-            Ok(()) => {
-                if let Some(editing) = &mut self.editing {
-                    editing.end_stroke();
-                }
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(e),
-        }
+        self.keep(done);
     }
 
     /// The tool's keys: Delete, Backspace or X takes the place picked away.
@@ -319,10 +297,7 @@ impl EditScreen {
         if ui.ctx().egui_wants_keyboard_input() {
             return;
         }
-        let gone = ui.input_mut(|i| {
-            let mut key = |k| i.consume_key(Modifiers::NONE, k);
-            key(Key::Delete) | key(Key::Backspace) | key(Key::X)
-        });
+        let gone = ui.input_mut(take_away);
         if gone && let Some((kind, pin)) = self.place_picked() {
             self.remove_place(kind, &pin.id);
         }

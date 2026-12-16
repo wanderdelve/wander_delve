@@ -9,6 +9,7 @@ use egui::{Key, Modifiers};
 use wanderdelve_edit::roads::{KINDS, RoadChange, RoadCheck, RoadRoute, Routed, road_kind};
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::take_away;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::road_tool::{Act, Line};
@@ -245,13 +246,8 @@ impl EditScreen {
                     grade: Some(grade),
                 };
                 if let Some(editing) = &mut self.editing {
-                    match editing.change_road(&r.id, &change) {
-                        Ok(_) => {
-                            editing.end_stroke();
-                            self.problem = None;
-                        }
-                        Err(e) => self.problem = Some(e),
-                    }
+                    let done = editing.change_road(&r.id, &change);
+                    self.keep(done);
                 }
             }
             (None, true) => {
@@ -305,13 +301,9 @@ impl EditScreen {
         if ui.button("Remove road").clicked()
             && let Some(editing) = &mut self.editing
         {
-            match editing.remove_roads(std::slice::from_ref(&road.id)) {
-                Ok(_) => {
-                    editing.end_stroke();
-                    self.roading.pick(None);
-                    self.problem = None;
-                }
-                Err(e) => self.problem = Some(e),
+            let done = editing.remove_roads(std::slice::from_ref(&road.id));
+            if self.keep(done) {
+                self.roading.pick(None);
             }
         }
     }
@@ -358,11 +350,7 @@ impl EditScreen {
         if ui.ctx().egui_wants_keyboard_input() || self.busy() {
             return;
         }
-        let (enter, gone) = ui.input_mut(|i| {
-            let enter = i.consume_key(Modifiers::NONE, Key::Enter);
-            let mut key = |k| i.consume_key(Modifiers::NONE, k);
-            (enter, key(Key::Delete) | key(Key::Backspace) | key(Key::X))
-        });
+        let (enter, gone) = ui.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::Enter), take_away(i)));
         if enter && let Some(act) = self.roading.close() {
             self.road_act(ui.ctx(), act);
         }

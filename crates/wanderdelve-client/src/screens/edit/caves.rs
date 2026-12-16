@@ -8,6 +8,7 @@ use wanderdelve_edit::cave_near::cave_slug;
 use wanderdelve_edit::drawn_caves::DrawnCave;
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::details;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::cave_tool::{Details, LENGTHS, Place, dot_at, entrance_dots, entrance_lines};
@@ -228,17 +229,7 @@ impl EditScreen {
         let Some(view) = self.view_rect.filter(|_| self.brush.tool.caves()) else {
             return;
         };
-        egui::Window::new("Cave")
-            .title_bar(false)
-            .resizable(false)
-            .constrain_to(view)
-            .pivot(egui::Align2::RIGHT_TOP)
-            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
-            .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(view.height() - 60.0)
-                    .show(ui, |ui| self.cave_panel(ui));
-            });
+        details(ctx, "Cave", view, |ui| self.cave_panel(ui));
     }
 
     fn cave_panel(&mut self, ui: &mut egui::Ui) {

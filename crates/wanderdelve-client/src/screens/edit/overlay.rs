@@ -1,7 +1,7 @@
 //! What the Land's tools draw over the view: lines on the ground, outlines and their corners, and
 //! what's being drawn.
 
-use egui::{Color32, Painter, Pos2, Stroke};
+use egui::{Color32, InputState, Key, Modifiers, Painter, Pos2, Stroke};
 use wanderdelve_edit::Editing;
 use wanderdelve_render::camera::Camera;
 
@@ -9,6 +9,27 @@ use crate::editor::{
     outline_tool::{Outlines, snap_at},
     view::{Shown, View},
 };
+
+/// Shows what's picked in a window called `title`, by the right edge of the view at `view`.
+pub(super) fn details(ctx: &egui::Context, title: &str, view: egui::Rect, show: impl FnOnce(&mut egui::Ui)) {
+    egui::Window::new(title)
+        .title_bar(false)
+        .resizable(false)
+        .constrain_to(view)
+        .pivot(egui::Align2::RIGHT_TOP)
+        .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
+        .show(ctx, |ui| {
+            egui::ScrollArea::vertical()
+                .max_height(view.height() - 60.0)
+                .show(ui, show);
+        });
+}
+
+/// Whether a key that takes away what's picked is pressed: Delete, Backspace or X.
+pub(super) fn take_away(i: &mut InputState) -> bool {
+    let mut key = |k| i.consume_key(Modifiers::NONE, k);
+    key(Key::Delete) | key(Key::Backspace) | key(Key::X)
+}
 
 /// The view as the tools see it, over the Land's ground.
 pub(super) struct Seen<'a> {

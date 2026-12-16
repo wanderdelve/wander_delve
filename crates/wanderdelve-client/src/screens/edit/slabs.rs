@@ -267,15 +267,12 @@ impl EditScreen {
         let stuff = self.slab.stuff();
         let editing = self.editing.as_mut().expect("open");
         if let Some(draw) = finished {
-            match editing.draw_slabs(&draw, &stuff) {
-                Ok(_) => {
-                    editing.end_stroke();
-                    self.slab.made();
-                    self.problem = None;
-                }
-                Err(e) => self.problem = Some(format!("That can't be made: {e}")),
+            let done = editing.draw_slabs(&draw, &stuff);
+            if self.keep(done.map_err(|e| format!("That can't be made: {e}"))) {
+                self.slab.made();
             }
         }
+        let editing = self.editing.as_mut().expect("open");
         if let Some(draw) = self.slab.draw() {
             let ghosts = editing.draw_pieces(&draw, &stuff);
             self.ghost_slabs.extend(ghosts.iter().filter_map(ghost_of));

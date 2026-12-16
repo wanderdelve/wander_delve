@@ -9,6 +9,7 @@ use wanderdelve_edit::building::StructurePlacement;
 use wanderdelve_edit::slab_shapes::turn_point;
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::take_away;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::handles::{Change, FREE_DEG};
@@ -447,13 +448,14 @@ impl EditScreen {
             return;
         }
         let (c, v, up, down, gone) = ui.input_mut(|i| {
+            let gone = take_away(i);
             let mut key = |k| i.consume_key(Modifiers::NONE, k);
             (
                 key(Key::C),
                 key(Key::V),
                 key(Key::ArrowUp),
                 key(Key::ArrowDown),
-                key(Key::Delete) | key(Key::Backspace) | key(Key::X),
+                gone,
             )
         });
         let step = self.turn_step();
@@ -466,16 +468,7 @@ impl EditScreen {
         } else {
             return;
         };
-        let Some(editing) = &mut self.editing else {
-            return;
-        };
-        match done {
-            Ok(()) => {
-                editing.end_stroke();
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(e),
-        }
+        self.keep(done);
     }
 
     /// Takes away what's picked.

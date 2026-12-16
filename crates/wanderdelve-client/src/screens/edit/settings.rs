@@ -11,6 +11,7 @@ use wanderdelve_edit::Editing;
 use wanderdelve_edit::finds::secret_problems;
 
 use super::EditScreen;
+use super::overlay::details;
 use crate::editor::brush::Tool;
 use crate::editor::object_loot::{DEFAULT_REFILL_HOURS, Item, Loot, secret_of, secret_settings};
 use crate::editor::object_settings::{LOOKS, Readable, night, night_change};
@@ -102,45 +103,35 @@ impl EditScreen {
         let Some(view) = self.view_rect else {
             return;
         };
-        egui::Window::new("Picked")
-            .title_bar(false)
-            .resizable(false)
-            .constrain_to(view)
-            .pivot(egui::Align2::RIGHT_TOP)
-            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
-            .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(view.height() - 60.0)
-                    .show(ui, |ui| {
-                        ui.strong(title);
-                        if self.pick.picked.len() >= 2
-                            && ui
-                                .button("Save as template…")
-                                .on_hover_text("Keep what's picked as a template to stamp")
-                                .clicked()
-                        {
-                            self.ask_template();
-                        }
-                        if !structures.is_empty() {
-                            self.structure_settings(ui, &structures);
-                        }
-                        if !slabs.is_empty() {
-                            if !structures.is_empty() {
-                                ui.separator();
-                            }
-                            self.slab_settings(ui, &slabs);
-                        }
-                        let others = !structures.is_empty() || !slabs.is_empty();
-                        if objects > 0 && others {
-                            ui.separator();
-                            self.blocking_setting(ui);
-                        } else if objects == 1 {
-                            self.one_settings(ui);
-                        } else if objects > 1 {
-                            self.blocking_setting(ui);
-                        }
-                    });
-            });
+        details(ctx, "Picked", view, |ui| {
+            ui.strong(title);
+            if self.pick.picked.len() >= 2
+                && ui
+                    .button("Save as template…")
+                    .on_hover_text("Keep what's picked as a template to stamp")
+                    .clicked()
+            {
+                self.ask_template();
+            }
+            if !structures.is_empty() {
+                self.structure_settings(ui, &structures);
+            }
+            if !slabs.is_empty() {
+                if !structures.is_empty() {
+                    ui.separator();
+                }
+                self.slab_settings(ui, &slabs);
+            }
+            let others = !structures.is_empty() || !slabs.is_empty();
+            if objects > 0 && others {
+                ui.separator();
+                self.blocking_setting(ui);
+            } else if objects == 1 {
+                self.one_settings(ui);
+            } else if objects > 1 {
+                self.blocking_setting(ui);
+            }
+        });
         if std::mem::take(&mut self.typed) {
             self.typing = ctx.memory(|m| m.focused());
         }
@@ -175,6 +166,7 @@ impl EditScreen {
             .map(|s| s.id.clone())
             .collect();
         if !older.is_empty() {
+            let mut asked = false;
             ui.horizontal(|ui| {
                 ui.label(match (structures.len(), older.len()) {
                     (1, _) => "On an older version of its structure".to_string(),
@@ -184,23 +176,21 @@ impl EditScreen {
                 let up = ui
                     .button("Upgrade")
                     .on_hover_text("Puts it on the latest version, standing where it did");
-                if up.clicked() {
-                    match editing.upgrade_structures(&older) {
-                        Ok(after) => {
-                            editing.end_stroke();
-                            for p in &mut self.pick.picked {
-                                if let Picked::Structure(s) = p
-                                    && let Some(new) = after.iter().find(|a| a.id == s.id)
-                                {
-                                    *s = new.clone();
-                                }
-                            }
-                            self.problem = None;
+                asked = up.clicked();
+            });
+            if asked {
+                let done = editing.upgrade_structures(&older);
+                if let Ok(after) = &done {
+                    for p in &mut self.pick.picked {
+                        if let Picked::Structure(s) = p
+                            && let Some(new) = after.iter().find(|a| a.id == s.id)
+                        {
+                            *s = new.clone();
                         }
-                        Err(e) => self.problem = Some(e),
                     }
                 }
-            });
+                self.keep(done);
+            }
         }
         let inside = self.objects_inside().len();
         if inside > 0 {

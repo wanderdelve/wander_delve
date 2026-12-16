@@ -1976,6 +1976,17 @@ impl EditScreen {
             });
     }
 
+    /// Ends a change made as one to undo, or says why it wasn't. Gives whether it was.
+    fn keep<T>(&mut self, done: Result<T, String>) -> bool {
+        if done.is_ok()
+            && let Some(editing) = &mut self.editing
+        {
+            editing.end_stroke();
+        }
+        self.problem = done.err();
+        self.problem.is_none()
+    }
+
     /// Asks whether to leave with changes not saved.
     fn ask_to_leave(&mut self, ui: &mut egui::Ui) -> Nav {
         let Some(answer) = ask_to_leave(ui.ctx(), "This Land has changes that aren't saved.") else {

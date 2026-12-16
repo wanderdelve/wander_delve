@@ -13,6 +13,7 @@ use wanderdelve_edit::outlines::inside;
 use wanderdelve_edit::zones::Zone;
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::details;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::view::View as _;
@@ -203,17 +204,7 @@ impl EditScreen {
         let Some(zone) = zone else {
             return;
         };
-        egui::Window::new("Coverage")
-            .title_bar(false)
-            .resizable(false)
-            .constrain_to(view)
-            .pivot(egui::Align2::RIGHT_TOP)
-            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
-            .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(view.height() - 60.0)
-                    .show(ui, |ui| self.coverage(ui, &picked, &zone));
-            });
+        details(ctx, "Coverage", view, |ui| self.coverage(ui, &picked, &zone));
     }
 
     /// How `zone`'s covered for `profession`: a row for each skill band, with the points it wants
@@ -404,13 +395,7 @@ impl EditScreen {
                 .add_gather_point(&profession.id, at, node.as_slice())
                 .map(drop),
         };
-        match done {
-            Ok(()) => {
-                editing.end_stroke();
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(e),
-        }
+        self.keep(done);
     }
 
     /// The points over the view while the tool's chosen: a dot each, coloured by profession,

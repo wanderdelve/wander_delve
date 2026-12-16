@@ -2,10 +2,10 @@
 //! over the view, named, a click on the ground adding one, a click on one picking it to rename or
 //! take away, dragging one moving it, and an arrival's facing handle turning it.
 
-use egui::{Key, Modifiers};
 use wanderdelve_edit::arrivals::ArrivalChange;
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::take_away;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::markers::{Act, Marker, facing_end};
@@ -123,7 +123,7 @@ impl EditScreen {
                 editing.change_arrival(id, &change).map(drop)
             }
         };
-        self.finish_marking(done);
+        self.keep(done);
     }
 
     /// Takes marker `id` away, as one change to undo.
@@ -138,20 +138,7 @@ impl EditScreen {
         if done.is_ok() {
             self.marking.picked = None;
         }
-        self.finish_marking(done);
-    }
-
-    /// Ends a change made, or says why it wasn't.
-    fn finish_marking(&mut self, done: Result<(), String>) {
-        match done {
-            Ok(()) => {
-                if let Some(editing) = &mut self.editing {
-                    editing.end_stroke();
-                }
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(e),
-        }
+        self.keep(done);
     }
 
     /// The tool's keys: Delete, Backspace or X takes away the one picked.
@@ -159,10 +146,7 @@ impl EditScreen {
         if ui.ctx().egui_wants_keyboard_input() {
             return;
         }
-        let gone = ui.input_mut(|i| {
-            let mut key = |k| i.consume_key(Modifiers::NONE, k);
-            key(Key::Delete) | key(Key::Backspace) | key(Key::X)
-        });
+        let gone = ui.input_mut(take_away);
         if let (true, Some(id)) = (gone, self.marking.picked.clone()) {
             self.remove_marker(&id);
         }

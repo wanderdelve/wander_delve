@@ -4,11 +4,12 @@
 //! sets what the old editor's mob and NPC panels did, and trainers; a mob's patrol is laid by
 //! clicks, and an innkeeper's rest area drawn as a polygon. A list that filters jumps to each.
 
-use egui::{Key, Modifiers};
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::units::{Unit, UnitFilter, UnitKind, Who};
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::details;
+use super::overlay::take_away;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::markers::{Act, Marker, Markers, facing_end};
@@ -223,17 +224,7 @@ impl EditScreen {
             self.uniting.adding = None;
             return;
         };
-        egui::Window::new("Unit")
-            .title_bar(false)
-            .resizable(false)
-            .constrain_to(view)
-            .pivot(egui::Align2::RIGHT_TOP)
-            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
-            .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(view.height() - 60.0)
-                    .show(ui, |ui| self.unit_details(ui, &u));
-            });
+        details(ctx, "Unit", view, |ui| self.unit_details(ui, &u));
     }
 
     fn unit_details(&mut self, ui: &mut egui::Ui, u: &Unit) {
@@ -595,7 +586,7 @@ impl EditScreen {
             return;
         };
         let done = editing.change_units(&[id.to_string()], changes).map(drop);
-        self.finish_unit(done);
+        self.keep(done);
     }
 
     fn remove_unit(&mut self, id: &str) {
@@ -607,19 +598,7 @@ impl EditScreen {
             self.uniting.markers.picked = None;
             self.uniting.adding = None;
         }
-        self.finish_unit(done);
-    }
-
-    fn finish_unit(&mut self, done: Result<(), String>) {
-        match done {
-            Ok(()) => {
-                if let Some(editing) = &mut self.editing {
-                    editing.end_stroke();
-                }
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(e),
-        }
+        self.keep(done);
     }
 
     /// The tool's keys: Delete, Backspace or X takes the unit picked away.
@@ -627,10 +606,7 @@ impl EditScreen {
         if ui.ctx().egui_wants_keyboard_input() {
             return;
         }
-        let gone = ui.input_mut(|i| {
-            let mut key = |k| i.consume_key(Modifiers::NONE, k);
-            key(Key::Delete) | key(Key::Backspace) | key(Key::X)
-        });
+        let gone = ui.input_mut(take_away);
         if gone && let Some(u) = self.unit_picked() {
             self.remove_unit(&u.id);
         }

@@ -218,17 +218,11 @@ impl EditScreen {
         let (Some(shown), Some(editing)) = (&self.template_ghost, self.editing.as_mut()) else {
             return false;
         };
-        match editing.stamp(t, &shown.anchor, shown.turn) {
-            Ok(_) => {
-                editing.end_stroke();
-                self.template_ghost = None;
-                self.problem = None;
-                true
-            }
-            Err(e) => {
-                self.problem = Some(e);
-                false
-            }
+        let done = editing.stamp(t, &shown.anchor, shown.turn);
+        let kept = self.keep(done);
+        if kept {
+            self.template_ghost = None;
         }
+        kept
     }
 }

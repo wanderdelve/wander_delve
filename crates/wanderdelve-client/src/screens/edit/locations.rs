@@ -9,6 +9,8 @@ use wanderdelve_edit::locations::Location;
 use wanderdelve_edit::regions::{Regions, nearest_edge};
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::details;
+use super::overlay::take_away;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::outline_tool::{Act, Outlines, SNAP_PX};
@@ -114,17 +116,9 @@ impl EditScreen {
         let (Some((l, zone)), Some(view)) = (self.location_picked(), self.view_rect) else {
             return;
         };
-        egui::Window::new("Location")
-            .title_bar(false)
-            .resizable(false)
-            .constrain_to(view)
-            .pivot(egui::Align2::RIGHT_TOP)
-            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
-            .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(view.height() - 60.0)
-                    .show(ui, |ui| self.location_details(ui, &l, zone.as_deref()));
-            });
+        details(ctx, "Location", view, |ui| {
+            self.location_details(ui, &l, zone.as_deref())
+        });
     }
 
     fn location_details(&mut self, ui: &mut egui::Ui, l: &Location, zone: Option<&str>) {
@@ -212,15 +206,7 @@ impl EditScreen {
 
     /// Ends a change made, or says why it wasn't.
     fn finish_location(&mut self, done: Result<(), String>) {
-        match done {
-            Ok(()) => {
-                if let Some(editing) = &mut self.editing {
-                    editing.end_stroke();
-                }
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(format!("That wasn't kept: {e}.")),
-        }
+        self.keep(done.map_err(|e| format!("That wasn't kept: {e}.")));
     }
 
     fn remove_location_point(&mut self) {
@@ -260,11 +246,7 @@ impl EditScreen {
         if ui.ctx().egui_wants_keyboard_input() {
             return;
         }
-        let (enter, gone) = ui.input_mut(|i| {
-            let enter = i.consume_key(Modifiers::NONE, Key::Enter);
-            let mut key = |k| i.consume_key(Modifiers::NONE, k);
-            (enter, key(Key::Delete) | key(Key::Backspace) | key(Key::X))
-        });
+        let (enter, gone) = ui.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::Enter), take_away(i)));
         if enter && let Some(act) = self.locating.close() {
             self.location_act(act);
         }

@@ -9,6 +9,8 @@ use wanderdelve_edit::outlines::{area_of, stretch_of};
 use wanderdelve_edit::zones::{Beyond, Zone, ZoneChange, ZoneDone, size_text};
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::details;
+use super::overlay::take_away;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::outline_tool::{Act, Outlines};
@@ -151,17 +153,7 @@ impl EditScreen {
         else {
             return;
         };
-        egui::Window::new("Zone")
-            .title_bar(false)
-            .resizable(false)
-            .constrain_to(view)
-            .pivot(egui::Align2::RIGHT_TOP)
-            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
-            .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(view.height() - 60.0)
-                    .show(ui, |ui| self.zone_details(ui, &zone, &zones));
-            });
+        details(ctx, "Zone", view, |ui| self.zone_details(ui, &zone, &zones));
     }
 
     /// The zone picked's name, levels, group size, guidance and stretches.
@@ -451,11 +443,7 @@ impl EditScreen {
         if ui.ctx().egui_wants_keyboard_input() {
             return;
         }
-        let (enter, gone) = ui.input_mut(|i| {
-            let enter = i.consume_key(Modifiers::NONE, Key::Enter);
-            let mut key = |k| i.consume_key(Modifiers::NONE, k);
-            (enter, key(Key::Delete) | key(Key::Backspace) | key(Key::X))
-        });
+        let (enter, gone) = ui.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::Enter), take_away(i)));
         if enter && let Some(act) = self.zoning.close() {
             self.zone_act(act);
         }

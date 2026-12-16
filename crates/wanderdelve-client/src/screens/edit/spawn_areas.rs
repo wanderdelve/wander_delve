@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_edit::spawn_areas::{Spawn, SpawnArea, mobs_for};
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::details;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::polygon::Polygon;
@@ -110,19 +111,7 @@ impl EditScreen {
                     self.spawning.picked = Some(a.id);
                 }),
         };
-        self.finish_spawn(done);
-    }
-
-    fn finish_spawn(&mut self, done: Result<(), String>) {
-        match done {
-            Ok(()) => {
-                if let Some(editing) = &mut self.editing {
-                    editing.end_stroke();
-                }
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(e),
-        }
+        self.keep(done);
     }
 
     fn change_spawn(&mut self, id: &str, key: &str, value: Value) {
@@ -132,7 +121,7 @@ impl EditScreen {
         let done = editing
             .change_spawn_area(id, &Map::from_iter([(key.to_string(), value)]))
             .map(drop);
-        self.finish_spawn(done);
+        self.keep(done);
     }
 
     /// The window the area picked shows in, by the view's right edge.
@@ -144,17 +133,7 @@ impl EditScreen {
         let (Some(a), Some(view)) = (self.spawn_picked(), self.view_rect) else {
             return;
         };
-        egui::Window::new("Spawn area")
-            .title_bar(false)
-            .resizable(false)
-            .constrain_to(view)
-            .pivot(egui::Align2::RIGHT_TOP)
-            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
-            .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(view.height() - 60.0)
-                    .show(ui, |ui| self.spawn_details(ui, &a));
-            });
+        details(ctx, "Spawn area", view, |ui| self.spawn_details(ui, &a));
     }
 
     fn spawn_details(&mut self, ui: &mut egui::Ui, a: &SpawnArea) {
@@ -329,7 +308,7 @@ impl EditScreen {
         };
         self.spawning.seed = self.spawning.seed.wrapping_add(1);
         let done = editing.scatter_spawn_area(id, self.spawning.seed).map(drop);
-        self.finish_spawn(done);
+        self.keep(done);
     }
 
     /// The window a scatter again or a removal asks in.
@@ -392,7 +371,7 @@ impl EditScreen {
                 if done.is_ok() {
                     self.spawning.picked = None;
                 }
-                self.finish_spawn(done);
+                self.keep(done);
             }
         }
     }

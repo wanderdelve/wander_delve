@@ -233,19 +233,11 @@ impl EditScreen {
         let (true, Some(p), Some(editing)) = (click, ghost, self.editing.as_mut()) else {
             return;
         };
-        match editing.place_object(p) {
-            Ok(_) => {
-                editing.end_stroke();
-                let kind = self.object.kind.clone().unwrap_or_default();
-                let variants = self
-                    .objects
-                    .as_ref()
-                    .map(|o| o.variants(&kind).to_vec())
-                    .unwrap_or_default();
-                self.object.placed(&variants);
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(e),
+        let done = editing.place_object(p);
+        if self.keep(done) {
+            let kind = self.object.kind.clone().unwrap_or_default();
+            let variants = self.objects.as_ref().map(|o| o.variants(&kind).to_vec());
+            self.object.placed(&variants.unwrap_or_default());
         }
     }
 }

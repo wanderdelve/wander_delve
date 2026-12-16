@@ -193,14 +193,10 @@ impl EditScreen {
         if !click {
             return;
         }
-        match editing.place_structure(&kind, &[x, z], turn) {
-            Ok(_) => {
-                editing.end_stroke();
-                self.structure.placed();
-                self.structure_ghost = None;
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(e),
+        let done = editing.place_structure(&kind, &[x, z], turn);
+        if self.keep(done) {
+            self.structure.placed();
+            self.structure_ghost = None;
         }
     }
 }
