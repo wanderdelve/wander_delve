@@ -933,44 +933,6 @@
       "tags": ["defensive", "ki"]
     },
     {
-      "id": "shroumnk",
-      "name": "Shroud",
-      "description": "Still your breath and fade from sight, out of combat.",
-      "level": 20,
-      "target": "self",
-      "cooldown": 6,
-      "gcd": 0,
-      "requires": [
-        {
-          "inCombat": false
-        }
-      ],
-      "icon": "ninja-mask",
-      "animation": "castSelf",
-      "sounds": [
-        {
-          "sound": "stock-sounds:shroumnk-release",
-          "when": "cast",
-          "volume": 0.05,
-          "pitchVariation": 0.03
-        },
-        {
-          "sound": "stock-sounds:shroumnk-impact",
-          "when": "impact",
-          "volume": 0.06,
-          "pitchVariation": 0.05
-        }
-      ],
-      "effects": [
-        {
-          "type": "status",
-          "affects": "self",
-          "status": "sshromnk"
-        }
-      ],
-      "tags": ["utility"]
-    },
-    {
       "id": "sweepmnk",
       "name": "Sweeping Kick",
       "description": "A spinning kick at every enemy within 24 ft, each for about a fifth of a strike: for swarms.",
@@ -4068,24 +4030,6 @@
         {
           "type": "control",
           "control": "root"
-        }
-      ]
-    },
-    {
-      "id": "sshromnk",
-      "name": "Shrouded",
-      "kind": "buff",
-      "description": "Hidden, and moving a quarter slower.",
-      "icon": "ninja-mask",
-      "breaksOn": ["damage", "action"],
-      "effects": [
-        {
-          "type": "stealth"
-        },
-        {
-          "type": "stat",
-          "stat": "movementSpeed",
-          "multiply": 0.75
         }
       ]
     },
