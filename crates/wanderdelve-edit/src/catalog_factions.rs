@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 use serde_json::{Map, Value, json};
+use wanderdelve_source::names::{own_id, qualify};
 use wanderdelve_world::factions::{MAX_POINTS, MIN_POINTS, STANDINGS};
 
 use crate::catalog::Catalog;
@@ -149,14 +150,21 @@ fn needs(r: &Map<String, Value>, id: &str) -> bool {
 }
 
 impl Catalog {
-    /// Every faction there is, among the packages read and its own: id to name.
+    /// Every faction there is, among the packages read and its own, as the package names it, its
+    /// own by id and another's as `<package>:<id>`, to its name.
     pub fn faction_names(&mut self) -> BTreeMap<String, String> {
         let mut out = BTreeMap::new();
+        let slug = self.slug().to_string();
         for from in self.packages() {
             if let Ok(Some(records)) = self.package_records(&from) {
                 for (id, r) in records.of(FACTIONS) {
                     let name = r.get("name").and_then(Value::as_str).unwrap_or(id);
-                    out.insert(id.to_string(), name.to_string());
+                    let id = if from == slug {
+                        id.to_string()
+                    } else {
+                        qualify(&from, id)
+                    };
+                    out.insert(id, name.to_string());
                 }
             }
         }
@@ -215,7 +223,11 @@ impl Catalog {
 
     /// Adds a faction named `name`. Gives its id, eight letters and digits.
     pub fn add_faction(&mut self, name: &str) -> Result<String, String> {
-        let mut taken: BTreeSet<String> = self.faction_names().into_keys().collect();
+        let mut taken: BTreeSet<String> = self
+            .faction_names()
+            .keys()
+            .map(|id| own_id(id).to_string())
+            .collect();
         let n = taken.len() as f64;
         let id = crate::building::new_id(name, [n, 0.0, 0.0], &mut taken);
         let mut f = Map::new();
@@ -265,11 +277,14 @@ impl Catalog {
     /// Lands' mobs and quests.
     pub fn faction_uses(&mut self, id: &str) -> Result<Uses, String> {
         let mut uses = Uses::default();
+        let slug = self.slug().to_string();
         for from in self.packages() {
+            let own = from == slug;
+            let named = if own { id.to_string() } else { qualify(&slug, id) };
             if let Ok(Some(records)) = self.package_records(&from) {
                 uses.factions += records
                     .of(FACTIONS)
-                    .filter(|(f, r)| *f != id && changes(r.get("links"), id))
+                    .filter(|(f, r)| !(own && *f == id) && changes(r.get("links"), &named))
                     .count();
             }
         }

@@ -89,3 +89,56 @@ fn a_faction_closes_areas_on_the_package_s_lands() {
             .is_some()
     );
 }
+
+#[test]
+fn another_package_s_factions_are_named_with_their_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let installed = dir.path().join("installed");
+    let mut base = Package::new(Manifest::new("base", "Base"));
+    for (id, r) in [
+        ("guild001", json!({"id": "guild001", "name": "Guild"})),
+        // It links to one of its own, whose id the vale has one of too.
+        (
+            "order001",
+            json!({"id": "order001", "name": "Order", "links": [{"faction": "guild001", "share": 1}]}),
+        ),
+    ] {
+        base.records.insert("factions", id, fields(r)).unwrap();
+    }
+    base.write(&installed.join("base")).unwrap();
+    let mut manifest = Manifest::new("vale", "Vale");
+    manifest.dependencies.push(wanderdelve_source::Dependency {
+        slug: "base".into(),
+        version: Some("0.1.0".parse().unwrap()),
+        hash: None,
+    });
+    let mut package = Package::new(manifest);
+    package
+        .records
+        .insert(
+            "factions",
+            "guild001",
+            fields(json!({"id": "guild001", "name": "Millers"})),
+        )
+        .unwrap();
+    package.write(&dir.path().join("vale")).unwrap();
+    let mut c = Catalog::open(&dir.path().join("vale")).unwrap();
+    c.read_among(&[installed]).unwrap();
+    let names = c.faction_names();
+    assert_eq!(
+        names
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("base:guild001", "Guild"),
+            ("base:order001", "Order"),
+            ("guild001", "Millers")
+        ]
+    );
+    let link = |to: &str| fields(json!({"links": [{"faction": to, "share": 1}]}));
+    c.change_faction("guild001", &link("base:order001")).unwrap();
+    let bare = c.change_faction("guild001", &link("order001")).unwrap_err();
+    assert!(bare.contains("isn't there"), "{bare}");
+    assert_eq!(c.faction_uses("guild001").unwrap().factions, 0);
+}
