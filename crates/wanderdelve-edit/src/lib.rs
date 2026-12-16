@@ -121,6 +121,9 @@ pub mod map;
 #[cfg(test)]
 mod map_tests;
 pub mod noise;
+pub mod object_faces;
+#[cfg(test)]
+mod object_faces_tests;
 pub mod object_parts;
 #[cfg(test)]
 mod object_parts_tests;

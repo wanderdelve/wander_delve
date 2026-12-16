@@ -120,6 +120,54 @@ fn piece_faces(kind: &str, taper: f64) -> HashMap<String, Face> {
     faces
 }
 
+/// Where a line of sight meets a piece: the face it meets, where on it (0 to 1 each way), and half
+/// how far the face goes across and up, in feet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Seen {
+    pub face: String,
+    pub at: [f64; 2],
+    pub half: [f64; 2],
+}
+
+/// The face of `piece` first met going `way` from `from`, places in its object; None where it's
+/// missed, and for a piece with a shape of its own, which has no faces to lay things on.
+pub fn face_seen(piece: &Piece, from: [f64; 3], way: [f64; 3]) -> Option<Seen> {
+    let size = DVec3::from_array(piece.size);
+    let back = turn_of(piece.turn).inverse();
+    // In its unit box, where it's as far along the way as in its object.
+    let from = back * (DVec3::from_array(from) - DVec3::from_array(piece.at)) / size;
+    let way = back * DVec3::from_array(way) / size;
+    let taper = piece.taper.unwrap_or(1.0);
+    let met = |t: [DVec3; 3]| {
+        let (a, b) = (t[1] - t[0], t[2] - t[0]);
+        let normal = a.cross(b);
+        let toward = normal.dot(way);
+        if toward >= -1e-12 {
+            return None;
+        }
+        let along = normal.dot(t[0] - from) / toward;
+        let q = from + way * along;
+        let within = (0..3).all(|k| (t[(k + 1) % 3] - t[k]).cross(q - t[k]).dot(normal) >= -1e-9);
+        (along > 0.0 && within).then(|| (along, q, normal.normalize()))
+    };
+    let triangles = primitive(&piece.kind, taper, false)?;
+    let (_, q, normal) = triangles
+        .into_iter()
+        .filter_map(met)
+        .min_by(|a, b| a.0.total_cmp(&b.0))?;
+    let id = face_id(normal);
+    let face = *piece_faces(&piece.kind, taper).get(&id)?;
+    let on = |axis: DVec3| {
+        let along = (q - face.center).dot(axis) / axis.length_squared();
+        ((along + 1.0) / 2.0).clamp(0.0, 1.0)
+    };
+    Some(Seen {
+        at: [on(face.u), on(face.v)],
+        half: [(face.u * size).length(), (face.v * size).length()],
+        face: id,
+    })
+}
+
 /// Something laid on a face's four corners in its object, bottom left, bottom right, top right, top left, and
 /// which way it faces; None when its piece hasn't got its face.
 pub fn spot_corners(piece: &Piece, decal: &Spot) -> Option<([DVec3; 4], DVec3)> {
