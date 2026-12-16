@@ -1,6 +1,7 @@
-//! Package definitions. Units and plans are records. An object or template keeps its
+//! Package definitions. Units and plans are records. An object, image or template keeps its
 //! library fields in metadata alongside the file that play reads.
 use crate::catalog::{Catalog, Named};
+use crate::images::{DECAL_PX, Pixels};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use wanderdelve_source::{assets, files::Folder, pretty, records::is_id, written};
@@ -12,6 +13,7 @@ pub enum Definition {
     Creature,
     Npc,
     Object,
+    Image,
     Structure,
     Template,
     StructureCollection,
@@ -23,13 +25,14 @@ impl Definition {
             Self::Creature => "creatures",
             Self::Npc => "npcs",
             Self::Object => "objects",
+            Self::Image => "images",
             Self::Structure => "structures",
             Self::Template => "templates",
             Self::StructureCollection => "structure-collections",
         }
     }
     fn asset(self) -> bool {
-        matches!(self, Self::Object | Self::Template)
+        matches!(self, Self::Object | Self::Image | Self::Template)
     }
 }
 
@@ -45,7 +48,13 @@ const META: [&str; 6] = ["name", "tags", "collection", "set", "source", "notes"]
 pub(crate) fn write_asset(f: &Folder, kind: &str, id: &str, record: Option<&Fields>) -> Result<(), String> {
     let err = |e: wanderdelve_source::Error| e.to_string();
     let old = assets::meta(f, kind, id).map_err(err)?;
-    let suffix = if kind == "objects" { "object" } else { "structure" };
+    let suffix = match kind {
+        "objects" => "object",
+        "images" => "image",
+        _ => "structure",
+    };
+    // A template's file keeps its library fields too.
+    let apart = kind != "templates";
     let (dir, base) = id
         .rsplit_once('/')
         .map_or((String::new(), id), |(dir, base)| (format!("{dir}/"), base));
@@ -74,12 +83,15 @@ pub(crate) fn write_asset(f: &Folder, kind: &str, id: &str, record: Option<&Fiel
         } else {
             meta.remove(key);
         }
-        if kind == "objects" {
+        if apart {
             body.remove(key);
         }
     }
-    if kind == "objects" {
+    if apart {
         body.remove("id");
+    }
+    if kind == "images" {
+        meta.insert("kind".into(), json!(text(r, "kind")));
     }
     meta.insert("file".into(), json!(name));
     let disk = f.read(&meta_path).map_err(err)?;
@@ -198,6 +210,15 @@ impl Catalog {
         Ok(rows)
     }
 
+    /// This package's images that aren't saved as they are yet, by id, with None for one removed.
+    pub fn unsaved_images(&self) -> impl Iterator<Item = (&str, Option<&Fields>)> {
+        let images = self
+            .asset_changes
+            .iter()
+            .filter(|((kind, _), _)| kind == "images");
+        images.map(|((_, id), r)| (id.as_str(), r.as_ref()))
+    }
+
     pub fn definition(&self, what: Definition, id: &str) -> Result<Fields, String> {
         let kind = what.kind();
         let missing = || format!("no {kind} entry {id} in {}", self.slug());
@@ -257,6 +278,9 @@ impl Catalog {
             }
             Definition::Object => {
                 json!({"palette":[{"color":"#987654"}],"pieces":[{"type":"box","size":[1,1,1],"at":[0,0.5,0],"turn":[0,0,0],"color":0}]})
+            }
+            Definition::Image => {
+                json!({"kind": "decal", "rows": Pixels::clear(DECAL_PX).rows()})
             }
             Definition::Structure => crate::catalog_structures::starter_plan(),
             Definition::Template => json!({"objects":[],"slabs":[]}),
@@ -365,6 +389,7 @@ impl Catalog {
             Definition::Creature | Definition::Npc => self.prepare_unit(what, &mut r, before.as_ref())?,
             Definition::Structure => self.prepare_plan(id, &mut r, before.as_ref())?,
             Definition::Object => crate::catalog_objects::prepare_object(&mut r, before.as_ref())?,
+            Definition::Image => crate::images::check(&r)?,
             Definition::Template => self.check_template(&r)?,
             Definition::StructureCollection => {}
         }
@@ -411,6 +436,7 @@ impl Catalog {
             Definition::Creature => &["creature", "kill", "mob"],
             Definition::Npc => &["npc"],
             Definition::Object => &["type", "object", "objectKind", "near"],
+            Definition::Image => &["image"],
             Definition::Template => &["template"],
             Definition::Structure => &["structure", "revisionOf"],
             Definition::StructureCollection => &["collection"],
@@ -426,6 +452,7 @@ impl Catalog {
             "hubs",
             "camps",
             "zones",
+            "slabs",
         ] {
             for (land, key, r) in self.land_records(kind)? {
                 if used(&r) {
@@ -440,10 +467,15 @@ impl Catalog {
                 }
             }
         }
-        if matches!(what, Definition::Object | Definition::Structure) {
-            for row in self.definitions(Definition::Template)? {
-                if used(&self.definition(Definition::Template, &row.id)?) {
-                    uses.push(format!("templates/{}", row.id));
+        let worn_by: &[Definition] = match what {
+            Definition::Object | Definition::Structure => &[Definition::Template],
+            Definition::Image => &[Definition::Object, Definition::Template],
+            _ => &[],
+        };
+        for by in worn_by {
+            for row in self.definitions(*by)? {
+                if used(&self.definition(*by, &row.id)?) {
+                    uses.push(format!("{}/{}", by.kind(), row.id));
                 }
             }
         }
@@ -497,6 +529,7 @@ impl Catalog {
                 Ok(())
             }
             Definition::Object => crate::catalog_objects::prepare_object(&mut r, None),
+            Definition::Image => crate::images::check(&r),
             Definition::Template => self.check_template(&r),
             Definition::StructureCollection => Ok(()),
         }

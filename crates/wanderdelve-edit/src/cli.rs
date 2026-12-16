@@ -423,6 +423,9 @@ pub enum Command {
     /// Builds object assets from palettes, pieces and lights.
     #[command(subcommand)]
     ObjectKind(DefinitionCommand),
+    /// Edits the images objects and slabs wear, each pixel two characters: an ink, then its opacity.
+    #[command(subcommand)]
+    Image(DefinitionCommand),
     /// Edits structures and preserves the plans that placements still use.
     #[command(subcommand)]
     StructurePlan(DefinitionCommand),
@@ -3360,6 +3363,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Origin(c) => origin(c),
         Command::Creature(c) => definitions::run(Definition::Creature, c),
         Command::Npc(c) => definitions::run(Definition::Npc, c),
+        Command::Image(c) => definitions::run(Definition::Image, c),
         Command::ObjectKind(c) => definitions::run(Definition::Object, c),
         Command::StructurePlan(c) => definitions::run(Definition::Structure, c),
         Command::StructureCollection(c) => definitions::run(Definition::StructureCollection, c),
