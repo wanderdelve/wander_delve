@@ -211,6 +211,22 @@ fn an_item_is_added_set_and_given_stats_three_ways() {
 }
 
 #[test]
+fn undo_and_redo_have_keys_of_their_own() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Bread · common 5 · Not worn");
+    retype(&mut harness, "Stack size", "40");
+    let stack = |h: &mut _| saved(h, &dir, "items")[0]["stack"].clone();
+    let keys = egui::Modifiers::COMMAND;
+    harness.key_press_modifiers(keys, egui::Key::Z);
+    harness.run();
+    assert_eq!(stack(&mut harness), json!(20));
+    harness.key_press_modifiers(keys | egui::Modifiers::SHIFT, egui::Key::Z);
+    harness.run();
+    assert_eq!(stack(&mut harness), json!(40));
+}
+
+#[test]
 fn an_item_a_loot_table_names_is_removed_only_when_asked_twice() {
     let dir = package();
     let mut harness = opened(&dir);

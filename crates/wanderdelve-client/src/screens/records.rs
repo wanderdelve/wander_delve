@@ -199,10 +199,11 @@ impl RecordsScreen {
             let Ok(c) = &mut self.catalog else {
                 return;
             };
+            // Redo's first, as undo's keys would take it too.
+            let redo_keys = ui.input_mut(|i| i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z));
             let undo = ui.button("Undo (Ctrl+Z)").clicked()
                 || ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Z));
-            let redo = ui.button("Redo (Ctrl+Shift+Z)").clicked()
-                || ui.input_mut(|i| i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z));
+            let redo = ui.button("Redo (Ctrl+Shift+Z)").clicked() || redo_keys;
             if undo {
                 c.undo();
                 self.typing = None;
