@@ -162,7 +162,7 @@ impl EditScreen {
                 .button("Go to them")
                 .on_hover_text("With the Mobs and NPCs tool, which names and sets them up");
             if go.clicked() {
-                self.uniting.markers.picked = Some(npc.id.clone());
+                self.uniting.go_to(&npc.id);
                 self.pick_units_tool(npc.at);
             }
         } else {

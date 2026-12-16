@@ -102,10 +102,8 @@ fn what_can_show_lore_is_listed_with_readables_given_or_read() {
     c.set_shown_lore("east", "objects", "gate", &["one".into()], false)
         .unwrap();
     assert_eq!(c.lore_showers().unwrap()[1], sign(&["one"]));
-    assert_eq!(Vec::from_iter(c.lands_to_write()), ["east"]);
     // What's kept follows what's saved.
     c.save().unwrap();
-    assert!(c.lands_to_write().is_empty());
     assert_eq!(c.lore_showers().unwrap(), [quest, sign(&["one"])]);
     c.undo();
     assert_eq!(c.lore_showers().unwrap().last().unwrap(), &sign(&[]));

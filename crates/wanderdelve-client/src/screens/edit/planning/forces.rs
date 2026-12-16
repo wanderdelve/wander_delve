@@ -2,12 +2,13 @@
 //! freehand from where it acts to where it pushes, and loci, the places its activity comes from.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use egui::{Align2, Color32, Painter, Pos2, Stroke};
 use wanderdelve_edit::forces::{FORCE_COLORS, Force, MAX_LOCI};
 use wanderdelve_render::camera::Camera;
 
-use super::{DRAG_PX, INK, PICKED, arrow_tip, listing, nearest, on_line, write};
+use super::{DRAG_PX, INK, Kept, PICKED, arrow_tip, listing, nearest, on_line, write};
 use crate::editor::view::{View, distance};
 use crate::screens::edit::overlay::{details, take_away};
 use crate::screens::edit::pick::Pointer;
@@ -75,6 +76,8 @@ pub(in crate::screens::edit) struct Forcing {
     held: bool,
     /// A colour's being dragged to, as one change.
     colouring: bool,
+    /// The zone's forces, as last read.
+    all: Kept<Vec<Force>>,
 }
 
 impl Forcing {
@@ -89,6 +92,18 @@ impl Forcing {
             return true;
         }
         self.picked.take().is_some()
+    }
+
+    /// Lets go of the part picked and whatever's held, which an undo may have changed.
+    pub(super) fn let_go(&mut self) {
+        self.part = None;
+        self.held = false;
+        self.drawing.clear();
+    }
+
+    #[cfg(test)]
+    pub(super) fn pick_first(&mut self, id: &str) {
+        self.pick(id, None);
     }
 
     fn pick(&mut self, id: &str, part: Option<Part>) {
@@ -111,19 +126,24 @@ fn name_of(force: &Force) -> &str {
 }
 
 impl EditScreen {
-    /// The zone's forces that show.
-    fn forces_shown(&self) -> Vec<Force> {
+    /// The zone's forces.
+    fn zone_forces(&self) -> Arc<Vec<Force>> {
         let (Some(editing), Some(zone)) = (&self.editing, &self.planning.zone) else {
-            return Vec::new();
+            return Arc::default();
         };
-        let mut all = editing.forces(Some(zone));
-        all.retain(|f| !self.planning.forces.hidden.contains(&f.id));
-        all
+        let read = || Ok(editing.forces(Some(zone)));
+        self.planning.forces.all.get(editing.edits(), zone, read)
+    }
+
+    /// Those that show.
+    fn forces_shown<'a>(&self, all: &'a [Force]) -> Vec<&'a Force> {
+        let hidden = &self.planning.forces.hidden;
+        all.iter().filter(|f| !hidden.contains(&f.id)).collect()
     }
 
     fn force_picked(&self) -> Option<Force> {
         let id = self.planning.forces.picked.as_ref()?;
-        self.editing.as_ref()?.force(id).ok()
+        self.zone_forces().iter().find(|f| f.id == *id).cloned()
     }
 
     /// Changes the force picked, within the change being made.
@@ -162,19 +182,17 @@ impl EditScreen {
     }
 
     pub(super) fn force_window(&mut self, ctx: &egui::Context) {
-        let (Some(view), Some(zone), Some(editing)) =
-            (self.view_rect, self.planning.zone.clone(), &self.editing)
-        else {
+        let (Some(view), Some(zone)) = (self.view_rect, self.planning.zone.clone()) else {
             return;
         };
-        let all = editing.forces(Some(&zone));
+        let all = self.zone_forces();
         let mut add = false;
         listing(ctx, "Forces", view, |ui| {
             let state = &mut self.planning.forces;
             if all.is_empty() {
                 ui.label("None in this zone yet");
             }
-            for force in &all {
+            for force in all.iter() {
                 ui.horizontal(|ui| {
                     let mut shown = !state.hidden.contains(&force.id);
                     if ui.checkbox(&mut shown, "").on_hover_text("Show it").changed() {
@@ -336,7 +354,7 @@ impl EditScreen {
         let spot = pointer.spot();
         let picks = pointer.pressed && self.planning.forces.mode == Mode::Pick;
         let under = picks
-            .then(|| part_under(&self.forces_shown(), at, &view))
+            .then(|| part_under(&self.forces_shown(&self.zone_forces()), at, &view))
             .flatten();
         let reach = spot.map(|p| view.feet_per_point(p, view.ground(p)) * f64::from(ERASE_PX));
         if pointer.pressed {
@@ -410,10 +428,10 @@ impl EditScreen {
     pub(super) fn draw_forces(&self, painter: &Painter, view: &Seen, pointer: Option<Pos2>) {
         let state = &self.planning.forces;
         let picked = self.force_picked().map(|f| f.id);
-        for force in self.forces_shown() {
+        for force in self.forces_shown(&self.zone_forces()) {
             let mine = picked.as_ref() == Some(&force.id);
             let strong = if mine || picked.is_none() { 1.0 } else { DIM };
-            let colour = colour_of(&force).gamma_multiply(strong);
+            let colour = colour_of(force).gamma_multiply(strong);
             for (n, stroke) in force.strokes.iter().enumerate() {
                 let lit = mine && state.part == Some(Part::Stroke(n));
                 if lit {
@@ -453,7 +471,7 @@ impl EditScreen {
 
 /// The locus or stroke under `pointer` on the screen, and whose it is: a locus first, as strokes
 /// often start at them.
-fn part_under(forces: &[Force], pointer: [f32; 2], view: &Seen) -> Option<(String, Part)> {
+fn part_under(forces: &[&Force], pointer: [f32; 2], view: &Seen) -> Option<(String, Part)> {
     let loci = forces.iter().flat_map(|f| {
         let of = f.loci.iter().enumerate();
         of.map(|(n, &p)| ((f.id.clone(), Part::Locus(n)), p))

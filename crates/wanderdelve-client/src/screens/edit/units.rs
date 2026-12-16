@@ -83,6 +83,17 @@ fn typed_number(typed: &str) -> Option<Value> {
 
 impl Uniting {
     /// Has the next NPC placed be the one planned as `id`.
+    #[cfg(test)]
+    pub(super) fn lay_rest(&mut self) {
+        self.adding = Some(Adding::Rest(Polygon::default()));
+    }
+
+    /// Picks unit `id`, letting go of what was being laid for another.
+    pub(super) fn go_to(&mut self, id: &str) {
+        self.markers.picked = Some(id.to_string());
+        self.adding = None;
+    }
+
     pub(super) fn place_planned(&mut self, id: &str, name: &str) {
         self.planned = Some((id.to_string(), name.to_string()));
         self.markers.picked = None;
@@ -225,7 +236,7 @@ impl EditScreen {
             });
         self.uniting.listing = open;
         if let Some((id, at)) = jump {
-            self.uniting.markers.picked = Some(id);
+            self.uniting.go_to(&id);
             if let (Some(fly), Some(editing)) = (&mut self.fly, &self.editing) {
                 let y = editing.terrain().height_at(at[0], at[1]).unwrap_or(0.0);
                 fly.look_at(glam::Vec3::new(at[0] as f32, y as f32, at[1] as f32), 300.0);

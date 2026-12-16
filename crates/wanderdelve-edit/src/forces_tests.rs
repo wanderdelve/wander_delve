@@ -104,6 +104,13 @@ fn rubbing_out_cuts_strokes_in_two_and_takes_away_what_it_covers() {
             [[0.0, 500.0], [400.0, 500.0]],
         ]
     );
+    // Again in the same place, which its cuts are on the edge of.
+    assert!(
+        e.erase_strokes([200.0, 100.0], 50.0, |_| true)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(e.force(&wolves.id).unwrap().strokes.len(), 3);
     // Its end, its zone gone or not.
     e.remove_zones(std::slice::from_ref(&vale)).unwrap();
     e.erase_strokes([0.0, 500.0], 100.0, |_| true).unwrap();

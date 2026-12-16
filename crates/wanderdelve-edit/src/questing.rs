@@ -95,6 +95,9 @@ fn planned_level(note: &Fields) -> Option<i64> {
 struct Places {
     hubs: Vec<Pin>,
     units: Vec<Unit>,
+    /// The placed NPCs by the names they show, in small letters. Where two in a zone share one,
+    /// the first by id.
+    npcs: BTreeMap<String, usize>,
     /// The hubs of NPCs not placed yet, by their name in small letters.
     planned: BTreeMap<String, String>,
     objects: BTreeMap<String, [f64; 2]>,
@@ -124,13 +127,12 @@ impl Places {
         let name = name.trim().to_lowercase();
         let found = |at: [f64; 2]| (at, self.hub_near(at));
         let stands = |u: &Unit| found([u.at.0, u.at.2]);
-        let called = |u: &&Unit| u.is_npc() && text(&u.settings, "name").to_lowercase() == name;
         if !name.is_empty() {
             if let Some(hub) = self.hubs.iter().find(|h| h.name.to_lowercase() == name) {
                 return self.hub(&hub.id);
             }
-            if let Some(npc) = self.units.iter().find(called) {
-                return Some(stands(npc));
+            if let Some(n) = self.npcs.get(&name) {
+                return Some(stands(&self.units[*n]));
             }
             if let Some(place) = self.planned.get(&name).and_then(|hub| self.hub(hub)) {
                 return Some(place);
@@ -167,27 +169,74 @@ impl Editing {
             .map(drop)
     }
 
-    fn places(&self) -> Result<Places, String> {
+    /// What can be named in plans for zone `zone`, whose own NPCs come before others with their
+    /// names.
+    fn places(&mut self, zone: &str) -> Result<Places, String> {
+        let outline = self.zone(zone).map(|z| z.points).unwrap_or_default();
+        let units = self.units();
+        let mut npcs = BTreeMap::new();
+        for here in [true, false] {
+            for (n, u) in units.iter().enumerate().filter(|(_, u)| u.is_npc()) {
+                if inside(&outline, [u.at.0, u.at.2]) == here {
+                    npcs.entry(self.unit_name(u).to_lowercase()).or_insert(n);
+                }
+            }
+        }
         let named = |(_, r): (&str, &Fields)| {
             let (name, hub) = (text(r, "name").to_lowercase(), text(r, "hub").to_string());
             (!name.is_empty() && !hub.is_empty()).then_some((name, hub))
         };
         let spot = |p: &wanderdelve_source::placements::Placement| Some((p.id.clone()?, [p.x(), p.z()]));
+        let mut objects: BTreeMap<String, [f64; 2]> = self
+            .terrain
+            .read_placed(|all| all.all().filter_map(spot).collect());
+        let caves = &self.package.lands[&self.land].caves;
+        for cave in caves.nets().filter_map(|key| caves.get(key)) {
+            objects.extend(cave.objects.iter().filter_map(spot));
+        }
         Ok(Places {
             hubs: self.pins("hubs")?,
-            units: self.units(),
+            units,
+            npcs,
             planned: self.notes_of("npcs").filter_map(named).collect(),
-            objects: self
-                .terrain
-                .read_placed(|all| all.all().filter_map(spot).collect()),
+            objects,
         })
+    }
+
+    /// Zone `zone`'s quest lines, or every zone's, by key.
+    fn quest_lines(&self, zone: Option<&str>) -> Vec<QuestLine> {
+        let mut naming: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for (q, note) in self.notes_of("quests") {
+            naming.entry(text(note, "chain")).or_default().push(q);
+        }
+        let there = |q: &String| self.note(&format!("quests/{q}")).is_some() || self.made_quest(q).is_some();
+        self.notes_of("chains")
+            .filter(|(_, n)| zone.is_none_or(|z| text(n, "zone") == z))
+            .map(|(key, note)| {
+                let mut quests: Vec<String> = Vec::new();
+                // Its own list first, then any others that name it.
+                let listed = words(note, "quests").into_iter().filter(there);
+                let others = naming.get(key).into_iter().flatten();
+                for q in listed.chain(others.map(|q| q.to_string())) {
+                    if !quests.contains(&q) {
+                        quests.push(q);
+                    }
+                }
+                QuestLine {
+                    key: key.to_string(),
+                    name: text(note, "name").to_string(),
+                    quests,
+                    note: note.clone(),
+                }
+            })
+            .collect()
     }
 
     /// Zone `id`'s quest lines and protoquests. A plan's in the zone its note names, or else its
     /// quest's.
-    pub fn quest_plans(&self, id: &str) -> Result<QuestPlans, String> {
+    pub fn quest_plans(&mut self, id: &str) -> Result<QuestPlans, String> {
         self.zone(id)?;
-        let places = self.places()?;
+        let places = self.places(id)?;
         let planned: Vec<&str> = self
             .notes_of("quests")
             .filter(|(key, note)| match text(note, "zone") {
@@ -196,32 +245,12 @@ impl Editing {
             })
             .map(|(key, _)| key)
             .collect();
-        let mut lines: Vec<QuestLine> = Vec::new();
+        let lines = self.quest_lines(Some(id));
         let mut line_of: BTreeMap<String, String> = BTreeMap::new();
-        for (key, note) in self.notes_of("chains").filter(|(_, n)| text(n, "zone") == id) {
-            let there =
-                |q: &String| self.note(&format!("quests/{q}")).is_some() || self.made_quest(q).is_some();
-            let mut quests: Vec<String> = Vec::new();
-            // Its own list first, then any others that name it.
-            let naming = planned.iter().filter(|q| {
-                let note = self.note(&format!("quests/{q}"));
-                note.is_some_and(|n| text(n, "chain") == key)
-            });
-            let listed = words(note, "quests").into_iter().filter(there);
-            for q in listed.chain(naming.map(|q| q.to_string())) {
-                if !quests.contains(&q) {
-                    quests.push(q);
-                }
+        for l in &lines {
+            for q in &l.quests {
+                line_of.entry(q.clone()).or_insert_with(|| l.key.clone());
             }
-            for q in &quests {
-                line_of.entry(q.clone()).or_insert_with(|| key.to_string());
-            }
-            lines.push(QuestLine {
-                key: key.to_string(),
-                name: text(note, "name").to_string(),
-                quests,
-                note: note.clone(),
-            });
         }
         let mut quests: Vec<Protoquest> = Vec::new();
         let lined = lines.iter().flat_map(|l| l.quests.iter().map(String::as_str));
@@ -267,9 +296,15 @@ impl Editing {
 
     /// A new id for a note of kind `kind`, which nothing in `also` has.
     fn new_plan_id(&self, kind: &str, name: &str, also: &[&str]) -> String {
-        let mut taken: BTreeSet<String> = self.notes_of(kind).map(|(key, _)| key.to_string()).collect();
-        // Every Land's, as quests and units are named across them.
+        let mut taken: BTreeSet<String> = BTreeSet::new();
+        // Every Land's, as quests and units are named across them, planned and made.
         for land in self.package.lands.values() {
+            let notes = land.records.of(NOTES).filter_map(|(id, _)| id.split_once('/'));
+            taken.extend(
+                notes
+                    .filter(|(of, _)| *of == kind)
+                    .map(|(_, key)| key.to_string()),
+            );
             for kind in also {
                 taken.extend(land.records.of(kind).map(|(id, _)| id.to_string()));
             }
@@ -294,7 +329,7 @@ impl Editing {
     pub fn add_protoquest(&mut self, zone: &str, name: &str, line: Option<&str>) -> Result<String, String> {
         self.zone(zone)?;
         if let Some(line) = line
-            && !self.quest_plans(zone)?.lines.iter().any(|l| l.key == line)
+            && !self.quest_lines(Some(zone)).iter().any(|l| l.key == line)
         {
             return Err(format!("zone {zone} has no quest line {line}"));
         }
@@ -306,29 +341,25 @@ impl Editing {
         Ok(id)
     }
 
-    /// The zone a protoquest's plan is in.
-    fn plan_zone(&self, id: &str) -> Result<String, String> {
-        let note = self.note(&format!("quests/{id}"));
-        let quest = self.made_quest(id);
-        let zones = [note, quest].into_iter().flatten().map(|r| text(r, "zone"));
-        match (note.or(quest), zones.into_iter().find(|z| !z.is_empty())) {
-            (None, _) => Err(format!("there's no protoquest {id}")),
-            (_, None) => Err(format!("protoquest {id} says no zone")),
-            (_, Some(zone)) => Ok(zone.to_string()),
-        }
-    }
-
-    /// Moves protoquest `id` to line `line` of its zone, or out of every line for None. `index` is
+    /// Moves protoquest `id` to line `line`, or out of every line for None. `index` is
     /// the place in the line it takes, counted before it's moved; None leaves it where it is in
     /// that line, or puts it at the end of another.
     pub fn put_in_line(&mut self, id: &str, line: Option<&str>, index: Option<usize>) -> Result<(), String> {
-        let plans = self.quest_plans(&self.plan_zone(id)?)?;
-        if let Some(line) = line
-            && !plans.lines.iter().any(|l| l.key == line)
+        if self
+            .note(&format!("quests/{id}"))
+            .or(self.made_quest(id))
+            .is_none()
         {
-            return Err(format!("its zone has no quest line {line}"));
+            return Err(format!("there's no protoquest {id}"));
         }
-        for l in &plans.lines {
+        // Every zone's, as a line can hold a quest from another.
+        let lines = self.quest_lines(None);
+        if let Some(line) = line
+            && !lines.iter().any(|l| l.key == line)
+        {
+            return Err(format!("there's no quest line {line}"));
+        }
+        for l in &lines {
             let was = l.quests.iter().position(|q| q == id);
             let mut quests = l.quests.clone();
             quests.retain(|q| q != id);
@@ -413,11 +444,11 @@ impl Editing {
             quest.insert("zone".into(), json!(zone));
         }
         let giver = text(&plan, "giver").trim().to_lowercase();
-        let called = |u: &Unit| u.is_npc() && text(&u.settings, "name").to_lowercase() == giver;
-        if !giver.is_empty()
-            && let Some(npc) = self.units().into_iter().find(called)
-        {
-            quest.insert("giver".into(), json!(npc.id));
+        if !giver.is_empty() {
+            let places = self.places(text(&plan, "zone"))?;
+            if let Some(n) = places.npcs.get(&giver) {
+                quest.insert("giver".into(), json!(places.units[*n].id));
+            }
         }
         quest.insert("text".into(), json!({"summary": text(&plan, "summary")}));
         self.edit_quest(id, Some(quest))?;
@@ -431,26 +462,24 @@ impl Editing {
             self.pin("hubs", hub)?;
         }
         let quest = |id: &String| {
-            Ok((
-                id.clone(),
-                self.made_quest(id).ok_or(format!("no quest {id}"))?.clone(),
-            ))
+            let mut quest = self.made_quest(id).ok_or(format!("no quest {id}"))?.clone();
+            quest.insert("id".into(), json!(id));
+            Ok(quest)
         };
-        let quests: Vec<(String, Fields)> = ids.iter().map(quest).collect::<Result<_, String>>()?;
-        for (id, mut quest) in quests {
+        let mut quests: Vec<Fields> = ids.iter().map(quest).collect::<Result<_, String>>()?;
+        for quest in &mut quests {
             match hub {
                 Some(hub) => drop(quest.insert("hub".into(), json!(hub))),
                 None => drop(quest.remove("hub")),
             }
-            self.edit_quest(&id, Some(quest))?;
         }
-        Ok(())
+        self.put_rows(QUESTS, &quests, &[])
     }
 
     /// The ids of the quests given in hub `hub`'s reach that don't count toward its goal.
-    pub fn quests_near_hub(&self, hub: &str) -> Result<Vec<String>, String> {
+    pub fn quests_near_hub(&mut self, hub: &str) -> Result<Vec<String>, String> {
         self.pin("hubs", hub)?;
-        let places = self.places()?;
+        let places = self.places("")?;
         let near = |q: &Fields| {
             let place = places.find("", text(q, "giver"), text(q, "giverObject"));
             place.is_some_and(|(_, near)| near.as_deref() == Some(hub))

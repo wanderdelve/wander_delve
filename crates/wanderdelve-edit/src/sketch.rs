@@ -6,10 +6,12 @@
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::Editing;
 use crate::building::new_id;
+use crate::catalog_quests::QUESTS;
+use crate::outlines::inside;
 
 /// The kinds of pin, each with its records' kind, the field its sort's kept in and its sorts, and
 /// whether play's map shows one that doesn't say.
@@ -216,7 +218,8 @@ impl Editing {
         self.put_pin(k, pin)
     }
 
-    /// Takes away the pins of `kind` with ids `ids`. A hub leaves the routes it's on.
+    /// Takes away the pins of `kind` with ids `ids`. A hub leaves the routes it's on, quests stop
+    /// counting toward it, and NPCs planned at it stay planned in its zone.
     pub fn remove_pins(&mut self, kind: &str, ids: &[String]) -> Result<(), String> {
         pin_kind(kind)?;
         if ids.is_empty() {
@@ -239,6 +242,32 @@ impl Editing {
                 })
                 .collect();
             self.put_rows(ROUTES, &changed, &[])?;
+            for hub in &gone {
+                self.forget_hub(hub)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Takes hub `hub`, which is gone, out of the quests and NPC plans that name it.
+    fn forget_hub(&mut self, hub: &Pin) -> Result<(), String> {
+        let names = |r: &Map<String, Value>| r.get("hub").and_then(Value::as_str) == Some(&hub.id);
+        let quests = self.land_rows(QUESTS).filter(|(_, q)| names(q));
+        let quests: Vec<String> = quests.map(|(id, _)| id.to_string()).collect();
+        self.link_quests(&quests, None)?;
+        let zones = self.zones();
+        let zone = zones.iter().find(|z| inside(&z.points, hub.at)).map(|z| &z.id);
+        let notes = self.land_rows("notes");
+        let notes: Vec<(String, bool)> = notes
+            .filter(|(id, n)| id.starts_with("npcs/") && names(n))
+            .map(|(id, n)| (id.to_string(), n.contains_key("zone")))
+            .collect();
+        for (id, placed_in) in notes {
+            let mut fields = Map::from_iter([("hub".to_string(), Value::Null)]);
+            if let (false, Some(zone)) = (placed_in, zone) {
+                fields.insert("zone".into(), json!(zone));
+            }
+            self.change_note(&id, Some(&fields))?;
         }
         Ok(())
     }

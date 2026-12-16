@@ -284,16 +284,6 @@ impl Catalog {
         true
     }
 
-    /// The Lands saving it would write to.
-    pub fn lands_to_write(&self) -> BTreeSet<String> {
-        let placed = self
-            .object_changes
-            .keys()
-            .filter_map(|path| path.split('/').nth(1));
-        let placed = placed.map(String::from);
-        self.lands_changed.iter().cloned().chain(placed).collect()
-    }
-
     /// Writes its records back to the package.
     pub fn save(&mut self) -> Result<(), String> {
         self.end_step();

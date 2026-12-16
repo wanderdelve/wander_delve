@@ -162,6 +162,10 @@ fn a_protoquest_dragged_onto_a_line_goes_in_it_and_onto_another_takes_its_place(
     press(&mut h, "Flood (3)");
     drag_row(&mut h, "3  Third", "1  First");
     assert_eq!(order(&mut h), ["c", "a", "b"]);
+    drag_row(&mut h, "3  Third", "1  First");
+    assert_eq!(order(&mut h), ["a", "c", "b"], "onto the next");
+    drag_row(&mut h, "1  First", "2  Second");
+    assert_eq!(order(&mut h), ["c", "b", "a"], "onto the last");
     press(&mut h, "Show all");
     assert!(h.query_by_label("Protoquests").is_some());
 }
@@ -263,4 +267,20 @@ fn pictures_of_quest_plans() {
     h.run_ok();
     press(&mut h, "Its plan");
     picture(&mut h, &gpu, "zone-flow-quest-editor.png");
+}
+
+#[test]
+fn opening_a_plan_in_another_zone_lets_go_of_what_was_picked_in_this_one() {
+    let (_dir, mut h) = open(&[plan("quests/a", json!({"name": "Sandbags"}))]);
+    let square = [[0.0, 0.0], [90.0, 0.0], [90.0, 90.0]];
+    let moor = editing(&mut h).add_zone("Moor", &square).unwrap().zone.id;
+    let bandits = editing(&mut h).add_force(&moor, "Bandits").unwrap().id;
+    editing(&mut h).end_stroke();
+    let screen = &mut h.state_mut().0;
+    screen.planning.zone = Some(moor);
+    screen.planning.forces.pick_first(&bandits);
+    screen.open_plan("a");
+    assert_eq!(screen.planning.zone.as_deref(), Some("vale"));
+    press(&mut h, "Forces");
+    assert!(h.query_by_label("Picked force").is_none());
 }

@@ -153,7 +153,8 @@ pub enum QuestPlanCommand {
         id: String,
         #[arg(long)]
         line: Option<String>,
-        /// The place in the line it takes, from 0; its end by default.
+        /// The place in the line it takes, from 0. Without it, its end, or where it is when it's in
+        /// that line already.
         #[arg(long, requires = "line")]
         index: Option<usize>,
     },

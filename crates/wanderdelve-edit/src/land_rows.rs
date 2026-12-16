@@ -83,7 +83,7 @@ impl Editing {
     }
 
     /// Sets the Land's records of kind `kind` to `now`, in place of any with their ids, and takes
-    /// `gone` away, in the stroke, showing the structures as they then stand.
+    /// `gone` away, in the stroke, showing what's drawn of that kind as it then stands.
     pub(crate) fn put_rows<T: Serialize + Identified>(
         &mut self,
         kind: &str,
@@ -113,9 +113,12 @@ impl Editing {
                 .map_err(|e| e.to_string())?;
         }
         self.rows_edited();
-        self.show_structures();
-        self.show_slabs();
-        self.show_roads();
+        match kind {
+            crate::building::KIND => self.show_structures(),
+            crate::templates::SLABS => self.show_slabs(),
+            crate::roads::KIND | crate::roads::WORN => self.show_roads(),
+            _ => {}
+        }
         Ok(())
     }
 

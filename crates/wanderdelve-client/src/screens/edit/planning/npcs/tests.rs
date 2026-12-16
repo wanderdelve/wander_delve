@@ -76,7 +76,10 @@ fn an_npc_is_planned_at_a_hub_then_placed_as_the_next_one_put_down() {
     press(&mut h, "NPC plans");
     let placed = plans(&mut h).remove(0);
     assert!(placed.placed && placed.note["voice"] == "Clipped", "{placed:?}");
+    // A rest area being laid for another isn't theirs.
+    h.state_mut().0.uniting.lay_rest();
     press(&mut h, "Go to them");
+    assert!(h.query_by_label("Keep rest area").is_none());
     assert_eq!(h.state().0.brush.tool, Tool::Unit);
     assert_eq!(h.state().0.uniting.markers.picked.as_ref(), Some(&wen.id));
 }

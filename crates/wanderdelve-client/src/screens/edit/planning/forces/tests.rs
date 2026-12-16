@@ -142,3 +142,20 @@ fn pictures_of_the_forces() {
     click(&mut h, [760.0, 780.0]);
     picture(&mut h, &gpu, "zone-flow-forces.png");
 }
+
+#[test]
+fn an_undo_lets_go_of_the_part_picked_as_its_place_may_be_anothers() {
+    let (_dir, mut h) = vale(Harness::builder(), &[]);
+    add(&mut h, "Bandits");
+    press(&mut h, "Put loci");
+    for at in [[680.0, 830.0], [700.0, 830.0], [720.0, 830.0]] {
+        click(&mut h, at);
+    }
+    press(&mut h, "Select");
+    click(&mut h, [680.0, 830.0]);
+    key(&mut h, Key::Delete);
+    click(&mut h, [700.0, 830.0]);
+    press(&mut h, "Undo (Ctrl+Z)");
+    key(&mut h, Key::Delete);
+    assert_eq!(now(&h).loci.len(), 3);
+}

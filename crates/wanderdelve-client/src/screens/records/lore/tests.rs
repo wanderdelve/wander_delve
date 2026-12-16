@@ -192,11 +192,7 @@ fn an_entry_is_shown_in_things_checked_again_and_taken_from_them() {
     }
     assert!(shows(&h, "Shown in (2)"));
     press(&mut h, "Save (Ctrl+S)");
-    let wrote = &h.state().1.lands_written;
-    assert!(
-        wrote.contains(&(dir.path().to_path_buf(), "main".into())),
-        "{wrote:?}"
-    );
+    assert!(h.state().1.written.contains(dir.path()));
 
     write(&mut h, " It ended.");
     h.key_press(egui::Key::Tab);
@@ -213,7 +209,7 @@ fn an_entry_is_shown_in_things_checked_again_and_taken_from_them() {
 
 #[test]
 fn a_slug_is_renamed_everywhere_and_an_entry_named_elsewhere_asks_before_it_goes() {
-    let (_dir, mut h) = window(Harness::builder());
+    let (dir, mut h) = window(Harness::builder());
     press(&mut h, AMBER);
     press(&mut h, "Rename slug…");
     h.get_by_label("New slug").click();
@@ -223,6 +219,9 @@ fn a_slug_is_renamed_everywhere_and_an_entry_named_elsewhere_asks_before_it_goes
     press(&mut h, "Rename");
     assert!(shows(&h, "[[amber-tears]]"));
     assert!(text(&entry(&h, "salt-war"), "text").contains("[[amber-tears]]"));
+    // A Land that's open reads its package again, though nothing on the Land has changed.
+    press(&mut h, "Save (Ctrl+S)");
+    assert!(h.state().1.written.contains(dir.path()));
 
     press(&mut h, "Remove entry");
     let why = "It's linked from 1 place and shown in 0 places, which would name an entry there isn't.";

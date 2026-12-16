@@ -302,9 +302,9 @@ pub struct Shared {
     pub find_lan: bool,
     /// The port a game opened to the network listens on, if it's free. Tests take any.
     pub lan_port: u16,
-    /// The Lands written to by other screens than the one they're open in, by their package's
-    /// folder, for that one to read again.
-    pub lands_written: BTreeSet<(PathBuf, String)>,
+    /// The folders of packages whose records were saved, for a screen with one of their Lands open
+    /// to read it again.
+    pub written: BTreeSet<PathBuf>,
     /// The world's view a screen wants drawn this frame, if one does.
     pub view: Option<WorldView>,
     /// The picture the window last drew the world's view into, for a screen to show.
@@ -361,7 +361,7 @@ impl Shared {
             view_texture: None,
             screenshot_wanted: false,
             screenshot: None,
-            lands_written: BTreeSet::new(),
+            written: BTreeSet::new(),
             thumbnails: thumbnails::Thumbnails::default(),
             audio: audio::Audio::silent(),
         }

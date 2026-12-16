@@ -296,6 +296,18 @@ pub fn search_entries(
 }
 
 impl Catalog {
+    /// Entry `id` as it is now, without reading the others.
+    fn lore_entry(&self, id: &str) -> Result<Option<Record>, String> {
+        if let Some(changed) = self.lore_changes().get(id) {
+            return Ok(changed.clone());
+        }
+        let f = Folder::open(self.folder()).map_err(|e| e.to_string())?;
+        let bytes = f
+            .read(&format!("assets/lore/{id}.md"))
+            .map_err(|e| e.to_string())?;
+        bytes.map(|b| read_entry(id, &b)).transpose()
+    }
+
     pub fn lore_entries(&self) -> Result<BTreeMap<String, Record>, String> {
         let f = Folder::open(self.folder()).map_err(|e| e.to_string())?;
         let mut entries = BTreeMap::new();
@@ -380,7 +392,7 @@ impl Catalog {
         if !slug(id) {
             return Err("lore slugs use lowercase letters and digits separated by dashes".into());
         }
-        let before = self.lore_entries()?.remove(id);
+        let before = self.lore_entry(id)?;
         if add == before.is_some() {
             return Err(if add {
                 format!("{id} already exists")

@@ -55,6 +55,12 @@ impl Pathing {
         }
         self.hub = Some(id.to_string());
     }
+
+    /// Lets go of the bend picked and whatever's held, which an undo may have changed.
+    pub(super) fn let_go(&mut self) {
+        self.bend = None;
+        self.hold = None;
+    }
 }
 
 /// What's done to the path from its list.
@@ -396,7 +402,7 @@ impl EditScreen {
             return;
         };
         let view = Seen::of(camera, rect, editing);
-        let hub_under = || nearest(hubs.iter().map(|h| (h.id.clone(), h.at)), at, &view);
+        let hub = nearest(hubs.iter().map(|h| (h.id.clone(), h.at)), at, &view);
         if pointer.pressed {
             let legs = editing.route_legs(&zone);
             let bends = legs.iter().flat_map(|l| {
@@ -404,13 +410,12 @@ impl EditScreen {
                 inner.iter().enumerate().map(|(n, &p)| ((l.from.clone(), n), p))
             });
             let bend = nearest(bends, at, &view);
-            let hub = hub_under();
             let on_leg = || leg_under(&legs, at, &view);
             let hold = Hold {
                 from: at,
                 moved: false,
             };
-            match (hub, bend) {
+            match (hub.clone(), bend) {
                 (Some((id, d)), bend) if bend.as_ref().is_none_or(|(_, b)| d <= *b) => {
                     let path = &mut self.planning.path;
                     path.pick_hub(&id);
@@ -432,15 +437,18 @@ impl EditScreen {
                     _ => drop(self.planning.path.escape()),
                 },
             }
-            return;
+            // A quick tap lets go in the same frame.
+            if !pointer.released {
+                return;
+            }
         }
         let path = &mut self.planning.path;
         let Some(hold) = &mut path.hold else { return };
         hold.moved |= distance(hold.from, at) >= DRAG_PX;
-        if pointer.released {
+        if pointer.released || !pointer.down {
             let moved = hold.moved;
             path.hold = None;
-            let (picked, to) = (path.hub.clone(), hub_under());
+            let (picked, to) = (path.hub.clone(), hub);
             if path.bend.is_some() {
                 self.keep(Ok(()));
             } else if let (true, Some(from), Some((to, _))) = (moved, picked, to)

@@ -492,6 +492,7 @@ impl EditScreen {
         self.questing.refresh();
         self.harden();
         self.pick.clear();
+        self.planning.let_go();
         // What the ghost would overlap may have changed.
         self.structure_ghost = None;
         self.template_ghost = None;
@@ -749,6 +750,12 @@ impl EditScreen {
     /// Escape stops what the tool's doing, or lets go of what it has, before it's Back. False when
     /// there was nothing.
     fn tool_escape(&mut self) -> bool {
+        // What was being dragged is left where it is, as a change of its own.
+        if self.brush.tool.plans()
+            && let Some(editing) = &mut self.editing
+        {
+            editing.end_stroke();
+        }
         match self.brush.tool {
             Tool::Ridge => self.ridge_escape(),
             Tool::Biome => self.biome.how == How::Area && self.biome.area.take_last(),
@@ -1106,7 +1113,8 @@ impl EditScreen {
 
     /// Asks to save the Land before its records open.
     fn ask_to_save_first(&mut self, ctx: &egui::Context) -> Nav {
-        if self.records.is_none() {
+        // Nothing half done is saved.
+        if self.records.is_none() || self.busy() {
             return Nav::Stay;
         }
         let why = "Records can change what's on the Land, so its own changes are saved first.";
@@ -1127,6 +1135,9 @@ impl EditScreen {
 
     /// Asks whether to leave with changes not saved.
     fn ask_to_leave(&mut self, ui: &mut egui::Ui) -> Nav {
+        if self.busy() {
+            return Nav::Stay;
+        }
         let Some(answer) = ask_to_leave(ui.ctx(), "This Land has changes that aren't saved.") else {
             return Nav::Stay;
         };
@@ -1157,16 +1168,16 @@ impl Screen for EditScreen {
         false
     }
 
-    /// Reads the Land again where another screen wrote to it, with the same view and tool.
+    /// Reads the Land again where another screen wrote to its package, with the same view and tool.
     fn returned(&mut self, shared: &mut Shared) {
         let Some(editing) = &self.editing else {
             return;
         };
-        let here = (editing.folder().to_path_buf(), editing.land().to_string());
-        if !shared.lands_written.remove(&here) {
+        let folder = editing.folder().to_path_buf();
+        if !shared.written.remove(&folder) {
             return;
         }
-        let mut again = EditScreen::open(&here.0, Some(here.1));
+        let mut again = EditScreen::open(&folder, Some(editing.land().to_string()));
         again.title.clone_from(&self.title);
         again.fly = self.fly.take();
         again.brush.pick(self.brush.tool);
@@ -1179,7 +1190,7 @@ impl Screen for EditScreen {
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         if let Some((folder, _)) = &self.to_open {
             // It's about to be read as it is now.
-            shared.lands_written.retain(|(written, _)| written != folder);
+            shared.written.remove(folder);
         }
         self.opened(ui.ctx(), shared.folders.packages());
         self.show_biomes();

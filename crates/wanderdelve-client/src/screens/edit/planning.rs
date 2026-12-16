@@ -3,6 +3,7 @@
 //! zone chosen, drawn over the view with its hubs. What they plan are the Land's own records and
 //! notes, in its undo, and the game reads only the hubs' and quests'.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -46,26 +47,46 @@ const NOTE_WIDE: f32 = 280.0;
 
 type Fields = Map<String, Value>;
 
+/// What was read, with the Land's edits and the zone it was read for.
+type Read<T> = ([u64; 2], String, Arc<T>);
+
 /// Something read from the Land about a zone, read again once either's another.
-pub(super) struct Kept<T>(Option<([u64; 2], String, Arc<T>)>);
+pub(super) struct Kept<T>(RefCell<Option<Read<T>>>);
+
+impl Planning {
+    /// Planning zone `zone`, with nothing picked.
+    fn of(zone: Option<String>) -> Planning {
+        Planning {
+            zone,
+            ..Planning::default()
+        }
+    }
+
+    /// Lets go of what's held, and of parts picked by their place among others, as an undo may
+    /// have changed them.
+    pub(super) fn let_go(&mut self) {
+        self.path.let_go();
+        self.forces.let_go();
+    }
+}
 
 impl<T> Default for Kept<T> {
     fn default() -> Kept<T> {
-        Kept(None)
+        Kept(RefCell::new(None))
     }
 }
 
 impl<T: Default> Kept<T> {
     /// What `read` gives for `zone` as of `edits`, or nothing where it can't.
-    fn get(&mut self, edits: [u64; 2], zone: &str, read: impl FnOnce() -> Result<T, String>) -> Arc<T> {
-        if let Some((then, of, kept)) = &self.0
+    fn get(&self, edits: [u64; 2], zone: &str, read: impl FnOnce() -> Result<T, String>) -> Arc<T> {
+        if let Some((then, of, kept)) = &*self.0.borrow()
             && *then == edits
             && of == zone
         {
             return kept.clone();
         }
         let now = Arc::new(read().unwrap_or_default());
-        self.0 = Some((edits, zone.to_string(), now.clone()));
+        *self.0.borrow_mut() = Some((edits, zone.to_string(), now.clone()));
         now
     }
 }
@@ -152,11 +173,7 @@ impl EditScreen {
         }
         zone_box(ui, &zones, &mut p.zone);
         if p.zone != was {
-            let zone = p.zone.take();
-            *p = Planning {
-                zone,
-                ..Planning::default()
-            };
+            *p = Planning::of(p.zone.take());
         }
         let points = zones.iter().find(|z| Some(&z.id) == p.zone.as_ref());
         if ui
@@ -308,6 +325,10 @@ impl EditScreen {
             Tool::NpcPlans => self.npc_plans(),
             _ => Arc::default(),
         };
+        let plans = match self.brush.tool {
+            Tool::QuestPlans => self.quest_plans(),
+            _ => Arc::default(),
+        };
         let (Some(editing), Some(zone)) = (&self.editing, &self.planning.zone) else {
             return;
         };
@@ -326,7 +347,6 @@ impl EditScreen {
                 self.planning.npcs.draw(painter, &view, &npcs, pointer);
             }
             _ => {
-                let plans = self.planning.quests.plans(editing, zone);
                 draw_hubs(painter, &view, &hubs);
                 self.planning.quests.draw(painter, &view, &plans, &hubs, pointer);
             }

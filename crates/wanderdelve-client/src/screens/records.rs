@@ -1,7 +1,6 @@
 //! The Records screen: a package's own records outside its Lands, such as its items and loot
 //! tables, each kind on a tab, with undo, redo and saving of its own. The Land editor opens it.
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use egui::{Key, Modifiers};
@@ -77,7 +76,7 @@ pub struct RecordsScreen {
     tab: Tab,
     leaving: bool,
     /// The Lands it's written to since the last frame.
-    wrote: BTreeSet<String>,
+    wrote: bool,
     typing: Typing,
     items: items::Items,
     loot: loot::Loot,
@@ -110,7 +109,7 @@ impl RecordsScreen {
             problem: None,
             tab: Tab::Items,
             leaving: false,
-            wrote: BTreeSet::new(),
+            wrote: false,
             typing: Typing::default(),
             items: Default::default(),
             loot: Default::default(),
@@ -161,7 +160,7 @@ impl RecordsScreen {
     fn save(&mut self) {
         if let Ok(c) = &mut self.catalog {
             // One that fails partway may have written some.
-            self.wrote.extend(c.lands_to_write());
+            self.wrote |= c.changed();
             self.problem = c.save().err();
             self.saves += 1;
         }
@@ -359,12 +358,10 @@ impl Screen for RecordsScreen {
                 nav = asked;
             }
         }
-        if let Ok(c) = &self.catalog {
-            let wrote = std::mem::take(&mut self.wrote).into_iter();
-            let folder = c.folder();
-            shared
-                .lands_written
-                .extend(wrote.map(|land| (folder.to_path_buf(), land)));
+        if let Ok(c) = &self.catalog
+            && std::mem::take(&mut self.wrote)
+        {
+            shared.written.insert(c.folder().to_path_buf());
         }
         nav
     }

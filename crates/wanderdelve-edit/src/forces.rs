@@ -86,15 +86,22 @@ fn cut(points: &[[f64; 2]], [x, z]: [f64; 2], radius: f64) -> Vec<Vec<[f64; 2]>>
         let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
         let (fx, fz) = (a[0] - x, a[1] - z);
         let qa = dx * dx + dz * dz;
+        if qa == 0.0 {
+            continue;
+        }
         let qb = 2.0 * (fx * dx + fz * dz);
         let root = qb * qb - 4.0 * qa * (fx * fx + fz * fz - radius * radius);
-        let (t0, t1) = if qa > 0.0 && root > 0.0 {
+        let (t0, t1) = if root > 0.0 {
             let half = root.sqrt();
             ((-qb - half) / (2.0 * qa), (-qb + half) / (2.0 * qa))
         } else {
             (f64::INFINITY, f64::NEG_INFINITY)
         };
         if t1 <= 0.0 || t0 >= 1.0 {
+            // a is on the circle, as where an earlier touch cut it.
+            if piece.is_empty() {
+                piece.push(a);
+            }
             piece.push(b);
             continue;
         }

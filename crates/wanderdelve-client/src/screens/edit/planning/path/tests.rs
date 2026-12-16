@@ -4,7 +4,9 @@ use egui_kittest::kittest::Queryable;
 
 use super::*;
 use crate::screens::edit::caves::tests::{Window, picture, press, reach};
-use crate::screens::edit::planning::tests::{click, drag, editing, fill, key, vale};
+use crate::screens::edit::planning::tests::{
+    click, drag, editing, fill, hold, hover, key, let_go, tap, vale,
+};
 
 const MILL: [f64; 2] = [670.0, 840.0];
 const FORD: [f64; 2] = [720.0, 790.0];
@@ -174,4 +176,52 @@ fn pictures_of_the_adventure_path() {
     click(&mut h, MILL);
     fill(&mut h, "Goal (levels)", "2");
     picture(&mut h, &gpu, "zone-flow-path.png");
+}
+
+#[test]
+fn a_quick_tap_on_a_bend_doesnt_hold_it() {
+    let (_dir, mut h) = vale(Harness::builder(), &[]);
+    press(&mut h, "Zone flow");
+    drag(&mut h, &[MILL, [700.0, 800.0], FORD]);
+    let bent = [690.0, 800.0];
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.bend_route("vale", "mill", &[bent]).unwrap();
+    editing.end_stroke();
+    h.run_ok();
+    tap(&mut h, bent);
+    hover(&mut h, [660.0, 800.0]);
+    hover(&mut h, [650.0, 790.0]);
+    assert_eq!(h.state().0.bends("mill"), [bent]);
+}
+
+#[test]
+fn an_undo_or_escape_in_the_middle_of_a_drag_ends_it() {
+    let (_dir, mut h) = vale(Harness::builder(), &[]);
+    press(&mut h, "Zone flow");
+    drag(&mut h, &[MILL, [700.0, 800.0], FORD]);
+    let bent = [690.0, 800.0];
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.bend_route("vale", "mill", &[bent]).unwrap();
+    editing.end_stroke();
+    h.run_ok();
+    // Escape leaves the bend where it's been dragged, as a change of its own.
+    hold(&mut h, bent);
+    hover(&mut h, [670.0, 790.0]);
+    key(&mut h, Key::Escape);
+    let left = h.state().0.bends("mill");
+    assert_ne!(left, [bent]);
+    hover(&mut h, [650.0, 780.0]);
+    assert_eq!(h.state().0.bends("mill"), left);
+    let_go(&mut h, [650.0, 780.0]);
+    drag(&mut h, &[FORD, [750.0, 800.0], CAMP]);
+    h.state_mut().0.go_back(false);
+    assert_eq!(h.state().0.bends("mill"), left);
+    h.state_mut().0.go_back(false);
+    assert_eq!(h.state().0.bends("mill"), [bent]);
+    // An undo takes back the drag, and moving on doesn't start it again.
+    hold(&mut h, bent);
+    hover(&mut h, [670.0, 790.0]);
+    h.state_mut().0.go_back(false);
+    hover(&mut h, [650.0, 780.0]);
+    assert_eq!(h.state().0.bends("mill"), [bent]);
 }

@@ -104,6 +104,40 @@ pub(super) fn drag(h: &mut Window, points: &[[f64; 2]]) {
     button(h, *spots.last().unwrap(), false);
 }
 
+/// Moves the pointer to `p`, with the button as it is.
+pub(super) fn hover(h: &mut Window, p: [f64; 2]) {
+    let at = shows(h, p);
+    h.event(egui::Event::PointerMoved(at));
+    h.run_ok();
+}
+
+/// Presses at `p` and keeps holding.
+pub(super) fn hold(h: &mut Window, p: [f64; 2]) {
+    hover(h, p);
+    let at = shows(h, p);
+    button(h, at, true);
+}
+
+pub(super) fn let_go(h: &mut Window, p: [f64; 2]) {
+    let at = shows(h, p);
+    button(h, at, false);
+}
+
+/// Presses and lets go at `p` within one frame.
+pub(super) fn tap(h: &mut Window, p: [f64; 2]) {
+    hover(h, p);
+    let pos = shows(h, p);
+    for pressed in [true, false] {
+        h.input_mut().events.push(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    h.run_ok();
+}
+
 pub(super) fn click(h: &mut Window, p: [f64; 2]) {
     drag(h, &[p]);
 }

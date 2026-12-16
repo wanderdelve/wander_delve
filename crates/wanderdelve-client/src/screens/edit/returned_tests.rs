@@ -38,9 +38,9 @@ fn a_land_written_to_elsewhere_is_read_again_where_it_was_looked_at() {
     screen.returned(shared);
     assert!(screen.editing.as_ref().unwrap().areas().is_empty());
 
-    shared.lands_written.insert((hills, "main".into()));
+    shared.written.insert(hills);
     screen.returned(shared);
-    assert!(shared.lands_written.is_empty());
+    assert!(shared.written.is_empty());
     open_again(&mut h);
     let screen = &h.state().0;
     assert_eq!(screen.editing.as_ref().unwrap().areas().len(), 1);

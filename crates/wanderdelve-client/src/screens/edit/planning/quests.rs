@@ -74,11 +74,6 @@ enum Act {
 }
 
 impl Plotting {
-    pub(super) fn plans(&mut self, editing: &Editing, zone: &str) -> Arc<QuestPlans> {
-        let read = || editing.quest_plans(zone);
-        self.plans.get(editing.edits(), zone, read)
-    }
-
     /// Escape lets the protoquest picked go, then the line.
     pub(in crate::screens::edit) fn escape(&mut self) -> bool {
         self.quest.take().is_some() || self.line.take().is_some()
@@ -202,11 +197,13 @@ fn comes_after(plans: &QuestPlans, id: &str, before: &str) -> bool {
 }
 
 impl EditScreen {
-    fn quest_plans(&mut self) -> Arc<QuestPlans> {
-        match (&self.editing, &self.planning.zone) {
-            (Some(editing), Some(zone)) => self.planning.quests.plans(editing, zone),
-            _ => Arc::default(),
-        }
+    pub(super) fn quest_plans(&mut self) -> Arc<QuestPlans> {
+        let (Some(editing), Some(zone)) = (&mut self.editing, &self.planning.zone) else {
+            return Arc::default();
+        };
+        let edits = editing.edits();
+        let read = || editing.quest_plans(zone);
+        self.planning.quests.plans.get(edits, zone, read)
     }
 
     /// The windows: the zone's lines and protoquests, and the plan picked.
@@ -293,7 +290,9 @@ impl EditScreen {
             Some(text(row, "zone").to_string()).filter(|z| !z.is_empty())
         });
         let Some(zone) = zones.next() else { return };
-        self.planning.zone = Some(zone);
+        if self.planning.zone.as_ref() != Some(&zone) {
+            self.planning = super::Planning::of(Some(zone));
+        }
         self.planning.quests.line = None;
         self.planning.quests.quest = Some(id.to_string());
         self.harden();
@@ -404,9 +403,7 @@ impl EditScreen {
                 .map(|h| h.name.clone())
                 .filter(|n| !n.is_empty())
                 .collect();
-            let zone = self.planning.zone.clone().unwrap_or_default();
-            let npcs = self.editing.as_mut().and_then(|e| e.npc_plans(&zone).ok());
-            names.extend(npcs.into_iter().flatten().map(|n| n.name));
+            names.extend(self.npc_plans().iter().map(|n| n.name.clone()));
             let mut seen = BTreeSet::new();
             names.retain(|n| seen.insert(n.clone()));
             if names.is_empty() {
@@ -534,7 +531,10 @@ fn plot_list(ui: &mut egui::Ui, state: &mut Plotting, plans: &QuestPlans) -> Opt
             if let Some(id) = row.dnd_release_payload::<String>()
                 && *id != q.id
             {
-                act = Some(Act::Put(id.to_string(), Some(line.key.clone()), Some(n)));
+                // It takes the place of the one it's dropped on, which goes up for one from above.
+                let above = shown[..n].iter().any(|q| q.id == *id);
+                let at = n + usize::from(above);
+                act = Some(Act::Put(id.to_string(), Some(line.key.clone()), Some(at)));
             }
             if n > 0
                 && ui
