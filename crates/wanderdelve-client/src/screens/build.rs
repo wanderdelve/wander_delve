@@ -2,8 +2,8 @@
 mod arranging;
 mod drawing;
 mod fields;
-mod plan;
 mod preview;
+mod shaping;
 mod units;
 
 use super::{edit::EditScreen, records::RecordsScreen};

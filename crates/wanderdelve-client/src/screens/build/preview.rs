@@ -4,11 +4,16 @@ mod walk;
 use super::{
     Catalog, Kind, Value,
     arranging::{Arranging, Solid},
-    json, word,
+    json,
+    shaping::Shaping,
+    word,
 };
 use crate::{
     Shared, WorldView,
-    editor::scene::{Scene, framing},
+    editor::{
+        scene::{Scene, framing},
+        view::{Shown, View},
+    },
     theme,
 };
 use egui::{Color32, Pos2};
@@ -37,6 +42,17 @@ use wanderdelve_render::{
 const FOV: f32 = 40.;
 const WALK_FOV: f32 = 70.;
 
+/// Moves what the view aims at, so the place on the lawn it was held at, `from`, is under `p`.
+pub(super) fn pan(eye: &mut Option<(Vec3, f32)>, shown: &Shown, from: [f64; 2], p: egui::Pos2) {
+    if let (Some(to), Some((aim, _))) = (shown.on_level([p.x, p.y], 0.), eye) {
+        aim.x += (from[0] - to[0]) as f32;
+        aim.z += (from[1] - to[1]) as f32;
+    }
+}
+
+/// How many shapes an object's been shown in before the lawn's new again.
+const SHAPES_KEPT: u64 = 400;
+
 /// What's built, standing on a lawn.
 pub(super) struct Stand {
     pub lawn: Arc<lawn::Lawn>,
@@ -54,7 +70,8 @@ pub(super) struct Stand {
 pub(super) struct Preview {
     walking: bool,
     walk: Option<walk::Walk>,
-    plan: super::plan::Plan,
+    /// Whether it's being drawn on, arranged or shaped, not just looked at.
+    editing: bool,
     /// A structure's floors, drawn on.
     pub drawing: super::drawing::Drawing,
     cast: Cast,
@@ -67,6 +84,11 @@ pub(super) struct Preview {
     last: Value,
     /// A template's parts, arranged.
     pub arranging: Arranging,
+    /// An object's pieces, shaped.
+    pub shaping: Shaping,
+    /// Where the view aims while it's arranged or shaped, and how far it is from there, none till
+    /// it's been fitted.
+    pub(super) eye: Option<(Vec3, f32)>,
     pub(super) scene: Option<Stand>,
     /// How many scenes there have been, so each one's structures are known apart.
     scenes: u64,
@@ -80,29 +102,32 @@ impl Preview {
     pub fn escape(&mut self) -> bool {
         std::mem::take(&mut self.walking)
             || self.drawing.escape()
-            || self.plan.editing && self.arranging.escape()
+            || self.editing && (self.arranging.escape() || self.shaping.escape())
     }
 
-    /// Whether a structure's being drawn on or a template's being arranged, where this is one.
+    /// Whether a structure's being drawn on, a template arranged or an object shaped, where this is one.
     pub fn is_drawing(&self, kind: Kind) -> bool {
-        matches!(kind, Kind::Structure | Kind::Template) && self.plan.editing
+        matches!(kind, Kind::Structure | Kind::Template | Kind::Object) && self.editing
     }
 
     /// Lets go of what's held, as after an undo, when it may be gone.
     pub fn let_go(&mut self) {
         self.drawing.let_go();
         self.arranging.let_go();
+        self.shaping.let_go();
     }
 
     /// Says why what was drawn didn't go in.
     pub fn refused(&mut self, kind: Kind, why: String) {
         match kind {
             Kind::Template => self.arranging.refused(why),
+            Kind::Object => self.shaping.refused(why),
             _ => self.drawing.refused(why),
         }
     }
 
-    /// Draws on a structure's floors, or arranges a template, in all the room there is.
+    /// Draws on a structure's floors, arranges a template or shapes an object, in all the room there
+    /// is.
     pub fn draw_on(
         &mut self,
         ui: &mut egui::Ui,
@@ -113,6 +138,10 @@ impl Preview {
         lists: &super::drawing::Lists,
     ) {
         self.views(ui, kind);
+        if kind == Kind::Object {
+            self.shape(ui, shared, c, v);
+            return;
+        }
         self.look_again(c, kind, v);
         if let Some(error) = &self.error {
             ui.colored_label(Color32::LIGHT_RED, error);
@@ -129,27 +158,38 @@ impl Preview {
     fn views(&mut self, ui: &mut egui::Ui, kind: Kind) {
         ui.horizontal(|ui| {
             if ui
-                .selectable_label(!self.plan.editing && !self.walking, "3D view")
+                .selectable_label(!self.editing && !self.walking, "3D view")
                 .clicked()
             {
                 self.walking = false;
-                self.plan.editing = false;
+                self.editing = false;
+                if kind == Kind::Object {
+                    self.stand_again();
+                }
             }
-            let edit = if kind == Kind::Template {
-                "Arrange"
-            } else {
-                "Edit plan"
+            let edit = match kind {
+                Kind::Template => "Arrange",
+                Kind::Object => "Shape",
+                _ => "Edit plan",
             };
-            if ui.selectable_label(self.plan.editing, edit).clicked() {
+            if ui.selectable_label(self.editing, edit).clicked() {
                 self.walking = false;
-                self.plan.editing = true;
+                self.editing = true;
+                if kind == Kind::Object {
+                    self.stand_again();
+                }
             }
             if kind == Kind::Structure && ui.selectable_label(self.walking, "Walk").clicked() {
                 self.walking = true;
-                self.plan.editing = false;
+                self.editing = false;
                 self.last = Value::Null;
             }
         });
+    }
+
+    /// Has it stood afresh, for another way of looking at it.
+    pub(super) fn stand_again(&mut self) {
+        (self.last, self.scene, self.eye) = (Value::Null, None, None);
     }
 
     /// Works out the draft's faces and what's wrong with it, where it changed.
@@ -197,20 +237,17 @@ impl Preview {
         let character = matches!(kind, Kind::Creature | Kind::Npc);
         if !character {
             self.views(ui, kind);
+            if self.editing {
+                // That's drawn in all the room there is, from the next frame.
+                ui.ctx().request_repaint();
+                return;
+            }
         }
         let width = ui.available_width().max(60.);
         let (rect, response) = ui.allocate_exact_size(
             egui::vec2(width, width.clamp(180., 380.)),
             egui::Sense::click_and_drag(),
         );
-        if self.plan.editing {
-            ui.painter().rect_filled(rect, 6., theme::PANEL);
-            self.plan.draw(ui, rect, &response, v, self.zoom);
-            ui.add(egui::Slider::new(&mut self.zoom, 0.2..=4.).text("Zoom"));
-            self.look_again(c, kind, v);
-            self.problems(ui);
-            return;
-        }
         self.angle += response.drag_delta().x * 0.01;
         self.elevation = (self.elevation + response.drag_delta().y * 0.01).clamp(-1.55, 1.57);
         ui.painter().rect_filled(rect, 6., theme::PANEL);
@@ -356,6 +393,74 @@ impl Preview {
         };
         camera.at = aim - camera.forward() * away;
         camera
+    }
+
+    /// Turns and zooms the view over `rect`, and fits it where it isn't yet, with `room` ft shown at
+    /// the least, from `up` radians above level.
+    pub(super) fn look_round(&mut self, ui: &egui::Ui, r: &egui::Response, room: f32, up: f32) {
+        if self.eye.is_none() {
+            let Some(stand) = &self.scene else { return };
+            self.eye = Some((Vec3::from(stand.aim), away(stand.size.max(room))));
+            (self.angle, self.elevation) = (0.45, up);
+        }
+        if r.dragged_by(egui::PointerButton::Secondary) || r.dragged_by(egui::PointerButton::Middle) {
+            self.angle += r.drag_delta().x * 0.01;
+            self.elevation = (self.elevation + r.drag_delta().y * 0.01).clamp(0.05, 1.55);
+        }
+        if let (true, Some((_, away))) = (r.hovered(), &mut self.eye) {
+            let (scroll, zoom) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+            *away = (*away / ((scroll * 0.004).exp() * zoom)).clamp(2., 900.);
+        }
+    }
+
+    /// The view as it's been turned and moved, in `rect`.
+    pub(super) fn seen_from(&self, rect: egui::Rect) -> Camera {
+        let (aim, away) = self.eye.unwrap_or((Vec3::ZERO, 20.));
+        let mut camera = self.turned_round(aim, away);
+        camera.aspect = rect.aspect_ratio();
+        camera
+    }
+
+    /// Stands object `v` on the lawn by itself, as something shown there and not put there, so it
+    /// can change many times a second. Works out what's true of it, and what's wrong with it, only
+    /// where it's `settled`.
+    pub(super) fn show_shape(&mut self, c: &Catalog, v: &Value, settled: bool) -> Result<(), String> {
+        let mut made = Made::new(c, false);
+        let mut row = v.as_object().ok_or("there's nothing to show")?.clone();
+        let sound = if settled {
+            prepare_object(&mut row, None)
+                .and_then(|()| object_details(&row, self.probe, &made.catalogue))
+                .map(|info| self.info = info)
+        } else {
+            Ok(())
+        };
+        // Every shape's a kind of its own, as a kind's mesh is kept once it's made. After a lot of
+        // them it starts again with a new lawn, which lets them go.
+        self.scenes += 1;
+        made.object(&format!("shape {}", self.scenes), &json!(row), [0.; 3], 0., 1.)?;
+        if self.scene.is_none() || self.scenes.is_multiple_of(SHAPES_KEPT) {
+            let (aim, size) = framing(&made.points);
+            let mut bare = Made::new(c, false);
+            bare.scene.objects.clear();
+            let (lawn, ..) = bare.scene(self.scenes);
+            self.scene = Some(Stand {
+                lawn: Arc::new(lawn),
+                aim,
+                size,
+                solids: vec![],
+                older: vec![],
+                missing: vec![],
+            });
+        }
+        if let Some(stand) = &self.scene {
+            stand.lawn.ghost(made);
+        }
+        sound
+    }
+
+    /// What's true of the object shown: its triangles, parts and footholds.
+    pub(super) fn info(&self) -> &Value {
+        &self.info
     }
 
     /// Shows what's built as play would, from `camera`.

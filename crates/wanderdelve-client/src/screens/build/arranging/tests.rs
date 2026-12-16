@@ -74,7 +74,7 @@ fn key(h: &mut Window, key: Key) {
 fn spot(h: &Window, [x, y, z]: [f64; 3]) -> Pos2 {
     let rect = h.get_by_label("Template").rect();
     let preview = &h.state().0.preview;
-    let camera = preview.arranged_from(&preview.arranging, rect);
+    let camera = preview.seen_from(rect);
     let shown = Shown {
         camera: &camera,
         rect,
@@ -219,7 +219,7 @@ fn the_arrows_move_whats_picked_and_the_last_part_stays() {
     let end = {
         let rect = h.get_by_label("Template").rect();
         let preview = &h.state().0.preview;
-        let camera = preview.arranged_from(&preview.arranging, rect);
+        let camera = preview.seen_from(rect);
         let shown = Shown {
             camera: &camera,
             rect,
@@ -240,9 +240,9 @@ fn the_arrows_move_whats_picked_and_the_last_part_stays() {
 fn the_lawn_dragged_moves_the_view_and_nothing_else() {
     let (_dir, mut h) = window();
     let before = kept(&h);
-    let was = arranging(&h).view.unwrap().0;
+    let was = h.state().0.preview.eye.unwrap().0;
     drag(&mut h, [12., 0., 8.], [9., 0., 8.]);
-    let now = arranging(&h).view.unwrap().0;
+    let now = h.state().0.preview.eye.unwrap().0;
     assert!((now.x - was.x - 3.).abs() < 0.2, "{was} {now}");
     assert_eq!(kept(&h), before);
 }
@@ -291,7 +291,7 @@ fn pictures_of_a_template_being_arranged() {
     let size = (900, 600);
     let preview = &h.state().0.preview;
     let rect = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900., 600.));
-    let camera = preview.arranged_from(&preview.arranging, rect);
+    let camera = preview.seen_from(rect);
     let gpu = wanderdelve_render::Gpu::headless().unwrap();
     let mut renderer = wanderdelve_render::Renderer::new(&gpu);
     renderer.sky = wanderdelve_render::sky::Sky::day();

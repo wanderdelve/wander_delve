@@ -6,7 +6,7 @@ mod panel;
 mod tests;
 
 use super::drawing::Lists;
-use super::preview::{Preview, Stand};
+use super::preview::{Preview, Stand, pan};
 use super::{Catalog, Value, json};
 use crate::{
     Shared,
@@ -29,7 +29,6 @@ use wanderdelve_edit::{
     template_parts::{Part, put, yaw_of},
 };
 use wanderdelve_ground::PlacedStructure;
-use wanderdelve_render::Camera;
 
 /// The least of the way up a slab's top faces for an object to stand on it.
 const STANDS_UP: f64 = 0.7;
@@ -106,8 +105,6 @@ pub(super) struct Arranging {
     structure: String,
     turn: f64,
     find: String,
-    /// Where the view aims, and how far it is from there, none till it's been fitted.
-    view: Option<(Vec3, f32)>,
     handles: Handles,
     drag: Option<Drag>,
     /// Where the pointer was pressed to begin it.
@@ -326,13 +323,7 @@ impl Arranging {
                     }
                 }
             }
-            Some(Drag::View(from)) => {
-                if let (Some(to), Some((aim, _))) = (shown.on_level([p.x, p.y], 0.), &mut self.view) {
-                    aim.x += (from[0] - to[0]) as f32;
-                    aim.z += (from[1] - to[1]) as f32;
-                }
-            }
-            None => {}
+            Some(Drag::View(_)) | None => {}
         }
         let mut clicked = r.clicked();
         if r.drag_stopped_by(PointerButton::Primary) {
@@ -434,15 +425,18 @@ impl Preview {
             ui.painter().rect_filled(rect, 4., theme::PANEL);
             let mut a = std::mem::take(&mut self.arranging);
             if self.scene.is_some() {
-                self.look_round(ui, &r, &mut a);
+                self.look_round(ui, &r, ROOM_FT, 0.6);
             }
             if let Some(stand) = &self.scene {
-                let camera = self.arranged_from(&a, rect);
+                let camera = self.seen_from(rect);
                 let shown = Shown {
                     camera: &camera,
                     rect,
                 };
                 a.pointer(&r, c, stand, &shown, v, lists);
+                if let (Some(Drag::View(from)), Some(p)) = (&a.drag, r.interact_pointer_pos()) {
+                    pan(&mut self.eye, &shown, *from, p);
+                }
                 a.keys(ui, v);
                 let next = a.shown_next(c.slug(), stand, &shown, r.hover_pos());
                 if next != a.ghost {
@@ -454,7 +448,7 @@ impl Preview {
             }
             let corner = egui::Rect::from_min_size(rect.min + egui::Vec2::splat(8.), egui::vec2(110., 30.));
             if ui.place(corner, egui::Button::new("Fit in view")).clicked() {
-                a.view = None;
+                self.eye = None;
             }
             ui.painter().text(
                 rect.left_bottom() + egui::vec2(10., -8.),
@@ -471,32 +465,5 @@ impl Preview {
                 });
             self.arranging = a;
         });
-    }
-
-    /// Turns and zooms the view, and fits it where it isn't yet.
-    fn look_round(&mut self, ui: &egui::Ui, r: &egui::Response, a: &mut Arranging) {
-        if a.view.is_none() {
-            let Some(stand) = &self.scene else { return };
-            a.view = Some((
-                Vec3::from(stand.aim),
-                super::preview::away(stand.size.max(ROOM_FT)),
-            ));
-            (self.angle, self.elevation) = (0.45, 0.6);
-        }
-        if r.dragged_by(PointerButton::Secondary) || r.dragged_by(PointerButton::Middle) {
-            self.angle += r.drag_delta().x * 0.01;
-            self.elevation = (self.elevation + r.drag_delta().y * 0.01).clamp(0.05, 1.55);
-        }
-        if let (true, Some((_, away))) = (r.hovered(), &mut a.view) {
-            let (scroll, zoom) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
-            *away = (*away / ((scroll * 0.004).exp() * zoom)).clamp(5., 900.);
-        }
-    }
-
-    fn arranged_from(&self, a: &Arranging, rect: egui::Rect) -> Camera {
-        let (aim, away) = a.view.unwrap_or((Vec3::ZERO, 20.));
-        let mut camera = self.turned_round(aim, away);
-        camera.aspect = rect.aspect_ratio();
-        camera
     }
 }
