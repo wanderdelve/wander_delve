@@ -12,6 +12,7 @@ use wanderdelve_render::objects::pictures::Picture;
 use wanderdelve_render::objects::recipe::Recipe;
 
 /// Objects, structures and slabs, drawn from `catalogue`, with no ground under them.
+#[derive(Default)]
 pub struct Scene {
     pub catalogue: Arc<Catalogue>,
     pub objects: Vec<PlacedObject>,

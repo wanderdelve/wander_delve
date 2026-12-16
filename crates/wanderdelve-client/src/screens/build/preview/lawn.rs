@@ -2,7 +2,7 @@
 //! it is in play.
 use crate::editor::scene::Scene;
 use std::sync::{
-    Arc, Mutex,
+    Arc, LazyLock, Mutex,
     atomic::{AtomicBool, Ordering},
 };
 use wanderdelve_ground::{
@@ -15,6 +15,13 @@ use wanderdelve_render::{
     },
     objects::{images::Image, pictures::Picture, recipe::Recipe},
 };
+
+/// The lawn's only biome, all grass.
+static GRASS: LazyLock<Arc<Biomes>> = LazyLock::new(|| {
+    let ground = serde_json::json!({ "flat": { "look": "grass", "patch": "meadow", "share": 0.3 } });
+    let grass = serde_json::json!({ "name": "lawn", "ground": ground });
+    Arc::new(Biomes::of(vec![(0, grass)]).expect("the lawn's biome"))
+});
 
 /// How many tiles the lawn reaches each way from the middle.
 const TILES: std::ops::Range<i64> = -2..2;
@@ -58,7 +65,7 @@ fn within([x, z]: [f64; 2], (i, j): (i64, i64), side: f64) -> bool {
 impl TileSource for Lawn {
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
         (TILES.contains(&tx) && TILES.contains(&tz)).then(|| DrawnTile {
-            biomes: Biomes::stock(),
+            biomes: GRASS.clone(),
             heights: vec![0.; CELL_CORNERS * CELL_CORNERS],
             terrain: vec![0; TILE_CELLS * TILE_CELLS],
             level: None,
@@ -262,5 +269,21 @@ mod tests {
             ..p.orbit()
         };
         picture(&p, camera, "marks");
+    }
+
+    #[test]
+    fn the_lawns_all_grass() {
+        let tile = super::Lawn::new(Default::default()).tile(0, 0).unwrap();
+        let paint = wanderdelve_render::ground::features::paint_of(&tile, |_, _| None);
+        let id = |look| wanderdelve_render::looks::LOOKS.id(look).unwrap();
+        for chunk in &paint.chunks {
+            assert!(chunk.looks.contains(&id("grass")), "{:?}", chunk.looks);
+            assert!(
+                chunk
+                    .looks
+                    .iter()
+                    .all(|l| [id("grass"), id("meadow")].contains(l))
+            );
+        }
     }
 }
