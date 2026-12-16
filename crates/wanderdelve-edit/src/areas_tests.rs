@@ -133,3 +133,12 @@ fn areas_are_drawn_changed_saved_and_undone() {
     assert!(editing.area(&a.id).is_err());
     assert_eq!(editing.area("inn").unwrap().points.len(), 4);
 }
+
+#[test]
+fn an_area_is_called_by_what_its_for_and_how_big_it_is() {
+    let mut a: crate::areas::Area =
+        serde_json::from_value(json!({"id": "pier", "points": [[0, 0], [30, 0], [30, 80]]})).unwrap();
+    assert_eq!(a.label(), "Area pier (80 ft across)");
+    a.notes = Some("The old pier\nwhere the boats land".into());
+    assert_eq!(a.label(), "The old pier (80 ft across)");
+}

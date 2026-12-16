@@ -35,6 +35,10 @@ fn seconds() -> Field {
 fn standing(key: &str) -> Field {
     select(key, opts(&standing_ids())).none("Any")
 }
+/// An area of the Land's, picked from a list or drawn there and then.
+fn land_area(key: &str, areas: &Opts) -> Field {
+    select(key, areas.clone()).beside("Draw area", "Draw a new area on the ground for this")
+}
 fn alternative(key: &'static str, choices: Opts, others: &'static [&'static str]) -> Field {
     select(key, choices).none("None").then(move |row| {
         if row.contains_key(key) {
@@ -184,7 +188,7 @@ impl Picks {
                         p.pools.clone(),
                         &["creature", "objectKind", "object", "area"],
                     ),
-                    select("area", p.areas.clone())
+                    land_area("area", &p.areas)
                         .none("Anywhere")
                         .show(|o| o.contains_key("creature") || o.contains_key("objectKind")),
                     seconds().show(|o| !o.contains_key("creature")),
@@ -229,7 +233,7 @@ impl Picks {
             select("talk", self.npcs.clone())
                 .label("NPC")
                 .show(|o| o.contains_key("talk")),
-            select("reach", self.areas.clone())
+            land_area("reach", &self.areas)
                 .label("Area")
                 .show(|o| o.contains_key("reach")),
             select("standing", self.factions.clone())
@@ -247,7 +251,7 @@ impl Picks {
             }),
             seconds().show(|o| o.contains_key("use")),
             check("lights").show(|o| o.contains_key("use")),
-            select("area", self.areas.clone())
+            land_area("area", &self.areas)
                 .none("Anywhere")
                 .show(|o| o.contains_key("kill") || target(o, "kind:")),
             text("text").label("Log text"),

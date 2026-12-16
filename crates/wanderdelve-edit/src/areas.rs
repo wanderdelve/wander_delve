@@ -29,6 +29,27 @@ pub struct Area {
     pub rest: Map<String, Value>,
 }
 
+impl Area {
+    /// What to call it where one's picked: what it's for, or else its id, with how far across it is.
+    pub fn label(&self) -> String {
+        let across = |i: usize| {
+            let along = self.points.iter().map(|p| p[i]);
+            along.clone().fold(f64::MIN, f64::max) - along.fold(f64::MAX, f64::min)
+        };
+        let notes = self.notes.as_deref().unwrap_or_default();
+        let said = notes.lines().next().unwrap_or_default().trim();
+        let name = match said.chars().count() {
+            0 => format!("Area {}", self.id),
+            n if n > 40 => format!("{}…", said.chars().take(39).collect::<String>()),
+            _ => said.to_owned(),
+        };
+        if self.points.is_empty() {
+            return name;
+        }
+        format!("{name} ({:.0} ft across)", across(0).max(across(1)))
+    }
+}
+
 /// An outline to a tenth of a foot, as they're kept, or why it isn't one: 3 corners or more, at
 /// most `most`, its edges not crossing.
 pub(crate) fn outline(points: &[[f64; 2]], most: usize) -> Result<Vec<[f64; 2]>, String> {

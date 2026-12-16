@@ -1,5 +1,5 @@
 //! Pick quest targets and place pool spots and map outlines in the Land view.
-use super::{EditScreen, Obj, Picks, QUESTS, Questing, Tool, Value, form, json, word};
+use super::{EditScreen, Editing, Obj, Picks, QUESTS, Questing, Tool, Value, form, json, word};
 use crate::editor::{markers, picked::Picked, polygon::Polygon, view::View};
 use crate::screens::edit::{Seen, pick::Pointer};
 use wanderdelve_render::camera::Camera;
@@ -8,6 +8,8 @@ pub(super) enum Pick {
     Target(&'static str, Option<String>),
     Spot(String, Option<usize>),
     Outline(String, Polygon),
+    /// A new area, for what's at this JSON pointer in the quest.
+    Area(String, Polygon),
 }
 
 impl Questing {
@@ -26,6 +28,38 @@ impl Questing {
             }
         });
     }
+    /// What to do while a new area's drawn, and keeping it.
+    pub(super) fn draw_area(&mut self, ui: &mut egui::Ui, e: &mut Editing) {
+        let Some(Pick::Area(at, poly)) = &mut self.pick else {
+            return;
+        };
+        ui.label("Click its corners on the ground. Drag a corner to move it.");
+        if let Some(err) = &self.error {
+            ui.colored_label(egui::Color32::LIGHT_RED, err);
+        }
+        let (mut keep, mut cancel) = (false, false);
+        ui.horizontal(|ui| {
+            let ready = poly.ring().is_some();
+            keep = ui.add_enabled(ready, egui::Button::new("Keep area")).clicked();
+            let any = !poly.is_empty();
+            if ui.add_enabled(any, egui::Button::new("Undo point")).clicked() {
+                poly.take_last();
+            }
+            cancel = ui.button("Cancel").clicked();
+        });
+        if keep && let Some(ring) = poly.ring() {
+            let at = at.clone();
+            match keep_area(e, &self.selected, &at, &ring) {
+                Ok(()) => self.refresh(),
+                Err(err) => self.error = Some(err),
+            }
+        }
+        if cancel {
+            self.pick = None;
+            self.error = None;
+        }
+    }
+
     pub(super) fn map_fields(&mut self, ui: &mut egui::Ui, id: &str, o: &mut Obj, p: &Picks) {
         for k in ["talk", "use"] {
             if o.contains_key(k) && ui.button("Pick in view").clicked() {
@@ -41,6 +75,8 @@ impl Questing {
         let mut remove = None;
         for (n, entry) in entries.iter().enumerate() {
             let label = entry.as_str().unwrap_or("Drawn outline");
+            let named = p.areas.iter().find(|(id, _)| id == label);
+            let label = named.map_or(label, |(_, name)| name);
             ui.horizontal(|ui| {
                 ui.label(label);
                 if ui.small_button("Remove from map").clicked() {
@@ -168,6 +204,20 @@ impl Questing {
     }
 }
 
+/// Adds an area round `ring` and names it at `at` in quest `id`, as one step.
+fn keep_area(e: &mut Editing, id: &str, at: &str, ring: &[[f64; 2]]) -> Result<(), String> {
+    let quest = e.land_rows(QUESTS).find(|(k, _)| *k == id);
+    let mut quest = json!(quest.ok_or("that quest's gone")?.1);
+    let (parent, key) = at.rsplit_once('/').ok_or("there's nowhere to put it")?;
+    let holder = quest.pointer_mut(parent).and_then(Value::as_object_mut);
+    let holder = holder.ok_or("what it was for is gone")?;
+    let area = e.add_area(ring, None)?;
+    holder.insert(key.into(), json!(area.id));
+    let done = e.edit_quest(id, quest.as_object().cloned());
+    e.end_stroke();
+    done
+}
+
 impl EditScreen {
     pub(in crate::screens::edit) fn quest_input(
         &mut self,
@@ -188,7 +238,7 @@ impl EditScreen {
             rect,
             editing: e,
         };
-        if let Some(Pick::Outline(_, poly)) = &mut self.questing.pick {
+        if let Some(Pick::Outline(_, poly) | Pick::Area(_, poly)) = &mut self.questing.pick {
             if hovered && ptr.pressed {
                 poly.press(&view, screen, ground);
             } else if ptr.down {
@@ -311,7 +361,7 @@ impl EditScreen {
             editing: e,
         };
         let color = egui::Color32::GOLD;
-        if let Some(Pick::Outline(_, poly)) = &self.questing.pick {
+        if let Some(Pick::Outline(_, poly) | Pick::Area(_, poly)) = &self.questing.pick {
             poly.draw(painter, &view, pointer, color);
         }
         let Some((_, q)) = e.land_rows(QUESTS).find(|(k, _)| *k == self.questing.selected) else {
@@ -346,7 +396,11 @@ impl EditScreen {
             .flatten()
         {
             for area in o["mapAreas"].as_array().into_iter().flatten() {
-                if let Ok(points) = serde_json::from_value(area.clone()) {
+                let points = match area.as_str() {
+                    Some(id) => e.area(id).ok().map(|a| a.points),
+                    None => serde_json::from_value(area.clone()).ok(),
+                };
+                if let Some(points) = points {
                     let mut poly = Polygon::default();
                     poly.points = points;
                     poly.draw(painter, &view, None, color);

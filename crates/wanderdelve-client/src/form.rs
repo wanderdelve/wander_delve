@@ -68,6 +68,24 @@ pub struct Select {
     read: Option<ReadOne>,
     write: Option<WriteOne>,
     then: Option<Then>,
+    beside: Option<(String, String)>,
+}
+
+/// What a select holds, in place of a choice, when the button beside it was pressed.
+const ASKED: &str = "$asked";
+
+/// Where in `v` a select's button was pressed, as a JSON pointer. What draws the form puts what
+/// was there back.
+pub fn asked_at(v: &Value) -> Option<String> {
+    let within = |key: String, v: &Value| asked_at(v).map(|at| format!("/{key}{at}"));
+    match v {
+        Value::Object(o) if o.contains_key(ASKED) => Some(String::new()),
+        Value::Object(o) => o
+            .iter()
+            .find_map(|(k, v)| within(k.replace('~', "~0").replace('/', "~1"), v)),
+        Value::Array(a) => a.iter().enumerate().find_map(|(i, v)| within(i.to_string(), v)),
+        _ => None,
+    }
 }
 
 /// A list of entries, each a form of its own.
@@ -199,6 +217,7 @@ pub fn select(key: &str, options: Opts) -> Field {
             read: None,
             write: None,
             then: None,
+            beside: None,
         }),
     )
 }
@@ -418,6 +437,15 @@ impl Field {
     pub fn then(mut self, then: impl Fn(&mut Obj) + 'static) -> Field {
         if let Kind::Select(s) = &mut self.kind {
             s.then = Some(Rc::new(then));
+        }
+        self
+    }
+
+    /// A button beside a select, for a choice made some other way. Pressing it leaves a mark there,
+    /// which `asked_at` finds.
+    pub fn beside(mut self, words: &str, hint: &str) -> Field {
+        if let Kind::Select(s) = &mut self.kind {
+            s.beside = Some((words.to_string(), hint.to_string()));
         }
         self
     }
@@ -937,6 +965,12 @@ fn draw_select(ui: &mut egui::Ui, id: Id, label: egui::Id, f: &Field, s: &Select
         })
         .response
         .labelled_by(label);
+    if let Some((words, hint)) = &s.beside
+        && ui.small_button(words).on_hover_text(hint).clicked()
+    {
+        value.insert(f.key.clone(), json!({ ASKED: true }));
+        return true;
+    }
     let Some(picked) = picked else {
         return false;
     };

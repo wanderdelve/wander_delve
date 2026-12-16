@@ -99,7 +99,7 @@ impl References {
         }
         let picks = Picks {
             npcs: rows(e, "spawns"),
-            areas: rows(e, "regions"),
+            areas: form::owned(e.areas().into_iter().map(|a| (a.id.clone(), a.label())).collect()),
             zones: rows(e, "zones"),
             hubs: rows(e, "hubs"),
             items: form::owned(items),
@@ -168,6 +168,15 @@ impl EditScreen {
             }
         }
         let Some(view) = self.view_rect else { return };
+        // Only a small window while an area's drawn, so the ground shows.
+        if matches!(q.pick, Some(Pick::Area(..))) {
+            egui::Window::new("Draw an area")
+                .resizable(false)
+                .constrain_to(view)
+                .default_pos(view.left_top() + egui::vec2(8., 8.))
+                .show(ctx, |ui| q.draw_area(ui, e));
+            return;
+        }
         egui::Window::new("Land quests")
             .constrain_to(view)
             .default_pos(view.left_top() + egui::vec2(8., 8.))
@@ -197,6 +206,11 @@ impl Questing {
     }
 
     pub(super) fn escape(&mut self) -> bool {
+        if let Some(Pick::Outline(_, poly) | Pick::Area(_, poly)) = &mut self.pick
+            && poly.take_last()
+        {
+            return true;
+        }
         if self.pick.take().is_some() {
             return true;
         }
@@ -414,6 +428,11 @@ impl Questing {
                         };
                         form::draw(ui, key, &fields, &mut row);
                     });
+                if let Some(at) = form::asked_at(&json!(row)) {
+                    self.error = None;
+                    self.pick = Some(Pick::Area(at, Default::default()));
+                    return Ok(());
+                }
                 if row.get("after") != q.get("after")
                     && row
                         .get("after")

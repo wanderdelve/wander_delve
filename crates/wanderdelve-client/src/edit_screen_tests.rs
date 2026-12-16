@@ -2366,6 +2366,74 @@ fn land_quests_add_objectives_undo_redo_and_save() {
 }
 
 #[test]
+fn a_reach_objectives_area_is_drawn_from_the_quest_as_one_step() {
+    use serde_json::json;
+    let dir = package();
+    let mut e = Editing::open(dir.path(), None).unwrap();
+    let id = e.new_quest("The crossing").unwrap();
+    let mut q = e.land_rows("quests").next().unwrap().1.clone();
+    q.insert(
+        "objectives".into(),
+        json!([{"id": "a", "bring": "pelt", "drops": [{"creature": "wolf", "chance": 1}]},
+               {"id": "b", "reach": "", "text": "Get there"}]),
+    );
+    e.edit_quest(&id, Some(q)).unwrap();
+    e.save().unwrap();
+    let mut h = testing::harness(app_with(EditScreen::of(e)));
+    h.run();
+    click(&mut h, "Quests");
+    click(&mut h, "1  The crossing  (!6)");
+    click(&mut h, "Objectives");
+    let press = |h: &mut egui_kittest::Harness<'_, App>, last: bool| {
+        let button = |h: &egui_kittest::Harness<'_, App>, click: bool| {
+            let mut all = h.query_all_by_label("Draw area");
+            let node = if last { all.next_back() } else { all.next() }.unwrap();
+            if click { node.click() } else { node.scroll_to_me() }
+        };
+        button(h, false);
+        h.run();
+        button(h, true);
+        h.run();
+    };
+    let corners = [(40.0, -60.0), (160.0, -60.0), (160.0, 60.0)];
+    let lay = |h: &mut egui_kittest::Harness<'_, App>, keep: bool| {
+        let m = middle(h);
+        for (x, y) in corners {
+            hold(h, m + egui::vec2(x, y));
+        }
+        if keep {
+            click(h, "Keep area");
+        }
+    };
+    press(&mut h, true);
+    assert!(h.query_by_label("Objectives").is_none(), "out of the way");
+    lay(&mut h, false);
+    for _ in 0..4 {
+        h.key_press(egui::Key::Escape);
+        h.run();
+    }
+    wait_for(&mut h, "Objectives");
+    assert!(records_saved(&mut h, &dir, "regions").is_empty());
+    press(&mut h, true);
+    lay(&mut h, true);
+    let area = records_saved(&mut h, &dir, "regions")[0]["id"].clone();
+    let o = &records_saved(&mut h, &dir, "quests")[0]["objectives"];
+    assert_eq!((&o[1]["reach"], &o[1]["mapAreas"]), (&area, &json!([area])));
+    click(&mut h, "Undo (Ctrl+Z)");
+    assert!(records_saved(&mut h, &dir, "regions").is_empty());
+    assert_eq!(
+        records_saved(&mut h, &dir, "quests")[0]["objectives"][1]["reach"],
+        ""
+    );
+
+    press(&mut h, false);
+    lay(&mut h, true);
+    let area = records_saved(&mut h, &dir, "regions")[0]["id"].clone();
+    let o = &records_saved(&mut h, &dir, "quests")[0]["objectives"][0];
+    assert_eq!((&o["drops"][0]["area"], &o["mapAreas"]), (&area, &json!([area])));
+}
+
+#[test]
 fn review_annotates_subjects_with_land_history_and_preserves_extra_fields() {
     let dir = package();
     let mut e = Editing::open(dir.path(), None).unwrap();
