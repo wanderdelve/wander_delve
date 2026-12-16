@@ -123,3 +123,23 @@ fn achievement_commands_keep_order_and_replace_a_criterion() {
     delvedit(&["achievement", "remove", at, "--id", id]).unwrap();
     assert!(!dir.path().join("records/world/achievements.json").exists());
 }
+
+#[test]
+fn one_stock_achievement_of_a_template_thats_off_is_put_back_on() {
+    let dir = package(&["east"]);
+    let at = dir.path().to_str().unwrap();
+    let settings = crate::testing::fields(json!({"name": "Hills", "levelCap": 20}));
+    let mut c = crate::catalog::Catalog::open(dir.path()).unwrap();
+    c.set_record("world", "settings", Some(settings)).unwrap();
+    c.save().unwrap();
+    let off = || delvedit(&["achievement", "list", at]).unwrap()["off"].to_string();
+    delvedit(&["achievement", "stock", at, "--id", "stock/coin"]).unwrap();
+    assert!(off().contains("stock/coin/10000"), "{}", off());
+    let on = ["achievement", "stock", at, "--id", "stock/coin/10000", "--on"];
+    delvedit(&on).unwrap();
+    assert!(
+        !off().contains("stock/coin/10000\"") && off().contains("stock/coin/"),
+        "{}",
+        off()
+    );
+}

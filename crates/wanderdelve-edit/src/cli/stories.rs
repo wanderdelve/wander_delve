@@ -186,16 +186,22 @@ pub enum AchievementCommand {
         name: Option<String>,
     },
 }
+
+/// What achievements are made from in the World at `on`.
+fn facts(on: &OnPackage) -> Result<Facts> {
+    let world = match &on.packages {
+        Some(dir) => World::open_among(&on.folder, dir),
+        None => World::open(&on.folder),
+    }?;
+    Ok(Facts::of(&world))
+}
+
 pub(super) fn achievement(command: AchievementCommand) -> Result<Printed> {
     let msg = anyhow::Error::msg;
     match command {
         AchievementCommand::List { on, problems } => {
             let c = catalog(&on)?;
-            let world = match &on.packages {
-                Some(dir) => World::open_among(&on.folder, dir),
-                None => World::open(&on.folder),
-            }?;
-            let out = c.achievements(&Facts::of(&world)).map_err(msg)?;
+            let out = c.achievements(&facts(&on)?).map_err(msg)?;
             if problems {
                 let mut printed = Printed::json(&out["problems"])?;
                 printed.wanting = out["problems"] != json!([]);
@@ -224,7 +230,12 @@ pub(super) fn achievement(command: AchievementCommand) -> Result<Printed> {
         }
         AchievementCommand::Stock { on, id, on_again } => {
             let mut c = catalog(&on)?;
-            c.achievement_stock(&id, on_again).map_err(msg)?;
+            match on_again {
+                // One named by a template or stock/* that's off needs the rest of it kept off.
+                true => c.achievement_stock_on(&id, &facts(&on)?),
+                false => c.achievement_stock(&id, false),
+            }
+            .map_err(msg)?;
             catalog_saved(c, json!({"id":id,"on":on_again}))
         }
         AchievementCommand::MailFrom { on, name } => {

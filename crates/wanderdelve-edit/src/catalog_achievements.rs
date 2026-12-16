@@ -274,7 +274,7 @@ impl Catalog {
         self.keep_achievements(file)
     }
 
-    /// Turns stock achievement `id` on again. Where what turns it off covers others too, such as
+    /// Turns stock achievement `id` on again, or all that a template or stock/* covers. Where what turns it off covers others too, such as
     /// stock/coin, those stay off, each by its own id.
     pub fn achievement_stock_on(&mut self, id: &str, facts: &Facts) -> Result<(), String> {
         let mut file = self.achievement_file()?;
@@ -283,7 +283,8 @@ impl Catalog {
             .into_iter()
             .partition(|o| stock_off(std::slice::from_ref(o), id));
         let others = stock_achievements(&facts.stock).into_iter().map(|a| a.id);
-        for other in others.filter(|o| o != id && stock_off(&over, o)) {
+        let on = [id.to_string()];
+        for other in others.filter(|o| !stock_off(&on, o) && stock_off(&over, o)) {
             if !stock_off(&kept, &other) {
                 kept.push(other);
             }

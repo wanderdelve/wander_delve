@@ -37,11 +37,12 @@ pub struct Uses {
     pub creatures: usize,
     pub quests: usize,
     pub items: usize,
+    pub professions: usize,
 }
 
 impl Uses {
     pub fn any(&self) -> bool {
-        self.factions + self.mobs + self.creatures + self.quests + self.items > 0
+        self.factions + self.mobs + self.creatures + self.quests + self.items + self.professions > 0
     }
 }
 
@@ -147,6 +148,15 @@ fn needs(r: &Map<String, Value>, id: &str) -> bool {
         .and_then(|n| n.get("faction"))
         .and_then(Value::as_str)
         == Some(id)
+}
+
+/// Whether `v` or anything in it, as a profession's ranks and recipes, needs standing with `id`.
+fn needs_within(v: &Value, id: &str) -> bool {
+    match v {
+        Value::Object(r) => needs(r, id) || r.values().any(|v| needs_within(v, id)),
+        Value::Array(all) => all.iter().any(|v| needs_within(v, id)),
+        _ => false,
+    }
 }
 
 impl Catalog {
@@ -273,8 +283,8 @@ impl Catalog {
         Ok(f)
     }
 
-    /// What names faction `id`: other factions' links, the package's creatures and items, and its
-    /// Lands' mobs and quests.
+    /// What names faction `id`: other factions' links, the package's creatures and NPCs, items and
+    /// professions, and its Lands' mobs and quests.
     pub fn faction_uses(&mut self, id: &str) -> Result<Uses, String> {
         let mut uses = Uses::default();
         let slug = self.slug().to_string();
@@ -288,13 +298,18 @@ impl Catalog {
                     .count();
             }
         }
-        uses.creatures = self
-            .of("creatures")
+        uses.creatures = ["creatures", "npcs"]
+            .iter()
+            .flat_map(|kind| self.of(kind))
             .filter(|(_, c)| {
                 c.get("faction").and_then(Value::as_str) == Some(id) || changes(c.get("reputation"), id)
             })
             .count();
         uses.items = self.of("items").filter(|(_, i)| needs(i, id)).count();
+        uses.professions = self
+            .of("professions")
+            .filter(|(_, p)| p.values().any(|v| needs_within(v, id)))
+            .count();
         uses.mobs = self
             .land_records("spawns")?
             .iter()
@@ -324,8 +339,9 @@ impl Catalog {
         let uses = self.faction_uses(id)?;
         if !anyway && uses.any() {
             return Err(format!(
-                "it's named by {} factions, {} mobs, {} creatures, {} quests and {} items",
-                uses.factions, uses.mobs, uses.creatures, uses.quests, uses.items
+                "it's named by {} factions, {} mobs, {} creatures and NPCs, {} quests, {} items and {} \
+                 professions",
+                uses.factions, uses.mobs, uses.creatures, uses.quests, uses.items, uses.professions
             ));
         }
         self.set_record(FACTIONS, id, None)

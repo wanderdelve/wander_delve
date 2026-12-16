@@ -25,9 +25,10 @@ fn uses_words(u: &Uses) -> String {
     [
         (u.factions, "faction"),
         (u.mobs, "mob"),
-        (u.creatures, "creature"),
+        (u.creatures, "creature or NPC"),
         (u.quests, "quest"),
         (u.items, "item"),
+        (u.professions, "profession"),
     ]
     .iter()
     .filter(|(n, _)| *n > 0)

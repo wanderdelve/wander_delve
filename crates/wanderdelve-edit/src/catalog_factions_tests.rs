@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{Value, json};
 use wanderdelve_source::{Manifest, Package, Records};
 
 use crate::catalog::Catalog;
@@ -142,4 +142,29 @@ fn another_package_s_factions_are_named_with_their_package() {
     let bare = c.change_faction("guild001", &link("order001")).unwrap_err();
     assert!(bare.contains("isn't there"), "{bare}");
     assert_eq!(c.faction_uses("guild001").unwrap().factions, 0);
+}
+
+#[test]
+fn npcs_and_professions_naming_a_faction_keep_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("vale", "Vale"));
+    let mut put = |kind: &str, id: &str, r: Value| package.records.insert(kind, id, fields(r)).unwrap();
+    put("factions", "guild001", json!({"id": "guild001", "name": "Guild"}));
+    put("factions", "order001", json!({"id": "order001", "name": "Order"}));
+    put(
+        "npcs",
+        "smith001",
+        json!({"id": "smith001", "name": "Smith", "faction": "guild001"}),
+    );
+    let need = json!({"faction": "order001", "standing": "honored"});
+    let smithing = json!({"id": "smithing", "name": "Smithing", "ranks": [{"requiresStanding": need}]});
+    put("professions", "smithing", smithing);
+    package.write(dir.path()).unwrap();
+    let mut c = Catalog::open(dir.path()).unwrap();
+    assert_eq!(c.faction_uses("guild001").unwrap().creatures, 1);
+    assert_eq!(c.faction_uses("order001").unwrap().professions, 1);
+    for id in ["guild001", "order001"] {
+        assert!(c.remove_faction(id, false).is_err(), "{id}");
+        c.remove_faction(id, true).unwrap();
+    }
 }
