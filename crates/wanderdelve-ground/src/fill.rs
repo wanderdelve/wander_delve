@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::grid_tiles::placement_of;
 use crate::kinds::KindEntry;
-use crate::placements::{Placement, placement_blocking};
+use crate::placements::{Looks, Placement, placement_blocking};
 use crate::slabs::SLAB_REACH_FT;
 use crate::solids::{GroundAt, PlacedSolid, SolidBody, SolidPlacement, low_ceiling};
 use crate::things::{Blocking, Thing, ThingBins};
@@ -255,6 +255,13 @@ impl Thing {
             night: p.night_light(),
             ..Default::default()
         }
+    }
+
+    /// How a package's placement `p` says it looks beyond its kind, and whether its light shines only
+    /// at night.
+    pub fn own_looks(p: &wanderdelve_source::Placement) -> (Option<Arc<Looks>>, Option<bool>) {
+        let p = placement_of(p);
+        (p.looks().map(Arc::new), p.night_light())
     }
 
     /// What a package's placement `p` of an object of `kind` is, standing on the ground `ground`

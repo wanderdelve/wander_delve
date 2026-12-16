@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use wanderdelve_edit::drawn_caves::DrawnCave;
 use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::terrain::{Draws, Terrain};
-use wanderdelve_ground::{Biomes, CaveEntrance, DrawnTile, Placement, Structure};
+use wanderdelve_ground::{Biomes, CaveEntrance, DrawnTile, Placement, Structure, Thing};
 use wanderdelve_render::ground::TileSource;
 use wanderdelve_render::ground::caves::CaveVertex;
 use wanderdelve_render::ground::textures::GroundTextures;
@@ -147,14 +147,15 @@ impl Tiles {
             true => (kind.clone(), drawn.objects.height(&kind)),
             false => (MISSING.to_string(), MISSING_FT),
         };
+        let (looks, night) = Thing::own_looks(p);
         Some(PlacedObject {
             height,
             kind,
             at: [p.x(), y, p.z()],
             yaw: p.turn.to_radians(),
             scale: p.scale,
-            looks: None,
-            night: None,
+            looks,
+            night,
         })
     }
 
@@ -262,7 +263,7 @@ impl TileSource for Tiles {
         self.terrain.water_at(x, z)
     }
 
-    fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {
+    fn tile_things(&self, tx: i64, tz: i64) -> Vec<Thing> {
         let Some(drawn) = self.drawn() else {
             return Vec::new();
         };

@@ -139,6 +139,19 @@ fn it_draws_whats_placed_once_it_knows_the_objects_standing_on_the_ground_and_mi
         (MISSING, 2.0),
         "no package has it"
     );
+    // Its own colours, words and night light show.
+    assert!(drawn[0].looks.is_none() && drawn[0].night.is_none());
+    let mut sign = Placement::new("fir", 700.0, 20.0);
+    let own = serde_json::json!({"colors": ["#ff0000"], "texts": {"name": "Mill"}, "light": {"night": true}});
+    sign.settings = own.as_object().cloned();
+    tiles.set_ghosts(vec![sign]);
+    let sign = tiles.ghost_objects().remove(0);
+    let looks = sign.looks.unwrap();
+    assert_eq!(
+        (looks.colors[0].as_str(), looks.texts["name"].as_str()),
+        ("#ff0000", "Mill")
+    );
+    assert_eq!(sign.night, Some(true));
     let pink = tiles.object_recipe(MISSING).expect("a box");
     assert_eq!(
         (pink.palette[0].color.as_str(), pink.pieces[0].kind.as_str()),
