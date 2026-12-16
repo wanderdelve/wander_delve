@@ -53,6 +53,7 @@ use wanderdelve_rules::combat::{Build, Class, base_line};
 use wanderdelve_rules::rotation::{self, CLEAVE, Rotation};
 use wanderdelve_world::World;
 
+use super::sweep::tier;
 use super::{class_and_spec, numbers, print, put};
 use crate::sim::{Layout, Member, Setup, WEIGHTS_SPREAD, load_once, many, read_scenarios, summarize, weigh};
 use crate::table::Table;
@@ -169,6 +170,10 @@ pub fn run(args: &[String], out: &mut dyn Write, errs: &mut dyn Write) -> Result
     let dir = a.rotations_dir.clone().unwrap_or_else(rotations_dir);
     let mut book = Book::new(&dir, &a.rotation);
     let lvls = numbers(&a.levels).map_err(|e| format!("--levels: {e}"))?;
+    let gear = a.gear.split(',').map(|g| Ok((g, tier(g)?)));
+    let gear: Vec<(&str, Typical)> = gear
+        .collect::<Result<_, String>>()
+        .map_err(|e| format!("--gear: {e}"))?;
     let list = |s: &str| s.split(',').map(str::to_string).collect::<Vec<_>>();
     let (tanks, healers, dealers) = (list(&a.tanks), list(&a.healers), list(&a.dealers));
     let mut rows = Vec::new();
@@ -183,11 +188,12 @@ pub fn run(args: &[String], out: &mut dyn Write, errs: &mut dyn Write) -> Result
             put(errs, &format!("{done} of {total}: {}\n", name.trim_matches('/')))?;
             for &level in &lvls {
                 let creature = creature_for(&w, level);
-                if creature.is_empty() {
-                    continue;
-                }
-                for quality in a.gear.split(',') {
+                for (quality, typical) in &gear {
                     for kind in a.kinds.split(',') {
+                        // Heals are sized and cleaves timed without one.
+                        if creature.is_empty() && !matches!(kind, "heals" | "cleave") {
+                            continue;
+                        }
                         let n = if kind == "weights" { a.weight_runs } else { a.runs };
                         let c = Cell {
                             w: &w,
@@ -195,6 +201,7 @@ pub fn run(args: &[String], out: &mut dyn Write, errs: &mut dyn Write) -> Result
                             spec: &spec,
                             level,
                             quality,
+                            typical,
                             creature: &creature,
                             runs: n,
                         };
@@ -249,6 +256,7 @@ struct Cell<'a> {
     spec: &'a str,
     level: i64,
     quality: &'a str,
+    typical: &'a Typical,
     creature: &'a str,
     runs: usize,
 }
@@ -274,21 +282,12 @@ impl Cell<'_> {
         }
     }
 
-    fn typical(&self) -> Typical {
-        let (quality, over) = self.quality.split_once('+').unwrap_or((self.quality, ""));
-        Typical {
-            quality: quality.into(),
-            levels: over.parse().unwrap_or(0),
-            ..Typical::default()
-        }
-    }
-
     fn setup(&self) -> Setup {
         Setup {
             class: self.class.id.clone(),
             level: self.level,
             specialization: self.spec.into(),
-            typical: self.typical(),
+            typical: self.typical.clone(),
             creature: self.creature.into(),
             creature_level: self.level,
             distance: 30.0,
@@ -381,7 +380,7 @@ impl Cell<'_> {
                 specialization: spec.into(),
                 ..Build::default()
             },
-            typical: self.typical(),
+            typical: self.typical.clone(),
             ..SimSetup::default()
         };
         let tank_health = sim_max_health(&setup(them, &tank_spec));
@@ -498,7 +497,7 @@ impl Cell<'_> {
                 },
                 self.level,
             ),
-            typical: self.typical(),
+            typical: self.typical.clone(),
             ..SimSetup::default()
         };
         let mut c = Cleaved {
@@ -555,7 +554,8 @@ fn same_tops(rows: &mut [Row]) {
     let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (i, r) in rows.iter().enumerate() {
         if r.kind == "weights" && r.judged && !r.top.is_empty() {
-            let class = r.class.split('/').next().unwrap_or_default();
+            // A class's id can have a slash of its own.
+            let class = r.class.rsplit_once('/').map_or(r.class.as_str(), |(c, _)| c);
             groups.entry(format!("{class} {}", r.level)).or_default().push(i);
         }
     }

@@ -185,10 +185,12 @@ pub fn run(args: &[String], out: &mut dyn Write, errs: &mut dyn Write) -> Result
     };
     let total: usize = sweeps.iter().flat_map(|s| &s.specs).map(cells).sum();
     let (mut done, mut simmed) = (0, 0);
+    // A page is named by its class's short id, or the whole of it where two share that.
+    let short = |id: &str| id.rsplit(['/', ':']).next().unwrap_or_default().to_string();
+    let whole = |id: &str| id.replace(['/', ':'], "-");
+    let shorts: Vec<String> = sweeps.iter().map(|s| short(&s.class.id)).collect();
     for sweep in &mut sweeps {
-        let file = a
-            .cache
-            .join(format!("{}.json", sweep.class.id.replace(['/', ':'], "-")));
+        let file = a.cache.join(format!("{}.json", whole(&sweep.class.id)));
         let mut cache = if a.fresh {
             BTreeMap::new()
         } else {
@@ -207,7 +209,11 @@ pub fn run(args: &[String], out: &mut dyn Write, errs: &mut dyn Write) -> Result
                 for focus in &s.focuses {
                     for place in &places {
                         let key = key(&sweep.class, &s.id, &r, focus, place, &grid);
-                        let kept = cache.get(&key).cloned();
+                        // Kept by what the focus weighs, whatever it was called then.
+                        let kept = cache.get(&key).cloned().map(|cell| Cell {
+                            focus: focus.name.clone(),
+                            ..cell
+                        });
                         if kept.is_none() {
                             let (at, place) = (s.cells.len(), place.clone());
                             todo.push(Todo {
@@ -232,7 +238,11 @@ pub fn run(args: &[String], out: &mut dyn Write, errs: &mut dyn Write) -> Result
                 write(&file, &serde_json::to_string(&cache).map_err(|e| e.to_string())?)?;
             }
         }
-        let name = sweep.class.id.rsplit(['/', ':']).next().unwrap_or_default();
+        let name = short(&sweep.class.id);
+        let name = match shorts.iter().filter(|s| **s == name).count() {
+            1 => name,
+            _ => whole(&sweep.class.id),
+        };
         let page = a.out.join(format!("{name}-sims.md"));
         write(&page, &page::render(sweep, &grid))?;
         put(out, &format!("wrote {}\n", page.display()))?;
@@ -327,7 +337,7 @@ fn rotations_of(class: &Class, spec: &str, book: &mut Book) -> Result<Vec<Rotati
 }
 
 /// A gear tier's typical gear.
-fn tier(g: &str) -> Result<Typical, String> {
+pub(super) fn tier(g: &str) -> Result<Typical, String> {
     if g == "worn" {
         return Ok(Typical::default());
     }

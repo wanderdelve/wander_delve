@@ -117,6 +117,8 @@ fn specs_may_not_all_share_their_best_stat() {
         weights_row("b/x", "critRating"),
         weights_row("b/y", "hasteRating"),
         weights_row("c", "critRating"),
+        weights_row("mine/d/x", "critRating"),
+        weights_row("mine/e/x", "critRating"),
     ];
     same_tops(&mut rows);
     assert!(
@@ -125,7 +127,7 @@ fn specs_may_not_all_share_their_best_stat() {
     );
     assert!(
         rows[2..].iter().all(|r| r.missed.is_empty()),
-        "b differs and c has one spec"
+        "b differs, and c, mine/d and mine/e have one spec each"
     );
 }
 

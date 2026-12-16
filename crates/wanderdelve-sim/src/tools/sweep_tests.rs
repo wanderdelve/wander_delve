@@ -214,3 +214,18 @@ fn area_rules_judge_how_far_a_job_is_over_single_target() {
     assert_eq!(verdict(2, 5.0), "fails: +5.0%");
     assert_eq!(verdict(3, 50.0), "ok: +50.0%");
 }
+
+#[test]
+fn a_focus_called_something_else_is_shown_by_its_new_name() {
+    let (dir, _) = swept();
+    let few = ["--packs", "1"];
+    sweep(&dir, &few).0.unwrap();
+    let file = dir.join("rotations/adventur.json");
+    let said = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, said.replace("\"crit\"", "\"sharp\"")).unwrap();
+    let (_, out, _) = sweep(&dir, &few);
+    assert!(out.contains(" 0 simmed"), "{out}");
+    let page = std::fs::read_to_string(dir.join("out/adventur-sims.md")).unwrap();
+    let best = page.split("### Best focus").nth(1).unwrap();
+    assert!(!best.contains("crit ") && !best.contains("| crit"), "{best}");
+}
