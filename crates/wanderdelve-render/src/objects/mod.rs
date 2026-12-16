@@ -221,6 +221,18 @@ impl TileSource for WithObjects {
     fn objects_changed(&self) -> Vec<(i64, i64)> {
         self.inner.objects_changed()
     }
+
+    fn clutter_changed(&self) -> Vec<(i64, i64)> {
+        self.inner.clutter_changed()
+    }
+
+    fn lights_changed(&self) -> Vec<(i64, i64)> {
+        self.inner.lights_changed()
+    }
+
+    fn structures_version(&self) -> u64 {
+        self.inner.structures_version()
+    }
     fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {
         self.inner.tile_things(tx, tz)
     }

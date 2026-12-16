@@ -100,6 +100,9 @@ pub static DETAIL: LazyLock<Vec<u8>> = LazyLock::new(|| {
         .collect()
 });
 
+/// The stock noise's cuts.
+pub static CUTS: LazyLock<[f32; PATCH_STEPS as usize + 1]> = LazyLock::new(|| patch_cuts(&DETAIL));
+
 /// The patch noise's value that `share` of it is over, for each share in 63rds.
 pub fn patch_cuts(detail: &[u8]) -> [f32; PATCH_STEPS as usize + 1] {
     let mut sorted: Vec<f32> = detail.chunks(4).map(|px| f32::from(px[2]) / 255.0).collect();

@@ -32,16 +32,22 @@ fn with_no_footprints_a_mask_is_empty() {
     assert!(!mask.at(0.0, 0.0));
 }
 
-/// A source with one 20 ft square structure anchored at (200, 0, 300), turned a quarter.
-struct Placed;
+/// A source with one 20 ft square structure anchored at (200, 0, 300), turned a quarter, till its
+/// version's 1.
+#[derive(Default)]
+struct Placed(std::sync::atomic::AtomicU64);
 
 impl TileSource for Placed {
     fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
         None
     }
 
+    fn structures_version(&self) -> u64 {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {
-        if (px, pz) != (0, 0) {
+        if (px, pz) != (0, 0) || self.structures_version() > 0 {
             return Vec::new();
         }
         let plan: Structure = serde_json::from_value(serde_json::json!({
@@ -59,7 +65,7 @@ impl TileSource for Placed {
 
 #[test]
 fn a_placed_structures_footprint_is_turned_with_it() {
-    let source: Shared = Arc::new(Placed);
+    let source: Shared = Arc::new(Placed::default());
     let mask = mask_round(&source, [200.0, 300.0]);
     // Turned a quarter, x toward z: its 20 ft runs south, its 10 ft west.
     assert!(mask.at(195.0, 315.0));
@@ -68,7 +74,7 @@ fn a_placed_structures_footprint_is_turned_with_it() {
 
 #[test]
 fn the_worker_makes_a_mask_round_where_the_camera_is_and_again_once_its_moved() {
-    let source: Shared = Arc::new(Placed);
+    let source: Shared = Arc::new(Placed::default());
     let mut worker = HolesWorker::new(source);
     worker.follow(200.0, 300.0);
     assert!(worker.busy());
@@ -84,4 +90,23 @@ fn the_worker_makes_a_mask_round_where_the_camera_is_and_again_once_its_moved() 
     assert!(!worker.busy());
     worker.follow(400.0, 300.0);
     assert!(worker.busy());
+}
+
+#[test]
+fn the_worker_makes_its_mask_again_once_the_structures_have_changed() {
+    let source = Arc::new(Placed::default());
+    let mut worker = HolesWorker::new(source.clone());
+    let mut mask = || {
+        worker.follow(200.0, 300.0);
+        let mut last = None;
+        while worker.busy() {
+            last = worker.take().or(last);
+            std::thread::yield_now();
+        }
+        last
+    };
+    assert!(mask().unwrap().at(195.0, 315.0));
+    assert!(mask().is_none(), "nothing's changed");
+    source.0.store(1, std::sync::atomic::Ordering::Relaxed);
+    assert!(!mask().unwrap().at(195.0, 315.0), "it's been taken away");
 }

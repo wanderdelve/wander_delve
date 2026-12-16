@@ -2419,3 +2419,51 @@ fn a_clouds_puffs_show_where_its_box_is_and_glow_at_night() {
         );
     }
 }
+
+/// A lawn that notes each time clutter looks for what to grow, and can say it's changed.
+#[derive(Default)]
+struct Growing {
+    looked: std::sync::atomic::AtomicUsize,
+    changed: std::sync::Mutex<Vec<(i64, i64)>>,
+}
+
+impl crate::ground::TileSource for Growing {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn clutter_changed(&self) -> Vec<(i64, i64)> {
+        std::mem::take(&mut self.changed.lock().unwrap())
+    }
+    fn object_set(&self, _name: &str) -> Vec<String> {
+        self.looked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Vec::new()
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn clutter_grows_again_where_the_ground_has_changed() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(100.0, 6.0, 101.0),
+        heading: 0.0,
+        tilt: -30.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let source = std::sync::Arc::new(Growing::default());
+    let looked = || source.looked.load(std::sync::atomic::Ordering::Relaxed);
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(source.clone());
+    renderer.settle(&gpu, &camera);
+    let first = looked();
+    assert!(first > 0);
+    renderer.settle(&gpu, &camera);
+    assert_eq!(looked(), first);
+    source.changed.lock().unwrap().push((0, 0));
+    renderer.settle(&gpu, &camera);
+    assert!(looked() > first);
+}

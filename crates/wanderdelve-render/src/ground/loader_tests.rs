@@ -172,3 +172,28 @@ fn a_tile_forgotten_is_read_afresh_and_its_neighbours_with_it() {
     // Its border to the west is the changed tile's edge.
     assert_eq!(east.heights[crate::ground::loader::BORDERED], 5.0);
 }
+
+#[test]
+fn a_tile_read_and_not_taken_yet_isnt_read_again() {
+    let source = Arc::new(East {
+        read: Mutex::new(Vec::new()),
+    });
+    let loader = Loader::new(source.clone());
+    let count = || {
+        let read = source.read.lock().unwrap();
+        read.iter().filter(|t| **t == (4, 0)).count()
+    };
+    loader.want(&[(4, 0)]);
+    let began = Instant::now();
+    while source.read.lock().unwrap().len() < 9 {
+        assert!(began.elapsed() < Duration::from_secs(5));
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    std::thread::sleep(Duration::from_millis(30));
+    let once = count();
+    for _ in 0..5 {
+        loader.want(&[(4, 0)]);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!((count(), drain(&loader).len()), (once, 1));
+}

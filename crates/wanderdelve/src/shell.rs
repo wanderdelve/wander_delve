@@ -17,6 +17,9 @@ use winit::event::{StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
+/// How soon the world's drawn again while some of it's still being made ready.
+const BUSY_FRAME: Duration = Duration::from_millis(33);
+
 /// Opens the window and shows `app` in it until it's closed or the app quits.
 pub fn run(app: App) -> anyhow::Result<()> {
     let event_loop = EventLoop::new().context("couldn't start the window system")?;
@@ -197,6 +200,11 @@ impl Open {
         if let Some(view) = app.shared_mut().view.take() {
             let graphics = app.shared().options.graphics.clone();
             let id = self.draw_world(view, &graphics);
+            // What's still being made ready shows once it's drawn again, whatever the app waits for.
+            if self.world.as_ref().is_some_and(|w| w.renderer.busy()) {
+                let soon = Instant::now() + BUSY_FRAME;
+                self.repaint_at = Some(self.repaint_at.map_or(soon, |at| at.min(soon)));
+            }
             let shared = app.shared_mut();
             shared.view_texture = Some(id);
             if std::mem::take(&mut shared.screenshot_wanted)

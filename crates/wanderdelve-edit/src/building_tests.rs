@@ -195,6 +195,12 @@ fn whatever_draws_the_ground_hears_of_structures_as_they_change() {
         .move_structures(std::slice::from_ref(&a.id), &[10.0, 0.0], 0.0, None)
         .unwrap();
     assert_eq!(terrain.take_changed_plates(), [(0, 0)], "only the one moved");
+    // Its foundation goes down to the ground.
+    let under = (28, 50);
+    terrain.edit(|_| vec![under]);
+    assert_eq!(terrain.take_changed_plates(), [(0, 0)]);
+    terrain.edit(|_| vec![(200, 200)]);
+    assert!(terrain.take_changed_plates().is_empty(), "nothing stands there");
     editing.end_stroke();
     editing.undo();
     assert!(terrain.structures().is_empty());

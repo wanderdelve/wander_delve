@@ -612,14 +612,14 @@ impl Pass for GroundPass {
         }
         let at = prepare.camera.at;
         let wanted = within(at.x, at.z, prepare.settings.sight_ft);
-        loader.want(&self.slots.update(&wanted));
-        let wanted: HashSet<_> = wanted.into_iter().collect();
+        self.slots.update(&wanted);
+        let near: HashSet<_> = wanted.iter().copied().collect();
         let part = *self
             .part
             .get_or_insert_with(|| prepare.budget.share("ground", 1.0));
         let mut turn = prepare.budget.turn(part);
         while let Some(loaded) = self.held.take().or_else(|| loader.next()) {
-            if !wanted.contains(&loaded.tile) {
+            if !near.contains(&loaded.tile) {
                 continue;
             }
             if let Some(&fresh) = self.fresh_from.get(&loaded.tile) {
@@ -678,6 +678,10 @@ impl Pass for GroundPass {
             }
         }
         drop(turn);
+        // After what's come is taken, so none of it's read again, but for what was out of date.
+        let mut wanted = self.slots.update(&wanted);
+        wanted.retain(|&tile| self.held.as_ref().is_none_or(|held| held.tile != tile));
+        loader.want(&wanted);
         let worker = self.holes.as_mut().expect("just made");
         worker.follow(f64::from(at.x), f64::from(at.z));
         if let Some(mask) = worker.take() {
@@ -712,7 +716,7 @@ impl Pass for GroundPass {
             }
         }
         let ranges = Ranges::new(prepare.settings.detail);
-        let cuts = noise::patch_cuts(&noise::DETAIL);
+        let cuts = &*noise::CUTS;
         let dirt = LOOKS.id("dirt").expect("the stock looks have dirt");
         let uniforms = GroundUniforms {
             near: [ranges.range[1], cliff_ft(&ranges), CLIFF_FADE_FT, f32::from(dirt)],

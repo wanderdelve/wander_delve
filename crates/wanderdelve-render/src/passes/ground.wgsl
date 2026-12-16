@@ -53,6 +53,9 @@ struct WayLine {
 }
 @group(3) @binding(1) var<storage, read> way_lines: array<WayLine>;
 const BIN_FT: f32 = 32.0;
+// How far past a way's edge its lines are binned (WAY_EDGE_FT in road_cells.rs): nothing of it shows
+// further out.
+const WAY_EDGE_FT = 3.0;
 const BINS: u32 = 16u;
 
 const CHUNK_FT: f32 = 64.0;
@@ -478,7 +481,7 @@ fn worn_over(color: vec3<f32>, p: vec2<f32>, at: Laid, inward: f32, surface: f32
     let n = 0.8 * flat_noise(p, at, 0.06, 0.17).g + 0.2 * flat_noise(p, at, 0.3, 0.61).g;
     let edge = inward + clamp((n - 0.5) * 4.0, -1.0, 1.0) * fray;
     let trodden = surface > 0.5 && surface < 1.5;
-    let soft = pixel + 0.2 + select(0.0, 1.5, trodden);
+    let soft = min(pixel + 0.2 + select(0.0, 1.5, trodden), WAY_EDGE_FT);
     let on = smoothstep(-soft, soft, edge);
     if on <= 0.0 {
         return color;
@@ -506,7 +509,7 @@ fn worn_over(color: vec3<f32>, p: vec2<f32>, at: Laid, inward: f32, surface: f32
 fn road_over(color: vec3<f32>, p: vec2<f32>, at: Laid, inward: f32, half_ft: f32, kind: f32, pixel: f32) -> vec3<f32> {
     // A footpath's edge frays, wandering in and out by up to a foot.
     let fray = (1.0 - kind) * (flat_noise(p, at, 0.4, 0.31).g - 0.5) * 2.0;
-    let soft = pixel + 0.05 + 0.4 * (1.0 - kind);
+    let soft = min(pixel + 0.05 + 0.4 * (1.0 - kind), WAY_EDGE_FT - (1.0 - kind));
     let on = smoothstep(-soft, soft, inward + fray);
     if on <= 0.0 {
         return color;

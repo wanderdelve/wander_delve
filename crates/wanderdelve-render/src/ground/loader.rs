@@ -225,8 +225,8 @@ struct Queue {
     wanted: VecDeque<(i64, i64)>,
     /// The tiles being read now.
     reading: HashSet<(i64, i64)>,
-    /// How many tiles read haven't been taken yet.
-    waiting: usize,
+    /// The tiles read that haven't been taken yet.
+    waiting: HashSet<(i64, i64)>,
     /// Tiles changed, whose reads the worker lets go of before it reads another.
     forgotten: HashSet<(i64, i64)>,
     /// How many times tiles have been forgotten.
@@ -266,13 +266,13 @@ impl Loader {
     }
 
     /// Wants these tiles read, in this order, instead of those wanted before. Those being read now
-    /// are left to finish.
+    /// are left to finish, and those read and not taken are there to take.
     pub fn want(&self, tiles: &[(i64, i64)]) {
         let (lock, wake) = &*self.queue;
         let mut queue = lock.lock().expect("the ground's queue");
         queue.wanted = tiles
             .iter()
-            .filter(|tile| !queue.reading.contains(tile))
+            .filter(|tile| !queue.reading.contains(tile) && !queue.waiting.contains(tile))
             .copied()
             .collect();
         wake.notify_one();
@@ -297,14 +297,16 @@ impl Loader {
     /// A tile read, if one's done.
     pub fn next(&self) -> Option<Loaded> {
         let loaded = self.done.try_recv().ok()?;
-        self.queue.0.lock().expect("the ground's queue").waiting -= 1;
+        let mut queue = self.queue.0.lock().expect("the ground's queue");
+        queue.waiting.remove(&loaded.tile);
+        drop(queue);
         Some(loaded)
     }
 
     /// Whether any tile wanted is still to read.
     pub fn busy(&self) -> bool {
         let queue = self.queue.0.lock().expect("the ground's queue");
-        !queue.wanted.is_empty() || !queue.reading.is_empty() || queue.waiting > 0
+        !queue.wanted.is_empty() || !queue.reading.is_empty() || !queue.waiting.is_empty()
     }
 }
 
@@ -343,7 +345,7 @@ fn work(source: &dyn TileSource, queue: &(Mutex<Queue>, Condvar), done: &Sender<
         let ready = ready(&mut cache, tile);
         // Counted as waiting before it's sent, and sent before it's no longer reading, so a loader
         // that's not busy has nothing to come and nothing left untaken.
-        lock.lock().expect("the ground's queue").waiting += 1;
+        lock.lock().expect("the ground's queue").waiting.insert(tile);
         let sent = done.send(Loaded {
             tile,
             ready,

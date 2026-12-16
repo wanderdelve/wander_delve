@@ -91,12 +91,13 @@ pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 8] {
 }
 
 /// What the lights are asked for: round the camera at `eye`, the `most` nearest lit, and the
-/// glows of those within `sight`.
-#[derive(Debug, Clone, Copy)]
+/// glows of those within `sight`, with the tiles changed since it was last asked.
+#[derive(Debug, Clone)]
 struct Ask {
     eye: [f64; 3],
     most: usize,
     sight: f64,
+    changed: Vec<(i64, i64)>,
 }
 
 /// The thread working out the lights, for one source.
@@ -117,9 +118,11 @@ impl Worker {
                 let mut work = LightWork::default();
                 let mut caves = theirs.caves_version();
                 while let Ok(mut at) = asked.recv() {
+                    work.forget(&at.changed);
                     // Only the latest place matters.
                     while let Ok(later) = asked.try_recv() {
                         at = later;
+                        work.forget(&at.changed);
                     }
                     // Light through caves that have changed is worked out afresh.
                     let now = theirs.caves_version();
@@ -319,7 +322,8 @@ impl Lights {
             sight as u32,
             source.caves_version(),
         );
-        if self.asked != Some(look) {
+        let changed = source.lights_changed();
+        if self.asked != Some(look) || !changed.is_empty() {
             self.asked = Some(look);
             self.waiting += 1;
             // A worker gone is a source gone; the next frame makes another.
@@ -327,6 +331,7 @@ impl Lights {
                 eye: eye.as_dvec3().to_array(),
                 most,
                 sight: f64::from(sight),
+                changed,
             });
         }
         let mut latest = None;

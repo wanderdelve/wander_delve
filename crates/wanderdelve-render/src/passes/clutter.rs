@@ -262,7 +262,10 @@ pub struct ClutterPass {
     /// Every kind's colour ranges, and on the GPU.
     ranges: Vec<GpuRange>,
     ranges_group: wgpu::BindGroup,
+    /// The tiles asked for, those of them yet to come, and those changed since they were asked for.
     asked: HashSet<(i64, i64)>,
+    coming: HashSet<(i64, i64)>,
+    changed: HashSet<(i64, i64)>,
     tiles: HashMap<(i64, i64), Slots>,
     /// Where it was gathered from, and each kind's pieces gathered, and how many.
     gathered: Option<(f32, f32)>,
@@ -449,6 +452,8 @@ impl ClutterPass {
             ranges: Vec::new(),
             ranges_group,
             asked: HashSet::new(),
+            coming: HashSet::new(),
+            changed: HashSet::new(),
             tiles: HashMap::new(),
             gathered: None,
             drawn: Vec::new(),
@@ -576,6 +581,8 @@ impl Pass for ClutterPass {
         {
             self.worker = Some(Worker::new(source.clone()));
             self.asked.clear();
+            self.coming.clear();
+            self.changed.clear();
             self.tiles.clear();
             self.kinds.clear();
             self.pictures.clear();
@@ -585,6 +592,7 @@ impl Pass for ClutterPass {
         let worker = self.worker.as_ref().expect("just made");
         let mut changed = false;
         for (tile, mut pieces) in worker.done.try_iter() {
+            self.coming.remove(&tile);
             stamp(self.tiles.get(&tile), &mut pieces, prepare.seconds);
             self.tiles.insert(tile, pieces);
             changed = true;
@@ -593,8 +601,17 @@ impl Pass for ClutterPass {
         let near = within(at.x, at.z, RADIUS_FT + GATHER_FT);
         self.tiles.retain(|t, _| near.contains(t));
         self.asked.retain(|t| near.contains(t));
+        // What grows by a tile's edges goes by its neighbours too.
+        for (tx, tz) in source.clutter_changed() {
+            let round = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (tx + dx, tz + dz)));
+            self.changed.extend(round);
+        }
+        self.changed.retain(|t| near.contains(t));
         for &tile in &near {
-            if self.asked.insert(tile) {
+            // One changed while it's coming is asked for again once it's come. The old one's drawn
+            // till then.
+            if !self.coming.contains(&tile) && (self.changed.remove(&tile) | self.asked.insert(tile)) {
+                self.coming.insert(tile);
                 let _ = worker.ask.send(tile);
             }
         }
@@ -609,7 +626,9 @@ impl Pass for ClutterPass {
     }
 
     fn busy(&self) -> bool {
-        self.near.iter().any(|t| !self.tiles.contains_key(t))
+        self.near
+            .iter()
+            .any(|t| !self.tiles.contains_key(t) || self.coming.contains(t))
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {

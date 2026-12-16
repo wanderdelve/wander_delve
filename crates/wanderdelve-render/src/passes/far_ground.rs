@@ -246,7 +246,13 @@ impl FarGround {
                 let (px, pz) = plate_of(tile);
                 !self.places.contains_key(&Place::Plate(px, pz))
             };
-            if changed.iter().any(new) {
+            let new: Vec<_> = changed.iter().filter(|tile| new(tile)).collect();
+            // An edge's changes are the tiles' past it too, where there's no ground.
+            let there = |new: &[&(i64, i64)]| {
+                let tiles: HashSet<_> = source.far_tiles().into_iter().collect();
+                new.iter().any(|tile| tiles.contains(tile))
+            };
+            if !new.is_empty() && there(&new) {
                 // Ground where there was none.
                 self.start(gpu, source, from);
             } else if !changed.is_empty() {

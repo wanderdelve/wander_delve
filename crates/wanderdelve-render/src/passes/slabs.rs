@@ -280,8 +280,11 @@ pub struct SlabPass {
     worker: Option<Worker>,
     /// Each surface's layer, by its key.
     layers: HashMap<String, u32>,
-    /// The plates asked for, and those made: their slabs and how many corners they have.
+    /// The plates asked for, those of them yet to come, and those changed since they were asked for.
     asked: HashSet<(i64, i64)>,
+    coming: HashSet<(i64, i64)>,
+    changed: HashSet<(i64, i64)>,
+    /// Those made: their slabs and how many corners they have.
     meshes: HashMap<(i64, i64), Option<(wgpu::Buffer, u32)>>,
     lids: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
     marks: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
@@ -292,6 +295,18 @@ pub struct SlabPass {
 }
 
 impl SlabPass {
+    /// Asks for `plate` where it hasn't been, or has changed since. One changed while it's coming
+    /// is asked for again once it's come.
+    fn ask_for(&mut self, plate: (i64, i64)) {
+        if self.coming.contains(&plate) || !(self.changed.remove(&plate) | self.asked.insert(plate)) {
+            return;
+        }
+        if let Some(ask) = self.worker.as_ref().and_then(|w| w.ask.as_ref()) {
+            self.coming.insert(plate);
+            let _ = ask.send(plate);
+        }
+    }
+
     pub fn new(context: &Context<'_>) -> SlabPass {
         let device = context.device;
         let module = shader(context, "slabs", include_str!("slabs.wgsl"));
@@ -437,6 +452,8 @@ impl SlabPass {
             worker: None,
             layers: HashMap::new(),
             asked: HashSet::new(),
+            coming: HashSet::new(),
+            changed: HashSet::new(),
             meshes: HashMap::new(),
             lids: HashMap::new(),
             marks: HashMap::new(),
@@ -616,6 +633,8 @@ impl Pass for SlabPass {
         {
             self.worker = Some(Worker::new(source.clone()));
             self.asked.clear();
+            self.coming.clear();
+            self.changed.clear();
             self.meshes.clear();
             self.lids.clear();
             self.marks.clear();
@@ -623,12 +642,10 @@ impl Pass for SlabPass {
             self.layers.clear();
         }
         if source.ghost_structures_changed() | source.ghost_slabs_changed() {
-            self.asked.remove(&GHOSTS);
+            self.changed.insert(GHOSTS);
         }
         // Plates whose structures changed are made again; their old meshes draw till then.
-        for plate in source.plates_changed() {
-            self.asked.remove(&plate);
-        }
+        self.changed.extend(source.plates_changed());
         let made: Vec<Made> = self.worker.as_ref().expect("just made").done.try_iter().collect();
         for mut made in made {
             let pictures: HashMap<String, Picture> = std::mem::take(&mut made.pictures).into_iter().collect();
@@ -651,6 +668,7 @@ impl Pass for SlabPass {
                     });
                 (buffer, made.corners.len() as u32)
             });
+            self.coming.remove(&made.plate);
             self.meshes.insert(made.plate, mesh);
             self.lids.remove(&made.plate);
             self.marks.remove(&made.plate);
@@ -718,12 +736,9 @@ impl Pass for SlabPass {
         self.lids.retain(|&plate, _| kept(plate));
         self.marks.retain(|&plate, _| kept(plate));
         self.asked.retain(|&plate| kept(plate));
+        self.changed.retain(|plate| self.asked.contains(plate));
         self.drawn.clear();
-        if self.asked.insert(GHOSTS)
-            && let Some(ask) = &self.worker.as_ref().expect("just made").ask
-        {
-            let _ = ask.send(GHOSTS);
-        }
+        self.ask_for(GHOSTS);
         self.drawn.push(GHOSTS);
         for pz in z0..=z1 {
             for px in x0..=x1 {
@@ -731,18 +746,16 @@ impl Pass for SlabPass {
                 if gap(plate, at.x, at.z) > sight {
                     continue;
                 }
-                if self.asked.insert(plate)
-                    && let Some(ask) = &self.worker.as_ref().expect("just made").ask
-                {
-                    let _ = ask.send(plate);
-                }
+                self.ask_for(plate);
                 self.drawn.push(plate);
             }
         }
     }
 
     fn busy(&self) -> bool {
-        self.drawn.iter().any(|plate| !self.meshes.contains_key(plate))
+        self.drawn
+            .iter()
+            .any(|plate| !self.meshes.contains_key(plate) || self.coming.contains(plate))
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {

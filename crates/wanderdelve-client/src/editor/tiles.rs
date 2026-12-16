@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use wanderdelve_edit::drawn_caves::DrawnCave;
 use wanderdelve_edit::growing::Objects;
-use wanderdelve_edit::terrain::Terrain;
+use wanderdelve_edit::terrain::{Draws, Terrain};
 use wanderdelve_ground::{Biomes, CaveEntrance, DrawnTile, Placement, Structure};
 use wanderdelve_render::ground::TileSource;
 use wanderdelve_render::ground::caves::CaveVertex;
@@ -180,11 +180,23 @@ impl TileSource for Tiles {
     }
 
     fn far_changed(&self) -> Vec<(i64, i64)> {
-        self.terrain.take_changed_far()
+        self.terrain.take_changed_for(Draws::Far)
     }
 
     fn objects_changed(&self) -> Vec<(i64, i64)> {
-        self.terrain.take_changed_objects()
+        self.terrain.take_changed_for(Draws::Objects)
+    }
+
+    fn clutter_changed(&self) -> Vec<(i64, i64)> {
+        self.terrain.take_changed_for(Draws::Clutter)
+    }
+
+    fn lights_changed(&self) -> Vec<(i64, i64)> {
+        self.terrain.take_changed_for(Draws::Lights)
+    }
+
+    fn structures_version(&self) -> u64 {
+        self.terrain.structure_edits()
     }
 
     fn plates_changed(&self) -> Vec<(i64, i64)> {

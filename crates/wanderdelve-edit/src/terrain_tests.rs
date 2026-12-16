@@ -1,6 +1,6 @@
 use wanderdelve_source::land::{Chunk, Ground};
 
-use super::terrain::Terrain;
+use super::terrain::{Draws, Terrain};
 
 fn terrain() -> Terrain {
     let mut ground = Ground::default();
@@ -31,7 +31,8 @@ fn it_says_once_which_tiles_changed() {
         g.set_height(130, 200, 100);
         vec![(64, 3), (130, 200)]
     });
-    assert_eq!(t.take_changed(), [(1, 0), (2, 3)]);
+    // The first corner's on the edge tiles (0, 0) and (1, 0) share.
+    assert_eq!(t.take_changed(), [(0, 0), (1, 0), (2, 3)]);
     assert!(t.take_changed().is_empty());
 }
 
@@ -176,4 +177,20 @@ fn its_tiles_cells_are_the_grounds_terrain_and_all_can_be_drawn_again() {
     t.touch_all();
     assert_eq!(t.take_changed().len(), 64);
     assert!(t.edits() > edits);
+}
+
+#[test]
+fn each_that_draws_hears_of_the_changes_on_its_own() {
+    let t = terrain();
+    for by in Draws::ALL {
+        t.take_changed_for(by);
+    }
+    t.edit(|g| {
+        g.set_height(70, 70, 100);
+        vec![(70, 70)]
+    });
+    for by in Draws::ALL {
+        assert_eq!(t.take_changed_for(by), [(1, 1)], "{by:?}");
+        assert!(t.take_changed_for(by).is_empty());
+    }
 }

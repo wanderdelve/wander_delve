@@ -1,7 +1,7 @@
 //! A Land's ground as the editor holds it, shared with whatever draws it: the app's view reads
 //! it on its own thread while the editor changes it, and hears which tiles changed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -26,11 +26,8 @@ pub struct Terrain {
     ground: RwLock<Ground>,
     /// The trees and objects placed on it.
     placed: RwLock<Placements>,
-    changed: Mutex<BTreeSet<(i64, i64)>>,
-    /// The same, for drawing what's placed on them, which hears of them apart from the ground.
-    changed_objects: Mutex<BTreeSet<(i64, i64)>>,
-    /// The same, for drawing it from afar.
-    changed_far: Mutex<BTreeSet<(i64, i64)>>,
+    /// The tiles changed since each that draws from them last asked.
+    changed: Mutex<BTreeMap<Draws, BTreeSet<(i64, i64)>>>,
     /// The structures placed on it, each with its plan, for drawing.
     structures: RwLock<Vec<DrawnStructure>>,
     /// The slabs on it, for drawing.
@@ -43,6 +40,31 @@ pub struct Terrain {
     pub(crate) drawn_caves: crate::drawn_caves::DrawnCaves,
     /// How many times it's been changed.
     edits: AtomicU64,
+    /// How many times the structures on it have.
+    structure_edits: AtomicU64,
+}
+
+/// What draws from the ground's tiles, each hearing of the changed ones apart from the others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Draws {
+    Ground,
+    /// The ground from afar.
+    Far,
+    /// The trees and objects placed.
+    Objects,
+    Clutter,
+    /// What placed lights shine on and are shaded by.
+    Lights,
+}
+
+impl Draws {
+    pub(crate) const ALL: [Draws; 5] = [
+        Draws::Ground,
+        Draws::Far,
+        Draws::Objects,
+        Draws::Clutter,
+        Draws::Lights,
+    ];
 }
 
 /// A structure placed on the ground, with its plan.
@@ -51,13 +73,6 @@ pub type DrawnStructure = (wanderdelve_ground::Placement, Arc<wanderdelve_ground
 /// A cell too steep to walk: its northwest corner, and its corners' heights in feet, northwest,
 /// northeast, southwest and southeast.
 pub type SteepCell = ((i64, i64), [f64; 4]);
-
-/// Empties a list of tiles or plates changed, giving what it held, in order.
-fn taken(changed: &Mutex<BTreeSet<(i64, i64)>>) -> Vec<(i64, i64)> {
-    std::mem::take(&mut *changed.lock().expect("the editor's changed tiles"))
-        .into_iter()
-        .collect()
-}
 
 impl Terrain {
     pub fn new(ground: Ground) -> Terrain {
@@ -69,15 +84,14 @@ impl Terrain {
         Terrain {
             ground: RwLock::new(ground),
             placed: RwLock::new(placed),
-            changed: Mutex::new(BTreeSet::new()),
-            changed_objects: Mutex::new(BTreeSet::new()),
-            changed_far: Mutex::new(BTreeSet::new()),
+            changed: Mutex::default(),
             structures: RwLock::new(Vec::new()),
             slabs: RwLock::new(Vec::new()),
             changed_plates: Mutex::new(BTreeSet::new()),
             roads: RwLock::new(Default::default()),
             drawn_caves: Default::default(),
             edits: AtomicU64::new(0),
+            structure_edits: AtomicU64::new(0),
         }
     }
 
@@ -87,31 +101,45 @@ impl Terrain {
         let corners = f(&mut self.ground.write().expect("the editor's ground"));
         self.edits.fetch_add(1, Ordering::Relaxed);
         let cells = TILE_CELLS as i64;
-        let tiles: Vec<_> = corners
+        // A corner on an edge is every tile's that meets there.
+        let meet = |g: i64| [(g - 1).div_euclid(cells), g.div_euclid(cells)];
+        let tiles: BTreeSet<(i64, i64)> = corners
             .iter()
-            .map(|&(gx, gz)| (gx.div_euclid(cells), gz.div_euclid(cells)))
+            .flat_map(|&(gx, gz)| {
+                meet(gz)
+                    .into_iter()
+                    .flat_map(move |tz| meet(gx).map(|tx| (tx, tz)))
+            })
             .collect();
+        // Foundations go down to the ground.
+        let home = |v: f64| (v / wanderdelve_ground::PLATE_FT).floor() as i64;
+        let standing = self.structures.read().expect("the editor's structures");
+        let plates: Vec<(i64, i64)> = standing
+            .iter()
+            .filter(|(p, _)| p.tiles.iter().any(|t| tiles.contains(&(t[0], t[1]))))
+            .map(|(p, _)| (home(p.at[0]), home(p.at[2])))
+            .collect();
+        drop(standing);
+        self.changed_plates
+            .lock()
+            .expect("the editor's changed plates")
+            .extend(plates);
+        let tiles: Vec<_> = tiles.into_iter().collect();
         self.drawn_caves.ground_changed(&tiles);
         self.mark(tiles);
     }
 
+    /// Marks these tiles to be drawn again by everything that draws from them.
     pub(crate) fn mark(&self, tiles: Vec<(i64, i64)>) {
-        let mut objects = self.changed_objects.lock().expect("the editor's changed tiles");
-        objects.extend(tiles.iter().copied());
-        drop(objects);
-        self.ground_changed(tiles);
+        self.mark_for(&Draws::ALL, &tiles);
     }
 
-    /// Marks these tiles' ground to be drawn again, near and from afar.
-    fn ground_changed(&self, tiles: impl IntoIterator<Item = (i64, i64)>) {
-        let tiles: Vec<_> = tiles.into_iter().collect();
-        let lock = |m: &Mutex<BTreeSet<_>>| {
-            m.lock()
-                .expect("the editor's changed tiles")
-                .extend(tiles.clone())
-        };
-        lock(&self.changed);
-        lock(&self.changed_far);
+    /// Marks these tiles to be drawn again by each of `by`.
+    fn mark_for(&self, by: &[Draws], tiles: &[(i64, i64)]) {
+        let mut changed = self.changed.lock().expect("the editor's changed tiles");
+        for &by in by {
+            changed.entry(by).or_default().extend(tiles);
+        }
     }
 
     /// Changes the ground and what's placed on it by `f`, which gives the corners it changed, so
@@ -165,21 +193,20 @@ impl Terrain {
         )
     }
 
-    /// The tiles changed since it was last asked, in order.
+    /// The tiles whose ground changed since it was last asked, in order.
     pub fn take_changed(&self) -> Vec<(i64, i64)> {
-        taken(&self.changed)
+        self.take_changed_for(Draws::Ground)
     }
 
-    /// The tiles changed since it was last asked this, in order, for drawing what's placed on
-    /// them again.
-    pub fn take_changed_objects(&self) -> Vec<(i64, i64)> {
-        taken(&self.changed_objects)
+    /// The tiles changed since `by` last asked, in order.
+    pub fn take_changed_for(&self, by: Draws) -> Vec<(i64, i64)> {
+        let mut changed = self.changed.lock().expect("the editor's changed tiles");
+        changed.remove(&by).unwrap_or_default().into_iter().collect()
     }
 
-    /// The tiles whose ground changed since it was last asked this, in order, for drawing them from
-    /// afar again.
-    pub fn take_changed_far(&self) -> Vec<(i64, i64)> {
-        taken(&self.changed_far)
+    /// How many times the structures on it have changed.
+    pub fn structure_edits(&self) -> u64 {
+        self.structure_edits.load(Ordering::Relaxed)
     }
 
     /// The structures placed, with their plans.
@@ -224,6 +251,7 @@ impl Terrain {
                     .map(|&(tx, tz)| (tx.div_euclid(per), tz.div_euclid(per))),
             );
         self.edits.fetch_add(1, Ordering::Relaxed);
+        self.structure_edits.fetch_add(1, Ordering::Relaxed);
         self.mark(tiles.into_iter().collect());
     }
 
@@ -274,10 +302,8 @@ impl Terrain {
             .expect("the editor's changed plates")
             .extend(plates);
         self.edits.fetch_add(1, Ordering::Relaxed);
-        self.changed_objects
-            .lock()
-            .expect("the editor's changed tiles")
-            .extend(tiles);
+        let tiles: Vec<_> = tiles.into_iter().collect();
+        self.mark_for(&[Draws::Objects, Draws::Clutter, Draws::Lights], &tiles);
     }
 
     /// Tile (tx, tz)'s cells' road kinds, as the ground has them, or None where no road or worn
@@ -290,7 +316,7 @@ impl Terrain {
     /// drawn again.
     pub fn set_roads(&self, now: wanderdelve_ground::road_cells::RoadCells) {
         let mut roads = self.roads.write().expect("the editor's roads");
-        let tiles: BTreeSet<(i64, i64)> = roads
+        let tiles: Vec<(i64, i64)> = roads
             .changed(&now)
             .into_iter()
             .flat_map(crate::roads::tiles_of)
@@ -300,13 +326,14 @@ impl Terrain {
         if tiles.is_empty() {
             return;
         }
-        self.ground_changed(tiles);
+        self.mark_for(&[Draws::Ground, Draws::Far, Draws::Clutter], &tiles);
         self.edits.fetch_add(1, Ordering::Relaxed);
     }
 
     /// The 4096 ft plates whose structures or slabs changed since it was last asked, in order.
     pub fn take_changed_plates(&self) -> Vec<(i64, i64)> {
-        taken(&self.changed_plates)
+        let mut changed = self.changed_plates.lock().expect("the editor's changed plates");
+        std::mem::take(&mut *changed).into_iter().collect()
     }
 
     /// Where the ground is, in feet: its chunks' west, north, east and south edges, or None for

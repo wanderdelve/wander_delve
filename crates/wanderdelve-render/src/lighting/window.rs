@@ -10,7 +10,9 @@ use std::hash::{Hash, Hasher};
 
 use std::sync::Arc;
 
-use wanderdelve_ground::{CELL_FT, PLATE_FT, PreparedStructure, SLAB_REACH_FT, Slab, place, prepare};
+use wanderdelve_ground::{
+    CELL_FT, PLATE_FT, PreparedStructure, SLAB_REACH_FT, Slab, TILE_FT, place, prepare,
+};
 
 use super::air::{AIR_FT, AirLight, add_air, air_window};
 use super::atlas::{Atlas, FaceLight, face_key, structure_face_key};
@@ -93,6 +95,8 @@ pub struct LightWork {
 /// What a light sees: on the ground, and on slab faces, by the faces' keys; and for one in a cave,
 /// the light it spreads through the cave's air.
 struct Kept {
+    at: [f64; 3],
+    radius: f64,
     ground: GroundRecord,
     air: AirRecord,
     faces: Vec<(u32, FaceRecord)>,
@@ -114,6 +118,21 @@ fn id_of(s: &Source) -> String {
 }
 
 impl LightWork {
+    /// Forgets what the lights that reach any of `tiles`, or anything that could shade them there,
+    /// shine on, since it's changed.
+    pub fn forget(&mut self, tiles: &[(i64, i64)]) {
+        let off = |v: f64, t: i64| {
+            let low = t as f64 * TILE_FT;
+            (low - v).max(v - low - TILE_FT).max(0.0)
+        };
+        self.records.retain(|_, k| {
+            let reach = k.radius + SHADE_REACH_FT;
+            !tiles
+                .iter()
+                .any(|&(tx, tz)| off(k.at[0], tx).hypot(off(k.at[2], tz)) <= reach)
+        });
+    }
+
     /// The placed lights near (x, z) from `source`, the `most` nearest, as the shaders take them.
     pub fn work(&mut self, source: &dyn TileSource, x: f64, z: f64, most: usize) -> Shown {
         let mut sources = sources_within(source, x, z, ACTIVE_FT, &mut self.caves);
@@ -154,6 +173,8 @@ impl LightWork {
                 self.records.insert(
                     id.clone(),
                     Kept {
+                        at: s.at,
+                        radius: s.radius,
                         ground: GroundRecord::none(),
                         air: AirRecord::none(),
                         faces: Vec::new(),
@@ -178,6 +199,8 @@ impl LightWork {
                     })
                     .collect();
                 Kept {
+                    at: s.at,
+                    radius: s.radius,
                     ground: seen.ground,
                     air: air_record(reach, &blockers, &height_at, clear, &AIR_FT),
                     faces,

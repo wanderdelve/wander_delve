@@ -48,6 +48,22 @@ pub trait TileSource {
         Vec::new()
     }
 
+    /// The same, asked apart, for growing clutter on them again.
+    fn clutter_changed(&self) -> Vec<(i64, i64)> {
+        Vec::new()
+    }
+
+    /// The same, asked apart, for shining placed lights on them again.
+    fn lights_changed(&self) -> Vec<(i64, i64)> {
+        Vec::new()
+    }
+
+    /// A number that changes as the structures do, an editor's, for opening the ground under them
+    /// again.
+    fn structures_version(&self) -> u64 {
+        0
+    }
+
     /// The 4096 ft plates whose structures changed since it was last asked, for drawing their
     /// slabs and structures again.
     fn plates_changed(&self) -> Vec<(i64, i64)> {

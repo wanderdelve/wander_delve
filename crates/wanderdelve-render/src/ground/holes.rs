@@ -143,29 +143,32 @@ pub fn mask_over_tile(source: &Shared, tile: (i64, i64)) -> Mask {
 /// The thread making masks, for one source.
 pub struct HolesWorker {
     source: Shared,
-    ask: Option<Sender<[f64; 2]>>,
-    done: Receiver<Mask>,
+    ask: Option<Sender<(usize, [f64; 2])>>,
+    done: Receiver<(usize, Mask)>,
     thread: Option<JoinHandle<()>>,
-    /// Where the last mask asked for is round, and whether it's yet to come.
-    asked: Option<[f64; 2]>,
-    waiting: bool,
+    /// Where the last mask asked for is round, and the version of the structures it's of.
+    asked: Option<([f64; 2], u64)>,
+    /// How many have been asked for, and which of them came last.
+    asks: usize,
+    came: usize,
 }
 
 impl HolesWorker {
     pub fn new(source: Shared) -> HolesWorker {
-        let (ask, asked) = channel::<[f64; 2]>();
+        let (ask, asked) = channel::<(usize, [f64; 2])>();
         let (send, done) = channel();
         let thread = {
             let source = source.clone();
             std::thread::Builder::new()
                 .name("ground holes".into())
                 .spawn(move || {
-                    while let Ok(mut centre) = asked.recv() {
+                    while let Ok(mut latest) = asked.recv() {
                         // Only the latest matters.
                         while let Ok(later) = asked.try_recv() {
-                            centre = later;
+                            latest = later;
                         }
-                        if send.send(mask_round(&source, centre)).is_err() {
+                        let (n, centre) = latest;
+                        if send.send((n, mask_round(&source, centre))).is_err() {
                             return;
                         }
                     }
@@ -178,7 +181,8 @@ impl HolesWorker {
             done,
             thread: Some(thread),
             asked: None,
-            waiting: false,
+            asks: 0,
+            came: 0,
         }
     }
 
@@ -187,40 +191,36 @@ impl HolesWorker {
         std::sync::Arc::ptr_eq(&self.source, source)
     }
 
-    /// Asks for a mask round the camera at (x, z), if it's moved far enough from the last.
+    /// Asks for a mask round the camera at (x, z), if it's moved far enough from the last or
+    /// the structures have changed.
     pub fn follow(&mut self, x: f64, z: f64) {
+        let version = self.source.structures_version();
         if self
             .asked
-            .is_some_and(|[ax, az]| (x - ax).hypot(z - az) < MOVE_FT)
+            .is_some_and(|([ax, az], of)| of == version && (x - ax).hypot(z - az) < MOVE_FT)
         {
             return;
         }
-        self.asked = Some([x, z]);
-        self.waiting = true;
+        self.asked = Some(([x, z], version));
+        self.asks += 1;
         if let Some(ask) = &self.ask {
-            let _ = ask.send([x, z]);
+            let _ = ask.send((self.asks, [x, z]));
         }
     }
 
     /// The latest mask made, if one's come since it was last asked.
     pub fn take(&mut self) -> Option<Mask> {
         let mut latest = None;
-        while let Ok(mask) = self.done.try_recv() {
+        while let Ok((n, mask)) = self.done.try_recv() {
+            self.came = n;
             latest = Some(mask);
-        }
-        // It's only done once the one for where it was last asked has come.
-        if let (Some(mask), Some([x, z])) = (&latest, self.asked) {
-            let centre = [mask.corner[0] + HOLES_FT / 2.0, mask.corner[1] + HOLES_FT / 2.0];
-            if (centre[0] - x).abs() <= HOLE_FT_PER_TEXEL && (centre[1] - z).abs() <= HOLE_FT_PER_TEXEL {
-                self.waiting = false;
-            }
         }
         latest
     }
 
     /// Whether a mask asked for hasn't come.
     pub fn busy(&self) -> bool {
-        self.waiting
+        self.came < self.asks
     }
 }
 

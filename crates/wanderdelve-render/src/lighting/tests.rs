@@ -1173,3 +1173,49 @@ fn whats_in_a_caves_air_takes_its_light_and_the_way_it_comes() {
     let (none, _) = point_light([80.0, 12.0, 2.0], std::slice::from_ref(tunnel));
     assert!(none.iter().all(|v| *v == 0.0), "out of reach: {none:?}");
 }
+
+/// The lamp and slab, the slab there only while it's true.
+struct SlabGoes(LampsAndSlab, std::sync::atomic::AtomicBool);
+
+impl crate::ground::tiles::TileSource for SlabGoes {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        self.0.tile(tx, tz)
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        self.0.ground_height(x, z)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        self.0.placed_objects(tx, tz)
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        self.0.object_recipe(kind)
+    }
+    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
+        match self.1.load(std::sync::atomic::Ordering::Relaxed) {
+            true => self.0.plate_slabs(px, pz),
+            false => Vec::new(),
+        }
+    }
+}
+
+#[test]
+fn a_lamp_shines_where_a_slab_was_once_its_tile_has_changed() {
+    use super::window::{LightWork, Shown, WINDOW_TEXELS};
+    let source = SlabGoes(LampsAndSlab(Lamps(vec![[112.0, 6.0, 112.0]])), true.into());
+    let mut work = LightWork::default();
+    // How lit the air is under the slab, 1 ft up.
+    let under = |shown: &Shown| -> u32 {
+        let at = |v: f64, from: i64| ((v / 8.0) as i64 - from) as usize;
+        let (i, j) = (at(112.0, shown.window_at.0), at(120.0, shown.window_at.1));
+        let texel = (j * WINDOW_TEXELS + i) * 4;
+        let layers = shown.air[..2].iter().flat_map(|l| &l[texel..texel + 4]);
+        layers.map(|&v| u32::from(v)).sum()
+    };
+    let lit = |work: &mut LightWork| under(&work.work(&source, 112.0, 112.0, 64));
+    assert_eq!(lit(&mut work), 0);
+    source.1.store(false, std::sync::atomic::Ordering::Relaxed);
+    work.forget(&[(5, 5)]);
+    assert_eq!(lit(&mut work), 0, "kept, as nothing near it has changed");
+    work.forget(&[(0, 0)]);
+    assert!(lit(&mut work) > 0);
+}
