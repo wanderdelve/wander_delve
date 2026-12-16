@@ -336,6 +336,90 @@ impl Editing {
         Ok(route)
     }
 
+    fn route_of(&self, zone: &str) -> Option<Route> {
+        self.routes().into_iter().find(|r| r.zone == zone)
+    }
+
+    /// Sets the order of zone `zone`'s route, keeping the bends between hubs that still follow each
+    /// other on it. None of them takes the route away.
+    pub fn reroute(&mut self, zone: &str, hubs: &[String]) -> Result<(), String> {
+        self.zone(zone)?;
+        let old = self.route_of(zone);
+        if hubs.is_empty() {
+            return old.map_or(Ok(()), |_| self.remove_route(zone));
+        }
+        let mut legs = old.map(|r| r.legs).unwrap_or_default();
+        legs.retain(|l| hubs.windows(2).any(|w| w[0] == l.from && w[1] == l.to));
+        self.set_route(zone, hubs, &legs).map(drop)
+    }
+
+    /// Puts hub `hub` right after `after` on zone `zone`'s route, or first for None, taking it from
+    /// wherever on it it was.
+    pub fn route_after(&mut self, zone: &str, hub: &str, after: Option<&str>) -> Result<(), String> {
+        let mut hubs = self.route_of(zone).map(|r| r.hubs).unwrap_or_default();
+        hubs.retain(|h| h != hub);
+        let at = match after {
+            None => 0,
+            Some(after) => {
+                let there = hubs.iter().position(|h| h == after);
+                1 + there.ok_or_else(|| format!("hub {after} isn't on the route"))?
+            }
+        };
+        hubs.insert(at, hub.to_string());
+        self.reroute(zone, &hubs)
+    }
+
+    /// Takes hub `hub` off zone `zone`'s route.
+    pub fn unroute(&mut self, zone: &str, hub: &str) -> Result<(), String> {
+        let mut hubs = self.route_of(zone).map(|r| r.hubs).unwrap_or_default();
+        if !hubs.iter().any(|h| h == hub) {
+            return Err(format!("hub {hub} isn't on the route"));
+        }
+        hubs.retain(|h| h != hub);
+        self.reroute(zone, &hubs)
+    }
+
+    /// Bends the way from hub `from` to the next on zone `zone`'s route through `points`, in place
+    /// of the bends it had; none makes it straight.
+    pub fn bend_route(&mut self, zone: &str, from: &str, points: &[[f64; 2]]) -> Result<(), String> {
+        let mut route = self
+            .route_of(zone)
+            .ok_or_else(|| format!("zone {zone} has no route"))?;
+        let next = route.hubs.windows(2).find(|w| w[0] == from).map(|w| w[1].clone());
+        let to = next.ok_or_else(|| format!("no hub comes after {from} on the route"))?;
+        route.legs.retain(|l| l.from != from);
+        if !points.is_empty() {
+            route.legs.push(Leg {
+                from: from.to_string(),
+                to,
+                points: points.to_vec(),
+            });
+        }
+        self.set_route(zone, &route.hubs, &route.legs).map(drop)
+    }
+
+    /// The way from each hub on zone `zone`'s route to the next, whole: from the one's pin through
+    /// its bends to the other's.
+    pub fn route_lines(&self, zone: &str) -> Vec<Leg> {
+        let Some(route) = self.route_of(zone) else {
+            return Vec::new();
+        };
+        let pins = self.pins("hubs").unwrap_or_default();
+        let at = |id: &str| pins.iter().find(|p| p.id == id).map(|p| p.at);
+        let line = |w: &[String]| {
+            let bends = route.legs.iter().find(|l| l.from == w[0] && l.to == w[1]);
+            let mut points = vec![at(&w[0])?];
+            points.extend(bends.into_iter().flat_map(|l| &l.points));
+            points.push(at(&w[1])?);
+            Some(Leg {
+                from: w[0].clone(),
+                to: w[1].clone(),
+                points,
+            })
+        };
+        route.hubs.windows(2).filter_map(line).collect()
+    }
+
     /// Takes away zone `zone`'s route.
     pub fn remove_route(&mut self, zone: &str) -> Result<(), String> {
         let route = self

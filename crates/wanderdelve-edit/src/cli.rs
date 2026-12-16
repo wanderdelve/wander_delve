@@ -2268,6 +2268,40 @@ pub enum RouteCommand {
         #[arg(long)]
         legs: Option<String>,
     },
+    /// Puts a hub on a zone's route, right after another or else first, taking it from wherever on
+    /// it it was, and saves the Land. Bends between hubs that still follow each other stay.
+    Put {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+        #[arg(long)]
+        hub: String,
+        #[arg(long)]
+        after: Option<String>,
+    },
+    /// Takes a hub off a zone's route, and saves the Land.
+    Take {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+        #[arg(long)]
+        hub: String,
+    },
+    /// Bends the way from a hub to the next on a zone's route, in place of the bends it had, and
+    /// saves the Land. With no points it's straight.
+    Bend {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+        #[arg(long)]
+        from: String,
+        /// X,Z in feet, in order.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true)]
+        points: Vec<[f64; 2]>,
+    },
     /// Takes a zone's route away, and saves the Land.
     Remove {
         #[command(flatten)]
@@ -4553,6 +4587,34 @@ fn route(command: RouteCommand) -> Result<Printed> {
             let mut editing = editing(&land)?;
             let r = editing.set_route(&zone, &hubs, &legs).map_err(msg)?;
             saved(editing, serde_json::to_value(r)?)
+        }
+        RouteCommand::Put {
+            land,
+            zone,
+            hub,
+            after,
+        } => {
+            let mut editing = editing(&land)?;
+            editing.route_after(&zone, &hub, after.as_deref()).map_err(msg)?;
+            let route = editing.routes().into_iter().find(|r| r.zone == zone);
+            saved(editing, json!(route))
+        }
+        RouteCommand::Take { land, zone, hub } => {
+            let mut editing = editing(&land)?;
+            editing.unroute(&zone, &hub).map_err(msg)?;
+            let route = editing.routes().into_iter().find(|r| r.zone == zone);
+            saved(editing, json!(route))
+        }
+        RouteCommand::Bend {
+            land,
+            zone,
+            from,
+            points,
+        } => {
+            let mut editing = editing(&land)?;
+            editing.bend_route(&zone, &from, &points).map_err(msg)?;
+            let route = editing.routes().into_iter().find(|r| r.zone == zone);
+            saved(editing, json!(route))
         }
         RouteCommand::Remove { land, zone } => {
             let mut editing = editing(&land)?;

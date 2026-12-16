@@ -1679,6 +1679,26 @@ fn location_and_region_draw_locations_and_edit_their_regions() {
 }
 
 #[test]
+fn route_puts_takes_and_bends_the_way_between_hubs() {
+    let (dir, _) = crate::questing::tests::open();
+    let at = dir.path().to_str().unwrap();
+    let route = |what: &str, args: &[&str]| {
+        delvedit(&[&["route", what, at, "--zone", "vale"], args].concat()).unwrap()
+    };
+    route("put", &["--hub", "ford"]);
+    assert_eq!(route("put", &["--hub", "mill"])["hubs"], json!(["mill", "ford"]));
+    let bent = route("bend", &["--from", "mill", "--point", "800,900"]);
+    assert_eq!(bent["legs"][0]["points"], json!([[800.0, 900.0]]));
+    let turned = route("put", &["--hub", "mill", "--after", "ford"]);
+    assert_eq!(
+        (&turned["hubs"], &turned["legs"]),
+        (&json!(["ford", "mill"]), &Value::Null)
+    );
+    route("take", &["--hub", "ford"]);
+    assert_eq!(route("take", &["--hub", "mill"]), Value::Null);
+}
+
+#[test]
 fn pin_and_route_sketch_hubs_camps_and_routes() {
     let dir = hills();
     let f = dir.path().to_str().unwrap();

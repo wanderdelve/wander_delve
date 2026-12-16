@@ -194,3 +194,41 @@ fn a_zone_s_route_runs_through_its_hubs_in_order() {
     assert!(editing.routes().is_empty());
     assert!(editing.remove_route(&glen.id).is_err());
 }
+
+#[test]
+fn a_route_is_reordered_and_bent_keeping_the_bends_it_can() {
+    let (_dir, mut e) = open();
+    let square = [[0.0, 0.0], [1000.0, 0.0], [1000.0, 1000.0], [0.0, 1000.0]];
+    let zone = e.add_zone("Vale", &square).unwrap().zone.id;
+    let town = fields(json!({"type": "town"}));
+    let [a, b, c] = [100.0, 300.0, 500.0].map(|x| e.add_pin("hubs", "Hub", [x, 100.0], &town).unwrap().id);
+    let order = |e: &Editing| e.routes().first().map(|r| r.hubs.clone()).unwrap_or_default();
+    assert!(e.bend_route(&zone, &a, &[]).is_err() && e.route_lines(&zone).is_empty());
+    e.route_after(&zone, &a, None).unwrap();
+    e.route_after(&zone, &b, Some(&a)).unwrap();
+    e.bend_route(&zone, &a, &[[200.0, 200.0]]).unwrap();
+    e.route_after(&zone, &c, Some(&b)).unwrap();
+    assert_eq!(order(&e), [a.clone(), b.clone(), c.clone()]);
+    let lines: Vec<_> = e.route_lines(&zone).into_iter().map(|l| l.points).collect();
+    assert_eq!(
+        lines,
+        [
+            vec![[100.0, 100.0], [200.0, 200.0], [300.0, 100.0]],
+            vec![[300.0, 100.0], [500.0, 100.0]]
+        ]
+    );
+    assert!(e.bend_route(&zone, &c, &[]).is_err(), "nothing comes after it");
+    // C between them parts A from B, and its bend goes.
+    e.route_after(&zone, &c, Some(&a)).unwrap();
+    assert_eq!(order(&e), [a.clone(), c.clone(), b.clone()]);
+    assert!(e.routes()[0].legs.is_empty());
+    e.bend_route(&zone, &a, &[[200.0, 200.0]]).unwrap();
+    e.bend_route(&zone, &a, &[]).unwrap();
+    assert!(e.routes()[0].legs.is_empty(), "straight again");
+    assert!(e.route_after(&zone, &b, Some("nope")).is_err() && e.unroute(&zone, "nope").is_err());
+    for hub in [&a, &b, &c] {
+        e.unroute(&zone, hub).unwrap();
+    }
+    assert!(e.routes().is_empty(), "with none left it's gone");
+    assert!(e.reroute(&zone, &[]).is_ok() && e.reroute("nope", &[]).is_err());
+}
