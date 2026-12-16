@@ -12,6 +12,10 @@ publish = false
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+# Every crate depends on workspace-hack and none uses it, and cargo can't leave out one dependency.
+[workspace.lints.cargo]
+unused_dependencies = "allow"
+
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 

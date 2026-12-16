@@ -48,6 +48,7 @@ tempfile = { version = "3.27.0", optional = true }
 wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 rfd = "0.18.0"
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [features]
 # Test helpers, public for the integration tests in tests/.

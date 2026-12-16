@@ -5543,6 +5543,7 @@ dependencies = [
  "wanderdelve-source",
  "wgpu",
  "winit",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5555,6 +5556,7 @@ dependencies = [
  "wanderdelve-nav",
  "wanderdelve-protocol",
  "wanderdelve-rules",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5600,6 +5602,7 @@ dependencies = [
  "wanderdelve-source",
  "wanderdelve-world",
  "windows-native-keyring-store",
+ "workspace-hack",
  "zbus-secret-service-keyring-store",
  "zip",
 ]
@@ -5610,6 +5613,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "serde_json",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5626,6 +5630,7 @@ dependencies = [
  "wanderdelve-rules",
  "wanderdelve-source",
  "wanderdelve-world",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5648,6 +5653,7 @@ dependencies = [
  "wanderdelve-sim",
  "wanderdelve-source",
  "wanderdelve-world",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5662,6 +5668,7 @@ dependencies = [
  "tracing",
  "wanderdelve-source",
  "wanderdelve-world",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5682,6 +5689,7 @@ dependencies = [
  "tracing",
  "wanderdelve-source",
  "wanderdelve-world",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5695,6 +5703,7 @@ dependencies = [
  "wanderdelve-nav",
  "wanderdelve-source",
  "wanderdelve-world",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5704,6 +5713,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5729,6 +5739,7 @@ dependencies = [
  "wanderdelve-source",
  "wanderdelve-world",
  "wgpu",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5738,6 +5749,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5750,6 +5762,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "wanderdelve-protocol",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5786,6 +5799,7 @@ dependencies = [
  "wanderdelve-saves",
  "wanderdelve-source",
  "wanderdelve-world",
+ "workspace-hack",
  "zip",
 ]
 
@@ -5805,6 +5819,7 @@ dependencies = [
  "wanderdelve-server",
  "wanderdelve-source",
  "wanderdelve-world",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5817,6 +5832,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.21",
+ "workspace-hack",
  "zip",
 ]
 
@@ -5832,6 +5848,7 @@ dependencies = [
  "tracing",
  "wanderdelve-rules",
  "wanderdelve-source",
+ "workspace-hack",
  "zip",
 ]
 
@@ -6586,6 +6603,83 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-wlr",
+]
+
+[[package]]
+name = "workspace-hack"
+version = "0.1.0"
+dependencies = [
+ "ahash",
+ "arrayvec",
+ "bitflags 2.13.2",
+ "bytemuck",
+ "byteorder",
+ "clap",
+ "clap_builder",
+ "crc32fast",
+ "crossbeam-utils",
+ "digest 0.11.3",
+ "dispatch2",
+ "ecolor",
+ "egui",
+ "egui-wgpu",
+ "emath",
+ "epaint",
+ "errno",
+ "flate2",
+ "futures-core",
+ "futures-util",
+ "getrandom 0.4.4",
+ "half",
+ "hashbrown 0.17.2",
+ "image",
+ "indexmap",
+ "libc",
+ "linux-raw-sys 0.12.1",
+ "log",
+ "memchr",
+ "num-traits",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-uniform-type-identifiers 0.3.2",
+ "once_cell",
+ "proc-macro2",
+ "quote",
+ "regex-automata",
+ "regex-syntax",
+ "rusqlite",
+ "rustc-hash 1.1.0",
+ "rustix 1.1.6",
+ "serde",
+ "serde_core",
+ "serde_json",
+ "simd-adler32",
+ "slab",
+ "smallvec",
+ "stable_deref_trait",
+ "syn 2.0.119",
+ "syn 3.0.10",
+ "time",
+ "toml_datetime",
+ "toml_parser",
+ "tracing",
+ "tracing-core",
+ "uuid",
+ "wayland-backend",
+ "wayland-protocols",
+ "wgpu",
+ "wgpu-core",
+ "wgpu-hal",
+ "wgpu-types",
+ "windows",
+ "windows-core",
+ "windows-sys 0.101.0",
+ "windows-sys 0.61.2",
+ "winnow",
+ "zerocopy",
+ "zlib-rs",
 ]
 
 [[package]]

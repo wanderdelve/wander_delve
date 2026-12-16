@@ -41,6 +41,7 @@ rcgen = "0.14.12"
 mdns-sd = { version = "0.22.1", default-features = false, features = ["logging"] }
 if-addrs = "0.15.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 wanderdelve-game = { version = "0.1.0", path = "../wanderdelve-game", features = ["testing"] }

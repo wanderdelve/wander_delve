@@ -21,6 +21,16 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: cargo fmt --check
+      # crates/workspace-hack matches the dependencies. If not, run cargo hakari generate, then
+      # cargo hakari manage-deps --yes. It covers every platform, so one OS checks it.
+      - if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-hakari
+      - if: runner.os == 'Linux'
+        run: cargo hakari generate --diff
+      - if: runner.os == 'Linux'
+        run: cargo hakari manage-deps --dry-run
       - run: cargo clippy --all-targets -- -D warnings
       - uses: taiki-e/install-action@nextest
       - run: cargo nextest run --all-targets

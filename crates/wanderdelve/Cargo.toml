@@ -25,6 +25,7 @@ wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
 wgpu = "30.0.2"
 winit = "0.30.13"
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 tempfile = "3.27.0"

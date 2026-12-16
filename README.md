@@ -7,12 +7,15 @@ It's a Rust port of the Go game server in `nevinera/delve`, and still growing to
 ## Build and test
 
 You need [rustup](https://rustup.rs). It installs the version `rust-toolchain.toml` names.
+`bin/check` needs two tools: `cargo install --locked cargo-nextest cargo-hakari`.
 On Linux the game's sound needs ALSA's headers too: `sudo apt-get install libasound2-dev`.
 
 ```sh
 cargo build
-bin/check    # cargo fmt --check, cargo clippy --all-targets -D warnings, cargo nextest run --all-targets
+bin/check    # cargo fmt --check, cargo hakari's checks, cargo clippy --all-targets -D warnings, cargo nextest run --all-targets
 ```
+
+After changing a dependency, run `cargo hakari generate && cargo hakari manage-deps --yes`, or `bin/check` fails ([why](.agents/workflows.md#changing-dependencies)).
 
 ## Run
 

@@ -6,7 +6,18 @@
 bin/check
 ```
 
-It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, then the tests with `cargo nextest run --all-targets`, as CI does on Linux, macOS and Windows. All of it has to pass before a commit. Nextest ([cargo-nextest](https://nexte.st), `cargo install cargo-nextest --locked`) runs every test however many fail, and stops any test past its limit (`.config/nextest.toml`), so a hung test fails rather than holding up the check. Unit tests sit beside the code and are stopped at 10 s, though most take well under a second. Integration tests, those that run a server, the whole app or every one of the stock packages' things, live in each crate's `tests/`, one binary a crate (`tests/integration/main.rs`), and are stopped at 300 s. A test that needs a crate's test helpers gets them from its `testing` module, behind the crate's `testing` feature. `bin/check --unit` runs only the unit tests. `cargo test -p <crate>` runs one crate's tests.
+It runs `cargo fmt --check`, checks that `crates/workspace-hack` is up to date (below), then `cargo clippy --all-targets -- -D warnings` and the tests with `cargo nextest run --all-targets`, as CI does on Linux, macOS and Windows. All of it has to pass before a commit. Nextest ([cargo-nextest](https://nexte.st), `cargo install cargo-nextest --locked`) runs every test however many fail, and stops any test past its limit (`.config/nextest.toml`), so a hung test fails rather than holding up the check. Unit tests sit beside the code and are stopped at 10 s, though most take well under a second. Integration tests, those that run a server, the whole app or every one of the stock packages' things, live in each crate's `tests/`, one binary a crate (`tests/integration/main.rs`), and are stopped at 300 s. A test that needs a crate's test helpers gets them from its `testing` module, behind the crate's `testing` feature. `bin/check --unit` runs only the unit tests. `cargo test -p <crate>` runs one crate's tests.
+
+## Changing dependencies
+
+`crates/workspace-hack` is written by [cargo-hakari](https://docs.rs/cargo-hakari) (`cargo install cargo-hakari --locked`). It turns on the library features the whole workspace uses, and every crate depends on it, so building one crate with `-p` reuses the libraries the whole workspace's build made. No code uses it. After adding, removing or updating a dependency or its features, or adding a crate, run:
+
+```sh
+cargo hakari generate              # rewrites crates/workspace-hack/Cargo.toml
+cargo hakari manage-deps --yes     # has every crate depend on it
+```
+
+`bin/check` and CI fail while either is out of date. Don't edit the generated part by hand. A conflict there in a merge is settled by running the two again. Its settings, with the platforms it covers, are in `.config/hakari.toml`.
 
 ## Running the app
 

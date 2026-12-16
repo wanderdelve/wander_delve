@@ -27,6 +27,7 @@ libm = "0.2"
 meshopt = "0.7"
 postcard = { version = "1.2.0", features = ["use-std"] }
 sha2 = "0.11.3"
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 wanderdelve-source = { path = "../wanderdelve-source", features = ["testing"] }

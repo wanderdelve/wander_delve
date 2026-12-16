@@ -17,6 +17,7 @@ wanderdelve-world = { path = "../wanderdelve-world", optional = true }
 serde_json = { version = "1.0.157", optional = true }
 tempfile = { version = "3", optional = true }
 wanderdelve-source = { path = "../wanderdelve-source", optional = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [features]
 # The grounds and fixture worlds the tests walk, for other crates' tests of walkers to use.

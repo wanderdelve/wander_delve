@@ -1,0 +1,13 @@
+# Settings for cargo-hakari, which writes crates/workspace-hack (.agents/workflows.md).
+hakari-package = "workspace-hack"
+dep-format-version = "4"
+# The same as "3", which the root Cargo.toml sets: hakari doesn't tell them apart.
+resolver = "2"
+
+# Where the game is built: CI's three, and the Macs it's developed and played on.
+platforms = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+]

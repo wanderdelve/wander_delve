@@ -1,9 +1,19 @@
 #!/bin/sh
-# Checks the workspace as CI does: formatting, lints (warnings fail) and every test. With --unit,
-# only the unit tests run, the integration tests in each crate's tests/ left out.
+# Checks the workspace as CI does: formatting, the generated workspace-hack crate, lints (warnings
+# fail) and every test. With --unit, only the unit tests run, the integration tests in each crate's
+# tests/ left out.
 set -e
 cd "$(dirname "$0")/.."
 cargo fmt --check
+# crates/workspace-hack, which cargo-hakari writes, matches the dependencies.
+if ! cargo hakari --version >/dev/null 2>&1; then
+  echo "bin/check needs cargo-hakari: cargo install cargo-hakari --locked" >&2
+  exit 1
+fi
+if ! cargo hakari generate --diff || ! cargo hakari manage-deps --dry-run; then
+  echo "crates/workspace-hack is out of date: run cargo hakari generate && cargo hakari manage-deps --yes" >&2
+  exit 1
+fi
 cargo clippy --all-targets -- -D warnings
 # Each test under a time limit (.config/nextest.toml).
 if [ "$1" = "--unit" ]; then
