@@ -187,11 +187,87 @@ fn a_drag_measures_a_line_or_a_circle() {
 }
 
 #[test]
-fn pressing_the_button_over_the_view_doesnt_use_the_tool_under_it() {
+fn walking_about_is_at_eye_height_as_fast_as_play_till_you_stop() {
+    let (_dir, mut h) = window(Harness::builder());
+    press(&mut h, "Walk about");
+    let start = h.state().0.fly.unwrap();
+    assert!((start.at.y - 15.5).abs() < 0.01, "{:?}", start.at);
+    h.key_down(egui::Key::W);
+    h.run_steps(30);
+    h.key_up(egui::Key::W);
+    h.run_ok();
+    let on = h.state().0.fly.unwrap();
+    assert!(
+        on.at.x > start.at.x + 5.0 && (on.at.y - 15.5).abs() < 0.01,
+        "{:?}",
+        on.at
+    );
+    h.key_down(egui::Key::D);
+    h.run_steps(5);
+    h.key_up(egui::Key::D);
+    h.run_ok();
+    assert!(h.state().0.fly.unwrap().heading < on.heading, "turned right");
+    h.key_press(egui::Key::Escape);
+    h.run_ok();
+    assert!(h.state().0.walking.is_none());
+    // Going somewhere else stops it too.
+    press(&mut h, "Walk about");
+    h.state_mut().0.fly.as_mut().unwrap().at.x += 100.0;
+    h.run_ok();
+    assert!(h.state().0.walking.is_none());
+}
+
+#[test]
+fn walking_about_goes_up_onto_slabs_and_into_caves_but_not_through_rock() {
+    let (_dir, mut h) = window(Harness::builder());
+    // At the foot of the cliff, its floor 2 ft over the ground, with a slab for a doorstep.
+    press(&mut h, "Caves");
+    press(&mut h, "Cave entrance");
+    click_at(&mut h, [800.2, 10.75, 800.0]);
+    assert_eq!(h.state().0.drawn_caves().len(), 1, "{}", h.state().0.caves.says);
+    let step = serde_json::from_value(json!({
+        "at": [790, 12, 800], "outline": [[-10, -20], [10.5, -20], [10.5, 20], [-10, 20]],
+        "thickness": 2, "surface": {"color": "#808080"}, "turn": [0, 0, 0]
+    }))
+    .unwrap();
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.add_slabs(vec![step]).unwrap();
+    editing.end_stroke();
+    press(&mut h, "Walk about");
+    let mut highest: f32 = 0.0;
+    h.key_down(egui::Key::W);
+    for _ in 0..300 {
+        h.step();
+        let at = h.state().0.fly.unwrap().at;
+        if at.x < 798.0 {
+            highest = highest.max(at.y);
+        }
+    }
+    h.key_up(egui::Key::W);
+    h.run_ok();
+    let at = h.state().0.fly.unwrap().at;
+    assert!((highest - 17.5).abs() < 0.1, "over the slab: {highest}");
+    let ground = h
+        .state()
+        .0
+        .editing
+        .as_ref()
+        .unwrap()
+        .terrain()
+        .height_at(830.0, 800.0);
+    assert!(at.x > 825.0, "in the cave: {at:?}");
+    assert!(f64::from(at.y) < ground.unwrap(), "under the hill: {at:?}");
+    assert!(at.x < 900.0, "its end stops you: {at:?}");
+}
+
+#[test]
+fn pressing_the_buttons_over_the_view_doesnt_use_the_tool_under_them() {
     let (_dir, mut h) = vale(Harness::builder());
     ready(&mut h);
     let before = h.state().0.editing.as_ref().unwrap().edits();
     press(&mut h, "2 not ready");
+    press(&mut h, "Walk about");
+    assert!(h.state().0.walking.is_some());
     assert_eq!(h.state().0.editing.as_ref().unwrap().edits(), before);
 }
 
@@ -204,4 +280,46 @@ fn a_mobs_colour_says_how_far_its_levels_are_from_its_zones() {
     assert_eq!(mob_colour([1, 2], zone), BLUE);
     assert_eq!(mob_colour([12, 13], None), GREY);
     assert_eq!((past([16, 17], [10, 14]), past([8, 8], [10, 14])), (3, -2));
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_reviewing_and_walking() {
+    use crate::screens::edit::caves::tests::picture;
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let (_dir, mut h) = vale(Harness::builder().wgpu());
+    let over = |h: &mut Window, at: [f32; 3], heading: f32, tilt: f32| {
+        let fly = h.state_mut().0.fly.as_mut().unwrap();
+        (fly.at, fly.heading, fly.tilt) = (at.into(), heading, tilt);
+        h.run_ok();
+    };
+    ready(&mut h);
+    over(&mut h, [560.0, 190.0, 800.0], 90.0, -35.0);
+    press(&mut h, "2 not ready");
+    h.event(egui::Event::PointerMoved(egui::pos2(500.0, 600.0)));
+    h.run_ok();
+    picture(&mut h, &gpu, "editor-not-ready.png");
+    press(&mut h, "2 not ready");
+    press(&mut h, "Review");
+    wait(&mut h, "reviewed", |s| s.reviewing.zone_check().is_some());
+    over(&mut h, [300.0, 420.0, 840.0], 90.0, -40.0);
+    picture(&mut h, &gpu, "editor-review-hubs.png");
+    press(&mut h, "Mob levels (1)");
+    picture(&mut h, &gpu, "editor-review-mobs.png");
+    press(&mut h, "Find a way");
+    over(&mut h, [560.0, 190.0, 800.0], 90.0, -35.0);
+    click_at(&mut h, [700.0, 10.0, 740.0]);
+    click_at(&mut h, [780.0, 10.0, 880.0]);
+    wait(&mut h, "found", |s| s.ways.says().contains("on the way"));
+    picture(&mut h, &gpu, "editor-way.png");
+    press(&mut h, "Measure");
+    h.state_mut().0.measuring.laid = Some([[640.0, 720.0], [900.0, 860.0]]);
+    h.run_ok();
+    picture(&mut h, &gpu, "editor-ruler.png");
+    press(&mut h, "Circle");
+    h.state_mut().0.measuring.laid = Some([[720.0, 800.0], [780.0, 800.0]]);
+    h.run_ok();
+    picture(&mut h, &gpu, "editor-circle.png");
+    press(&mut h, "Walk about");
+    picture(&mut h, &gpu, "editor-walk.png");
 }

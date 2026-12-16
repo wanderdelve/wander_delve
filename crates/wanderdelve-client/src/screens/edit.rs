@@ -184,11 +184,13 @@ pub struct EditScreen {
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
     finds: finds::Review,
-    /// What isn't ready on the Land, the Review, Find a way and Measure tools' work.
+    /// What isn't ready on the Land, the Review, Find a way and Measure tools' work, and you, while
+    /// you walk about.
     ready: ready::Readiness,
     reviewing: review::Reviewing,
     ways: ways::Wayfinding,
     measuring: measure::Measuring,
+    walking: Option<about::Walking>,
     questing: quests::Questing,
     /// The Spawn areas tool's outline, area picked and question.
     spawning: spawn_areas::Spawning,
@@ -221,6 +223,7 @@ pub struct EditScreen {
     view_rect: Option<egui::Rect>,
 }
 
+mod about;
 mod cave_draft;
 mod cave_hands;
 mod caves;
@@ -415,6 +418,7 @@ impl EditScreen {
             reviewing: Default::default(),
             ways: Default::default(),
             measuring: Default::default(),
+            walking: None,
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -507,6 +511,7 @@ impl EditScreen {
             reviewing: Default::default(),
             ways: Default::default(),
             measuring: Default::default(),
+            walking: None,
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -1452,22 +1457,29 @@ impl EditScreen {
 
     /// The terrain in 3D, flown over, filling what's left of the screen.
     fn view(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
-        let (Some(editing), Some(fly)) = (&self.editing, &mut self.fly) else {
+        if self.editing.is_none() || self.fly.is_none() {
             return;
-        };
-        ui.label(theme::muted(HINT));
+        }
+        ui.label(theme::muted(match self.walking {
+            Some(_) => about::HINT,
+            None => HINT,
+        }));
         let rect = ui.available_rect_before_wrap();
         self.view_rect = Some(rect);
         let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
-        let terrain = editing.terrain().clone();
-        let height = |x: f32, z: f32| terrain.height_at(f64::from(x), f64::from(z)).map(|h| h as f32);
+        let dt = ui.input(|i| i.stable_dt).min(0.1);
         if response.dragged_by(PointerButton::Secondary) {
             let d = response.drag_delta();
-            fly.turn(d.x, d.y);
+            self.fly.as_mut().expect("open").turn(d.x, d.y);
         }
-        let dt = ui.input(|i| i.stable_dt).min(0.1);
+        let on_foot = self.walk_on(ui, f64::from(dt));
+        let (Some(editing), Some(fly)) = (&self.editing, &mut self.fly) else {
+            return;
+        };
+        let terrain = editing.terrain().clone();
+        let height = |x: f32, z: f32| terrain.height_at(f64::from(x), f64::from(z)).map(|h| h as f32);
         let picking = self.brush.tool == Tool::Pick;
-        if !ui.ctx().egui_wants_keyboard_input() {
+        if !on_foot && !ui.ctx().egui_wants_keyboard_input() {
             let moving = ui.input(|i| {
                 let axis = |plus: &[Key], minus: &[Key]| {
                     let down = |keys: &[Key]| keys.iter().any(|&k| i.key_down(k));
@@ -1489,7 +1501,7 @@ impl EditScreen {
                 ui.ctx().request_repaint();
             }
         }
-        if response.hovered() {
+        if response.hovered() && !on_foot {
             let wheel = ui.input(|i| i.smooth_scroll_delta.y);
             if wheel != 0.0 {
                 fly.scroll(wheel, &*terrain);
@@ -1985,9 +1997,11 @@ impl EditScreen {
         });
     }
 
-    /// The button over the view's bottom left corner, which no tool's panel takes: what isn't
-    /// ready. It's in a layer of its own, so a press on it isn't a press on the view.
+    /// The buttons over the view's bottom left corner, which no tool's panel takes: what isn't
+    /// ready, and walking about. They're in a layer of their own, so a press on one isn't a press
+    /// on the view.
     fn view_buttons(&mut self, ctx: &egui::Context, rect: egui::Rect) {
+        let busy = self.busy();
         let back = egui::Frame::new()
             .fill(egui::Color32::from_black_alpha(170))
             .corner_radius(6.0);
@@ -1995,7 +2009,10 @@ impl EditScreen {
             .pivot(egui::Align2::LEFT_BOTTOM)
             .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
             .show(ctx, |ui| {
-                back.show(ui, |ui| self.ready_button(ui));
+                ui.horizontal(|ui| {
+                    back.show(ui, |ui| self.ready_button(ui));
+                    back.show(ui, |ui| ui.add_enabled_ui(!busy, |ui| self.walk_button(ui)));
+                });
             });
     }
 
@@ -2054,6 +2071,9 @@ impl Screen for EditScreen {
         self.picks_window(ui.ctx());
         // Escape is Back, which asks first when there are changes not saved.
         let mut escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        if escaped && self.walking.take().is_some() {
+            escaped = false;
+        }
         // Escape stops laying a ridge, or lets go of its point, before it's Back.
         if escaped && self.brush.tool == Tool::Ridge {
             let (stopped, outcome) = self.ridge.stop();
