@@ -1,50 +1,37 @@
-use serde_json::{Map, Value, json};
-use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
+use serde_json::json;
+use wanderdelve_source::Package;
 
 use crate::Editing;
+use crate::testing::{fields, flat, hills, opened};
 use crate::units::{KIND, UnitFilter, Who};
-
-fn map(v: Value) -> Map<String, Value> {
-    match v {
-        Value::Object(m) => m,
-        _ => panic!("not an object"),
-    }
-}
 
 /// A Land of two flat chunks at 10 ft, a zone of levels 1-3 over its west half, a quest given by
 /// unit "keeper01", and creatures wolf (levels 2-6) and shark (aquatic), and NPC kind townsman.
 fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut package = hills();
     let r = &mut package.records;
     r.insert(
         "creatures",
         "wolf",
-        map(json!({"id": "wolf", "name": "Wolf", "levels": [2, 6]})),
+        fields(json!({"id": "wolf", "name": "Wolf", "levels": [2, 6]})),
     )
     .unwrap();
     r.insert(
         "creatures",
         "shark",
-        map(json!({"id": "shark", "name": "Shark", "water": "aquatic"})),
+        fields(json!({"id": "shark", "name": "Shark", "water": "aquatic"})),
     )
     .unwrap();
     r.insert(
         "npcs",
         "townsman",
-        map(json!({"id": "townsman", "name": "Townsman"})),
+        fields(json!({"id": "townsman", "name": "Townsman"})),
     )
     .unwrap();
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    land.ground.insert(1, 0, Chunk::flat(40));
+    let mut land = flat(2);
     let zone = json!({"id": "zone0001", "name": "West", "points": [[0, 0], [1000, 0], [1000, 4000], [0, 4000]], "levels": [1, 3]});
-    land.records.insert("zones", "zone0001", map(zone)).unwrap();
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
+    land.records.insert("zones", "zone0001", fields(zone)).unwrap();
+    opened(package, land)
 }
 
 fn wolf() -> Who {
@@ -89,7 +76,7 @@ fn changes_that_cant_be_are_refused_saying_why() {
     let (_dir, mut editing) = open();
     let u = editing.place_unit(&wolf(), &[100.0, 200.0], 0.0).unwrap();
     let ids = vec![u.id.clone()];
-    let set = |v: Value| map(v);
+    let set = fields;
     let why = editing
         .change_units(&ids, &set(json!({"levels": [1, 9]})))
         .unwrap_err();
@@ -133,7 +120,7 @@ fn an_npc_sells_trains_and_keeps_an_inn_with_a_rest_area() {
         .place_unit(&Who::Npc("townsman".into()), &[100.0, 200.0], 0.0)
         .unwrap();
     let ids = vec![u.id.clone()];
-    let settings = map(json!({
+    let settings = fields(json!({
         "name": "Mara", "title": "Innkeeper", "innkeeper": true, "mail": true,
         "vendor": {"sells": ["bread"]}, "trains": {"profession": "cooking", "upTo": "Journeyman"},
         "rest": [[90, 190], [110, 190], [110, 210], [90, 210]]
@@ -145,7 +132,7 @@ fn an_npc_sells_trains_and_keeps_an_inn_with_a_rest_area() {
         "{:?}",
         editing.unit_problems(&mara)
     );
-    let bad = map(json!({"rest": [[0, 0], [10, 10]]}));
+    let bad = fields(json!({"rest": [[0, 0], [10, 10]]}));
     assert!(
         editing
             .change_units(&ids, &bad)
@@ -166,7 +153,8 @@ fn units_move_and_turn_together_with_their_patrols() {
     let (_dir, mut editing) = open();
     let a = editing.place_unit(&wolf(), &[100.0, 100.0], 0.0).unwrap();
     let b = editing.place_unit(&wolf(), &[120.0, 30.0, 100.0], 0.0).unwrap();
-    let patrol = map(json!({"patrol": {"points": [[100, 100], [100, 140]], "loop": false, "pause": [3, 8]}}));
+    let patrol =
+        fields(json!({"patrol": {"points": [[100, 100], [100, 140]], "loop": false, "pause": [3, 8]}}));
     editing
         .change_units(std::slice::from_ref(&a.id), &patrol)
         .unwrap();
@@ -197,12 +185,15 @@ fn the_old_checks_point_out_units_in_the_wrong_place() {
         .place_unit(&Who::Npc("townsman".into()), &[200.0, 100.0], 0.0)
         .unwrap();
     let high = &editing
-        .change_units(std::slice::from_ref(&high.id), &map(json!({"levels": [12, 12]})))
+        .change_units(
+            std::slice::from_ref(&high.id),
+            &fields(json!({"levels": [12, 12]})),
+        )
         .unwrap()[0];
     assert_eq!(codes(&mut editing, high), ["zone-high"]);
     assert_eq!(editing.zone_levels_at(200.0, 100.0), Some([1, 3]));
     assert_eq!(editing.zone_levels_at(2000.0, 100.0), None);
-    let off = map(json!({"patrol": {"points": [[200, 100], [200, 160], [200, -50]]}}));
+    let off = fields(json!({"patrol": {"points": [[200, 100], [200, 160], [200, -50]]}}));
     let walker = &editing
         .change_units(std::slice::from_ref(&high.id), &off)
         .unwrap()[0];
@@ -216,12 +207,12 @@ fn the_list_shows_what_each_unit_does_and_filters() {
     let keeper = editing
         .place_unit(&Who::Npc("townsman".into()), &[200.0, 100.0], 0.0)
         .unwrap();
-    let settings = map(json!({"name": "Mara", "vendor": {"sells": []}, "innkeeper": true}));
+    let settings = fields(json!({"name": "Mara", "vendor": {"sells": []}, "innkeeper": true}));
     editing
         .change_units(std::slice::from_ref(&keeper.id), &settings)
         .unwrap();
     let land = editing.land.clone();
-    let quest = map(json!({"id": "q1", "giver": keeper.id}));
+    let quest = fields(json!({"id": "q1", "giver": keeper.id}));
     editing
         .package
         .lands
@@ -265,7 +256,7 @@ fn an_npc_can_say_the_package_s_dialogues_each_shown_by_its_first_line() {
     let (dir, _) = open();
     let mut package = Package::read(dir.path()).unwrap();
     let d = json!({"id": "greet", "start": "hi", "lines": {"hi": {"text": "Well met, traveller.", "at": [0, 0]}}});
-    package.records.insert("dialogues", "greet", map(d)).unwrap();
+    package.records.insert("dialogues", "greet", fields(d)).unwrap();
     package.write(dir.path()).unwrap();
     let editing = Editing::open(dir.path(), None).unwrap();
     assert_eq!(

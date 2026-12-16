@@ -1,10 +1,7 @@
 use crate::outlines::{
     along_others, area_of, clip_outline, inside, on_outline, overlapping, snap_outline, trace_along,
 };
-
-fn square(x: f64, z: f64, side: f64) -> Vec<[f64; 2]> {
-    vec![[x, z], [x + side, z], [x + side, z + side], [x, z + side]]
-}
+use crate::testing::square;
 
 #[test]
 fn an_outline_is_cut_back_to_where_its_neighbours_end() {

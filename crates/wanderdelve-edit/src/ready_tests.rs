@@ -1,20 +1,18 @@
 use serde_json::json;
 use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
 
 use crate::Editing;
 use crate::catalog::Catalog;
-use crate::catalog_items_tests::fields;
 use crate::cave_ops_tests::{dig, entrance, hill};
 use crate::ops::Op;
 use crate::ready::Found;
 use crate::roads::RoadRoute;
+use crate::testing::{fields, hills, opened};
 use crate::units::Who;
 
 /// A World with one Land, flat at 40 ft, and a creature of the water.
 fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut package = hills();
     let shark = json!({"name": "Shark", "water": "aquatic"});
     let records = &mut package.records;
     records.insert("creatures", "shark", fields(shark)).unwrap();
@@ -23,10 +21,7 @@ fn open() -> (tempfile::TempDir, Editing) {
         .unwrap();
     let mut land = Land::new("main").unwrap();
     land.ground.insert(0, 0, Chunk::flat(160));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
+    opened(package, land)
 }
 
 fn whys(found: &[Found]) -> Vec<(&str, &str)> {

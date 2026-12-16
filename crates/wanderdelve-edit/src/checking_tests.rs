@@ -1,16 +1,14 @@
 use serde_json::json;
 use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
 
 use crate::Editing;
-use crate::catalog_items_tests::fields;
 use crate::roads::RoadRoute;
+use crate::testing::{fields, hills, opened};
 
 /// A Land of one flat chunk with zone "vale" over its northwest, a hub there with no levels, and a
 /// wolf too high for it.
 fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut package = hills();
     package
         .records
         .insert("creatures", "wolf", fields(json!({"name": "Wolf"})))
@@ -36,10 +34,7 @@ fn open() -> (tempfile::TempDir, Editing) {
         "w1",
         json!({"id": "w1", "creature": "wolf", "at": [900, null, 900], "levels": [20, 20]}),
     );
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
+    opened(package, land)
 }
 
 fn lay_road(e: &mut Editing) -> String {

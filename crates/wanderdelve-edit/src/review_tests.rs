@@ -3,7 +3,7 @@ use wanderdelve_source::land::{Chunk, Land};
 use wanderdelve_source::{Manifest, Package};
 
 use super::*;
-use crate::catalog_items_tests::fields;
+use crate::testing::fields;
 
 /// A Land of one flat chunk at 40 ft, with zone "vale" over its northwest, hubs "mill" in it and
 /// "far" outside, a miller who sells a sword and trains cooking, and `units` and `quests`.

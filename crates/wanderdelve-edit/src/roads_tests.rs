@@ -1,20 +1,9 @@
-use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
+use wanderdelve_source::Package;
 
 use crate::Editing;
 use crate::ops::Op;
 use crate::roads::{KIND, RoadChange, RoadRoute, Why, gaps_in};
-
-fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
-}
+use crate::testing::open;
 
 fn trail(pins: Vec<[f64; 2]>) -> RoadRoute {
     RoadRoute {

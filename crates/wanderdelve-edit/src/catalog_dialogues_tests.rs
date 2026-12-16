@@ -1,7 +1,8 @@
 use serde_json::{Value, json};
 
 use crate::catalog_dialogues::{Aim, ChoiceChange, unreachable, when_of, when_rows};
-use crate::catalog_items_tests::{catalog, fields};
+use crate::catalog_items_tests::catalog;
+use crate::testing::fields;
 
 #[test]
 fn a_new_dialogue_has_no_problems_and_lines_go_under_new_keys() {

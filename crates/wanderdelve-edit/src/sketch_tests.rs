@@ -1,25 +1,9 @@
-use serde_json::{Map, Value, json};
-use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
+use serde_json::{Map, json};
+use wanderdelve_source::Package;
 
 use crate::Editing;
 use crate::sketch::{Leg, PinChange};
-
-fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
-}
-
-fn fields(v: Value) -> Map<String, Value> {
-    let Value::Object(m) = v else { unreachable!() };
-    m
-}
+use crate::testing::{fields, open};
 
 #[test]
 fn hubs_dungeons_and_camps_are_pinned_changed_and_removed() {

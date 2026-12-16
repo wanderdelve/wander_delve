@@ -1,15 +1,13 @@
 use serde_json::json;
-use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
+use wanderdelve_source::Package;
 
 use crate::Editing;
+use crate::testing::{flat, hills, opened, square};
 use crate::zones::{Beyond, KIND, ZoneChange, size_text};
 
 fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
+    let package = hills();
+    let mut land = flat(1);
     for (kind, id, record) in [
         (
             "hubs",
@@ -38,14 +36,7 @@ fn open() -> (tempfile::TempDir, Editing) {
         };
         land.records.insert(kind, id, r).unwrap();
     }
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
-}
-
-fn square(x: f64, z: f64, side: f64) -> Vec<[f64; 2]> {
-    vec![[x, z], [x + side, z], [x + side, z + side], [x, z + side]]
+    opened(package, land)
 }
 
 #[test]

@@ -5,7 +5,7 @@ use wanderdelve_source::{Manifest, Package};
 
 use crate::catalog::Catalog;
 use crate::catalog_classes::class_problems;
-use crate::catalog_items_tests::fields;
+use crate::testing::fields;
 
 fn package() -> (tempfile::TempDir, Catalog) {
     let dir = tempfile::tempdir().unwrap();

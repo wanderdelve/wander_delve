@@ -3,8 +3,8 @@ use wanderdelve_source::land::Land;
 use wanderdelve_source::{Manifest, Package};
 
 use crate::catalog::Catalog;
-use crate::catalog_items_tests::fields;
 use crate::catalog_origins::Offer;
+use crate::testing::fields;
 
 /// A World with a Land holding an arrival, and a class.
 fn world() -> (tempfile::TempDir, Catalog) {

@@ -3,8 +3,8 @@ use wanderdelve_source::land::Land;
 use wanderdelve_source::{Manifest, Package};
 
 use crate::catalog::Catalog;
-use crate::catalog_items_tests::fields;
 use crate::catalog_quests::{Known, chain_layout, quest_pay, quest_problems, with_kind};
+use crate::testing::fields;
 
 /// A package with a Land holding an NPC, a field and a zone, and a dialogue asking about quest
 /// "asked001".

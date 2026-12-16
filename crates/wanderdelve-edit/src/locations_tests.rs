@@ -1,24 +1,8 @@
-use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
+use wanderdelve_source::Package;
 
-use crate::Editing;
 use crate::locations::{KIND, PROTECTED};
 use crate::outlines::{area_of, inside};
-
-fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
-}
-
-fn square(x: f64, z: f64, side: f64) -> Vec<[f64; 2]> {
-    vec![[x, z], [x + side, z], [x + side, z + side], [x, z + side]]
-}
+use crate::testing::{open, square};
 
 #[test]
 fn locations_grow_regions_that_cover_their_zone() {

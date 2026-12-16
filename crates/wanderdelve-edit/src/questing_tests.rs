@@ -1,15 +1,13 @@
 use serde_json::json;
 use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
 
 use super::*;
-use crate::catalog_items_tests::fields;
+use crate::testing::{fields, hills, opened};
 
 /// A flat Land with zone "vale", hubs "Mill" and "Ford" 1,000 ft apart in it, and a miller named
 /// Ada placed by the mill.
 pub(crate) fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut package = hills();
     let miller = fields(json!({"name": "Miller"}));
     package.records.insert("npcs", "miller", miller).unwrap();
     let mut land = Land::new("main").unwrap();
@@ -32,10 +30,7 @@ pub(crate) fn open() -> (tempfile::TempDir, Editing) {
         "spawns",
         json!({"id": "ada", "npc": "miller", "name": "Ada", "at": [600, null, 500], "levels": 5}),
     );
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let e = Editing::open(dir.path(), None).unwrap();
-    (dir, e)
+    opened(package, land)
 }
 
 fn change(e: &mut Editing, id: &str, r: Value) {

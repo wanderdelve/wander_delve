@@ -1,45 +1,36 @@
-use serde_json::{Map, Value, json};
-use wanderdelve_source::land::{Chunk, Land};
+use serde_json::{Value, json};
 use wanderdelve_source::placements::Placement;
-use wanderdelve_source::{Manifest, Package};
 
 use crate::Editing;
 use crate::placing::Change;
-
-fn map(v: Value) -> Map<String, Value> {
-    match v {
-        Value::Object(m) => m,
-        _ => panic!("not an object"),
-    }
-}
+use crate::testing::{fields, flat, hills, opened};
 
 /// A flat Land whose package has loot tables box and sack and items food/bread and food/broth.
 fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut package = hills();
     let r = &mut package.records;
-    r.insert("loot-tables", "box", map(json!({"id": "box", "name": "Box"})))
+    r.insert("loot-tables", "box", fields(json!({"id": "box", "name": "Box"})))
         .unwrap();
-    r.insert("loot-tables", "sack", map(json!({"id": "sack", "name": "Sack"})))
-        .unwrap();
+    r.insert(
+        "loot-tables",
+        "sack",
+        fields(json!({"id": "sack", "name": "Sack"})),
+    )
+    .unwrap();
     r.insert(
         "items",
         "food/bread",
-        map(json!({"id": "bread", "name": "Bread"})),
+        fields(json!({"id": "bread", "name": "Bread"})),
     )
     .unwrap();
     r.insert(
         "items",
         "food/broth",
-        map(json!({"id": "broth", "name": "Bean Broth"})),
+        fields(json!({"id": "broth", "name": "Bean Broth"})),
     )
     .unwrap();
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
+    let land = flat(1);
+    opened(package, land)
 }
 
 #[test]
@@ -73,7 +64,7 @@ fn it_lists_the_tables_and_suggests_items_by_id_or_name() {
 #[test]
 fn loot_naming_what_isnt_there_is_refused() {
     let (_dir, mut editing) = open();
-    let check = |e: &mut Editing, v: Value| e.loot_problem(&map(v));
+    let check = |e: &mut Editing, v: Value| e.loot_problem(&fields(v));
     assert_eq!(
         check(
             &mut editing,
@@ -102,13 +93,13 @@ fn loot_naming_what_isnt_there_is_refused() {
 
     let chest = |loot: Value| {
         let mut p = Placement::new("stock-objects:chest", 100.0, 100.0);
-        p.settings = Some(map(json!({ "loot": loot })));
+        p.settings = Some(fields(json!({ "loot": loot })));
         p
     };
     assert!(editing.place_object(chest(json!({"table": "chest"}))).is_err());
     let placed = editing.place_object(chest(json!({"table": "box"}))).unwrap();
     let change = |loot: Value| Change {
-        settings: Some(map(json!({ "loot": loot }))),
+        settings: Some(fields(json!({ "loot": loot }))),
         ..Change::default()
     };
     let why = editing

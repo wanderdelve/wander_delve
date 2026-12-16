@@ -1,17 +1,9 @@
-use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
-
 use super::*;
+use crate::testing::{flat, hills, opened};
 
 /// A flat Land with two zones, and their ids.
 fn open() -> (tempfile::TempDir, Editing, [String; 2]) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let mut e = Editing::open(dir.path(), None).unwrap();
+    let (dir, mut e) = opened(hills(), flat(1));
     let mut zone = |name: &str, x: f64| {
         let square = [[x, 0.0], [x + 900.0, 0.0], [x + 900.0, 900.0], [x, 900.0]];
         e.add_zone(name, &square).unwrap().zone.id

@@ -1,17 +1,10 @@
-use serde_json::{Map, Value, json};
-use wanderdelve_source::land::{Chunk, Land};
+use serde_json::{Value, json};
+use wanderdelve_source::Package;
 use wanderdelve_source::placements::Placement;
-use wanderdelve_source::{Manifest, Package};
 
 use crate::Editing;
 use crate::building::{KIND, StructurePlacement};
-
-fn map(v: Value) -> Map<String, Value> {
-    match v {
-        Value::Object(m) => m,
-        _ => panic!("not an object"),
-    }
-}
+use crate::testing::{fields, flat, hills, opened};
 
 /// The Go server's test cottage: a ground floor 32 by 24 ft from its anchor, walled.
 fn cottage() -> Value {
@@ -23,13 +16,12 @@ fn cottage() -> Value {
 /// A Land of two flat chunks at 10 ft, with the cottage as structure cott0002 and an older version
 /// of it, cott0001, whose anchor is 2 ft west of the latest's.
 fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut package = hills();
     let mut latest = cottage();
     latest["id"] = json!("cott0002");
     package
         .records
-        .insert("structures", "cott0002", map(latest.clone()))
+        .insert("structures", "cott0002", fields(latest.clone()))
         .unwrap();
     let mut older = latest;
     older["id"] = json!("cott0001");
@@ -38,15 +30,10 @@ fn open() -> (tempfile::TempDir, Editing) {
     older["shift"] = json!([2, 0, 0]);
     package
         .records
-        .insert("structures", "cott0001", map(older))
+        .insert("structures", "cott0001", fields(older))
         .unwrap();
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    land.ground.insert(1, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
+    let land = flat(2);
+    opened(package, land)
 }
 
 fn ids(list: &[StructurePlacement]) -> Vec<String> {
@@ -113,7 +100,7 @@ fn structures_may_meet_but_not_overlap_unless_both_say_they_may() {
     editing
         .package
         .records
-        .insert("structures", "wall0001", map(walls))
+        .insert("structures", "wall0001", fields(walls))
         .unwrap();
     editing.place_structure("wall0001", &[400.0, 100.0], 0.0).unwrap();
     editing.place_structure("wall0001", &[410.0, 100.0], 0.0).unwrap();
@@ -173,7 +160,7 @@ fn objects_poking_into_a_structures_walls_are_found() {
     editing
         .package
         .records
-        .insert("structures", "cott0002", map(cottage()))
+        .insert("structures", "cott0002", fields(cottage()))
         .unwrap();
     let hut = editing
         .place_structure("cott0002", &[2000.0, 2000.0], 0.0)

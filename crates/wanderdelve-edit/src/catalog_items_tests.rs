@@ -1,13 +1,9 @@
-use serde_json::{Map, Value, json};
+use serde_json::{Map, json};
 use wanderdelve_source::{Manifest, Package, Records};
 
 use crate::catalog::Catalog;
 use crate::catalog_items::{Choice, ITEMS, Mode, budget_of};
-
-pub(crate) fn fields(v: Value) -> Map<String, Value> {
-    let Value::Object(m) = v else { unreachable!() };
-    m
-}
+use crate::testing::fields;
 
 /// An empty package's source, opened to edit.
 pub(crate) fn catalog() -> (tempfile::TempDir, Catalog) {

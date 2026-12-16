@@ -3,10 +3,7 @@ use crate::regions::{
     Regions, add_boundary, douglas_peucker, grow_regions, longest_neighbour, move_boundary, regions_trouble,
     remove_boundary,
 };
-
-fn square(x: f64, z: f64, side: f64) -> Vec<[f64; 2]> {
-    vec![[x, z], [x + side, z], [x + side, z + side], [x, z + side]]
-}
+use crate::testing::square;
 
 fn flat(_: f64, _: f64) -> (f64, bool) {
     (0.0, false)

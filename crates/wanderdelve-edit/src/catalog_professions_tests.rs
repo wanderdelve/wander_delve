@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use wanderdelve_source::{Dependency, Manifest, Package};
 
 use crate::catalog::Catalog;
-use crate::catalog_items_tests::fields;
+use crate::testing::fields;
 
 /// A World listing smithing, another package's, and the package installed beside it.
 fn world() -> (tempfile::TempDir, Catalog) {

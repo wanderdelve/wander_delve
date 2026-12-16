@@ -1,48 +1,35 @@
-use serde_json::{Map, Value, json};
-use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
+use serde_json::json;
+use wanderdelve_source::Package;
 
 use crate::Editing;
 use crate::slab_shapes::in_polygon;
 use crate::spawn_areas::{KIND, Spawn, mobs_for};
+use crate::testing::{fields, flat, hills, opened};
 use crate::units::Who;
-
-fn map(v: Value) -> Map<String, Value> {
-    match v {
-        Value::Object(m) => m,
-        _ => panic!("not an object"),
-    }
-}
 
 /// A flat Land at 10 ft with creatures wolf (levels 2-6) and shark (aquatic), and an older spawn
 /// area "old" naming regions.json's area "glade".
 fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut package = hills();
     let r = &mut package.records;
     r.insert(
         "creatures",
         "wolf",
-        map(json!({"id": "wolf", "name": "Wolf", "levels": [2, 6]})),
+        fields(json!({"id": "wolf", "name": "Wolf", "levels": [2, 6]})),
     )
     .unwrap();
     r.insert(
         "creatures",
         "shark",
-        map(json!({"id": "shark", "name": "Shark", "water": "aquatic"})),
+        fields(json!({"id": "shark", "name": "Shark", "water": "aquatic"})),
     )
     .unwrap();
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    land.ground.insert(1, 0, Chunk::flat(40));
+    let mut land = flat(2);
     let glade = json!({"id": "glade", "points": [[600, 0], [700, 0], [700, 100], [600, 100]]});
-    land.records.insert("regions", "glade", map(glade)).unwrap();
+    land.records.insert("regions", "glade", fields(glade)).unwrap();
     let old = json!({"id": "old", "area": "glade", "spawns": []});
-    land.records.insert(KIND, "old", map(old)).unwrap();
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
+    land.records.insert(KIND, "old", fields(old)).unwrap();
+    opened(package, land)
 }
 
 const SQUARE: [[f64; 2]; 4] = [[0.0, 0.0], [400.0, 0.0], [400.0, 400.0], [0.0, 400.0]];
@@ -85,7 +72,7 @@ fn an_area_scatters_its_mobs_once_and_they_stay_its_own() {
     // Moved and changed by hand, it's still the area's.
     let ids = vec![mobs[0].id.clone()];
     editing.move_units(&ids, [5.0, 0.0, 5.0], 0.0).unwrap();
-    editing.change_units(&ids, &map(json!({"levels": 3}))).unwrap();
+    editing.change_units(&ids, &fields(json!({"levels": 3}))).unwrap();
     assert_eq!(editing.area_mobs(&area.id).len(), mobs.len());
     editing.end_stroke();
     editing.save().unwrap();
@@ -126,7 +113,7 @@ fn scattering_again_replaces_all_the_areas_mobs_and_removing_takes_them_or_frees
     let hand = editing
         .place_unit(&Who::Creature("wolf".into()), &[50.0, 50.0], 0.0)
         .unwrap();
-    let join = map(json!({"spawnArea": area.id}));
+    let join = fields(json!({"spawnArea": area.id}));
     editing
         .change_units(std::slice::from_ref(&hand.id), &join)
         .unwrap();
@@ -138,7 +125,7 @@ fn scattering_again_replaces_all_the_areas_mobs_and_removing_takes_them_or_frees
         "the hand-placed one went too"
     );
     assert_ne!(again[0].at, first[0].at, "another seed, another scatter");
-    let bad = map(json!({"spawnArea": "nowhere"}));
+    let bad = fields(json!({"spawnArea": "nowhere"}));
     assert!(
         editing
             .change_units(std::slice::from_ref(&again[0].id), &bad)
@@ -203,9 +190,9 @@ fn an_older_area_takes_its_outline_from_regions_till_its_changed() {
     assert_eq!(old.points.len(), 4);
     assert_eq!(editing.spawn_areas_at(650.0, 50.0)[0].id, "old");
     let changed = editing
-        .change_spawn_area("old", &map(json!({"refill": true, "name": "Glade"})))
+        .change_spawn_area("old", &fields(json!({"refill": true, "name": "Glade"})))
         .unwrap();
     assert!(changed.area.is_empty() && changed.points.len() == 4 && changed.refill);
-    let bad = map(json!({"points": [[0, 0], [1, 1]]}));
+    let bad = fields(json!({"points": [[0, 0], [1, 1]]}));
     assert!(editing.change_spawn_area("old", &bad).is_err());
 }

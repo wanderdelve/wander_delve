@@ -220,6 +220,8 @@ mod templates_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;
+#[cfg(test)]
+mod testing;
 pub mod touching;
 pub mod traps;
 pub mod units;

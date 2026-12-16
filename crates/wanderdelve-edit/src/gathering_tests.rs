@@ -1,23 +1,16 @@
 use std::sync::Arc;
 
-use wanderdelve_source::land::{Chunk, Land};
 use wanderdelve_source::placements::Placement;
-use wanderdelve_source::{Manifest, Package};
 use wanderdelve_world::professions::Node;
 
 use crate::Editing;
 use crate::gathering::NodeProfession;
+use crate::testing::{flat, hills, opened};
 use crate::zones::ZoneChange;
 
 /// A flat Land with herbalism read, and a zone of levels 1-4 a thousand feet square.
 fn open() -> (tempfile::TempDir, Editing, String) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let mut editing = Editing::open(dir.path(), None).unwrap();
+    let (dir, mut editing) = opened(hills(), flat(1));
     let node = |id: &str, level| Node {
         id: id.into(),
         name: id.into(),

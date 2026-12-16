@@ -1,21 +1,18 @@
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use wanderdelve_source::land::Land;
 use wanderdelve_source::{Manifest, Package};
 
 use crate::Editing;
+use crate::testing::fields;
 
 const SQUARE: [[f64; 2]; 4] = [[0.0, 0.0], [100.04, 0.0], [100.0, 100.0], [0.0, 100.0]];
-
-fn record(v: Value) -> Map<String, Value> {
-    v.as_object().unwrap().clone()
-}
 
 /// A package with Lands `main` and `isle`, whose records name areas of main's.
 fn open() -> (tempfile::TempDir, Editing) {
     let dir = tempfile::tempdir().unwrap();
     let mut package = Package::new(Manifest::new("hills", "Hills"));
     let mut main = Land::new("main").unwrap();
-    let mut put = |kind: &str, id: &str, v: Value| main.records.insert(kind, id, record(v)).unwrap();
+    let mut put = |kind: &str, id: &str, v: Value| main.records.insert(kind, id, fields(v)).unwrap();
     for id in ["inn", "den", "pier", "pool", "gate", "field", "spare"] {
         put(
             "regions",
@@ -46,7 +43,7 @@ fn open() -> (tempfile::TempDir, Editing) {
         .insert(
             "quests",
             "ferry",
-            record(json!({"id": "ferry", "objectives": [
+            fields(json!({"id": "ferry", "objectives": [
                 {"id": "a", "reach": "main/pier"}, {"id": "b", "reach": "spare"},
             ]})),
         )
@@ -58,7 +55,7 @@ fn open() -> (tempfile::TempDir, Editing) {
         .insert(
             "factions",
             "wardens0",
-            record(json!({"id": "wardens0", "closes": [
+            fields(json!({"id": "wardens0", "closes": [
                 {"continent": "main", "area": "gate", "below": "friendly"},
                 {"continent": "isle", "area": "spare", "below": "friendly"},
             ]})),

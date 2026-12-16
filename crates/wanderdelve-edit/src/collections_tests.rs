@@ -1,15 +1,12 @@
 use serde_json::{Value, json};
 use wanderdelve_source::{Manifest, Package};
 
+use crate::testing::fields;
 use crate::{
     catalog::Catalog,
-    catalog_definitions::{Definition, Fields},
+    catalog_definitions::Definition,
     images::{Pixel, Pixels},
 };
-
-fn fields(v: Value) -> Fields {
-    v.as_object().unwrap().clone()
-}
 
 fn rows(ink: u8) -> Value {
     let mut p = Pixels::clear(32);

@@ -2304,9 +2304,7 @@ fn achievement_commands_keep_order_and_replace_a_criterion() {
     c.set_record(
         "world",
         "settings",
-        Some(crate::catalog_items_tests::fields(
-            json!({"name":"Hills","levelCap":20}),
-        )),
+        Some(crate::testing::fields(json!({"name":"Hills","levelCap":20}))),
     )
     .unwrap();
     c.save().unwrap();
@@ -2347,7 +2345,7 @@ fn achievement_commands_keep_order_and_replace_a_criterion() {
 #[test]
 fn lore_rename_and_undo_cover_notes_links_and_placed_readables() {
     use crate::catalog::Catalog;
-    use crate::catalog_items_tests::fields;
+    use crate::testing::fields;
     use wanderdelve_source::placements::{Placement, write_lines};
     let dir = package(&["east"]);
     let mut c = Catalog::open(dir.path()).unwrap();
@@ -2386,7 +2384,8 @@ fn lore_rename_and_undo_cover_notes_links_and_placed_readables() {
 
 #[test]
 fn readable_checks_apply_to_items_and_object_settings() {
-    use crate::catalog_items_tests::{catalog, fields};
+    use crate::catalog_items_tests::catalog;
+    use crate::testing::fields;
     let (_dir, mut c) = catalog();
     for bad in [
         json!({"text":"<i>Hi"}),
@@ -2477,10 +2476,7 @@ fn package_definitions_share_a_folder_without_a_land() {
 
 #[test]
 fn removing_an_unused_swatch_keeps_the_pieces_colour() {
-    use crate::{
-        catalog_definitions::Definition::Object,
-        catalog_items_tests::{catalog, fields},
-    };
+    use crate::{catalog_definitions::Definition::Object, catalog_items_tests::catalog, testing::fields};
     let (_dir, mut c) = catalog();
     let r = c
         .add_definition(
@@ -2501,10 +2497,7 @@ fn removing_an_unused_swatch_keeps_the_pieces_colour() {
 
 #[test]
 fn objects_bake_separate_posts_and_reject_invalid_changes() {
-    use crate::{
-        catalog_definitions::Definition::Object,
-        catalog_items_tests::{catalog, fields},
-    };
+    use crate::{catalog_definitions::Definition::Object, catalog_items_tests::catalog, testing::fields};
     let (dir, mut c) = catalog();
     let post = |x| json!({"type":"box","at":[x,4,0],"turn":[0,0,0],"size":[1,8,1],"color":0});
     let r=c.add_definition(Object,"Arch",&fields(json!({"pieces":[post(-4),post(4)],"light":{"at":[0,7,0],"also":[[4,7,0]],"color":"#ffaa11","strength":1,"radius":20}}))).unwrap();
@@ -2549,7 +2542,8 @@ fn objects_bake_separate_posts_and_reject_invalid_changes() {
 fn units_keep_kit_parameters_in_range_and_drop_unused_tactics() {
     use crate::{
         catalog_definitions::Definition::{Creature, Npc},
-        catalog_items_tests::{catalog, fields},
+        catalog_items_tests::catalog,
+        testing::fields,
     };
     let (_dir, mut c) = catalog();
     c.set_record(
@@ -2582,7 +2576,7 @@ fn units_keep_kit_parameters_in_range_and_drop_unused_tactics() {
 
 #[test]
 fn plan_revisions_follow_placed_structures_through_undo() {
-    use crate::{catalog::Catalog, catalog_definitions::Definition::Structure, catalog_items_tests::fields};
+    use crate::{catalog::Catalog, catalog_definitions::Definition::Structure, testing::fields};
     let dir = package(&["east", "west"]);
     let mut c = Catalog::open(dir.path()).unwrap();
     let plan = c.add_definition(Structure, "Tower", &fields(json!({}))).unwrap();
@@ -2632,7 +2626,8 @@ fn plan_revisions_follow_placed_structures_through_undo() {
 fn a_plan_bakes_a_cut_floor_double_doors_and_an_object_from_the_same_package() {
     use crate::{
         catalog_definitions::Definition::{Object, Structure},
-        catalog_items_tests::{catalog, fields},
+        catalog_items_tests::catalog,
+        testing::fields,
     };
     let (dir, mut c) = catalog();
     let asset = dir.path().join("assets/openings");
@@ -2664,10 +2659,7 @@ fn a_plan_bakes_a_cut_floor_double_doors_and_an_object_from_the_same_package() {
 
 #[test]
 fn bad_stairs_and_missing_ground_do_not_change_a_plan() {
-    use crate::{
-        catalog_definitions::Definition::Structure,
-        catalog_items_tests::{catalog, fields},
-    };
+    use crate::{catalog_definitions::Definition::Structure, catalog_items_tests::catalog, testing::fields};
     let (_dir, mut c) = catalog();
     let p = c.add_definition(Structure, "Hut", &fields(json!({}))).unwrap();
     let id = p["id"].as_str().unwrap();

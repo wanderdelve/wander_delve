@@ -1,38 +1,25 @@
 use serde_json::{Map, Value, json};
-use wanderdelve_source::land::{Chunk, Land};
+use wanderdelve_source::Package;
 use wanderdelve_source::placements::Placement;
-use wanderdelve_source::{Manifest, Package};
 
 use crate::Editing;
 use crate::templates::{CELL_FT, SLABS, Template, TemplateObject, hull_cells};
+use crate::testing::{fields, flat, hills, opened};
 use wanderdelve_ground::convex_hull;
-
-fn map(v: Value) -> Map<String, Value> {
-    match v {
-        Value::Object(m) => m,
-        _ => panic!("not an object"),
-    }
-}
 
 /// A Land of two flat chunks at 10 ft, with the Go server's test cottage as structure cott0001.
 fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut package = hills();
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
     let file: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let mut cottage = file["structures"]["cottage"].clone();
     cottage["id"] = json!("cott0001");
     package
         .records
-        .insert("structures", "cott0001", map(cottage))
+        .insert("structures", "cott0001", fields(cottage))
         .unwrap();
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    land.ground.insert(1, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
+    let land = flat(2);
+    opened(package, land)
 }
 
 fn rock(x: f64, z: f64) -> Placement {
@@ -41,7 +28,7 @@ fn rock(x: f64, z: f64) -> Placement {
 
 /// A slab 10 ft square, 1 ft thick, its corner at (x, y, z).
 fn slab(id: &str, x: f64, y: f64, z: f64) -> Map<String, Value> {
-    map(json!({"id": id, "at": [x, y, z], "turn": [0, 0, 0],
+    fields(json!({"id": id, "at": [x, y, z], "turn": [0, 0, 0],
         "outline": [[0, 0], [10, 0], [10, 10], [0, 10]], "thickness": 1, "surface": "floorboards"}))
 }
 
@@ -59,7 +46,9 @@ fn the_cells_under_a_hull_are_those_it_overlaps_by_more_than_touching() {
 fn a_selection_becomes_a_template_from_an_anchor_on_the_cell_grid_and_is_saved() {
     let (dir, mut editing) = open();
     let mut lamp = rock(100.0, 100.0);
-    lamp.settings = Some(map(json!({"texts": {"sign": "Inn"}, "light": {"night": true}})));
+    lamp.settings = Some(fields(
+        json!({"texts": {"sign": "Inn"}, "light": {"night": true}}),
+    ));
     let objects = editing.place_objects(vec![lamp, rock(140.0, 120.0)]).unwrap();
     let hut = editing
         .place_structure("cott0001", &[120.0, 140.0], 90.0)
@@ -85,8 +74,8 @@ fn a_selection_becomes_a_template_from_an_anchor_on_the_cell_grid_and_is_saved()
     assert_eq!(t.name, "Inn");
     assert_eq!(t.objects[0].at, [-12.0, -12.0]);
     assert_eq!(t.objects[0].y, None, "on the ground");
-    assert_eq!(t.objects[0].texts, Some(map(json!({"sign": "Inn"}))));
-    assert_eq!(t.objects[0].light, Some(map(json!({"night": true}))));
+    assert_eq!(t.objects[0].texts, Some(fields(json!({"sign": "Inn"}))));
+    assert_eq!(t.objects[0].light, Some(fields(json!({"night": true}))));
     assert_eq!(t.structures[0].at, [8.0, 0.0, 28.0]);
     assert_eq!(t.structures[0].turn, 90.0);
     assert_eq!(t.slabs[0]["at"], json!([-22.0, 2.0, -22.0]));
@@ -140,7 +129,7 @@ fn a_template_stamps_whole_turned_about_its_anchor_or_not_at_all_and_undoes() {
             at: [0.0, 0.0, 20.0],
             turn: 0.0,
         }],
-        slabs: vec![map(json!({"at": [-20, 2, 0], "turn": [0, 0, 0],
+        slabs: vec![fields(json!({"at": [-20, 2, 0], "turn": [0, 0, 0],
             "outline": [[0, 0], [10, 0], [10, 10], [0, 10]], "thickness": 1}))],
         ..Template::default()
     };

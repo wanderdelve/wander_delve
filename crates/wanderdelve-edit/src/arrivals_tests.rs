@@ -1,21 +1,9 @@
 use std::f64::consts::PI;
 
-use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Manifest, Package};
+use wanderdelve_source::Package;
 
-use crate::Editing;
 use crate::arrivals::{ArrivalChange, KIND};
-
-fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
-}
+use crate::testing::open;
 
 #[test]
 fn a_land_keeps_several_arrivals_each_facing_its_own_way() {

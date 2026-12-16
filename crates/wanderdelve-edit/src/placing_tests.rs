@@ -1,22 +1,14 @@
 use serde_json::json;
-use wanderdelve_source::land::{Chunk, Land};
+use wanderdelve_source::Package;
 use wanderdelve_source::placements::{Blocking, Placement};
-use wanderdelve_source::{Manifest, Package};
 
 use crate::Editing;
 use crate::placing::{Change, OwnOr};
+use crate::testing::{flat, hills, opened};
 
 /// A Land of two flat chunks side by side at 10 ft, open.
 fn open() -> (tempfile::TempDir, Editing) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut package = Package::new(Manifest::new("hills", "Hills"));
-    let mut land = Land::new("main").unwrap();
-    land.ground.insert(0, 0, Chunk::flat(40));
-    land.ground.insert(1, 0, Chunk::flat(40));
-    package.lands.insert("main".into(), land);
-    package.write(dir.path()).unwrap();
-    let editing = Editing::open(dir.path(), None).unwrap();
-    (dir, editing)
+    opened(hills(), flat(2))
 }
 
 fn all(editing: &Editing) -> Vec<Placement> {

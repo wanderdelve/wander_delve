@@ -2,7 +2,8 @@ use serde_json::json;
 use wanderdelve_source::{Manifest, Package, Records};
 
 use crate::catalog::Catalog;
-use crate::catalog_items_tests::{catalog, fields};
+use crate::catalog_items_tests::catalog;
+use crate::testing::fields;
 
 #[test]
 fn factions_are_named_linked_and_close_areas_checked() {

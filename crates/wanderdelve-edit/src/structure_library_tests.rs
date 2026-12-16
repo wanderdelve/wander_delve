@@ -1,15 +1,9 @@
-use serde_json::{Map, Value, json};
+use serde_json::json;
 use wanderdelve_source::Manifest;
 
 use crate::Editing;
 use crate::growing::{Shelf, Tile};
-
-fn map(v: Value) -> Map<String, Value> {
-    match v {
-        Value::Object(m) => m,
-        _ => panic!("not an object"),
-    }
-}
+use crate::testing::fields;
 
 fn tile(name: &str, kinds: &[&str]) -> Tile {
     Tile {
@@ -36,7 +30,7 @@ fn open() -> (tempfile::TempDir, Editing) {
         .insert(
             "structure-collections",
             "farm0000",
-            map(json!({"id": "farm0000", "name": "farm"})),
+            fields(json!({"id": "farm0000", "name": "farm"})),
         )
         .unwrap();
     for (id, more) in [
@@ -57,7 +51,7 @@ fn open() -> (tempfile::TempDir, Editing) {
     ] {
         let mut r = more;
         r["id"] = json!(id);
-        records.insert("structures", id, map(r)).unwrap();
+        records.insert("structures", id, fields(r)).unwrap();
     }
     (dir, editing)
 }

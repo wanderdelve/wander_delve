@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 use wanderdelve_source::{Manifest, Package};
 
+use crate::testing::fields;
 use crate::{
     catalog::Catalog,
     catalog_definitions::{Definition, Fields},
@@ -11,10 +12,6 @@ const RED: Option<Pixel> = Some(Pixel {
     ink: b'a',
     opacity: 4,
 });
-
-fn fields(v: Value) -> Fields {
-    v.as_object().unwrap().clone()
-}
 
 fn count(p: &Pixels, pixel: Option<Pixel>) -> usize {
     let n = p.size();

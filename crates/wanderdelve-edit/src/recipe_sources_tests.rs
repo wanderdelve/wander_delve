@@ -4,7 +4,7 @@ use wanderdelve_source::{Manifest, Package};
 
 use super::*;
 use crate::Editing;
-use crate::catalog_items_tests::fields;
+use crate::testing::fields;
 
 /// A World with a zone of levels 4 to 6, "vale", a thousand feet square, the professions
 /// herbalism, skinning, fishing and brewing, and the Land records in `land`, each with its kind.
