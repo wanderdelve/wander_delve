@@ -2,7 +2,7 @@
 use super::{Drawing, Part, Tool, Value, canvas::size_of, json, number_at};
 use crate::theme;
 use wanderdelve_edit::{
-    catalog::Named,
+    naming::Named,
     plan_moves::{floor_name, is_ship},
     plan_shapes::{WallKind, curve, line_along, reshape, restyle},
     plan_tools::{OPENINGS, Slide, WallAt, slid_opening},

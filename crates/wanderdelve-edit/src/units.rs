@@ -13,6 +13,7 @@ use wanderdelve_source::records::Records;
 
 use crate::Editing;
 use crate::building::new_id;
+use crate::naming::Among;
 use crate::slab_shapes::{in_polygon, is_shape};
 use crate::walking::{SWIM_FT, WALK_DEG};
 
@@ -214,18 +215,17 @@ impl Editing {
 
     /// The records of kind `kind` in package `from`, the Land's own package or one read among.
     pub(crate) fn package_records(&mut self, from: &str) -> Result<Option<&Records>, String> {
-        if from == self.slug() {
-            return Ok(Some(&self.package.records));
+        self.among().records(from)
+    }
+
+    /// What the Land's package can name, its own and what's in the packages read among.
+    pub(crate) fn among(&mut self) -> Among<'_> {
+        Among {
+            slug: &self.package.manifest.slug,
+            own: &self.package.records,
+            set: self.surface.as_ref().and_then(|s| s.set.as_ref()),
+            others: &mut self.plans.others,
         }
-        let set = self.surface.as_ref().and_then(|s| s.set.as_ref());
-        let Some(member) = set.and_then(|set| set.get(from)) else {
-            return Ok(None);
-        };
-        if !self.plans.others.contains_key(from) {
-            let records = Records::read(&member.folder, "records").map_err(|e| format!("{from}: {e}"))?;
-            self.plans.others.insert(from.to_string(), records);
-        }
-        Ok(self.plans.others.get(from))
     }
 
     /// The package's dialogues a placed NPC can say, by id, each with the start of what it first
@@ -251,42 +251,18 @@ impl Editing {
     /// The creature (or with `npc`, the NPC kind) `id`, the package's own by bare id or another's
     /// `<package>:<id>` among those read, or None where there's none.
     pub fn unit_kind(&mut self, npc: bool, id: &str) -> Option<UnitKind> {
-        let slug = self.slug().to_string();
-        let (from, own) = wanderdelve_source::names::split(&slug, id);
-        let (from, own) = (from.to_string(), own.to_string());
         let kind = if npc { "npcs" } else { "creatures" };
-        let r = self.package_records(&from).ok()??.get(kind, &own)?.clone();
-        Some(UnitKind::read(id.to_string(), npc, &r))
+        let r = self.among().named(kind, id)?;
+        Some(UnitKind::read(id.to_string(), npc, r))
     }
 
     /// Every creature and NPC kind that can be placed: the package's own, then those of the
     /// packages read among, by name.
     pub fn unit_kinds(&mut self) -> Vec<UnitKind> {
-        let slug = self.slug().to_string();
-        let mut froms = vec![slug.clone()];
-        if let Some(set) = self.surface.as_ref().and_then(|s| s.set.as_ref()) {
-            froms.extend(
-                set.members()
-                    .iter()
-                    .map(|m| m.slug().to_string())
-                    .filter(|s| *s != slug),
-            );
-        }
         let mut out = Vec::new();
-        for from in froms {
-            let Ok(Some(records)) = self.package_records(&from) else {
-                continue;
-            };
-            for (kind, npc) in [("creatures", false), ("npcs", true)] {
-                for (id, r) in records.of(kind) {
-                    let id = if from == slug {
-                        id.to_string()
-                    } else {
-                        wanderdelve_source::names::qualify(&from, id)
-                    };
-                    out.push(UnitKind::read(id, npc, r));
-                }
-            }
+        for (kind, npc) in [("creatures", false), ("npcs", true)] {
+            self.among()
+                .each(kind, |id, r| out.push(UnitKind::read(id, npc, r)));
         }
         out.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
         out

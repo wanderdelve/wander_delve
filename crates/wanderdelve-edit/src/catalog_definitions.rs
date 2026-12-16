@@ -1,7 +1,8 @@
 //! Package definitions. Units and plans are records. An object, image or template keeps its
 //! library fields in metadata alongside the file that play reads.
-use crate::catalog::{Catalog, Named};
+use crate::catalog::Catalog;
 use crate::images::{DECAL_PX, Pixels};
+use crate::naming::Named;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use wanderdelve_source::{assets, files::Folder, pretty, records::is_id, written};

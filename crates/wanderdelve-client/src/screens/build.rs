@@ -25,9 +25,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 use wanderdelve_edit::{
-    catalog::{Catalog, Named},
-    catalog_definitions::Definition as Kind,
-    collections::Shelved,
+    catalog::Catalog, catalog_definitions::Definition as Kind, collections::Shelved, naming::Named,
 };
 
 const TABS: [(Kind, &str); 7] = [

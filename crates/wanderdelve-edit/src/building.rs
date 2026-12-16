@@ -85,21 +85,13 @@ impl Editing {
         let slug = self.slug().to_string();
         let (from, own) = wanderdelve_source::names::split(&slug, id);
         let (from, own) = (from.to_string(), own.to_string());
-        let set = self.surface.as_ref().and_then(|s| s.set.as_ref());
-        let record = if from == slug {
-            self.package.records.get("structures", &own).cloned()
-        } else {
-            let Some(member) = set.and_then(|set| set.get(&from)) else {
-                return Err(format!(
-                    "{id} is in package {from}, which isn't among the packages read"
-                ));
-            };
-            if !self.plans.others.contains_key(&from) {
-                let records = Records::read(&member.folder, "records").map_err(|e| format!("{from}: {e}"))?;
-                self.plans.others.insert(from.clone(), records);
-            }
-            self.plans.others[&from].get("structures", &own).cloned()
+        let Some(records) = self.package_records(&from)? else {
+            return Err(format!(
+                "{id} is in package {from}, which isn't among the packages read"
+            ));
         };
+        let record = records.get("structures", &own).cloned();
+        let set = self.surface.as_ref().and_then(|s| s.set.as_ref());
         let looks = set.map(|set| StructureLooks::of(set, &slug));
         let plan = record
             .and_then(|r| serde_json::from_value::<Structure>(Value::Object(r)).ok())

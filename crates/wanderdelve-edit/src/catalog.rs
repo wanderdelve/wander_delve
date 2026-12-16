@@ -10,18 +10,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
 use serde_json::{Map, Value};
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::{Manifest, PackageSet, Records};
 
 use crate::ids;
+use crate::naming::{self, Among, Named};
 
 /// What a step changed: each record by where it is (empty for the package's own records, else its
 /// Land's key), kind and id, as it was before the step and as it is now.
 /// Two kinds outside the record format share that history. @lore holds a Markdown asset
 /// by slug. @object holds a readable's settings by placement file and object id.
-type Step = BTreeMap<(String, String, String), (Option<Map<String, Value>>, Option<Map<String, Value>>)>;
+type Step = BTreeMap<(String, String, String), (Entry, Entry)>;
+/// A record, or None where there's none.
+type Entry = Option<Map<String, Value>>;
 
 /// A Land's record: its Land's key, its id, and the record.
 pub type LandRecord = (String, String, Map<String, Value>);
@@ -50,12 +52,20 @@ pub struct Catalog {
     lands_changed: BTreeSet<String>,
 }
 
-/// Something a record can name, as the package names it: its own by id, another package's as
-/// `<package>:<id>`.
-#[derive(Clone, Debug, Serialize, PartialEq)]
-pub struct Named {
-    pub id: String,
-    pub name: String,
+/// Puts `record` in as record `id` of `kind`, giving it that id, or with None takes it away. Gives
+/// what was there before and what is now.
+fn put(records: &mut Records, kind: &str, id: &str, record: Entry) -> Result<(Entry, Entry), String> {
+    let before = records.get(kind, id).cloned();
+    match record {
+        Some(mut r) => {
+            r.insert("id".into(), Value::String(id.into()));
+            records.insert(kind, id, r).map_err(|e| e.to_string())?;
+        }
+        None => {
+            records.remove(kind, id);
+        }
+    }
+    Ok((before, records.get(kind, id).cloned()))
 }
 
 impl Catalog {
@@ -137,23 +147,17 @@ impl Catalog {
                 "{id} isn't an id: lower-case words of letters, digits, dashes and underscores, joined by /"
             ));
         }
-        let before = self.records.get(kind, id).cloned();
-        match &record {
-            Some(r) => {
-                let mut r = r.clone();
-                r.insert("id".into(), Value::String(id.into()));
-                self.records.insert(kind, id, r).map_err(|e| e.to_string())?;
-            }
-            None => {
-                self.records.remove(kind, id);
-            }
-        }
-        let after = self.records.get(kind, id).cloned();
-        let key = (String::new(), kind.to_string(), id.to_string());
-        let first = self.step.get(&key).map_or(before, |(b, _)| b.clone());
-        self.step.insert(key, (first, after));
-        self.changed = true;
+        let (before, after) = put(&mut self.records, kind, id, record)?;
+        self.note("", kind, id, before, after);
         Ok(())
+    }
+
+    /// Notes in the step that a record is `after` now, and was `before` unless the step changed it
+    /// already.
+    fn note(&mut self, land: &str, kind: &str, id: &str, before: Entry, after: Entry) {
+        let key = (land.into(), kind.into(), id.into());
+        self.step.entry(key).or_insert((before, None)).1 = after;
+        self.changed = true;
     }
 
     /// Ends the step: what follows is undone apart from it.
@@ -278,19 +282,18 @@ impl Catalog {
         Ok(())
     }
 
+    fn among(&mut self) -> Among<'_> {
+        Among {
+            slug: &self.manifest.slug,
+            own: &self.records,
+            set: self.set.as_ref(),
+            others: &mut self.others,
+        }
+    }
+
     /// Package `from`'s records: its own, or one's it's read among; None for one it isn't.
     pub fn package_records(&mut self, from: &str) -> Result<Option<&Records>, String> {
-        if from == self.slug() {
-            return Ok(Some(&self.records));
-        }
-        let Some(member) = self.set.as_ref().and_then(|s| s.get(from)) else {
-            return Ok(None);
-        };
-        if !self.others.contains_key(from) {
-            let records = Records::read(&member.folder, "records").map_err(|e| format!("{from}: {e}"))?;
-            self.others.insert(from.to_string(), records);
-        }
-        Ok(self.others.get(from))
+        self.among().records(from)
     }
 
     /// Its Lands' records of `kind`, each with its Land's key, read the first time they're asked
@@ -367,23 +370,9 @@ impl Catalog {
             .expect("just read")
             .get_mut(land)
             .ok_or_else(|| format!("there's no Land {land}"))?;
-        let before = records.get(kind, id).cloned();
-        match &record {
-            Some(r) => {
-                let mut r = r.clone();
-                r.insert("id".into(), Value::String(id.into()));
-                records.insert(kind, id, r).map_err(|e| e.to_string())?;
-            }
-            None => {
-                records.remove(kind, id);
-            }
-        }
-        let after = records.get(kind, id).cloned();
-        let key = (land.to_string(), kind.to_string(), id.to_string());
-        let first = self.step.get(&key).map_or(before, |(b, _)| b.clone());
-        self.step.insert(key, (first, after));
+        let (before, after) = put(records, kind, id, record)?;
+        self.note(land, kind, id, before, after);
         self.lands_changed.insert(land.to_string());
-        self.changed = true;
         Ok(())
     }
 
@@ -423,48 +412,18 @@ impl Catalog {
 
     /// The packages its records can name things from: its own, then those read among.
     pub fn packages(&self) -> Vec<String> {
-        let slug = self.slug().to_string();
-        let mut out = vec![slug.clone()];
-        if let Some(set) = &self.set {
-            out.extend(
-                set.members()
-                    .iter()
-                    .map(|m| m.slug().to_string())
-                    .filter(|s| *s != slug),
-            );
-        }
-        out
+        naming::packages(self.slug(), self.set.as_ref())
     }
 
     /// Every record of `kind` its records can name, by name then id.
     pub fn nameable(&mut self, kind: &str) -> Vec<Named> {
-        let slug = self.slug().to_string();
-        let mut out = Vec::new();
-        for from in self.packages() {
-            let Ok(Some(records)) = self.package_records(&from) else {
-                continue;
-            };
-            for (id, r) in records.of(kind) {
-                let id = if from == slug {
-                    id.to_string()
-                } else {
-                    wanderdelve_source::names::qualify(&from, id)
-                };
-                let name = r.get("name").and_then(Value::as_str).unwrap_or(&id).to_string();
-                out.push(Named { id, name });
-            }
-        }
-        out.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
-        out
+        self.among().nameable(kind)
     }
 
     /// The record of `kind` that `id` names, the package's own by bare id or another's as
     /// `<package>:<id>`, among those read.
     pub fn named(&mut self, kind: &str, id: &str) -> Option<Map<String, Value>> {
-        let slug = self.slug().to_string();
-        let (from, own) = wanderdelve_source::names::split(&slug, id);
-        let (from, own) = (from.to_string(), own.to_string());
-        self.package_records(&from).ok()??.get(kind, &own).cloned()
+        self.among().named(kind, id).cloned()
     }
 
     /// The item `id` names, as `named` finds it, or the package's own in one of its collections by
@@ -498,10 +457,8 @@ impl Catalog {
         before: Option<Map<String, Value>>,
         after: Option<Map<String, Value>>,
     ) {
-        let key = (kind.into(), "@asset".into(), id.into());
-        self.step.entry(key).or_insert((before, None)).1 = after.clone();
+        self.note(kind, "@asset", id, before, after.clone());
         self.asset_changes.insert((kind.into(), id.into()), after);
-        self.changed = true;
     }
 
     pub(crate) fn edit_settings(
@@ -511,13 +468,11 @@ impl Catalog {
         before: Map<String, Value>,
         after: Map<String, Value>,
     ) {
-        let key = (path.into(), "@object".into(), id.into());
-        self.step.entry(key).or_insert((Some(before), None)).1 = Some(after.clone());
+        self.note(path, "@object", id, Some(before), Some(after.clone()));
         self.object_changes
             .entry(path.into())
             .or_default()
             .insert(id.into(), after);
-        self.changed = true;
     }
 
     pub(crate) fn edit_lore(
@@ -526,9 +481,7 @@ impl Catalog {
         before: Option<Map<String, Value>>,
         after: Option<Map<String, Value>>,
     ) {
-        let key = (String::new(), "@lore".into(), id.into());
-        self.step.entry(key).or_insert((before, None)).1 = after.clone();
+        self.note("", "@lore", id, before, after.clone());
         self.lore_changes.insert(id.into(), after);
-        self.changed = true;
     }
 }

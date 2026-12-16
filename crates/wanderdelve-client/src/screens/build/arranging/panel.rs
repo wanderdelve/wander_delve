@@ -2,7 +2,7 @@
 use super::super::drawing::{Lists, amount, find_in};
 use super::{Arranging, Catalog, Part, Stand, TURN_SNAP_DEG, Tool, Value};
 use crate::{editor::object_tool::SIZES, theme};
-use wanderdelve_edit::{catalog::Named, plan_walls::number};
+use wanderdelve_edit::{naming::Named, plan_walls::number};
 
 const TOOLS: [(Tool, &str, &str); 3] = [
     (

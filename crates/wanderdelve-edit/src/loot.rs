@@ -3,63 +3,18 @@
 //! own by id and another's as `<package>:<id>`; and what loot names that isn't there. A package
 //! that wasn't read can't be checked, so what it names passes.
 
-use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::Editing;
-
-/// A loot table or an item that loot can name.
-#[derive(Clone, Debug, Serialize, PartialEq)]
-pub struct Named {
-    /// As loot names it.
-    pub id: String,
-    pub name: String,
-}
+use crate::naming::{Named, packages};
 
 /// How many item suggestions `items_like` gives at most.
 pub const MOST_SUGGESTIONS: usize = 50;
 
 impl Editing {
-    /// The packages loot can name things from: the Land's own, then those read among.
-    fn loot_packages(&self) -> Vec<String> {
-        let slug = self.slug().to_string();
-        let mut out = vec![slug.clone()];
-        if let Some(set) = self.surface.as_ref().and_then(|s| s.set.as_ref()) {
-            out.extend(
-                set.members()
-                    .iter()
-                    .map(|m| m.slug().to_string())
-                    .filter(|s| *s != slug),
-            );
-        }
-        out
-    }
-
-    /// Every record of `kind` loot can name, by name then id.
-    fn nameable(&mut self, kind: &str) -> Vec<Named> {
-        let slug = self.slug().to_string();
-        let mut out = Vec::new();
-        for from in self.loot_packages() {
-            let Ok(Some(records)) = self.package_records(&from) else {
-                continue;
-            };
-            for (id, r) in records.of(kind) {
-                let id = if from == slug {
-                    id.to_string()
-                } else {
-                    wanderdelve_source::names::qualify(&from, id)
-                };
-                let name = r.get("name").and_then(Value::as_str).unwrap_or(&id).to_string();
-                out.push(Named { id, name });
-            }
-        }
-        out.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
-        out
-    }
-
     /// The loot tables loot can name.
     pub fn loot_tables(&mut self) -> Vec<Named> {
-        self.nameable("loot-tables")
+        self.among().nameable("loot-tables")
     }
 
     /// Up to MOST_SUGGESTIONS items whose id or name has `text` in it, any case: those whose id
@@ -71,7 +26,7 @@ impl Editing {
             let own = n.id.rsplit([':', '/']).next().unwrap_or(&n.id).to_lowercase();
             own.starts_with(&t) || n.name.to_lowercase().starts_with(&t)
         };
-        let mut found: Vec<Named> = self.nameable("items").into_iter().filter(has).collect();
+        let mut found: Vec<Named> = self.among().nameable("items").into_iter().filter(has).collect();
         found.sort_by_key(|n| !starts(n));
         found.truncate(MOST_SUGGESTIONS);
         found
@@ -84,7 +39,7 @@ impl Editing {
         let slug = self.slug().to_string();
         let (from, own) = wanderdelve_source::names::split(&slug, reference);
         let (from, own) = (from.to_string(), own.to_string());
-        if from != slug && !self.loot_packages().contains(&from) {
+        if from != slug && !packages(&slug, self.among().set).contains(&from) {
             return true;
         }
         let Ok(Some(records)) = self.package_records(&from) else {

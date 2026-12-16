@@ -45,7 +45,7 @@ fn it_lists_the_tables_and_suggests_items_by_id_or_name() {
         tables,
         [("box".into(), "Box".into()), ("sack".into(), "Sack".into())]
     );
-    let ids = |found: Vec<crate::loot::Named>| found.into_iter().map(|n| n.id).collect::<Vec<_>>();
+    let ids = |found: Vec<crate::naming::Named>| found.into_iter().map(|n| n.id).collect::<Vec<_>>();
     assert_eq!(ids(editing.items_like("bro")), ["food/broth"]);
     assert_eq!(ids(editing.items_like("BEAN")), ["food/broth"]);
     assert_eq!(

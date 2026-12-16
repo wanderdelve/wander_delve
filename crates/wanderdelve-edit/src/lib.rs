@@ -127,6 +127,7 @@ mod loot_tests;
 pub mod map;
 #[cfg(test)]
 mod map_tests;
+pub mod naming;
 pub mod noise;
 pub mod object_faces;
 #[cfg(test)]

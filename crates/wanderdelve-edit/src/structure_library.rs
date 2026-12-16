@@ -10,6 +10,7 @@ use wanderdelve_source::records::Records;
 
 use crate::Editing;
 use crate::growing::{Shelf, Tile};
+use crate::naming::packages;
 
 /// The records structures' collections are, `{id, name}`.
 const COLLECTIONS: &str = "structure-collections";
@@ -22,25 +23,16 @@ impl Editing {
     /// package's own by id, another's as `<package>:<id>`. Older versions aren't listed.
     pub fn structure_library(&mut self) -> Result<Vec<Shelf>, String> {
         let slug = self.slug().to_string();
-        let mut shelves = shelves_of(&slug, &self.package.records, "");
-        let others: Vec<_> = self
-            .surface
-            .as_ref()
-            .and_then(|s| s.set.as_ref())
-            .map(|set| {
-                set.members()
-                    .iter()
-                    .filter(|m| m.slug() != slug)
-                    .map(|m| (m.slug().to_string(), m.folder.clone()))
-                    .collect()
-            })
-            .unwrap_or_default();
-        for (from, folder) in others {
-            if !self.plans.others.contains_key(&from) {
-                let records = Records::read(&folder, "records").map_err(|e| format!("{from}: {e}"))?;
-                self.plans.others.insert(from.clone(), records);
+        let mut shelves = Vec::new();
+        for from in packages(&slug, self.among().set) {
+            let prefix = if from == slug {
+                String::new()
+            } else {
+                format!("{from}:")
+            };
+            if let Some(records) = self.package_records(&from)? {
+                shelves.extend(shelves_of(&from, records, &prefix));
             }
-            shelves.extend(shelves_of(&from, &self.plans.others[&from], &format!("{from}:")));
         }
         Ok(shelves)
     }
