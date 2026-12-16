@@ -28,13 +28,13 @@ const POINT: &str = "cave-points";
 const LENGTHS: [u32; 4] = [16, 32, 48, 64];
 
 #[derive(Serialize, Deserialize, Clone)]
-struct Entrance {
-    mouth: Point,
-    yaw: f64,
-    width: f64,
+pub(crate) struct Entrance {
+    pub mouth: Point,
+    pub yaw: f64,
+    pub width: f64,
     length: u32,
-    style: String,
-    slope: String,
+    pub style: String,
+    pub slope: String,
 }
 fn round(p: Point) -> Point {
     p.map(|v| (v * 4. + 0.5).floor() / 4.)
@@ -375,7 +375,7 @@ fn named(op: &Value, key: &str, default: &str) -> Result<String, String> {
 fn tube_of(t: &Terrain, e: &Entrance) -> Result<Cuts, String> {
     tube(t, e.mouth, e.end(), e.width, e.width, Some(e))
 }
-fn entrance_of(r: &Map<String, Value>) -> Result<Entrance, String> {
+pub(crate) fn entrance_of(r: &Map<String, Value>) -> Result<Entrance, String> {
     serde_json::from_value(json!(r)).map_err(|e| e.to_string())
 }
 /// An entrance as it was last carved.
@@ -407,7 +407,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 14] = [
+pub const OPS: [&str; 15] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -421,6 +421,7 @@ pub const OPS: [&str; 14] = [
     "caveRoughOut",
     "caveBrush",
     "caveLock",
+    "caveDress",
     "caveNetworks",
 ];
 
@@ -478,6 +479,9 @@ impl Editing {
         if op["op"] == "caveNetworks" {
             return Ok(json!(self.cave_networks()));
         }
+        if op["op"] == "caveDress" {
+            return self.dress_mouth(op);
+        }
         let t = self.terrain.clone();
         let land = self.package.lands.get_mut(&self.land).expect("open Land");
         let mut dig = Dig {
@@ -520,7 +524,7 @@ pub struct Preview {
 }
 
 /// Refuses a field operation `op` doesn't read.
-fn only(op: &Value, fields: &[&str]) -> Result<(), String> {
+pub(crate) fn only(op: &Value, fields: &[&str]) -> Result<(), String> {
     let unknown = op
         .as_object()
         .and_then(|m| m.keys().find(|k| *k != "op" && !fields.contains(&k.as_str())));

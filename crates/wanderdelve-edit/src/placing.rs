@@ -66,12 +66,12 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for OwnOr<T> {
 }
 
 /// `v` in quarter feet.
-fn quarter(v: f64) -> f64 {
+pub(crate) fn quarter(v: f64) -> f64 {
     (v * 4.0).round() / 4.0
 }
 
 /// `deg` in 64ths of a turn, 0 to 360.
-fn turn_of(deg: f64) -> f64 {
+pub(crate) fn turn_of(deg: f64) -> f64 {
     ((deg / TURN_STEP).round() as i64).rem_euclid(64) as f64 * TURN_STEP
 }
 
@@ -466,7 +466,7 @@ impl Editing {
 
 /// A new id for `p`, `obj` and five letters and digits, from where it stands so it's the same
 /// each time, none of those `taken`, which it joins.
-fn new_id(p: &Placement, taken: &mut BTreeSet<String>) -> String {
+pub(crate) fn new_id(p: &Placement, taken: &mut BTreeSet<String>) -> String {
     const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in format!("{}{:?}", p.kind, p.at).bytes() {

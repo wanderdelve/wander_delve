@@ -44,6 +44,9 @@ pub mod cave_brush;
 #[cfg(test)]
 mod cave_brush_tests;
 pub mod cave_caverns;
+mod cave_dress;
+#[cfg(test)]
+mod cave_dress_tests;
 mod cave_ground;
 #[cfg(test)]
 mod cave_ground_tests;

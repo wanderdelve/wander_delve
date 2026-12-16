@@ -45,6 +45,7 @@ More cave operations, each refused whole when it can't be done:
 - `caveRoughOut` carves caverns and the passages between them, and makes the network if there's none. See below.
 - `{"op":"caveMove","net":"den","by":[16,4,-8]}` moves a whole network, a multiple of 8 ft across and 4 up or down, with its objects, entrances and points. The ground is brought to its mouths and lifted to 2 ft over its air, by 32 ft at most. The result warns where that isn't enough, and lists the mouths it unlocked.
 - `{"op":"caveLock","id":"e1","locked":true}` keeps the ground at an entrance's mouth, and the entrance, as they are till it's unlocked.
+- `{"op":"caveDress","id":"e1"}` puts stones or timbers round an entrance's mouth, from a template tagged `mouth`, the entrance's style (`natural` or `mine`) and the ground's slope there (`gentle`, `sloped`, `steep` or `cliff`), or from the `template` it names. Give `run` `--packages` to use other packages' templates. They move with the cave, and dressing it again replaces them.
 - `caveRename` (`net`, `to`), `caveScore` (`net`, `score`), `caveTheme` (`net`, `theme`) and `caveHewn` (`net`, `hewn`) change a network's name and look. A null score or theme takes it away.
 - `{"op":"caveRemove","net":"den"}` takes away a whole network with its entrances, points and objects.
 - `{"op":"caveNetworks"}` lists the networks with their entrances and points.

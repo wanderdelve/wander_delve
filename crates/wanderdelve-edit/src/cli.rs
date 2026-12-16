@@ -276,13 +276,15 @@ pub enum Command {
     /// options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
     /// corners each changed. Also accepts locationSet (id and fields), locationAdd,
     /// locationRemove, and the cave operations: caveEntrance, caveSet, cavePassage,
-    /// caveRoughOut, caveStamp, caveBrush, caveLock, caveMove, caveRename, caveScore, caveTheme, caveHewn,
-    /// caveRemove and caveNetworks. A passage takes from and
+    /// caveRoughOut, caveStamp, caveBrush, caveLock, caveDress, caveMove, caveRename,
+    /// caveScore, caveTheme, caveHewn, caveRemove and caveNetworks. A passage takes from and
     /// to as point or entrance ids or [x,y,z], width 16–64 ft and height 16–48 ft.
     /// Location overlaps are checked at the end. Nothing is saved on validation failure.
     Run {
         #[command(flatten)]
         land: OnLand,
+        #[command(flatten)]
+        among: Among,
         /// The operations file.
         ops: PathBuf,
     },
@@ -737,7 +739,7 @@ pub enum ObjectCommand {
 /// The packages a structure command reads other packages' structures and objects among.
 #[derive(clap::Args, Debug)]
 pub struct Among {
-    /// The installed packages: needed for another package's structures, and to look for objects
+    /// The installed packages: needed for another package's structures and templates, and to look for objects
     /// poking into walls.
     #[arg(long)]
     packages: Option<PathBuf>,
@@ -2729,12 +2731,12 @@ pub fn run(cli: Cli) -> Result<Printed> {
             crate::erosion::Pass::Valleys,
             amount,
         ),
-        Command::Run { land, ops } => {
+        Command::Run { land, among, ops } => {
             let text =
                 std::fs::read_to_string(&ops).with_context(|| format!("couldn't read {}", ops.display()))?;
             let list: Vec<Value> = serde_json::from_str(&text)
                 .with_context(|| format!("{} isn't a list of operations", ops.display()))?;
-            run_ops(&land, list)
+            run_ops(&land, &among, list)
         }
         Command::Water(WaterCommand::Fill {
             land,
@@ -4505,8 +4507,8 @@ fn editing(land: &OnLand) -> Result<crate::Editing> {
 }
 
 /// An isolated copy of the Land is saved once after every operation has succeeded.
-fn run_ops(land: &OnLand, list: Vec<Value>) -> Result<Printed> {
-    let mut e = editing(land)?;
+fn run_ops(land: &OnLand, among: &Among, list: Vec<Value>) -> Result<Printed> {
+    let mut e = opened_among(land, among)?;
     let mut batch = crate::locations::LocationBatch::default();
     let mut changed = vec![];
     for (i, v) in list.into_iter().enumerate() {
