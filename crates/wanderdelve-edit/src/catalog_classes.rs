@@ -429,15 +429,22 @@ impl Catalog {
             if !anyway {
                 return Err(format!("origins {} open it", opening.join(", ")));
             }
-            for mut o in offers.into_iter().filter(|o| opening.contains(&o.origin)) {
-                o.classes.as_mut().expect("opens classes").retain(|x| x != id);
-                if o.classes.as_ref().is_some_and(Vec::is_empty) {
+            let mut changed: Vec<_> = offers
+                .into_iter()
+                .filter(|o| opening.contains(&o.origin))
+                .collect();
+            for o in &mut changed {
+                let classes = o.classes.as_mut().expect("opens classes");
+                classes.retain(|x| x != id);
+                if classes.is_empty() {
                     return Err(format!(
                         "{} opens only {id}: give it another class first",
                         o.origin
                     ));
                 }
-                self.set_offer(&o)?;
+            }
+            for o in &changed {
+                self.set_offer(o)?;
             }
         }
         self.set_record(CLASSES, id, None)

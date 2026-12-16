@@ -28,14 +28,21 @@ pub(super) struct Classes {
     list: usize,
     /// The part or talent opened to edit: its list, or "talents <level>", and its id.
     open: Option<(String, String)>,
-    /// A part the class still names, asked about before it's taken away: its list and id.
-    removing: Option<(String, String, String)>,
-    /// A class in an origin's offer, asked about before it's taken away.
-    removing_class: Option<String>,
+    /// What's asked about before it's taken away.
+    removing: Option<Removing>,
     sim_level: i64,
     sim_spec: String,
     simulating: Option<Loading<Result<SimReport, String>>>,
     report: Option<Result<SimReport, String>>,
+}
+
+/// A part its class still names, or a class an origin opens, asked about before it's taken away.
+struct Removing {
+    class: String,
+    /// The part's list and id, or None for the class itself.
+    part: Option<(String, String)>,
+    /// Why it was kept.
+    why: String,
 }
 
 /// A line saying what a part or talent is: its id or key, and its name.
@@ -155,7 +162,13 @@ impl RecordsScreen {
                     self.classes.picked = None;
                     self.finish(Ok(()));
                 }
-                Ok(Err(_)) => self.classes.removing_class = Some(id.clone()),
+                Ok(Err(why)) => {
+                    self.classes.removing = Some(Removing {
+                        class: id.clone(),
+                        part: None,
+                        why,
+                    });
+                }
                 Err(_) => {}
             }
         }
@@ -209,7 +222,13 @@ impl RecordsScreen {
                 {
                     match c.remove_part(id, list, &pid, false) {
                         Ok(()) => done = Some(Ok(())),
-                        Err(why) => self.classes.removing = Some((list.to_string(), pid.clone(), why)),
+                        Err(why) => {
+                            self.classes.removing = Some(Removing {
+                                class: id.to_string(),
+                                part: Some((list.to_string(), pid.clone())),
+                                why,
+                            });
+                        }
                     }
                 }
             });
@@ -404,13 +423,12 @@ impl RecordsScreen {
 
     /// Asks before taking away a part the class names, or a class an origin opens.
     fn class_removing(&mut self, ctx: &egui::Context) {
-        let Some(class) = self.classes.picked.clone() else {
+        let Some(Removing { class, part, why }) = &self.classes.removing else {
             return;
         };
-        let asking = match (&self.classes.removing, &self.classes.removing_class) {
-            (Some((_, pid, why)), _) => format!("Take away {pid}? {why}"),
-            (None, Some(_)) => "Origins the World offers open it. They stop opening it.".to_string(),
-            (None, None) => return,
+        let asking = match part {
+            Some((_, pid)) => format!("Take away {pid}? {why}"),
+            None => format!("Remove {class}? {why}. They stop opening it."),
         };
         let mut answer = None;
         egui::Window::new("Take it away?")
@@ -431,24 +449,21 @@ impl RecordsScreen {
         let Some(yes) = answer else {
             return;
         };
-        let part = self.classes.removing.take();
-        let whole = self.classes.removing_class.take();
-        if !yes {
+        let Some(Removing { class, part, .. }) = self.classes.removing.take().filter(|_| yes) else {
             return;
-        }
+        };
         let Ok(c) = &mut self.catalog else {
             return;
         };
-        let done = match (part, whole) {
-            (Some((list, pid, _)), _) => c.remove_part(&class, &list, &pid, true),
-            (None, Some(_)) => {
+        let done = match part {
+            Some((list, pid)) => c.remove_part(&class, &list, &pid, true),
+            None => {
                 let gone = c.remove_class(&class, true);
-                if gone.is_ok() {
+                if gone.is_ok() && self.classes.picked.as_ref() == Some(&class) {
                     self.classes.picked = None;
                 }
                 gone
             }
-            (None, None) => Ok(()),
         };
         self.finish(done);
     }

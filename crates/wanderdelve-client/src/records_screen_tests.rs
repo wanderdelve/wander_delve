@@ -879,9 +879,17 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
     harness.run();
     press(&mut harness, "Remove class");
     wait_until_shows(&mut harness, "They stop opening it.");
+    // Another picked while it asks stays: the one asked about goes.
+    harness
+        .query_all_by_label_contains("Guard ·")
+        .next()
+        .unwrap()
+        .click();
+    harness.run();
     click(&mut harness, "Take it away anyway");
     let classes = saved(&mut harness, &dir, "classes");
     assert_eq!(classes.len(), 1, "only Guard's left");
+    assert_eq!(classes[0]["name"], "Guard");
     assert_eq!(
         saved(&mut harness, &dir, "world")[0]["origins"][0]["classes"],
         json!([classes[0]["id"]])
