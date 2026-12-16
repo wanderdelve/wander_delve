@@ -12,6 +12,7 @@ use wanderdelve_source::placements::{Blocking, Placement, TURN_STEP};
 
 use crate::Editing;
 use crate::growing::chunk_tiles;
+use crate::ids;
 
 /// How far over or under the ground a placement on it can stand, ft.
 const LIFT: (f64, f64) = (-8.0, 7.75);
@@ -509,26 +510,7 @@ impl Editing {
 /// A new id for `p`, `obj` and five letters and digits, from where it stands so it's the same
 /// each time, none of those `taken`, which it joins.
 pub(crate) fn new_id(p: &Placement, taken: &mut BTreeSet<String>) -> String {
-    const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in format!("{}{:?}", p.kind, p.at).bytes() {
-        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-    }
-    loop {
-        let mut v = h;
-        let id: String = (0..5)
-            .map(|_| {
-                let d = DIGITS[(v % 36) as usize] as char;
-                v /= 36;
-                d
-            })
-            .collect();
-        let id = format!("obj{id}");
-        if taken.insert(id.clone()) {
-            return id;
-        }
-        h = h.wrapping_mul(0x0100_0000_01b3).wrapping_add(1);
-    }
+    ids::from_seed(&format!("{}{:?}", p.kind, p.at), "obj", 5, taken)
 }
 
 /// How far along the ray from `from` along `along` it first meets the upright cylinder `reach` ft

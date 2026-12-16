@@ -12,16 +12,12 @@ use wanderdelve_source::manifest::{Dependency, Holds, Manifest, Version, is_slug
 use wanderdelve_source::records::Texts;
 use wanderdelve_source::{Package, assets};
 
+use crate::ids::dashed;
+
 /// The slug to offer for a package called `name`: its words in lowercase joined by dashes, from
 /// its first letter on. Empty where it has no letters a slug can have.
 pub fn slug_for(name: &str) -> String {
-    let lower = name.to_lowercase();
-    let words: Vec<&str> = lower
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .collect();
-    words
-        .join("-")
+    dashed(name)
         .trim_start_matches(|c: char| !c.is_ascii_lowercase())
         .to_string()
 }

@@ -16,7 +16,7 @@ use wanderdelve_ground::{
 use wanderdelve_source::placements::Placement;
 use wanderdelve_source::records::Records;
 
-use crate::Editing;
+use crate::{Editing, ids};
 
 /// The Land records placed structures are.
 pub const KIND: &str = "placed-structures";
@@ -496,23 +496,5 @@ fn own_name(slug: &str, id: &str) -> String {
 /// A new id for a structure placed at `at`, eight letters and digits from where it stands so it's
 /// the same each time, none of those `taken`, which it joins.
 pub(crate) fn new_id(structure: &str, at: [f64; 3], taken: &mut BTreeSet<String>) -> String {
-    const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in format!("{structure}{at:?}").bytes() {
-        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-    }
-    loop {
-        let mut v = h;
-        let id: String = (0..8)
-            .map(|_| {
-                let d = DIGITS[(v % 36) as usize] as char;
-                v /= 36;
-                d
-            })
-            .collect();
-        if taken.insert(id.clone()) {
-            return id;
-        }
-        h = h.wrapping_mul(0x0100_0000_01b3).wrapping_add(1);
-    }
+    ids::from_seed(&format!("{structure}{at:?}"), "", 8, taken)
 }

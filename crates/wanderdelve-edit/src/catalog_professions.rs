@@ -12,6 +12,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::catalog::Catalog;
+use crate::ids;
 
 pub const PROFESSIONS: &str = "professions";
 const OVERRIDES: &str = "$overrides";
@@ -100,26 +101,7 @@ pub fn new_entry(list: &str, id: &str) -> Result<Value, String> {
 /// taken.
 pub fn free_id(entries: &[Value], base: &str) -> String {
     let taken: BTreeSet<&str> = entries.iter().map(id_of).collect();
-    let mut start: String = base
-        .to_lowercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    start = start
-        .split('-')
-        .filter(|w| !w.is_empty())
-        .collect::<Vec<_>>()
-        .join("-");
-    if start.is_empty() {
-        start = "new".into();
-    }
-    if !taken.contains(start.as_str()) {
-        return start;
-    }
-    (2..)
-        .map(|n| format!("{start}-{n}"))
-        .find(|id| !taken.contains(id.as_str()))
-        .expect("a free id")
+    ids::from_name(base, "new", &taken)
 }
 
 /// Every item a profession's entries name, with where.

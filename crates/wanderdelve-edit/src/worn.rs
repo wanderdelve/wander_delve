@@ -11,7 +11,8 @@ use wanderdelve_ground::road_cells::WORN_SURFACES;
 
 use crate::Editing;
 use crate::areas::outline;
-use crate::building::{Identified, new_id};
+use crate::building::Identified;
+use crate::ids;
 use crate::roads::WORN as KIND;
 
 /// The most corners one has.
@@ -71,14 +72,9 @@ impl Editing {
     /// Wears the ground inside `points` to `surface`. Gives it as drawn.
     pub fn add_worn(&mut self, points: &[[f64; 2]], surface: &str) -> Result<Worn, String> {
         let outline = outline(points, MOST_CORNERS)?;
-        let have: BTreeSet<String> = self.land_rows(KIND).map(|(id, _)| id.to_string()).collect();
-        let ([x, z], mut tried) = (outline[0], BTreeSet::new());
-        let id = loop {
-            let id = format!("worn{}", &new_id(KIND, [x, 0.0, z], &mut tried)[..4]);
-            if !have.contains(&id) {
-                break id;
-            }
-        };
+        let mut taken: BTreeSet<String> = self.land_rows(KIND).map(|(id, _)| id.to_string()).collect();
+        let [x, z] = outline[0];
+        let id = ids::from_seed(&format!("{KIND}{:?}", [x, 0.0, z]), "worn", 4, &mut taken);
         self.put_worn(&Worn {
             id,
             outline,

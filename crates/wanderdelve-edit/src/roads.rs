@@ -18,6 +18,7 @@ use wanderdelve_source::grid::CELLS;
 
 use crate::Editing;
 use crate::building::Identified;
+use crate::ids;
 use crate::ops::{Changes, fade};
 use crate::road_route::{Grid, Route, Way, length_of, route};
 
@@ -432,30 +433,6 @@ pub fn gaps_in(middle: &[f64], grade: f64) -> Vec<[f64; 2]> {
         .collect()
 }
 
-/// A new road id, "road" and 4 base-36 characters, from `seed`, one not in `taken`.
-fn new_road_id(seed: &str, taken: &BTreeSet<String>) -> String {
-    const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in seed.bytes() {
-        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-    }
-    loop {
-        let mut v = h;
-        let id: String = (0..4)
-            .map(|_| {
-                let c = DIGITS[(v % 36) as usize] as char;
-                v /= 36;
-                c
-            })
-            .collect();
-        let id = format!("road{id}");
-        if !taken.contains(&id) {
-            return id;
-        }
-        h = h.wrapping_mul(0x0100_0000_01b3).wrapping_add(1);
-    }
-}
-
 impl Editing {
     /// The Land's roads, in id order.
     pub fn roads(&self) -> Vec<Road> {
@@ -660,8 +637,8 @@ impl Editing {
                 ..o
             },
             None => {
-                let taken: BTreeSet<String> = self.roads().into_iter().map(|r| r.id).collect();
-                let id = new_road_id(&format!("{:?}{kind}", r.pins), &taken);
+                let mut taken: BTreeSet<String> = self.roads().into_iter().map(|r| r.id).collect();
+                let id = ids::from_seed(&format!("{:?}{kind}", r.pins), "road", 4, &mut taken);
                 Road {
                     seed: id.bytes().fold(0i64, |s, b| (s * 31 + i64::from(b)) % 1000),
                     id,

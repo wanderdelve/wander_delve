@@ -15,6 +15,8 @@ use serde_json::{Map, Value};
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::{Manifest, PackageSet, Records};
 
+use crate::ids;
+
 /// What a step changed: each record by where it is (empty for the package's own records, else its
 /// Land's key), kind and id, as it was before the step and as it is now.
 /// Two kinds outside the record format share that history. @lore holds a Markdown asset
@@ -479,27 +481,8 @@ impl Catalog {
     /// A new id for a record of `kind` from `name`: its words joined by dashes, with a number after
     /// it when it's taken.
     pub fn new_id(&self, kind: &str, name: &str) -> String {
-        let mut base: String = name
-            .to_lowercase()
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-            .collect();
-        base = base
-            .split('-')
-            .filter(|w| !w.is_empty())
-            .collect::<Vec<_>>()
-            .join("-");
-        if base.is_empty() {
-            base = kind.trim_end_matches('s').to_string();
-        }
         let taken: BTreeSet<&str> = self.records.of(kind).map(|(id, _)| id).collect();
-        if !taken.contains(base.as_str()) {
-            return base;
-        }
-        (2..)
-            .map(|n| format!("{base}-{n}"))
-            .find(|id| !taken.contains(id.as_str()))
-            .expect("a free id")
+        ids::from_name(name, kind.trim_end_matches('s'), &taken)
     }
 }
 
