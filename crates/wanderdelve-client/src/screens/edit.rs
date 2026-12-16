@@ -4,6 +4,7 @@
 //! own, the ground shown as it goes, and nothing else changes the ground till it's done.
 //! Leaving with changes not saved asks first.
 
+pub(super) use objects::kind_button;
 use std::path::{Path, PathBuf};
 
 use egui::{Key, Modifiers, PointerButton};

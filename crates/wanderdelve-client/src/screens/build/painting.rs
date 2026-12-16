@@ -32,6 +32,9 @@ const TOOLS: [(Tool, &str, Key); 3] = [
     (Tool::Eraser, "Eraser (E)", Key::E),
 ];
 
+/// The objects that can wear an image, and the collections it can be in.
+type Worn<'a> = (&'a [Named], &'a std::collections::BTreeSet<String>);
+
 /// The object an image is painted for, whose palette its inks name.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Wearer {
@@ -181,7 +184,14 @@ impl Painter {
     }
 
     /// The image to paint and what it's painted with, in all the room there is.
-    pub fn draw(&mut self, ui: &mut egui::Ui, c: &Catalog, id: &str, v: &mut Value, objects: &[Named]) {
+    pub fn draw(
+        &mut self,
+        ui: &mut egui::Ui,
+        c: &Catalog,
+        id: &str,
+        v: &mut Value,
+        (objects, collections): Worn<'_>,
+    ) {
         self.find_wearer(c, id, objects);
         if !ui.ctx().egui_wants_keyboard_input() {
             for (tool, _, key) in TOOLS {
@@ -205,7 +215,7 @@ impl Painter {
             });
             ui.add_space(8.);
             egui::ScrollArea::vertical().id_salt("painting").show(ui, |ui| {
-                ui.vertical(|ui| self.panel(ui, c, id, v, objects));
+                ui.vertical(|ui| self.panel(ui, c, id, v, (objects, collections)));
             });
         });
     }
@@ -284,7 +294,14 @@ impl Painter {
         }
     }
 
-    fn panel(&mut self, ui: &mut egui::Ui, c: &Catalog, id: &str, v: &mut Value, objects: &[Named]) {
+    fn panel(
+        &mut self,
+        ui: &mut egui::Ui,
+        c: &Catalog,
+        id: &str,
+        v: &mut Value,
+        (objects, collections): Worn<'_>,
+    ) {
         if let Some(from) = &self.from
             && ui.button(format!("Back to {}", from.name)).clicked()
         {
@@ -333,12 +350,8 @@ impl Painter {
         }
         ui.separator();
         self.shape(ui, v);
-        let fields = [
-            form::text("name"),
-            form::words("tags"),
-            form::text("collection"),
-            form::area("notes"),
-        ];
+        super::gallery::pick_collection(ui, v, collections);
+        let fields = [form::text("name"), form::words("tags"), form::area("notes")];
         if let Some(v) = v.as_object_mut() {
             form::draw(ui, ui.scope_id().with("identity"), &fields, v);
         }

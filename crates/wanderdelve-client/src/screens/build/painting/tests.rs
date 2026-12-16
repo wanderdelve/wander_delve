@@ -167,8 +167,10 @@ fn lib_import(h: &mut Window, path: &std::path::Path) -> String {
 fn a_stroke_shows_on_what_wears_it_before_it_is_saved() {
     let (_dir, mut h) = window(Harness::builder());
     drag(&mut h, PointerButton::Primary, [3, 3], [3, 3]);
+    let post = h.state().0.painter.wearer.id.clone();
     press(&mut h, "Objects");
-    press(&mut h, "Post");
+    h.state_mut().0.select(&post).unwrap();
+    h.run_steps(4);
     let lib = &h.state().0;
     let lawn = lib.preview.scene.as_ref().unwrap().lawn.clone();
     let image = wanderdelve_render::ground::TileSource::object_image(&*lawn, "sign0001").unwrap();

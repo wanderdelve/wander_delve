@@ -130,6 +130,8 @@ pub(super) struct Choices {
     pub objects: Vec<Named>,
     structures: Vec<Named>,
     collections: Vec<Named>,
+    /// The collections objects and images are in, by name.
+    pub shelves: BTreeSet<String>,
 }
 impl Choices {
     pub fn read(c: &mut Catalog, k: Kind) -> Result<Self, String> {
@@ -183,6 +185,11 @@ impl Choices {
                 vec![]
             },
             collections: c.definitions(Kind::StructureCollection)?,
+            shelves: if matches!(k, Kind::Object | Kind::Image) {
+                c.collections()?
+            } else {
+                BTreeSet::new()
+            },
         })
     }
 }
@@ -408,10 +415,10 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, k: Kind, c: &Choices) {
         _ => &*STRUCTURE,
     };
     if matches!(k, Kind::Template | Kind::Object) {
-        let mut fields = vec![form::text("set").label("Variant set")];
         if k == Kind::Object {
-            fields.push(form::text("collection"));
+            super::gallery::pick_collection(ui, v, &c.shelves);
         }
+        let fields = [form::text("set").label("Variant set")];
         form::draw(
             ui,
             ui.scope_id().with("metadata"),

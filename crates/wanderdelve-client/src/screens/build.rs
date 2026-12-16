@@ -2,6 +2,7 @@
 mod arranging;
 mod drawing;
 mod fields;
+mod gallery;
 mod painting;
 mod preview;
 mod shaping;
@@ -15,10 +16,11 @@ use crate::{
     theme,
 };
 use serde_json::{Value, json};
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 use wanderdelve_edit::{
     catalog::{Catalog, Named},
     catalog_definitions::Definition as Kind,
+    collections::Shelved,
 };
 
 #[derive(Default)]
@@ -35,7 +37,7 @@ const TABS: [(Kind, &str); 7] = [
     (Kind::Image, "Images"),
     (Kind::Structure, "Structures"),
     (Kind::Template, "Templates"),
-    (Kind::StructureCollection, "Collections"),
+    (Kind::StructureCollection, "Structure collections"),
 ];
 
 impl Screen for Build {
@@ -142,6 +144,11 @@ struct Library {
     draft: Value,
     preview: preview::Preview,
     painter: painting::Painter,
+    gallery: gallery::Gallery,
+    /// The objects or images shown as their shelves have them, and how many images each collection
+    /// of objects has.
+    shelved: Vec<Shelved>,
+    pictured: BTreeMap<String, usize>,
     /// The definition the preview's of.
     shown: (Kind, String),
     error: Option<String>,
@@ -155,7 +162,7 @@ impl Library {
         let error = catalog.read_among(&[shared.folders.packages()]).err();
         let rows = rows(&catalog, kind)?;
         let choices = fields::Choices::read(&mut catalog, kind)?;
-        Ok(Self {
+        let mut lib = Self {
             catalog,
             kind,
             rows,
@@ -167,11 +174,33 @@ impl Library {
             draft: Value::Null,
             preview: Default::default(),
             painter: Default::default(),
+            gallery: Default::default(),
+            shelved: vec![],
+            pictured: BTreeMap::new(),
             shown: (kind, String::new()),
             error,
             removing: None,
             leaving: false,
-        })
+        };
+        lib.shelve()?;
+        Ok(lib)
+    }
+
+    /// Reads which collection each object or image is in.
+    fn shelve(&mut self) -> Result<(), String> {
+        self.gallery.look_again();
+        self.shelved.clear();
+        self.pictured.clear();
+        if matches!(self.kind, Kind::Object | Kind::Image) {
+            self.shelved = self.catalog.shelved(self.kind)?;
+        }
+        if self.kind == Kind::Object {
+            for image in self.catalog.shelved(Kind::Image)? {
+                *self.pictured.entry(image.collection).or_default() += 1;
+            }
+            self.pictured.remove("");
+        }
+        Ok(())
     }
 
     fn select(&mut self, id: &str) -> Result<(), String> {
@@ -206,6 +235,7 @@ impl Library {
     fn refresh(&mut self) -> Result<(), String> {
         self.rows = rows(&self.catalog, self.kind)?;
         self.choices = fields::Choices::read(&mut self.catalog, self.kind)?;
+        self.shelve()?;
         self.painter.look_again();
         self.error = None;
         self.removing = None;
@@ -262,6 +292,12 @@ impl Library {
         if moved != [0.; 3] {
             self.catalog.anchor_moved(&self.id, moved)?;
         }
+        if ["name", "tags", "collection"]
+            .iter()
+            .any(|k| changes.contains_key(*k))
+        {
+            return self.refresh();
+        }
         self.select(&self.id.clone())
     }
 
@@ -290,6 +326,11 @@ impl Library {
         if self.kind == Kind::Template && !copy {
             fields.insert("slabs".into(), json!([fields::starter_slab()]));
             fields.insert("structures".into(), json!([]));
+        }
+        if let (Kind::Object, false, Some(shelf)) = (self.kind, copy, &self.gallery.shelf)
+            && !shelf.is_empty()
+        {
+            fields.insert("collection".into(), json!(shelf));
         }
         if let Some(hull) = hull {
             let looks = self.choices.lists.looks.ok_or("there are no hulls")?;
@@ -325,6 +366,23 @@ impl Library {
         self.catalog.save()?;
         self.error = None;
         Ok(())
+    }
+
+    /// The objects' pictures by collection, and what's asked for there.
+    fn show_gallery(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Result<(), String> {
+        let find = self.filter.to_lowercase();
+        let held = (&self.shelved[..], &self.pictured);
+        let asked = self.gallery.draw(ui, shared, &self.catalog, held, &find);
+        match asked {
+            None => Ok(()),
+            Some(gallery::Asked::Open(id)) => self.select(&id),
+            Some(asked) => {
+                let looks = matches!(asked, gallery::Asked::Uses(_) | gallery::Asked::Export(_));
+                self.gallery.act(&mut self.catalog, asked)?;
+                self.error = None;
+                if looks { Ok(()) } else { self.refresh() }
+            }
+        }
     }
 
     /// The definition's name, and buttons to check it and take it away. Gives whether it's gone.
@@ -487,7 +545,12 @@ impl Library {
         ui.horizontal_top(|ui| -> Result<(), String> {
             ui.vertical(|ui| -> Result<(), String> {
                 ui.set_width(200.);
-                let label = ui.label("Find by name or id");
+                let shelved = matches!(self.kind, Kind::Object | Kind::Image);
+                let label = ui.label(if shelved {
+                    "Find by name, tag or collection"
+                } else {
+                    "Find by name or id"
+                });
                 ui.text_edit_singleline(&mut self.filter).labelled_by(label.id);
                 let label = ui.label("New name");
                 ui.text_edit_singleline(&mut self.name).labelled_by(label.id);
@@ -535,11 +598,23 @@ impl Library {
                         self.refresh()?;
                     }
                 }
+                if self.kind == Kind::Object {
+                    let shown = self.draft.is_null();
+                    let button = egui::Button::selectable(shown, "Gallery");
+                    if ui.add_enabled(!pending, button).clicked() && !shown {
+                        self.turn_to(Kind::Object, "")?;
+                    }
+                }
                 let needle = self.filter.to_lowercase();
+                let on_shelf: BTreeMap<_, _> = self.shelved.iter().map(|s| (&s.id, s)).collect();
                 let mut picked = None;
                 egui::ScrollArea::vertical().id_salt("library").show(ui, |ui| {
                     for r in &self.rows {
-                        if !format!("{} {}", r.name, r.id).to_lowercase().contains(&needle) {
+                        let found = match on_shelf.get(&r.id) {
+                            Some(s) => gallery::found(s, &needle),
+                            None => format!("{} {}", r.name, r.id).to_lowercase().contains(&needle),
+                        };
+                        if !found {
                             continue;
                         }
                         ui.push_id(&r.id, |ui| {
@@ -561,6 +636,9 @@ impl Library {
             })
             .inner?;
             ui.separator();
+            if self.draft.is_null() && self.kind == Kind::Object {
+                return ui.vertical(|ui| self.show_gallery(ui, shared)).inner;
+            }
             if self.draft.is_null() {
                 ui.label("Select a definition or give a new one a name.");
                 return Ok(());
@@ -581,9 +659,9 @@ impl Library {
                 return ui
                     .vertical(|ui| -> Result<(), String> {
                         if !self.heading(ui)? {
-                            let objects = &self.choices.objects;
+                            let choices = (&self.choices.objects[..], &self.choices.shelves);
                             self.painter
-                                .draw(ui, &self.catalog, &self.id, &mut self.draft, objects);
+                                .draw(ui, &self.catalog, &self.id, &mut self.draft, choices);
                             self.apply_when_done(ui);
                         }
                         if std::mem::take(&mut self.painter.back)

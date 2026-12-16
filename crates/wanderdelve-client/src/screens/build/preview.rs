@@ -46,7 +46,7 @@ const FOV: f32 = 40.;
 const WALK_FOV: f32 = 70.;
 
 /// The corners of the boxes object `o`'s pieces fill, but for its holes.
-fn object_corners(o: &Value) -> Vec<[f64; 3]> {
+pub(super) fn object_corners(o: &Value) -> Vec<[f64; 3]> {
     let pieces = (0..piece_count(o)).filter_map(|k| piece(o, k));
     pieces.filter(|p| !p.cut).flat_map(|p| corners(&p)).collect()
 }

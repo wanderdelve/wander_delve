@@ -20,7 +20,7 @@ const LIBRARY_PX: f32 = 72.0;
 
 /// A button for a kind named `name`: its thumbnail `px` points square once it's drawn, its name
 /// till then, named for it either way.
-fn kind_button(
+pub(in crate::screens) fn kind_button(
     ui: &mut egui::Ui,
     thumb: Option<egui::TextureId>,
     name: &str,
