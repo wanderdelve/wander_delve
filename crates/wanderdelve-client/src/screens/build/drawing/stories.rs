@@ -87,12 +87,14 @@ impl Drawing {
     pub(super) fn add_roof(&mut self, plan: &mut Value, outline: Value) {
         let style = self.roof;
         let mut at = 0;
-        self.change(plan, |plan, _| {
+        let added = self.change(plan, |plan, _| {
             let roof = new_roof(plan, outline, style);
             at = add_roof(plan, roof);
             Ok(())
         });
-        self.picked = Some(Part::Roof(at));
+        if added {
+            self.picked = Some(Part::Roof(at));
+        }
     }
 
     /// The doorway of any floor nearest `p`: its floor and its middle.
