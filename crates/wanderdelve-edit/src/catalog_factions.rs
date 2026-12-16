@@ -194,7 +194,7 @@ impl Catalog {
             .into_iter()
             .map(|k| (k, BTreeSet::new()))
             .collect();
-        for (land, id, _) in self.land_records("areas")? {
+        for (land, id, _) in self.land_records(crate::areas::KIND)? {
             out.entry(land).or_default().insert(id);
         }
         Ok(out)

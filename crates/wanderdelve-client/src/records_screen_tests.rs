@@ -347,7 +347,7 @@ fn a_faction_is_added_set_linked_closes_an_area_and_asks_before_going_if_named()
         .get_mut("main")
         .unwrap()
         .records
-        .insert("areas", "vault", object(area))
+        .insert("regions", "vault", object(area))
         .unwrap();
     read.write(dir.path()).unwrap();
     let mut harness = opened(&dir);

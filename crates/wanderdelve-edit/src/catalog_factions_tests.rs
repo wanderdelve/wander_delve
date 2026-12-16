@@ -58,7 +58,7 @@ fn a_faction_closes_areas_on_the_package_s_lands() {
     let mut package = Package::new(Manifest::new("vale", "Vale"));
     let mut land = wanderdelve_source::land::Land::new("main").unwrap();
     land.records
-        .insert("areas", "tunnel", fields(json!({"id": "tunnel", "points": []})))
+        .insert("regions", "tunnel", fields(json!({"id": "tunnel", "points": []})))
         .unwrap();
     land.records
         .insert(
