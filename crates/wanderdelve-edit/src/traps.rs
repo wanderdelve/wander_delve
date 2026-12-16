@@ -199,9 +199,35 @@ impl Grid {
     }
 }
 
+/// Inputs for running the walkability check off the UI thread.
+pub struct TrapCheck {
+    terrain: Arc<crate::Terrain>,
+    caves: wanderdelve_source::caves::Caves,
+    slabs: Vec<crate::slab_shapes::SlabShape>,
+    zone: Option<crate::zones::Zone>,
+    area: Option<([f64; 2], f64)>,
+}
+
 impl Editing {
     pub fn traps(&self, zone: Option<&str>, area: Option<([f64; 2], f64)>) -> Result<Value, String> {
-        let zone = zone.map(|id| self.zone(id)).transpose()?;
+        self.trap_check(zone, area)?.run()
+    }
+
+    pub fn trap_check(&self, zone: Option<&str>, area: Option<([f64; 2], f64)>) -> Result<TrapCheck, String> {
+        Ok(TrapCheck {
+            zone: zone.map(|id| self.zone(id)).transpose()?,
+            area,
+            terrain: self.terrain.clone(),
+            slabs: self.slabs(),
+            caves: self.package.lands[&self.land].caves.clone(),
+        })
+    }
+}
+
+impl TrapCheck {
+    pub fn run(self) -> Result<Value, String> {
+        let zone = self.zone;
+        let area = self.area;
         if area.is_some_and(|([x, z], r)| !r.is_finite() || r <= 0. || !x.is_finite() || !z.is_finite()) {
             return Err("give a point and a positive radius".into());
         }
@@ -253,7 +279,7 @@ impl Editing {
             .map(|(p, s)| place(Arc::new(prepare(&s)), p.at, p.turn))
             .collect();
         let slabs: Vec<_> = self
-            .slabs()
+            .slabs
             .iter()
             .filter_map(|s| Slab::read(json!(s)).ok())
             .collect();
@@ -348,7 +374,7 @@ impl Editing {
         }
         drop(heights);
         grid.connect(&mut g, climb);
-        let caves = &self.package.lands[&self.land].caves;
+        let caves = &self.caves;
         let names: Vec<_> = caves.nets().collect();
         for (net, name) in names.iter().enumerate() {
             let v = &caves.get(name).expect("listed cave").voxels;

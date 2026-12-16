@@ -2268,3 +2268,60 @@ fn land_quests_add_objectives_undo_redo_and_save() {
     assert_eq!(q["objectives"][0]["id"], "a");
     assert_eq!(q["rewards"]["money"], 25);
 }
+
+#[test]
+fn review_annotates_subjects_with_land_history_and_preserves_extra_fields() {
+    let dir = package();
+    let mut e = Editing::open(dir.path(), None).unwrap();
+    let fields = serde_json::json!({"name":"Harbour master","custom":["a","b"]});
+    e.change_note("npcs/master", fields.as_object()).unwrap();
+    e.save().unwrap();
+    let mut h = testing::harness(app_with(EditScreen::of(e)));
+    h.run();
+    click(&mut h, "Finds");
+    click(&mut h, "Annotate");
+    click(&mut h, "Harbour master");
+    type_into(&mut h, "traits (comma separated)", "quiet, watchful");
+    click(&mut h, "Undo (Ctrl+Z)");
+    click(&mut h, "Save (Ctrl+S)");
+    let undone = Editing::open(dir.path(), None).unwrap();
+    assert_eq!(undone.annotations(None, false).unwrap()[0]["note"], fields);
+    click(&mut h, "Redo (Ctrl+Shift+Z)");
+    click(&mut h, "Save (Ctrl+S)");
+    let e = Editing::open(dir.path(), None).unwrap();
+    let rows = e.annotations(None, false).unwrap();
+    assert_eq!(
+        rows[0]["note"]["traits"],
+        serde_json::json!(["quiet", "watchful"])
+    );
+    assert_eq!(rows[0]["note"]["custom"], fields["custom"]);
+}
+
+#[test]
+fn review_finds_a_readable_secret_and_opens_its_settings() {
+    let (_dir, mut h, posts) = two_posts();
+    hold(&mut h, posts[1]);
+    wait_for(&mut h, "Picked object");
+    type_into(&mut h, "Label", "Old sign");
+    click_in_pane(&mut h, "Text to read");
+    type_into(&mut h, "Text to read, by clicking it", "Road north");
+    click_in_pane(&mut h, "It's a secret");
+    click(&mut h, "Finds");
+    wait_for(&mut h, "1 counted · 0 uncounted · 1 readable");
+    click(&mut h, "Old sign");
+    click(&mut h, "Edit object");
+    wait_for(&mut h, "Picked object");
+}
+
+#[test]
+fn review_checks_the_ground_around_the_camera() {
+    let dir = package();
+    let mut h = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut h, "Edit hills · main");
+    click(&mut h, "Finds");
+    click(&mut h, "Traps");
+    h.get_by_label("Check 500 ft around camera").click();
+    // A spinner turns while it checks, so the screen never settles.
+    h.step();
+    wait_for(&mut h, "0 traps found");
+}

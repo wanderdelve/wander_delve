@@ -179,6 +179,7 @@ pub struct EditScreen {
     placing: places::Placing,
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
+    finds: finds::Review,
     questing: quests::Questing,
     /// The Spawn areas tool's outline, area picked and question.
     spawning: spawn_areas::Spawning,
@@ -211,6 +212,7 @@ pub struct EditScreen {
     view_rect: Option<egui::Rect>,
 }
 
+mod finds;
 mod gathering;
 mod locations;
 mod markers;
@@ -389,6 +391,7 @@ impl EditScreen {
             roads: Default::default(),
             placing: Default::default(),
             uniting: Default::default(),
+            finds: Default::default(),
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -474,6 +477,7 @@ impl EditScreen {
             roads: Default::default(),
             placing: Default::default(),
             uniting: Default::default(),
+            finds: Default::default(),
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -656,7 +660,11 @@ impl EditScreen {
 
     /// Whether erosion's running, so nothing else may change the ground.
     fn busy(&self) -> bool {
-        self.job.is_some() || self.grow.progress().is_some() || self.gathering.busy() || self.roads.busy()
+        self.finds.scanning()
+            || self.job.is_some()
+            || self.grow.progress().is_some()
+            || self.gathering.busy()
+            || self.roads.busy()
     }
 
     fn save(&mut self) {
@@ -692,6 +700,7 @@ impl EditScreen {
             {
                 self.harden();
                 self.pick.clear();
+                self.finds.refresh();
                 self.questing.refresh();
                 self.editing.as_mut().expect("open").undo();
             }
@@ -701,6 +710,7 @@ impl EditScreen {
             {
                 self.harden();
                 self.pick.clear();
+                self.finds.refresh();
                 self.questing.refresh();
                 self.editing.as_mut().expect("open").redo();
             }
@@ -834,6 +844,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Place {
                 self.place_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Finds {
+                self.find_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Quest {
@@ -1313,6 +1327,7 @@ impl EditScreen {
             )
         });
         if redo || undo {
+            self.finds.refresh();
             self.questing.refresh();
             self.harden();
             self.pick.clear();
@@ -1824,6 +1839,13 @@ impl EditScreen {
         self.draw_locations(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_roads(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_places(ui.painter(), &camera, rect);
+        self.draw_finds(
+            ui.painter(),
+            &camera,
+            rect,
+            pointer.filter(|_| over),
+            response.clicked(),
+        );
         self.draw_quest(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_units(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_spawn_areas(ui.painter(), &camera, rect, pointer.filter(|_| over));
@@ -2012,6 +2034,7 @@ impl Screen for EditScreen {
         self.zone_window(ui.ctx());
         self.location_window(ui.ctx());
         self.place_window(ui.ctx());
+        self.find_window(ui.ctx());
         self.quest_window(ui.ctx(), shared);
         self.unit_window(ui.ctx());
         self.unit_list_window(ui.ctx());
