@@ -340,6 +340,11 @@ impl Stroke {
             .map(|b| b.before[k])
     }
 
+    /// The corners whose heights it changed, each with its height before and after, quarter feet.
+    pub fn changed_heights(&self) -> impl Iterator<Item = (Corner, i32, i32)> + '_ {
+        self.pairs().filter(|(_, before, after)| before != after)
+    }
+
     /// The corners it set, a block at a time, each with its height before and after.
     fn pairs(&self) -> impl Iterator<Item = (Corner, i32, i32)> + '_ {
         self.heights.iter().flat_map(|(&key, block)| block.pairs(key))

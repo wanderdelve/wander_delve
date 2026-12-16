@@ -197,9 +197,9 @@ fn fits(points: &[[i64; 2]]) -> bool {
     twice.abs() as f64 >= 0.5
 }
 
-/// The tiles `mouth` reaches, as (tx, tz): those its cells are in, each of which keeps it
-/// (v2/mouths.js mouthTiles).
-pub fn mouth_tiles(mouth: &Mouth) -> Vec<(i64, i64)> {
+/// The 8 ft cells `mouth` reaches, as (ci, cj): those with ground inside it or its edge on them
+/// (v2/mouths.js mouthCells).
+pub fn mouth_cells(mouth: &Mouth) -> HashSet<(i64, i64)> {
     let mut cells: HashSet<(i64, i64)> = HashSet::new();
     let [i0, j0, i1, j1] = mouth.bounds();
     for sj in j0..j1 {
@@ -219,8 +219,14 @@ pub fn mouth_tiles(mouth: &Mouth) -> Vec<(i64, i64)> {
             }
         }
     }
+    cells
+}
+
+/// The tiles `mouth` reaches, as (tx, tz): those its cells are in, each of which keeps it
+/// (v2/mouths.js mouthTiles).
+pub fn mouth_tiles(mouth: &Mouth) -> Vec<(i64, i64)> {
     let side = TILE_PIECES / 2;
-    let mut tiles: Vec<(i64, i64)> = cells
+    let mut tiles: Vec<(i64, i64)> = mouth_cells(mouth)
         .into_iter()
         .map(|(ci, cj)| (ci.div_euclid(side), cj.div_euclid(side)))
         .collect::<HashSet<_>>()

@@ -276,7 +276,7 @@ pub enum Command {
     /// options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
     /// corners each changed. Also accepts locationSet (id and fields), locationAdd,
     /// locationRemove, and the cave operations: caveEntrance, caveSet, cavePassage,
-    /// caveRoughOut, caveStamp, caveBrush, caveMove, caveRename, caveScore, caveTheme, caveHewn,
+    /// caveRoughOut, caveStamp, caveBrush, caveLock, caveMove, caveRename, caveScore, caveTheme, caveHewn,
     /// caveRemove and caveNetworks. A passage takes from and
     /// to as point or entrance ids or [x,y,z], width 16–64 ft and height 16–48 ft.
     /// Location overlaps are checked at the end. Nothing is saved on validation failure.
@@ -2936,7 +2936,7 @@ fn erode(
     crate::erosion::check(area.as_deref(), amount).map_err(anyhow::Error::msg)?;
     let mut editing = editing(land)?;
     let mut said = -1;
-    let changes = editing
+    let mut changes = editing
         .terrain()
         .read(|ground| {
             crate::erosion::changes(ground, area.as_deref(), pass, amount, &mut |p| {
@@ -2950,7 +2950,8 @@ fn erode(
         })
         .map_err(anyhow::Error::msg)?
         .unwrap_or_default();
-    let changed = editing.apply_changes(&changes);
+    editing.spare_caves(&mut changes);
+    let changed = editing.apply_changes(&changes).map_err(anyhow::Error::msg)?;
     editing.save().map_err(anyhow::Error::msg)?;
     Printed::json(&json!({ "changed": changed }))
 }

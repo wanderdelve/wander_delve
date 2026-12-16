@@ -43,10 +43,13 @@ More cave operations, each refused whole when it can't be done:
 - `caveStamp` puts a piece into a network's air or rock: `{"op":"caveStamp","net":"den","kind":"pillar","at":[900,8,800],"size":[10,40,10],"yaw":90,"mirror":false}`. The kinds are ledge, alcove, pillar, stepDown, squeeze, overhang, switchback, spiral, arch, sinkhole, shelf, niche, squarePillar and cutStair. `size` is width, height and depth, 2 to 200 ft, and each kind has its own when it's left out. `at` is on the floor for most. `cave_stamps.rs` says where it is for each.
 - `{"op":"caveBrush","net":"den","work":"carve","shape":"sphere","at":[900,12,800],"radius":8}` polishes the rock by hand. `work` is carve, fill, smooth or flatten. `shape` is sphere, cylinder, box (with a `radius`, or a `size` of width, height and depth) or block, the one 4 ft voxel `at` is in. Flatten brings floors to `level`, or ceilings with `"face":"ceiling"`. A brush reaches 4 to 64 ft.
 - `caveRoughOut` carves caverns and the passages between them, and makes the network if there's none. See below.
-- `{"op":"caveMove","net":"den","by":[16,4,-8]}` moves a whole network, a multiple of 8 ft across and 4 up or down, with its objects, entrances and points. The ground stays as it is. The result warns of each entrance that no longer fits it.
+- `{"op":"caveMove","net":"den","by":[16,4,-8]}` moves a whole network, a multiple of 8 ft across and 4 up or down, with its objects, entrances and points. The ground is brought to its mouths and lifted to 2 ft over its air, by 32 ft at most. The result warns where that isn't enough, and lists the mouths it unlocked.
+- `{"op":"caveLock","id":"e1","locked":true}` keeps the ground at an entrance's mouth, and the entrance, as they are till it's unlocked.
 - `caveRename` (`net`, `to`), `caveScore` (`net`, `score`), `caveTheme` (`net`, `theme`) and `caveHewn` (`net`, `hewn`) change a network's name and look. A null score or theme takes it away.
 - `{"op":"caveRemove","net":"den"}` takes away a whole network with its entrances, points and objects.
 - `{"op":"caveNetworks"}` lists the networks with their entrances and points.
+
+A change to the ground that would open a cave's roof, bury its mouth or run into it is refused, and so is one at a locked mouth. Erosion leaves the ground there as it was.
 
 # Rough out a cave
 

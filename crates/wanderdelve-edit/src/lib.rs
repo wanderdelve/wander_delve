@@ -44,6 +44,9 @@ pub mod cave_brush;
 #[cfg(test)]
 mod cave_brush_tests;
 pub mod cave_caverns;
+mod cave_ground;
+#[cfg(test)]
+mod cave_ground_tests;
 pub mod cave_ops;
 #[cfg(test)]
 mod cave_ops_tests;
@@ -256,15 +259,38 @@ impl Editing {
     }
 
     /// Runs `op` as part of the stroke being made, starting one where none is; how many corners
-    /// and cells of water it changed.
+    /// and cells of water it changed. One that would break a cave or move a locked mouth's ground is
+    /// refused, but erosion leaves that ground as it was.
     pub fn apply(&mut self, op: &ops::Op) -> Result<usize, String> {
-        let changes = self.terrain.read(|ground| op.changes(ground))?;
-        Ok(self.apply_changes(&changes))
+        let mut changes = self.terrain.read(|ground| op.changes(ground))?;
+        if matches!(op, ops::Op::Erode { .. } | ops::Op::Valleys { .. }) {
+            self.spare_caves(&mut changes);
+        }
+        self.apply_changes(&changes)
+    }
+
+    /// Takes out of `changes` the heights that would break a cave or move a locked mouth's ground.
+    pub fn spare_caves(&self, changes: &mut ops::Changes) {
+        let land = &self.package.lands[&self.land];
+        let stay = self.terrain.read(|ground| {
+            let of = |(gx, gz): Corner| ground.height(gx, gz);
+            let moves: Vec<_> = changes
+                .heights
+                .iter()
+                .filter_map(|&(at, h)| Some((at, of(at)?, h)))
+                .collect();
+            cave_ground::held(land, of, &moves)
+        });
+        changes.heights.retain(|(at, _)| !stay.contains(at));
     }
 
     /// Makes `changes` as part of the stroke being made, starting one where none is; how many
-    /// corners and cells of water it changed.
-    pub fn apply_changes(&mut self, changes: &ops::Changes) -> usize {
+    /// corners and cells of water it changed. Changes that would break a cave or move a locked
+    /// mouth's ground are refused.
+    pub fn apply_changes(&mut self, changes: &ops::Changes) -> Result<usize, String> {
+        let land = &self.package.lands[&self.land];
+        self.terrain
+            .read(|ground| cave_ground::guard(land, ground, &changes.heights, None))?;
         let cells: u32 = self.terrain.read(|ground| {
             changes
                 .water
@@ -287,7 +313,7 @@ impl Editing {
             }
             changed
         });
-        changes.heights.len() + cells as usize
+        Ok(changes.heights.len() + cells as usize)
     }
 
     /// Takes back the stroke being made and runs `op` in its place, or none: so a tool can keep
@@ -297,9 +323,16 @@ impl Editing {
         let old = self.stroke.take().unwrap_or_default();
         let mut result = Ok(0);
         let mut stroke = Stroke::default();
+        let land = &self.package.lands[&self.land];
         self.terrain.edit(|ground| {
             let mut changed = old.undo(ground);
-            let changes = match op.map(|op| op.changes(ground)).transpose() {
+            let changes = op.map(|op| op.changes(ground)).transpose().and_then(|changes| {
+                if let Some(c) = &changes {
+                    cave_ground::guard(land, ground, &c.heights, None)?;
+                }
+                Ok(changes)
+            });
+            let changes = match changes {
                 Ok(changes) => changes.unwrap_or_default(),
                 Err(e) => {
                     old.redo(ground);
@@ -354,9 +387,23 @@ impl Editing {
         erosion::job::Job::start(self.terrain.clone(), area, pass, steps, wake)
     }
 
-    /// Waits for `job` to end and keeps what it did to undo, as one stroke.
+    /// Waits for `job` to end and keeps what it did to undo, as one stroke, but for ground it would
+    /// have broken a cave or moved a locked mouth's edge with, which goes back as it was.
     pub fn finish_job(&mut self, job: erosion::job::Job) -> Result<(), String> {
-        let stroke = job.finish()?;
+        let mut stroke = job.finish()?;
+        let moves: Vec<_> = stroke.changed_heights().collect();
+        let land = &self.package.lands[&self.land];
+        let stay = self
+            .terrain
+            .read(|g| cave_ground::held(land, |(gx, gz)| g.height(gx, gz), &moves));
+        self.terrain.edit(|ground| {
+            let back = moves.iter().filter(|(at, ..)| stay.contains(at));
+            back.map(|&(at, before, _)| {
+                stroke.set(ground, at, before);
+                at
+            })
+            .collect()
+        });
         self.end_stroke();
         self.stroke = Some(stroke);
         self.end_stroke();

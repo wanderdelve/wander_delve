@@ -857,7 +857,7 @@ impl Editing {
     /// corners it changed.
     pub fn level_road(&mut self, at: [f64; 2], radius: f64, share: f64) -> Result<usize, String> {
         let changes = self.level_road_changes(at, radius, share)?;
-        Ok(self.apply_changes(&changes))
+        self.apply_changes(&changes)
     }
 
     /// Hands the roads and worn areas to whatever draws the ground, which paints the cells they

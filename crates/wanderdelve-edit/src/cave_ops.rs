@@ -6,6 +6,7 @@ use crate::{
     Editing,
     cave_air::{Air, Cuts, fill, insert, open, pack, slivers, snap, strays, unpack},
     cave_brush::{Brush, less, voxels},
+    cave_ground,
     cave_rough::{Description, SQUEEZE_MOST_FT},
     cave_route::Style,
     cave_shapes::{Piece, Shape},
@@ -22,7 +23,7 @@ use wanderdelve_source::{
 };
 pub(crate) type Point = [f64; 3];
 const NET: &str = "cave-networks";
-const ENTRY: &str = "cave-entrances";
+pub(crate) const ENTRY: &str = "cave-entrances";
 const POINT: &str = "cave-points";
 const LENGTHS: [u32; 4] = [16, 32, 48, 64];
 
@@ -406,7 +407,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 13] = [
+pub const OPS: [&str; 14] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -419,6 +420,7 @@ pub const OPS: [&str; 13] = [
     "caveMove",
     "caveRoughOut",
     "caveBrush",
+    "caveLock",
     "caveNetworks",
 ];
 
@@ -549,6 +551,7 @@ impl Dig<'_> {
             "caveMove" => self.shift(t, op),
             "caveRoughOut" => self.rough_out(t, op),
             "caveBrush" => self.brush(t, op),
+            "caveLock" => self.lock(op),
             other => Err(format!("no cave operation {other}")),
         }
     }
@@ -650,6 +653,9 @@ impl Dig<'_> {
             .and_then(Value::as_str)
             .ok_or("missing cave network")?
             .to_string();
+        if cave_ground::is_locked(&old) {
+            return Err(format!("entrance {id}'s mouth is locked: unlock it first"));
+        }
         let mut r = old;
         for (k, v) in op["fields"].as_object().ok_or("give fields to change")? {
             if !["style", "width", "length", "slope", "yaw", "mouth"].contains(&k.as_str()) {
@@ -810,7 +816,37 @@ impl Dig<'_> {
         Ok(json!({"net":net,"opened":opened,"filled":filled}))
     }
 
-    /// Moves a network whole: its air, the objects in it, its entrances and its points.
+    /// Locks the ground at an entrance's mouth where it is, or unlocks it.
+    fn lock(&mut self, op: &Value) -> Result<Value, String> {
+        only(op, &["id", "locked"])?;
+        let id = op["id"].as_str().ok_or("give an entrance id")?;
+        let locked = op["locked"].as_bool().ok_or("give locked, true or false")?;
+        let mut r = self
+            .land
+            .records
+            .get(ENTRY, id)
+            .cloned()
+            .ok_or_else(|| format!("no cave entrance {id}"))?;
+        if locked {
+            let net = r.get("net").and_then(Value::as_str).unwrap_or_default();
+            let mouths = self
+                .land
+                .caves
+                .get(net)
+                .map(|c| cave_ground::mouths(self.land, net, &c.voxels));
+            if !mouths.into_iter().flatten().any(|m| m.entrance == id) {
+                return Err(format!("entrance {id} opens no mouth in the ground"));
+            }
+            r.insert("locked".into(), json!(true));
+        } else {
+            r.remove("locked");
+        }
+        self.row(ENTRY, id, Some(r))?;
+        Ok(json!({"id":id,"locked":locked}))
+    }
+
+    /// Moves a network whole: its air, the objects in it, its entrances and its points. The ground's
+    /// brought to its mouths and over its air, and its mouths are unlocked.
     fn shift(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
         only(op, &["net", "by"])?;
         let net = self.network(op)?;
@@ -819,21 +855,40 @@ impl Dig<'_> {
             .filter(|by: &[i32; 3]| by[0] % 8 == 0 && by[1] % 4 == 0 && by[2] % 8 == 0)
             .filter(|by| by.iter().all(|v| v.abs() <= 1_000_000))
             .ok_or("give by, [dx, dy, dz] in feet, a multiple of 8 across and 4 up or down")?;
-        let mut voxels = match self.land.caves.get(&net) {
+        let was = match self.land.caves.get(&net) {
             Some(cave) => cave.voxels.clone(),
             None => return Err(format!("{net} has no air to move")),
         };
+        if by == [0; 3] {
+            return Ok(json!({"moved":net,"by":by,"groundMoved":0,"unlocked":[],"warnings":[]}));
+        }
+        // its mouths go with it as they are
+        let mut mouths = cave_ground::mouths(self.land, &net, &was);
+        for mouth in &mut mouths {
+            for [si, sj] in &mut mouth.points {
+                *si += i64::from(by[0] / 4);
+                *sj += i64::from(by[2] / 4);
+            }
+            mouth.heights.iter_mut().for_each(|h| *h += f64::from(by[1]));
+        }
+        let mut voxels = was;
         for (o, d) in voxels.origin.iter_mut().zip(by) {
             *o += d;
         }
-        apart(self.land, &net, &unpack(&voxels))?;
+        let cols = unpack(&voxels);
+        apart(self.land, &net, &cols)?;
+        let met = t.read(|ground| {
+            let met = cave_ground::meet(ground, &net, &cols, &mouths);
+            cave_ground::guard(self.land, ground, &met.heights, Some(&net)).map(|()| met)
+        });
+        let met = met.map_err(|why| format!("can't bring the ground to {net}: {why}"))?;
         self.voxels(&net, voxels)?;
         let add = |v: &mut Value| -> Result<(), String> {
             let p = coord(v)?;
             *v = json!([0, 1, 2].map(|i| p[i] + f64::from(by[i])));
             Ok(())
         };
-        let mut warnings = vec![];
+        let mut unlocked = vec![];
         for (kind, id, mut r) in self.ends(&net) {
             for key in ["mouth", "at"] {
                 if let Some(p) = r.get_mut(key) {
@@ -843,14 +898,23 @@ impl Dig<'_> {
             if let Some(p) = r.get_mut("carved").and_then(|c| c.get_mut("mouth")) {
                 add(p)?;
             }
-            if kind == ENTRY
-                && let Err(why) = entrance_of(&r)?.fits(t)
-            {
-                warnings.push(format!("entrance {id} doesn't meet the ground there: {why}"));
+            if cave_ground::is_locked(&r) {
+                r.remove("locked");
+                unlocked.push(id.clone());
             }
             self.row(kind, &id, Some(r))?;
         }
-        Ok(json!({"moved":net,"by":by,"warnings":warnings}))
+        let stroke = &mut *self.stroke;
+        t.edit(|ground| {
+            let heights = met.heights.iter();
+            heights
+                .filter(|&&(at, h)| stroke.set(ground, at, h))
+                .map(|&(at, _)| at)
+                .collect()
+        });
+        Ok(json!({
+            "moved":net,"by":by,"groundMoved":met.heights.len(),"unlocked":unlocked,"warnings":met.warnings
+        }))
     }
 
     /// Carves a network's caverns and the passages between them, adding to its air, and making it

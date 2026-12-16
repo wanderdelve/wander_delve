@@ -166,7 +166,7 @@ Objects placed in a cave network go in `caves/<network>.objects.jsonl` the same 
 
 A network's record (`records/cave-networks/<network>.json`) holds its box, origin, entrances and score, as today's cave layout has them, and the cave theme its rock is drawn in, `theme`, as `<package>:<id>`. A network without one is plain grey, its grain mined where it's `hewn`, else jagged. Its air is `caves/<network>.voxels`: a 16-byte header as a grid chunk's, with layer 6 and its form 0, and `cx` and `cz` 0; then its origin, 3 `i32` feet, a multiple of 8 across and 4 up; its box from the origin, 6 `i32` feet (x, y, z of the low corner, then of the high one), multiples of 4; then for each 4 ft column in the box, row by row from the north, a `u8` count of its spans and each span lowest first, as 3 `u16`: its floor in voxels over the box's bottom, its height in voxels, and 1 where it's open to the sky, else 0. Spans in a column have rock between them, at least a voxel, and stay in the box. A box holds at most 2,048 x 2,048 columns.
 
-The editor names the far ends of the passages it carves, so later ones can join them: `records/cave-points/<id>.json` holds a point's `id`, its network `net`, its floor `at`, and the passage's `width` and `height` there, in feet. The game doesn't read them. An entrance's record keeps what it last carved in `carved`.
+The editor names the far ends of the passages it carves, so later ones can join them: `records/cave-points/<id>.json` holds a point's `id`, its network `net`, its floor `at`, and the passage's `width` and `height` there, in feet. The game doesn't read them. An entrance's record keeps what it last carved in `carved`. `locked`, true, keeps the editor from moving the ground at its mouth.
 
 ## Releases
 
