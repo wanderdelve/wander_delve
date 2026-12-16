@@ -2,17 +2,22 @@
 //! Land stores the carved air, not a graph. Named endpoints are editor records. Passage width is
 //! 16-64 ft and height 16-48 ft. Each operation is checked whole before it changes anything, and
 //! undoes with the stroke it's made in.
-use crate::{Editing, terrain::Terrain};
+use crate::{
+    Editing,
+    cave_air::{Air, Cuts, fill, insert, open, pack, slivers, snap, unpack},
+    cave_shapes::Piece,
+    cave_stamps,
+    terrain::Terrain,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
 use wanderdelve_source::{
-    caves::{Cave, MOST_COLUMNS, Span, Voxels},
+    caves::{Cave, Voxels},
     edit::Stroke,
     land::Land,
     records::is_word,
 };
-type Point = [f64; 3];
+pub(crate) type Point = [f64; 3];
 const NET: &str = "cave-networks";
 const ENTRY: &str = "cave-entrances";
 const POINT: &str = "cave-points";
@@ -113,88 +118,6 @@ pub fn entrances(t: &Terrain, [x, z]: [f64; 2], width: f64, style: &str) -> Resu
     Ok(json!({"at":[x,z],"fits":choices}))
 }
 
-// Sparse columns in absolute feet, so a passage can grow the box in any direction
-// without moving a network's origin or the objects relative to it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Air {
-    lo: i32,
-    hi: i32,
-    open: bool,
-}
-type Cuts = BTreeMap<(i32, i32), Vec<Air>>;
-fn insert(column: &mut Vec<Air>, mut air: Air) {
-    column.retain(|s| {
-        if s.hi < air.lo || s.lo > air.hi {
-            return true;
-        }
-        air.lo = air.lo.min(s.lo);
-        air.hi = air.hi.max(s.hi);
-        air.open |= s.open;
-        false
-    });
-    column.push(air);
-    column.sort_by_key(|s| s.lo);
-}
-fn unpack(v: &Voxels) -> Cuts {
-    let mut cols = Cuts::new();
-    let (w, _) = v.size();
-    let [x, y, z] = [0, 1, 2].map(|i| v.origin[i] + v.low[i]);
-    for (i, col) in v.columns.iter().enumerate().filter(|(_, c)| !c.is_empty()) {
-        cols.insert(
-            (x + (i % w) as i32 * 4, z + (i / w) as i32 * 4),
-            col.iter()
-                .map(|s| {
-                    let lo = y + 4 * i32::from(s.floor);
-                    Air {
-                        lo,
-                        hi: lo + 4 * i32::from(s.height),
-                        open: s.open,
-                    }
-                })
-                .collect(),
-        );
-    }
-    cols
-}
-fn pack(cols: Cuts, origin: [i32; 3]) -> Result<Voxels, String> {
-    if cols.is_empty() {
-        return Ok(Voxels::empty(origin, [0; 3], [4; 3]));
-    }
-    let mut low = [i32::MAX; 3];
-    let mut high = [i32::MIN; 3];
-    for (&(x, z), col) in &cols {
-        for s in col {
-            for (i, (a, b)) in [(x, x + 4), (s.lo, s.hi), (z, z + 4)].into_iter().enumerate() {
-                low[i] = low[i].min(a - origin[i]);
-                high[i] = high[i].max(b - origin[i]);
-            }
-        }
-    }
-    if i64::from(high[0] - low[0]) * i64::from(high[2] - low[2]) > MOST_COLUMNS as i64 * 16
-        || high[1] - low[1] > i32::from(u16::MAX) * 4
-    {
-        return Err("the cave box is too large".into());
-    }
-    let mut v = Voxels::empty(origin, low, high);
-    let (w, _) = v.size();
-    for ((x, z), col) in cols {
-        let index = ((z - origin[2] - low[2]) / 4) as usize * w + ((x - origin[0] - low[0]) / 4) as usize;
-        v.columns[index] = col
-            .iter()
-            .map(|s| Span {
-                floor: ((s.lo - origin[1] - low[1]) / 4) as u16,
-                height: ((s.hi - s.lo) / 4) as u16,
-                open: s.open,
-            })
-            .collect();
-    }
-    v.check()?;
-    Ok(v)
-}
-
-fn snap(v: f64) -> i32 {
-    ((v / 4. + 0.5).floor() as i32) * 4
-}
 fn tube(
     t: &Terrain,
     from: Point,
@@ -320,6 +243,12 @@ impl Dig<'_> {
     fn air(&mut self, net: &str, cols: Cuts) -> Result<(), String> {
         let old = self.land.caves.get(net);
         let voxels = pack(cols, old.map_or([0; 3], |c| c.voxels.origin))?;
+        self.voxels(net, voxels)
+    }
+
+    /// Puts network `net`'s voxels, and their box in its record.
+    fn voxels(&mut self, net: &str, voxels: Voxels) -> Result<(), String> {
+        let old = self.land.caves.get(net);
         let objects = old.map(|c| c.objects.clone()).unwrap_or_default();
         let mut record = self.land.records.get(NET, net).cloned().unwrap_or_default();
         record.insert("slug".into(), json!(net));
@@ -337,55 +266,41 @@ impl Dig<'_> {
     }
 }
 
+/// Refuses air at `cuts` within 12 ft of another network's than `net`'s.
+fn apart(land: &Land, net: &str, cuts: &Cuts) -> Result<(), String> {
+    for other in land.caves.nets().filter(|&n| n != net) {
+        let other_air = unpack(&land.caves.get(other).unwrap().voxels);
+        for (&(x, z), col) in cuts {
+            for dx in -3..=3 {
+                for dz in -3..=3 {
+                    if let Some(near) = other_air.get(&(x + dx * 4, z + dz * 4))
+                        && near
+                            .iter()
+                            .any(|a| col.iter().any(|b| a.lo < b.hi + 12 && b.lo < a.hi + 12))
+                    {
+                        return Err(format!("too close to cave {other}"));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Network `net`'s air; none where it has none yet.
+fn air_of(land: &Land, net: &str) -> Cuts {
+    land.caves.get(net).map(|c| unpack(&c.voxels)).unwrap_or_default()
+}
+
 /// Network `net`'s air with `cuts` opened in it, or filled; refused too near another network's.
-fn cut(land: &Land, net: &str, cuts: Cuts, fill: bool) -> Result<Cuts, String> {
-    let old = land.caves.get(net);
-    let mut cols = old.map(|c| unpack(&c.voxels)).unwrap_or_default();
-    if !fill {
-        for other in land.caves.nets().filter(|&n| n != net) {
-            let other_air = unpack(&land.caves.get(other).unwrap().voxels);
-            for (&(x, z), col) in &cuts {
-                for dx in -3..=3 {
-                    for dz in -3..=3 {
-                        if let Some(near) = other_air.get(&(x + dx * 4, z + dz * 4))
-                            && near
-                                .iter()
-                                .any(|a| col.iter().any(|b| a.lo < b.hi + 12 && b.lo < a.hi + 12))
-                        {
-                            return Err(format!("too close to cave {other}"));
-                        }
-                    }
-                }
-            }
-        }
+fn cut(land: &Land, net: &str, cuts: Cuts, filled: bool) -> Result<Cuts, String> {
+    let mut cols = air_of(land, net);
+    if filled {
+        fill(&mut cols, &cuts);
+    } else {
+        apart(land, net, &cuts)?;
+        open(&mut cols, cuts);
     }
-    for (key, spans) in cuts {
-        let col = cols.entry(key).or_default();
-        for cut in spans {
-            if fill {
-                let before = std::mem::take(col);
-                for s in before {
-                    if s.hi <= cut.lo || s.lo >= cut.hi {
-                        col.push(s);
-                        continue;
-                    }
-                    if s.lo < cut.lo {
-                        col.push(Air {
-                            hi: cut.lo,
-                            open: false,
-                            ..s
-                        });
-                    }
-                    if cut.hi < s.hi {
-                        col.push(Air { lo: cut.hi, ..s });
-                    }
-                }
-            } else {
-                insert(col, cut);
-            }
-        }
-    }
-    cols.retain(|_, c| !c.is_empty());
     Ok(cols)
 }
 fn slug(net: &str) -> Result<(), String> {
@@ -472,7 +387,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 9] = [
+pub const OPS: [&str; 11] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -481,6 +396,8 @@ pub const OPS: [&str; 9] = [
     "caveScore",
     "caveTheme",
     "caveHewn",
+    "caveStamp",
+    "caveMove",
     "caveNetworks",
 ];
 
@@ -562,6 +479,8 @@ impl Dig<'_> {
                 let hewn = op["hewn"].as_bool().ok_or("give hewn, true or false")?;
                 self.field(&net, "hewn", Some(json!(hewn)))
             }
+            "caveStamp" => self.stamp(t, op),
+            "caveMove" => self.shift(t, op),
             other => Err(format!("no cave operation {other}")),
         }
     }
@@ -797,5 +716,79 @@ impl Dig<'_> {
             self.row(POINT, &id, Some(r))?;
         }
         Ok(json!({"net":net,"from":from,"to":id,"end":to,"joined":joined.is_some()}))
+    }
+
+    /// Puts a stamp into a network: fills its air with rock, opens rock as its air, or both.
+    fn stamp(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
+        only(op, &["net", "kind", "at", "size", "yaw", "mirror"])?;
+        let net = self.network(op)?;
+        let stamp = cave_stamps::Stamp::read(op)?;
+        let (fills, opens) = stamp.carve();
+        let before = air_of(self.land, &net);
+        let mut cols = before.clone();
+        let cuts = |pieces: &[Piece], filled: bool| {
+            let mut out = Cuts::new();
+            for piece in pieces {
+                for (key, a) in piece.cuts(|x, z| t.height_at(x, z), filled) {
+                    insert(out.entry(key).or_default(), a);
+                }
+            }
+            out
+        };
+        let rock = cuts(&fills, true);
+        fill(&mut cols, &rock);
+        crate::cave_air::close_pockets(&mut cols, &rock, |x, z| t.height_at(x, z));
+        let air = cuts(&opens, false);
+        apart(self.land, &net, &air)?;
+        open(&mut cols, air);
+        let filled = slivers(&mut cols, |x, z| t.height_at(x, z));
+        if cols == before {
+            return Err(format!("that {} changes nothing in {net} there", stamp.kind()));
+        }
+        self.air(&net, cols)?;
+        Ok(json!({"net":net,"stamp":stamp.kind(),"size":stamp.size(),"sliversFilled":filled}))
+    }
+
+    /// Moves a network whole: its air, the objects in it, its entrances and its points.
+    fn shift(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
+        only(op, &["net", "by"])?;
+        let net = self.network(op)?;
+        let by: [i32; 3] = serde_json::from_value(op["by"].clone())
+            .ok()
+            .filter(|by: &[i32; 3]| by[0] % 8 == 0 && by[1] % 4 == 0 && by[2] % 8 == 0)
+            .filter(|by| by.iter().all(|v| v.abs() <= 1_000_000))
+            .ok_or("give by, [dx, dy, dz] in feet, a multiple of 8 across and 4 up or down")?;
+        let mut voxels = match self.land.caves.get(&net) {
+            Some(cave) => cave.voxels.clone(),
+            None => return Err(format!("{net} has no air to move")),
+        };
+        for (o, d) in voxels.origin.iter_mut().zip(by) {
+            *o += d;
+        }
+        apart(self.land, &net, &unpack(&voxels))?;
+        self.voxels(&net, voxels)?;
+        let add = |v: &mut Value| -> Result<(), String> {
+            let p = coord(v)?;
+            *v = json!([0, 1, 2].map(|i| p[i] + f64::from(by[i])));
+            Ok(())
+        };
+        let mut warnings = vec![];
+        for (kind, id, mut r) in self.ends(&net) {
+            for key in ["mouth", "at"] {
+                if let Some(p) = r.get_mut(key) {
+                    add(p)?;
+                }
+            }
+            if let Some(p) = r.get_mut("carved").and_then(|c| c.get_mut("mouth")) {
+                add(p)?;
+            }
+            if kind == ENTRY
+                && let Err(why) = entrance_of(&r)?.fits(t)
+            {
+                warnings.push(format!("entrance {id} doesn't meet the ground there: {why}"));
+            }
+            self.row(kind, &id, Some(r))?;
+        }
+        Ok(json!({"moved":net,"by":by,"warnings":warnings}))
     }
 }

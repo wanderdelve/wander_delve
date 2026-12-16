@@ -2,7 +2,7 @@ use crate::{Editing, cli_tests::hills};
 use serde_json::{Value, json};
 
 /// A Land with a block of ground 50 ft up to dig in, its west face at x 808.
-fn hill() -> (tempfile::TempDir, Editing) {
+pub(crate) fn hill() -> (tempfile::TempDir, Editing) {
     let dir = hills();
     let mut e = Editing::open(dir.path(), None).unwrap();
     for x in 101..=135 {
@@ -15,13 +15,13 @@ fn hill() -> (tempfile::TempDir, Editing) {
 }
 
 /// Does `op` as a stroke of its own.
-fn dig(e: &mut Editing, op: Value) -> Value {
+pub(crate) fn dig(e: &mut Editing, op: Value) -> Value {
     let done = e.cave_op(&op).unwrap();
     e.end_stroke();
     done
 }
 
-fn entrance(net: &str, id: &str, z: f64) -> Value {
+pub(crate) fn entrance(net: &str, id: &str, z: f64) -> Value {
     json!({"op":"caveEntrance","net":net,"id":id,"at":[800.,z],"yaw":90,"width":16})
 }
 

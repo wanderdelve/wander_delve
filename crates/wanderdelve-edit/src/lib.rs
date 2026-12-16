@@ -39,9 +39,14 @@ pub mod catalog_quests;
 mod catalog_quests_tests;
 pub mod catalog_structures;
 pub mod catalog_units;
+mod cave_air;
 pub mod cave_ops;
 #[cfg(test)]
 mod cave_ops_tests;
+mod cave_shapes;
+pub mod cave_stamps;
+#[cfg(test)]
+mod cave_stamps_tests;
 pub mod class_sim;
 pub mod cli;
 #[cfg(test)]
