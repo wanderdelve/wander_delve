@@ -196,3 +196,71 @@ fn a_passage_and_a_hole_are_ways_in_and_a_spiral_needs_a_landing() {
         "{found:#?}"
     );
 }
+
+/// Object `o` on floor 0 of the house, a box 2 ft square and 3 high at `at` unless it says.
+fn with_object(at: [f64; 2], more: Value) -> Value {
+    let mut p = house();
+    let mut o = json!({"type": "box", "at": at, "up": 0, "yaw": 0, "scale": 1, "height": 3, "footprint": {"rect": [2, 2]}});
+    o.as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    p["floors"][0]["objects"] = json!([o]);
+    p
+}
+
+#[test]
+fn objects_floating_in_walls_or_in_the_way_are_warned_of() {
+    let none = json!({});
+    assert_eq!(
+        texts(&with_object([10., -30.], none.clone())),
+        Vec::<String>::new()
+    );
+    let up = |up: f64| json!({ "up": up });
+    let found = only(&with_object([10., -30.], up(4.)), "floats");
+    assert_eq!((found.part, found.at), (Some(Part::Object(0)), Some([10., -30.])));
+    assert_eq!(found.floor.as_deref(), Some("hall"));
+    assert_eq!(texts(&with_object([10., -30.], up(9.))).len(), 0, "it hangs");
+    assert_eq!(
+        texts(&with_object([18.4, -30.], up(4.))).len(),
+        0,
+        "a wall's behind it"
+    );
+    only(&with_object([19.2, -30.], none.clone()), "reaches into a wall");
+    only(
+        &with_object([20., -30.], json!({"footprint": {"rect": [6, 2]}})),
+        "right through a wall",
+    );
+    only(&with_object([0., -1.8], none.clone()), "in a doorway");
+    only(&with_object([0., -9.], none.clone()), "foot or top of stairs");
+    let walked_through = json!({"footprint": {"rect": [2, 2], "open": 1}, "up": 4});
+    assert_eq!(texts(&with_object([10., -30.], walked_through)).len(), 0);
+
+    let mut stacked = with_object([10., -30.], none);
+    let mut jar = stacked["floors"][0]["objects"][0].clone();
+    jar["up"] = json!(3);
+    stacked["floors"][0]["objects"].as_array_mut().unwrap().push(jar);
+    assert_eq!(texts(&stacked), Vec::<String>::new(), "one's on the other");
+}
+
+#[test]
+fn a_pitch_dark_floor_the_day_gets_into_is_warned_of() {
+    let mut p = house();
+    p["floors"][0]["ambient"] = json!("pitch-dark");
+    only(&p, "dim at its darkest");
+    p["floors"][0]["ambient"] = json!("dark");
+    p["floors"][1]["ambient"] = json!("pitch-dark");
+    assert_eq!(texts(&p), Vec::<String>::new(), "the loft has no windows");
+}
+
+#[test]
+fn more_kinds_of_light_than_can_be_drawn_in_one_place_are_warned_of() {
+    let mut p = house();
+    let lights = |n: usize| -> Value {
+        let lamp = |k: usize| json!({"kind": "lamp", "at": [10, -30 + k as i32], "up": 8, "light": {"color": format!("#{:02x}40ff", k * 20)}});
+        (0..n).map(lamp).collect()
+    };
+    p["floors"][0]["lights"] = lights(3);
+    assert_eq!(texts(&p), Vec::<String>::new());
+    p["floors"][0]["lights"] = lights(12);
+    assert_eq!(only(&p, "kinds of light").floor, None);
+}

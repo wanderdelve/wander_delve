@@ -121,6 +121,7 @@ pub mod placing;
 mod placing_tests;
 pub mod plan;
 pub mod plan_decor;
+mod plan_decor_problems;
 pub mod plan_hull;
 pub mod plan_moves;
 #[cfg(test)]

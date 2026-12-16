@@ -7,6 +7,7 @@
 //! wall stands, onto floors beside one at about its height, up and down stairs and ramps that work,
 //! and down through holes and drops. A door's leaves are in the way as walls are.
 
+use crate::plan_decor_problems::decor_trouble;
 use crate::plan_moves::{
     WAYS, connection_trouble, ends_of, entrance, floor, floor_name, is_ship, on_area, parts_of,
 };
@@ -262,6 +263,9 @@ fn warnings(plan: &Value, looks: Option<&'static StructureLooks>) -> Vec<Problem
     let broken: Vec<usize> = broken.into_iter().map(|(n, _)| n).collect();
     for (f, text, part, at) in unreached(plan, &broken) {
         warn(text, f, part, at);
+    }
+    for (text, n, part, at) in decor_trouble(plan, looks) {
+        warn(text, n.map_or(&Value::Null, |n| &plan["floors"][n]), part, at);
     }
     out
 }
