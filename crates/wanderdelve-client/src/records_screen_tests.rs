@@ -280,50 +280,109 @@ fn a_loot_table_gets_bands_and_pools_and_refuses_what_the_game_wouldnt_read() {
     assert_eq!(tables.len(), 1, "only Box is left");
 }
 
-#[test]
-fn a_dialogue_gets_lines_choices_conditions_and_openings_and_asks_before_going_if_said() {
+/// Package `hills` with two quests, and dialogue greet, which placed NPC keeper says.
+fn with_greeting() -> tempfile::TempDir {
     let dir = package();
     let mut read = Package::read(dir.path()).unwrap();
     let object = |v: Value| v.as_object().unwrap().clone();
     let greet = json!({"id": "greet", "start": "hello", "lines": {"hello": {"text": "Hail.", "at": [0, 0]}}});
     read.records.insert("dialogues", "greet", object(greet)).unwrap();
+    let land = &mut read.lands.get_mut("main").unwrap().records;
     let keeper = json!({"id": "keeper", "npc": "townsman", "at": [10, null, 10], "dialogue": "greet"});
-    read.lands
-        .get_mut("main")
-        .unwrap()
-        .records
-        .insert("spawns", "keeper", object(keeper))
-        .unwrap();
+    land.insert("spawns", "keeper", object(keeper)).unwrap();
+    for (id, name, level) in [("rats0001", "Rats", 3), ("road0001", "The north road", 5)] {
+        let q = json!({"id": id, "name": name, "level": level, "objectives": []});
+        land.insert("quests", id, object(q)).unwrap();
+    }
     read.write(dir.path()).unwrap();
+    dir
+}
+
+/// Types `text` in the field labelled `label`, shown already, and leaves it.
+fn say(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
+    harness.get_by_label(label).click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.get_by_label(label).type_text(text);
+    harness.run();
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+}
+
+/// Drags from `from` by `by`.
+fn drag_by(harness: &mut egui_kittest::Harness<'_, App>, from: egui::Pos2, by: egui::Vec2) {
+    harness.drag_at(from);
+    harness.run();
+    harness.hover_at(from + by / 2.0);
+    harness.run();
+    harness.hover_at(from + by);
+    harness.run();
+    harness.drop_at(from + by);
+    harness.run();
+}
+
+/// The dialogue saved that isn't greet.
+fn new_dialogue(harness: &mut egui_kittest::Harness<'_, App>, dir: &tempfile::TempDir) -> Value {
+    let all = saved(harness, dir, "dialogues");
+    all.into_iter().find(|d| d["id"] != "greet").unwrap()
+}
+
+#[test]
+fn a_dialogue_gets_lines_choices_conditions_and_openings_and_asks_before_going_if_said() {
+    let dir = with_greeting();
     let mut harness = opened(&dir);
     click(&mut harness, "Dialogue");
     click(&mut harness, "New dialogue");
     wait_until_shows(&mut harness, "hello says");
-    retype(&mut harness, "hello says", "Good day.");
-    press(&mut harness, "Add line");
-    retype(&mut harness, "line2 says", "The road north is closed.");
-    press(&mut harness, "goes to");
-    click(&mut harness, "line line2");
-    retype(&mut harness, "hello choice 1 when", "finished: q1");
-    press(&mut harness, "Add choice to line2");
-    retype(&mut harness, "line2 opens when", "inLog: q2");
-    let saved_now = saved(&mut harness, &dir, "dialogues");
-    let d = saved_now.iter().find(|d| d["id"] != "greet").unwrap().clone();
+    say(&mut harness, "hello says", "Good day.");
+    click(&mut harness, "goes");
+    click(&mut harness, "to a new line");
+    say(&mut harness, "line2 says", "The road north is closed.");
+    click(&mut harness, "Only when…");
+    say(&mut harness, "Find a quest", "rat");
+    assert!(harness.query_by_label("The north road (5)").is_none());
+    click(&mut harness, "Rats (3)");
+    click(&mut harness, "is");
+    click(&mut harness, "not finished");
+    click(&mut harness, "And also…");
+    click(&mut harness, "The north road (5)");
+    click(&mut harness, "Add choice to line2");
+    click(&mut harness, "Open at line2 when…");
+    press_last(&mut harness, "The north road (5)");
+    let d = new_dialogue(&mut harness, &dir);
     let hello = &d["lines"]["hello"];
     assert_eq!(
         (&hello["text"], &hello["choices"][0]["next"]),
         (&json!("Good day."), &json!("line2"))
     );
-    assert_eq!(hello["choices"][0]["when"], json!({"finished": ["q1"]}));
+    assert_eq!(
+        hello["choices"][0]["when"],
+        json!({"finished": ["road0001"], "notFinished": ["rats0001"]})
+    );
+    assert_eq!(d["lines"]["line2"]["text"], "The road north is closed.");
     assert_eq!(d["lines"]["line2"]["choices"].as_array().unwrap().len(), 1);
     assert_eq!(
         d["openings"],
-        json!([{"line": "line2", "when": {"inLog": ["q2"]}}])
+        json!([{"line": "line2", "when": {"finished": ["road0001"]}}])
     );
 
-    press(&mut harness, "Take away line2 choice 1");
-    press(&mut harness, "Remove line2");
-    press(&mut harness, "Remove dialogue");
+    // The last condition taken off leaves it always offered.
+    for _ in 0..2 {
+        harness
+            .query_all_by_label("Don't ask this")
+            .next()
+            .unwrap()
+            .click();
+        harness.run();
+    }
+    let d = new_dialogue(&mut harness, &dir);
+    assert!(d["lines"]["hello"]["choices"][0].get("when").is_none());
+    click(&mut harness, "Take away line2 choice 1");
+    click(&mut harness, "Remove line2");
+    let d = new_dialogue(&mut harness, &dir);
+    assert!(d.get("openings").is_none());
+    assert_eq!(d["lines"]["hello"]["choices"][0]["do"], "close");
+    click(&mut harness, "Remove dialogue");
     assert_eq!(
         saved(&mut harness, &dir, "dialogues").len(),
         1,
@@ -331,10 +390,85 @@ fn a_dialogue_gets_lines_choices_conditions_and_openings_and_asks_before_going_i
     );
 
     click(&mut harness, "greet: Hail.");
-    press(&mut harness, "Remove dialogue");
+    click(&mut harness, "Remove dialogue");
     wait_until_shows(&mut harness, "main/keeper say it.");
     click(&mut harness, "Remove anyway");
     assert!(saved(&mut harness, &dir, "dialogues").is_empty());
+}
+
+#[test]
+fn a_dialogues_cards_are_dragged_by_their_tops_and_the_graph_by_where_its_empty() {
+    let dir = with_greeting();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Dialogue");
+    click(&mut harness, "greet: Hail.");
+    let top = |h: &egui_kittest::Harness<'_, App>| h.get_by_label("starts here").rect().center();
+    let was = top(&harness);
+    let by = egui::vec2(120.0, 60.0);
+    drag_by(&mut harness, was, by);
+    assert!((top(&harness) - was - by).length() < 1.0);
+    let at = &saved(&mut harness, &dir, "dialogues")[0]["lines"]["hello"]["at"];
+    assert_eq!(*at, json!([120.0, 60.0]));
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert!((top(&harness) - was).length() < 1.0, "back as one step");
+
+    let empty = was + egui::vec2(450.0, 300.0);
+    drag_by(&mut harness, empty, by);
+    assert!((top(&harness) - was - by).length() < 1.0, "the view moved");
+    let at = &saved(&mut harness, &dir, "dialogues")[0]["lines"]["hello"]["at"];
+    assert_eq!(*at, json!([0, 0]), "the line didn't");
+    click(&mut harness, "Show the start");
+    assert!((top(&harness) - was).length() < 1.0);
+
+    // A frame here is a quarter of a second, and each event takes one.
+    let slow = |o: &mut egui::Options| o.input_options.max_double_click_delay = 2.0;
+    harness.ctx.options_mut(slow);
+    harness.run_steps(12); // so the last click isn't one of them
+    for pressed in [true, false, true, false] {
+        harness.event(egui::Event::PointerMoved(empty));
+        harness.event(egui::Event::PointerButton {
+            pos: empty,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    harness.run();
+    wait_until_shows(&mut harness, "line2 says");
+    assert!(harness.query_by_label("nothing leads here").is_some());
+    click(&mut harness, "Add line");
+    wait_until_shows(&mut harness, "line3 says");
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the graph over"]
+fn pictures_of_the_dialogue_graph() {
+    let dir = with_greeting();
+    let mut read = Package::read(dir.path()).unwrap();
+    let talk = json!({"id": "innkeep", "start": "hello", "lines": {
+        "hello": {"text": "Welcome to the Lantern. Mind the step, it's older than I am.", "at": [0, 0], "choices": [
+            {"text": "What news from the north?", "next": "news", "when": {"inLog": ["road0001"]}},
+            {"text": "Show me what you have.", "do": "vendor"}]},
+        "news": {"text": "The road's shut past the mill. Nobody who went up has come back down.", "at": [420, 60],
+            "choices": [{"text": "Anything else?", "next": "hello"}]}},
+        "openings": [{"line": "news", "when": {"finished": ["rats0001"]}}]});
+    let talk = talk.as_object().unwrap().clone();
+    read.records.insert("dialogues", "innkeep", talk).unwrap();
+    read.write(dir.path()).unwrap();
+    let mut app = App::new(Start::default(), fileless());
+    app.open(RecordsScreen::open(dir.path()));
+    let mut harness = testing::harness_from(egui_kittest::Harness::builder().wgpu(), app);
+    harness.run_steps(4);
+    click(&mut harness, "Dialogue");
+    harness.get_by_label_contains("innkeep:").click();
+    harness.run_steps(4);
+    let out = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&out).unwrap();
+    harness
+        .render()
+        .unwrap()
+        .save(out.join("dialogue-graph.png"))
+        .unwrap();
 }
 
 #[test]

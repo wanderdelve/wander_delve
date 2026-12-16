@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use crate::catalog_dialogues::{Aim, ChoiceChange, unreachable};
+use crate::catalog_dialogues::{Aim, ChoiceChange, unreachable, when_of, when_rows};
 use crate::catalog_items_tests::{catalog, fields};
 
 #[test]
@@ -111,4 +111,49 @@ fn openings_keep_their_order_and_whens_are_checked_against_the_quests() {
     assert_eq!(c.dialogue(&id).unwrap().get("openings"), None::<&Value>);
     c.remove_dialogue(&id, false).unwrap();
     assert!(c.dialogues().is_empty());
+}
+
+#[test]
+fn a_when_is_rows_and_back_each_quest_once() {
+    let row = |asks: &str, quest: &str| (asks.to_string(), quest.to_string());
+    let when = json!({"finished": ["a", "b"], "notInLog": ["c"]});
+    let mut rows = when_rows(&when);
+    assert_eq!(
+        rows,
+        [row("finished", "a"), row("finished", "b"), row("notInLog", "c")]
+    );
+    assert_eq!(when_of(&rows).map(Value::Object), Some(when));
+    rows = vec![
+        row("inLog", "a"),
+        row("inLog", "a"),
+        row("finished", ""),
+        row("odd", "b"),
+    ];
+    assert_eq!(when_of(&rows).map(Value::Object), Some(json!({"inLog": ["a"]})));
+    assert_eq!(when_of(&[]), None);
+}
+
+#[test]
+fn the_quests_to_ask_about_come_lowest_level_first_with_their_land_where_there_are_more() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = wanderdelve_source::Package::new(wanderdelve_source::Manifest::new("vale", "Vale"));
+    let mut land = wanderdelve_source::land::Land::new("main").unwrap();
+    for (id, q) in [
+        ("rats0001", json!({"name": "Rats", "level": 9})),
+        ("bread001", json!({"name": "Bread", "level": 2})),
+    ] {
+        land.records.insert("quests", id, fields(q)).unwrap();
+    }
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    let names = |dir: &std::path::Path| {
+        let mut c = crate::catalog::Catalog::open(dir).unwrap();
+        let names = c.quest_names().unwrap();
+        names.into_iter().map(|(_, name)| name).collect::<Vec<_>>()
+    };
+    assert_eq!(names(dir.path()), ["Bread (2)", "Rats (9)"]);
+    let isle = wanderdelve_source::land::Land::new("isle").unwrap();
+    package.lands.insert("isle".into(), isle);
+    package.write(dir.path()).unwrap();
+    assert_eq!(names(dir.path()), ["Bread (2), main", "Rats (9), main"]);
 }

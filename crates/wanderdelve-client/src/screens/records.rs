@@ -165,18 +165,31 @@ impl RecordsScreen {
         now: &str,
         hint: &str,
     ) -> Option<String> {
+        self.sized_field(ui, id, label, now, hint, (200.0, 1))
+    }
+
+    /// The same, `wide` and with as many `rows` as it starts with, more than one taking line breaks.
+    fn sized_field(
+        &mut self,
+        ui: &mut egui::Ui,
+        id: egui::Id,
+        label: &str,
+        now: &str,
+        hint: &str,
+        (wide, rows): (f32, usize),
+    ) -> Option<String> {
         let mut text = match &self.typing {
             Some((typing, text)) if *typing == id => text.clone(),
             _ => now.to_string(),
         };
         let shown = ui.label(label);
+        let edit = if rows > 1 {
+            egui::TextEdit::multiline(&mut text).desired_rows(rows)
+        } else {
+            egui::TextEdit::singleline(&mut text)
+        };
         let field = ui
-            .add(
-                egui::TextEdit::singleline(&mut text)
-                    .id(id)
-                    .hint_text(hint)
-                    .desired_width(200.0),
-            )
+            .add(edit.id(id).hint_text(hint).desired_width(wide))
             .labelled_by(shown.id);
         if field.has_focus() {
             self.typing = Some((id, text));

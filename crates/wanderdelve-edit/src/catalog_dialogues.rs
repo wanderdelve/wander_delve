@@ -99,6 +99,23 @@ pub fn when_rows(when: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A `when` from rows of what's asked and of which quest, each once, or None with none.
+pub fn when_of(rows: &[(String, String)]) -> Option<Map<String, Value>> {
+    let mut when = Map::new();
+    for (key, _) in WHEN {
+        let mut ids: Vec<&str> = Vec::new();
+        for (k, id) in rows {
+            if k == key && !id.is_empty() && !ids.contains(&id.as_str()) {
+                ids.push(id);
+            }
+        }
+        if !ids.is_empty() {
+            when.insert(key.into(), json!(ids));
+        }
+    }
+    (!when.is_empty()).then_some(when)
+}
+
 /// Lines no one can get to from the start or an opening.
 pub fn unreachable(d: &Map<String, Value>) -> Vec<String> {
     let all = lines(d);
@@ -256,6 +273,21 @@ impl Catalog {
             .into_iter()
             .map(|(_, id, _)| id)
             .collect())
+    }
+
+    /// The quests a dialogue can ask about: each one's id, and its name, level and Land, the lowest
+    /// level first.
+    pub fn quest_names(&mut self) -> Result<Vec<(String, String)>, String> {
+        let many = self.lands()?.len() > 1;
+        let mut all: Vec<(i64, String, String)> = Vec::new();
+        for (land, id, q) in self.land_records("quests")? {
+            let level = q.get("level").and_then(Value::as_i64).unwrap_or(1);
+            let name = q.get("name").and_then(Value::as_str).unwrap_or(&id);
+            let on = if many { format!(", {land}") } else { String::new() };
+            all.push((level, format!("{name} ({level}){on}"), id));
+        }
+        all.sort();
+        Ok(all.into_iter().map(|(_, name, id)| (id, name)).collect())
     }
 
     /// What's wrong with dialogue `id`, its `when`s checked against the package's quests.
