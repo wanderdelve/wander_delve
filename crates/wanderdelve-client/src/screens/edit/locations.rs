@@ -240,9 +240,6 @@ impl EditScreen {
     /// The tool's keys: Enter closes the outline drawn, and Delete, Backspace or X takes the
     /// region point picked away, or else the location's point picked.
     pub(super) fn location_keys(&mut self, ui: &egui::Ui) {
-        if ui.ctx().egui_wants_keyboard_input() {
-            return;
-        }
         let (enter, gone) = ui.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::Enter), take_away(i)));
         if enter && let Some(act) = self.locating.close() {
             self.location_act(act);

@@ -143,9 +143,6 @@ impl EditScreen {
 
     /// The tool's keys: Delete, Backspace or X takes away the one picked.
     pub(super) fn marker_keys(&mut self, ui: &egui::Ui) {
-        if ui.ctx().egui_wants_keyboard_input() {
-            return;
-        }
         let gone = ui.input_mut(take_away);
         if let (true, Some(id)) = (gone, self.marking.picked.clone()) {
             self.remove_marker(&id);

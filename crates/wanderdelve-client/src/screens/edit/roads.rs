@@ -345,9 +345,6 @@ impl EditScreen {
     /// The tool's keys: Enter keeps the road drawn, and Delete, Backspace or X takes the pin
     /// picked away.
     pub(super) fn road_keys(&mut self, ui: &egui::Ui) {
-        if ui.ctx().egui_wants_keyboard_input() || self.busy() {
-            return;
-        }
         let (enter, gone) = ui.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::Enter), take_away(i)));
         if enter && let Some(act) = self.roading.close() {
             self.road_act(ui.ctx(), act);

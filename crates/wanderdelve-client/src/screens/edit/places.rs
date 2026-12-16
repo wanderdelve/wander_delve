@@ -278,9 +278,6 @@ impl EditScreen {
 
     /// The tool's keys: Delete, Backspace or X takes the place picked away.
     pub(super) fn place_keys(&mut self, ui: &egui::Ui) {
-        if ui.ctx().egui_wants_keyboard_input() {
-            return;
-        }
         let gone = ui.input_mut(take_away);
         if gone && let Some((kind, pin)) = self.place_picked() {
             self.remove_place(kind, &pin.id);

@@ -625,9 +625,6 @@ impl EditScreen {
 
     /// The tool's keys: Delete, Backspace or X takes the unit picked away.
     pub(super) fn unit_keys(&mut self, ui: &egui::Ui) {
-        if ui.ctx().egui_wants_keyboard_input() {
-            return;
-        }
         let gone = ui.input_mut(take_away);
         if gone && let Some(u) = self.unit_picked() {
             self.remove_unit(&u.id);
