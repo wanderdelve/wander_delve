@@ -1,6 +1,8 @@
 //! One package's page: what it holds and how many of each, each opening in its editor, and what
-//! can be added. What the package is, beside it, is in `package/details.rs`.
+//! can be added. What the package is, beside it, is in `package/details.rs`, and
+//! checking it in `package/checking.rs`.
 
+mod checking;
 mod details;
 
 use std::path::{Path, PathBuf};
@@ -10,6 +12,7 @@ use wanderdelve_edit::packages::{self, Contents, MOST_SQUARES, SQUARE_FT};
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::manifest::Manifest;
 
+use self::checking::Checking;
 use self::details::Details;
 use super::Library;
 use super::listing::copy_off_thread;
@@ -79,6 +82,7 @@ pub(super) struct PackageScreen {
     found: Option<Result<Contents, String>>,
     reading: Option<Loading<Read>>,
     details: Details,
+    checking: Checking,
     /// Whether it's an installed package, to look at and copy but not change.
     installed: bool,
     copying: Option<Loading<Result<PathBuf, String>>>,
@@ -106,6 +110,7 @@ impl PackageScreen {
             found: None,
             reading: None,
             details: Details::default(),
+            checking: Checking::default(),
             installed: false,
             copying: None,
             stale: true,
@@ -278,6 +283,7 @@ impl PackageScreen {
             cancel = ui.button("Cancel").clicked();
         });
         if add {
+            self.checking.changed();
             self.problem = packages::new_land(&self.folder, &adding.name, adding.squares).err();
             self.stale = true;
         }
@@ -297,6 +303,7 @@ impl Screen for PackageScreen {
     }
 
     fn returned(&mut self, _shared: &mut Shared) {
+        self.checking.changed();
         self.stale = true;
     }
 
@@ -313,14 +320,19 @@ impl Screen for PackageScreen {
             }
             Some(Ok(held)) => held.clone(),
         };
-        self.details(ui, &held.manifest);
+        self.details(ui, &held.manifest, shared);
         self.copy_row(ui, shared);
         if let Some(e) = &self.problem {
             ui.label(parts::red(e));
         }
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
-            .show(ui, |ui| self.contents(ui, shared, &held))
+            .show(ui, |ui| {
+                self.draw_checked(ui);
+                // Changing it while it's read could check half of each.
+                ui.add_enabled_ui(!self.checking.busy(), |ui| self.contents(ui, shared, &held))
+                    .inner
+            })
             .inner
     }
 }

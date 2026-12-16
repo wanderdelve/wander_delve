@@ -225,3 +225,35 @@ fn a_package_you_already_have_elsewhere_isnt_copied_again() {
     testing::wait_until_shows(&mut h, "You already have a package with its id");
     assert!(!at.exists());
 }
+
+#[test]
+fn validating_lists_what_is_wrong_and_keeps_it_while_its_put_right() {
+    let (_dir, shared, at) = page();
+    let mut p = Package::read(&at).unwrap();
+    let table = json!({"id": "chest", "bands": [
+        {"from": 1, "gold": 1, "pools": [{"chance": 1, "items": ["crown"]}]},
+    ]});
+    let table = table.as_object().unwrap().clone();
+    p.records = Default::default();
+    p.records.insert("loot-tables", "chest", table).unwrap();
+    p.write(&at).unwrap();
+    let mut h = open(shared, &at);
+    press(&mut h, "Validate");
+    testing::wait_until_shows(&mut h, "when it was last checked");
+    assert!(h.query_all_by_label_contains("crown").count() > 0);
+
+    press(&mut h, "Loot tables");
+    h.get_by_role_and_label(Role::Button, "‹ Back").click();
+    h.run();
+    assert!(h.query_all_by_label_contains("crown").count() > 0, "still listed");
+
+    p.records = Default::default();
+    p.write(&at).unwrap();
+    press(&mut h, "Validate");
+    wait_for(&mut h, "Nothing's wrong with it.");
+    retype(&mut h, "Version", "0.2.0");
+    assert!(
+        h.query_by_label("Nothing's wrong with it.").is_none(),
+        "it's changed since"
+    );
+}

@@ -7,6 +7,7 @@ use wanderdelve_edit::packages::{change_manifest, depend_on};
 use wanderdelve_source::manifest::{Dependency, Manifest, Version};
 
 use super::PackageScreen;
+use crate::Shared;
 use crate::loading::Loading;
 use crate::screens::build::parts::red;
 use crate::theme;
@@ -54,7 +55,7 @@ fn field(ui: &mut egui::Ui, name: &str, typed: &mut Option<String>, text: &str) 
 
 impl PackageScreen {
     /// Draws what the package is at the page's right, and makes the changes asked for.
-    pub(super) fn details(&mut self, ui: &mut egui::Ui, manifest: &Manifest) {
+    pub(super) fn details(&mut self, ui: &mut egui::Ui, manifest: &Manifest, shared: &Shared) {
         if let Some(found) = self.details.pinning.as_ref().and_then(Loading::take) {
             self.details.pinning = None;
             match found {
@@ -77,7 +78,13 @@ impl PackageScreen {
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .id_salt("package details")
-                    .show(ui, |ui| asked = self.draw_details(ui, manifest));
+                    .show(ui, |ui| {
+                        let busy = self.checking.busy();
+                        ui.add_enabled_ui(!busy, |ui| asked = self.draw_details(ui, manifest));
+                        if !self.installed {
+                            self.check_buttons(ui, shared);
+                        }
+                    });
             });
         if let Some(asked) = asked {
             self.do_asked(ui.ctx(), asked);
@@ -282,6 +289,7 @@ impl PackageScreen {
 
     /// Saves the manifest changed as `change` says, and shows it.
     fn change(&mut self, change: impl FnOnce(&mut Manifest)) {
+        self.checking.changed();
         match change_manifest(&self.folder, change) {
             Ok(manifest) => {
                 self.title = manifest.name.clone();
