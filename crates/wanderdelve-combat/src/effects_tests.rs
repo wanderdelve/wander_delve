@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use wanderdelve_protocol::messages::HitFromServer;
 
+use crate::combat::ready_in;
 use crate::harness::{Fight, frost_with, num};
 use crate::time::seconds;
 use crate::{Held, StatusKey};
@@ -61,6 +62,34 @@ fn cooldown_effect_takes_time_off() {
     f.use_(p, "big");
     f.pass(0.05);
     assert!(f.heard(p, &["refused"]).is_empty(), "21 s in it should be ready");
+}
+
+#[test]
+fn abilities_of_a_cooldown_group_wait_together_for_a_charge() {
+    let ability = |id: &str, group: &str| json!({"id": id, "name": id, "target": "self", "gcd": 0, "cooldown": 30, "charges": 2, "cooldownGroup": group});
+    let (mut f, p) = Fight::fighting_as(frost_with(
+        json!([{"id": "unused", "name": "Unused"}]),
+        json!([
+            ability("one", "pair"),
+            ability("two", "pair"),
+            ability("pair", "")
+        ]),
+    ));
+    let waits = |f: &Fight| {
+        let fighter = f.cm.get(p).unwrap().fighter.as_ref().unwrap();
+        let class = fighter.class.as_ref().unwrap();
+        ["one", "two", "pair"].map(|id| ready_in(fighter, class.ability(id).unwrap(), f.cm.now()).round())
+    };
+    f.use_(p, "one");
+    f.pass(10.0);
+    assert_eq!(waits(&f), [0.0; 3], "a charge is left");
+    f.use_(p, "two");
+    f.pass(1.0);
+    assert_eq!(
+        waits(&f),
+        [19.0, 19.0, 0.0],
+        "till the first is back, and not one named like it"
+    );
 }
 
 #[test]

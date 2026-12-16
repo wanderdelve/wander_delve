@@ -842,12 +842,23 @@ pub(crate) fn live(list: &[Time], now: Time) -> Vec<Time> {
 
 /// How many seconds until an ability can be used, as far as its cooldown goes.
 pub(crate) fn ready_in(f: &crate::unit::Fighter, a: &Ability, now: Time) -> f64 {
-    let spent = live(f.cooldowns.get(&cooldown_key(a)).map_or(&[][..], |v| v), now);
-    let charges = a.charges.max(1) as usize;
-    if spent.len() < charges {
+    // Asked of every ability at once, many times a tick, so it makes no lists or strings.
+    if f.cooldowns.is_empty() {
         return 0.0;
     }
-    secs(spent[spent.len() - charges].sub(now))
+    let spent = match a.cooldown_group.as_str() {
+        "" => f.cooldowns.get(&a.id),
+        group => f
+            .cooldowns
+            .iter()
+            .find_map(|(k, spent)| (k.strip_prefix("group:") == Some(group)).then_some(spent)),
+    };
+    let Some(spent) = spent else {
+        return 0.0;
+    };
+    let mut to_come = spent.iter().rev().filter(|t| t.after(now));
+    let charges = a.charges.max(1) as usize;
+    to_come.nth(charges - 1).map_or(0.0, |t| secs(t.sub(now)))
 }
 
 pub(crate) fn moving_now(m: &Move) -> bool {

@@ -187,9 +187,10 @@ impl<S: CombatState> Combat<S> {
                 mods.push(m.clone());
             }
         }
+        let holds = self.holding(v, ctx, now);
         for (key, held) in &u.statuses {
             for e in &held.def.effects {
-                if e.r#type != "stat" || !e.applies(ctx, key.from) || !self.holds(v, e, ctx, now) {
+                if e.r#type != "stat" || !e.applies(ctx, key.from) || !holds(e) {
                     continue;
                 }
                 let mut m = Mod {
@@ -213,10 +214,27 @@ impl<S: CombatState> Combat<S> {
 
     /// Whether a stat's own conditions hold for the unit holding it.
     pub(crate) fn holds(&self, v: i64, e: &StatusEffect, ctx: Option<&HitContext>, now: Time) -> bool {
-        if e.when.is_empty() {
-            return true;
+        self.holding(v, ctx, now)(e)
+    }
+
+    /// `holds`, to ask of many of a unit's effects: what their conditions are read against is the
+    /// same for each and slow to work out, so it's worked out once, when one needs it.
+    pub(crate) fn holding<'a>(
+        &'a self,
+        v: i64,
+        ctx: Option<&'a HitContext>,
+        now: Time,
+    ) -> impl Fn(&StatusEffect) -> bool + 'a {
+        let facts = std::cell::OnceCell::new();
+        move |e| {
+            let read = || self.facts_held(v, ctx, now);
+            e.when.is_empty() || wanderdelve_rules::combat::all(&e.when, facts.get_or_init(read)).is_none()
         }
-        let facts = if self.present(v) {
+    }
+
+    /// What the conditions on a unit's own stats are read against.
+    fn facts_held(&self, v: i64, ctx: Option<&HitContext>, now: Time) -> wanderdelve_rules::combat::Facts {
+        if self.present(v) {
             self.facts(v, ctx.map_or(0, |c| c.other), now)
         } else {
             match self.units.get(&v) {
@@ -226,8 +244,7 @@ impl<S: CombatState> Combat<S> {
                 },
                 None => Default::default(),
             }
-        };
-        wanderdelve_rules::combat::all(&e.when, &facts).is_none()
+        }
     }
 
     /// What a hit comes to, by the stats of who does it and who takes it.

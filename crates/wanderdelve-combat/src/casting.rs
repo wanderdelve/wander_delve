@@ -328,9 +328,10 @@ impl<S: CombatState> Combat<S> {
                 .then(a.0.from.cmp(&b.0.from))
         });
         let mut mods = Vec::new();
+        let holds = self.holding(v, None, now);
         for (_, each) in held {
             for e in &each.def.effects {
-                if e.r#type == "modify" && self.holds(v, e, None, now) {
+                if e.r#type == "modify" && holds(e) {
                     mods.push(Mod {
                         effect: e.clone(),
                         stacks: self.times_counted(v, e, each.stacks, now),
