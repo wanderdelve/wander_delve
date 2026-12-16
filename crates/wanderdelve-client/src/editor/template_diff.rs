@@ -5,7 +5,8 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
-use wanderdelve_edit::templates::{CELL_FT, Template, convex_hull, hull_cells};
+use wanderdelve_edit::templates::{CELL_FT, Template, hull_cells};
+use wanderdelve_ground::convex_hull;
 
 /// A template's cells, and how far it reaches across and deep, ft.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

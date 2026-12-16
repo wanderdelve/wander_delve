@@ -1,15 +1,17 @@
 //! Walls (the old client's `wallFaces` in `render/structureMeshes.js`): each a run of pieces between
 //! its openings, solid from under its floor's top up its height but for the openings over each
-//! stretch, its ends mitred where it meets one other wall end to end. Each side wears its floor's
+//! stretch and the holes of objects set into it, its ends mitred where it meets one other wall end
+//! to end. Each side wears its floor's
 //! inside walls, or its structure's outside walls where it faces out of the floor's areas; its top
 //! and ends wear the outside's where either side faces out.
 
 use std::collections::HashMap;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use wanderdelve_ground::{PlanEdge, Structure, StructureFloor, StructureWall, outline_points, wall_height};
 
 use crate::slabs::mesh::V3;
+use crate::structures::cuts::{Hole, cuts_in};
 use crate::structures::daylight::{Daylight, day_at};
 use crate::structures::faces::Faces;
 use crate::structures::openings::{curve_of, head_fill, opening_low};
@@ -218,6 +220,8 @@ pub struct WallContext<'a> {
     pub areas: &'a [Vec<[f64; 2]>],
     /// Its rooms, the latest first.
     pub rooms: &'a [Room],
+    /// The holes in the objects on the floor, which cut away the walls they reach into.
+    pub holes: &'a [Hole],
     /// The day in the structure, which a wall's sides are cut finer for.
     pub day: Option<&'a Daylight>,
 }
@@ -282,12 +286,54 @@ impl<'a> WallContext<'a> {
     }
 }
 
-/// A piece of a wall's stretch, from y0 to y1 over its base.
+/// A piece of a wall's stretch, from y0 to y1 over its base, `l` ft to its line's left and `r` to
+/// its right: less than half where a recess goes in, whose sides wear `lc` or `rc`.
 #[derive(Clone, Copy)]
-struct Span {
+struct Span<'a> {
     y0: f64,
     y1: f64,
+    l: f64,
+    r: f64,
+    lc: Option<&'a Value>,
+    rc: Option<&'a Value>,
 }
+
+impl<'a> Span<'a> {
+    /// What a face over [a, b] across the wall, bare of this piece beside it, wears: its recess's
+    /// where it's in one, and `rest` elsewhere.
+    fn worn(&self, [a, b]: [f64; 2], rest: &'a Value) -> &'a Value {
+        match (self.lc, self.rc) {
+            (Some(lc), _) if a >= self.l - EPS => lc,
+            (_, Some(rc)) if b <= EPS - self.r => rc,
+            _ => rest,
+        }
+    }
+
+    /// What of [a, b] across the wall this piece beside it leaves bare.
+    fn bares(&self, [a, b]: [f64; 2]) -> Vec<[f64; 2]> {
+        [[a, b.min(-self.r)], [a.max(self.l), b]]
+            .into_iter()
+            .filter(|[x, y]| y - x > EPS)
+            .collect()
+    }
+
+    /// What of a piece's end, its [y0, y1] up by its [a, b] across, this piece beside it leaves
+    /// bare, as the same.
+    fn uncovers(&self, (y0, y1, across): End) -> Vec<End> {
+        let [a, b] = across;
+        if self.y0 >= y1 - EPS || self.y1 <= y0 + EPS || -self.r >= b - EPS || self.l <= a + EPS {
+            return vec![(y0, y1, across)];
+        }
+        let (m0, m1) = (y0.max(self.y0), y1.min(self.y1));
+        let mut out = vec![(y0, m0, across), (m1, y1, across)];
+        out.extend(self.bares(across).into_iter().map(|part| (m0, m1, part)));
+        out.retain(|(p, q, _)| q - p > EPS);
+        out
+    }
+}
+
+/// A part of a piece's end: its [y0, y1] up and [a, b] across.
+type End = (f64, f64, [f64; 2]);
 
 /// Adds wall `wall`'s faces, `line` its line and `join` its ends' joins.
 pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall, line: &Line, join: &Join) {
@@ -318,7 +364,7 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
         left
     };
     // Its openings, in feet along it and up from its base.
-    let openings: Vec<(f64, f64, f64, f64)> = wall
+    let mut openings: Vec<(f64, f64, f64, f64)> = wall
         .openings
         .iter()
         .map(|o| {
@@ -336,6 +382,17 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
             (o.along, o.along + o.width, bottom, low + o.height)
         })
         .collect();
+    // Objects' holes cut it away, a fireplace's firebox: right through as openings do, or as a
+    // recess in from one side, whose sides are the hole's colour.
+    let holed = cuts_in(cx.holes, line, half);
+    let mut recesses = Vec::new();
+    for c in &holed {
+        let place = (c.from, c.to, depth + c.low, depth + c.high);
+        match &c.recess {
+            None => openings.push(place),
+            Some(r) => recesses.push((place, r, json!({"color": r.color}))),
+        }
+    }
     // An arched head fills its opening's corners over its curve.
     let theme = cx.wall_theme(wall);
     for o in &wall.openings {
@@ -354,7 +411,7 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
         }
     }
     let mut cuts = vec![0.0, line.length];
-    for &(from, to, _, _) in &openings {
+    for &(from, to, _, _) in openings.iter().chain(recesses.iter().map(|(place, _, _)| place)) {
         for s in [from, to] {
             if s > 0.0 && s < line.length {
                 cuts.push(s);
@@ -363,36 +420,57 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
     }
     cuts.sort_by(f64::total_cmp);
     cuts.dedup();
-    // What's solid up each stretch between its cuts.
-    let stretches: Vec<Vec<Span>> = cuts
-        .windows(2)
-        .map(|w| {
-            let mid = (w[0] + w[1]) / 2.0;
-            let mut spans = vec![Span { y0: 0.0, y1: height }];
-            for &(from, to, low, high) in &openings {
-                if from > mid || to < mid {
-                    continue;
+    // What's solid up each stretch between its cuts: its height less the openings over it, split
+    // where a recess starts and stops.
+    let spans_at = |mid: f64| -> Vec<Span<'_>> {
+        let over = |&(from, to, _, _): &(f64, f64, f64, f64)| from <= mid && to >= mid;
+        let mut solid = vec![(0.0, height)];
+        for &(_, _, low, high) in openings.iter().filter(|o| over(o)) {
+            solid = solid
+                .iter()
+                .flat_map(|&(y0, y1)| [(y0, y1.min(low)), (high.max(y0), y1)])
+                .filter(|(y0, y1)| y1 - y0 > EPS)
+                .collect();
+        }
+        let recessed: Vec<_> = recesses.iter().filter(|(place, _, _)| over(place)).collect();
+        let mut out: Vec<Span<'_>> = Vec::new();
+        for (y0, y1) in solid {
+            let mut steps = vec![y0, y1];
+            let edges = recessed
+                .iter()
+                .flat_map(|((_, _, low, high), _, _)| [*low, *high]);
+            steps.extend(edges.filter(|y| *y > y0 + EPS && *y < y1 - EPS));
+            steps.sort_by(f64::total_cmp);
+            steps.dedup();
+            for step in steps.windows(2) {
+                let mut span = Span {
+                    y0: step[0],
+                    y1: step[1],
+                    l: half,
+                    r: half,
+                    lc: None,
+                    rc: None,
+                };
+                let at = (step[0] + step[1]) / 2.0;
+                for ((_, _, low, high), recess, wears) in &recessed {
+                    let left_over = half - recess.depth;
+                    if *low > at || *high < at {
+                        continue;
+                    }
+                    if recess.left && left_over < span.l {
+                        (span.l, span.lc) = (left_over, Some(wears));
+                    } else if !recess.left && left_over < span.r {
+                        (span.r, span.rc) = (left_over, Some(wears));
+                    }
                 }
-                spans = spans
-                    .iter()
-                    .flat_map(|s| {
-                        [
-                            Span {
-                                y0: s.y0,
-                                y1: s.y1.min(low),
-                            },
-                            Span {
-                                y0: s.y0.max(high),
-                                y1: s.y1,
-                            },
-                        ]
-                    })
-                    .filter(|s| s.y1 - s.y0 > EPS)
-                    .collect();
+                if span.l + span.r > EPS {
+                    out.push(span);
+                }
             }
-            spans
-        })
-        .collect();
+        }
+        out
+    };
+    let stretches: Vec<Vec<Span<'_>>> = cuts.windows(2).map(|w| spans_at((w[0] + w[1]) / 2.0)).collect();
     // A point s ft along, `off` ft to its left (negative to its right), its sides mitred at the
     // wall's ends.
     let point_at = |s: f64, off: f64| -> [f64; 2] {
@@ -454,11 +532,16 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
                 let l = left_of(line.way_at((s0 + s1) / 2.0));
                 let way = line.way_at((s0 + s1) / 2.0);
                 for (surface, p0, p1, facing) in [
-                    (left, point_at(s0, half), point_at(s1, half), [l[0], 0.0, l[1]]),
                     (
-                        right,
-                        point_at(s0, -half),
-                        point_at(s1, -half),
+                        span.lc.unwrap_or(left),
+                        point_at(s0, span.l),
+                        point_at(s1, span.l),
+                        [l[0], 0.0, l[1]],
+                    ),
+                    (
+                        span.rc.unwrap_or(right),
+                        point_at(s0, -span.r),
+                        point_at(s1, -span.r),
                         [-l[0], 0.0, -l[1]],
                     ),
                 ] {
@@ -496,53 +579,53 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
                     }
                     faces.end_face();
                 }
-                let flat = |faces: &mut Faces, y: f64, up: f64| {
-                    faces.quad(
-                        rest,
-                        [
-                            v3(point_at(s0, half), y),
-                            v3(point_at(s1, half), y),
-                            v3(point_at(s1, -half), y),
-                            v3(point_at(s0, -half), y),
-                        ],
-                        [[s0, half], [s1, half], [s1, -half], [s0, -half]],
-                        [0.0, up, 0.0],
-                    );
+                let across = [-span.r, span.l];
+                // Its top or bottom, less what the piece right over or under it covers.
+                let flat = |faces: &mut Faces, y: f64, up: f64, beside: Option<&Span<'_>>| {
+                    let parts = beside.map_or_else(|| vec![across], |o| o.bares(across));
+                    for [p, q] in parts {
+                        faces.quad(
+                            beside.map_or(rest, |o| o.worn([p, q], rest)),
+                            [
+                                v3(point_at(s0, q), y),
+                                v3(point_at(s1, q), y),
+                                v3(point_at(s1, p), y),
+                                v3(point_at(s0, p), y),
+                            ],
+                            [[s0, q], [s1, q], [s1, p], [s0, p]],
+                            [0.0, up, 0.0],
+                        );
+                    }
                 };
+                let above = stretches[k].iter().find(|o| (o.y0 - y1).abs() < EPS);
+                let below = stretches[k].iter().find(|o| (o.y1 - y0).abs() < EPS);
                 let at_top = y1 >= height - EPS;
                 if !(top_hidden && at_top) {
-                    flat(faces, hi, 1.0);
+                    flat(faces, hi, 1.0, above);
                 }
                 if !(on_floor && y0 <= EPS) {
-                    flat(faces, lo, -1.0);
+                    flat(faces, lo, -1.0, below);
                 }
                 // An end: the wall's own where nothing meets it, or between stretches the part the
                 // stretch beside doesn't carry on.
-                let end = |faces: &mut Faces, s: f64, out: V3, beside: Option<&Vec<Span>>| {
-                    let mut bare = vec![(y0, y1)];
+                let end = |faces: &mut Faces, s: f64, out: V3, beside: Option<&Vec<Span<'_>>>| {
+                    let mut bare = vec![(y0, y1, across)];
                     for o in beside.into_iter().flatten() {
-                        bare = bare
-                            .into_iter()
-                            .flat_map(|(e0, e1)| {
-                                if o.y0 >= e1 - EPS || o.y1 <= e0 + EPS {
-                                    return vec![(e0, e1)];
-                                }
-                                vec![(e0, e0.max(o.y0).min(e1)), (o.y1.max(e0).min(e1), e1)]
-                            })
-                            .filter(|(e0, e1)| e1 - e0 > EPS)
-                            .collect();
+                        bare = bare.into_iter().flat_map(|part| o.uncovers(part)).collect();
                     }
-                    for (e0, e1) in bare {
-                        let (p, q) = (point_at(s, half), point_at(s, -half));
+                    for (e0, e1, [p, q]) in bare {
+                        let mid = (e0 + e1) / 2.0;
+                        let next = beside.and_then(|b| b.iter().find(|o| o.y0 <= mid && o.y1 >= mid));
+                        let (right, left) = (point_at(s, p), point_at(s, q));
                         faces.quad(
-                            rest,
+                            next.map_or(rest, |o| o.worn([p, q], rest)),
                             [
-                                v3(q, base + e0),
-                                v3(p, base + e0),
-                                v3(p, base + e1),
-                                v3(q, base + e1),
+                                v3(right, base + e0),
+                                v3(left, base + e0),
+                                v3(left, base + e1),
+                                v3(right, base + e1),
                             ],
-                            [[-half, e0], [half, e0], [half, e1], [-half, e1]],
+                            [[p, e0], [q, e0], [q, e1], [p, e1]],
                             out,
                         );
                     }

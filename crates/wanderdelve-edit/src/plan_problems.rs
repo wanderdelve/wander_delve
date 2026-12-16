@@ -18,6 +18,7 @@ use crate::plan_walls::{Point, Wall, number, wall_length, wall_point};
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use wanderdelve_ground::{StructureLooks, outline_points};
+use wanderdelve_render::structures::cuts::Recipes;
 use wanderdelve_render::structures::shapes::{intersection, twice_area};
 use wanderdelve_render::structures::walls::in_polygon;
 
@@ -100,11 +101,11 @@ fn feet(v: f64) -> f64 {
     (v * 10.).round() / 10.
 }
 
-/// What's wrong with a plan, errors first.
-pub fn problems(plan: &Value, looks: Option<&'static StructureLooks>) -> Vec<Problem> {
+/// What's wrong with a plan, errors first, `recipes` finding the definitions of the objects in it.
+pub fn problems(plan: &Value, looks: Option<&'static StructureLooks>, recipes: Recipes<'_>) -> Vec<Problem> {
     let mut out = errors(plan);
     let dismissed = list(plan, "dismissed");
-    out.extend(warnings(plan, looks).into_iter().map(|mut p| {
+    out.extend(warnings(plan, looks, recipes).into_iter().map(|mut p| {
         p.dismissed = dismissed.contains(&p.dismissal());
         p
     }));
@@ -148,7 +149,7 @@ fn errors(plan: &Value) -> Vec<Problem> {
     vec![]
 }
 
-fn warnings(plan: &Value, looks: Option<&'static StructureLooks>) -> Vec<Problem> {
+fn warnings(plan: &Value, looks: Option<&'static StructureLooks>, recipes: Recipes<'_>) -> Vec<Problem> {
     let floors: Vec<(usize, &Value)> = list(plan, "floors")
         .iter()
         .enumerate()
@@ -264,7 +265,7 @@ fn warnings(plan: &Value, looks: Option<&'static StructureLooks>) -> Vec<Problem
     for (f, text, part, at) in unreached(plan, &broken) {
         warn(text, f, part, at);
     }
-    for (text, n, part, at) in decor_trouble(plan, looks) {
+    for (text, n, part, at) in decor_trouble(plan, looks, recipes) {
         warn(text, n.map_or(&Value::Null, |n| &plan["floors"][n]), part, at);
     }
     out

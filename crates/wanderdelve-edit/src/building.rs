@@ -133,6 +133,9 @@ impl Editing {
                     {
                         h.shape = wanderdelve_source::names::qualify(&from, &h.shape);
                     }
+                    for o in s.floors.iter_mut().flat_map(|f| &mut f.objects) {
+                        o.kind = wanderdelve_source::names::qualify(&from, &o.kind);
+                    }
                     if !s.revision_of.is_empty() {
                         s.revision_of = wanderdelve_source::names::qualify(&from, &s.revision_of);
                     }

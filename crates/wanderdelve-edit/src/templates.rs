@@ -7,6 +7,7 @@
 //! way, through a template that's never saved.
 
 use std::collections::BTreeSet;
+use wanderdelve_ground::convex_hull;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -201,32 +202,6 @@ fn placed_slab(s: &Map<String, Value>, at: [f64; 3], turn: f64) -> Option<Map<St
         serde_json::json!([round(t0 + turn), t.get(1)?.clone(), t.get(2)?.clone()]),
     );
     Some(out)
-}
-
-/// The convex hull of points, counter-clockwise, without repeats.
-pub fn convex_hull(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
-    let mut sorted: Vec<[f64; 2]> = points.to_vec();
-    sorted.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
-    sorted.dedup();
-    if sorted.len() < 3 {
-        return sorted;
-    }
-    let cross =
-        |o: [f64; 2], a: [f64; 2], b: [f64; 2]| (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-    let half = |list: &mut dyn Iterator<Item = [f64; 2]>| {
-        let mut out: Vec<[f64; 2]> = Vec::new();
-        for p in list {
-            while out.len() >= 2 && cross(out[out.len() - 2], out[out.len() - 1], p) <= 0.0 {
-                out.pop();
-            }
-            out.push(p);
-        }
-        out.pop();
-        out
-    };
-    let mut out = half(&mut sorted.iter().copied());
-    out.extend(half(&mut sorted.iter().rev().copied()));
-    out
 }
 
 /// The 8 ft cells [ci, cj] a convex polygon overlaps by more than touching. One of one or two

@@ -245,7 +245,9 @@ impl Arranging {
         if key == "structures" {
             let plan = c.named("structures", &self.structure).map(Value::Object);
             let plan = plan.unwrap_or_default();
-            let wrong = problems(&plan, lists.looks).into_iter().find(|p| p.error);
+            let wrong = problems(&plan, lists.looks, &c.recipes())
+                .into_iter()
+                .find(|p| p.error);
             if let Some(wrong) = wrong {
                 let name = plan["name"].as_str().unwrap_or(&self.structure);
                 self.note = Some(format!(

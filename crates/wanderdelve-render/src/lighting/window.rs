@@ -394,7 +394,12 @@ impl LightWork {
                 let (prepared, faces) = self
                     .prepared
                     .entry(placement.structure.clone())
-                    .or_insert_with(|| (Arc::new(prepare(&structure)), Arc::new(build(&structure).lights)))
+                    .or_insert_with(|| {
+                        (
+                            Arc::new(prepare(&structure)),
+                            Arc::new(build(&structure, &|kind| source.object_recipe(kind)).lights),
+                        )
+                    })
                     .clone();
                 let mut placed = place(prepared, placement.at, placement.turn);
                 placed.id = placement.id.clone();

@@ -7,8 +7,11 @@ use crate::{
     templates::Template,
 };
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 use wanderdelve_ground::{PlanEdge, Slab, Structure, StructureLooks, outline_points, prepare, slope_parts};
+use wanderdelve_render::objects::recipe::Recipe;
 
 /// The entrance is centred on the anchor. A floor's areas and walls are the
 /// actual surfaces the game walks on, independent of an author's drawing guides.
@@ -178,7 +181,7 @@ impl Catalog {
                 }
             }
         }
-        let trouble = crate::plan_problems::problems(&json!(r), s.looks);
+        let trouble = crate::plan_problems::problems(&json!(r), s.looks, &self.recipes());
         let trouble: Vec<Value> = trouble.iter().map(|p| p.value()).collect();
         let p = prepare(&s);
         Ok(
@@ -295,6 +298,20 @@ impl Catalog {
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("no object {name}"))?;
         serde_json::from_slice(&a.bytes).map_err(|e| e.to_string())
+    }
+
+    /// Finds objects' definitions as `built_object` does, reading each kind once however many of it
+    /// there are.
+    pub fn recipes(&self) -> impl Fn(&str) -> Option<Arc<Recipe>> {
+        let read = RefCell::new(HashMap::new());
+        move |kind| {
+            let mut read = read.borrow_mut();
+            let found = read.entry(kind.to_owned()).or_insert_with(|| {
+                let fields = self.built_object(kind).ok()?;
+                serde_json::from_value(json!(fields)).ok().map(Arc::new)
+            });
+            found.clone()
+        }
     }
 
     pub fn build_floors(&self, r: &mut Fields, old: Option<&Fields>) -> Result<(), String> {
@@ -414,6 +431,7 @@ fn door_leaves(plan: &Structure, f: &wanderdelve_ground::StructureFloor) -> Vec<
         inside,
         areas: &areas,
         rooms: &rooms,
+        holes: &[],
         day: None,
     };
     let round = |x: f64| (x * 1000.).round() / 1000.;

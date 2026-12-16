@@ -1,8 +1,9 @@
 //! A built object's shape and solid, following world/builtObjects.js and solid.js.
 //! Keep art in the recipe. Play reads the footprint and collision pieces directly.
-use crate::{catalog_definitions::Fields, templates::convex_hull};
+use crate::catalog_definitions::Fields;
 use serde_json::{Value, json};
 use std::f64::consts::PI;
+use wanderdelve_ground::convex_hull;
 use wanderdelve_ground::{ObjectSolid, PlacedSolid, SolidPlacement, SolidRecipe};
 use wanderdelve_render::objects::{
     build::object_mesh,

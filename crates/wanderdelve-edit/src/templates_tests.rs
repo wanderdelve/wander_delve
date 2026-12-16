@@ -4,7 +4,8 @@ use wanderdelve_source::placements::Placement;
 use wanderdelve_source::{Manifest, Package};
 
 use crate::Editing;
-use crate::templates::{CELL_FT, SLABS, Template, TemplateObject, convex_hull, hull_cells};
+use crate::templates::{CELL_FT, SLABS, Template, TemplateObject, hull_cells};
+use wanderdelve_ground::convex_hull;
 
 fn map(v: Value) -> Map<String, Value> {
     match v {

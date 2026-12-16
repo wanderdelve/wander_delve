@@ -223,7 +223,10 @@ impl TileSource for Tiles {
         if kind == MISSING {
             return Some(missing_box());
         }
-        self.drawn()?.catalogue.recipes.get(kind).cloned()
+        // A plan names the package's own objects bare.
+        let drawn = self.drawn()?;
+        let kind = wanderdelve_source::names::qualify(&drawn.slug, kind);
+        drawn.catalogue.recipes.get(&kind).cloned()
     }
 
     fn object_set(&self, name: &str) -> Vec<String> {

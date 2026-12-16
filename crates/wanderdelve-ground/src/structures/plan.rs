@@ -1,7 +1,7 @@
 //! A structure's plan, as structures/<id>.json holds it (.agents/formats.md#structures), and the
 //! thicknesses its themes give the walls, floors and roofs that don't give their own.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::hulls::StructureHull;
 use super::looks::StructureLooks;
@@ -134,6 +134,9 @@ pub struct StructureObject {
     pub up: f64,
     pub yaw: f64,
     pub scale: f64,
+    /// Its own colours, in place of its kind's `param` ones.
+    #[serde(deserialize_with = "null_default")]
+    pub colors: Vec<String>,
     pub footprint: Option<Footprint>,
     pub height: Option<f64>,
     /// A door's leaf's opening: [wall, n], the nth opening in the floor's wall.
@@ -153,6 +156,25 @@ pub struct StructureWall {
     #[serde(deserialize_with = "null_default")]
     pub openings: Vec<StructureOpening>,
     pub paint: Option<WallPaint>,
+    /// What's been put on it: frescoes, blood, cracks and so on.
+    #[serde(deserialize_with = "null_default")]
+    pub marks: Vec<StructureMark>,
+}
+
+/// A mark put on a wall's side, `left` or `right`: its near edge's feet along the wall, its
+/// bottom's over the floor's top, and its size.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct StructureMark {
+    pub kind: String,
+    pub side: String,
+    pub along: f64,
+    pub up: f64,
+    pub width: f64,
+    pub height: f64,
+    /// The image it shows in place of its kind's own look.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 }
 
 /// An opening through a wall.
@@ -291,4 +313,30 @@ impl Structure {
         }
         self.theme_of(&self.theme).roof
     }
+}
+
+/// The convex hull of points, counter-clockwise, without repeats.
+pub fn convex_hull(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let mut sorted: Vec<[f64; 2]> = points.to_vec();
+    sorted.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    sorted.dedup();
+    if sorted.len() < 3 {
+        return sorted;
+    }
+    let cross =
+        |o: [f64; 2], a: [f64; 2], b: [f64; 2]| (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    let half = |list: &mut dyn Iterator<Item = [f64; 2]>| {
+        let mut out: Vec<[f64; 2]> = Vec::new();
+        for p in list {
+            while out.len() >= 2 && cross(out[out.len() - 2], out[out.len() - 1], p) <= 0.0 {
+                out.pop();
+            }
+            out.push(p);
+        }
+        out.pop();
+        out
+    };
+    let mut out = half(&mut sorted.iter().copied());
+    out.extend(half(&mut sorted.iter().rev().copied()));
+    out
 }

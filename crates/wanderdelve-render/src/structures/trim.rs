@@ -6,8 +6,9 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
-use wanderdelve_ground::{Structure, StructureFloor, StructureWall, wall_height};
+use wanderdelve_ground::{StructureWall, wall_height};
 
+use crate::structures::cuts::cuts_in;
 use crate::structures::faces::Faces;
 use crate::structures::openings::{FRAME_FT, PROUD_FT, opening_low};
 use crate::structures::pieces::along;
@@ -29,23 +30,31 @@ const CHAIR_RAIL_FT: [f64; 2] = [2.9, 3.15];
 const CROWN_FT: f64 = 0.5;
 const INSIDE_PROUD_FT: f64 = 0.08;
 
-/// The stretches along a wall, [s0, s1] ft along its line, clear of its openings that reach
-/// between `low` and `high`, for a band of trim that mustn't cross them.
+/// The stretches along a wall, [s0, s1] ft along its line, clear of what reaches between `low` and
+/// `high`, for a band of trim on its side `sign` (1 its left, -1 its right) that mustn't cross them:
+/// its openings, and objects' holes through it or into that side.
 fn clear_of(
-    structure: &Structure,
-    floor: &StructureFloor,
+    cx: &WallContext<'_>,
     wall: &StructureWall,
     line: &Line,
+    sign: f64,
     low: f64,
     high: f64,
 ) -> Vec<(f64, f64)> {
+    let (structure, floor) = (cx.structure, cx.floor);
+    let openings = wall.openings.iter().map(|o| {
+        let from = opening_low(structure, floor, o);
+        (o.along, o.along + o.width, from, from + o.height)
+    });
+    let cuts = cuts_in(cx.holes, line, structure.wall_thickness(wall) / 2.0)
+        .into_iter()
+        .filter(|c| c.recess.as_ref().is_none_or(|r| r.left == (sign > 0.0)))
+        .map(|c| (c.from, c.to, floor.y + c.low, floor.y + c.high));
     let mut spans: Vec<(f64, f64)> = vec![(0.0, line.length)];
-    for o in &wall.openings {
-        let ol = opening_low(structure, floor, o);
-        if ol + o.height <= low || ol >= high {
+    for (from, to, from_y, to_y) in openings.chain(cuts) {
+        if to_y <= low || from_y >= high {
             continue;
         }
-        let (from, to) = (o.along, o.along + o.width);
         spans = spans
             .into_iter()
             .flat_map(|(a, b)| [(a, b.min(from)), (a.max(to), b)])
@@ -91,7 +100,7 @@ fn inside_trim(
     }
     let offs = (sign * (half - 0.05), sign * (half + INSIDE_PROUD_FT));
     for (low, high) in bands {
-        for span in clear_of(structure, floor, wall, line, low, high) {
+        for span in clear_of(cx, wall, line, sign, low, high) {
             along(faces, surface, line, span, offs, low, high);
         }
     }
@@ -129,7 +138,7 @@ pub fn trim_faces(
             // From just inside the face out past it, so it meets the face with no crack.
             let (in0, out1) = (sign * (half - 0.05), sign * (half + PROUD_FT));
             if trim.beams {
-                for span in clear_of(structure, floor, wall, line, top - BEAM_FT, top) {
+                for span in clear_of(cx, wall, line, sign, top - BEAM_FT, top) {
                     along(faces, &surface, line, span, (in0, out1), top - BEAM_FT, top);
                 }
             }
@@ -147,7 +156,7 @@ pub fn trim_faces(
                 } else {
                     out1
                 };
-                for span in clear_of(structure, floor, wall, line, floor.y - depth, base_top) {
+                for span in clear_of(cx, wall, line, sign, floor.y - depth, base_top) {
                     along(
                         faces,
                         base,

@@ -23,13 +23,16 @@ use crate::slabs::mesh::{SlabVertex, slab_mesh};
 use crate::slabs::pictures::Picture;
 use crate::slabs::stairs::stairs_mesh;
 use crate::slabs::surfaces::{SIDE, Surface};
-use crate::structures::marks::{look_pixels, mark_key, mark_keys};
+use crate::structures::mark_pixels::Pixels;
+use crate::structures::marks::{look_pixels, mark_key, mark_keys, own_pixels};
 use crate::structures::{self, faces::Faces};
 
 /// How many surfaces' pictures are kept; slabs wearing any past these wear the first.
 const LAYERS: u32 = 48;
 /// How many pixels on a side each mark's look is stretched to.
 const MARK_SIDE: usize = 128;
+/// How many marks can have a look of their own.
+const OWN_LOOKS: usize = 128;
 /// How much further than sight a plate's slabs are kept once made.
 const KEEP_SHARE: f32 = 1.5;
 /// Where the ghost structures are made, as though a plate of their own, drawn wherever they stand.
@@ -45,6 +48,8 @@ struct Made {
     lids: Vec<[f32; 3]>,
     /// Its marks, each corner's layer its look's.
     marks: Vec<SlabVertex>,
+    /// The looks of marks with one of their own not met before, by layer.
+    looks: Vec<(u32, Vec<u8>)>,
     /// Ghost structures that clash with what's placed, drawn red.
     clash: Vec<SlabVertex>,
 }
@@ -68,8 +73,9 @@ impl Worker {
                 .spawn(move || {
                     let mut painted = HashSet::new();
                     let mut built = HashMap::new();
+                    let mut own = HashMap::new();
                     for plate in asked {
-                        let made = make(&source, plate, &mut painted, &mut built);
+                        let made = make(&source, plate, &mut painted, &mut built, &mut own);
                         if send.send(made).is_err() {
                             return;
                         }
@@ -96,12 +102,14 @@ impl Drop for Worker {
 }
 
 /// Plate `plate`'s slabs and structures as triangles, or for GHOSTS the ghost structures, painting
-/// the pictures of surfaces not in `painted`, each structure built once into `built`, by id.
+/// the pictures of surfaces not in `painted`, each structure built once into `built`, by id, and
+/// marks' own looks given layers once into `own`.
 fn make(
     source: &Shared,
     plate: (i64, i64),
     painted: &mut HashSet<String>,
     built: &mut HashMap<String, Faces>,
+    own: &mut HashMap<String, u32>,
 ) -> Made {
     let mut made = Made {
         plate,
@@ -110,6 +118,7 @@ fn make(
         pictures: Vec::new(),
         lids: Vec::new(),
         marks: Vec::new(),
+        looks: Vec::new(),
         clash: Vec::new(),
     };
     let ghosts = plate == GHOSTS;
@@ -196,7 +205,7 @@ fn make(
         }
         let faces = built
             .entry(placement.structure.clone())
-            .or_insert_with(|| structures::build(&plan));
+            .or_insert_with(|| structures::build(&plan, &|kind| source.object_recipe(kind)));
         let ground = |x: f64, z: f64| source.ground_height(x, z);
         let footings = structures::footings(&plan, placement.at, placement.turn, &ground);
         // The structure's faces take placed lights' light, keyed by its placement; its footings'
@@ -215,7 +224,25 @@ fn make(
                 continue;
             }
             if let Some(key) = mark_key(&part.surface) {
-                let layer = mark_layers.iter().position(|k| k == key).unwrap_or(0) as u32;
+                let shared = mark_layers.iter().position(|k| k == key).unwrap_or(0) as u32;
+                let layer = if part.surface.get("own").is_some() {
+                    let of = part.surface.to_string();
+                    match own.get(&of) {
+                        Some(&layer) => layer,
+                        // Past the most there's room for, they share their kind's.
+                        None if own.len() >= OWN_LOOKS => shared,
+                        None => {
+                            let layer = (mark_layers.len() + own.len()) as u32;
+                            own.insert(of, layer);
+                            if let Some(p) = own_pixels(&part.surface, &|id| source.object_image(id)) {
+                                made.looks.push((layer, squared(&p)));
+                            }
+                            layer
+                        }
+                    }
+                } else {
+                    shared
+                };
                 structures::place(
                     part,
                     placement.at,
@@ -246,6 +273,7 @@ pub struct SlabPass {
     pipeline: wgpu::RenderPipeline,
     lid_pipeline: wgpu::RenderPipeline,
     mark_pipeline: wgpu::RenderPipeline,
+    mark_looks: wgpu::Texture,
     marks_bind: wgpu::BindGroup,
     pictures: wgpu::Texture,
     bind: wgpu::BindGroup,
@@ -397,11 +425,12 @@ impl SlabPass {
         let mark_pipeline = pipeline_of("marks", "fs_marks", blended.clone(), back, false);
         // See-through, but keeping its depth, so the ground drawn after doesn't cover it.
         let clash_pipeline = pipeline_of("clash", "fs_clash", blended, back, true);
-        let marks_bind = mark_looks(context, &pictures_layout);
+        let (mark_looks, marks_bind) = mark_looks(context, &pictures_layout);
         SlabPass {
             pipeline,
             lid_pipeline,
             mark_pipeline,
+            mark_looks,
             marks_bind,
             pictures,
             bind,
@@ -463,20 +492,52 @@ fn painted_looks(keys: &[String]) -> Vec<u8> {
             bytes.resize(bytes.len() + MARK_SIDE * MARK_SIDE * 4, 0);
             continue;
         };
-        for y in 0..MARK_SIDE {
-            for x in 0..MARK_SIDE {
-                let (sx, sy) = (x * p.w / MARK_SIDE, y * p.h / MARK_SIDE);
-                let i = (sy * p.w + sx) * 4;
-                bytes.extend_from_slice(&p.rgba[i..i + 4]);
-            }
+        bytes.extend(squared(&p));
+    }
+    bytes
+}
+
+/// A look stretched to MARK_SIDE square.
+fn squared(p: &Pixels) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(MARK_SIDE * MARK_SIDE * 4);
+    for y in 0..MARK_SIDE {
+        for x in 0..MARK_SIDE {
+            let (sx, sy) = (x * p.w / MARK_SIDE, y * p.h / MARK_SIDE);
+            let i = (sy * p.w + sx) * 4;
+            bytes.extend_from_slice(&p.rgba[i..i + 4]);
         }
     }
     bytes
 }
 
+/// Puts looks, one after another, in the layers of `texture` from `layer` on.
+fn write_looks(queue: &wgpu::Queue, texture: &wgpu::Texture, layer: u32, bytes: &[u8]) {
+    let side = MARK_SIDE as u32;
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d { x: 0, y: 0, z: layer },
+            aspect: wgpu::TextureAspect::All,
+        },
+        bytes,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(side * 4),
+            rows_per_image: Some(side),
+        },
+        wgpu::Extent3d {
+            width: side,
+            height: side,
+            depth_or_array_layers: (bytes.len() / (MARK_SIDE * MARK_SIDE * 4)) as u32,
+        },
+    );
+}
+
 /// Every mark's look, each stretched to MARK_SIDE square in a layer of one texture array, in the
-/// order `mark_keys` gives them, bound as the slabs' pictures are.
-fn mark_looks(context: &Context<'_>, layout: &wgpu::BindGroupLayout) -> wgpu::BindGroup {
+/// order `mark_keys` gives them, with room after for OWN_LOOKS marks' own, bound as the slabs'
+/// pictures are.
+fn mark_looks(context: &Context<'_>, layout: &wgpu::BindGroupLayout) -> (wgpu::Texture, wgpu::BindGroup) {
     let keys = mark_keys();
     // Painted once, however many renderers there are.
     static BYTES: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
@@ -484,23 +545,19 @@ fn mark_looks(context: &Context<'_>, layout: &wgpu::BindGroupLayout) -> wgpu::Bi
     let size = wgpu::Extent3d {
         width: MARK_SIDE as u32,
         height: MARK_SIDE as u32,
-        depth_or_array_layers: keys.len() as u32,
+        depth_or_array_layers: (keys.len() + OWN_LOOKS) as u32,
     };
-    let texture = context.device.create_texture_with_data(
-        context.queue,
-        &wgpu::TextureDescriptor {
-            label: Some("mark looks"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        },
-        wgpu::util::TextureDataOrder::LayerMajor,
-        bytes,
-    );
+    let texture = context.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("mark looks"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    write_looks(context.queue, &texture, 0, bytes);
     let view = texture.create_view(&wgpu::TextureViewDescriptor {
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
@@ -514,7 +571,7 @@ fn mark_looks(context: &Context<'_>, layout: &wgpu::BindGroupLayout) -> wgpu::Bi
         min_filter: wgpu::FilterMode::Linear,
         ..Default::default()
     });
-    context.device.create_bind_group(&wgpu::BindGroupDescriptor {
+    let bind = context.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("mark looks"),
         layout,
         entries: &[
@@ -527,7 +584,8 @@ fn mark_looks(context: &Context<'_>, layout: &wgpu::BindGroupLayout) -> wgpu::Bi
                 resource: wgpu::BindingResource::Sampler(&repeat),
             },
         ],
-    })
+    });
+    (texture, bind)
 }
 
 /// How far (x, z) is from what plate (px, pz)'s slabs can reach, across the ground.
@@ -608,6 +666,9 @@ impl Pass for SlabPass {
                         });
                     (buffer, made.clash.len() as u32)
                 });
+            }
+            for (layer, bytes) in &made.looks {
+                write_looks(&prepare.gpu.queue, &self.mark_looks, *layer, bytes);
             }
             if !made.marks.is_empty() {
                 let buffer = prepare

@@ -121,7 +121,7 @@ impl Preview {
             self.arrange(ui, shared, c, v, lists);
             return;
         }
-        self.drawing.draw(ui, v, lists);
+        self.drawing.draw(ui, v, lists, &c.recipes());
         self.drawing.sized(|kind| c.built_object(kind).map(Value::Object));
     }
 
@@ -563,8 +563,8 @@ impl Made {
         let mut plan = read_plan(row)?;
         plan.wear(c.set().map(|set| StructureLooks::of(set, c.slug())));
         let (s, cos) = turn.to_radians().sin_cos();
-        for floor in &plan.floors {
-            for o in &floor.objects {
+        for floor in &mut plan.floors {
+            for o in &mut floor.objects {
                 let [x, z] = o.at;
                 let there = [
                     at[0] + x * cos - z * s,
@@ -573,6 +573,8 @@ impl Made {
                 ];
                 // One that isn't in these packages is only left out: the plan's still shown.
                 let _ = self.named(c, &o.kind, there, o.yaw - turn.to_radians(), o.scale);
+                // As what's drawn is known, to find its holes by.
+                o.kind = wanderdelve_source::names::qualify(&self.slug, &o.kind);
             }
         }
         let stood = wanderdelve_ground::place(Arc::new(wanderdelve_ground::prepare(&plan)), at, turn);

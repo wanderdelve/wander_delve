@@ -2,8 +2,13 @@ use serde_json::{Value, json};
 use wanderdelve_ground::Structure;
 
 use super::faces::Faces;
-use super::{build, place};
+use super::place;
 use crate::slabs::mesh::{SlabVertex, V3, cross, dot, sub};
+
+/// A structure built with no objects' definitions to hand.
+fn build(s: &Structure) -> Faces {
+    super::build(s, &|_| None)
+}
 
 fn plan(key: &str) -> Structure {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
@@ -677,4 +682,168 @@ fn a_package_worlds_themes_and_their_opening_styles_come_from_its_looks() {
     let hall = theme_in(Some(looks), "stock-structures:hall");
     assert_eq!(hall.door, "stock-structures:arch");
     assert_eq!(opening_style(&door, hall).frame, "columns");
+}
+
+/// A hearth 5 ft wide and 4 ft tall, its firebox 3 ft each way and reaching `back` ft behind its
+/// middle.
+fn hearth(back: f64) -> std::sync::Arc<crate::objects::recipe::Recipe> {
+    let turn = [0, 0, 0];
+    let recipe = json!({
+        "palette": [{"color": "#808080"}, {"color": "#2a2622", "param": true}],
+        "pieces": [
+            {"type": "box", "at": [0, 2, 0], "size": [5, 4, 1], "turn": turn, "color": 0},
+            {"type": "box", "at": [0, 1.5, -back / 2.], "size": [3, 3, back], "turn": turn, "color": 1, "cut": true}]});
+    serde_json::from_value::<crate::objects::recipe::Recipe>(recipe)
+        .unwrap()
+        .into()
+}
+
+/// A plain room 20 ft by 10 with a hearth against the inside of its north wall, 1 ft thick.
+fn hearthed(back: f64, more: Value) -> (Structure, Faces) {
+    let sq = [[0, 0], [20, 0], [20, 10], [0, 10]];
+    let walls: Vec<Value> = (0..4)
+        .map(|n| json!({"from": sq[n], "to": sq[(n + 1) % 4], "thickness": 1}))
+        .collect();
+    let mut object = json!({"type": "hearth", "at": [10, 1], "scale": 1});
+    object
+        .as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    let s = json!({"theme": "stock-structures:plain", "ground": "ground", "floors": [
+        {"id": "ground", "y": 0, "height": 12, "areas": [sq], "walls": walls, "objects": [object]}]});
+    let s = crate::structures::themes::stock_worn(serde_json::from_value(s).unwrap());
+    let recipe = hearth(back);
+    let faces = super::build(&s, &|kind| (kind == "hearth").then(|| recipe.clone()));
+    (s, faces)
+}
+
+#[test]
+fn a_wall_is_recessed_where_an_objects_hole_reaches_into_it() {
+    let (_, faces) = hearthed(1., json!({}));
+    let firebox = [json!({"color": "#2a2622"})];
+    // The firebox's back is at the wall's middle, half a foot in from its face.
+    assert_eq!(
+        hits(&faces, [10.3, 1.7, 0.6], [10.3, 1.7, 0.1]),
+        Vec::<Value>::new()
+    );
+    assert_eq!(hits(&faces, [10.3, 1.7, 0.6], [10.3, 1.7, -0.1]), firebox);
+    // Beside it and over it, the wall's whole.
+    assert_eq!(hits(&faces, [5., 1.5, 0.6], [5., 1.5, 0.1]).len(), 1);
+    assert_eq!(hits(&faces, [10.3, 3.5, 0.6], [10.3, 3.5, 0.1]).len(), 1);
+    // Its top and sides are the hole's colour.
+    assert_eq!(hits(&faces, [10.3, 0.5, 0.3], [10.3, 3.1, 0.3]), firebox);
+    assert_eq!(hits(&faces, [10.3, 1.7, 0.3], [11.6, 1.7, 0.3]), firebox);
+    // From outside, the wall's whole.
+    assert_eq!(hits(&faces, [10.3, 1.7, -0.6], [10.3, 1.7, -0.4]).len(), 1);
+    // A placement's own colours are the recess's too.
+    let (_, painted) = hearthed(1., json!({"colors": ["#402010"]}));
+    let found = hits(&painted, [10.3, 1.7, 0.6], [10.3, 1.7, -0.1]);
+    assert_eq!(found, [json!({"color": "#402010"})]);
+}
+
+#[test]
+fn a_hole_reaching_out_of_a_walls_far_side_goes_right_through_it() {
+    let (_, faces) = hearthed(3., json!({}));
+    assert_eq!(
+        hits(&faces, [10.3, 1.7, 0.6], [10.3, 1.7, -0.6]),
+        Vec::<Value>::new()
+    );
+    assert_eq!(hits(&faces, [5., 1.5, 0.6], [5., 1.5, -0.6]).len(), 2);
+}
+
+#[test]
+fn cuts_turn_rise_and_grow_with_their_object() {
+    use super::cuts::{cuts_in, holes_of};
+    use super::walls::Line;
+    let turned = json!({"at": [10, -1], "yaw": std::f64::consts::PI, "up": 1, "scale": 1.1});
+    let (s, _) = hearthed(1., turned);
+    let floor = &s.floors[0];
+    let holes = holes_of(floor, &|_| Some(hearth(1.)));
+    let cuts = cuts_in(&holes, &Line::of(&floor.walls[0]), 0.5);
+    let [cut] = cuts.as_slice() else {
+        panic!("{cuts:?}")
+    };
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-3, "{a} is not {b}: {cut:?}");
+    near(cut.to - cut.from, 3.3);
+    near(cut.low, 1.);
+    near(cut.high, 4.3);
+    let recess = cut.recess.as_ref().expect("it stops in the wall");
+    assert!(recess.left, "it goes in from outside");
+    near(recess.depth, 0.6);
+}
+
+#[test]
+fn marks_put_on_a_wall_are_drawn_in_a_look_of_their_own() {
+    let marked = |marks: Value| {
+        let mut s = plan("cottage");
+        s.floors[0].walls[0].openings.clear();
+        s.floors[0].walls[0].marks = serde_json::from_value(marks).unwrap();
+        build(&s)
+    };
+    let own = |faces: &Faces| -> Vec<Value> {
+        let parts = faces.parts.iter().map(|p| p.surface.clone());
+        parts.filter(|s| s.get("own").is_some()).collect()
+    };
+    let fresco = json!({"kind": "fresco", "side": "right", "along": 2, "up": 3, "width": 4, "height": 2});
+    let faces = marked(
+        json!([fresco, {"kind": "graffito", "side": "left", "along": 1, "up": 1, "width": 1, "height": 1}]),
+    );
+    let found = own(&faces);
+    assert_eq!(found.len(), 1, "one of no kind there is isn't drawn: {found:?}");
+    let pixels = super::marks::own_pixels(&found[0], &|_| None).unwrap();
+    assert_eq!((pixels.w, pixels.h), (48, 24), "it's painted at its own size");
+    assert!(pixels.rgba.iter().any(|b| *b != 0));
+    assert_eq!(own(&marked(json!([]))).len(), 0);
+
+    // One with an image shows that, in its kind's colours.
+    let mut pictured = fresco;
+    pictured["image"] = json!("abcd1234");
+    let surface = own(&marked(json!([pictured]))).remove(0);
+    let image = crate::objects::images::Image {
+        kind: "decal".into(),
+        rows: vec!["a4..".into(), "..74".into()],
+    };
+    let image = std::sync::Arc::new(image);
+    let pixels = super::marks::own_pixels(&surface, &|id| (id == "abcd1234").then(|| image.clone())).unwrap();
+    assert_eq!((pixels.w, pixels.h), (2, 2));
+    assert_eq!(pixels.rgba[..4], [0xb5, 0x55, 0x2e, 255]);
+}
+
+#[test]
+fn scattered_marks_keep_clear_of_those_put_on_the_wall() {
+    use super::marks::wall_marks;
+    let mut s = plan("cottage");
+    s.theme = "stock-structures:dungeon".into();
+    for f in &mut s.floors {
+        f.theme = String::new();
+        for w in &mut f.walls {
+            w.marks = serde_json::from_value(json!([
+                {"kind": "blood", "side": "left", "along": 1, "up": 1, "width": 6, "height": 6},
+                {"kind": "blood", "side": "right", "along": 1, "up": 1, "width": 6, "height": 6}]))
+            .unwrap();
+        }
+    }
+    let theme = super::themes::theme_in(s.looks, &s.theme);
+    let mut scattered = 0;
+    for floor in &s.floors {
+        let cx = super::walls::WallContext {
+            structure: &s,
+            floor,
+            outside: theme,
+            inside: theme,
+            areas: &[],
+            rooms: &[],
+            holes: &[],
+            day: None,
+        };
+        for wall in &floor.walls {
+            let marks = wall_marks(&cx, wall, &super::walls::Line::of(wall));
+            for m in marks.iter().filter(|m| m.own.is_none()) {
+                scattered += 1;
+                let over = m.along < 7. && m.along + m.width > 1. && m.up < 7. && m.up + m.height > 1.;
+                assert!(!over, "{m:?}");
+            }
+        }
+    }
+    assert!(scattered > 0);
 }

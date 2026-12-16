@@ -6,11 +6,18 @@
 //! kind (`mark_pixels.rs`) and stretched to its size, and is drawn as its own surface, a mark's.
 //! Windows' glass is drawn as marks are, in three looks of its own repeated across each pane.
 
+use std::sync::Arc;
+
 use serde_json::{Value, json};
-use wanderdelve_ground::{Structure, StructureFloor, StructureWall, outline_points, wall_height};
+use wanderdelve_ground::{
+    Structure, StructureFloor, StructureMark, StructureWall, outline_points, wall_height,
+};
+
+use crate::objects::images::Image;
+use crate::structures::cuts::cuts_in;
 
 use crate::structures::faces::Faces;
-use crate::structures::mark_pixels::{MarkSpec, Pixels, mark_pixels};
+use crate::structures::mark_pixels::{MarkSpec, Pixels, mark_colours, mark_pixels};
 use crate::structures::openings::opening_low;
 use crate::structures::themes::Theme;
 use crate::structures::walls::{Line, WallContext, in_polygon, rooms_of, theme_at};
@@ -251,6 +258,32 @@ pub fn mark_surface(surface: &str, kind: &str, look: usize) -> Value {
     json!({ "mark": format!("{surface}|{kind}|{look}") })
 }
 
+/// The pixels of a mark put on a wall, `surface` the one it's drawn as: its image, found by `image`,
+/// in its kind's colours, or a look of its own, its kind's painted for its own place and size. None
+/// for any other surface.
+pub fn own_pixels(surface: &Value, image: &dyn Fn(&str) -> Option<Arc<Image>>) -> Option<Pixels> {
+    let mark: StructureMark = serde_json::from_value(surface.get("own")?.clone()).ok()?;
+    if let Some(image) = mark.image.as_deref().and_then(image) {
+        let hexes = mark_colours(&mark.kind).into_iter();
+        let hexes: Vec<String> = hexes.map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}")).collect();
+        let colors: Vec<&str> = hexes.iter().map(String::as_str).collect();
+        return Some(Pixels {
+            w: image.size(),
+            h: image.size(),
+            rgba: image.rgba(&colors),
+        });
+    }
+    let spec = MarkSpec {
+        kind: mark.kind,
+        side: mark.side,
+        along: mark.along,
+        up: mark.up,
+        width: mark.width,
+        height: mark.height,
+    };
+    Some(mark_pixels(&spec, "walls"))
+}
+
 /// A mark surface's look's key, or None for any other surface.
 pub fn mark_key(surface: &Value) -> Option<&str> {
     surface.get("mark")?.as_str()
@@ -304,6 +337,8 @@ pub struct WallMark {
     pub width: f64,
     pub height: f64,
     pub look: usize,
+    /// What it was put there as, for one that wasn't scattered: it has a look of its own.
+    pub own: Option<StructureMark>,
 }
 
 /// A wall's openings as [s0, s1, y0, y1], from its floor.
@@ -317,8 +352,30 @@ fn opening_boxes(structure: &Structure, floor: &StructureFloor, wall: &Structure
         .collect()
 }
 
+/// The marks on a wall of `cx`'s floor, `line` its line: those put there, and those scattered. One
+/// of a kind there isn't is left out.
+pub fn wall_marks(cx: &WallContext<'_>, wall: &StructureWall, line: &Line) -> Vec<WallMark> {
+    let put = wall.marks.iter().filter(|m| m.width > 0.0 && m.height > 0.0);
+    let mut out: Vec<WallMark> = put
+        .filter_map(|m| {
+            Some(WallMark {
+                kind: shape("walls", &m.kind)?.kind,
+                left: m.side == "left",
+                along: m.along,
+                up: m.up,
+                width: m.width,
+                height: m.height,
+                look: 0,
+                own: Some(m.clone()),
+            })
+        })
+        .collect();
+    out.extend(wall_scatter(cx, wall, line));
+    out
+}
+
 /// The marks scattered on a wall of `cx`'s floor, `line` its line: each side's by the theme it
-/// wears, the outside's facing out and the floor's in.
+/// wears, the outside's facing out and the floor's in, clear of those put there.
 pub fn wall_scatter(cx: &WallContext<'_>, wall: &StructureWall, line: &Line) -> Vec<WallMark> {
     let (structure, floor) = (cx.structure, cx.floor);
     if wall.rail {
@@ -331,7 +388,10 @@ pub fn wall_scatter(cx: &WallContext<'_>, wall: &StructureWall, line: &Line) -> 
     let mut out = Vec::new();
     for (side, there) in [("left", left_side), ("right", right_side)] {
         let (theme, out_there): (&Theme, bool) = (there.theme, there.out);
-        let mut taken: Vec<[f64; 4]> = Vec::new();
+        let put = wall.marks.iter().filter(|m| m.side == side);
+        let mut taken: Vec<[f64; 4]> = put
+            .map(|m| [m.along, m.along + m.width, m.up, m.up + m.height])
+            .collect();
         for (kind, density) in &theme.scatter.walls.0 {
             let Some(shape) = shape("walls", kind) else {
                 continue;
@@ -373,6 +433,7 @@ pub fn wall_scatter(cx: &WallContext<'_>, wall: &StructureWall, line: &Line) -> 
                         width,
                         height: tall,
                         look,
+                        own: None,
                     });
                     break;
                 }
@@ -434,10 +495,15 @@ pub fn wall_mark_faces(
 ) {
     let (structure, floor) = (cx.structure, cx.floor);
     let half = structure.wall_thickness(wall) / 2.0;
-    let openings = opening_boxes(structure, floor, wall);
+    let mut openings = opening_boxes(structure, floor, wall);
+    let cuts = cuts_in(cx.holes, line, half);
+    openings.extend(cuts.iter().map(|c| [c.from, c.to, c.low, c.high]));
     for mark in marks {
         let sign = if mark.left { 1.0 } else { -1.0 };
-        let surface = mark_surface("walls", mark.kind, mark.look);
+        let mut surface = mark_surface("walls", mark.kind, mark.look);
+        if let Some(own) = &mark.own {
+            surface["own"] = json!(own);
+        }
         let u_at = |s: f64| {
             let t = (s - mark.along) / mark.width;
             if mark.left { 1.0 - t } else { t }
@@ -768,6 +834,7 @@ mod tests {
             inside: theme,
             areas: &areas,
             rooms: &rooms,
+            holes: &[],
             day: None,
         };
         let walls: Vec<_> = floor.walls.iter().collect();

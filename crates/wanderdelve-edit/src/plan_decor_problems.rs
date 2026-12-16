@@ -15,7 +15,8 @@ use wanderdelve_ground::{
 };
 use wanderdelve_render::lighting::{crowding::crowded_of, sources::fixture_sources};
 use wanderdelve_render::structures::ambient::{Open, spaces};
-use wanderdelve_render::structures::walls::in_polygon;
+use wanderdelve_render::structures::cuts::{Hole, Recipes, cuts_in, holes_in};
+use wanderdelve_render::structures::walls::{Line, in_polygon};
 
 /// An object reaching within this of a wall's face is in it to that face, feet.
 const SKIN_FT: f64 = 1. / 12.;
@@ -31,12 +32,16 @@ const STEP_FT: f64 = 1.5;
 pub(crate) type Trouble = (String, Option<usize>, Option<Part>, Option<Point>);
 
 /// What's wrong with what's on plan `plan`'s floors.
-pub(crate) fn decor_trouble(plan: &Value, looks: Option<&'static StructureLooks>) -> Vec<Trouble> {
+pub(crate) fn decor_trouble(
+    plan: &Value,
+    looks: Option<&'static StructureLooks>,
+    recipes: Recipes<'_>,
+) -> Vec<Trouble> {
     let Ok(mut s) = serde_json::from_value::<Structure>(plan.clone()) else {
         return vec![];
     };
     s.wear(looks);
-    let mut out = object_trouble(plan, &s, looks);
+    let mut out = object_trouble(plan, &s, looks, recipes);
     out.extend(crowded(&s));
     out.extend(not_dark(plan, &s));
     out
@@ -118,7 +123,12 @@ fn on_areas(f: &StructureFloor, p: Point) -> bool {
     f.areas.iter().any(|a| in_polygon(&outline_points(a), p))
 }
 
-fn object_trouble(plan: &Value, s: &Structure, looks: Option<&'static StructureLooks>) -> Vec<Trouble> {
+fn object_trouble(
+    plan: &Value,
+    s: &Structure,
+    looks: Option<&'static StructureLooks>,
+    recipes: Recipes<'_>,
+) -> Vec<Trouble> {
     let passage = |n: usize| plan["floors"][n].get("passage").is_some();
     let floors: Vec<(usize, &StructureFloor)> = s
         .floors
@@ -155,7 +165,12 @@ fn object_trouble(plan: &Value, s: &Structure, looks: Option<&'static StructureL
         if !held {
             wrong.push("floats, with nothing under it, no wall behind it and no ceiling over it");
         }
-        let into: Vec<Depth> = f.walls.iter().filter_map(|w| into_wall(s, f, w, o)).collect();
+        let holes = holes_in(o.o, recipes);
+        let into: Vec<Depth> = f
+            .walls
+            .iter()
+            .filter_map(|w| into_wall(s, f, w, o, &holes))
+            .collect();
         if into.contains(&Depth::Through) {
             wrong.push("goes right through a wall and out of its other side");
         } else if !into.is_empty() {
@@ -196,20 +211,30 @@ enum Depth {
     Through,
 }
 
-/// How far object `o` is into a wall, if it is, where no opening leaves it room.
-fn into_wall(s: &Structure, f: &StructureFloor, w: &StructureWall, o: &Stood) -> Option<Depth> {
+/// How far object `o` is into a wall, if it is, where neither an opening nor one of its own
+/// `holes`, which cut the wall away, leaves it room.
+fn into_wall(
+    s: &Structure,
+    f: &StructureFloor,
+    w: &StructureWall,
+    o: &Stood,
+    holes: &[Hole],
+) -> Option<Depth> {
     let e = edge(w);
     if w.rail || e.length < 1e-6 || o.low >= f.y + wall_height(f, w) || o.high <= f.y {
         return None;
     }
     let half = s.wall_thickness(w) / 2.;
+    let cuts = cuts_in(holes, &Line::of(w), half);
     let open = |at: f64| {
-        w.openings.iter().any(|g| {
-            let floor = s.floors.iter().find(|f| f.id == g.floor);
-            let low = floor.map_or(f.y, |f| f.y) + g.sill;
-            let beside = at >= g.along - 0.25 && at <= g.along + g.width + 0.25;
-            beside && low < o.high && low + g.height > o.low
-        })
+        let in_cut = cuts.iter().any(|c| at >= c.from - 0.25 && at <= c.to + 0.25);
+        in_cut
+            || w.openings.iter().any(|g| {
+                let floor = s.floors.iter().find(|f| f.id == g.floor);
+                let low = floor.map_or(f.y, |f| f.y) + g.sill;
+                let beside = at >= g.along - 0.25 && at <= g.along + g.width + 0.25;
+                beside && low < o.high && low + g.height > o.low
+            })
     };
     let steps = (e.length / 0.25).ceil().max(1.) as usize;
     let mut found = None;

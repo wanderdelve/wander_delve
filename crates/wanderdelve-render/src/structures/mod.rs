@@ -1,11 +1,12 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
 //! flat or sloped with their end walls, the stairs and ramps between its floors,
-//! its rails and parapets, a ship's hull, its light fixtures, its trim, the marks its themes scatter, its openings dressed as their styles say and glazed, and what each placement
+//! its rails and parapets, a ship's hull, its light fixtures, its trim, the marks put on its walls and those its themes scatter, its openings dressed as their styles say and glazed, and what each placement
 //! stands on,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
 
 pub mod ambient;
+pub mod cuts;
 pub mod daylight;
 pub mod edges;
 pub mod faces;
@@ -38,12 +39,13 @@ use wanderdelve_ground::{
 
 use crate::slabs::mesh::SlabVertex;
 use crate::structures::ambient::Ambient;
+use crate::structures::cuts::{Recipes, holes_of};
 use crate::structures::daylight::{Daylight, day_at};
 use crate::structures::edges::{edge_faces, rail_runs, rail_surface};
 use crate::structures::faces::{Faces, Part};
 use crate::structures::fixtures::fixture_faces;
 use crate::structures::hulls::hull_faces;
-use crate::structures::marks::{glass_faces, slab_mark_faces, slab_scatter, wall_mark_faces, wall_scatter};
+use crate::structures::marks::{glass_faces, slab_mark_faces, slab_scatter, wall_mark_faces, wall_marks};
 use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
 use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, intersection, prism, prism_fine, rings};
@@ -52,8 +54,9 @@ use crate::structures::themes::{opening_style, theme_in};
 use crate::structures::trim::trim_faces;
 use crate::structures::walls::{WallContext, rooms_of, wall_faces, wall_joins};
 
-/// A structure's triangles, by surface, in its own feet.
-pub fn build(structure: &Structure) -> Faces {
+/// A structure's triangles, by surface, in its own feet, its walls cut away where the objects on its
+/// floors have holes, `recipes` finding their definitions.
+pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
     let mut faces = Faces::default();
     let outside = theme_in(structure.looks, &structure.theme);
     let floor_theme = |id: &str| {
@@ -145,6 +148,7 @@ pub fn build(structure: &Structure) -> Faces {
         }
         let walls: Vec<_> = floor.walls.iter().filter(|w| !w.rail).collect();
         let (lines, joins) = wall_joins(&walls, structure);
+        let object_holes = holes_of(floor, recipes);
         let cx = WallContext {
             structure,
             floor,
@@ -152,13 +156,14 @@ pub fn build(structure: &Structure) -> Faces {
             inside,
             areas: &areas,
             rooms: &rooms,
+            holes: &object_holes,
             day: day.as_ref(),
         };
         let trim = rail_surface(outside);
         trim_faces(&mut faces, &cx, &walls, &lines, floor.y == ground_y);
         for (k, wall) in walls.iter().enumerate() {
             wall_faces(&mut faces, &cx, wall, &lines[k], &joins[k]);
-            let marks = wall_scatter(&cx, wall, &lines[k]);
+            let marks = wall_marks(&cx, wall, &lines[k]);
             wall_mark_faces(&mut faces, &cx, wall, &lines[k], &marks);
             // Its openings dressed as their styles say.
             let (left_out, right_out) = cx.sides_out(wall);

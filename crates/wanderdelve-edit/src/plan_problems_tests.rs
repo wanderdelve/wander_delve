@@ -30,12 +30,12 @@ fn house() -> Value {
 }
 
 fn texts(p: &Value) -> Vec<String> {
-    problems(p, None).into_iter().map(|p| p.text).collect()
+    problems(p, None, &|_| None).into_iter().map(|p| p.text).collect()
 }
 
 #[track_caller]
 fn only(p: &Value, word: &str) -> Problem {
-    let mut all = problems(p, None);
+    let mut all = problems(p, None, &|_| None);
     assert!(all.len() == 1 && all[0].text.contains(word), "{word}: {all:#?}");
     all.remove(0)
 }
@@ -103,13 +103,13 @@ fn the_ground_floor_has_to_be_at_the_ground_with_the_entrance_on_its_edge() {
             ..Default::default()
         },
     );
-    let first = &problems(&p, None)[0];
+    let first = &problems(&p, None, &|_| None)[0];
     assert!(first.error && first.text.contains("main entrance"), "{first:?}");
     let mut high = house();
     high["floors"][0]["y"] = json!(4);
-    assert!(problems(&high, None)[0].text.contains("is at 4 ft"));
+    assert!(problems(&high, None, &|_| None)[0].text.contains("is at 4 ft"));
     high["foundation"] = json!("stilts");
-    let found = problems(&high, None);
+    let found = problems(&high, None, &|_| None);
     assert!(!found.iter().any(|p| p.error));
     assert!(found[0].text.contains("stands 4 ft over its entrance"));
 }
@@ -190,7 +190,7 @@ fn a_passage_and_a_hole_are_ways_in_and_a_spiral_needs_a_landing() {
     let mut c = new_slope(&p, "hall", [0., -20.], [4., -20.], "stairs", Climb::Spiral).unwrap();
     c["sweep"] = json!(16);
     p["connections"] = json!([c]);
-    let found = problems(&p, None);
+    let found = problems(&p, None, &|_| None);
     assert!(
         found.iter().any(|p| p.text.contains("ft of floor past its top")),
         "{found:#?}"
@@ -263,4 +263,16 @@ fn more_kinds_of_light_than_can_be_drawn_in_one_place_are_warned_of() {
     assert_eq!(texts(&p), Vec::<String>::new());
     p["floors"][0]["lights"] = lights(12);
     assert_eq!(only(&p, "kinds of light").floor, None);
+}
+
+#[test]
+fn a_fireplace_set_into_a_wall_its_hole_cuts_away_is_fine() {
+    let p = with_object([19.2, -30.], json!({"yaw": -std::f64::consts::FRAC_PI_2}));
+    only(&p, "reaches into a wall");
+    let firebox = json!({"palette": [{"color": "#222222"}], "pieces": [
+        {"type": "box", "at": [0, 1.5, -0.5], "size": [2, 3, 2], "cut": true}]});
+    let firebox: wanderdelve_render::objects::recipe::Recipe = serde_json::from_value(firebox).unwrap();
+    let firebox = std::sync::Arc::new(firebox);
+    let found = problems(&p, None, &|_| Some(firebox.clone()));
+    assert!(found.is_empty(), "{:?}", found[0].text);
 }

@@ -25,6 +25,7 @@ use wanderdelve_edit::{
     },
     plan_walls::{Point, number, wall_point},
 };
+use wanderdelve_render::structures::cuts::Recipes;
 
 use canvas::{DRAWN, PICKED};
 use wanderdelve_ground::StructureLooks;
@@ -271,8 +272,8 @@ impl Drawing {
         self.scale = Some(fits.clamp(*SCALE.start(), 24.));
     }
 
-    /// Draws the plan with its tools beside it.
-    pub fn draw(&mut self, ui: &mut egui::Ui, plan: &mut Value, lists: &Lists) {
+    /// Draws the plan with its tools beside it, `recipes` finding the definitions of its objects.
+    pub fn draw(&mut self, ui: &mut egui::Ui, plan: &mut Value, lists: &Lists, recipes: Recipes<'_>) {
         self.looks = lists.looks;
         ui.horizontal_top(|ui| {
             let size = egui::vec2((ui.available_width() - 300.).max(240.), ui.available_height());
@@ -285,7 +286,7 @@ impl Drawing {
             }
             self.input(ui, &response, plan);
             if self.problems.0 != *plan {
-                self.problems = (plan.clone(), problems(plan, lists.looks));
+                self.problems = (plan.clone(), problems(plan, lists.looks, recipes));
             }
             ui.painter().rect_filled(rect, 4., theme::PANEL);
             self.paint(&ui.painter_at(rect), plan, lists);

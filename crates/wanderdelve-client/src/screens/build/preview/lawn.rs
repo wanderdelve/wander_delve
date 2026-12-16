@@ -151,6 +151,11 @@ mod tests {
             version: Some("0.1.0".parse().unwrap()),
             hash: None,
         });
+        manifest.dependencies.push(wanderdelve_source::Dependency {
+            slug: "stock-objects".into(),
+            version: Some("0.3.0".parse().unwrap()),
+            hash: None,
+        });
         wanderdelve_source::Package::new(manifest)
             .write(dir.path())
             .unwrap();
@@ -238,5 +243,23 @@ mod tests {
         p.night = true;
         picture(&p, p.orbit(), "night");
         picture(&p, p.walk.as_ref().map(Walk::camera).unwrap(), "walk");
+
+        // A fireplace set into a wall, and marks put on it.
+        let mut plan = plan;
+        plan["floors"][0]["lights"] = json!([]);
+        plan["floors"][0]["walls"][0]["thickness"] = json!(0.5);
+        plan["floors"][0]["objects"] = json!([
+            {"type": "stock-objects:b1b2tcrz", "at": [6, -0.9], "yaw": std::f64::consts::PI, "scale": 1}]);
+        plan["floors"][0]["walls"][0]["marks"] = json!([
+            {"kind": "fresco", "side": "right", "along": 13.6, "up": 5.5, "width": 5, "height": 3},
+            {"kind": "blood", "side": "right", "along": 1, "up": 2, "width": 4, "height": 4}]);
+        let p = built(&mut c, &plan, false);
+        let camera = Camera {
+            at: glam::Vec3::new(3., 6., 18.),
+            heading: 185.,
+            tilt: -6.,
+            ..p.orbit()
+        };
+        picture(&p, camera, "marks");
     }
 }

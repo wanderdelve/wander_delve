@@ -26,7 +26,8 @@ pub use overlap::{Cover, OVERLAP_SQFT, cover, overlap};
 pub use placed::{PlacedStructure, Placement, place};
 pub use plan::{
     Footprint, OpeningDoor, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureLight,
-    StructureObject, StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, WallPaint,
+    StructureMark, StructureObject, StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing,
+    WallPaint, convex_hull,
 };
 pub use roofs::{
     BalconyEdge, RoofEnd, RoofFace, RoofShape, balcony_edges, falls_flat, grown_points, height_on,

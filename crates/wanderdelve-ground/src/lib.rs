@@ -120,8 +120,9 @@ pub use structures::{
 };
 pub use structures::{
     Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure,
-    StructureConnection, StructureFloor, StructureHull, StructureLight, StructureObject, StructureOpening,
-    StructureRoof, StructureRoom, StructureWall, Thing, WallPaint, place, prepare,
+    StructureConnection, StructureFloor, StructureHull, StructureLight, StructureMark, StructureObject,
+    StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, WallPaint, convex_hull, place,
+    prepare,
 };
 pub use things::{Blocking, Footprint as ObjectFootprint};
 
