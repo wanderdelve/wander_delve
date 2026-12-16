@@ -211,6 +211,8 @@ pub enum Part {
     /// Something built in, and a light, each by its place on the floor shown.
     Object(usize),
     Light(usize),
+    /// A mark on a wall, by its place among the wall's.
+    Mark(WallAt, usize),
 }
 
 fn within(outline: &Value, p: Point) -> bool {

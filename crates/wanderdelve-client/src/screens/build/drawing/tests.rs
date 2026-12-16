@@ -496,6 +496,9 @@ fn objects_are_chosen_stood_against_walls_turned_and_dragged() {
     drag(&mut h, [0., -10.], [2., -7.]);
     assert_eq!(object(&h, 0)["at"], json!([2, -7]));
     assert_eq!(drawing(&h).picked, Some(Part::Object(0)));
+    drag(&mut h, [2., -7.], [3., -6.]);
+    assert_eq!(object(&h, 0)["at"], json!([3, -6]), "it drags again");
+    drag(&mut h, [3., -6.], [2., -7.]);
     click(&mut h, [2., -7.]);
     assert_eq!(drawing(&h).picked, None, "past it, where no piece is");
     click(&mut h, [2., -7.]);
@@ -527,6 +530,40 @@ fn lights_hang_on_walls_or_stand_and_change_kind() {
     assert!(light(&h).get("yaw").is_none());
     press(&mut h, "Take away (Delete)");
     assert_eq!(count(&floor(&h), "lights"), 0);
+}
+
+#[test]
+fn marks_are_put_on_walls_dragged_changed_and_taken_away() {
+    let (_dir, mut h) = window();
+    press(&mut h, "Mark");
+    click(&mut h, [0., -10.]);
+    assert_eq!(note(&h), Some("A mark goes on one of this floor's walls."));
+    // The back wall runs from the east to the west, so its inside is its left or right by its way.
+    press(&mut h, "Cracks");
+    click(&mut h, [0., -19.]);
+    let marks = |h: &Window, wall: usize| floor(h)["walls"][wall]["marks"].clone();
+    let made = marks(&h, 2)[0].clone();
+    assert_eq!((&made["kind"], &made["along"]), (&json!("cracks"), &json!(8.5)));
+    press(&mut h, "Select");
+    drag(&mut h, [0., -19.1], [4., -19.1]);
+    assert_eq!(marks(&h, 2)[0]["along"], 4.5);
+    press(&mut h, "Other side of the wall");
+    assert_ne!(marks(&h, 2)[0]["side"], made["side"]);
+    choose(&mut h, "Kind of mark", "Fresco");
+    assert_eq!(marks(&h, 2)[0]["kind"], "fresco");
+    press(&mut h, "Other side of the wall");
+    click(&mut h, [4., -19.1]);
+    assert_eq!(
+        drawing(&h).picked,
+        Some(Part::Wall(WallAt { floor: 0, wall: 2 })),
+        "the wall's under it"
+    );
+    click(&mut h, [14., -10.]);
+    drag(&mut h, [4., -19.1], [9.1, -10.]);
+    assert_eq!(marks(&h, 2), Value::Null);
+    assert_eq!(marks(&h, 1)[0]["along"], 8.5, "its middle's where it was put");
+    press(&mut h, "Take away (Delete)");
+    assert_eq!(marks(&h, 1), Value::Null);
 }
 
 /// The window with a new ship in it, among the stock packages.
@@ -637,6 +674,10 @@ fn pictures_of_the_floor_plan() {
     click(&mut h, [21., -11.]);
     press(&mut h, "Chandelier");
     click(&mut h, [4., -12.]);
+    press(&mut h, "Mark");
+    click(&mut h, [4., -1.]);
+    press(&mut h, "Blood");
+    click(&mut h, [9., -6.]);
     picture(&mut h, "decor");
     press(&mut h, "Copy this floor");
     choose(&mut h, "Floor", "ground at 0 ft");

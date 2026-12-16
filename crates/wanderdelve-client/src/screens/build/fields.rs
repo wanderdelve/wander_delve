@@ -9,6 +9,22 @@ use wanderdelve_edit::catalog_definitions::{palette_used, renumber_palette};
 use wanderdelve_ground::StructureLooks;
 use wanderdelve_render::objects::primitives::TYPES;
 
+/// The images in the packages it's among, its own with them.
+fn images(c: &Catalog) -> Vec<Named> {
+    let mut out = vec![];
+    for m in c.set().into_iter().flat_map(|set| set.members()) {
+        for a in wanderdelve_source::assets::list(&m.folder, "images").unwrap_or_default() {
+            let name = a.meta.get("name").and_then(Value::as_str).unwrap_or(&a.id);
+            out.push(Named {
+                name: name.to_owned(),
+                id: a.id,
+            });
+        }
+    }
+    out.sort_by_key(|i| i.name.to_lowercase());
+    out
+}
+
 /// The objects in the other packages it's among.
 fn others_objects(c: &Catalog) -> Vec<Named> {
     let mut out = vec![];
@@ -97,6 +113,7 @@ impl Choices {
         let mut lists = Lists::default();
         if matches!(k, Kind::Structure | Kind::Template) {
             lists = looks(c);
+            lists.images = images(c);
             lists.objects = objects.clone();
             lists.objects.sort_by_key(|o| o.name.to_lowercase());
         }

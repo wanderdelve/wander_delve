@@ -3,6 +3,7 @@
 //! goes straight in the plan.
 mod canvas;
 mod decor;
+mod marks;
 mod panel;
 mod stories;
 #[cfg(test)]
@@ -11,6 +12,7 @@ mod tests;
 use super::{Value, json};
 use crate::theme;
 use egui::{Key, PointerButton, Pos2, Vec2};
+use wanderdelve_edit::plan_marks::{Spot, spot_near};
 use wanderdelve_edit::{
     plan_hull::Within,
     plan_moves::{self, Climb, Grip, anchor_at, doorstep, slope_dragged, write_plan},
@@ -36,6 +38,8 @@ pub(super) use panel::{Lists, amount, find_in};
 const PICK_FT: f64 = 1.5;
 /// How near the pointer a corner or handle has to be to take it, points on screen.
 const SNAP_PX: f64 = 10.;
+/// How far the pointer can stray in a click, points on screen.
+const CLICK_PX: f64 = 4.;
 /// How many points a foot spans, at the least and the most.
 const SCALE: std::ops::RangeInclusive<f64> = 1.0..=80.;
 
@@ -55,6 +59,7 @@ enum Tool {
     Move,
     Object,
     Light,
+    Mark,
 }
 
 /// What's being drawn or dragged.
@@ -80,6 +85,8 @@ enum Drag {
     /// Something built in, or a light, from where it's held.
     Object(usize, Point),
     Light(usize, Point),
+    /// A mark, from where on its wall it's held.
+    Mark(WallAt, usize, Spot),
     View,
 }
 
@@ -108,6 +115,8 @@ pub(super) struct Drawing {
     /// What's wrong with the plan, and the plan that's so of.
     problems: (Value, Vec<Problem>),
     picked: Option<Part>,
+    /// What a click on what's picked already goes on to, and where it was pressed.
+    next: Option<(Point, Option<Part>)>,
     /// The corners clicked so far of an outline or a room.
     chain: Vec<Point>,
     drag: Option<Drag>,
@@ -137,6 +146,7 @@ impl Default for Drawing {
             from: None,
             problems: Default::default(),
             picked: None,
+            next: None,
             chain: vec![],
             drag: None,
             pointer: None,
@@ -359,6 +369,7 @@ impl Drawing {
 
     fn press(&mut self, plan: &mut Value, n: usize, exact: Point, p: Point) {
         self.note = None;
+        self.next = None;
         if self.roofs && self.tool == Tool::Select {
             self.picked = roof_at(plan, exact).map(Part::Roof);
             self.drag = Some(match self.picked {
@@ -374,6 +385,7 @@ impl Drawing {
             Tool::Move => self.drag = Some(Drag::Floor(p)),
             Tool::Passage => self.join(plan, exact),
             Tool::Object | Tool::Light => self.furnish(plan, n, exact),
+            Tool::Mark => self.put_mark(plan, n, exact),
             Tool::Opening => {
                 self.drag = wall_near(plan, n, exact, PICK_FT, true).map(|(at, along)| Drag::Cut(at, along));
             }
@@ -421,8 +433,15 @@ impl Drawing {
                     self.drag = Some(grip);
                     return;
                 }
-                let was = self.picked;
-                self.picked = part_at(plan, n, exact, PICK_FT, was);
+                // What's picked already is dragged, and only a click goes on to what's under it.
+                let (under, round) = self.under(plan, n, exact);
+                let was = under.iter().position(|part| self.picked == Some(*part));
+                if let Some(k) = was {
+                    let next = under.get(k + 1).or(under.first().filter(|_| round));
+                    self.next = Some((exact, next.copied()));
+                } else {
+                    self.picked = under.first().copied();
+                }
                 self.drag = match self.picked {
                     Some(Part::Piece(index)) => Some(Drag::Piece {
                         index,
@@ -446,6 +465,9 @@ impl Drawing {
                     }
                     Some(Part::Object(k)) => Some(Drag::Object(k, exact)),
                     Some(Part::Light(k)) => Some(Drag::Light(k, exact)),
+                    Some(Part::Mark(at, k)) => {
+                        spot_near(plan, n, exact, self.looks).map(|from| Drag::Mark(at, k, from))
+                    }
                     Some(_) => None,
                     None => Some(Drag::View),
                 };
@@ -530,7 +552,28 @@ impl Drawing {
         new_opening(at.of(plan)?, self.opening, from, to, keeper, onto)
     }
 
+    /// What's at `p` to pick, the first first, and whether a click on the last picks the first again.
+    fn under(&self, plan: &Value, n: usize, p: Point) -> (Vec<Part>, bool) {
+        let mut out = self.marks_under(plan, n, p);
+        let mut last = None;
+        while let Some(part) = part_at(plan, n, p, PICK_FT, last) {
+            if out.contains(&part) {
+                return (out, true);
+            }
+            out.push(part);
+            last = Some(part);
+        }
+        (out, false)
+    }
+
     fn release(&mut self, plan: &mut Value, n: usize, exact: Point, p: Point) {
+        if let Some((at, next)) = self.next.take()
+            && (at[0] - exact[0]).hypot(at[1] - exact[1]) * self.scale.unwrap_or(1.) < CLICK_PX
+        {
+            self.drag = None;
+            self.picked = next;
+            return;
+        }
         match self.drag.take() {
             Some(Drag::New(a)) if self.tool == Tool::Wall => {
                 if a != p {
@@ -569,6 +612,7 @@ impl Drawing {
             Some(ref held @ (Drag::Object(_, from) | Drag::Light(_, from))) if from != exact => {
                 self.put_down(plan, n, held, exact);
             }
+            Some(Drag::Mark(at, k, from)) => self.move_mark(plan, n, (at, k, from), exact),
             Some(Drag::Roof(k, from)) if from != p => {
                 self.change(plan, |plan, _| {
                     let roof = &mut plan["roofs"][k];
@@ -684,6 +728,12 @@ impl Drawing {
             Some(Part::Light(k)) => {
                 self.change(plan, |plan, n| {
                     remove_at(&mut plan["floors"][n], "lights", k);
+                    Ok(())
+                });
+            }
+            Some(Part::Mark(at, k)) => {
+                self.change(plan, |plan, _| {
+                    remove_at(at.of_mut(plan).ok_or("no wall there")?, "marks", k);
                     Ok(())
                 });
             }

@@ -14,6 +14,7 @@ pub(in super::super) struct Arming {
     /// none.
     pub object: Value,
     light: &'static str,
+    pub(super) mark: &'static str,
     find: String,
     /// Whether an object by a wall backs onto it.
     against: bool,
@@ -24,6 +25,7 @@ impl Default for Arming {
         Self {
             object: Value::Null,
             light: "sconce",
+            mark: "fresco",
             find: String::new(),
             against: true,
         }
@@ -241,6 +243,7 @@ impl Drawing {
 
     /// Draws a floor's objects and lights, and what's being placed or dragged.
     pub(super) fn paint_decor(&self, painter: &Painter, plan: &Value, n: usize, lists: &Lists) {
+        self.paint_marks(painter, plan, n);
         let f = &plan["floors"][n];
         let at = self.pointer.map(|(exact, _)| exact);
         let carried = self

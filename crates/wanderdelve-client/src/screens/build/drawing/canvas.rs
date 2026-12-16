@@ -211,10 +211,10 @@ impl Drawing {
     /// Shows where the pointer draws, and the corners clicked so far.
     fn paint_chain(&self, painter: &Painter) {
         let Some((_, p)) = self.pointer else { return };
-        use Tool::{Entrance, Light, Move, Object, Opening, Passage, Select};
+        use Tool::{Entrance, Light, Mark, Move, Object, Opening, Passage, Select};
         if !matches!(
             self.tool,
-            Select | Opening | Entrance | Passage | Move | Object | Light
+            Select | Opening | Entrance | Passage | Move | Object | Light | Mark
         ) {
             painter.circle_filled(self.screen(p), 3.5, DRAWN);
         }

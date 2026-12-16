@@ -20,13 +20,15 @@ pub(in super::super) struct Lists {
     pub windows: Vec<Named>,
     /// The hulls ships can be built in.
     pub hulls: Vec<Named>,
+    /// The images a mark can show.
+    pub images: Vec<Named>,
     /// What can be built in, or placed in a template.
     pub objects: Vec<Named>,
     /// The structures a template can place, each at its latest.
     pub structures: Vec<Named>,
 }
 
-const TOOLS: [(Tool, &str, &str); 13] = [
+const TOOLS: [(Tool, &str, &str); 14] = [
     (
         Tool::Select,
         "Select",
@@ -68,6 +70,7 @@ const TOOLS: [(Tool, &str, &str); 13] = [
         "Light",
         "Click where it goes. A sconce goes on the nearest wall.",
     ),
+    (Tool::Mark, "Mark", "Click beside a wall, on the side it goes on."),
 ];
 
 /// The choice of floor that shows the roofs.
@@ -284,6 +287,9 @@ impl Drawing {
         if matches!(self.tool, Tool::Object | Tool::Light) {
             self.arming_panel(ui, lists);
         }
+        if self.tool == Tool::Mark {
+            self.mark_choices(ui);
+        }
         if let Some((_, _, hint)) = TOOLS.iter().find(|t| t.0 == self.tool) {
             ui.label(theme::muted(*hint));
         }
@@ -312,6 +318,7 @@ impl Drawing {
             Some(Part::Connection(k)) => self.connection_panel(ui, plan, k),
             Some(Part::Object(k)) => self.object_panel(ui, plan, n, k, lists),
             Some(Part::Light(k)) => self.light_panel(ui, plan, n, k),
+            Some(Part::Mark(at, k)) => self.mark_panel(ui, plan, (at, k), lists),
             Some(Part::Roof(_)) | None => {
                 ui.label(theme::muted("Nothing picked."));
             }
