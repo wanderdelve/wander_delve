@@ -1,29 +1,39 @@
 //! The game's character renderer and the meshes used by play, shown at the size of the draft.
+mod lawn;
 mod walk;
 use super::{Catalog, Kind, Value, json, word};
-use crate::{Shared, WorldView, theme};
-use egui::{Color32, Pos2, Vec2};
-use glam::{Mat3, Vec3};
+use crate::{
+    Shared, WorldView,
+    editor::scene::{Scene, framing},
+    theme,
+};
+use egui::{Color32, Pos2};
+use glam::Vec3;
+use std::sync::Arc;
 use wanderdelve_edit::{
     catalog_objects::{object_details, prepare_object},
     catalog_structures::read_plan,
 };
-use wanderdelve_ground::{Slab, StructureLooks};
+use wanderdelve_ground::{Placement, Slab, Structure, StructureLooks};
 use wanderdelve_render::{
+    Camera,
     characters::{
         cast::{Cast, Stance, Unit},
         figures::SharedFigures,
     },
-    objects::{build::object_mesh, lofi::lofi_recipe, recipe::Recipe},
+    day_night::{MIDNIGHT, sky_at},
+    ground::{
+        loader,
+        tiles::{GhostSlab, GhostStructure, PlacedObject},
+    },
+    objects::{Catalogue, lofi::lofi_recipe, recipe::Recipe},
     sky::Sky,
-    slabs::mesh::{SlabVertex, slab_mesh},
-    structures,
 };
 
-struct Face {
-    at: [Vec3; 3],
-    rgb: Vec3,
-}
+/// How wide the view is, top to bottom, turning round something and walking in it, degrees.
+const FOV: f32 = 40.;
+const WALK_FOV: f32 = 70.;
+
 #[derive(Default)]
 pub(super) struct Preview {
     walking: bool,
@@ -39,7 +49,11 @@ pub(super) struct Preview {
     far: bool,
     probe: [f64; 2],
     last: Value,
-    faces: Vec<Face>,
+    /// What's built, standing on a lawn, with where to aim at it and how far across it is.
+    scene: Option<(loader::Shared, [f32; 3], f32)>,
+    /// How many scenes there have been, so each one's structures are known apart.
+    scenes: u64,
+    night: bool,
     info: Value,
     error: Option<String>,
 }
@@ -98,7 +112,7 @@ impl Preview {
     fn look_again(&mut self, c: &mut Catalog, kind: Kind, v: &Value) {
         if self.last != *v {
             self.last = v.clone();
-            self.faces.clear();
+            self.scene = None;
             self.info = Value::Null;
             self.error = self.build(c, kind, v).err();
         }
@@ -155,14 +169,16 @@ impl Preview {
             self.unit(ui, rect, shared, c, kind, &v["look"]);
         } else {
             self.look_again(c, kind, v);
+            ui.checkbox(&mut self.night, "At night");
             if self.walking
                 && self.error.is_none()
                 && let Some(walk) = &mut self.walk
             {
-                walk.draw(ui, &response, &self.faces);
+                let camera = walk.draw(ui, &response);
+                self.picture(ui, rect, shared, camera);
                 return;
             }
-            self.picture(ui, rect);
+            self.picture(ui, rect, shared, self.orbit());
         }
         ui.label("Drag to turn");
         ui.add(egui::Slider::new(&mut self.zoom, 0.2..=4.).text("Zoom"));
@@ -256,20 +272,12 @@ impl Preview {
             return;
         }
         *self.figures.lock().unwrap() = figures;
-        if let Some(id) = shared.view_texture {
-            ui.painter().image(
-                id,
-                rect,
-                egui::Rect::from_min_max(Pos2::ZERO, egui::pos2(1., 1.)),
-                Color32::WHITE,
-            );
-        }
-        let scale = ui.ctx().pixels_per_point();
+        show(ui, rect, shared);
         let height = look["height"].as_f64().unwrap_or(6.).max(0.5) as f32;
         let mut camera = crate::screens::new_character::camera_on(height, rect.aspect_ratio());
         camera.at.z /= self.zoom;
         shared.view = Some(WorldView {
-            size: ((rect.width() * scale) as u32, (rect.height() * scale) as u32),
+            size: pixels(ui, rect),
             camera,
             sky: Sky::day(),
             fogged: true,
@@ -282,152 +290,235 @@ impl Preview {
             .request_repaint_after(std::time::Duration::from_millis(33));
     }
 
+    /// Where the thing's seen from as it's turned.
+    fn orbit(&self) -> Camera {
+        let (aim, size) = self.scene.as_ref().map_or(([0.; 3], 8.), |s| (s.1, s.2));
+        let mut camera = Camera {
+            at: Vec3::ZERO,
+            heading: 180. - self.angle.to_degrees(),
+            tilt: -self.elevation.to_degrees(),
+            fov: FOV,
+            aspect: 1.,
+        };
+        let away = size * 0.6 / (FOV / 2.).to_radians().tan() / self.zoom;
+        camera.at = Vec3::from(aim) - camera.forward() * away;
+        camera
+    }
+
+    /// Shows what's built as play would, from `camera`.
+    fn picture(&self, ui: &egui::Ui, rect: egui::Rect, shared: &mut Shared, mut camera: Camera) {
+        let Some((scene, ..)) = &self.scene else { return };
+        show(ui, rect, shared);
+        camera.aspect = rect.aspect_ratio();
+        shared.view = Some(WorldView {
+            size: pixels(ui, rect),
+            camera,
+            sky: match self.night {
+                true => Sky::at(&sky_at(MIDNIGHT)),
+                false => Sky::day(),
+            },
+            fogged: false,
+            ground: Some(scene.clone()),
+            figures: None,
+            particles: None,
+            shapes: None,
+        });
+        // It's read and lit over a few frames, and its flames flicker.
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(33));
+    }
+
     fn build(&mut self, c: &mut Catalog, k: Kind, v: &Value) -> Result<(), String> {
-        let mut row = v.as_object().unwrap().clone();
+        let mut row = v.as_object().ok_or("there's nothing to show")?.clone();
+        let mut made = Made::new(c, self.far && k == Kind::Object);
         match k {
             Kind::Object => {
                 prepare_object(&mut row, None)?;
                 self.info = object_details(&row, self.probe)?;
-                self.object(json!(row), Vec3::ZERO, 0., 1.)?;
+                made.object("draft:draft", &json!(row), [0.; 3], 0., 1.)?;
             }
             Kind::Structure => {
                 let old = c.definition(k, word(v, "id"))?;
                 c.build_floors(&mut row, Some(&old))?;
                 self.info = c.plan_details(&row, self.probe)?;
-                self.plan(c, &row, Vec3::ZERO, 0.)?;
+                let plan = made.plan(c, &row, [0.; 3], 0.)?;
+                if self.walking {
+                    let ground = wanderdelve_ground::prepare(&plan);
+                    let ground = wanderdelve_ground::place(Arc::new(ground), [0.; 3], 0.);
+                    self.walk = Some(walk::Walk::new(ground));
+                }
             }
             Kind::Template => {
                 for o in v["objects"].as_array().into_iter().flatten() {
-                    let obj = c.built_object(word(o, "type"))?;
-                    let at = Vec3::new(num(&o["at"][0]), num(&o["y"]), num(&o["at"][1]));
-                    self.object(
-                        json!(obj),
-                        at,
-                        num(&o["yaw"]),
-                        o["scale"].as_f64().unwrap_or(1.) as f32,
-                    )?;
+                    let at = [num(&o["at"][0]), num(&o["y"]), num(&o["at"][1])];
+                    let scale = o["scale"].as_f64().unwrap_or(1.);
+                    made.named(c, word(o, "type"), at, num(&o["yaw"]), scale)?;
                 }
                 for s in v["structures"].as_array().into_iter().flatten() {
                     let name = word(s, "structure");
                     let plan = c
                         .named("structures", name)
                         .ok_or_else(|| format!("No structure {name}"))?;
-                    self.plan(
-                        c,
-                        &plan,
-                        Vec3::new(num(&s["at"][0]), num(&s["at"][1]), num(&s["at"][2])),
-                        num(&s["turn"]).to_radians(),
-                    )?;
+                    let at = [0, 1, 2].map(|k| num(&s["at"][k]));
+                    made.plan(c, &plan, at, num(&s["turn"]))?;
                 }
                 for s in v["slabs"].as_array().into_iter().flatten() {
-                    let mut corners = vec![];
-                    let slab = Slab::read(s.clone()).map_err(|e| e.to_string())?;
-                    slab_mesh(&slab, 0, 1., None, &mut corners);
-                    self.surface(&corners, Vec3::ZERO, 0.);
+                    made.slab(s)?;
                 }
             }
-            _ => {}
+            _ => return Ok(()),
         }
+        self.scenes += 1;
+        self.scene = Some(made.scene(self.scenes));
         Ok(())
     }
+}
 
-    fn object(&mut self, v: Value, at: Vec3, yaw: f32, scale: f32) -> Result<(), String> {
-        let mut recipe: Recipe = serde_json::from_value(v).map_err(|e| e.to_string())?;
+/// What's being built, gathered to stand on the lawn.
+struct Made {
+    slug: String,
+    scene: Scene,
+    catalogue: Catalogue,
+    /// Places that have to be in view, feet.
+    points: Vec<[f64; 3]>,
+    /// Whether objects are as they're drawn from afar.
+    far: bool,
+}
+
+impl Made {
+    fn new(c: &Catalog, far: bool) -> Self {
+        let catalogue = c.set().map(crate::packages::catalogue);
+        Self {
+            slug: c.slug().to_owned(),
+            scene: Scene {
+                catalogue: Arc::default(),
+                objects: vec![],
+                structures: vec![],
+                slabs: vec![],
+            },
+            catalogue: catalogue.map_or_else(Catalogue::default, |c| (*c).clone()),
+            points: vec![],
+            far,
+        }
+    }
+
+    /// Stands object `record` at `at`, known by `kind`.
+    fn object(
+        &mut self,
+        kind: &str,
+        record: &Value,
+        at: [f64; 3],
+        yaw: f64,
+        scale: f64,
+    ) -> Result<(), String> {
+        let mut recipe: Recipe = serde_json::from_value(record.clone()).map_err(|e| e.to_string())?;
         if self.far
             && let Some(low) = lofi_recipe(&recipe)
         {
             recipe = low;
         }
-        if let Some(m) = object_mesh(&recipe, &[]) {
-            let turn = Mat3::from_rotation_y(yaw);
-            for (i, points) in m.positions.as_chunks::<3>().0.iter().enumerate() {
-                self.faces.push(Face {
-                    at: std::array::from_fn(|j| at + turn * Vec3::from(points[j]) * scale),
-                    rgb: Vec3::from(m.colors[i * 3]),
-                });
-            }
-        }
+        let height = num(&record["height"]);
+        let f = &record["footprint"];
+        let wide = [&f["rect"][0], &f["rect"][1], &f["circle"]].map(num);
+        let reach = wide.into_iter().fold(height / 2., f64::max).max(0.5) * scale;
+        self.points.push([at[0] - reach, at[1], at[2] - reach]);
+        self.points
+            .push([at[0] + reach, at[1] + height * scale, at[2] + reach]);
+        self.catalogue.recipes.insert(kind.to_owned(), Arc::new(recipe));
+        self.scene.objects.push(PlacedObject {
+            kind: kind.to_owned(),
+            at,
+            yaw,
+            scale,
+            height,
+            looks: None,
+            night: None,
+        });
         Ok(())
     }
 
-    fn plan(&mut self, c: &Catalog, row: &super::Obj, at: Vec3, turn: f32) -> Result<(), String> {
+    /// Stands the object the packages know by `name` at `at`, as it is now, saved or not.
+    fn named(&mut self, c: &Catalog, name: &str, at: [f64; 3], yaw: f64, scale: f64) -> Result<(), String> {
+        let (slug, id) = wanderdelve_source::names::split(&self.slug, name);
+        let kind = format!("{slug}:{id}");
+        self.object(&kind, &Value::Object(c.built_object(name)?), at, yaw, scale)
+    }
+
+    fn plan(
+        &mut self,
+        c: &Catalog,
+        row: &super::Obj,
+        at: [f64; 3],
+        turn: f64,
+    ) -> Result<Arc<Structure>, String> {
         let mut plan = read_plan(row)?;
         plan.wear(c.set().map(|set| StructureLooks::of(set, c.slug())));
-        if self.walking {
-            let ground = wanderdelve_ground::place(
-                std::sync::Arc::new(wanderdelve_ground::prepare(&plan)),
-                [0.; 3],
-                0.,
-            );
-            self.walk = Some(walk::Walk::new(ground));
-        }
+        let (s, cos) = turn.to_radians().sin_cos();
         for floor in &plan.floors {
-            for object in &floor.objects {
-                if let Ok(r) = c.built_object(&object.kind) {
-                    let offset = Vec3::new(
-                        object.at[0] as f32,
-                        (floor.y + object.up) as f32,
-                        object.at[1] as f32,
-                    );
-                    self.object(
-                        Value::Object(r),
-                        at + Mat3::from_rotation_y(-turn) * offset,
-                        object.yaw as f32 - turn,
-                        object.scale as f32,
-                    )?;
-                }
+            for o in &floor.objects {
+                let [x, z] = o.at;
+                let there = [
+                    at[0] + x * cos - z * s,
+                    at[1] + floor.y + o.up,
+                    at[2] + x * s + z * cos,
+                ];
+                // One that isn't in these packages is only left out: the plan's still shown.
+                let _ = self.named(c, &o.kind, there, o.yaw - turn.to_radians(), o.scale);
             }
         }
-        for p in structures::build(&plan).parts {
-            self.surface(&p.corners, at, turn);
+        let stood = wanderdelve_ground::place(Arc::new(wanderdelve_ground::prepare(&plan)), at, turn);
+        if let Some((middle, radius)) = stood.sphere() {
+            self.points.push(middle.map(|v| v - radius * 0.7));
+            self.points.push(middle.map(|v| v + radius * 0.7));
         }
+        let plan = Arc::new(plan);
+        self.scene.structures.push(GhostStructure {
+            placement: Placement {
+                id: format!("built {}", self.scene.structures.len()),
+                structure: word(&json!(row), "id").to_owned(),
+                at,
+                turn,
+                tiles: vec![],
+            },
+            plan: plan.clone(),
+            clash: false,
+        });
+        Ok(plan)
+    }
+
+    fn slab(&mut self, s: &Value) -> Result<(), String> {
+        let slab = Slab::read(s.clone()).map_err(|e| e.to_string())?;
+        let mut corners = vec![];
+        wanderdelve_render::slabs::mesh::slab_mesh(&slab, 0, 1., None, &mut corners);
+        self.points.extend(corners.iter().map(|c| c.at.map(f64::from)));
+        self.scene.slabs.push(GhostSlab { slab, wrong: false });
         Ok(())
     }
-    fn surface(&mut self, verts: &[SlabVertex], at: Vec3, turn: f32) {
-        let rot = Mat3::from_rotation_y(-turn);
-        for tri in verts.as_chunks::<3>().0 {
-            self.faces.push(Face {
-                at: std::array::from_fn(|j| at + rot * Vec3::from(tri[j].at)),
-                rgb: Vec3::new(0.55, 0.45, 0.33),
-            });
+
+    /// It all on the lawn, as scene `n`.
+    fn scene(mut self, n: u64) -> (loader::Shared, [f32; 3], f32) {
+        for s in &mut self.scene.structures {
+            s.placement.structure = format!("{} {n}", s.placement.structure);
         }
-    }
-    fn picture(&self, ui: &egui::Ui, rect: egui::Rect) {
-        if self.faces.is_empty() {
-            return;
-        }
-        let mut min = Vec3::splat(f32::INFINITY);
-        let mut max = -min;
-        for p in self.faces.iter().flat_map(|f| f.at) {
-            min = min.min(p);
-            max = max.max(p);
-        }
-        let middle = (min + max) * 0.5;
-        let scale = self.zoom * rect.width().min(rect.height()) * 0.95 / (max - min).length().max(0.01);
-        let rot = Mat3::from_rotation_x(self.elevation) * Mat3::from_rotation_y(self.angle);
-        let mut tris: Vec<_> = self
-            .faces
-            .iter()
-            .map(|f| {
-                let p = f.at.map(|p| rot * (p - middle));
-                let normal = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-                let light = 0.35 + 0.65 * normal.dot(Vec3::new(-0.4, 0.75, 0.5)).abs();
-                let [r, g, b] = (f.rgb * light).to_array().map(|x| (x.sqrt() * 255.) as u8);
-                ((p[0] + p[1] + p[2]).z, p, Color32::from_rgb(r, g, b))
-            })
-            .collect();
-        tris.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        let mut mesh = egui::Mesh::default();
-        for (_, p, color) in tris {
-            let i = mesh.vertices.len() as u32;
-            for x in p {
-                mesh.colored_vertex(rect.center() + Vec2::new(x.x, -x.y) * scale, color);
-            }
-            mesh.add_triangle(i, i + 1, i + 2);
-        }
-        ui.painter_at(rect).add(mesh);
+        self.scene.catalogue = Arc::new(self.catalogue);
+        let (aim, size) = framing(&self.points);
+        (Arc::new(lawn::Lawn(self.scene)), aim, size)
     }
 }
-fn num(v: &Value) -> f32 {
-    v.as_f64().unwrap_or_default() as f32
+
+/// The view the window last drew.
+fn show(ui: &egui::Ui, rect: egui::Rect, shared: &Shared) {
+    if let Some(id) = shared.view_texture {
+        let whole = egui::Rect::from_min_max(Pos2::ZERO, egui::pos2(1., 1.));
+        ui.painter().image(id, rect, whole, Color32::WHITE);
+    }
+}
+
+fn pixels(ui: &egui::Ui, rect: egui::Rect) -> (u32, u32) {
+    let size = rect.size() * ui.ctx().pixels_per_point();
+    (size.x as u32, size.y as u32)
+}
+
+fn num(v: &Value) -> f64 {
+    v.as_f64().unwrap_or_default()
 }

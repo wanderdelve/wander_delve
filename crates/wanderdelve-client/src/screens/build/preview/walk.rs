@@ -1,5 +1,5 @@
 //! Check headroom and the route through a plan at character height.
-use super::{Color32, Face, Vec2, Vec3};
+use super::{Camera, Vec3, WALK_FOV};
 use wanderdelve_ground::PlacedStructure;
 
 const EYE: f32 = 5.5;
@@ -44,7 +44,8 @@ impl Walk {
         }
     }
 
-    pub fn draw(&mut self, ui: &mut egui::Ui, r: &egui::Response, faces: &[Face]) {
+    /// Walks and looks about as the keys and the pointer say. Gives what's seen.
+    pub fn draw(&mut self, ui: &mut egui::Ui, r: &egui::Response) -> Camera {
         use egui::Key;
         self.yaw -= r.drag_delta().x * 0.008;
         self.tilt = (self.tilt - r.drag_delta().y * 0.008).clamp(-1.4, 1.4);
@@ -61,55 +62,21 @@ impl Walk {
                 ui.ctx().request_repaint();
             }
         }
-        let rot = glam::Mat3::from_rotation_x(-self.tilt) * turn.transpose();
-        let eye = self.pos + Vec3::Y * EYE;
-        let mut triangles = vec![];
-        for f in faces {
-            let p = f.at.map(|p| rot * (p - eye));
-            if p.iter().all(|v| v.z >= -0.1) {
-                continue;
-            }
-            let normal = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-            let light = 0.32 + 0.68 * normal.dot(Vec3::new(-0.4, 0.75, 0.5)).abs();
-            let [red, g, b] = (f.rgb * light).to_array().map(|x| (x.sqrt() * 255.) as u8);
-            triangles.push((
-                p.iter().map(|p| p.z).sum::<f32>(),
-                p,
-                Color32::from_rgb(red, g, b),
-            ));
-        }
-        triangles.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        let mut mesh = egui::Mesh::default();
-        for (_, p, color) in triangles {
-            let i = mesh.vertices.len() as u32;
-            for v in clipped(p) {
-                let xy = Vec2::new(v.x, -v.y) * r.rect.height() * 0.75 / -v.z;
-                mesh.colored_vertex(r.rect.center() + xy, color);
-            }
-            for k in i + 2..mesh.vertices.len() as u32 {
-                mesh.add_triangle(i, k - 1, k);
-            }
-        }
-        ui.painter_at(r.rect).add(mesh);
         ui.label("WASD to walk. Drag to look around.");
         ui.label(format!("Floor height {:.1} ft", self.pos.y));
+        self.camera()
     }
-}
 
-/// Keep the part of a triangle in front of the camera's near plane.
-fn clipped(tri: [Vec3; 3]) -> Vec<Vec3> {
-    let mut poly = Vec::with_capacity(4);
-    let mut a = tri[2];
-    for b in tri {
-        if (a.z < -0.1) != (b.z < -0.1) {
-            poly.push(a.lerp(b, (-0.1 - a.z) / (b.z - a.z)));
+    /// What's seen from where it stands.
+    pub(super) fn camera(&self) -> Camera {
+        Camera {
+            at: self.pos + Vec3::Y * EYE,
+            heading: self.yaw.to_degrees() - 180.,
+            tilt: self.tilt.to_degrees(),
+            fov: WALK_FOV,
+            aspect: 1.,
         }
-        if b.z < -0.1 {
-            poly.push(b);
-        }
-        a = b;
     }
-    poly
 }
 
 #[cfg(test)]
