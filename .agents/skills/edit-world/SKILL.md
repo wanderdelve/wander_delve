@@ -36,3 +36,12 @@ A passage point is **16–64 ft wide and 16–48 ft high**. Both dimensions defa
 ```
 
 Use `{"op":"caveRemove","id":"e1"}` to remove an entrance. The result says whether the tube remains. Passages beyond the inner end and named points remain. Check for dead ends with `check traps` after carving.
+
+More cave operations, each refused whole when it can't be done:
+
+- `{"op":"caveSet","id":"e1","fields":{"width":20,"mouth":[804,8,820]}}` changes an entrance's `style`, `width`, `length`, `slope`, `yaw` or `mouth`, fills its old tube and carves the new one.
+- `caveStamp` puts a piece into a network's air or rock: `{"op":"caveStamp","net":"den","kind":"pillar","at":[900,8,800],"size":[10,40,10],"yaw":90,"mirror":false}`. The kinds are ledge, alcove, pillar, stepDown, squeeze, overhang, switchback, spiral, arch, sinkhole, shelf, niche, squarePillar and cutStair. `size` is width, height and depth, 2 to 200 ft, and each kind has its own when it's left out. `at` is on the floor for most. `cave_stamps.rs` says where it is for each.
+- `{"op":"caveMove","net":"den","by":[16,4,-8]}` moves a whole network, a multiple of 8 ft across and 4 up or down, with its objects, entrances and points. The ground stays as it is. The result warns of each entrance that no longer fits it.
+- `caveRename` (`net`, `to`), `caveScore` (`net`, `score`), `caveTheme` (`net`, `theme`) and `caveHewn` (`net`, `hewn`) change a network's name and look. A null score or theme takes it away.
+- `{"op":"caveRemove","net":"den"}` takes away a whole network with its entrances, points and objects.
+- `{"op":"caveNetworks"}` lists the networks with their entrances and points.
