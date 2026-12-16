@@ -4,9 +4,13 @@
 mod tests;
 
 use super::{Catalog, Kind, Named, Value, json, word};
-use crate::{form, look::color_of, theme};
+use crate::{
+    look::{color_of, hex_of},
+    screens::widgets::tools_beside,
+    theme,
+};
 use egui::{Color32, Key, Modifiers, PointerButton, Pos2, Rect, TextureHandle, TextureOptions, pos2, vec2};
-use wanderdelve_edit::images::{DECAL_PX, GREY_INKS, KINDS, Pixel, Pixels, TILED_PX, worn};
+use wanderdelve_edit::images::{DECAL_PX, GREY_INKS, KINDS, PALETTE_INKS, Pixel, Pixels, TILED_PX, worn};
 use wanderdelve_render::objects::images::{Image, ink_color};
 
 /// How many copies of a tiled image its preview shows each way, and how big it is, points.
@@ -14,7 +18,6 @@ const COPIES: f32 = 3.;
 const PREVIEW_PX: f32 = 216.;
 /// What's under a clear pixel where no object says.
 const UNDER: Color32 = Color32::from_gray(0x80);
-const INKS: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
 /// How much lighter and darker the checks over a clear pixel are.
 const CHECK: f32 = 0.18;
 
@@ -63,6 +66,14 @@ impl Wearer {
 pub(super) fn colors(o: &Value) -> Vec<String> {
     let palette = o["palette"].as_array().into_iter().flatten();
     palette.map(|s| word(s, "color").to_owned()).collect()
+}
+
+/// The grey inks, each with its colour.
+pub(super) fn greys() -> impl Iterator<Item = (u8, String)> {
+    GREY_INKS.bytes().map(|ink| {
+        let [r, g, b] = ink_color(ink, &[]);
+        (ink, hex_of(Color32::from_rgb(r, g, b)))
+    })
 }
 
 pub(super) struct Painter {
@@ -213,9 +224,8 @@ impl Painter {
                     "Drag to paint, or with the right button to clear. The checks are clear pixels.",
                 ));
             });
-            ui.add_space(8.);
-            egui::ScrollArea::vertical().id_salt("painting").show(ui, |ui| {
-                ui.vertical(|ui| self.panel(ui, c, id, v, (objects, collections)));
+            tools_beside(ui, "painting", |ui| {
+                self.panel(ui, c, id, v, (objects, collections))
             });
         });
     }
@@ -351,10 +361,7 @@ impl Painter {
         ui.separator();
         self.shape(ui, v);
         super::gallery::pick_collection(ui, v, collections);
-        let fields = [form::text("name"), form::words("tags"), form::area("notes")];
-        if let Some(v) = v.as_object_mut() {
-            form::draw(ui, ui.scope_id().with("identity"), &fields, v);
-        }
+        super::fields::identity(ui, v);
     }
 
     /// Whether it's a decal or tiled, and how many pixels it has.
@@ -415,13 +422,9 @@ impl Painter {
             self.paint_for(c, &object, id);
         }
         let colors: Vec<&str> = self.wearer.colors.iter().map(String::as_str).collect();
-        let palette = INKS.iter().zip(&colors);
-        let palette: Vec<_> = palette.map(|(ink, c)| (*ink, (*c).to_owned())).collect();
-        let grey = |ink: u8| {
-            let [r, g, b] = ink_color(ink, &[]);
-            format!("#{r:02x}{g:02x}{b:02x}")
-        };
-        let greys: Vec<_> = GREY_INKS.bytes().map(|ink| (ink, grey(ink))).collect();
+        let palette = PALETTE_INKS.bytes().zip(&colors);
+        let palette: Vec<_> = palette.map(|(ink, c)| (ink, (*c).to_owned())).collect();
+        let greys: Vec<_> = greys().collect();
         for (what, row) in [("Colour", palette), ("Grey", greys)] {
             ui.horizontal_wrapped(|ui| {
                 for (n, (ink, color)) in row.into_iter().enumerate() {

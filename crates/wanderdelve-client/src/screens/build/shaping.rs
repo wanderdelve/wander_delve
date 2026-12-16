@@ -17,7 +17,7 @@ use crate::{
         frame_handles::{Frame, FrameHandles, Mode, Pull},
         view::{Shown, View},
     },
-    theme,
+    screens::widgets::{LOOK_ROUND, how_to_look, tools_beside, view},
 };
 use egui::{Color32, Key, Modifiers, PointerButton, Pos2};
 use wanderdelve_edit::object_parts::{
@@ -364,11 +364,7 @@ impl Preview {
         images: &[Picture],
     ) {
         ui.horizontal_top(|ui| {
-            let size = egui::vec2((ui.available_width() - TOOLS_PX).max(240.), ui.available_height());
-            let size = size.max(egui::vec2(240., 360.));
-            let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, "Object"));
-            ui.painter().rect_filled(rect, 4., theme::PANEL);
+            let (rect, r) = view(ui, "Object", TOOLS_PX);
             let mut s = std::mem::take(&mut self.shaping);
             self.shape_shown(c, &mut s, o);
             self.stand_beside(ui, c);
@@ -389,15 +385,10 @@ impl Preview {
                 s.paint(&ui.painter_at(rect), &shown, o);
             }
             self.look_buttons(ui, rect);
-            ui.add_space(8.);
-            egui::ScrollArea::vertical()
-                .id_salt("object tools")
-                .show(ui, |ui| {
-                    ui.vertical(|ui| {
-                        self.person_box(ui);
-                        s.panel(ui, self.info(), o, images);
-                    });
-                });
+            tools_beside(ui, "object tools", |ui| {
+                self.person_box(ui);
+                s.panel(ui, self.info(), o, images);
+            });
             self.shaping = s;
         });
     }
@@ -432,12 +423,6 @@ impl Preview {
                 }
             }
         });
-        ui.painter().text(
-            rect.left_bottom() + egui::vec2(10., -8.),
-            egui::Align2::LEFT_BOTTOM,
-            "Scroll to zoom. Drag the lawn to look around, or with the right button to turn.",
-            egui::FontId::proportional(13.),
-            theme::MUTED,
-        );
+        how_to_look(ui, rect, LOOK_ROUND);
     }
 }

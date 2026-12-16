@@ -333,3 +333,8 @@ pub fn color_of(hex: &str) -> egui::Color32 {
         _ => egui::Color32::GRAY,
     }
 }
+
+/// A colour as a hex code, `#rrggbb`.
+pub fn hex_of(c: egui::Color32) -> String {
+    format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
+}

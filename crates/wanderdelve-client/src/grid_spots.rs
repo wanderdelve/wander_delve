@@ -48,11 +48,6 @@ pub fn parse_color(text: &str) -> Option<Color32> {
     u32::from_str_radix(digits, 16).ok().map(hex)
 }
 
-/// A colour written `#rrggbb`.
-pub fn color_text(c: Color32) -> String {
-    format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
-}
-
 /// The statuses a spot can show, as (id, name) by name: those your class's abilities put on
 /// someone else, on allies round them or on the target of one aimed at an ally or anyone, but
 /// the hidden.
@@ -150,7 +145,7 @@ pub fn with_spot(
         status: status.into(),
         color: color
             .filter(|c| Some(*c) != own)
-            .map(color_text)
+            .map(crate::look::hex_of)
             .unwrap_or_default(),
         show: if show == "number" { "number" } else { "dot" }.into(),
     });

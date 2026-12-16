@@ -17,7 +17,7 @@ use crate::{
         slab_tool::top_hit,
         view::{Shown, View},
     },
-    theme,
+    screens::widgets::{LOOK_ROUND, fit_button, how_to_look, tools_beside, view},
 };
 use egui::{Key, Modifiers, PointerButton, Pos2};
 use glam::Vec3;
@@ -418,11 +418,7 @@ impl Preview {
         lists: &Lists,
     ) {
         ui.horizontal_top(|ui| {
-            let size = egui::vec2((ui.available_width() - 300.).max(240.), ui.available_height());
-            let size = size.max(egui::vec2(240., 360.));
-            let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, "Template"));
-            ui.painter().rect_filled(rect, 4., theme::PANEL);
+            let (rect, r) = view(ui, "Template", 300.);
             let mut a = std::mem::take(&mut self.arranging);
             if self.scene.is_some() {
                 self.look_round(ui, &r, ROOM_FT, 0.6);
@@ -446,23 +442,13 @@ impl Preview {
                 self.picture(ui, rect, shared, camera);
                 a.paint(&ui.painter_at(rect), stand, &shown, v);
             }
-            let corner = egui::Rect::from_min_size(rect.min + egui::Vec2::splat(8.), egui::vec2(110., 30.));
-            if ui.place(corner, egui::Button::new("Fit in view")).clicked() {
+            if fit_button(ui, rect) {
                 self.eye = None;
             }
-            ui.painter().text(
-                rect.left_bottom() + egui::vec2(10., -8.),
-                egui::Align2::LEFT_BOTTOM,
-                "Scroll to zoom. Drag the lawn to look around, or with the right button to turn.",
-                egui::FontId::proportional(13.),
-                theme::MUTED,
-            );
-            ui.add_space(8.);
-            egui::ScrollArea::vertical()
-                .id_salt("template tools")
-                .show(ui, |ui| {
-                    ui.vertical(|ui| a.panel(ui, c, self.scene.as_ref(), v, lists));
-                });
+            how_to_look(ui, rect, LOOK_ROUND);
+            tools_beside(ui, "template tools", |ui| {
+                a.panel(ui, c, self.scene.as_ref(), v, lists)
+            });
             self.arranging = a;
         });
     }

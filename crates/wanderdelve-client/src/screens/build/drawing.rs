@@ -10,7 +10,7 @@ mod stories;
 mod tests;
 
 use super::{Value, json};
-use crate::theme;
+use crate::screens::widgets::{fit_button, how_to_look, tools_beside, view};
 use egui::{Key, PointerButton, Pos2, Vec2};
 use wanderdelve_edit::plan_marks::{Spot, spot_near};
 use wanderdelve_edit::{
@@ -286,10 +286,7 @@ impl Drawing {
     pub fn draw(&mut self, ui: &mut egui::Ui, plan: &mut Value, lists: &Lists, recipes: Recipes<'_>) {
         self.looks = lists.looks;
         ui.horizontal_top(|ui| {
-            let size = egui::vec2((ui.available_width() - 300.).max(240.), ui.available_height());
-            let size = size.max(egui::vec2(240., 360.));
-            let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
-            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, "Floor plan"));
+            let (rect, response) = view(ui, "Floor plan", 300.);
             self.rect = rect;
             if self.scale.is_none() {
                 self.fit(plan);
@@ -298,23 +295,16 @@ impl Drawing {
             if self.problems.0 != *plan {
                 self.problems = (plan.clone(), problems(plan, lists.looks, recipes));
             }
-            ui.painter().rect_filled(rect, 4., theme::PANEL);
             self.paint(&ui.painter_at(rect), plan, lists);
-            let corner = egui::Rect::from_min_size(rect.min + Vec2::splat(8.), egui::vec2(110., 30.));
-            if ui.place(corner, egui::Button::new("Fit in view")).clicked() {
+            if fit_button(ui, rect) {
                 self.scale = None;
             }
-            ui.painter().text(
-                rect.left_bottom() + egui::vec2(10., -8.),
-                egui::Align2::LEFT_BOTTOM,
+            how_to_look(
+                ui,
+                rect,
                 "Scroll to zoom. Drag with the right button to look around.",
-                egui::FontId::proportional(13.),
-                theme::MUTED,
             );
-            ui.add_space(8.);
-            egui::ScrollArea::vertical().id_salt("plan tools").show(ui, |ui| {
-                ui.vertical(|ui| self.panel(ui, plan, lists));
-            });
+            tools_beside(ui, "plan tools", |ui| self.panel(ui, plan, lists));
         });
     }
 

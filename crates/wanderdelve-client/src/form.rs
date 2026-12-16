@@ -765,7 +765,9 @@ fn rgb_of(v: Option<&Value>) -> Option<[u8; 3]> {
 }
 
 fn hex(rgb: [u8; 3]) -> Value {
-    json!(format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]))
+    json!(crate::look::hex_of(egui::Color32::from_rgb(
+        rgb[0], rgb[1], rgb[2]
+    )))
 }
 
 /// A field's control. True when it changed what's kept.

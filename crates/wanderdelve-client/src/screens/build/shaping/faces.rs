@@ -9,19 +9,18 @@ use crate::look::color_of;
 use egui::{Color32, Pos2, TextureHandle, TextureOptions};
 use std::collections::HashMap;
 use wanderdelve_edit::{
-    images::GREY_INKS,
+    images::PALETTE_INKS,
     object_faces::{
         Laid, face_at, has_faces, lay_image, move_laid, name_taken, on_a_face, take_off, write_words,
     },
     object_parts::LEAST_FT,
     plan_walls::number,
 };
-use wanderdelve_render::objects::{images::ink_color, lettering::sign_text};
+use wanderdelve_render::objects::lettering::sign_text;
 
 /// How big an image is shown in the panel, points.
 const THUMB_PX: f32 = 44.;
 const FAR_FT: f64 = 128.;
-const INKS: &str = "abcdefghijklmnopqrstuvwxyz";
 
 /// Something to go on the picked piece's next face clicked.
 #[derive(Debug, Clone, PartialEq)]
@@ -64,11 +63,8 @@ impl Thumbs {
 
 /// An ink's colour and what it's called, in an object's colours.
 fn inks(colors: &[String]) -> Vec<(char, String, String)> {
-    let palette = INKS.chars().zip(colors);
-    let greys = GREY_INKS.bytes().map(|ink| {
-        let [r, g, b] = ink_color(ink, &[]);
-        (char::from(ink), format!("#{r:02x}{g:02x}{b:02x}"))
-    });
+    let palette = PALETTE_INKS.chars().zip(colors);
+    let greys = painting::greys().map(|(ink, color)| (char::from(ink), color));
     let all = palette.map(|(ink, color)| (ink, color.clone())).chain(greys);
     all.map(|(ink, color)| (ink, format!("In {color}"), color))
         .collect()

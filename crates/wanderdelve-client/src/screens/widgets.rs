@@ -1,6 +1,8 @@
 //! Small controls the editors' screens share.
 
-use egui::Id;
+use egui::{Id, Rect, Vec2, vec2};
+
+use crate::theme;
 
 /// Words in the red problems show in.
 pub(super) fn red(text: impl Into<String>) -> egui::RichText {
@@ -149,4 +151,42 @@ pub(super) fn pick(ui: &mut egui::Ui, picked: &mut Option<String>, id: &str, lin
         *picked = Some(id.to_string());
     }
     clicked
+}
+
+/// How to look round a view of the lawn.
+pub(super) const LOOK_ROUND: &str =
+    "Scroll to zoom. Drag the lawn to look around, or with the right button to turn.";
+
+/// A view called `name` to draw in, taking all the room but `tools` points at its right.
+pub(super) fn view(ui: &mut egui::Ui, name: &str, tools: f32) -> (Rect, egui::Response) {
+    let size = vec2(ui.available_width() - tools, ui.available_height()).max(vec2(240., 360.));
+    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, name));
+    ui.painter().rect_filled(rect, 4., theme::PANEL);
+    (rect, r)
+}
+
+/// The button in the corner of view `rect` that has it show everything. Gives whether it's clicked.
+pub(super) fn fit_button(ui: &mut egui::Ui, rect: Rect) -> bool {
+    let corner = Rect::from_min_size(rect.min + Vec2::splat(8.), vec2(110., 30.));
+    ui.place(corner, egui::Button::new("Fit in view")).clicked()
+}
+
+/// Says along the foot of view `rect` how to look round it.
+pub(super) fn how_to_look(ui: &egui::Ui, rect: Rect, words: &str) {
+    ui.painter().text(
+        rect.left_bottom() + vec2(10., -8.),
+        egui::Align2::LEFT_BOTTOM,
+        words,
+        egui::FontId::proportional(13.),
+        theme::MUTED,
+    );
+}
+
+/// The tools beside a view, scrolling where they're long.
+pub(super) fn tools_beside(ui: &mut egui::Ui, id: &str, show: impl FnOnce(&mut egui::Ui)) {
+    ui.add_space(8.);
+    egui::ScrollArea::vertical().id_salt(id).show(ui, |ui| {
+        ui.vertical(show);
+    });
 }

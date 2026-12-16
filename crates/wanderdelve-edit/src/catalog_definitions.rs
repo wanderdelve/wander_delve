@@ -117,7 +117,7 @@ pub(crate) fn write_asset(f: &Folder, kind: &str, id: &str, record: Option<&Fiel
 const PALETTE_AT: [&str; 3] = ["/color", "/over/color", "/ramp"];
 
 /// The inks that name a palette's colours, in its order, as what's written on a piece is in.
-pub(crate) const PALETTE_INKS: &str = "abcdefghijklmnopqrstuvwxyz";
+pub const PALETTE_INKS: &str = "abcdefghijklmnopqrstuvwxyz";
 
 /// The inks of what's written on an object's pieces that name a palette colour.
 fn written_inks(object: &mut Value) -> impl Iterator<Item = (&mut Value, usize)> {

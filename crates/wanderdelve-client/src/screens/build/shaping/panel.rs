@@ -5,7 +5,10 @@ use super::super::{
     json,
 };
 use super::{Key, Mode, Part, SNAP_DEG, SNAP_FT, Shaping, Value};
-use crate::{look::color_of, theme};
+use crate::{
+    look::{color_of, hex_of},
+    theme,
+};
 use wanderdelve_edit::{
     object_parts::{
         LEAST_FT, MOST_LIGHTS, MOST_PIECES, add_light_point, add_piece, copy_piece, light_points,
@@ -39,10 +42,6 @@ pub(in super::super) fn swatch(ui: &mut egui::Ui, color: &str, name: &str, lit: 
     let label = name.to_owned();
     r.widget_info(move || egui::WidgetInfo::selected(egui::Role::RadioButton, true, lit, &label));
     r.clicked()
-}
-
-fn hex(c: egui::Color32) -> String {
-    format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
 }
 
 /// Three numbers on a line. Gives what they're changed to.
@@ -290,8 +289,8 @@ impl Shaping {
                 let words = ui.label("Change this colour");
                 let r = ui.color_edit_button_srgba(&mut rgb).labelled_by(words.id);
                 let r = r.on_hover_text("Everything in this colour changes with it");
-                if r.changed() && hex(rgb) != color.to_lowercase() {
-                    o["palette"][held]["color"] = json!(hex(rgb));
+                if r.changed() && hex_of(rgb) != color.to_lowercase() {
+                    o["palette"][held]["color"] = json!(hex_of(rgb));
                 }
             });
         }
@@ -304,10 +303,10 @@ impl Shaping {
             all.into_iter().any(|s| s["color"] == color)
         };
         let mut rgb = color_of(NEW_COLOR);
-        while taken(o, &hex(rgb)) {
+        while taken(o, &hex_of(rgb)) {
             rgb = egui::Color32::from_rgb(rgb.r().wrapping_add(16), rgb.g(), rgb.b().wrapping_add(8));
         }
-        match palette_place(o, &hex(rgb)) {
+        match palette_place(o, &hex_of(rgb)) {
             Some(n) => o["pieces"][k]["color"] = json!(n),
             None => self.note = Some("The palette's full.".into()),
         }

@@ -401,14 +401,16 @@ fn blank(key: &str, s: &Value, n: usize) -> Value {
     }
 }
 
-pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, k: Kind, c: &Choices) {
+/// The fields every definition has: its name, tags and notes.
+pub(super) fn identity(ui: &mut egui::Ui, v: &mut Value) {
     let fields = [form::text("name"), form::words("tags"), form::area("notes")];
-    form::draw(
-        ui,
-        ui.scope_id().with("identity"),
-        &fields,
-        v.as_object_mut().unwrap(),
-    );
+    if let Some(v) = v.as_object_mut() {
+        form::draw(ui, ui.scope_id().with("identity"), &fields, v);
+    }
+}
+
+pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, k: Kind, c: &Choices) {
+    identity(ui, v);
     if k == Kind::StructureCollection {
         return;
     }
@@ -898,7 +900,7 @@ impl Tree<'_> {
                 let mut rgb = crate::look::color_of(&text);
                 let l = ui.label("Swatch");
                 if ui.color_edit_button_srgba(&mut rgb).labelled_by(l.id).changed() {
-                    text = format!("#{:02x}{:02x}{:02x}", rgb.r(), rgb.g(), rgb.b());
+                    text = crate::look::hex_of(rgb);
                 }
             }
             let l = ui.label(format!("{label} value"));

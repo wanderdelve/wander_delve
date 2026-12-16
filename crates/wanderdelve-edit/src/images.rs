@@ -3,7 +3,8 @@
 use serde_json::{Value, json};
 use wanderdelve_render::objects::images::ink_color;
 
-use crate::catalog_definitions::{Fields, PALETTE_INKS};
+use crate::catalog_definitions::Fields;
+pub use crate::catalog_definitions::PALETTE_INKS;
 
 /// The grey inks, white to black.
 pub const GREY_INKS: &str = "01234567";
