@@ -17,6 +17,12 @@ pub enum Tool {
     Ridge,
     Fill,
     Drain,
+    Lake,
+    River,
+    Channel,
+    Touch,
+    Pools,
+    Shallows,
     Valleys,
     Erode,
     Flow,
@@ -44,7 +50,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 32] = [
+    pub const ALL: [Tool; 38] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -53,6 +59,12 @@ impl Tool {
         Tool::Ridge,
         Tool::Fill,
         Tool::Drain,
+        Tool::Lake,
+        Tool::River,
+        Tool::Channel,
+        Tool::Touch,
+        Tool::Pools,
+        Tool::Shallows,
         Tool::Valleys,
         Tool::Erode,
         Tool::Flow,
@@ -89,6 +101,12 @@ impl Tool {
             Tool::Ridge => "Ridge",
             Tool::Fill => "Fill water",
             Tool::Drain => "Drain water",
+            Tool::Lake => "Lake",
+            Tool::River => "River",
+            Tool::Channel => "Channel",
+            Tool::Touch => "Touch up water",
+            Tool::Pools => "Pools",
+            Tool::Shallows => "Shallows",
             Tool::Valleys => "Valleys",
             Tool::Erode => "Erode",
             Tool::Flow => "Flow",
@@ -127,6 +145,18 @@ impl Tool {
             Tool::Ridge => "Click points along a mountain ridge, then shape it with its handles",
             Tool::Fill => "Click to flood still water at the level set, out over the ground below it",
             Tool::Drain => "Click water to take it away",
+            Tool::Lake => {
+                "Click points round a lake, then set its level  ·  drag points to move them  ·  Enter keeps it"
+            }
+            Tool::River => {
+                "Click points downstream, then set its level  ·  it starts in still water and ends in other water  ·  Enter keeps it"
+            }
+            Tool::Channel => "Click points downstream to dig a bed that never climbs  ·  Enter keeps it",
+            Tool::Touch => {
+                "Hold the left button to wet or dry ground by hand, or drag the way water should run"
+            }
+            Tool::Pools => "Click to scatter small pools in the ring",
+            Tool::Shallows => "Click points round sea along a shore, then Raise the sea floor toward it",
             Tool::Valleys => {
                 "Click points round ground to carve its main valleys, or tick Whole Land, then Run"
             }
@@ -211,6 +241,14 @@ impl Tool {
         )
     }
 
+    /// Whether it sets water, or a bed for it, by its own clicks and drags.
+    pub fn waters(self) -> bool {
+        matches!(
+            self,
+            Tool::Lake | Tool::River | Tool::Channel | Tool::Touch | Tool::Pools | Tool::Shallows
+        )
+    }
+
     /// Whether it erodes an area, laid by clicks round it.
     pub fn erodes(self) -> bool {
         matches!(self, Tool::Valleys | Tool::Erode)
@@ -290,6 +328,12 @@ impl Brush {
             | Tool::Ridge
             | Tool::Fill
             | Tool::Drain
+            | Tool::Lake
+            | Tool::River
+            | Tool::Channel
+            | Tool::Touch
+            | Tool::Pools
+            | Tool::Shallows
             | Tool::Valleys
             | Tool::Erode
             | Tool::Flow

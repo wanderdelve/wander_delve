@@ -1,7 +1,7 @@
 //! A polygon laid on the ground by clicks, for any tool that works on an area: a click lays a
 //! point, joined after the last; a point pressed is dragged to move it; a press on an edge adds a
 //! point there and drags it; a right click or Escape takes back the last point. Three points or
-//! more make a ring, closed from the last back to the first.
+//! more make a ring, closed from the last back to the first, unless it's `open`: then it's a line.
 
 use super::view::{View, distance};
 
@@ -13,6 +13,8 @@ pub const NEAR_PX: f32 = 8.0;
 pub struct Polygon {
     /// Its points, x and z in feet, in order.
     pub points: Vec<[f64; 2]>,
+    /// It's a line, not closed into a ring.
+    pub open: bool,
     /// The point being dragged.
     dragging: Option<usize>,
 }
@@ -38,6 +40,14 @@ impl Polygon {
         self.points.pop().is_some()
     }
 
+    /// How many edges join its points.
+    fn edges(&self) -> usize {
+        match self.points.len() {
+            n if n >= 3 && !self.open => n,
+            n => n.saturating_sub(1),
+        }
+    }
+
     /// Where point `i` shows, on the ground.
     pub fn on_screen(&self, view: &dyn View, i: usize) -> Option<[f32; 2]> {
         let at = self.points[i];
@@ -57,7 +67,7 @@ impl Polygon {
             return;
         }
         let Some(hit) = hit else { return };
-        let edges = if n >= 3 { n } else { n.saturating_sub(1) };
+        let edges = self.edges();
         let on_edge = (0..edges).find(|&i| {
             let (a, b) = (self.on_screen(view, i), self.on_screen(view, (i + 1) % n));
             a.zip(b).is_some_and(|(a, b)| to_segment(at, a, b) <= NEAR_PX)
@@ -93,7 +103,7 @@ impl Polygon {
             .map(|i| self.on_screen(view, i).map(pos))
             .collect();
         let n = shown.len();
-        let edges = if n >= 3 { n } else { n.saturating_sub(1) };
+        let edges = self.edges();
         for i in 0..edges {
             if let (Some(a), Some(b)) = (shown[i], shown[(i + 1) % n]) {
                 painter.line_segment([a, b], egui::Stroke::new(2.0, colour));

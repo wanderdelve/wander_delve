@@ -124,6 +124,8 @@ pub struct EditScreen {
     flow: Option<(u64, Arc<Flow>)>,
     flowing: Option<Loading<(u64, Option<Flow>)>>,
     flow_shown: Option<FlowShown>,
+    /// The water tools: what's being drawn, and their settings.
+    water: crate::editor::water_tool::WaterTool,
     /// The Biome tool: what it paints and how.
     biome: BiomeTool,
     /// The Climates tool: the area being laid, the climate it's to have, and whether the picks
@@ -228,6 +230,7 @@ mod spawn_areas;
 mod structures;
 mod templates;
 mod units;
+mod water;
 mod zones;
 pub(crate) use zones::parse_levels;
 
@@ -358,6 +361,7 @@ impl EditScreen {
             flow: None,
             flowing: None,
             flow_shown: None,
+            water: Default::default(),
             biome: BiomeTool::default(),
             climate_area: Polygon::default(),
             area_climate: Climate::Cold,
@@ -444,6 +448,7 @@ impl EditScreen {
             flow: None,
             flowing: None,
             flow_shown: None,
+            water: Default::default(),
             biome: BiomeTool::default(),
             climate_area: Polygon::default(),
             area_climate: Climate::Cold,
@@ -559,8 +564,12 @@ impl EditScreen {
         }
     }
 
-    /// Leaves the ridge being shaped as plain ground, its stroke kept to undo.
+    /// Leaves the ridge being shaped as plain ground, and water being drawn as it is, their stroke
+    /// kept to undo.
     fn harden(&mut self) {
+        if self.brush.tool.waters() {
+            self.keep_water();
+        }
         if self.ridge.active() {
             if let Some(editing) = &mut self.editing {
                 editing.end_stroke();
@@ -780,6 +789,7 @@ impl EditScreen {
                 if chosen.clicked() && self.brush.tool != tool {
                     self.harden();
                     self.brush.pick(tool);
+                    self.water.start_over(tool);
                 }
             }
         });
@@ -788,6 +798,10 @@ impl EditScreen {
         ui.horizontal_wrapped(|ui| {
             if self.brush.tool.erodes() {
                 self.erosion_tools(ui);
+                return;
+            }
+            if self.brush.tool.waters() {
+                self.water_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Biome {
@@ -1376,6 +1390,9 @@ impl EditScreen {
         if self.brush.tool == Tool::Unit {
             self.unit_keys(ui);
         }
+        if self.brush.tool.waters() {
+            self.water_keys(ui);
+        }
     }
 
     /// The terrain in 3D, flown over, filling what's left of the screen.
@@ -1655,6 +1672,8 @@ impl EditScreen {
         self.quest_input(&camera, rect, &input, response.hovered());
         self.unit_input(&camera, rect, &input, response.hovered());
         self.spawn_input(&camera, rect, &input, response.hovered());
+        let back = response.secondary_clicked();
+        self.water_input(&camera, rect, &input, (response.hovered(), back));
         if let Some(tiles) = &self.tiles {
             tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
@@ -1667,6 +1686,7 @@ impl EditScreen {
             && self.brush.tool != Tool::Paint
             && self.brush.tool != Tool::Grow
             && !self.brush.tool.places()
+            && !self.brush.tool.waters()
             && !self.brush.tool.erodes()
             && pressed
             && response.hovered()
@@ -1739,7 +1759,7 @@ impl EditScreen {
         };
         let biome_ring = match self.brush.tool {
             Tool::Biome => self.biome.how == How::Brush,
-            Tool::Climate => false,
+            Tool::Climate | Tool::Lake | Tool::River | Tool::Channel | Tool::Shallows => false,
             _ => true,
         };
         let ringed = !matches!(self.brush.tool, Tool::Ridge | Tool::Flow)
@@ -1750,6 +1770,9 @@ impl EditScreen {
             // Water fills from a point, so its tools mark the point, not a brush's size.
             let water = matches!(self.brush.tool, Tool::Fill | Tool::Drain);
             shapes.push(match water {
+                _ if self.brush.tool == Tool::Touch => {
+                    ring(at, self.water.touch_radius as f32, [0.4, 0.75, 1.0])
+                }
                 true => ring(at, ft_per_point * 10.0, [0.4, 0.75, 1.0]),
                 false => ring(at, self.brush.radius as f32, [1.0, 1.0, 1.0]),
             });
@@ -1849,6 +1872,7 @@ impl EditScreen {
         self.draw_quest(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_units(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_spawn_areas(ui.painter(), &camera, rect, pointer.filter(|_| over));
+        self.draw_water(ui.painter(), &camera, rect, pointer.filter(|_| over));
         if self.brush.tool == Tool::Pick
             && let Some(middle) = self.picked_middle()
         {
@@ -1972,6 +1996,9 @@ impl Screen for EditScreen {
         if escaped && self.brush.tool == Tool::Grow && self.grow.area.take_last() {
             escaped = false;
         }
+        if escaped && self.brush.tool.waters() && self.water_escape() {
+            escaped = false;
+        }
         if escaped && self.brush.tool == Tool::Slab && self.slab.escape() {
             escaped = false;
         }
@@ -2043,6 +2070,7 @@ impl Screen for EditScreen {
         self.unit_window(ui.ctx());
         self.unit_list_window(ui.ctx());
         self.spawn_window(ui.ctx());
+        self.water_window(ui.ctx());
         self.keys(ui);
         self.view(ui, shared);
         if self.leaving {

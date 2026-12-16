@@ -292,6 +292,102 @@ fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
     );
 }
 
+/// Whether the screen says `said` of the ground under the pointer at `at`.
+fn says_at(harness: &mut egui_kittest::Harness<'_, App>, at: egui::Pos2, said: &str) -> bool {
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run();
+    harness.query_by_label_contains(said).is_some()
+}
+
+#[test]
+fn a_lake_fills_its_outline_as_its_laid_stays_once_its_kept_and_dries() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    click(&mut harness, "Lower");
+    let at = middle(&harness);
+    for _ in 0..4 {
+        hold(&mut harness, at);
+    }
+    click(&mut harness, "Lake");
+    assert!(disabled(&harness, "Done (Enter)"));
+    let at = middle(&harness);
+    let round = [[-120.0, -60.0], [120.0, -60.0], [120.0, 60.0], [-120.0, 60.0]];
+    for [x, y] in round {
+        hold(&mut harness, at + egui::vec2(x, y));
+    }
+    assert!(says_at(&mut harness, at, "water 9.0 ft"), "a foot under its rim");
+    assert!(harness.query_by_label_contains("ft deep at most").is_some());
+    click(&mut harness, "Done (Enter)");
+    assert!(says_at(&mut harness, at, "water 9.0 ft"), "it's kept");
+    assert!(disabled(&harness, "Clear points"));
+
+    for [x, y] in round {
+        hold(&mut harness, at + egui::vec2(x, y));
+    }
+    click(&mut harness, "Dry what's there");
+    assert!(!says_at(&mut harness, at, "· water"), "dried");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert!(says_at(&mut harness, at, "water 9.0 ft"), "the drying undone");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert!(!says_at(&mut harness, at, "· water"), "and the lake, whole");
+}
+
+#[test]
+fn a_river_is_set_along_its_line_warns_of_dry_ends_and_clears() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    click(&mut harness, "River");
+    let at = middle(&harness);
+    for x in [-150.0, 150.0] {
+        hold(&mut harness, at + egui::vec2(x, 0.0));
+    }
+    assert!(harness.query_by_label_contains("NO WATER AT ITS HEAD").is_some());
+    assert!(says_at(&mut harness, at, "· water"), "it runs");
+    harness.get_by_label("Dig its bed").click();
+    harness.run();
+    assert!(harness.query_by_label_contains("Its bed cuts").is_some());
+    click(&mut harness, "Clear points");
+    assert!(!says_at(&mut harness, at, "· water"));
+    assert!(disabled(&harness, "Undo (Ctrl+Z)"), "nothing's left of it");
+}
+
+#[test]
+fn a_channel_is_dug_pools_scatter_and_water_is_touched_up_each_to_undo() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    click(&mut harness, "Channel");
+    let at = middle(&harness);
+    for x in [-150.0, 150.0] {
+        hold(&mut harness, at + egui::vec2(x, 0.0));
+    }
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    click(&mut harness, "Save (Ctrl+S)");
+    let dug = shaped(&dir);
+    assert!(!dug.is_empty() && dug.iter().all(|&h| h < 40));
+    click(&mut harness, "Undo (Ctrl+Z)");
+
+    click(&mut harness, "Touch up water");
+    hold(&mut harness, at);
+    harness.run();
+    assert!(harness.query_by_label_contains("Nothing to wet").is_some());
+    assert!(disabled(&harness, "Undo (Ctrl+Z)"));
+
+    click(&mut harness, "Pools");
+    hold(&mut harness, at);
+    click(&mut harness, "Save (Ctrl+S)");
+    assert!(!shaped(&dir).is_empty(), "pools are dug");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Save (Ctrl+S)");
+    assert!(shaped(&dir).is_empty());
+}
+
 #[test]
 fn the_ridge_tool_lays_points_by_clicks_raises_a_ridge_and_undoes_it_whole() {
     let dir = package();
@@ -407,7 +503,7 @@ fn the_flow_tool_shows_where_water_runs_and_the_pits_it_fills() {
 
 /// Package `hills` needing a package of biomes, `bio`, both in a temp dir, and the folder the
 /// biomes are installed in.
-fn with_biomes() -> (tempfile::TempDir, std::path::PathBuf) {
+pub(crate) fn with_biomes() -> (tempfile::TempDir, std::path::PathBuf) {
     use serde_json::json;
     let dir = tempfile::tempdir().unwrap();
     let installed = dir.path().join("installed");
