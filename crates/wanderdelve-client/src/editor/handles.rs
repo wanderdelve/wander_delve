@@ -4,7 +4,7 @@
 //! middle, snapping to `TURN_SNAP_DEG` unless they turn freely, by 64ths of a turn. Where an arrow
 //! and the ring are both near the pointer, the arrow's taken.
 
-use super::view::{View, distance};
+use super::view::{View, to_segment};
 
 /// How long the arrows are on the screen, and how far round the ring is from their middle, points.
 pub const ARROW_PX: f32 = 80.0;
@@ -66,18 +66,6 @@ fn axis(i: usize) -> [f64; 3] {
 /// The angle round `middle` of `at`, both x and z, degrees, measured from east toward south.
 fn angle(middle: [f64; 3], at: [f64; 2]) -> f64 {
     (at[1] - middle[2]).atan2(at[0] - middle[0]).to_degrees()
-}
-
-/// How far `p` is from the segment from `a` to `b`, points.
-fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let length2 = dx * dx + dy * dy;
-    let t = if length2 > 0.0 {
-        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    distance(p, [a[0] + dx * t, a[1] + dy * t])
 }
 
 impl Handles {

@@ -1,0 +1,168 @@
+use serde_json::json;
+use wanderdelve_edit::Editing;
+use wanderdelve_source::Package;
+
+use super::*;
+use crate::screens::edit::EditScreen;
+use crate::screens::edit::caves::tests::{Window, press, window};
+use egui_kittest::kittest::Queryable;
+use egui_kittest::{Harness, HarnessBuilder};
+
+/// The caves tests' Land, flat west of x 800 and a steep hill east of it, with zone "vale" over it,
+/// level 1 to 5, a hub in it with no levels, a wolf too high for it, and a shark on dry ground.
+fn vale(builder: HarnessBuilder<(EditScreen, crate::Shared)>) -> (tempfile::TempDir, Window) {
+    let (dir, mut h) = window(builder);
+    let hills = dir.path().join("hills");
+    let mut package = Package::read(&hills).unwrap();
+    let fields = |v: serde_json::Value| v.as_object().unwrap().clone();
+    for (id, r) in [
+        ("wolf", json!({"name": "Wolf"})),
+        ("shark", json!({"name": "Shark", "water": "aquatic"})),
+    ] {
+        package.records.insert("creatures", id, fields(r)).unwrap();
+    }
+    let land = package.lands.get_mut("main").unwrap();
+    let outline = json!([[100, 100], [2000, 100], [2000, 2000], [100, 2000]]);
+    for (kind, id, r) in [
+        (
+            "zones",
+            "vale",
+            json!({"id": "vale", "name": "Vale", "points": outline, "levels": [1, 5]}),
+        ),
+        (
+            "hubs",
+            "mill",
+            json!({"id": "mill", "name": "Mill", "at": [760, 840]}),
+        ),
+        (
+            "spawns",
+            "w1",
+            json!({"id": "w1", "creature": "wolf", "at": [740, null, 780], "levels": [20, 20]}),
+        ),
+        (
+            "spawns",
+            "s1",
+            json!({"id": "s1", "creature": "shark", "at": [750, null, 800], "levels": [3, 3]}),
+        ),
+    ] {
+        land.records.insert(kind, id, fields(r)).unwrap();
+    }
+    package.write(&hills).unwrap();
+    let mut editing = Editing::open(&hills, None).unwrap();
+    editing.read_biomes(&[dir.path().join("installed")]).unwrap();
+    let fly = h.state().0.fly;
+    h.state_mut().0 = EditScreen::of(editing);
+    h.run_ok();
+    h.state_mut().0.fly = fly;
+    h.run_ok();
+    (dir, h)
+}
+
+/// Runs frames till `done`, for work on another thread.
+fn wait(h: &mut Window, what: &str, done: impl Fn(&EditScreen) -> bool) {
+    for _ in 0..400 {
+        if done(&h.state().0) {
+            h.run_ok();
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.step();
+    }
+    panic!("never {what}");
+}
+
+fn ready(h: &mut Window) {
+    wait(h, "checked", |s| {
+        let edits = s.editing.as_ref().unwrap().edits();
+        s.ready.found.is_for(&edits)
+    });
+}
+
+#[test]
+fn the_button_counts_what_isnt_ready_lists_it_and_goes_there() {
+    let (_dir, mut h) = vale(Harness::builder());
+    ready(&mut h);
+    // The shark's on dry ground, and the zone has no locations.
+    press(&mut h, "2 not ready");
+    let Some(Ok(found)) = h.state().0.ready.found.have() else {
+        panic!("not checked");
+    };
+    let kinds: Vec<_> = found.iter().map(|f| f.kind).collect();
+    assert_eq!(kinds, ["unit", "zone"]);
+    let shark = super::super::ready::said(&found[0]);
+    let before = h.state().0.fly.unwrap().at;
+    press(&mut h, &shark);
+    assert_ne!(h.state().0.fly.unwrap().at, before);
+    // Taking the shark away leaves one.
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.remove_units(&["s1".to_string()]).unwrap();
+    editing.end_stroke();
+    ready(&mut h);
+    assert!(h.query_by_label("1 not ready").is_some());
+}
+
+#[test]
+fn a_zones_review_says_whats_wrong_by_check_and_keeps_up_with_changes() {
+    let (_dir, mut h) = vale(Harness::builder());
+    press(&mut h, "Review");
+    wait(&mut h, "reviewed", |s| s.reviewing.zone_check().is_some());
+    assert_eq!(h.state().0.reviewing.zone.as_deref(), Some("vale"));
+    assert!(h.query_by_label("Hubs: 1 to fix").is_some());
+    assert!(h.state().0.reviewing.hides_marks());
+    press(&mut h, "Mob levels (1)");
+    let before = h.state().0.fly.unwrap().at;
+    press(&mut h, "Go to");
+    assert_ne!(h.state().0.fly.unwrap().at, before);
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.remove_units(&["w1".to_string()]).unwrap();
+    editing.end_stroke();
+    wait(&mut h, "reviewed again", |s| {
+        s.reviewing.zone_check().is_some_and(|z| z.mobs.len() == 1)
+    });
+    assert!(h.query_by_label("Mob levels: nothing to fix").is_some());
+    press(&mut h, "Paths");
+    assert!(!h.state().0.reviewing.hides_marks());
+    press(&mut h, "Traps…");
+    assert!(h.query_by_label("Check zone").is_some());
+}
+
+#[test]
+fn professions_are_worked_out_on_a_click_and_say_when_theyre_old() {
+    let (_dir, mut h) = vale(Harness::builder());
+    press(&mut h, "Review");
+    wait(&mut h, "reviewed", |s| s.reviewing.zone_check().is_some());
+    press(&mut h, "Professions");
+    press(&mut h, "Work out professions");
+    wait(&mut h, "worked out", |s| s.reviewing.skilling.is_some());
+    let (_, done) = h.state().0.reviewing.skilling.as_ref().unwrap();
+    assert!(done.is_ok(), "{done:?}");
+    assert!(h.query_by_label("Work out professions").is_none());
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.remove_units(&["w1".to_string()]).unwrap();
+    editing.end_stroke();
+    h.run_ok();
+    assert!(
+        h.query_by_label("The Land's changed since this was worked out.")
+            .is_some()
+    );
+}
+
+#[test]
+fn pressing_the_button_over_the_view_doesnt_use_the_tool_under_it() {
+    let (_dir, mut h) = vale(Harness::builder());
+    ready(&mut h);
+    let before = h.state().0.editing.as_ref().unwrap().edits();
+    press(&mut h, "2 not ready");
+    assert_eq!(h.state().0.editing.as_ref().unwrap().edits(), before);
+}
+
+#[test]
+fn a_mobs_colour_says_how_far_its_levels_are_from_its_zones() {
+    let zone = Some([10, 14]);
+    assert_eq!(mob_colour([12, 13], zone), GREEN);
+    assert_eq!(mob_colour([8, 11], zone), GREEN);
+    assert_eq!(mob_colour([25, 25], zone), RED);
+    assert_eq!(mob_colour([1, 2], zone), BLUE);
+    assert_eq!(mob_colour([12, 13], None), GREY);
+    assert_eq!((past([16, 17], [10, 14]), past([8, 8], [10, 14])), (3, -2));
+}

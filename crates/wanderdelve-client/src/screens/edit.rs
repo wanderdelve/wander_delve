@@ -184,6 +184,9 @@ pub struct EditScreen {
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
     finds: finds::Review,
+    /// What isn't ready on the Land, the Review tool's work.
+    ready: ready::Readiness,
+    reviewing: review::Reviewing,
     questing: quests::Questing,
     /// The Spawn areas tool's outline, area picked and question.
     spawning: spawn_areas::Spawning,
@@ -227,6 +230,8 @@ mod objects;
 mod pick;
 mod places;
 mod quests;
+mod ready;
+mod review;
 mod roads;
 mod save_template;
 mod settings;
@@ -402,6 +407,8 @@ impl EditScreen {
             placing: Default::default(),
             uniting: Default::default(),
             finds: Default::default(),
+            ready: Default::default(),
+            reviewing: Default::default(),
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -490,6 +497,8 @@ impl EditScreen {
             placing: Default::default(),
             uniting: Default::default(),
             finds: Default::default(),
+            ready: Default::default(),
+            reviewing: Default::default(),
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -787,16 +796,22 @@ impl EditScreen {
         let busy = self.busy();
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
-            // The cave tools are behind one button, with a row of their own.
-            for tool in Tool::ALL.into_iter().filter(|t| !t.caves() || *t == Tool::Caves) {
-                let caves = tool.caves() && self.brush.tool.caves();
+            // The cave tools are behind one button, with a row of their own, and so are those that
+            // look the Land over.
+            let shown = |t: &Tool| match t {
+                Tool::Caves | Tool::Review => true,
+                t => !t.caves() && !t.reviews(),
+            };
+            for tool in Tool::ALL.into_iter().filter(shown) {
+                let now = self.brush.tool;
+                let grouped = tool.caves() && now.caves() || tool.reviews() && now.reviews();
                 let chosen = ui
                     .add_enabled(
                         !busy,
-                        egui::Button::selectable(caves || self.brush.tool == tool, tool.name()),
+                        egui::Button::selectable(grouped || now == tool, tool.name()),
                     )
                     .on_hover_text(tool.tip());
-                if chosen.clicked() && self.brush.tool != tool && !caves {
+                if chosen.clicked() && now != tool && !grouped {
                     self.harden();
                     self.brush.pick(tool);
                     self.water.start_over(tool);
@@ -806,6 +821,9 @@ impl EditScreen {
         // The tool's settings on a row of their own, so the view's the same size whatever tool
         // while they fit on one line.
         ui.horizontal_wrapped(|ui| {
+            if self.brush.tool.reviews() {
+                self.review_switch(ui);
+            }
             if self.brush.tool.erodes() {
                 self.erosion_tools(ui);
                 return;
@@ -876,6 +894,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Finds {
                 self.find_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Review {
+                self.review_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Quest {
@@ -1885,6 +1907,8 @@ impl EditScreen {
             pointer.filter(|_| over),
             response.clicked(),
         );
+        self.draw_review(ui.painter(), &camera, rect, pointer.filter(|_| over));
+        self.draw_not_ready(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_quest(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_units(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_spawn_areas(ui.painter(), &camera, rect, pointer.filter(|_| over));
@@ -1923,6 +1947,7 @@ impl EditScreen {
             tool => vec![tool.tip()],
         };
         help_pane(ui.painter(), rect, self.brush.tool.name(), &help);
+        self.view_buttons(ui.ctx(), rect);
         let scale = ui.ctx().pixels_per_point();
         shared.view = Some(WorldView {
             size: ((rect.width() * scale) as u32, (rect.height() * scale) as u32),
@@ -1937,6 +1962,20 @@ impl EditScreen {
             shapes: Some(self.shapes.clone()),
             figures: None,
         });
+    }
+
+    /// The button over the view's bottom left corner, which no tool's panel takes: what isn't
+    /// ready. It's in a layer of its own, so a press on it isn't a press on the view.
+    fn view_buttons(&mut self, ctx: &egui::Context, rect: egui::Rect) {
+        let back = egui::Frame::new()
+            .fill(egui::Color32::from_black_alpha(170))
+            .corner_radius(6.0);
+        egui::Area::new(egui::Id::unique("view buttons"))
+            .pivot(egui::Align2::LEFT_BOTTOM)
+            .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
+            .show(ctx, |ui| {
+                back.show(ui, |ui| self.ready_button(ui));
+            });
     }
 
     /// Asks whether to leave with changes not saved.
@@ -1987,6 +2026,7 @@ impl Screen for EditScreen {
         self.take_job();
         self.take_fill();
         self.road_jobs(ui.ctx());
+        self.keep_ready(ui.ctx());
         if let Some(editing) = &mut self.editing {
             self.grow.take(editing);
         }
@@ -2086,6 +2126,11 @@ impl Screen for EditScreen {
         self.location_window(ui.ctx());
         self.place_window(ui.ctx());
         self.find_window(ui.ctx());
+        self.review_window(ui.ctx());
+        let origins = self.ready_window(ui.ctx());
+        if !matches!(origins, Nav::Stay) {
+            nav = origins;
+        }
         self.quest_window(ui.ctx(), shared);
         self.unit_window(ui.ctx());
         self.unit_list_window(ui.ctx());

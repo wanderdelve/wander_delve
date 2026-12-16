@@ -110,6 +110,14 @@ impl RecordsScreen {
         }
     }
 
+    /// The same, at its origins.
+    pub fn at_origins(folder: &Path) -> RecordsScreen {
+        RecordsScreen {
+            tab: Tab::Origins,
+            ..RecordsScreen::open(folder)
+        }
+    }
+
     fn changed(&self) -> bool {
         self.catalog.as_ref().is_ok_and(Catalog::changed)
     }

@@ -194,6 +194,7 @@ pub(in crate::screens::edit) fn picture(h: &mut Window, gpu: &wanderdelve_render
         renderer.sky = view.sky;
         renderer.fogged = view.fogged;
         renderer.ground = view.ground.clone();
+        renderer.shapes = view.shapes.clone();
         renderer.settle(gpu, &view.camera);
         let shot = Offscreen::new(gpu, view.size.0, view.size.1);
         renderer.draw(gpu, &view.camera, &shot.view(), view.size);

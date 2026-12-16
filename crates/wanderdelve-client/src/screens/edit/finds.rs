@@ -117,6 +117,13 @@ impl Review {
     pub(super) fn scanning(&self) -> bool {
         self.scan.is_some()
     }
+    /// Turns to the traps in zone `zone`.
+    pub(super) fn open_traps(&mut self, zone: String) {
+        self.page = Page::Traps;
+        self.zone = zone;
+        self.refresh();
+    }
+
     pub(super) fn refresh(&mut self) {
         self.loaded = false;
         self.rows.clear();
@@ -253,7 +260,7 @@ impl EditScreen {
             }
         }
         let mut edit = None;
-        egui::Window::new("Land review")
+        egui::Window::new("Secrets, notes and traps")
             .constrain_to(view)
             .default_pos(view.left_top() + egui::vec2(8., 8.))
             .default_width(360.)

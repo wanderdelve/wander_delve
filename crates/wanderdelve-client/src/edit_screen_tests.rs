@@ -2374,6 +2374,7 @@ fn review_annotates_subjects_with_land_history_and_preserves_extra_fields() {
     e.save().unwrap();
     let mut h = testing::harness(app_with(EditScreen::of(e)));
     h.run();
+    click(&mut h, "Review");
     click(&mut h, "Finds");
     click(&mut h, "Annotate");
     click(&mut h, "Harbour master");
@@ -2402,6 +2403,7 @@ fn review_finds_a_readable_secret_and_opens_its_settings() {
     click_in_pane(&mut h, "Text to read");
     type_into(&mut h, "Text to read, by clicking it", "Road north");
     click_in_pane(&mut h, "It's a secret");
+    click(&mut h, "Review");
     click(&mut h, "Finds");
     wait_for(&mut h, "1 counted · 0 uncounted · 1 readable");
     click(&mut h, "Old sign");
@@ -2414,6 +2416,7 @@ fn review_checks_the_ground_around_the_camera() {
     let dir = package();
     let mut h = testing::harness(app_with(EditScreen::open(dir.path(), None)));
     wait_for(&mut h, "Edit hills · main");
+    click(&mut h, "Review");
     click(&mut h, "Finds");
     click(&mut h, "Traps");
     h.get_by_label("Check 500 ft around camera").click();

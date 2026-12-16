@@ -3,7 +3,7 @@
 //! point there and drags it; a right click or Escape takes back the last point. Three points or
 //! more make a ring, closed from the last back to the first, unless it's `open`: then it's a line.
 
-use super::view::{View, distance};
+use super::view::{View, distance, to_segment};
 
 /// How near a point or an edge the pointer has to be to take it, points.
 pub const NEAR_PX: f32 = 8.0;
@@ -120,16 +120,4 @@ impl Polygon {
             painter.circle(p, 5.0, colour, dark);
         }
     }
-}
-
-/// How far `p` is from the segment from `a` to `b`, points.
-fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let length2 = dx * dx + dy * dy;
-    let t = if length2 > 0.0 {
-        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    distance(p, [a[0] + dx * t, a[1] + dy * t])
 }

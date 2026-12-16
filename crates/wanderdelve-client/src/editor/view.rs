@@ -25,6 +25,18 @@ pub fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
+/// How far `p` is from the segment from `a` to `b` on the screen, points.
+pub fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let length2 = dx * dx + dy * dy;
+    let t = if length2 > 0.0 {
+        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    distance(p, [a[0] + dx * t, a[1] + dy * t])
+}
+
 /// What `camera` sees, shown in `rect` of the screen.
 #[derive(Clone, Copy)]
 pub struct Shown<'a> {

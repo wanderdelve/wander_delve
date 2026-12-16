@@ -3,7 +3,7 @@
 //! last pin, keeps it. A click on a road picks it; the picked road's pins drag, a press on its line
 //! adds a pin there, and a pin clicked can be taken away.
 
-use super::view::{View, distance};
+use super::view::{View, distance, to_segment};
 
 /// How near a pin or a road's line, on the screen, a press takes it, points.
 pub const NEAR_PX: f32 = 8.0;
@@ -44,18 +44,6 @@ pub struct RoadTool {
     /// The picked road's pins as they're dragged.
     pub moving: Option<Vec<[f64; 2]>>,
     grab: Option<Grab>,
-}
-
-/// How far `p` is from the segment from `a` to `b`, points.
-fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let length2 = dx * dx + dy * dy;
-    let t = if length2 > 0.0 {
-        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    distance(p, [a[0] + dx * t, a[1] + dy * t])
 }
 
 /// The segment of `points` nearest `px` on the screen within NEAR_PX: the index of its start.
