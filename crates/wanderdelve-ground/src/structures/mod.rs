@@ -29,7 +29,7 @@ pub use plan::{
     StructureObject, StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, WallPaint,
 };
 pub use roofs::{
-    BalconyEdge, RoofEnd, RoofFace, RoofShape, balcony_edges, grown_points, height_on,
+    BalconyEdge, RoofEnd, RoofFace, RoofShape, balcony_edges, falls_flat, grown_points, height_on,
     shape_of as roof_shape, slope_rails,
 };
 pub use slopes::{STAIR_STEP_FT, SlopeFlight, SlopeShape, SlopeStep, slope_parts};

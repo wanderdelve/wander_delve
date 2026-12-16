@@ -1,7 +1,9 @@
-//! One floor of a plan from above, and the tools that draw on it: pieces added and cut, walls,
-//! openings, rooms and the entrance. Whatever's drawn goes straight in the plan.
+//! One floor of a plan from above, or its roofs, and the tools that draw on it: pieces added and cut,
+//! walls, openings, rooms, the entrance, and stairs and passages to other floors. Whatever's drawn
+//! goes straight in the plan.
 mod canvas;
 mod panel;
+mod stories;
 #[cfg(test)]
 mod tests;
 
@@ -9,11 +11,12 @@ use super::{Value, json};
 use crate::theme;
 use egui::{Key, PointerButton, Pos2, Vec2};
 use wanderdelve_edit::{
-    plan_moves::{self, anchor_at, doorstep, write_plan},
+    plan_moves::{self, Climb, Grip, anchor_at, doorstep, slope_dragged, write_plan},
     plan_shapes::{Handle, bend, line_along, moved_piece, piece_handles, reshape, resized_piece, unwall},
+    plan_stories::{thickness, top_floor},
     plan_tools::{
-        Part, Slide, WallAt, add_opening, new_opening, opening_near, part_at, room_at, slid_opening, snapped,
-        wall_near,
+        Part, Slide, WallAt, add_opening, new_opening, opening_near, part_at, roof_at, room_at, slid_opening,
+        snapped, wall_near,
     },
     plan_walls::{Point, number, wall_point},
 };
@@ -38,6 +41,9 @@ enum Tool {
     Opening,
     Room,
     Entrance,
+    Stairs,
+    Passage,
+    Move,
 }
 
 /// What's being drawn or dragged.
@@ -55,6 +61,11 @@ enum Drag {
     /// A new opening, from how far along its wall it began.
     Cut(WallAt, f64),
     Slide(WallAt, usize, Slide),
+    /// Stairs, by one of their grips.
+    Grip(usize, Grip),
+    /// The whole floor, or a roof, from where it's held.
+    Floor(Point),
+    Roof(usize, Point),
     View,
 }
 
@@ -67,8 +78,18 @@ pub(super) struct Drawing {
     /// Points a foot spans, none till the floor's been fitted in the view.
     scale: Option<f64>,
     tool: Tool,
-    cut: bool,
+    /// What a piece drawn does: add floor, cut it away or open a hole.
+    op: &'static str,
     opening: &'static str,
+    /// Stairs or a ramp, and how they climb.
+    slope: (&'static str, Climb),
+    /// Whether it's the roofs that are shown, over the top floor.
+    roofs: bool,
+    roof: &'static str,
+    /// The doorway a passage starts from: its floor and its middle.
+    from: Option<(String, Point)>,
+    /// What's wrong with each of the plan's connections, and the plan that's so of.
+    trouble: (Value, Vec<(usize, String)>),
     picked: Option<Part>,
     /// The corners clicked so far of an outline or a room.
     chain: Vec<Point>,
@@ -89,8 +110,13 @@ impl Default for Drawing {
             centre: [0.; 2],
             scale: None,
             tool: Tool::Select,
-            cut: false,
+            op: "add",
             opening: "doorway",
+            slope: ("stairs", Climb::Straight),
+            roofs: false,
+            roof: "gable",
+            from: None,
+            trouble: Default::default(),
             picked: None,
             chain: vec![],
             drag: None,
@@ -124,7 +150,7 @@ impl Drawing {
 
     /// Lets go of what's being drawn, or what's picked. Gives whether there was either.
     pub fn escape(&mut self) -> bool {
-        let begun = self.drag.take().is_some() || !self.chain.is_empty();
+        let begun = self.drag.take().is_some() | self.from.take().is_some() | !self.chain.is_empty();
         self.chain.clear();
         begun || self.picked.take().is_some()
     }
@@ -132,6 +158,10 @@ impl Drawing {
     /// Where the floor shown is in the plan. The ground floor, till one's picked.
     fn index(&self, plan: &Value) -> Option<usize> {
         let floors = plan["floors"].as_array()?;
+        if self.roofs {
+            let top = top_floor(plan)?;
+            return floors.iter().position(|f| f["id"] == top["id"]);
+        }
         let at = |id: &Value| floors.iter().position(|f| &f["id"] == id);
         at(&json!(self.floor))
             .or_else(|| at(&plan["ground"]))
@@ -140,11 +170,16 @@ impl Drawing {
 
     fn show_floor(&mut self, id: &str) {
         self.floor = id.into();
+        if self.roofs {
+            self.roofs = false;
+            self.tool = Tool::Select;
+        }
         self.let_go();
     }
 
     fn take_up(&mut self, tool: Tool) {
         self.tool = tool;
+        self.from = None;
         self.chain.clear();
         self.drag = None;
         self.note = None;
@@ -225,8 +260,23 @@ impl Drawing {
                 self.fit(plan);
             }
             self.input(ui, &response, plan);
+            if self.trouble.0 != *plan {
+                let thick = |f: &Value| thickness(plan, f, lists.looks);
+                self.trouble = (plan.clone(), plan_moves::connection_trouble(plan, &thick));
+            }
             ui.painter().rect_filled(rect, 4., theme::PANEL);
             self.paint(&ui.painter_at(rect), plan);
+            let corner = egui::Rect::from_min_size(rect.min + Vec2::splat(8.), egui::vec2(110., 30.));
+            if ui.place(corner, egui::Button::new("Fit in view")).clicked() {
+                self.scale = None;
+            }
+            ui.painter().text(
+                rect.left_bottom() + egui::vec2(10., -8.),
+                egui::Align2::LEFT_BOTTOM,
+                "Scroll to zoom. Drag with the right button to look around.",
+                egui::FontId::proportional(13.),
+                theme::MUTED,
+            );
             ui.add_space(8.);
             egui::ScrollArea::vertical().id_salt("plan tools").show(ui, |ui| {
                 ui.vertical(|ui| self.panel(ui, plan, lists));
@@ -285,10 +335,20 @@ impl Drawing {
 
     fn press(&mut self, plan: &mut Value, n: usize, exact: Point, p: Point) {
         self.note = None;
+        if self.roofs && self.tool == Tool::Select {
+            self.picked = roof_at(plan, exact).map(Part::Roof);
+            self.drag = Some(match self.picked {
+                Some(Part::Roof(k)) => Drag::Roof(k, p),
+                _ => Drag::View,
+            });
+            return;
+        }
         let floor = &plan["floors"][n];
         let reach = self.reach();
         match self.tool {
-            Tool::Rectangle | Tool::Circle | Tool::Wall => self.drag = Some(Drag::New(p)),
+            Tool::Rectangle | Tool::Circle | Tool::Wall | Tool::Stairs => self.drag = Some(Drag::New(p)),
+            Tool::Move => self.drag = Some(Drag::Floor(p)),
+            Tool::Passage => self.join(plan, exact),
             Tool::Opening => {
                 self.drag = wall_near(plan, n, exact, PICK_FT, true).map(|(at, along)| Drag::Cut(at, along));
             }
@@ -330,6 +390,10 @@ impl Drawing {
                         handle: Some(handle),
                         from: p,
                     });
+                    return;
+                }
+                if let Some(grip) = self.grip_at(plan, exact, reach) {
+                    self.drag = Some(grip);
                     return;
                 }
                 let was = self.picked;
@@ -378,7 +442,9 @@ impl Drawing {
                 .map(|c| c.map(number))
                 .collect::<Vec<_>>()
         );
-        if self.tool == Tool::Room {
+        if self.roofs {
+            self.add_roof(plan, outline);
+        } else if self.tool == Tool::Room {
             let mut at = 0;
             let drawn = self.change(plan, |plan, n| {
                 let f = &mut plan["floors"][n];
@@ -394,12 +460,8 @@ impl Drawing {
                 self.picked = Some(Part::Room(at));
             }
         } else {
-            self.add_piece(plan, json!({"op": self.op(), "outline": outline}));
+            self.add_piece(plan, json!({"op": self.op, "outline": outline}));
         }
-    }
-
-    fn op(&self) -> &'static str {
-        if self.cut { "cut" } else { "add" }
     }
 
     fn add_piece(&mut self, plan: &mut Value, piece: Value) {
@@ -419,12 +481,11 @@ impl Drawing {
     fn new_piece(&self, a: Point, b: Point) -> Option<Value> {
         if self.tool == Tool::Rectangle {
             let sides = [a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1])];
-            return (a[0] != b[0] && a[1] != b[1])
-                .then(|| json!({"op": self.op(), "rect": sides.map(number)}));
+            return (a[0] != b[0] && a[1] != b[1]).then(|| json!({"op": self.op, "rect": sides.map(number)}));
         }
         let r = (b[0] - a[0]).hypot(b[1] - a[1]).round();
         let circle = [a[0], a[1], r].map(number);
-        (self.tool == Tool::Circle && r >= 1.).then(|| json!({"op": self.op(), "circle": circle}))
+        (self.tool == Tool::Circle && r >= 1.).then(|| json!({"op": self.op, "circle": circle}))
     }
 
     /// A piece as it's being dragged to `p`.
@@ -455,10 +516,35 @@ impl Drawing {
                     });
                 }
             }
+            Some(Drag::New(a)) if self.tool == Tool::Stairs => self.add_slope(plan, a, p),
             Some(Drag::New(a)) => {
                 if let Some(piece) = self.new_piece(a, p) {
-                    self.add_piece(plan, piece);
+                    if self.roofs {
+                        let [x0, z0, x1, z1] = [0, 1, 2, 3].map(|k| piece["rect"][k].clone());
+                        let corners = json!([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+                        self.add_roof(plan, corners);
+                    } else {
+                        self.add_piece(plan, piece);
+                    }
                 }
+            }
+            Some(Drag::Grip(k, grip)) => {
+                self.change(plan, |plan, _| {
+                    let dragged = slope_dragged(plan, &plan["connections"][k], grip, p);
+                    plan["connections"][k] = dragged;
+                    Ok(())
+                });
+            }
+            Some(Drag::Floor(from)) if from != p => {
+                let by = [p[0] - from[0], 0., p[1] - from[1]];
+                self.move_floor(plan, by, 0);
+            }
+            Some(Drag::Roof(k, from)) if from != p => {
+                self.change(plan, |plan, _| {
+                    let roof = &mut plan["roofs"][k];
+                    *roof = moved_piece(roof, [p[0] - from[0], p[1] - from[1]]);
+                    Ok(())
+                });
             }
             Some(Drag::Piece { index, handle, from }) if handle.is_some() || from != p => {
                 self.shape(plan, |f| {
@@ -556,6 +642,18 @@ impl Drawing {
             Some(Part::Room(k)) => {
                 self.change(plan, |plan, n| {
                     remove_at(&mut plan["floors"][n], "rooms", k);
+                    Ok(())
+                });
+            }
+            Some(Part::Connection(k)) => {
+                self.change(plan, |plan, _| {
+                    remove_at(plan, "connections", k);
+                    Ok(())
+                });
+            }
+            Some(Part::Roof(k)) => {
+                self.change(plan, |plan, _| {
+                    remove_at(plan, "roofs", k);
                     Ok(())
                 });
             }

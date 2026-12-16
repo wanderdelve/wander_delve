@@ -115,6 +115,11 @@ fn sign(v: f64) -> f64 {
     if v < 0.0 { -1.0 } else { 1.0 }
 }
 
+/// Whether a sloped roof over `outline` is drawn flat, as one whose corners turn in is.
+pub fn falls_flat(outline: &[Vec<f64>]) -> bool {
+    !is_convex(&roof_points(outline))
+}
+
 fn is_convex(points: &[[f64; 2]]) -> bool {
     if points.len() < 3 || twice_area(points).abs() < ROOF_EPS {
         return false;

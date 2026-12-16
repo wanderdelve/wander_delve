@@ -14,26 +14,26 @@ const FLOOR: Color32 = Color32::from_rgb(0x4a, 0x50, 0x5a);
 const WALL: Color32 = Color32::from_rgb(0xe2, 0xdc, 0xcb);
 const LOW: Color32 = Color32::from_rgb(0xa8, 0x9d, 0x84);
 const RAIL: Color32 = Color32::from_rgb(0xb0, 0x8a, 0x5a);
-const WRONG: Color32 = Color32::from_rgb(0xe0, 0x41, 0x3a);
-const PICKED: Color32 = Color32::from_rgb(0xff, 0x6a, 0x5a);
-const DRAWN: Color32 = Color32::from_rgb(0xff, 0xd5, 0x4a);
-const ROOM: Color32 = Color32::from_rgb(0x7a, 0xa0, 0xff);
-const DOOR: Color32 = Color32::from_rgb(0xd0, 0x8a, 0x3e);
+pub(super) const WRONG: Color32 = Color32::from_rgb(0xe0, 0x41, 0x3a);
+pub(super) const PICKED: Color32 = Color32::from_rgb(0xff, 0x6a, 0x5a);
+pub(super) const DRAWN: Color32 = Color32::from_rgb(0xff, 0xd5, 0x4a);
+pub(super) const ROOM: Color32 = Color32::from_rgb(0x7a, 0xa0, 0xff);
+pub(super) const DOOR: Color32 = Color32::from_rgb(0xd0, 0x8a, 0x3e);
 const GLASS: Color32 = Color32::from_rgb(0x7f, 0xc4, 0xe8);
-const WAY_IN: Color32 = Color32::from_rgb(0x3f, 0xe0, 0x6a);
+pub(super) const WAY_IN: Color32 = Color32::from_rgb(0x3f, 0xe0, 0x6a);
 
 impl Drawing {
-    fn line(&self, painter: &Painter, points: &[Point], stroke: impl Into<Stroke>) {
+    pub(super) fn line(&self, painter: &Painter, points: &[Point], stroke: impl Into<Stroke>) {
         let points = points.iter().map(|p| self.screen(*p)).collect();
         painter.add(Shape::line(points, stroke.into()));
     }
 
-    fn ring(&self, painter: &Painter, points: &[Point], stroke: impl Into<Stroke>) {
+    pub(super) fn ring(&self, painter: &Painter, points: &[Point], stroke: impl Into<Stroke>) {
         let points = points.iter().map(|p| self.screen(*p)).collect();
         painter.add(Shape::closed_line(points, stroke.into()));
     }
 
-    fn handle(&self, painter: &Painter, p: Point) {
+    pub(super) fn handle(&self, painter: &Painter, p: Point) {
         painter.circle(self.screen(p), 5., Color32::WHITE, (2., PICKED));
     }
 
@@ -71,6 +71,11 @@ impl Drawing {
             mesh.add_triangle(i, i + 1, i + 2);
         }
         painter.add(mesh);
+        if self.roofs {
+            self.paint_roofs(painter, plan);
+            self.paint_chain(painter);
+            return;
+        }
         if let Some(behind) = wanderdelve_edit::plan_moves::floor(plan, &self.behind) {
             let faint = Color32::from_rgba_unmultiplied(0x9c, 0xc3, 0xe4, 120);
             for ring in outlines(behind, "areas").iter().chain(&outlines(behind, "holes")) {
@@ -169,6 +174,7 @@ impl Drawing {
             let out = egui::vec2(door.out[0] as f32, door.out[1] as f32);
             painter.arrow(at + out * 10., out * 18., (3., WAY_IN));
         }
+        self.paint_joins(painter, plan, n);
         self.paint_picked(painter, plan, floor);
         self.paint_drawn(painter, plan, n);
     }
@@ -198,7 +204,7 @@ impl Drawing {
     }
 
     /// Says something beside the pointer.
-    fn says(&self, painter: &Painter, text: String) {
+    pub(super) fn says(&self, painter: &Painter, text: String) {
         if let Some((exact, _)) = self.pointer {
             let at = self.screen(exact) + egui::vec2(14., 14.);
             let galley = painter.layout_no_wrap(text, FontId::proportional(14.), theme::TEXT);
@@ -208,10 +214,11 @@ impl Drawing {
         }
     }
 
-    fn paint_drawn(&self, painter: &Painter, plan: &Value, n: usize) {
-        let Some((exact, p)) = self.pointer else { return };
-        let floor = &plan["floors"][n];
-        if self.tool != Tool::Select && self.tool != Tool::Opening && self.tool != Tool::Entrance {
+    /// Shows where the pointer draws, and the corners clicked so far.
+    fn paint_chain(&self, painter: &Painter) {
+        let Some((_, p)) = self.pointer else { return };
+        use Tool::{Entrance, Move, Opening, Passage, Select};
+        if !matches!(self.tool, Select | Opening | Entrance | Passage | Move) {
             painter.circle_filled(self.screen(p), 3.5, DRAWN);
         }
         let mut chain = self.chain.clone();
@@ -222,6 +229,12 @@ impl Drawing {
             chain.push(p);
             self.line(painter, &chain, (2., DRAWN));
         }
+    }
+
+    fn paint_drawn(&self, painter: &Painter, plan: &Value, n: usize) {
+        self.paint_chain(painter);
+        let Some((exact, p)) = self.pointer else { return };
+        let floor = &plan["floors"][n];
         let shown = |piece: &Value| {
             let tint = if piece["op"] == "add" { DRAWN } else { PICKED };
             self.ring(painter, &piece_ring(piece).unwrap_or_default(), (2., tint));
@@ -235,6 +248,7 @@ impl Drawing {
                 let length = (p[0] - a[0]).hypot(p[1] - a[1]);
                 self.says(painter, format!("{} ft", (length * 10.).round() / 10.));
             }
+            Some(Drag::New(_)) if self.tool == Tool::Stairs => {}
             Some(Drag::New(a)) => {
                 if let Some(piece) = self.new_piece(*a, p) {
                     shown(&piece);

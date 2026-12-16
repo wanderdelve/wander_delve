@@ -33,11 +33,18 @@ fn window_from(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir
     );
     press(&mut h, "Edit plan");
     let tool = h.get_by_label("Entrance").rect();
-    assert!(tool.right() < testing::SIZE.x && tool.height() < 40., "{tool:?}");
+    let canvas = h.get_by_label("Floor plan").rect();
+    assert!(
+        canvas.right() < tool.left() && tool.right() < testing::SIZE.x,
+        "{tool:?}"
+    );
+    assert!(tool.height() < 40., "{tool:?}");
     (dir, h)
 }
 
 fn press(h: &mut Window, label: &str) {
+    h.get_by_label(label).scroll_to_me();
+    h.run();
     h.get_by_label(label).click();
     h.run();
 }
@@ -258,6 +265,154 @@ fn the_view_pans_and_zooms_toward_the_pointer() {
     assert_eq!(drawing(&h).scale, Some(scale));
 }
 
+fn plan(h: &Window) -> Value {
+    let lib = &h.state().0;
+    assert_eq!(lib.draft, lib.original);
+    Value::Object(lib.catalog.definition(Kind::Structure, &lib.id).unwrap())
+}
+
+/// Picks `choice` from the drop-down labelled `label`.
+fn choose(h: &mut Window, label: &str, choice: &str) {
+    press(h, label);
+    press(h, choice);
+}
+
+#[test]
+fn floors_are_added_moved_raised_and_taken_away() {
+    let (_dir, mut h) = window();
+    press(&mut h, "Copy this floor");
+    let p = plan(&h);
+    assert_eq!(p["floors"][1]["y"], 13);
+    assert_eq!(drawing(&h).floor, "floor2");
+    assert_eq!(drawing(&h).behind, "ground");
+    press(&mut h, "Move floor");
+    drag(&mut h, [0., -10.], [4., -10.]);
+    assert_eq!(plan(&h)["floors"][1]["areas"][0][0], json!([-6, -20]));
+    press(&mut h, "This floor");
+    press(&mut h, "Turn right");
+    press(&mut h, "Make it the ground floor");
+    let p = plan(&h);
+    assert_eq!(
+        (&p["ground"], &p["floors"][1]["y"]),
+        (&json!("floor2"), &json!(0))
+    );
+    assert_eq!(p["floors"][0]["y"], -13);
+    choose(&mut h, "Floor", "ground at -13 ft");
+    press(&mut h, "Take this floor away");
+    assert_eq!(count(&plan(&h), "floors"), 1);
+    press(&mut h, "Undo");
+    assert_eq!(count(&plan(&h), "floors"), 2);
+}
+
+#[test]
+fn stairs_are_drawn_dragged_and_say_whats_wrong() {
+    let (_dir, mut h) = window();
+    press(&mut h, "Stairs and ramps");
+    drag(&mut h, [-3., -2.], [3., -2.]);
+    assert!(note(&h).unwrap().contains("no floor over"));
+    press(&mut h, "Copy this floor");
+    choose(&mut h, "Floor", "ground at 0 ft");
+    press(&mut h, "Stairs and ramps");
+    drag(&mut h, [-3., -1.], [3., -1.]);
+    let c = plan(&h)["connections"][0].clone();
+    assert_eq!((&c["lower"], &c["upper"]), (&json!("ground"), &json!("floor2")));
+    assert_eq!(c["width"], 6);
+    // It climbs off the far side of the floor over it, till its head's dragged back.
+    assert!(!drawing(&h).trouble.1.is_empty());
+    press(&mut h, "Select");
+    let head = [0, 1].map(|k| c["head"][k].as_f64().unwrap());
+    drag(&mut h, head, [head[0], head[1] + 30.]);
+    assert!(drawing(&h).trouble.1.is_empty(), "{:?}", drawing(&h).trouble.1);
+    press(&mut h, "As a ramp");
+    assert_eq!(plan(&h)["connections"][0]["kind"], "ramp");
+    h.key_press(Key::Delete);
+    h.run();
+    assert_eq!(count(&plan(&h), "connections"), 0);
+}
+
+#[test]
+fn a_passage_joins_two_doorways_clicked() {
+    let (_dir, mut h) = window();
+    press(&mut h, "New floor");
+    press(&mut h, "Rectangle");
+    drag(&mut h, [-8., 8.], [8., 16.]);
+    press(&mut h, "This floor");
+    h.get_by_label("Up").scroll_to_me();
+    h.run();
+    h.get_by_label("Up").click();
+    h.run();
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.get_by_label("Up").type_text("3");
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+    assert_eq!(plan(&h)["floors"][1]["y"], 3);
+    press(&mut h, "Opening");
+    click(&mut h, [0., 8.]);
+    press(&mut h, "Passage");
+    click(&mut h, [0., 0.]);
+    assert!(drawing(&h).from.is_some());
+    click(&mut h, [0., 8.]);
+    assert_eq!(note(&h), None);
+    let p = plan(&h);
+    assert_eq!(p["connections"][0]["kind"], "passage");
+    assert_eq!(count(&p, "floors"), 3, "with a floor across the gap");
+    assert_eq!(drawing(&h).picked, Some(Part::Connection(0)));
+    press(&mut h, "Take away (Delete)");
+    let p = plan(&h);
+    assert_eq!((count(&p, "floors"), count(&p, "connections")), (2, 0));
+}
+
+#[test]
+fn roofs_are_fitted_drawn_moved_and_restyled() {
+    let (_dir, mut h) = window();
+    choose(&mut h, "Floor", "Roofs");
+    press(&mut h, "Fit to the top floor");
+    let p = plan(&h);
+    assert_eq!(
+        (&p["roofs"][0]["style"], &p["roofs"][0]["y"]),
+        (&json!("gable"), &json!(12))
+    );
+    press(&mut h, "Outline");
+    for p in [[10., -20.], [16., -20.], [16., -10.], [13., -16.], [10., -20.]] {
+        click(&mut h, p);
+    }
+    assert!(h.query_by_label_contains("It's drawn flat").is_some());
+    h.key_press(Key::Delete);
+    h.run();
+    press(&mut h, "Rectangle");
+    drag(&mut h, [10., -20.], [16., -10.]);
+    assert_eq!(count(&plan(&h), "roofs"), 2);
+    assert!(h.query_by_label_contains("It's drawn flat").is_none());
+    choose(&mut h, "Style", "Balcony");
+    let r = plan(&h)["roofs"][1].clone();
+    assert_eq!((&r["style"], &r["edge"]), (&json!("balcony"), &json!("rail")));
+    press(&mut h, "Select");
+    drag(&mut h, [13., -15.], [15., -15.]);
+    assert_eq!(plan(&h)["roofs"][1]["outline"][0], json!([12, -20]));
+    h.key_press(Key::Delete);
+    h.run();
+    assert_eq!(count(&plan(&h), "roofs"), 1);
+}
+
+#[test]
+fn a_hole_is_cut_with_a_rail_round_it() {
+    let (_dir, mut h) = window();
+    press(&mut h, "Rectangle");
+    press(&mut h, "Hole");
+    drag(&mut h, [-4., -12.], [0., -8.]);
+    assert_eq!(count(&floor(&h), "holes"), 1);
+    press(&mut h, "Rail round it");
+    let f = floor(&h);
+    assert_eq!(f["pieces"][1]["rail"], true);
+    let rails = f["walls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|w| w["rail"] == true);
+    assert_eq!(rails.count(), 4);
+}
+
 #[test]
 #[ignore = "needs a GPU; run by hand to look the floor plan over"]
 fn pictures_of_the_floor_plan() {
@@ -299,4 +454,18 @@ fn pictures_of_the_floor_plan() {
     h.hover_at(to);
     h.run();
     picture(&mut h, "drawing");
+    h.drop_at(to);
+    h.run();
+    press(&mut h, "Copy this floor");
+    choose(&mut h, "Floor", "ground at 0 ft");
+    press(&mut h, "Stairs and ramps");
+    press(&mut h, "Switchback");
+    drag(&mut h, [3., -4.], [8., -4.]);
+    press(&mut h, "Select");
+    picture(&mut h, "stairs");
+    choose(&mut h, "Floor", "Roofs");
+    press(&mut h, "Fit to the top floor");
+    press(&mut h, "Fit in view");
+    click(&mut h, [5., -12.]);
+    picture(&mut h, "roofs");
 }

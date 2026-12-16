@@ -32,6 +32,7 @@ fn looks(c: &Catalog) -> Lists {
     let mut lists = Lists::default();
     let Some(set) = c.set() else { return lists };
     let looks = StructureLooks::of(set, c.slug());
+    lists.looks = Some(looks);
     let own = format!("{}:", c.slug());
     let named = |(id, v): (&String, &Value)| Named {
         id: id.clone(),
@@ -206,10 +207,12 @@ fn number_less(n: &Value) -> Value {
 
 /// Lists packed as text by what makes them, which no one can type.
 const PACKED: [&str; 2] = ["tubes", "cards"];
+/// What a structure's plan has written out for it, from what its author draws.
+const WRITTEN: [&str; 3] = ["passage", "shared", "doors"];
 
 /// Whether the form can fill in what field `key`, `s`, holds. Some the schema leaves unsaid.
 fn can_fill(key: &str, s: &Value) -> bool {
-    if PACKED.contains(&key) {
+    if PACKED.contains(&key) || WRITTEN.contains(&key) {
         return false;
     }
     let s = resolve(s, &Value::Null);

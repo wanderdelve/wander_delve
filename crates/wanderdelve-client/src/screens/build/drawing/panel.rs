@@ -8,17 +8,19 @@ use wanderdelve_edit::{
     plan_tools::{OPENINGS, Slide, WallAt, slid_opening},
     plan_walls::{number, wall_length},
 };
+use wanderdelve_ground::StructureLooks;
 
 /// What a plan's parts can wear.
 #[derive(Default)]
 pub(in super::super) struct Lists {
+    pub looks: Option<&'static StructureLooks>,
     pub themes: Vec<Named>,
     /// Opening styles for doorways and archways, and those for windows and slits.
     pub doors: Vec<Named>,
     pub windows: Vec<Named>,
 }
 
-const TOOLS: [(Tool, &str, &str); 8] = [
+const TOOLS: [(Tool, &str, &str); 11] = [
     (
         Tool::Select,
         "Select",
@@ -47,10 +49,25 @@ const TOOLS: [(Tool, &str, &str); 8] = [
         "Entrance",
         "Click the ground floor's edge where the main way in is.",
     ),
+    (Tool::Stairs, "Stairs and ramps", ""),
+    (
+        Tool::Passage,
+        "Passage",
+        "Click a doorway, arch or gap on one floor, then one on another floor beside it. Escape starts over.",
+    ),
+    (Tool::Move, "Move floor", "Drag the whole floor."),
 ];
 
+/// The choice of floor that shows the roofs.
+const ROOF_LEVEL: &str = "the roofs";
+
 /// A drop-down of `choices` by id, with its words beside it. Gives what's newly picked.
-fn pick(ui: &mut egui::Ui, label: &str, held: &str, choices: &[(String, String)]) -> Option<String> {
+pub(super) fn pick(
+    ui: &mut egui::Ui,
+    label: &str,
+    held: &str,
+    choices: &[(String, String)],
+) -> Option<String> {
     let shown = choices.iter().find(|(id, _)| id == held);
     let mut picked = None;
     egui::ComboBox::from_label(label)
@@ -66,7 +83,14 @@ fn pick(ui: &mut egui::Ui, label: &str, held: &str, choices: &[(String, String)]
 }
 
 /// A drop-down setting `v[key]` to one of `named`, or leaving it out for `none`.
-fn pick_named(ui: &mut egui::Ui, label: &str, v: &mut Value, key: &str, none: &str, named: &[Named]) {
+pub(super) fn pick_named(
+    ui: &mut egui::Ui,
+    label: &str,
+    v: &mut Value,
+    key: &str,
+    none: &str,
+    named: &[Named],
+) {
     let mut choices = vec![(String::new(), none.to_owned())];
     choices.extend(named.iter().map(|n| (n.id.clone(), n.name.clone())));
     let held = v[key].as_str().unwrap_or_default().to_owned();
@@ -79,14 +103,54 @@ fn pick_named(ui: &mut egui::Ui, label: &str, v: &mut Value, key: &str, none: &s
     }
 }
 
-/// A number of feet, on the half foot. Gives what it's changed to.
-fn feet(ui: &mut egui::Ui, label: &str, held: f64, range: std::ops::RangeInclusive<f64>) -> Option<f64> {
+/// A drop-down setting `v[key]` to one of `words`, or leaving it out for `none`.
+pub(super) fn pick_word(
+    ui: &mut egui::Ui,
+    label: &str,
+    v: &mut Value,
+    key: &str,
+    none: &str,
+    words: &[(&str, &str)],
+) {
+    let named: Vec<Named> = words
+        .iter()
+        .map(|(id, name)| Named {
+            id: (*id).into(),
+            name: (*name).into(),
+        })
+        .collect();
+    pick_named(ui, label, v, key, none, &named);
+}
+
+/// A number with `unit` after it. Gives what it's changed to.
+pub(super) fn amount(
+    ui: &mut egui::Ui,
+    label: &str,
+    held: f64,
+    range: std::ops::RangeInclusive<f64>,
+    unit: &str,
+) -> Option<f64> {
     let mut n = held;
+    let fine = (range.end() - range.start()) / 200.;
     ui.horizontal(|ui| {
         let words = ui.label(label);
-        let drag = egui::DragValue::new(&mut n).range(range).speed(0.1).suffix(" ft");
-        ui.add(drag).labelled_by(words.id);
+        let drag = egui::DragValue::new(&mut n)
+            .range(range)
+            .speed(fine.min(0.5))
+            .suffix(unit);
+        ui.add(drag.max_decimals(2)).labelled_by(words.id);
     });
+    (n != held).then_some((n * 100.).round() / 100.)
+}
+
+/// A number of feet, on the half foot. Gives what it's changed to.
+pub(super) fn feet(
+    ui: &mut egui::Ui,
+    label: &str,
+    held: f64,
+    range: std::ops::RangeInclusive<f64>,
+) -> Option<f64> {
+    let n = amount(ui, label, held, range, " ft")?;
     let n = (n * 2.).round() / 2.;
     (n != held).then_some(n)
 }
@@ -111,8 +175,22 @@ impl Drawing {
             })
             .collect();
         let here = plan["floors"][n]["id"].as_str().unwrap_or_default().to_owned();
-        if let Some(id) = pick(ui, "Floor", &here, &floors) {
-            self.show_floor(&id);
+        let mut shown = floors.clone();
+        // No floor's id has a space in it.
+        shown.push((ROOF_LEVEL.to_owned(), "Roofs".to_owned()));
+        let held = if self.roofs { ROOF_LEVEL } else { &here };
+        if let Some(id) = pick(ui, "Floor", held, &shown) {
+            if id == ROOF_LEVEL {
+                self.let_go();
+                self.roofs = true;
+                self.tool = Tool::Select;
+            } else {
+                self.show_floor(&id);
+            }
+            return;
+        }
+        if self.roofs {
+            self.roof_tools(ui, plan);
             return;
         }
         if floors.len() > 1 {
@@ -122,9 +200,6 @@ impl Drawing {
             if let Some(id) = pick(ui, "Shown behind", held, &others) {
                 self.behind = id;
             }
-        }
-        if ui.button("Fit in view").clicked() {
-            self.scale = None;
         }
         ui.separator();
         ui.horizontal_wrapped(|ui| {
@@ -139,8 +214,9 @@ impl Drawing {
         });
         if matches!(self.tool, Tool::Rectangle | Tool::Circle | Tool::Outline) {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.cut, false, "Add floor");
-                ui.selectable_value(&mut self.cut, true, "Cut away");
+                ui.selectable_value(&mut self.op, "add", "Add floor");
+                ui.selectable_value(&mut self.op, "cut", "Cut away");
+                ui.selectable_value(&mut self.op, "hole", "Hole");
             });
         }
         if self.tool == Tool::Opening {
@@ -150,12 +226,12 @@ impl Drawing {
                 }
             });
         }
+        if self.tool == Tool::Stairs {
+            self.slope_choices(ui);
+        }
         if let Some((_, _, hint)) = TOOLS.iter().find(|t| t.0 == self.tool) {
             ui.label(theme::muted(*hint));
         }
-        ui.label(theme::muted(
-            "Scroll to zoom. Drag with the right button to look around.",
-        ));
         if let Some(note) = &self.note {
             ui.colored_label(egui::Color32::LIGHT_RED, note);
         }
@@ -178,13 +254,17 @@ impl Drawing {
                 }
                 pick_named(ui, "Room theme", room, "theme", "The floor's", &lists.themes);
             }
-            None => {
+            Some(Part::Connection(k)) => self.connection_panel(ui, plan, k),
+            Some(Part::Roof(_)) | None => {
                 ui.label(theme::muted("Nothing picked."));
             }
         }
         if self.picked.is_some() && ui.button("Take away (Delete)").clicked() {
             self.remove_picked(plan);
         }
+        ui.separator();
+        self.floor_panel(ui, plan, n, lists);
+        let Some(n) = self.index(plan) else { return };
         let rooms = plan["floors"][n]["rooms"].as_array().map_or(0, Vec::len);
         if rooms > 0 {
             ui.separator();
@@ -197,6 +277,36 @@ impl Drawing {
                     self.picked = Some(Part::Room(k));
                 }
             }
+        }
+        self.joins_panel(ui, plan);
+    }
+
+    /// The tools that draw roofs, and the one picked.
+    fn roof_tools(&mut self, ui: &mut egui::Ui, plan: &mut Value) {
+        ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            for (tool, name) in [
+                (Tool::Select, "Select"),
+                (Tool::Rectangle, "Rectangle"),
+                (Tool::Outline, "Outline"),
+            ] {
+                if ui.selectable_label(self.tool == tool, name).clicked() {
+                    self.take_up(tool);
+                }
+            }
+        });
+        ui.label(theme::muted(match self.tool {
+            Tool::Select => "Click a roof to pick it, and drag it to move it.",
+            Tool::Rectangle => "Drag from corner to corner of what it covers.",
+            _ => "Click each corner of what it covers, then the first again.",
+        }));
+        if let Some(note) = &self.note {
+            ui.colored_label(egui::Color32::LIGHT_RED, note);
+        }
+        ui.separator();
+        self.roofs_panel(ui, plan);
+        if self.picked.is_some() && ui.button("Take away (Delete)").clicked() {
+            self.remove_picked(plan);
         }
     }
 
@@ -213,6 +323,19 @@ impl Drawing {
                 ui.selectable_value(&mut op, kind.to_owned(), name);
             }
         });
+        if was == "hole" {
+            let mut rail = piece["rail"] == true;
+            if ui.checkbox(&mut rail, "Rail round it").changed() {
+                self.shape(plan, |f| {
+                    let piece = &mut f["pieces"][k];
+                    if rail {
+                        piece["rail"] = json!(true);
+                    } else if let Some(o) = piece.as_object_mut() {
+                        o.remove("rail");
+                    }
+                });
+            }
+        }
         if op != was {
             self.shape(plan, |f| {
                 let piece = &mut f["pieces"][k];

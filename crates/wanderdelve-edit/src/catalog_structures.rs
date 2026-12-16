@@ -301,14 +301,19 @@ impl Catalog {
             let keys = ["id", "pieces", "lines", "y", "height"];
             Some(floors.iter().map(|f| keys.map(|k| f[k].clone())).collect())
         };
-        if old.and_then(shape) != shape(r) {
-            let mut plan = Value::Object(std::mem::take(r));
-            let settled = crate::plan_shapes::settle(&mut plan);
-            if let Value::Object(plan) = plan {
-                *r = plan;
-            }
-            settled?;
+        let reshaped = old.and_then(shape) != shape(r);
+        let mut plan = Value::Object(std::mem::take(r));
+        let settled = if reshaped {
+            crate::plan_shapes::settle(&mut plan)
+        } else {
+            Ok(())
+        };
+        // Passages follow the doorways they join, which any change may have moved.
+        crate::plan_moves::write_passages(&mut plan);
+        if let Value::Object(plan) = plan {
+            *r = plan;
         }
+        settled?;
         let floors = r
             .get_mut("floors")
             .and_then(Value::as_array_mut)

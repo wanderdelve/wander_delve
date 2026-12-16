@@ -1,6 +1,7 @@
 use crate::catalog_structures::read_plan;
 use crate::plan_moves::*;
 use crate::plan_shapes::{reshape, settle};
+use crate::plan_stories::*;
 use crate::plan_tools::*;
 use serde_json::{Value, json};
 
@@ -118,6 +119,24 @@ fn stairs_climb_to_the_floor_over_and_drag_no_steeper_than_walkers_climb() {
 }
 
 #[test]
+fn a_switchbacks_flights_run_straight_whatever_width_its_drawn() {
+    let p = plan(vec![
+        story("ground", 0, [0, 0, 60, 60]),
+        story("loft", 13, [0, 0, 60, 60]),
+    ]);
+    for (a, b) in [([24., 50.], [29., 50.]), ([50., 24.], [50., 31.])] {
+        let c = new_slope(&p, "ground", a, b, "stairs", Climb::Switchback).unwrap();
+        let wide = slope_dragged(&p, &c, Grip::Head, [57., 33.]);
+        for c in [c, wide] {
+            for f in parts_of(&p, &c).unwrap().flights {
+                let straight = f.foot[0] == f.head[0] || f.foot[1] == f.head[1];
+                assert!(straight, "{:?} to {:?} of {c}", f.foot, f.head);
+            }
+        }
+    }
+}
+
+#[test]
 fn stairs_say_whats_wrong_once_the_floors_move() {
     let mut p = plan(vec![
         story("ground", 0, [0, 0, 60, 60]),
@@ -230,4 +249,82 @@ fn a_click_picks_an_opening_then_a_wall_then_each_piece_under_it() {
     assert_eq!(room_at(f, [2., 8.]), None);
     assert_eq!(snapped(f, [19.4, 19.4], 1.), [20., 20.]);
     assert_eq!(snapped(f, [14.4, 13.6], 1.), [14., 14.]);
+}
+
+#[test]
+fn floors_are_added_on_top_copied_and_taken_away_with_what_joins_them() {
+    let mut p = plan(vec![with_door(story("ground", 0, [0, 0, 40, 40]), [20., 40.])]);
+    p["connections"] = json!([]);
+    let empty = add_floor(&mut p, None, 1.);
+    assert_eq!(p["floors"][1]["y"], 13);
+    assert_eq!(top_floor(&p).unwrap()["id"], json!(empty));
+    read_plan(p.as_object().unwrap()).unwrap();
+    let copy = add_floor(&mut p, Some("ground"), 0.5);
+    let f = floor(&p, &copy).unwrap().clone();
+    assert_eq!((&f["y"], &f["name"]), (&json!(25.5), &json!("ground copy")));
+    assert_eq!(f["pieces"], p["floors"][0]["pieces"]);
+    let c = new_slope(&p, "ground", [10., 30.], [18., 30.], "stairs", Climb::Straight).unwrap();
+    assert_eq!(c["upper"], json!(empty));
+    p["connections"] = json!([c, {"kind": "drop", "floor": copy, "outline": [[0, 0], [4, 0], [4, 4]]}]);
+    remove_floor(&mut p, &empty).unwrap();
+    assert_eq!(p["connections"].as_array().unwrap().len(), 1);
+    remove_floor(&mut p, &copy).unwrap();
+    assert!(p.get("connections").is_none());
+    assert!(remove_floor(&mut p, "ground").is_err());
+}
+
+#[test]
+fn another_floor_made_the_ground_floor_is_at_0_with_its_entrance_on_its_edge() {
+    let mut p = plan(vec![
+        story("cellar", 0, [0, 0, 20, 20]),
+        story("hall", 13, [0, 0, 20, 20]),
+    ]);
+    assert_eq!(make_ground(&mut p, "hall").unwrap(), [-10., -13., -20.]);
+    assert_eq!(p["floors"][0]["y"], -13);
+    assert_eq!(p["floors"][1]["y"], 0);
+    assert!(entrance(&p).is_some());
+    let empty = add_floor(&mut p, None, 1.);
+    assert!(make_ground(&mut p, &empty).is_err());
+}
+
+#[test]
+fn roofs_fit_the_top_floor_and_keep_only_what_their_style_has() {
+    let mut p = plan(vec![
+        story("ground", 0, [0, 0, 20, 20]),
+        story("loft", 13, [0, 0, 10, 20]),
+    ]);
+    fit_roofs(&mut p, "gable").unwrap();
+    let r = p["roofs"][0].clone();
+    assert_eq!(
+        (&r["y"], &r["pitch"], &r["ridge"]),
+        (&json!(25), &json!(35), &json!(0))
+    );
+    assert_eq!(r["outline"], p["floors"][1]["areas"][0]);
+    let mut bent = r.clone();
+    bent["sag"] = json!(1);
+    bent["clip"] = json!(0.5);
+    let hip = restyled(&bent, "hip");
+    assert!(hip.get("clip").is_none() && hip["sag"] == 1, "{hip}");
+    let balcony = restyled(&bent, "balcony");
+    assert!(
+        balcony.get("sag").is_none() && balcony["edge"] == "rail",
+        "{balcony}"
+    );
+    assert!(restyled(&balcony, "flat").get("edge").is_none());
+    read_plan(p.as_object().unwrap()).unwrap();
+}
+
+#[test]
+fn writing_a_plan_out_again_changes_nothing() {
+    let mut p = plan(vec![
+        with_door(story("ground", 0, [0, 0, 20, 20]), [20., 10.]),
+        with_door(story("tower", 4, [40, 0, 60, 20]), [40., 10.]),
+    ]);
+    let c = new_passage(&p, ("ground", [20., 10.]), ("tower", [40., 10.])).unwrap();
+    p["connections"] = json!([c]);
+    let before = p.clone();
+    write_plan(&mut p, &before).unwrap();
+    let once = p.clone();
+    write_plan(&mut p, &once).unwrap();
+    assert_eq!(p, once);
 }

@@ -357,6 +357,16 @@ fn least_sweep(rise: f64, radius: f64) -> f64 {
     (least_run(rise) / (EIGHTH * radius) - 1e-9).ceil().max(1.)
 }
 
+/// How far apart a switchback's flights go along `side`: an even number of feet where that's square
+/// to the grid, so its landing's middle is on it and the flights run straight.
+fn even(apart: f64, side: Point) -> f64 {
+    if side.iter().any(|v| v.abs() < 1e-9) {
+        (apart / 2.).ceil() * 2.
+    } else {
+        apart
+    }
+}
+
 /// How new stairs or a ramp climb.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Climb {
@@ -422,8 +432,10 @@ pub fn new_slope(
     } else {
         [1., 0.]
     };
+    let width = even(width, side);
     let head = on(foot, side, width);
     let run = (rise / 2. / easy(kind).tan()).ceil();
+    out["width"] = number(width);
     out["shape"] = json!("switchback");
     out["head"] = json_point(head);
     out["landing"] = json_point(on(middle(foot, head), way, run + width));
@@ -527,7 +539,7 @@ pub fn slope_dragged(plan: &Value, c: &Value, grip: Grip, p: Point) -> Value {
             let mid = middle(s.foot, s.head);
             let (way, far) = (way_to(mid, s.landing), length(mid, s.landing));
             let side = way_to(s.foot, s.head);
-            let head = on(s.foot, side, along(s.foot, side).max(s.width));
+            let head = on(s.foot, side, even(along(s.foot, side).max(s.width), side));
             out["head"] = json_point(head);
             out["landing"] = json_point(on(middle(s.foot, head), way, far));
         }

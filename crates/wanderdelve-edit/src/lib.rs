@@ -126,6 +126,7 @@ mod plan_moves_tests;
 pub mod plan_shapes;
 #[cfg(test)]
 mod plan_shapes_tests;
+pub mod plan_stories;
 pub mod plan_tools;
 pub mod plan_walls;
 pub mod pools;

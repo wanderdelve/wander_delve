@@ -2,10 +2,11 @@
 //! openings placed, slid and widened along a wall. Rules as the old browser editor's
 //! `structureEditor.js` has them.
 
-use crate::plan_moves::floor;
+use crate::plan_moves::{floor, parts_of};
 use crate::plan_shapes::{list, outlines, pieces_at};
 use crate::plan_walls::{Point, Wall, number};
 use serde_json::{Value, json};
+use wanderdelve_ground::outline_points;
 use wanderdelve_render::structures::walls::in_polygon;
 
 /// The kinds of opening and what each is called, with its width, sill and height at first, feet.
@@ -192,11 +193,7 @@ pub fn opening_near(plan: &Value, n: usize, p: Point, reach: f64) -> Option<(Wal
 /// The room drawn over `p`, the latest where they overlap.
 pub fn room_at(f: &Value, p: Point) -> Option<usize> {
     let rooms = list(f, "rooms");
-    (0..rooms.len()).rev().find(|&n| {
-        outlines(&json!({"o": [rooms[n]["outline"]]}), "o")
-            .first()
-            .is_some_and(|ring| in_polygon(ring, p))
-    })
+    (0..rooms.len()).rev().find(|&n| within(&rooms[n]["outline"], p))
 }
 
 /// A part of a floor plan that's picked.
@@ -206,10 +203,39 @@ pub enum Part {
     Wall(WallAt),
     Opening(WallAt, usize),
     Room(usize),
+    /// Stairs, a ramp, a drop or a passage, by its place among the plan's connections.
+    Connection(usize),
+    /// A roof, by its place among the plan's.
+    Roof(usize),
 }
 
-/// What's at `p` on floor `n`: an opening, a wall or the latest piece there. Picking again where
-/// the piece `was` picked is gives the next one under it.
+fn within(outline: &Value, p: Point) -> bool {
+    let rings = outlines(&json!({"o": [outline]}), "o");
+    rings.first().is_some_and(|ring| in_polygon(ring, p))
+}
+
+/// The stairs, ramp or drop at `p` that start on, climb to or open through floor `n`, the latest.
+pub fn connection_at(plan: &Value, n: usize, p: Point) -> Option<usize> {
+    let here = &plan["floors"].get(n)?["id"];
+    let all = list(plan, "connections");
+    (0..all.len()).rev().find(|&k| {
+        let c = &all[k];
+        if c["kind"] == "drop" {
+            return c["floor"] == *here && within(&c["outline"], p);
+        }
+        (c["lower"] == *here || c["upper"] == *here)
+            && parts_of(plan, c).is_some_and(|parts| in_polygon(&outline_points(&parts.footprint), p))
+    })
+}
+
+/// The roof over `p`, the latest where they overlap.
+pub fn roof_at(plan: &Value, p: Point) -> Option<usize> {
+    let roofs = list(plan, "roofs");
+    (0..roofs.len()).rev().find(|&k| within(&roofs[k]["outline"], p))
+}
+
+/// What's at `p` on floor `n`: an opening, a wall, stairs or the latest piece there. Picking again
+/// where the stairs or piece `was` picked is gives what's next under it.
 pub fn part_at(plan: &Value, n: usize, p: Point, reach: f64, was: Option<Part>) -> Option<Part> {
     if let Some((at, k, _)) = opening_near(plan, n, p, reach) {
         return Some(Part::Opening(at, k));
@@ -217,10 +243,21 @@ pub fn part_at(plan: &Value, n: usize, p: Point, reach: f64, was: Option<Part>) 
     if let Some((at, _)) = wall_near(plan, n, p, reach, false) {
         return Some(Part::Wall(at));
     }
+    if !matches!(was, Some(Part::Connection(_) | Part::Piece(_)))
+        && let Some(k) = connection_at(plan, n, p)
+    {
+        return Some(Part::Connection(k));
+    }
     let under = pieces_at(plan["floors"].get(n)?, p);
     if let Some(Part::Piece(k)) = was
         && let Some(i) = under.iter().position(|u| *u == k)
     {
+        // Past the last, round to any stairs over them.
+        if i + 1 == under.len()
+            && let Some(c) = connection_at(plan, n, p)
+        {
+            return Some(Part::Connection(c));
+        }
         return Some(Part::Piece(under[(i + 1) % under.len()]));
     }
     under.first().map(|k| Part::Piece(*k))
