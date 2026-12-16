@@ -7,6 +7,7 @@ use wanderdelve_edit::{
         self, Climb, doorways, floor, floor_name, is_ship, new_passage, new_slope, parts_of, rise_snapped,
         slide_floor, slope_dragged, slope_grips, steepness,
     },
+    plan_problems::{Problem, dismiss},
     plan_shapes::{moved_piece, outlines, piece_ring},
     plan_stories::{
         ROOFS, add_floor, add_roof, bends, eaves, fit_roofs, has_ridge, make_ground, new_roof, remove_floor,
@@ -142,9 +143,68 @@ impl Drawing {
             .map(|(grip, _, _)| Drag::Grip(k, grip))
     }
 
-    fn trouble_of(&self, k: usize) -> Option<&str> {
-        let found = self.trouble.1.iter().find(|(n, _)| *n == k);
-        found.map(|(_, why)| why.as_str())
+    /// What's wrong with connection `k`.
+    pub(super) fn trouble_of(&self, k: usize) -> Option<&str> {
+        let is = |p: &&Problem| p.part == Some(Part::Connection(k)) && !p.dismissed;
+        self.problems.1.iter().find(is).map(|p| p.text.as_str())
+    }
+
+    /// What's wrong with the plan, to go to or dismiss.
+    pub(super) fn problems_panel(&mut self, ui: &mut egui::Ui, plan: &mut Value) {
+        let (gone, open): (Vec<_>, Vec<_>) = self.problems.1.iter().cloned().partition(|p| p.dismissed);
+        if gone.is_empty() && open.is_empty() {
+            return;
+        }
+        let title = match open.len() {
+            0 => "Nothing wrong but what's dismissed".to_owned(),
+            1 => "1 problem".to_owned(),
+            n => format!("{n} problems"),
+        };
+        let tint = if open.is_empty() {
+            theme::MUTED
+        } else {
+            egui::Color32::LIGHT_RED
+        };
+        let title = egui::RichText::new(title).color(tint);
+        egui::CollapsingHeader::new(title)
+            .id_salt("problems")
+            .show(ui, |ui| {
+                for (n, p) in open.iter().chain(&gone).enumerate() {
+                    ui.push_id(n, |ui| {
+                        let text = egui::RichText::new(&p.text);
+                        let text = if p.dismissed {
+                            text.color(theme::MUTED)
+                        } else {
+                            text
+                        };
+                        if ui.add(egui::Button::new(text).wrap()).clicked() {
+                            self.go_to(plan, p);
+                        }
+                        let action = if p.dismissed {
+                            "Bring back"
+                        } else {
+                            "Not a problem"
+                        };
+                        if !p.error && ui.small_button(action).clicked() {
+                            dismiss(plan, p, !p.dismissed);
+                        }
+                    });
+                }
+            });
+        ui.separator();
+    }
+
+    /// Shows a problem's floor, with what's wrong picked and in the middle of the view.
+    fn go_to(&mut self, plan: &Value, p: &Problem) {
+        if let Some(id) = p.floor.as_deref().filter(|id| floor(plan, id).is_some()) {
+            self.show_floor(id);
+        }
+        self.take_up(if p.error { Tool::Entrance } else { Tool::Select });
+        self.picked = p.part;
+        match p.at {
+            Some(at) => self.centre = at,
+            None => self.scale = None,
+        }
     }
 
     /// Draws the stairs, ramps and drops on floor `n`, the doorways a passage can join, and what's
@@ -408,7 +468,7 @@ impl Drawing {
                 self.picked = Some(Part::Connection(k));
             }
             if let Some(why) = self.trouble_of(k) {
-                ui.colored_label(egui::Color32::LIGHT_RED, format!("It {why}."));
+                ui.colored_label(egui::Color32::LIGHT_RED, why);
             }
         }
     }
@@ -443,7 +503,7 @@ impl Drawing {
             }
         }
         if let Some(why) = self.trouble_of(k) {
-            ui.colored_label(egui::Color32::LIGHT_RED, format!("It {why}."));
+            ui.colored_label(egui::Color32::LIGHT_RED, why);
         }
     }
 

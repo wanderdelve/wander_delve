@@ -318,11 +318,11 @@ fn stairs_are_drawn_dragged_and_say_whats_wrong() {
     assert_eq!((&c["lower"], &c["upper"]), (&json!("ground"), &json!("floor2")));
     assert_eq!(c["width"], 6);
     // It climbs off the far side of the floor over it, till its head's dragged back.
-    assert!(!drawing(&h).trouble.1.is_empty());
+    assert!(drawing(&h).trouble_of(0).is_some());
     press(&mut h, "Select");
     let head = [0, 1].map(|k| c["head"][k].as_f64().unwrap());
     drag(&mut h, head, [head[0], head[1] + 30.]);
-    assert!(drawing(&h).trouble.1.is_empty(), "{:?}", drawing(&h).trouble.1);
+    assert_eq!(drawing(&h).trouble_of(0), None);
     press(&mut h, "As a ramp");
     assert_eq!(plan(&h)["connections"][0]["kind"], "ramp");
     h.key_press(Key::Delete);
@@ -411,6 +411,34 @@ fn a_hole_is_cut_with_a_rail_round_it() {
         .iter()
         .filter(|w| w["rail"] == true);
     assert_eq!(rails.count(), 4);
+}
+
+#[test]
+fn problems_are_listed_gone_to_and_dismissed() {
+    let (_dir, mut h) = window();
+    press(&mut h, "Wall");
+    drag(&mut h, [10., -10.], [16., -10.]);
+    press(&mut h, "Copy this floor");
+    press(&mut h, "4 problems");
+    press(&mut h, "A wall on floor ground stands off the floor.");
+    assert_eq!(drawing(&h).here(&h.state().0.draft), "ground");
+    assert!(matches!(drawing(&h).picked, Some(Part::Wall(_))));
+    h.key_press(Key::Delete);
+    h.run();
+    press(
+        &mut h,
+        "Nothing reaches floor ground copy: no way in from outside, stairs, a ramp or a passage.",
+    );
+    assert_eq!(drawing(&h).floor, "floor2");
+    let open = |h: &Window| drawing(h).problems.1.iter().filter(|p| !p.dismissed).count();
+    let before = open(&h);
+    h.query_all_by_label("Not a problem").next().unwrap().click();
+    h.run();
+    assert_eq!(open(&h), before - 1);
+    assert_eq!(count(&plan(&h), "dismissed"), 1);
+    press(&mut h, "Bring back");
+    assert_eq!(open(&h), before);
+    assert!(plan(&h).get("dismissed").is_none());
 }
 
 #[test]

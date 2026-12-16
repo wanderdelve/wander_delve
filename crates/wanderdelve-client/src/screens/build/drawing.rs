@@ -12,8 +12,9 @@ use crate::theme;
 use egui::{Key, PointerButton, Pos2, Vec2};
 use wanderdelve_edit::{
     plan_moves::{self, Climb, Grip, anchor_at, doorstep, slope_dragged, write_plan},
+    plan_problems::{Problem, problems},
     plan_shapes::{Handle, bend, line_along, moved_piece, piece_handles, reshape, resized_piece, unwall},
-    plan_stories::{thickness, top_floor},
+    plan_stories::top_floor,
     plan_tools::{
         Part, Slide, WallAt, add_opening, new_opening, opening_near, part_at, roof_at, room_at, slid_opening,
         snapped, wall_near,
@@ -88,8 +89,8 @@ pub(super) struct Drawing {
     roof: &'static str,
     /// The doorway a passage starts from: its floor and its middle.
     from: Option<(String, Point)>,
-    /// What's wrong with each of the plan's connections, and the plan that's so of.
-    trouble: (Value, Vec<(usize, String)>),
+    /// What's wrong with the plan, and the plan that's so of.
+    problems: (Value, Vec<Problem>),
     picked: Option<Part>,
     /// The corners clicked so far of an outline or a room.
     chain: Vec<Point>,
@@ -116,7 +117,7 @@ impl Default for Drawing {
             roofs: false,
             roof: "gable",
             from: None,
-            trouble: Default::default(),
+            problems: Default::default(),
             picked: None,
             chain: vec![],
             drag: None,
@@ -260,9 +261,8 @@ impl Drawing {
                 self.fit(plan);
             }
             self.input(ui, &response, plan);
-            if self.trouble.0 != *plan {
-                let thick = |f: &Value| thickness(plan, f, lists.looks);
-                self.trouble = (plan.clone(), plan_moves::connection_trouble(plan, &thick));
+            if self.problems.0 != *plan {
+                self.problems = (plan.clone(), problems(plan, lists.looks));
             }
             ui.painter().rect_filled(rect, 4., theme::PANEL);
             self.paint(&ui.painter_at(rect), plan);

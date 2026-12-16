@@ -178,9 +178,11 @@ impl Catalog {
                 }
             }
         }
+        let trouble = crate::plan_problems::problems(&json!(r), s.looks);
+        let trouble: Vec<Value> = trouble.iter().map(|p| p.value()).collect();
         let p = prepare(&s);
         Ok(
-            json!({"bounds":p.bounds(),"footholds":p.footholds(x,z,limit),"inside":p.in_footprint(x,z),"problems":problems}),
+            json!({"bounds":p.bounds(),"footholds":p.footholds(x,z,limit),"inside":p.in_footprint(x,z),"problems":problems,"trouble":trouble}),
         )
     }
 

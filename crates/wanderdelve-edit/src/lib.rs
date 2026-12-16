@@ -123,6 +123,9 @@ pub mod plan;
 pub mod plan_moves;
 #[cfg(test)]
 mod plan_moves_tests;
+pub mod plan_problems;
+#[cfg(test)]
+mod plan_problems_tests;
 pub mod plan_shapes;
 #[cfg(test)]
 mod plan_shapes_tests;

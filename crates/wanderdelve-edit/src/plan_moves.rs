@@ -585,7 +585,7 @@ pub fn slope_dragged(plan: &Value, c: &Value, grip: Grip, p: Point) -> Value {
     out
 }
 
-fn on_area(f: &Value, p: Point) -> bool {
+pub(crate) fn on_area(f: &Value, p: Point) -> bool {
     outlines(f, "areas").iter().any(|a| in_polygon(a, p))
 }
 fn on_floor(f: &Value, p: Point) -> bool {
@@ -594,6 +594,38 @@ fn on_floor(f: &Value, p: Point) -> bool {
 fn centroid(points: &[Vec<f64>]) -> Point {
     let n = points.len().max(1) as f64;
     [0, 1].map(|k| points.iter().map(|p| p[k]).sum::<f64>() / n)
+}
+
+/// Where stairs or a ramp are stepped onto and off.
+pub(crate) struct SlopeEnds {
+    /// On the floor at its foot, where that's there.
+    pub foot: Point,
+    /// Just past each of its ways off at the top.
+    pub exits: Vec<Point>,
+}
+
+pub(crate) fn ends_of(parts: &SlopeShape, lower: &Value) -> SlopeEnds {
+    let ring: Vec<Point> = parts.footprint.iter().map(|p| [p[0], p[1]]).collect();
+    let mid = centroid(&parts.footprint);
+    let start = parts
+        .flights
+        .first()
+        .map_or_else(|| centroid(&parts.steps[0].outline), |f| f.foot);
+    let d = length(mid, start).max(1e-9);
+    let nudged = |by: f64| [0, 1].map(|k| start[k] + (start[k] - mid[k]) * by / d);
+    let feet = [-NUDGE_FT, NUDGE_FT].map(nudged);
+    let foot = feet.into_iter().find(|p| on_area(lower, *p)).unwrap_or(feet[0]);
+    let exits = parts.exits.iter().map(|[a, b]| {
+        let (m, d) = (middle(*a, *b), length(*a, *b).max(1e-9));
+        let n = [(a[1] - b[1]) * NUDGE_FT / d, (b[0] - a[0]) * NUDGE_FT / d];
+        let sides = [[m[0] + n[0], m[1] + n[1]], [m[0] - n[0], m[1] - n[1]]];
+        let out = sides.into_iter().find(|p| !in_polygon(&ring, *p));
+        out.unwrap_or(sides[0])
+    });
+    SlopeEnds {
+        foot,
+        exits: exits.collect(),
+    }
 }
 
 /// What's wrong with each of a plan's stairs, ramps and passages as its floors stand, by index:
@@ -619,30 +651,11 @@ pub fn connection_trouble(plan: &Value, thickness: &dyn Fn(&Value) -> f64) -> Ve
             return Some(format!("climbs steeper than {STEEPEST_DEG}°"));
         }
         let parts = parts_of(plan, c)?;
-        let ring: Vec<Point> = parts.footprint.iter().map(|p| [p[0], p[1]]).collect();
-        let mid = centroid(&parts.footprint);
-        let start = parts
-            .flights
-            .first()
-            .map_or_else(|| centroid(&parts.steps[0].outline), |f| f.foot);
-        let d = length(mid, start).max(1e-9);
-        let nudged = |by: f64| {
-            [
-                start[0] + (start[0] - mid[0]) * by / d,
-                start[1] + (start[1] - mid[1]) * by / d,
-            ]
-        };
-        if ![-NUDGE_FT, NUDGE_FT].iter().any(|by| on_area(lower, nudged(*by))) {
+        let ends = ends_of(&parts, lower);
+        if !on_area(lower, ends.foot) {
             return Some(format!("doesn't start on its lower floor, {}", floor_name(lower)));
         }
-        let off = parts.exits.iter().any(|[a, b]| {
-            let (m, d) = (middle(*a, *b), length(*a, *b).max(1e-9));
-            let n = [(a[1] - b[1]) * NUDGE_FT / d, (b[0] - a[0]) * NUDGE_FT / d];
-            let ends = [[m[0] + n[0], m[1] + n[1]], [m[0] - n[0], m[1] - n[1]]];
-            let out = ends.into_iter().find(|p| !in_polygon(&ring, *p));
-            !on_area(upper, out.unwrap_or(ends[0]))
-        });
-        if off {
+        if !ends.exits.iter().all(|p| on_area(upper, *p)) {
             let name = floor_name(upper);
             return Some(format!("doesn't step off onto its upper floor, {name}"));
         }

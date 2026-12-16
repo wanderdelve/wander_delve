@@ -157,10 +157,10 @@ pub(super) fn feet(
 
 impl Drawing {
     pub(super) fn panel(&mut self, ui: &mut egui::Ui, plan: &mut Value, lists: &Lists) {
-        let Some(n) = self.index(plan) else {
+        if self.index(plan).is_none() {
             ui.label("This plan has no floors.");
             return;
-        };
+        }
         let floors: Vec<(String, String)> = plan["floors"]
             .as_array()
             .into_iter()
@@ -174,6 +174,8 @@ impl Drawing {
                 )
             })
             .collect();
+        self.problems_panel(ui, plan);
+        let Some(n) = self.index(plan) else { return };
         let here = plan["floors"][n]["id"].as_str().unwrap_or_default().to_owned();
         let mut shown = floors.clone();
         // No floor's id has a space in it.

@@ -65,7 +65,9 @@ impl Preview {
     ) {
         self.views(ui, Kind::Structure);
         self.look_again(c, Kind::Structure, v);
-        self.problems(ui);
+        if let Some(error) = &self.error {
+            ui.colored_label(Color32::LIGHT_RED, error);
+        }
         self.drawing.draw(ui, v, lists);
     }
 
