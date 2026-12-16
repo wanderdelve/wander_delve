@@ -101,6 +101,5 @@ fn pictures_of_build() {
         wait_for_enabled_button(h, &name);
         press(h, &name);
         wait_for(h, "ADD");
-        press(h, "Land");
     });
 }

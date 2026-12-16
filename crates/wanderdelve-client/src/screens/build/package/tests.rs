@@ -89,3 +89,88 @@ fn a_land_is_added_with_its_size_and_opens_in_the_land_editor() {
         h.query_by_label("ADD").is_none()
     });
 }
+
+/// Types `text` over what's in the field labelled `label`, and leaves it.
+fn retype(h: &mut Harness<'_, App>, label: &str, text: &str) {
+    h.get_by_label(label).click();
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.get_by_label(label).type_text(text);
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+}
+
+/// Installs release `version` of package `slug`: its hash.
+fn install(shared: &Shared, slug: &str, name: &str, version: &str) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    let mut manifest = Manifest::new(slug, name);
+    manifest.version = version.parse().unwrap();
+    Package::new(manifest).write(dir.path()).unwrap();
+    let release = wanderdelve_source::release::build(dir.path()).unwrap();
+    release.write_to(&shared.folders.packages()).unwrap();
+    release.hash
+}
+
+#[test]
+fn a_packages_name_and_version_are_saved_as_theyre_typed() {
+    let (_dir, shared, at) = page();
+    let mut h = open(shared, &at);
+    let manifest = || Package::read(&at).unwrap().manifest;
+    retype(&mut h, "Version", "1.2.0");
+    assert_eq!(manifest().version.to_string(), "1.2.0");
+    retype(&mut h, "Version", "soon");
+    h.get_by_label("\"soon\" isn't a version: it's three numbers, as in 1.2.0.");
+    assert_eq!(manifest().version.to_string(), "1.2.0");
+    assert_eq!(h.get_by_label("Version").value().as_deref(), Some("1.2.0"));
+    retype(&mut h, "Name", "The Old Keep");
+    assert_eq!(manifest().name, "The Old Keep");
+    h.get_by_label("The Old Keep");
+    assert!(h.query_by_label_contains("isn't a version").is_none());
+}
+
+#[test]
+fn a_package_builds_on_installed_ones_by_version_or_exactly() {
+    let (_dir, shared, at) = page();
+    install(&shared, "props", "Props", "1.1.0");
+    let hash = install(&shared, "props", "Props", "1.3.0");
+    let mut h = open(shared, &at);
+    let needs = || Package::read(&at).unwrap().manifest.dependencies;
+    h.get_by_label("Nothing: it stands alone.");
+    click(&mut h, "Build on another…");
+    click(&mut h, "Props 1.3.0");
+    assert_eq!(needs()[0].version.unwrap().to_string(), "1.3.0");
+    assert_eq!(needs()[0].hash, None);
+
+    click(&mut h, "Exactly this");
+    testing::wait_until(&mut h, "1.3.0", "was pinned", |_| needs()[0].hash.is_some());
+    assert_eq!(needs()[0].hash.as_deref(), Some(&hash[..]));
+    h.run();
+    click(&mut h, "Exactly this");
+    assert_eq!(needs()[0].hash, None);
+
+    click(&mut h, "Remove");
+    assert_eq!(needs(), []);
+}
+
+#[test]
+fn a_package_that_isnt_installed_is_said_to_be_missing() {
+    let (_dir, shared, at) = page();
+    install(&shared, "props", "Props", "1.1.0");
+    wanderdelve_edit::packages::change_manifest(&at, |m| {
+        wanderdelve_edit::packages::depend_on(m, "props", "2.0.0".parse().unwrap(), None);
+    })
+    .unwrap();
+    let h = open(shared, &at);
+    h.get_by_label("No version that would do is installed.");
+
+    let (_dir, shared, at) = page();
+    install(&shared, "props", "Props", "1.1.0");
+    wanderdelve_edit::packages::change_manifest(&at, |m| {
+        let other = Some("ab".repeat(32));
+        wanderdelve_edit::packages::depend_on(m, "props", "1.1.0".parse().unwrap(), other);
+    })
+    .unwrap();
+    let h = open(shared, &at);
+    h.get_by_label("That very release isn't installed.");
+}

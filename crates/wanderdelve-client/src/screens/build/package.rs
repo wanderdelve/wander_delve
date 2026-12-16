@@ -1,5 +1,7 @@
 //! One package's page: what it holds and how many of each, each opening in its editor, and what
-//! can be added.
+//! can be added. What the package is, beside it, is in `package/details.rs`.
+
+mod details;
 
 use std::path::{Path, PathBuf};
 
@@ -8,6 +10,7 @@ use wanderdelve_edit::packages::{self, Contents, MOST_SQUARES, SQUARE_FT};
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::manifest::Manifest;
 
+use self::details::Details;
 use super::Library;
 use super::parts::{self, Tile};
 use crate::loading::Loading;
@@ -65,12 +68,16 @@ struct NewLand {
     squares: [i32; 2],
 }
 
+/// What's read off the window's thread: what the package holds, and the packages installed.
+type Read = (Result<Contents, String>, Vec<(Manifest, PathBuf)>);
+
 pub(super) struct PackageScreen {
     folder: PathBuf,
     title: String,
     /// What it holds, once it's read, or why it doesn't read.
     found: Option<Result<Contents, String>>,
-    reading: Option<Loading<Result<Contents, String>>>,
+    reading: Option<Loading<Read>>,
+    details: Details,
     /// Whether what it holds may have changed since it was read.
     stale: bool,
     adding: Option<NewLand>,
@@ -85,6 +92,7 @@ impl PackageScreen {
             title: manifest.map_or_else(|_| "Package".to_string(), |m| m.name),
             found: None,
             reading: None,
+            details: Details::default(),
             stale: true,
             adding: None,
             problem: None,
@@ -92,13 +100,16 @@ impl PackageScreen {
     }
 
     /// Reads what it holds off the window's thread, showing it as it was till that's done.
-    fn read(&mut self, ctx: &egui::Context) {
+    fn read(&mut self, ctx: &egui::Context, shared: &Shared) {
         if std::mem::take(&mut self.stale) {
-            let folder = self.folder.clone();
-            self.reading = Some(Loading::start(ctx, move || packages::contents(&folder)));
+            let (folder, installed) = (self.folder.clone(), shared.folders.packages());
+            self.reading = Some(Loading::start(ctx, move || {
+                (packages::contents(&folder), packages::installed(&installed))
+            }));
         }
-        if let Some(found) = self.reading.as_ref().and_then(Loading::take) {
+        if let Some((found, installed)) = self.reading.as_ref().and_then(Loading::take) {
             self.reading = None;
+            self.details.installed = installed;
             self.found = Some(found);
         }
     }
@@ -237,7 +248,7 @@ impl Screen for PackageScreen {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
-        self.read(ui.ctx());
+        self.read(ui.ctx(), shared);
         let held = match &self.found {
             None => {
                 ui.label(theme::muted("Reading…"));
@@ -249,6 +260,7 @@ impl Screen for PackageScreen {
             }
             Some(Ok(held)) => held.clone(),
         };
+        self.details(ui, &held.manifest);
         if let Some(e) = &self.problem {
             ui.label(parts::red(e));
         }

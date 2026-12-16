@@ -1,5 +1,5 @@
-//! Packages as a whole, as the Build screen works with them: starting one, what one holds, and
-//! giving one a new Land.
+//! Packages as a whole, as the Build screen works with them: starting one, what one holds, giving
+//! one a new Land, and changing its name, version and what it builds on.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::manifest::{Holds, Manifest, is_slug};
+use wanderdelve_source::manifest::{Dependency, Holds, Manifest, Version, is_slug};
 use wanderdelve_source::records::Texts;
 use wanderdelve_source::{Package, assets};
 
@@ -100,6 +100,50 @@ pub fn contents(path: &Path) -> Result<Contents, String> {
         lands,
         counts,
     })
+}
+
+/// Changes the manifest of the package in source folder `folder` as `change` says, and gives it
+/// as it is then. One that wouldn't do isn't written.
+pub fn change_manifest(folder: &Path, change: impl FnOnce(&mut Manifest)) -> Result<Manifest, String> {
+    let at = Folder::open(folder).map_err(|e| e.to_string())?;
+    let mut manifest = Manifest::read(&at).map_err(|e| e.to_string())?;
+    let slug = manifest.slug.clone();
+    change(&mut manifest);
+    if manifest.slug != slug {
+        return Err("A package's id can't be changed.".into());
+    }
+    manifest.write(&at).map_err(|e| e.to_string())?;
+    Ok(manifest)
+}
+
+/// Has `manifest` build on `version` or later of package `slug`, or on exactly the release that
+/// hashes to `hash`, in place of what it said of it before.
+pub fn depend_on(manifest: &mut Manifest, slug: &str, version: Version, hash: Option<String>) {
+    let need = Dependency {
+        slug: slug.to_string(),
+        version: Some(version),
+        hash,
+    };
+    match manifest.dependencies.iter_mut().find(|d| d.slug == slug) {
+        Some(d) => *d = need,
+        None => manifest.dependencies.push(need),
+    }
+}
+
+/// The packages installed in folder `dir`, release zips and source folders, each with where it is,
+/// in order of slug then version. Those that don't read are left out.
+pub fn installed(dir: &Path) -> Vec<(Manifest, PathBuf)> {
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    let mut out: Vec<(Manifest, PathBuf)> = entries
+        .map(|e| e.path())
+        .filter(|p| p.is_dir() || p.extension().is_some_and(|e| e == "zip"))
+        .filter_map(|p| {
+            let manifest = Folder::open(&p).and_then(|f| Manifest::read(&f)).ok()?;
+            Some((manifest, p))
+        })
+        .collect();
+    out.sort_by(|(a, at), (b, bt)| (&a.slug, a.version, at).cmp(&(&b.slug, b.version, bt)));
+    out
 }
 
 /// How wide a square of a Land's ground is, feet: the least it comes in.
