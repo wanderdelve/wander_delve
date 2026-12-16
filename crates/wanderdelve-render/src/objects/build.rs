@@ -121,6 +121,49 @@ pub(crate) fn turn_of(turn: [f64; 3]) -> DQuat {
     DQuat::from_euler(glam::EulerRot::YXZ, r(turn[0]), r(turn[1]), r(turn[2]))
 }
 
+/// The way a piece turned `turn` has its own x, y and z.
+pub fn axes_of(turn: [f64; 3]) -> [[f64; 3]; 3] {
+    let q = turn_of(turn);
+    [DVec3::X, DVec3::Y, DVec3::Z].map(|a| (q * a).to_array())
+}
+
+/// Turn `turn` once it's turned `deg` degrees more about axis `axis` (0, 1 or 2 for x, y or z):
+/// the piece's own, or the object's.
+pub fn turned_about(turn: [f64; 3], axis: usize, deg: f64, own: bool) -> [f64; 3] {
+    let q = turn_of(turn);
+    let more = DQuat::from_axis_angle(DVec3::AXES[axis], deg.to_radians());
+    let now = if own { q * more } else { more * q };
+    let (yaw, pitch, roll) = now.normalize().to_euler(glam::EulerRot::YXZ);
+    [yaw, pitch, roll].map(f64::to_degrees)
+}
+
+/// A piece's outside as triangles in place in its object, to find what a line meets: a moving
+/// piece's is its box.
+pub fn piece_surface(piece: &Piece) -> Vec<[[f64; 3]; 3]> {
+    let (at, q) = (DVec3::from_array(piece.at), turn_of(piece.turn));
+    let points: Vec<DVec3> = match piece.kind.as_str() {
+        "cards" => super::cards::cards_geometry(
+            piece.kinds.as_deref().unwrap_or_default(),
+            piece.crown.unwrap_or_default(),
+            piece.cards.as_deref().unwrap_or_default(),
+            None,
+        )
+        .iter()
+        .map(|c| q * c.at + at)
+        .collect(),
+        "flowingSurface" | "cloud" => {
+            let size = DVec3::from_array(piece.size);
+            let unit = primitive("box", 1.0, false).unwrap_or_default();
+            unit.into_iter().flatten().map(|p| q * (p * size) + at).collect()
+        }
+        _ => piece_corners(piece)
+            .map(|(points, ..)| points)
+            .unwrap_or_default(),
+    };
+    let corners = points.as_chunks::<3>().0.iter();
+    corners.map(|t| t.map(|p| p.to_array())).collect()
+}
+
 /// A piece's triangles in place in its object, or None for one that isn't a primitive.
 pub fn piece_triangles(piece: &Piece, crude: bool) -> Option<Vec<[DVec3; 3]>> {
     let unit = match piece.kind.as_str() {

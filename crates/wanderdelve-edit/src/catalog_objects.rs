@@ -1,28 +1,16 @@
 //! A built object's shape and solid, following world/builtObjects.js and solid.js.
 //! Keep art in the recipe. Play reads the footprint and collision pieces directly.
 use crate::catalog_definitions::Fields;
+use crate::object_parts::corners_round as corners;
 use serde_json::{Value, json};
 use std::f64::consts::PI;
 use wanderdelve_ground::convex_hull;
 use wanderdelve_ground::{ObjectSolid, PlacedSolid, SolidPlacement, SolidRecipe};
 use wanderdelve_render::objects::{
-    Catalogue,
-    lofi::lofi_recipe,
-    primitives::TYPES,
-    recipe::{Piece, Recipe},
-    tubes::unpack_tube,
+    Catalogue, lofi::lofi_recipe, primitives::TYPES, recipe::Recipe, tubes::unpack_tube,
 };
 
 type Ring = Vec<[f64; 2]>;
-
-fn corners(p: &Piece, centre: [f64; 3], size: [f64; 3]) -> [[f64; 3]; 8] {
-    std::array::from_fn(|i| {
-        let local: [f64; 3] =
-            std::array::from_fn(|k| centre[k] + size[k] * if i & (1 << k) == 0 { -0.5 } else { 0.5 });
-        let turned = crate::slab_shapes::turn_point(local, p.turn);
-        std::array::from_fn(|k| turned[k] + p.at[k])
-    })
-}
 
 fn within([x, y, z]: [f64; 3]) -> bool {
     x.hypot(z) <= 128.000001 && y.abs() <= 512.000001
