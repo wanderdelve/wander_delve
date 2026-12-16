@@ -1,6 +1,7 @@
 //! Lore lives in Markdown assets. Only the YAML header holds fields.
 //! Search and version stamps follow v2/loreIndex.js and v2/loreRefs.js.
 use crate::catalog::Catalog;
+use crate::ready::Found;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use wanderdelve_source::files::Folder;
@@ -372,6 +373,22 @@ fn mentions(v: &Value, id: &str) -> bool {
     }
 }
 
+/// The entries a note links to: those in [[ ]] anywhere in it, and its `people`.
+fn note_links(v: &Value) -> BTreeSet<String> {
+    match v {
+        Value::String(s) => links(s).into_iter().map(String::from).collect(),
+        Value::Array(a) => a.iter().flat_map(note_links).collect(),
+        Value::Object(m) => {
+            let people = Some(string(m, "people")).filter(|p| slug(p)).map(String::from);
+            people
+                .into_iter()
+                .chain(m.values().flat_map(note_links))
+                .collect()
+        }
+        _ => BTreeSet::new(),
+    }
+}
+
 fn rename_links(v: &mut Value, from: &str, to: &str) {
     match v {
         Value::String(s) => *s = s.replace(&format!("[[{from}]]"), &format!("[[{to}]]")),
@@ -473,6 +490,84 @@ impl Catalog {
             }
         }
         Ok(sources)
+    }
+
+    /// Where lore's named that isn't there, but for what dropped entries name, and what shows players
+    /// an entry changed since it was checked against it.
+    pub(crate) fn lore_not_ready(&mut self) -> Result<Vec<Found>, String> {
+        let entries = self.lore_entries()?;
+        let mut out = Vec::new();
+        let mut missing = |kind: &str, slug: &str, name: &str, verb: &str| {
+            out.push(Found {
+                kind: "lore",
+                id: slug.into(),
+                name: name.into(),
+                why: "missing".into(),
+                say: format!("{kind} {verb} [[{slug}]], a lore entry there isn't"),
+                fixes: vec!["write the entry, or change what names it".into()],
+                ..Found::default()
+            });
+        };
+        for (id, entry) in entries.iter().filter(|(_, e)| string(e, "status") != "dropped") {
+            for slug in links(string(entry, "text")) {
+                if slug != id && !entries.contains_key(slug) {
+                    missing("the entry", slug, string(entry, "name"), "links to");
+                }
+            }
+        }
+        let mut changed = Vec::new();
+        for Source {
+            kind, key, record, ..
+        } in self.lore_sources()?
+        {
+            let name = ["name", "label"]
+                .map(|k| string(&record, k))
+                .into_iter()
+                .find(|n| !n.is_empty())
+                .unwrap_or(&key)
+                .to_string();
+            let what = match kind {
+                "notes" => "the note",
+                "items" => "the item",
+                "quests" => "the quest",
+                "locations" => "the location",
+                "spawns" => "the NPC",
+                _ => "the object",
+            };
+            if kind == "notes" {
+                for slug in note_links(&json!(record)) {
+                    if !entries.contains_key(&slug) {
+                        missing(what, &slug, &name, "links to");
+                    }
+                }
+                continue;
+            }
+            let at = record
+                .get("at")
+                .and_then(Value::as_array)
+                .and_then(|a| Some([a.first()?.as_f64()?, a.last()?.as_f64()?]));
+            for shown in record.get("lore").and_then(Value::as_array).into_iter().flatten() {
+                let slug = shown["entry"].as_str().unwrap_or("");
+                match entries.get(slug) {
+                    None => missing(what, slug, &name, "shows"),
+                    Some(e) if shown["checked"] != lore_version(e) => changed.push(Found {
+                        kind: "lore",
+                        id: slug.into(),
+                        name: name.clone(),
+                        why: "recheck".into(),
+                        say: format!(
+                            "{what} shows [[{slug}]], which has changed since it was checked against it"
+                        ),
+                        fixes: vec!["read it against the entry, then mark it checked".into()],
+                        at,
+                        ..Found::default()
+                    }),
+                    Some(_) => {}
+                }
+            }
+        }
+        out.extend(changed);
+        Ok(out)
     }
 
     fn update_source(&mut self, source: Source, r: Record) -> Result<(), String> {

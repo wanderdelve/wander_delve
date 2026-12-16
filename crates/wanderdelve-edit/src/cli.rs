@@ -2618,6 +2618,16 @@ pub enum Check {
         #[arg(long)]
         zone: String,
     },
+    /// Lists what on the Land isn't ready: roads in trouble, units that can't be or stand where they
+    /// can't, caves with spots you can't get out of or to, and zones with no locations. And the
+    /// package's lore that names entries there aren't or has changed since it was checked, and its
+    /// origins that can't be played. Exits 1 for any.
+    Ready {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+    },
     /// Find places characters can enter but cannot walk or swim out of.
     Traps {
         #[command(flatten)]
@@ -3251,6 +3261,15 @@ pub fn run(cli: Cli) -> Result<Printed> {
             out.wanting = report["visible"].as_array().is_some_and(|a| !a.is_empty());
             Ok(out)
         }
+        Command::Check(Check::Ready { land, among }) => {
+            let mut e = opened_among(&land, &among)?;
+            let mut c = among_catalog(&land, &among)?;
+            let mut found = e.not_ready().map_err(anyhow::Error::msg)?;
+            found.extend(e.package_not_ready(&mut c).map_err(anyhow::Error::msg)?);
+            let mut out = Printed::json(&json!({ "land": e.land(), "notReady": found }))?;
+            out.wanting = !found.is_empty();
+            Ok(out)
+        }
         Command::Check(Check::Traps {
             land,
             among,
@@ -3462,6 +3481,16 @@ fn opened_among(land: &OnLand, among: &Among) -> Result<crate::Editing> {
             .map_err(anyhow::Error::msg)?;
     }
     Ok(editing)
+}
+
+/// The package's own records, read among the installed packages when they're given.
+fn among_catalog(land: &OnLand, among: &Among) -> Result<crate::catalog::Catalog> {
+    let mut c = crate::catalog::Catalog::open(&land.folder).map_err(anyhow::Error::msg)?;
+    if let Some(p) = &among.packages {
+        c.read_among(std::slice::from_ref(p))
+            .map_err(anyhow::Error::msg)?;
+    }
+    Ok(c)
 }
 
 /// Runs a `template` command.

@@ -280,6 +280,25 @@ struct Along {
     t: Vec<f64>,
 }
 
+impl Road {
+    /// Its line from `from` to `to` ft down its track, [x, z] each.
+    pub fn stretch(&self, from: f64, to: f64) -> Vec<[f64; 2]> {
+        let Some(track) = self.track() else {
+            return Vec::new();
+        };
+        let along = Along::of(&track);
+        let between = along.points.iter().zip(&along.t);
+        std::iter::once(along.at(from))
+            .chain(
+                between
+                    .filter(|(_, t)| from < **t && **t < to)
+                    .map(|(p, _)| [p[0], p[1]]),
+            )
+            .chain([along.at(to)])
+            .collect()
+    }
+}
+
 impl Along {
     fn of(track: &Track) -> Along {
         let points = track.points();

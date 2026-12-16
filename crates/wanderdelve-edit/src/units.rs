@@ -605,8 +605,11 @@ impl Editing {
             let water = self.terrain.water_at(x, z);
             let swims = water.is_some_and(|w| w - ground > SWIM_FT);
             let off_ground = y.is_some_and(|y| y > ground + ON_GROUND_FT);
-            if y.is_some_and(|y| y < ground - UNDER_FT) {
-                out.push(problem("buried", "it's under the ground"));
+            if let Some(y) = y.filter(|y| *y < ground - UNDER_FT) {
+                // On a cave's floor, it's where it should be.
+                if !self.on_cave_floor([x, y, z]) {
+                    out.push(problem("buried", "it's under the ground"));
+                }
             } else if kind.as_ref().and_then(|k| k.water.as_deref()) == Some("aquatic") && !swims {
                 out.push(problem("landed", "it lives in water, but stands out of it"));
             } else if kind.as_ref().and_then(|k| k.water.as_deref()) == Some("hydrophobic") && swims {
@@ -653,6 +656,15 @@ impl Editing {
         out
     }
 
+    /// What unit `u` is called: its own name, or its kind's.
+    pub fn unit_name(&mut self, u: &Unit) -> String {
+        let own = u.settings.get("name").and_then(Value::as_str);
+        own.filter(|n| !n.is_empty())
+            .map(String::from)
+            .or_else(|| self.unit_kind(u.is_npc(), u.kind()).map(|k| k.name))
+            .unwrap_or_else(|| u.kind().to_string())
+    }
+
     /// The units as a list, by label: those `filter` lets through, with what each does.
     pub fn unit_list(&mut self, filter: &UnitFilter) -> Vec<UnitEntry> {
         let quests: Vec<Map<String, Value>> = self.package.lands[&self.land]
@@ -663,16 +675,7 @@ impl Editing {
         let names = |q: &Map<String, Value>, key: &str| q.get(key).and_then(Value::as_str).map(String::from);
         let mut out = Vec::new();
         for u in self.units() {
-            let kind = self.unit_kind(u.is_npc(), u.kind());
-            let own = u
-                .settings
-                .get("name")
-                .and_then(Value::as_str)
-                .filter(|n| !n.is_empty());
-            let label = own
-                .map(String::from)
-                .or_else(|| kind.as_ref().map(|k| k.name.clone()))
-                .unwrap_or_else(|| u.kind().to_string());
+            let label = self.unit_name(&u);
             let mut roles = Vec::new();
             for (key, role) in [("vendor", "vendor"), ("trains", "trainer")] {
                 if u.settings.get(key).is_some_and(|v| !v.is_null()) {

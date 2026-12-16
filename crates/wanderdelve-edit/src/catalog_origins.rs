@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::catalog::Catalog;
+use crate::ready::Found;
 
 pub const ORIGINS: &str = "origins";
 /// The World's settings, the record holding what it offers.
@@ -161,6 +162,45 @@ impl Catalog {
             self.put_offers(&offers)?;
         }
         self.set_record(ORIGINS, id, None)
+    }
+
+    /// The World's origins that can't be played as they're offered, and none where it isn't a World.
+    pub(crate) fn origins_not_ready(&mut self) -> Result<Vec<Found>, String> {
+        if self.get(WORLD.0, WORLD.1).is_none() {
+            return Ok(Vec::new());
+        }
+        let offers = self.offers();
+        if offers.is_empty() {
+            return Ok(vec![Found {
+                kind: "origin",
+                name: "the World".into(),
+                why: "none".into(),
+                say: "it offers no origins, so no character can be made for it".into(),
+                fixes: vec!["offer one".into()],
+                ..Found::default()
+            }]);
+        }
+        let mut out = Vec::new();
+        for offer in &offers {
+            let problems = self.offer_problems(offer)?;
+            if problems.is_empty() {
+                continue;
+            }
+            let origin = self.named(ORIGINS, &offer.origin);
+            let name = origin
+                .as_ref()
+                .and_then(|o| o.get("name"))
+                .and_then(Value::as_str);
+            out.push(Found {
+                kind: "origin",
+                id: offer.origin.clone(),
+                name: name.unwrap_or(&offer.origin).into(),
+                why: "offer".into(),
+                say: problems.join("; "),
+                ..Found::default()
+            });
+        }
+        Ok(out)
     }
 
     /// What's wrong with an offer, as sentences.

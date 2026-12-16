@@ -1,0 +1,202 @@
+//! What on a Land isn't ready: there, but can't work as it is, after the old editor's not-ready
+//! list (`model/notReady.js`, `create/notReadyView.js`).
+//!
+//! - A road or trail is too steep, or crosses a gap it can't bridge.
+//! - A placed mob or NPC can't be what it's set to be, stands where it can't, such as under the
+//!   ground or in the wrong place for a creature of water, or has a patrol it can't walk.
+//! - A cave network has spots you can't get out of, or to.
+//! - A zone has no locations, so play's map fogs it whole.
+//!
+//! And of the package, whatever its Land: a note, a lore entry or something shown to players names
+//! a lore entry there isn't, or shows one changed since it was checked against it, and the World's
+//! origins can't be played as they're offered.
+
+use serde::Serialize;
+
+use crate::Editing;
+use crate::catalog::Catalog;
+use crate::outlines::inside;
+use crate::roads::Why;
+
+/// Something wrong, to list, go to and draw.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Found {
+    /// What kind of thing it is: road, unit, cave, zone, lore, origin, or in a zone's review also
+    /// hub, quest or object.
+    pub kind: &'static str,
+    pub id: String,
+    pub name: String,
+    /// What's wrong, in a word.
+    pub why: String,
+    /// And in a sentence.
+    pub say: String,
+    /// What to do about it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fixes: Vec<String>,
+    /// Where to go to it, [x, z] ft.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<[f64; 2]>,
+    /// The lines to draw it by, [x, z] ft.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<Vec<[f64; 2]>>,
+    /// The spots to ring, [x, y, z] ft.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spots: Vec<[f64; 3]>,
+}
+
+impl Editing {
+    /// What on the Land isn't ready: its roads, units, caves and zones, in that order.
+    pub fn not_ready(&mut self) -> Result<Vec<Found>, String> {
+        let mut out = self.roads_not_ready()?;
+        out.extend(self.units_not_ready());
+        out.extend(self.caves_not_ready());
+        out.extend(self.zones_not_ready());
+        Ok(out)
+    }
+
+    /// The package's lore and origins that aren't ready, with the Land's records as they stand.
+    pub fn package_not_ready(&self, catalog: &mut Catalog) -> Result<Vec<Found>, String> {
+        catalog.with_land_records(self, |c| c.not_ready())
+    }
+
+    /// The roads and trails in trouble, each once, with the stretches that are.
+    pub(crate) fn roads_not_ready(&self) -> Result<Vec<Found>, String> {
+        let checks = self.check_roads(&[])?;
+        Ok(checks
+            .into_iter()
+            .filter_map(|c| {
+                let first = c.trouble.first()?;
+                let (why, say, fix) = match first.why {
+                    Why::Steep => (
+                        "steep",
+                        "it's too steep",
+                        "move it round the slope, or ease the ground under it",
+                    ),
+                    Why::Gap => (
+                        "gap",
+                        "it crosses a gap it needs a bridge for",
+                        "put a bridge there, or fill the gap in",
+                    ),
+                    Why::Wide => (
+                        "wide",
+                        "it crosses a gap too wide to bridge",
+                        "move it round the gap, or fill the gap in",
+                    ),
+                };
+                let road = self.road(&c.id).ok()?;
+                Some(Found {
+                    kind: "road",
+                    name: format!("a {}", c.kind),
+                    why: why.into(),
+                    say: say.into(),
+                    fixes: vec![fix.into()],
+                    at: Some(first.at),
+                    lines: c.trouble.iter().map(|t| road.stretch(t.from, t.to)).collect(),
+                    spots: vec![],
+                    id: c.id,
+                })
+            })
+            .collect())
+    }
+
+    /// The units in the wrong place or that can't be, but for those whose levels are far from their
+    /// zone's, which a zone's review judges.
+    fn units_not_ready(&mut self) -> Vec<Found> {
+        let mut out = Vec::new();
+        for u in self.units() {
+            let problems = self.unit_problems(&u);
+            let mut problems = problems.iter().filter(|p| !p.code.starts_with("zone-"));
+            let Some(first) = problems.next() else { continue };
+            out.push(Found {
+                kind: "unit",
+                id: u.id.clone(),
+                name: self.unit_name(&u),
+                why: first.code.into(),
+                say: std::iter::once(first)
+                    .chain(problems)
+                    .map(|p| p.say.as_str())
+                    .collect::<Vec<_>>()
+                    .join("; "),
+                at: Some([u.at.0, u.at.2]),
+                ..Found::default()
+            });
+        }
+        out
+    }
+
+    /// The cave networks someone can be stuck in, or with parts nobody can get to.
+    fn caves_not_ready(&self) -> Vec<Found> {
+        let caves = &self.package.lands[&self.land].caves;
+        let mut out = Vec::new();
+        for net in caves.nets() {
+            let Some(ways) = self.cave_ways(net) else { continue };
+            let wrong = [("stuck", &ways.stuck), ("unreached", &ways.unreached)];
+            for (why, spots) in wrong.into_iter().filter(|(_, s)| !s.is_empty()) {
+                let count = match spots.len() {
+                    1 => "1 spot".to_string(),
+                    n => format!("{n} spots"),
+                };
+                out.push(Found {
+                    kind: "cave",
+                    id: net.to_string(),
+                    name: net.to_string(),
+                    why: why.into(),
+                    say: match why {
+                        "stuck" => format!("{count} you can get to but not back out of"),
+                        _ => format!("{count} you can't get to"),
+                    },
+                    fixes: vec![
+                        "clear the ringed spots, so each reaches the rest and gets out, or fill them in"
+                            .into(),
+                    ],
+                    at: Some([spots[0][0], spots[0][2]]),
+                    lines: vec![],
+                    spots: spots.clone(),
+                });
+            }
+        }
+        out
+    }
+
+    /// The zones with no locations.
+    fn zones_not_ready(&self) -> Vec<Found> {
+        let middle = |points: &[[f64; 2]]| {
+            let n = points.len().max(1) as f64;
+            [0, 1].map(|d| points.iter().map(|p| p[d]).sum::<f64>() / n)
+        };
+        let spots: Vec<[f64; 2]> = self
+            .locations()
+            .iter()
+            .filter(|l| !l.points.is_empty())
+            .map(|l| middle(&l.points))
+            .collect();
+        self.zones()
+            .into_iter()
+            .filter(|z| z.points.len() >= 3 && !spots.iter().any(|&at| inside(&z.points, at)))
+            .map(|z| Found {
+                kind: "zone",
+                name: if z.name.is_empty() {
+                    "a zone".into()
+                } else {
+                    z.name
+                },
+                id: z.id,
+                why: "nolocations".into(),
+                say: "it has no locations, so play's map fogs it whole".into(),
+                fixes: vec!["draw its locations".into()],
+                at: Some(middle(&z.points)),
+                lines: vec![z.points.iter().chain(z.points.first()).copied().collect()],
+                spots: vec![],
+            })
+            .collect()
+    }
+}
+
+impl Catalog {
+    /// What's wrong with the package's lore, as it's named, and with the World's origins.
+    pub fn not_ready(&mut self) -> Result<Vec<Found>, String> {
+        let mut out = self.lore_not_ready()?;
+        out.extend(self.origins_not_ready()?);
+        Ok(out)
+    }
+}

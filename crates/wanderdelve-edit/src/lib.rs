@@ -62,6 +62,7 @@ mod cave_shapes;
 pub mod cave_stamps;
 #[cfg(test)]
 mod cave_stamps_tests;
+pub mod cave_ways;
 pub mod channel;
 pub mod class_sim;
 pub mod cli;
@@ -140,6 +141,9 @@ pub mod plan_walls;
 pub mod pools;
 #[cfg(test)]
 mod pools_tests;
+pub mod ready;
+#[cfg(test)]
+mod ready_tests;
 pub mod regions;
 #[cfg(test)]
 mod regions_tests;

@@ -1,0 +1,190 @@
+use serde_json::json;
+use wanderdelve_source::land::{Chunk, Land};
+use wanderdelve_source::{Manifest, Package};
+
+use crate::Editing;
+use crate::catalog::Catalog;
+use crate::catalog_items_tests::fields;
+use crate::cave_ops_tests::{dig, entrance, hill};
+use crate::ops::Op;
+use crate::ready::Found;
+use crate::roads::RoadRoute;
+use crate::units::Who;
+
+/// A World with one Land, flat at 40 ft, and a creature of the water.
+fn open() -> (tempfile::TempDir, Editing) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let shark = json!({"name": "Shark", "water": "aquatic"});
+    let records = &mut package.records;
+    records.insert("creatures", "shark", fields(shark)).unwrap();
+    records
+        .insert("world", "settings", fields(json!({"name": "Hills"})))
+        .unwrap();
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(160));
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    let editing = Editing::open(dir.path(), None).unwrap();
+    (dir, editing)
+}
+
+fn whys(found: &[Found]) -> Vec<(&str, &str)> {
+    found.iter().map(|f| (f.kind, f.why.as_str())).collect()
+}
+
+#[test]
+fn a_land_thats_ready_lists_nothing() {
+    let (_dir, mut e) = open();
+    assert_eq!(e.not_ready().unwrap(), []);
+}
+
+#[test]
+fn a_road_in_trouble_is_listed_once_with_each_stretch() {
+    let (_dir, mut e) = open();
+    let pins = vec![[600.0, 600.0], [1400.0, 600.0]];
+    let way = RoadRoute {
+        pins,
+        ..RoadRoute::default()
+    };
+    let (road, _) = e.route_road(&way).unwrap();
+    assert_eq!(e.not_ready().unwrap(), []);
+    let hill = Op::Raise {
+        at: [1000.0, 600.0],
+        radius: 60.0,
+        height: 40.0,
+    };
+    e.apply(&hill).unwrap();
+    let found = e.not_ready().unwrap();
+    // Either side of the hill is a fall longer than a trail bridges, and its top is too steep.
+    assert_eq!(whys(&found), [("road", "wide")]);
+    let f = &found[0];
+    assert_eq!((f.id.as_str(), f.name.as_str()), (road.id.as_str(), "a trail"));
+    assert!(
+        f.lines.len() >= 2 && f.lines.iter().all(|l| l.len() >= 2),
+        "{f:?}"
+    );
+    for at in f.lines.iter().flatten() {
+        assert!((850.0..1150.0).contains(&at[0]), "by a hill: {at:?}");
+    }
+}
+
+#[test]
+fn a_units_troubles_are_one_line_and_its_zones_levels_arent_among_them() {
+    let (_dir, mut e) = open();
+    let shark = Who::Creature("shark".into());
+    let unit = e.place_unit(&shark, &[100.0, 100.0], 0.0).unwrap();
+    let patrol = json!({"levels": [30, 30], "patrol": {"points": [[200, 100], [200, -50]]}});
+    e.change_units(std::slice::from_ref(&unit.id), &fields(patrol))
+        .unwrap();
+    e.add_zone("Vale", &[[0.0, 0.0], [900.0, 0.0], [900.0, 900.0], [0.0, 900.0]])
+        .map(|_| ())
+        .unwrap();
+    let found = e.not_ready().unwrap();
+    assert_eq!(whys(&found), [("unit", "landed"), ("zone", "nolocations")]);
+    assert_eq!(found[0].name, "Shark");
+    assert!(
+        found[0].say.contains("; its patrol can't walk"),
+        "{}",
+        found[0].say
+    );
+    let zone = &found[1];
+    assert_eq!((zone.name.as_str(), zone.at), ("Vale", Some([450.0, 450.0])));
+    assert_eq!(zone.lines[0].first(), zone.lines[0].last(), "a closed line");
+    let spot = [[400.0, 400.0], [500.0, 400.0], [500.0, 500.0], [400.0, 500.0]];
+    e.add_location("Mill", &spot).unwrap();
+    assert_eq!(whys(&e.not_ready().unwrap()), [("unit", "landed")]);
+}
+
+#[test]
+fn a_cave_with_a_part_cut_off_is_listed_and_units_on_its_floor_are_fine() {
+    let (_dir, mut e) = hill();
+    dig(&mut e, entrance("den", "e1", 800.0));
+    dig(
+        &mut e,
+        json!({"op": "cavePassage", "from": "e1", "to": [920, 8, 800], "id": "p1"}),
+    );
+    let ways = e.cave_ways("den").unwrap();
+    assert!(ways.spots > 20, "{}", ways.spots);
+    assert_eq!((ways.stuck.len(), ways.unreached.len()), (0, 0));
+    assert!(e.cave_ways("nowhere").is_none());
+    assert!(!e.not_ready().unwrap().iter().any(|f| f.kind == "cave"));
+
+    // A hollow off by itself in the same network.
+    let hollow = json!({"op": "caveBrush", "net": "den", "work": "carve", "shape": "box",
+        "at": [1000, 16, 900], "size": [24, 16, 24]});
+    dig(&mut e, hollow);
+    let found = e.not_ready().unwrap();
+    let apart = found
+        .iter()
+        .find(|f| f.why == "unreached")
+        .expect("a part cut off");
+    assert_eq!((apart.kind, apart.id.as_str()), ("cave", "den"));
+    assert!(apart.spots.iter().all(|s| s[0] > 980.0), "{:?}", apart.spots);
+
+    let [x, y, z] = apart.spots[0];
+    let buried = |e: &mut Editing, y: f64| {
+        let unit = json!({"id": "shark1", "creature": "shark", "at": [x, y, z]});
+        let problems = e.unit_problems(&serde_json::from_value(unit).unwrap());
+        problems.iter().any(|p| p.code == "buried")
+    };
+    assert!(!buried(&mut e, y), "on its floor");
+    assert!(buried(&mut e, y + 8.0), "off its floor");
+    assert!(!e.on_cave_floor([0.0, y, 0.0]), "outside the cave's box");
+}
+
+#[test]
+fn lore_that_isnt_there_or_has_changed_is_listed_and_a_world_needs_origins() {
+    let (dir, mut e) = open();
+    let mut c = Catalog::open(dir.path()).unwrap();
+    let sea = fields(json!({"name": "Sea", "text": "[[salt]] and [[lost]]"}));
+    c.put_lore("sea", &sea, true).unwrap();
+    c.put_lore("salt", &fields(json!({"name": "Salt", "text": "[[salt]]"})), true)
+        .unwrap();
+    let old = json!({"name": "Old", "status": "dropped", "text": "[[gone]]"});
+    c.put_lore("old", &fields(old), true).unwrap();
+    // Not saved, in the open Land's records.
+    let note = fields(json!({"people": "tall-folk", "text": ["See [[sea]] and [[drowned]]"]}));
+    e.change_note("zones/vale", Some(&note)).unwrap();
+    let shown = json!({"name": "Old tide", "level": 1, "objectives": [],
+        "lore": [{"entry": "sea", "checked": "00000000"}, {"entry": "never", "checked": "00000000"}]});
+    e.edit_quest("tide", Some(fields(shown))).unwrap();
+    let found = e.package_not_ready(&mut c).unwrap();
+    let mut lore: Vec<_> = found
+        .iter()
+        .filter(|f| f.kind == "lore")
+        .map(|f| (f.why.as_str(), f.id.as_str(), f.name.as_str()))
+        .collect();
+    lore.sort_unstable();
+    assert_eq!(
+        lore,
+        [
+            ("missing", "drowned", "zones/vale"),
+            ("missing", "lost", "Sea"),
+            ("missing", "never", "Old tide"),
+            ("missing", "tall-folk", "zones/vale"),
+            ("recheck", "sea", "Old tide"),
+        ]
+    );
+    let origins = |found: &[Found]| -> Vec<(String, String)> {
+        let of = found.iter().filter(|f| f.kind == "origin");
+        of.map(|f| (f.name.clone(), f.why.clone())).collect()
+    };
+    assert_eq!(origins(&found), [("the World".into(), "none".into())]);
+    let id = c.add_origin("Hillfolk").unwrap();
+    let mut world = c.get("world", "settings").unwrap().clone();
+    world.insert(
+        "origins".into(),
+        json!([{"origin": id, "arrivals": []}, {"origin": "lost", "arrivals": ["gone"]}]),
+    );
+    c.set_record("world", "settings", Some(world)).unwrap();
+    let found = c.not_ready().unwrap();
+    assert_eq!(
+        origins(&found),
+        [
+            ("Hillfolk".into(), "offer".into()),
+            ("lost".into(), "offer".into())
+        ]
+    );
+    assert!(found.last().unwrap().say.contains("; "), "every problem");
+}
