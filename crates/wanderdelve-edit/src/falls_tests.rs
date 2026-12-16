@@ -76,7 +76,8 @@ fn a_fall_is_the_one_nearest_the_drop_scaled_to_it_where_the_river_lands() {
             .contains("there's fan, plunge")
     );
     editing.apply(&Op::River(river.clone())).unwrap();
-    let fall = editing.place_fall(&river, "plunge").unwrap();
+    let fall = editing.fall_at(&river, "plunge").unwrap();
+    let fall = editing.place_object(fall).unwrap();
     assert_eq!(
         (fall.kind.as_str(), fall.scale, fall.turn),
         ("bio:low", 1.4, 90.0)

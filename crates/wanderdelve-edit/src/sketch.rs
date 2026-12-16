@@ -398,28 +398,6 @@ impl Editing {
         self.set_route(zone, &route.hubs, &route.legs).map(drop)
     }
 
-    /// The way from each hub on zone `zone`'s route to the next, whole: from the one's pin through
-    /// its bends to the other's.
-    pub fn route_lines(&self, zone: &str) -> Vec<Leg> {
-        let Some(route) = self.route_of(zone) else {
-            return Vec::new();
-        };
-        let pins = self.pins("hubs").unwrap_or_default();
-        let at = |id: &str| pins.iter().find(|p| p.id == id).map(|p| p.at);
-        let line = |w: &[String]| {
-            let bends = route.legs.iter().find(|l| l.from == w[0] && l.to == w[1]);
-            let mut points = vec![at(&w[0])?];
-            points.extend(bends.into_iter().flat_map(|l| &l.points));
-            points.push(at(&w[1])?);
-            Some(Leg {
-                from: w[0].clone(),
-                to: w[1].clone(),
-                points,
-            })
-        };
-        route.hubs.windows(2).filter_map(line).collect()
-    }
-
     /// Takes away zone `zone`'s route.
     pub fn remove_route(&mut self, zone: &str) -> Result<(), String> {
         let route = self

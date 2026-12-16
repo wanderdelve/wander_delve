@@ -166,7 +166,7 @@ fn key_order(a: Key, b: Key) -> Ordering {
 /// share over its points (and `spots`, more shares, each counting `SPOT_SHARE` of a point), the
 /// commonest solid one its base, then the rest from the least to the most, so the commoner show
 /// over the rarer, patchy ones over solid ones.
-fn build_chunk(points: &[Shares], spots: &[&Shares]) -> Chunk {
+pub fn build_chunk(points: &[Shares], spots: &[&Shares]) -> Chunk {
     let mut totals = Shares::default();
     for point in points {
         for &(k, v) in &point.0 {
@@ -207,11 +207,6 @@ fn build_chunk(points: &[Shares], spots: &[&Shares]) -> Chunk {
     }
     chunk.weights = Some(weights);
     chunk
-}
-
-/// A chunk from its points' shares, tidied.
-pub fn chunk_from_shares(points: &[Shares]) -> Chunk {
-    tidy_with_maps(build_chunk(points, &[]), Vec::new()).0
 }
 
 /// The layers over its base that show somewhere in `chunk` or the blend maps `maps`.

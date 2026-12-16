@@ -2608,7 +2608,12 @@ fn plan_revisions_follow_placed_structures_through_undo() {
     );
     c.save().unwrap();
     let key = |c: &mut Catalog, land| {
-        c.land_record(land, "placed-structures", "keep").unwrap().unwrap()["structure"].clone()
+        let placed = c.land_records("placed-structures").unwrap();
+        let (_, _, r) = placed
+            .into_iter()
+            .find(|(l, id, _)| l == land && id == "keep")
+            .unwrap();
+        r["structure"].clone()
     };
     let old = key(&mut c, "east");
     assert_ne!(old, id);

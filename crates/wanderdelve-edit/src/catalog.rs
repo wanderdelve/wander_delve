@@ -346,23 +346,6 @@ impl Catalog {
         Ok(self.lands.as_ref().expect("just read").keys().cloned().collect())
     }
 
-    /// Land `land`'s record of kind `kind` with id `id`.
-    pub fn land_record(
-        &mut self,
-        land: &str,
-        kind: &str,
-        id: &str,
-    ) -> Result<Option<Map<String, Value>>, String> {
-        self.read_lands()?;
-        let records = self
-            .lands
-            .as_ref()
-            .expect("just read")
-            .get(land)
-            .ok_or_else(|| format!("there's no Land {land}"))?;
-        Ok(records.get(kind, id).cloned())
-    }
-
     /// Sets Land `land`'s record of kind `kind` with id `id`, giving it that id, or takes it away
     /// with None, as part of the step under way.
     pub fn set_land_record(

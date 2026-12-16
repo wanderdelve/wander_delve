@@ -187,20 +187,16 @@ fn a_route_is_reordered_and_bent_keeping_the_bends_it_can() {
     let town = fields(json!({"type": "town"}));
     let [a, b, c] = [100.0, 300.0, 500.0].map(|x| e.add_pin("hubs", "Hub", [x, 100.0], &town).unwrap().id);
     let order = |e: &Editing| e.routes().first().map(|r| r.hubs.clone()).unwrap_or_default();
-    assert!(e.bend_route(&zone, &a, &[]).is_err() && e.route_lines(&zone).is_empty());
+    assert!(e.bend_route(&zone, &a, &[]).is_err() && e.routes().is_empty());
     e.route_after(&zone, &a, None).unwrap();
     e.route_after(&zone, &b, Some(&a)).unwrap();
     e.bend_route(&zone, &a, &[[200.0, 200.0]]).unwrap();
     e.route_after(&zone, &c, Some(&b)).unwrap();
     assert_eq!(order(&e), [a.clone(), b.clone(), c.clone()]);
-    let lines: Vec<_> = e.route_lines(&zone).into_iter().map(|l| l.points).collect();
-    assert_eq!(
-        lines,
-        [
-            vec![[100.0, 100.0], [200.0, 200.0], [300.0, 100.0]],
-            vec![[300.0, 100.0], [500.0, 100.0]]
-        ]
-    );
+    let legs = &e.routes()[0].legs;
+    assert_eq!(legs.len(), 1, "A to B's bend is kept");
+    assert_eq!((&legs[0].from, &legs[0].to), (&a, &b));
+    assert_eq!(legs[0].points, [[200.0, 200.0]]);
     assert!(e.bend_route(&zone, &c, &[]).is_err(), "nothing comes after it");
     // C between them parts A from B, and its bend goes.
     e.route_after(&zone, &c, Some(&a)).unwrap();

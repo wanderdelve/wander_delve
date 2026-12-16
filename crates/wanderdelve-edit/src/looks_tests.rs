@@ -1,8 +1,13 @@
 use wanderdelve_ground::paint::{Chunk, PATCH_STEPS, Paint};
 
-use crate::looks::{Shares, brush_paint, chunk_from_shares, point_shares};
+use crate::looks::{Shares, brush_paint, build_chunk, point_shares, tidy_with_maps};
 
 const POINTS: usize = 81;
+
+/// A chunk from its points' shares, tidied, as a brush leaves one.
+fn chunk_from_shares(points: &[Shares]) -> Chunk {
+    tidy_with_maps(build_chunk(points, &[]), Vec::new()).0
+}
 
 fn weights(f: impl Fn(usize, usize) -> u8) -> Option<Vec<u8>> {
     Some((0..POINTS * 3).map(|k| f(k / 3, k % 3)).collect())

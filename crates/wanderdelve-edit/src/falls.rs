@@ -76,10 +76,4 @@ impl Editing {
             ..Placement::new(&fall.kind, spot.at[0], spot.at[1])
         })
     }
-
-    /// Places the fall `fall_at` gives.
-    pub fn place_fall(&mut self, river: &River, shape: &str) -> Result<Placement, String> {
-        let fall = self.fall_at(river, shape)?;
-        self.place_object(fall)
-    }
 }

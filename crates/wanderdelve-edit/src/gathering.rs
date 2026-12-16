@@ -598,12 +598,6 @@ impl Editing {
             bounds: [x0, z0, x1, z1],
         }
     }
-
-    /// Spots across `zone` on a STEP_FT grid, each moved a little at random, and spots beside the
-    /// trunks of its trees.
-    pub fn zone_samples(&mut self, zone: &Zone, random: &mut Random) -> Vec<Sample> {
-        self.sampler(zone).samples(zone, random)
-    }
 }
 
 /// A fill made ready to work out away from the editor: what it fills, and what spots are looked

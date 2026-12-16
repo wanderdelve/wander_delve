@@ -75,20 +75,7 @@ impl Sample {
     }
 }
 
-/// The kinds of place a theme can be, besides a biome.
-pub const PLACES: [&str; 9] = [
-    "riverbank",
-    "shore",
-    "roadside",
-    "graveyard",
-    "ruins",
-    "farmland",
-    "trunk",
-    "hillfoot",
-    "caves",
-];
-
-/// Whether `sample` fits `theme`: a kind of place in PLACES, or else a biome's name or tag.
+/// Whether `sample` fits `theme`: a kind of place it knows, or else a biome's name or tag.
 pub fn fits_theme(theme: &str, s: &Sample) -> bool {
     let any = |words: &[&str]| words.iter().any(|w| s.tags.contains(*w));
     match theme {

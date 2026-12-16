@@ -182,18 +182,6 @@ impl Ridge {
         }
     }
 
-    /// The crest nearest `at`, with how far along it the nearest place is and how far off.
-    pub fn nearest_crest(&self, at: [f64; 2]) -> Option<(usize, f64, f64)> {
-        self.crests
-            .iter()
-            .enumerate()
-            .map(|(c, crest)| {
-                let (t, off) = along(self.nodes[crest.a].at, self.nodes[crest.b].at, at);
-                (c, t, off)
-            })
-            .min_by(|x, y| x.2.total_cmp(&y.2))
-    }
-
     /// Crest `c`'s sides' angles at point `i`, one of its ends, [left, right] looking from `a`.
     pub fn sides_at(&self, c: usize, i: usize) -> [f64; 2] {
         let crest = self.crests[c];
