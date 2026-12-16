@@ -55,6 +55,8 @@ pub(super) struct Pointer {
     pub add: bool,
     /// A right click over the view, to take the last thing back.
     pub back: bool,
+    /// The left button was pressed and let go over the view without dragging.
+    pub clicked: bool,
 }
 
 impl Pointer {

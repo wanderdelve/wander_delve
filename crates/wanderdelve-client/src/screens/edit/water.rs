@@ -9,7 +9,8 @@ use wanderdelve_edit::pools;
 use wanderdelve_edit::water::Kind;
 use wanderdelve_render::camera::Camera;
 
-use super::{EditScreen, Seen, kind_name};
+use super::ground::kind_name;
+use super::{EditScreen, Seen};
 use crate::editor::brush::{Tool, radii};
 use crate::editor::view::distance;
 use crate::editor::water_tool::{Touch, lake_says, river_says};

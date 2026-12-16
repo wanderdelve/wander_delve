@@ -4,6 +4,9 @@
 //! own, the ground shown as it goes, and nothing else changes the ground till it's done.
 //! Leaving with changes not saved asks first.
 
+use self::erosion::{ERODE_STEPS, VALLEY_STEPS};
+use self::flow::FlowShown;
+use self::ground::Steep;
 use self::overlay::Seen;
 pub(super) use objects::kind_button;
 use std::path::{Path, PathBuf};
@@ -12,12 +15,11 @@ use egui::{Key, Modifiers, PointerButton};
 use std::sync::{Arc, Mutex};
 
 use glam::Vec3;
-use wanderdelve_render::shapes::{Shape, SharedShapes, area, disc};
+use wanderdelve_render::shapes::SharedShapes;
 use wanderdelve_render::sky::Sky;
 
 use crate::editor::biome_tool::{BiomeTool, How};
-use crate::editor::brush::{Brush, Tool, radii};
-use crate::editor::flow;
+use crate::editor::brush::{Brush, Tool};
 use crate::editor::fly::{Fly, Moving};
 use crate::editor::grow_tool::{GrowTool, Over};
 use crate::editor::handles::Handles;
@@ -26,10 +28,9 @@ use crate::editor::paint_tool::PaintTool;
 use crate::editor::pick::ground_hit;
 use crate::editor::picked::Picked;
 use crate::editor::polygon::Polygon;
-use crate::editor::ridge_tool::{self, Outcome, RidgeTool};
+use crate::editor::ridge_tool::RidgeTool;
 use crate::editor::selection::Selection;
 use crate::editor::snap::SnapGrid;
-use crate::editor::steep;
 use crate::editor::structure_tool::StructureTool;
 use crate::editor::template_tool::TemplateTool;
 use crate::editor::tiles::{Drawn, Tiles};
@@ -40,14 +41,13 @@ use crate::screens::widgets::{Leaving, Typing, ask_to_leave};
 use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
 use wanderdelve_edit::Editing;
-use wanderdelve_edit::biomes::climate::{Area, Climate};
-use wanderdelve_edit::biomes::kinds::Kind as GroundKind;
+use wanderdelve_edit::biomes::climate::Climate;
+use wanderdelve_edit::erosion::Style;
 use wanderdelve_edit::erosion::flow::Flow;
-use wanderdelve_edit::erosion::job::{Job, Stage};
-use wanderdelve_edit::erosion::{Pass, Style};
+use wanderdelve_edit::erosion::job::Job;
 use wanderdelve_edit::growing::Objects;
-use wanderdelve_edit::water::Kind;
 use wanderdelve_render::Within;
+use wanderdelve_render::camera::Camera;
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_world::World;
 
@@ -233,11 +233,15 @@ pub struct EditScreen {
 }
 
 mod about;
+mod biomes;
 mod cave_draft;
 mod cave_hands;
 mod caves;
+mod erosion;
 mod finds;
+mod flow;
 mod gathering;
+mod ground;
 mod locations;
 mod markers;
 mod measure;
@@ -248,6 +252,7 @@ mod places;
 mod quests;
 mod ready;
 mod review;
+mod ridge;
 mod roads;
 mod save_template;
 mod settings;
@@ -260,99 +265,6 @@ mod water;
 mod ways;
 mod zones;
 pub(crate) use zones::parse_levels;
-
-/// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
-struct FlowShown {
-    shapes: Vec<Shape>,
-    around: [f64; 2],
-    edits: u64,
-}
-
-/// A checkbox for a band of values, from and to, `start` when it's ticked, each within `range`.
-fn band(
-    ui: &mut egui::Ui,
-    label: &str,
-    band: &mut Option<[f64; 2]>,
-    start: [f64; 2],
-    range: std::ops::RangeInclusive<f64>,
-) {
-    let mut on = band.is_some();
-    if ui.checkbox(&mut on, label).changed() {
-        *band = on.then_some(start);
-    }
-    if let Some([lo, hi]) = band {
-        ui.add(egui::DragValue::new(lo).range(range.clone()));
-        ui.label("to");
-        ui.add(egui::DragValue::new(hi).range(range));
-    }
-}
-
-/// What a climate's called.
-fn climate_name(climate: Climate) -> &'static str {
-    match climate {
-        Climate::Cold => "Cold",
-        Climate::Temperate => "Temperate",
-        Climate::Hot => "Hot",
-        Climate::Dry => "Dry",
-    }
-}
-
-/// What a kind of ground's called.
-fn kind_label(kind: GroundKind) -> &'static str {
-    match kind {
-        GroundKind::Flat => "Flat",
-        GroundKind::Steep => "Steep",
-        GroundKind::Wet => "Wet",
-        GroundKind::Shore => "Shore",
-        GroundKind::High => "High",
-    }
-}
-
-/// The colour a climate's areas are outlined in.
-fn climate_colour(climate: Climate) -> egui::Color32 {
-    match climate {
-        Climate::Cold => egui::Color32::from_rgb(170, 210, 255),
-        Climate::Temperate => egui::Color32::from_rgb(150, 230, 140),
-        Climate::Hot => egui::Color32::from_rgb(255, 170, 110),
-        Climate::Dry => egui::Color32::from_rgb(235, 215, 140),
-    }
-}
-
-/// What a kind of water's called.
-fn kind_name(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Lake => "Lake",
-        Kind::Pond => "Pond",
-        Kind::Swamp => "Swamp",
-    }
-}
-
-/// The overlay over ground too steep to walk, as last made.
-struct Steep {
-    shape: Option<Shape>,
-    around: [f64; 2],
-    edits: u64,
-    made: f64,
-}
-
-/// How wide the brush's ring is on the screen, points.
-const RING_PX: f32 = 3.0;
-
-/// How often the overlay's made again while the ground's changing, seconds.
-const STEEP_EVERY_S: f64 = 0.25;
-
-/// How many steps Valleys and Erode run unless changed, and the most either may.
-const VALLEY_STEPS: u32 = 300;
-const ERODE_STEPS: u32 = 150;
-const MOST_STEPS: u32 = 1000;
-
-/// What a style's called.
-fn style_name(style: Style) -> &'static str {
-    match style {
-        Style::Mountains => "Mountains",
-        Style::Hills => "Hills",
-    }
-}
 
 impl EditScreen {
     /// Opens Land `land` of the package in source folder `folder`, or its only Land, off the
@@ -537,95 +449,6 @@ impl EditScreen {
         }
     }
 
-    /// Raises the ridge again after it changed, or takes it away when it has no peak.
-    fn raise_ridge(&mut self, outcome: Outcome) {
-        let Some(editing) = &mut self.editing else {
-            return;
-        };
-        match outcome {
-            Outcome::Nothing => {}
-            Outcome::NewRidge => editing.end_stroke(),
-            Outcome::Changed => {
-                self.problem = editing.replace_stroke(self.ridge.ridge.op().as_ref()).err();
-            }
-        }
-    }
-
-    /// Starts the erosion tool's run over its area, waking the window as it goes.
-    fn run(&mut self, ctx: &egui::Context) {
-        let area = self.erosion_area();
-        let (Some(editing), Some(area), None) = (&mut self.editing, area, &self.job) else {
-            return;
-        };
-        let (pass, steps) = match self.brush.tool {
-            Tool::Valleys => (Pass::Valleys, self.valley_steps),
-            _ => (Pass::Erode(self.style), self.erode_steps),
-        };
-        let ctx = ctx.clone();
-        self.job = Some(editing.erode(area, pass, steps, Box::new(move || ctx.request_repaint())));
-    }
-
-    /// Takes the run once it's done, keeping what it did to undo.
-    fn take_job(&mut self) {
-        if !self.job.as_ref().is_some_and(Job::is_done) {
-            return;
-        }
-        let (Some(job), Some(editing)) = (self.job.take(), &mut self.editing) else {
-            return;
-        };
-        self.problem = editing.finish_job(job).err();
-        self.area.clear();
-    }
-
-    /// The ring the erosion tools work on, None for the whole Land; nothing till it's laid.
-    fn erosion_area(&self) -> Option<Option<Vec<[f64; 2]>>> {
-        if self.whole {
-            Some(None)
-        } else {
-            self.area.ring().map(Some)
-        }
-    }
-
-    /// The Flow tool's overlay round `around`: where water runs is worked out again on a thread
-    /// of its own whenever the ground's changed, and the overlay's made again as it changes or
-    /// the view moves on.
-    fn flow_overlay(
-        &mut self,
-        ctx: &egui::Context,
-        terrain: &Arc<wanderdelve_edit::terrain::Terrain>,
-        around: [f64; 2],
-    ) -> Vec<Shape> {
-        if let Some((edits, flow)) = self.flowing.as_ref().and_then(Loading::take) {
-            self.flowing = None;
-            self.flow = flow.map(|f| (edits, Arc::new(f)));
-            self.flow_shown = None;
-        }
-        let edits = terrain.edits();
-        let stale = self.flow.as_ref().is_none_or(|(e, _)| *e != edits);
-        if stale && self.flowing.is_none() && !self.stroking && !self.busy() {
-            let terrain = terrain.clone();
-            self.flowing = Some(Loading::start(ctx, move || (edits, terrain.read(Flow::of))));
-        }
-        let Some((flow_edits, flow)) = &self.flow else {
-            return Vec::new();
-        };
-        let remake = self.flow_shown.as_ref().is_none_or(|s| {
-            let moved = (s.around[0] - around[0]).hypot(s.around[1] - around[1]) > flow::REACH_FT / 4.0;
-            moved || s.edits != *flow_edits
-        });
-        if remake {
-            self.flow_shown = Some(FlowShown {
-                shapes: flow::overlay(flow, terrain, around[0], around[1]),
-                around,
-                edits: *flow_edits,
-            });
-        }
-        self.flow_shown
-            .as_ref()
-            .map(|s| s.shapes.clone())
-            .unwrap_or_default()
-    }
-
     /// Whether erosion's running, so nothing else may change the ground.
     fn busy(&self) -> bool {
         self.finds.scanning()
@@ -776,178 +599,36 @@ impl EditScreen {
             if self.brush.tool.reviews() {
                 self.review_switch(ui);
             }
-            if self.brush.tool.erodes() {
-                self.erosion_tools(ui);
-                return;
+            match self.brush.tool {
+                tool if tool.erodes() => self.erosion_tools(ui),
+                tool if tool.waters() => self.water_tools(ui),
+                tool if tool.caves() => self.cave_tools(ui),
+                Tool::Biome => self.biome_tools(ui),
+                Tool::Climate => self.climate_tools(ui),
+                Tool::Paint => self.paint_tools(ui),
+                Tool::Grow => self.grow_tools(ui),
+                Tool::Object => self.object_tools(ui),
+                Tool::Structure => self.structure_tools(ui),
+                Tool::Template => self.template_tools(ui),
+                Tool::Slab => self.slab_tools(ui),
+                Tool::Graveyard | Tool::Arrival => self.marker_tools(ui),
+                Tool::Gather => self.gather_tools(ui),
+                Tool::Zone => self.zone_tools(ui),
+                Tool::Location => self.location_tools(ui),
+                Tool::Road => self.road_tools(ui),
+                Tool::Place => self.place_tools(ui),
+                Tool::Finds => self.find_tools(ui),
+                Tool::Review => self.review_tools(ui),
+                Tool::Way => self.way_tools(ui),
+                Tool::Measure => self.measure_tools(ui),
+                Tool::Quest => self.quest_tools(ui),
+                Tool::Unit => self.unit_tools(ui),
+                Tool::SpawnArea => self.spawn_tools(ui),
+                Tool::Pick => self.pick_tools(ui),
+                Tool::Flow => self.flow_tools(ui),
+                Tool::Ridge => self.ridge_tools(ui),
+                _ => self.brush_tools(ui),
             }
-            if self.brush.tool.waters() {
-                self.water_tools(ui);
-                return;
-            }
-            if self.brush.tool.caves() {
-                self.cave_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Biome {
-                self.biome_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Climate {
-                self.climate_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Paint {
-                self.paint_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Grow {
-                self.grow_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Object {
-                self.object_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Structure {
-                self.structure_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Template {
-                self.template_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Slab {
-                self.slab_tools(ui);
-                return;
-            }
-            if matches!(self.brush.tool, Tool::Graveyard | Tool::Arrival) {
-                self.marker_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Gather {
-                self.gather_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Zone {
-                self.zone_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Location {
-                self.location_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Road {
-                self.road_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Place {
-                self.place_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Finds {
-                self.find_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Review {
-                self.review_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Way {
-                self.way_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Measure {
-                self.measure_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Quest {
-                self.quest_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Unit {
-                self.unit_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::SpawnArea {
-                self.spawn_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Pick {
-                self.pick_tools(ui);
-                return;
-            }
-            if self.brush.tool == Tool::Flow {
-                if self.flowing.is_some() {
-                    ui.spinner();
-                    ui.label("Working out where water runs…");
-                } else if let Some((_, flow)) = &self.flow {
-                    ui.label(format!(
-                        "{} basins · {} pits 4 ft deep or more",
-                        flow.basins,
-                        flow.pits.len()
-                    ));
-                }
-                ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
-                ui.checkbox(&mut self.fogged, "Fog as in play");
-                return;
-            }
-            if self.brush.tool == Tool::Ridge {
-                let mut roughness = self.ridge.ridge.roughness;
-                let rough = ui.add(egui::Slider::new(&mut roughness, 0.0..=10.0).text("Roughness (%)"));
-                let reroll = ui
-                    .button("New pattern")
-                    .on_hover_text("Jag the crests another way");
-                if rough.changed() || reroll.clicked() {
-                    self.ridge.ridge.roughness = roughness;
-                    if reroll.clicked() {
-                        self.ridge.ridge.seed += 1;
-                    }
-                    self.raise_ridge(Outcome::Changed);
-                }
-                if ui
-                    .add_enabled(self.ridge.active(), egui::Button::new("Done"))
-                    .on_hover_text("Leave the ridge as plain ground")
-                    .clicked()
-                {
-                    self.harden();
-                }
-                ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
-                ui.checkbox(&mut self.fogged, "Fog as in play");
-                return;
-            }
-            let (least, most) = radii(self.across);
-            ui.add(
-                egui::Slider::new(&mut self.brush.radius, least..=most)
-                    .logarithmic(true)
-                    .clamping(egui::SliderClamping::Never)
-                    .fixed_decimals(0)
-                    .text("Size (ft)"),
-            );
-            if self.brush.tool == Tool::Fill {
-                let mut level = self.brush.level.unwrap_or_default();
-                let changed = ui
-                    .add(
-                        egui::DragValue::new(&mut level)
-                            .speed(0.5)
-                            .suffix(" ft")
-                            .prefix("Level "),
-                    )
-                    .changed();
-                if changed {
-                    self.brush.level = Some(level);
-                }
-                egui::ComboBox::from_label("Kind")
-                    .selected_text(kind_name(self.brush.kind))
-                    .show_ui(ui, |ui| {
-                        for kind in [Kind::Lake, Kind::Pond, Kind::Swamp] {
-                            ui.selectable_value(&mut self.brush.kind, kind, kind_name(kind));
-                        }
-                    });
-            } else {
-                ui.add(egui::Slider::new(&mut self.brush.strength, 0.05..=1.0).text("Strength"));
-            }
-            ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
-            ui.checkbox(&mut self.fogged, "Fog as in play");
         });
         let tip = match self.brush.ramp_from {
             Some(_) => "Click where the ramp ends",
@@ -966,361 +647,6 @@ impl EditScreen {
                 ui.label(theme::muted(format!("Ground here {ground:.1} ft{water}")));
             }
         });
-    }
-
-    /// The erosion tools' settings: the whole Land or the points laid, how much, Erode's style,
-    /// and Run; or while it runs, how far along it is and Stop.
-    fn erosion_tools(&mut self, ui: &mut egui::Ui) {
-        if let Some(job) = &self.job {
-            let status = job.status();
-            let doing = match status.stage {
-                Stage::Reading => "Reading the ground…",
-                Stage::Eroding => "Eroding…",
-                Stage::Finishing | Stage::Done => "Finishing…",
-            };
-            ui.add(
-                egui::ProgressBar::new(status.progress as f32)
-                    .desired_width(240.0)
-                    .show_percentage(),
-            );
-            ui.label(doing);
-            if ui
-                .button("Stop")
-                .on_hover_text("Stop and put the ground back")
-                .clicked()
-            {
-                job.stop();
-            }
-            return;
-        }
-        ui.checkbox(&mut self.whole, "Whole Land");
-        let steps = match self.brush.tool {
-            Tool::Valleys => &mut self.valley_steps,
-            _ => &mut self.erode_steps,
-        };
-        ui.add(
-            egui::Slider::new(steps, 10..=MOST_STEPS)
-                .logarithmic(true)
-                .text("Amount"),
-        );
-        if self.brush.tool == Tool::Erode {
-            egui::ComboBox::from_label("Style")
-                .selected_text(style_name(self.style))
-                .show_ui(ui, |ui| {
-                    for style in [Style::Mountains, Style::Hills] {
-                        ui.selectable_value(&mut self.style, style, style_name(style));
-                    }
-                });
-        }
-        if ui
-            .add_enabled(!self.area.is_empty(), egui::Button::new("Clear points"))
-            .clicked()
-        {
-            self.area.clear();
-        }
-        let ready = self.erosion_area().is_some();
-        let run = ui
-            .add_enabled(ready, egui::Button::new("Run"))
-            .on_disabled_hover_text("Click three points round the ground first, or tick Whole Land");
-        if run.clicked() {
-            self.run(ui.ctx());
-        }
-        ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
-        ui.checkbox(&mut self.fogged, "Fog as in play");
-    }
-
-    /// The Biome tool's settings: the biome, sparse, how it paints, and the ground it keeps to.
-    fn biome_tools(&mut self, ui: &mut egui::Ui) {
-        if let Some(problem) = &self.biome_problem {
-            ui.label(format!("The Land's biomes couldn't be read: {problem}"));
-            return;
-        }
-        let names = self
-            .editing
-            .as_ref()
-            .map(Editing::biome_names)
-            .unwrap_or_default();
-        let none = "None: the climate's";
-        egui::ComboBox::from_label("Biome")
-            .selected_text(self.biome.biome.as_deref().unwrap_or(none))
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.biome.biome, None, none);
-                for name in names {
-                    let shown = name.clone();
-                    ui.selectable_value(&mut self.biome.biome, Some(name), shown);
-                }
-            });
-        ui.add_enabled(
-            self.biome.biome.is_some(),
-            egui::Checkbox::new(&mut self.biome.sparse, "Sparse"),
-        )
-        .on_hover_text("Fewer trees");
-        for how in How::ALL {
-            if ui
-                .add(egui::Button::selectable(self.biome.how == how, how.name()))
-                .on_hover_text(how.tip())
-                .clicked()
-            {
-                self.biome.how = how;
-            }
-        }
-        match self.biome.how {
-            How::Brush => {
-                let (least, most) = radii(self.across);
-                ui.add(
-                    egui::Slider::new(&mut self.brush.radius, least..=most)
-                        .logarithmic(true)
-                        .clamping(egui::SliderClamping::Never)
-                        .fixed_decimals(0)
-                        .text("Size (ft)"),
-                );
-            }
-            How::Area => {
-                if ui
-                    .add_enabled(!self.biome.area.is_empty(), egui::Button::new("Clear points"))
-                    .clicked()
-                {
-                    self.biome.area.clear();
-                }
-                let shape = self.biome.area_shape();
-                let paint = ui
-                    .add_enabled(shape.is_some(), egui::Button::new("Paint"))
-                    .on_disabled_hover_text("Click three points round the ground first");
-                if let (true, Some(shape), Some(editing)) = (paint.clicked(), shape, &mut self.editing) {
-                    let only = self.biome.only();
-                    self.problem = editing.paint_biome(&shape, &only, self.biome.painted()).err();
-                    editing.end_stroke();
-                    self.biome.area.clear();
-                }
-            }
-            How::Fill => {}
-        }
-        ui.separator();
-        ui.label("Only where");
-        band(ui, "Slope (°)", &mut self.biome.slope, [0.0, 35.0], 0.0..=90.0);
-        band(
-            ui,
-            "Height (ft)",
-            &mut self.biome.height,
-            [0.0, 500.0],
-            -1000.0..=20000.0,
-        );
-        let mut near = self.biome.water.is_some();
-        if ui.checkbox(&mut near, "Water").changed() {
-            self.biome.water = near.then_some(100.0);
-        }
-        if let Some(water) = &mut self.biome.water {
-            let mut within = *water >= 0.0;
-            let mut ft = water.abs();
-            egui::ComboBox::from_id_salt("water")
-                .selected_text(if within { "within" } else { "beyond" })
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut within, true, "within");
-                    ui.selectable_value(&mut within, false, "beyond");
-                });
-            ui.add(egui::DragValue::new(&mut ft).range(1.0..=5280.0).suffix(" ft"));
-            *water = if within { ft } else { -ft };
-        }
-    }
-
-    /// The Climates tool's settings: the Land's climate, its picks, the area being laid and the
-    /// climate it's to have, and the areas there are.
-    fn climate_tools(&mut self, ui: &mut egui::Ui) {
-        if let Some(problem) = &self.biome_problem {
-            ui.label(format!("The Land's biomes couldn't be read: {problem}"));
-            return;
-        }
-        let Some(editing) = &mut self.editing else {
-            return;
-        };
-        let mut climate = editing.climate();
-        egui::ComboBox::from_label("Land's climate")
-            .selected_text(climate_name(climate))
-            .show_ui(ui, |ui| {
-                for c in Climate::ALL {
-                    ui.selectable_value(&mut climate, c, climate_name(c));
-                }
-            });
-        if climate != editing.climate() {
-            self.problem = editing.set_climate(climate).err();
-        }
-        ui.toggle_value(&mut self.picks_open, "Biomes for each…")
-            .on_hover_text("Which biome each climate gives each kind of ground");
-        ui.separator();
-        egui::ComboBox::from_label("New area's climate")
-            .selected_text(climate_name(self.area_climate))
-            .show_ui(ui, |ui| {
-                for c in Climate::ALL {
-                    ui.selectable_value(&mut self.area_climate, c, climate_name(c));
-                }
-            });
-        if ui
-            .add_enabled(!self.climate_area.is_empty(), egui::Button::new("Clear points"))
-            .clicked()
-        {
-            self.climate_area.clear();
-        }
-        let ring = self.climate_area.ring();
-        let add = ui
-            .add_enabled(ring.is_some(), egui::Button::new("Add area"))
-            .on_disabled_hover_text("Click three points round the ground first");
-        if let (true, Some(ring)) = (add.clicked(), ring) {
-            let points = ring.iter().map(|p| (p[0], p[1])).collect();
-            let area = Area {
-                climate: self.area_climate,
-                points,
-            };
-            self.problem = editing.add_climate_area(area).err();
-            self.climate_area.clear();
-        }
-        for (id, area) in editing.climate_areas() {
-            let label = format!("Remove {id}, {}", climate_name(area.climate));
-            if ui.button(label).on_hover_text("Take this area away").clicked() {
-                self.problem = editing.remove_climate_area(&id).err();
-            }
-        }
-    }
-
-    /// The Grow tool's settings: an area or a biome's region, Grow and Regrow; or while it grows,
-    /// how far along it is.
-    fn grow_tools(&mut self, ui: &mut egui::Ui) {
-        if let Some(problem) = &self.biome_problem {
-            ui.label(format!("The Land's biomes couldn't be read: {problem}"));
-            return;
-        }
-        if let Some(progress) = self.grow.progress() {
-            ui.add(
-                egui::ProgressBar::new(progress as f32)
-                    .desired_width(240.0)
-                    .show_percentage(),
-            );
-            ui.label("Growing…");
-            return;
-        }
-        let Some(editing) = self.editing.as_mut() else {
-            return;
-        };
-        for over in Over::ALL {
-            ui.selectable_value(&mut self.grow.over, over, over.name());
-        }
-        if self.grow.over == Over::Area {
-            if ui
-                .add_enabled(!self.grow.area.is_empty(), egui::Button::new("Clear points"))
-                .clicked()
-            {
-                self.grow.area.clear();
-            }
-            let grow = ui
-                .add_enabled(self.grow.area.ring().is_some(), egui::Button::new("Grow"))
-                .on_hover_text("Fill the area with what its biomes grow, in place of what was grown there")
-                .on_disabled_hover_text("Click three points round the ground first");
-            if grow.clicked() {
-                self.problem = self.grow.grow_area(ui.ctx(), editing).err();
-            }
-        }
-        let regrow = ui
-            .add_enabled(self.grow.can_regrow(), egui::Button::new("Regrow"))
-            .on_hover_text("Grow the last area again another way");
-        if regrow.clicked() {
-            self.problem = self.grow.regrow(ui.ctx(), editing).err();
-        }
-        if let Some((cleared, placed)) = self.grow.done {
-            ui.label(theme::muted(format!("Cleared {cleared}, placed {placed}")));
-        }
-    }
-
-    /// The Paint tool's settings: the look, the biome's under the cursor first, Erase, the brush's
-    /// size and its strength.
-    fn paint_tools(&mut self, ui: &mut egui::Ui) {
-        if let Some(problem) = &self.biome_problem {
-            ui.label(format!("The Land's biomes couldn't be read: {problem}"));
-            return;
-        }
-        let all = &wanderdelve_render::looks::LOOKS.names;
-        let choices = PaintTool::choices(&self.biome_looks, all);
-        let shown = self.paint.look.clone().unwrap_or_else(|| "Erase".into());
-        egui::ComboBox::from_label("Look")
-            .selected_text(shown)
-            .height(400.0)
-            .show_ui(ui, |ui| {
-                for (n, name) in choices.into_iter().enumerate() {
-                    if n == self.biome_looks.len() && n > 0 {
-                        ui.separator();
-                    }
-                    let shown = name.clone();
-                    ui.selectable_value(&mut self.paint.look, Some(name), shown);
-                }
-            })
-            .response
-            .on_hover_text("The biome's looks under the cursor come first");
-        let erasing = self.paint.look.is_none();
-        if ui
-            .add(egui::Button::selectable(erasing, "Erase"))
-            .on_hover_text("Takes painting by hand away, back to the looks the biome gives the ground")
-            .clicked()
-        {
-            self.paint.look = if erasing { Some("grass".into()) } else { None };
-        }
-        let (least, most) = radii(self.across);
-        ui.add(
-            egui::Slider::new(&mut self.brush.radius, least..=most)
-                .logarithmic(true)
-                .clamping(egui::SliderClamping::Never)
-                .fixed_decimals(0)
-                .text("Size (ft)"),
-        );
-        ui.add(egui::Slider::new(&mut self.paint.strength, 0.05..=1.0).text("Strength"));
-    }
-
-    /// The window of each climate's biome for each kind of ground, while it's open.
-    fn picks_window(&mut self, ctx: &egui::Context) {
-        let (true, Some(editing)) = (
-            self.picks_open && self.brush.tool == Tool::Climate,
-            &mut self.editing,
-        ) else {
-            return;
-        };
-        let mut open = true;
-        let mut chosen = None;
-        egui::Window::new("Biomes for each climate and kind of ground")
-            .open(&mut open)
-            .collapsible(false)
-            .show(ctx, |ui| {
-                egui::Grid::new("picks").striped(true).show(ui, |ui| {
-                    ui.label("");
-                    for kind in GroundKind::ALL {
-                        ui.label(kind_label(kind));
-                    }
-                    ui.end_row();
-                    for climate in Climate::ALL {
-                        ui.label(climate_name(climate));
-                        for kind in GroundKind::ALL {
-                            let picked = editing.picked(climate, kind);
-                            let shown = picked.as_deref().unwrap_or("as flat");
-                            let named = format!("{} {}", climate_name(climate), kind_label(kind));
-                            egui::ComboBox::from_id_salt((climate, kind))
-                                .selected_text(shown)
-                                .show_ui(ui, |ui| {
-                                    for name in editing.fitting_biomes(climate, kind) {
-                                        let on = picked.as_deref() == Some(name.as_str());
-                                        if ui.selectable_label(on, &name).clicked() {
-                                            chosen = Some((climate, kind, name));
-                                        }
-                                    }
-                                })
-                                .response
-                                .widget_info(|| {
-                                    egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &named)
-                                });
-                        }
-                        ui.end_row();
-                    }
-                });
-            });
-        self.picks_open = open;
-        if let Some((climate, kind, name)) = chosen {
-            self.problem = editing.set_pick(climate, kind, &name).err();
-        }
     }
 
     /// The keys the bar's buttons name.
@@ -1342,41 +668,52 @@ impl EditScreen {
         if save {
             self.save();
         }
-        if self.brush.tool == Tool::Object {
-            self.object_keys(ui);
+        match self.brush.tool {
+            Tool::Object => self.object_keys(ui),
+            Tool::Structure => self.structure_keys(ui),
+            Tool::Template => self.template_keys(ui),
+            Tool::Pick => self.pick_keys(ui),
+            Tool::Graveyard | Tool::Arrival => self.marker_keys(ui),
+            Tool::Zone => self.zone_keys(ui),
+            Tool::Location => self.location_keys(ui),
+            Tool::Road => self.road_keys(ui),
+            Tool::Place => self.place_keys(ui),
+            Tool::Unit => self.unit_keys(ui),
+            tool if tool.waters() => self.water_keys(ui),
+            tool if tool.caves() => self.cave_keys(ui),
+            _ => {}
         }
-        if self.brush.tool == Tool::Structure {
-            self.structure_keys(ui);
-        }
-        if self.brush.tool == Tool::Template {
-            self.template_keys(ui);
-        }
-        if self.brush.tool == Tool::Pick {
-            self.pick_keys(ui);
-        }
-        if matches!(self.brush.tool, Tool::Graveyard | Tool::Arrival) {
-            self.marker_keys(ui);
-        }
-        if self.brush.tool == Tool::Zone {
-            self.zone_keys(ui);
-        }
-        if self.brush.tool == Tool::Location {
-            self.location_keys(ui);
-        }
-        if self.brush.tool == Tool::Road {
-            self.road_keys(ui);
-        }
-        if self.brush.tool == Tool::Place {
-            self.place_keys(ui);
-        }
-        if self.brush.tool == Tool::Unit {
-            self.unit_keys(ui);
-        }
-        if self.brush.tool.waters() {
-            self.water_keys(ui);
-        }
-        if self.brush.tool.caves() {
-            self.cave_keys(ui);
+    }
+
+    /// Escape stops what the tool's doing, or lets go of what it has, before it's Back. False when
+    /// there was nothing.
+    fn tool_escape(&mut self) -> bool {
+        match self.brush.tool {
+            Tool::Ridge => self.ridge_escape(),
+            Tool::Biome => self.biome.how == How::Area && self.biome.area.take_last(),
+            Tool::Climate => self.climate_area.take_last(),
+            Tool::Grow => self.grow.over == Over::Area && self.grow.area.take_last(),
+            Tool::Slab => self.slab.escape(),
+            Tool::Graveyard | Tool::Arrival => self.marking.picked.take().is_some(),
+            Tool::Zone => self.zoning.escape(),
+            Tool::SpawnArea => self.spawn_escape(),
+            Tool::Way => self.ways.escape(),
+            Tool::Measure => self.measuring.escape(),
+            Tool::Quest => self.questing.escape(),
+            Tool::Unit => self.unit_escape(),
+            Tool::Place => self.placing.markers.picked.take().is_some(),
+            Tool::Road => self.roading.escape(),
+            Tool::Location => self.region_escape() || self.locating.escape(),
+            Tool::Pick if self.pasting.take().is_some() => true,
+            Tool::Pick => {
+                let picked = !self.pick.is_empty();
+                self.pick.clear();
+                picked
+            }
+            tool if tool.erodes() => self.erosion_escape(),
+            tool if tool.waters() => self.water_escape(),
+            tool if tool.caves() => self.cave_escape(),
+            _ => false,
         }
     }
 
@@ -1511,252 +848,11 @@ impl EditScreen {
             released,
             add: ui.input(|i| i.modifiers.shift),
             back: response.secondary_clicked(),
+            clicked: response.clicked(),
         };
-        if self.brush.tool == Tool::Ridge {
-            let outcome = {
-                let editing = self.editing.as_ref().expect("open");
-                let view = Seen::of(&camera, rect, editing);
-                let hit = input.spot();
-                let at = pointer.map(|p| [p.x, p.y]);
-                match at {
-                    Some(at) if input.pressed => self.ridge.press(&view, at, hit),
-                    Some(at) if released => self.ridge.release(&view, at),
-                    Some(at) if down => {
-                        self.ridge.drag_to(&view, at, hit);
-                        Outcome::Nothing
-                    }
-                    _ if response.secondary_clicked() => self.ridge.stop().1,
-                    _ => Outcome::Nothing,
-                }
-            };
-            self.raise_ridge(outcome);
-        }
-        if self.brush.tool.erodes() && !self.whole && !self.busy() {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            input.lay_or_take(&mut self.area, &view);
-        }
-        if self.brush.tool == Tool::Biome && self.biome.how == How::Area {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            input.lay_or_take(&mut self.biome.area, &view);
-        }
-        if self.brush.tool == Tool::Climate {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            input.lay_or_take(&mut self.climate_area, &view);
-        }
-        if self.brush.tool == Tool::Grow && self.biome_problem.is_none() && !self.busy() {
-            let editing = self.editing.as_mut().expect("open");
-            let hit = input.spot();
-            match self.grow.over {
-                Over::Area => {
-                    let view = Seen::of(&camera, rect, editing);
-                    input.lay_or_take(&mut self.grow.area, &view);
-                }
-                Over::Region => {
-                    if let (true, Some(at)) = (input.pressed, hit) {
-                        let grow = wanderdelve_edit::growing::Grow::BiomeAt(at);
-                        self.problem = self.grow.start(ui.ctx(), editing, grow, 1).err();
-                    }
-                }
-            }
-        }
-        if self.brush.tool == Tool::Paint && self.biome_problem.is_none() {
-            let editing = self.editing.as_mut().expect("open");
-            let here = input.spot();
-            if let Some(at) = here {
-                self.biome_looks = editing.biome_looks(at[0], at[1]);
-            }
-            if input.pressed && here.is_some() {
-                self.stroking = true;
-            }
-            if self.stroking && down {
-                let look = self
-                    .paint
-                    .look
-                    .as_deref()
-                    .map(wanderdelve_edit::painting::look_id);
-                let dab = here.and_then(|at| self.paint.dab(at, self.brush.radius));
-                if let Some(dab) = dab {
-                    self.problem = match look.transpose() {
-                        Ok(look) => editing.paint_look(&dab, self.paint.strength, look).err(),
-                        Err(e) => Some(e),
-                    };
-                }
-                ui.ctx().request_repaint();
-            } else if self.stroking {
-                self.stroking = false;
-                self.paint.lift();
-                editing.end_stroke();
-            }
-        }
-        if self.brush.tool == Tool::Biome && self.biome_problem.is_none() {
-            let editing = self.editing.as_mut().expect("open");
-            let here = input.spot();
-            let only = self.biome.only();
-            match self.biome.how {
-                How::Fill => {
-                    if let (true, Some(at)) = (input.pressed, here) {
-                        let fill = wanderdelve_edit::biomes::paint::Shape::Fill { at };
-                        self.problem = editing.paint_biome(&fill, &only, self.biome.painted()).err();
-                        editing.end_stroke();
-                    }
-                }
-                How::Brush => {
-                    if input.pressed && here.is_some() {
-                        self.stroking = true;
-                    }
-                    if self.stroking && down {
-                        let dab = here.and_then(|at| self.biome.dab(at, self.brush.radius));
-                        if let Some(dab) = dab {
-                            self.problem = editing.paint_biome_later(&dab, &only, self.biome.painted()).err();
-                        }
-                        ui.ctx().request_repaint();
-                    } else if self.stroking {
-                        self.stroking = false;
-                        self.biome.lift();
-                        editing.end_stroke();
-                    }
-                }
-                How::Area => {}
-            }
-        }
-        let hit = input.spot();
-        self.ghosts.clear();
-        self.ghost_structures.clear();
-        self.ghost_slabs.clear();
-        self.place_object(hit, input.pressed);
-        self.place_structure(hit, input.pressed);
-        self.place_template(hit, input.pressed);
-        self.pick_input(&camera, rect, &input);
-        self.slab_input(ui, &camera, rect, &input);
-        self.marker_input(&camera, rect, &input);
-        self.gather_input(&input);
-        self.zone_input(&camera, rect, &input);
-        self.location_input(&camera, rect, &input);
-        self.road_input(ui.ctx(), &camera, rect, &input);
-        self.place_input(&camera, rect, &input);
-        self.way_input(&input);
-        self.measure_input(&input);
-        self.quest_input(&camera, rect, &input);
-        self.unit_input(&camera, rect, &input);
-        self.spawn_input(&camera, rect, &input);
-        self.water_input(&camera, rect, &input);
-        self.cave_input(&camera, rect, &input);
-        if let Some(tiles) = &self.tiles {
-            tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
-            tiles.set_ghosts(std::mem::take(&mut self.ghosts));
-            tiles.set_ghost_structures(std::mem::take(&mut self.ghost_structures));
-        }
-        let editing = self.editing.as_mut().expect("open");
-        if self.brush.tool != Tool::Ridge
-            && self.brush.tool != Tool::Biome
-            && self.brush.tool != Tool::Climate
-            && self.brush.tool != Tool::Paint
-            && self.brush.tool != Tool::Grow
-            && !self.brush.tool.places()
-            && !self.brush.tool.waters()
-            && !self.brush.tool.erodes()
-            && input.pressed
-            && let Some(at) = cursor
-        {
-            if self.brush.tool.clicks() {
-                if let Some(op) = self.brush.click(feet(at)) {
-                    self.problem = editing.apply(&op).err();
-                    editing.end_stroke();
-                }
-            } else {
-                self.brush.start(feet(at));
-                self.stroking = true;
-            }
-        }
-        if self.stroking && !matches!(self.brush.tool, Tool::Biome | Tool::Paint) {
-            if down {
-                if let Some((at, radius, share)) =
-                    cursor.and_then(|at| self.brush.road_level(feet(at), f64::from(dt)))
-                {
-                    self.problem = editing.level_road(at, radius, share).err();
-                } else if let Some(op) = cursor.and_then(|at| self.brush.dab(feet(at), f64::from(dt))) {
-                    self.problem = editing.apply(&op).err();
-                }
-                ui.ctx().request_repaint();
-            } else {
-                self.stroking = false;
-                editing.end_stroke();
-            }
-        }
-
-        // Rings RING_PX points wide on the screen, whatever their size.
-        let ft_per_point = self.across as f32 / rect.width().max(1.0);
-        // What's laid on the ground is lifted about a point's worth of feet at its distance, to
-        // stay over far ground the renderer draws coarser.
-        let half_fov = (camera.fov / 2.0).to_radians().tan();
-        let lift = |at: Vec3| at.distance(camera.at) * half_fov * 2.0 / rect.height().max(1.0);
-        let mut shapes = Vec::new();
-        if self.show_steep {
-            let look = middle.unwrap_or(camera.at);
-            let around = [f64::from(look.x), f64::from(look.z)];
-            let now = ui.input(|i| i.time);
-            let edits = terrain.edits();
-            let stale = self.steep.as_ref().is_none_or(|s| {
-                let moved = (s.around[0] - around[0]).hypot(s.around[1] - around[1]) > steep::REACH_FT / 4.0;
-                moved || (s.edits != edits && (!self.stroking || now - s.made > STEEP_EVERY_S))
-            });
-            if stale {
-                self.steep = Some(Steep {
-                    shape: steep::overlay(&terrain, around[0], around[1]),
-                    around,
-                    edits,
-                    made: now,
-                });
-            }
-            if let Some(mut shape) = self.steep.as_ref().and_then(|s| s.shape.clone()) {
-                shape.look.model[3][1] += lift(look);
-                shapes.push(shape);
-            }
-        }
-        if self.brush.tool == Tool::Flow {
-            let look = middle.unwrap_or(camera.at);
-            let around = [f64::from(look.x), f64::from(look.z)];
-            shapes.extend(self.flow_overlay(ui.ctx(), &terrain, around));
-        }
-        shapes.extend(self.way_shapes(ui.ctx()));
-        let ring = |center: Vec3, radius: f32, color: [f32; 3]| {
-            let inner = (1.0 - RING_PX * ft_per_point / radius).clamp(0.5, 0.98);
-            let mesh = disc(radius, inner, 0.0, std::f32::consts::TAU, center, 0.0, &height);
-            area(Arc::new(mesh), center + Vec3::Y * lift(center), 0.0, color, 0.85)
-        };
-        let biome_ring = match self.brush.tool {
-            Tool::Biome => self.biome.how == How::Brush,
-            Tool::Climate | Tool::Lake | Tool::River | Tool::Channel | Tool::Shallows => false,
-            _ => true,
-        };
-        let ringed = !matches!(self.brush.tool, Tool::Ridge | Tool::Flow)
-            && !self.brush.tool.erodes()
-            && !self.brush.tool.places()
-            && biome_ring;
-        if let Some(at) = cursor.filter(|_| ringed) {
-            // Water fills from a point, so its tools mark the point, not a brush's size.
-            let water = matches!(self.brush.tool, Tool::Fill | Tool::Drain);
-            shapes.push(match water {
-                _ if self.brush.tool == Tool::Touch => {
-                    ring(at, self.water.touch_radius as f32, [0.4, 0.75, 1.0])
-                }
-                true => ring(at, ft_per_point * 10.0, [0.4, 0.75, 1.0]),
-                false => ring(at, self.brush.radius as f32, [1.0, 1.0, 1.0]),
-            });
-        }
-        if let Some([x, y, z]) = self.brush.ramp_from {
-            let r = (self.brush.radius / 2.0) as f32;
-            shapes.push(ring(Vec3::new(x as f32, y as f32, z as f32), r, [1.0, 0.85, 0.2]));
-        }
-        for (at, r) in self.picked_rings() {
-            shapes.push(ring(at, r, [1.0, 0.88, 0.4]));
-        }
-        for (at, r) in self.inside_rings() {
-            shapes.push(ring(at, r, [0.88, 0.25, 0.23]));
-        }
+        self.take_input(ui, &camera, rect, &input);
+        self.brush_input(ui, &input, f64::from(dt));
+        let shapes = self.ground_shapes(ui, &camera, rect, (cursor, middle), &terrain);
         *self.shapes.lock().expect("the editor's shapes") = shapes;
 
         // What's drawn over the view stays off the tools above it.
@@ -1766,87 +862,7 @@ impl EditScreen {
             let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
             ui.painter().image(id, rect, whole, egui::Color32::WHITE);
         }
-        if self.brush.tool == Tool::Ridge {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            draw_ridge(ui.painter(), &self.ridge, &view, pointer.filter(|_| over));
-        }
-        if self.brush.tool.erodes() && !self.whole {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            let to = pointer.filter(|_| over && self.job.is_none());
-            self.area
-                .draw(ui.painter(), &view, to, egui::Color32::from_rgb(140, 220, 255));
-        }
-        if self.brush.tool == Tool::Biome && self.biome.how == How::Area {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            let to = pointer.filter(|_| over);
-            self.biome
-                .area
-                .draw(ui.painter(), &view, to, egui::Color32::from_rgb(170, 240, 140));
-        }
-        if self.brush.tool == Tool::Climate {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            for (_, area) in editing.climate_areas() {
-                let mut laid = Polygon::default();
-                laid.points = area.points.iter().map(|&(x, z)| [x, z]).collect();
-                laid.draw(ui.painter(), &view, None, climate_colour(area.climate));
-            }
-            let to = pointer.filter(|_| over);
-            self.climate_area
-                .draw(ui.painter(), &view, to, egui::Color32::WHITE);
-        }
-        if self.brush.tool == Tool::Grow && self.grow.over == Over::Area {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            let to = pointer.filter(|_| over && !self.busy());
-            self.grow
-                .area
-                .draw(ui.painter(), &view, to, egui::Color32::from_rgb(120, 220, 120));
-        }
-        self.draw_pick_box(ui.painter());
-        self.draw_slab_lines(ui.painter(), &camera, rect);
-        self.draw_markers(ui.painter(), &camera, rect);
-        self.draw_gathering(ui.painter(), &camera, rect);
-        self.draw_zones(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        self.draw_locations(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        self.draw_roads(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        self.draw_places(ui.painter(), &camera, rect);
-        self.draw_finds(
-            ui.painter(),
-            &camera,
-            rect,
-            pointer.filter(|_| over),
-            response.clicked(),
-        );
-        self.draw_review(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        self.draw_not_ready(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        self.draw_way(ui.painter(), &camera, rect);
-        self.draw_measure(ui.painter(), &camera, rect);
-        self.draw_quest(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        self.draw_units(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        self.draw_spawn_areas(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        self.draw_water(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        self.draw_caves(ui.painter(), &camera, rect, pointer.filter(|_| over));
-        if self.brush.tool == Tool::Pick
-            && let Some(middle) = self.picked_middle()
-        {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            self.handles.draw(ui.painter(), &view, middle);
-        }
-        self.object_strip(ui.ctx(), shared, rect);
-        self.structure_strip(ui.ctx(), rect);
-        self.template_strip(ui.ctx(), rect);
-        let snapping = self.brush.tool == Tool::Object;
-        if let (true, Some(at)) = (snapping && self.grid.on, cursor) {
-            let editing = self.editing.as_ref().expect("open");
-            let view = Seen::of(&camera, rect, editing);
-            let around = self.grid.snap([f64::from(at.x), f64::from(at.z)]);
-            self.grid.draw(ui.painter(), &view, around);
-        }
+        self.draw_tool(ui, shared, &camera, rect, &input, pointer.filter(|_| over));
         let help: Vec<&str> = match self.brush.tool {
             Tool::Ridge => self.ridge.help().to_vec(),
             Tool::Biome => vec![self.biome.how.tip()],
@@ -1871,6 +887,100 @@ impl EditScreen {
             shapes: Some(self.shapes.clone()),
             figures: None,
         });
+    }
+
+    /// Gives the tools the pointer over the view at `rect`: the one chosen that works on the ground,
+    /// then those that place things, which show their ghosts and let go of them when another's
+    /// chosen, so they're told whichever it is.
+    fn take_input(&mut self, ui: &egui::Ui, camera: &Camera, rect: egui::Rect, input: &pick::Pointer) {
+        match self.brush.tool {
+            Tool::Ridge => self.ridge_input(camera, rect, input),
+            Tool::Biome => self.biome_input(ui.ctx(), camera, rect, input),
+            Tool::Climate => self.climate_input(camera, rect, input),
+            Tool::Grow => self.grow_input(ui.ctx(), camera, rect, input),
+            Tool::Paint => self.paint_input(ui.ctx(), input),
+            tool if tool.erodes() => self.erosion_input(camera, rect, input),
+            _ => {}
+        }
+        let hit = input.spot();
+        self.ghosts.clear();
+        self.ghost_structures.clear();
+        self.ghost_slabs.clear();
+        self.place_object(hit, input.pressed);
+        self.place_structure(hit, input.pressed);
+        self.place_template(hit, input.pressed);
+        self.pick_input(camera, rect, input);
+        self.slab_input(ui, camera, rect, input);
+        self.marker_input(camera, rect, input);
+        self.gather_input(input);
+        self.zone_input(camera, rect, input);
+        self.location_input(camera, rect, input);
+        self.road_input(ui.ctx(), camera, rect, input);
+        self.place_input(camera, rect, input);
+        self.way_input(input);
+        self.measure_input(input);
+        self.quest_input(camera, rect, input);
+        self.unit_input(camera, rect, input);
+        self.spawn_input(camera, rect, input);
+        self.water_input(camera, rect, input);
+        self.cave_input(camera, rect, input);
+        if let Some(tiles) = &self.tiles {
+            tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
+            tiles.set_ghosts(std::mem::take(&mut self.ghosts));
+            tiles.set_ghost_structures(std::mem::take(&mut self.ghost_structures));
+        }
+    }
+
+    /// Draws what the tools lay over the view at `rect`, with the pointer at `pointer` while it's
+    /// over it. Each knows when to show, and what's drawn later is on top.
+    fn draw_tool(
+        &mut self,
+        ui: &egui::Ui,
+        shared: &mut Shared,
+        camera: &Camera,
+        rect: egui::Rect,
+        input: &pick::Pointer,
+        pointer: Option<egui::Pos2>,
+    ) {
+        let view = Seen::of(camera, rect, self.editing.as_ref().expect("open"));
+        match self.brush.tool {
+            Tool::Ridge => ridge::draw_ridge(ui.painter(), &self.ridge, &view, pointer),
+            tool if tool.erodes() => self.draw_erosion(ui.painter(), &view, pointer),
+            _ => self.draw_biomes(ui.painter(), &view, pointer),
+        }
+        self.draw_pick_box(ui.painter());
+        self.draw_slab_lines(ui.painter(), camera, rect);
+        self.draw_markers(ui.painter(), camera, rect);
+        self.draw_gathering(ui.painter(), camera, rect);
+        self.draw_zones(ui.painter(), camera, rect, pointer);
+        self.draw_locations(ui.painter(), camera, rect, pointer);
+        self.draw_roads(ui.painter(), camera, rect, pointer);
+        self.draw_places(ui.painter(), camera, rect);
+        self.draw_finds(ui.painter(), camera, rect, pointer, input.clicked);
+        self.draw_review(ui.painter(), camera, rect, pointer);
+        self.draw_not_ready(ui.painter(), camera, rect, pointer);
+        self.draw_way(ui.painter(), camera, rect);
+        self.draw_measure(ui.painter(), camera, rect);
+        self.draw_quest(ui.painter(), camera, rect, pointer);
+        self.draw_units(ui.painter(), camera, rect, pointer);
+        self.draw_spawn_areas(ui.painter(), camera, rect, pointer);
+        self.draw_water(ui.painter(), camera, rect, pointer);
+        self.draw_caves(ui.painter(), camera, rect, pointer);
+        if self.brush.tool == Tool::Pick
+            && let Some(middle) = self.picked_middle()
+        {
+            let view = Seen::of(camera, rect, self.editing.as_ref().expect("open"));
+            self.handles.draw(ui.painter(), &view, middle);
+        }
+        self.object_strip(ui.ctx(), shared, rect);
+        self.structure_strip(ui.ctx(), rect);
+        self.template_strip(ui.ctx(), rect);
+        let snapping = self.brush.tool == Tool::Object;
+        if let (true, Some(at)) = (snapping && self.grid.on, input.ground) {
+            let view = Seen::of(camera, rect, self.editing.as_ref().expect("open"));
+            let around = self.grid.snap([f64::from(at.x), f64::from(at.z)]);
+            self.grid.draw(ui.painter(), &view, around);
+        }
     }
 
     /// The buttons over the view's bottom left corner, which no tool's panel takes: what isn't
@@ -1951,82 +1061,7 @@ impl Screen for EditScreen {
         if escaped && self.walking.take().is_some() {
             escaped = false;
         }
-        // Escape stops laying a ridge, or lets go of its point, before it's Back.
-        if escaped && self.brush.tool == Tool::Ridge {
-            let (stopped, outcome) = self.ridge.stop();
-            self.raise_ridge(outcome);
-            escaped = !stopped;
-        }
-        // Escape takes back the erosion tools' last point before it's Back, where they work on
-        // points, and does nothing while erosion runs.
-        if escaped && self.brush.tool.erodes() && (self.busy() || !self.whole && self.area.take_last()) {
-            escaped = false;
-        }
-        if escaped
-            && self.brush.tool == Tool::Biome
-            && self.biome.how == How::Area
-            && self.biome.area.take_last()
-        {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Climate && self.climate_area.take_last() {
-            escaped = false;
-        }
-        if escaped
-            && self.brush.tool == Tool::Grow
-            && self.grow.over == Over::Area
-            && self.grow.area.take_last()
-        {
-            escaped = false;
-        }
-        if escaped && self.brush.tool.waters() && self.water_escape() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool.caves() && self.cave_escape() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Slab && self.slab.escape() {
-            escaped = false;
-        }
-        if escaped
-            && matches!(self.brush.tool, Tool::Graveyard | Tool::Arrival)
-            && self.marking.picked.take().is_some()
-        {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Zone && self.zoning.escape() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::SpawnArea && self.spawn_escape() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Way && self.ways.escape() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Measure && self.measuring.escape() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Quest && self.questing.escape() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Unit && self.unit_escape() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Place && self.placing.markers.picked.take().is_some() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Road && self.roading.escape() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Location && (self.region_escape() || self.locating.escape()) {
-            escaped = false;
-        }
-        // Escape stops pasting, then lets go of what's picked, before it's Back.
-        if escaped && self.brush.tool == Tool::Pick && self.pasting.take().is_some() {
-            escaped = false;
-        }
-        if escaped && self.brush.tool == Tool::Pick && !self.pick.is_empty() {
-            self.pick.clear();
+        if escaped && self.tool_escape() {
             escaped = false;
         }
         let mut nav = self.bar(ui, &shared.folders.packages());
@@ -2078,86 +1113,6 @@ impl Screen for EditScreen {
             }
         }
         nav
-    }
-}
-
-/// The ridge over the view: its crests, its points, the one selected with its ring and handles,
-/// and while points are laid, a line from the last to the pointer.
-fn draw_ridge(painter: &egui::Painter, tool: &RidgeTool, view: &Seen, pointer: Option<egui::Pos2>) {
-    use ridge_tool::View as _;
-    let pos = |p: [f32; 2]| egui::pos2(p[0], p[1]);
-    let ridge = &tool.ridge;
-    let crest = egui::Stroke::new(2.0, egui::Color32::from_rgb(255, 230, 160));
-    for c in &ridge.crests {
-        if let (Some(a), Some(b)) = (tool.point_on_screen(view, c.a), tool.point_on_screen(view, c.b)) {
-            painter.line_segment([pos(a), pos(b)], crest);
-        }
-    }
-    if let (Some(Some(last)), Some(to)) = (tool.drawing, pointer)
-        && let Some(from) = tool.point_on_screen(view, last)
-    {
-        painter.line_segment(
-            [pos(from), to],
-            egui::Stroke::new(1.5, egui::Color32::from_white_alpha(160)),
-        );
-    }
-    let dark = egui::Stroke::new(1.5, egui::Color32::from_black_alpha(200));
-    for i in 0..ridge.nodes.len() {
-        let Some(p) = tool.point_on_screen(view, i) else {
-            continue;
-        };
-        let fill = if tool.selected == Some(i) {
-            egui::Color32::from_rgb(255, 200, 60)
-        } else if ridge.is_end(i) {
-            egui::Color32::from_rgb(170, 200, 255)
-        } else {
-            egui::Color32::WHITE
-        };
-        painter.circle(pos(p), 6.0, fill, dark);
-    }
-    if let Some((_, p)) = tool.ring(view) {
-        painter.circle_stroke(
-            pos(p),
-            ridge_tool::RING_PX,
-            egui::Stroke::new(3.0, egui::Color32::WHITE),
-        );
-    }
-    if let Some((i, h)) = tool.height_handle(view)
-        && let Some(p) = tool.point_on_screen(view, i)
-    {
-        painter.line_segment([pos(p), pos(h)], egui::Stroke::new(1.5, egui::Color32::WHITE));
-        painter.rect(
-            egui::Rect::from_center_size(pos(h), egui::vec2(10.0, 10.0)),
-            1.0,
-            egui::Color32::WHITE,
-            dark,
-            egui::StrokeKind::Middle,
-        );
-        painter.text(
-            pos(h) + egui::vec2(9.0, 0.0),
-            egui::Align2::LEFT_CENTER,
-            format!("{:.0} ft", ridge.height(i)),
-            egui::FontId::proportional(12.0),
-            egui::Color32::WHITE,
-        );
-    }
-    for (c, i, side, p) in tool.side_handles(view) {
-        let (spot, h) = ridge.handle_spot(c, i);
-        if let Some(top) = view.screen(spot, h) {
-            painter.line_segment(
-                [pos(top), pos(p)],
-                egui::Stroke::new(1.0, egui::Color32::from_white_alpha(140)),
-            );
-        }
-        let angle = ridge.sides_at(c, i)[side as usize];
-        painter.circle(pos(p), 5.0, egui::Color32::from_rgb(255, 210, 40), dark);
-        painter.text(
-            pos(p) + egui::vec2(8.0, -8.0),
-            egui::Align2::LEFT_BOTTOM,
-            format!("{angle:.0}°"),
-            egui::FontId::proportional(12.0),
-            egui::Color32::WHITE,
-        );
     }
 }
 
