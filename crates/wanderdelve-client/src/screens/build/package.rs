@@ -32,7 +32,7 @@ enum Editor {
 }
 
 /// The kinds with editors, each as it's named in a package and on the page, in the page's order.
-const KINDS: [(&str, &str, Editor); 14] = [
+const KINDS: [(&str, &str, Editor); 15] = [
     (
         "creatures",
         "Creatures",
@@ -63,6 +63,7 @@ const KINDS: [(&str, &str, Editor); 14] = [
     ("origins", "Origins", Editor::Records(Tab::Origins)),
     ("professions", "Professions", Editor::Records(Tab::Professions)),
     ("classes", "Classes", Editor::Records(Tab::Classes)),
+    ("lore", "Lore", Editor::Records(Tab::Lore)),
 ];
 
 const TILE_HEIGHT: f32 = 78.0;

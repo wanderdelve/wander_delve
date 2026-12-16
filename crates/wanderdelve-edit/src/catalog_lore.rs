@@ -11,6 +11,46 @@ pub const TYPES: [&str; 10] = [
     "people", "faction", "figure", "place", "event", "creature", "item", "belief", "language", "topic",
 ];
 pub const STATUSES: [&str; 3] = ["canon", "draft", "dropped"];
+/// The headings a new entry's text starts with, by its type: one for each question worth answering
+/// about that kind of thing.
+const HEADINGS: [(&str, &[&str]); 9] = [
+    (
+        "people",
+        &["Speech", "Customs", "Homeland", "Neighbours", "History"],
+    ),
+    (
+        "faction",
+        &["Purpose", "Members and leaders", "Rivals and allies", "History"],
+    ),
+    (
+        "figure",
+        &["Who they were", "What they did", "How they're remembered"],
+    ),
+    ("place", &["What it was", "What happened here", "What's left"]),
+    ("event", &["What happened", "Who was in it", "What came of it"]),
+    (
+        "creature",
+        &[
+            "Where they come from",
+            "How they live",
+            "What people believe about them",
+        ],
+    ),
+    ("item", &["What it is", "Where it's been", "What it does"]),
+    (
+        "belief",
+        &["Who holds it", "What they believe", "What they do about it"],
+    ),
+    ("language", &["Who speaks it", "How it sounds", "Words and names"]),
+];
+
+/// The text a new entry of type `kind` starts with, or "" for none.
+pub fn starting_text(kind: &str) -> String {
+    let headings = HEADINGS.iter().find(|(k, _)| *k == kind).map_or(&[][..], |h| h.1);
+    let headings: Vec<String> = headings.iter().map(|h| format!("## {h}")).collect();
+    headings.join("\n\n")
+}
+
 fn slug(s: &str) -> bool {
     s.split('-')
         .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
@@ -185,12 +225,74 @@ fn words(s: &str) -> Vec<String> {
         .collect()
 }
 
-fn links(s: &str) -> BTreeSet<&str> {
+/// The slugs `s` links to as [[slug]].
+pub fn links(s: &str) -> BTreeSet<&str> {
     s.split("[[")
         .skip(1)
         .filter_map(|part| part.split_once("]]").map(|(id, _)| id))
         .filter(|s| slug(s))
         .collect()
+}
+
+/// The entries of `entries` that fit, best first, as `{id, name, type, status, summary, score}`.
+/// Every word of `query` must match. An exact match counts twice as much as a prefix.
+pub fn search_entries(
+    entries: &BTreeMap<String, Record>,
+    query: &str,
+    kind: Option<&str>,
+    tag: Option<&str>,
+    status: Option<&str>,
+) -> Vec<Value> {
+    let query = words(query);
+    let mut hits = Vec::new();
+    for (id, r) in entries {
+        if kind.is_some_and(|k| string(r, "type") != k)
+            || tag.is_some_and(|t| {
+                !r.get("tags").and_then(Value::as_array).is_some_and(|a| {
+                    a.iter()
+                        .any(|s| s.as_str().is_some_and(|s| s.to_lowercase() == t.to_lowercase()))
+                })
+            })
+            || match status {
+                Some("any") => false,
+                Some(s) => s != string(r, "status"),
+                None => string(r, "status") == "dropped",
+            }
+        {
+            continue;
+        }
+        let mut scores = vec![0; query.len()];
+        for (key, weight) in [
+            ("name", 8),
+            ("tags", 5),
+            ("about", 3),
+            ("summary", 3),
+            ("text", 1),
+        ] {
+            let Some(v) = r.get(key) else { continue };
+            for s in v
+                .as_array()
+                .map_or(std::slice::from_ref(v), Vec::as_slice)
+                .iter()
+                .filter_map(Value::as_str)
+            {
+                for word in words(s) {
+                    for (q, score) in query.iter().zip(&mut scores) {
+                        if word.starts_with(q) {
+                            *score = (*score).max(if q == &word { weight * 2 } else { weight });
+                        }
+                    }
+                }
+            }
+        }
+        if !scores.contains(&0) {
+            let score = scores.iter().sum::<usize>();
+            let name = string(r, "name");
+            hits.push((std::cmp::Reverse(score),name.to_lowercase(),json!({"id":id,"name":name,"type":string(r,"type"),"status":string(r,"status"),"summary":string(r,"summary"),"score":score})));
+        }
+    }
+    hits.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    hits.into_iter().map(|(_, _, v)| v).collect()
 }
 
 impl Catalog {
@@ -221,7 +323,7 @@ impl Catalog {
         Ok(entries)
     }
 
-    /// Every word must match. An exact match counts twice as much as a prefix.
+    /// The entries that fit, as `search_entries` finds them.
     pub fn search_lore(
         &self,
         query: &str,
@@ -229,56 +331,14 @@ impl Catalog {
         tag: Option<&str>,
         status: Option<&str>,
     ) -> Result<Vec<Value>, String> {
-        let query = words(query);
-        let mut hits = Vec::new();
-        for (id, r) in self.lore_entries()? {
-            if kind.is_some_and(|k| string(&r, "type") != k)
-                || tag.is_some_and(|t| {
-                    !r.get("tags").and_then(Value::as_array).is_some_and(|a| {
-                        a.iter()
-                            .any(|s| s.as_str().is_some_and(|s| s.to_lowercase() == t.to_lowercase()))
-                    })
-                })
-                || match status {
-                    Some("any") => false,
-                    Some(s) => s != string(&r, "status"),
-                    None => string(&r, "status") == "dropped",
-                }
-            {
-                continue;
-            }
-            let mut scores = vec![0; query.len()];
-            for (key, weight) in [
-                ("name", 8),
-                ("tags", 5),
-                ("about", 3),
-                ("summary", 3),
-                ("text", 1),
-            ] {
-                let Some(v) = r.get(key) else { continue };
-                for s in v
-                    .as_array()
-                    .map_or(std::slice::from_ref(v), Vec::as_slice)
-                    .iter()
-                    .filter_map(Value::as_str)
-                {
-                    for word in words(s) {
-                        for (q, score) in query.iter().zip(&mut scores) {
-                            if word.starts_with(q) {
-                                *score = (*score).max(if q == &word { weight * 2 } else { weight });
-                            }
-                        }
-                    }
-                }
-            }
-            if !scores.contains(&0) {
-                let score = scores.iter().sum::<usize>();
-                let name = string(&r, "name");
-                hits.push((std::cmp::Reverse(score),name.to_lowercase(),json!({"id":id,"name":name,"type":string(&r,"type"),"status":string(&r,"status"),"summary":string(&r,"summary"),"score":score})));
-            }
-        }
-        hits.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
-        Ok(hits.into_iter().map(|(_, _, v)| v).collect())
+        Ok(search_entries(&self.lore_entries()?, query, kind, tag, status))
+    }
+
+    /// A slug for a new entry called `name`.
+    pub fn new_lore_slug(&self, name: &str) -> Result<String, String> {
+        let entries = self.lore_entries()?;
+        let taken = entries.keys().map(String::as_str).collect();
+        Ok(crate::ids::from_name(name, "entry", &taken))
     }
 
     pub fn show_lore(&mut self, id: &str) -> Result<Value, String> {
@@ -356,12 +416,84 @@ impl Catalog {
     }
 }
 
+/// An object with text placed on a Land.
+struct PlacedReadable {
+    land: String,
+    /// The file it's in.
+    path: String,
+    key: String,
+    settings: Record,
+}
+
+/// The objects with text placed on a package's Lands, as they're saved. Reading them goes over
+/// everything placed, so a window reads them on another thread and gives them to its catalog.
+pub struct Readables(Vec<PlacedReadable>);
+
+impl Readables {
+    /// Reads those of the package in `folder`.
+    pub fn read(folder: &std::path::Path) -> Result<Readables, String> {
+        Readables::of(&mut Catalog::open(folder)?)
+    }
+
+    fn of(catalog: &mut Catalog) -> Result<Readables, String> {
+        let mut out = Vec::new();
+        for (land, path, placed) in catalog.placement_files()? {
+            for p in placed {
+                if let (Some(key), Some(settings)) = (p.id, p.settings)
+                    && settings.contains_key("text")
+                {
+                    out.push(PlacedReadable {
+                        land: land.clone(),
+                        path: path.clone(),
+                        key,
+                        settings,
+                    });
+                }
+            }
+        }
+        Ok(Readables(out))
+    }
+
+    /// Takes the settings just saved, by file and object.
+    pub(crate) fn written(&mut self, changes: &BTreeMap<String, BTreeMap<String, Record>>) {
+        for p in &mut self.0 {
+            if let Some(now) = changes.get(&p.path).and_then(|m| m.get(&p.key)) {
+                p.settings.clone_from(now);
+            }
+        }
+    }
+}
+
+/// Something that can show players lore.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shower {
+    /// The Land it's on, or "" for one of the package's own.
+    pub land: String,
+    /// items, quests, locations, spawns or objects.
+    pub kind: &'static str,
+    pub id: String,
+    pub name: String,
+    /// The entries it shows.
+    pub lore: Vec<String>,
+}
+
 struct Source {
     land: String,
     kind: &'static str,
     key: String,
     path: Option<String>,
     record: Record,
+}
+
+impl Source {
+    /// Its name, or its label, or else its id.
+    fn name(&self) -> &str {
+        ["name", "label"]
+            .map(|k| string(&self.record, k))
+            .into_iter()
+            .find(|n| !n.is_empty())
+            .unwrap_or(&self.key)
+    }
 }
 
 fn mentions(v: &Value, id: &str) -> bool {
@@ -452,23 +584,51 @@ impl Catalog {
                 });
             }
         }
-        for (land, path, placed) in self.placement_files()? {
-            for p in placed {
-                if let (Some(key), Some(r)) = (p.id, p.settings)
-                    && r.contains_key("text")
-                {
-                    let changed = self.object_changes.get(&path).and_then(|m| m.get(&key));
-                    sources.push(Source {
-                        land: land.clone(),
-                        kind: "objects",
-                        record: changed.cloned().unwrap_or(r),
-                        key,
-                        path: Some(path.clone()),
-                    });
-                }
-            }
+        let readables = match self.readables.take() {
+            Some(kept) => kept,
+            None => Readables::of(self)?,
+        };
+        for p in &readables.0 {
+            let changed = self.object_changes.get(&p.path).and_then(|m| m.get(&p.key));
+            sources.push(Source {
+                land: p.land.clone(),
+                kind: "objects",
+                record: changed.unwrap_or(&p.settings).clone(),
+                key: p.key.clone(),
+                path: Some(p.path.clone()),
+            });
         }
+        self.readables = Some(readables);
         Ok(sources)
+    }
+
+    /// Keeps `readables`, read on another thread, in place of reading them.
+    pub fn use_readables(&mut self, readables: Readables) {
+        self.readables = Some(readables);
+    }
+
+    /// Everything that can show players lore: readable items and objects, quests, locations and
+    /// placed NPCs.
+    pub fn lore_showers(&mut self) -> Result<Vec<Shower>, String> {
+        let sources = self.lore_sources()?;
+        Ok(sources
+            .into_iter()
+            .filter(|s| s.kind != "notes")
+            .map(|s| Shower {
+                name: s.name().to_string(),
+                lore: s
+                    .record
+                    .get("lore")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v["entry"].as_str().map(String::from))
+                    .collect(),
+                land: s.land,
+                kind: s.kind,
+                id: s.key,
+            })
+            .collect())
     }
 
     /// Where lore's named that isn't there, but for what dropped entries name, and what shows players
@@ -495,16 +655,9 @@ impl Catalog {
             }
         }
         let mut changed = Vec::new();
-        for Source {
-            kind, key, record, ..
-        } in self.lore_sources()?
-        {
-            let name = ["name", "label"]
-                .map(|k| string(&record, k))
-                .into_iter()
-                .find(|n| !n.is_empty())
-                .unwrap_or(&key)
-                .to_string();
+        for source in self.lore_sources()? {
+            let name = source.name().to_string();
+            let Source { kind, record, .. } = source;
             let what = match kind {
                 "notes" => "the note",
                 "items" => "the item",

@@ -44,6 +44,8 @@ pub struct Catalog {
     pub(crate) saved_images: BTreeMap<String, Option<Map<String, Value>>>,
     /// Changes to readable settings by placement file and object id.
     pub(crate) object_changes: BTreeMap<String, BTreeMap<String, Map<String, Value>>>,
+    /// The objects with text placed on its Lands, as they're saved, once they're given.
+    pub(crate) readables: Option<crate::catalog_lore::Readables>,
     done: Vec<Step>,
     undone: Vec<Step>,
     step: Step,
@@ -86,6 +88,7 @@ impl Catalog {
             asset_changes: BTreeMap::new(),
             saved_images: BTreeMap::new(),
             object_changes: BTreeMap::new(),
+            readables: None,
             done: Vec::new(),
             undone: Vec::new(),
             step: Step::new(),
@@ -303,7 +306,10 @@ impl Catalog {
         for (path, changes) in &self.object_changes {
             crate::catalog_lore::write_settings(&f, path, changes)?;
         }
-        self.object_changes.clear();
+        let written = std::mem::take(&mut self.object_changes);
+        if let Some(r) = &mut self.readables {
+            r.written(&written);
+        }
         // Save renamed assets and their references before removing the old names.
         for (id, entry) in &self.lore_changes {
             if let Some(r) = entry {

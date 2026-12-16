@@ -19,6 +19,7 @@ mod factions;
 mod fields;
 mod items;
 mod loot;
+mod lore;
 mod origins;
 mod profession_fields;
 mod professions;
@@ -33,10 +34,11 @@ pub(super) enum Tab {
     Origins,
     Professions,
     Classes,
+    Lore,
 }
 
 impl Tab {
-    const ALL: [Tab; 7] = [
+    const ALL: [Tab; 8] = [
         Tab::Items,
         Tab::Loot,
         Tab::Dialogues,
@@ -44,6 +46,7 @@ impl Tab {
         Tab::Origins,
         Tab::Professions,
         Tab::Classes,
+        Tab::Lore,
     ];
 
     fn name(self) -> &'static str {
@@ -55,6 +58,7 @@ impl Tab {
             Tab::Origins => "Origins",
             Tab::Professions => "Professions",
             Tab::Classes => "Classes",
+            Tab::Lore => "Lore",
         }
     }
 }
@@ -77,6 +81,9 @@ pub struct RecordsScreen {
     origins: origins::Origins,
     professions: professions::Professions,
     classes: classes::Classes,
+    lore: lore::Lore,
+    /// How many times its records have changed, undone and redone among them.
+    edits: u64,
     /// The folder of packages it's read among, once read.
     packages: Option<PathBuf>,
 }
@@ -105,6 +112,8 @@ impl RecordsScreen {
             origins: Default::default(),
             professions: Default::default(),
             classes: Default::default(),
+            lore: Default::default(),
+            edits: 0,
             packages: None,
         }
     }
@@ -155,6 +164,7 @@ impl RecordsScreen {
                 if let Ok(c) = &mut self.catalog {
                     c.end_step();
                 }
+                self.edits += 1;
                 self.problem = None;
             }
             Err(e) => self.problem = Some(e),
@@ -240,11 +250,14 @@ impl RecordsScreen {
             let redo = ui.button("Redo (Ctrl+Shift+Z)").clicked() || redo_keys;
             if undo {
                 c.undo();
-                self.typing.clear();
             }
             if redo {
                 c.redo();
+            }
+            if undo || redo {
                 self.typing.clear();
+                self.lore.writing = None;
+                self.edits += 1;
             }
             let save = ui
                 .add_enabled(changed, egui::Button::new("Save (Ctrl+S)"))
@@ -258,6 +271,7 @@ impl RecordsScreen {
         ui.horizontal(|ui| {
             for tab in Tab::ALL {
                 if ui.selectable_label(self.tab == tab, tab.name()).clicked() {
+                    self.end_writing();
                     self.tab = tab;
                     self.typing.clear();
                     self.problem = None;
@@ -326,6 +340,7 @@ impl Screen for RecordsScreen {
             Tab::Origins => self.origin_tab(ui),
             Tab::Professions => self.profession_tab(ui),
             Tab::Classes => self.class_tab(ui),
+            Tab::Lore => self.lore_tab(ui),
         }
         if self.leaving {
             let asked = self.ask_to_leave(ui.ctx());

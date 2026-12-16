@@ -60,3 +60,71 @@ fn readable_checks_apply_to_items_and_object_settings() {
     assert!(crate::catalog_lore::readable_problems(&valid).is_empty());
     assert!(!crate::catalog_lore::readable_problems(&fields(json!({"label":"a\nb"}))).is_empty());
 }
+
+#[test]
+fn what_can_show_lore_is_listed_with_readables_given_or_read() {
+    use crate::catalog::Catalog;
+    use crate::catalog_lore::{Readables, Shower};
+    use crate::testing::fields;
+    use wanderdelve_source::placements::{Placement, write_lines};
+    let dir = package(&["east"]);
+    let placed = |id: &str, settings| {
+        let mut p = Placement::new("sign", 0., 0.);
+        p.id = Some(id.into());
+        p.settings = Some(fields(settings));
+        p
+    };
+    let path = dir.path().join("lands/east/placements");
+    std::fs::create_dir_all(&path).unwrap();
+    let signs = [
+        placed("gate", json!({"text":"Here","label":"Gate sign"})),
+        placed("post", json!({"label":"No text"})),
+    ];
+    std::fs::write(path.join("0_0.jsonl"), write_lines(&signs)).unwrap();
+    let mut c = Catalog::open(dir.path()).unwrap();
+    c.use_readables(Readables::read(dir.path()).unwrap());
+    c.put_lore("one", &fields(json!({"name":"One"})), true).unwrap();
+    c.set_land_record("east", "quests", "hunt", Some(fields(json!({"name":"The hunt"}))))
+        .unwrap();
+    c.set_record("notes", "town", Some(fields(json!({"note":"[[one]]"}))))
+        .unwrap();
+    let shower = |kind, id: &str, name: &str, lore: &[&str]| Shower {
+        land: "east".into(),
+        kind,
+        id: id.into(),
+        name: name.into(),
+        lore: lore.iter().map(|l| l.to_string()).collect(),
+    };
+    let quest = shower("quests", "hunt", "The hunt", &[]);
+    let sign = |lore| shower("objects", "gate", "Gate sign", lore);
+    assert_eq!(c.lore_showers().unwrap(), [quest.clone(), sign(&[])]);
+
+    c.set_shown_lore("east", "objects", "gate", &["one".into()], false)
+        .unwrap();
+    assert_eq!(c.lore_showers().unwrap()[1], sign(&["one"]));
+    assert_eq!(Vec::from_iter(c.lands_to_write()), ["east"]);
+    // What's kept follows what's saved.
+    c.save().unwrap();
+    assert!(c.lands_to_write().is_empty());
+    assert_eq!(c.lore_showers().unwrap(), [quest, sign(&["one"])]);
+    c.undo();
+    assert_eq!(c.lore_showers().unwrap().last().unwrap(), &sign(&[]));
+}
+
+#[test]
+fn a_new_entry_gets_a_free_slug_and_its_types_headings() {
+    use crate::catalog_lore::starting_text;
+    use crate::testing::fields;
+    let dir = package(&["east"]);
+    let mut c = crate::catalog::Catalog::open(dir.path()).unwrap();
+    assert_eq!(c.new_lore_slug("The Salt War").unwrap(), "the-salt-war");
+    c.put_lore("the-salt-war", &fields(json!({"name":"The Salt War"})), true)
+        .unwrap();
+    assert_eq!(c.new_lore_slug("The Salt War").unwrap(), "the-salt-war-2");
+    assert_eq!(c.new_lore_slug("?").unwrap(), "entry");
+    assert_eq!(
+        starting_text("place"),
+        "## What it was\n\n## What happened here\n\n## What's left"
+    );
+    assert_eq!(starting_text("topic"), "");
+}
