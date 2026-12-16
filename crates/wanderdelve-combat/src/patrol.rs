@@ -4,15 +4,22 @@
 //! was, and on from there, so it never runs to catch up. It keeps how far behind that leaves it,
 //! its offset, until no one has seen it for OFFSET_FORGOTTEN and no one is near where it would be
 //! without it, so patrols made to walk in step come back into step (patrol.go).
+//!
+//! It keeps to the floor it's placed on, in a cave, on a bridge or in a building: its whole route's
+//! floors are found as it's placed, each from the one before, so wherever its clock has it, it's on
+//! the right one.
 
-use wanderdelve_nav::horizontal;
+use wanderdelve_ground::Sample;
+use wanderdelve_nav::{NavGround, horizontal};
 use wanderdelve_protocol::messages::Move;
 
 use crate::combat::Combat;
 use crate::minds::{nearby, still};
+use crate::placed::PLACE_SLACK_FT;
 use crate::state::CombatState;
 
 use crate::time::{Duration, SECOND, Time, seconds, secs};
+use crate::water::UNDER_FT;
 
 /// How often a patroller no one sees is moved on.
 pub const PATROL_OFFSCREEN: Duration = SECOND;
@@ -24,11 +31,48 @@ pub const OFFSET_FORGOTTEN: Duration = 30 * SECOND;
 /// How fast a mob walks, ft a second (movement.go's walkFt).
 pub const WALK_FT: f64 = 7.5;
 
+/// How far apart along a patrol's route its floors are found.
+const ROUTE_STEP_FT: f64 = 2.0;
+/// The most a floor under the ground rises or falls in that. More is another level, as where the
+/// route cuts through a cave's wall and only the land over it is there.
+const SAME_LEVEL_FT: f64 = 6.0;
+
+/// Where a patrol goes next from feet at this height, and whether that's under the ground: the
+/// highest floor not far over them, or the next one up where that's nearer, as up a steep bank.
+/// None where it's `under` the ground and there's no floor on its level, so it goes straight on.
+pub(crate) fn floor_by(s: &Sample, feet: f64, under: bool) -> Option<(f64, bool)> {
+    let tops = s.footholds.iter().chain(&s.floors).copied();
+    let heights: Vec<f64> = tops.chain((!s.open).then_some(s.ground)).collect();
+    let (near, over): (Vec<f64>, Vec<f64>) = heights.iter().partition(|&&h| h <= feet + PLACE_SLACK_FT);
+    let below = near.into_iter().reduce(f64::max);
+    let above = over.into_iter().reduce(f64::min);
+    let floor = match (below, above) {
+        (Some(b), Some(a)) if feet - b > a - feet => a,
+        (Some(b), _) => b,
+        (None, a) => a?,
+    };
+    if under && (floor - feet).abs() > SAME_LEVEL_FT {
+        return None;
+    }
+    Some((floor, s.floors.contains(&floor) || floor < s.ground - UNDER_FT))
+}
+
+/// The floor nearest a height found between two of a route's, or that height where none's near.
+fn nearest_floor(s: &Sample, height: f64) -> f64 {
+    let tops = s.footholds.iter().chain(&s.floors).copied();
+    tops.chain((!s.open).then_some(s.ground))
+        .filter(|h| (h - height).abs() <= SAME_LEVEL_FT)
+        .min_by(|a, b| (a - height).abs().total_cmp(&(b - height).abs()))
+        .unwrap_or(height)
+}
+
 /// A mob's patrol and where it's up to: the leg it's on and when it set off on it.
 #[derive(Debug, Clone, Default)]
 pub struct Patrolling {
-    /// On the ground.
+    /// On the floors it goes by.
     pub points: Vec<[f64; 3]>,
+    /// The floors on the way from each point to the next, evenly spaced, both ends among them.
+    pub routes: Vec<Vec<f64>>,
     pub r#loop: bool,
     /// Seconds it stands at each point, from min to max.
     pub pause: [f64; 2],
@@ -55,6 +99,57 @@ pub struct Patrolling {
 }
 
 impl Patrolling {
+    /// Finds the floors along the route over `g`, starting from where the mob stands, `from`.
+    pub fn find_floors(&mut self, g: &dyn NavGround, from: [f64; 3]) {
+        let Some(&first) = self.points.first() else {
+            return;
+        };
+        let mut under = matches!(g.at(from[0], from[2]), Ok(Some(s)) if from[1] < s.ground - UNDER_FT);
+        let mut walk = |a: [f64; 3], b: [f64; 3]| -> Vec<f64> {
+            let steps = (horizontal(a, b) / ROUTE_STEP_FT).ceil().max(1.0) as usize;
+            let mut feet = a[1];
+            let mut floors = vec![feet];
+            for i in 1..=steps {
+                let share = i as f64 / steps as f64;
+                let (x, z) = (a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share);
+                if let Ok(Some(s)) = g.at(x, z)
+                    && let Some(next) = floor_by(&s, feet, under)
+                {
+                    (feet, under) = next;
+                }
+                floors.push(feet);
+            }
+            floors
+        };
+        self.points[0][1] = *walk(from, first).last().expect("both ends");
+        let n = self.points.len();
+        self.routes = Vec::new();
+        for i in 1..n {
+            let route = walk(self.points[i - 1], self.points[i]);
+            self.points[i][1] = *route.last().expect("both ends");
+            self.routes.push(route);
+        }
+        if self.r#loop && n > 1 {
+            self.routes.push(walk(self.points[n - 1], self.points[0]));
+        }
+    }
+
+    /// The floor's height `share` of the way from point `a` to point `b`, next to it in order.
+    fn floor_between(&self, a: usize, b: usize, share: f64) -> f64 {
+        let on = (a + 1) % self.points.len() == b;
+        let (route, share) = match self.routes.get(a).filter(|_| on) {
+            Some(route) => (Some(route), share),
+            None => (self.routes.get(b), 1.0 - share), // going back the way it came
+        };
+        let Some(route) = route else {
+            let (a, b) = (self.points[a][1], self.points[b][1]);
+            return a + (b - a) * share;
+        };
+        let along = share * (route.len() - 1) as f64;
+        let i = (along as usize).min(route.len() - 2);
+        route[i] + (route[i + 1] - route[i]) * (along - i as f64)
+    }
+
     /// The time a patrol's at: behind by its offset, and standing still while it's paused.
     pub fn clock(&self, now: Time) -> Time {
         let now = if self.paused_at.is_zero() {
@@ -116,8 +211,8 @@ impl Patrolling {
         total
     }
 
-    /// Where a patrol has a mob at a time: the place on the line it's walking (its height for the
-    /// caller to find), which way it faces, and whether it's walking or standing.
+    /// Where a patrol has a mob at a time: the place on the line it's walking, about on its floor
+    /// there, which way it faces, and whether it's walking or standing.
     pub fn at(&mut self, now: Time) -> ([f64; 3], f64, bool) {
         let order = self.order();
         if self.points.len() == 1 {
@@ -128,8 +223,8 @@ impl Patrolling {
             self.stand = self.pause_for(0, 0);
         }
         loop {
-            let a = self.points[order[self.leg]];
-            let b = self.points[order[(self.leg + 1) % order.len()]];
+            let (from, to) = (order[self.leg], order[(self.leg + 1) % order.len()]);
+            let (a, b) = (self.points[from], self.points[to]);
             let walk = horizontal(a, b) / WALK_FT;
             let took = secs(now.sub(self.from));
             let yaw = (b[0] - a[0]).atan2(b[2] - a[2]);
@@ -138,7 +233,7 @@ impl Patrolling {
                 return (
                     [
                         a[0] + (b[0] - a[0]) * share,
-                        a[1] + (b[1] - a[1]) * share,
+                        self.floor_between(from, to, share),
                         a[2] + (b[2] - a[2]) * share,
                     ],
                     yaw,
@@ -174,7 +269,7 @@ pub fn seed_of(id: &str) -> u32 {
 }
 
 impl<S: CombatState> Combat<S> {
-    /// Puts a mob at peace where its patrol has it now, on the ground there. One no one sees is
+    /// Puts a mob at peace where its patrol has it now, on its floor there. One no one sees is
     /// only moved on now and then.
     pub(crate) fn walk_patrol(&mut self, m: i64, seen: bool, now: Time) {
         let Some(d) = self.mob_mut(m) else {
@@ -197,7 +292,7 @@ impl<S: CombatState> Combat<S> {
         self.say(m, spot, yaw, mv, now);
     }
 
-    /// Where a mob's patrol has it now, on the ground there.
+    /// Where a mob's patrol has it now, on its floor there.
     pub(crate) fn patrol_spot(&mut self, m: i64, now: Time) -> ([f64; 3], f64, bool) {
         let Some(u) = self.units.get_mut(&m) else {
             return ([0.0; 3], 0.0, false);
@@ -211,7 +306,7 @@ impl<S: CombatState> Combat<S> {
         if let Some(g) = self.state.ground(&continent)
             && let Ok(Some(s)) = g.at(spot[0], spot[2])
         {
-            spot[1] = s.ground;
+            spot[1] = nearest_floor(&s, spot[1]);
         }
         (spot, yaw, walking)
     }

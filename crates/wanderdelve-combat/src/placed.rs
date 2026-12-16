@@ -310,19 +310,16 @@ impl<S: CombatState> Combat<S> {
             ..MobPart::default()
         };
         if let Some(patrol) = &p.patrol {
-            // On the floor its spawn stands on, or the ground for one that stands on the ground.
-            let floor = if p.at.on_ground() { f64::NAN } else { at[1] };
             m.patrol = Patrolling {
-                points: patrol
-                    .points
-                    .iter()
-                    .map(|pt| placed_at(g.as_deref(), [pt[0], floor, pt[1]]))
-                    .collect(),
+                points: patrol.points.iter().map(|pt| [pt[0], at[1], pt[1]]).collect(),
                 r#loop: patrol.r#loop,
                 pause: patrol.pause.0,
                 seed: seed_of(&p.id),
                 ..Patrolling::default()
             };
+            if let Some(g) = &g {
+                m.patrol.find_floors(&**g, at);
+            }
         }
         if let Some(kit) = &c.kit {
             u.fighter = Some(mob_fighter(kit, level));

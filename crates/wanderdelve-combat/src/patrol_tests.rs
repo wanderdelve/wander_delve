@@ -186,3 +186,155 @@ fn a_patrol_forgets_its_offset_once_no_one_sees_it() {
     let offset = patrol(&mut f, WALKER).offset;
     assert_eq!(offset, 0, "after 32 s unseen, its offset is still {offset}");
 }
+
+/// Land at 50 with two caves under it, one over the other, and a deck over it. From x 100 to 300
+/// the upper cave's floor climbs east from 0 to 50, and the lower's keeps 20 ft under it. From x 190 to 196 a wall of rock juts across both. At x 300 the upper comes out on the
+/// land. North of z 300 a gap 20 ft deep crosses the land from x 120 to 160, bridged by a deck.
+struct Caves;
+
+fn upper(x: f64) -> f64 {
+    50.0 * (x - 100.0) / 200.0
+}
+
+impl wanderdelve_nav::NavGround for Caves {
+    fn at(&self, x: f64, z: f64) -> wanderdelve_ground::Result<Option<wanderdelve_ground::Sample>> {
+        let mut s = wanderdelve_nav::testing::sample(50.0, f64::NAN);
+        if z < 300.0 && (90.0..300.0).contains(&x) && !(190.0..196.0).contains(&x) {
+            s.floors = vec![upper(x) - 20.0, upper(x)];
+            s.open = x > 282.0; // the upper cave's mouth
+        }
+        if z >= 300.0 && (120.0..160.0).contains(&x) {
+            s.ground = 30.0;
+            s.footholds = vec![50.5];
+        }
+        Ok(Some(s))
+    }
+    fn enters(&self, _: [f64; 3], _: [f64; 3]) -> wanderdelve_ground::Result<Option<String>> {
+        Ok(None)
+    }
+    fn sees(&self, _: [f64; 3], _: [f64; 3]) -> wanderdelve_ground::Result<bool> {
+        Ok(true)
+    }
+}
+
+/// A goblin placed at `at` in Caves, going between `points`.
+fn cave_patroller(at: [f64; 3], points: &[[f64; 2]]) -> Fight {
+    let mut f = Fight::new();
+    f.cm.state.grounds.insert("main".to_string(), Arc::new(Caves));
+    let mut p = placing("walk", "gobl0001", at, 1);
+    p.wander = None;
+    p.patrol = Some(Patrol {
+        points: points.to_vec(),
+        r#loop: false,
+        pause: Span::default(),
+    });
+    f.cm.add_placed(
+        WALKER,
+        &p,
+        Arc::new(goblin("gobl0001", "Goblin", "neutral")),
+        None,
+    );
+    f
+}
+
+/// Follows a patroller for `seconds`, checking it's always at the height `floor` gives for its x.
+fn keeps_to(f: &mut Fight, seconds: f64, floor: impl Fn(f64) -> f64) {
+    let (mut s, mut least, mut most) = (0.0, f64::INFINITY, f64::NEG_INFINITY);
+    while s < seconds {
+        f.pass(0.1);
+        s += 0.1;
+        let at = f.at(WALKER);
+        assert!(
+            (at[1] - floor(at[0])).abs() < 2.0, // it goes level through the jutting wall
+            "after {s:.1} s it's at {at:?}, not on its floor at {}",
+            floor(at[0])
+        );
+        (least, most) = (least.min(at[0]), most.max(at[0]));
+    }
+    assert!(most - least > 30.0, "it only went from x {least} to {most}");
+}
+
+#[test]
+fn a_patrol_in_a_cave_keeps_to_its_floor_up_a_slope_and_through_a_jutting_wall() {
+    for (under, floor) in [("upper", 0.0), ("lower", -20.0)] {
+        let mut f = cave_patroller(
+            [110.0, upper(110.0) + floor, 200.0],
+            &[[110.0, 200.0], [280.0, 200.0]],
+        );
+        println!("the {under} cave");
+        keeps_to(&mut f, 60.0, |x| upper(x) + floor);
+    }
+}
+
+#[test]
+fn a_patrol_seen_after_a_while_is_still_on_its_floor() {
+    let mut f = cave_patroller(
+        [110.0, upper(110.0) - 20.0, 200.0],
+        &[[110.0, 200.0], [280.0, 200.0]],
+    );
+    for wait in [1.0, 37.0, 400.0] {
+        let now = f.now().add(seconds(wait));
+        let (at, _, _) = f.cm.patrol_spot(WALKER, now);
+        assert!(
+            (at[1] - upper(at[0]) + 20.0).abs() < 1.0,
+            "{wait} s on it's at {at:?}"
+        );
+    }
+}
+
+#[test]
+fn a_patrol_comes_out_of_its_cave_onto_the_land_and_goes_back_in() {
+    let mut f = cave_patroller([260.0, upper(260.0), 200.0], &[[260.0, 200.0], [340.0, 200.0]]);
+    keeps_to(&mut f, 40.0, |x| upper(x).min(50.0));
+}
+
+#[test]
+fn a_patrol_crosses_a_bridge_on_its_deck_and_stays_on_the_land_over_a_cave() {
+    let mut f = cave_patroller([100.0, 50.0, 310.0], &[[100.0, 310.0], [180.0, 310.0]]);
+    keeps_to(&mut f, 25.0, |x| {
+        if (120.0..160.0).contains(&x) { 50.5 } else { 50.0 }
+    });
+    let mut f = cave_patroller([110.0, 50.0, 200.0], &[[110.0, 200.0], [280.0, 200.0]]);
+    keeps_to(&mut f, 60.0, |_| 50.0);
+}
+
+#[test]
+fn a_patroller_that_died_comes_back_on_its_own_floor() {
+    let mut f = cave_patroller(
+        [110.0, upper(110.0) - 20.0, 200.0],
+        &[[110.0, 200.0], [280.0, 200.0]],
+    );
+    f.pass(10.0);
+    f.cm.come_back(WALKER);
+    let at = f.at(WALKER);
+    assert!(
+        at[0] > 150.0 && (at[1] - upper(at[0]) + 20.0).abs() < 1.0,
+        "it came back at {at:?}"
+    );
+}
+
+#[test]
+fn a_looping_patrol_keeps_to_its_floor_round_to_its_start() {
+    let mut p = Patrolling {
+        points: vec![[110.0, 0.0, 200.0], [180.0, 0.0, 200.0], [180.0, 0.0, 240.0]],
+        r#loop: true,
+        ..Patrolling::default()
+    };
+    p.find_floors(&Caves, [110.0, upper(110.0), 200.0]);
+    assert_eq!(p.routes.len(), 3);
+    for t in 0..80 {
+        let (at, _, _) = p.at(Time::unix(1_700_000_000 + t, 0));
+        assert!((at[1] - upper(at[0])).abs() < 0.5, "{t} s in it's at {at:?}");
+    }
+}
+
+#[test]
+fn a_patrol_climbs_a_steep_bank_over_a_cave_and_stays_on_the_land() {
+    let bank = wanderdelve_ground::Sample {
+        ground: 55.0,
+        floors: vec![42.0],
+        ..Default::default()
+    };
+    assert_eq!(crate::patrol::floor_by(&bank, 50.0, false), Some((55.0, false)));
+    assert_eq!(crate::patrol::floor_by(&bank, 41.0, true), Some((42.0, true)));
+}

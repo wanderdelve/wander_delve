@@ -21,6 +21,7 @@ Messages the native client uses that the Go server doesn't have:
 
 ## Ported differently
 
+- A patroller keeps to the floor it's placed on, in a cave, on a bridge or in a building. Go put every patroller on the ground.
 - Every character has Stealth, beside Homeward, and using it again ends it. In Go only a class or origin gave stealth.
 - A tree or object placed in a tile stands on the lowest ground round its footprint that's there. Go counted ground past the world's edge as 0, which sank one on the edge to 0.
 - The achievements version is a hash of the achievements as this server reads them, not Go's. Characters brought over catch up once, on first entering.
