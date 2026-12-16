@@ -20,7 +20,7 @@ fn a_walls_broken_faces_are_the_old_clients() {
     let expected = expected();
     let heights: Vec<f32> = serde_json::from_value(expected["heights"].clone()).unwrap();
     let [x0, z0]: [f64; 2] = serde_json::from_value(expected["origin"].clone()).unwrap();
-    let faces = cliff_faces(&bordered(&heights, |_, _| None), x0, z0).unwrap();
+    let faces = cliff_faces(&bordered(&heights, |_, _| None), &[], x0, z0).unwrap();
     let cells: Vec<usize> = serde_json::from_value(expected["cells"].clone()).unwrap();
     assert_eq!(faces.cells, cells);
     assert_eq!(faces.corners.len() as u64, expected["corners"].as_u64().unwrap());
@@ -40,14 +40,14 @@ fn a_walls_broken_faces_are_the_old_clients() {
 #[test]
 fn flat_ground_has_no_broken_faces() {
     let heights: Vec<f32> = (0..65 * 65).map(|k| (k % 65) as f32).collect();
-    assert!(cliff_faces(&bordered(&heights, |_, _| None), 0.0, 0.0).is_none());
+    assert!(cliff_faces(&bordered(&heights, |_, _| None), &[], 0.0, 0.0).is_none());
 }
 
 #[test]
 fn each_corner_knows_its_triangles_cell_and_which_of_its_edges_its_on() {
     let expected = expected();
     let heights: Vec<f32> = serde_json::from_value(expected["heights"].clone()).unwrap();
-    let faces = cliff_faces(&bordered(&heights, |_, _| None), 0.0, 0.0).unwrap();
+    let faces = cliff_faces(&bordered(&heights, |_, _| None), &[], 0.0, 0.0).unwrap();
     let cell = |c: &crate::ground::cliffs::CliffVertex| c.cell >> 4;
     for triangle in faces.corners.chunks(3) {
         assert!(triangle.iter().all(|c| cell(c) == cell(&triangle[0])));
@@ -111,4 +111,47 @@ fn only_a_mouth_open_across_its_tiles_edge_keeps_no_ground_along_it() {
     assert_eq!(marked(1, vec![]), OPEN_EDGE_CELL, "all open");
     assert_eq!(marked(63 * 64 + 5, vec![]), OPEN_EDGE_CELL, "the south edge");
     assert_eq!(marked(65, vec![]), MOUTH_CELL, "on no edge");
+}
+
+#[test]
+fn broken_faces_meet_a_mouths_pieces_where_they_are() {
+    use crate::ground::cliffs::with_mouth;
+    use std::collections::HashSet;
+    use wanderdelve_ground::mouths::{cut, pieces};
+    // A hillside rising 2.5 ft a foot, about 68 degrees, uneven so its cells split unalike, with
+    // cells 30 to 31 each way a mouth's, none of their pieces left out.
+    let high = |i: usize, j: usize| (i * 20 + (i * 7 + j * 5) % 4) as f64;
+    let heights: Vec<f32> = (0..65 * 65).map(|k| high(k % 65, k / 65) as f32).collect();
+    let cells = HashSet::from([30 * 64 + 30, 30 * 64 + 31, 31 * 64 + 30, 31 * 64 + 31]);
+    let (_, rim) = cut(&[], 0, 0, &HashSet::new());
+    let mouth = pieces(&cells, &HashSet::new(), &rim, high).unwrap();
+    let faces = cliff_faces(&bordered(&heights, |_, _| None), &mouth.cells, 0.0, 0.0).unwrap();
+    let cell = |c: &crate::ground::cliffs::CliffVertex| ((c.cell >> 4 & 63), (c.cell >> 10 & 63));
+    assert!(
+        faces
+            .corners
+            .iter()
+            .all(|c| !cells.contains(&((cell(c).1 * 64 + cell(c).0) as i64)))
+    );
+    // The points along the mouth's cells' edges, to the bit, from each side.
+    let on_edge = |x: f32, z: f32| {
+        let within = |v: f32| (240.0..=256.0).contains(&v);
+        let end = |v: f32| v == 240.0 || v == 256.0;
+        (end(x) && within(z)) || (end(z) && within(x))
+    };
+    let key = |[x, y, z]: [f32; 3]| [x, y, z].map(f32::to_bits);
+    let beside: HashSet<_> = (faces.corners.iter())
+        .filter(|c| on_edge(c.local[0], c.local[1]))
+        .map(|c| key(c.at()))
+        .collect();
+    let own: HashSet<_> = (mouth.corners.iter())
+        .filter(|c| on_edge(c[0], c[2]))
+        .map(|c| key(*c))
+        .collect();
+    assert_eq!(own.len(), 16);
+    assert_eq!(beside, own);
+    // And the faces are still broken away from it.
+    assert!(faces.corners.iter().any(|c| c.push != [0.0; 3]));
+    let all = with_mouth(Some(faces), Some(&mouth), 0.0, 0.0).unwrap();
+    assert!(cells.iter().all(|c| all.cells.contains(&(*c as usize))));
 }

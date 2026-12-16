@@ -2,8 +2,8 @@
 //! steeper than `RESHAPE_DEG` are split finer and pushed in and out across the face, so a wall
 //! shows ledges, fissures and broken facets where its heights alone give it a plane. Every corner
 //! of a steep cell is pushed, and the cells round them are drawn split too, to bend to meet them;
-//! corners touching no steep cell, and the tile's edges, stay where the ground has them, so
-//! nothing cracks. Drawing only: walking keeps the real heights.
+//! corners touching no steep cell, the tile's edges, and the edges of the cells cave mouths reach
+//! stay where the ground has them, so nothing cracks. Drawing only: walking keeps the real heights.
 //!
 //! - Ledges: bands 1 to 2 ft out, 20 to 60 ft long and 4 to 8 ft tall, at random heights, each
 //!   sloping back into the face at its top so it doesn't read as somewhere to stand.
@@ -222,8 +222,9 @@ pub struct CliffFaces {
 }
 
 /// The broken faces of a tile whose northwest corner is at world (x0, z0), from its corner heights
-/// with their border (`BORDERED` square), or None where it has no steep cells.
-pub fn cliff_faces(heights: &[f32], x0: f64, z0: f64) -> Option<CliffFaces> {
+/// with their border (`BORDERED` square), or None where it has no steep cells. The cells in `mouths`,
+/// which cave mouths reach, are left to their own pieces, and the faces beside them meet those.
+pub fn cliff_faces(heights: &[f32], mouths: &[usize], x0: f64, z0: f64) -> Option<CliffFaces> {
     let cells = TILE_CELLS;
     let side = CELL_CORNERS;
     let cell_ft = CELL_FT;
@@ -240,8 +241,15 @@ pub fn cliff_faces(heights: &[f32], x0: f64, z0: f64) -> Option<CliffFaces> {
     let [from, to] = RESHAPE_DEG.map(|deg| deg.to_radians().tan() * cell_ft);
     let mut steep = vec![0f64; cells * cells];
     let mut any = false;
+    let mut mouth = vec![false; cells * cells];
+    for &c in mouths {
+        mouth[c] = true;
+    }
     for b in 0..cells {
         for a in 0..cells {
+            if mouth[b * cells + a] {
+                continue;
+            }
             let (nw, ne, sw, se) = (yu(a, b), yu(a + 1, b), yu(a, b + 1), yu(a + 1, b + 1));
             let dx = (ne - nw + se - sw) / 2.0;
             let dz = (sw - nw + se - ne) / 2.0;
@@ -252,21 +260,22 @@ pub fn cliff_faces(heights: &[f32], x0: f64, z0: f64) -> Option<CliffFaces> {
     if !any {
         return None;
     }
-    // A corner's pushed as far as the steepest cell it's a corner of, but not on the tile's edge.
+    // A corner's pushed as far as the steepest cell it's a corner of, but not on the tile's edge or
+    // a mouth's cell's.
     let mut reach = vec![0f64; side * side];
     for j in 1..cells {
         for i in 1..cells {
-            let s = |a: usize, b: usize| steep[b * cells + a];
-            reach[j * side + i] = s(i - 1, j - 1).max(s(i, j - 1)).max(s(i - 1, j)).max(s(i, j));
+            let round = [(i - 1, j - 1), (i, j - 1), (i - 1, j), (i, j)].map(|(a, b)| b * cells + a);
+            if !round.iter().any(|&c| mouth[c]) {
+                reach[j * side + i] = round.iter().map(|&c| steep[c]).fold(0.0, f64::max);
+            }
         }
     }
     let drawn: Vec<usize> = (0..cells * cells)
         .filter(|&n| {
             let (a, b) = (n % cells, n / cells);
-            reach[b * side + a] > 0.0
-                || reach[b * side + a + 1] > 0.0
-                || reach[(b + 1) * side + a] > 0.0
-                || reach[(b + 1) * side + a + 1] > 0.0
+            let pushed = |i: usize, j: usize| reach[j * side + i] > 0.0;
+            !mouth[n] && (pushed(a, b) || pushed(a + 1, b) || pushed(a, b + 1) || pushed(a + 1, b + 1))
         })
         .collect();
     if drawn.is_empty() {
@@ -310,7 +319,24 @@ pub fn cliff_faces(heights: &[f32], x0: f64, z0: f64) -> Option<CliffFaces> {
         if let Some(&v) = by_key.get(&key) {
             return v;
         }
-        let (s, t) = (p as f64 / across[a] as f64, q as f64 / down[b] as f64);
+        let (mut s, mut t) = (p as f64 / across[a] as f64, q as f64 / down[b] as f64);
+        // Along a mouth's cell's edge, at the nearest of the points its pieces have there: its ends
+        // and its middle.
+        let is_mouth = |a: Option<usize>, b: Option<usize>| match (a, b) {
+            (Some(a), Some(b)) => a < cells && b < cells && mouth[b * cells + a],
+            _ => false,
+        };
+        let halves = |v: f64| (v * 2.0).round() / 2.0;
+        let (row, column) = (b + usize::from(q == down[b]), a + usize::from(p == across[a]));
+        if (q == 0 || q == down[b]) && (is_mouth(Some(a), row.checked_sub(1)) || is_mouth(Some(a), Some(row)))
+        {
+            s = halves(s);
+        }
+        if (p == 0 || p == across[a])
+            && (is_mouth(column.checked_sub(1), Some(b)) || is_mouth(Some(column), Some(b)))
+        {
+            t = halves(t);
+        }
         let w = [(1.0 - s) * (1.0 - t), s * (1.0 - t), (1.0 - s) * t, s * t];
         let k = [(a, b), (a + 1, b), (a, b + 1), (a + 1, b + 1)];
         let mix = |f: &dyn Fn(usize, usize) -> f64| -> f64 { (0..4).map(|n| w[n] * f(k[n].0, k[n].1)).sum() };
@@ -457,8 +483,8 @@ fn open_edges(mouth: &MouthPieces) -> std::collections::HashSet<usize> {
         .collect()
 }
 
-/// A tile's broken faces, `faces`, with the pieces of the cells cave mouths reach in place of those
-/// cells' own, for a tile whose northwest corner is at world (x0, z0).
+/// A tile's broken faces, `faces` (`cliff_faces`, told of `mouth`'s cells), and the pieces of the
+/// cells cave mouths reach, for a tile whose northwest corner is at world (x0, z0).
 pub fn with_mouth(
     faces: Option<CliffFaces>,
     mouth: Option<&MouthPieces>,
@@ -472,18 +498,6 @@ pub fn with_mouth(
         reach: vec![NOT_BROKEN; cells * cells],
         corners: Vec::new(),
     });
-    let cut: std::collections::HashSet<usize> = mouth.cells.iter().copied().collect();
-    let cell_of = |v: &CliffVertex| ((v.cell >> 4 & 63) + (v.cell >> 10 & 63) * cells as u32) as usize;
-    faces.corners = faces
-        .corners
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .filter(|t| !cut.contains(&cell_of(&t[0])))
-        .flatten()
-        .copied()
-        .collect();
-    faces.cells.retain(|c| !cut.contains(c));
     let open = open_edges(mouth);
     for &c in &mouth.cells {
         faces.reach[c] = if open.contains(&c) {

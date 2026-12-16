@@ -151,7 +151,9 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
         near(di, dj).map(|t| t.heights.as_slice())
     });
     let (x0, z0) = (tile.0 as f64 * TILE_FT, tile.1 as f64 * TILE_FT);
-    let cliffs = with_mouth(cliff_faces(&heights, x0, z0), drawn.mouth.as_ref(), x0, z0);
+    let mouth = drawn.mouth.as_ref();
+    let mouths = mouth.map_or(&[][..], |m| &m.cells);
+    let cliffs = with_mouth(cliff_faces(&heights, mouths, x0, z0), mouth, x0, z0);
     let water = water_surface(tile, near);
     Some(Ready {
         bounds: Bounds::of(&drawn.heights),
