@@ -6,6 +6,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ground::cdlod::{self, Bounds, Frustum, Node, Ranges};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::budget::Part;
 use crate::ground::cliffs::{CellReach, CliffVertex, NOT_BROKEN};
@@ -15,6 +16,7 @@ use crate::ground::noise;
 use crate::ground::paint_maps::{CHUNKS, CHUNKS_WIDE, SPOTS_SIDE};
 use crate::ground::tiles::{Slots, within};
 use crate::ground::water::WaterVertex;
+use crate::ground::ways::Binned;
 use crate::looks::LOOKS;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
@@ -87,6 +89,9 @@ pub struct GroundPass {
     group: wgpu::BindGroup,
     /// Paint's textures, group 2.
     paint: super::ground_paint::PaintTextures,
+    /// Each slot's roads and worn ground, and those near, group 3.
+    ways: Vec<Option<Arc<Binned>>>,
+    near_ways: super::ground_ways::WayBuffers,
     indices: wgpu::Buffer,
     index_count: u32,
     instances: wgpu::Buffer,
@@ -334,10 +339,16 @@ impl GroundPass {
             mapped_at_creation: false,
         });
         let paint = super::ground_paint::PaintTextures::new(device, context.queue);
+        let near_ways = super::ground_ways::WayBuffers::new(device, capacity);
         let module = shader(context, "ground", include_str!("ground.wgsl"));
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ground"),
-            bind_group_layouts: &[Some(context.frame_layout), Some(&layout), Some(&paint.layout)],
+            bind_group_layouts: &[
+                Some(context.frame_layout),
+                Some(&layout),
+                Some(&paint.layout),
+                Some(&near_ways.layout),
+            ],
             immediate_size: 0,
         });
         let make = |label, entry_point, buffer: wgpu::VertexBufferLayout<'_>| {
@@ -462,6 +473,8 @@ impl GroundPass {
             uniforms,
             group,
             paint,
+            ways: vec![None; capacity as usize],
+            near_ways,
             holes: None,
             holes_mask,
             holes_at: [0.0; 4],
@@ -573,6 +586,7 @@ impl Pass for GroundPass {
             self.loader = Some(Loader::new(source.clone()));
             self.slots = Slots::new(capacity);
             self.bounds = vec![None; capacity as usize];
+            self.ways = vec![None; capacity as usize];
             self.held = None;
             self.fresh_from.clear();
         }
@@ -652,6 +666,7 @@ impl Pass for GroundPass {
                                 );
                                 (buffer, corners.len() as u32)
                             });
+                        self.ways[slot as usize] = ready.ways;
                         self.bounds[slot as usize] = Some(ready.bounds);
                     }
                 }
@@ -704,15 +719,23 @@ impl Pass for GroundPass {
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         let frustum = Frustum::of(prepare.camera.view_projection());
         let tile_ft = TILE_FT as f32;
+        let off = |(tx, tz): (i64, i64)| {
+            let near_x = at.x.clamp(tx as f32 * tile_ft, (tx + 1) as f32 * tile_ft);
+            let near_z = at.z.clamp(tz as f32 * tile_ft, (tz + 1) as f32 * tile_ft);
+            (near_x - at.x).hypot(near_z - at.z)
+        };
+        let mut near_ways: Vec<(u32, Arc<Binned>)> = self
+            .slots
+            .kept()
+            .filter(|&(tile, _)| off(tile) < ranges.range[1])
+            .filter_map(|(_, slot)| Some((slot, self.ways[slot as usize].clone()?)))
+            .collect();
+        near_ways.sort_unstable_by_key(|(slot, _)| *slot);
+        self.near_ways.hold(prepare.gpu, near_ways);
         self.cliffs_drawn = self
             .slots
             .kept()
-            .filter(|&((tx, tz), slot)| {
-                let near_x = at.x.clamp(tx as f32 * tile_ft, (tx + 1) as f32 * tile_ft);
-                let near_z = at.z.clamp(tz as f32 * tile_ft, (tz + 1) as f32 * tile_ft);
-                self.cliffs[slot as usize].is_some()
-                    && (near_x - at.x).hypot(near_z - at.z) < cliff_ft(&ranges)
-            })
+            .filter(|&(tile, slot)| self.cliffs[slot as usize].is_some() && off(tile) < cliff_ft(&ranges))
             .map(|(_, slot)| slot)
             .collect();
         self.nodes.clear();
@@ -755,6 +778,7 @@ impl Pass for GroundPass {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.group, &[]);
         pass.set_bind_group(2, &self.paint.group, &[]);
+        pass.set_bind_group(3, &self.near_ways.group, &[]);
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint16);
         pass.set_vertex_buffer(0, self.instances.slice(..));
         pass.draw_indexed(0..self.index_count, 0, 0..self.drawn);

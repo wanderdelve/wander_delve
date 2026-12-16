@@ -23,7 +23,13 @@ static LINEAR: LazyLock<[f32; 256]> = LazyLock::new(|| {
     })
 });
 
-fn to_byte(v: f32) -> u8 {
+/// An sRGB byte as linear light.
+pub fn linear(v: u8) -> f32 {
+    LINEAR[usize::from(v)]
+}
+
+/// Linear light as an sRGB byte.
+pub fn to_byte(v: f32) -> u8 {
     let s = if v <= 0.003_130_8 {
         v * 12.92
     } else {

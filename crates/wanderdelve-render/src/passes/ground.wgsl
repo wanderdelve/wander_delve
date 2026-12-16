@@ -41,6 +41,20 @@ struct Ground {
 // Each look's texture: its layer, repeats a foot and whether it has one; then its tint.
 @group(2) @binding(1) var paint_looks: texture_2d<f32>;
 
+// Where each tile kept has its bins of roads and worn ground (ground/ways.rs): an entry a layer, its
+// bins' place and whether it has any; then the bins, each its first line and how many.
+@group(3) @binding(0) var<storage, read> way_bins: array<vec2<u32>>;
+struct WayLine {
+    // Where it runs from and to, in feet from the tile's corner.
+    ends: vec4<f32>,
+    // A road's: 0, half its width at each end, and its kind: 0 a footpath, 1 a trail, 2 a road. A
+    // worn area's edge's: 1 and its surface's place, its fray, and which area it's of.
+    about: vec4<f32>,
+}
+@group(3) @binding(1) var<storage, read> way_lines: array<WayLine>;
+const BIN_FT: f32 = 32.0;
+const BINS: u32 = 16u;
+
 const CHUNK_FT: f32 = 64.0;
 const CHUNKS: f32 = 8.0;
 const CHUNK_SPOTS: f32 = 32.0;
@@ -385,6 +399,191 @@ fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
     return vec4<f32>(under.rgb, 1.0);
 }
 
+// Packed earth at p, over broad damp and dry patches, paler by pale (0 to 1).
+fn packed_earth(p: vec2<f32>, at: Laid, pale: f32) -> vec3<f32> {
+    let dirt = 0.8 + 0.2 * flat_noise(p, at, 1.0 / 12.0, 0.0).g + 0.2 * flat_noise(p, at, 1.0 / 6.0, 0.37).r;
+    let patches = flat_noise(p, at, 0.035, 0.41).g;
+    let mottle = flat_noise(p, at, 0.16, 0.23).g;
+    var earth = mix(vec3<f32>(0.42, 0.32, 0.21), vec3<f32>(0.58, 0.47, 0.33), smoothstep(0.3, 0.7, patches));
+    earth = mix(earth, vec3<f32>(0.62, 0.55, 0.43), 0.45 * pale);
+    return earth * dirt * (0.85 + 0.3 * mottle);
+}
+
+// Hoof and foot prints at p: about 0 between them, 1 or so on one.
+fn prints(p: vec2<f32>, at: Laid) -> f32 {
+    let turned = textureSampleGrad(noise, repeat, p.yx * 0.9 + 0.58, at.dx.zx * 0.9, at.dy.zx * 0.9).r;
+    return smoothstep(0.66, 0.72, flat_noise(p, at, 0.55, 0.13).r) + smoothstep(0.68, 0.74, turned);
+}
+
+// Two hashes of a cobble's cell c, 0 to 1.
+fn cobble_hash(c: vec2<f32>) -> vec2<f32> {
+    let i = bitcast<vec2<u32>>(vec2<i32>(c));
+    var h = (i.x * 0x27d4eb2du) ^ (i.y * 0x165667b1u);
+    h = (h ^ (h >> 15u)) * 0x85ebca6bu;
+    h = h ^ (h >> 13u);
+    return vec2<f32>(f32(h & 0xffffu), f32(h >> 16u)) / 65535.0;
+}
+
+// Cobbles at p over earth, kept (0 to 1, how far in from the edge it is) thinning the stones out;
+// pixel is how many feet a pixel spans.
+fn cobbles(p: vec2<f32>, at: Laid, earth: vec3<f32>, kept: f32, pixel: f32) -> vec3<f32> {
+    let q = p / 1.1;
+    let i = floor(q);
+    let f = q - i;
+    var d1 = 8.0;
+    var d2 = 8.0;
+    var id = i;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let g = vec2<f32>(f32(x), f32(y));
+            let d = length(g + 0.15 + 0.7 * cobble_hash(i + g) - f);
+            if d < d1 {
+                d2 = d1;
+                d1 = d;
+                id = i + g;
+            } else if d < d2 {
+                d2 = d;
+            }
+        }
+    }
+    let h = cobble_hash(id + 17.0);
+    // 0 on the line between two stones.
+    let gap = d2 - d1;
+    let step_q = pixel / 1.1;
+    var stone = mix(vec3<f32>(0.40, 0.38, 0.35), vec3<f32>(0.58, 0.55, 0.50), h.x);
+    stone *= mix(vec3<f32>(1.0), vec3<f32>(1.05, 1.0, 0.92), h.y);
+    stone *= 0.85 + 0.3 * flat_noise(p, at, 0.6, 0.19).r;
+    // Rounded, darker toward the joints.
+    stone *= 0.62 + 0.38 * sqrt(smoothstep(0.0, 0.45, gap));
+    let joint = 1.0 - smoothstep(0.08, 0.16 + step_q, gap);
+    let grout = earth * 0.55;
+    let here = step(h.y, kept * 1.4 - 0.2);
+    let under = mix(grout, earth, (1.0 - here) * (1.0 - joint));
+    let close = mix(under, stone, (1.0 - joint) * here);
+    // Far off, the stones blur to their average before they'd shimmer.
+    return mix(close, mix(vec3<f32>(0.46, 0.44, 0.40), grout, 0.3), smoothstep(0.15, 0.6, step_q));
+}
+
+// A worn area's surface (0 earth, 1 trodden, 2 cobbles) over color at p, inward feet inside its
+// outline (negative outside), its edge wandering in and out by up to fray.
+fn worn_over(color: vec3<f32>, p: vec2<f32>, at: Laid, inward: f32, surface: f32, fray: f32, pixel: f32) -> vec3<f32> {
+    let n = 0.8 * flat_noise(p, at, 0.06, 0.17).g + 0.2 * flat_noise(p, at, 0.3, 0.61).g;
+    let edge = inward + clamp((n - 0.5) * 4.0, -1.0, 1.0) * fray;
+    let trodden = surface > 0.5 && surface < 1.5;
+    let soft = pixel + 0.2 + select(0.0, 1.5, trodden);
+    let on = smoothstep(-soft, soft, edge);
+    if on <= 0.0 {
+        return color;
+    }
+    var earth = packed_earth(p, at, 0.25);
+    earth *= 1.0 - 0.28 * min(1.0, prints(p, at) * 0.8);
+    if trodden {
+        // The grass trampled flatter and paler, worn through in patches and bare spots.
+        let grey = vec3<f32>(dot(color, vec3<f32>(0.3, 0.59, 0.11))) * vec3<f32>(1.08, 1.0, 0.8);
+        let trampled = mix(color, grey, 0.3) * 0.95;
+        let thin = smoothstep(0.35, 0.65, flat_noise(p, at, 0.05, 0.29).g);
+        let bare = smoothstep(0.62, 0.7, flat_noise(p, at, 0.13, 0.83).g);
+        return mix(color, mix(trampled, earth, clamp(mix(0.2, 0.6, thin) + bare, 0.0, 0.9)), on);
+    }
+    if surface < 0.5 {
+        // A darker lip, so the border reads.
+        earth *= 1.0 - 0.15 * (1.0 - smoothstep(0.0, 0.7, edge));
+        return mix(color, earth, on);
+    }
+    return mix(color, cobbles(p, at, earth, clamp(edge / max(fray, 0.5), 0.0, 1.0), pixel), on);
+}
+
+// A road over color at p, inward feet inside its edge, half its width there, and its kind: 0 a
+// footpath, 0.5 a trail, 1 a road.
+fn road_over(color: vec3<f32>, p: vec2<f32>, at: Laid, inward: f32, half_ft: f32, kind: f32, pixel: f32) -> vec3<f32> {
+    // A footpath's edge frays, wandering in and out by up to a foot.
+    let fray = (1.0 - kind) * (flat_noise(p, at, 0.4, 0.31).g - 0.5) * 2.0;
+    let soft = pixel + 0.05 + 0.4 * (1.0 - kind);
+    let on = smoothstep(-soft, soft, inward + fray);
+    if on <= 0.0 {
+        return color;
+    }
+    let road = step(0.75, kind);
+    var earth = packed_earth(p, at, road);
+    // Wheel ruts, wandering a little, a third of the way in from each edge.
+    let wander = (flat_noise(p, at, 0.02, 0.77).g - 0.5) * 1.6;
+    var rut = 1.0 - smoothstep(0.2, 1.0, abs(inward - half_ft * 0.35 + wander));
+    rut *= smoothstep(0.25, 0.5, kind) * (0.5 + 0.5 * road);
+    earth *= 1.0 - 0.1 * rut;
+    // Hoof and foot prints, thickest down the middle and in the ruts.
+    let trodden = 0.5 + 0.5 * smoothstep(0.2, 0.8, inward / half_ft) + rut;
+    earth *= 1.0 - 0.32 * min(1.0, prints(p, at) * trodden);
+    // A darker lip along the edge, so the border reads.
+    earth *= 1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.7, inward));
+    // All of a road shows; most of a trail, thinner in places; a footpath only in worn patches a
+    // few feet long, here and there.
+    let thin = flat_noise(p, at, 0.015, 0.53).g;
+    var shows = 1.0;
+    if kind < 0.25 {
+        shows = 0.6 * smoothstep(0.55, 0.65, thin);
+    } else if kind < 0.75 {
+        shows = mix(0.35, 0.65, smoothstep(0.3, 0.7, thin));
+    }
+    return mix(color, earth, on * shows);
+}
+
+// The tile's roads, and its worn ground over them, over color at p, local feet across the tile.
+fn ways_over(under: vec3<f32>, p: vec2<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec3<f32> {
+    let tile = way_bins[layer];
+    if tile.y == 0u {
+        return under;
+    }
+    let bin = vec2<u32>(clamp(local / BIN_FT, vec2<f32>(0.0), vec2<f32>(f32(BINS) - 0.5)));
+    let held = way_bins[tile.x + bin.y * BINS + bin.x];
+    let pixel = max(length(at.dx.xz), length(at.dy.xz));
+    var color = under;
+    var n = held.x;
+    let end = held.x + held.y;
+    // The road it's furthest inside.
+    var inward = -1e9;
+    var half_ft = 1.0;
+    var kind = 0.0;
+    for (; n < end; n++) {
+        let line = way_lines[n];
+        if line.about.x > 0.5 {
+            break;
+        }
+        let ab = line.ends.zw - line.ends.xy;
+        let t = clamp(dot(local - line.ends.xy, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+        let wide = mix(line.about.y, line.about.z, t);
+        let d = wide - length(local - line.ends.xy - ab * t);
+        if d > inward {
+            inward = d;
+            half_ft = wide;
+            kind = line.about.w * 0.5;
+        }
+    }
+    if inward > -1e8 {
+        color = road_over(color, p, at, inward, max(half_ft, 0.1), kind, pixel);
+    }
+    // Each worn area's edges in turn: the nearest, and inside where an odd number cross to the east.
+    while n < end {
+        let about = way_lines[n].about;
+        var nearest = 1e9;
+        var inside = false;
+        for (; n < end; n++) {
+            let line = way_lines[n];
+            if line.about.z != about.z {
+                break;
+            }
+            let a = line.ends.xy;
+            let ab = line.ends.zw - a;
+            let t = clamp(dot(local - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+            nearest = min(nearest, length(local - a - ab * t));
+            if (a.y > local.y) != (line.ends.w > local.y) && local.x < a.x + (local.y - a.y) * ab.x / ab.y {
+                inside = !inside;
+            }
+        }
+        color = worn_over(color, p, at, select(-nearest, nearest, inside), about.x - 1.0, about.y, pixel);
+    }
+    return color;
+}
+
 @fragment
 fn fs(in: Out) -> @location(0) vec4<f32> {
     let p = in.covered + frame.camera.xyz;
@@ -440,6 +639,7 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
             grain = mix(vec3<f32>(0.5), grain, PAINT_GRAIN);
         }
         detail *= 0.6 + 0.3 * grain.x + 0.35 * grain.y + 0.25 * grain.z;
+        detail = ways_over(detail, p.xz, in.local, in.layer, at);
         albedo = mix(far, detail, near);
     }
     let color = to_srgb(lit(albedo, normal) + albedo * ground_placed_light(p));

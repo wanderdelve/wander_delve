@@ -16,6 +16,7 @@ use crate::ground::colors;
 use crate::ground::features::{paint_of, with_features};
 use crate::ground::paint_maps::{self, PaintMaps};
 use crate::ground::water::{WaterVertex, water_surface};
+use crate::ground::ways::{self, Binned};
 
 /// A tile ready for the GPU.
 pub struct Ready {
@@ -31,6 +32,8 @@ pub struct Ready {
     pub cliffs: Option<CliffFaces>,
     /// Its water's surface, or None where it has none.
     pub water: Option<Vec<WaterVertex>>,
+    /// Its roads and worn ground, to draw near, or None where it has none.
+    pub ways: Option<Arc<Binned>>,
 }
 
 /// A tile's corners a side with their border.
@@ -145,7 +148,10 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
         .collect();
     let near = |di: i64, dj: i64| around[((dj + 1) * 3 + di + 1) as usize].as_deref();
     let paint = drawn.paint.as_ref().expect("the cache paints every tile");
-    let cells = colors::painted(paint);
+    let mut cells = colors::painted(paint);
+    if let Some(ways) = &drawn.ways {
+        ways::colour(ways, &mut cells);
+    }
     let maps = paint_maps::painted(paint, |di, dj| near(di, dj).and_then(|t| t.paint.as_ref()));
     let heights = bordered(&drawn.heights, |di, dj| {
         near(di, dj).map(|t| t.heights.as_slice())
@@ -162,6 +168,7 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
         maps,
         cliffs,
         water,
+        ways: drawn.ways.as_ref().map(|w| Arc::new(ways::binned(w))),
     })
 }
 

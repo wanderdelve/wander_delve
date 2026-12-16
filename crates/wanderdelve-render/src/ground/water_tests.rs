@@ -24,6 +24,7 @@ fn tile(ground: f32, level: f32, kind: u8, wet: impl Fn(usize, usize) -> bool) -
         paint: None,
         mouth: None,
         road: None,
+        ways: None,
     }
 }
 

@@ -362,6 +362,7 @@ impl Terrain {
             mouth: self.tile_mouth(tx, tz, &heights),
             heights,
             road: self.tile_road(tx, tz),
+            ways: self.roads.read().expect("the editor's roads").ways(tx, tz),
         })
     }
 

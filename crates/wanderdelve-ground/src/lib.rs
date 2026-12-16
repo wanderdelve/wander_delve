@@ -80,6 +80,8 @@ pub struct DrawnTile {
     pub mouth: Option<MouthPieces>,
     /// Each cell's road kind, 0 for none; None for no roads.
     pub road: Option<Vec<u8>>,
+    /// The roads and worn areas drawn on it, or None for none.
+    pub ways: Option<road_cells::Ways>,
 }
 
 /// The cells of a tile that cave mouths reach, which are drawn in pieces in their place, leaving
@@ -575,6 +577,7 @@ impl Ground {
 
     /// What drawing needs of tile (tx, tz), or None where there's no tile.
     pub fn drawn_tile(&self, tx: i64, tz: i64) -> Result<Option<DrawnTile>> {
+        let land = self.land_placed()?;
         let tile = self.with_tile(tx, tz, |tile| {
             let paint = tile.paint.clone();
             Ok(DrawnTile {
@@ -587,6 +590,7 @@ impl Ground {
                 paint,
                 mouth: mouths::pieces(&tile.cut, &tile.holes, &tile.rim, |i, j| tile.corner(i, j)),
                 road: tile.road.clone(),
+                ways: land.roads.ways(tx, tz),
             })
         })?;
         tile.transpose()

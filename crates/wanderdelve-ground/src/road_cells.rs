@@ -2,7 +2,7 @@
 //! records as the old builder marked them in plates (client/src/v2/roads.js roadKindAt and
 //! roadTrack, v2/worn.js wornKindAt, create/renditions.js markTileCells). A cell's kind is 1 + the
 //! road kind's place in ROAD_KINDS, or a worn area's, 4 earth, 5 trodden, 6 cobbles, over a road's;
-//! 0 for neither.
+//! 0 for neither. And the lines they're drawn along (`RoadCells::ways`), finer than the cells.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -21,6 +21,14 @@ const WOBBLE_WAVE_FT: f64 = 120.0;
 /// How near a cell's middle a narrow road's track passes for the cell to be on it.
 const ROAD_CELL_FT: f64 = 0.625 * CELL_FT;
 
+/// How far a worn area's edge wanders where its record doesn't say, and at most.
+const FRAY_FT: f64 = 2.0;
+const FRAY_MAX_FT: f64 = 8.0;
+/// How near its track the line a road's drawn along keeps.
+const DRAWN_FT: f64 = 0.25;
+/// How far past a road's edge, or a worn area's frayed one, it can still show.
+pub const WAY_EDGE_FT: f64 = 3.0;
+
 /// A road as its record has it.
 #[derive(Deserialize)]
 struct RoadRecord {
@@ -35,6 +43,12 @@ struct RoadRecord {
 struct WornRecord {
     outline: Vec<[f64; 2]>,
     surface: String,
+    #[serde(default = "fray")]
+    fray: f64,
+}
+
+fn fray() -> f64 {
+    FRAY_FT
 }
 
 /// A road's track: its points every TRACK_STEP_FT or so, and its width at each.
@@ -44,6 +58,8 @@ pub struct Track {
     x: Vec<f64>,
     z: Vec<f64>,
     width: Vec<f64>,
+    /// Which of its points the line it's drawn along keeps.
+    drawn: Vec<usize>,
     /// x0, z0, x1, z1 round it and how far it reaches.
     bounds: [f64; 4],
 }
@@ -53,7 +69,37 @@ pub struct Track {
 pub struct Worn {
     kind: u8,
     outline: Vec<[f64; 2]>,
+    fray: f64,
+    /// Round its outline and frayed edge.
     bounds: [f64; 4],
+}
+
+/// A piece of a road, as it's drawn: where it runs from and to, [x, z] in feet from the tile's
+/// northwest corner, and half its width at each end.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RoadLine {
+    /// Its place in ROAD_KINDS.
+    pub kind: u8,
+    pub ends: [[f32; 2]; 2],
+    pub half: [f32; 2],
+}
+
+/// A worn area, as it's drawn: its corners from the tile's northwest corner, in feet, and how far
+/// its edge wanders in and out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WornShape {
+    /// Its place in WORN_SURFACES.
+    pub surface: u8,
+    pub outline: Vec<[f32; 2]>,
+    pub fray: f32,
+}
+
+/// The roads and worn areas that show on a tile. Worn areas go over roads, and later ones over
+/// those before.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Ways {
+    pub roads: Vec<RoadLine>,
+    pub worn: Vec<WornShape>,
 }
 
 /// A Land's roads and worn areas, from their records in order of id.
@@ -81,11 +127,15 @@ impl RoadCells {
         for (id, v) in worn {
             match serde_json::from_value::<WornRecord>(v) {
                 Ok(w) => match WORN_SURFACES.iter().position(|s| *s == w.surface) {
-                    Some(s) if w.outline.len() >= 3 => out.worn.push(Worn {
-                        kind: (ROAD_KINDS.len() + 1 + s) as u8,
-                        bounds: bounds(w.outline.iter().map(|p| (p[0], p[1])), 0.0),
-                        outline: w.outline,
-                    }),
+                    Some(s) if w.outline.len() >= 3 => {
+                        let fray = w.fray.clamp(0.0, FRAY_MAX_FT);
+                        out.worn.push(Worn {
+                            kind: (ROAD_KINDS.len() + 1 + s) as u8,
+                            bounds: bounds(w.outline.iter().map(|p| (p[0], p[1])), fray + WAY_EDGE_FT),
+                            outline: w.outline,
+                            fray,
+                        });
+                    }
                     _ => {
                         tracing::warn!("worlds: skipping worn area {id}: its outline or surface isn't whole")
                     }
@@ -148,6 +198,36 @@ impl RoadCells {
             }
         }
         out.iter().any(|&k| k > 0).then_some(out)
+    }
+
+    /// The roads and worn areas to draw on tile (tx, tz), or None for none.
+    pub fn ways(&self, tx: i64, tz: i64) -> Option<Ways> {
+        let (x0, z0) = (tx as f64 * TILE_FT, tz as f64 * TILE_FT);
+        let over = |b: [f64; 4]| b[0] <= x0 + TILE_FT && b[2] >= x0 && b[1] <= z0 + TILE_FT && b[3] >= z0;
+        let local = |x: f64, z: f64| [(x - x0) as f32, (z - z0) as f32];
+        let mut ways = Ways::default();
+        for t in self.tracks.iter().filter(|t| over(t.bounds)) {
+            for pair in t.drawn.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                let ends = [(t.x[a], t.z[a]), (t.x[b], t.z[b])];
+                let reach = t.width[a].max(t.width[b]) / 2.0 + WAY_EDGE_FT;
+                if over(bounds(ends.into_iter(), reach)) {
+                    ways.roads.push(RoadLine {
+                        kind: t.kind - 1,
+                        ends: ends.map(|(x, z)| local(x, z)),
+                        half: [a, b].map(|k| (t.width[k] / 2.0) as f32),
+                    });
+                }
+            }
+        }
+        for w in self.worn.iter().filter(|w| over(w.bounds)) {
+            ways.worn.push(WornShape {
+                surface: w.kind - ROAD_KINDS.len() as u8 - 1,
+                outline: w.outline.iter().map(|p| local(p[0], p[1])).collect(),
+                fray: w.fray as f32,
+            });
+        }
+        (ways != Ways::default()).then_some(ways)
     }
 }
 
@@ -291,10 +371,41 @@ fn track(r: &RoadRecord, kind: u8) -> Track {
     Track {
         kind,
         bounds: bounds(x.iter().copied().zip(z.iter().copied()), reach),
+        drawn: simplified(&x, &z, &width),
         x,
         z,
         width,
     }
+}
+
+/// Which of a line's points keep it, and its half widths, within DRAWN_FT of all of them
+/// (Douglas-Peucker), in order.
+fn simplified(x: &[f64], z: &[f64], width: &[f64]) -> Vec<usize> {
+    let last = x.len() - 1;
+    let mut keep = vec![0, last];
+    let mut runs = vec![(0, last)];
+    while let Some((a, b)) = runs.pop() {
+        let (dx, dz) = (x[b] - x[a], z[b] - z[a]);
+        let square = dx * dx + dz * dz;
+        let off = |k: usize| {
+            let u = if square > 0.0 {
+                (((x[k] - x[a]) * dx + (z[k] - z[a]) * dz) / square).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let aside = (x[a] + dx * u - x[k]).hypot(z[a] + dz * u - z[k]);
+            aside.max((width[a] + (width[b] - width[a]) * u - width[k]).abs() / 2.0)
+        };
+        let far = (a + 1..b).map(|k| (off(k), k)).max_by(|p, q| p.0.total_cmp(&q.0));
+        if let Some((d, k)) = far
+            && d > DRAWN_FT
+        {
+            keep.push(k);
+            runs.extend([(a, k), (k, b)]);
+        }
+    }
+    keep.sort_unstable();
+    keep
 }
 
 /// A wave from -1 to 1 at `phase` (in waves), not quite regular, by `seed`.

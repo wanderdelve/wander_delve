@@ -81,6 +81,7 @@ fn a_package_land_is_walked_as_plates_were() {
     assert_eq!(objects.len(), 1);
     assert_eq!(objects[0].id, "objx0001");
     let tile = g.drawn_tile(0, 0).unwrap().unwrap();
+    assert!(!tile.ways.expect("its trail").roads.is_empty());
     let road = tile.road.expect("road cells");
     assert_eq!(
         (road[5 * 64 + 30], road[20 * 64 + 30]),

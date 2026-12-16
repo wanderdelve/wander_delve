@@ -141,7 +141,7 @@ delvedit worn add $W --point 820,600 --point 900,600 --point 900,680 --point 820
 ```
 
 - An area is an outline that a quest objective, its marks on the map, an innkeeper's `restArea` or a faction names by id. `area list` says what names each, and one that's named isn't taken away.
-- Worn ground is `earth`, `trodden` grass or `cobbles`. It goes over roads and never moves the ground. The game doesn't draw worn ground or roads yet (#389), only keeps plants off them, so a render won't show either.
+- Worn ground is `earth`, `trodden` grass or `cobbles`. It goes over roads and never moves the ground. Its edge wanders 2 ft in and out, or its record's `fray`, 0 to 8.
 
 ## Check
 

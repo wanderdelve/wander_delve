@@ -140,6 +140,7 @@ fn dry_tile() -> wanderdelve_ground::DrawnTile {
         paint: None,
         mouth: None,
         road: None,
+        ways: None,
     }
 }
 

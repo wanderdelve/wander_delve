@@ -40,6 +40,52 @@ fn roads_and_worn_areas_mark_the_cells_they_cover() {
 }
 
 #[test]
+fn ways_are_the_lines_drawn_on_a_tile_and_its_neighbours() {
+    let road =
+        json!({"id": "road0001", "kind": "trail", "points": [[100, 200, 8], [900, 200, 12]], "seed": 3});
+    let worn = json!({"id": "worn0001", "surface": "cobbles", "outline": [[520, 600], [600, 600], [600, 700]], "fray": 20});
+    let plain = json!({"id": "worn0002", "surface": "earth", "outline": [[2000, 0], [2100, 0], [2100, 90]]});
+    let cells = RoadCells::read(vec![rec(road)], vec![rec(worn), rec(plain)]);
+    let (west, east) = (cells.ways(0, 0).unwrap(), cells.ways(1, 0).unwrap());
+    assert!(
+        west.roads.len() < 40,
+        "simplified, not every 4 ft: {}",
+        west.roads.len()
+    );
+    assert!(west.roads.iter().all(|r| r.kind == 1 && r.ends[0][0] < 522.0));
+    // A line across the edge is the same on both sides of it.
+    let over = west.roads.iter().find(|r| r.ends[1][0] > 512.0).unwrap();
+    let same = |r: &&crate::road_cells::RoadLine| {
+        (r.ends[0][0] + 512.0 - over.ends[0][0]).abs() < 1e-3 && r.half == over.half
+    };
+    assert!(east.roads.iter().any(|r| same(&r)));
+    // Widening as its record has it, and near its wobbling track all along.
+    assert!(west.roads[0].half[0] < 4.1 && east.roads.last().unwrap().half[1] > 5.9);
+    let track = &cells.tracks[0];
+    for [x, z, _] in track.points().into_iter().filter(|p| p[0] < 512.0) {
+        let off = west.roads.iter().map(|r| {
+            let [a, b] = r.ends.map(|p| p.map(f64::from));
+            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+            let t = (((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0);
+            (a[0] + dx * t - x).hypot(a[1] + dz * t - z)
+        });
+        assert!(off.fold(f64::INFINITY, f64::min) < 0.26, "at {x}, {z}");
+    }
+    // A worn area's frayed edge shows past the tile it's in.
+    let spill = cells.ways(0, 1).unwrap();
+    assert_eq!((spill.roads.len(), spill.worn.len()), (0, 1));
+    assert_eq!(
+        (spill.worn[0].surface, spill.worn[0].fray),
+        (2, 8.0),
+        "no more than it may"
+    );
+    assert_eq!(spill.worn[0].outline[0], [520.0, 88.0]);
+    assert_eq!(cells.tile(0, 1), None);
+    assert_eq!(cells.ways(3, 0).unwrap().worn[0].fray, 2.0);
+    assert_eq!(cells.ways(5, 5), None);
+}
+
+#[test]
 fn a_road_with_one_point_or_a_bend_still_marks_its_cells() {
     let bend = json!({"id": "road0001", "kind": "trail", "points": [[0, 0, 6], [200, 0, 6], [200, 200, 6]], "seed": 7});
     let dot = json!({"id": "road0002", "kind": "footpath", "points": [[300, 300, 3]]});

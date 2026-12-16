@@ -97,6 +97,7 @@ impl crate::ground::TileSource for Lawn {
             paint: None,
             mouth: None,
             road: None,
+            ways: None,
         })
     }
 }
@@ -123,6 +124,76 @@ fn draws_the_ground_once_its_tiles_are_read() {
     assert!(g > r && g > b, "grass at the bottom, got {r} {g} {b}");
     let sky = image.get_pixel(160, 0).0;
     assert!(sky[2] > sky[1], "sky at the top, got {sky:?}");
+}
+
+/// The lawn with a road running north through the middle of its first tile, and a square of
+/// cobbles west of it.
+struct Roads;
+
+impl crate::ground::TileSource for Roads {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        use wanderdelve_ground::road_cells::{RoadLine, Ways, WornShape};
+        let mut tile = crate::ground::TileSource::tile(&Lawn, tx, tz)?;
+        tile.ways = ((tx, tz) == (0, 0)).then(|| Ways {
+            roads: vec![RoadLine {
+                kind: 2,
+                ends: [[256.0, 0.0], [256.0, 512.0]],
+                half: [12.0, 12.0],
+            }],
+            worn: vec![WornShape {
+                surface: 2,
+                outline: vec![[100.0, 200.0], [200.0, 200.0], [200.0, 300.0], [100.0, 300.0]],
+                fray: 2.0,
+            }],
+        });
+        Some(tile)
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn roads_and_worn_ground_are_drawn_near_and_far() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Roads));
+    // Its detail reaches 600 ft.
+    renderer.settings = Settings {
+        detail: 0.5,
+        ..Settings::HIGH
+    };
+    // Straight down, north up, from near and from far, where only the cells' colours show; a fov that
+    // spans the same 280 ft from each.
+    for height in [140.0f32, 700.0] {
+        let picture = Offscreen::new(&gpu, 280, 280);
+        let camera = Camera {
+            at: Vec3::new(200.0, height, 250.0),
+            heading: 180.0,
+            tilt: -89.9,
+            fov: 2.0 * (140.0 / height).atan().to_degrees(),
+            aspect: 1.0,
+        };
+        renderer.settle(&gpu, &camera);
+        renderer.draw(&gpu, &camera, &picture.view(), (280, 280));
+        let image = picture.read(&gpu);
+        // The average round a spot on the ground, x east and z south of the world's middle.
+        let around = |x: u32, z: u32| -> [f32; 3] {
+            let (x, z) = (x - 60, z - 110);
+            let spots = (0..64).map(|n| image.get_pixel(x - 4 + n % 8, z - 4 + n / 8).0);
+            let sum = spots.fold([0f32; 3], |s, p| std::array::from_fn(|c| s[c] + f32::from(p[c])));
+            sum.map(|v| v / 64.0)
+        };
+        // How much redder than green it is, which haze lessens but doesn't turn round.
+        let red = |x, z| around(x, z)[0] - around(x, z)[1];
+        let grass = [(225, 250), (300, 250), (150, 340)].map(|(x, z)| red(x, z));
+        let most = grass.into_iter().fold(f32::MIN, f32::max);
+        for (what, x) in [("the road", 256), ("the cobbles", 150)] {
+            let here = red(x, 250);
+            assert!(
+                here > most + 5.0,
+                "{what} from {height} ft: {here}, grass {grass:?}"
+            );
+        }
+    }
 }
 
 /// Grass rising east at about 62 degrees from 800 ft, steep enough to be drawn broken near, and
@@ -321,6 +392,7 @@ impl crate::ground::TileSource for Lake {
             paint: None,
             mouth: None,
             road: None,
+            ways: None,
         })
     }
 }

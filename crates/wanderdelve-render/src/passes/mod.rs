@@ -9,6 +9,7 @@ pub mod characters;
 pub mod clutter;
 pub mod ground;
 pub mod ground_paint;
+pub mod ground_ways;
 pub mod moving;
 pub mod objects;
 pub mod particles;

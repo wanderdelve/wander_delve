@@ -13,6 +13,7 @@ pub mod skyline;
 pub mod textures;
 pub mod tiles;
 pub mod water;
+pub mod ways;
 
 #[cfg(test)]
 mod caves_tests;
@@ -40,5 +41,7 @@ mod textures_tests;
 mod tiles_tests;
 #[cfg(test)]
 mod water_tests;
+#[cfg(test)]
+mod ways_tests;
 
 pub use tiles::TileSource;

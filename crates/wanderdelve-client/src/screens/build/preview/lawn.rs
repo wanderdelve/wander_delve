@@ -67,6 +67,7 @@ impl TileSource for Lawn {
             paint: None,
             mouth: None,
             road: None,
+            ways: None,
         })
     }
 

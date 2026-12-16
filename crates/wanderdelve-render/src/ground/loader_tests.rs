@@ -25,6 +25,7 @@ impl TileSource for East {
             paint: None,
             mouth: None,
             road: None,
+            ways: None,
         })
     }
 }
@@ -134,6 +135,7 @@ impl TileSource for Changing {
             paint: None,
             mouth: None,
             road: None,
+            ways: None,
         })
     }
 }
