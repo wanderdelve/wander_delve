@@ -12,11 +12,11 @@ use wanderdelve_render::camera::Camera;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::handles::{Change, FREE_DEG};
-use crate::editor::pick::FARTHEST_FT;
+use crate::editor::pick::{FARTHEST_FT, placed_hit};
 use crate::editor::picked::{self, Picked, structure_turn};
 use crate::editor::selection::holds;
 use crate::editor::slab_tool;
-use crate::editor::view::View;
+use crate::editor::view::{Shown, View};
 
 /// How far C and V turn what's picked, degrees, unless it turns freely.
 pub(super) const TURN_KEY_DEG: f64 = 22.5;
@@ -28,9 +28,6 @@ const DRAG_FT: f64 = 0.25;
 const COPIED: &str = "~copied";
 /// How far off a box picks objects, ft.
 const BOX_FT: f64 = 4000.0;
-/// How far apart the points looked at along the pointer's way for a structure are, ft: less than
-/// its thinnest walls.
-const STRUCTURE_STEP_FT: f64 = 0.2;
 
 /// What's picked being dragged: over the level at height `y`, from where it started, and how far
 /// it's moved so far, in quarter feet.
@@ -59,19 +56,12 @@ fn quarter(v: f64) -> f64 {
 
 /// The way from the camera through `p` on the screen, shown in `rect`.
 fn ray(camera: &Camera, rect: egui::Rect, p: egui::Pos2) -> Vec3 {
-    let x = (p.x - rect.left()) / rect.width() * 2.0 - 1.0;
-    let y = 1.0 - (p.y - rect.top()) / rect.height() * 2.0;
-    camera.ray(x, y)
+    Shown { camera, rect }.ray(p)
 }
 
 /// Where the way through `p` meets the level at height `y`, x and z in feet.
 pub(super) fn on_level(camera: &Camera, rect: egui::Rect, p: egui::Pos2, y: f64) -> Option<[f64; 2]> {
-    let way = ray(camera, rect, p);
-    let t = (y as f32 - camera.at.y) / way.y;
-    (t > 0.0 && t < FARTHEST_FT).then(|| {
-        let at = camera.at + way * t;
-        [f64::from(at.x), f64::from(at.z)]
-    })
+    Shown { camera, rect }.on_level([p.x, p.y], y)
 }
 
 impl EditScreen {
@@ -560,8 +550,7 @@ impl EditScreen {
     }
 }
 
-/// The structure the way from `from` along `along` meets first, within `within` ft, if any: each
-/// near enough looked at every STRUCTURE_STEP_FT across the sphere round it.
+/// The structure the way from `from` along `along` meets first, within `within` ft, if any.
 fn structure_hit(
     editing: &mut wanderdelve_edit::Editing,
     from: [f64; 3],
@@ -573,7 +562,6 @@ fn structure_hit(
         return None;
     }
     let way = along.map(|v| v / length);
-    let point = |t: f64| [from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t];
     let near = editing.structures_near([from[0], from[2]], within + 400.0);
     let mut best: Option<(f64, StructurePlacement)> = None;
     for s in near {
@@ -585,30 +573,9 @@ fn structure_hit(
             s.at,
             s.turn,
         );
-        let Some((middle, radius)) = placed.sphere() else {
-            continue;
-        };
-        // Where the way comes nearest the sphere's middle, and how near.
-        let to = [middle[0] - from[0], middle[1] - from[1], middle[2] - from[2]];
-        let t = to[0] * way[0] + to[1] * way[1] + to[2] * way[2];
-        let near = point(t);
-        let off = (near[0] - middle[0])
-            .hypot(near[1] - middle[1])
-            .hypot(near[2] - middle[2]);
-        if off > radius {
-            continue;
-        }
-        let half = (radius * radius - off * off).sqrt();
-        let end = (t + half)
-            .min(within)
-            .min(best.as_ref().map_or(f64::MAX, |b| b.0));
-        let mut d = (t - half).max(0.0);
-        while d <= end {
-            if placed.solid_at(point(d), false) {
-                best = Some((d, s.clone()));
-                break;
-            }
-            d += STRUCTURE_STEP_FT;
+        let within = best.as_ref().map_or(within, |b| b.0);
+        if let Some(d) = placed_hit(&placed, from, way, within) {
+            best = Some((d, s));
         }
     }
     best.map(|(_, s)| s)

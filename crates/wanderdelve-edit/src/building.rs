@@ -244,13 +244,8 @@ impl Editing {
             }
             let latest = own_name(self.slug(), &plan.revision_of);
             self.plan(&latest)?;
-            let [bx, by, bz] = plan.shift.unwrap_or([0.0; 3]);
-            let (c, s) = (p.turn.to_radians().cos(), p.turn.to_radians().sin());
-            p.at = [
-                fine(p.at[0] + bx * c - bz * s),
-                fine(p.at[1] + by),
-                fine(p.at[2] + bx * s + bz * c),
-            ];
+            let shift = plan.shift.unwrap_or([0.0; 3]);
+            p.at = crate::template_parts::upgraded_place(p.at, p.turn, shift);
             p.structure = latest;
             out.push(p);
         }

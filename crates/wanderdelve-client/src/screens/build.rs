@@ -1,4 +1,5 @@
 //! Open a package source folder. Only one editor owns its records at a time.
+mod arranging;
 mod drawing;
 mod fields;
 mod plan;
@@ -241,7 +242,7 @@ impl Library {
         self.catalog.end_step();
         if let Err(why) = done {
             self.draft = self.original.clone();
-            self.preview.drawing.refused(why);
+            self.preview.refused(self.kind, why);
         }
     }
 
@@ -263,7 +264,7 @@ impl Library {
             self.catalog.undo()
         };
         if stepped {
-            self.preview.drawing.let_go();
+            self.preview.let_go();
             self.refresh()?;
         }
         Ok(())
@@ -476,7 +477,7 @@ impl Library {
                 ui.vertical(|ui| {
                     let lists = &self.choices.lists;
                     self.preview
-                        .draw_on(ui, &mut self.catalog, &mut self.draft, lists);
+                        .draw_on(ui, shared, &mut self.catalog, self.kind, &mut self.draft, lists);
                 });
                 // Each thing drawn is a step, once the pointer or the keyboard's done with it.
                 let busy = ui.ctx().egui_is_using_pointer() || ui.ctx().egui_wants_keyboard_input();

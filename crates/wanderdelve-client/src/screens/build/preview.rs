@@ -1,7 +1,11 @@
 //! The game's character renderer and the meshes used by play, shown at the size of the draft.
 mod lawn;
 mod walk;
-use super::{Catalog, Kind, Value, json, word};
+use super::{
+    Catalog, Kind, Value,
+    arranging::{Arranging, Solid},
+    json, word,
+};
 use crate::{
     Shared, WorldView,
     editor::scene::{Scene, framing},
@@ -13,8 +17,10 @@ use std::sync::Arc;
 use wanderdelve_edit::{
     catalog_objects::{object_details, prepare_object},
     catalog_structures::read_plan,
+    slab_shapes::SlabShape,
+    template_parts::{Older, Part},
 };
-use wanderdelve_ground::{Placement, Slab, Structure, StructureLooks};
+use wanderdelve_ground::{PlacedStructure, Placement, Slab, StructureLooks};
 use wanderdelve_render::{
     Camera,
     characters::{
@@ -22,10 +28,7 @@ use wanderdelve_render::{
         figures::SharedFigures,
     },
     day_night::{MIDNIGHT, sky_at},
-    ground::{
-        loader,
-        tiles::{GhostSlab, GhostStructure, PlacedObject},
-    },
+    ground::tiles::{GhostSlab, GhostStructure, PlacedObject},
     objects::{Catalogue, lofi::lofi_recipe, recipe::Recipe},
     sky::Sky,
 };
@@ -33,6 +36,19 @@ use wanderdelve_render::{
 /// How wide the view is, top to bottom, turning round something and walking in it, degrees.
 const FOV: f32 = 40.;
 const WALK_FOV: f32 = 70.;
+
+/// What's built, standing on a lawn.
+pub(super) struct Stand {
+    pub lawn: Arc<lawn::Lawn>,
+    /// Where to aim to see it all, and how far across it is, feet.
+    pub aim: [f32; 3],
+    pub size: f32,
+    /// What a template's parts take up.
+    pub solids: Vec<(Part, Solid)>,
+    /// A template's structures that are older versions, and what it has that these packages don't.
+    pub older: Vec<Older>,
+    pub missing: Vec<String>,
+}
 
 #[derive(Default)]
 pub(super) struct Preview {
@@ -43,14 +59,15 @@ pub(super) struct Preview {
     pub drawing: super::drawing::Drawing,
     cast: Cast,
     figures: SharedFigures,
-    angle: f32,
-    elevation: f32,
+    pub(super) angle: f32,
+    pub(super) elevation: f32,
     zoom: f32,
     far: bool,
     probe: [f64; 2],
     last: Value,
-    /// What's built, standing on a lawn, with where to aim at it and how far across it is.
-    scene: Option<(loader::Shared, [f32; 3], f32)>,
+    /// A template's parts, arranged.
+    pub arranging: Arranging,
+    pub(super) scene: Option<Stand>,
     /// How many scenes there have been, so each one's structures are known apart.
     scenes: u64,
     night: bool,
@@ -61,26 +78,48 @@ pub(super) struct Preview {
 impl Preview {
     /// Ends a walk, or lets go of what's held on the plan. Gives whether there was either.
     pub fn escape(&mut self) -> bool {
-        std::mem::take(&mut self.walking) || self.drawing.escape()
+        std::mem::take(&mut self.walking)
+            || self.drawing.escape()
+            || self.plan.editing && self.arranging.escape()
     }
 
-    /// Whether a structure of `kind` is being drawn on.
+    /// Whether a structure's being drawn on or a template's being arranged, where this is one.
     pub fn is_drawing(&self, kind: Kind) -> bool {
-        kind == Kind::Structure && self.plan.editing
+        matches!(kind, Kind::Structure | Kind::Template) && self.plan.editing
     }
 
-    /// Draws on a structure's floors, in all the room there is.
+    /// Lets go of what's held, as after an undo, when it may be gone.
+    pub fn let_go(&mut self) {
+        self.drawing.let_go();
+        self.arranging.let_go();
+    }
+
+    /// Says why what was drawn didn't go in.
+    pub fn refused(&mut self, kind: Kind, why: String) {
+        match kind {
+            Kind::Template => self.arranging.refused(why),
+            _ => self.drawing.refused(why),
+        }
+    }
+
+    /// Draws on a structure's floors, or arranges a template, in all the room there is.
     pub fn draw_on(
         &mut self,
         ui: &mut egui::Ui,
+        shared: &mut Shared,
         c: &mut Catalog,
+        kind: Kind,
         v: &mut Value,
         lists: &super::drawing::Lists,
     ) {
-        self.views(ui, Kind::Structure);
-        self.look_again(c, Kind::Structure, v);
+        self.views(ui, kind);
+        self.look_again(c, kind, v);
         if let Some(error) = &self.error {
             ui.colored_label(Color32::LIGHT_RED, error);
+        }
+        if kind == Kind::Template {
+            self.arrange(ui, shared, c, v, lists);
+            return;
         }
         self.drawing.draw(ui, v, lists);
         self.drawing.sized(|kind| c.built_object(kind).map(Value::Object));
@@ -96,7 +135,12 @@ impl Preview {
                 self.walking = false;
                 self.plan.editing = false;
             }
-            if ui.selectable_label(self.plan.editing, "Edit plan").clicked() {
+            let edit = if kind == Kind::Template {
+                "Arrange"
+            } else {
+                "Edit plan"
+            };
+            if ui.selectable_label(self.plan.editing, edit).clicked() {
                 self.walking = false;
                 self.plan.editing = true;
             }
@@ -124,8 +168,13 @@ impl Preview {
             ui.colored_label(Color32::LIGHT_RED, error);
             return;
         }
-        for issue in self.info["problems"].as_array().into_iter().flatten() {
-            ui.colored_label(Color32::LIGHT_RED, issue.as_str().unwrap_or_default());
+        let issues = self.info["problems"].as_array().into_iter().flatten();
+        let missing = self.scene.iter().flat_map(|s| &s.missing);
+        for issue in issues
+            .filter_map(Value::as_str)
+            .chain(missing.map(String::as_str))
+        {
+            ui.colored_label(Color32::LIGHT_RED, issue);
         }
     }
 
@@ -156,7 +205,7 @@ impl Preview {
         );
         if self.plan.editing {
             ui.painter().rect_filled(rect, 6., theme::PANEL);
-            self.plan.draw(ui, rect, &response, v, kind, self.zoom);
+            self.plan.draw(ui, rect, &response, v, self.zoom);
             ui.add(egui::Slider::new(&mut self.zoom, 0.2..=4.).text("Zoom"));
             self.look_again(c, kind, v);
             self.problems(ui);
@@ -292,7 +341,12 @@ impl Preview {
 
     /// Where the thing's seen from as it's turned.
     fn orbit(&self) -> Camera {
-        let (aim, size) = self.scene.as_ref().map_or(([0.; 3], 8.), |s| (s.1, s.2));
+        let (aim, size) = self.scene.as_ref().map_or(([0.; 3], 8.), |s| (s.aim, s.size));
+        self.turned_round(Vec3::from(aim), away(size) / self.zoom)
+    }
+
+    /// The view of `aim` from `away` ft off, the way it's been turned.
+    pub(super) fn turned_round(&self, aim: Vec3, away: f32) -> Camera {
         let mut camera = Camera {
             at: Vec3::ZERO,
             heading: 180. - self.angle.to_degrees(),
@@ -300,14 +354,13 @@ impl Preview {
             fov: FOV,
             aspect: 1.,
         };
-        let away = size * 0.6 / (FOV / 2.).to_radians().tan() / self.zoom;
-        camera.at = Vec3::from(aim) - camera.forward() * away;
+        camera.at = aim - camera.forward() * away;
         camera
     }
 
     /// Shows what's built as play would, from `camera`.
-    fn picture(&self, ui: &egui::Ui, rect: egui::Rect, shared: &mut Shared, mut camera: Camera) {
-        let Some((scene, ..)) = &self.scene else { return };
+    pub(super) fn picture(&self, ui: &egui::Ui, rect: egui::Rect, shared: &mut Shared, mut camera: Camera) {
+        let Some(stand) = &self.scene else { return };
         show(ui, rect, shared);
         camera.aspect = rect.aspect_ratio();
         shared.view = Some(WorldView {
@@ -318,7 +371,7 @@ impl Preview {
                 false => Sky::day(),
             },
             fogged: false,
-            ground: Some(scene.clone()),
+            ground: Some(stand.lawn.clone()),
             figures: None,
             particles: None,
             shapes: None,
@@ -330,6 +383,7 @@ impl Preview {
 
     fn build(&mut self, c: &mut Catalog, k: Kind, v: &Value) -> Result<(), String> {
         let mut row = v.as_object().ok_or("there's nothing to show")?.clone();
+        let (mut missing, mut older) = (vec![], vec![]);
         let mut made = Made::new(c, self.far && k == Kind::Object);
         match k {
             Kind::Object => {
@@ -341,43 +395,85 @@ impl Preview {
                 let old = c.definition(k, word(v, "id"))?;
                 c.build_floors(&mut row, Some(&old))?;
                 self.info = c.plan_details(&row, self.probe)?;
-                let plan = made.plan(c, &row, [0.; 3], 0.)?;
+                let stood = made.plan(c, &row, [0.; 3], 0.)?;
                 if self.walking {
-                    let ground = wanderdelve_ground::prepare(&plan);
-                    let ground = wanderdelve_ground::place(Arc::new(ground), [0.; 3], 0.);
-                    self.walk = Some(walk::Walk::new(ground));
+                    self.walk = Some(walk::Walk::new(stood));
                 }
             }
             Kind::Template => {
-                for o in v["objects"].as_array().into_iter().flatten() {
-                    let at = [num(&o["at"][0]), num(&o["y"]), num(&o["at"][1])];
-                    let scale = o["scale"].as_f64().unwrap_or(1.);
-                    made.named(c, word(o, "type"), at, num(&o["yaw"]), scale)?;
-                }
-                for s in v["structures"].as_array().into_iter().flatten() {
-                    let name = word(s, "structure");
-                    let plan = c
-                        .named("structures", name)
-                        .ok_or_else(|| format!("No structure {name}"))?;
-                    let at = [0, 1, 2].map(|k| num(&s["at"][k]));
-                    made.plan(c, &plan, at, num(&s["turn"]))?;
-                }
-                for s in v["slabs"].as_array().into_iter().flatten() {
-                    made.slab(s)?;
-                }
+                (made, missing) = gathered(c, v);
+                older = c.older_in(v);
             }
             _ => return Ok(()),
         }
         self.scenes += 1;
-        self.scene = Some(made.scene(self.scenes));
+        let solids = std::mem::take(&mut made.solids);
+        let (lawn, aim, size) = made.scene(self.scenes);
+        self.scene = Some(Stand {
+            lawn: Arc::new(lawn),
+            aim,
+            size,
+            solids,
+            older,
+            missing,
+        });
+        self.arranging.stood_again();
         Ok(())
     }
 }
 
+/// How far off to see something `size` ft across whole, feet.
+pub(super) fn away(size: f32) -> f32 {
+    size * 0.6 / (FOV / 2.).to_radians().tan()
+}
+
+/// Template `v`'s parts, and what's wrong with those that can't be shown.
+pub(super) fn gathered(c: &mut Catalog, v: &Value) -> (Made, Vec<String>) {
+    let (mut made, mut missing) = (Made::new(c, false), vec![]);
+    let each = |key: &str| {
+        v[key]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .enumerate()
+    };
+    for (k, o) in each("objects") {
+        let at = [num(&o["at"][0]), num(&o["y"]), num(&o["at"][1])];
+        let scale = o["scale"].as_f64().unwrap_or(1.);
+        match made.named(c, word(&o, "type"), at, num(&o["yaw"]), scale) {
+            Ok(solid) => made.solids.push((Part::Object(k), solid)),
+            Err(why) => missing.push(why),
+        }
+    }
+    for (k, s) in each("structures") {
+        let name = word(&s, "structure");
+        let at = [0, 1, 2].map(|k| num(&s["at"][k]));
+        let plan = c
+            .named("structures", name)
+            .ok_or_else(|| format!("no structure {name}"));
+        match plan.and_then(|plan| made.plan(c, &plan, at, num(&s["turn"]))) {
+            Ok(stood) => made
+                .solids
+                .push((Part::Structure(k), Solid::Structure(Box::new(stood)))),
+            Err(why) => missing.push(why),
+        }
+    }
+    for (k, s) in each("slabs") {
+        let shape = serde_json::from_value::<SlabShape>(s.clone()).map_err(|e| e.to_string());
+        match made.slab(&s).and(shape) {
+            Ok(shape) => made.solids.push((Part::Slab(k), Solid::Slab(Box::new(shape)))),
+            Err(why) => missing.push(why),
+        }
+    }
+    (made, missing)
+}
+
 /// What's being built, gathered to stand on the lawn.
-struct Made {
+pub(super) struct Made {
     slug: String,
     scene: Scene,
+    solids: Vec<(Part, Solid)>,
     catalogue: Catalogue,
     /// Places that have to be in view, feet.
     points: Vec<[f64; 3]>,
@@ -396,6 +492,7 @@ impl Made {
                 structures: vec![],
                 slabs: vec![],
             },
+            solids: vec![],
             catalogue: catalogue.map_or_else(Catalogue::default, |c| (*c).clone()),
             points: vec![],
             far,
@@ -410,7 +507,7 @@ impl Made {
         at: [f64; 3],
         yaw: f64,
         scale: f64,
-    ) -> Result<(), String> {
+    ) -> Result<Solid, String> {
         let mut recipe: Recipe = serde_json::from_value(record.clone()).map_err(|e| e.to_string())?;
         if self.far
             && let Some(low) = lofi_recipe(&recipe)
@@ -420,7 +517,8 @@ impl Made {
         let height = num(&record["height"]);
         let f = &record["footprint"];
         let wide = [&f["rect"][0], &f["rect"][1], &f["circle"]].map(num);
-        let reach = wide.into_iter().fold(height / 2., f64::max).max(0.5) * scale;
+        let wide = wide.into_iter().fold(0.5, f64::max);
+        let reach = wide.max(height / 2.) * scale;
         self.points.push([at[0] - reach, at[1], at[2] - reach]);
         self.points
             .push([at[0] + reach, at[1] + height * scale, at[2] + reach]);
@@ -434,11 +532,22 @@ impl Made {
             looks: None,
             night: None,
         });
-        Ok(())
+        Ok(Solid::Object {
+            foot: at,
+            reach: wide * scale,
+            height: (height * scale).max(1.),
+        })
     }
 
     /// Stands the object the packages know by `name` at `at`, as it is now, saved or not.
-    fn named(&mut self, c: &Catalog, name: &str, at: [f64; 3], yaw: f64, scale: f64) -> Result<(), String> {
+    fn named(
+        &mut self,
+        c: &Catalog,
+        name: &str,
+        at: [f64; 3],
+        yaw: f64,
+        scale: f64,
+    ) -> Result<Solid, String> {
         let (slug, id) = wanderdelve_source::names::split(&self.slug, name);
         let kind = format!("{slug}:{id}");
         self.object(&kind, &Value::Object(c.built_object(name)?), at, yaw, scale)
@@ -450,7 +559,7 @@ impl Made {
         row: &super::Obj,
         at: [f64; 3],
         turn: f64,
-    ) -> Result<Arc<Structure>, String> {
+    ) -> Result<PlacedStructure, String> {
         let mut plan = read_plan(row)?;
         plan.wear(c.set().map(|set| StructureLooks::of(set, c.slug())));
         let (s, cos) = turn.to_radians().sin_cos();
@@ -471,7 +580,6 @@ impl Made {
             self.points.push(middle.map(|v| v - radius * 0.7));
             self.points.push(middle.map(|v| v + radius * 0.7));
         }
-        let plan = Arc::new(plan);
         self.scene.structures.push(GhostStructure {
             placement: Placement {
                 id: format!("built {}", self.scene.structures.len()),
@@ -480,10 +588,10 @@ impl Made {
                 turn,
                 tiles: vec![],
             },
-            plan: plan.clone(),
+            plan: Arc::new(plan),
             clash: false,
         });
-        Ok(plan)
+        Ok(stood)
     }
 
     fn slab(&mut self, s: &Value) -> Result<(), String> {
@@ -495,14 +603,20 @@ impl Made {
         Ok(())
     }
 
+    /// It all, to be shown on a lawn and not put there.
+    fn ghosts(mut self) -> Scene {
+        self.scene.catalogue = Arc::new(self.catalogue);
+        self.scene
+    }
+
     /// It all on the lawn, as scene `n`.
-    fn scene(mut self, n: u64) -> (loader::Shared, [f32; 3], f32) {
+    fn scene(mut self, n: u64) -> (lawn::Lawn, [f32; 3], f32) {
         for s in &mut self.scene.structures {
             s.placement.structure = format!("{} {n}", s.placement.structure);
         }
         self.scene.catalogue = Arc::new(self.catalogue);
         let (aim, size) = framing(&self.points);
-        (Arc::new(lawn::Lawn(self.scene)), aim, size)
+        (lawn::Lawn::new(self.scene), aim, size)
     }
 }
 

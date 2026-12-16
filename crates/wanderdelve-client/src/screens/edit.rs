@@ -2062,15 +2062,18 @@ struct Seen<'a> {
     editing: &'a Editing,
 }
 
+impl Seen<'_> {
+    fn shown(&self) -> crate::editor::view::Shown<'_> {
+        crate::editor::view::Shown {
+            camera: self.camera,
+            rect: self.rect,
+        }
+    }
+}
+
 impl ridge_tool::View for Seen<'_> {
     fn screen(&self, at: [f64; 2], y: f64) -> Option<[f32; 2]> {
-        let p = self
-            .camera
-            .to_screen(Vec3::new(at[0] as f32, y as f32, at[1] as f32))?;
-        Some([
-            self.rect.left() + (p.x + 1.0) / 2.0 * self.rect.width(),
-            self.rect.top() + (1.0 - p.y) / 2.0 * self.rect.height(),
-        ])
+        self.shown().screen(at, y)
     }
 
     fn ground(&self, at: [f64; 2]) -> f64 {
@@ -2078,13 +2081,11 @@ impl ridge_tool::View for Seen<'_> {
     }
 
     fn feet_per_point(&self, at: [f64; 2], y: f64) -> f64 {
-        let far = Vec3::new(at[0] as f32, y as f32, at[1] as f32).distance(self.camera.at);
-        let half = (self.camera.fov / 2.0).to_radians().tan();
-        f64::from(far * half * 2.0 / self.rect.height().max(1.0))
+        self.shown().feet_per_point(at, y)
     }
 
     fn on_level(&self, at: [f32; 2], y: f64) -> Option<[f64; 2]> {
-        pick::on_level(self.camera, self.rect, egui::pos2(at[0], at[1]), y)
+        self.shown().on_level(at, y)
     }
 }
 

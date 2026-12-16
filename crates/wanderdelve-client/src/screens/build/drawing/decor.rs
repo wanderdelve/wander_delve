@@ -1,5 +1,5 @@
 //! What's built in on a floor, its objects and lights: placed, dragged and changed.
-use super::panel::{amount, feet, pick};
+use super::panel::{amount, feet, find_in, pick};
 use super::{DRAWN, Drag, Drawing, Lists, PICKED, Part, Point, Tool, Value, json, number_at};
 use crate::theme;
 use egui::{FontId, Painter};
@@ -7,9 +7,6 @@ use wanderdelve_edit::{
     plan_decor::{LIGHTS, hung, new_light, outline_of, relit, stood, yaw},
     plan_walls::number,
 };
-
-/// The most objects listed to pick from at once.
-const LISTED: usize = 60;
 
 /// What the Object and Light tools place.
 pub(in super::super) struct Arming {
@@ -162,38 +159,16 @@ impl Drawing {
             });
             return;
         }
-        let label = ui.label("Find an object");
-        ui.text_edit_singleline(&mut self.arming.find)
-            .labelled_by(label.id);
-        let needle = self.arming.find.trim().to_lowercase();
         let held = self.arming.object["type"].as_str().unwrap_or_default().to_owned();
-        let mut found = lists
-            .objects
-            .iter()
-            .filter(|o| format!("{} {}", o.name, o.id).to_lowercase().contains(&needle));
-        egui::ScrollArea::vertical()
-            .id_salt("objects")
-            .max_height(180.)
-            .show(ui, |ui| {
-                for o in found.by_ref().take(LISTED) {
-                    let picked = ui.push_id(&o.id, |ui| ui.selectable_label(held == o.id, &o.name));
-                    if picked.inner.on_hover_text(&o.id).clicked() {
-                        self.note = None;
-                        let mut next = json!({"type": o.id, "yaw": 0, "scale": 1});
-                        for key in ["yaw", "scale"] {
-                            if let Some(v) = self.arming.object.get(key) {
-                                next[key] = v.clone();
-                            }
-                        }
-                        self.arming.object = next;
-                    }
+        if let Some(id) = find_in(ui, "Find an object", &mut self.arming.find, &held, &lists.objects) {
+            self.note = None;
+            let mut next = json!({"type": id, "yaw": 0, "scale": 1});
+            for key in ["yaw", "scale"] {
+                if let Some(v) = self.arming.object.get(key) {
+                    next[key] = v.clone();
                 }
-            });
-        let more = found.count();
-        if more > 0 {
-            ui.label(theme::muted(format!(
-                "And {more} more. Type to narrow them down."
-            )));
+            }
+            self.arming.object = next;
         }
         ui.checkbox(&mut self.arming.against, "Back onto walls");
         if !self.arming.object.is_null() {

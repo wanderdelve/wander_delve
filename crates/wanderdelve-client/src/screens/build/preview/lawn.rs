@@ -1,20 +1,54 @@
 //! A lawn with what's being built standing on it as it would in a World, so it's drawn and lit as
 //! it is in play.
 use crate::editor::scene::Scene;
-use std::sync::Arc;
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 use wanderdelve_ground::{
     Biomes, CELL_CORNERS, DrawnTile, PLATE_FT, Placement, Slab, Structure, TILE_CELLS, TILE_FT,
 };
 use wanderdelve_render::{
-    ground::{TileSource, tiles::PlacedObject},
+    ground::{
+        TileSource,
+        tiles::{GhostSlab, GhostStructure, PlacedObject},
+    },
     objects::{images::Image, pictures::Picture, recipe::Recipe},
 };
 
 /// How many tiles the lawn reaches each way from the middle.
 const TILES: std::ops::Range<i64> = -2..2;
 
-/// What stands on the lawn, its catalogue holding the kinds of object used.
-pub(super) struct Lawn(pub Scene);
+/// What stands on the lawn, its catalogue holding the kinds of object used, and what's only shown
+/// on it, as something about to be put down is.
+pub(in super::super) struct Lawn {
+    stands: Scene,
+    ghosts: Mutex<Option<Scene>>,
+    /// Whether the ghost objects, structures and slabs are to be drawn again.
+    changed: [AtomicBool; 3],
+}
+
+impl Lawn {
+    pub fn new(stands: Scene) -> Self {
+        Self {
+            stands,
+            ghosts: Mutex::default(),
+            changed: Default::default(),
+        }
+    }
+
+    /// Shows what's `made`, in place of what was shown before.
+    pub fn ghost(&self, made: super::Made) {
+        *self.ghosts.lock().unwrap() = Some(made.ghosts());
+        for changed in &self.changed {
+            changed.store(true, Ordering::Relaxed);
+        }
+    }
+
+    fn ghosts<T>(&self, of: impl FnOnce(&Scene) -> Vec<T>) -> Vec<T> {
+        self.ghosts.lock().unwrap().as_ref().map_or_else(Vec::new, of)
+    }
+}
 
 /// Whether a place is in square (i, j), `side` ft across.
 fn within([x, z]: [f64; 2], (i, j): (i64, i64), side: f64) -> bool {
@@ -42,11 +76,11 @@ impl TileSource for Lawn {
 
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
         let here = |o: &&PlacedObject| within([o.at[0], o.at[2]], (tx, tz), TILE_FT);
-        self.0.objects.iter().filter(here).cloned().collect()
+        self.stands.objects.iter().filter(here).cloned().collect()
     }
 
     fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {
-        let all = self.0.structures.iter();
+        let all = self.stands.structures.iter();
         all.filter(|s| within([s.placement.at[0], s.placement.at[2]], (px, pz), PLATE_FT))
             .map(|s| (s.placement.clone(), s.plan.clone()))
             .collect()
@@ -55,25 +89,50 @@ impl TileSource for Lawn {
     fn plate_slabs(&self, px: i64, pz: i64) -> Vec<Slab> {
         // A template's slabs are all near its middle, so they go together.
         match (px, pz) {
-            (0, 0) => self.0.slabs.iter().map(|s| s.slab.clone()).collect(),
+            (0, 0) => self.stands.slabs.iter().map(|s| s.slab.clone()).collect(),
             _ => vec![],
         }
     }
 
+    fn ghost_objects(&self) -> Vec<PlacedObject> {
+        self.ghosts(Scene::ghost_objects)
+    }
+
+    fn ghosts_changed(&self) -> bool {
+        self.changed[0].swap(false, Ordering::Relaxed)
+    }
+
+    fn ghost_structures(&self) -> Vec<GhostStructure> {
+        self.ghosts(Scene::ghost_structures)
+    }
+
+    fn ghost_structures_changed(&self) -> bool {
+        self.changed[1].swap(false, Ordering::Relaxed)
+    }
+
+    fn ghost_slabs(&self) -> Vec<GhostSlab> {
+        self.ghosts(Scene::ghost_slabs)
+    }
+
+    fn ghost_slabs_changed(&self) -> bool {
+        self.changed[2].swap(false, Ordering::Relaxed)
+    }
+
     fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {
-        self.0.object_recipe(kind)
+        let stands = self.stands.object_recipe(kind);
+        stands.or_else(|| self.ghosts.lock().unwrap().as_ref()?.object_recipe(kind))
     }
 
     fn object_set(&self, name: &str) -> Vec<String> {
-        self.0.object_set(name)
+        self.stands.object_set(name)
     }
 
     fn object_image(&self, id: &str) -> Option<Arc<Image>> {
-        self.0.object_image(id)
+        self.stands.object_image(id)
     }
 
     fn object_picture(&self, key: &str) -> Option<Arc<Picture>> {
-        self.0.object_picture(key)
+        self.stands.object_picture(key)
     }
 }
 
@@ -81,7 +140,7 @@ impl TileSource for Lawn {
 mod tests {
     use super::super::{Kind, Preview, Value, json, walk::Walk};
     use wanderdelve_edit::catalog::Catalog;
-    use wanderdelve_render::{Camera, Gpu, Offscreen, Renderer, sky::Sky};
+    use wanderdelve_render::{Camera, Gpu, Offscreen, Renderer, ground::TileSource, sky::Sky};
 
     /// A package among the stock ones, with a themed house in it, and the house.
     fn house() -> (tempfile::TempDir, Catalog, Value) {
@@ -134,7 +193,7 @@ mod tests {
         let id = chest["id"].as_str().unwrap();
         plan["floors"][0]["objects"] = json!([{"type": id, "at": [-3, -9], "yaw": 0, "scale": 2}]);
         let p = built(&mut c, &plan, false);
-        let (lawn, ..) = p.scene.as_ref().unwrap();
+        let lawn = &p.scene.as_ref().unwrap().lawn;
         assert_eq!(lawn.plate_structures(0, 0).len(), 1);
         assert!(lawn.plate_structures(1, 0).is_empty());
         let objects = lawn.placed_objects(-1, -1);
@@ -165,7 +224,7 @@ mod tests {
                 true => Sky::at(&super::super::sky_at(super::super::MIDNIGHT)),
                 false => Sky::day(),
             };
-            renderer.ground = Some(p.scene.as_ref().unwrap().0.clone());
+            renderer.ground = Some(p.scene.as_ref().unwrap().lawn.clone());
             camera.aspect = 1.5;
             renderer.settle(&gpu, &camera);
             let shot = Offscreen::new(&gpu, 720, 480);

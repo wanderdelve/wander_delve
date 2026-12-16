@@ -29,7 +29,7 @@ use wanderdelve_edit::{
 use canvas::{DRAWN, PICKED};
 use wanderdelve_ground::StructureLooks;
 
-pub(super) use panel::Lists;
+pub(super) use panel::{Lists, amount, find_in};
 
 /// How near the pointer a wall has to be to pick it, feet.
 const PICK_FT: f64 = 1.5;

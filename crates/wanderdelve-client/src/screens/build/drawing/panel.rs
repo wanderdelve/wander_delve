@@ -20,8 +20,10 @@ pub(in super::super) struct Lists {
     pub windows: Vec<Named>,
     /// The hulls ships can be built in.
     pub hulls: Vec<Named>,
-    /// What can be built in.
+    /// What can be built in, or placed in a template.
     pub objects: Vec<Named>,
+    /// The structures a template can place, each at its latest.
+    pub structures: Vec<Named>,
 }
 
 const TOOLS: [(Tool, &str, &str); 13] = [
@@ -132,8 +134,46 @@ pub(super) fn pick_word(
     pick_named(ui, label, v, key, none, &named);
 }
 
+/// The most things listed to pick from at once.
+const LISTED: usize = 60;
+
+/// A list of `all`, narrowed down by what's typed in `find`. Gives what's picked.
+pub(in super::super) fn find_in(
+    ui: &mut egui::Ui,
+    label: &str,
+    find: &mut String,
+    held: &str,
+    all: &[Named],
+) -> Option<String> {
+    let words = ui.label(label);
+    ui.text_edit_singleline(find).labelled_by(words.id);
+    let needle = find.trim().to_lowercase();
+    let mut found = all
+        .iter()
+        .filter(|o| format!("{} {}", o.name, o.id).to_lowercase().contains(&needle));
+    let mut picked = None;
+    egui::ScrollArea::vertical()
+        .id_salt(label)
+        .max_height(180.)
+        .show(ui, |ui| {
+            for o in found.by_ref().take(LISTED) {
+                let row = ui.push_id(&o.id, |ui| ui.selectable_label(held == o.id, &o.name));
+                if row.inner.on_hover_text(&o.id).clicked() {
+                    picked = Some(o.id.clone());
+                }
+            }
+        });
+    let more = found.count();
+    if more > 0 {
+        ui.label(theme::muted(format!(
+            "And {more} more. Type to narrow them down."
+        )));
+    }
+    picked
+}
+
 /// A number with `unit` after it. Gives what it's changed to.
-pub(super) fn amount(
+pub(in super::super) fn amount(
     ui: &mut egui::Ui,
     label: &str,
     held: f64,

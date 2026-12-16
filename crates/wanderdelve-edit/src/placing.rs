@@ -534,7 +534,7 @@ pub(crate) fn new_id(p: &Placement, taken: &mut BTreeSet<String>) -> String {
 /// How far along the ray from `from` along `along` it first meets the upright cylinder `reach` ft
 /// round its foot's middle `foot` and `height` tall, through its side or its top, in lengths of
 /// `along`; None where it misses it, or meets it only behind.
-fn cylinder_hit(from: [f64; 3], along: [f64; 3], foot: [f64; 3], reach: f64, height: f64) -> Option<f64> {
+pub fn cylinder_hit(from: [f64; 3], along: [f64; 3], foot: [f64; 3], reach: f64, height: f64) -> Option<f64> {
     let (ox, oz) = (from[0] - foot[0], from[2] - foot[2]);
     let a = along[0] * along[0] + along[2] * along[2];
     let b = 2.0 * (ox * along[0] + oz * along[2]);

@@ -95,10 +95,18 @@ impl Choices {
             objects.extend(others_objects(c));
         }
         let mut lists = Lists::default();
-        if k == Kind::Structure {
+        if matches!(k, Kind::Structure | Kind::Template) {
             lists = looks(c);
             lists.objects = objects.clone();
             lists.objects.sort_by_key(|o| o.name.to_lowercase());
+        }
+        if k == Kind::Template {
+            // A structure's older versions are kept for where they're placed, not to place again.
+            lists.structures = c.nameable("structures");
+            lists.structures.retain(|s| {
+                let plan = c.named("structures", &s.id);
+                plan.is_some_and(|p| !p.contains_key("revisionOf"))
+            });
         }
         Ok(Self {
             lists,
@@ -190,7 +198,7 @@ fn resolve<'a>(s: &'a Value, held: &Value) -> &'a Value {
     s
 }
 pub(super) fn starter_slab() -> Value {
-    json!({"at":[0,0,0],"turn":[0,0,0],"outline":[[-4,-4],[4,-4],[4,4],[-4,4]],"thickness":1,"surface":"stone"})
+    json!({"at":[0,1,0],"turn":[0,0,0],"outline":[[-4,-4],[4,-4],[4,4],[-4,4]],"thickness":1,"surface":"stone"})
 }
 
 /// The schema of a list of numbers, such as a corner, if `s` is one.
@@ -375,7 +383,7 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, k: Kind, c: &Choices) {
         Kind::Template => {
             for (key, title, list) in [
                 ("objects", "Furnish", &c.objects),
-                ("structures", "Place plan", &c.structures),
+                ("structures", "Place plan", &c.lists.structures),
             ] {
                 ui.menu_button(title, |ui| {
                     if list.is_empty() {
