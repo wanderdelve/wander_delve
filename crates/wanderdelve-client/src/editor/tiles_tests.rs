@@ -316,7 +316,7 @@ fn whats_placed_stands_as_in_play_for_lamps_to_be_shaded_by() {
     write(dir.path().join("own/package.json"), manifest).unwrap();
     let meta = serde_json::json!({"name": "Boulder", "file": "boulder.object.json"});
     write(objects.join("boulder.json"), meta).unwrap();
-    let boulder = serde_json::json!({"footprint": {"circle": 4}, "height": 8});
+    let boulder = serde_json::json!({"footprint": {"circle": 4}, "height": 8, "size": [2, 3]});
     write(objects.join("boulder.object.json"), boulder).unwrap();
     let set = wanderdelve_source::PackageSet::in_folder(dir.path()).unwrap();
 
@@ -342,11 +342,21 @@ fn whats_placed_stands_as_in_play_for_lamps_to_be_shaded_by() {
     assert_eq!(things.len(), 1);
     let boulder = &things[0];
     assert_eq!((boulder.x, boulder.z, boulder.bottom), (600.0, 20.0, 10.0));
-    assert_eq!(boulder.height, 12.0);
+    assert!((24.0..36.0).contains(&boulder.height), "{}", boulder.height);
     assert_eq!(
         tiles.lights_changed(),
         [(1, 0)],
         "and its shade's worked out again"
     );
     assert!(tiles.tile_things(0, 0).is_empty());
+
+    // It's drawn just as it stands, on the lowest ground round it where it slopes.
+    terrain.edit(|g| {
+        g.set_height(76, 2, 80);
+        g.set_height(74, 2, 0);
+        vec![(76, 2), (74, 2)]
+    });
+    let (thing, drawn) = (&tiles.tile_things(1, 0)[0], &tiles.placed_objects(1, 0)[0]);
+    assert!(thing.bottom < 9.0, "{}", thing.bottom);
+    assert_eq!((drawn.at[1], drawn.scale), (thing.bottom, thing.scale));
 }

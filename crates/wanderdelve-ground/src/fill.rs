@@ -233,6 +233,24 @@ impl Ground {
     }
 }
 
+/// The lowest ground at (x, z) and at eight spots `reach` ft round it, which is what a tree or
+/// object stands on, or None where there's none at any.
+pub fn lowest_round(x: f64, z: f64, reach: f64, ground: &GroundAt) -> Result<Option<f64>> {
+    let mut low = f64::INFINITY;
+    for k in 0..=8 {
+        let (mut px, mut pz) = (x, z);
+        if k > 0 {
+            let a = (k - 1) as f64 * PI / 4.0;
+            px += a.cos() * reach;
+            pz += a.sin() * reach;
+        }
+        if let Some(h) = ground(px, pz)? {
+            low = low.min(h);
+        }
+    }
+    Ok(low.is_finite().then_some(low))
+}
+
 impl Thing {
     /// What placement `p` of an object of `kind` is: its footprint and height at its scale, its
     /// placement's times its kind's size where it stands.
@@ -306,20 +324,8 @@ impl Thing {
         if self.absolute {
             return Ok(self.y);
         }
-        let reach = self.footprint.seat_reach();
-        let mut low = f64::INFINITY;
-        for k in 0..=8 {
-            let (mut px, mut pz) = (self.x, self.z);
-            if k > 0 {
-                let a = (k - 1) as f64 * PI / 4.0;
-                px += a.cos() * reach;
-                pz += a.sin() * reach;
-            }
-            if let Some(h) = ground(px, pz)? {
-                low = low.min(h);
-            }
-        }
-        Ok(if low.is_finite() { low } else { 0.0 } + self.lift)
+        let low = lowest_round(self.x, self.z, self.footprint.seat_reach(), ground)?;
+        Ok(low.unwrap_or(0.0) + self.lift)
     }
 
     /// Whether, its bottom at `bottom`, it's in the way of a walker whose feet are anywhere from

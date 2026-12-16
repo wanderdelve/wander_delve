@@ -51,6 +51,18 @@ pub struct Objects {
     collection_of: HashMap<String, String>,
 }
 
+/// Where a placed tree or object stands, and how big it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stand {
+    /// Its kind, `<slug>:<id>`.
+    pub kind: String,
+    /// The height its foot's at, ft.
+    pub foot: f64,
+    pub scale: f64,
+    /// How far its footprint reaches and how tall it is, ft, or None for a kind no package has.
+    pub size: Option<(f64, f64)>,
+}
+
 /// A collection of objects as a library shows it: its name, its package, and its tiles in order
 /// of name.
 #[derive(Clone, Debug, PartialEq)]
@@ -133,6 +145,41 @@ impl Objects {
     /// How far kind `kind`'s footprint reaches at `scale`, or None for one no package has.
     pub fn reach(&self, kind: &str, scale: f64) -> Option<f64> {
         self.entries.get(kind).map(|k| k.footprint.scaled(scale).reach())
+    }
+
+    /// How big placement `p` of kind `kind` is: its own scale times its kind's size where it stands.
+    pub fn scale_of(&self, kind: &str, p: &Placement) -> f64 {
+        p.scale * self.entries.get(kind).map_or(1.0, |k| k.size_at(p.x(), p.z()))
+    }
+
+    /// Where placement `p` in package `slug` stands on `terrain` and how big it is, as play has it,
+    /// or None off the ground.
+    pub fn stand(&self, terrain: &Terrain, slug: &str, p: &Placement) -> Option<Stand> {
+        let (of, id) = wanderdelve_source::names::split(slug, &p.kind);
+        let kind = format!("{of}:{id}");
+        let scale = self.scale_of(&kind, p);
+        let known = self
+            .entries
+            .get(&kind)
+            .map(|k| (k.footprint.scaled(scale), k.height * scale));
+        let foot = match p.y() {
+            Some(y) => y,
+            None => {
+                let middle = terrain.height_at(p.x(), p.z())?;
+                let round = known
+                    .as_ref()
+                    .map_or(0.0, |(footprint, _)| footprint.seat_reach());
+                let ground = |x: f64, z: f64| Ok(terrain.height_at(x, z));
+                let low = wanderdelve_ground::lowest_round(p.x(), p.z(), round, &ground);
+                low.ok().flatten().unwrap_or(middle) + p.lift
+            }
+        };
+        Some(Stand {
+            foot,
+            scale,
+            size: known.map(|(footprint, height)| (footprint.reach(), height)),
+            kind,
+        })
     }
 
     /// Kind `kind`'s height at scale 1, or 0 for one no package has.
@@ -462,8 +509,10 @@ impl Planting {
         for p in kept.values().flatten() {
             if goes(p) {
                 cleared += 1;
-            } else if let Some(reach) = objects.reach(&key_of(&p.kind), p.scale) {
-                standing.push(([p.x(), p.z()], reach));
+            } else {
+                let kind = key_of(&p.kind);
+                let reach = objects.reach(&kind, objects.scale_of(&kind, p));
+                standing.extend(reach.map(|reach| ([p.x(), p.z()], reach)));
             }
         }
         let grid = Grid::new(&Ground(terrain), covered.bounds);
@@ -484,7 +533,10 @@ impl Planting {
                 .map_or(slug.as_str(), |(_, f)| f.as_str());
             objects.kinds(from, name)
         };
-        let reach = |kind: &str, scale: f64| objects.reach(kind, scale).unwrap_or(0.0);
+        let reach = |kind: &str, x: f64, z: f64, scale: f64| {
+            let p = placed(kind, [x, z], 0.0, scale);
+            objects.reach(kind, objects.scale_of(kind, &p)).unwrap_or(0.0)
+        };
         let allowed = |_: &str, x: f64, z: f64, _: f64| terrain.height_at(x, z).is_some();
         let fill = Fill {
             area: Area {

@@ -404,8 +404,8 @@ pub struct Fill<'a> {
     pub biomes: &'a [Biome],
     /// The kinds in each variant set a scatter names; none for one that names nothing.
     pub kinds: &'a dyn Fn(&str) -> Vec<String>,
-    /// How far a kind's footprint reaches at a scale.
-    pub reach: &'a dyn Fn(&str, f64) -> f64,
+    /// How far a kind's footprint reaches, standing at x and z, at a scale.
+    pub reach: &'a dyn Fn(&str, f64, f64, f64) -> f64,
     /// What stands already and stays, which new things keep clear of: where, and its reach.
     pub standing: Vec<([f64; 2], f64)>,
     /// Whether something may stand there: its kind, x, z and scale.
@@ -536,7 +536,7 @@ pub fn plan(fill: &Fill<'_>, progress: &mut dyn FnMut(f64)) -> Vec<Planned> {
                         let kinds = &sets[(pick_set * sets.len() as f64) as usize];
                         let kind = &kinds[(pick_kind * kinds.len() as f64) as usize];
                         let scale = s0 + (s1 - s0) * size;
-                        let reach = (fill.reach)(kind, scale);
+                        let reach = (fill.reach)(kind, x, z, scale);
                         if !buckets.clear(x, z, reach) || !(fill.allowed)(kind, x, z, scale) {
                             continue;
                         }

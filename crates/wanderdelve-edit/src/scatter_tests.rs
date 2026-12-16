@@ -100,7 +100,7 @@ fn fill(scatters: Vec<Scatter>, o: Options) -> Vec<Planned> {
         grid: &grid,
         biomes: &biomes,
         kinds: &kinds,
-        reach: &reach,
+        reach: &|kind, _, _, scale| reach(kind, scale),
         standing: o.standing,
         allowed: &o.allowed,
         seed: o.seed,

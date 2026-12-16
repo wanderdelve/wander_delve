@@ -6,8 +6,10 @@
 use egui::{Event, Key, Modifiers};
 use glam::Vec3;
 use wanderdelve_edit::building::StructurePlacement;
+use wanderdelve_edit::growing::Stand;
 use wanderdelve_edit::slab_shapes::turn_point;
 use wanderdelve_render::camera::Camera;
+use wanderdelve_source::placements::Placement;
 
 use super::overlay::{PICKED, take_away};
 use super::{EditScreen, Seen};
@@ -127,11 +129,14 @@ impl EditScreen {
             Picked::Structure(s) => return Some(s.at),
             Picked::Slab(s) => return Some(slab_middle(s)),
         };
-        let y = match p.y() {
-            Some(y) => y,
-            None => self.editing.as_ref()?.terrain().height_at(p.x(), p.z())? + p.lift,
-        };
-        Some([p.x(), y, p.z()])
+        Some([p.x(), self.stand(p)?.foot, p.z()])
+    }
+
+    /// Where object `p` stands and how big it is, as it's drawn.
+    fn stand(&self, p: &Placement) -> Option<Stand> {
+        let editing = self.editing.as_ref()?;
+        let objects = self.objects.clone().unwrap_or_default();
+        objects.stand(editing.terrain(), editing.slug(), p)
     }
 
     /// The object, structure or slab under `p` on the screen, the nearest, nearer than the ground
@@ -223,12 +228,11 @@ impl EditScreen {
                 .unwrap_or([f64::from(camera.at.x), f64::from(camera.at.z)]);
             let view = Seen::of(camera, rect, editing);
             let terrain = editing.terrain();
+            let known = self.objects.clone().unwrap_or_default();
             self.pick.release(|corners| {
                 let objects = editing.objects_near(middle, BOX_FT).into_iter().filter(|p| {
-                    let y = p
-                        .y()
-                        .or_else(|| terrain.height_at(p.x(), p.z()).map(|g| g + p.lift));
-                    let shown = y.and_then(|y| view.screen([p.x(), p.z()], y));
+                    let stand = known.stand(terrain, editing.slug(), p);
+                    let shown = stand.and_then(|s| view.screen([p.x(), p.z()], s.foot));
                     shown.is_some_and(|s| holds(corners, s))
                 });
                 let structures = editing.structures_near(middle, BOX_FT).into_iter().filter(|s| {
@@ -499,11 +503,6 @@ impl EditScreen {
         if self.brush.tool != Tool::Pick {
             return Vec::new();
         }
-        let slug = self
-            .editing
-            .as_ref()
-            .map(|e| e.slug().to_string())
-            .unwrap_or_default();
         self.pick
             .picked
             .clone()
@@ -523,12 +522,7 @@ impl EditScreen {
                         return Some((at, reach as f32));
                     }
                 };
-                let (s, id) = wanderdelve_source::names::split(&slug, &p.kind);
-                let reach = self
-                    .objects
-                    .as_ref()
-                    .and_then(|o| o.reach(&format!("{s}:{id}"), p.scale))
-                    .unwrap_or(1.0);
+                let reach = self.stand(p)?.size.map_or(1.0, |(reach, _)| reach);
                 Some((at, (reach * 1.2).max(1.5) as f32))
             })
             .collect()

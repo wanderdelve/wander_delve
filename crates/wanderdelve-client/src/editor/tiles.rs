@@ -137,23 +137,18 @@ impl Tiles {
 
     /// What placement `p` is drawn as, None where it's off the ground.
     fn drawn_as(&self, drawn: &Drawn, p: &Placed) -> Option<PlacedObject> {
-        let (slug, id) = wanderdelve_source::names::split(&drawn.slug, &p.kind);
-        let kind = format!("{slug}:{id}");
-        let y = match p.y() {
-            Some(y) => y,
-            None => self.terrain.height_at(p.x(), p.z())? + p.lift,
-        };
-        let (kind, height) = match drawn.catalogue.recipes.contains_key(&kind) {
-            true => (kind.clone(), drawn.objects.height(&kind)),
+        let stand = drawn.objects.stand(&self.terrain, &drawn.slug, p)?;
+        let (kind, height) = match drawn.catalogue.recipes.contains_key(&stand.kind) {
+            true => (stand.kind.clone(), drawn.objects.height(&stand.kind)),
             false => (MISSING.to_string(), MISSING_FT),
         };
         let (looks, night) = Thing::own_looks(p);
         Some(PlacedObject {
             height,
             kind,
-            at: [p.x(), y, p.z()],
+            at: [p.x(), stand.foot, p.z()],
             yaw: p.turn.to_radians(),
-            scale: p.scale,
+            scale: stand.scale,
             looks,
             night,
         })

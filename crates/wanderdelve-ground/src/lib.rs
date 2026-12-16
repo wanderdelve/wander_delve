@@ -101,7 +101,7 @@ pub use caves::{
 };
 pub use error::{Error, Result};
 pub use faces::{face_height, face_slope, splits_down};
-pub use fill::Standing;
+pub use fill::{Standing, lowest_round};
 pub use kinds::KindEntry;
 pub use navsearch::{Entrance, Way, pull_taut};
 pub use placements::Looks;

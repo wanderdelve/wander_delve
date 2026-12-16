@@ -538,14 +538,13 @@ impl Editing {
             .or_else(|| self.terrain.height_at(ax, az))
             .unwrap_or(0.0);
         let base = (base * 1e4).round() / 1e4;
+        let (known, slug) = (self.objects().unwrap_or_default(), self.slug().to_string());
         let mut out_objects = Vec::new();
         for p in objects {
-            let ground = self.terrain.height_at(p.x(), p.z());
-            let y = match (p.y(), ground) {
-                (Some(y), _) => Some(round(y - base)),
-                (None, Some(g)) if p.lift != 0.0 => Some(round(g + p.lift - base)),
-                _ => None,
-            };
+            // One on the ground with no lift goes on the ground wherever it's stamped.
+            let stand = known.stand(&self.terrain, &slug, p);
+            let kept = stand.filter(|_| p.y().is_some() || p.lift != 0.0);
+            let y = kept.map(|s| round(s.foot - base));
             let setting = |key: &str| p.settings.as_ref().and_then(|s| s.get(key)).cloned();
             out_objects.push(TemplateObject {
                 kind: p.kind.clone(),

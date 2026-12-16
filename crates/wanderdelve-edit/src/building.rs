@@ -271,16 +271,10 @@ impl Editing {
         let slug = self.slug().to_string();
         let mut out = Vec::new();
         for o in self.objects_near([p.at[0], p.at[2]], far + 32.0) {
-            let (s, id) = wanderdelve_source::names::split(&slug, &o.kind);
-            let kind = format!("{s}:{id}");
-            let Some(reach) = objects.reach(&kind, o.scale) else {
+            let Some(stand) = objects.stand(&self.terrain, &slug, &o) else {
                 continue;
             };
-            let height = objects.height(&kind) * o.scale;
-            let Some(foot) = o
-                .y()
-                .or_else(|| self.terrain.height_at(o.x(), o.z()).map(|g| g + o.lift))
-            else {
+            let (Some((reach, height)), foot) = (stand.size, stand.foot) else {
                 continue;
             };
             if height <= 0.0 {

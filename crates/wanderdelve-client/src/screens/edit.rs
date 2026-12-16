@@ -432,6 +432,7 @@ impl EditScreen {
                 let tiles = Tiles::of(terrain.clone());
                 if let Some(drawn) = drawn {
                     self.catalogue = Some(drawn.catalogue.clone());
+                    self.objects = Some(drawn.objects.clone());
                     tiles.set_objects(drawn);
                 }
                 self.tiles = Some(Arc::new(tiles));

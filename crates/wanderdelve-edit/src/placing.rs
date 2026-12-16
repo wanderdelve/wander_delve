@@ -190,7 +190,7 @@ impl Editing {
     /// packages haven't got 1 ft round and 4 ft tall); and how far along it meets it, in lengths
     /// of `along`.
     pub fn object_hit(&mut self, from: [f64; 3], along: [f64; 3], within: f64) -> Option<(Placement, f64)> {
-        let objects = self.objects().ok();
+        let objects = self.objects().unwrap_or_default();
         let slug = self.slug().to_string();
         let flat = along[0].hypot(along[2]);
         // The objects near the ray's line on the ground, every 64 ft along it.
@@ -206,23 +206,14 @@ impl Editing {
         }
         let mut best: Option<(Placement, f64)> = None;
         for p in near {
-            let (s, id) = wanderdelve_source::names::split(&slug, &p.kind);
-            let kind = format!("{s}:{id}");
-            let sized = objects
-                .as_ref()
-                .and_then(|o| o.reach(&kind, p.scale).map(|r| (r, o.height(&kind))));
-            let (reach, height) = match sized {
-                Some((r, h)) => (r.max(0.5), (h * p.scale).max(1.0)),
+            let Some(stand) = objects.stand(&self.terrain, &slug, &p) else {
+                continue;
+            };
+            let (reach, height) = match stand.size {
+                Some((r, h)) => (r.max(0.5), h.max(1.0)),
                 None => (1.0, 4.0),
             };
-            let foot = match p.y() {
-                Some(y) => y,
-                None => match self.terrain.height_at(p.x(), p.z()) {
-                    Some(g) => g + p.lift,
-                    None => continue,
-                },
-            };
-            let Some(t) = cylinder_hit(from, along, [p.x(), foot, p.z()], reach, height) else {
+            let Some(t) = cylinder_hit(from, along, [p.x(), stand.foot, p.z()], reach, height) else {
                 continue;
             };
             if t <= within && best.as_ref().is_none_or(|b| t < b.1) {
@@ -301,6 +292,8 @@ impl Editing {
             return Err(problem);
         }
         let terrain = self.terrain.clone();
+        let objects = self.objects().unwrap_or_default();
+        let slug = self.slug().to_string();
         let mut taken: BTreeSet<String> = self
             .terrain
             .read_placed(|placed| placed.all().filter_map(|p| p.id.clone()).collect());
@@ -344,18 +337,16 @@ impl Editing {
             }
             match change.keep_height {
                 Some(true) if p.y().is_none() => {
-                    let ground = terrain
-                        .height_at(p.x(), p.z())
-                        .ok_or("there's no ground under it")?;
-                    p.at = vec![p.x(), quarter(ground + p.lift), p.z()];
+                    let stand = objects.stand(&terrain, &slug, p);
+                    let foot = stand.ok_or("there's no ground under it")?.foot;
+                    p.at = vec![p.x(), quarter(foot), p.z()];
                     p.lift = 0.0;
                 }
                 Some(false) if let Some(y) = p.y() => {
-                    let ground = terrain
-                        .height_at(p.x(), p.z())
-                        .ok_or("there's no ground under it")?;
+                    (p.at, p.lift) = (vec![p.x(), p.z()], 0.0);
+                    let stand = objects.stand(&terrain, &slug, p);
+                    let ground = stand.ok_or("there's no ground under it")?.foot;
                     p.lift = quarter(y - ground).clamp(LIFT.0, LIFT.1);
-                    p.at = vec![p.x(), p.z()];
                 }
                 _ => {}
             }

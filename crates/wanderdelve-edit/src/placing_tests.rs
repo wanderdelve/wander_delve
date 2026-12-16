@@ -260,3 +260,73 @@ fn land_quests_undo_an_object_id_together_with_the_reference() {
     assert_eq!(all(&e)[0].id.as_ref(), Some(&id));
     assert_eq!(e.land_rows("quests").next().unwrap().1["giverObject"], id);
 }
+
+/// Flat ground but for a dip west of x 400, and kind `bio:bush`, 4 ft round and 10 ft tall and two
+/// to three times that where it stands.
+fn bush_by_a_dip() -> (tempfile::TempDir, Editing, Placement) {
+    let (dir, installed) = crate::surface_tests::package();
+    let objects = installed.join("bio/assets/objects");
+    std::fs::create_dir_all(&objects).unwrap();
+    let meta = json!({"name": "Bush", "file": "bush.object.json"});
+    std::fs::write(objects.join("bush.json"), meta.to_string()).unwrap();
+    let bush = json!({"footprint": {"circle": 4}, "height": 10, "size": [2, 3]});
+    std::fs::write(objects.join("bush.object.json"), bush.to_string()).unwrap();
+    let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    editing.terrain().edit(|g| {
+        let corners: Vec<_> = (0..=50).flat_map(|x| (0..=50).map(move |z| (x, z))).collect();
+        for &(x, z) in &corners {
+            g.set_height(x, z, 0);
+        }
+        corners
+    });
+    let bush = editing
+        .place_object(Placement::new("bio:bush", 408.0, 200.0))
+        .unwrap();
+    (dir, editing, bush)
+}
+
+#[test]
+fn an_object_stands_on_the_lowest_ground_round_it_as_big_as_its_kind_is_there() {
+    let (_dir, mut editing, bush) = bush_by_a_dip();
+    let objects = editing.objects().unwrap();
+    let stand = objects.stand(editing.terrain(), "hills", &bush).unwrap();
+    assert_eq!(stand.foot, 0.0, "its middle's over ground at 10 ft");
+    assert!((2.0..3.0).contains(&stand.scale));
+    assert_eq!(stand.size, Some((4.0 * stand.scale, 10.0 * stand.scale)));
+    // It's met as big as it is: 7 ft out from its middle, and 18 ft up.
+    let hit = editing.object_hit([415.0, 100.0, 200.0], [0.0, -1.0, 0.0], 1000.0);
+    assert_eq!(hit.unwrap().0, bush);
+    let hit = editing.object_hit([300.0, 18.0, 200.0], [1.0, 0.0, 0.0], 1000.0);
+    assert_eq!(hit.unwrap().0, bush);
+    assert!(
+        objects
+            .stand(editing.terrain(), "hills", &rock(9000.0, 0.0))
+            .is_none()
+    );
+}
+
+#[test]
+fn an_object_stays_where_it_stands_as_it_keeps_its_height_stops_and_is_made_a_template() {
+    let (_dir, mut editing, bush) = bush_by_a_dip();
+    let objects = editing.objects().unwrap();
+    let foot = |e: &Editing, p: &Placement| objects.stand(e.terrain(), "hills", p).unwrap().foot;
+    let mut change = |p: Placement, keep: bool, lift: Option<f64>| {
+        let change = Change {
+            keep_height: Some(keep),
+            lift,
+            ..Change::default()
+        };
+        editing.change_objects(&[p], &change).unwrap().remove(0)
+    };
+    let kept = change(bush, true, Some(2.0));
+    assert_eq!((kept.y(), kept.lift), (Some(2.0), 0.0));
+    let back = change(kept, false, None);
+    assert_eq!((back.y(), back.lift), (None, 2.0));
+    assert_eq!(foot(&editing, &back), 2.0);
+    let t = editing
+        .capture_template("Bush", std::slice::from_ref(&back), &[], &[], false)
+        .unwrap();
+    let base = editing.terrain().height_at(408.0, 200.0).unwrap();
+    assert_eq!(t.objects[0].y, Some(2.0 - base));
+}

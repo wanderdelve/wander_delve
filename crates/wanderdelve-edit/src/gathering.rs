@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use wanderdelve_source::placements::Placement;
 use wanderdelve_world::professions::Node;
 
 use crate::Editing;
@@ -505,25 +506,22 @@ impl Editing {
         let objects = self.objects().ok();
         let slug = self.slug().to_string();
         let pad = NEAR_FT + 50.0;
-        let placed: Vec<(String, f64, f64, f64)> = self.terrain.read_placed(|all| {
+        let placed: Vec<Placement> = self.terrain.read_placed(|all| {
             all.all()
                 .filter(|p| p.x() >= x0 - pad && p.x() <= x1 + pad && p.z() >= z0 - pad && p.z() <= z1 + pad)
-                .map(|p| (p.kind.clone(), p.x(), p.z(), p.scale))
+                .cloned()
                 .collect()
         });
         let mut out = Nearby {
             buckets: HashMap::new(),
             all: Vec::new(),
         };
-        for (kind, x, z, scale) in placed {
-            let kind = if kind.contains(':') {
-                kind
-            } else {
-                format!("{slug}:{kind}")
-            };
+        for p in placed {
+            let (x, z) = (p.x(), p.z());
+            let kind = wanderdelve_source::names::qualify(&slug, &p.kind);
             let (reach, tree, tags) = match &objects {
                 Some(o) => (
-                    o.reach(&kind, scale).unwrap_or(1.0),
+                    o.reach(&kind, o.scale_of(&kind, &p)).unwrap_or(1.0),
                     o.is_tree(&kind),
                     o.tags(&kind).to_vec(),
                 ),

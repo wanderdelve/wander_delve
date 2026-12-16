@@ -78,18 +78,19 @@ impl EditScreen {
             .map(|p| {
                 let (s, id) = wanderdelve_source::names::split(&slug, &p.kind);
                 let kind = format!("{s}:{id}");
-                let height = objects.as_ref().map_or(0.0, |o| o.height(&kind)) * p.scale;
+                let height = objects.as_ref().map_or(0.0, |o| o.height(&kind));
                 let y = p.y().unwrap_or(p.lift);
                 points.push([p.x(), y, p.z()]);
-                points.push([p.x(), y + height, p.z()]);
+                points.push([p.x(), y + height * p.scale, p.z()]);
+                let (looks, night) = wanderdelve_ground::Thing::own_looks(p);
                 PlacedObject {
                     kind,
                     at: [p.x(), y, p.z()],
                     yaw: p.turn.to_radians(),
                     scale: p.scale,
                     height,
-                    looks: None,
-                    night: None,
+                    looks,
+                    night,
                 }
             })
             .collect();
