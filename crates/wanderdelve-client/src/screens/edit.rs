@@ -2121,18 +2121,26 @@ impl Screen for EditScreen {
             self.raise_ridge(outcome);
             escaped = !stopped;
         }
-        // Escape takes back the erosion tools' last point before it's Back, and does nothing while
-        // erosion runs.
-        if escaped && self.brush.tool.erodes() && (self.busy() || self.area.take_last()) {
+        // Escape takes back the erosion tools' last point before it's Back, where they work on
+        // points, and does nothing while erosion runs.
+        if escaped && self.brush.tool.erodes() && (self.busy() || !self.whole && self.area.take_last()) {
             escaped = false;
         }
-        if escaped && self.brush.tool == Tool::Biome && self.biome.area.take_last() {
+        if escaped
+            && self.brush.tool == Tool::Biome
+            && self.biome.how == How::Area
+            && self.biome.area.take_last()
+        {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Climate && self.climate_area.take_last() {
             escaped = false;
         }
-        if escaped && self.brush.tool == Tool::Grow && self.grow.area.take_last() {
+        if escaped
+            && self.brush.tool == Tool::Grow
+            && self.grow.over == Over::Area
+            && self.grow.area.take_last()
+        {
             escaped = false;
         }
         if escaped && self.brush.tool.waters() && self.water_escape() {

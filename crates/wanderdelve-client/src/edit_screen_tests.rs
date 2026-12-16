@@ -466,6 +466,21 @@ fn erosion_runs_over_points_laid_or_the_whole_land_and_undoes_whole() {
     assert_ne!(worn, raised, "erosion wore the dome");
 
     click(&mut harness, "Undo (Ctrl+Z)");
+    // With the whole Land chosen, Escape is Back: the points laid don't show, so they stay.
+    click(&mut harness, "Whole Land");
+    for d in [
+        egui::vec2(-60.0, -40.0),
+        egui::vec2(60.0, -40.0),
+        egui::vec2(0.0, 60.0),
+    ] {
+        hold(&mut harness, at + d);
+    }
+    click(&mut harness, "Whole Land");
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    click(&mut harness, "Stay");
+    click(&mut harness, "Whole Land");
+    assert!(!disabled(&harness, "Run"), "all three points are there");
     click(&mut harness, "Save (Ctrl+S)");
     assert_eq!(shaped(&dir), raised, "one undo took back the erosion");
 }
