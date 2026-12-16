@@ -1,12 +1,11 @@
 //! Draws on a plan in a test window, by where things are on it in feet.
+use super::super::testing::{Window, window_of};
 use super::super::{Kind, Library};
 use super::*;
 use crate::{Shared, testing};
 use egui::{Event, Modifiers};
 use egui_kittest::{Harness, HarnessBuilder, kittest::Queryable};
 use wanderdelve_source::{Manifest, Package};
-
-type Window = Harness<'static, (Library, Shared)>;
 
 /// The starter plan, a floor 20 ft square with its entrance at [0, 0], open to draw on.
 fn window() -> (tempfile::TempDir, Window) {
@@ -32,14 +31,7 @@ fn window_in(
     lib.name = "Barn".into();
     lib.add(false).unwrap();
     lib.save().unwrap();
-    let mut h = builder.with_size(testing::SIZE).build_ui_state(
-        |ui, (lib, shared): &mut (Library, Shared)| {
-            crate::theme::install(ui.ctx());
-            let done = lib.draw(ui, shared);
-            lib.error = done.err().or(lib.error.take());
-        },
-        (lib, shared),
-    );
+    let mut h = window_of(builder, lib, shared);
     press(&mut h, "Edit plan");
     let tool = h.get_by_label("Entrance").rect();
     let canvas = h.get_by_label("Floor plan").rect();
@@ -627,8 +619,7 @@ fn a_ships_deck_is_cut_to_its_hull_and_follows_it() {
 #[ignore = "needs a GPU; run by hand to look the floor plan over"]
 fn pictures_of_the_floor_plan() {
     let (_dir, mut h) = window_with_a_chest(Harness::builder().wgpu());
-    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     let picture = |h: &mut Window, name: &str| {
         let image = h.render().expect("the GPU draws the plan");
         image.save(dir.join(format!("plan-{name}.png"))).unwrap();

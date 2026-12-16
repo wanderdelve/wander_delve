@@ -3,22 +3,7 @@ use wanderdelve_edit::slab_shapes::{Stuff, rectangle_pieces};
 use wanderdelve_edit::slabs::Draw;
 
 use super::slab_tool::{Mode, Phase, Point, Pointing, SlabTool, camera_yaw, snap, top_hit};
-use super::view::View;
-
-/// Looking straight down: a foot a point, x across and z down the screen.
-struct Down;
-
-impl View for Down {
-    fn screen(&self, at: [f64; 2], _y: f64) -> Option<[f32; 2]> {
-        Some([at[0] as f32, at[1] as f32])
-    }
-    fn ground(&self, _at: [f64; 2]) -> f64 {
-        0.0
-    }
-    fn feet_per_point(&self, _at: [f64; 2], _y: f64) -> f64 {
-        1.0
-    }
-}
+use super::view_tests::Down;
 
 fn on(at: [f64; 3]) -> Point {
     Point { at, on_floor: false }

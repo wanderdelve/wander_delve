@@ -50,6 +50,13 @@ pub fn fileless() -> Shared {
     shared
 }
 
+/// The folder the pictures of the screens go in, `target/screens`.
+pub fn pictures_dir() -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
 /// Clicks what's labelled `label`, and runs till the screen's still. A repaint asked for from
 /// another thread, as a screen's loading finishes, can keep it moving a few frames longer than
 /// one run allows, so it gets a second.

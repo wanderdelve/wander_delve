@@ -10,6 +10,8 @@ mod painting;
 mod parts;
 mod preview;
 mod shaping;
+#[cfg(test)]
+mod testing;
 mod units;
 
 pub use listing::Build;

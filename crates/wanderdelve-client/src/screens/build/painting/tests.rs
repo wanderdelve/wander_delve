@@ -1,23 +1,14 @@
 //! Paints an image in a test window, by its pixels.
+use super::super::testing::{Window, press, window_of, workshop};
 use super::super::{Library, json};
 use super::*;
-use crate::{Shared, testing};
+use crate::Shared;
 use egui::Event;
 use egui_kittest::{Harness, HarnessBuilder, kittest::Queryable};
-use wanderdelve_source::{Manifest, Package};
-
-type Window = Harness<'static, (Library, Shared)>;
 
 /// An image called Sign, worn by a red and gold post.
 fn window(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Window) {
-    let dir = tempfile::tempdir().unwrap();
-    Package::new(Manifest::new("workshop", "Workshop"))
-        .write(dir.path())
-        .unwrap();
-    let mut shared = testing::fileless();
-    shared.folders = crate::folders::Folders::at(dir.path().join("app"));
-    std::fs::create_dir_all(shared.folders.packages()).unwrap();
-    let mut lib = Library::open(dir.path(), Kind::Image, &shared).unwrap();
+    let (dir, mut lib, shared) = workshop(Kind::Image);
     for (name, wears) in [("Barrel", false), ("Post", true)] {
         let mut o = json!({"palette": [{"color": "#cc2211"}, {"color": "#ddaa44"}],
             "pieces": [{"type": "box", "size": [1, 1, 1], "at": [0, 0.5, 0], "turn": [0, 0, 0], "color": 1}]});
@@ -35,23 +26,9 @@ fn window(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Win
     lib.catalog.end_step();
     lib.refresh().unwrap();
     lib.select("sign0001").unwrap();
-    let mut h = builder.with_size(testing::SIZE).build_ui_state(
-        |ui, (lib, shared): &mut (Library, Shared)| {
-            crate::theme::install(ui.ctx());
-            let done = lib.draw(ui, shared);
-            lib.error = done.err().or(lib.error.take());
-        },
-        (lib, shared),
-    );
+    let mut h = window_of(builder, lib, shared);
     h.run_steps(4);
     (dir, h)
-}
-
-fn press(h: &mut Window, label: &str) {
-    h.get_by_label(label).scroll_to_me();
-    h.run_steps(4);
-    h.get_by_label(label).click();
-    h.run_steps(4);
 }
 
 fn spot(h: &Window, [x, y]: [usize; 2]) -> Pos2 {
@@ -202,7 +179,6 @@ fn pictures_of_an_image_being_painted() {
             [31, k * 8 + 2 + k],
         );
     }
-    let out = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&out).unwrap();
+    let out = crate::testing::pictures_dir();
     h.render().unwrap().save(out.join("painter.png")).unwrap();
 }

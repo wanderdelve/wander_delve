@@ -1,16 +1,11 @@
 //! Shapes an object in a test window, by where things are on its lawn in feet.
+use super::super::testing::{Window, press, run, window_of, workshop};
 use super::super::{Kind, Library, json};
 use super::*;
-use crate::{
-    editor::frame_handles::{Grip, grip_place},
-    testing,
-};
+use crate::editor::frame_handles::{Grip, grip_place};
 use egui::Event;
 use egui_kittest::{Harness, HarnessBuilder, kittest::Queryable};
 use wanderdelve_render::ground::TileSource;
-use wanderdelve_source::{Manifest, Package};
-
-type Window = Harness<'static, (Library, Shared)>;
 
 /// A post 2 ft square and 4 ft tall, with a ball 4 ft east of it, a window through the post, and a
 /// light over the ball.
@@ -19,14 +14,7 @@ fn window() -> (tempfile::TempDir, Window) {
 }
 
 fn window_from(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Window) {
-    let dir = tempfile::tempdir().unwrap();
-    Package::new(Manifest::new("workshop", "Workshop"))
-        .write(dir.path())
-        .unwrap();
-    let mut shared = testing::fileless();
-    shared.folders = crate::folders::Folders::at(dir.path().join("app"));
-    std::fs::create_dir_all(shared.folders.packages()).unwrap();
-    let mut lib = Library::open(dir.path(), Kind::Object, &shared).unwrap();
+    let (dir, mut lib, shared) = workshop(Kind::Object);
     for (id, name, kind) in [
         ("sign0001", "Anchor sign", "decal"),
         ("wood0001", "Planks", "tiled"),
@@ -61,29 +49,10 @@ fn window_from(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir
     lib.draft["light"] =
         json!({"color": "#ffcc88", "motion": "steady", "radius": 12, "strength": 1, "at": [4, 4, 0]});
     lib.apply().unwrap();
-    let mut h = builder.with_size(testing::SIZE).build_ui_state(
-        |ui, (lib, shared): &mut (Library, Shared)| {
-            crate::theme::install(ui.ctx());
-            let done = lib.draw(ui, shared);
-            lib.error = done.err().or(lib.error.take());
-        },
-        (lib, shared),
-    );
+    let mut h = window_of(builder, lib, shared);
     press(&mut h, "Shape");
     assert_eq!(h.state().0.error, None);
     (dir, h)
-}
-
-/// The view's repainted as long as it's shown, so it's never done.
-fn run(h: &mut Window) {
-    h.run_steps(4);
-}
-
-fn press(h: &mut Window, label: &str) {
-    h.get_by_label(label).scroll_to_me();
-    run(h);
-    h.get_by_label(label).click();
-    run(h);
 }
 
 /// What `of` gives of the view as it's seen now.
@@ -403,8 +372,7 @@ fn someone_stands_beside_it_for_scale_till_they_are_sent_off() {
 #[ignore = "needs a GPU; run by hand to look the Shape view over"]
 fn pictures_of_an_object_being_shaped() {
     let (_dir, mut h) = window_from(Harness::builder().wgpu());
-    let out = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&out).unwrap();
+    let out = crate::testing::pictures_dir();
     let gpu = wanderdelve_render::Gpu::headless().unwrap();
     press(&mut h, "1. box 2 × 4 × 2");
     press(&mut h, "Cover it with an image");

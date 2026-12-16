@@ -24,8 +24,7 @@ pub fn picture(
     steps(&mut harness);
     harness.run();
     let image = harness.render().expect("the GPU draws the screen");
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     image.save(dir.join(format!("{name}.png"))).unwrap();
 }
 
@@ -469,8 +468,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the frames");
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     image.save(dir.join(name)).unwrap();
 }
 
@@ -573,8 +571,7 @@ fn pictures_of_nameplates_and_the_target_ring() {
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the plates");
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     image.save(dir.join("nameplates.png")).unwrap();
 }
 
@@ -642,8 +639,7 @@ fn pictures_of_an_ability_landing() {
         renderer.draw(&gpu, &camera, &picture.view(), (360, 360));
         image::imageops::replace(&mut strip, &picture.read(&gpu), (n * 360) as i64, 0);
     }
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     strip.save(dir.join("ability-landing.png")).unwrap();
 }
 
@@ -681,8 +677,7 @@ fn pictures_of_the_spellbook() {
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the window");
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     image.save(dir.join("spellbook.png")).unwrap();
 }
 
@@ -736,8 +731,7 @@ fn pictures_of_grid_spots() {
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the grid");
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     image.save(dir.join("grid-spots.png")).unwrap();
 }
 
@@ -787,8 +781,7 @@ fn pictures_of_the_grid_spots_window() {
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the window");
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     image.save(dir.join("grid-spots-window.png")).unwrap();
 }
 

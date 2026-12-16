@@ -26,12 +26,25 @@ fn app_with(screen: EditScreen) -> App {
     app
 }
 
-#[test]
-fn it_opens_a_land_and_draws_its_terrain_over_its_middle() {
-    let dir = package();
+/// The package in `dir`, opened in the editor.
+fn opened(dir: &tempfile::TempDir) -> egui_kittest::Harness<'static, App> {
     let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
     wait_for(&mut harness, "Edit hills · main");
     harness.run();
+    harness
+}
+
+/// `editing`, shown in the editor.
+fn showing(editing: Editing) -> egui_kittest::Harness<'static, App> {
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    harness
+}
+
+#[test]
+fn it_opens_a_land_and_draws_its_terrain_over_its_middle() {
+    let dir = package();
+    let harness = opened(&dir);
     assert!(harness.query_by_label(HINT).is_some());
     assert!(disabled(&harness, "Undo (Ctrl+Z)"));
     assert!(disabled(&harness, "Redo (Ctrl+Shift+Z)"));
@@ -56,9 +69,7 @@ fn a_folder_that_isnt_a_package_says_so() {
 #[test]
 fn flying_forward_moves_the_camera_the_way_it_heads() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     let before = harness.state().shared().view.as_ref().unwrap().camera.at;
     harness.key_down(egui::Key::W);
     harness.run_steps(5);
@@ -73,8 +84,7 @@ fn changes_undo_and_save_from_the_bar_and_back_asks_before_leaving_them() {
     let dir = package();
     let mut editing = Editing::open(dir.path(), None).unwrap();
     editing.set_height((10, 10), 80);
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     wait_for(&mut harness, "Not saved");
 
     click(&mut harness, "‹ Back");
@@ -102,8 +112,7 @@ fn leaving_without_saving_leaves_the_folder_as_it_was() {
     let dir = package();
     let mut editing = Editing::open(dir.path(), None).unwrap();
     editing.set_height((10, 10), 80);
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     harness.key_press(egui::Key::Escape);
     harness.run();
     wait_for(&mut harness, "Leave without saving?");
@@ -159,9 +168,7 @@ fn shaped(dir: &tempfile::TempDir) -> Vec<i32> {
 #[test]
 fn holding_a_brush_on_the_ground_shapes_it_as_one_stroke_and_shows_where_it_is() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     assert!(harness.query_by_label(Tool::Raise.tip()).is_some());
     let at = middle(&harness);
     harness.event(egui::Event::PointerMoved(at));
@@ -198,9 +205,7 @@ fn holding_a_brush_on_the_ground_shapes_it_as_one_stroke_and_shows_where_it_is()
 #[test]
 fn a_ramp_takes_two_clicks_and_steep_ground_shows_red() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     click(&mut harness, "Ramp");
     let at = middle(&harness);
     hold(&mut harness, at);
@@ -245,9 +250,7 @@ fn a_ramp_takes_two_clicks_and_steep_ground_shows_red() {
 #[test]
 fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     let at = middle(&harness);
     click(&mut harness, "Lower");
     for _ in 0..4 {
@@ -302,9 +305,7 @@ fn says_at(harness: &mut egui_kittest::Harness<'_, App>, at: egui::Pos2, said: &
 #[test]
 fn a_lake_fills_its_outline_as_its_laid_stays_once_its_kept_and_dries() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     click(&mut harness, "Lower");
     let at = middle(&harness);
     for _ in 0..4 {
@@ -337,9 +338,7 @@ fn a_lake_fills_its_outline_as_its_laid_stays_once_its_kept_and_dries() {
 #[test]
 fn a_river_is_set_along_its_line_warns_of_dry_ends_and_clears() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     click(&mut harness, "River");
     let at = middle(&harness);
     for x in [-150.0, 150.0] {
@@ -358,9 +357,7 @@ fn a_river_is_set_along_its_line_warns_of_dry_ends_and_clears() {
 #[test]
 fn a_channel_is_dug_pools_scatter_and_water_is_touched_up_each_to_undo() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     click(&mut harness, "Channel");
     let at = middle(&harness);
     for x in [-150.0, 150.0] {
@@ -391,9 +388,7 @@ fn a_channel_is_dug_pools_scatter_and_water_is_touched_up_each_to_undo() {
 #[test]
 fn the_ridge_tool_lays_points_by_clicks_raises_a_ridge_and_undoes_it_whole() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     click(&mut harness, "Ridge");
     wait_for(&mut harness, Tool::Ridge.tip());
     let at = middle(&harness);
@@ -434,9 +429,7 @@ fn the_ridge_tool_lays_points_by_clicks_raises_a_ridge_and_undoes_it_whole() {
 #[test]
 fn erosion_runs_over_points_laid_or_the_whole_land_and_undoes_whole() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     let at = middle(&harness);
     hold(&mut harness, at);
     click(&mut harness, "Save (Ctrl+S)");
@@ -488,9 +481,7 @@ fn erosion_runs_over_points_laid_or_the_whole_land_and_undoes_whole() {
 #[test]
 fn the_flow_tool_shows_where_water_runs_and_the_pits_it_fills() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    let mut harness = opened(&dir);
     let at = middle(&harness);
     click(&mut harness, "Lower");
     for _ in 0..4 {
@@ -559,8 +550,7 @@ fn the_biome_tool_fills_ground_with_a_biome_and_undoes_it() {
     let hills = dir.path().join("hills");
     let mut editing = Editing::open(&hills, None).unwrap();
     editing.read_biomes(&[installed]).unwrap();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Biomes");
     wait_for(&mut harness, "Biome");
@@ -608,8 +598,7 @@ fn the_climates_tool_adds_and_takes_away_areas_and_shows_the_picks() {
     let hills = dir.path().join("hills");
     let mut editing = Editing::open(&hills, None).unwrap();
     editing.read_biomes(&[installed]).unwrap();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Climates");
     wait_for(&mut harness, Tool::Climate.tip());
@@ -640,8 +629,7 @@ fn the_paint_tool_paints_a_look_while_held_and_undoes_it() {
     let hills = dir.path().join("hills");
     let mut editing = Editing::open(&hills, None).unwrap();
     editing.read_biomes(&[installed]).unwrap();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Paint");
     wait_for(&mut harness, Tool::Paint.tip());
@@ -689,8 +677,7 @@ fn the_grow_tool_grows_a_biomes_region_and_regrows_and_undoes_it() {
         )
         .unwrap();
     editing.end_stroke();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Grow");
     wait_for(&mut harness, "Click points round the ground, then Grow");
@@ -775,8 +762,7 @@ fn placed(dir: &std::path::Path) -> Vec<wanderdelve_source::placements::Placemen
 fn the_object_tool_places_a_kind_from_the_library_a_click_each_and_undoes_each() {
     let (dir, editing) = with_objects();
     let hills = dir.path().join("hills");
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Object");
     wait_for(&mut harness, "None used yet");
@@ -810,8 +796,7 @@ fn the_object_tool_places_a_kind_from_the_library_a_click_each_and_undoes_each()
 fn a_variant_set_places_another_of_its_variants_after_each_at_the_size_the_keys_set() {
     let (dir, editing) = with_objects();
     let hills = dir.path().join("hills");
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Object");
     click(&mut harness, "Library…");
@@ -832,8 +817,7 @@ fn a_variant_set_places_another_of_its_variants_after_each_at_the_size_the_keys_
 fn placing_snaps_to_the_grid_when_its_on() {
     let (dir, editing) = with_objects();
     let hills = dir.path().join("hills");
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Object");
     click(&mut harness, "Library…");
@@ -875,8 +859,7 @@ fn two_posts() -> (
     [egui::Pos2; 2],
 ) {
     let (dir, editing) = with_objects();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     let posts = [at - egui::vec2(120.0, 0.0), at + egui::vec2(120.0, 0.0)];
     click(&mut harness, "Object");
@@ -1219,25 +1202,10 @@ pub(crate) fn with_structures() -> (tempfile::TempDir, Editing) {
     (dir, editing)
 }
 
-/// The structures placed on the Land as it's saved.
-fn structures_saved(
-    harness: &mut egui_kittest::Harness<'_, App>,
-    dir: &tempfile::TempDir,
-) -> Vec<serde_json::Map<String, serde_json::Value>> {
-    click(harness, "Save (Ctrl+S)");
-    let read = Package::read(&dir.path().join("hills")).unwrap();
-    read.lands["main"]
-        .records
-        .of("placed-structures")
-        .map(|(_, r)| r.clone())
-        .collect()
-}
-
 #[test]
 fn the_structure_tool_places_a_structure_from_the_library_and_refuses_overlaps() {
     let (dir, editing) = with_structures();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Structure");
     wait_for(&mut harness, "Choose a structure to place");
@@ -1247,40 +1215,46 @@ fn the_structure_tool_places_a_structure_from_the_library_and_refuses_overlaps()
     wait_for(&mut harness, "Placing cottage");
     harness.key_press(egui::Key::C);
     hold(&mut harness, at);
-    let placed = structures_saved(&mut harness, &dir);
+    let placed = records_saved(&mut harness, &dir, "placed-structures");
     assert_eq!(placed.len(), 1);
     let first = &placed[0];
     assert_eq!(first["turn"], 337.5, "turned by C, as objects turn");
-    let anchor = |r: &serde_json::Map<String, serde_json::Value>| -> [f64; 2] {
-        [r["at"][0].as_f64().unwrap(), r["at"][2].as_f64().unwrap()]
-    };
+    let anchor =
+        |r: &serde_json::Value| -> [f64; 2] { [r["at"][0].as_f64().unwrap(), r["at"][2].as_f64().unwrap()] };
     assert!(anchor(first).iter().all(|v| v % 4.0 == 0.0), "on the grid");
     hold(&mut harness, at + egui::vec2(4.0, 0.0));
     assert!(harness.query_by_label_contains(") would overlap").is_some());
-    assert_eq!(structures_saved(&mut harness, &dir).len(), 1, "refused");
+    assert_eq!(
+        records_saved(&mut harness, &dir, "placed-structures").len(),
+        1,
+        "refused"
+    );
     hold(&mut harness, at + egui::vec2(160.0, 0.0));
-    let placed = structures_saved(&mut harness, &dir);
+    let placed = records_saved(&mut harness, &dir, "placed-structures");
     assert_eq!(placed.len(), 2);
     let kinds: std::collections::BTreeSet<&str> =
         placed.iter().map(|r| r["structure"].as_str().unwrap()).collect();
     assert_eq!(kinds.len(), 2, "the variant set takes turns: {kinds:?}");
     assert!(harness.query_by_label("cottage").is_some(), "in the strip");
     click(&mut harness, "Undo (Ctrl+Z)");
-    assert_eq!(structures_saved(&mut harness, &dir).len(), 1, "each one undoes");
+    assert_eq!(
+        records_saved(&mut harness, &dir, "placed-structures").len(),
+        1,
+        "each one undoes"
+    );
 }
 
 #[test]
 fn the_pick_tool_picks_a_structure_turns_raises_drags_and_takes_it_away_each_to_undo() {
     let (dir, editing) = with_structures();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Structure");
     click(&mut harness, "Library…");
     click(&mut harness, "hills: farm");
     click(&mut harness, "cottage");
     hold(&mut harness, at);
-    let placed = structures_saved(&mut harness, &dir);
+    let placed = records_saved(&mut harness, &dir, "placed-structures");
     let stood = placed[0]["at"].clone();
     click(&mut harness, "Pick");
     // Its floors run east and north of its anchor, so left of and up from it on the screen, a
@@ -1290,7 +1264,7 @@ fn the_pick_tool_picks_a_structure_turns_raises_drags_and_takes_it_away_each_to_
     wait_for(&mut harness, "1 picked");
     harness.key_press(egui::Key::C);
     harness.key_press(egui::Key::ArrowUp);
-    let now = structures_saved(&mut harness, &dir);
+    let now = records_saved(&mut harness, &dir, "placed-structures");
     assert_eq!(now[0]["turn"], 337.5, "C turns it as it turns objects");
     assert_eq!(
         now[0]["at"][1].as_f64().unwrap(),
@@ -1299,7 +1273,7 @@ fn the_pick_tool_picks_a_structure_turns_raises_drags_and_takes_it_away_each_to_
     );
     let before = now[0]["at"].clone();
     drag(&mut harness, on_it, on_it + egui::vec2(-60.0, 0.0));
-    let dragged = structures_saved(&mut harness, &dir);
+    let dragged = records_saved(&mut harness, &dir, "placed-structures");
     assert!(
         dragged[0]["at"][0].as_f64().unwrap() > before[0].as_f64().unwrap() + 10.0,
         "dragged east: {} from {}",
@@ -1308,12 +1282,15 @@ fn the_pick_tool_picks_a_structure_turns_raises_drags_and_takes_it_away_each_to_
     );
     harness.key_press(egui::Key::Delete);
     harness.run();
-    assert!(structures_saved(&mut harness, &dir).is_empty());
-    click(&mut harness, "Undo (Ctrl+Z)");
-    assert_eq!(structures_saved(&mut harness, &dir)[0]["at"], dragged[0]["at"]);
+    assert!(records_saved(&mut harness, &dir, "placed-structures").is_empty());
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(
-        structures_saved(&mut harness, &dir)[0]["at"],
+        records_saved(&mut harness, &dir, "placed-structures")[0]["at"],
+        dragged[0]["at"]
+    );
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(
+        records_saved(&mut harness, &dir, "placed-structures")[0]["at"],
         before,
         "the drag undoes whole"
     );
@@ -1332,8 +1309,7 @@ fn a_structure_picked_shows_objects_in_its_walls_and_upgrades_to_its_latest_vers
         ))
         .unwrap();
     editing.end_stroke();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Pick");
     hold(&mut harness, at + egui::vec2(-5.0, -2.0));
@@ -1349,7 +1325,7 @@ fn a_structure_picked_shows_objects_in_its_walls_and_upgrades_to_its_latest_vers
             .is_some()
     );
     click(&mut harness, "Upgrade");
-    let up = structures_saved(&mut harness, &dir);
+    let up = records_saved(&mut harness, &dir, "placed-structures");
     assert_eq!(up[0]["structure"], "cott0001");
     assert_eq!(up[0]["at"][0], 2050.0, "moved by its shift");
     assert!(
@@ -1358,7 +1334,10 @@ fn a_structure_picked_shows_objects_in_its_walls_and_upgrades_to_its_latest_vers
             .is_none()
     );
     click(&mut harness, "Undo (Ctrl+Z)");
-    assert_eq!(structures_saved(&mut harness, &dir)[0]["structure"], "cott0000");
+    assert_eq!(
+        records_saved(&mut harness, &dir, "placed-structures")[0]["structure"],
+        "cott0000"
+    );
 }
 
 /// Writes a template of the package's own, a cottage with a post beside it, into `hills`.
@@ -1382,8 +1361,7 @@ fn the_template_tool_stamps_a_template_whole_from_the_library_and_refuses_overla
     // Opened again, to read the template.
     let mut editing = Editing::open(&hills, None).unwrap();
     editing.read_biomes(&[dir.path().join("installed")]).unwrap();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Template");
     wait_for(&mut harness, "Choose a template to stamp");
@@ -1392,15 +1370,19 @@ fn the_template_tool_stamps_a_template_whole_from_the_library_and_refuses_overla
     click(&mut harness, "Farmstead");
     wait_for(&mut harness, "Stamping Farmstead");
     hold(&mut harness, at);
-    assert_eq!(structures_saved(&mut harness, &dir).len(), 1);
+    assert_eq!(records_saved(&mut harness, &dir, "placed-structures").len(), 1);
     assert_eq!(placed(&hills).len(), 1, "its post");
     hold(&mut harness, at + egui::vec2(2.0, 0.0));
     assert!(harness.query_by_label_contains(") would overlap").is_some());
-    assert_eq!(structures_saved(&mut harness, &dir).len(), 1, "refused whole");
+    assert_eq!(
+        records_saved(&mut harness, &dir, "placed-structures").len(),
+        1,
+        "refused whole"
+    );
     assert_eq!(placed(&hills).len(), 1);
     assert!(harness.query_by_label("Farmstead").is_some(), "in the strip");
     click(&mut harness, "Undo (Ctrl+Z)");
-    assert!(structures_saved(&mut harness, &dir).is_empty());
+    assert!(records_saved(&mut harness, &dir, "placed-structures").is_empty());
     assert!(placed(&hills).is_empty(), "undone whole");
 }
 
@@ -1411,8 +1393,7 @@ fn a_structure_copied_pastes_with_the_objects_picked() {
         .place_structure("cott0001", &[2048.0, 3128.0], 0.0)
         .unwrap();
     editing.end_stroke();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     let at = middle(&harness);
     click(&mut harness, "Pick");
     hold(&mut harness, at + egui::vec2(-5.0, -2.0));
@@ -1426,7 +1407,7 @@ fn a_structure_copied_pastes_with_the_objects_picked() {
         "Pasting 1: click to place, C and V turn, Escape stops",
     );
     hold(&mut harness, at + egui::vec2(-80.0, 0.0));
-    let placed = structures_saved(&mut harness, &dir);
+    let placed = records_saved(&mut harness, &dir, "placed-structures");
     assert_eq!(placed.len(), 2);
     let east: Vec<f64> = placed.iter().map(|r| r["at"][0].as_f64().unwrap()).collect();
     assert!(east.iter().any(|x| *x > 2100.0), "pasted east of it: {east:?}");
@@ -1491,33 +1472,16 @@ fn what_s_picked_saves_as_a_template_and_replaces_one_showing_what_changes() {
     assert_eq!(listed(&dir).len(), 1, "replaced, not added");
 }
 
-/// The slabs the Land's saved with.
-fn slabs_saved(
-    harness: &mut egui_kittest::Harness<'_, App>,
-    dir: &tempfile::TempDir,
-) -> Vec<serde_json::Value> {
-    click(harness, "Save (Ctrl+S)");
-    // A package of its own, or among others.
-    let hills = dir.path().join("hills");
-    let read = Package::read(if hills.exists() { &hills } else { dir.path() }).unwrap();
-    read.lands["main"]
-        .records
-        .of(wanderdelve_edit::templates::SLABS)
-        .map(|(_, r)| serde_json::Value::Object(r.clone()))
-        .collect()
-}
-
 #[test]
 fn the_slab_tool_drags_a_floor_clicks_out_a_polygon_and_drops_one_half_drawn() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Slab");
     wait_for(&mut harness, "Thickness");
     click(&mut harness, "Snap to slabs");
     let at = middle(&harness);
     drag(&mut harness, at, at + egui::vec2(-40.0, -30.0));
-    let slabs = slabs_saved(&mut harness, &dir);
+    let slabs = records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS);
     let floor = slabs.len();
     assert!(floor >= 1, "a floor, in pieces as it needs");
     for slab in &slabs {
@@ -1553,11 +1517,15 @@ fn the_slab_tool_drags_a_floor_clicks_out_a_polygon_and_drops_one_half_drawn() {
     }
     hold(&mut harness, corners[0]);
     assert!(
-        slabs_saved(&mut harness, &dir).len() > floor,
+        records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS).len() > floor,
         "closed on its first corner"
     );
     click(&mut harness, "Undo (Ctrl+Z)");
-    assert_eq!(slabs_saved(&mut harness, &dir).len(), floor, "undone whole");
+    assert_eq!(
+        records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS).len(),
+        floor,
+        "undone whole"
+    );
     // Edges that cross make no floor, and Enter's refused, saying why.
     for c in [corners[0], corners[2], corners[1], at + egui::vec2(60.0, -40.0)] {
         hold(&mut harness, c);
@@ -1565,20 +1533,22 @@ fn the_slab_tool_drags_a_floor_clicks_out_a_polygon_and_drops_one_half_drawn() {
     harness.key_press(egui::Key::Enter);
     harness.run_steps(2);
     assert!(harness.query_by_label_contains("That can't be made").is_some());
-    assert_eq!(slabs_saved(&mut harness, &dir).len(), floor);
+    assert_eq!(
+        records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS).len(),
+        floor
+    );
 }
 
 #[test]
 fn the_slab_tool_draws_stairs_and_a_ramp_up_onto_a_floor() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Slab");
     wait_for(&mut harness, "Thickness");
     click(&mut harness, "Snap to slabs");
     let at = middle(&harness);
     drag(&mut harness, at, at + egui::vec2(-40.0, -30.0));
-    let floor = slabs_saved(&mut harness, &dir).len();
+    let floor = records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS).len();
     click(&mut harness, "Stairs");
     drag(
         &mut harness,
@@ -1586,7 +1556,7 @@ fn the_slab_tool_draws_stairs_and_a_ramp_up_onto_a_floor() {
         at + egui::vec2(-22.0, 3.0),
     );
     hold(&mut harness, at + egui::vec2(-28.0, -2.0));
-    let slabs = slabs_saved(&mut harness, &dir);
+    let slabs = records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS);
     assert_eq!(slabs.len(), floor + 1, "a flight");
     let flight = slabs.iter().find(|s| s["kind"] == "stairs").expect("stairs");
     assert!(flight["steps"].as_u64().unwrap() >= 1);
@@ -1601,17 +1571,19 @@ fn the_slab_tool_draws_stairs_and_a_ramp_up_onto_a_floor() {
         at + egui::vec2(-18.0, -2.0),
         at + egui::vec2(-5.0, -2.0),
     );
-    let slabs = slabs_saved(&mut harness, &dir);
+    let slabs = records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS);
     assert_eq!(slabs.len(), floor + 2, "a ramp");
     click(&mut harness, "Undo (Ctrl+Z)");
-    assert_eq!(slabs_saved(&mut harness, &dir).len(), floor + 1);
+    assert_eq!(
+        records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS).len(),
+        floor + 1
+    );
 }
 
 #[test]
 fn the_pick_tool_picks_a_slab_changes_its_surface_turns_and_takes_it_away() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Slab");
     wait_for(&mut harness, "Thickness");
     click(&mut harness, "Snap to slabs");
@@ -1624,7 +1596,7 @@ fn the_pick_tool_picks_a_slab_changes_its_surface_turns_and_takes_it_away() {
         at + egui::vec2(30.0, 20.0),
         at + egui::vec2(-30.0, -20.0),
     );
-    let drawn = slabs_saved(&mut harness, &dir);
+    let drawn = records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS);
     assert!(
         drawn.iter().all(|s| s["surface"] == "marble"),
         "in the surface chosen"
@@ -1644,20 +1616,28 @@ fn the_pick_tool_picks_a_slab_changes_its_surface_turns_and_takes_it_away() {
             .cloned()
             .collect()
     };
-    let brick = bricks(&slabs_saved(&mut harness, &dir));
+    let brick = bricks(&records_saved(
+        &mut harness,
+        &dir,
+        wanderdelve_edit::templates::SLABS,
+    ));
     assert_eq!(brick.len(), 1, "the one picked");
     harness.key_press(egui::Key::C);
     harness.run_steps(2);
-    let turned = bricks(&slabs_saved(&mut harness, &dir));
+    let turned = bricks(&records_saved(
+        &mut harness,
+        &dir,
+        wanderdelve_edit::templates::SLABS,
+    ));
     assert_ne!(turned[0]["turn"], brick[0]["turn"], "C turns it");
     harness.key_press(egui::Key::Delete);
     harness.run_steps(2);
-    let left = slabs_saved(&mut harness, &dir);
+    let left = records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS);
     assert!(left.len() == pieces - 1 && bricks(&left).is_empty(), "taken away");
     for _ in 0..3 {
         click(&mut harness, "Undo (Ctrl+Z)");
     }
-    let back = slabs_saved(&mut harness, &dir);
+    let back = records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS);
     assert!(
         back.len() == pieces && bricks(&back).is_empty(),
         "each its own change"
@@ -1679,8 +1659,7 @@ fn a_slab_copied_pastes_showing_its_ghost() {
     };
     let drawn = editing.draw_slabs(&floor, &stuff).unwrap().len();
     editing.end_stroke();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     click(&mut harness, "Pick");
     harness.run();
     let at = middle(&harness);
@@ -1706,7 +1685,7 @@ fn a_slab_copied_pastes_showing_its_ghost() {
         .map(|g| g.ghost_slabs().len());
     assert_eq!(ghosts, Some(1), "its ghost under the pointer");
     hold(&mut harness, to);
-    let slabs = slabs_saved(&mut harness, &dir);
+    let slabs = records_saved(&mut harness, &dir, wanderdelve_edit::templates::SLABS);
     assert_eq!(slabs.len(), drawn + 1);
     let east: Vec<f64> = slabs.iter().map(|r| r["at"][0].as_f64().unwrap()).collect();
     assert!(east.iter().any(|x| *x > 2150.0), "pasted east of it: {east:?}");
@@ -1744,7 +1723,9 @@ fn records_saved(
     kind: &str,
 ) -> Vec<serde_json::Value> {
     click(harness, "Save (Ctrl+S)");
-    let read = Package::read(dir.path()).unwrap();
+    // A package of its own, or among others.
+    let hills = dir.path().join("hills");
+    let read = Package::read(if hills.exists() { &hills } else { dir.path() }).unwrap();
     read.lands["main"]
         .records
         .of(kind)
@@ -1755,8 +1736,7 @@ fn records_saved(
 #[test]
 fn graveyards_are_added_by_a_click_renamed_dragged_and_taken_away() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Graveyards");
     wait_for(&mut harness, "No graveyards yet");
     let at = middle(&harness);
@@ -1791,8 +1771,7 @@ fn graveyards_are_added_by_a_click_renamed_dragged_and_taken_away() {
 #[test]
 fn an_arrival_faces_where_its_handle_s_dragged() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Arrivals");
     wait_for(&mut harness, "No arrivals yet");
     type_into(&mut harness, "Next one's name", "Dock");
@@ -1865,8 +1844,7 @@ fn gather_saved(harness: &mut egui_kittest::Harness<'_, App>, dir: &tempfile::Te
 #[test]
 fn gathering_points_are_placed_and_taken_away_by_a_click_and_a_zone_filled_and_cleared() {
     let (dir, editing) = with_herbs();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     click(&mut harness, "Gathering");
     wait_until_shows(&mut harness, "Glen, Herbalism: ");
     let at = middle(&harness) + egui::vec2(-80.0, 30.0);
@@ -1899,8 +1877,7 @@ fn the_gathering_tool_says_when_the_world_gathers_from_no_nodes() {
     let (dir, installed) = with_biomes();
     let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();
     editing.read_biomes(&[installed]).unwrap();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     click(&mut harness, "Gathering");
     wait_until_shows(
         &mut harness,
@@ -1912,14 +1889,6 @@ fn the_gathering_tool_says_when_the_world_gathers_from_no_nodes() {
         .query_all_by_label_contains("The world has no profession that gathers from nodes.")
         .count();
     assert_eq!(said, 2, "a click says so too");
-}
-
-/// The zones the Land's saved with.
-fn zones_saved(
-    harness: &mut egui_kittest::Harness<'_, App>,
-    dir: &tempfile::TempDir,
-) -> Vec<serde_json::Value> {
-    records_saved(harness, dir, "zones")
 }
 
 /// Types `text` over what field `label` holds, and leaves it.
@@ -1945,8 +1914,7 @@ fn a_zone_is_drawn_by_clicks_named_reshaped_labelled_and_taken_away() {
     let land = hills.lands.get_mut("main").unwrap();
     land.records.insert("hubs", "far", hub).unwrap();
     hills.write(dir.path()).unwrap();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Zones");
     wait_for(&mut harness, "No zones yet");
     // Where a spot first `by` from the view's middle shows now: the view shrinks as the panel
@@ -1959,14 +1927,14 @@ fn a_zone_is_drawn_by_clicks_named_reshaped_labelled_and_taken_away() {
         hold(&mut harness, m + egui::vec2(x, y));
     }
     hold(&mut harness, m + egui::vec2(-100.0, -60.0));
-    let zones = zones_saved(&mut harness, &dir);
+    let zones = records_saved(&mut harness, &dir, "zones");
     assert_eq!(zones.len(), 1);
     wait_until_shows(&mut harness, "1 thing is outside every zone, marked red");
     assert_eq!(zones[0]["points"].as_array().unwrap().len(), 4);
     retype(&mut harness, "Name", "Glen");
     retype(&mut harness, "Levels", "3-7");
     wait_until_shows(&mut harness, "land");
-    let zones = zones_saved(&mut harness, &dir);
+    let zones = records_saved(&mut harness, &dir, "zones");
     assert_eq!(
         (zones[0]["name"].as_str(), &zones[0]["levels"]),
         (Some("Glen"), &serde_json::json!([3, 7]))
@@ -1979,14 +1947,14 @@ fn a_zone_is_drawn_by_clicks_named_reshaped_labelled_and_taken_away() {
     drag(&mut harness, from, to);
     let edge = spot(&harness, egui::vec2(0.0, -60.0));
     hold(&mut harness, edge);
-    let points = zones_saved(&mut harness, &dir)[0]["points"]
+    let points = records_saved(&mut harness, &dir, "zones")[0]["points"]
         .as_array()
         .unwrap()
         .len();
     assert_eq!(points, 5);
     click_in_pane(&mut harness, "Take away point");
     assert_eq!(
-        zones_saved(&mut harness, &dir)[0]["points"]
+        records_saved(&mut harness, &dir, "zones")[0]["points"]
             .as_array()
             .unwrap()
             .len(),
@@ -1997,21 +1965,20 @@ fn a_zone_is_drawn_by_clicks_named_reshaped_labelled_and_taken_away() {
     hold(&mut harness, ends[0]);
     hold(&mut harness, ends[1]);
     retype(&mut harness, "Beyond", "the Marsh");
-    let zones = zones_saved(&mut harness, &dir);
+    let zones = records_saved(&mut harness, &dir, "zones");
     assert_eq!(zones[0]["beyond"][0]["label"], "the Marsh");
     retype(&mut harness, "Levels", "seven");
     wait_until_shows(&mut harness, "levels are a number or two");
     click_in_pane(&mut harness, "Remove zone");
-    assert!(zones_saved(&mut harness, &dir).is_empty());
+    assert!(records_saved(&mut harness, &dir, "zones").is_empty());
     click(&mut harness, "Undo (Ctrl+Z)");
-    assert_eq!(zones_saved(&mut harness, &dir).len(), 1);
+    assert_eq!(records_saved(&mut harness, &dir, "zones").len(), 1);
 }
 
 #[test]
 fn locations_drawn_in_a_zone_grow_its_regions_which_edit_by_hand_and_grow_again() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Zones");
     let m = middle(&harness);
     let square = |half: egui::Vec2, at: egui::Vec2| {
@@ -2062,8 +2029,7 @@ fn routed(harness: &mut egui_kittest::Harness<'_, App>) {
 #[test]
 fn roads_are_laid_by_their_pins_routed_kept_reshaped_and_taken_away() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Roads");
     let m = middle(&harness);
     for x in [-150.0, 0.0, 150.0] {
@@ -2119,8 +2085,7 @@ fn places_are_placed_named_routed_hidden_from_the_map_and_taken_away() {
     ];
     editing.add_zone("Glen", &square).unwrap();
     editing.end_stroke();
-    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    let mut harness = showing(editing);
     click(&mut harness, "Places");
     let m = middle(&harness);
     hold(&mut harness, m + egui::vec2(-80.0, 0.0));
@@ -2201,8 +2166,7 @@ fn with_kinds() -> tempfile::TempDir {
 fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     use serde_json::json;
     let dir = with_kinds();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Mobs and NPCs");
     wait_for(&mut harness, "Pick a kind to place");
     let m = middle(&harness);
@@ -2269,8 +2233,7 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
 fn spawn_areas_are_drawn_spawn_scatter_let_mobs_go_and_are_removed() {
     use serde_json::json;
     let dir = with_kinds();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Spawn areas");
     wait_for(&mut harness, "No spawn areas yet");
     click(&mut harness, "Draw area");
@@ -2346,8 +2309,7 @@ fn spawn_areas_are_drawn_spawn_scatter_let_mobs_go_and_are_removed() {
 #[test]
 fn records_opens_the_package_s_records_and_back_returns_to_the_land() {
     let dir = package();
-    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
-    wait_for(&mut harness, "Edit hills · main");
+    let mut harness = opened(&dir);
     click(&mut harness, "Records…");
     wait_for(&mut harness, "Records of hills");
     click(&mut harness, "Loot tables");

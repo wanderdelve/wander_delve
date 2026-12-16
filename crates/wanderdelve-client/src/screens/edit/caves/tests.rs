@@ -205,8 +205,7 @@ pub(in crate::screens::edit) fn picture(h: &mut Window, gpu: &wanderdelve_render
     let texture = h.ctx.load_texture("world", seen, Default::default());
     h.state_mut().1.view_texture = Some(texture.id());
     h.run_ok();
-    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     h.render().unwrap().save(dir.join(name)).unwrap();
 }
 

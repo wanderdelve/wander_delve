@@ -1,20 +1,5 @@
 use super::polygon::Polygon;
-use super::view::View;
-
-/// Looking straight down, 10 ft to a point, on flat ground at 10 ft.
-struct Flat;
-
-impl View for Flat {
-    fn screen(&self, at: [f64; 2], _y: f64) -> Option<[f32; 2]> {
-        Some([(at[0] / 10.0) as f32, (at[1] / 10.0) as f32])
-    }
-    fn ground(&self, _at: [f64; 2]) -> f64 {
-        10.0
-    }
-    fn feet_per_point(&self, _at: [f64; 2], _y: f64) -> f64 {
-        10.0
-    }
-}
+use super::view_tests::Flat;
 
 fn feet(p: [f32; 2]) -> Option<[f64; 2]> {
     Some([f64::from(p[0]) * 10.0, f64::from(p[1]) * 10.0])

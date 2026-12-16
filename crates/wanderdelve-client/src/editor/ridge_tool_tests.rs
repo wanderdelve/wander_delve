@@ -1,20 +1,6 @@
 use super::ridge::Side;
-use super::ridge_tool::{HEIGHT_PX, Outcome, RING_PX, RidgeTool, View};
-
-/// Looking straight down, 10 ft to a point, on flat ground at 10 ft.
-struct Flat;
-
-impl View for Flat {
-    fn screen(&self, at: [f64; 2], _y: f64) -> Option<[f32; 2]> {
-        Some([(at[0] / 10.0) as f32, (at[1] / 10.0) as f32])
-    }
-    fn ground(&self, _at: [f64; 2]) -> f64 {
-        10.0
-    }
-    fn feet_per_point(&self, _at: [f64; 2], _y: f64) -> f64 {
-        10.0
-    }
-}
+use super::ridge_tool::{HEIGHT_PX, Outcome, RING_PX, RidgeTool};
+use super::view_tests::Flat;
 
 /// A press and release at screen point `p`, over the ground there.
 fn click(tool: &mut RidgeTool, p: [f32; 2]) -> Outcome {

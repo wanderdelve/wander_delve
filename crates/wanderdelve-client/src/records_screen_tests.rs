@@ -509,8 +509,7 @@ fn pictures_of_the_dialogue_graph() {
     click(&mut harness, "Dialogue");
     harness.get_by_label_contains("innkeep:").click();
     harness.run_steps(4);
-    let out = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&out).unwrap();
+    let out = crate::testing::pictures_dir();
     harness
         .render()
         .unwrap()

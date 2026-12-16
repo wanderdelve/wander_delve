@@ -1,22 +1,12 @@
 //! Finds objects in the gallery and changes their collections, in a test window.
+use super::super::testing::{Window, press, window_of, workshop};
 use super::super::{Library, json};
 use super::*;
-use crate::testing;
 use egui_kittest::{Harness, HarnessBuilder, kittest::Queryable};
-use wanderdelve_source::{Manifest, Package};
-
-type Window = Harness<'static, (Library, Shared)>;
 
 /// Two oaks in a variant set and a bench in "yard", with an image, and a rock in no collection.
 fn window(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Window) {
-    let dir = tempfile::tempdir().unwrap();
-    Package::new(Manifest::new("workshop", "Workshop"))
-        .write(dir.path())
-        .unwrap();
-    let mut shared = testing::fileless();
-    shared.folders = crate::folders::Folders::at(dir.path().join("app"));
-    std::fs::create_dir_all(shared.folders.packages()).unwrap();
-    let mut lib = Library::open(dir.path(), Kind::Object, &shared).unwrap();
+    let (dir, mut lib, shared) = workshop(Kind::Object);
     let trunk = |tall: f64| {
         json!({"palette": [{"color": "#775533"}, {"color": "#557733"}], "collection": "yard",
             "set": "great oak", "tags": ["tree"], "pieces": [
@@ -41,23 +31,9 @@ fn window(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Win
         .unwrap();
     lib.catalog.end_step();
     lib.refresh().unwrap();
-    let mut h = builder.with_size(testing::SIZE).build_ui_state(
-        |ui, (lib, shared): &mut (Library, Shared)| {
-            crate::theme::install(ui.ctx());
-            let done = lib.draw(ui, shared);
-            lib.error = done.err().or(lib.error.take());
-        },
-        (lib, shared),
-    );
+    let mut h = window_of(builder, lib, shared);
     h.run_steps(4);
     (dir, h)
-}
-
-fn press(h: &mut Window, label: &str) {
-    h.get_by_label(label).scroll_to_me();
-    h.run_steps(4);
-    h.get_by_label(label).click();
-    h.run_steps(4);
 }
 
 fn type_in(h: &mut Window, label: &str, text: &str) {
@@ -176,7 +152,6 @@ fn pictures_of_the_gallery() {
         h.state_mut().1.thumbnails.made(w.kind, texture);
     }
     h.run_steps(4);
-    let out = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&out).unwrap();
+    let out = crate::testing::pictures_dir();
     h.render().unwrap().save(out.join("gallery.png")).unwrap();
 }

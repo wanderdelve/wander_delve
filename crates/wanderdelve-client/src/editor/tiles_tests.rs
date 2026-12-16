@@ -237,8 +237,7 @@ fn pictures_of_a_cave_as_its_carved() {
     package.lands.insert("main".into(), land);
     package.write(dir.path()).unwrap();
     let mut e = wanderdelve_edit::Editing::open(dir.path(), None).unwrap();
-    let shots = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&shots).unwrap();
+    let shots = crate::testing::pictures_dir();
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
     let tiles = Arc::new(Tiles::of(e.terrain().clone()));

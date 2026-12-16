@@ -228,8 +228,7 @@ mod tests {
     #[ignore = "needs a GPU; run by hand to look the previews over"]
     fn pictures_of_a_plan_on_the_lawn() {
         let (_dir, mut c, plan) = house();
-        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::testing::pictures_dir();
         let gpu = Gpu::headless().unwrap();
         let picture = |p: &Preview, mut camera: Camera, name: &str| {
             let mut renderer = Renderer::new(&gpu);

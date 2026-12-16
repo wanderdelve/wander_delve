@@ -1,13 +1,11 @@
 //! Arranges a template in a test window, by where things are on its lawn in feet.
+use super::super::testing::{Window, press, run, window_of, workshop};
 use super::super::{Kind, Library};
 use super::*;
 use crate::testing;
 use egui::Event;
 use egui_kittest::{Harness, HarnessBuilder, kittest::Queryable};
 use wanderdelve_render::ground::TileSource;
-use wanderdelve_source::{Manifest, Package};
-
-type Window = Harness<'static, (Library, Shared)>;
 
 /// A new template, a slab 8 ft square, with a chest and a barn there are to put in it.
 fn window() -> (tempfile::TempDir, Window) {
@@ -15,14 +13,7 @@ fn window() -> (tempfile::TempDir, Window) {
 }
 
 fn window_from(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Window) {
-    let dir = tempfile::tempdir().unwrap();
-    Package::new(Manifest::new("workshop", "Workshop"))
-        .write(dir.path())
-        .unwrap();
-    let mut shared = testing::fileless();
-    shared.folders = crate::folders::Folders::at(dir.path().join("app"));
-    std::fs::create_dir_all(shared.folders.packages()).unwrap();
-    let mut lib = Library::open(dir.path(), Kind::Template, &shared).unwrap();
+    let (dir, mut lib, shared) = workshop(Kind::Template);
     let chest = json!({"pieces": [{"type": "box", "at": [0, 1, 0], "turn": [0, 0, 0], "size": [2, 2, 2], "color": 0}]});
     for (kind, name, fields) in [
         (Kind::Object, "Chest", chest),
@@ -34,14 +25,7 @@ fn window_from(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir
     }
     lib.name = "Yard".into();
     lib.add(false).unwrap();
-    let mut h = builder.with_size(testing::SIZE).build_ui_state(
-        |ui, (lib, shared): &mut (Library, Shared)| {
-            crate::theme::install(ui.ctx());
-            let done = lib.draw(ui, shared);
-            lib.error = done.err().or(lib.error.take());
-        },
-        (lib, shared),
-    );
+    let mut h = window_of(builder, lib, shared);
     press(&mut h, "Arrange");
     assert_eq!(h.state().0.error, None);
     let tool = h.get_by_label("Structure").rect();
@@ -51,18 +35,6 @@ fn window_from(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir
         "{tool:?}"
     );
     (dir, h)
-}
-
-/// The view's repainted as long as it's shown, so it's never done.
-fn run(h: &mut Window) {
-    h.run_steps(4);
-}
-
-fn press(h: &mut Window, label: &str) {
-    h.get_by_label(label).scroll_to_me();
-    run(h);
-    h.get_by_label(label).click();
-    run(h);
 }
 
 fn key(h: &mut Window, key: Key) {
@@ -303,8 +275,7 @@ fn pictures_of_a_template_being_arranged() {
     renderer.settle(&gpu, &camera);
     let shot = wanderdelve_render::Offscreen::new(&gpu, size.0, size.1);
     renderer.draw(&gpu, &camera, &shot.view(), size);
-    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::pictures_dir();
     shot.read(&gpu).save(dir.join("arrange-lawn.png")).unwrap();
     let window = h.render().unwrap();
     window.save(dir.join("arrange-window.png")).unwrap();

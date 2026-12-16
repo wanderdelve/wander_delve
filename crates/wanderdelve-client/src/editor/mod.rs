@@ -108,6 +108,8 @@ pub mod tiles;
 #[cfg(test)]
 mod tiles_tests;
 pub mod view;
+#[cfg(test)]
+mod view_tests;
 pub mod water_tool;
 #[cfg(test)]
 mod water_tool_tests;
