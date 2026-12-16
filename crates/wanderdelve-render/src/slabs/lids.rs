@@ -1,8 +1,7 @@
 //! Lids (the old client's `hullLids.js`): flat covers drawn only into depth where water would
 //! show inside a boat, so the water and the sea are hidden behind them from above and below and
-//! what's inside still shows, having been drawn first. A hull slab's lid is the part of its top
-//! face under the water over its middle; a placed ship's is its hull's section at the water over
-//! its anchor. Each is laid a little over the water's surface and again a little under it.
+//! what's inside still shows, having been drawn first. A placed ship's is its hull's section at the
+//! water over its anchor, laid a little over the water's surface and again a little under it.
 
 use std::collections::HashMap;
 

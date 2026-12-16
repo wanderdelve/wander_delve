@@ -559,7 +559,9 @@ impl crate::ground::TileSource for Cottage {
         };
         vec![(
             placement,
-            std::sync::Arc::new(serde_json::from_value(plan).unwrap()),
+            std::sync::Arc::new(crate::structures::themes::stock_worn(
+                serde_json::from_value(plan).unwrap(),
+            )),
         )]
     }
 }
@@ -686,7 +688,7 @@ fn leaves_the_ground_out_where_a_structure_stands() {
     assert!(boards > 20000, "{boards} floorboard pixels");
 }
 
-/// The lake, with a hull slab 4 ft down in it: the floor of a boat, dry over it.
+/// The lake, with a ship afloat on it, its hull open to the sky and dry inside.
 struct Boat;
 
 impl crate::ground::TileSource for Boat {
@@ -696,28 +698,45 @@ impl crate::ground::TileSource for Boat {
     fn water_level(&self, _x: f64, _z: f64) -> Option<f64> {
         Some(0.0)
     }
-    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
+    fn plate_structures(
+        &self,
+        px: i64,
+        pz: i64,
+    ) -> Vec<(
+        wanderdelve_ground::Placement,
+        std::sync::Arc<wanderdelve_ground::Structure>,
+    )> {
         if (px, pz) != (0, 0) {
             return Vec::new();
         }
-        let slab = serde_json::json!({
-            "at": [90, -4, 90], "turn": [0, 0, 0], "outline": [[0, 0], [20, 0], [20, 20], [0, 20]],
-            "thickness": 1, "hull": true, "surface": "woodgrain"
+        let plan = serde_json::json!({
+            "id": "ship", "kind": "ship", "hull": {"shape": "carrack", "scale": 1}, "floors": []
         });
-        vec![wanderdelve_ground::Slab::read(slab).unwrap()]
+        let placement = wanderdelve_ground::Placement {
+            id: "ship".into(),
+            structure: "ship".into(),
+            at: [100.0, 0.0, 100.0],
+            ..Default::default()
+        };
+        vec![(
+            placement,
+            std::sync::Arc::new(crate::structures::themes::stock_worn(
+                serde_json::from_value(plan).unwrap(),
+            )),
+        )]
     }
 }
 
 #[test]
 #[ignore = "needs a GPU"]
-fn no_water_shows_over_a_hull_slab() {
+fn no_water_shows_inside_a_ships_hull() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
     renderer.ground = Some(std::sync::Arc::new(Boat));
     let camera = Camera {
-        at: Vec3::new(100.0, 20.0, 88.0),
+        at: Vec3::new(100.0, 70.0, 100.0),
         heading: 0.0,
-        tilt: -60.0,
+        tilt: -89.0,
         fov: 60.0,
         aspect: 320.0 / 180.0,
     };
@@ -774,7 +793,9 @@ impl crate::ground::TileSource for Dungeon {
         };
         vec![(
             placement,
-            std::sync::Arc::new(serde_json::from_value(plan).unwrap()),
+            std::sync::Arc::new(crate::structures::themes::stock_worn(
+                serde_json::from_value(plan).unwrap(),
+            )),
         )]
     }
 }
