@@ -9,6 +9,7 @@ use wanderdelve_edit::catalog_classes::{
     FIRST_TALENT_TIER, LAST_TALENT_TIER, PART_LISTS, RESOURCE_KINDS, TALENT_TIER_STEP,
 };
 use wanderdelve_edit::class_sim::{SimAsk, SimReport, simulate};
+use wanderdelve_edit::json::text;
 
 use super::RecordsScreen;
 use super::class_fields::{class_fields, part_fields, talent_fields};
@@ -48,7 +49,7 @@ struct Removing {
 
 /// A line saying what a part or talent is: its id or key, and its name.
 fn summary(p: &Value, key: &str) -> String {
-    let s = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or_default();
+    let s = |k: &str| text(p, k);
     match s("name") {
         "" => s(key).to_string(),
         name => format!("{} · {name}", s(key)),
@@ -103,7 +104,7 @@ impl RecordsScreen {
             self.classes.picked = None;
             return;
         };
-        ui.heading(class.get("name").and_then(Value::as_str).unwrap_or_default());
+        ui.heading(text(&class, "name"));
         ui.label(crate::theme::muted(format!("id {id}")));
         if let Ok(c) = &self.catalog {
             for p in c.check_class(&id).unwrap_or_default() {

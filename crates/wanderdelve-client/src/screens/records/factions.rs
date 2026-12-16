@@ -4,6 +4,7 @@
 
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_factions::Uses;
+use wanderdelve_edit::json::text;
 use wanderdelve_world::factions::STANDINGS;
 
 use super::RecordsScreen;
@@ -103,7 +104,7 @@ impl RecordsScreen {
             Ok(c) => (c.faction_names(), c.areas().unwrap_or_default()),
             Err(_) => return,
         };
-        let s = |k: &str| f.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+        let s = |k: &str| text(&f, k).to_string();
         ui.heading(s("name"));
         ui.label(crate::theme::muted(format!("id {id}")));
         if let Ok(c) = &mut self.catalog {
@@ -200,7 +201,7 @@ impl RecordsScreen {
         let mut gone = None;
         for (n, link) in links.iter().enumerate() {
             ui.horizontal(|ui| {
-                let to = link.get("faction").and_then(Value::as_str).unwrap_or_default();
+                let to = text(link, "faction");
                 combo(
                     ui,
                     &format!("Link {}", n + 1),
@@ -257,7 +258,7 @@ impl RecordsScreen {
         let mut gone = None;
         let standings: Vec<(&str, &str)> = STANDINGS.iter().map(|st| (st.id, st.name)).collect();
         for (n, c) in closes.iter().enumerate() {
-            let s = |k: &str| c.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+            let s = |k: &str| text(c, k).to_string();
             ui.horizontal(|ui| {
                 let continent = s("continent");
                 let lands = areas.keys().map(|k| (k.as_str(), k.as_str()));

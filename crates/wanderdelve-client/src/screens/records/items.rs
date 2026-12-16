@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_items::{
     ARMOR_SLOTS, Choice, DECLARED_KINDS, Mode, SLOTS, guided_stats, item_problems, most_of, weapon_types_for,
 };
+use wanderdelve_edit::json;
 use wanderdelve_rules::items::{ARMOR_TYPES, PRIMARIES, QUALITIES, SECONDARIES, is_weapon, most_secondaries};
 
 use super::RecordsScreen;
@@ -43,7 +44,7 @@ pub(super) struct Items {
 
 /// One of `r`'s fields as words.
 fn text(r: &Map<String, Value>, key: &str) -> String {
-    r.get(key).and_then(Value::as_str).unwrap_or_default().to_string()
+    json::text(r, key).to_string()
 }
 
 /// One of `r`'s fields as a number, or "".

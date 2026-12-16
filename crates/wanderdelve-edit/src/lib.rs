@@ -111,7 +111,7 @@ mod ids_tests;
 pub mod images;
 #[cfg(test)]
 mod images_tests;
-mod json;
+pub mod json;
 mod land_rows;
 #[cfg(test)]
 mod lib_tests;

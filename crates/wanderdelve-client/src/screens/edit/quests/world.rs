@@ -1,5 +1,5 @@
 //! Pick quest targets and place pool spots and map outlines in the Land view.
-use super::{EditScreen, Editing, Obj, Picks, QUESTS, Questing, Tool, Value, form, json, word};
+use super::{EditScreen, Editing, Obj, Picks, QUESTS, Questing, Tool, Value, form, json, text};
 use crate::editor::{markers, picked::Picked, polygon::Polygon, view::View};
 use crate::screens::edit::{Seen, pick::Pointer};
 use wanderdelve_render::camera::Camera;
@@ -194,7 +194,7 @@ impl Questing {
         if ui.button("Add pool").clicked() {
             let id = (1..)
                 .map(|i| format!("p{i}"))
-                .find(|k| !pools.iter().any(|r| word(r, "id") == k))
+                .find(|k| !pools.iter().any(|r| text(r, "id") == k))
                 .unwrap();
             pools.push(json!({"id":id,"spots":[]}));
         }
@@ -266,7 +266,7 @@ impl EditScreen {
                 let Some(row) = q
                     .get_mut("objectPools")
                     .and_then(Value::as_array_mut)
-                    .and_then(|a| a.iter_mut().find(|r| word(r, "id") == pool))
+                    .and_then(|a| a.iter_mut().find(|r| text(r, "id") == pool))
                 else {
                     return;
                 };
@@ -290,7 +290,7 @@ impl EditScreen {
                     let Some(obj) = q
                         .get_mut("objectives")
                         .and_then(Value::as_array_mut)
-                        .and_then(|a| a.iter_mut().find(|r| word(r, "id") == oid))
+                        .and_then(|a| a.iter_mut().find(|r| text(r, "id") == oid))
                         .and_then(Value::as_object_mut)
                     else {
                         return;
@@ -382,7 +382,7 @@ impl EditScreen {
                     painter.text(
                         egui::pos2(x, y),
                         egui::Align2::LEFT_BOTTOM,
-                        word(pool, "id"),
+                        text(pool, "id"),
                         egui::FontId::default(),
                         color,
                     );

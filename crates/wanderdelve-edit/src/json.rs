@@ -3,7 +3,7 @@
 use serde_json::{Map, Value};
 
 /// JSON with fields.
-pub(crate) trait Fielded {
+pub trait Fielded {
     fn field(&self, key: &str) -> Option<&Value>;
 }
 
@@ -25,8 +25,14 @@ impl<T: Fielded> Fielded for &T {
     }
 }
 
+impl<T: Fielded> Fielded for &mut T {
+    fn field(&self, key: &str) -> Option<&Value> {
+        (**self).field(key)
+    }
+}
+
 /// The text in field `key`, empty where there's none.
-pub(crate) fn text<'a>(v: &'a impl Fielded, key: &str) -> &'a str {
+pub fn text<'a>(v: &'a impl Fielded, key: &str) -> &'a str {
     v.field(key).and_then(Value::as_str).unwrap_or("")
 }
 

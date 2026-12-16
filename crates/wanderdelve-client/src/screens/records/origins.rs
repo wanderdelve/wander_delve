@@ -4,6 +4,7 @@
 
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_origins::Offer;
+use wanderdelve_edit::json::text;
 
 use super::RecordsScreen;
 use super::items::combo;
@@ -57,7 +58,7 @@ impl RecordsScreen {
             self.origins.picked = None;
             return;
         };
-        let s = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+        let s = |k: &str| text(&o, k).to_string();
         ui.heading(s("name"));
         ui.label(crate::theme::muted(format!("id {id}")));
         let bodies = self.catalog.as_ref().map(|c| c.bodies()).unwrap_or_default();

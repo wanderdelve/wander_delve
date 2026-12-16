@@ -10,6 +10,7 @@ use egui::epaint::CubicBezierShape;
 use egui::{Color32, LayerId, Pos2, Rangef, Rect, Sense, Shape, Stroke, UiBuilder, Vec2, vec2};
 use serde_json::{Map, Value};
 use wanderdelve_edit::catalog_dialogues::{Aim, ChoiceChange, DOES, unreachable};
+use wanderdelve_edit::json::text;
 
 use super::when::{Quests, new_when, when_editor};
 use super::{Change, aim_of};
@@ -64,10 +65,6 @@ fn aim_words(aim: &Aim) -> String {
         Aim::Line(key) => format!("to {key}"),
         Aim::Do(what) => does(what).to_string(),
     }
-}
-
-fn text<'a>(v: &'a Value, key: &str) -> &'a str {
-    v[key].as_str().unwrap_or_default()
 }
 
 /// Where a line says it goes in the graph.
@@ -165,7 +162,7 @@ impl RecordsScreen {
         let mut changes = Vec::new();
         let none = Map::new();
         let lines = d.get("lines").and_then(Value::as_object).unwrap_or(&none);
-        let start = d.get("start").and_then(Value::as_str).unwrap_or_default();
+        let start = text(d, "start");
         let view = ui.available_rect_before_wrap();
         let behind = ui.allocate_rect(view, Sense::click_and_drag());
         let graph = &mut self.dialogues.graph;

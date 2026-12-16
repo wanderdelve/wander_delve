@@ -160,7 +160,7 @@ fn kind_is(kinds: &'static [&'static str]) -> impl Fn(&Obj) -> bool + 'static {
 }
 
 fn word(v: &Obj, key: &str) -> String {
-    v.get(key).and_then(Value::as_str).unwrap_or_default().to_string()
+    wanderdelve_edit::json::text(v, key).to_string()
 }
 
 fn obj(v: Value) -> Obj {

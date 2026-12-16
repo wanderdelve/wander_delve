@@ -1,5 +1,5 @@
 //! The route through a zone, with the gear its quests give at each hub.
-use super::{Catalog, Editing, Opts, Questing, Value, word};
+use super::{Catalog, Editing, Opts, Questing, Value, text};
 use std::collections::BTreeMap;
 use wanderdelve_edit::{outlines::inside, sketch::Pin};
 use wanderdelve_rules::items::{ARMOR_TYPES, OFF_HANDS, ONE_HANDED, TWO_HANDED};
@@ -55,10 +55,10 @@ fn hub_level(h: &Pin) -> Option<i64> {
 }
 
 fn hub_of<'a>(q: &Value, hubs: &'a [Pin], e: &Editing) -> Option<&'a Pin> {
-    if let Some(h) = hubs.iter().find(|h| h.id == word(q, "hub")) {
+    if let Some(h) = hubs.iter().find(|h| h.id == text(q, "hub")) {
         return Some(h);
     }
-    let giver = e.unit(word(q, "giver"))?;
+    let giver = e.unit(text(q, "giver"))?;
     hubs.iter()
         .filter_map(|h| {
             let d = (h.at[0] - giver.at.0).hypot(h.at[1] - giver.at.2);
@@ -116,7 +116,7 @@ impl Questing {
         }
         let mut cells = BTreeMap::<(&str, &str), Vec<(&Item, &Value)>>::new();
         let mut levels = BTreeMap::new();
-        for q in quests.iter().filter(|q| word(q, "zone") == zone.id) {
+        for q in quests.iter().filter(|q| text(q, "zone") == zone.id) {
             let hub = hub_of(q, &hubs, e).map_or("", |h| h.id.as_str());
             levels.entry(hub).or_insert(q["level"].as_i64().unwrap_or(1));
             for key in ["items", "choice"] {
@@ -158,9 +158,9 @@ impl Questing {
                         if let Some(got) = cells.get(&(id, col.as_str())) {
                             ui.horizontal(|ui| {
                                 for (item, q) in got {
-                                    let tip = format!("{} from {}", item.name, word(q, "name"));
+                                    let tip = format!("{} from {}", item.name, text(q, "name"));
                                     if ui.link(item.level.to_string()).on_hover_text(tip).clicked() {
-                                        self.choose(word(q, "id"));
+                                        self.choose(text(q, "id"));
                                         self.page = 2;
                                     }
                                 }

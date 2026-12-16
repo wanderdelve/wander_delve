@@ -20,7 +20,7 @@ fn obj(v: Value) -> Obj {
 }
 
 fn word(v: &Obj, key: &str) -> String {
-    v.get(key).and_then(Value::as_str).unwrap_or_default().to_string()
+    wanderdelve_edit::json::text(v, key).to_string()
 }
 
 /// A pick from a look's list, left out for its body's.

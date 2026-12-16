@@ -15,6 +15,7 @@ use wanderdelve_edit::catalog::Catalog;
 use wanderdelve_edit::catalog_quests::{
     Known, QUESTS, chain_layout, free_objective_id, kind_of, quest_pay, quest_problems,
 };
+use wanderdelve_edit::json::text;
 use world::Pick;
 
 #[derive(Default)]
@@ -40,9 +41,6 @@ struct References {
     dialogues: Vec<(String, String)>,
 }
 
-fn word<'a>(q: &'a Value, k: &str) -> &'a str {
-    q.get(k).and_then(Value::as_str).unwrap_or_default()
-}
 fn rows(e: &Editing, kind: &str) -> Opts {
     form::owned(
         e.land_rows(kind)
@@ -243,10 +241,10 @@ impl Questing {
             a["level"]
                 .as_i64()
                 .cmp(&b["level"].as_i64())
-                .then_with(|| word(a, "name").cmp(word(b, "name")))
+                .then_with(|| text(a, "name").cmp(text(b, "name")))
         });
         let all = || quests.iter().chain(&r.other);
-        r.known.quests = Some(all().map(|q| word(q, "id").to_string()).collect());
+        r.known.quests = Some(all().map(|q| text(q, "id").to_string()).collect());
         let add = ui
             .horizontal(|ui| {
                 let label = ui.label("New quest");
@@ -302,12 +300,12 @@ impl Questing {
                 let needle = self.search.to_lowercase();
                 egui::ScrollArea::vertical().id_salt("quest list").show(ui, |ui| {
                     for q in &quests {
-                        if !self.zone.is_empty() && word(q, "zone") != self.zone {
+                        if !self.zone.is_empty() && text(q, "zone") != self.zone {
                             continue;
                         }
                         if !["name", "zone", "giver", "id"]
                             .iter()
-                            .any(|k| word(q, k).to_lowercase().contains(&needle))
+                            .any(|k| text(q, k).to_lowercase().contains(&needle))
                         {
                             continue;
                         }
@@ -316,11 +314,11 @@ impl Questing {
                             continue;
                         }
                         let suffix = if n > 0 { format!("  (!{n})") } else { String::new() };
-                        let id = word(q, "id");
+                        let id = text(q, "id");
                         if ui
                             .selectable_label(
                                 id == self.selected,
-                                format!("{}  {}{suffix}", q["level"], word(q, "name")),
+                                format!("{}  {}{suffix}", q["level"], text(q, "name")),
                             )
                             .on_hover_text(id)
                             .clicked()
@@ -333,12 +331,12 @@ impl Questing {
             ui.separator();
             ui.vertical(|ui| {
                 let id = self.selected.clone();
-                let Some(q) = quests.iter().find(|q| word(q, "id") == id) else {
+                let Some(q) = quests.iter().find(|q| text(q, "id") == id) else {
                     ui.label("Choose a quest or add one.");
                     return Ok(());
                 };
                 ui.horizontal_wrapped(|ui| {
-                    ui.strong(word(q, "name"));
+                    ui.strong(text(q, "name"));
                     ui.weak(&id);
                     if ui.small_button("Remove quest").clicked() {
                         self.remove = true;
@@ -346,8 +344,8 @@ impl Questing {
                 });
                 if self.remove {
                     let needle = json!(id).to_string();
-                    for other in all().filter(|o| word(o, "id") != id && o.to_string().contains(&needle)) {
-                        ui.label(format!("Named by quest {}", word(other, "name")));
+                    for other in all().filter(|o| text(o, "id") != id && o.to_string().contains(&needle)) {
+                        ui.label(format!("Named by quest {}", text(other, "name")));
                     }
                     for (name, d) in &r.dialogues {
                         if d.contains(&needle) {
@@ -390,8 +388,8 @@ impl Questing {
                 let mut p = r.picks.clone();
                 p.quests = form::owned(
                     all()
-                        .filter(|o| word(o, "id") != id)
-                        .map(|o| (word(o, "id").into(), word(o, "name").into()))
+                        .filter(|o| text(o, "id") != id)
+                        .map(|o| (text(o, "id").into(), text(o, "name").into()))
                         .collect(),
                 );
                 p.pools = form::owned(
@@ -400,7 +398,7 @@ impl Questing {
                         .into_iter()
                         .flatten()
                         .map(|o| {
-                            let k = word(o, "id");
+                            let k = text(o, "id");
                             (k.into(), k.into())
                         })
                         .collect(),
@@ -464,7 +462,7 @@ impl Questing {
         let mut move_to = None;
         let len = list.len();
         for (n, o) in list.iter_mut().enumerate() {
-            let id = word(o, "id").to_owned();
+            let id = text(o, "id").to_owned();
             let kind = kind_of(o);
             ui.push_id(&id, |ui| {
                 ui.horizontal(|ui| {
@@ -526,14 +524,14 @@ impl Questing {
                 ui.painter().arrow(a, b - a, (1.5, color));
             }
             for q in quests {
-                let id = word(q, "id");
+                let id = text(q, "id");
                 let rect = card(id);
                 ui.expand_to_include_rect(rect);
                 let response = ui.put(
                     rect,
                     egui::Button::selectable(
                         id == self.selected,
-                        format!("{}  {}", q["level"], word(q, "name")),
+                        format!("{}  {}", q["level"], text(q, "name")),
                     )
                     .sense(egui::Sense::click_and_drag()),
                 );
@@ -549,7 +547,7 @@ impl Questing {
             }
         });
         if let Some((from, to)) = link {
-            let id = word(to, "id");
+            let id = text(to, "id");
             if !can_precede(quests, &from, id) {
                 return Err("That link would make a loop.".into());
             }
@@ -577,7 +575,7 @@ fn can_precede<'a>(quests: &'a [Value], from: &'a str, to: &str) -> bool {
             return false;
         }
         if seen.insert(id)
-            && let Some(q) = quests.iter().find(|q| word(q, "id") == id)
+            && let Some(q) = quests.iter().find(|q| text(q, "id") == id)
         {
             pending.extend(
                 q["after"]

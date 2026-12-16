@@ -5,6 +5,7 @@
 
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_professions::ENTRY_LISTS;
+use wanderdelve_edit::json::text;
 
 use super::RecordsScreen;
 use super::items::combo;
@@ -27,7 +28,7 @@ pub(super) struct Professions {
 
 /// A line saying what an entry is, its id and the name or item it gives.
 fn summary(e: &Value) -> String {
-    let s = |k: &str| e.get(k).and_then(Value::as_str).unwrap_or_default();
+    let s = |k: &str| text(e, k);
     let id = s("id");
     let rest = [s("name"), s("item"), s("makes")]
         .into_iter()
@@ -112,7 +113,7 @@ impl RecordsScreen {
         let own = row.as_ref().is_none_or(|r| r.own);
         let listed = row.as_ref().is_some_and(|r| r.listed);
         let problems = c.check_profession(&name).unwrap_or_default();
-        let s = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+        let s = |k: &str| text(&p, k).to_string();
         ui.heading(s("name"));
         let id = row.as_ref().map_or(name.clone(), |r| r.id.clone());
         ui.label(crate::theme::muted(if own {
