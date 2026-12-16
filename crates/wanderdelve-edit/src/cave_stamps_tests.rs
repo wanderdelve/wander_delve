@@ -9,7 +9,7 @@ use wanderdelve_ground::baking::Network;
 
 /// A den with a straight passage 48 ft wide and 32 high, its floor at 8 ft, running east from
 /// x 840 to 960 along z 800.
-fn den() -> (tempfile::TempDir, Editing) {
+pub(crate) fn den() -> (tempfile::TempDir, Editing) {
     let (dir, mut e) = hill();
     dig(&mut e, entrance("den", "e1", 800.));
     let wide = json!({"op":"cavePassage","from":"e1","to":[960,8,800],"id":"p1","width":48,"height":32});
@@ -18,7 +18,7 @@ fn den() -> (tempfile::TempDir, Editing) {
 }
 
 /// The air over (x, z), [floor, roof] each, feet.
-fn spans(e: &Editing, x: f64, z: f64) -> Vec<[f64; 2]> {
+pub(crate) fn spans(e: &Editing, x: f64, z: f64) -> Vec<[f64; 2]> {
     let caves = &e.package.lands["main"].caves;
     Network::of(&caves.get("den").unwrap().voxels)
         .spans_at(x, z)

@@ -5,6 +5,7 @@
 use crate::{
     Editing,
     cave_air::{Air, Cuts, fill, insert, open, pack, slivers, snap, strays, unpack},
+    cave_brush::{Brush, less, voxels},
     cave_rough::{Description, SQUEEZE_MOST_FT},
     cave_route::Style,
     cave_shapes::{Piece, Shape},
@@ -205,6 +206,15 @@ fn tube(
     Ok(cuts)
 }
 
+/// The network operation `op` names.
+fn network(land: &Land, op: &Value) -> Result<String, String> {
+    let net = op["net"].as_str().ok_or("give a network")?;
+    if land.caves.get(net).is_none() && land.records.get(NET, net).is_none() {
+        return Err(format!("no cave {net}"));
+    }
+    Ok(net.to_string())
+}
+
 /// A Land's caves and their records, changed as part of a stroke.
 struct Dig<'a> {
     land: &'a mut Land,
@@ -235,11 +245,7 @@ impl Dig<'_> {
             .collect()
     }
     fn network(&self, op: &Value) -> Result<String, String> {
-        let net = op["net"].as_str().ok_or("give a network")?;
-        if self.land.caves.get(net).is_none() && self.land.records.get(NET, net).is_none() {
-            return Err(format!("no cave {net}"));
-        }
-        Ok(net.to_string())
+        network(self.land, op)
     }
     /// Puts network `net`'s air as `cols`, and its box in its record.
     fn air(&mut self, net: &str, cols: Cuts) -> Result<(), String> {
@@ -269,7 +275,7 @@ impl Dig<'_> {
 }
 
 /// Refuses air at `cuts` within 12 ft of another network's than `net`'s.
-fn apart(land: &Land, net: &str, cuts: &Cuts) -> Result<(), String> {
+pub(crate) fn apart(land: &Land, net: &str, cuts: &Cuts) -> Result<(), String> {
     for other in land.caves.nets().filter(|&n| n != net) {
         let other_air = unpack(&land.caves.get(other).unwrap().voxels);
         for (&(x, z), col) in cuts {
@@ -400,7 +406,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 12] = [
+pub const OPS: [&str; 13] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -412,6 +418,7 @@ pub const OPS: [&str; 12] = [
     "caveStamp",
     "caveMove",
     "caveRoughOut",
+    "caveBrush",
     "caveNetworks",
 ];
 
@@ -447,6 +454,22 @@ impl Editing {
             .collect()
     }
 
+    /// What brush or stamp operation `op` would change, for a tool to outline, changing nothing.
+    pub fn cave_preview(&self, op: &Value) -> Result<Preview, String> {
+        let land = &self.package.lands[&self.land];
+        let net = network(land, op)?;
+        let cols = match op["op"].as_str() {
+            Some("caveBrush") => Brush::read(op)?.work(land, &self.terrain, &net)?,
+            Some("caveStamp") => stamped(land, &self.terrain, &net, op)?.1,
+            _ => return Err("only a brush or a stamp has a preview".into()),
+        };
+        let before = air_of(land, &net);
+        Ok(Preview {
+            opened: voxels(&less(&cols, &before)),
+            filled: voxels(&less(&before, &cols)),
+        })
+    }
+
     /// Does cave operation `op`, an object with `op` one of `OPS`, as part of the stroke being made;
     /// what it did. One that's refused changes nothing.
     pub fn cave_op(&mut self, op: &Value) -> Result<Value, String> {
@@ -463,6 +486,35 @@ impl Editing {
         self.rows_changed = true;
         Ok(done)
     }
+}
+
+/// Stamp operation `op`'s stamp, network `net`'s air with it put in, and how many slivers that
+/// filled.
+fn stamped(
+    land: &Land,
+    t: &Terrain,
+    net: &str,
+    op: &Value,
+) -> Result<(cave_stamps::Stamp, Cuts, usize), String> {
+    only(op, &["net", "kind", "at", "size", "yaw", "mirror"])?;
+    let stamp = cave_stamps::Stamp::read(op)?;
+    let (fills, opens) = stamp.carve();
+    let mut cols = air_of(land, net);
+    let rock = cuts(t, &fills, true);
+    fill(&mut cols, &rock);
+    crate::cave_air::close_pockets(&mut cols, &rock, |x, z| t.height_at(x, z));
+    let air = cuts(t, &opens, false);
+    apart(land, net, &air)?;
+    open(&mut cols, air);
+    let filled = slivers(&mut cols, |x, z| t.height_at(x, z));
+    Ok((stamp, cols, filled))
+}
+
+/// The voxels an operation would change, each by its low corner, [x, y, z] ft.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Preview {
+    pub opened: Vec<[i32; 3]>,
+    pub filled: Vec<[i32; 3]>,
 }
 
 /// Refuses a field operation `op` doesn't read.
@@ -496,6 +548,7 @@ impl Dig<'_> {
             "caveStamp" => self.stamp(t, op),
             "caveMove" => self.shift(t, op),
             "caveRoughOut" => self.rough_out(t, op),
+            "caveBrush" => self.brush(t, op),
             other => Err(format!("no cave operation {other}")),
         }
     }
@@ -735,24 +788,26 @@ impl Dig<'_> {
 
     /// Puts a stamp into a network: fills its air with rock, opens rock as its air, or both.
     fn stamp(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
-        only(op, &["net", "kind", "at", "size", "yaw", "mirror"])?;
         let net = self.network(op)?;
-        let stamp = cave_stamps::Stamp::read(op)?;
-        let (fills, opens) = stamp.carve();
-        let before = air_of(self.land, &net);
-        let mut cols = before.clone();
-        let rock = cuts(t, &fills, true);
-        fill(&mut cols, &rock);
-        crate::cave_air::close_pockets(&mut cols, &rock, |x, z| t.height_at(x, z));
-        let air = cuts(t, &opens, false);
-        apart(self.land, &net, &air)?;
-        open(&mut cols, air);
-        let filled = slivers(&mut cols, |x, z| t.height_at(x, z));
-        if cols == before {
+        let (stamp, cols, filled) = stamped(self.land, t, &net, op)?;
+        if cols == air_of(self.land, &net) {
             return Err(format!("that {} changes nothing in {net} there", stamp.kind()));
         }
         self.air(&net, cols)?;
         Ok(json!({"net":net,"stamp":stamp.kind(),"size":stamp.size(),"sliversFilled":filled}))
+    }
+
+    /// Touches a network with a brush, which may change nothing, as in a drag.
+    fn brush(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
+        let net = self.network(op)?;
+        let cols = Brush::read(op)?.work(self.land, t, &net)?;
+        let before = air_of(self.land, &net);
+        let count = |cols: Cuts| voxels(&cols).len();
+        let (opened, filled) = (count(less(&cols, &before)), count(less(&before, &cols)));
+        if opened + filled > 0 {
+            self.air(&net, cols)?;
+        }
+        Ok(json!({"net":net,"opened":opened,"filled":filled}))
     }
 
     /// Moves a network whole: its air, the objects in it, its entrances and its points.

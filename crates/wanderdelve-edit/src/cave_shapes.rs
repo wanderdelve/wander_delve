@@ -11,6 +11,8 @@ pub(crate) enum Shape {
     /// Half an ellipsoid of these radii standing on a floor through its middle, which rises
     /// `pitch` ft for each foot it goes the way it faces.
     Dome { radii: [f64; 3], pitch: f64 },
+    /// Of this radius, about its middle.
+    Sphere(f64),
     /// Upright, about its middle.
     Cylinder { radius: f64, half: f64 },
 }
@@ -38,6 +40,10 @@ impl Piece {
             Shape::Cylinder { radius, half } => {
                 (dx * dx + dz * dz < radius * radius).then_some((cy - half, cy + half))
             }
+            Shape::Sphere(r) => {
+                let h = r * r - dx * dx - dz * dz;
+                (h > 0.).then(|| (cy - h.sqrt(), cy + h.sqrt()))
+            }
             Shape::Dome {
                 radii: [rx, ry, rz],
                 pitch,
@@ -50,6 +56,30 @@ impl Piece {
         }
     }
 
+    /// The columns it may touch along an axis its middle is at `c` on, by number.
+    fn cells(&self, c: f64) -> std::ops::RangeInclusive<i32> {
+        let r = match self.shape {
+            Shape::Sphere(radius) | Shape::Cylinder { radius, .. } => radius,
+            Shape::Dome { radii, .. } => radii[0].max(radii[2]),
+            Shape::Box([hx, _, hz]) => hx.hypot(hz),
+        };
+        ((c - r) / 4.).floor() as i32..=((c + r) / 4.).floor() as i32
+    }
+
+    /// The columns whose middles it's over, by corner, and the voxel levels it's from and to there.
+    pub(crate) fn covers(&self) -> Vec<((i32, i32), i32, i32)> {
+        let mut out = vec![];
+        for j in self.cells(self.at[2]) {
+            for i in self.cells(self.at[0]) {
+                let (x, z) = (i * 4, j * 4);
+                if let Some((low, high)) = self.reach(f64::from(x + 2), f64::from(z + 2)) {
+                    out.push(((x, z), snap(low), snap(high)));
+                }
+            }
+        }
+        out
+    }
+
     /// The columns it cuts, by corner, and how much of each. Filling covers every column it touches,
     /// up through the ground where it comes within a foot of it. Opening covers those whose middles
     /// it's over, and leaves 4 ft of rock under the ground.
@@ -59,15 +89,9 @@ impl Piece {
         fill: bool,
     ) -> Vec<((i32, i32), Air)> {
         let [cx, _, cz] = self.at;
-        let r = match self.shape {
-            Shape::Cylinder { radius, .. } => radius,
-            Shape::Dome { radii, .. } => radii[0].max(radii[2]),
-            Shape::Box([hx, _, hz]) => hx.hypot(hz),
-        };
-        let cells = |c: f64| ((c - r) / 4.).floor() as i32..=((c + r) / 4.).floor() as i32;
         let mut out = vec![];
-        for j in cells(cz) {
-            for i in cells(cx) {
+        for j in self.cells(cz) {
+            for i in self.cells(cx) {
                 let (x, z) = (f64::from(i * 4), f64::from(j * 4));
                 let hit = if fill {
                     self.reach(cx.clamp(x, x + 4.), cz.clamp(z, z + 4.))
