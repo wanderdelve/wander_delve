@@ -16,7 +16,6 @@ use std::sync::{Arc, Mutex};
 
 use glam::Vec3;
 use wanderdelve_render::shapes::SharedShapes;
-use wanderdelve_render::sky::Sky;
 
 use crate::editor::biome_tool::{BiomeTool, How};
 use crate::editor::brush::{Brush, Tool};
@@ -191,6 +190,8 @@ pub struct EditScreen {
     /// What isn't ready on the Land, the Review, Find a way and Measure tools' work, and you, while
     /// you walk about.
     ready: ready::Readiness,
+    /// The lights that look like another, and whether it's night.
+    lights: lights::Lights,
     reviewing: review::Reviewing,
     ways: ways::Wayfinding,
     measuring: measure::Measuring,
@@ -242,6 +243,7 @@ mod finds;
 mod flow;
 mod gathering;
 mod ground;
+mod lights;
 mod locations;
 mod markers;
 mod measure;
@@ -344,6 +346,7 @@ impl EditScreen {
             uniting: Default::default(),
             finds: Default::default(),
             ready: Default::default(),
+            lights: Default::default(),
             reviewing: Default::default(),
             ways: Default::default(),
             measuring: Default::default(),
@@ -876,7 +879,7 @@ impl EditScreen {
         shared.view = Some(WorldView {
             size: ((rect.width() * scale) as u32, (rect.height() * scale) as u32),
             camera,
-            sky: Sky::day(),
+            sky: self.sky(),
             fogged: self.fogged,
             within: self.within(),
             ground: self
@@ -959,6 +962,7 @@ impl EditScreen {
         self.draw_finds(ui.painter(), camera, rect, pointer, input.clicked);
         self.draw_review(ui.painter(), camera, rect, pointer);
         self.draw_not_ready(ui.painter(), camera, rect, pointer);
+        self.draw_lights(ui.painter(), camera, rect, pointer);
         self.draw_way(ui.painter(), camera, rect);
         self.draw_measure(ui.painter(), camera, rect);
         self.draw_quest(ui.painter(), camera, rect, pointer);
@@ -984,7 +988,7 @@ impl EditScreen {
     }
 
     /// The buttons over the view's bottom left corner, which no tool's panel takes: what isn't
-    /// ready, and walking about. They're in a layer of their own, so a press on one isn't a press
+    /// ready, walking about and night, under how many lights look like another. They're in a layer of their own, so a press on one isn't a press
     /// on the view.
     fn view_buttons(&mut self, ctx: &egui::Context, rect: egui::Rect) {
         let busy = self.busy();
@@ -995,9 +999,15 @@ impl EditScreen {
             .pivot(egui::Align2::LEFT_BOTTOM)
             .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
             .show(ctx, |ui| {
+                if let Some(said) = self.lights_note() {
+                    back.inner_margin(6.0)
+                        .show(ui, |ui| ui.colored_label(ready::RED, said));
+                }
                 ui.horizontal(|ui| {
                     back.show(ui, |ui| self.ready_button(ui));
                     back.show(ui, |ui| ui.add_enabled_ui(!busy, |ui| self.walk_button(ui)));
+                    back.inner_margin(egui::Margin::symmetric(6, 0))
+                        .show(ui, |ui| self.night_box(ui));
                 });
             });
     }
@@ -1052,6 +1062,7 @@ impl Screen for EditScreen {
         self.take_fill();
         self.road_jobs(ui.ctx());
         self.keep_ready(ui.ctx());
+        self.keep_lights(ui.ctx());
         if let Some(editing) = &mut self.editing {
             self.grow.take(editing);
         }

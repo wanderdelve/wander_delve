@@ -63,7 +63,7 @@ fn window(builder: HarnessBuilder<(EditScreen, Shared)>) -> (tempfile::TempDir, 
         },
         (screen, testing::fileless()),
     );
-    h.run();
+    h.run_ok();
     (dir, h)
 }
 
@@ -75,7 +75,7 @@ fn lay(h: &mut Window, tool: Tool, points: &[[f64; 2]]) {
     screen.water.start_over(tool);
     screen.water.shape.points = points.to_vec();
     screen.work_water();
-    h.run();
+    h.run_ok();
 }
 
 const LAKE: [[f64; 2]; 4] = [[390.0, 800.0], [904.0, 800.0], [904.0, 1310.0], [390.0, 1310.0]];
@@ -91,12 +91,12 @@ fn set_both(h: &mut Window) {
     let screen = &mut h.state_mut().0;
     (screen.water.level, screen.water.level_set) = (25.0, true);
     screen.work_water();
-    h.run();
+    h.run_ok();
     lay(h, Tool::River, &RIVER);
     let screen = &mut h.state_mut().0;
     (screen.water.level, screen.water.level_set) = (24.0, true);
     screen.work_water();
-    h.run();
+    h.run_ok();
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn a_level_set_moves_the_water_and_bad_shapes_say_why() {
     let screen = &mut h.state_mut().0;
     (screen.water.level, screen.water.level_set) = (27.0, true);
     screen.work_water();
-    h.run();
+    h.run_ok();
     assert_eq!(
         water_at(&h, 1500.0, 1056.0),
         Some(27.0),
@@ -154,7 +154,7 @@ fn a_level_set_moves_the_water_and_bad_shapes_say_why() {
     let screen = &mut h.state_mut().0;
     (screen.water.level, screen.water.level_set) = (20.0, true);
     screen.work_water();
-    h.run();
+    h.run_ok();
     let w = &h.state().0.water;
     assert!(w.refused && w.says.starts_with("It can't: "), "{}", w.says);
     assert_eq!(
@@ -177,7 +177,7 @@ fn shallows_say_when_theres_no_sea_floor_to_raise() {
 fn testing_click(h: &mut Window, label: &str) {
     use egui_kittest::kittest::Queryable;
     h.get_by_label(label).click();
-    h.run();
+    h.run_ok();
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn pictures_of_the_water_tools() {
     set_both(&mut h);
     let fly = h.state_mut().0.fly.as_mut().unwrap();
     (fly.at, fly.heading, fly.tilt) = (glam::Vec3::new(2500.0, 520.0, 1750.0), 235.0, -27.0);
-    h.run();
+    h.run_ok();
     // The world drawn as the window would, and put under what's drawn over it.
     let shot = {
         let view = h.state().1.view.as_ref().unwrap();
@@ -206,7 +206,7 @@ fn pictures_of_the_water_tools() {
     let seen = egui::ColorImage::from_rgba_unmultiplied(size, shot.as_raw());
     let texture = h.ctx.load_texture("world", seen, Default::default());
     h.state_mut().1.view_texture = Some(texture.id());
-    h.run();
+    h.run_ok();
     let dir = crate::testing::pictures_dir();
     h.render().unwrap().save(dir.join("editor-water.png")).unwrap();
 }
