@@ -150,6 +150,7 @@ mod regions_tests;
 pub mod repaint;
 #[cfg(test)]
 mod repaint_tests;
+pub mod review;
 pub mod ridge;
 #[cfg(test)]
 mod ridge_tests;

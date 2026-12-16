@@ -534,14 +534,18 @@ impl Editing {
         if let Some(l) = levels(zone) {
             return Some(l);
         }
-        let outline = points(zone, "points")?;
-        records
-            .of("hubs")
-            .filter_map(|(_, h)| {
-                let at: [f64; 2] = serde_json::from_value(h.get("at")?.clone()).ok()?;
-                in_polygon(&outline, at).then(|| levels(h)).flatten()
-            })
-            .reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
+        self.hub_levels_in(&points(zone, "points")?)
+    }
+
+    /// The lowest and highest levels of the hubs in `outline`, or None where none has any.
+    pub(crate) fn hub_levels_in(&self, outline: &[[f64; 2]]) -> Option<[i64; 2]> {
+        let hubs = self.package.lands[&self.land].records.of("hubs");
+        hubs.filter_map(|(_, h)| {
+            let at: [f64; 2] = serde_json::from_value(h.get("at")?.clone()).ok()?;
+            let levels: [i64; 2] = serde_json::from_value(h.get("levels")?.clone()).ok()?;
+            in_polygon(outline, at).then_some(levels)
+        })
+        .reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
     }
 
     /// The legs of unit `u`'s patrol too steep or off the ground for a mob to walk, by the place

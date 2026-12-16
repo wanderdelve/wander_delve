@@ -433,6 +433,17 @@ impl Catalog {
         self.package_records(&from).ok()??.get(kind, &own).cloned()
     }
 
+    /// The item `id` names, as `named` finds it, or the package's own in one of its collections by
+    /// its bare id, as the World reads those too.
+    pub fn item_named(&mut self, id: &str) -> Option<Map<String, Value>> {
+        self.named("items", id).or_else(|| {
+            let in_collection = |own: &str| own.split_once('/').is_some_and(|(_, bare)| bare == id);
+            self.of("items")
+                .find(|(own, _)| in_collection(own))
+                .map(|(_, r)| r.clone())
+        })
+    }
+
     /// A new id for a record of `kind` from `name`: its words joined by dashes, with a number after
     /// it when it's taken.
     pub fn new_id(&self, kind: &str, name: &str) -> String {

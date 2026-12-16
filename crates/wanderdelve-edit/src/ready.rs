@@ -125,7 +125,7 @@ impl Editing {
     }
 
     /// The cave networks someone can be stuck in, or with parts nobody can get to.
-    fn caves_not_ready(&self) -> Vec<Found> {
+    pub(crate) fn caves_not_ready(&self) -> Vec<Found> {
         let caves = &self.package.lands[&self.land].caves;
         let mut out = Vec::new();
         for net in caves.nets() {

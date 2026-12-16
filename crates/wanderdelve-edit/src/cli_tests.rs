@@ -425,6 +425,25 @@ fn walk_gives_the_way_and_wants_one() {
     assert_eq!((&none["state"], &none["way"]), (&json!("none"), &Value::Null));
 }
 
+#[test]
+fn review_and_check_ready_list_whats_wrong_with_a_zone() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let mut add = vec!["zone", "add", at, "--name", "Vale"];
+    for p in ["0,0", "900,0", "900,900", "0,900"] {
+        add.extend(["--point", p]);
+    }
+    delvedit(&add).unwrap();
+    let ready = delvedit(&["check", "ready", at]).unwrap();
+    assert_eq!(ready["notReady"][0]["why"], "nolocations");
+    let zone = ready["notReady"][0]["id"].as_str().unwrap();
+    let review = delvedit(&["review", at, "--zone", zone]).unwrap();
+    assert_eq!(review["problems"]["hubs"], json!([]));
+    assert_eq!(review["problems"]["rewards"][0]["why"], "noreward");
+    let shown = delvedit(&["review", at, "--zone", zone, "--show"]).unwrap();
+    assert_eq!(shown, json!({"zone": zone, "hubs": [], "mobs": []}));
+}
+
 /// The ground's heights at points of the Land in `dir`, as `check heights` says them.
 fn heights_at(dir: &std::path::Path, points: &[&str]) -> Vec<Value> {
     let mut args = vec!["check", "heights", dir.to_str().unwrap()];

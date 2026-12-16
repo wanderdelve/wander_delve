@@ -169,6 +169,21 @@ pub enum Command {
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
     },
+    /// Reviews a zone: prints as JSON what's wrong with its hubs, its mobs' levels and packs, its
+    /// roads and caves, the gear its quests reward, and its secrets, each with what to do about it.
+    /// Exits 1 for any. `check traps` finds where a character can't get out of it. With --show, it
+    /// prints its hubs and mobs as they're judged instead.
+    Review {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// The zone, by its id.
+        #[arg(long)]
+        zone: String,
+        #[arg(long)]
+        show: bool,
+    },
     /// Finds the shortest way between two points on foot or swimming, over the ground alone, and
     /// prints it as JSON: how long it is, how much of it's swum, and where it turns. Exits 1 when
     /// there's none that short.
@@ -2876,6 +2891,25 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 .zip(radius)
                 .map(|(at, radius)| crate::details::Circle { at, radius });
             lights(&folder, circle, land.as_deref(), &packages)
+        }
+        Command::Review {
+            land,
+            among,
+            zone,
+            show,
+        } => {
+            let mut e = opened_among(&land, &among)?;
+            let mut c = among_catalog(&land, &among)?;
+            let msg = anyhow::Error::msg;
+            if show {
+                let hubs = e.zone_hubs(&zone, &mut c).map_err(msg)?;
+                let mobs = e.zone_mobs(&zone).map_err(msg)?;
+                return Printed::json(&json!({ "zone": zone, "hubs": hubs, "mobs": mobs }));
+            }
+            let review = e.review(&zone, &mut c).map_err(msg)?;
+            let mut out = Printed::json(&json!({ "zone": zone, "problems": review }))?;
+            out.wanting = !review.is_fine();
+            Ok(out)
         }
         Command::Walk { land, from, to, most } => {
             let (state, way) = editing(&land)?.walk(from, to, most).map_err(anyhow::Error::msg)?;
