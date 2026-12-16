@@ -466,6 +466,10 @@ impl Library {
     }
 }
 impl Screen for Library {
+    fn keeps_typing(&self) -> bool {
+        true
+    }
+
     fn title(&self) -> &str {
         "Package definitions"
     }
@@ -549,5 +553,38 @@ mod tests {
         let obj = c.definition(Kind::Object, &lib.id).unwrap();
         assert_eq!(obj["palette"][0]["color"], "#114477");
         assert_eq!(obj["pieces"][0]["size"], json!([3, 2, 4]));
+    }
+
+    #[test]
+    fn a_name_still_being_typed_is_saved_and_escape_asks_before_losing_it() {
+        let dir = package();
+        let mut lib = Library::open(dir.path(), Kind::Object, &testing::fileless()).unwrap();
+        lib.name = "Stone".into();
+        lib.add(false).unwrap();
+        lib.save().unwrap();
+        let id = lib.id.clone();
+        let name = || {
+            let c = Catalog::open(dir.path()).unwrap();
+            c.definition(Kind::Object, &id).unwrap()["name"].clone()
+        };
+        let mut app = App::new(Start::default(), testing::fileless());
+        app.open(lib);
+        let mut h = testing::harness(app);
+        let type_in = |h: &mut egui_kittest::Harness<'_, App>, text: &str| {
+            h.get_by_label("Name").click();
+            h.run();
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            h.get_by_label("Name").type_text(text);
+            h.run();
+        };
+        type_in(&mut h, "Boulder");
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
+        h.run();
+        assert_eq!(name(), "Boulder");
+        type_in(&mut h, "Pebble");
+        h.key_press(egui::Key::Escape);
+        h.run();
+        click(&mut h, "Save and leave");
+        assert_eq!(name(), "Pebble");
     }
 }

@@ -92,6 +92,7 @@ pub mod theme;
 pub mod thumbnails;
 pub mod timeline;
 pub mod tips;
+pub mod typing;
 pub mod ui_scale;
 pub mod usable;
 pub mod vendor;

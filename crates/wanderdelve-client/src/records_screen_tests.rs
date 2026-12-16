@@ -675,3 +675,51 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
         json!([classes[0]["id"]])
     );
 }
+
+/// Types `text` in place of what's in the field labelled `label`, and stays in it.
+fn start_typing(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
+    harness.get_by_label(label).click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.get_by_label(label).type_text(text);
+    harness.run();
+}
+
+#[test]
+fn text_still_being_typed_is_kept_by_a_click_elsewhere_saving_or_escape() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    let name = |dir: &tempfile::TempDir| {
+        let read = Package::read(dir.path()).unwrap();
+        read.records.get("items", "bread").unwrap()["name"].clone()
+    };
+    harness
+        .query_all_by_label_contains("Bread")
+        .next()
+        .unwrap()
+        .click();
+    harness.run();
+    start_typing(&mut harness, "Name", "Rye");
+    click(&mut harness, "Save (Ctrl+S)");
+    assert_eq!(name(&dir), "Rye", "the click that saves");
+    start_typing(&mut harness, "Name", "Oat");
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
+    harness.run();
+    assert_eq!(name(&dir), "Oat", "the keys that save");
+    start_typing(&mut harness, "Name", "Barley");
+    click(&mut harness, "Loot tables");
+    click(&mut harness, "Save (Ctrl+S)");
+    assert_eq!(name(&dir), "Barley", "a click on another tab");
+    click(&mut harness, "Items");
+    harness
+        .query_all_by_label_contains("Barley")
+        .next()
+        .unwrap()
+        .click();
+    harness.run();
+    start_typing(&mut harness, "Name", "Spelt");
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    click(&mut harness, "Save and leave");
+    assert_eq!(name(&dir), "Spelt", "Escape, which asks first");
+}

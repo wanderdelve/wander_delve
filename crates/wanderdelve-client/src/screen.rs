@@ -21,6 +21,12 @@ pub trait Screen {
         true
     }
 
+    /// Whether what's typed in a field is kept when a click, Escape or saving ends the typing,
+    /// before any of them is acted on, as in the editors.
+    fn keeps_typing(&self) -> bool {
+        false
+    }
+
     /// The share of its size for the window's height this screen's drawn at, or `None` for the
     /// app's usual size. Play's interface scales with the window.
     fn ui_share(&self, _shared: &Shared) -> Option<f32> {

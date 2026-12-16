@@ -262,6 +262,10 @@ impl RecordsScreen {
 }
 
 impl Screen for RecordsScreen {
+    fn keeps_typing(&self) -> bool {
+        true
+    }
+
     fn title(&self) -> &str {
         &self.title
     }

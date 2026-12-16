@@ -41,6 +41,8 @@ impl App {
         self.shared.audio.set_volumes(&self.shared.options.audio);
         crate::ui_scale::apply(ui.ctx(), screen.ui_share(&self.shared));
 
+        crate::typing::keep(ui.ctx(), screen.keeps_typing());
+
         let mut nav = Nav::Stay;
         if screen.has_header() {
             egui::Panel::top("header")

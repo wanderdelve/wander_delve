@@ -1928,6 +1928,10 @@ impl EditScreen {
 }
 
 impl Screen for EditScreen {
+    fn keeps_typing(&self) -> bool {
+        true
+    }
+
     fn title(&self) -> &str {
         &self.title
     }
