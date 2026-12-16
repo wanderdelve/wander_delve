@@ -1033,11 +1033,6 @@ impl crate::Editing {
         catalog.with_land_records(self, |c| c.known_with_objects(&self.land, objects))
     }
 
-    /// Records as they stand in the open Land, including unsaved edits.
-    pub fn land_rows(&self, kind: &str) -> impl Iterator<Item = (&str, &Map<String, Value>)> {
-        self.package.lands[&self.land].records.of(kind)
-    }
-
     /// Creates an id across all Lands, just as the command line does.
     pub fn new_quest(&mut self, name: &str) -> Result<String, String> {
         let mut taken: BTreeSet<String> = self

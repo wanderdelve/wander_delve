@@ -111,6 +111,7 @@ mod ids_tests;
 pub mod images;
 #[cfg(test)]
 mod images_tests;
+mod land_rows;
 #[cfg(test)]
 mod lib_tests;
 pub mod lights;

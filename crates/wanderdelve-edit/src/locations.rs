@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Editing;
-use crate::building::{Identified, new_id};
+use crate::building::new_id;
 use crate::outlines::{Outline, clip_outline, inside, middle, snap_outline};
 use crate::regions::{
     Regions, add_boundary, cut_out, grow_regions, longest_neighbour, move_boundary, regions_trouble,
@@ -43,12 +43,6 @@ pub struct Location {
     pub rest: Map<String, Value>,
 }
 
-impl Identified for Location {
-    fn id(&self) -> &str {
-        &self.id
-    }
-}
-
 fn protected(zone: &Zone) -> bool {
     zone.rest.get(PROTECTED).and_then(Value::as_bool) == Some(true)
 }
@@ -56,22 +50,12 @@ fn protected(zone: &Zone) -> bool {
 impl Editing {
     /// The Land's locations, in id order.
     pub fn locations(&self) -> Vec<Location> {
-        self.package.lands[&self.land]
-            .records
-            .of(KIND)
-            .filter_map(|(id, r)| {
-                let mut l: Location = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                l.id = id.to_string();
-                Some(l)
-            })
-            .collect()
+        self.rows(KIND)
     }
 
     /// The location with id `id`.
     pub fn location(&self, id: &str) -> Result<Location, String> {
-        self.locations()
-            .into_iter()
-            .find(|l| l.id == id)
+        self.row(KIND, id)
             .ok_or_else(|| format!("there's no location {id}"))
     }
 
@@ -145,7 +129,7 @@ impl Editing {
     /// outline, taken out of the one it's put down in. Gives it as drawn.
     pub fn add_location(&mut self, name: &str, points: &[[f64; 2]]) -> Result<Location, String> {
         let points = self.fit_location(points, None)?;
-        let mut taken: BTreeSet<String> = self.locations().into_iter().map(|l| l.id).collect();
+        let mut taken = self.taken(KIND);
         let m = middle(&points);
         let mut location = Location {
             id: new_id(name, [m[0], 0.0, m[1]], &mut taken),

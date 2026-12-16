@@ -3,14 +3,13 @@
 //! away, each a change to the Land's slabs records in the stroke. Walls, roofs, holes and hulls
 //! are structures' work. Slabs that can't be made are refused, saying why, and nothing changes.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use wanderdelve_ground::Slab;
 
 use crate::Editing;
-use crate::building::{Identified, new_id};
+use crate::building::new_id;
+use crate::land_rows::Identified;
 use crate::slab_shapes::{
     SlabShape, Stuff, polygon_pieces, ramp_slab, rectangle_pieces, stair_slab, turn_point,
 };
@@ -90,18 +89,13 @@ fn problem(s: &SlabShape) -> Option<String> {
 impl Editing {
     /// The Land's slabs, each with its id.
     pub fn slabs(&self) -> Vec<SlabShape> {
-        self.package.lands[&self.land]
-            .records
-            .of(SLABS)
-            .filter_map(|(id, r)| {
-                let mut s: SlabShape = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                s.rest.insert("id".into(), Value::String(id.to_string()));
-                for gone in DROPPED {
-                    s.rest.remove(gone);
-                }
-                Some(s)
-            })
-            .collect()
+        let mut slabs: Vec<SlabShape> = self.rows(SLABS);
+        for s in &mut slabs {
+            for gone in DROPPED {
+                s.rest.remove(gone);
+            }
+        }
+        slabs
     }
 
     /// The slab with id `id`.
@@ -176,7 +170,7 @@ impl Editing {
                 return Err(format!("slab {} {p}", n + 1));
             }
         }
-        let mut taken: BTreeSet<String> = self.slabs().iter().map(|s| s.id().to_string()).collect();
+        let mut taken = self.taken(SLABS);
         let added: Vec<SlabShape> = slabs
             .into_iter()
             .map(|mut s| {

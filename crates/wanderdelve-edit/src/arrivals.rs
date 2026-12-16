@@ -3,13 +3,11 @@
 //! among them by id. Placing, moving, turning, renaming and removing one is each a change in the
 //! stroke. Its yaw is in radians, as a character's is: 0 faces +z.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Editing;
-use crate::building::{Identified, new_id};
+use crate::building::new_id;
 
 /// The Land records arrivals are.
 pub const KIND: &str = "arrivals";
@@ -30,12 +28,6 @@ pub struct Arrival {
     pub rest: Map<String, Value>,
 }
 
-impl Identified for Arrival {
-    fn id(&self) -> &str {
-        &self.id
-    }
-}
-
 /// What to change of an arrival: each part given.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct ArrivalChange {
@@ -50,30 +42,17 @@ pub struct ArrivalChange {
 impl Editing {
     /// The Land's arrivals, in id order.
     pub fn arrivals(&self) -> Vec<Arrival> {
-        self.package.lands[&self.land]
-            .records
-            .of(KIND)
-            .filter_map(|(id, r)| {
-                let mut a: Arrival = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                a.id = id.to_string();
-                Some(a)
-            })
-            .collect()
+        self.rows(KIND)
     }
 
     /// The arrival with id `id`.
     pub fn arrival(&self, id: &str) -> Result<Arrival, String> {
-        self.arrivals()
-            .into_iter()
-            .find(|a| a.id == id)
+        self.row(KIND, id)
             .ok_or_else(|| format!("there's no arrival {id}"))
     }
 
     fn put_arrival(&mut self, mut a: Arrival) -> Result<Arrival, String> {
-        let [x, z] = a.at;
-        if !x.is_finite() || !z.is_finite() || self.terrain.height_at(x, z).is_none() {
-            return Err(format!("there's no ground at {x},{z}"));
-        }
+        self.on_ground(a.at)?;
         if !a.yaw.is_finite() {
             return Err("a yaw is a number of radians".into());
         }
@@ -84,7 +63,7 @@ impl Editing {
 
     /// Places an arrival named `name` at `at`, characters facing `yaw` radians. Gives it.
     pub fn add_arrival(&mut self, name: &str, at: [f64; 2], yaw: f64) -> Result<Arrival, String> {
-        let mut taken: BTreeSet<String> = self.arrivals().into_iter().map(|a| a.id).collect();
+        let mut taken = self.taken(KIND);
         let a = Arrival {
             id: new_id("arrival", [at[0], 0.0, at[1]], &mut taken),
             name: name.to_string(),

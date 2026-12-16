@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Editing;
-use crate::building::{Identified, new_id};
+use crate::building::new_id;
 
 /// The kinds of pin, each with its records' kind, the field its sort's kept in and its sorts, and
 /// whether play's map shows one that doesn't say.
@@ -64,12 +64,6 @@ pub struct Pin {
     pub rest: Map<String, Value>,
 }
 
-impl Identified for Pin {
-    fn id(&self) -> &str {
-        &self.id
-    }
-}
-
 /// What changes about a pin. `fields` sets its kind's own fields, such as a hub's `type`, `levels`,
 /// `goal` and `reach`, a dungeon's `kind`, `levels` and `about`, or a camp's `theme`; null takes
 /// one away.
@@ -99,12 +93,6 @@ pub struct Route {
     pub legs: Vec<Leg>,
     #[serde(flatten)]
     pub rest: Map<String, Value>,
-}
-
-impl Identified for Route {
-    fn id(&self) -> &str {
-        &self.id
-    }
 }
 
 /// The Land records routes are.
@@ -147,22 +135,13 @@ impl Editing {
     /// The Land's pins of a kind, in id order.
     pub fn pins(&self, kind: &str) -> Result<Vec<Pin>, String> {
         pin_kind(kind)?;
-        Ok(self.package.lands[&self.land]
-            .records
-            .of(kind)
-            .filter_map(|(id, r)| {
-                let mut p: Pin = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                p.id = id.to_string();
-                Some(p)
-            })
-            .collect())
+        Ok(self.rows(kind))
     }
 
     /// The pin of `kind` with id `id`.
     pub fn pin(&self, kind: &str, id: &str) -> Result<Pin, String> {
-        self.pins(kind)?
-            .into_iter()
-            .find(|p| p.id == id)
+        pin_kind(kind)?;
+        self.row(kind, id)
             .ok_or_else(|| format!("there's no {} {id}", kind.trim_end_matches('s')))
     }
 
@@ -172,10 +151,7 @@ impl Editing {
     }
 
     fn put_pin(&mut self, kind: PinKind, pin: Pin) -> Result<Pin, String> {
-        let [x, z] = pin.at;
-        if !x.is_finite() || !z.is_finite() || self.terrain.height_at(x, z).is_none() {
-            return Err(format!("there's no ground at {x},{z}"));
-        }
+        self.on_ground(pin.at)?;
         if let Some((field, _)) = kind.sort
             && !pin.rest.contains_key(field)
         {
@@ -200,7 +176,7 @@ impl Editing {
                 return Err(why);
             }
         }
-        let mut taken: BTreeSet<String> = self.pins(kind)?.into_iter().map(|p| p.id).collect();
+        let mut taken = self.taken(kind);
         let pin = Pin {
             id: new_id(name, [at[0], 0.0, at[1]], &mut taken),
             name: name.trim().to_string(),
@@ -269,15 +245,7 @@ impl Editing {
 
     /// The Land's routes, in id order.
     pub fn routes(&self) -> Vec<Route> {
-        self.package.lands[&self.land]
-            .records
-            .of(ROUTES)
-            .filter_map(|(id, r)| {
-                let mut route: Route = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                route.id = id.to_string();
-                Some(route)
-            })
-            .collect()
+        self.rows(ROUTES)
     }
 
     /// Why a route can't be: its zone or a hub isn't there, a hub comes twice, or a leg isn't
@@ -319,7 +287,7 @@ impl Editing {
                 ..r
             },
             None => {
-                let mut taken: BTreeSet<String> = self.routes().into_iter().map(|r| r.id).collect();
+                let mut taken = self.taken(ROUTES);
                 Route {
                     id: new_id(zone, [0.0; 3], &mut taken),
                     zone: zone.to_string(),

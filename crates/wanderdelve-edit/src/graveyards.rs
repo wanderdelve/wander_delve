@@ -3,13 +3,11 @@
 //! graveyards records, `{id, name, at}`, the only place the game reads them from; placing,
 //! renaming, moving and removing one is each a change in the stroke.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Editing;
-use crate::building::{Identified, new_id};
+use crate::building::new_id;
 
 /// The Land records graveyards are.
 pub const KIND: &str = "graveyards";
@@ -28,31 +26,15 @@ pub struct Graveyard {
     pub rest: Map<String, Value>,
 }
 
-impl Identified for Graveyard {
-    fn id(&self) -> &str {
-        &self.id
-    }
-}
-
 impl Editing {
     /// The Land's graveyards, in id order.
     pub fn graveyards(&self) -> Vec<Graveyard> {
-        self.package.lands[&self.land]
-            .records
-            .of(KIND)
-            .filter_map(|(id, r)| {
-                let mut g: Graveyard = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                g.id = id.to_string();
-                Some(g)
-            })
-            .collect()
+        self.rows(KIND)
     }
 
     /// The graveyard with id `id`.
     pub fn graveyard(&self, id: &str) -> Result<Graveyard, String> {
-        self.graveyards()
-            .into_iter()
-            .find(|g| g.id == id)
+        self.row(KIND, id)
             .ok_or_else(|| format!("there's no graveyard {id}"))
     }
 
@@ -61,11 +43,7 @@ impl Editing {
         if g.name.trim().is_empty() {
             return Some(format!("{} needs a name for players to see", g.id));
         }
-        let [x, z] = g.at;
-        if !x.is_finite() || !z.is_finite() || self.terrain.height_at(x, z).is_none() {
-            return Some(format!("there's no ground at {x},{z}"));
-        }
-        None
+        self.on_ground(g.at).err()
     }
 
     fn put_graveyard(&mut self, g: Graveyard) -> Result<Graveyard, String> {
@@ -78,7 +56,7 @@ impl Editing {
 
     /// Places a graveyard named `name` at `at`. Gives it as placed.
     pub fn add_graveyard(&mut self, name: &str, at: [f64; 2]) -> Result<Graveyard, String> {
-        let mut taken: BTreeSet<String> = self.graveyards().into_iter().map(|g| g.id).collect();
+        let mut taken = self.taken(KIND);
         let g = Graveyard {
             id: new_id("graveyard", [at[0], 0.0, at[1]], &mut taken),
             name: name.to_string(),

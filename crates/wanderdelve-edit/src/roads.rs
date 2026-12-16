@@ -7,8 +7,6 @@
 //! bridge to cross, which the author builds. The level road brush levels the ground across roads,
 //! never along them.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use wanderdelve_ground::road_cells::{ROAD_KINDS, RoadCells, Track, road_track};
@@ -17,7 +15,6 @@ use wanderdelve_source::edit::Corner;
 use wanderdelve_source::grid::CELLS;
 
 use crate::Editing;
-use crate::building::Identified;
 use crate::ids;
 use crate::ops::{Changes, fade};
 use crate::outlines::{bounds, nearest_on, share_along};
@@ -120,12 +117,6 @@ pub struct Road {
     /// Its notes and anything else, as they are.
     #[serde(flatten)]
     pub rest: Map<String, Value>,
-}
-
-impl Identified for Road {
-    fn id(&self) -> &str {
-        &self.id
-    }
 }
 
 impl Road {
@@ -430,23 +421,12 @@ pub fn gaps_in(middle: &[f64], grade: f64) -> Vec<[f64; 2]> {
 impl Editing {
     /// The Land's roads, in id order.
     pub fn roads(&self) -> Vec<Road> {
-        self.package.lands[&self.land]
-            .records
-            .of(KIND)
-            .filter_map(|(id, r)| {
-                let mut road: Road = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                road.id = id.to_string();
-                Some(road)
-            })
-            .collect()
+        self.rows(KIND)
     }
 
     /// The road with id `id`.
     pub fn road(&self, id: &str) -> Result<Road, String> {
-        self.roads()
-            .into_iter()
-            .find(|r| r.id == id)
-            .ok_or_else(|| format!("there's no road {id}"))
+        self.row(KIND, id).ok_or_else(|| format!("there's no road {id}"))
     }
 
     /// The grid routing reads round `ends`: the ground's heights, its water, structures, and what's
@@ -628,7 +608,7 @@ impl Editing {
                 ..o
             },
             None => {
-                let mut taken: BTreeSet<String> = self.roads().into_iter().map(|r| r.id).collect();
+                let mut taken = self.taken(KIND);
                 let id = ids::from_seed(&format!("{:?}{kind}", r.pins), "road", 4, &mut taken);
                 Road {
                     seed: id.bytes().fold(0i64, |s, b| (s * 31 + i64::from(b)) % 1000),

@@ -17,7 +17,7 @@ use serde_json::Value;
 use wanderdelve_world::professions::Node;
 
 use crate::Editing;
-use crate::building::{Identified, new_id};
+use crate::building::new_id;
 use crate::gather_fill::{
     Band, FAR, FillZone, POINTS_PER_NODE, Random, Sample, fill_zone, needed, suiting, target_for, zone_bands,
 };
@@ -72,12 +72,6 @@ pub struct GatherPoint {
     pub filled: bool,
 }
 
-impl Identified for GatherPoint {
-    fn id(&self) -> &str {
-        &self.id
-    }
-}
-
 /// How many of a profession's nodes a zone keeps up at once, as its record holds it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct GatherTarget {
@@ -85,12 +79,6 @@ pub struct GatherTarget {
     pub zone: String,
     pub profession: String,
     pub count: usize,
-}
-
-impl Identified for GatherTarget {
-    fn id(&self) -> &str {
-        &self.id
-    }
 }
 
 /// A profession that gathers from nodes: its name in the World, its own name, and its nodes.
@@ -231,24 +219,12 @@ impl Editing {
 
     /// The Land's gathering points, in id order.
     pub fn gather_points(&self) -> Vec<GatherPoint> {
-        self.records_of(POINTS)
+        self.rows(POINTS)
     }
 
     /// The Land's gathering targets, in id order.
     pub fn gather_targets(&self) -> Vec<GatherTarget> {
-        self.records_of(TARGETS)
-    }
-
-    fn records_of<T: for<'de> Deserialize<'de>>(&self, kind: &str) -> Vec<T> {
-        self.package.lands[&self.land]
-            .records
-            .of(kind)
-            .filter_map(|(id, r)| {
-                let mut r = r.clone();
-                r.insert("id".into(), Value::String(id.to_string()));
-                serde_json::from_value(Value::Object(r)).ok()
-            })
-            .collect()
+        self.rows(TARGETS)
     }
 
     /// Places a point of `profession` at `at`, spawning `nodes`, or any that suit its zone with
@@ -264,10 +240,8 @@ impl Editing {
             return Err(format!("{profession} has no node {n}"));
         }
         let [x, z] = at;
-        if !x.is_finite() || !z.is_finite() || self.terrain.height_at(x, z).is_none() {
-            return Err(format!("there's no ground at {x},{z}"));
-        }
-        let mut taken: BTreeSet<String> = self.gather_points().into_iter().map(|p| p.id).collect();
+        self.on_ground(at)?;
+        let mut taken = self.taken(POINTS);
         let point = GatherPoint {
             id: new_id(profession, [x, 0.0, z], &mut taken),
             profession: profession.to_string(),
@@ -285,13 +259,10 @@ impl Editing {
         if ids.is_empty() {
             return Err("pick a point".into());
         }
-        let all = self.gather_points();
         let gone: Vec<GatherPoint> = ids
             .iter()
             .map(|id| {
-                all.iter()
-                    .find(|p| &p.id == id)
-                    .cloned()
+                self.row(POINTS, id)
                     .ok_or_else(|| format!("there's no gathering point {id}"))
             })
             .collect::<Result<_, _>>()?;
@@ -324,7 +295,7 @@ impl Editing {
             (Some(t), count) => self.put_rows(TARGETS, &[GatherTarget { count, ..t }], &[]),
             (None, 0) => Ok(()),
             (None, count) => {
-                let mut taken: BTreeSet<String> = self.gather_targets().into_iter().map(|t| t.id).collect();
+                let mut taken = self.taken(TARGETS);
                 let t = GatherTarget {
                     id: new_id(&format!("{zone}{profession}"), [0.0; 3], &mut taken),
                     zone: zone.to_string(),

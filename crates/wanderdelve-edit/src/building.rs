@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use wanderdelve_ground::{
     OVERLAP_SQFT, Structure, StructureCover, StructureLooks, hull_keel, place, prepare, structure_cover,
     structure_overlap,
@@ -45,23 +45,6 @@ pub struct StructurePlacement {
     pub template: Option<String>,
 }
 
-/// A record with an id of its own.
-pub(crate) trait Identified {
-    fn id(&self) -> &str;
-}
-
-impl Identified for StructurePlacement {
-    fn id(&self) -> &str {
-        &self.id
-    }
-}
-
-impl Identified for Map<String, Value> {
-    fn id(&self) -> &str {
-        self.get("id").and_then(Value::as_str).unwrap_or_default()
-    }
-}
-
 /// The structures' plans placed structures name, read as they're asked for.
 #[derive(Default)]
 pub struct Plans {
@@ -85,17 +68,12 @@ pub fn on_grid(v: f64) -> f64 {
 impl Editing {
     /// The structures standing in the Land, by id.
     pub fn structures(&self) -> Vec<StructurePlacement> {
-        self.package.lands[&self.land]
-            .records
-            .of(KIND)
-            .filter_map(|(_, r)| serde_json::from_value(Value::Object(r.clone())).ok())
-            .collect()
+        self.rows(KIND)
     }
 
     /// The structure standing with id `id`, if any.
     pub fn structure_placement(&self, id: &str) -> Option<StructurePlacement> {
-        let r = self.package.lands[&self.land].records.get(KIND, id)?;
-        serde_json::from_value(Value::Object(r.clone())).ok()
+        self.row(KIND, id)
     }
 
     /// The plan of structure `id`, as the package names it: its own by a bare id, another's by
@@ -183,7 +161,7 @@ impl Editing {
                 .structure_ground(&plan, x, z)
                 .ok_or_else(|| format!("there's no ground at {x},{z} to stand {structure} on"))?,
         };
-        let mut taken: BTreeSet<String> = self.structures().into_iter().map(|p| p.id).collect();
+        let mut taken = self.taken(KIND);
         let p = StructurePlacement {
             id: new_id(structure, [x, y, z], &mut taken),
             structure: structure.to_string(),
@@ -400,61 +378,6 @@ impl Editing {
                 }
             }
         }
-        Ok(())
-    }
-
-    /// Sets the Land's records of kind `kind` to `now`, in place of any with their ids, and takes
-    /// `gone` away, in the stroke, showing the structures as they then stand.
-    pub(crate) fn put_rows<T: Serialize + Identified>(
-        &mut self,
-        kind: &str,
-        now: &[T],
-        gone: &[T],
-    ) -> Result<(), String> {
-        let rows: Vec<(String, Option<Map<String, Value>>)> = gone
-            .iter()
-            .map(|p| (p.id().to_string(), None))
-            .chain(now.iter().map(|p| {
-                let Ok(Value::Object(r)) = serde_json::to_value(p) else {
-                    unreachable!("a record is an object")
-                };
-                (p.id().to_string(), Some(r))
-            }))
-            .collect();
-        let stroke = self.stroke.get_or_insert_with(Default::default);
-        let records = &mut self
-            .package
-            .lands
-            .get_mut(&self.land)
-            .expect("the Land being edited")
-            .records;
-        for (id, row) in rows {
-            stroke
-                .set_row(records, kind, &id, row)
-                .map_err(|e| e.to_string())?;
-        }
-        self.rows_edited();
-        self.show_structures();
-        self.show_slabs();
-        self.show_roads();
-        Ok(())
-    }
-
-    /// Sets the Land's record `id` of kind `kind` to `row`, or takes it away, in the stroke. For
-    /// records nothing draws from.
-    pub(crate) fn put_row(
-        &mut self,
-        kind: &str,
-        id: &str,
-        row: Option<Map<String, Value>>,
-    ) -> Result<(), String> {
-        let land = self.package.lands.get_mut(&self.land);
-        let records = &mut land.expect("the Land being edited").records;
-        self.stroke
-            .get_or_insert_with(Default::default)
-            .set_row(records, kind, id, row)
-            .map_err(|e| e.to_string())?;
-        self.rows_edited();
         Ok(())
     }
 

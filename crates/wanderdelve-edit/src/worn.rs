@@ -3,15 +3,12 @@
 //! worn records, `{id, outline, surface, fray}`, and paint the cells whose middles they cover, over
 //! a road's. They never move the ground. Where two overlap, the one whose id sorts later shows.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use wanderdelve_ground::road_cells::WORN_SURFACES;
 
 use crate::Editing;
 use crate::areas::outline;
-use crate::building::Identified;
 use crate::ids;
 use crate::roads::WORN as KIND;
 
@@ -32,28 +29,15 @@ pub struct Worn {
     pub rest: Map<String, Value>,
 }
 
-impl Identified for Worn {
-    fn id(&self) -> &str {
-        &self.id
-    }
-}
-
 impl Editing {
     /// The Land's worn ground, in id order.
     pub fn worn(&self) -> Vec<Worn> {
-        self.land_rows(KIND)
-            .filter_map(|(id, r)| {
-                let mut w: Worn = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                w.id = id.to_string();
-                Some(w)
-            })
-            .collect()
+        self.rows(KIND)
     }
 
     /// The worn ground with id `id`.
     pub fn worn_ground(&self, id: &str) -> Result<Worn, String> {
-        let mut all = self.worn().into_iter();
-        all.find(|w| w.id == id)
+        self.row(KIND, id)
             .ok_or_else(|| format!("there's no worn ground {id}"))
     }
 
@@ -72,7 +56,7 @@ impl Editing {
     /// Wears the ground inside `points` to `surface`. Gives it as drawn.
     pub fn add_worn(&mut self, points: &[[f64; 2]], surface: &str) -> Result<Worn, String> {
         let outline = outline(points, MOST_CORNERS)?;
-        let mut taken: BTreeSet<String> = self.land_rows(KIND).map(|(id, _)| id.to_string()).collect();
+        let mut taken = self.taken(KIND);
         let [x, z] = outline[0];
         let id = ids::from_seed(&format!("{KIND}{:?}", [x, 0.0, z]), "worn", 4, &mut taken);
         self.put_worn(&Worn {

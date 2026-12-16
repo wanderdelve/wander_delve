@@ -89,20 +89,12 @@ fn named<'a>(v: &'a Value, found: &mut Vec<&'a str>) {
 impl Editing {
     /// The Land's areas, in id order.
     pub fn areas(&self) -> Vec<Area> {
-        self.land_rows(KIND)
-            .filter_map(|(id, r)| {
-                let mut a: Area = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                a.id = id.to_string();
-                Some(a)
-            })
-            .collect()
+        self.rows(KIND)
     }
 
     /// The area with id `id`.
     pub fn area(&self, id: &str) -> Result<Area, String> {
-        let mut all = self.areas().into_iter();
-        all.find(|a| a.id == id)
-            .ok_or_else(|| format!("there's no area {id}"))
+        self.row(KIND, id).ok_or_else(|| format!("there's no area {id}"))
     }
 
     /// What in the package names each of the Land's areas, by the area's id: quests, placed
@@ -158,7 +150,7 @@ impl Editing {
     /// Draws an area round `points`. Gives it as drawn.
     pub fn add_area(&mut self, points: &[[f64; 2]], notes: Option<&str>) -> Result<Area, String> {
         let points = outline(points, usize::MAX)?;
-        let mut taken: BTreeSet<String> = self.land_rows(KIND).map(|(id, _)| id.to_string()).collect();
+        let mut taken = self.taken(KIND);
         let [x, z] = points[0];
         self.put_area(&Area {
             id: new_id("area", [x, points.len() as f64, z], &mut taken),

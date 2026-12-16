@@ -6,15 +6,13 @@
 //! ground too steep, or in the wrong water, an innkeeper outside its rest area, levels far from the
 //! zone's, and patrol legs too steep to walk.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use wanderdelve_ground::CELL_FT;
 use wanderdelve_source::records::Records;
 
 use crate::Editing;
-use crate::building::{Identified, new_id};
+use crate::building::new_id;
 use crate::slab_shapes::{in_polygon, is_shape};
 use crate::walking::{SWIM_FT, WALK_DEG};
 
@@ -64,12 +62,6 @@ pub struct Unit {
     /// Its levels, respawn, wander, patrol, pack, faction, NPC settings and the rest, as they are.
     #[serde(flatten)]
     pub settings: Map<String, Value>,
-}
-
-impl Identified for Unit {
-    fn id(&self) -> &str {
-        &self.id
-    }
 }
 
 impl Unit {
@@ -200,20 +192,12 @@ fn problem(code: &'static str, say: impl Into<String>) -> UnitProblem {
 impl Editing {
     /// The Land's placed mobs and NPCs, in id order.
     pub fn units(&self) -> Vec<Unit> {
-        self.package.lands[&self.land]
-            .records
-            .of(KIND)
-            .filter_map(|(id, r)| {
-                let mut u: Unit = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                u.id = id.to_string();
-                Some(u)
-            })
-            .collect()
+        self.rows(KIND)
     }
 
     /// The unit with id `id`.
     pub fn unit(&self, id: &str) -> Option<Unit> {
-        self.units().into_iter().find(|u| u.id == id)
+        self.row(KIND, id)
     }
 
     /// The units within `radius` ft of (x, z) across the ground, nearest first.
@@ -341,7 +325,7 @@ impl Editing {
         let low = kind.levels.map_or(1, |l| l[0]).max(1);
         settings.insert("levels".into(), Value::from(low));
         settings.insert("respawn".into(), Value::from(DEFAULT_RESPAWN));
-        let mut taken: BTreeSet<String> = self.units().into_iter().map(|u| u.id).collect();
+        let mut taken = self.taken(KIND);
         let id = match planned {
             Some((id, _)) if taken.contains(id) => return Err(format!("unit {id} is placed already")),
             Some((id, _)) => id.to_string(),
@@ -364,14 +348,8 @@ impl Editing {
 
     /// The units with ids `ids`, in that order.
     fn picked_units(&self, ids: &[String]) -> Result<Vec<Unit>, String> {
-        let all = self.units();
         ids.iter()
-            .map(|id| {
-                all.iter()
-                    .find(|u| &u.id == id)
-                    .cloned()
-                    .ok_or_else(|| format!("there's no unit {id}"))
-            })
+            .map(|id| self.unit(id).ok_or_else(|| format!("there's no unit {id}")))
             .collect()
     }
 

@@ -19,7 +19,7 @@ use serde_json::{Map, Value};
 use wanderdelve_ground::CELL_FT;
 
 use crate::Editing;
-use crate::building::{Identified, new_id};
+use crate::building::new_id;
 use crate::noise::Mulberry;
 use crate::outlines::bounds;
 use crate::slab_shapes::{area, in_polygon, is_shape};
@@ -86,12 +86,6 @@ pub struct SpawnArea {
     /// Its notes and anything else, as they are.
     #[serde(flatten)]
     pub rest: Map<String, Value>,
-}
-
-impl Identified for SpawnArea {
-    fn id(&self) -> &str {
-        &self.id
-    }
 }
 
 /// How many mobs a spawn of `density` puts in `points`.
@@ -235,20 +229,16 @@ impl Editing {
     /// The Land's spawn areas, in id order, each with its outline, an older one's from regions.json.
     pub fn spawn_areas(&self) -> Vec<SpawnArea> {
         let records = &self.package.lands[&self.land].records;
-        records
-            .of(KIND)
-            .filter_map(|(id, r)| {
-                let mut a: SpawnArea = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                a.id = id.to_string();
-                if a.points.is_empty() && !a.area.is_empty() {
-                    a.points = records
-                        .get("regions", &a.area)
-                        .and_then(|r| serde_json::from_value(r.get("points")?.clone()).ok())
-                        .unwrap_or_default();
-                }
-                Some(a)
-            })
-            .collect()
+        let mut areas: Vec<SpawnArea> = self.rows(KIND);
+        for a in &mut areas {
+            if a.points.is_empty() && !a.area.is_empty() {
+                a.points = records
+                    .get("regions", &a.area)
+                    .and_then(|r| serde_json::from_value(r.get("points")?.clone()).ok())
+                    .unwrap_or_default();
+            }
+        }
+        areas
     }
 
     /// The spawn area with id `id`.
@@ -329,7 +319,7 @@ impl Editing {
         refill: bool,
         seed: u32,
     ) -> Result<(SpawnArea, Vec<Unit>), String> {
-        let mut taken: BTreeSet<String> = self.spawn_areas().into_iter().map(|a| a.id).collect();
+        let mut taken = self.taken(KIND);
         let first = points.first().copied().unwrap_or_default();
         let a = SpawnArea {
             id: new_id("spawn-area", [first[0], 0.0, first[1]], &mut taken),
@@ -400,7 +390,7 @@ impl Editing {
         }
         let mut random = Mulberry::new(h ^ seed);
         let old = self.area_mobs(id);
-        let mut taken: BTreeSet<String> = self.units().into_iter().map(|u| u.id).collect();
+        let mut taken = self.taken(units::KIND);
         let mut packs_taken: BTreeSet<String> = BTreeSet::new();
 
         // The packs, each spawn's in turn, by where they live: how many mobs each has.

@@ -7,13 +7,11 @@
 //! nothing: hubs, camps, dungeons, locations, NPCs and spawn areas left outside every zone stay
 //! where they are, for the window to mark red.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Editing;
-use crate::building::{Identified, new_id};
+use crate::building::new_id;
 use crate::outlines::{
     Outline, along_others, area_of, clip_outline, inside, middle, overlapping, snap_outline,
 };
@@ -58,12 +56,6 @@ pub struct Zone {
     /// Its theme, score, notes and anything else, as they are.
     #[serde(flatten)]
     pub rest: Map<String, Value>,
-}
-
-impl Identified for Zone {
-    fn id(&self) -> &str {
-        &self.id
-    }
 }
 
 /// What changes about a zone. `points` is clipped and snapped as a new outline is.
@@ -221,23 +213,12 @@ fn spot_of(kind: &str, r: &Map<String, Value>) -> Option<[f64; 2]> {
 impl Editing {
     /// The Land's zones, in id order.
     pub fn zones(&self) -> Vec<Zone> {
-        self.package.lands[&self.land]
-            .records
-            .of(KIND)
-            .filter_map(|(id, r)| {
-                let mut z: Zone = serde_json::from_value(Value::Object(r.clone())).ok()?;
-                z.id = id.to_string();
-                Some(z)
-            })
-            .collect()
+        self.rows(KIND)
     }
 
     /// The zone with id `id`.
     pub fn zone(&self, id: &str) -> Result<Zone, String> {
-        self.zones()
-            .into_iter()
-            .find(|z| z.id == id)
-            .ok_or_else(|| format!("there's no zone {id}"))
+        self.row(KIND, id).ok_or_else(|| format!("there's no zone {id}"))
     }
 
     /// The outline `points` fitted among the zones but `except`: snapped onto theirs, then cut back
@@ -302,7 +283,7 @@ impl Editing {
     /// Draws a zone named `name` round `points`, fitted among the zones there. Gives it as drawn.
     pub fn add_zone(&mut self, name: &str, points: &[[f64; 2]]) -> Result<ZoneDone, String> {
         let (points, cut) = self.fit_zone(points, None)?;
-        let mut taken: BTreeSet<String> = self.zones().into_iter().map(|z| z.id).collect();
+        let mut taken = self.taken(KIND);
         let [x, z] = middle(&points);
         let zone = Zone {
             id: new_id(name, [x, 0.0, z], &mut taken),
