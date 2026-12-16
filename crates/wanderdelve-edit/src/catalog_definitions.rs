@@ -423,11 +423,12 @@ impl Catalog {
 
 /// Find references by their field name, including references nested in a spawn
 /// area, quest objective, template or floor.
-fn mentions(v: &Value, keys: &[&str], id: &str, qualified: &str) -> bool {
+fn mentions(v: &Value, keys: &[&str], names: &BTreeSet<String>) -> bool {
     match v {
-        Value::Array(a) => a.iter().any(|v| mentions(v, keys, id, qualified)),
+        Value::Array(a) => a.iter().any(|v| mentions(v, keys, names)),
         Value::Object(m) => m.iter().any(|(k, v)| {
-            (keys.contains(&k.as_str()) && (v == id || v == qualified)) || mentions(v, keys, id, qualified)
+            let named = v.as_str().is_some_and(|v| names.contains(v));
+            keys.contains(&k.as_str()) && named || mentions(v, keys, names)
         }),
         _ => false,
     }
@@ -435,6 +436,11 @@ fn mentions(v: &Value, keys: &[&str], id: &str, qualified: &str) -> bool {
 
 impl Catalog {
     pub fn definition_uses(&mut self, what: Definition, id: &str) -> Result<Vec<String>, String> {
+        self.uses_of_any(what, &[id.to_owned()])
+    }
+
+    /// Where any of `ids` are used, each place once.
+    pub(crate) fn uses_of_any(&mut self, what: Definition, ids: &[String]) -> Result<Vec<String>, String> {
         let keys: &[&str] = match what {
             Definition::Creature => &["creature", "kill", "mob"],
             Definition::Npc => &["npc"],
@@ -444,8 +450,9 @@ impl Catalog {
             Definition::Structure => &["structure", "revisionOf"],
             Definition::StructureCollection => &["collection"],
         };
-        let qualified = format!("{}:{id}", self.slug());
-        let used = |r: &Fields| mentions(&json!(r), keys, id, &qualified);
+        let qualified = ids.iter().map(|id| format!("{}:{id}", self.slug()));
+        let names: BTreeSet<String> = ids.iter().cloned().chain(qualified).collect();
+        let used = |r: &Fields| mentions(&json!(r), keys, &names);
         let mut uses = Vec::new();
         for kind in [
             "placed-structures",
@@ -500,7 +507,7 @@ impl Catalog {
                             .map_err(|e| e.to_string())?
                             .iter()
                             .any(|p| match what {
-                                Definition::Object => p.kind == id || p.kind == qualified,
+                                Definition::Object => names.contains(&p.kind),
                                 _ => p.settings.as_ref().is_some_and(used),
                             })
                         {

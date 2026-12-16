@@ -304,6 +304,40 @@ impl Catalog {
             .collect())
     }
 
+    /// Has `change` go over every record of the package and its Lands, in the step. It says whether
+    /// it changed the one it's given.
+    pub(crate) fn rewrite(&mut self, change: impl Fn(&mut Value) -> bool) -> Result<(), String> {
+        self.read_lands()?;
+        let rewritten = |records: &Records| {
+            let mut out = vec![];
+            for kind in records.kinds() {
+                for (id, r) in records.of(kind) {
+                    let mut now = Value::Object(r.clone());
+                    if change(&mut now)
+                        && let Value::Object(now) = now
+                    {
+                        out.push((kind.to_owned(), id.to_owned(), now));
+                    }
+                }
+            }
+            out
+        };
+        for (kind, id, r) in rewritten(&self.records) {
+            self.set_record(&kind, &id, Some(r))?;
+        }
+        let lands = self.lands.as_ref().expect("just read");
+        let all: Vec<_> = lands
+            .iter()
+            .map(|(land, records)| (land.clone(), rewritten(records)))
+            .collect();
+        for (land, records) in all {
+            for (kind, id, r) in records {
+                self.set_land_record(&land, &kind, &id, Some(r))?;
+            }
+        }
+        Ok(())
+    }
+
     /// The keys of its Lands.
     pub fn lands(&mut self) -> Result<Vec<String>, String> {
         self.read_lands()?;
