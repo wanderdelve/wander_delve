@@ -55,6 +55,11 @@ impl DrawnCave {
             .get_or_init(|| CaveBake::of(self.air.origin, bake(&self.air)))
     }
 
+    /// Its rock if it's been baked, without waiting for it.
+    pub fn baked(&self) -> Option<&CaveBake> {
+        self.bake.get()
+    }
+
     /// A number that changes when its rock has to be drawn again.
     pub fn version(&self) -> u64 {
         self.version.load(Ordering::Relaxed)

@@ -66,6 +66,9 @@ pub mod cave_stamps;
 mod cave_stamps_tests;
 pub mod cave_ways;
 pub mod channel;
+pub mod checking;
+#[cfg(test)]
+mod checking_tests;
 pub mod class_sim;
 pub mod cli;
 #[cfg(test)]
@@ -242,6 +245,8 @@ pub struct Editing {
     surface: Option<surface::Surface>,
     /// Whether the Land's records have changed since it was opened or saved.
     rows_changed: bool,
+    /// How many times the Land's records have changed, undone and redone among them.
+    row_edits: u64,
     /// The structures' plans placed structures name, read as they're asked for.
     plans: building::Plans,
 }
@@ -277,6 +282,7 @@ impl Editing {
             stroke: None,
             surface: None,
             rows_changed: false,
+            row_edits: 0,
             plans: building::Plans::default(),
         };
         editing.show_structures();
@@ -517,7 +523,7 @@ impl Editing {
             .expect("the Land being edited");
         self.terrain
             .edit_all(|ground, placed| history.undo(ground, placed, &mut land.records, &mut land.caves));
-        self.rows_changed = true;
+        self.rows_edited();
         self.show_structures();
         self.show_slabs();
         self.show_roads();
@@ -535,7 +541,7 @@ impl Editing {
             .expect("the Land being edited");
         self.terrain
             .edit_all(|ground, placed| history.redo(ground, placed, &mut land.records, &mut land.caves));
-        self.rows_changed = true;
+        self.rows_edited();
         self.show_structures();
         self.show_slabs();
         self.show_roads();
@@ -548,6 +554,18 @@ impl Editing {
 
     pub fn can_redo(&self) -> bool {
         self.history.can_redo()
+    }
+
+    /// Counts a change to the Land's records.
+    fn rows_edited(&mut self) {
+        self.rows_changed = true;
+        self.row_edits += 1;
+    }
+
+    /// Numbers that change whenever the Land does: its ground and what's placed on it, and its
+    /// records.
+    pub fn edits(&self) -> [u64; 2] {
+        [self.terrain.edits(), self.row_edits]
     }
 
     /// Whether anything's changed since it was opened or saved.

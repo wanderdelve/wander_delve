@@ -433,7 +433,7 @@ impl Editing {
                 .set_row(records, kind, &id, row)
                 .map_err(|e| e.to_string())?;
         }
-        self.rows_changed = true;
+        self.rows_edited();
         self.show_structures();
         self.show_slabs();
         self.show_roads();
@@ -454,7 +454,7 @@ impl Editing {
             .get_or_insert_with(Default::default)
             .set_row(records, kind, id, row)
             .map_err(|e| e.to_string())?;
-        self.rows_changed = true;
+        self.rows_edited();
         Ok(())
     }
 

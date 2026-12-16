@@ -39,6 +39,19 @@ pub struct Surface {
 /// A tile, (tx, tz).
 type Tile = (i64, i64);
 
+impl Surface {
+    /// What checking a copy of the Land asks of it.
+    pub(crate) fn for_checks(&self) -> Surface {
+        Surface {
+            list: self.list.clone(),
+            assets: self.assets.clone(),
+            set: self.set.clone(),
+            objects: self.objects.clone(),
+            ..Surface::default()
+        }
+    }
+}
+
 impl Editing {
     /// Reads the biomes the package is played among, from the installed packages in folders
     /// `packages`, and its Land's list, and picks a biome for each climate and kind of ground

@@ -544,7 +544,7 @@ impl Editing {
             stroke: self.stroke.get_or_insert_with(Stroke::default),
         };
         let done = work(&mut dig, &t)?;
-        self.rows_changed = true;
+        self.rows_edited();
         self.show_caves();
         Ok(done)
     }

@@ -548,13 +548,23 @@ impl Terrain {
     /// The ground's height at (x, z) in feet, on the face of its cell it's over, as the game has
     /// it, or None off the ground.
     pub fn height_at(&self, x: f64, z: f64) -> Option<f64> {
+        self.face_at(x, z).map(|(height, _)| height)
+    }
+
+    /// The ground's height at (x, z), and how steep its face there is, rise over run, or None off
+    /// the ground.
+    pub fn face_at(&self, x: f64, z: f64) -> Option<(f64, f64)> {
         let (gx, gz) = (x / CELL_FT, z / CELL_FT);
         let (i, j) = (gx.floor(), gz.floor());
         let (fu, fv) = (gx - i, gz - j);
         let (i, j) = (i as i64, j as i64);
         self.read(|g| {
             let [nw, ne, sw, se] = corners(g, i, j)?;
-            Some(face_height(nw, ne, sw, se, fu, fv, splits_down(i, j)))
+            let down = splits_down(i, j);
+            Some((
+                face_height(nw, ne, sw, se, fu, fv, down),
+                face_slope(nw, ne, sw, se, fu, fv, CELL_FT, down),
+            ))
         })
     }
 }

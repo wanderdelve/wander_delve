@@ -85,6 +85,12 @@ impl Catalog {
         Ok(())
     }
 
+    /// Reads it among the packages in `set`, read already.
+    pub(crate) fn use_set(&mut self, set: PackageSet) {
+        self.set = Some(set);
+        self.others.clear();
+    }
+
     pub fn slug(&self) -> &str {
         &self.manifest.slug
     }
