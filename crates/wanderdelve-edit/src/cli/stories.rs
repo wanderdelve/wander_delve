@@ -1,4 +1,5 @@
 use super::{OnPackage, Printed, catalog, catalog_saved, json_object};
+use crate::catalog_achievements::Facts;
 use anyhow::Result;
 use clap::Subcommand;
 use serde_json::json;
@@ -194,7 +195,7 @@ pub(super) fn achievement(command: AchievementCommand) -> Result<Printed> {
                 Some(dir) => World::open_among(&on.folder, dir),
                 None => World::open(&on.folder),
             }?;
-            let out = c.achievements(&world).map_err(msg)?;
+            let out = c.achievements(&Facts::of(&world)).map_err(msg)?;
             if problems {
                 let mut printed = Printed::json(&out["problems"])?;
                 printed.wanting = out["problems"] != json!([]);

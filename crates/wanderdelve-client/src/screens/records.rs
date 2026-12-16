@@ -12,6 +12,8 @@ use crate::screen::{Nav, Screen};
 use crate::screens::widgets::{Leaving, Typing, ask_to_leave, red};
 use crate::theme;
 
+mod achievement_fields;
+mod achievements;
 pub(super) mod class_fields;
 mod classes;
 mod dialogues;
@@ -35,10 +37,11 @@ pub(super) enum Tab {
     Professions,
     Classes,
     Lore,
+    Achievements,
 }
 
 impl Tab {
-    const ALL: [Tab; 8] = [
+    const ALL: [Tab; 9] = [
         Tab::Items,
         Tab::Loot,
         Tab::Dialogues,
@@ -47,6 +50,7 @@ impl Tab {
         Tab::Professions,
         Tab::Classes,
         Tab::Lore,
+        Tab::Achievements,
     ];
 
     fn name(self) -> &'static str {
@@ -59,6 +63,7 @@ impl Tab {
             Tab::Professions => "Professions",
             Tab::Classes => "Classes",
             Tab::Lore => "Lore",
+            Tab::Achievements => "Achievements",
         }
     }
 }
@@ -82,8 +87,10 @@ pub struct RecordsScreen {
     professions: professions::Professions,
     classes: classes::Classes,
     lore: lore::Lore,
-    /// How many times its records have changed, undone and redone among them.
+    achievements: achievements::Achievements,
+    /// How many times its records have changed, undone and redone among them, and been saved.
     edits: u64,
+    saves: u64,
     /// The folder of packages it's read among, once read.
     packages: Option<PathBuf>,
 }
@@ -113,7 +120,9 @@ impl RecordsScreen {
             professions: Default::default(),
             classes: Default::default(),
             lore: Default::default(),
+            achievements: Default::default(),
             edits: 0,
+            saves: 0,
             packages: None,
         }
     }
@@ -154,6 +163,7 @@ impl RecordsScreen {
             // One that fails partway may have written some.
             self.wrote.extend(c.lands_to_write());
             self.problem = c.save().err();
+            self.saves += 1;
         }
     }
 
@@ -341,6 +351,7 @@ impl Screen for RecordsScreen {
             Tab::Professions => self.profession_tab(ui),
             Tab::Classes => self.class_tab(ui),
             Tab::Lore => self.lore_tab(ui),
+            Tab::Achievements => self.achievement_tab(ui),
         }
         if self.leaving {
             let asked = self.ask_to_leave(ui.ctx());

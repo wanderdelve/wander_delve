@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use wanderdelve_world::{
     World,
-    achievements::{Achievement, DEFAULT_MAIL_FROM, stock_achievements, stock_facts, stock_off},
+    achievements::{Achievement, DEFAULT_MAIL_FROM, StockFacts, stock_achievements, stock_facts, stock_off},
 };
 
 pub const CRITERIA: [&str; 13] = [
@@ -23,6 +23,30 @@ pub const CRITERIA: [&str; 13] = [
     "achievements",
 ];
 type Record = Map<String, Value>;
+
+/// What achievements are made from and checked against in a World, kept once it's closed.
+#[derive(Debug, Clone, Default)]
+pub struct Facts {
+    pub stock: StockFacts,
+    /// The creatures its Lands place, and its quests, each by id with its name.
+    pub placed: BTreeMap<String, String>,
+    pub quests: BTreeMap<String, String>,
+}
+
+impl Facts {
+    pub fn of(world: &World) -> Facts {
+        let names: BTreeMap<_, _> = world.creatures.iter().map(|c| (&c.id, &c.name)).collect();
+        let placed = world.placed.iter().map(|p| &p.creature).filter(|c| !c.is_empty());
+        let quests = world.quests.by_id.iter();
+        Facts {
+            stock: stock_facts(world),
+            placed: placed
+                .map(|id| (id.clone(), names.get(id).copied().unwrap_or(id).clone()))
+                .collect(),
+            quests: quests.map(|(id, q)| (id.clone(), q.name.clone())).collect(),
+        }
+    }
+}
 
 fn valid_stock(id: &str) -> bool {
     id.strip_prefix("stock/").is_some_and(|s| {
@@ -250,11 +274,29 @@ impl Catalog {
         self.keep_achievements(file)
     }
 
-    pub fn achievements(&self, world: &World) -> Result<Value, String> {
-        let file = self.achievement_file()?;
-        let facts = stock_facts(world);
+    /// Turns stock achievement `id` on again. Where what turns it off covers others too, such as
+    /// stock/coin, those stay off, each by its own id.
+    pub fn achievement_stock_on(&mut self, id: &str, facts: &Facts) -> Result<(), String> {
+        let mut file = self.achievement_file()?;
         let off: Vec<String> = serde_json::from_value(file["off"].clone()).map_err(|e| e.to_string())?;
-        let (stock, disabled): (Vec<_>, Vec<_>) = stock_achievements(&facts)
+        let (over, mut kept): (Vec<_>, Vec<_>) = off
+            .into_iter()
+            .partition(|o| stock_off(std::slice::from_ref(o), id));
+        let others = stock_achievements(&facts.stock).into_iter().map(|a| a.id);
+        for other in others.filter(|o| o != id && stock_off(&over, o)) {
+            if !stock_off(&kept, &other) {
+                kept.push(other);
+            }
+        }
+        file.insert("off".into(), json!(kept));
+        self.keep_achievements(file)
+    }
+
+    pub fn achievements(&self, facts: &Facts) -> Result<Value, String> {
+        let file = self.achievement_file()?;
+        let (placed, quests, facts) = (&facts.placed, &facts.quests, &facts.stock);
+        let off: Vec<String> = serde_json::from_value(file["off"].clone()).map_err(|e| e.to_string())?;
+        let (stock, disabled): (Vec<_>, Vec<_>) = stock_achievements(facts)
             .into_iter()
             .partition(|a| !stock_off(&off, &a.id));
         let mut kept = Vec::new();
@@ -289,7 +331,7 @@ impl Catalog {
                 .map(|k| &k.creature)
                 .chain(a.kill_each.iter().flatten())
             {
-                if !creature.is_empty() && !world.placed.iter().any(|p| p.creature == *creature) {
+                if !creature.is_empty() && !placed.contains_key(creature) {
                     say(format!("no Land places {creature}"));
                 }
             }
@@ -318,7 +360,7 @@ impl Catalog {
                 }
             }
             for id in a.quests_done.iter().flat_map(|q| &q.quests) {
-                if !world.quests.by_id.contains_key(id) {
+                if !quests.contains_key(id) {
                     say(format!("no quest {id}"));
                 }
             }
@@ -388,3 +430,7 @@ fn needs_itself(id: &str, all: &BTreeMap<&str, &Value>) -> bool {
     }
     false
 }
+
+#[cfg(test)]
+#[path = "catalog_achievements_tests.rs"]
+mod tests;

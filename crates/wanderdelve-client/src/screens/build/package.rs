@@ -31,8 +31,10 @@ enum Editor {
     Records(Tab),
 }
 
+const ACHIEVEMENTS: &str = "achievements";
+
 /// The kinds with editors, each as it's named in a package and on the page, in the page's order.
-const KINDS: [(&str, &str, Editor); 15] = [
+const KINDS: [(&str, &str, Editor); 16] = [
     (
         "creatures",
         "Creatures",
@@ -64,6 +66,8 @@ const KINDS: [(&str, &str, Editor); 15] = [
     ("professions", "Professions", Editor::Records(Tab::Professions)),
     ("classes", "Classes", Editor::Records(Tab::Classes)),
     ("lore", "Lore", Editor::Records(Tab::Lore)),
+    // Kept in one of the World's own records, so it isn't counted.
+    (ACHIEVEMENTS, "Achievements", Editor::Records(Tab::Achievements)),
 ];
 
 const TILE_HEIGHT: f32 = 78.0;
@@ -248,9 +252,10 @@ impl PackageScreen {
                     squares: [2, 2],
                 });
             }
-            for (_, title, editor) in hasnt {
-                if ui.button(title).clicked() {
-                    opened = Some(editor);
+            let world = count("world") > 0;
+            for (_, title, editor) in hasnt.iter().filter(|(k, ..)| world || *k != ACHIEVEMENTS) {
+                if ui.button(*title).clicked() {
+                    opened = Some(*editor);
                 }
             }
         });

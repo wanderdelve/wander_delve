@@ -305,3 +305,19 @@ fn a_package_with_something_wrong_isnt_released() {
     testing::wait_until_shows(&mut h, "when it was last checked");
     assert_eq!(released(&packages), Vec::<String>::new());
 }
+
+#[test]
+fn only_a_world_has_achievements_to_add() {
+    let (_dir, shared, at) = page();
+    let mut h = open(shared, &at);
+    assert!(h.query_by_label("Lore").is_some() && h.query_by_label("Achievements").is_none());
+    press(&mut h, "‹ Back");
+    let mut package = Package::read(&at).unwrap();
+    let settings = json!({"name": "Keep"}).as_object().unwrap().clone();
+    package.records.insert("world", "settings", settings).unwrap();
+    package.write(&at).unwrap();
+    h.state_mut().open(PackageScreen::open(&at));
+    wait_for(&mut h, "ADD");
+    press(&mut h, "Achievements");
+    testing::wait_until_shows(&mut h, "Stock achievements, made from the World");
+}
