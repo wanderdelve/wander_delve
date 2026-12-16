@@ -1,11 +1,12 @@
-//! The Zone flow tools, which plan how a zone plays: the way through it hub to hub, and the forces
-//! at work in it. They share the
+//! The Zone flow tools, which plan how a zone plays: the way through it hub to hub, the forces at
+//! work in it, and its quests before they're made. They share the
 //! zone chosen, drawn over the view with its hubs. What they plan are the Land's own records and
 //! notes, in its undo, and the game reads only the hubs' and quests'.
 
 use std::sync::Arc;
 
 use egui::{Align2, Color32, FontId, Pos2, Stroke};
+use serde_json::{Map, Value, json};
 use wanderdelve_edit::review::HubReview;
 use wanderdelve_render::camera::Camera;
 
@@ -15,6 +16,7 @@ use crate::editor::view::{View, distance, to_segment};
 
 pub(super) mod forces;
 pub(super) mod path;
+pub(super) mod quests;
 
 const INK: Color32 = Color32::from_rgb(244, 240, 230);
 const PICKED: Color32 = Color32::from_rgb(255, 224, 102);
@@ -28,6 +30,12 @@ const LINE_PX: f32 = 9.0;
 const DRAG_PX: f32 = 4.0;
 /// How far off a thing gone to is looked at from, ft.
 const LOOK_FROM_FT: f32 = 300.0;
+/// How wide the tools' lists are, points.
+const LIST_WIDE: f32 = 330.0;
+/// How wide a note's boxes are, points.
+const NOTE_WIDE: f32 = 280.0;
+
+type Fields = Map<String, Value>;
 
 /// Something read from the Land about a zone, read again once either's another.
 pub(super) struct Kept<T>(Option<([u64; 2], String, Arc<T>)>);
@@ -53,6 +61,29 @@ impl<T: Default> Kept<T> {
     }
 }
 
+/// A box for one of a note's fields.
+struct NoteBox {
+    key: &'static str,
+    label: &'static str,
+    /// What it asks.
+    hint: &'static str,
+    rows: usize,
+    /// It's a list, typed with commas between.
+    words: bool,
+}
+
+impl NoteBox {
+    const fn new(key: &'static str, label: &'static str, hint: &'static str, rows: usize) -> NoteBox {
+        NoteBox {
+            key,
+            label,
+            hint,
+            rows,
+            words: false,
+        }
+    }
+}
+
 /// The tools' state: the zone they work on, its hubs against their goals, and each one's own.
 #[derive(Default)]
 pub(super) struct Planning {
@@ -60,6 +91,7 @@ pub(super) struct Planning {
     hubs: Kept<Vec<HubReview>>,
     pub(super) path: path::Pathing,
     pub(super) forces: forces::Forcing,
+    pub(super) quests: quests::Plotting,
 }
 
 /// A hub's name as it shows.
@@ -96,7 +128,10 @@ fn nearest<T>(
 impl EditScreen {
     /// The row the tools share: which of them, and the zone they work on.
     pub(super) fn planning_switch(&mut self, ui: &mut egui::Ui) {
-        self.switch(ui, &[Tool::Path, Tool::Forces].map(|t| (t, t.name())));
+        self.switch(
+            ui,
+            &[Tool::Path, Tool::Forces, Tool::QuestPlans].map(|t| (t, t.name())),
+        );
         let Some(editing) = &self.editing else { return };
         let zones = editing.zones();
         let under = self.fly.map(|f| [f64::from(f.at.x), f64::from(f.at.z)]);
@@ -169,6 +204,44 @@ impl EditScreen {
         self.planning.hubs.get(editing.edits(), zone, read)
     }
 
+    /// Boxes for the fields of the note `id`, which is `note` now. Each is kept as it's left.
+    fn note_boxes(&mut self, ui: &mut egui::Ui, id: &str, note: &Fields, boxes: &[NoteBox]) {
+        let mut change = Fields::new();
+        for b in boxes {
+            let value = note.get(b.key);
+            let now = match value {
+                Some(Value::Array(words)) => {
+                    let words: Vec<&str> = words.iter().filter_map(Value::as_str).collect();
+                    words.join(", ")
+                }
+                value => value.and_then(Value::as_str).unwrap_or_default().to_string(),
+            };
+            let field = egui::Id::unique(("plan", id, b.key));
+            let size = (NOTE_WIDE, b.rows);
+            if let Some(typed) = self.zone_text.field(ui, field, b.label, &now, b.hint, size) {
+                let typed = typed.trim();
+                let kept = match typed {
+                    "" => Value::Null,
+                    _ if b.words || value.is_some_and(Value::is_array) => {
+                        let words = typed.split(',').map(str::trim).filter(|w| !w.is_empty());
+                        json!(words.collect::<Vec<_>>())
+                    }
+                    _ => json!(typed),
+                };
+                change.insert(b.key.into(), kept);
+            }
+        }
+        if !change.is_empty() {
+            self.note_change(id, change);
+        }
+    }
+
+    /// Changes the note `id`, as one change to undo.
+    fn note_change(&mut self, id: &str, fields: Fields) {
+        let done = self.editing.as_mut().map(|e| e.change_note(id, Some(&fields)));
+        done.map(|done| self.keep(done));
+    }
+
     /// The tools' windows: a list by the view's left edge, and what's picked by its right.
     pub(super) fn planning_window(&mut self, ctx: &egui::Context) {
         if self.planning.zone.is_none() {
@@ -177,6 +250,7 @@ impl EditScreen {
         match self.brush.tool {
             Tool::Path => self.path_window(ctx),
             Tool::Forces => self.force_window(ctx),
+            Tool::QuestPlans => self.plot_window(ctx),
             _ => {}
         }
     }
@@ -193,7 +267,8 @@ impl EditScreen {
         }
         match self.brush.tool {
             Tool::Path => self.path_input(camera, rect, pointer),
-            _ => self.force_input(camera, rect, pointer),
+            Tool::Forces => self.force_input(camera, rect, pointer),
+            _ => self.plot_input(camera, rect, pointer),
         }
     }
 
@@ -218,9 +293,14 @@ impl EditScreen {
         }
         match self.brush.tool {
             Tool::Path => self.draw_path(painter, &view, &hubs, pointer),
-            _ => {
+            Tool::Forces => {
                 draw_hubs(painter, &view, &hubs);
                 self.draw_forces(painter, &view, pointer);
+            }
+            _ => {
+                let plans = self.planning.quests.plans(editing, zone);
+                draw_hubs(painter, &view, &hubs);
+                self.planning.quests.draw(painter, &view, &plans, &hubs, pointer);
             }
         }
     }
@@ -263,8 +343,9 @@ fn listing(ctx: &egui::Context, title: &str, view: egui::Rect, show: impl FnOnce
         .constrain_to(view)
         .default_pos(view.left_top() + egui::vec2(8.0, 8.0))
         .show(ctx, |ui| {
-            ui.set_width(260.0);
+            ui.set_width(LIST_WIDE);
             egui::ScrollArea::vertical()
+                .auto_shrink([false, true])
                 .max_height(view.height() - 100.0)
                 .show(ui, show);
         });

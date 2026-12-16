@@ -18,6 +18,9 @@ use wanderdelve_edit::catalog_quests::{
 use wanderdelve_edit::json::text;
 use world::Pick;
 
+/// The page that shows a quest's plan, after its own.
+const PLAN: usize = 5;
+
 #[derive(Default)]
 pub(super) struct Questing {
     refs: Option<References>,
@@ -32,6 +35,8 @@ pub(super) struct Questing {
     pick: Option<Pick>,
     page: usize,
     error: Option<String>,
+    /// The quest whose plan's to be opened.
+    to_plan: Option<String>,
 }
 struct References {
     picks: Picks,
@@ -193,6 +198,9 @@ impl EditScreen {
                     q.refs = Some(refs);
                 }
             });
+        if let Some(id) = q.to_plan.take() {
+            self.open_plan(&id);
+        }
     }
 }
 
@@ -222,6 +230,14 @@ impl Questing {
             return true;
         }
         !std::mem::take(&mut self.selected).is_empty()
+    }
+
+    /// Opens quest `id`, reading what there is to pick again.
+    pub(super) fn open(&mut self, id: &str) {
+        self.refresh();
+        self.zone.clear();
+        self.page = 0;
+        self.choose(id);
     }
 
     fn choose(&mut self, id: &str) {
@@ -375,6 +391,10 @@ impl Questing {
                         }
                     });
                 }
+                let plan = super::planning::quests::planned(e, &id);
+                if plan.is_empty() && self.page == PLAN {
+                    self.page = 0;
+                }
                 ui.horizontal_wrapped(|ui| {
                     for (n, title) in ["Details", "Objectives", "Rewards", "Chain", "Advanced"]
                         .iter()
@@ -383,6 +403,10 @@ impl Questing {
                         if ui.selectable_value(&mut self.page, n, *title).clicked() {
                             self.pick = None;
                         }
+                    }
+                    if !plan.is_empty() {
+                        ui.selectable_value(&mut self.page, PLAN, "Its plan")
+                            .on_hover_text("What was planned for it in Zone flow");
                     }
                 });
                 let mut p = r.picks.clone();
@@ -419,6 +443,16 @@ impl Questing {
                             }
                             2 => p.rewards(),
                             3 => p.chain(),
+                            PLAN => {
+                                if ui.button("Open its plan").clicked() {
+                                    self.to_plan = Some(id.clone());
+                                }
+                                for (label, said) in &plan {
+                                    ui.weak(*label);
+                                    ui.label(said);
+                                }
+                                return;
+                            }
                             _ => {
                                 self.pools(ui, key, &mut row, &p);
                                 p.advanced()

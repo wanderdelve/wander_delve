@@ -6,6 +6,7 @@ use wanderdelve_source::Package;
 
 use super::*;
 use crate::Shared;
+use crate::folders::Folders;
 use crate::screens::edit::caves::tests::{Window, press, window};
 
 /// The caves tests' Land looked straight down on, with zone "vale" over it, hubs Mill, Ford and
@@ -53,8 +54,13 @@ pub(super) fn vale(
     }
     package.write(&hills).unwrap();
     let mut editing = Editing::open(&hills, None).unwrap();
-    editing.read_biomes(&[dir.path().join("installed")]).unwrap();
+    // The packages it needs, where the app looks for them.
+    let folders = Folders::at(dir.path().join("home"));
+    std::fs::create_dir(dir.path().join("home")).unwrap();
+    std::fs::rename(dir.path().join("installed"), folders.packages()).unwrap();
+    editing.read_biomes(&[folders.packages()]).unwrap();
     h.state_mut().0 = EditScreen::of(editing);
+    h.state_mut().1.folders = folders;
     h.run_ok();
     let fly = h.state_mut().0.fly.as_mut().unwrap();
     (fly.at, fly.heading, fly.tilt) = (glam::Vec3::new(715.0, 210.0, 805.0), 0.0, -89.0);

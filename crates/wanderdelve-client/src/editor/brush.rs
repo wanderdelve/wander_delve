@@ -57,6 +57,8 @@ pub enum Tool {
     Path,
     /// What pushes on what in a zone, as strokes and where they come from.
     Forces,
+    /// A zone's quests before they're made, in lines.
+    QuestPlans,
     Caves,
     Entrance,
     Cavern,
@@ -70,7 +72,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 54] = [
+    pub const ALL: [Tool; 55] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -110,6 +112,7 @@ impl Tool {
         Tool::Quest,
         Tool::Path,
         Tool::Forces,
+        Tool::QuestPlans,
         Tool::Finds,
         Tool::Review,
         Tool::Way,
@@ -170,6 +173,7 @@ impl Tool {
             Tool::Quest => "Quests",
             Tool::Path => "Adventure path",
             Tool::Forces => "Forces",
+            Tool::QuestPlans => "Quest plans",
             Tool::SpawnArea => "Spawn areas",
             Tool::Area => "Areas",
             Tool::Worn => "Worn ground",
@@ -264,6 +268,9 @@ impl Tool {
             Tool::Forces => {
                 "The forces at work in the zone: draw where each acts and which way it pushes, and put loci where its activity comes from  ·  the game never reads them"
             }
+            Tool::QuestPlans => {
+                "Plan the zone's quests in lines, then make each one  ·  each shows by its giver's hub with its level, dashed till it's made: click one to pick it"
+            }
             Tool::Quest => "Edit quests on this Land. Click an NPC or object to pick a target.",
             Tool::Area => {
                 "Outlines that quests, the map and rest areas name  ·  Draw outline, then click its corners  ·  click in one to pick it, again for the one under it"
@@ -341,6 +348,7 @@ impl Tool {
                 | Tool::Quest
                 | Tool::Path
                 | Tool::Forces
+                | Tool::QuestPlans
                 | Tool::SpawnArea
                 | Tool::Area
                 | Tool::Worn
@@ -355,7 +363,7 @@ impl Tool {
 
     /// Whether it plans how a zone plays.
     pub fn plans(self) -> bool {
-        matches!(self, Tool::Path | Tool::Forces)
+        matches!(self, Tool::Path | Tool::Forces | Tool::QuestPlans)
     }
 
     /// Whether it looks the Land over, changing nothing on the ground.
@@ -501,6 +509,7 @@ impl Brush {
             | Tool::Quest
             | Tool::Path
             | Tool::Forces
+            | Tool::QuestPlans
             | Tool::SpawnArea
             | Tool::Area
             | Tool::Worn
