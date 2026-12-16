@@ -15,7 +15,8 @@ use wanderdelve_edit::review::HubReview;
 use wanderdelve_render::camera::Camera;
 
 use super::{
-    Fields, GRAB_PX, INK, Kept, MARK_PX, NoteBox, PICKED, SHORT, arrow_tip, dashed, fanned, listing, write,
+    Fields, INK, Kept, MARK_PX, NoteBox, PICKED, SHORT, arrow_tip, dashed, fanned, listing, nearest_mark,
+    write,
 };
 use crate::editor::brush::Tool;
 use crate::screens::edit::overlay::details;
@@ -109,7 +110,9 @@ impl Plotting {
                 }
             }
         }
-        let over = pointer.and_then(|p| nearest_mark(&marks, p));
+        let over = pointer
+            .and_then(|p| nearest_mark(&marks, p))
+            .map(|q| q.id.as_str());
         for (q, at) in &marks {
             let strong = if bright(q) { 1.0 } else { DIM };
             let colour = colour_of(plans, q).gamma_multiply(strong);
@@ -163,13 +166,6 @@ fn line_name(line: &QuestLine) -> &str {
 /// Where each protoquest that has somewhere to go shows: fanned over its hub or giver.
 fn marks<'a>(plans: &'a QuestPlans, view: &Seen) -> Vec<(&'a Protoquest, Pos2)> {
     fanned(plans.quests.iter().filter_map(|q| Some((q, q.at?))), view)
-}
-
-/// The id of the protoquest whose mark's nearest `pointer`, near enough to press.
-fn nearest_mark<'a>(marks: &[(&'a Protoquest, Pos2)], pointer: Pos2) -> Option<&'a str> {
-    let near = marks.iter().map(|(q, at)| (at.distance(pointer), q.id.as_str()));
-    let near = near.filter(|(d, _)| *d <= GRAB_PX);
-    near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
 }
 
 /// An arrow from one mark to another or to a hub, stopping `short` of it.
@@ -457,7 +453,7 @@ impl EditScreen {
         let Some(editing) = &self.editing else { return };
         let view = Seen::of(camera, rect, editing);
         let marks = marks(&plans, &view);
-        self.planning.quests.quest = nearest_mark(&marks, at).map(String::from);
+        self.planning.quests.quest = nearest_mark(&marks, at).map(|q| q.id.clone());
     }
 }
 

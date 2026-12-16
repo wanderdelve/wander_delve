@@ -9,18 +9,16 @@ use wanderdelve_edit::outlines::{area_of, inside, stretch_of};
 use wanderdelve_edit::zones::{Beyond, Zone, ZoneChange, ZoneDone, size_text};
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::details;
-use super::overlay::take_away;
+use super::overlay::{PICKED, RED, details, take_away};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::outline_tool::{Act, Outlines};
+use crate::screens::widgets;
 
 const SQFT_PER_ACRE: f64 = 43_560.0;
 const BORDER: egui::Color32 = egui::Color32::from_rgb(170, 140, 240);
-const PICKED: egui::Color32 = egui::Color32::from_rgb(255, 224, 102);
 const NEIGHBOUR: egui::Color32 = egui::Color32::from_rgb(91, 143, 217);
 const BEYOND: egui::Color32 = egui::Color32::from_rgb(217, 130, 43);
-const RED: egui::Color32 = egui::Color32::from_rgb(230, 80, 70);
 
 /// A zone's name as it shows.
 fn name_of(z: &Zone) -> &str {
@@ -92,7 +90,24 @@ pub(super) fn zone_box(ui: &mut egui::Ui, zones: &[Zone], chosen: &mut Option<St
         });
 }
 
-fn name_or_id(z: &Zone) -> &str {
+/// A zone chooser that can also choose all of them, which `chosen` has as nothing.
+pub(super) fn any_zone_box<'a>(
+    ui: &mut egui::Ui,
+    zones: impl Iterator<Item = (&'a str, &'a str)> + Clone,
+    chosen: &mut String,
+) {
+    let all = std::iter::once(("", "All zones")).chain(zones);
+    let now = all.clone().find(|(id, _)| id == chosen);
+    egui::ComboBox::from_label("Zone")
+        .selected_text(now.map_or("All zones", |(_, name)| name))
+        .show_ui(ui, |ui| {
+            for (id, name) in all {
+                ui.selectable_value(chosen, id.to_string(), name);
+            }
+        });
+}
+
+pub(super) fn name_or_id(z: &Zone) -> &str {
     if z.name.is_empty() { &z.id } else { &z.name }
 }
 
@@ -148,8 +163,7 @@ impl EditScreen {
             self.zoning.pick(None);
             ui.label(match zones.len() {
                 0 => "No zones yet".to_string(),
-                1 => "1 zone".to_string(),
-                n => format!("{n} zones"),
+                n => widgets::count(n, "zone"),
             });
             if self.zoning.draft.is_some() {
                 ui.label("Click on its first point, or press Enter, to close it");

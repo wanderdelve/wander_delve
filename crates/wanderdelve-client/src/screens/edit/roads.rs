@@ -9,15 +9,13 @@ use egui::{Key, Modifiers};
 use wanderdelve_edit::roads::{KINDS, RoadChange, RoadCheck, RoadRoute, Routed, road_kind};
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::take_away;
+use super::overlay::{PICKED, RED, take_away};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::road_tool::{Act, Line};
 use crate::loading::Loading;
 
-const PICKED: egui::Color32 = egui::Color32::from_rgb(255, 224, 102);
 const LIVE: egui::Color32 = egui::Color32::from_rgb(240, 240, 240);
-const RED: egui::Color32 = egui::Color32::from_rgb(230, 80, 70);
 
 /// A road's colour by its kind.
 fn colour_of(kind: &str) -> egui::Color32 {

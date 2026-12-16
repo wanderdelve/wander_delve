@@ -12,7 +12,9 @@ use wanderdelve_edit::review::HubReview;
 use wanderdelve_edit::sketch::PinChange;
 use wanderdelve_render::camera::Camera;
 
-use super::{DRAG_PX, INK, PICKED, SHORT, arrow_tip, hub_name, listing, nearest, on_line, write};
+use super::{
+    DRAG_PX, INK, LOOK_FROM_FT, PICKED, SHORT, arrow_tip, hub_name, listing, nearest, on_line, write,
+};
 
 use crate::editor::view::distance;
 use crate::screens::edit::overlay::{details, take_away};
@@ -20,6 +22,7 @@ use crate::screens::edit::pick::Pointer;
 use crate::screens::edit::places::ROUTE;
 use crate::screens::edit::zones::{parse_levels, span};
 use crate::screens::edit::{EditScreen, Seen};
+use crate::screens::widgets;
 use crate::theme;
 
 /// A bend in the path: the hub its leg runs from, and which of the leg's bends it is.
@@ -80,10 +83,7 @@ struct Listed {
 
 /// What a hub's quests come to against its goal.
 fn against_goal(hub: &HubReview) -> String {
-    let quests = match hub.quests {
-        1 => "1 quest".to_string(),
-        n => format!("{n} quests"),
-    };
+    let quests = widgets::count(hub.quests, "quest");
     match (hub.goal, hub.wanted) {
         (Some(goal), Some(wanted)) => format!("{} / {goal} XP, {} / {wanted} quests", hub.xp, hub.quests),
         (Some(goal), None) => format!("{} / {goal} XP, {quests}", hub.xp),
@@ -184,7 +184,7 @@ impl EditScreen {
             Act::Pick(id) => {
                 self.planning.path.pick_hub(&id);
                 if let Some(hub) = hubs.iter().find(|h| h.id == id) {
-                    self.look_near(hub.at);
+                    self.look_near(hub.at, LOOK_FROM_FT);
                 }
                 return;
             }
@@ -245,10 +245,7 @@ impl EditScreen {
         }
         ui.label(against_goal(hub));
         if let Some(more) = hub.short() {
-            let more = match more {
-                1 => "1 more quest".to_string(),
-                n => format!("{n} more quests"),
-            };
+            let more = widgets::count(more, "more quest");
             ui.colored_label(SHORT, format!("Short of its goal: it wants about {more}"));
         }
     }

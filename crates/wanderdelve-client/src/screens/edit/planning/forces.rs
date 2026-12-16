@@ -8,7 +8,7 @@ use egui::{Align2, Color32, Painter, Pos2, Stroke};
 use wanderdelve_edit::forces::{FORCE_COLORS, Force, MAX_LOCI};
 use wanderdelve_render::camera::Camera;
 
-use super::{DRAG_PX, INK, Kept, PICKED, arrow_tip, listing, nearest, on_line, write};
+use super::{DRAG_PX, INK, Kept, PICKED, arrow_tip, initial, listing, nearest, on_line, write};
 use crate::editor::view::{View, distance};
 use crate::screens::edit::overlay::{details, take_away};
 use crate::screens::edit::pick::Pointer;
@@ -449,12 +449,11 @@ impl EditScreen {
                 let lit = mine && state.part == Some(Part::Locus(n));
                 let edge = if lit { PICKED } else { INK.gamma_multiply(strong) };
                 painter.circle(at, 10.0, colour, Stroke::new(2.0, edge));
-                let letter: String = force.name.chars().take(1).flat_map(char::to_uppercase).collect();
                 write(
                     painter,
                     at,
                     Align2::CENTER_CENTER,
-                    &letter,
+                    &initial(&force.name),
                     13.0,
                     INK.gamma_multiply(strong),
                 );

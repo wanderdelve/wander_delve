@@ -14,7 +14,7 @@ use wanderdelve_edit::worn::Worn;
 use wanderdelve_ground::road_cells::{FRAY_FT, FRAY_MAX_FT, WORN_SURFACES};
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::{details, take_away};
+use super::overlay::{PICKED, details, take_away};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::polygon::Polygon;
@@ -22,7 +22,6 @@ use crate::screens::widgets;
 
 const AREA: Color32 = Color32::from_rgb(110, 200, 210);
 const WORN: Color32 = Color32::from_rgb(214, 170, 110);
-const PICKED: Color32 = Color32::from_rgb(255, 224, 102);
 
 /// What names each area, by its id.
 type Uses = BTreeMap<String, BTreeSet<String>>;

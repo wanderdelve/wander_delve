@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_edit::review::HubReview;
 use wanderdelve_render::camera::Camera;
 
+use super::overlay::PICKED;
 use super::zones::{zone_box, zone_or_here};
 use super::{EditScreen, Seen, Tool};
 use crate::editor::view::{View, distance, to_segment};
@@ -22,7 +23,6 @@ pub(super) mod path;
 pub(super) mod quests;
 
 const INK: Color32 = Color32::from_rgb(244, 240, 230);
-const PICKED: Color32 = Color32::from_rgb(255, 224, 102);
 const SHORT: Color32 = Color32::from_rgb(240, 200, 70);
 const QUIET: Color32 = Color32::from_rgb(170, 140, 240);
 /// How near something, on the screen, a press takes it, points.
@@ -142,6 +142,18 @@ fn write(painter: &egui::Painter, at: Pos2, align: Align2, text: &str, size: f32
     painter.text(at, align, text, font, colour);
 }
 
+/// The thing whose mark's nearest `pointer`, near enough to press.
+fn nearest_mark<'a, T>(marks: &[(&'a T, Pos2)], pointer: Pos2) -> Option<&'a T> {
+    let near = marks.iter().map(|(thing, at)| (at.distance(pointer), *thing));
+    let near = near.filter(|(d, _)| *d <= GRAB_PX);
+    near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, thing)| thing)
+}
+
+/// The letter a thing called `name` is marked with.
+fn initial(name: &str) -> String {
+    name.chars().take(1).flat_map(char::to_uppercase).collect()
+}
+
 /// Which of `things` is nearest `pointer` on the screen, no further than a press takes.
 fn nearest<T>(
     things: impl IntoIterator<Item = (T, [f64; 2])>,
@@ -216,17 +228,6 @@ impl EditScreen {
             fly.tilt = -65.0;
             let at = glam::Vec3::new(x as f32, y as f32, z as f32);
             fly.look_at(at, (wide * 1.1).max(200.0) as f32);
-        }
-    }
-
-    /// Flies to look at the ground at `at`.
-    fn look_near(&mut self, at: [f64; 2]) {
-        if let (Some(editing), Some(fly)) = (&self.editing, &mut self.fly) {
-            let y = editing.terrain().height_at(at[0], at[1]).unwrap_or(0.0);
-            fly.look_at(
-                glam::Vec3::new(at[0] as f32, y as f32, at[1] as f32),
-                LOOK_FROM_FT,
-            );
         }
     }
 

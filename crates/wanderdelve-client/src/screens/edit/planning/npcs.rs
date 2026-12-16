@@ -9,14 +9,15 @@ use serde_json::{Value, json};
 use wanderdelve_edit::questing::NpcPlan;
 use wanderdelve_render::camera::Camera;
 
-use super::{Fields, GRAB_PX, INK, Kept, MARK_PX, NoteBox, PICKED, dashed, fanned, hub_name, listing, write};
+use super::{
+    Fields, INK, Kept, LOOK_FROM_FT, MARK_PX, NoteBox, PICKED, dashed, fanned, hub_name, initial, listing,
+    nearest_mark, write,
+};
 use crate::editor::brush::Tool;
-use crate::screens::edit::overlay::details;
+use crate::screens::edit::overlay::{NPC, details};
 use crate::screens::edit::pick::Pointer;
 use crate::screens::edit::{EditScreen, Seen};
 use crate::theme;
-
-const NPC: Color32 = Color32::from_rgb(110, 180, 255);
 
 const NAME: NoteBox = NoteBox::new("name", "Name", "", 1);
 const LIKE: [NoteBox; 3] = [
@@ -43,21 +44,27 @@ impl Casting {
 
     pub(super) fn draw(&self, painter: &Painter, view: &Seen, all: &[NpcPlan], pointer: Option<Pos2>) {
         let marks = marks(all, view);
-        let over = pointer.and_then(|p| nearest_mark(&marks, p));
+        let over = pointer.and_then(|p| nearest_mark(&marks, p)).map(|n| &n.id);
         for (npc, at) in &marks {
             if npc.placed {
                 painter.circle(*at, 5.0, NPC, Stroke::new(1.5, Color32::BLACK));
             } else {
                 painter.circle_filled(*at, MARK_PX, Color32::from_black_alpha(190));
                 dashed(painter, *at, MARK_PX, Stroke::new(2.5, NPC));
-                let letter: String = npc.name.chars().take(1).flat_map(char::to_uppercase).collect();
-                write(painter, *at, Align2::CENTER_CENTER, &letter, 12.0, INK);
+                write(
+                    painter,
+                    *at,
+                    Align2::CENTER_CENTER,
+                    &initial(&npc.name),
+                    12.0,
+                    INK,
+                );
             }
             let picked = self.picked.as_ref() == Some(&npc.id);
             if picked {
                 painter.circle_stroke(*at, MARK_PX + 4.0, Stroke::new(2.0, PICKED));
             }
-            if picked || over == Some(npc.id.as_str()) {
+            if picked || over == Some(&npc.id) {
                 let above = *at - egui::vec2(0.0, MARK_PX + 5.0);
                 write(painter, above, Align2::CENTER_BOTTOM, &npc.name, 14.0, INK);
             }
@@ -73,12 +80,6 @@ fn marks<'a>(all: &'a [NpcPlan], view: &Seen) -> Vec<(&'a NpcPlan, Pos2)> {
     let placed = all.iter().filter(|n| n.placed);
     out.extend(placed.filter_map(|n| Some((n, view.spot(n.at?)?))));
     out
-}
-
-fn nearest_mark<'a>(marks: &[(&'a NpcPlan, Pos2)], pointer: Pos2) -> Option<&'a str> {
-    let near = marks.iter().map(|(n, at)| (at.distance(pointer), n.id.as_str()));
-    let near = near.filter(|(d, _)| *d <= GRAB_PX);
-    near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
 }
 
 impl EditScreen {
@@ -207,7 +208,7 @@ impl EditScreen {
     /// Turns to the Mobs and NPCs tool, looking at `at`.
     fn pick_units_tool(&mut self, at: Option<[f64; 2]>) {
         if let Some(at) = at {
-            self.look_near(at);
+            self.look_near(at, LOOK_FROM_FT);
         }
         self.harden();
         self.brush.pick(Tool::Unit);
@@ -221,7 +222,7 @@ impl EditScreen {
         let all = self.npc_plans();
         let Some(editing) = &self.editing else { return };
         let view = Seen::of(camera, rect, editing);
-        self.planning.npcs.picked = nearest_mark(&marks(&all, &view), at).map(String::from);
+        self.planning.npcs.picked = nearest_mark(&marks(&all, &view), at).map(|n| n.id.clone());
     }
 }
 

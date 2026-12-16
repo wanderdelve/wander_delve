@@ -334,8 +334,7 @@ impl Editing {
     /// Sets zone `zone`'s route through `hubs`, in order, with `legs`, making it if there's none.
     /// Gives it as kept.
     pub fn set_route(&mut self, zone: &str, hubs: &[String], legs: &[Leg]) -> Result<Route, String> {
-        let old = self.routes().into_iter().find(|r| r.zone == zone);
-        let route = match old {
+        let route = match self.route_of(zone) {
             Some(r) => Route {
                 hubs: hubs.to_vec(),
                 legs: legs.to_vec(),
@@ -424,9 +423,7 @@ impl Editing {
     /// Takes away zone `zone`'s route.
     pub fn remove_route(&mut self, zone: &str) -> Result<(), String> {
         let route = self
-            .routes()
-            .into_iter()
-            .find(|r| r.zone == zone)
+            .route_of(zone)
             .ok_or_else(|| format!("zone {zone} has no route"))?;
         self.put_rows(ROUTES, &[], std::slice::from_ref(&route))
     }

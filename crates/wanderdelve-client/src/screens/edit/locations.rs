@@ -9,18 +9,16 @@ use wanderdelve_edit::locations::Location;
 use wanderdelve_edit::regions::{Regions, nearest_edge};
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::details;
-use super::overlay::take_away;
+use super::overlay::{PICKED, RED, details, take_away};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::outline_tool::{Act, Outlines, SNAP_PX};
 use crate::editor::view::{View, distance};
+use crate::screens::widgets;
 
 const OUTLINE: egui::Color32 = egui::Color32::from_rgb(110, 210, 200);
-const PICKED: egui::Color32 = egui::Color32::from_rgb(255, 224, 102);
 const REGION: egui::Color32 = egui::Color32::from_rgb(243, 220, 160);
 const ZONE: egui::Color32 = egui::Color32::from_rgba_premultiplied(120, 100, 170, 160);
-const RED: egui::Color32 = egui::Color32::from_rgb(230, 80, 70);
 /// The zone record's mark that it keeps its regions as they are.
 const PROTECTED: &str = "regionsProtected";
 /// How far the pointer moves before a press on a region point drags it, points.
@@ -95,8 +93,7 @@ impl EditScreen {
         self.locating.pick(None);
         ui.label(match n {
             0 => "No locations yet".to_string(),
-            1 => "1 location".to_string(),
-            n => format!("{n} locations"),
+            n => widgets::count(n, "location"),
         });
         if self.locating.draft.is_some() {
             ui.label("Click on its first point, or press Enter, to close it");

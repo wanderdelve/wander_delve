@@ -8,8 +8,7 @@ use wanderdelve_edit::outlines::inside;
 use wanderdelve_edit::sketch::{PINS, Pin, PinChange, pin_kind};
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::details;
-use super::overlay::take_away;
+use super::overlay::{details, take_away};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::markers::{Act, Marker, Markers};
@@ -230,7 +229,6 @@ impl EditScreen {
         };
         let route = editing.routes().into_iter().find(|r| r.zone == zone.id);
         let hubs = route.as_ref().map(|r| r.hubs.clone()).unwrap_or_default();
-        let legs = route.as_ref().map(|r| r.legs.clone()).unwrap_or_default();
         let names: Vec<String> = hubs
             .iter()
             .map(|h| {
@@ -252,29 +250,16 @@ impl EditScreen {
             false => format!("{zone_name}'s route: {}", names.join(" › ")),
         });
         let on = hubs.contains(&pin.id);
-        let (text, hubs) = if on {
-            (
-                "Take it off the route",
-                hubs.iter().filter(|h| **h != pin.id).cloned().collect::<Vec<_>>(),
-            )
-        } else {
-            (
-                "Add it to the route's end",
-                hubs.iter().cloned().chain([pin.id.clone()]).collect(),
-            )
+        let text = match on {
+            true => "Take it off the route",
+            false => "Add it to the route's end",
         };
         if ui.button(text).clicked()
             && let Some(editing) = &mut self.editing
         {
-            // Only the legs between hubs that still follow each other stay.
-            let legs: Vec<_> = legs
-                .into_iter()
-                .filter(|l| hubs.windows(2).any(|w| w[0] == l.from && w[1] == l.to))
-                .collect();
-            let done = if hubs.is_empty() {
-                editing.remove_route(&zone.id)
-            } else {
-                editing.set_route(&zone.id, &hubs, &legs).map(drop)
+            let done = match on {
+                true => editing.unroute(&zone.id, &pin.id),
+                false => editing.route_after(&zone.id, &pin.id, hubs.last().map(String::as_str)),
             };
             self.keep(done);
         }

@@ -6,14 +6,13 @@ use serde_json::{Map, Value, json};
 use wanderdelve_edit::spawn_areas::{Spawn, SpawnArea, mobs_for};
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::details;
+use super::overlay::{PICKED, details};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::polygon::Polygon;
 use crate::screens::widgets;
 
 const AREA: egui::Color32 = egui::Color32::from_rgb(240, 150, 90);
-const PICKED: egui::Color32 = egui::Color32::from_rgb(255, 224, 102);
 
 /// What's asked before a change that can't be told apart from a mistake.
 pub(super) enum Asking {

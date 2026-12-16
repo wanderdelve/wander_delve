@@ -5,7 +5,7 @@
 use wanderdelve_edit::arrivals::ArrivalChange;
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::take_away;
+use super::overlay::{PICKED, take_away};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::markers::{Act, Marker, facing_end};
@@ -227,7 +227,7 @@ impl EditScreen {
             let at = egui::pos2(x, sy);
             let lit = self.marking.picked.as_ref() == Some(&m.id);
             let colour = if lit {
-                egui::Color32::from_rgb(255, 224, 102)
+                PICKED
             } else {
                 egui::Color32::from_rgb(220, 220, 255)
             };

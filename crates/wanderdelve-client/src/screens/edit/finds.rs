@@ -1,4 +1,5 @@
 //! Review the open Land and annotate its subjects using the Land's undo history.
+use super::zones::{any_zone_box, name_or_id};
 use super::{EditScreen, Picked, Seen, Tool};
 use crate::editor::view::View;
 use egui::Color32;
@@ -212,14 +213,9 @@ impl EditScreen {
                     f.refresh();
                 }
                 let old = f.zone.clone();
-                egui::ComboBox::from_label("Zone")
-                    .selected_text(if old.is_empty() { "All zones" } else { &old })
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut f.zone, String::new(), "All zones");
-                        for z in e.zones() {
-                            ui.selectable_value(&mut f.zone, z.id, z.name);
-                        }
-                    });
+                let zones = e.zones();
+                let named = zones.iter().map(|z| (z.id.as_str(), name_or_id(z)));
+                any_zone_box(ui, named, &mut f.zone);
                 if old != f.zone {
                     f.refresh();
                 }

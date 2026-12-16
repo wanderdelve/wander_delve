@@ -1086,6 +1086,14 @@ impl EditScreen {
             });
     }
 
+    /// Flies to look at the ground at `at` from `from` ft off.
+    fn look_near(&mut self, at: [f64; 2], from: f32) {
+        if let (Some(editing), Some(fly)) = (&self.editing, &mut self.fly) {
+            let y = editing.terrain().height_at(at[0], at[1]).unwrap_or(0.0);
+            fly.look_at(glam::Vec3::new(at[0] as f32, y as f32, at[1] as f32), from);
+        }
+    }
+
     /// Ends a change made as one to undo, or says why it wasn't. Gives whether it was.
     fn keep<T>(&mut self, done: Result<T, String>) -> bool {
         if done.is_ok()

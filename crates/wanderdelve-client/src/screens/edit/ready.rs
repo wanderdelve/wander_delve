@@ -105,14 +105,11 @@ impl EditScreen {
 
     /// Looks at what's wrong, if it says where: a cave's from inside it.
     pub(super) fn go_to(&mut self, f: &Found) {
-        let (Some(editing), Some(fly)) = (&self.editing, &mut self.fly) else {
-            return;
-        };
+        let Some(fly) = &mut self.fly else { return };
         if let Some([x, y, z]) = f.spots.first().map(|s| s.map(|v| v as f32)) {
             fly.at = Vec3::new(x, y + EYES_FT, z);
         } else if let Some([x, z]) = f.at {
-            let y = editing.terrain().height_at(x, z).unwrap_or_default();
-            fly.look_at(Vec3::new(x as f32, y as f32, z as f32), LOOK_FROM_FT);
+            self.look_near([x, z], LOOK_FROM_FT);
         }
     }
 

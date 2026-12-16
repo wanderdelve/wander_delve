@@ -5,6 +5,7 @@ mod rewards;
 mod world;
 
 use super::EditScreen;
+use super::zones::any_zone_box;
 use crate::Shared;
 use crate::editor::brush::Tool;
 use crate::form::{self, Obj, Opts};
@@ -290,20 +291,12 @@ impl Questing {
         if self.chain {
             return self.graph(ui, &quests, e);
         }
-        egui::ComboBox::from_label("Zone")
-            .selected_text(
-                r.picks
-                    .zones
-                    .iter()
-                    .find(|(id, _)| id == &self.zone)
-                    .map_or("All zones", |(_, name)| name),
-            )
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.zone, String::new(), "All zones");
-                for (id, name) in r.picks.zones.iter() {
-                    ui.selectable_value(&mut self.zone, id.clone(), name);
-                }
-            });
+        let zones = r
+            .picks
+            .zones
+            .iter()
+            .map(|(id, name)| (id.as_str(), name.as_str()));
+        any_zone_box(ui, zones, &mut self.zone);
         if self.grid {
             self.reward_grid(ui, e, &quests, &r.gear);
             return Ok(());

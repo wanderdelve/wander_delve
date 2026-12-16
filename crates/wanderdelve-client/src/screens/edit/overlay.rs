@@ -10,6 +10,13 @@ use crate::editor::{
     view::{Shown, View},
 };
 
+/// What's picked.
+pub(super) const PICKED: Color32 = Color32::from_rgb(255, 224, 102);
+/// What's wrong, or can't be kept as it is.
+pub(super) const RED: Color32 = Color32::from_rgb(230, 80, 70);
+/// An NPC, placed or planned.
+pub(super) const NPC: Color32 = Color32::from_rgb(110, 180, 255);
+
 /// Shows what's picked in a window called `title`, by the right edge of the view at `view`.
 pub(super) fn details(ctx: &egui::Context, title: &str, view: egui::Rect, show: impl FnOnce(&mut egui::Ui)) {
     egui::Window::new(title)

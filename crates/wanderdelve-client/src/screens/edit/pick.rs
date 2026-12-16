@@ -9,7 +9,7 @@ use wanderdelve_edit::building::StructurePlacement;
 use wanderdelve_edit::slab_shapes::turn_point;
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::take_away;
+use super::overlay::{PICKED, take_away};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::handles::{Change, FREE_DEG};
@@ -576,8 +576,8 @@ impl EditScreen {
             painter.rect(
                 rect,
                 0.0,
-                egui::Color32::from_rgba_unmultiplied(255, 224, 102, 30),
-                egui::Stroke::new(1.5, egui::Color32::from_rgb(255, 224, 102)),
+                PICKED.gamma_multiply_u8(30),
+                egui::Stroke::new(1.5, PICKED),
                 egui::StrokeKind::Middle,
             );
         }

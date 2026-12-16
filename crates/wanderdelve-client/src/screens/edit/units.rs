@@ -8,8 +8,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_edit::units::{Unit, UnitFilter, UnitKind, Who};
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::details;
-use super::overlay::take_away;
+use super::overlay::{NPC, PICKED, RED, details, take_away};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::markers::{Act, Marker, Markers, facing_end};
@@ -17,9 +16,6 @@ use crate::editor::polygon::Polygon;
 use crate::editor::view::View;
 
 const MOB: egui::Color32 = egui::Color32::from_rgb(240, 150, 90);
-const NPC: egui::Color32 = egui::Color32::from_rgb(110, 180, 255);
-const PICKED: egui::Color32 = egui::Color32::from_rgb(255, 224, 102);
-const RED: egui::Color32 = egui::Color32::from_rgb(230, 70, 60);
 const PATROL: egui::Color32 = egui::Color32::from_rgb(200, 200, 255);
 /// The most kinds suggested under what's typed.
 const MOST_KINDS: usize = 8;
@@ -237,10 +233,7 @@ impl EditScreen {
         self.uniting.listing = open;
         if let Some((id, at)) = jump {
             self.uniting.go_to(&id);
-            if let (Some(fly), Some(editing)) = (&mut self.fly, &self.editing) {
-                let y = editing.terrain().height_at(at[0], at[1]).unwrap_or(0.0);
-                fly.look_at(glam::Vec3::new(at[0] as f32, y as f32, at[1] as f32), 300.0);
-            }
+            self.look_near([at[0], at[1]], 300.0);
         }
     }
 
