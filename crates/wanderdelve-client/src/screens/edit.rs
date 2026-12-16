@@ -626,7 +626,7 @@ impl EditScreen {
                     .on_hover_text(match tool {
                         Tool::Road => "Roads, levelling them, and worn ground such as squares and yards",
                         Tool::Path => {
-                            "Plan how a zone plays: the way through it hub to hub, the forces at work, and its quests"
+                            "Plan how a zone plays: the way through it hub to hub, its forces, quests and NPCs"
                         }
                         tool => tool.tip(),
                     });
@@ -677,7 +677,7 @@ impl EditScreen {
                 Tool::Way => self.way_tools(ui),
                 Tool::Measure => self.measure_tools(ui),
                 Tool::Quest => self.quest_tools(ui),
-                Tool::Path | Tool::QuestPlans => {}
+                Tool::Path | Tool::QuestPlans | Tool::NpcPlans => {}
                 Tool::Forces => self.force_tools(ui),
                 Tool::Unit => self.unit_tools(ui),
                 Tool::SpawnArea => self.spawn_tools(ui),
@@ -765,6 +765,7 @@ impl EditScreen {
             Tool::Path => self.planning.path.escape(),
             Tool::Forces => self.planning.forces.escape(),
             Tool::QuestPlans => self.planning.quests.escape(),
+            Tool::NpcPlans => self.planning.npcs.escape(),
             Tool::Unit => self.unit_escape(),
             Tool::Place => self.placing.markers.picked.take().is_some(),
             Tool::Road => self.roading.escape(),

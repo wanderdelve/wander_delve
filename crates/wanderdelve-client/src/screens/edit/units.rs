@@ -40,6 +40,8 @@ pub(super) struct Uniting {
     looking: String,
     pub(super) markers: Markers,
     pub(super) adding: Option<Adding>,
+    /// The planned NPC the next one placed is, by its id and name.
+    planned: Option<(String, String)>,
     /// The list's window, open, and what it's filtered by.
     listing: bool,
     filter: String,
@@ -79,6 +81,18 @@ fn typed_number(typed: &str) -> Option<Value> {
     })
 }
 
+impl Uniting {
+    /// Has the next NPC placed be the one planned as `id`.
+    pub(super) fn place_planned(&mut self, id: &str, name: &str) {
+        self.planned = Some((id.to_string(), name.to_string()));
+        self.markers.picked = None;
+        self.adding = None;
+        if self.kind.as_ref().is_some_and(|k| !k.npc) {
+            self.kind = None;
+        }
+    }
+}
+
 impl EditScreen {
     /// Every mob and NPC as a marker, facing its way.
     pub(super) fn unit_markers(&self) -> Vec<Marker> {
@@ -109,6 +123,14 @@ impl EditScreen {
         {
             self.uniting.kinds = Some(editing.unit_kinds());
         }
+        if let Some((_, name)) = &self.uniting.planned {
+            ui.label(format!("Placing {name}, as planned"));
+            if ui.button("Cancel").clicked() {
+                self.uniting.planned = None;
+            }
+            ui.separator();
+        }
+        let npcs_only = self.uniting.planned.is_some();
         let label = ui.label("Kind");
         ui.add(
             egui::TextEdit::singleline(&mut self.uniting.looking)
@@ -127,6 +149,7 @@ impl EditScreen {
                 .kinds
                 .iter()
                 .flatten()
+                .filter(|k| k.npc || !npcs_only)
                 .filter(|k| {
                     k.name.to_lowercase().contains(&looking) || k.id.to_lowercase().contains(&looking)
                 })
@@ -213,6 +236,7 @@ impl EditScreen {
     /// The window the unit picked shows in, by the view's right edge.
     pub(super) fn unit_window(&mut self, ctx: &egui::Context) {
         if self.brush.tool != Tool::Unit {
+            self.uniting.planned = None;
             return;
         }
         let (Some(u), Some(view)) = (self.unit_picked(), self.view_rect) else {
@@ -613,7 +637,7 @@ impl EditScreen {
         {
             return true;
         }
-        if self.uniting.adding.take().is_some() {
+        if self.uniting.adding.take().is_some() || self.uniting.planned.take().is_some() {
             return true;
         }
         self.uniting.markers.picked.take().is_some()
@@ -666,7 +690,12 @@ impl EditScreen {
                     } else {
                         Who::Creature(k.id.clone())
                     };
-                    editing.place_unit(&who, &at, 0.0).map(|u| {
+                    let placed = match &self.uniting.planned {
+                        Some((id, _)) => editing.place_npc_plan(id, &k.id, &at, 0.0),
+                        None => editing.place_unit(&who, &at, 0.0),
+                    };
+                    placed.map(|u| {
+                        self.uniting.planned = None;
                         self.uniting.markers.picked = Some(u.id);
                         editing.end_stroke();
                     })

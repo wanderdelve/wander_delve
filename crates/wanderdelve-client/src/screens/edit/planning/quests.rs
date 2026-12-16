@@ -2,10 +2,10 @@
 //! with who gives it, what it comes after, and what it's for. One becomes a quest with a click, and
 //! its plan stays beside it in the quest editor. Each shows by its giver's hub.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use egui::{Align2, Color32, Painter, Pos2, RichText, Sense, Stroke, Vec2};
+use egui::{Align2, Color32, Painter, Pos2, RichText, Sense, Stroke};
 use serde_json::{Value, json};
 use wanderdelve_edit::Editing;
 use wanderdelve_edit::forces::FORCE_COLORS;
@@ -14,7 +14,9 @@ use wanderdelve_edit::questing::{Protoquest, QuestLine, QuestPlans};
 use wanderdelve_edit::review::HubReview;
 use wanderdelve_render::camera::Camera;
 
-use super::{Fields, GRAB_PX, INK, Kept, NoteBox, PICKED, SHORT, arrow_tip, listing, write};
+use super::{
+    Fields, GRAB_PX, INK, Kept, MARK_PX, NoteBox, PICKED, SHORT, arrow_tip, dashed, fanned, listing, write,
+};
 use crate::editor::brush::Tool;
 use crate::screens::edit::overlay::details;
 use crate::screens::edit::pick::Pointer;
@@ -22,13 +24,6 @@ use crate::screens::edit::{EditScreen, Seen};
 use crate::screens::widgets;
 use crate::theme;
 
-/// How big a protoquest's mark is, points.
-const MARK_PX: f32 = 10.0;
-/// How far out from its hub a mark is, at the least.
-const RING_PX: f32 = 30.0;
-/// How far apart two marks are round it, and how far they all reach at most, radians.
-const FAN_STEP: f32 = 1.0;
-const FAN_MOST: f32 = 4.0;
 /// How strongly the others show while a line's picked.
 const DIM: f32 = 0.25;
 
@@ -172,28 +167,7 @@ fn line_name(line: &QuestLine) -> &str {
 
 /// Where each protoquest that has somewhere to go shows: fanned over its hub or giver.
 fn marks<'a>(plans: &'a QuestPlans, view: &Seen) -> Vec<(&'a Protoquest, Pos2)> {
-    let mut at: BTreeMap<[i64; 2], Vec<&Protoquest>> = BTreeMap::new();
-    for q in &plans.quests {
-        if let Some(p) = q.at {
-            at.entry(p.map(|v| (v * 10.0) as i64)).or_default().push(q);
-        }
-    }
-    let mut out = Vec::new();
-    for all in at.into_values() {
-        let Some(middle) = all[0].at.and_then(|p| view.spot(p)) else {
-            continue;
-        };
-        // Fanned over it, as its name's under it, and far enough out that they don't touch.
-        let gaps = (all.len() - 1) as f32;
-        let fan = (gaps * FAN_STEP).min(FAN_MOST);
-        let ring = RING_PX.max(gaps * (MARK_PX * 2.0 + 4.0) / fan.max(FAN_STEP));
-        let first = -(std::f32::consts::PI + fan) / 2.0;
-        for (k, q) in all.into_iter().enumerate() {
-            let turn = first + fan * k as f32 / gaps.max(1.0);
-            out.push((q, middle + Vec2::angled(turn) * ring));
-        }
-    }
-    out
+    fanned(plans.quests.iter().filter_map(|q| Some((q, q.at?))), view)
 }
 
 /// The id of the protoquest whose mark's nearest `pointer`, near enough to press.
@@ -210,15 +184,6 @@ fn arrow(painter: &Painter, from: Pos2, to: Pos2, short: f32, stroke: Stroke) {
     if from.distance(to) > MARK_PX + short + 4.0 {
         painter.line_segment([a, tip - way * 8.0], stroke);
         arrow_tip(painter, tip, way, 10.0, stroke.color);
-    }
-}
-
-fn dashed(painter: &Painter, at: Pos2, radius: f32, stroke: Stroke) {
-    const DASHES: usize = 8;
-    let on = |n: f32| at + Vec2::angled(n / DASHES as f32 * std::f32::consts::TAU) * radius;
-    for n in 0..DASHES {
-        let n = n as f32;
-        painter.add(egui::Shape::line(vec![on(n), on(n + 0.3), on(n + 0.6)], stroke));
     }
 }
 

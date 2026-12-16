@@ -117,6 +117,16 @@ impl Review {
     pub(super) fn scanning(&self) -> bool {
         self.scan.is_some()
     }
+    /// Turns to the notes on zone `zone` and what's in it, noted yet or not.
+    pub(super) fn open_notes(&mut self, zone: String) {
+        self.page = Page::Notes;
+        self.zone = zone;
+        self.pending = true;
+        self.kind.clear();
+        self.search.clear();
+        self.refresh();
+    }
+
     /// Turns to the traps in zone `zone`.
     pub(super) fn open_traps(&mut self, zone: String) {
         self.page = Page::Traps;

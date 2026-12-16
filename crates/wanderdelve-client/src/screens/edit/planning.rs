@@ -1,11 +1,12 @@
 //! The Zone flow tools, which plan how a zone plays: the way through it hub to hub, the forces at
-//! work in it, and its quests before they're made. They share the
+//! work in it, and its quests and NPCs before they're made. They share the
 //! zone chosen, drawn over the view with its hubs. What they plan are the Land's own records and
 //! notes, in its undo, and the game reads only the hubs' and quests'.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use egui::{Align2, Color32, FontId, Pos2, Stroke};
+use egui::{Align2, Color32, FontId, Pos2, Stroke, Vec2};
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::review::HubReview;
 use wanderdelve_render::camera::Camera;
@@ -15,6 +16,7 @@ use super::{EditScreen, Seen, Tool};
 use crate::editor::view::{View, distance, to_segment};
 
 pub(super) mod forces;
+pub(super) mod npcs;
 pub(super) mod path;
 pub(super) mod quests;
 
@@ -28,6 +30,13 @@ const GRAB_PX: f32 = 12.0;
 const LINE_PX: f32 = 9.0;
 /// How far the pointer moves before a press on something drags it, points.
 const DRAG_PX: f32 = 4.0;
+/// How big the mark of something planned is, points.
+const MARK_PX: f32 = 10.0;
+/// How far out from its hub a mark is, at the least.
+const RING_PX: f32 = 30.0;
+/// How far apart two marks are round it, and how far they all reach at most, radians.
+const FAN_STEP: f32 = 1.0;
+const FAN_MOST: f32 = 4.0;
 /// How far off a thing gone to is looked at from, ft.
 const LOOK_FROM_FT: f32 = 300.0;
 /// How wide the tools' lists are, points.
@@ -92,6 +101,7 @@ pub(super) struct Planning {
     pub(super) path: path::Pathing,
     pub(super) forces: forces::Forcing,
     pub(super) quests: quests::Plotting,
+    pub(super) npcs: npcs::Casting,
 }
 
 /// A hub's name as it shows.
@@ -128,10 +138,8 @@ fn nearest<T>(
 impl EditScreen {
     /// The row the tools share: which of them, and the zone they work on.
     pub(super) fn planning_switch(&mut self, ui: &mut egui::Ui) {
-        self.switch(
-            ui,
-            &[Tool::Path, Tool::Forces, Tool::QuestPlans].map(|t| (t, t.name())),
-        );
+        let tools = [Tool::Path, Tool::Forces, Tool::QuestPlans, Tool::NpcPlans];
+        self.switch(ui, &tools.map(|t| (t, t.name())));
         let Some(editing) = &self.editing else { return };
         let zones = editing.zones();
         let under = self.fly.map(|f| [f64::from(f.at.x), f64::from(f.at.z)]);
@@ -158,6 +166,16 @@ impl EditScreen {
             && let Some(zone) = points
         {
             self.look_over(&zone.points.clone());
+        }
+        if ui
+            .button("Annotate…")
+            .on_hover_text("Notes on the zone, and on its hubs, camps, dungeons, areas and NPCs")
+            .clicked()
+            && let Some(zone) = self.planning.zone.clone()
+        {
+            self.finds.open_notes(zone);
+            self.harden();
+            self.brush.pick(Tool::Finds);
         }
     }
 
@@ -251,6 +269,7 @@ impl EditScreen {
             Tool::Path => self.path_window(ctx),
             Tool::Forces => self.force_window(ctx),
             Tool::QuestPlans => self.plot_window(ctx),
+            Tool::NpcPlans => self.cast_window(ctx),
             _ => {}
         }
     }
@@ -268,7 +287,8 @@ impl EditScreen {
         match self.brush.tool {
             Tool::Path => self.path_input(camera, rect, pointer),
             Tool::Forces => self.force_input(camera, rect, pointer),
-            _ => self.plot_input(camera, rect, pointer),
+            Tool::QuestPlans => self.plot_input(camera, rect, pointer),
+            _ => self.cast_input(camera, rect, pointer),
         }
     }
 
@@ -284,6 +304,10 @@ impl EditScreen {
             return;
         }
         let hubs = self.planning_hubs();
+        let npcs = match self.brush.tool {
+            Tool::NpcPlans => self.npc_plans(),
+            _ => Arc::default(),
+        };
         let (Some(editing), Some(zone)) = (&self.editing, &self.planning.zone) else {
             return;
         };
@@ -296,6 +320,10 @@ impl EditScreen {
             Tool::Forces => {
                 draw_hubs(painter, &view, &hubs);
                 self.draw_forces(painter, &view, pointer);
+            }
+            Tool::NpcPlans => {
+                draw_hubs(painter, &view, &hubs);
+                self.planning.npcs.draw(painter, &view, &npcs, pointer);
             }
             _ => {
                 let plans = self.planning.quests.plans(editing, zone);
@@ -314,6 +342,41 @@ fn draw_hubs(painter: &egui::Painter, view: &Seen, hubs: &[HubReview]) {
             let under = at + egui::vec2(0.0, 8.0);
             write(painter, under, Align2::CENTER_TOP, hub_name(hub), 13.0, INK);
         }
+    }
+}
+
+/// Where each of `things` shows: those at the same place fanned over it, as its name's under it, and
+/// far enough out that they don't touch.
+fn fanned<T>(things: impl IntoIterator<Item = (T, [f64; 2])>, view: &Seen) -> Vec<(T, Pos2)> {
+    let mut at: BTreeMap<[i64; 2], Vec<(T, [f64; 2])>> = BTreeMap::new();
+    for (thing, p) in things {
+        let place = p.map(|v| (v * 10.0) as i64);
+        at.entry(place).or_default().push((thing, p));
+    }
+    let mut out = Vec::new();
+    for all in at.into_values() {
+        let Some(middle) = view.spot(all[0].1) else {
+            continue;
+        };
+        let gaps = (all.len() - 1) as f32;
+        let fan = (gaps * FAN_STEP).min(FAN_MOST);
+        let ring = RING_PX.max(gaps * (MARK_PX * 2.0 + 4.0) / fan.max(FAN_STEP));
+        let first = -(std::f32::consts::PI + fan) / 2.0;
+        for (k, (thing, _)) in all.into_iter().enumerate() {
+            let turn = first + fan * k as f32 / gaps.max(1.0);
+            out.push((thing, middle + Vec2::angled(turn) * ring));
+        }
+    }
+    out
+}
+
+/// A circle of dashes, for something planned and not made.
+fn dashed(painter: &egui::Painter, at: Pos2, radius: f32, stroke: Stroke) {
+    const DASHES: usize = 8;
+    let on = |n: f32| at + Vec2::angled(n / DASHES as f32 * std::f32::consts::TAU) * radius;
+    for n in 0..DASHES {
+        let n = n as f32;
+        painter.add(egui::Shape::line(vec![on(n), on(n + 0.3), on(n + 0.6)], stroke));
     }
 }
 
