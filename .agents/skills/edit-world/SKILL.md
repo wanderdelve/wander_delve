@@ -78,6 +78,8 @@ Renders draw the ground within about 2,500 ft, so keep the camera close and use 
 | Buildings and objects | `structure`, `template`, `object`, `slab`. [make-scene](../make-scene/SKILL.md) puts them together |
 | Creatures and NPCs, placed | `unit`, `spawn-area`, `npc-plan place` |
 | Where characters start, and ghosts go | `arrival`, `graveyard` |
+| Outlines that quests and inns name | `area`, below |
+| Squares, yards and camp floors | `worn`, below |
 | Gathering points | `gather` |
 | Quests and dialogue | `quest`, `dialogue` |
 | Readables, loot and secrets on objects | `finds`, `loot`, `object change` |
@@ -131,6 +133,16 @@ delvedit road level $W --at 900,600 --radius 60
 
 A road is routed over the ground between its pins, keeping to its grade where it can. Add pins to steer it, and route it again with `--id`. `road check` says where it's too steep or needs a bridge. A bridge is a template or slabs you place: put it square across the narrowest channel, its ends on the banks, and bend the road to meet it.
 
+## Areas and worn ground
+
+```sh
+delvedit area add $W --point 820,600 --point 900,600 --point 900,680 --point 820,680 --notes "Round the inn."
+delvedit worn add $W --point 820,600 --point 900,600 --point 900,680 --point 820,680 --surface cobbles
+```
+
+- An area is an outline that a quest objective, its marks on the map, an innkeeper's `restArea` or a faction names by id. `area list` says what names each, and one that's named isn't taken away.
+- Worn ground is `earth`, `trodden` grass or `cobbles`. It goes over roads and never moves the ground. The game doesn't draw worn ground or roads yet (#389), only keeps plants off them, so a render won't show either.
+
 ## Check
 
 | Command | What it finds |
@@ -148,10 +160,3 @@ A road is routed over the ground between its pins, keeping to its grade where it
 | `lights $W --packages $P` | Lights that look wrong because too many kinds meet |
 
 `validate`, `review`, `walk`, `check ready`, `check hubs` and `check traps` exit 1 when something's wrong. Run `validate` and `check ready` before you call any change done.
-
-## What has no command yet
-
-Two kinds of record you write by hand, each in a file named for its id. Run `validate` after.
-
-- An area is an outline that quests and inns name: `lands/<land>/records/regions/<id>.json`, as `{"id": "area0001", "points": [[x, z], ...]}`. Its id is 8 lowercase letters and digits.
-- Worn ground is a square, yard or camp floor: `lands/<land>/records/worn/<id>.json`, as `{"id": "worn0001", "outline": [[x, z], ...], "surface": "earth"}`. `surface` is `earth`, `trodden` or `cobbles`, and `fray`, 0 to 8 ft, is how far its edge wanders.

@@ -389,6 +389,14 @@ pub enum Command {
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
+    /// Draws areas, the outlines that quest objectives, their marks on the map and innkeepers' rest
+    /// areas name by id, and changes and removes them. They may overlap.
+    #[command(subcommand)]
+    Area(AreaCommand),
+    /// Wears ground to earth, trodden grass or cobbles, for squares, yards and camp floors, and
+    /// changes and removes what's worn. It's drawn over roads, and never moves the ground.
+    #[command(subcommand)]
+    Worn(WornCommand),
     /// Adds, changes and removes the package's items, and works out their stats from their budget.
     #[command(subcommand)]
     Item(ItemCommand),
@@ -2587,6 +2595,95 @@ pub enum GraveyardCommand {
     },
 }
 
+/// What `area` does. An area is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum AreaCommand {
+    /// Lists the Land's areas, each with what names it, or only those that hold a point. Changes
+    /// nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+        /// Only those that hold X,Z.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: Option<[f64; 2]>,
+    },
+    /// Draws an area, and saves the Land. Prints it.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        /// X,Z in feet, three or more, round its outline.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true, required = true)]
+        points: Vec<[f64; 2]>,
+        /// What it's for, for authors to read.
+        #[arg(long)]
+        notes: Option<String>,
+    },
+    /// Changes an area, and saves the Land. Prints it.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        /// A new outline: X,Z in feet, three or more.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true, required_unless_present = "notes")]
+        points: Vec<[f64; 2]>,
+        /// What it's for, or "" for none.
+        #[arg(long)]
+        notes: Option<String>,
+    },
+    /// Takes an area away, and saves the Land. One something names stays unless --anyway.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        anyway: bool,
+    },
+}
+
+/// What `worn` does. Worn ground is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum WornCommand {
+    /// Lists the Land's worn ground. Where two overlap, the later in the list shows. Changes
+    /// nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+    },
+    /// Wears the ground inside an outline, and saves the Land. Prints it.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        /// X,Z in feet, 3 to 64, round its outline.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true, required = true)]
+        points: Vec<[f64; 2]>,
+        /// earth, trodden or cobbles.
+        #[arg(long, default_value = "earth")]
+        surface: String,
+    },
+    /// Changes worn ground, and saves the Land. Prints it.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        /// A new outline: X,Z in feet, 3 to 64.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true, required_unless_present = "surface")]
+        points: Vec<[f64; 2]>,
+        /// earth, trodden or cobbles.
+        #[arg(long)]
+        surface: Option<String>,
+    },
+    /// Takes worn ground away, and saves the Land.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+    },
+}
+
 /// A surface given as a preset's name or as JSON.
 fn surface(text: &str) -> Result<Value, String> {
     if text.trim_start().starts_with('{') {
@@ -3253,6 +3350,8 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Slab(c) => slab(c),
         Command::Unit(c) => unit(c),
         Command::Graveyard(c) => graveyard(c),
+        Command::Area(c) => area(c),
+        Command::Worn(c) => worn(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
         Command::Quest(c) => quest(c),
@@ -4886,6 +4985,97 @@ fn graveyard(command: GraveyardCommand) -> Result<Printed> {
         GraveyardCommand::Remove { land, id } => {
             let mut editing = editing(&land)?;
             editing.remove_graveyard(&id).map_err(msg)?;
+            saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs an `area` command.
+fn area(command: AreaCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(msg)?;
+        Printed::json(&out)
+    };
+    match command {
+        AreaCommand::List { land, at } => {
+            let editing = editing(&land)?;
+            let uses = editing.area_uses();
+            let listed: Vec<Value> = editing
+                .areas()
+                .into_iter()
+                .filter(|a| at.is_none_or(|at| crate::slab_shapes::in_polygon(&a.points, at)))
+                .map(|a| {
+                    let by = uses.get(&a.id).cloned().unwrap_or_default();
+                    json!({ "area": a, "namedBy": by })
+                })
+                .collect();
+            Printed::json(&Value::Array(listed))
+        }
+        AreaCommand::Add { land, points, notes } => {
+            let mut editing = editing(&land)?;
+            let a = editing.add_area(&points, notes.as_deref()).map_err(msg)?;
+            saved(editing, serde_json::to_value(a)?)
+        }
+        AreaCommand::Change {
+            land,
+            id,
+            points,
+            notes,
+        } => {
+            let mut editing = editing(&land)?;
+            let mut a = editing.area(&id).map_err(msg)?;
+            if !points.is_empty() {
+                a.points = points;
+            }
+            a.notes = notes.or(a.notes);
+            let a = editing.put_area(&a).map_err(msg)?;
+            saved(editing, serde_json::to_value(a)?)
+        }
+        AreaCommand::Remove { land, id, anyway } => {
+            let mut editing = editing(&land)?;
+            editing.remove_area(&id, anyway).map_err(msg)?;
+            saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs a `worn` command.
+fn worn(command: WornCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(msg)?;
+        Printed::json(&out)
+    };
+    match command {
+        WornCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.worn())?),
+        WornCommand::Add {
+            land,
+            points,
+            surface,
+        } => {
+            let mut editing = editing(&land)?;
+            let w = editing.add_worn(&points, &surface).map_err(msg)?;
+            saved(editing, serde_json::to_value(w)?)
+        }
+        WornCommand::Change {
+            land,
+            id,
+            points,
+            surface,
+        } => {
+            let mut editing = editing(&land)?;
+            let mut w = editing.worn_ground(&id).map_err(msg)?;
+            if !points.is_empty() {
+                w.outline = points;
+            }
+            w.surface = surface.unwrap_or(w.surface);
+            let w = editing.put_worn(&w).map_err(msg)?;
+            saved(editing, serde_json::to_value(w)?)
+        }
+        WornCommand::Remove { land, id } => {
+            let mut editing = editing(&land)?;
+            editing.remove_worn(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
         }
     }

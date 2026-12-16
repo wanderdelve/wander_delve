@@ -26,7 +26,7 @@ Build each with [make-scene](../make-scene/SKILL.md), from its note:
 
 - A vendor at every hub, and one who repairs at least every other hub along the route.
 - A profession or two taught at each town and outpost, so the zone teaches them all.
-- An innkeeper in the town, and wherever players stay a while. `restArea` is an [area](../edit-world/SKILL.md#what-has-no-command-yet) drawn round the inn. Without one, it's 15 ft round them.
+- An innkeeper in the town, and wherever players stay a while. `restArea` is an [area](../edit-world/SKILL.md#areas-and-worn-ground) drawn round the inn. Without one, it's 15 ft round them.
 - A graveyard near each hub, off the road: `graveyard add`.
 - Someone counts toward the nearest hub whose `reach` they're in, 400 ft unless its pin says.
 
@@ -35,7 +35,7 @@ Build each with [make-scene](../make-scene/SKILL.md), from its note:
 For each, in its line's order:
 
 1. Read its plan, its line, its giver's note, and the lore it touches.
-2. Place what it needs, at its level: spawn areas, objects, and people. Pick a creature that fits, or [make one](../make-creature/SKILL.md). Draw any [area](../edit-world/SKILL.md#what-has-no-command-yet) it names.
+2. Place what it needs, at its level: spawn areas, objects, and people. Pick a creature that fits, or [make one](../make-creature/SKILL.md). Draw any [area](../edit-world/SKILL.md#areas-and-worn-ground) it names.
 3. `delvedit quest-plan make $W --id ID` makes the quest with its plan's id, so they stay linked.
 4. Give it objectives, text and rewards with `quest add-objective`, `put-objective` and `change`.
 5. `delvedit quest show $W --id ID --packages $P` says what it pays and what's wrong with it. Leave nothing wrong.

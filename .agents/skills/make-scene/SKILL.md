@@ -33,7 +33,7 @@ Find where the roads run, where it's flat, and where the water is. What there is
 
 Write the plan in the place's note as `scene` before you place anything. For each building: what it's for, what you'll place, and what it faces. Lay it out as villages grow:
 
-- Roads come first. Route a lane, or lay worn ground for a square, before the buildings.
+- Roads come first. Route a lane, or lay a square with `worn add`, before the buildings.
 - Buildings face the road or square, their fronts 10 to 20 ft back from it.
 - Leave 20 ft or more between them. They're about twice real size, and the gaps need to be too.
 - The busiest, an inn, a shrine or a market, go where roads meet. Trades and farms go to the edges.

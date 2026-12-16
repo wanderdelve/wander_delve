@@ -3032,6 +3032,64 @@ fn run_joins_two_named_cave_points_and_reports_what_remains() {
     assert!(!air(816., 800.));
 }
 
+#[test]
+fn area_draws_lists_changes_and_removes_areas() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let square = [
+        "--point", "0,0", "--point", "100,0", "--point", "100,100", "--point", "0,100",
+    ];
+    let add = [&["area", "add", f, "--notes", "The inn."][..], &square[..]].concat();
+    let a = delvedit(&add).unwrap();
+    let id = a["id"].as_str().unwrap();
+    assert_eq!(a["notes"], "The inn.");
+    let changed = delvedit(&["area", "change", f, "--id", id, "--notes", ""]).unwrap();
+    assert_eq!((changed.get("notes"), &changed["points"]), (None, &a["points"]));
+    let moved = [&["area", "change", f, "--id", id][..], &square[..6]].concat();
+    assert_eq!(delvedit(&moved).unwrap()["points"].as_array().unwrap().len(), 3);
+    assert!(
+        delvedit(&["area", "change", f, "--id", id]).is_err(),
+        "nothing to change"
+    );
+    let listed = delvedit(&["area", "list", f, "--at", "90,10"]).unwrap();
+    assert_eq!(
+        (&listed[0]["area"]["id"], &listed[0]["namedBy"]),
+        (&a["id"], &json!([]))
+    );
+    assert_eq!(
+        delvedit(&["area", "list", f, "--at", "500,10"]).unwrap(),
+        json!([])
+    );
+    delvedit(&["area", "remove", f, "--id", id]).unwrap();
+    assert_eq!(delvedit(&["area", "list", f]).unwrap(), json!([]));
+}
+
+#[test]
+fn worn_draws_lists_changes_and_removes_worn_ground() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let w = delvedit(&[
+        "worn", "add", f, "--point", "0,0", "--point", "64,0", "--point", "64,64",
+    ])
+    .unwrap();
+    let id = w["id"].as_str().unwrap();
+    assert_eq!(w["surface"], "earth");
+    let change = |more: &[&str]| delvedit(&[&["worn", "change", f, "--id", id][..], more].concat());
+    assert_eq!(
+        change(&["--surface", "cobbles"]).unwrap()["outline"],
+        w["outline"]
+    );
+    let moved = change(&["--point", "8,0", "--point", "64,0", "--point", "64,64"]).unwrap();
+    assert_eq!(
+        (&moved["surface"], &moved["outline"][0]),
+        (&json!("cobbles"), &json!([8.0, 0.0]))
+    );
+    assert!(change(&[]).is_err(), "nothing to change");
+    assert_eq!(delvedit(&["worn", "list", f]).unwrap(), json!([moved]));
+    delvedit(&["worn", "remove", f, "--id", id]).unwrap();
+    assert_eq!(delvedit(&["worn", "list", f]).unwrap(), json!([]));
+}
+
 /// The repo's folder.
 fn repo() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

@@ -2,6 +2,7 @@
 //! saved back to its folder only where it changed. The app's editor and `delvedit` both work
 //! through it.
 
+pub mod areas;
 pub mod arrivals;
 #[cfg(test)]
 mod arrivals_tests;
@@ -213,6 +214,7 @@ pub mod water_flow;
 #[cfg(test)]
 mod water_tests;
 pub mod wetting;
+pub mod worn;
 pub mod zones;
 #[cfg(test)]
 mod zones_tests;
