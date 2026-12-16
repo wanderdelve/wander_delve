@@ -419,6 +419,44 @@ pub fn cliff_faces(heights: &[f32], x0: f64, z0: f64) -> Option<CliffFaces> {
 /// pieces among the broken faces.
 pub const MOUTH_CELL: CellReach = [0.0, -2.0];
 
+/// How those are marked where a mouth opens across their tile's edge, so no ground's kept along it.
+pub const OPEN_EDGE_CELL: CellReach = [0.0, -3.0];
+
+/// The cells on their tile's edges that a mouth's open along there: the pieces `mouth` has in them
+/// don't reach all the way along the edge.
+fn open_edges(mouth: &MouthPieces) -> std::collections::HashSet<usize> {
+    let last = TILE_CELLS - 1;
+    let side = CELL_FT as f32;
+    let far = TILE_CELLS as f32 * side;
+    // How much of each cell's edge pieces cover, by the cell and which side it's on.
+    let mut covered: std::collections::HashMap<(usize, usize), f32> = std::collections::HashMap::new();
+    for t in mouth.corners.as_chunks::<3>().0 {
+        let middle = |m: usize| ((t[0][m] + t[1][m] + t[2][m]) / 3.0 / side) as usize;
+        let cell = middle(2) * TILE_CELLS + middle(0);
+        for (n, (across, along, edge)) in [(0, 2, 0.0), (0, 2, far), (2, 0, 0.0), (2, 0, far)]
+            .into_iter()
+            .enumerate()
+        {
+            let on: Vec<f32> = t.iter().filter(|c| c[across] == edge).map(|c| c[along]).collect();
+            if let [a, b] = on[..] {
+                *covered.entry((cell, n)).or_default() += (a - b).abs();
+            }
+        }
+    }
+    mouth
+        .cells
+        .iter()
+        .copied()
+        .filter(|&c| {
+            let (i, j) = (c % TILE_CELLS, c / TILE_CELLS);
+            [i == 0, i == last, j == 0, j == last]
+                .into_iter()
+                .enumerate()
+                .any(|(n, on)| on && covered.get(&(c, n)).is_none_or(|ft| *ft < side))
+        })
+        .collect()
+}
+
 /// A tile's broken faces, `faces`, with the pieces of the cells cave mouths reach in place of those
 /// cells' own, for a tile whose northwest corner is at world (x0, z0).
 pub fn with_mouth(
@@ -446,8 +484,13 @@ pub fn with_mouth(
         .copied()
         .collect();
     faces.cells.retain(|c| !cut.contains(c));
+    let open = open_edges(mouth);
     for &c in &mouth.cells {
-        faces.reach[c] = MOUTH_CELL;
+        faces.reach[c] = if open.contains(&c) {
+            OPEN_EDGE_CELL
+        } else {
+            MOUTH_CELL
+        };
         faces.cells.push(c);
     }
     faces.cells.sort_unstable();

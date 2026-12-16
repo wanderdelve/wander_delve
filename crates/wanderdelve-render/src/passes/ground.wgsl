@@ -116,6 +116,15 @@ fn drawn_broken(c: vec2<i32>, layer: u32, corner: vec2<f32>) -> bool {
     return reach >= 0.0 && broken(c, layer, corner) > 0.0;
 }
 
+// Whether the ground has the other side of cell own's edge toward cell c, so a hair of it's kept
+// along there. Past the tile's edge it does, but where a cave mouth opens across it.
+fn grounds_edge(own: vec2<i32>, c: vec2<i32>, layer: u32, corner: vec2<f32>) -> bool {
+    if any(c < vec2<i32>(0)) || any(c > vec2<i32>(63)) {
+        return textureLoad(cliff_cells, own, layer, 0).g > -2.5;
+    }
+    return !drawn_broken(c, layer, corner);
+}
+
 struct CliffIn {
     @location(0) origin: vec2<f32>,
     @location(1) height: f32,
@@ -367,7 +376,6 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     let normal = normalize(mix(flat, normalize(in.normal), near));
     let at = Laid(sideways(normal), dpdx(in.from_camera), dpdy(in.from_camera));
     let cell = vec2<u32>(clamp(floor(in.local / CELL_FT), vec2<f32>(0.0), vec2<f32>(63.0)));
-    // Cells broken cliff faces draw are theirs.
     // Cells broken cliff faces draw are theirs, but for a hair along an edge whose other side is
     // the ground's, so rounding where a pixel falls never leaves the edge uncovered.
     if in.cliff == 0u && drawn_broken(vec2<i32>(cell), in.layer, p.xz - in.local) {
@@ -376,16 +384,16 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
         let origin = p.xz - in.local;
         let hair = 0.05;
         var keep = false;
-        if within.x < hair && !drawn_broken(c - vec2<i32>(1, 0), in.layer, origin) {
+        if within.x < hair && grounds_edge(c, c - vec2<i32>(1, 0), in.layer, origin) {
             keep = true;
         }
-        if within.x > 1.0 - hair && !drawn_broken(c + vec2<i32>(1, 0), in.layer, origin) {
+        if within.x > 1.0 - hair && grounds_edge(c, c + vec2<i32>(1, 0), in.layer, origin) {
             keep = true;
         }
-        if within.y < hair && !drawn_broken(c - vec2<i32>(0, 1), in.layer, origin) {
+        if within.y < hair && grounds_edge(c, c - vec2<i32>(0, 1), in.layer, origin) {
             keep = true;
         }
-        if within.y > 1.0 - hair && !drawn_broken(c + vec2<i32>(0, 1), in.layer, origin) {
+        if within.y > 1.0 - hair && grounds_edge(c, c + vec2<i32>(0, 1), in.layer, origin) {
             keep = true;
         }
         if !keep {

@@ -84,3 +84,31 @@ fn a_mouths_pieces_take_its_cells_from_the_broken_faces() {
     assert_eq!(v.cell, (1 | 1 << 6) << 4, "cell 1, 1, on none of its edges");
     assert!(v.normal[1] > 0.0, "faces up: {:?}", v.normal);
 }
+
+#[test]
+fn only_a_mouth_open_across_its_tiles_edge_keeps_no_ground_along_it() {
+    use crate::ground::cliffs::{MOUTH_CELL, OPEN_EDGE_CELL, with_mouth};
+    use wanderdelve_ground::MouthPieces;
+    // The pieces along a cell's north edge, from x to x + 4.
+    let piece = |x: f32| [[x, 1.0, 0.0], [x + 4.0, 1.0, 0.0], [x, 1.0, 4.0]];
+    let marked = |cell: usize, corners: Vec<[f32; 3]>| {
+        let mouth = MouthPieces {
+            cells: vec![cell],
+            corners,
+        };
+        with_mouth(None, Some(&mouth), 0.0, 0.0).unwrap().reach[cell]
+    };
+    assert_eq!(
+        marked(1, [piece(8.0), piece(12.0)].concat()),
+        MOUTH_CELL,
+        "ground all along it"
+    );
+    assert_eq!(
+        marked(1, piece(8.0).to_vec()),
+        OPEN_EDGE_CELL,
+        "open half way along it"
+    );
+    assert_eq!(marked(1, vec![]), OPEN_EDGE_CELL, "all open");
+    assert_eq!(marked(63 * 64 + 5, vec![]), OPEN_EDGE_CELL, "the south edge");
+    assert_eq!(marked(65, vec![]), MOUTH_CELL, "on no edge");
+}
