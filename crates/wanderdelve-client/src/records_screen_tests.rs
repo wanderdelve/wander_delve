@@ -942,3 +942,39 @@ fn text_still_being_typed_is_kept_by_a_click_elsewhere_saving_or_escape() {
     click(&mut harness, "Save and leave");
     assert_eq!(name(&dir), "Spelt", "Escape, which asks first");
 }
+
+#[test]
+fn an_item_is_given_text_to_read_and_clearing_it_takes_its_look_and_set() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    harness
+        .query_all_by_label_contains("Bread ·")
+        .next()
+        .unwrap()
+        .click();
+    testing::settle(&mut harness);
+    press(&mut harness, "Text to read");
+    retype(
+        &mut harness,
+        "Text, read by using it",
+        "# Rye\n\nBake it.\n---\nEat it.",
+    );
+    press(&mut harness, "Look");
+    click(&mut harness, "stone");
+    press(&mut harness, "Keep in the Library");
+    retype(&mut harness, "Set", "Recipes");
+    let item = saved(&mut harness, &dir, "items").remove(0);
+    assert_eq!(
+        (&item["look"], &item["inLibrary"], &item["set"]),
+        (&json!("stone"), &json!(false), &json!("Recipes"))
+    );
+    press(&mut harness, "On");
+    assert!(harness.query_by_label("Eat it.").is_some() && harness.query_by_label("Rye").is_none());
+    press(&mut harness, "Back");
+    assert!(harness.query_by_label("Rye").is_some());
+    retype(&mut harness, "Text, read by using it", " ");
+    let item = saved(&mut harness, &dir, "items").remove(0);
+    for gone in ["text", "look", "inLibrary", "set"] {
+        assert!(item.get(gone).is_none(), "{gone}");
+    }
+}

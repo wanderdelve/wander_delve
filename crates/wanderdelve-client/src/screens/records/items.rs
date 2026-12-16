@@ -2,6 +2,7 @@
 //! picked's form: its slot, type, level, quality, kind, price and the rest, what using it does,
 //! and its stats in one of three ways, standard, held to its budget by hand, or free.
 
+use crate::editor::object_settings::LOOKS;
 use crate::form;
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_items::{
@@ -249,6 +250,8 @@ impl RecordsScreen {
             return;
         }
         ui.separator();
+        self.item_text(ui, &id, &r);
+        ui.separator();
         self.item_use(ui, &id, &r);
         ui.separator();
         self.item_stats(ui, &id, &r);
@@ -264,6 +267,54 @@ impl RecordsScreen {
             } else {
                 self.items.removing = Some((id.clone(), naming));
             }
+        }
+    }
+
+    /// The text using it from the bags shows, with its look, whether the Library keeps it and its
+    /// set there. Clearing the text takes them away, and the lore it shows.
+    fn item_text(&mut self, ui: &mut egui::Ui, id: &str, r: &Map<String, Value>) {
+        let mut fields = Map::new();
+        let words = text(r, "text");
+        egui::CollapsingHeader::new("Text to read")
+            .id_salt(("item text", id))
+            .default_open(!words.is_empty())
+            .show(ui, |ui| {
+                let fid = |part: &str| egui::Id::unique(("item text", id.to_string(), part.to_string()));
+                let hint = "# heading, *emphasis*, a blank line between paragraphs, --- between pages";
+                let label = "Text, read by using it";
+                if let Some(t) = self.sized_field(ui, fid("text"), label, &words, hint, (520.0, 6)) {
+                    if t.trim().is_empty() {
+                        let gone = ["text", "look", "inLibrary", "set", "lore"];
+                        fields.extend(gone.map(|k| (k.to_string(), Value::Null)));
+                    } else {
+                        fields.insert("text".into(), json!(t));
+                    }
+                }
+                if words.is_empty() {
+                    return;
+                }
+                ui.horizontal(|ui| {
+                    let look = Some(text(r, "look")).filter(|l| !l.is_empty());
+                    let look = look.unwrap_or_else(|| LOOKS[0].into());
+                    combo(ui, "Look", &look, LOOKS.iter().map(|l| (*l, *l)), |l| {
+                        let own = if l == LOOKS[0] { Value::Null } else { json!(l) };
+                        fields.insert("look".into(), own);
+                    });
+                    let mut kept = r.get("inLibrary").and_then(Value::as_bool).unwrap_or(true);
+                    if ui.checkbox(&mut kept, "Keep in the Library").changed() {
+                        let own = if kept { Value::Null } else { json!(false) };
+                        fields.insert("inLibrary".into(), own);
+                    }
+                    if let Some(t) = self.field(ui, fid("set"), "Set", &text(r, "set"), "none") {
+                        let t = t.trim();
+                        let own = if t.is_empty() { Value::Null } else { json!(t) };
+                        fields.insert("set".into(), own);
+                    }
+                });
+                crate::objects_view::preview(ui, fid("preview"), &words);
+            });
+        if !fields.is_empty() {
+            self.change_item(id, fields);
         }
     }
 

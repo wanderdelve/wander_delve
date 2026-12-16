@@ -402,6 +402,8 @@ impl EditScreen {
                             .labelled_by(set.id),
                     );
                 });
+                let page = egui::Id::unique("object text preview");
+                crate::objects_view::preview(ui, page, &draft.text);
             });
         if changed || picked {
             let change = Change {
