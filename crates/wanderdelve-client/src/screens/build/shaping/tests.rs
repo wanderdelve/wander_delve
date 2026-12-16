@@ -271,6 +271,36 @@ fn the_form_is_still_beside_the_3d_view_and_the_view_comes_round() {
 }
 
 #[test]
+fn someone_stands_beside_it_for_scale_till_they_are_sent_off() {
+    let (_dir, mut h) = window();
+    let people = |h: &Window| {
+        h.state()
+            .1
+            .view
+            .as_ref()
+            .unwrap()
+            .figures
+            .as_ref()
+            .map(|f| f.lock().unwrap().len())
+    };
+    assert_eq!(people(&h), Some(1));
+    let room = h.state().0.preview.room_beside();
+    h.state_mut().0.draft["pieces"][1]["at"] = json!([-4, 1, 0]);
+    run(&mut h);
+    let now = h.state().0.preview.room_beside();
+    assert!(
+        (now - room - 8.).abs() < 0.01,
+        "they stand clear of the ball: {room}, {now}"
+    );
+    press(&mut h, "3D view");
+    assert_eq!(people(&h), Some(1));
+    press(&mut h, "Person for scale");
+    assert_eq!(people(&h), None);
+    press(&mut h, "Shape");
+    assert_eq!(people(&h), None);
+}
+
+#[test]
 #[ignore = "needs a GPU; run by hand to look the Shape view over"]
 fn pictures_of_an_object_being_shaped() {
     use wanderdelve_render::{Gpu, Offscreen, Renderer};
@@ -285,6 +315,7 @@ fn pictures_of_an_object_being_shaped() {
         let size = (rect.width() as u32, rect.height() as u32);
         let mut renderer = Renderer::new(&gpu);
         renderer.fogged = false;
+        renderer.figures = h.state().1.view.as_ref().unwrap().figures.clone();
         renderer.ground = Some(h.state().0.preview.scene.as_ref().unwrap().lawn.clone());
         let camera = h.state().0.preview.seen_from(rect);
         renderer.settle(&gpu, &camera);

@@ -343,7 +343,8 @@ impl Preview {
             ui.painter().rect_filled(rect, 4., theme::PANEL);
             let mut s = std::mem::take(&mut self.shaping);
             self.shape_shown(c, &mut s, o);
-            self.look_round(ui, &r, ROOM_FT, 0.35);
+            self.stand_beside(ui, c);
+            self.look_round(ui, &r, ROOM_FT.max(self.room_beside()), 0.35);
             if self.scene.is_some() {
                 let camera = self.seen_from(rect);
                 let shown = Shown {
@@ -364,7 +365,10 @@ impl Preview {
             egui::ScrollArea::vertical()
                 .id_salt("object tools")
                 .show(ui, |ui| {
-                    ui.vertical(|ui| s.panel(ui, self.info(), o));
+                    ui.vertical(|ui| {
+                        self.person_box(ui);
+                        s.panel(ui, self.info(), o);
+                    });
                 });
             self.shaping = s;
         });

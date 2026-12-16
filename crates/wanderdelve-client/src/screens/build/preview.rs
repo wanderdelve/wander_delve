@@ -22,6 +22,7 @@ use std::sync::Arc;
 use wanderdelve_edit::{
     catalog_objects::{object_details, prepare_object},
     catalog_structures::read_plan,
+    object_parts::{corners, piece, piece_count},
     slab_shapes::SlabShape,
     template_parts::{Older, Part},
 };
@@ -38,9 +39,22 @@ use wanderdelve_render::{
     sky::Sky,
 };
 
+/// How tall the person beside an object is, feet.
+const PERSON_FT: f64 = 6.;
 /// How wide the view is, top to bottom, turning round something and walking in it, degrees.
 const FOV: f32 = 40.;
 const WALK_FOV: f32 = 70.;
+
+/// The corners of the boxes object `o`'s pieces fill, but for its holes.
+fn object_corners(o: &Value) -> Vec<[f64; 3]> {
+    let pieces = (0..piece_count(o)).filter_map(|k| piece(o, k));
+    pieces.filter(|p| !p.cut).flat_map(|p| corners(&p)).collect()
+}
+
+/// How far west of the middle `points` go, feet.
+fn west(points: &[[f64; 3]]) -> f32 {
+    points.iter().map(|p| -p[0]).fold(0., f64::max) as f32
+}
 
 /// Moves what the view aims at, so the place on the lawn it was held at, `from`, is under `p`.
 pub(super) fn pan(eye: &mut Option<(Vec3, f32)>, shown: &Shown, from: [f64; 2], p: egui::Pos2) {
@@ -76,6 +90,11 @@ pub(super) struct Preview {
     pub drawing: super::drawing::Drawing,
     cast: Cast,
     figures: SharedFigures,
+    /// Whether an object's shown with nobody beside it for scale, whether somebody's there now, and
+    /// how far west of its middle it reaches, feet.
+    alone: bool,
+    beside: bool,
+    reach: f32,
     pub(super) angle: f32,
     pub(super) elevation: f32,
     zoom: f32,
@@ -138,6 +157,7 @@ impl Preview {
         lists: &super::drawing::Lists,
     ) {
         self.views(ui, kind);
+        self.beside = false;
         if kind == Kind::Object {
             self.shape(ui, shared, c, v);
             return;
@@ -256,6 +276,11 @@ impl Preview {
         } else {
             self.look_again(c, kind, v);
             ui.checkbox(&mut self.night, "At night");
+            self.beside = false;
+            if kind == Kind::Object {
+                self.person_box(ui);
+                self.stand_beside(ui, c);
+            }
             if self.walking
                 && self.error.is_none()
                 && let Some(walk) = &mut self.walk
@@ -376,9 +401,62 @@ impl Preview {
             .request_repaint_after(std::time::Duration::from_millis(33));
     }
 
+    /// How far west of an object's middle the person beside it stands, feet.
+    fn person_off(&self) -> f32 {
+        self.reach + 2.5
+    }
+
+    /// How much to show for both an object and whoever's beside it, feet; none where nobody is.
+    pub(super) fn room_beside(&self) -> f32 {
+        if self.beside {
+            2. * (self.person_off() + 2.)
+        } else {
+            0.
+        }
+    }
+
+    /// A box to tick for someone to stand beside an object.
+    pub(super) fn person_box(&mut self, ui: &mut egui::Ui) {
+        let mut shown = !self.alone;
+        if ui
+            .checkbox(&mut shown, "Person for scale")
+            .on_hover_text("Someone 6 ft tall")
+            .changed()
+        {
+            self.alone = !shown;
+        }
+    }
+
+    /// Stands someone beside an object for scale, facing the way it does, unless it's to be alone.
+    pub(super) fn stand_beside(&mut self, ui: &egui::Ui, c: &Catalog) {
+        self.beside = false;
+        if self.alone {
+            return;
+        }
+        let kit = c.set().map(crate::packages::kit).unwrap_or_default();
+        let mut look = crate::look::BodyBase::of(&Default::default()).plain();
+        look.insert("height".into(), json!(PERSON_FT));
+        let look = Value::Object(look);
+        let unit = Unit {
+            id: 1,
+            look: &look,
+            npc: true,
+            variants: 0,
+            at: [-f64::from(self.person_off()), 0., 0.],
+            yaw: 0.,
+            stance: Stance::default(),
+            hidden: false,
+        };
+        let dt = ui.input(|i| i.stable_dt).min(0.1);
+        let figures = self.cast.frame(&kit, &[unit], f64::from(dt));
+        self.beside = !figures.is_empty();
+        *self.figures.lock().unwrap() = figures;
+    }
+
     /// Where the thing's seen from as it's turned.
     fn orbit(&self) -> Camera {
         let (aim, size) = self.scene.as_ref().map_or(([0.; 3], 8.), |s| (s.aim, s.size));
+        let size = size.max(self.room_beside());
         self.turned_round(Vec3::from(aim), away(size) / self.zoom)
     }
 
@@ -438,8 +516,13 @@ impl Preview {
         // them it starts again with a new lawn, which lets them go.
         self.scenes += 1;
         made.object(&format!("shape {}", self.scenes), &json!(row), [0.; 3], 0., 1.)?;
+        // Whoever's beside it keeps still while it's dragged.
+        let points = object_corners(v);
+        if settled {
+            self.reach = west(&points);
+        }
         if self.scene.is_none() || self.scenes.is_multiple_of(SHAPES_KEPT) {
-            let (aim, size) = framing(&made.points);
+            let (aim, size) = framing(&points);
             let mut bare = Made::new(c, false);
             bare.scene.objects.clear();
             let (lawn, ..) = bare.scene(self.scenes);
@@ -477,7 +560,7 @@ impl Preview {
             },
             fogged: false,
             ground: Some(stand.lawn.clone()),
-            figures: None,
+            figures: self.beside.then(|| self.figures.clone()),
             particles: None,
             shapes: None,
         });
@@ -513,6 +596,7 @@ impl Preview {
         }
         self.scenes += 1;
         let solids = std::mem::take(&mut made.solids);
+        self.reach = west(&object_corners(v));
         let (lawn, aim, size) = made.scene(self.scenes);
         self.scene = Some(Stand {
             lawn: Arc::new(lawn),
