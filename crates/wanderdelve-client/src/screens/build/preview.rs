@@ -29,6 +29,8 @@ pub(super) struct Preview {
     walking: bool,
     walk: Option<walk::Walk>,
     plan: super::plan::Plan,
+    /// A structure's floors, drawn on.
+    pub drawing: super::drawing::Drawing,
     cast: Cast,
     figures: SharedFigures,
     angle: f32,
@@ -43,9 +45,50 @@ pub(super) struct Preview {
 }
 
 impl Preview {
-    /// Ends a walk, or lets go of what's begun on the plan. Gives whether there was either.
+    /// Ends a walk, or lets go of what's held on the plan. Gives whether there was either.
     pub fn escape(&mut self) -> bool {
-        std::mem::take(&mut self.walking) || self.plan.escape()
+        std::mem::take(&mut self.walking) || self.drawing.escape()
+    }
+
+    /// Whether a structure of `kind` is being drawn on.
+    pub fn is_drawing(&self, kind: Kind) -> bool {
+        kind == Kind::Structure && self.plan.editing
+    }
+
+    /// Draws on a structure's floors, in all the room there is.
+    pub fn draw_on(
+        &mut self,
+        ui: &mut egui::Ui,
+        c: &mut Catalog,
+        v: &mut Value,
+        lists: &super::drawing::Lists,
+    ) {
+        self.views(ui, Kind::Structure);
+        self.look_again(c, Kind::Structure, v);
+        self.problems(ui);
+        self.drawing.draw(ui, v, lists);
+    }
+
+    /// The ways to look at it.
+    fn views(&mut self, ui: &mut egui::Ui, kind: Kind) {
+        ui.horizontal(|ui| {
+            if ui
+                .selectable_label(!self.plan.editing && !self.walking, "3D view")
+                .clicked()
+            {
+                self.walking = false;
+                self.plan.editing = false;
+            }
+            if ui.selectable_label(self.plan.editing, "Edit plan").clicked() {
+                self.walking = false;
+                self.plan.editing = true;
+            }
+            if kind == Kind::Structure && ui.selectable_label(self.walking, "Walk").clicked() {
+                self.walking = true;
+                self.plan.editing = false;
+                self.last = Value::Null;
+            }
+        });
     }
 
     /// Works out the draft's faces and what's wrong with it, where it changed.
@@ -87,24 +130,7 @@ impl Preview {
         }
         let character = matches!(kind, Kind::Creature | Kind::Npc);
         if !character {
-            ui.horizontal(|ui| {
-                if ui
-                    .selectable_label(!self.plan.editing && !self.walking, "3D view")
-                    .clicked()
-                {
-                    self.walking = false;
-                    self.plan.editing = false;
-                }
-                if ui.selectable_label(self.plan.editing, "Edit plan").clicked() {
-                    self.walking = false;
-                    self.plan.editing = true;
-                }
-                if kind == Kind::Structure && ui.selectable_label(self.walking, "Walk").clicked() {
-                    self.walking = true;
-                    self.plan.editing = false;
-                    self.last = Value::Null;
-                }
-            });
+            self.views(ui, kind);
         }
         let width = ui.available_width().max(60.);
         let (rect, response) = ui.allocate_exact_size(

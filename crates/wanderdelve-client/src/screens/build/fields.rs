@@ -1,14 +1,71 @@
 //! Geometry forms follow the package schemas. Retain fields the author hasn't touched,
 //! including baked data and settings on individual pieces.
-use super::{Catalog, Kind, Named, Value, json, word};
+use super::{Catalog, Kind, Named, Value, drawing::Lists, json, word};
 use crate::form::{self, Opts};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 use wanderdelve_edit::catalog_definitions::{palette_used, renumber_palette};
+use wanderdelve_ground::StructureLooks;
 use wanderdelve_render::objects::primitives::TYPES;
 
+/// The objects in the other packages it's among.
+fn others_objects(c: &Catalog) -> Vec<Named> {
+    let mut out = vec![];
+    for m in c.set().into_iter().flat_map(|set| set.members()) {
+        if m.slug() == c.slug() {
+            continue;
+        }
+        for a in wanderdelve_source::assets::list(&m.folder, "objects").unwrap_or_default() {
+            let name = a.meta.get("name").and_then(Value::as_str).unwrap_or(&a.id);
+            out.push(Named {
+                id: format!("{}:{}", m.slug(), a.id),
+                name: name.to_owned(),
+            });
+        }
+    }
+    out
+}
+
+/// The themes and opening styles a structure can name, its own package's by bare id.
+fn looks(c: &Catalog) -> Lists {
+    let mut lists = Lists::default();
+    let Some(set) = c.set() else { return lists };
+    let looks = StructureLooks::of(set, c.slug());
+    let own = format!("{}:", c.slug());
+    let named = |(id, v): (&String, &Value)| Named {
+        id: id.clone(),
+        name: v["name"].as_str().unwrap_or(id).to_owned(),
+    };
+    let listed = |id: &str| !id.starts_with(&own);
+    lists.themes = looks
+        .themes
+        .iter()
+        .filter(|(id, _)| listed(id))
+        .map(named)
+        .collect();
+    for (id, style) in looks.openings.iter().filter(|(id, _)| listed(id)) {
+        // A style with a window's parts is no door's, and one that hangs a door no window's.
+        let has = |keys: &[&str]| {
+            let set = |k: &&str| !form::is_blank(&style[*k]) && style[*k] != false;
+            keys.iter().any(set)
+        };
+        if !has(&["mullions", "lattice", "shutters", "glass"]) {
+            lists.doors.push(named((id, style)));
+        }
+        if !has(&["door", "portcullis"]) {
+            lists.windows.push(named((id, style)));
+        }
+    }
+    for list in [&mut lists.themes, &mut lists.doors, &mut lists.windows] {
+        list.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+    }
+    lists
+}
+
 pub(super) struct Choices {
+    /// What a structure's floors can wear.
+    pub lists: Lists,
     pub units: Value,
     pub bases: Vec<Named>,
     objects: Vec<Named>,
@@ -21,28 +78,15 @@ impl Choices {
         let mut objects = vec![];
         if matches!(k, Kind::Structure | Kind::Template) {
             objects = c.definitions(Kind::Object)?;
-            if let Some(set) = c.set() {
-                for m in set.members() {
-                    if m.slug() == c.slug() {
-                        continue;
-                    }
-                    if let Ok(list) = wanderdelve_source::assets::list(&m.folder, "objects") {
-                        for a in list {
-                            objects.push(Named {
-                                id: format!("{}:{}", m.slug(), a.id),
-                                name: a
-                                    .meta
-                                    .get("name")
-                                    .and_then(Value::as_str)
-                                    .unwrap_or(&a.id)
-                                    .to_owned(),
-                            });
-                        }
-                    }
-                }
-            }
+            objects.extend(others_objects(c));
         }
+        let lists = if k == Kind::Structure {
+            looks(c)
+        } else {
+            Lists::default()
+        };
         Ok(Self {
+            lists,
             units: if unit { c.unit_choices() } else { Value::Null },
             bases: if unit {
                 c.nameable(k.kind())

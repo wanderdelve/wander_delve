@@ -1,4 +1,5 @@
 //! Open a package source folder. Only one editor owns its records at a time.
+mod drawing;
 mod fields;
 mod plan;
 mod preview;
@@ -211,10 +212,8 @@ impl Library {
         Ok(())
     }
 
-    fn apply(&mut self) -> Result<(), String> {
-        if self.original == self.draft {
-            return Ok(());
-        }
+    /// The draft's fields that aren't as they were.
+    fn changes(&self) -> Obj {
         let mut changes = Obj::new();
         for source in [&self.original, &self.draft] {
             for k in source.as_object().unwrap().keys() {
@@ -223,9 +222,51 @@ impl Library {
                 }
             }
         }
+        changes
+    }
+
+    fn apply(&mut self) -> Result<(), String> {
+        if self.original == self.draft {
+            return Ok(());
+        }
+        let changes = self.changes();
         self.catalog.change_definition(self.kind, &self.id, &changes)?;
         self.catalog.end_step();
         self.refresh()
+    }
+
+    /// Puts what's been drawn in the package, as a step of its own.
+    fn apply_drawn(&mut self) {
+        let done = self.store_drawn();
+        self.catalog.end_step();
+        if let Err(why) = done {
+            self.draft = self.original.clone();
+            self.preview.drawing.refused(why);
+        }
+    }
+
+    fn store_drawn(&mut self) -> Result<(), String> {
+        let changes = self.changes();
+        self.catalog.change_definition(self.kind, &self.id, &changes)?;
+        let moved = std::mem::take(&mut self.preview.drawing.moved);
+        if moved != [0.; 3] {
+            self.catalog.anchor_moved(&self.id, moved)?;
+        }
+        self.select(&self.id.clone())
+    }
+
+    /// Undoes a step, or with `again` does one again.
+    fn step(&mut self, again: bool) -> Result<(), String> {
+        let stepped = if again {
+            self.catalog.redo()
+        } else {
+            self.catalog.undo()
+        };
+        if stepped {
+            self.preview.drawing.let_go();
+            self.refresh()?;
+        }
+        Ok(())
     }
 
     fn add(&mut self, copy: bool) -> Result<(), String> {
@@ -292,11 +333,16 @@ impl Library {
                 self.draft = self.original.clone();
                 self.error = None;
             }
-            if ui.add_enabled(!pending, egui::Button::new("Undo")).clicked() && self.catalog.undo() {
-                self.refresh()?;
+            // Something being typed in has its own undo. Redo's first, as undo's keys would take it too.
+            let keys = !pending && !ui.ctx().egui_wants_keyboard_input();
+            let pressed = |keys_held| keys && ui.input_mut(|i| i.consume_key(keys_held, egui::Key::Z));
+            let redo = pressed(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT);
+            let undo = pressed(egui::Modifiers::COMMAND);
+            if ui.add_enabled(!pending, egui::Button::new("Undo")).clicked() || undo {
+                self.step(false)?;
             }
-            if ui.add_enabled(!pending, egui::Button::new("Redo")).clicked() && self.catalog.redo() {
-                self.refresh()?;
+            if ui.add_enabled(!pending, egui::Button::new("Redo")).clicked() || redo {
+                self.step(true)?;
             }
             if ui.add_enabled(dirty, egui::Button::new("Save")).clicked()
                 || ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S))
@@ -405,6 +451,19 @@ impl Library {
             ui.separator();
             if self.draft.is_null() {
                 ui.label("Select a definition or give a new one a name.");
+                return Ok(());
+            }
+            if self.preview.is_drawing(self.kind) {
+                ui.vertical(|ui| {
+                    let lists = &self.choices.lists;
+                    self.preview
+                        .draw_on(ui, &mut self.catalog, &mut self.draft, lists);
+                });
+                // Each thing drawn is a step, once the pointer or the keyboard's done with it.
+                let busy = ui.ctx().egui_is_using_pointer() || ui.ctx().egui_wants_keyboard_input();
+                if self.draft != self.original && !busy {
+                    self.apply_drawn();
+                }
                 return Ok(());
             }
             let width = (ui.available_width() * 0.55).max(300.);
@@ -637,12 +696,12 @@ mod tests {
         app.open(lib);
         let mut h = testing::harness(app);
         click(&mut h, "Edit plan");
-        assert!(h.query_by_label("Floor rectangle").is_some());
+        assert!(h.query_by_label("Floor plan").is_some());
+        click(&mut h, "3D view");
         click(&mut h, "New story");
-        click(&mut h, "Apply");
-        assert!(h.query_by_label("Floor rectangle").is_some(), "the plan still");
+        click(&mut h, "Edit plan");
         click(&mut h, "Undo");
-        assert!(h.query_by_label("Floor rectangle").is_some());
+        assert!(h.query_by_label("Floor plan").is_some(), "the plan still");
         click(&mut h, "Walk");
         h.key_press(egui::Key::Escape);
         h.run();
