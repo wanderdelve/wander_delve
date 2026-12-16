@@ -60,13 +60,14 @@ pub const ROCK_HINT: &str = "In the rock, caves show as outlines  ·  W A S D, Q
 /// The Land opened, a problem reading its biomes, and what draws its trees and objects.
 type Opened = Result<(Editing, Option<String>, Option<Drawn>), String>;
 
-/// What draws the trees and objects placed on the Land being edited, from the packages in
+/// What draws the trees and objects placed on the Land being edited, and its paint, from the packages in
 /// `packages`, or None, said, where they can't be read.
 fn drawn_objects(editing: &mut Editing, folder: &Path, packages: &Path) -> Option<Drawn> {
     let mut read = || -> Result<Drawn, String> {
         let set = wanderdelve_source::PackageSet::among(folder, &[packages.to_path_buf()])
             .map_err(|e| e.to_string())?;
         Ok(Drawn {
+            grounds: crate::packages::ground_textures(&set),
             catalogue: crate::packages::catalogue(&set),
             objects: editing.objects()?,
             slug: editing.slug().to_string(),

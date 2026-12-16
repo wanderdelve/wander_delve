@@ -119,6 +119,7 @@ fn it_draws_whats_placed_once_it_knows_the_objects_standing_on_the_ground_and_mi
     let fir = wanderdelve_render::objects::recipe::Recipe::parse(fir).unwrap();
     catalogue.recipes.insert("own:fir".into(), Arc::new(fir));
     tiles.set_objects(super::tiles::Drawn {
+        grounds: Arc::default(),
         catalogue: Arc::new(catalogue),
         objects: Arc::default(),
         slug: "own".into(),
@@ -147,6 +148,7 @@ fn ghosts_are_drawn_where_they_stand_and_heard_of_when_they_change() {
     use wanderdelve_source::placements::Placement;
     let (_, tiles) = tiles();
     tiles.set_objects(super::tiles::Drawn {
+        grounds: Arc::default(),
         catalogue: Arc::default(),
         objects: Arc::default(),
         slug: "own".into(),

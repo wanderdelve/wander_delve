@@ -70,3 +70,24 @@ fn records_ask_to_save_a_changed_land_first() {
     assert_eq!(areas(), 1);
     assert!(h.state().0.records.is_none() && h.state().0.problem.is_none());
 }
+
+#[test]
+fn paint_is_drawn_with_the_textures_of_the_packages_the_lands_edited_with() {
+    let (dir, mut h) = window(Harness::builder());
+    let installed = dir.path().join("installed");
+    let grounds = installed.join("bio/assets/grounds");
+    std::fs::create_dir_all(&grounds).unwrap();
+    let meta = json!({"file": "grass.png", "ft": 14});
+    std::fs::write(grounds.join("grass.json"), meta.to_string()).unwrap();
+    image::RgbaImage::new(8, 8)
+        .save(grounds.join("grass.png"))
+        .unwrap();
+    let screen = &mut h.state_mut().0;
+    let editing = screen.editing.as_mut().unwrap();
+    let drawn = drawn_objects(editing, &dir.path().join("hills"), &installed).unwrap();
+    let tiles = Tiles::of(editing.terrain().clone());
+    let textures = |tiles: &Tiles| wanderdelve_render::ground::TileSource::ground_textures(tiles);
+    assert!(textures(&tiles).is_none());
+    tiles.set_objects(drawn);
+    assert!(textures(&tiles).unwrap().any());
+}

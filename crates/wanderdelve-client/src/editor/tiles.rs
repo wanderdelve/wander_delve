@@ -1,5 +1,5 @@
 //! The editor's terrain as the renderer draws it: heights, still water, each cell's biome and the
-//! paint on it, the trees and objects placed on it, and its caves, and the tiles and caves it changed
+//! paint on it with its textures, the trees and objects placed on it, and its caves, and the tiles and caves it changed
 //! drawn again, and ghosts: objects, structures and slabs shown but not placed, such as the one
 //! under the pointer. An object whose kind no package has is drawn as a pink box.
 
@@ -12,6 +12,7 @@ use wanderdelve_edit::terrain::{Draws, Terrain};
 use wanderdelve_ground::{Biomes, CaveEntrance, DrawnTile, Placement, Structure};
 use wanderdelve_render::ground::TileSource;
 use wanderdelve_render::ground::caves::CaveVertex;
+use wanderdelve_render::ground::textures::GroundTextures;
 use wanderdelve_render::ground::tiles::{CaveNetwork, GhostSlab, GhostStructure, PlacedObject, mesh_on};
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_render::objects::images::Image;
@@ -38,9 +39,10 @@ fn missing_box() -> Arc<Recipe> {
     .clone()
 }
 
-/// What the trees and objects are drawn from: their definitions, their kinds' heights, and the
-/// package whose bare ids the placements use.
+/// What the trees and objects are drawn from: their definitions, their kinds' sizes, and the
+/// package whose bare ids the placements use; and the textures paint's drawn with.
 pub struct Drawn {
+    pub grounds: Arc<GroundTextures>,
     pub catalogue: Arc<Catalogue>,
     pub objects: Arc<Objects>,
     pub slug: String,
@@ -248,6 +250,10 @@ impl TileSource for Tiles {
 
     fn near_caves(&self, x: f64, z: f64) -> bool {
         self.terrain.near_caves(x, z)
+    }
+
+    fn ground_textures(&self) -> Option<Arc<GroundTextures>> {
+        Some(self.drawn()?.grounds.clone())
     }
 
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
