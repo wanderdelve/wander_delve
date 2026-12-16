@@ -49,10 +49,15 @@ impl Typing {
         let field = ui
             .add(edit.id(id).hint_text(hint).desired_width(wide))
             .labelled_by(shown.id);
+        // A press anywhere else leaves it at once, before what's pressed shows other fields.
+        let away = ui.input(|i| i.pointer.any_pressed()) && !field.contains_pointer();
+        if field.has_focus() && away {
+            field.surrender_focus();
+        }
         if field.has_focus() {
             self.0 = Some((id, text));
             None
-        } else if field.lost_focus() {
+        } else if field.lost_focus() || (away && self.0.as_ref().is_some_and(|(typing, _)| *typing == id)) {
             self.0 = None;
             (text != now).then_some(text)
         } else {

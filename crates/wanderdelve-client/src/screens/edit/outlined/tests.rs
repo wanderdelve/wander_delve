@@ -86,6 +86,22 @@ fn areas_are_drawn_noted_picked_one_under_another_reshaped_and_removed() {
 }
 
 #[test]
+fn notes_are_kept_when_a_click_on_the_land_picks_another() {
+    let (_dir, mut h) = window(Harness::builder());
+    press(&mut h, "Areas");
+    draw(&mut h, &YARD);
+    let yard = h.state().0.areas.picked.clone().unwrap();
+    h.get_by_label("Notes").click();
+    h.run_ok();
+    h.get_by_label("Notes").type_text("Where the wolves den");
+    h.run_ok();
+    click_flat(&mut h, [770.0, 770.0]);
+    assert!(h.state().0.areas.picked.is_none());
+    let notes = editing(&mut h).area(&yard).unwrap().notes;
+    assert_eq!(notes.as_deref(), Some("Where the wolves den"));
+}
+
+#[test]
 fn an_area_something_names_says_so_and_asks_before_its_removed() {
     let (dir, mut h) = window(Harness::builder());
     press(&mut h, "Areas");
