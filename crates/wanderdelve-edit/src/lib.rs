@@ -113,6 +113,7 @@ pub mod placing;
 #[cfg(test)]
 mod placing_tests;
 pub mod plan;
+pub mod plan_walls;
 pub mod regions;
 #[cfg(test)]
 mod regions_tests;

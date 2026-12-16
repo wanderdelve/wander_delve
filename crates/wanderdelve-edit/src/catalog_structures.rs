@@ -300,21 +300,8 @@ impl Catalog {
             if prev.is_none_or(|p| p["lines"] != f["lines"])
                 && let Some(lines) = f["lines"].as_array()
             {
-                let mut walls = Vec::new();
-                for line in lines {
-                    let fields = line.as_object().ok_or("a wall line needs endpoints")?;
-                    let mut wall = f["walls"]
-                        .as_array()
-                        .and_then(|a| {
-                            a.iter()
-                                .find(|w| w["from"] == line["from"] && w["to"] == line["to"])
-                        })
-                        .and_then(Value::as_object)
-                        .cloned()
-                        .unwrap_or_default();
-                    wall.extend(fields.clone());
-                    walls.push(wall);
-                }
+                let before = f["walls"].as_array().map_or(&[][..], Vec::as_slice);
+                let walls = crate::plan_walls::walls_of(lines, before)?;
                 f["walls"] = json!(walls);
             }
             if let Some(objects) = f.get_mut("objects").and_then(Value::as_array_mut) {
