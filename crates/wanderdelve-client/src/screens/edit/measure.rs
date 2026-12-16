@@ -6,7 +6,6 @@ use wanderdelve_render::camera::Camera;
 
 use super::{EditScreen, Seen, Tool};
 use crate::editor::ruler;
-use crate::editor::view::View;
 
 const COLOUR: Color32 = Color32::from_rgb(255, 233, 160);
 /// How many pieces a ruler, and a circle, are drawn in, to lie over the ground.
@@ -93,26 +92,15 @@ impl EditScreen {
         let (Some([from, to]), Some(ft)) = (self.measuring.laid, self.measuring.ft()) else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
-        let shown = |at: [f64; 2]| view.screen(at, view.ground(at)).map(|s| egui::pos2(s[0], s[1]));
+        let view = Seen::of(camera, rect, editing);
         let along = |t: f64| [0, 1].map(|k| from[k] + (to[k] - from[k]) * t);
         let round = |t: f64| {
             let (sin, cos) = (t * std::f64::consts::TAU).sin_cos();
             [from[0] + cos * ft, from[1] + sin * ft]
         };
         let line = |at: &dyn Fn(f64) -> [f64; 2], stroke: Stroke| {
-            let places: Vec<_> = (0..=PIECES)
-                .map(|n| shown(at(n as f64 / PIECES as f64)))
-                .collect();
-            for w in places.windows(2) {
-                if let [Some(a), Some(b)] = w {
-                    painter.line_segment([*a, *b], stroke);
-                }
-            }
+            let places: Vec<_> = (0..=PIECES).map(|n| at(n as f64 / PIECES as f64)).collect();
+            view.line(painter, &places, false, stroke);
         };
         let dark = Stroke::new(5.0, Color32::from_black_alpha(150));
         let bright = Stroke::new(2.5, COLOUR);
@@ -122,11 +110,11 @@ impl EditScreen {
         }
         line(&along, dark);
         line(&along, bright);
-        let (a, b) = (shown(from), shown(to));
+        let (a, b) = (view.spot(from), view.spot(to));
         if let (false, Some(a), Some(b)) = (self.measuring.circle, a, b) {
             let across = (b - a).normalized().rot90();
             for (at, px) in ruler::marks(ft, f64::from(a.distance(b)) / ft.max(1e-6)) {
-                if let Some(p) = shown(along(at / ft)) {
+                if let Some(p) = view.spot(along(at / ft)) {
                     painter.line_segment([p - across * px, p + across * px], Stroke::new(2.0, COLOUR));
                 }
             }

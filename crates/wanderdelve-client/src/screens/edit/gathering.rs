@@ -423,11 +423,7 @@ impl EditScreen {
             return;
         };
         let professions = self.gathering.professions.as_ref().and_then(|p| p.as_ref().ok());
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         for p in editing.gather_points() {
             let y = p.y.unwrap_or_else(|| view.ground(p.at));
             let Some([x, sy]) = view.screen(p.at, y) else {

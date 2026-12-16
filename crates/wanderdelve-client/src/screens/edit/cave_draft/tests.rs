@@ -29,11 +29,7 @@ fn drag(h: &mut Window, from: Place, to: Place) {
         let s = &h.state().0;
         let rect = s.view_rect.unwrap();
         let camera = s.fly.as_ref().unwrap().camera(rect.width() / rect.height());
-        let view = Seen {
-            camera: &camera,
-            rect,
-            editing: s.editing.as_ref().unwrap(),
-        };
+        let view = Seen::of(&camera, rect, s.editing.as_ref().unwrap());
         let [x, y] = view.screen([at[0], at[2]], at[1]).unwrap();
         egui::pos2(x, y)
     };

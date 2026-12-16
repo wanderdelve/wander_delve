@@ -456,11 +456,7 @@ impl EditScreen {
         let Some(at) = pointer.at.filter(|_| hovered) else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let dot = dot_at(&view, &entrance_dots(&caves), [at.x, at.y]);
         if tool == Tool::Entrance && dot.is_none() {
             self.caves.hover = pointer.ground.map(|g| {
@@ -512,11 +508,7 @@ impl EditScreen {
         let Some(editing) = self.editing.as_ref().filter(|_| self.brush.tool.caves()) else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         if self.brush.tool.works_rock() {
             return self.draw_hands(painter, &view);
         }

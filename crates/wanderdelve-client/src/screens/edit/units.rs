@@ -665,11 +665,7 @@ impl EditScreen {
         };
         let ground = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
         let p = [at.x, at.y];
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         // Laying a patrol or drawing a rest area takes the clicks first.
         if let Some(adding) = &mut self.uniting.adding {
             match adding {
@@ -788,12 +784,7 @@ impl EditScreen {
             .map(|u| editing.blocked_legs(u))
             .unwrap_or_default();
         let editing = &*editing;
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
-        let shown = |p: [f64; 2]| view.screen(p, view.ground(p)).map(|s| egui::pos2(s[0], s[1]));
+        let view = Seen::of(camera, rect, editing);
         for (u, bad) in units.iter().zip(troubled) {
             let mine = picked.as_deref() == Some(u.id.as_str());
             let m = Marker {
@@ -849,19 +840,20 @@ impl EditScreen {
                 points.len().saturating_sub(1)
             };
             for k in 0..legs {
-                if let (Some(a), Some(b)) = (shown(points[k]), shown(points[(k + 1) % points.len()])) {
+                if let (Some(a), Some(b)) = (view.spot(points[k]), view.spot(points[(k + 1) % points.len()]))
+                {
                     let c = if blocked.contains(&k) { RED } else { PATROL };
                     painter.line_segment([a, b], egui::Stroke::new(2.0, c));
                 }
             }
             for &p in &points {
-                if let Some(s) = shown(p) {
+                if let Some(s) = view.spot(p) {
                     painter.circle_filled(s, 3.5, PATROL);
                 }
             }
             let rest = u.rest();
             for k in 0..rest.len() {
-                if let (Some(a), Some(b)) = (shown(rest[k]), shown(rest[(k + 1) % rest.len()])) {
+                if let (Some(a), Some(b)) = (view.spot(rest[k]), view.spot(rest[(k + 1) % rest.len()])) {
                     painter.line_segment([a, b], egui::Stroke::new(2.0, NPC));
                 }
             }

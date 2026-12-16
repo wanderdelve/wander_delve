@@ -40,11 +40,7 @@ fn on_screen(h: &Window, at: Place) -> egui::Pos2 {
     let screen = &h.state().0;
     let rect = screen.view_rect.unwrap();
     let camera = screen.fly.as_ref().unwrap().camera(rect.width() / rect.height());
-    let view = Seen {
-        camera: &camera,
-        rect,
-        editing: screen.editing.as_ref().unwrap(),
-    };
+    let view = Seen::of(&camera, rect, screen.editing.as_ref().unwrap());
     view.screen([at[0], at[2]], at[1]).unwrap().into()
 }
 

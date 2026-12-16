@@ -11,7 +11,7 @@ use wanderdelve_render::camera::Camera;
 
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
-use crate::editor::outline_tool::{Act, Outlines, SNAP_PX, snap_at};
+use crate::editor::outline_tool::{Act, Outlines, SNAP_PX};
 use crate::editor::view::{View, distance};
 
 const OUTLINE: egui::Color32 = egui::Color32::from_rgb(110, 210, 200);
@@ -301,21 +301,17 @@ impl EditScreen {
         let hit = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
         let px = [at.x, at.y];
         let regions = self.picked_regions();
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         if pointer.pressed && hovered {
             if self.locating.draft.is_none()
                 && !self.locating.on_picked(&outlines, px, &view)
                 && let Some((zone, regions)) = &regions
             {
-                let shown = |p: [f64; 2]| view.screen(p, view.ground(p));
+                let on_screen = |p: [f64; 2]| view.screen(p, view.ground(p));
                 let near = regions
                     .values()
                     .flatten()
-                    .filter_map(|&p| shown(p).map(|s| (p, distance(s, px))))
+                    .filter_map(|&p| on_screen(p).map(|s| (p, distance(s, px))))
                     .filter(|&(_, d)| d <= SNAP_PX)
                     .min_by(|a, b| a.1.total_cmp(&b.1));
                 if let Some((p, _)) = near {
@@ -400,32 +396,17 @@ impl EditScreen {
         let Some(editing) = &self.editing else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
-        let shown = |p: [f64; 2]| view.screen(p, view.ground(p)).map(|s| egui::pos2(s[0], s[1]));
-        let line = |points: &[[f64; 2]], closed: bool, stroke: egui::Stroke| {
-            let spots: Vec<Option<egui::Pos2>> = points.iter().map(|&p| shown(p)).collect();
-            let n = spots.len();
-            let edges = if closed && n >= 3 { n } else { n.saturating_sub(1) };
-            for i in 0..edges {
-                if let (Some(a), Some(b)) = (spots[i], spots[(i + 1) % n]) {
-                    painter.line_segment([a, b], stroke);
-                }
-            }
-        };
+        let view = Seen::of(camera, rect, editing);
         for z in editing.zones() {
-            line(&z.points, true, egui::Stroke::new(1.5, ZONE));
+            view.line(painter, &z.points, true, egui::Stroke::new(1.5, ZONE));
         }
         if let Some((_, regions)) = self.picked_regions() {
             for points in regions.values() {
-                line(points, true, egui::Stroke::new(1.5, REGION));
+                view.line(painter, points, true, egui::Stroke::new(1.5, REGION));
             }
             let picked = self.regioning.point.as_ref().map(|(_, p)| *p);
             for &p in regions.values().flatten() {
-                if let Some(at) = shown(p) {
+                if let Some(at) = view.spot(p) {
                     let fill = if picked == Some(p) {
                         egui::Color32::WHITE
                     } else {
@@ -443,7 +424,8 @@ impl EditScreen {
                 _ => l.points.clone(),
             };
             let colour = if mine { PICKED } else { OUTLINE };
-            line(
+            view.line(
+                painter,
                 &points,
                 true,
                 egui::Stroke::new(if mine { 3.0 } else { 2.0 }, colour),
@@ -453,7 +435,7 @@ impl EditScreen {
                 points.iter().map(|p| p[0]).sum::<f64>() / n,
                 points.iter().map(|p| p[1]).sum::<f64>() / n,
             ];
-            if let Some(at) = shown(middle) {
+            if let Some(at) = view.spot(middle) {
                 painter.text(
                     at,
                     egui::Align2::CENTER_CENTER,
@@ -463,39 +445,14 @@ impl EditScreen {
                 );
             }
             if mine {
-                let dark = egui::Stroke::new(1.5, egui::Color32::from_black_alpha(200));
-                for (i, &p) in points.iter().enumerate() {
-                    if let Some(at) = shown(p) {
-                        let fill = if self.locating.point == Some(i) {
-                            egui::Color32::WHITE
-                        } else {
-                            PICKED
-                        };
-                        painter.circle(at, 5.0, fill, dark);
-                    }
-                }
+                view.corners(painter, &points, self.locating.point, PICKED);
             }
         }
         if let Some(draft) = &self.locating.draft {
-            line(draft, false, egui::Stroke::new(2.0, PICKED));
-            if let (Some(last), Some(to)) = (draft.last().and_then(|&p| shown(p)), pointer) {
-                painter.line_segment(
-                    [last, to],
-                    egui::Stroke::new(1.5, egui::Color32::from_white_alpha(160)),
-                );
-            }
-            for &p in draft {
-                if let Some(at) = shown(p) {
-                    painter.circle_filled(at, 4.0, PICKED);
-                }
-            }
+            view.draft(painter, draft, pointer, PICKED);
         }
-        if (self.locating.draft.is_some() || picked.is_none())
-            && let Some(to) = pointer
-            && let Some(snap) = snap_at(&self.location_outlines(), [to.x, to.y], &view)
-            && let Some(at) = shown(snap.at)
-        {
-            painter.circle_stroke(at, 7.0, egui::Stroke::new(2.0, PICKED));
+        if self.locating.draft.is_some() || picked.is_none() {
+            view.snap_ring(painter, &self.location_outlines(), pointer, PICKED);
         }
     }
 }

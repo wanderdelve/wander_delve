@@ -167,11 +167,7 @@ impl EditScreen {
             let middle = on_level(camera, rect, rect.center(), f64::from(camera.at.y) - 1.0)
                 .or_else(|| pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]))
                 .unwrap_or([f64::from(camera.at.x), f64::from(camera.at.z)]);
-            let view = Seen {
-                camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(camera, rect, editing);
             let terrain = editing.terrain();
             self.pick.release(|corners| {
                 let objects = editing.objects_near(middle, BOX_FT).into_iter().filter(|p| {
@@ -258,11 +254,7 @@ impl EditScreen {
         let (Some(middle), Some(editing)) = (self.picked_middle(), &self.editing) else {
             return false;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         self.handles.press(&view, middle, [at.x, at.y])
     }
 
@@ -308,11 +300,7 @@ impl EditScreen {
             return;
         };
         let change = {
-            let view = Seen {
-                camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(camera, rect, editing);
             self.handles.drag_to(&view, [at.x, at.y])
         };
         let done = match change {

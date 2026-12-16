@@ -195,11 +195,7 @@ impl EditScreen {
         let ground = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
         let p = [at.x, at.y];
         let act = {
-            let view = Seen {
-                camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(camera, rect, editing);
             if pointer.pressed && hovered {
                 self.marking.press(&markers, p, ground, &view)
             } else if pointer.down && self.marking.holding() {
@@ -266,11 +262,7 @@ impl EditScreen {
         let Some(editing) = &self.editing else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         for m in self.markers() {
             let y = view.ground(m.at);
             let Some([x, sy]) = view.screen(m.at, y) else {

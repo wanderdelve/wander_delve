@@ -9,7 +9,6 @@ use wanderdelve_render::camera::Camera;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::polygon::Polygon;
-use crate::editor::view::View;
 use crate::screens::widgets;
 
 const AREA: egui::Color32 = egui::Color32::from_rgb(240, 150, 90);
@@ -425,11 +424,7 @@ impl EditScreen {
         };
         let ground = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
         if let Some((polygon, _)) = &mut self.spawning.drawing {
-            let view = Seen {
-                camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(camera, rect, editing);
             if pointer.pressed && hovered {
                 polygon.press(&view, [at.x, at.y], ground);
             } else if pointer.down {
@@ -462,12 +457,7 @@ impl EditScreen {
         let Some(editing) = &self.editing else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
-        let shown = |p: [f64; 2]| view.screen(p, view.ground(p)).map(|s| egui::pos2(s[0], s[1]));
+        let view = Seen::of(camera, rect, editing);
         let reshaping = self.spawning.drawing.as_ref().and_then(|(_, r)| r.as_deref());
         for a in editing.spawn_areas() {
             if reshaping == Some(a.id.as_str()) {
@@ -478,18 +468,13 @@ impl EditScreen {
             } else {
                 AREA
             };
-            let n = a.points.len();
-            for k in 0..n {
-                if let (Some(p), Some(q)) = (shown(a.points[k]), shown(a.points[(k + 1) % n])) {
-                    painter.line_segment([p, q], egui::Stroke::new(2.0, colour));
-                }
-            }
+            view.line(painter, &a.points, true, egui::Stroke::new(2.0, colour));
             for u in editing.area_mobs(&a.id) {
-                if let Some(s) = shown([u.at.0, u.at.2]) {
+                if let Some(s) = view.spot([u.at.0, u.at.2]) {
                     painter.circle_filled(s, 3.5, colour);
                 }
             }
-            if let Some(first) = a.points.first().and_then(|p| shown(*p))
+            if let Some(first) = a.points.first().and_then(|p| view.spot(*p))
                 && !a.name.is_empty()
             {
                 painter.text(

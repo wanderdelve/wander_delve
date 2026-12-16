@@ -509,28 +509,10 @@ impl EditScreen {
         else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         painter.rect_filled(rect, 0.0, Color32::from_black_alpha(WASH));
-        let shown = |at: [f64; 2]| view.screen(at, view.ground(at)).map(|s| egui::pos2(s[0], s[1]));
-        let line = |points: &mut dyn Iterator<Item = [f64; 2]>, stroke: Stroke| {
-            let mut last = None;
-            for at in points {
-                let here = shown(at);
-                if let (Some(a), Some(b)) = (last, here) {
-                    painter.line_segment([a, b], stroke);
-                }
-                last = here;
-            }
-        };
         let points = &zone.zone.points;
-        line(
-            &mut points.iter().chain(points.first()).copied(),
-            Stroke::new(2.0, INK),
-        );
+        view.line(painter, points, true, Stroke::new(2.0, INK));
         let check = self.reviewing.check;
         match check {
             Check::Hubs | Check::Professions => {
@@ -541,10 +523,7 @@ impl EditScreen {
             Check::Mobs => draw_mobs(painter, &view, &zone.mobs, zone.levels, pointer),
             Check::Paths => {
                 for road in &zone.roads {
-                    line(
-                        &mut road.iter().copied(),
-                        Stroke::new(2.0, INK.gamma_multiply(0.5)),
-                    );
+                    view.line(painter, road, false, Stroke::new(2.0, INK.gamma_multiply(0.5)));
                 }
             }
             Check::Rewards | Check::Secrets => {}
@@ -559,18 +538,17 @@ impl EditScreen {
 
 /// A hub: how far it reaches, what it's called, its quests against those it wants, and what's in it.
 fn draw_hub(painter: &egui::Painter, view: &Seen, hub: &HubReview, trained: &[(&str, Color32)]) {
-    let shown = |at: [f64; 2]| view.screen(at, view.ground(at)).map(|s| egui::pos2(s[0], s[1]));
     const DASHES: usize = 36;
     for n in 0..DASHES {
         let at = |half: f64| {
             let (sin, cos) = ((n as f64 + half) / DASHES as f64 * std::f64::consts::TAU).sin_cos();
-            shown([hub.at[0] + cos * hub.reach, hub.at[1] + sin * hub.reach])
+            view.spot([hub.at[0] + cos * hub.reach, hub.at[1] + sin * hub.reach])
         };
         if let (Some(a), Some(b)) = (at(0.0), at(0.55)) {
             painter.line_segment([a, b], Stroke::new(2.0, INK));
         }
     }
-    let Some(at) = shown(hub.at) else { return };
+    let Some(at) = view.spot(hub.at) else { return };
     painter.circle(at, 6.0, INK, Stroke::new(1.5, Color32::BLACK));
     let named = match hub.levels {
         Some(l) => format!("{}, {}", hub.name, levels(l)),
@@ -616,7 +594,7 @@ fn draw_mobs(
         let y = view.ground(mob.at);
         let Some(s) = view.screen(mob.at, y) else { continue };
         let at = egui::pos2(s[0], s[1]);
-        if !view.rect.contains(at) {
+        if !view.shown.rect.contains(at) {
             continue;
         }
         painter.circle(

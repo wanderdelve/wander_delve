@@ -405,11 +405,7 @@ impl EditScreen {
         let Some(editing) = self.editing.as_ref() else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let f = &mut self.finds;
         let mut best = 12.;
         let mut hit = None;

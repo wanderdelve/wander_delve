@@ -7,7 +7,7 @@
 
 use wanderdelve_edit::outlines::{inside, on_outline, perimeter, trace_along};
 
-use super::view::{View, distance};
+use super::view::{View, along_segment, distance};
 
 /// How near a point or edge, on the screen, a click snaps to it, points.
 pub const SNAP_PX: f32 = 10.0;
@@ -72,19 +72,6 @@ pub fn snap_at(outlines: &Outlines, px: [f32; 2], view: &dyn View) -> Option<Sna
         }
     }
     point.or(edge).map(|(_, s)| s)
-}
-
-/// How far along the segment from `a` to `b` the spot nearest `p` is, 0 to 1, and how far `p`
-/// is from it, points.
-fn along_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> (f32, f32) {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let length2 = dx * dx + dy * dy;
-    let t = if length2 > 0.0 {
-        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    (t, distance(p, [a[0] + dx * t, a[1] + dy * t]))
 }
 
 /// What a click, drag, release or key does to the Land.

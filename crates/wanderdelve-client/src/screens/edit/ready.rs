@@ -183,11 +183,7 @@ impl EditScreen {
         let (Some(Ok(found)), Some(editing)) = (self.ready.found.have(), &self.editing) else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let faint = self.brush.tool == Tool::Review && self.reviewing.hides_marks();
         draw_found(painter, &view, found, faint, pointer);
     }
@@ -216,7 +212,7 @@ pub(super) fn draw_found(
     faint: bool,
     pointer: Option<egui::Pos2>,
 ) {
-    let eye = view.camera.at;
+    let eye = view.shown.camera.at;
     let height = eye.y - view.ground([f64::from(eye.x), f64::from(eye.z)]) as f32;
     let far = FAR_FT.max(height.abs() * FAR_PER_HEIGHT);
     let colour = if faint { RED.gamma_multiply(FAINT) } else { RED };

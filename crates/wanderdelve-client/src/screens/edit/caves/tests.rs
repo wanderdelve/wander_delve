@@ -56,11 +56,7 @@ pub(in crate::screens::edit) fn click_at(h: &mut Window, at: Place) {
     let screen = &h.state().0;
     let rect = screen.view_rect.unwrap();
     let camera = screen.fly.as_ref().unwrap().camera(rect.width() / rect.height());
-    let view = Seen {
-        camera: &camera,
-        rect,
-        editing: screen.editing.as_ref().unwrap(),
-    };
+    let view = Seen::of(&camera, rect, screen.editing.as_ref().unwrap());
     let [x, y] = view.screen([at[0], at[2]], at[1]).unwrap();
     let pos = egui::pos2(x, y);
     h.event(egui::Event::PointerMoved(pos));

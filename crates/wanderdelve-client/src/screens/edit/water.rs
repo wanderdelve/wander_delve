@@ -11,7 +11,7 @@ use wanderdelve_render::camera::Camera;
 
 use super::{EditScreen, Seen, kind_name};
 use crate::editor::brush::{Tool, radii};
-use crate::editor::view::{View, distance};
+use crate::editor::view::distance;
 use crate::editor::water_tool::{Touch, lake_says, river_says};
 
 const SHORE: Color32 = Color32::from_rgb(120, 200, 255);
@@ -415,11 +415,7 @@ impl EditScreen {
                 }
             }
             _ => {
-                let view = Seen {
-                    camera,
-                    rect,
-                    editing,
-                };
+                let view = Seen::of(camera, rect, editing);
                 match pointer.at {
                     Some(at) if pressed => w.shape.press(&view, [at.x, at.y], hit),
                     _ if pointer.released => w.shape.release(),
@@ -450,17 +446,13 @@ impl EditScreen {
         let Some(editing) = self.editing.as_ref().filter(|_| self.brush.tool.waters()) else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let colour = if w.refused { REFUSED } else { SHORE };
         w.shape
             .draw(painter, &view, pointer.filter(|_| !w.picking), colour);
         let dark = egui::Stroke::new(1.5, Color32::from_black_alpha(200));
-        if let Some(p) = w.hollow.and_then(|at| view.screen(at, view.ground(at))) {
-            painter.circle(egui::pos2(p[0], p[1]), 6.0, Color32::WHITE, dark);
+        if let Some(at) = w.hollow.and_then(|at| view.spot(at)) {
+            painter.circle(at, 6.0, Color32::WHITE, dark);
         }
         if !w.shape.open {
             return;

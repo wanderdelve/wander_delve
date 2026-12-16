@@ -4,6 +4,7 @@
 //! own, the ground shown as it goes, and nothing else changes the ground till it's done.
 //! Leaving with changes not saved asks first.
 
+use self::overlay::Seen;
 pub(super) use objects::kind_button;
 use std::path::{Path, PathBuf};
 
@@ -47,7 +48,6 @@ use wanderdelve_edit::erosion::{Pass, Style};
 use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::water::Kind;
 use wanderdelve_render::Within;
-use wanderdelve_render::camera::Camera;
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_world::World;
 
@@ -242,6 +242,7 @@ mod locations;
 mod markers;
 mod measure;
 mod objects;
+mod overlay;
 mod pick;
 mod places;
 mod quests;
@@ -1588,11 +1589,7 @@ impl EditScreen {
         if self.brush.tool == Tool::Ridge {
             let outcome = {
                 let editing = self.editing.as_ref().expect("open");
-                let view = Seen {
-                    camera: &camera,
-                    rect,
-                    editing,
-                };
+                let view = Seen::of(&camera, rect, editing);
                 let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
                 let at = pointer.map(|p| [p.x, p.y]);
                 match at {
@@ -1610,11 +1607,7 @@ impl EditScreen {
         }
         if self.brush.tool.erodes() && !self.whole && !self.busy() {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
             match pointer.map(|p| [p.x, p.y]) {
                 Some(at) if pressed && response.hovered() => self.area.press(&view, at, hit),
@@ -1628,11 +1621,7 @@ impl EditScreen {
         }
         if self.brush.tool == Tool::Biome && self.biome.how == How::Area {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
             match pointer.map(|p| [p.x, p.y]) {
                 Some(at) if pressed && response.hovered() => self.biome.area.press(&view, at, hit),
@@ -1646,11 +1635,7 @@ impl EditScreen {
         }
         if self.brush.tool == Tool::Climate {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
             match pointer.map(|p| [p.x, p.y]) {
                 Some(at) if pressed && response.hovered() => self.climate_area.press(&view, at, hit),
@@ -1667,11 +1652,7 @@ impl EditScreen {
             let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
             match self.grow.over {
                 Over::Area => {
-                    let view = Seen {
-                        camera: &camera,
-                        rect,
-                        editing,
-                    };
+                    let view = Seen::of(&camera, rect, editing);
                     match pointer.map(|p| [p.x, p.y]) {
                         Some(at) if pressed && response.hovered() => self.grow.area.press(&view, at, hit),
                         _ if released => self.grow.area.release(),
@@ -1906,31 +1887,19 @@ impl EditScreen {
         }
         if self.brush.tool == Tool::Ridge {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             draw_ridge(ui.painter(), &self.ridge, &view, pointer.filter(|_| over));
         }
         if self.brush.tool.erodes() && !self.whole {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             let to = pointer.filter(|_| over && self.job.is_none());
             self.area
                 .draw(ui.painter(), &view, to, egui::Color32::from_rgb(140, 220, 255));
         }
         if self.brush.tool == Tool::Biome && self.biome.how == How::Area {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             let to = pointer.filter(|_| over);
             self.biome
                 .area
@@ -1938,11 +1907,7 @@ impl EditScreen {
         }
         if self.brush.tool == Tool::Climate {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             for (_, area) in editing.climate_areas() {
                 let mut laid = Polygon::default();
                 laid.points = area.points.iter().map(|&(x, z)| [x, z]).collect();
@@ -1954,11 +1919,7 @@ impl EditScreen {
         }
         if self.brush.tool == Tool::Grow && self.grow.over == Over::Area {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             let to = pointer.filter(|_| over && !self.busy());
             self.grow
                 .area
@@ -1992,11 +1953,7 @@ impl EditScreen {
             && let Some(middle) = self.picked_middle()
         {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             self.handles.draw(ui.painter(), &view, middle);
         }
         self.object_strip(ui.ctx(), shared, rect);
@@ -2005,11 +1962,7 @@ impl EditScreen {
         let snapping = self.brush.tool == Tool::Object;
         if let (true, Some(at)) = (snapping && self.grid.on, cursor) {
             let editing = self.editing.as_ref().expect("open");
-            let view = Seen {
-                camera: &camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(&camera, rect, editing);
             let around = self.grid.snap([f64::from(at.x), f64::from(at.z)]);
             self.grid.draw(ui.painter(), &view, around);
         }
@@ -2233,40 +2186,6 @@ impl Screen for EditScreen {
             }
         }
         nav
-    }
-}
-
-/// The view as the ridge tool sees it.
-struct Seen<'a> {
-    camera: &'a Camera,
-    rect: egui::Rect,
-    editing: &'a Editing,
-}
-
-impl Seen<'_> {
-    fn shown(&self) -> crate::editor::view::Shown<'_> {
-        crate::editor::view::Shown {
-            camera: self.camera,
-            rect: self.rect,
-        }
-    }
-}
-
-impl ridge_tool::View for Seen<'_> {
-    fn screen(&self, at: [f64; 2], y: f64) -> Option<[f32; 2]> {
-        self.shown().screen(at, y)
-    }
-
-    fn ground(&self, at: [f64; 2]) -> f64 {
-        self.editing.height_before_stroke(at[0], at[1]).unwrap_or(0.0)
-    }
-
-    fn feet_per_point(&self, at: [f64; 2], y: f64) -> f64 {
-        self.shown().feet_per_point(at, y)
-    }
-
-    fn on_level(&self, at: [f32; 2], y: f64) -> Option<[f64; 2]> {
-        self.shown().on_level(at, y)
     }
 }
 

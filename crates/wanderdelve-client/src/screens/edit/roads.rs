@@ -12,7 +12,6 @@ use wanderdelve_render::camera::Camera;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::road_tool::{Act, Line};
-use crate::editor::view::View;
 use crate::loading::Loading;
 
 const PICKED: egui::Color32 = egui::Color32::from_rgb(255, 224, 102);
@@ -390,11 +389,7 @@ impl EditScreen {
         let lines = self.road_lines();
         let hit = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
         let px = [at.x, at.y];
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let act = if pointer.pressed && hovered {
             self.roading.press(&lines, px, hit, &view)
         } else if pointer.down && self.roading.holding() {
@@ -425,19 +420,8 @@ impl EditScreen {
         let Some(editing) = &self.editing else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
-        let shown = |p: [f64; 2]| view.screen(p, view.ground(p)).map(|s| egui::pos2(s[0], s[1]));
-        let line = |points: &[[f64; 2]], stroke: egui::Stroke| {
-            for w in points.windows(2) {
-                if let (Some(a), Some(b)) = (shown(w[0]), shown(w[1])) {
-                    painter.line_segment([a, b], stroke);
-                }
-            }
-        };
+        let view = Seen::of(camera, rect, editing);
+        let line = |points: &[[f64; 2]], stroke| view.line(painter, points, false, stroke);
         let picked = self.roading.picked.as_deref();
         let dragging = self.roading.moving.is_some();
         for r in editing.roads() {
@@ -472,26 +456,11 @@ impl EditScreen {
                     .and_then(|id| editing.road(id).ok())
                     .map(|r| r.pin_points())
             });
-        let dark = egui::Stroke::new(1.5, egui::Color32::from_black_alpha(200));
         if let Some(pins) = pins {
-            if let (Some(draft), Some(to)) = (&self.roading.draft, pointer)
-                && let Some(last) = draft.last().and_then(|&p| shown(p))
-            {
-                painter.line_segment(
-                    [last, to],
-                    egui::Stroke::new(1.5, egui::Color32::from_white_alpha(160)),
-                );
+            if let Some(draft) = &self.roading.draft {
+                view.to_pointer(painter, draft, pointer);
             }
-            for (i, &p) in pins.iter().enumerate() {
-                if let Some(at) = shown(p) {
-                    let fill = if self.roading.pin == Some(i) {
-                        egui::Color32::WHITE
-                    } else {
-                        PICKED
-                    };
-                    painter.circle(at, 5.0, fill, dark);
-                }
-            }
+            view.corners(painter, &pins, self.roading.pin, PICKED);
         }
     }
 }

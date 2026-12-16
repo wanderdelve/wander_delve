@@ -228,11 +228,7 @@ impl EditScreen {
         let (Tool::Way, Some(editing)) = (self.brush.tool, &self.editing) else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let shown = |[x, y, z]: [f64; 3]| view.screen([x, z], y).map(|s| egui::pos2(s[0], s[1]));
         if let Some(l) = &self.ways.looking {
             let points: Vec<_> = l.line.iter().map(|&(p, swum)| (shown(p), swum)).collect();

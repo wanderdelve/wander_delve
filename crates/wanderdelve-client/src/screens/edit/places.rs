@@ -12,7 +12,6 @@ use wanderdelve_render::camera::Camera;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::markers::{Act, Marker, Markers};
-use crate::editor::view::View;
 
 const ROUTE: egui::Color32 = egui::Color32::from_rgb(120, 200, 255);
 
@@ -356,11 +355,7 @@ impl EditScreen {
         let ground = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
         let p = [at.x, at.y];
         let act = {
-            let view = Seen {
-                camera,
-                rect,
-                editing,
-            };
+            let view = Seen::of(camera, rect, editing);
             if pointer.pressed && hovered {
                 self.placing.markers.press(&markers, p, ground, &view)
             } else if pointer.down && self.placing.markers.holding() {
@@ -418,12 +413,7 @@ impl EditScreen {
         let Some(editing) = &self.editing else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
-        let shown = |p: [f64; 2]| view.screen(p, view.ground(p)).map(|s| egui::pos2(s[0], s[1]));
+        let view = Seen::of(camera, rect, editing);
         let hubs = editing.pins("hubs").unwrap_or_default();
         for route in editing.routes() {
             let mut points = Vec::new();
@@ -440,16 +430,12 @@ impl EditScreen {
                     points.push(hub.at);
                 }
             }
-            for w in points.windows(2) {
-                if let (Some(a), Some(b)) = (shown(w[0]), shown(w[1])) {
-                    painter.line_segment([a, b], egui::Stroke::new(2.5, ROUTE));
-                }
-            }
+            view.line(painter, &points, false, egui::Stroke::new(2.5, ROUTE));
         }
         let picked = self.placing.markers.picked.as_deref();
         for k in PINS {
             for p in editing.pins(k.kind).unwrap_or_default() {
-                let Some(at) = shown(p.at) else { continue };
+                let Some(at) = view.spot(p.at) else { continue };
                 let id = format!("{}/{}", k.kind, p.id);
                 let colour = if Some(id.as_str()) == picked {
                     egui::Color32::WHITE

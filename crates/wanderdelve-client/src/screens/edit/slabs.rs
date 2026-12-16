@@ -207,11 +207,7 @@ impl EditScreen {
             }
             Pointing::Plane { at, normal } => (on_plane(from, along, at, normal)?, false),
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let snapped = self
             .slab
             .snapping
@@ -259,11 +255,7 @@ impl EditScreen {
             if pointer.pressed && hovered {
                 let near_first = self.slab.first().is_some_and(|first| {
                     let editing = self.editing.as_ref().expect("open");
-                    let view = Seen {
-                        camera,
-                        rect,
-                        editing,
-                    };
+                    let view = Seen::of(camera, rect, editing);
                     let a = view.screen([first[0], first[2]], first[1]);
                     let b = pointer.at.map(|p| [p.x, p.y]);
                     matches!((a, b), (Some(a), Some(b)) if crate::editor::view::distance(a, b) <= slab_tool::CLOSE_PX)
@@ -305,11 +297,7 @@ impl EditScreen {
         let Some(editing) = self.editing.as_ref() else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let screen = |p: [f64; 3]| view.screen([p[0], p[2]], p[1]).map(|[x, y]| egui::pos2(x, y));
         let line = egui::Stroke::new(2.0, egui::Color32::from_rgb(255, 224, 128));
         for [p, q] in self.slab.lines() {

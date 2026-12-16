@@ -312,11 +312,7 @@ impl EditScreen {
         let Some(editing) = self.editing.as_ref() else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let pressed = pointer.pressed && hovered;
         if self.brush.tool == Tool::Passage {
             let over = dot_at(&view, &self.ends(), at);

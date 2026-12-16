@@ -25,8 +25,9 @@ pub fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
-/// How far `p` is from the segment from `a` to `b` on the screen, points.
-pub fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+/// How far along the segment from `a` to `b` on the screen is nearest `p`, 0 to 1, and how far `p`
+/// is from there, points.
+pub fn along_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> (f32, f32) {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     let length2 = dx * dx + dy * dy;
     let t = if length2 > 0.0 {
@@ -34,7 +35,12 @@ pub fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     } else {
         0.0
     };
-    distance(p, [a[0] + dx * t, a[1] + dy * t])
+    (t, distance(p, [a[0] + dx * t, a[1] + dy * t]))
+}
+
+/// How far `p` is from the segment from `a` to `b` on the screen, points.
+pub fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+    along_segment(p, a, b).1
 }
 
 /// What `camera` sees, shown in `rect` of the screen.

@@ -9,6 +9,7 @@ use wanderdelve_edit::cave_rough::{Connection, Description, Planned, Rough, SQUE
 use wanderdelve_edit::cave_route::Style;
 
 use super::cave_tool::Place;
+use super::view::to_segment;
 use crate::loading::Loading;
 
 /// How much rock a cavern can be given over it, feet.
@@ -340,19 +341,11 @@ pub fn line_at(
         let seen: Vec<_> = line.iter().map(&screen).collect();
         let pairs = seen.windows(2).filter_map(|w| Some((w[0]?, w[1]?)));
         pairs
-            .map(|(a, b)| from_line(pointer, a, b))
+            .map(|(a, b)| to_segment(pointer, a, b))
             .fold(f32::INFINITY, f32::min)
     };
     let near = lines
         .map(|(id, line)| (off(&line), id))
         .filter(|(d, _)| *d <= most);
     near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
-}
-
-/// How far `p` is from the segment from `a` to `b`.
-pub(super) fn from_line(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let long = (dx * dx + dy * dy).max(1e-6);
-    let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / long).clamp(0.0, 1.0);
-    (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
 }

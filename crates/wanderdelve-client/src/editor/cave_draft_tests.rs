@@ -1,4 +1,5 @@
-use super::cave_draft::{CaveDraft, Placed, from_line, shown_name};
+use super::cave_draft::{CaveDraft, Placed, shown_name};
+use super::view::to_segment;
 
 fn two() -> CaveDraft {
     let mut d = CaveDraft::default();
@@ -50,6 +51,6 @@ fn a_cavern_too_near_the_ground_holds_the_draft_back() {
 fn names_and_lines() {
     assert_eq!(shown_name("hewnShaft"), "Hewn shaft");
     assert_eq!(shown_name("rib-vault"), "Rib vault");
-    assert_eq!(from_line([5.0, 3.0], [0.0, 0.0], [10.0, 0.0]), 3.0);
-    assert_eq!(from_line([13.0, 4.0], [0.0, 0.0], [10.0, 0.0]), 5.0);
+    assert_eq!(to_segment([5.0, 3.0], [0.0, 0.0], [10.0, 0.0]), 3.0);
+    assert_eq!(to_segment([13.0, 4.0], [0.0, 0.0], [10.0, 0.0]), 5.0);
 }

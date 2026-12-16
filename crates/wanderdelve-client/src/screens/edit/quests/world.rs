@@ -233,11 +233,7 @@ impl EditScreen {
         let Some(pos) = ptr.at else { return };
         let screen = [pos.x, pos.y];
         let ground = ptr.ground.map(|p| [p.x as f64, p.z as f64]);
-        let view = Seen {
-            camera,
-            rect,
-            editing: e,
-        };
+        let view = Seen::of(camera, rect, e);
         if let Some(Pick::Outline(_, poly) | Pick::Area(_, poly)) = &mut self.questing.pick {
             if hovered && ptr.pressed {
                 poly.press(&view, screen, ground);
@@ -355,11 +351,7 @@ impl EditScreen {
             return;
         }
         let Some(e) = self.editing.as_ref() else { return };
-        let view = Seen {
-            camera,
-            rect,
-            editing: e,
-        };
+        let view = Seen::of(camera, rect, e);
         let color = egui::Color32::GOLD;
         if let Some(Pick::Outline(_, poly) | Pick::Area(_, poly)) = &self.questing.pick {
             poly.draw(painter, &view, pointer, color);

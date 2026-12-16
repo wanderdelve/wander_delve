@@ -11,8 +11,7 @@ use wanderdelve_render::camera::Camera;
 
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
-use crate::editor::outline_tool::{Act, Outlines, snap_at};
-use crate::editor::view::View;
+use crate::editor::outline_tool::{Act, Outlines};
 
 const SQFT_PER_ACRE: f64 = 43_560.0;
 const BORDER: egui::Color32 = egui::Color32::from_rgb(170, 140, 240);
@@ -482,11 +481,7 @@ impl EditScreen {
         let outlines = self.outlines();
         let hit = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
         let px = [at.x, at.y];
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
+        let view = Seen::of(camera, rect, editing);
         let act = if pointer.pressed && hovered {
             self.zoning.press(&outlines, px, hit, &view)
         } else if pointer.down && self.zoning.holding() {
@@ -516,32 +511,17 @@ impl EditScreen {
         let Some(editing) = &self.editing else {
             return;
         };
-        let view = Seen {
-            camera,
-            rect,
-            editing,
-        };
-        let shown = |p: [f64; 2]| view.screen(p, view.ground(p)).map(|s| egui::pos2(s[0], s[1]));
-        let line = |points: &[[f64; 2]], closed: bool, stroke: egui::Stroke| {
-            let spots: Vec<Option<egui::Pos2>> = points.iter().map(|&p| shown(p)).collect();
-            let n = spots.len();
-            let edges = if closed && n >= 3 { n } else { n.saturating_sub(1) };
-            for i in 0..edges {
-                if let (Some(a), Some(b)) = (spots[i], spots[(i + 1) % n]) {
-                    painter.line_segment([a, b], stroke);
-                }
-            }
-        };
+        let view = Seen::of(camera, rect, editing);
         let zones = editing.zones();
         let picked = self.zoning.picked.as_deref();
         for z in &zones {
             if Some(z.id.as_str()) == picked {
                 continue;
             }
-            line(&z.points, true, egui::Stroke::new(2.0, BORDER));
+            view.line(painter, &z.points, true, egui::Stroke::new(2.0, BORDER));
         }
         for z in &zones {
-            let Some(at) = shown(middle(&z.points)) else {
+            let Some(at) = view.spot(middle(&z.points)) else {
                 continue;
             };
             let size = size_text(area_of(&z.points) / SQFT_PER_ACRE);
@@ -570,7 +550,7 @@ impl EditScreen {
             let clash =
                 self.zoning.moving.is_some() && editing.zone_overlapping(points, Some(&z.id)).is_some();
             let colour = if clash { RED } else { PICKED };
-            line(points, true, egui::Stroke::new(3.0, colour));
+            view.line(painter, points, true, egui::Stroke::new(3.0, colour));
             for n in editing.zone_neighbours(&z.id).unwrap_or_default() {
                 let chain = if n.whole {
                     let mut ring = z.points.clone();
@@ -579,12 +559,12 @@ impl EditScreen {
                 } else {
                     stretch_of(&z.points, n.from, n.to)
                 };
-                line(&chain, false, egui::Stroke::new(5.0, NEIGHBOUR));
+                view.line(painter, &chain, false, egui::Stroke::new(5.0, NEIGHBOUR));
             }
             for b in &z.beyond {
                 let chain = stretch_of(&z.points, b.from, b.to);
-                line(&chain, false, egui::Stroke::new(5.0, BEYOND));
-                if let Some(at) = shown(chain[chain.len() / 2]) {
+                view.line(painter, &chain, false, egui::Stroke::new(5.0, BEYOND));
+                if let Some(at) = view.spot(chain[chain.len() / 2]) {
                     let text = match b.label.as_str() {
                         "" => "unlabelled",
                         l => l,
@@ -599,45 +579,20 @@ impl EditScreen {
                 }
             }
             if let Some(Some(first)) = self.zoning.stretching
-                && let Some(at) = shown(first)
+                && let Some(at) = view.spot(first)
             {
                 painter.circle_stroke(at, 6.0, egui::Stroke::new(2.0, BEYOND));
             }
-            let dark = egui::Stroke::new(1.5, egui::Color32::from_black_alpha(200));
-            for (i, &p) in points.iter().enumerate() {
-                if let Some(at) = shown(p) {
-                    let fill = if self.zoning.point == Some(i) {
-                        egui::Color32::WHITE
-                    } else {
-                        colour
-                    };
-                    painter.circle(at, 5.0, fill, dark);
-                }
-            }
+            view.corners(painter, points, self.zoning.point, colour);
         }
         if let Some(draft) = &self.zoning.draft {
-            line(draft, false, egui::Stroke::new(2.0, PICKED));
-            if let (Some(last), Some(to)) = (draft.last().and_then(|&p| shown(p)), pointer) {
-                painter.line_segment(
-                    [last, to],
-                    egui::Stroke::new(1.5, egui::Color32::from_white_alpha(160)),
-                );
-            }
-            for &p in draft {
-                if let Some(at) = shown(p) {
-                    painter.circle_filled(at, 4.0, PICKED);
-                }
-            }
+            view.draft(painter, draft, pointer, PICKED);
         }
-        if (self.zoning.draft.is_some() || picked.is_none())
-            && let Some(to) = pointer
-            && let Some(snap) = snap_at(&self.outlines(), [to.x, to.y], &view)
-            && let Some(at) = shown(snap.at)
-        {
-            painter.circle_stroke(at, 7.0, egui::Stroke::new(2.0, PICKED));
+        if self.zoning.draft.is_some() || picked.is_none() {
+            view.snap_ring(painter, &self.outlines(), pointer, PICKED);
         }
         for s in editing.strays() {
-            if let Some(at) = shown(s.at) {
+            if let Some(at) = view.spot(s.at) {
                 painter.circle_filled(at, 6.0, RED);
             }
         }
