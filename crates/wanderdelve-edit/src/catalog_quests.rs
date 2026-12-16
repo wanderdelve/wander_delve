@@ -927,15 +927,41 @@ impl Catalog {
         Ok(out)
     }
 
-    /// Takes quest `id` away. One something names stays, unless `anyway`.
+    /// Takes quest `id` away, and out of the quests that name it. One something names stays, unless
+    /// `anyway`.
     pub fn remove_quest(&mut self, id: &str, anyway: bool) -> Result<(), String> {
         let (land, _) = self.quest(id)?;
         let uses = self.quest_uses(id)?;
         if !uses.is_empty() && !anyway {
             return Err(format!("{} name it", uses.join(", ")));
         }
+        for (other, qid, q) in self.land_records(QUESTS)? {
+            if qid != id
+                && let Some(q) = without_quest(&q, id)
+            {
+                self.set_land_record(&other, QUESTS, &qid, Some(q))?;
+            }
+        }
         self.set_land_record(&land, QUESTS, id, None)
     }
+}
+
+/// Quest `q` no longer coming after, leading to or standing in for quest `id`, or None where it
+/// never did.
+fn without_quest(q: &Map<String, Value>, id: &str) -> Option<Map<String, Value>> {
+    let mut out = q.clone();
+    if let Some(after) = out.get_mut("after").and_then(Value::as_array_mut) {
+        after.retain(|a| a.as_str() != Some(id));
+        if after.is_empty() {
+            out.remove("after");
+        }
+    }
+    for k in ["next", "breadcrumbFor"] {
+        if out.get(k).and_then(Value::as_str) == Some(id) {
+            out.remove(k);
+        }
+    }
+    (out != *q).then_some(out)
 }
 
 impl crate::Editing {
@@ -988,7 +1014,12 @@ impl crate::Editing {
             row.entry("objectives").or_insert_with(|| json!([]));
             self.put_rows(QUESTS, &[row], &[])
         } else if let Some(old) = old {
-            self.put_rows(QUESTS, &[], &[old])
+            let others: Vec<_> = self
+                .land_rows(QUESTS)
+                .filter(|(other, _)| *other != id)
+                .filter_map(|(_, q)| without_quest(q, id))
+                .collect();
+            self.put_rows(QUESTS, &others, &[old])
         } else {
             Ok(())
         }

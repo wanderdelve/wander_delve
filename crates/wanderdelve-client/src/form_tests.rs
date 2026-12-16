@@ -187,3 +187,12 @@ fn pairs_edit_an_object_a_row_at_a_time_each_new_row_taking_a_free_key() {
     click(&mut harness, "Add status");
     assert_eq!(harness.state().0["weights"], json!({"burn": 2, "chill": 1}));
 }
+
+#[test]
+fn a_list_shows_what_it_holds_that_is_not_among_its_options_to_take_off() {
+    let mut harness = opened(json!({"dispels": ["hex", "curse"]}));
+    harness.get_by_label("hex (missing) ×").click();
+    harness.run();
+    assert_eq!(harness.state().0["dispels"], json!(["curse"]));
+    assert!(harness.query_by_label_contains("missing").is_none());
+}

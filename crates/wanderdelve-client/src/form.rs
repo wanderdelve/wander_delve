@@ -974,6 +974,16 @@ fn draw_multi(
         .filter_map(|v| v.as_str().map(String::from))
         .collect();
     let mut picked = held.clone();
+    // One it holds that isn't among the options, as something since taken away, can still go.
+    for gone in held.iter().filter(|h| !options.iter().any(|(o, _)| o == *h)) {
+        if ui
+            .small_button(format!("{gone} (missing) ×"))
+            .on_hover_text(format!("take off {gone}"))
+            .clicked()
+        {
+            picked.retain(|p| p != gone);
+        }
+    }
     if options.len() <= MULTI_LIMIT {
         for (o, l) in options.iter() {
             let mut on = picked.contains(o);

@@ -102,8 +102,13 @@ fn a_quest_something_names_stays() {
     );
     let chain = c.quest_chain(None).unwrap();
     assert_eq!((chain.cards[&first].0, chain.cards[&then].0), (0, 1));
-    c.change_quest(&then, &fields(json!({"after": null}))).unwrap();
-    c.remove_quest(&first, false).unwrap();
+    c.change_quest(&then, &fields(json!({"next": first, "breadcrumbFor": first})))
+        .unwrap();
+    c.remove_quest(&first, true).unwrap();
+    let (_, then) = c.quest(&then).unwrap();
+    for k in ["after", "next", "breadcrumbFor"] {
+        assert!(then.get(k).is_none(), "{k} names it still");
+    }
 }
 
 #[test]

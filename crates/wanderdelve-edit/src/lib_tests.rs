@@ -240,3 +240,28 @@ fn land_quests_share_terrain_history_and_save_only_on_the_open_land() {
     e.undo();
     assert_eq!(e.land_rows("quests").count(), 1);
 }
+
+#[test]
+fn a_quest_taken_away_goes_from_those_after_it_and_undo_brings_both_back() {
+    let dir = package(&["east"]);
+    let mut e = Editing::open(dir.path(), None).unwrap();
+    let first = e.new_quest("First").unwrap();
+    let other = e.new_quest("Other").unwrap();
+    let then = e.new_quest("Then").unwrap();
+    let mut row = e
+        .land_rows("quests")
+        .find(|(id, _)| *id == then)
+        .unwrap()
+        .1
+        .clone();
+    row.insert("after".into(), serde_json::json!([first, other]));
+    e.edit_quest(&then, Some(row)).unwrap();
+    e.end_stroke();
+    let after = |e: &Editing| e.land_rows("quests").find(|(id, _)| *id == then).unwrap().1["after"].clone();
+    e.edit_quest(&first, None).unwrap();
+    e.end_stroke();
+    assert_eq!(after(&e), serde_json::json!([other]));
+    e.undo();
+    assert_eq!(after(&e), serde_json::json!([first, other]));
+    assert_eq!(e.land_rows("quests").count(), 3);
+}
