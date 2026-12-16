@@ -169,6 +169,22 @@ pub enum Command {
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
     },
+    /// Finds the shortest way between two points on foot or swimming, over the ground alone, and
+    /// prints it as JSON: how long it is, how much of it's swum, and where it turns. Exits 1 when
+    /// there's none that short.
+    Walk {
+        #[command(flatten)]
+        land: OnLand,
+        /// Where it starts, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        from: [f64; 2],
+        /// Where it ends.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        to: [f64; 2],
+        /// The longest way to look for, feet.
+        #[arg(long, default_value_t = crate::walking::MOST_FT)]
+        most: f64,
+    },
     /// Raises the ground in a soft dome, HEIGHT feet at its middle, and saves the Land. Prints the
     /// corners changed.
     Raise {
@@ -2860,6 +2876,12 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 .zip(radius)
                 .map(|(at, radius)| crate::details::Circle { at, radius });
             lights(&folder, circle, land.as_deref(), &packages)
+        }
+        Command::Walk { land, from, to, most } => {
+            let (state, way) = editing(&land)?.walk(from, to, most).map_err(anyhow::Error::msg)?;
+            let mut out = Printed::json(&json!({ "state": state, "way": way }))?;
+            out.wanting = way.is_none();
+            Ok(out)
         }
         Command::Raise { land, brush, height } => brush_ops(
             &land,

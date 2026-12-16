@@ -410,6 +410,21 @@ pub(crate) fn hills() -> tempfile::TempDir {
     dir
 }
 
+#[test]
+fn walk_gives_the_way_and_wants_one() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let walk = ["walk", at, "--from", "100,100", "--to", "900,100"];
+    let way = delvedit(&walk).unwrap();
+    assert_eq!(
+        (&way["state"], &way["way"]["ft"]),
+        (&json!("found"), &json!(800.0))
+    );
+    let short = [walk.as_slice(), &["--most", "500"]].concat();
+    let none = delvedit(&short).unwrap();
+    assert_eq!((&none["state"], &none["way"]), (&json!("none"), &Value::Null));
+}
+
 /// The ground's heights at points of the Land in `dir`, as `check heights` says them.
 fn heights_at(dir: &std::path::Path, points: &[&str]) -> Vec<Value> {
     let mut args = vec!["check", "heights", dir.to_str().unwrap()];

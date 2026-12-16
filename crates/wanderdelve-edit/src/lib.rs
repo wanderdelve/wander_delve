@@ -198,6 +198,7 @@ pub mod traps;
 pub mod units;
 #[cfg(test)]
 mod units_tests;
+pub mod walking;
 pub mod water;
 pub mod water_flow;
 #[cfg(test)]
