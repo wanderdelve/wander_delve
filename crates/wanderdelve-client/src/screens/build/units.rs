@@ -178,13 +178,7 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
                     list(
                         "items",
                         "drop",
-                        move || {
-                            vec![
-                                select("item", items.clone()),
-                                number("chance").min(0.).max(1.),
-                                whole("count").min(1.),
-                            ]
-                        },
+                        move || vec![select("item", items.clone()), number("chance").min(0.).max(1.)],
                         |_| Some(line(json!({"chance":1}))),
                     ),
                 ]
@@ -284,7 +278,7 @@ fn abilities(ui: &mut egui::Ui, v: &mut Value, data: &Value) {
             }
         });
     if mode != before {
-        v["tactics"] = json!({"type":mode});
+        set_tactics(v, &mode, &ids);
     }
     if mode == "random" {
         return;
@@ -317,5 +311,43 @@ fn abilities(ui: &mut egui::Ui, v: &mut Value, data: &Value) {
     }
     if order != original {
         v["tactics"]["abilities"] = json!(order);
+    }
+}
+
+/// Sets how a creature picks its abilities. An order it had stays, and one that's needed starts as
+/// the abilities it has, `ids`, but the one it uses as it dies.
+fn set_tactics(v: &mut Value, mode: &str, ids: &[String]) {
+    let mut order = v["tactics"]["abilities"].as_array().cloned().unwrap_or_default();
+    if order.is_empty() {
+        order = ids
+            .iter()
+            .filter(|k| v["onDeath"] != **k)
+            .map(|k| json!(k))
+            .collect();
+    }
+    v["tactics"] = json!({"type": mode});
+    if mode != "random" {
+        v["tactics"]["abilities"] = json!(order);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tactics_start_with_the_creature_s_abilities_and_keep_their_order() {
+        let ids = ["bite".to_string(), "howl".to_string(), "burst".to_string()];
+        let mut v = json!({"onDeath": "burst"});
+        set_tactics(&mut v, "priority", &ids);
+        assert_eq!(v["tactics"]["abilities"], json!(["bite", "howl"]));
+        v["tactics"]["abilities"] = json!(["howl", "bite"]);
+        set_tactics(&mut v, "rotation", &ids);
+        assert_eq!(
+            v["tactics"],
+            json!({"type": "rotation", "abilities": ["howl", "bite"]})
+        );
+        set_tactics(&mut v, "random", &ids);
+        assert_eq!(v["tactics"], json!({"type": "random"}));
     }
 }
