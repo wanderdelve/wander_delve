@@ -2906,6 +2906,13 @@ fn place(text: &str) -> Result<[f64; 2], String> {
     Ok([parse(x).ok_or("x in feet")?, parse(z).ok_or("z in feet")?])
 }
 
+/// Levels given as LOW,HIGH, each a whole number.
+fn levels_of(text: &str) -> Result<[u32; 2], String> {
+    text.split_once(',')
+        .and_then(|(low, high)| Some([low.trim().parse().ok()?, high.trim().parse().ok()?]))
+        .ok_or_else(|| "give levels as LOW,HIGH, in whole numbers".into())
+}
+
 /// A ridge's point given as X,Z,HEIGHT, or X,Z at an end; then if wanted LEFT,RIGHT, the angles
 /// its crest's sides fall at here, and FROM_LEFT,FROM_RIGHT, where it joins, an end's height left
 /// empty: X,Z,,LEFT,RIGHT; and :N after for the point it joins, if not the one before.
@@ -4861,10 +4868,7 @@ fn zone(command: ZoneCommand) -> Result<Printed> {
             let levels = match levels.as_deref() {
                 None => None,
                 Some("hubs") => Some(None),
-                Some(text) => {
-                    let [low, high] = place(text).map_err(msg)?;
-                    Some(Some([low as u32, high as u32]))
-                }
+                Some(text) => Some(Some(levels_of(text).map_err(msg)?)),
             };
             let beyond = beyond
                 .map(|b| serde_json::from_str(&b).map_err(|e| msg(format!("beyond as JSON: {e}"))))

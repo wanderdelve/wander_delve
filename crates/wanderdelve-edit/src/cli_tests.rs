@@ -1689,6 +1689,10 @@ fn zone_adds_changes_checks_and_removes_zones() {
     assert_eq!(changed["zone"]["levels"], json!([3, 6]));
     assert_eq!(changed["zone"]["beyond"][0]["label"], "the sea");
     assert_eq!(delvedit(&["zone", "list", f]).unwrap()[0]["groupSize"], 2);
+    for wrong in ["1.9,3", "-1,5", "4"] {
+        let levels = format!("--levels={wrong}");
+        assert!(delvedit(&["zone", "change", f, "--id", &id, &levels]).is_err());
+    }
     let check = delvedit(&["zone", "check", f, "--id", &id]).unwrap();
     assert_eq!(check["guidance"]["word"], "passage");
     assert_eq!(delvedit(&["zone", "strays", f]).unwrap(), json!([]));
