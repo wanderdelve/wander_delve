@@ -131,6 +131,10 @@ impl Pass for SkyPass {
         "sky"
     }
 
+    fn in_rock(&self) -> bool {
+        true
+    }
+
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.clouds, &[]);

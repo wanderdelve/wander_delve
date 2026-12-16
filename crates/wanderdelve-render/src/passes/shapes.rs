@@ -279,6 +279,10 @@ impl Pass for ShapePass {
         self.meshes.retain(|key, _| key[0] != 5 || drawn.contains(key));
     }
 
+    fn in_rock(&self) -> bool {
+        true
+    }
+
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         if self.draws.is_empty() {
             return;

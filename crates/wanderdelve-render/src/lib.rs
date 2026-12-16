@@ -32,7 +32,7 @@ pub mod thumbnails;
 pub mod views;
 
 pub use camera::Camera;
-pub use frame::Fog;
+pub use frame::{Fog, Within};
 pub use gpu::Gpu;
 pub use offscreen::Offscreen;
 pub use renderer::Renderer;

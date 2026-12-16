@@ -108,6 +108,9 @@ impl Drop for Worker {
 
 pub struct CavePass {
     pipeline: wgpu::RenderPipeline,
+    /// For its shape from in the rock round it, and whether the camera's there.
+    outline: wgpu::RenderPipeline,
+    in_rock: bool,
     worker: Option<Worker>,
     /// The networks asked for, each at the version it was then; those being made; and those made.
     asked: HashMap<String, u64>,
@@ -146,56 +149,68 @@ impl CavePass {
             bind_group_layouts: &[Some(context.frame_layout)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("caves"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<CaveVertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32,
-                            4 => Float32x3, 5 => Float32, 6 => Float32x3
-                        ],
+        // Its faces face the air, so its rock is seen only from inside. Its outline, seen from in the
+        // rock round it, shows all of them, through one another and the ground overhead.
+        let pipeline = |outline: bool| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("caves"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some(if outline { "vs_outline" } else { "vs" }),
+                    compilation_options: Default::default(),
+                    buffers: &[
+                        Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<CaveVertex>() as u64,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: &wgpu::vertex_attr_array![
+                                0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32,
+                                4 => Float32x3, 5 => Float32, 6 => Float32x3
+                            ],
+                        }),
+                        Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<[f32; CHANNELS]>() as u64,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: &wgpu::vertex_attr_array![7 => Float32x4, 8 => Float32x4],
+                        }),
+                    ],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(if outline { "fs_outline" } else { "fs" }),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: COLOR_FORMAT,
+                        blend: outline.then_some(wgpu::BlendState::ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: (!outline).then_some(wgpu::Face::Back),
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(!outline),
+                    depth_compare: Some(match outline {
+                        true => wgpu::CompareFunction::Always,
+                        false => wgpu::CompareFunction::GreaterEqual,
                     }),
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<[f32; CHANNELS]>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![7 => Float32x4, 8 => Float32x4],
-                    }),
-                ],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(COLOR_FORMAT.into())],
-            }),
-            // Its faces face the air, so it's seen only from inside.
-            primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Back),
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: SAMPLES,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        });
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: SAMPLES,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
         CavePass {
-            pipeline,
+            pipeline: pipeline(false),
+            outline: pipeline(true),
+            in_rock: false,
             worker: None,
             asked: HashMap::new(),
             making: HashSet::new(),
@@ -212,6 +227,7 @@ impl Pass for CavePass {
     }
 
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
+        self.in_rock = prepare.within == crate::Within::Rock;
         let Some(source) = prepare.ground else {
             self.worker = None;
             self.drawn.clear();
@@ -334,8 +350,16 @@ impl Pass for CavePass {
         })
     }
 
+    fn in_rock(&self) -> bool {
+        true
+    }
+
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(if self.in_rock {
+            &self.outline
+        } else {
+            &self.pipeline
+        });
         for slug in &self.drawn {
             if let Some(Some(network)) = self.meshes.get(slug) {
                 pass.set_vertex_buffer(0, network.buffer.slice(..));

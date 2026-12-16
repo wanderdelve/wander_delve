@@ -445,6 +445,7 @@ impl Session {
             camera,
             sky,
             fogged: true,
+            within: Default::default(),
             ground: Some(drawn.clone()),
             particles: Some(self.stage.particles.clone()),
             shapes: Some(self.stage.shapes.clone()),

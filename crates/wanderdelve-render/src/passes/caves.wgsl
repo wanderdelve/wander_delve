@@ -171,3 +171,40 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
     let shown = mix(to_srgb(color), FOG, smoothstep(FOG_FT.x, FOG_FT.y, ft));
     return vec4<f32>(shown, 1.0);
 }
+
+// Seen from in the rock round it, a cave's only its shape: the edges of its rock's faces, drawn
+// over a faint fill that's thicker where its walls turn side on, both through one another.
+const OUTLINE = vec3<f32>(0.72, 0.72, 0.72);
+const OUTLINE_SHARE: f32 = 0.6;
+const FILL = vec2<f32>(0.03, 0.22);
+
+struct OutlineOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) at: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    // 1 at one corner of its triangle and 0 at the others, for each.
+    @location(2) corner: vec3<f32>,
+}
+
+@vertex
+fn vs_outline(in: CaveIn, @builtin(vertex_index) v: u32) -> OutlineOut {
+    var out: OutlineOut;
+    out.clip = frame.view_projection * vec4<f32>(in.at, 1.0);
+    out.at = in.at;
+    out.normal = in.normal;
+    out.corner = vec3<f32>(vec3<u32>(v % 3u) == vec3<u32>(0u, 1u, 2u));
+    return out;
+}
+
+@fragment
+fn fs_outline(in: OutlineOut) -> @location(0) vec4<f32> {
+    let width = fwidth(in.corner);
+    let off = in.corner / max(width, vec3<f32>(1e-5));
+    let line = 1.0 - clamp(min(off.x, min(off.y, off.z)) - 0.25, 0.0, 1.0);
+    // Far off, where the faces are too small to tell apart, the lines fade into the fill.
+    let small = clamp(max(width.x, max(width.y, width.z)) * 4.0 - 0.5, 0.0, 1.0);
+    let toward = normalize(frame.camera.xyz - in.at);
+    let edge_on = 1.0 - abs(dot(normalize(in.normal), toward));
+    let fill = mix(FILL.x, FILL.y, edge_on * edge_on);
+    return vec4<f32>(OUTLINE, max(fill, line * OUTLINE_SHARE * (1.0 - small)));
+}

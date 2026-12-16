@@ -13,6 +13,7 @@ pub mod ground_paint;
 pub mod ground_ways;
 pub mod moving;
 pub mod objects;
+pub mod overhead;
 pub mod particles;
 pub mod sea;
 pub mod shapes;
@@ -36,6 +37,8 @@ pub struct Prepare<'a> {
     pub settings: &'a Settings,
     /// Whether there's fog, hiding what's past sight.
     pub fogged: bool,
+    /// What the camera's in.
+    pub within: crate::Within,
     /// Where the ground comes from, or None for no ground.
     pub ground: Option<&'a Shared>,
     /// Ability effects' particles, or None for none.
@@ -63,6 +66,10 @@ pub trait Pass {
     fn busy(&self) -> bool {
         false
     }
+    /// Whether it's drawn with the camera in the rock under the ground.
+    fn in_rock(&self) -> bool {
+        false
+    }
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
 }
 
@@ -80,6 +87,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("ground", source(include_str!("ground.wgsl"))),
         ("far ground", source(include_str!("far.wgsl"))),
         ("caves", source(include_str!("caves.wgsl"))),
+        ("overhead", source(include_str!("overhead.wgsl"))),
         ("characters", source(include_str!("characters.wgsl"))),
         ("slabs", source(include_str!("slabs.wgsl"))),
         ("objects", source(objects::SHADER)),

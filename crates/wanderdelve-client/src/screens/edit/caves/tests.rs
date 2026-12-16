@@ -209,3 +209,41 @@ pub(in crate::screens::edit) fn picture(h: &mut Window, gpu: &wanderdelve_render
     std::fs::create_dir_all(&dir).unwrap();
     h.render().unwrap().save(dir.join(name)).unwrap();
 }
+
+#[test]
+fn flying_down_twice_running_goes_into_the_rock_and_up_comes_out() {
+    use wanderdelve_render::Within;
+    let (_dir, mut h) = window(Harness::builder().with_step_dt(1.0 / 60.0));
+    let place = |h: &mut Window, y: f32| {
+        let fly = h.state_mut().0.fly.as_mut().unwrap();
+        fly.at = [800.0, y, 800.0].into();
+    };
+    let within = |h: &Window| h.state().1.view.as_ref().unwrap().within;
+    place(&mut h, 17.0);
+    h.run_ok();
+    assert_eq!(within(&h), Within::Air);
+    let press = |h: &mut Window, key| {
+        h.key_down(key);
+        h.run_steps(1);
+        h.key_up(key);
+        h.run_steps(1);
+    };
+    press(&mut h, Key::Q);
+    assert_eq!(within(&h), Within::Air, "once, it stays over the ground");
+    h.run_steps(60);
+    h.key_down(Key::Q);
+    h.key_up(Key::Q);
+    h.key_down(Key::Q);
+    h.run_steps(60);
+    h.key_up(Key::Q);
+    h.run_steps(1);
+    assert_eq!(within(&h), Within::Rock);
+    assert!(h.query_by_label(super::super::ROCK_HINT).is_some());
+    assert!(h.state().0.under.is_none(), "there's no ground to point at");
+    h.key_down(Key::E);
+    h.run_steps(300);
+    h.key_up(Key::E);
+    h.run_steps(2);
+    assert_eq!(within(&h), Within::Air);
+    assert!(h.query_by_label(super::super::HINT).is_some());
+}

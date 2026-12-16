@@ -744,7 +744,7 @@ impl Pass for GroundPass {
             .filter(|&(tile, slot)| self.cliffs[slot as usize].is_some() && off(tile) < cliff_ft(&ranges))
             .map(|(_, slot)| slot)
             .collect();
-        if prepare.fogged {
+        if prepare.fogged || prepare.within != crate::Within::Air {
             self.far.hide();
         } else {
             let full = self

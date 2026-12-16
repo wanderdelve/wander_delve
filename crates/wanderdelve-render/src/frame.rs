@@ -5,7 +5,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 
 use crate::Camera;
 use crate::day_night::PATH_TILT;
-use crate::sky::{CLOUD_COVER, CLOUD_WIND, Sky};
+use crate::sky::{CLOUD_COVER, CLOUD_WIND, Sky, rgb};
 
 /// Fog fades what's drawn into the sky's color behind it, evenly with straight-line distance from
 /// the camera, so turning doesn't move it: none at `start_ft`, as thick as it gets by `end_ft`. It
@@ -17,7 +17,38 @@ pub struct Fog {
     pub cap: f32,
 }
 
+/// What the camera's in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Within {
+    /// The open air, or a cave's.
+    #[default]
+    Air,
+    /// Water: murky close in.
+    Water,
+    /// The rock under the ground, as only an editor's camera can be: dark, with only the ground
+    /// overhead and the caves' shapes in it.
+    Rock,
+}
+
+impl Within {
+    /// What's seen past everything else, sRGB, where it's not the sky.
+    pub fn murk(self) -> Option<Vec3> {
+        match self {
+            Within::Air => None,
+            Within::Water => Some(rgb(0x1d4f5c)),
+            Within::Rock => Some(Vec3::ZERO),
+        }
+    }
+}
+
 impl Fog {
+    /// What there is under water.
+    pub const WATER: Fog = Fog {
+        start_ft: -10.0,
+        end_ft: 70.0,
+        cap: 1.0,
+    };
+
     /// What play sees through while walking.
     pub const PLAY: Fog = Fog {
         start_ft: 375.0,
@@ -77,11 +108,13 @@ pub struct FrameUniforms {
     /// How far the clouds have drifted across their noise, xy, and the seconds the water's
     /// ripples have run, z.
     pub drift: Vec4,
+    /// What's seen in place of the sky, sRGB, w 1 where there's any.
+    pub murk: Vec4,
 }
 
 impl FrameUniforms {
     /// The frame's uniforms, `seconds` since the clouds started drifting.
-    pub fn new(camera: &Camera, fog: Fog, sky: &Sky, seconds: f32) -> FrameUniforms {
+    pub fn new(camera: &Camera, within: Within, fog: Fog, sky: &Sky, seconds: f32) -> FrameUniforms {
         FrameUniforms {
             view_projection: camera.view_projection(),
             sky_from_clip: camera.sky_from_clip(),
@@ -100,6 +133,7 @@ impl FrameUniforms {
             star_turn: star_turn(sky.turn),
             clouds: sky.clouds.extend(CLOUD_COVER),
             drift: Vec4::new(CLOUD_WIND[0] * seconds, CLOUD_WIND[1] * seconds, seconds, 0.0),
+            murk: within.murk().map_or(Vec4::ZERO, |c| c.extend(1.0)),
         }
     }
 }

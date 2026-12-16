@@ -309,6 +309,7 @@ impl Open {
         if !same {
             world.renderer.ground = view.ground;
         }
+        world.renderer.within = view.within;
         world.renderer.particles = view.particles;
         world.renderer.shapes = view.shapes;
         world.renderer.figures = view.figures;

@@ -121,6 +121,27 @@ pub fn ship_lid(
     }
 }
 
+/// Whether (x, z) is over the part of a placed ship's hull that's under water, which its hull keeps
+/// out.
+pub fn in_ship(
+    placement: &Placement,
+    plan: &Structure,
+    water_at: &dyn Fn(f64, f64) -> Option<f64>,
+    x: f64,
+    z: f64,
+) -> bool {
+    let mut lid = Vec::new();
+    ship_lid(placement, plan, water_at, &mut lid);
+    lid.as_chunks::<3>().0.iter().any(|t| {
+        let side = |a: [f32; 3], b: [f32; 3]| {
+            let [ax, az, bx, bz] = [a[0], a[2], b[0], b[2]].map(f64::from);
+            (bx - ax) * (z - az) - (bz - az) * (x - ax)
+        };
+        let sides = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+        sides.iter().all(|s| *s >= 0.0) || sides.iter().all(|s| *s <= 0.0)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,6 +194,9 @@ mod tests {
             out.iter()
                 .all(|p| (p[1] - 5.2).abs() < 1e-4 || (p[1] - 4.8).abs() < 1e-4)
         );
+        let aboard = |x, z| in_ship(&placement, &plan, &|_, _| Some(5.0), x, z);
+        assert!(aboard(100.0, 50.0) && aboard(100.0, 60.0));
+        assert!(!aboard(160.0, 50.0) && !aboard(100.0, 400.0));
         out.clear();
         ship_lid(&placement, &plan, &|_, _| None, &mut out);
         assert!(out.is_empty());

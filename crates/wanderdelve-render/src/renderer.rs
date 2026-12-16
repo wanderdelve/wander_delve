@@ -13,6 +13,7 @@ use crate::passes::clutter::ClutterPass;
 use crate::passes::ground::GroundPass;
 use crate::passes::moving::MovingPass;
 use crate::passes::objects::ObjectPass;
+use crate::passes::overhead::OverheadPass;
 use crate::passes::particles::ParticlePass;
 use crate::passes::sea::SeaPass;
 use crate::passes::shapes::ShapePass;
@@ -22,7 +23,7 @@ use crate::passes::slabs::SlabPass;
 use crate::passes::stretch::Stretch;
 use crate::passes::{Context, Pass, Prepare};
 use crate::sky::Sky;
-use crate::{Camera, Fog, Gpu, Settings};
+use crate::{Camera, Fog, Gpu, Settings, Within};
 
 /// What the renderer draws into. Not sRGB: colors are worked out in sRGB as the old client works
 /// them out, and written as they are.
@@ -37,6 +38,8 @@ pub struct Renderer {
     pub settings: Settings,
     /// Whether there's fog: without it, everything's drawn as clear as near.
     pub fogged: bool,
+    /// What the camera's in.
+    pub within: Within,
     pub sky: Sky,
     /// Where the ground comes from, or None for none.
     pub ground: Option<Shared>,
@@ -87,7 +90,7 @@ impl Renderer {
         };
         let uniforms = gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("frame"),
-            contents: bytemuck::bytes_of(&FrameUniforms::new(&camera, fog, &sky, 0.0)),
+            contents: bytemuck::bytes_of(&FrameUniforms::new(&camera, Within::Air, fog, &sky, 0.0)),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let frame_layout = gpu
@@ -132,6 +135,8 @@ impl Renderer {
         let passes: Vec<Box<dyn Pass>> = vec![
             Box::new(SkyPass::new(&context)),
             Box::new(SkylinePass::new(&context)),
+            // Before the caves, whose shapes show through it.
+            Box::new(OverheadPass::new(&context)),
             Box::new(CavePass::new(&context)),
             Box::new(SlabPass::new(&context)),
             Box::new(objects),
@@ -150,6 +155,7 @@ impl Renderer {
         Renderer {
             settings,
             fogged: true,
+            within: Within::Air,
             sky,
             ground: None,
             particles: None,
@@ -187,9 +193,11 @@ impl Renderer {
         self.passes.iter().map(|pass| pass.name()).collect()
     }
 
-    /// The fog, as the settings have it.
+    /// The fog: as the settings have it, or the murk under water.
     pub fn fog(&self) -> Fog {
-        if self.fogged {
+        if self.within == Within::Water {
+            Fog::WATER
+        } else if self.fogged && self.within == Within::Air {
             self.settings.fog()
         } else {
             Fog::NONE
@@ -212,6 +220,7 @@ impl Renderer {
             camera,
             settings: &self.settings,
             fogged: self.fogged,
+            within: self.within,
             ground: self.ground.as_ref(),
             particles: self.particles.as_ref(),
             shapes: self.shapes.as_ref(),
@@ -244,7 +253,7 @@ impl Renderer {
     pub fn draw(&mut self, gpu: &Gpu, camera: &Camera, target: &wgpu::TextureView, size: (u32, u32)) {
         self.prepare(gpu, camera, false);
         let seconds = self.started.elapsed().as_secs_f32();
-        let uniforms = FrameUniforms::new(camera, self.fog(), &self.sky, seconds);
+        let uniforms = FrameUniforms::new(camera, self.within, self.fog(), &self.sky, seconds);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         self.lights.write(gpu, seconds, self.sky.darkness, camera.at);
@@ -275,6 +284,7 @@ impl Renderer {
         } else {
             1
         };
+        let shown = |each: &dyn Pass| self.within != Within::Rock || each.in_rock();
         for part in 0..parts {
             let first = part == 0;
             let last = part + 1 == parts;
@@ -318,13 +328,13 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.frame, &[]);
             if parts == 1 {
-                for each in &self.passes {
+                for each in self.passes.iter().filter(|each| shown(each.as_ref())) {
                     each.draw(&mut pass);
                 }
-            } else if let Some(each) = self.passes.get(part) {
+            } else if let Some(each) = self.passes.get(part).filter(|each| shown(each.as_ref())) {
                 each.draw(&mut pass);
             }
-            if last {
+            if last && self.within != Within::Rock {
                 // Last, added over everything.
                 self.halos.draw(&mut pass);
             }

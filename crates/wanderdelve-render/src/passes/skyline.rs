@@ -181,8 +181,11 @@ impl Pass for SkylinePass {
     }
 
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
-        // With no fog, far land's drawn itself.
-        let Some(source) = prepare.ground.filter(|_| prepare.fogged) else {
+        // With no fog, far land's drawn itself; from under water or ground there's none to see.
+        let Some(source) = prepare
+            .ground
+            .filter(|_| prepare.fogged && prepare.within == crate::Within::Air)
+        else {
             self.worker = None;
             self.faces = None;
             return;

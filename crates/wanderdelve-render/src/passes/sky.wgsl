@@ -40,6 +40,9 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     let dir = normalize(p.xyz / p.w);
     let up = max(dir.y, 0.0);
     var color = sky_color(dir);
+    if frame.murk.w > 0.0 {
+        return vec4<f32>(color, 1.0);
+    }
     let sun_up = frame.sky_misc.x;
     let stars = frame.sky_misc.y;
     let above = smoothstep(-0.02, 0.0, dir.y);

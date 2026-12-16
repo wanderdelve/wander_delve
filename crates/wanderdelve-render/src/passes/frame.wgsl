@@ -18,6 +18,7 @@ struct Frame {
     star_turn: mat4x4<f32>,
     clouds: vec4<f32>,
     drift: vec4<f32>,
+    murk: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -174,8 +175,12 @@ fn air_facing(way: vec3<f32>, normal: vec3<f32>) -> f32 {
     return 0.3 + 0.7 * max(0.0, dot(normal, normalize(way)));
 }
 
-// The sky's color looking along `dir`, a unit vector, in sRGB (sky.rs's Sky::color).
+// The sky's color looking along `dir`, a unit vector, in sRGB (sky.rs's Sky::color), or the murk
+// that hides it under water or ground.
 fn sky_color(dir: vec3<f32>) -> vec3<f32> {
+    if frame.murk.w > 0.0 {
+        return frame.murk.rgb;
+    }
     let up = max(dir.y, 0.0);
     var color = frame.bands[0].rgb;
     color = mix(color, frame.bands[1].rgb, smoothstep(0.0, 0.06, up));

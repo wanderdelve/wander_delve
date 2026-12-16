@@ -12,6 +12,7 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
         [
             "sky",
             "skyline",
+            "overhead",
             "caves",
             "slabs",
             "objects",
@@ -549,6 +550,75 @@ fn inside_a_cave_its_rock_is_drawn_all_round() {
     let row: Vec<u8> = (0..320).map(|x| image.get_pixel(x, 40).0[0]).collect();
     let (lo, hi) = (row.iter().min().unwrap(), row.iter().max().unwrap());
     assert!(hi - lo > 4, "flat rock, {lo} to {hi}");
+}
+
+/// What's drawn from `camera`, in a picture 320 by 180, saved as `name` where asked.
+fn shot(gpu: &Gpu, renderer: &mut Renderer, camera: &Camera, name: &str) -> image::RgbaImage {
+    renderer.settle(gpu, camera);
+    let picture = Offscreen::new(gpu, 320, 180);
+    renderer.draw(gpu, camera, &picture.view(), (320, 180));
+    let image = picture.read(gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/{name}.png")).unwrap();
+    }
+    image
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn in_the_rock_a_caves_shape_shows_in_the_dark_and_the_ground_overhead() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(crate::testworld::fixture_ground()));
+    renderer.within = crate::Within::Rock;
+    // Beside the fixture's domed cave.
+    let mut camera = Camera {
+        at: Vec3::new(550.0, -16.0, 640.0),
+        heading: 180.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let image = shot(&gpu, &mut renderer, &camera, "in-rock");
+    let grey = |p: &[u8; 4]| p[0] > 12 && p[0].abs_diff(p[1]) < 3 && p[1].abs_diff(p[2]) < 3;
+    let cave = image.pixels().filter(|p| grey(&p.0)).count();
+    assert!(cave > 400, "the cave's outline, {cave} pixels");
+    // Nothing under it but the dark.
+    for x in [0, 160, 319] {
+        assert_eq!(image.get_pixel(x, 179).0, [0, 0, 0, 255]);
+    }
+    camera.tilt = 60.0;
+    let [r, g, b, _] = shot(&gpu, &mut renderer, &camera, "in-rock-up")
+        .get_pixel(160, 90)
+        .0;
+    assert!(r > g && g > b && r > 40, "earth overhead, {r} {g} {b}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn under_water_whats_far_off_is_lost_in_the_murk() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Lake(0)));
+    renderer.within = crate::Within::Water;
+    for fogged in [true, false] {
+        renderer.fogged = fogged;
+        let camera = Camera {
+            at: Vec3::new(100.0, -3.0, 100.0),
+            heading: 0.0,
+            tilt: -10.0,
+            fov: 60.0,
+            aspect: 320.0 / 180.0,
+        };
+        let image = shot(&gpu, &mut renderer, &camera, "under-water");
+        // Level with the camera it's all the murk's own colour.
+        let far = image.get_pixel(160, 65).0;
+        for (got, want) in far.iter().zip([0x1d, 0x4f, 0x5c]) {
+            assert!(got.abs_diff(want) < 4, "{far:?}");
+        }
+        let near = image.get_pixel(160, 179).0;
+        assert_ne!(near, far, "the bed near you shows");
+    }
 }
 
 #[test]

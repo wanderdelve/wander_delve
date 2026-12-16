@@ -45,13 +45,15 @@ use wanderdelve_edit::erosion::job::{Job, Stage};
 use wanderdelve_edit::erosion::{Pass, Style};
 use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::water::Kind;
+use wanderdelve_render::Within;
 use wanderdelve_render::camera::Camera;
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_world::World;
 
 /// What the view tells you of flying it.
-pub const HINT: &str =
-    "Drag with the right button to look  ·  W A S D to fly  ·  Q down, E up  ·  scroll to go nearer";
+pub const HINT: &str = "Drag with the right button to look  ·  W A S D to fly  ·  Q down, E up, twice to go through rock  ·  scroll to go nearer";
+/// And in the rock.
+pub const ROCK_HINT: &str = "In the rock, caves show as outlines  ·  W A S D, Q and E to fly anywhere  ·  Come out over the ground or into a cave";
 
 /// A Land opened, with why its biomes couldn't be read if they couldn't, or why it couldn't open.
 /// The Land opened, a problem reading its biomes, and what draws its trees and objects.
@@ -1456,13 +1458,23 @@ impl EditScreen {
         }
     }
 
+    /// What the camera's in.
+    fn within(&self) -> Within {
+        match (&self.editing, &self.fly) {
+            (Some(editing), Some(fly)) => fly.within(editing.terrain()),
+            _ => Within::Air,
+        }
+    }
+
     /// The terrain in 3D, flown over, filling what's left of the screen.
     fn view(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
         if self.editing.is_none() || self.fly.is_none() {
             return;
         }
+        let in_rock = self.within() == Within::Rock;
         ui.label(theme::muted(match self.walking {
             Some(_) => about::HINT,
+            None if in_rock => ROCK_HINT,
             None => HINT,
         }));
         let rect = ui.available_rect_before_wrap();
@@ -1497,6 +1509,29 @@ impl EditScreen {
                     up: axis(&[Key::E], &[Key::Q]),
                 }
             });
+            // Flying down or up twice running goes through the ground, or a cave's floor or roof.
+            let (taps, now) = ui.input(|i| {
+                let tap = |e: &egui::Event| match e {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        repeat: false,
+                        ..
+                    } => match key {
+                        Key::Q => Some(false),
+                        Key::E => Some(true),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                (i.events.iter().filter_map(tap).collect::<Vec<_>>(), i.time)
+            });
+            for up in taps {
+                fly.tap(up, now);
+            }
+            if moving.up == 0.0 {
+                fly.let_go();
+            }
             if moving != Moving::default() {
                 fly.fly(moving, dt, &*terrain);
                 ui.ctx().request_repaint();
@@ -1518,9 +1553,9 @@ impl EditScreen {
         };
         let pointer = ui.input(|i| i.pointer.latest_pos());
         let over = response.hovered() || self.stroking;
-        // From inside a cave there's no ground to point at.
-        let in_cave = fly.in_cave(&*terrain);
-        let pick = |p| (!in_cave).then(|| pick(p)).flatten();
+        // From inside a cave or the rock there's no ground to point at.
+        let inside = fly.in_cave(&*terrain) || fly.in_rock(&*terrain);
+        let pick = |p| (!inside).then(|| pick(p)).flatten();
         let cursor = pointer.filter(|_| over).and_then(pick);
         let middle = pick(rect.center());
         self.gathering.middle = middle.map(|g| [f64::from(g.x), f64::from(g.z)]);
@@ -1988,6 +2023,7 @@ impl EditScreen {
             camera,
             sky: Sky::day(),
             fogged: self.fogged,
+            within: self.within(),
             ground: self
                 .tiles
                 .clone()
