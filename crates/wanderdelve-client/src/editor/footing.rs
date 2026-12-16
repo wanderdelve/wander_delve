@@ -1,15 +1,17 @@
 //! What you walk on as you walk about the Land being edited, as play's ground is: the ground and its
-//! water, slabs, structures and caves as they stand, saved or not. Trees and objects aren't in it, so
-//! they don't stop you.
+//! water, slabs, structures and caves, and the trees and objects in your way, as they stand, saved or
+//! not.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::terrain::Terrain;
 use wanderdelve_ground::{
-    CaveBake, PlacedStructure, PreparedStructure, SLAB_REACH_FT, Sample, Slab, Structure, max_climb, place,
-    prepare,
+    CaveBake, PlacedStructure, PreparedStructure, SLAB_REACH_FT, Sample, Slab, Standing, Structure, TILE_FT,
+    Thing, max_climb, place, prepare,
 };
+use wanderdelve_source::placements::Placement;
 
 use crate::walker::WalkGround;
 
@@ -17,6 +19,9 @@ use crate::walker::WalkGround;
 /// again.
 const NEAR_FT: f64 = 600.0;
 const MOVED_FT: f64 = 100.0;
+/// How much farther than that trees and objects are looked for, so big ones that far off count where
+/// they reach you.
+const THING_REACH_FT: f64 = 100.0;
 /// The heights over your feet a wall stops you at, as play has them.
 const BODY_HEIGHTS: [f64; 3] = [2.0, 3.5, 5.0];
 /// How far over the ground a cave's floor can be, smoothed at its mouth, and still be stood on.
@@ -27,21 +32,32 @@ const PAST_FT: f64 = 16.0;
 /// The ground near where you are.
 pub struct Footing {
     terrain: Arc<Terrain>,
+    /// The objects the packages have, None where they couldn't be read, and the package being
+    /// edited.
+    objects: Option<Arc<Objects>>,
+    slug: String,
     /// Where it was looked at round, and the Land's edits then.
     looked: Option<([f64; 2], u64)>,
     structures: Vec<PlacedStructure>,
     slabs: Vec<Slab>,
+    /// The trees and objects near you, structures' own among them.
+    things: Standing,
     /// Structures made ready, by name, with the plan each was made from.
     ready: HashMap<String, (Arc<Structure>, Arc<PreparedStructure>)>,
 }
 
 impl Footing {
-    pub fn new(terrain: Arc<Terrain>) -> Footing {
+    /// The ground `terrain` of a Land in package `slug`, with what's placed on it sized as
+    /// `objects` has it.
+    pub fn new(terrain: Arc<Terrain>, objects: Option<Arc<Objects>>, slug: &str) -> Footing {
         Footing {
             terrain,
+            objects,
+            slug: slug.to_string(),
             looked: None,
             structures: Vec::new(),
             slabs: Vec::new(),
+            things: Standing::default(),
             ready: HashMap::new(),
         }
     }
@@ -81,6 +97,34 @@ impl Footing {
                     .extend(here.into_iter().filter(|s| s.near(x, z, reach)));
             }
         }
+        self.things = Standing::new(self.things_round(x, z));
+    }
+
+    /// The trees and objects standing near (x, z), on the ground, in caves and in structures.
+    fn things_round(&self, x: f64, z: f64) -> Vec<Thing> {
+        let reach = MOVED_FT + THING_REACH_FT;
+        let near = |a: f64, b: f64| (a - x).abs() <= reach && (b - z).abs() <= reach;
+        let mut out: Vec<Thing> = self.structures.iter().flat_map(|s| s.objects()).collect();
+        out.retain(|t| near(t.x, t.z));
+        let Some(objects) = &self.objects else {
+            return out;
+        };
+        let ground = |x: f64, z: f64| Ok(self.terrain.height_at(x, z));
+        let mut stand = |placed: Vec<Placement>, in_cave: bool| {
+            for p in placed.iter().filter(|p| near(p.x(), p.z())) {
+                let (slug, id) = wanderdelve_source::names::split(&self.slug, &p.kind);
+                let entry = objects.entry(&format!("{slug}:{id}"));
+                out.extend(entry.and_then(|kind| Thing::standing_on(p, kind, &ground, in_cave).ok()));
+            }
+        };
+        let tile = |v: f64| (v / TILE_FT).floor() as i64;
+        for tz in tile(z - reach)..=tile(z + reach) {
+            for tx in tile(x - reach)..=tile(x + reach) {
+                stand(self.terrain.placed_in(tx, tz), false);
+                stand(self.terrain.cave_objects_in(tx, tz), true);
+            }
+        }
+        out
     }
 
     /// Runs `f` on each cave whose rock may reach (x, z), with its rock where that's been baked.
@@ -155,11 +199,12 @@ impl WalkGround for Footing {
     }
 
     fn blocks(&self, a: [f64; 3], b: [f64; 3]) -> bool {
-        BODY_HEIGHTS.iter().any(|up| {
+        let walls = BODY_HEIGHTS.iter().any(|up| {
             let [from, to] = [a, b].map(|p| [p[0], p[1] + up, p[2]]);
             !self.in_rock(from) && self.in_rock(to)
                 || self.slabs.iter().any(|s| s.enters(from, to))
                 || self.structures.iter().any(|s| s.enters(from, to, false))
-        })
+        });
+        walls || self.things.stops(a, b).is_some()
     }
 }

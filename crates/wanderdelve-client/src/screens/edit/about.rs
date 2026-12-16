@@ -1,6 +1,6 @@
 //! Walking about the Land being edited, at eye height and as play has it: the same speeds, jumps,
-//! swimming and steep ground, over the ground, slabs, structures and caves as they stand. The tools
-//! go on working. It stops when you fly or go somewhere else.
+//! swimming and steep ground, over the ground, slabs, structures and caves, and stopped by trees
+//! and objects, as they stand. The tools go on working. It stops when you fly or go somewhere else.
 
 use egui::Key;
 use glam::Vec3;
@@ -10,7 +10,8 @@ use crate::editor::footing::Footing;
 use crate::walker::{Controls, WalkGround, Walker};
 
 /// What the view tells you of walking about it.
-pub const HINT: &str = "W S to walk  ·  A D or a right drag to turn  ·  Q E to sidestep  ·  Space jumps  ·  trees and objects don't stop you  ·  Escape stops";
+pub const HINT: &str =
+    "W S to walk  ·  A D or a right drag to turn  ·  Q E to sidestep  ·  Space jumps  ·  Escape stops";
 /// How high your eyes are over your feet, feet.
 const EYES_FT: f64 = 5.5;
 /// The longest it moves you in one step, seconds, so a slow frame doesn't carry you through a wall.
@@ -46,11 +47,12 @@ impl EditScreen {
 
     /// Stands you under the camera, or on the floor of the cave it's in.
     fn walk_from_here(&mut self) {
-        let (Some(editing), Some(fly)) = (&self.editing, &mut self.fly) else {
+        let (Some(editing), Some(fly)) = (&mut self.editing, &mut self.fly) else {
             return;
         };
         let at = [fly.at.x, fly.at.y, fly.at.z].map(f64::from);
-        let mut footing = Footing::new(editing.terrain().clone());
+        let objects = editing.objects().ok();
+        let mut footing = Footing::new(editing.terrain().clone(), objects, editing.slug());
         footing.look_round(at[0], at[2]);
         if footing.sample(at[0], at[2]).is_none() {
             self.problem = Some("There's no ground under the camera to walk on.".into());

@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 use super::plan::null_default;
 use super::{PreparedStructure, radians};
+use crate::things::Thing;
 
 /// Where a structure stands, as a placed file's structures list holds it.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -43,6 +44,18 @@ pub fn place(p: Arc<PreparedStructure>, at: [f64; 3], turn_deg: f64) -> PlacedSt
 }
 
 impl PlacedStructure {
+    /// Its floors' objects, turned and moved with it.
+    pub fn objects(&self) -> impl Iterator<Item = Thing> {
+        let turn = self.s.atan2(self.c);
+        self.prepared.objects().iter().map(move |o| Thing {
+            x: self.at[0] + o.x * self.c - o.z * self.s,
+            z: self.at[2] + o.x * self.s + o.z * self.c,
+            y: self.at[1] + o.y,
+            yaw: o.yaw - turn,
+            ..o.clone()
+        })
+    }
+
     /// The tiles it reaches, [tx, tz], by its box and a foot past it: what a placed file kept as
     /// its tiles. None for a structure with nothing in it.
     pub fn tiles(&self) -> Vec<[i64; 2]> {

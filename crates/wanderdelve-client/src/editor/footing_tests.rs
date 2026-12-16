@@ -20,7 +20,7 @@ fn cliff() -> Arc<Terrain> {
 
 #[test]
 fn you_walk_on_the_ground_and_not_up_whats_too_steep_or_off_its_edge() {
-    let mut footing = Footing::new(cliff());
+    let mut footing = Footing::new(cliff(), None, "hills");
     footing.look_round(700.0, 800.0);
     assert_eq!(footing.sample(700.0, 800.0).unwrap().ground, 10.0);
     assert!(footing.sample(-10.0, 800.0).is_none());

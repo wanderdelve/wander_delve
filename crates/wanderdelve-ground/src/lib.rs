@@ -101,6 +101,7 @@ pub use caves::{
 };
 pub use error::{Error, Result};
 pub use faces::{face_height, face_slope, splits_down};
+pub use fill::Standing;
 pub use kinds::KindEntry;
 pub use navsearch::{Entrance, Way, pull_taut};
 pub use placements::Looks;
@@ -757,49 +758,12 @@ impl Ground {
         }
         let things =
             self.things_between((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0, reach / 2.0, b[1], b[1])?;
-        let steps = (reach / 0.5).ceil() as usize;
         for t in &things {
-            let into = match &t.solid {
-                Some(solid) => self.enters_solid(t, solid, a, b, steps)?,
-                None if t.inside(a[0], a[2]) => false,
-                None => {
-                    t.crosses(a[0], a[2], b[0], b[2])
-                        || (1..=steps).any(|n| {
-                            let u = n as f64 / steps as f64;
-                            t.inside(a[0] + (b[0] - a[0]) * u, a[2] + (b[2] - a[2]) * u)
-                        })
-                }
-            };
-            if into {
+            if t.stops(self.thing_bottom(t)?, a, b) {
                 return Ok(Some(format!("a {}", t.kind)));
             }
         }
         Ok(None)
-    }
-
-    /// Whether the move from a to b, looked at in `steps`, runs into a part of a thing's solid it
-    /// didn't start in, from a step over the feet up to the eyes.
-    fn enters_solid(
-        &self,
-        t: &Thing,
-        solid: &ObjectSolid,
-        a: [f64; 3],
-        b: [f64; 3],
-        steps: usize,
-    ) -> Result<bool> {
-        let placed = t.standing(solid, self.thing_bottom(t)?);
-        let body = |u: f64| {
-            let y = a[1] + (b[1] - a[1]) * u;
-            SolidBody {
-                x: a[0] + (b[0] - a[0]) * u,
-                z: a[2] + (b[2] - a[2]) * u,
-                radius: 0.0,
-                ground: y + STEP_FT,
-                top: y + SIGHT_EYE_FT,
-            }
-        };
-        let from = body(0.0);
-        Ok((1..=steps).any(|n| !placed.moves_into(from, body(n as f64 / steps as f64)).is_empty()))
     }
 
     /// Where a character put at (x, z) stands: on the ground, or a swimming depth under deep

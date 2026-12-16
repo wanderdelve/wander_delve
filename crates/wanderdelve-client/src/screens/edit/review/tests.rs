@@ -260,6 +260,65 @@ fn walking_about_goes_up_onto_slabs_and_into_caves_but_not_through_rock() {
     assert!(at.x < 900.0, "its end stops you: {at:?}");
 }
 
+/// Walks on from where you are for `frames` frames, and gives where you end up.
+fn walk(h: &mut Window, frames: usize) -> glam::Vec3 {
+    h.key_down(egui::Key::W);
+    h.run_steps(frames);
+    h.key_up(egui::Key::W);
+    h.run_ok();
+    h.state().0.fly.unwrap().at
+}
+
+#[test]
+fn objects_stop_you_walking_about_as_they_do_in_play_as_soon_as_theyre_placed() {
+    let (dir, mut h) = window(Harness::builder());
+    let folder = dir.path().join("installed/bio/assets/objects");
+    std::fs::create_dir_all(&folder).unwrap();
+    let solid = |through: bool| json!({"pieces": [{"type": "box", "size": [10, 6, 10], "at": [0, 3, 0]}], "walkThrough": through});
+    for (id, definition) in [
+        (
+            "crate",
+            json!({"footprint": {"rect": [10, 10]}, "height": 6, "solid": solid(false)}),
+        ),
+        (
+            "reeds",
+            json!({"footprint": {"rect": [10, 10]}, "height": 6, "solid": solid(true)}),
+        ),
+        ("fir", json!({"footprint": {"circle": 2}, "height": 20})),
+    ] {
+        let file = format!("{id}.object.json");
+        let meta = json!({"name": id, "file": file});
+        std::fs::write(folder.join(format!("{id}.json")), meta.to_string()).unwrap();
+        std::fs::write(folder.join(&file), definition.to_string()).unwrap();
+    }
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.read_biomes(&[dir.path().join("installed")]).unwrap();
+    press(&mut h, "Walk about");
+    let place = |h: &mut Window, kind: &str, x: f64| {
+        let editing = h.state_mut().0.editing.as_mut().unwrap();
+        let p = wanderdelve_source::Placement::new(kind, x, 800.0);
+        let p = editing.place_object(p).unwrap();
+        editing.end_stroke();
+        p
+    };
+    place(&mut h, "bio:reeds", 715.0);
+    let stood = place(&mut h, "bio:crate", 750.0);
+    let at = walk(&mut h, 200);
+    assert!(
+        (743.0..746.0).contains(&at.x),
+        "past the reeds, up to the crate: {at:?}"
+    );
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.remove_objects(&[stood]).unwrap();
+    editing.end_stroke();
+    place(&mut h, "bio:fir", 790.0);
+    let at = walk(&mut h, 200);
+    assert!(
+        at.x > 795.0 && (at.z - 800.0).abs() > 1.5,
+        "through where it was, and round the trunk: {at:?}"
+    );
+}
+
 #[test]
 fn pressing_the_buttons_over_the_view_doesnt_use_the_tool_under_them() {
     let (_dir, mut h) = vale(Harness::builder());

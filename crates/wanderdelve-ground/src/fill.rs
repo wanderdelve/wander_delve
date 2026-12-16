@@ -5,12 +5,13 @@
 use std::f64::consts::PI;
 use std::sync::Arc;
 
+use crate::grid_tiles::placement_of;
 use crate::kinds::KindEntry;
 use crate::placements::{Placement, placement_blocking};
 use crate::slabs::SLAB_REACH_FT;
-use crate::solids::{GroundAt, PlacedSolid, SolidPlacement, low_ceiling};
+use crate::solids::{GroundAt, PlacedSolid, SolidBody, SolidPlacement, low_ceiling};
 use crate::things::{Blocking, Thing, ThingBins};
-use crate::{EMPTY_FT, Ground, Result, STEP_FT, TILE_FT, max_climb};
+use crate::{EMPTY_FT, Ground, Result, SIGHT_EYE_FT, STEP_FT, TILE_FT, max_climb};
 
 /// How tall a walker is, for what's in their way.
 pub const HEAD_FT: f64 = 6.0;
@@ -84,24 +85,7 @@ impl Ground {
         let Some(kind) = self.built_kind(&p.kind)? else {
             return Ok(None);
         };
-        let scale = p.scale * kind.size_at(p.x, p.z);
-        Ok(Some(Thing {
-            kind: p.kind.clone(),
-            x: p.x,
-            z: p.z,
-            yaw: p.yaw,
-            scale,
-            footprint: kind.footprint.scaled(scale),
-            height: kind.height * scale,
-            y: if p.absolute { p.y } else { 0.0 },
-            lift: if p.absolute { 0.0 } else { p.y },
-            absolute: p.absolute,
-            solid: kind.solid(),
-            blocking: placement_blocking(p, kind.solid.as_ref()),
-            looks: p.looks().map(Arc::new),
-            night: p.night_light(),
-            ..Default::default()
-        }))
+        Ok(Some(Thing::of(p, &kind)))
     }
 
     /// What's placed in tile (tx, tz) (client/src/v2/standing.js standingIn). What's under slabs,
@@ -130,54 +114,15 @@ impl Ground {
             let Some(mut th) = self.placed_thing(p)? else {
                 continue;
             };
-            th.in_tile = true;
-            th.bottom = self.placed_bottom(&th)?;
-            th.seated = true;
-            if th.blocking == Blocking::Low
-                && let Some(solid) = &th.solid
-            {
-                // One in a cave has none of the continent's ground under it: its floor's where it
-                // stands.
-                let ground = |x: f64, z: f64| self.height_at(x, z);
-                let ground: Option<&GroundAt> = if n < placed.len() { Some(&ground) } else { None };
-                th.ceiling = low_ceiling(th.x, th.z, solid.reach * th.scale_or_one(), th.bottom, ground)?;
-            }
+            th.seat(&|x, z| self.height_at(x, z), n >= placed.len())?;
             things.push(th);
         }
         Ok(things)
     }
 
-    /// The height a tree or object placed in a tile stands at: its own when it's absolute, or else
-    /// the lowest ground round its trunk or footprint, each lifted by its lift
-    /// (client/src/create/scatter.js fill). Ground off the tiles, past the world's edge, isn't
-    /// counted, so one on the edge stands on the ground there is.
+    /// The height a tree or object placed in a tile stands at (Thing::bottom_on).
     pub(crate) fn placed_bottom(&self, t: &Thing) -> Result<f64> {
-        if t.seated {
-            return Ok(t.bottom);
-        }
-        if t.absolute {
-            return Ok(t.y);
-        }
-        Ok(self.ground_bottom(t)? + t.lift)
-    }
-
-    /// Where placed_bottom stands a thing on the ground, before its lift: the lowest ground there
-    /// is round it, or 0 with none.
-    fn ground_bottom(&self, t: &Thing) -> Result<f64> {
-        let reach = t.footprint.seat_reach();
-        let mut low = f64::INFINITY;
-        for k in 0..=8 {
-            let (mut px, mut pz) = (t.x, t.z);
-            if k > 0 {
-                let a = (k - 1) as f64 * PI / 4.0;
-                px += a.cos() * reach;
-                pz += a.sin() * reach;
-            }
-            if let Some(h) = self.height_at(px, pz)? {
-                low = low.min(h);
-            }
-        }
-        Ok(if low.is_finite() { low } else { 0.0 })
+        t.bottom_on(&|x, z| self.height_at(x, z))
     }
 
     /// The height an object placed by hand stands at: its own, or on the slab under it, or on the
@@ -262,7 +207,7 @@ impl Ground {
     /// anywhere from low to high: those reaching over a step above the lowest feet and under the
     /// highest head, so what grows in a gorge doesn't hold back who crosses the bridge over it.
     pub(crate) fn things_between(&self, x: f64, z: f64, by: f64, low: f64, high: f64) -> Result<Vec<Thing>> {
-        let in_reach = |t: &Thing, bottom: f64| bottom < high + HEAD_FT && bottom + t.height > low + STEP_FT;
+        let in_reach = |t: &Thing, bottom: f64| t.in_reach(bottom, low, high);
         let mut out = Vec::new();
         for t in self.things_around(x, z, by, in_reach)? {
             if t.in_tile && !in_reach(&t, self.placed_bottom(&t)?) {
@@ -289,6 +234,116 @@ impl Ground {
 }
 
 impl Thing {
+    /// What placement `p` of an object of `kind` is: its footprint and height at its scale, its
+    /// placement's times its kind's size where it stands.
+    fn of(p: &Placement, kind: &KindEntry) -> Thing {
+        let scale = p.scale * kind.size_at(p.x, p.z);
+        Thing {
+            kind: p.kind.clone(),
+            x: p.x,
+            z: p.z,
+            yaw: p.yaw,
+            scale,
+            footprint: kind.footprint.scaled(scale),
+            height: kind.height * scale,
+            y: if p.absolute { p.y } else { 0.0 },
+            lift: if p.absolute { 0.0 } else { p.y },
+            absolute: p.absolute,
+            solid: kind.solid(),
+            blocking: placement_blocking(p, kind.solid.as_ref()),
+            looks: p.looks().map(Arc::new),
+            night: p.night_light(),
+            ..Default::default()
+        }
+    }
+
+    /// What a package's placement `p` of an object of `kind` is, standing on the ground `ground`
+    /// gives, or in a cave.
+    pub fn standing_on(
+        p: &wanderdelve_source::Placement,
+        kind: &KindEntry,
+        ground: &GroundAt,
+        in_cave: bool,
+    ) -> Result<Thing> {
+        let mut t = Thing::of(&placement_of(p), kind);
+        t.seat(ground, in_cave)?;
+        Ok(t)
+    }
+
+    /// Stands one placed in a tile on `ground`, and works out how high a low-blocking one is in the
+    /// way.
+    fn seat(&mut self, ground: &GroundAt, in_cave: bool) -> Result<()> {
+        self.in_tile = true;
+        self.bottom = self.bottom_on(ground)?;
+        self.seated = true;
+        if self.blocking == Blocking::Low
+            && let Some(solid) = &self.solid
+        {
+            // One in a cave has none of the continent's ground under it: its floor's where it
+            // stands.
+            let ground = (!in_cave).then_some(ground);
+            let reach = solid.reach * self.scale_or_one();
+            self.ceiling = low_ceiling(self.x, self.z, reach, self.bottom, ground)?;
+        }
+        Ok(())
+    }
+
+    /// The height a tree or object placed in a tile stands at on `ground`: its own when it's
+    /// absolute, or else the lowest ground round its trunk or footprint, each lifted by its lift
+    /// (client/src/create/scatter.js fill). Ground off the tiles, past the world's edge, isn't
+    /// counted, so one on the edge stands on the ground there is, or at 0 with none.
+    fn bottom_on(&self, ground: &GroundAt) -> Result<f64> {
+        if self.seated {
+            return Ok(self.bottom);
+        }
+        if self.absolute {
+            return Ok(self.y);
+        }
+        let reach = self.footprint.seat_reach();
+        let mut low = f64::INFINITY;
+        for k in 0..=8 {
+            let (mut px, mut pz) = (self.x, self.z);
+            if k > 0 {
+                let a = (k - 1) as f64 * PI / 4.0;
+                px += a.cos() * reach;
+                pz += a.sin() * reach;
+            }
+            if let Some(h) = ground(px, pz)? {
+                low = low.min(h);
+            }
+        }
+        Ok(if low.is_finite() { low } else { 0.0 } + self.lift)
+    }
+
+    /// Whether, its bottom at `bottom`, it's in the way of a walker whose feet are anywhere from
+    /// low to high.
+    fn in_reach(&self, bottom: f64, low: f64, high: f64) -> bool {
+        bottom < high + HEAD_FT && bottom + self.height > low + STEP_FT
+    }
+
+    /// Whether the move from a to b runs into it, its bottom at `bottom`, looked at every half
+    /// foot. One starting in it can walk out.
+    pub(crate) fn stops(&self, bottom: f64, a: [f64; 3], b: [f64; 3]) -> bool {
+        let steps = ((b[0] - a[0]).hypot(b[2] - a[2]) / 0.5).ceil() as usize;
+        let along = |u: f64| [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * u);
+        let mut on_the_way = (1..=steps).map(|n| along(n as f64 / steps as f64));
+        let Some(solid) = &self.solid else {
+            return !self.inside(a[0], a[2])
+                && (self.crosses(a[0], a[2], b[0], b[2]) || on_the_way.any(|[x, _, z]| self.inside(x, z)));
+        };
+        // From a step over the feet up to the eyes.
+        let placed = self.standing(solid, bottom);
+        let body = |[x, y, z]: [f64; 3]| SolidBody {
+            x,
+            z,
+            radius: 0.0,
+            ground: y + STEP_FT,
+            top: y + SIGHT_EYE_FT,
+        };
+        let from = body(a);
+        on_the_way.any(|p| !placed.moves_into(from, body(p)).is_empty())
+    }
+
     /// Its solid standing where it does, its bottom at `bottom`, as its blocking says: none of it
     /// in a walker's way, or a low-blocking one's only up to its ceiling.
     pub(crate) fn standing<'a>(&self, solid: &'a crate::solids::ObjectSolid, bottom: f64) -> PlacedSolid<'a> {
@@ -305,5 +360,30 @@ impl Thing {
                 ..Default::default()
             },
         )
+    }
+}
+
+/// Things round a place that isn't read from a world's files, each standing where it does, to find
+/// those in a walker's way as the game does.
+#[derive(Debug, Default)]
+pub struct Standing(ThingBins);
+
+impl Standing {
+    /// `things`, each from `Thing::standing_on`, or a structure's own from `PlacedStructure::objects`.
+    pub fn new(things: Vec<Thing>) -> Standing {
+        Standing(ThingBins::new(things))
+    }
+
+    /// The kind of the first that stops the move from a to b, feet, or None.
+    pub fn stops(&self, a: [f64; 3], b: [f64; 3]) -> Option<&str> {
+        let (x, z) = ((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0);
+        let by = (b[0] - a[0]).hypot(b[2] - a[2]) / 2.0;
+        let near = self.0.near(x, z, by);
+        let mut things = near.iter().map(|&i| &self.0.things[i as usize]);
+        let stops = |t: &&Thing| {
+            let bottom = if t.seated { t.bottom } else { t.y };
+            t.in_reach(bottom, b[1], b[1]) && t.stops(bottom, a, b)
+        };
+        things.find(stops).map(|t| t.kind.as_str())
     }
 }

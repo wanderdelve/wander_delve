@@ -43,21 +43,11 @@ impl Ground {
         let Some(prepared) = self.structure(&pl.structure)? else {
             return Ok(Vec::new());
         };
-        let turn = pl.turn * std::f64::consts::PI / 180.0;
-        let (c, s) = (turn.cos(), turn.sin());
-        let mut out = Vec::new();
-        for o in prepared.objects() {
-            let mut t = o.clone();
-            t.x = pl.at[0] + o.x * c - o.z * s;
-            t.z = pl.at[2] + o.x * s + o.z * c;
-            if (t.x / PLATE_FT).floor() as i64 != px || (t.z / PLATE_FT).floor() as i64 != pz {
-                continue;
-            }
-            t.y = pl.at[1] + o.y;
-            t.yaw = o.yaw - turn;
-            out.push(t);
-        }
-        Ok(out)
+        let plate = |v: f64| (v / PLATE_FT).floor() as i64;
+        Ok(place(prepared, pl.at, pl.turn)
+            .objects()
+            .filter(|t| (plate(t.x), plate(t.z)) == (px, pz))
+            .collect())
     }
 
     /// The structures placed on the tiles within `by` of (x, z), each once.

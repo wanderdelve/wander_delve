@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use wanderdelve_ground::{KindEntry, ObjectFootprint as Footprint};
+use wanderdelve_ground::KindEntry;
 use wanderdelve_source::PackageSet;
 use wanderdelve_source::placements::Placement;
 
@@ -43,8 +43,8 @@ pub enum Grow {
 pub struct Objects {
     sets: HashMap<String, Vec<String>>,
     set_of: HashMap<String, String>,
-    footprints: HashMap<String, Footprint>,
-    heights: HashMap<String, f64>,
+    /// Each kind's size and solid, as its definition keeps them.
+    entries: HashMap<String, KindEntry>,
     trees: HashSet<String>,
     /// Each kind's tags, as its metadata gives them.
     tags: HashMap<String, Vec<String>>,
@@ -106,10 +106,7 @@ impl Objects {
                 let asset = wanderdelve_source::assets::read_one(&member.folder, "objects", &l.id)
                     .map_err(|e| e.to_string())?;
                 let entry = asset.and_then(|a| serde_json::from_slice::<KindEntry>(&a.bytes).ok());
-                out.heights
-                    .insert(kind.clone(), entry.as_ref().map_or(0.0, |k| k.height));
-                out.footprints
-                    .insert(kind, entry.map(|k| k.footprint).unwrap_or_default());
+                out.entries.insert(kind, entry.unwrap_or_default());
             }
         }
         for kinds in out.sets.values_mut() {
@@ -126,7 +123,7 @@ impl Objects {
         if let Some(kinds) = self.sets.get(&key) {
             return kinds.clone();
         }
-        if !self.footprints.contains_key(&key) {
+        if !self.entries.contains_key(&key) {
             return Vec::new();
         }
         match self.set_of.get(&key) {
@@ -137,12 +134,17 @@ impl Objects {
 
     /// How far kind `kind`'s footprint reaches at `scale`, or None for one no package has.
     pub fn reach(&self, kind: &str, scale: f64) -> Option<f64> {
-        self.footprints.get(kind).map(|f| f.scaled(scale).reach())
+        self.entries.get(kind).map(|k| k.footprint.scaled(scale).reach())
     }
 
     /// Kind `kind`'s height at scale 1, or 0 for one no package has.
     pub fn height(&self, kind: &str) -> f64 {
-        self.heights.get(kind).copied().unwrap_or(0.0)
+        self.entries.get(kind).map_or(0.0, |k| k.height)
+    }
+
+    /// Kind `kind`'s size and solid, or None for one no package has.
+    pub fn entry(&self, kind: &str) -> Option<&KindEntry> {
+        self.entries.get(kind)
     }
 
     /// Kind `kind`'s tags; none for one no package has.
