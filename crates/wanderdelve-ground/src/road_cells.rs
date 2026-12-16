@@ -22,8 +22,8 @@ const WOBBLE_WAVE_FT: f64 = 120.0;
 const ROAD_CELL_FT: f64 = 0.625 * CELL_FT;
 
 /// How far a worn area's edge wanders where its record doesn't say, and at most.
-const FRAY_FT: f64 = 2.0;
-const FRAY_MAX_FT: f64 = 8.0;
+pub const FRAY_FT: f64 = 2.0;
+pub const FRAY_MAX_FT: f64 = 8.0;
 /// How near its track the line a road's drawn along keeps.
 const DRAWN_FT: f64 = 0.25;
 /// How far past a road's edge, or a worn area's frayed one, it can still show.

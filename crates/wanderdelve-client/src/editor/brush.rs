@@ -49,6 +49,10 @@ pub enum Tool {
     Way,
     Measure,
     SpawnArea,
+    /// Outlines other things name.
+    Area,
+    /// Squares, yards and camp floors.
+    Worn,
     Caves,
     Entrance,
     Cavern,
@@ -62,7 +66,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 50] = [
+    pub const ALL: [Tool; 52] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -93,8 +97,10 @@ impl Tool {
         Tool::Gather,
         Tool::Zone,
         Tool::Location,
+        Tool::Area,
         Tool::Road,
         Tool::LevelRoad,
+        Tool::Worn,
         Tool::Place,
         Tool::Unit,
         Tool::Quest,
@@ -157,6 +163,8 @@ impl Tool {
             Tool::Measure => "Measure",
             Tool::Quest => "Quests",
             Tool::SpawnArea => "Spawn areas",
+            Tool::Area => "Areas",
+            Tool::Worn => "Worn ground",
             Tool::Caves => "Caves",
             Tool::Entrance => "Cave entrance",
             Tool::Cavern => "Cavern",
@@ -243,6 +251,12 @@ impl Tool {
                 "Drag over the ground to measure it: how long a line is, or a circle's radius and area"
             }
             Tool::Quest => "Edit quests on this Land. Click an NPC or object to pick a target.",
+            Tool::Area => {
+                "Outlines that quests, the map and rest areas name  ·  Draw outline, then click its corners  ·  click in one to pick it, again for the one under it"
+            }
+            Tool::Worn => {
+                "Squares, yards and camp floors  ·  Draw outline, then click its corners  ·  click in one to pick it, again for the one under it"
+            }
             Tool::SpawnArea => {
                 "Draw area, then click its corners  ·  click in one to pick it  ·  Escape takes back a corner"
             }
@@ -312,8 +326,15 @@ impl Tool {
                 | Tool::Measure
                 | Tool::Quest
                 | Tool::SpawnArea
+                | Tool::Area
+                | Tool::Worn
                 | Tool::Pick
         ) || self.caves()
+    }
+
+    /// Whether it lays or levels roads, or wears the ground.
+    pub fn wears(self) -> bool {
+        matches!(self, Tool::Road | Tool::LevelRoad | Tool::Worn)
     }
 
     /// Whether it looks the Land over, changing nothing on the ground.
@@ -458,6 +479,8 @@ impl Brush {
             | Tool::Measure
             | Tool::Quest
             | Tool::SpawnArea
+            | Tool::Area
+            | Tool::Worn
             | Tool::Caves
             | Tool::Entrance
             | Tool::Cavern

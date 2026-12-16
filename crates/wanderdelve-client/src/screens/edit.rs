@@ -199,6 +199,9 @@ pub struct EditScreen {
     questing: quests::Questing,
     /// The Spawn areas tool's outline, area picked and question.
     spawning: spawn_areas::Spawning,
+    /// The Areas and the Worn ground tools.
+    areas: outlined::Outlining,
+    wearing: outlined::Outlining,
     /// The grid placing snaps to.
     grid: SnapGrid,
     /// The Pick tool: the objects picked, and their dragging.
@@ -248,6 +251,7 @@ mod locations;
 mod markers;
 mod measure;
 mod objects;
+mod outlined;
 mod overlay;
 mod pick;
 mod places;
@@ -353,6 +357,8 @@ impl EditScreen {
             walking: None,
             questing: Default::default(),
             spawning: Default::default(),
+            areas: Default::default(),
+            wearing: Default::default(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -565,6 +571,20 @@ impl EditScreen {
         Nav::open(PlayingScreen::hosted(&self.title, Host::tester(), start))
     }
 
+    /// The buttons that switch between `tools`, which share one on the bar, each with its name here.
+    fn switch(&mut self, ui: &mut egui::Ui, tools: &[(Tool, &str)]) {
+        let busy = self.busy();
+        for &(tool, name) in tools {
+            let now = self.brush.tool == tool;
+            let button = ui.add_enabled(!busy, egui::Button::selectable(now, name));
+            if button.on_hover_text(tool.tip()).clicked() && !now {
+                self.harden();
+                self.brush.pick(tool);
+            }
+        }
+        ui.separator();
+    }
+
     /// The rows of ground tools: which tool, then its settings, such as the brush's size and
     /// strength, and the steepness overlay.
     fn tools(&mut self, ui: &mut egui::Ui) {
@@ -575,20 +595,25 @@ impl EditScreen {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             // The cave tools are behind one button, with a row of their own, and so are those that
-            // look the Land over.
+            // look the Land over, and those for roads and worn ground.
             let shown = |t: &Tool| match t {
-                Tool::Caves | Tool::Review => true,
-                t => !t.caves() && !t.reviews(),
+                Tool::Caves | Tool::Review | Tool::Road => true,
+                t => !t.caves() && !t.reviews() && !t.wears(),
             };
             for tool in Tool::ALL.into_iter().filter(shown) {
                 let now = self.brush.tool;
-                let grouped = tool.caves() && now.caves() || tool.reviews() && now.reviews();
+                let grouped = tool.caves() && now.caves()
+                    || tool.reviews() && now.reviews()
+                    || tool.wears() && now.wears();
                 let chosen = ui
                     .add_enabled(
                         !busy,
                         egui::Button::selectable(grouped || now == tool, tool.name()),
                     )
-                    .on_hover_text(tool.tip());
+                    .on_hover_text(match tool {
+                        Tool::Road => "Roads, levelling them, and worn ground such as squares and yards",
+                        tool => tool.tip(),
+                    });
                 if chosen.clicked() && now != tool && !grouped {
                     self.harden();
                     self.brush.pick(tool);
@@ -601,6 +626,15 @@ impl EditScreen {
         ui.horizontal_wrapped(|ui| {
             if self.brush.tool.reviews() {
                 self.review_switch(ui);
+            } else if self.brush.tool.wears() {
+                self.switch(
+                    ui,
+                    &[
+                        (Tool::Road, "Lay roads"),
+                        (Tool::LevelRoad, Tool::LevelRoad.name()),
+                        (Tool::Worn, Tool::Worn.name()),
+                    ],
+                );
             }
             match self.brush.tool {
                 tool if tool.erodes() => self.erosion_tools(ui),
@@ -627,6 +661,7 @@ impl EditScreen {
                 Tool::Quest => self.quest_tools(ui),
                 Tool::Unit => self.unit_tools(ui),
                 Tool::SpawnArea => self.spawn_tools(ui),
+                Tool::Area | Tool::Worn => self.outlined_tools(ui),
                 Tool::Pick => self.pick_tools(ui),
                 Tool::Flow => self.flow_tools(ui),
                 Tool::Ridge => self.ridge_tools(ui),
@@ -682,6 +717,7 @@ impl EditScreen {
             Tool::Road => self.road_keys(ui),
             Tool::Place => self.place_keys(ui),
             Tool::Unit => self.unit_keys(ui),
+            Tool::Area | Tool::Worn => self.outlined_keys(ui),
             tool if tool.waters() => self.water_keys(ui),
             tool if tool.caves() => self.cave_keys(ui),
             _ => {}
@@ -700,6 +736,7 @@ impl EditScreen {
             Tool::Graveyard | Tool::Arrival => self.marking.picked.take().is_some(),
             Tool::Zone => self.zoning.escape(),
             Tool::SpawnArea => self.spawn_escape(),
+            Tool::Area | Tool::Worn => self.outlined_escape(),
             Tool::Way => self.ways.escape(),
             Tool::Measure => self.measuring.escape(),
             Tool::Quest => self.questing.escape(),
@@ -925,6 +962,7 @@ impl EditScreen {
         self.quest_input(camera, rect, input);
         self.unit_input(camera, rect, input);
         self.spawn_input(camera, rect, input);
+        self.outlined_input(camera, rect, input);
         self.water_input(camera, rect, input);
         self.cave_input(camera, rect, input);
         if let Some(tiles) = &self.tiles {
@@ -968,6 +1006,7 @@ impl EditScreen {
         self.draw_quest(ui.painter(), camera, rect, pointer);
         self.draw_units(ui.painter(), camera, rect, pointer);
         self.draw_spawn_areas(ui.painter(), camera, rect, pointer);
+        self.draw_outlined(ui.painter(), camera, rect, pointer);
         self.draw_water(ui.painter(), camera, rect, pointer);
         self.draw_caves(ui.painter(), camera, rect, pointer);
         if self.brush.tool == Tool::Pick
@@ -1113,6 +1152,7 @@ impl Screen for EditScreen {
         self.unit_window(ui.ctx());
         self.unit_list_window(ui.ctx());
         self.spawn_window(ui.ctx());
+        self.outlined_window(ui.ctx());
         self.water_window(ui.ctx());
         self.cave_window(ui.ctx());
         self.keys(ui);
