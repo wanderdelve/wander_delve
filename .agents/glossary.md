@@ -1,0 +1,68 @@
+# Glossary
+
+## Ground
+
+- **Cell:** 8 ft square, the ground's smallest piece. Its corners have the heights.
+- **Square:** 8×8 cells, 64 ft. Biomes are painted on these, and each holds water at one level.
+- **Package:** a folder or zip of content: a World, or creatures, objects, sounds and the rest that Worlds use.
+- **World:** a package that can be played. **Game:** a World with its players' save.
+- **Land:** one open-world map in a package.
+- **Biome:** a kind of land, what grows there and how its ground looks. **Climate:** which biome unpainted ground takes, by its slope, height and wetness.
+- **Look:** what paint puts on the ground, such as rock or sand.
+
+## Building
+
+- **Slab:** a flat piece placed by hand for a floor, ramp or stairs.
+- **Object:** a prop. An **object kind** is what it's a copy of.
+- **Structure:** a building or ship drawn as floor plans and placed by reference.
+- **Template:** structures, objects and slabs kept together and placed as one, its structures by reference and the rest as copies.
+- **Scatter:** the trees and rocks `fill` places, as opposed to what's placed by hand.
+- **Road:** a footpath, trail or road, the three kinds. "Road" is also the widest kind.
+
+## Planning a zone
+
+- **Zone:** a named part of a Land, with its own outline. **Location:** a named place in a zone, with a **region** grown round it.
+- **Area:** an outline that quests, inns and spawns name by id. Areas can overlap.
+- **Hub:** a place where quests are offered: a town, front, outpost or dwelling. **Camp:** an enemy place of interest.
+- **Pin:** a hub, camp or dungeon as marked on the plan.
+- **Force:** something at work in a zone that causes its trouble. Not a faction.
+- **Faction:** a group players earn standing with. Players never take a side.
+- **Breadcrumb:** a quest that sends you to another.
+- **Secret:** an object a player finds once, off the ways quests take.
+
+## Caves
+
+- **Network:** a named set of connected caves.
+- **Entrance:** a tube into a hillside. **Mouth:** where it opens through the ground.
+- **Cavern:** a big room. **Passage:** what joins two.
+
+## Playing
+
+- **Mob:** a creature in play, any unit that isn't a player or an NPC. **NPC:** a unit that talks, sells or guards.
+- **Summon:** a unit an ability brings, which fights on its summoner's side. **Pet:** one that takes orders.
+- **Kit:** a named set of abilities any creature can pick from.
+- **Innkeeper:** an NPC a character can make their home. **Rest area:** where resting counts round one.
+- **Graveyard:** where a character goes as a **ghost** after **releasing** their body.
+- **Effect area:** the ground an ability covers.
+- **Token:** the signed credential for entering the game.
+
+## Creature names
+
+Endings carry meaning:
+
+- **-shaug:** from the abyss.
+- **-ite:** from an elemental plane.
+- **-kin:** a thinking creature like an animal, such as boarkin. Peoples with their own names take it as an insult.
+- **Aberrant:** from the far beyond. It's a category with no ending, as undead and beasts are.
+
+Names from myth and folklore stay as they are.
+
+## Words we avoid
+
+| Avoid | Use |
+| --- | --- |
+| the name of another game | the rule itself |
+| ticket | token |
+| yards | feet, for every distance and speed |
+| horde, for orcs and their kind | savage, as a group. Orc is fine |
+| zone or area, for what an ability covers | effect area |
