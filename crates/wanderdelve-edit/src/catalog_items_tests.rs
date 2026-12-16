@@ -155,3 +155,28 @@ fn loot_tables_name_items_that_are_there_and_steps_undo_and_save() {
     assert_eq!(saved.get(ITEMS, &id).unwrap()["name"], "Agate");
     assert!(!c.changed());
 }
+
+#[test]
+fn an_item_in_a_collection_is_named_whole_or_by_its_own_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("gear", "Gear"));
+    package
+        .records
+        .insert(ITEMS, "goods/sage", fields(json!({"id": "sage", "name": "Sage"})))
+        .unwrap();
+    package.write(dir.path()).unwrap();
+    let mut c = Catalog::open(dir.path()).unwrap();
+    assert!(c.knows_item("goods/sage") && c.knows_item("sage"));
+    assert!(!c.knows_item("goods/salt") && !c.knows_item("salt"));
+    let id = c.add_profession("Herbalism").unwrap();
+    let recipe = |of: &str| {
+        json!({"id": "tea", "learn": 1, "gray": 40, "reagents": [{"item": of, "count": 1}],
+            "makes": {"item": "goods/sage"}})
+    };
+    c.add_entry(&id, "recipes", None).unwrap();
+    c.remove_entry(&id, "recipes", "new-recipe").unwrap();
+    c.put_entry(&id, "recipes", &recipe("sage")).unwrap();
+    assert_eq!(c.check_profession(&id).unwrap(), Vec::<String>::new());
+    c.put_entry(&id, "recipes", &recipe("goods/salt")).unwrap();
+    assert!(c.check_profession(&id).unwrap()[0].contains("goods/salt"));
+}

@@ -646,7 +646,7 @@ impl Catalog {
     /// Whether item `id`, as the package names it, is there among the packages read.
     pub fn knows_item(&mut self, id: &str) -> bool {
         // Another package's can only be checked once the packages are read.
-        self.named(ITEMS, id).is_some() || self.set().is_none() && id.contains(':')
+        self.item_named(id).is_some() || self.set().is_none() && id.contains(':')
     }
 
     /// The package's own loot tables, by id.

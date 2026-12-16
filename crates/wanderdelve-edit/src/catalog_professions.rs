@@ -420,13 +420,15 @@ impl Catalog {
     }
 
     /// Whether item `id`, as a profession names it, is there: a profession's own as
-    /// `<profession>/<item>`, the package's own by id, or another package's as `<package>:<id>`,
-    /// which can only be checked once the packages are read.
+    /// `<profession>/<item>`, the package's own by id, in a collection or not, or another
+    /// package's as `<package>:<id>`, which can only be checked once the packages are read.
     fn knows_profession_item(&mut self, id: &str, made: &BTreeMap<String, BTreeSet<String>>) -> bool {
-        if let Some((prof, item)) = id.rsplit_once('/') {
-            return made.get(prof).is_some_and(|items| items.contains(item));
+        if let Some((prof, item)) = id.rsplit_once('/')
+            && let Some(items) = made.get(prof)
+        {
+            return items.contains(item);
         }
-        self.named("items", id).is_some() || self.set().is_none() && id.contains(':')
+        self.knows_item(id)
     }
 
     /// What's wrong with profession `name` as the World makes it.
