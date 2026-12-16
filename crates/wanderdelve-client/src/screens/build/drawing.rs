@@ -12,9 +12,12 @@ use super::{Value, json};
 use crate::theme;
 use egui::{Key, PointerButton, Pos2, Vec2};
 use wanderdelve_edit::{
+    plan_hull::Within,
     plan_moves::{self, Climb, Grip, anchor_at, doorstep, slope_dragged, write_plan},
     plan_problems::{Problem, problems},
-    plan_shapes::{Handle, bend, line_along, moved_piece, piece_handles, reshape, resized_piece, unwall},
+    plan_shapes::{
+        Handle, bend, line_along, moved_piece, piece_handles, reshape_within, resized_piece, unwall,
+    },
     plan_stories::top_floor,
     plan_tools::{
         Part, Slide, WallAt, add_opening, new_opening, opening_near, part_at, roof_at, room_at, slid_opening,
@@ -207,8 +210,9 @@ impl Drawing {
         change: impl FnOnce(&mut Value, usize) -> Result<(), String>,
     ) -> bool {
         let Some(n) = self.index(plan) else { return false };
+        let looks = self.looks;
         let mut next = plan.clone();
-        let done = change(&mut next, n).and_then(|()| write_plan(&mut next, plan));
+        let done = change(&mut next, n).and_then(|()| write_plan(&mut next, plan, looks));
         match done {
             Ok(moved) => {
                 self.follow(moved);
@@ -225,7 +229,11 @@ impl Drawing {
 
     /// Changes the pieces or lines of the floor shown.
     fn shape(&mut self, plan: &mut Value, change: impl FnOnce(&mut Value)) -> bool {
-        self.change(plan, |plan, n| reshape(&mut plan["floors"][n], change))
+        let looks = self.looks;
+        self.change(plan, |plan, n| {
+            let within = Within::of(plan, &plan["floors"][n], looks)?;
+            reshape_within(&mut plan["floors"][n], within.as_ref(), change)
+        })
     }
 
     /// Keeps the view on what it was on once everything's moved.

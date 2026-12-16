@@ -58,7 +58,20 @@ fn looks(c: &Catalog) -> Lists {
             lists.windows.push(named((id, style)));
         }
     }
-    for list in [&mut lists.themes, &mut lists.doors, &mut lists.windows] {
+    lists.hulls = looks
+        .hull_shapes()
+        .filter(|(id, _)| listed(id))
+        .map(|(id, name)| Named {
+            id: id.to_owned(),
+            name: name.to_owned(),
+        })
+        .collect();
+    for list in [
+        &mut lists.themes,
+        &mut lists.doors,
+        &mut lists.windows,
+        &mut lists.hulls,
+    ] {
         list.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
     }
     lists

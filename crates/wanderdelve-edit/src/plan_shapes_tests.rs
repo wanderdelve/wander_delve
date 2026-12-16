@@ -257,7 +257,7 @@ fn floors_side_by_side_share_the_wall_between_them_with_both_their_doors() {
         }
     }
     let mut plan = json!({"floors": floors});
-    settle(&mut plan).unwrap();
+    settle(&mut plan, None).unwrap();
     for n in 1..4 {
         assert!(along(&plan["floors"][n]).is_empty());
     }
@@ -270,12 +270,12 @@ fn floors_side_by_side_share_the_wall_between_them_with_both_their_doors() {
     assert_eq!(shared[0]["openings"].as_array().unwrap().len(), 1);
     assert_eq!(shared[0]["openings"][0]["floor"], "room1");
     let again = plan.clone();
-    settle(&mut plan).unwrap();
+    settle(&mut plan, None).unwrap();
     assert_eq!(plan, again, "settled already");
 
     // Taken away from beside it, the hall has its own wall back.
     plan["floors"].as_array_mut().unwrap().truncate(1);
-    settle(&mut plan).unwrap();
+    settle(&mut plan, None).unwrap();
     let own = along(&plan["floors"][0]);
     assert!(own[0].get("shared").is_none() && own[0].get("height").is_none());
 }

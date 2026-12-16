@@ -18,6 +18,8 @@ pub(in super::super) struct Lists {
     /// Opening styles for doorways and archways, and those for windows and slits.
     pub doors: Vec<Named>,
     pub windows: Vec<Named>,
+    /// The hulls ships can be built in.
+    pub hulls: Vec<Named>,
     /// What can be built in.
     pub objects: Vec<Named>,
 }
@@ -278,6 +280,9 @@ impl Drawing {
             self.remove_picked(plan);
         }
         ui.separator();
+        if is_ship(plan) {
+            self.hull_panel(ui, plan, lists);
+        }
         self.floor_panel(ui, plan, n, lists);
         let Some(n) = self.index(plan) else { return };
         let rooms = plan["floors"][n]["rooms"].as_array().map_or(0, Vec::len);

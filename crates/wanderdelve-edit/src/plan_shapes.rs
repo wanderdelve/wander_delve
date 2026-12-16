@@ -7,12 +7,13 @@
 //! stretches it does away with, so the edge has walls until they're taken away, and those taken
 //! away stay away.
 
+use crate::plan_hull::Within;
 use crate::plan_walls::{Point, Wall, number, on_grid, same, walls_of};
 use serde_json::{Value, json};
 use std::f64::consts::{PI, TAU};
-use wanderdelve_ground::{PlanEdge, outline_points};
+use wanderdelve_ground::{PlanEdge, StructureLooks, outline_points};
 use wanderdelve_render::structures::{
-    shapes::{difference, rings, twice_area},
+    shapes::{difference, intersection, rings, twice_area},
     walls::{in_polygon, left_of},
 };
 
@@ -100,9 +101,9 @@ fn runs_on(a: Point, b: Point, c: Point) -> bool {
     ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])).abs() < EPS
 }
 
-/// A joined ring as an outline on the grid: runs round one of the circles as arcs, and straight
+/// A joined ring as an outline, its corners put by `snap`: runs round one of the circles as arcs, and straight
 /// runs along one line as one edge.
-fn outline_of(ring: &[Point], circles: &[Circle]) -> Outline {
+fn outline_of(ring: &[Point], circles: &[Circle], snap: impl Fn(Point) -> Point) -> Outline {
     let n = ring.len();
     let circle_of = |a: Point, b: Point| {
         circles.iter().position(|&[x, z, r]| {
@@ -154,7 +155,7 @@ fn outline_of(ring: &[Point], circles: &[Circle]) -> Outline {
     }
     let mut out: Vec<(Point, Point, f64)> = Vec::new();
     for e in merged {
-        let (from, to) = (on_grid(e.from), on_grid(e.to));
+        let (from, to) = (snap(e.from), snap(e.to));
         if same(from, to) {
             continue;
         }
@@ -190,8 +191,8 @@ fn outline_of(ring: &[Point], circles: &[Circle]) -> Outline {
 }
 
 /// The areas and holes `pieces` write out: the adds less the cuts, in order, and the holes out of
-/// what's left last.
-pub fn shaped(pieces: &[Value]) -> Result<(Vec<Outline>, Vec<Outline>), String> {
+/// what's left last. A ship's floor is cut to the room `within` its hull.
+pub fn shaped(pieces: &[Value], within: Option<&Within>) -> Result<(Vec<Outline>, Vec<Outline>), String> {
     let (mut shape, mut holes): (Vec<Ring>, Vec<Ring>) = Default::default();
     let mut circles = vec![];
     for piece in pieces {
@@ -212,10 +213,14 @@ pub fn shaped(pieces: &[Value]) -> Result<(Vec<Outline>, Vec<Outline>), String> 
             _ => return Err("a floor piece adds, cuts or makes a hole".into()),
         }
     }
+    if let Some(within) = within {
+        shape = rings(&intersection(&shape, &within.region));
+    }
+    let snap = |p| within.map_or_else(|| on_grid(p), |w| w.snapped(p));
     let (mut areas, mut cuts) = (vec![], vec![]);
     for polygon in difference(&shape, &holes) {
         for (k, ring) in polygon.iter().enumerate() {
-            let outline = outline_of(ring, &circles);
+            let outline = outline_of(ring, &circles, snap);
             let round = outline.len() == 2 && outline.iter().all(|c| c.len() == 3);
             if outline.len() >= 3 || round {
                 if k == 0 { &mut areas } else { &mut cuts }.push(outline);
@@ -235,11 +240,17 @@ fn edges_of(outline: &Outline) -> Vec<Wall> {
 }
 
 /// The stretches of edge round a floor of `pieces`. Holes are for stairs and drops through the
-/// floor, so their edges aren't among them.
-fn edge_stretches(pieces: &[Value]) -> Result<Vec<Wall>, String> {
+/// floor, so their edges aren't among them, nor are those along a ship's hull.
+fn edge_stretches(pieces: &[Value], within: Option<&Within>) -> Result<Vec<Wall>, String> {
     let solid: Vec<Value> = pieces.iter().filter(|p| p["op"] != "hole").cloned().collect();
-    let (areas, holes) = shaped(&solid)?;
-    Ok(areas.iter().chain(&holes).flat_map(edges_of).collect())
+    let (areas, holes) = shaped(&solid, within)?;
+    let edges = areas.iter().chain(&holes).flat_map(edges_of);
+    Ok(edges
+        .filter_map(|e| match within {
+            Some(w) => w.walled(e),
+            None => Some(e),
+        })
+        .collect())
 }
 
 fn same_arc(a: &Wall, b: &Wall) -> bool {
@@ -324,7 +335,7 @@ fn rail_stretches(pieces: &[Value]) -> Result<Vec<Wall>, String> {
         if p["op"] == "hole" && p["rail"] == true {
             let mut solid = p.clone();
             solid["op"] = json!("add");
-            let (areas, _) = shaped(&[solid])?;
+            let (areas, _) = shaped(&[solid], None)?;
             out.extend(areas.iter().flat_map(edges_of));
         }
     }
@@ -383,9 +394,9 @@ fn made_of_pieces(floor: &mut Value) -> Result<(), String> {
 
 /// Writes out a floor's areas, holes and walls from its pieces and lines. One with no pieces keeps
 /// the areas it has, and one with no lines its walls.
-pub fn write_out(floor: &mut Value) -> Result<(), String> {
+pub fn write_out(floor: &mut Value, within: Option<&Within>) -> Result<(), String> {
     if !list(floor, "pieces").is_empty() {
-        let (areas, holes) = shaped(list(floor, "pieces"))?;
+        let (areas, holes) = shaped(list(floor, "pieces"), within)?;
         let as_json = |outlines: Vec<Outline>| -> Vec<Value> {
             outlines
                 .into_iter()
@@ -408,6 +419,15 @@ pub fn write_out(floor: &mut Value) -> Result<(), String> {
 /// Changes a floor's pieces or lines with `change`, the walls round its edge and its railed holes
 /// following, and writes it out.
 pub fn reshape(floor: &mut Value, change: impl FnOnce(&mut Value)) -> Result<(), String> {
+    reshape_within(floor, None, change)
+}
+
+/// The same, for a ship's floor with the room `within` its hull.
+pub fn reshape_within(
+    floor: &mut Value,
+    within: Option<&Within>,
+    change: impl FnOnce(&mut Value),
+) -> Result<(), String> {
     let mut made = floor.clone();
     made_of_pieces(&mut made)?;
     let before = made.clone();
@@ -415,7 +435,12 @@ pub fn reshape(floor: &mut Value, change: impl FnOnce(&mut Value)) -> Result<(),
     let (was, now) = (list(&before, "pieces"), list(&made, "pieces"));
     if was != now {
         let lines = walls(list(&made, "lines"))?;
-        let lines = followed(lines, edge_stretches(was)?, edge_stretches(now)?, false);
+        let lines = followed(
+            lines,
+            edge_stretches(was, within)?,
+            edge_stretches(now, within)?,
+            false,
+        );
         let lines = followed(lines, rail_stretches(was)?, rail_stretches(now)?, true);
         let lines = lines.iter().map(Wall::value).collect();
         set(&mut made, "lines", lines);
@@ -428,7 +453,7 @@ pub fn reshape(floor: &mut Value, change: impl FnOnce(&mut Value)) -> Result<(),
     if made.get("lines").is_none() {
         made["walls"] = json!([]);
     }
-    write_out(&mut made)?;
+    write_out(&mut made, within)?;
     *floor = made;
     Ok(())
 }
@@ -765,14 +790,18 @@ fn joined(a: &Wall, b: &Wall, low: (f64, f64), high: (f64, f64), floor: &Value) 
 /// Writes out every floor of a plan, so floors whose walls run along one line, at heights that
 /// overlap, have one wall there and not two: a hall's beside the rooms along it. The lower floor
 /// keeps it. Only floors made of pieces and lines are joined.
-pub fn settle(plan: &mut Value) -> Result<(), String> {
+pub fn settle(plan: &mut Value, looks: Option<&'static StructureLooks>) -> Result<(), String> {
+    let within = list(plan, "floors")
+        .iter()
+        .map(|f| Within::of(plan, f, looks))
+        .collect::<Result<Vec<_>, _>>()?;
     let Some(floors) = plan["floors"].as_array_mut() else {
         return Ok(());
     };
     let mut order = vec![];
     for (n, f) in floors.iter_mut().enumerate() {
         if list(f, "pieces").is_empty() || !f["lines"].is_array() {
-            write_out(f)?;
+            write_out(f, within[n].as_ref())?;
             continue;
         }
         for w in f["walls"].as_array_mut().into_iter().flatten() {
@@ -783,7 +812,7 @@ pub fn settle(plan: &mut Value) -> Result<(), String> {
                 w.remove("height");
             }
         }
-        write_out(f)?;
+        write_out(f, within[n].as_ref())?;
         order.push((n, heights(f), f["id"].clone(), walls(list(f, "walls"))?));
     }
     order.sort_by(|a, b| a.1.0.total_cmp(&b.1.0));

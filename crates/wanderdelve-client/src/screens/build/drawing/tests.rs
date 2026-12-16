@@ -14,11 +14,20 @@ fn window() -> (tempfile::TempDir, Window) {
 }
 
 fn window_from(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Window) {
+    window_in(
+        builder,
+        Manifest::new("workshop", "Workshop"),
+        testing::fileless(),
+    )
+}
+
+fn window_in(
+    builder: HarnessBuilder<(Library, Shared)>,
+    manifest: Manifest,
+    shared: Shared,
+) -> (tempfile::TempDir, Window) {
     let dir = tempfile::tempdir().unwrap();
-    Package::new(Manifest::new("workshop", "Workshop"))
-        .write(dir.path())
-        .unwrap();
-    let shared = testing::fileless();
+    Package::new(manifest).write(dir.path()).unwrap();
     let mut lib = Library::open(dir.path(), Kind::Structure, &shared).unwrap();
     lib.name = "Barn".into();
     lib.add(false).unwrap();
@@ -520,6 +529,63 @@ fn lights_hang_on_walls_or_stand_and_change_kind() {
     assert_eq!(count(&floor(&h), "lights"), 0);
 }
 
+/// The window with a new ship in it, among the stock packages.
+fn window_with_a_ship(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Window) {
+    let mut manifest = Manifest::new("workshop", "Workshop");
+    manifest.dependencies.push(wanderdelve_source::Dependency {
+        slug: "stock-structures".into(),
+        version: Some("0.1.0".parse().unwrap()),
+        hash: None,
+    });
+    let mut shared = testing::fileless();
+    shared.folders = crate::folders::Folders::at(concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata"));
+    let (dir, mut h) = window_in(builder, manifest, shared);
+    h.state_mut().0.name = "Gull".into();
+    press(&mut h, "3D view");
+    press(&mut h, "Add a ship");
+    press(&mut h, "Edit plan");
+    assert_eq!(h.state().0.error, None);
+    (dir, h)
+}
+
+#[test]
+fn a_ships_deck_is_cut_to_its_hull_and_follows_it() {
+    let (_dir, mut h) = window_with_a_ship(Harness::builder());
+    assert!(
+        h.query_by_label("Entrance").is_none(),
+        "she's boarded, not entered"
+    );
+    choose(&mut h, "Hull", "carrack");
+    assert_eq!(note(&h), None);
+    let long = |h: &Window| {
+        let f = floor(h);
+        let xs: Vec<f64> = f["areas"][0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p[0].as_f64().unwrap())
+            .collect();
+        xs.iter().copied().fold(f64::MIN, f64::max) - xs.iter().copied().fold(f64::MAX, f64::min)
+    };
+    let whole = long(&h);
+    assert!(whole > 130., "{whole}");
+    assert_eq!(count(&floor(&h), "walls"), 0, "her hull's her walls");
+    press(&mut h, "Rectangle");
+    press(&mut h, "Cut away");
+    drag(&mut h, [0., -40.], [90., 40.]);
+    assert_eq!(note(&h), None);
+    assert!(long(&h) < whole / 1.5);
+    assert!(
+        floor(&h)["areas"][0].as_array().unwrap().len() > 4,
+        "still her shape"
+    );
+    choose(&mut h, "Hull", "galleon");
+    assert!(plan(&h)["hull"]["shape"].as_str().unwrap().ends_with("galleon"));
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    h.run();
+    assert!(plan(&h)["hull"]["shape"].as_str().unwrap().ends_with("carrack"));
+}
+
 #[test]
 #[ignore = "needs a GPU; run by hand to look the floor plan over"]
 fn pictures_of_the_floor_plan() {
@@ -584,4 +650,9 @@ fn pictures_of_the_floor_plan() {
     press(&mut h, "Fit in view");
     click(&mut h, [5., -12.]);
     picture(&mut h, "roofs");
+
+    let (_dir, mut h) = window_with_a_ship(Harness::builder().wgpu());
+    choose(&mut h, "Hull", "carrack");
+    press(&mut h, "Fit in view");
+    picture(&mut h, "ship");
 }

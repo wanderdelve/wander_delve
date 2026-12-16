@@ -3,6 +3,7 @@ use super::{Drag, Drawing, Lists, Part, Tool, Value, json, number_at, panel};
 use crate::theme;
 use egui::Painter;
 use wanderdelve_edit::{
+    plan_hull::{DECK_FT, decks_that_fit, rehull},
     plan_moves::{
         self, Climb, doorways, floor, floor_name, is_ship, new_passage, new_slope, parts_of, rise_snapped,
         slide_floor, slope_dragged, slope_grips, steepness,
@@ -355,6 +356,43 @@ impl Drawing {
     }
 
     /// The floor shown's own settings, and adding and taking away floors.
+    /// A ship's hull: its shape and how big it's built.
+    pub(super) fn hull_panel(&mut self, ui: &mut egui::Ui, plan: &mut Value, lists: &Lists) {
+        let Some(looks) = lists.looks else { return };
+        let hulls: Vec<(String, String)> = lists
+            .hulls
+            .iter()
+            .map(|h| (h.id.clone(), h.name.clone()))
+            .collect();
+        let held = plan["hull"]["shape"].as_str().unwrap_or_default().to_owned();
+        let scale = plan["hull"]["scale"].as_f64().unwrap_or(1.);
+        let mut next = panel::pick(ui, "Hull", &held, &hulls).map(|shape| (shape, 1.));
+        if let Some(hull) = looks.hull(&held, scale) {
+            let [lo, hi] = hull.scales();
+            if lo < hi
+                && let Some(scale) = panel::amount(ui, "Hull scale", scale, lo..=hi, "×")
+            {
+                next = Some((held, scale));
+            }
+            if let Some(size) = hull.size() {
+                let fit = decks_that_fit(&hull);
+                ui.label(theme::muted(format!(
+                    "{:.0} ft long, {:.0} ft wide and {:.0} ft deep under the water. Room for {fit} deck{} {DECK_FT} ft apart, cut to the hull.",
+                    size.length,
+                    size.beam,
+                    -size.keel,
+                    if fit == 1 { "" } else { "s" }
+                )));
+            }
+        }
+        if let Some((shape, scale)) = next
+            && self.change(plan, |plan, _| rehull(plan, &shape, scale, looks))
+        {
+            self.scale = None;
+        }
+        ui.separator();
+    }
+
     pub(super) fn floor_panel(&mut self, ui: &mut egui::Ui, plan: &mut Value, n: usize, lists: &Lists) {
         let here = self.here(plan);
         ui.horizontal_wrapped(|ui| {

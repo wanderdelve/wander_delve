@@ -185,7 +185,7 @@ fn a_passage_bridges_two_doorways_and_follows_them() {
     assert!(passage_written(&p, &c).unwrap().problem.is_none());
     p["connections"] = json!([c]);
     write_passages(&mut p);
-    settle(&mut p).unwrap();
+    settle(&mut p, None).unwrap();
     assert_eq!(p["floors"].as_array().unwrap().len(), 3);
     assert_eq!(p["connections"].as_array().unwrap().len(), 2);
     assert!(trouble(&p).is_empty(), "{:?}", trouble(&p));
@@ -323,8 +323,8 @@ fn writing_a_plan_out_again_changes_nothing() {
     let c = new_passage(&p, ("ground", [20., 10.]), ("tower", [40., 10.])).unwrap();
     p["connections"] = json!([c]);
     let before = p.clone();
-    write_plan(&mut p, &before).unwrap();
+    write_plan(&mut p, &before, None).unwrap();
     let once = p.clone();
-    write_plan(&mut p, &once).unwrap();
+    write_plan(&mut p, &once, None).unwrap();
     assert_eq!(p, once);
 }

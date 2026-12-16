@@ -269,11 +269,22 @@ impl Library {
         Ok(())
     }
 
+    /// Adds a definition by the name typed in, or a copy of the one shown.
     fn add(&mut self, copy: bool) -> Result<(), String> {
+        self.add_one(copy, None)
+    }
+
+    /// The same, as a ship in `hull` where there's one.
+    fn add_one(&mut self, copy: bool, hull: Option<&str>) -> Result<(), String> {
         let mut fields = Obj::new();
         if self.kind == Kind::Template && !copy {
             fields.insert("slabs".into(), json!([fields::starter_slab()]));
             fields.insert("structures".into(), json!([]));
+        }
+        if let Some(hull) = hull {
+            let looks = self.choices.lists.looks.ok_or("there are no hulls")?;
+            let ship = wanderdelve_edit::plan_hull::new_ship(hull, looks)?;
+            fields.extend(ship.as_object().cloned().unwrap_or_default());
         }
         if copy {
             fields = self.draft.as_object().unwrap().clone();
@@ -401,6 +412,14 @@ impl Library {
                     Ok(())
                 })
                 .inner?;
+                // A building and a ship can't be changed one into the other.
+                let hull = self.choices.lists.hulls.first().map(|h| h.id.clone());
+                if let Some(hull) = hull.filter(|_| self.kind == Kind::Structure) {
+                    let ready = !pending && !self.name.trim().is_empty();
+                    if ui.add_enabled(ready, egui::Button::new("Add a ship")).clicked() {
+                        self.add_one(false, Some(&hull))?;
+                    }
+                }
                 if !self.choices.bases.is_empty() && !pending {
                     let mut base = None;
                     egui::ComboBox::from_label("Override")

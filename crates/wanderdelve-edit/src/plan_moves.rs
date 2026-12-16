@@ -6,7 +6,7 @@
 use crate::plan_shapes::{list, outlines, set};
 use crate::plan_walls::{Point, Wall, number, on_grid};
 use serde_json::{Value, json};
-use wanderdelve_ground::{SlopeShape, StructureConnection, StructureFloor, slope_parts};
+use wanderdelve_ground::{SlopeShape, StructureConnection, StructureFloor, StructureLooks, slope_parts};
 use wanderdelve_render::structures::walls::in_polygon;
 
 /// How near another floor's height or wall tops a floor snaps to them, feet.
@@ -860,8 +860,12 @@ pub fn new_passage(plan: &Value, from: (&str, Point), to: (&str, Point)) -> Resu
 /// Writes a changed plan out: its floors, the passages between them, and the entrance of a ground
 /// floor that's just got its first shape. `before` is the plan as it was. Gives how far everything
 /// moved to put the anchor on that entrance.
-pub fn write_plan(plan: &mut Value, before: &Value) -> Result<[f64; 3], String> {
-    crate::plan_shapes::settle(plan)?;
+pub fn write_plan(
+    plan: &mut Value,
+    before: &Value,
+    looks: Option<&'static StructureLooks>,
+) -> Result<[f64; 3], String> {
+    crate::plan_shapes::settle(plan, looks)?;
     let shaped = |p: &Value| {
         let ground = p["ground"].as_str().and_then(|id| floor(p, id));
         ground.is_some_and(|f| !list(f, "areas").is_empty())

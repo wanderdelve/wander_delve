@@ -20,7 +20,7 @@ pub use foundations::{
     PLINTH_EDGE_FT, PlinthStep, StiltPosts, footprint_areas, footprint_holes, ground_top, outline_points,
     plinth_parts, stands_on_ground, stilt_posts,
 };
-pub use hulls::{StructureHull, hull_facets, hull_keel, hull_thickness};
+pub use hulls::{HullSize, StructureHull, hull_facets, hull_keel, hull_thickness};
 pub use looks::StructureLooks;
 pub use overlap::{Cover, OVERLAP_SQFT, cover, overlap};
 pub use placed::{PlacedStructure, Placement, place};

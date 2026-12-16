@@ -301,12 +301,16 @@ impl Catalog {
         let shape = |r: &Fields| -> Option<Vec<[Value; 5]>> {
             let floors = r.get("floors")?.as_array()?;
             let keys = ["id", "pieces", "lines", "y", "height"];
-            Some(floors.iter().map(|f| keys.map(|k| f[k].clone())).collect())
+            let mut all: Vec<_> = floors.iter().map(|f| keys.map(|k| f[k].clone())).collect();
+            // A ship's decks are cut to its hull.
+            all.push(["kind", "hull", "", "", ""].map(|k| r.get(k).cloned().unwrap_or_default()));
+            Some(all)
         };
         let reshaped = old.and_then(shape) != shape(r);
         let mut plan = Value::Object(std::mem::take(r));
         let settled = if reshaped {
-            crate::plan_shapes::settle(&mut plan)
+            let looks = self.set().map(|set| StructureLooks::of(set, self.slug()));
+            crate::plan_shapes::settle(&mut plan, looks)
         } else {
             Ok(())
         };

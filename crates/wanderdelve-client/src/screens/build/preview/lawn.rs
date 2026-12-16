@@ -86,12 +86,20 @@ mod tests {
     /// A package among the stock ones, with a themed house in it, and the house.
     fn house() -> (tempfile::TempDir, Catalog, Value) {
         let dir = tempfile::tempdir().unwrap();
-        wanderdelve_source::Package::new(wanderdelve_source::Manifest::new("workshop", "Workshop"))
+        let mut manifest = wanderdelve_source::Manifest::new("workshop", "Workshop");
+        manifest.dependencies.push(wanderdelve_source::Dependency {
+            slug: "stock-structures".into(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash: None,
+        });
+        wanderdelve_source::Package::new(manifest)
             .write(dir.path())
             .unwrap();
         let mut c = Catalog::open(dir.path()).unwrap();
         let stock = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/packages");
         c.read_among(&[stock]).unwrap();
+        let looks = wanderdelve_ground::StructureLooks::of(c.set().unwrap(), c.slug());
+        assert!(looks.themes.contains_key("stock-structures:timber"));
         let made = c
             .add_definition(Kind::Structure, "House", &Default::default())
             .unwrap();

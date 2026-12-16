@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 
+use super::StructureLooks;
 use crate::geom::{Vec3, cross3, dot3, sub3};
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
@@ -21,6 +22,7 @@ struct HullStation {
 #[serde(default)]
 pub(crate) struct HullShape {
     id: String,
+    name: String,
     scale: [f64; 2],
     pub(super) thickness: f64,
     stations: Vec<HullStation>,
@@ -57,6 +59,139 @@ pub fn hull_keel(h: &StructureHull) -> f64 {
         .flatten()
         .map(|p| p[1])
         .fold(0.0, f64::min)
+}
+
+/// How big a hull is at its scale, ft: its keel and the top of its sheer are from its waterline.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HullSize {
+    pub length: f64,
+    pub beam: f64,
+    pub keel: f64,
+    pub top: f64,
+}
+
+impl StructureLooks {
+    /// The hull shapes there are, each by its id and its name.
+    pub fn hull_shapes(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.hulls.iter().map(|(id, h)| {
+            let name = if h.name.is_empty() { id } else { &h.name };
+            (id.as_str(), name.as_str())
+        })
+    }
+
+    /// Hull shape `shape` at `scale`, held to the shape's bounds, or None for one there isn't.
+    pub fn hull(&self, shape: &str, scale: f64) -> Option<StructureHull> {
+        let found = self.hulls.get(shape)?.clone();
+        let [lo, hi] = found.scale;
+        Some(StructureHull {
+            shape: shape.to_owned(),
+            scale: Some(scale.max(lo).min(hi)),
+            found: Some(found),
+        })
+    }
+}
+
+impl StructureHull {
+    /// The least and the most its shape can be scaled.
+    pub fn scales(&self) -> [f64; 2] {
+        self.shape().map_or([1.0; 2], |s| s.scale)
+    }
+
+    pub fn size(&self) -> Option<HullSize> {
+        let points: Vec<Vec3> = hull_stations(self)?.into_iter().flatten().collect();
+        let most = |k: usize| points.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max);
+        let least = |k: usize| points.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min);
+        (!points.is_empty()).then(|| HullSize {
+            length: most(0) - least(0),
+            beam: 2.0 * most(2),
+            keel: least(1),
+            top: most(1),
+        })
+    }
+
+    /// Where a new ship's main deck goes: 5 ft under its sheer amidships, but a foot over its keel in
+    /// a boat too small for that, on the whole foot.
+    pub fn main_deck(&self) -> Option<f64> {
+        let stations = hull_stations(self)?;
+        let off = |s: &&Vec<Vec3>| s.first().map_or(f64::INFINITY, |p| p[0].abs());
+        let middle = stations.iter().min_by(|a, b| off(a).total_cmp(&off(b)))?;
+        let sheer = middle.last()?[1];
+        Some((self.size()?.keel + 1.0).max(sheer - 5.0).round() + 0.0)
+    }
+
+    /// A rectangle [x0, z0, x1, z1] on the foot round the whole of its shape at its biggest, for a
+    /// deck to be cut from at any scale.
+    pub fn bounds(&self) -> Option<[f64; 4]> {
+        let biggest = StructureHull {
+            scale: Some(self.scales()[1]),
+            ..self.clone()
+        };
+        let points: Vec<Vec3> = hull_stations(&biggest)?.into_iter().flatten().collect();
+        let x0 = points.iter().map(|p| p[0]).reduce(f64::min)?.floor();
+        let x1 = points.iter().map(|p| p[0]).reduce(f64::max)?.ceil();
+        let wide = points.iter().map(|p| p[2]).reduce(f64::max)?.ceil();
+        Some([x0, -wide, x1, wide])
+    }
+
+    /// Its inside at height `y` seen from above, as rings half its planking in from its skin, so a
+    /// deck's edge meets the planking with no gap. There's more than one where its sheer dips under
+    /// `y` between raised ends, and none over it or under its keel.
+    pub fn outline(&self, y: f64) -> Vec<Vec<[f64; 2]>> {
+        let inset = hull_thickness(self) / 2.0;
+        let rings = starboard(self, y).into_iter().map(|run| {
+            let side: Vec<[f64; 2]> = run.iter().map(|p| [p[0], (p[1] - inset).max(0.0)]).collect();
+            let port = side.iter().rev().map(|p| [p[0], -p[1]]);
+            let mut ring: Vec<[f64; 2]> = side.iter().copied().chain(port).collect();
+            ring.dedup_by(|a, b| (a[0] - b[0]).hypot(a[1] - b[1]) <= 1e-6);
+            ring
+        });
+        rings.filter(|r| r.len() >= 3).collect()
+    }
+}
+
+/// A hull's starboard side cut at height `y`, as runs of [x, half-width] from stern to bow.
+fn starboard(h: &StructureHull, y: f64) -> Vec<Vec<[f64; 2]>> {
+    // Off any waterline, so the plane never runs through a corner.
+    let y = y + 1e-7;
+    let near = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-4;
+    let stations = hull_stations(h).unwrap_or_default();
+    let mut cuts: Vec<[[f64; 2]; 2]> = Vec::new();
+    for (a, b) in stations.iter().zip(stations.iter().skip(1)) {
+        for i in 0..a.len().min(b.len()).saturating_sub(1) {
+            for tri in [[a[i], b[i], b[i + 1]], [a[i], b[i + 1], a[i + 1]]] {
+                let ends: Vec<[f64; 2]> = (0..3)
+                    .map(|k| (tri[k], tri[(k + 1) % 3]))
+                    .filter(|(p, q)| (p[1] - y) * (q[1] - y) < 0.0)
+                    .map(|(p, q)| {
+                        let t = (y - p[1]) / (q[1] - p[1]);
+                        [p[0] + t * (q[0] - p[0]), p[2] + t * (q[2] - p[2])]
+                    })
+                    .collect();
+                if let [p, q] = ends[..]
+                    && !near(p, q)
+                {
+                    cuts.push(if p[0] <= q[0] { [p, q] } else { [q, p] });
+                }
+            }
+        }
+    }
+    let mut starts: Vec<usize> = (0..cuts.len())
+        .filter(|&k| !cuts.iter().any(|c| near(c[1], cuts[k][0])))
+        .collect();
+    starts.sort_by(|&a, &b| cuts[a][0][0].total_cmp(&cuts[b][0][0]));
+    let mut used = vec![false; cuts.len()];
+    let mut runs = Vec::new();
+    for start in starts {
+        let mut run = vec![cuts[start][0]];
+        let mut at = Some(start);
+        while let Some(k) = at {
+            used[k] = true;
+            run.push(cuts[k][1]);
+            at = (0..cuts.len()).find(|&n| !used[n] && near(cuts[n][0], cuts[k][1]));
+        }
+        runs.push(run);
+    }
+    runs
 }
 
 /// A hull's stations at its scale, held to its shape's bounds, each point [x, y, half-width] leaning
