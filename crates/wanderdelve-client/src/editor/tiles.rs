@@ -256,6 +256,10 @@ impl TileSource for Tiles {
         Some(self.drawn()?.grounds.clone())
     }
 
+    fn water_level(&self, x: f64, z: f64) -> Option<f64> {
+        self.terrain.water_at(x, z)
+    }
+
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
         self.terrain.height_at(x, z)
     }

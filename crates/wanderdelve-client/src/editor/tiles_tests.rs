@@ -57,6 +57,9 @@ fn its_tiles_carry_the_terrains_still_water() {
     let tile = tiles.tile(0, 0).unwrap();
     let level = tile.level.expect("water");
     assert_eq!((level[0], tile.kind[0]), (15.0, 1), "a lake at 15 ft");
+    // Which is where a ship's hull keeps it out.
+    assert_eq!(tiles.water_level(4.0, 4.0), Some(15.0));
+    assert_eq!(tiles.water_level(12.0, 4.0), None);
     assert!(level[1].is_nan());
     assert!(tiles.tile(1, 0).unwrap().level.is_none());
 }
