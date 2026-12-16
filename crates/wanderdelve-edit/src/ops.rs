@@ -1,6 +1,7 @@
 //! The operations on a Land's ground: the simple brushes, raise, lower, smooth, flatten and ramp,
-//! ridges (`ridge.rs`), erosion (`erosion`), and still water filled and drained (`water.rs`). `delvedit` runs them from the command line,
-//! and the app's tools run the same ones.
+//! ridges (`ridge.rs`), erosion (`erosion`), still water filled and drained (`water.rs`), rivers
+//! (`river.rs`) and channels for water to follow (`channel.rs`). `delvedit` runs them from the
+//! command line, and the app's tools run the same ones.
 //!
 //! Each fades out toward its edge on a smoothstep curve, as terrain sculpting tools commonly do.
 //! Raise and lower fade across their whole radius, so they make a dome. Flatten and ramp hold full
@@ -12,10 +13,13 @@ use wanderdelve_source::edit::{Corner, SQUARE_CELLS, Square, Stroke};
 use wanderdelve_source::grid::{Flows, Water};
 use wanderdelve_source::land::Ground;
 
+use crate::channel::Channel;
 use crate::draft::Draft;
 use crate::erosion::{self, Shape};
 use crate::ridge::{self, Peak};
+use crate::river::River;
 use crate::water::{self, Kind};
+use crate::wetting::Area;
 
 /// The farthest a brush reaches: a mile.
 pub const MOST_FT: f64 = 5280.0;
@@ -118,6 +122,36 @@ pub enum Op {
         #[serde(default)]
         seed: u64,
     },
+    /// Sets a stretch of river along a line, or dries it (`river.rs`).
+    River(River),
+    /// Digs a channel `width` feet wide along `points`, from upstream, its floor `depth` feet under
+    /// the ground and never climbing, refused where it would cut past `max_depth` (`channel.rs`).
+    Dig {
+        points: Vec<[f64; 2]>,
+        #[serde(default = "dig_width")]
+        width: f64,
+        #[serde(default = "dig_depth")]
+        depth: f64,
+        #[serde(default = "dig_most")]
+        max_depth: f64,
+    },
+}
+
+/// How wide and how deep a channel's dug, and the most it cuts, without being told, feet.
+pub const DIG_WIDTH_FT: f64 = 12.0;
+pub const DIG_DEPTH_FT: f64 = 3.0;
+pub const DIG_MOST_FT: f64 = 20.0;
+
+fn dig_width() -> f64 {
+    DIG_WIDTH_FT
+}
+
+fn dig_depth() -> f64 {
+    DIG_DEPTH_FT
+}
+
+fn dig_most() -> f64 {
+    DIG_MOST_FT
 }
 
 fn half() -> f64 {
@@ -171,6 +205,20 @@ impl Op {
                 Ok(())
             }
             Op::Drain { .. } => Ok(()),
+            Op::River(river) => river.check(),
+            Op::Dig {
+                points,
+                width,
+                depth,
+                max_depth,
+            } => {
+                for (v, what) in [(width, "width"), (depth, "depth"), (max_depth, "most depth")] {
+                    if !(*v > 0.0 && *v <= 400.0) {
+                        return Err(format!("give a {what} over 0 and at most 400 ft"));
+                    }
+                }
+                Area::Line(points, width / 2.0).check()
+            }
             Op::Ridge {
                 points, roughness, ..
             } => ridge::check(points, *roughness),
@@ -194,24 +242,40 @@ impl Op {
         if let Some(done) = self.erosion(ground) {
             return done;
         }
-        Ok(match *self {
-            Op::Fill { at, level, kind } => Changes {
-                water: water::fill(ground, at, level, kind)?,
-                ..Changes::default()
-            },
-            Op::Drain { at } => Changes {
-                water: water::drain(ground, at)?,
-                ..Changes::default()
-            },
+        let mut draft = Draft::new(ground);
+        match self {
+            Op::Fill { at, level, kind } => {
+                return Ok(Changes {
+                    water: water::fill(ground, *at, *level, *kind)?,
+                    ..Changes::default()
+                });
+            }
+            Op::Drain { at } => {
+                return Ok(Changes {
+                    water: water::drain(ground, *at)?,
+                    ..Changes::default()
+                });
+            }
+            Op::River(river) => river.set(&mut draft)?,
+            Op::Dig {
+                points,
+                width,
+                depth,
+                max_depth,
+            } => {
+                let channel = Channel::following(&draft, points, *depth);
+                channel.check(*max_depth)?;
+                channel.dig(&mut draft, *width);
+                draft.settle_sea();
+            }
             _ => {
-                let mut draft = Draft::new(ground);
                 for (at, h) in self.heights(ground)? {
                     draft.set_height(at, h);
                 }
                 draft.settle_sea();
-                draft.changes()
             }
-        })
+        }
+        Ok(draft.changes())
     }
 
     /// What an erosion changes on `ground`, or None for any other operation.
@@ -228,7 +292,7 @@ impl Op {
     }
 
     /// The heights it gives the corners it changes, quarter feet, on `ground` as it is; none for
-    /// water.
+    /// water, rivers and channels, which `changes` works out whole.
     pub fn heights(&self, ground: &Ground) -> Result<Vec<(Corner, i32)>, String> {
         self.check()?;
         if let Op::Ridge {
@@ -293,8 +357,13 @@ impl Op {
                     }
                 }
             }
-            Op::Fill { .. } | Op::Drain { .. } | Op::Ridge { .. } | Op::Erode { .. } | Op::Valleys { .. } => {
-            }
+            Op::Fill { .. }
+            | Op::Drain { .. }
+            | Op::River(_)
+            | Op::Dig { .. }
+            | Op::Ridge { .. }
+            | Op::Erode { .. }
+            | Op::Valleys { .. } => {}
             Op::Ramp {
                 from,
                 to,

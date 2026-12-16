@@ -25,6 +25,7 @@ use crate::catalog_definitions::Definition;
 use crate::erosion::Shape;
 use crate::ops::Op;
 use crate::ridge::Peak;
+use crate::river::River;
 use crate::water::Kind;
 
 /// The editor on the command line, on a package's source in a folder.
@@ -272,8 +273,8 @@ pub enum Command {
         amount: u32,
     },
     /// Runs the operations in a JSON file in order and saves the Land once: a list of objects,
-    /// each with `op` (raise, lower, smooth, flatten, ramp, ridge, erode, valleys, fill or drain) and that command's
-    /// options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
+    /// each with `op` (raise, lower, smooth, flatten, ramp, ridge, erode, valleys, fill, drain,
+    /// river or dig) and that command's options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
     /// corners each changed. Also accepts locationSet (id and fields), locationAdd,
     /// locationRemove, and the cave operations: caveEntrance, caveSet, cavePassage,
     /// caveRoughOut, caveStamp, caveBrush, caveLock, caveDress, caveMove, caveRename,
@@ -288,7 +289,7 @@ pub enum Command {
         /// The operations file.
         ops: PathBuf,
     },
-    /// Fills and drains still water: lakes, ponds and swamps.
+    /// Fills and drains lakes, ponds and swamps, sets rivers and digs channels for them.
     #[command(subcommand)]
     Water(WaterCommand),
     /// Places objects by hand and changes them.
@@ -501,6 +502,57 @@ pub enum WaterCommand {
         /// A point in the water, X,Z in feet.
         #[arg(long, value_parser = place, allow_hyphen_values = true)]
         at: [f64; 2],
+    },
+    /// Sets a stretch of river along a line drawn downstream, and saves the Land. Its water stands
+    /// at one level within reach of the line, where the ground's lower, and runs along it. It stops
+    /// at the edge of each 64 ft square with other water or the sea in it, so draw it on into the
+    /// lake it leaves and the water it ends in. Make a river of stretches, each a little lower than
+    /// the one before. Prints the corners and cells changed and how it measures up.
+    River {
+        #[command(flatten)]
+        land: OnLand,
+        /// A point down its middle, X,Z in feet, from upstream. Give two or more.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true, required = true)]
+        points: Vec<[f64; 2]>,
+        /// How far from the line its water can be, feet, 8 to 400.
+        #[arg(long, default_value_t = crate::river::REACH_FT)]
+        reach: f64,
+        /// Its surface, feet; 4 ft over the lowest ground within reach without it.
+        #[arg(long, allow_hyphen_values = true)]
+        level: Option<f64>,
+        /// How fast it runs in the middle, feet a second, 15.75 at most.
+        #[arg(long, default_value_t = crate::river::SPEED)]
+        speed: f64,
+        /// Digs its bed along the line first, this many feet under its level, 20 at most.
+        #[arg(long)]
+        bed: Option<f64>,
+        /// Where its water starts from, X,Z in feet; the lowest ground within reach without it.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: Option<[f64; 2]>,
+        /// Dries the river within reach in place of setting it, and no other water.
+        #[arg(long, conflicts_with_all = ["level", "bed", "at", "plan"])]
+        dry: bool,
+        /// Says how it would measure up and changes nothing.
+        #[arg(long)]
+        plan: bool,
+    },
+    /// Digs a channel for water to follow along a line, from upstream, and saves the Land. Its floor
+    /// follows the ground down, runs level through rises and never climbs, with 45° banks.
+    Dig {
+        #[command(flatten)]
+        land: OnLand,
+        /// A point along it, X,Z in feet, from upstream. Give two or more.
+        #[arg(long = "point", value_parser = place, allow_hyphen_values = true, required = true)]
+        points: Vec<[f64; 2]>,
+        /// How wide its floor is, feet.
+        #[arg(long, default_value_t = crate::ops::DIG_WIDTH_FT)]
+        width: f64,
+        /// How far under the ground its floor runs, feet.
+        #[arg(long, default_value_t = crate::ops::DIG_DEPTH_FT)]
+        depth: f64,
+        /// Refuses to cut further than this under the ground, feet.
+        #[arg(long, default_value_t = crate::ops::DIG_MOST_FT)]
+        max_depth: f64,
     },
 }
 
@@ -2745,6 +2797,44 @@ pub fn run(cli: Cli) -> Result<Printed> {
             kind,
         }) => brush_ops(&land, vec![Op::Fill { at, level, kind }]),
         Command::Water(WaterCommand::Drain { land, at }) => brush_ops(&land, vec![Op::Drain { at }]),
+        Command::Water(WaterCommand::River {
+            land,
+            points,
+            reach,
+            level,
+            speed,
+            bed,
+            at,
+            dry,
+            plan,
+        }) => river(
+            &land,
+            River {
+                points,
+                reach,
+                level,
+                speed,
+                bed,
+                at,
+                dry,
+            },
+            plan,
+        ),
+        Command::Water(WaterCommand::Dig {
+            land,
+            points,
+            width,
+            depth,
+            max_depth,
+        }) => brush_ops(
+            &land,
+            vec![Op::Dig {
+                points,
+                width,
+                depth,
+                max_depth,
+            }],
+        ),
         Command::Object(c) => object(c),
         Command::Structure(c) => structure(c),
         Command::Template(c) => template(c),
@@ -4557,6 +4647,24 @@ fn brush_ops(land: &OnLand, ops: Vec<Op>) -> Result<Printed> {
         [one] => json!({ "changed": one }),
         _ => json!({ "changed": changed }),
     })
+}
+
+/// Sets `river` and saves the Land, or with `plan` only measures it.
+fn river(land: &OnLand, river: River, plan: bool) -> Result<Printed> {
+    river.check().map_err(anyhow::Error::msg)?;
+    let mut editing = editing(land)?;
+    if river.dry {
+        let changed = editing.apply(&Op::River(river)).map_err(anyhow::Error::msg)?;
+        editing.save().map_err(anyhow::Error::msg)?;
+        return Printed::json(&json!({ "changed": changed }));
+    }
+    let measured = editing.measure_river(&river).map_err(anyhow::Error::msg)?;
+    if plan {
+        return Printed::json(&json!({ "river": measured }));
+    }
+    let changed = editing.apply(&Op::River(river)).map_err(anyhow::Error::msg)?;
+    editing.save().map_err(anyhow::Error::msg)?;
+    Printed::json(&json!({ "changed": changed, "river": measured }))
 }
 
 fn steepness(land: &OnLand, brush: &Round) -> Result<Printed> {

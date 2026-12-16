@@ -639,6 +639,43 @@ fn check_says_heights_and_finds_ground_too_steep_to_walk() {
 }
 
 #[test]
+fn a_channel_is_dug_and_a_river_planned_set_and_dried() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let line = ["--point", "600,800", "--point", "1400,800"];
+    let dug = delvedit(
+        &[
+            &[
+                "water",
+                "dig",
+                at,
+                "--depth",
+                "8",
+                "--max-depth",
+                "60",
+                "--width",
+                "32",
+            ][..],
+            &line,
+        ]
+        .concat(),
+    );
+    assert!(dug.unwrap()["changed"].as_u64().unwrap() > 100);
+    let river = [&["water", "river", at, "--reach", "24", "--bed", "2"][..], &line].concat();
+    let planned = delvedit(&[&river[..], &["--plan"]].concat()).unwrap();
+    assert!(planned["river"]["cells"].as_u64().unwrap() > 50, "{planned}");
+    assert!(planned.get("changed").is_none());
+    let water = || delvedit(&["check", "heights", at, "1380,800"]).unwrap()[0]["water"].clone();
+    assert_eq!(water(), Value::Null, "only planned");
+    let set = delvedit(&river).unwrap();
+    assert_eq!(set["river"], planned["river"]);
+    assert_eq!(water(), set["river"]["level"]);
+    let dry = [&["water", "river", at, "--reach", "24", "--dry"][..], &line].concat();
+    assert!(delvedit(&dry).unwrap()["changed"].as_u64().unwrap() > 50);
+    assert_eq!(water(), Value::Null);
+}
+
+#[test]
 fn water_fills_a_basin_drains_it_and_undoes_nothing_it_was_refused() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

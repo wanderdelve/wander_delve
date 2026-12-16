@@ -62,6 +62,7 @@ mod cave_shapes;
 pub mod cave_stamps;
 #[cfg(test)]
 mod cave_stamps_tests;
+pub mod channel;
 pub mod class_sim;
 pub mod cli;
 #[cfg(test)]
@@ -126,6 +127,9 @@ mod repaint_tests;
 pub mod ridge;
 #[cfg(test)]
 mod ridge_tests;
+pub mod river;
+#[cfg(test)]
+mod river_tests;
 pub mod road_route;
 #[cfg(test)]
 mod road_route_tests;
@@ -164,8 +168,10 @@ pub mod units;
 #[cfg(test)]
 mod units_tests;
 pub mod water;
+pub mod water_flow;
 #[cfg(test)]
 mod water_tests;
+pub mod wetting;
 pub mod zones;
 #[cfg(test)]
 mod zones_tests;
@@ -343,6 +349,13 @@ impl Editing {
             self.stroke = Some(stroke);
         }
         result
+    }
+
+    /// How `river` measures up on the ground as it is, with its bed dug if it digs one, or why it
+    /// can't be set. Changes nothing.
+    pub fn measure_river(&self, river: &river::River) -> Result<river::Measured, String> {
+        self.terrain
+            .read(|ground| river.measure(&mut draft::Draft::new(ground)))
     }
 
     /// The ground's height at the corner nearest (x, z) before the stroke being made, feet, or
