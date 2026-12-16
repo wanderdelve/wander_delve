@@ -113,6 +113,19 @@ fn word<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or_default()
 }
 
+/// The definitions to pick from. A structure's old versions, kept for where they're placed, can't be
+/// changed, so they stay out.
+fn rows(c: &Catalog, kind: Kind) -> Result<Vec<Named>, String> {
+    let mut rows = c.definitions(kind)?;
+    if kind == Kind::Structure {
+        rows.retain(|r| {
+            c.definition(kind, &r.id)
+                .is_ok_and(|d| !d.contains_key("revisionOf"))
+        });
+    }
+    Ok(rows)
+}
+
 struct Library {
     catalog: Catalog,
     kind: Kind,
@@ -124,6 +137,8 @@ struct Library {
     original: Value,
     draft: Value,
     preview: preview::Preview,
+    /// The definition the preview's of.
+    shown: (Kind, String),
     error: Option<String>,
     removing: Option<Vec<String>>,
     leaving: bool,
@@ -133,7 +148,7 @@ impl Library {
     fn open(folder: &Path, kind: Kind, shared: &Shared) -> Result<Self, String> {
         let mut catalog = Catalog::open(folder)?;
         let error = catalog.read_among(&[shared.folders.packages()]).err();
-        let rows = catalog.definitions(kind)?;
+        let rows = rows(&catalog, kind)?;
         let choices = fields::Choices::read(&mut catalog, kind)?;
         Ok(Self {
             catalog,
@@ -146,6 +161,7 @@ impl Library {
             original: Value::Null,
             draft: Value::Null,
             preview: Default::default(),
+            shown: (kind, String::new()),
             error,
             removing: None,
             leaving: false,
@@ -168,17 +184,21 @@ impl Library {
             }
             v = Value::Object(expanded);
         }
+        // The view stays as it was through a change to the one shown.
+        if self.shown != (self.kind, id.to_string()) {
+            self.shown = (self.kind, id.into());
+            self.preview = Default::default();
+        }
         self.id = id.into();
         self.original = v.clone();
         self.draft = v;
         self.removing = None;
         self.error = None;
-        self.preview = Default::default();
         Ok(())
     }
 
     fn refresh(&mut self) -> Result<(), String> {
-        self.rows = self.catalog.definitions(self.kind)?;
+        self.rows = rows(&self.catalog, self.kind)?;
         self.choices = fields::Choices::read(&mut self.catalog, self.kind)?;
         self.error = None;
         self.removing = None;
@@ -249,9 +269,11 @@ impl Library {
         let mut nav = Nav::Stay;
         let pending = self.draft != self.original;
         let dirty = pending || self.catalog.changed();
-        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
-            || ui.button("‹ Back").clicked()
-        {
+        // Escape closes an open list, ends a walk or lets go of a wall begun before it's Back.
+        let escaped = !ui.ctx().any_popup_open()
+            && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+            && !self.preview.escape();
+        if ui.button("‹ Back").clicked() || escaped {
             if dirty {
                 self.leaving = true;
             } else {
@@ -586,5 +608,54 @@ mod tests {
         h.run();
         click(&mut h, "Save and leave");
         assert_eq!(name(), "Pebble");
+    }
+
+    #[test]
+    fn a_structure_keeps_its_view_through_changes_and_lists_only_its_latest() {
+        let dir = package();
+        let mut lib = Library::open(dir.path(), Kind::Structure, &testing::fileless()).unwrap();
+        lib.name = "Barn".into();
+        lib.add(false).unwrap();
+        lib.save().unwrap();
+        let mut old = lib.draft.as_object().unwrap().clone();
+        for (k, v) in [
+            ("id", json!("barn0001")),
+            ("revisionOf", json!(lib.id)),
+            ("revision", json!(1)),
+        ] {
+            old.insert(k.into(), v);
+        }
+        lib.catalog
+            .set_record("structures", "barn0001", Some(old))
+            .unwrap();
+        lib.save().unwrap();
+        lib.refresh().unwrap();
+        assert_eq!(lib.catalog.definitions(Kind::Structure).unwrap().len(), 2);
+        assert_eq!(lib.rows.len(), 1);
+
+        let mut app = App::new(Start::default(), testing::fileless());
+        app.open(lib);
+        let mut h = testing::harness(app);
+        click(&mut h, "Edit plan");
+        assert!(h.query_by_label("Floor rectangle").is_some());
+        click(&mut h, "New story");
+        click(&mut h, "Apply");
+        assert!(h.query_by_label("Floor rectangle").is_some(), "the plan still");
+        click(&mut h, "Undo");
+        assert!(h.query_by_label("Floor rectangle").is_some());
+        click(&mut h, "Walk");
+        h.key_press(egui::Key::Escape);
+        h.run();
+        click(&mut h, "3D view");
+        assert!(
+            h.query_by_label("Drag to turn").is_some(),
+            "the walk ended, not the screen"
+        );
+        h.key_press(egui::Key::Escape);
+        h.run();
+        assert!(
+            h.query_by_label("Save changes before leaving?").is_some(),
+            "then it's Back"
+        );
     }
 }

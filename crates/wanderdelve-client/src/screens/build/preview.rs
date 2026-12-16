@@ -43,6 +43,32 @@ pub(super) struct Preview {
 }
 
 impl Preview {
+    /// Ends a walk, or lets go of what's begun on the plan. Gives whether there was either.
+    pub fn escape(&mut self) -> bool {
+        std::mem::take(&mut self.walking) || self.plan.escape()
+    }
+
+    /// Works out the draft's faces and what's wrong with it, where it changed.
+    fn look_again(&mut self, c: &mut Catalog, kind: Kind, v: &Value) {
+        if self.last != *v {
+            self.last = v.clone();
+            self.faces.clear();
+            self.info = Value::Null;
+            self.error = self.build(c, kind, v).err();
+        }
+    }
+
+    /// Says what's wrong with the draft.
+    fn problems(&self, ui: &mut egui::Ui) {
+        if let Some(error) = &self.error {
+            ui.colored_label(Color32::LIGHT_RED, error);
+            return;
+        }
+        for issue in self.info["problems"].as_array().into_iter().flatten() {
+            ui.colored_label(Color32::LIGHT_RED, issue.as_str().unwrap_or_default());
+        }
+    }
+
     pub fn draw(
         &mut self,
         ui: &mut egui::Ui,
@@ -89,6 +115,8 @@ impl Preview {
             ui.painter().rect_filled(rect, 6., theme::PANEL);
             self.plan.draw(ui, rect, &response, v, kind, self.zoom);
             ui.add(egui::Slider::new(&mut self.zoom, 0.2..=4.).text("Zoom"));
+            self.look_again(c, kind, v);
+            self.problems(ui);
             return;
         }
         self.angle += response.drag_delta().x * 0.01;
@@ -97,12 +125,7 @@ impl Preview {
         if character {
             self.unit(ui, rect, shared, c, kind, &v["look"]);
         } else {
-            if self.last != *v {
-                self.last = v.clone();
-                self.faces.clear();
-                self.info = Value::Null;
-                self.error = self.build(c, kind, v).err();
-            }
+            self.look_again(c, kind, v);
             if self.walking
                 && self.error.is_none()
                 && let Some(walk) = &mut self.walk
@@ -147,8 +170,8 @@ impl Preview {
                 }
             });
         }
-        if let Some(error) = &self.error {
-            ui.colored_label(Color32::LIGHT_RED, error);
+        self.problems(ui);
+        if self.error.is_some() {
             return;
         }
         if kind == Kind::Object {
@@ -172,9 +195,6 @@ impl Preview {
                     heights.join(", ")
                 }
             ));
-        }
-        for issue in self.info["problems"].as_array().into_iter().flatten() {
-            ui.colored_label(Color32::LIGHT_RED, issue.as_str().unwrap_or_default());
         }
     }
 

@@ -9,18 +9,56 @@ pub(super) struct Plan {
     pub editing: bool,
     floor: usize,
     centre: Vec2,
-    drag: Vec<(String, usize)>,
-    start: Option<Pos2>,
+    /// What's dragged: where each point is in the plan, and which of its numbers are x and z.
+    drag: Vec<(String, [usize; 2])>,
+    /// Where a wall, floor or hole was begun, feet.
+    start: Option<Vec2>,
     tool: usize,
 }
 
 fn xy(v: &Value, axis: usize) -> Option<Vec2> {
-    Some(egui::vec2(v[0].as_f64()? as f32, v[axis].as_f64()? as f32))
+    pair(v, [0, axis])
+}
+fn pair(v: &Value, [x, z]: [usize; 2]) -> Option<Vec2> {
+    Some(egui::vec2(v[x].as_f64()? as f32, v[z].as_f64()? as f32))
+}
+/// Whether a floor is worked out from pieces, which are what to change.
+fn pieced(floor: &Value) -> bool {
+    floor["pieces"].as_array().is_some_and(|p| !p.is_empty())
+}
+/// Adds the floor, or with `hole` the hole, between opposite corners `a` and `b`: a piece where the
+/// floor's worked out from pieces.
+fn add_rect(floor: &mut Value, hole: bool, a: Vec2, b: Vec2) {
+    let (key, entry) = if pieced(floor) {
+        let (lo, hi) = (a.min(b), a.max(b));
+        let rect: Vec<Value> = [lo.x, lo.y, hi.x, hi.y]
+            .into_iter()
+            .map(|n| number_value(n as f64))
+            .collect();
+        (
+            "pieces",
+            json!({"op": if hole { "hole" } else { "add" }, "rect": rect}),
+        )
+    } else {
+        let ring = [a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)].map(point);
+        (if hole { "holes" } else { "areas" }, json!(ring))
+    };
+    if floor[key].is_null() {
+        floor[key] = json!([]);
+    }
+    if let Some(list) = floor[key].as_array_mut() {
+        list.push(entry);
+    }
 }
 fn point(v: Vec2) -> Value {
     json!([number_value(v.x as f64), number_value(v.y as f64)])
 }
 impl Plan {
+    /// Lets go of what's begun. Gives whether anything was.
+    pub fn escape(&mut self) -> bool {
+        self.start.take().is_some()
+    }
+
     pub fn draw(
         &mut self,
         ui: &mut egui::Ui,
@@ -59,7 +97,10 @@ impl Plan {
                     let mut points = vec![];
                     for (j, corner) in ring.as_array().into_iter().flatten().enumerate() {
                         if let Some(p) = xy(corner, 1) {
-                            handles.push((format!("{floor}/{field}/{i}/{j}"), 1, p));
+                            // One worked out from pieces is changed by them.
+                            if !pieced(f) {
+                                handles.push((format!("{floor}/{field}/{i}/{j}"), [0, 1], p));
+                            }
                             points.push(screen(p));
                         }
                     }
@@ -68,12 +109,40 @@ impl Plan {
                     }
                 }
             }
+            for (i, p) in f["pieces"].as_array().into_iter().flatten().enumerate() {
+                let at = format!("{floor}/pieces/{i}");
+                let tint = if p["op"] == "add" {
+                    Color32::LIGHT_GREEN
+                } else {
+                    Color32::LIGHT_RED
+                };
+                let corners: Vec<_> = [[0, 1], [2, 1], [2, 3], [0, 3]]
+                    .into_iter()
+                    .filter_map(|ends| Some((ends, pair(&p["rect"], ends)?)))
+                    .collect();
+                if corners.len() == 4 {
+                    let ring = corners.iter().map(|(_, p)| screen(*p)).collect();
+                    painter.add(egui::Shape::closed_line(ring, (1., tint)));
+                    for (ends, p) in corners {
+                        handles.push((format!("{at}/rect"), ends, p));
+                    }
+                }
+                if let (Some(middle), Some(r)) = (xy(&p["circle"], 1), p["circle"][2].as_f64()) {
+                    painter.circle_stroke(screen(middle), r as f32 * scale, (1., tint));
+                    handles.push((format!("{at}/circle"), [0, 1], middle));
+                }
+                for (j, corner) in p["outline"].as_array().into_iter().flatten().enumerate() {
+                    if let Some(p) = xy(corner, 1) {
+                        handles.push((format!("{at}/outline/{j}"), [0, 1], p));
+                    }
+                }
+            }
             for field in ["walls", "lines"] {
                 for (i, w) in f[field].as_array().into_iter().flatten().enumerate() {
                     if let (Some(a), Some(b)) = (xy(&w["from"], 1), xy(&w["to"], 1)) {
                         painter.line_segment([screen(a), screen(b)], (4., Color32::LIGHT_GRAY));
                         for (k, p) in [("from", a), ("to", b)] {
-                            handles.push((format!("{floor}/{field}/{i}/{k}"), 1, p));
+                            handles.push((format!("{floor}/{field}/{i}/{k}"), [0, 1], p));
                         }
                         for door in w["openings"].as_array().into_iter().flatten() {
                             let start =
@@ -120,7 +189,7 @@ impl Plan {
                             egui::StrokeKind::Inside,
                         );
                     }
-                    handles.push((format!("{base}/{i}/at"), axis, p));
+                    handles.push((format!("{base}/{i}/at"), [0, axis], p));
                 }
             }
         }
@@ -153,16 +222,15 @@ impl Plan {
                     self.centre += response.drag_delta();
                 }
                 let at = point(feet(pos));
-                for (path, axis) in &self.drag {
+                for (path, [x, z]) in &self.drag {
                     if let Some(pair) = v.pointer_mut(path) {
-                        pair[0] = at[0].clone();
-                        pair[*axis] = at[1].clone();
+                        pair[*x] = at[0].clone();
+                        pair[*z] = at[1].clone();
                     }
                 }
             }
             if kind == Kind::Structure && self.tool > 0 && response.clicked() && floors > 0 {
                 if let Some(a) = self.start.take() {
-                    let a = feet(a);
                     let b = feet(pos);
                     let f = &mut v["floors"][self.floor];
                     if self.tool == 1 && a != b {
@@ -174,28 +242,17 @@ impl Plan {
                             w.push(json!({"from":point(a),"to":point(b)}));
                         }
                     } else if self.tool > 1 && a.x != b.x && a.y != b.y {
-                        let key = if self.tool == 2 { "areas" } else { "holes" };
-                        if f[key].is_null() {
-                            f[key] = json!([]);
-                        }
-                        if let Some(r) = f[key].as_array_mut() {
-                            r.push(json!([
-                                point(a),
-                                point(Vec2::new(b.x, a.y)),
-                                point(b),
-                                point(Vec2::new(a.x, b.y))
-                            ]));
-                        }
+                        add_rect(f, self.tool == 3, a, b);
                     }
                 } else {
-                    self.start = Some(pos);
+                    self.start = Some(feet(pos));
                 }
             }
         }
         if let Some(a) = self.start
             && let Some(b) = response.hover_pos()
         {
-            painter.line_segment([a, b], (1., Color32::GOLD));
+            painter.line_segment([screen(a), b], (1., Color32::GOLD));
         }
         if kind == Kind::Structure {
             ui.horizontal_wrapped(|ui| {
@@ -222,5 +279,28 @@ impl Plan {
         ui.label(format!(
             "Grid {step} ft. Drag a point to move it or empty space to pan."
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_floor_drawn_is_a_piece_where_the_floor_is_made_of_pieces() {
+        let (a, b) = (Vec2::new(10., 0.), Vec2::new(4., 8.));
+        let mut plain = json!({"areas": []});
+        add_rect(&mut plain, false, a, b);
+        add_rect(&mut plain, true, a, b);
+        assert_eq!(plain["areas"][0], json!([[10, 0], [4, 0], [4, 8], [10, 8]]));
+        assert_eq!(plain["holes"].as_array().unwrap().len(), 1);
+        assert!(plain.get("pieces").is_none());
+
+        let mut pieces = json!({"areas": [], "pieces": [{"op": "add", "rect": [0, 0, 5, 5]}]});
+        add_rect(&mut pieces, false, a, b);
+        add_rect(&mut pieces, true, a, b);
+        assert_eq!(pieces["pieces"][1], json!({"op": "add", "rect": [4, 0, 10, 8]}));
+        assert_eq!(pieces["pieces"][2]["op"], "hole");
+        assert_eq!(pieces["areas"], json!([]));
     }
 }
