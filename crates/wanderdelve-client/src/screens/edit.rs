@@ -1586,14 +1586,24 @@ impl EditScreen {
                 i.pointer.primary_released(),
             )
         });
+        let input = pick::Pointer {
+            at: pointer,
+            ground: cursor,
+            hovered: response.hovered(),
+            pressed: pressed && response.hovered(),
+            down,
+            released,
+            add: ui.input(|i| i.modifiers.shift),
+            back: response.secondary_clicked(),
+        };
         if self.brush.tool == Tool::Ridge {
             let outcome = {
                 let editing = self.editing.as_ref().expect("open");
                 let view = Seen::of(&camera, rect, editing);
-                let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+                let hit = input.spot();
                 let at = pointer.map(|p| [p.x, p.y]);
                 match at {
-                    Some(at) if pressed && response.hovered() => self.ridge.press(&view, at, hit),
+                    Some(at) if input.pressed => self.ridge.press(&view, at, hit),
                     Some(at) if released => self.ridge.release(&view, at),
                     Some(at) if down => {
                         self.ridge.drag_to(&view, at, hit);
@@ -1608,63 +1618,28 @@ impl EditScreen {
         if self.brush.tool.erodes() && !self.whole && !self.busy() {
             let editing = self.editing.as_ref().expect("open");
             let view = Seen::of(&camera, rect, editing);
-            let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
-            match pointer.map(|p| [p.x, p.y]) {
-                Some(at) if pressed && response.hovered() => self.area.press(&view, at, hit),
-                _ if released => self.area.release(),
-                _ if down => self.area.drag_to(hit),
-                _ if response.secondary_clicked() => {
-                    self.area.take_last();
-                }
-                _ => {}
-            }
+            input.lay_or_take(&mut self.area, &view);
         }
         if self.brush.tool == Tool::Biome && self.biome.how == How::Area {
             let editing = self.editing.as_ref().expect("open");
             let view = Seen::of(&camera, rect, editing);
-            let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
-            match pointer.map(|p| [p.x, p.y]) {
-                Some(at) if pressed && response.hovered() => self.biome.area.press(&view, at, hit),
-                _ if released => self.biome.area.release(),
-                _ if down => self.biome.area.drag_to(hit),
-                _ if response.secondary_clicked() => {
-                    self.biome.area.take_last();
-                }
-                _ => {}
-            }
+            input.lay_or_take(&mut self.biome.area, &view);
         }
         if self.brush.tool == Tool::Climate {
             let editing = self.editing.as_ref().expect("open");
             let view = Seen::of(&camera, rect, editing);
-            let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
-            match pointer.map(|p| [p.x, p.y]) {
-                Some(at) if pressed && response.hovered() => self.climate_area.press(&view, at, hit),
-                _ if released => self.climate_area.release(),
-                _ if down => self.climate_area.drag_to(hit),
-                _ if response.secondary_clicked() => {
-                    self.climate_area.take_last();
-                }
-                _ => {}
-            }
+            input.lay_or_take(&mut self.climate_area, &view);
         }
         if self.brush.tool == Tool::Grow && self.biome_problem.is_none() && !self.busy() {
             let editing = self.editing.as_mut().expect("open");
-            let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+            let hit = input.spot();
             match self.grow.over {
                 Over::Area => {
                     let view = Seen::of(&camera, rect, editing);
-                    match pointer.map(|p| [p.x, p.y]) {
-                        Some(at) if pressed && response.hovered() => self.grow.area.press(&view, at, hit),
-                        _ if released => self.grow.area.release(),
-                        _ if down => self.grow.area.drag_to(hit),
-                        _ if response.secondary_clicked() => {
-                            self.grow.area.take_last();
-                        }
-                        _ => {}
-                    }
+                    input.lay_or_take(&mut self.grow.area, &view);
                 }
                 Over::Region => {
-                    if let (true, true, Some(at)) = (pressed, response.hovered(), hit) {
+                    if let (true, Some(at)) = (input.pressed, hit) {
                         let grow = wanderdelve_edit::growing::Grow::BiomeAt(at);
                         self.problem = self.grow.start(ui.ctx(), editing, grow, 1).err();
                     }
@@ -1673,11 +1648,11 @@ impl EditScreen {
         }
         if self.brush.tool == Tool::Paint && self.biome_problem.is_none() {
             let editing = self.editing.as_mut().expect("open");
-            let here = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+            let here = input.spot();
             if let Some(at) = here {
                 self.biome_looks = editing.biome_looks(at[0], at[1]);
             }
-            if pressed && response.hovered() && here.is_some() {
+            if input.pressed && here.is_some() {
                 self.stroking = true;
             }
             if self.stroking && down {
@@ -1702,18 +1677,18 @@ impl EditScreen {
         }
         if self.brush.tool == Tool::Biome && self.biome_problem.is_none() {
             let editing = self.editing.as_mut().expect("open");
-            let here = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+            let here = input.spot();
             let only = self.biome.only();
             match self.biome.how {
                 How::Fill => {
-                    if let (true, true, Some(at)) = (pressed, response.hovered(), here) {
+                    if let (true, Some(at)) = (input.pressed, here) {
                         let fill = wanderdelve_edit::biomes::paint::Shape::Fill { at };
                         self.problem = editing.paint_biome(&fill, &only, self.biome.painted()).err();
                         editing.end_stroke();
                     }
                 }
                 How::Brush => {
-                    if pressed && response.hovered() && here.is_some() {
+                    if input.pressed && here.is_some() {
                         self.stroking = true;
                     }
                     if self.stroking && down {
@@ -1731,37 +1706,28 @@ impl EditScreen {
                 How::Area => {}
             }
         }
-        let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+        let hit = input.spot();
         self.ghosts.clear();
         self.ghost_structures.clear();
         self.ghost_slabs.clear();
-        self.place_object(hit, pressed && response.hovered());
-        self.place_structure(hit, pressed && response.hovered());
-        self.place_template(hit, pressed && response.hovered());
-        let input = pick::Pointer {
-            at: pointer,
-            ground: cursor,
-            pressed,
-            down,
-            released,
-            add: ui.input(|i| i.modifiers.shift),
-        };
-        self.pick_input(&camera, rect, &input, response.hovered());
-        self.slab_input(ui, &camera, rect, &input, response.hovered());
-        self.marker_input(&camera, rect, &input, response.hovered());
-        self.gather_input(&input, response.hovered());
-        self.zone_input(&camera, rect, &input, response.hovered());
-        self.location_input(&camera, rect, &input, response.hovered());
-        self.road_input(ui.ctx(), &camera, rect, &input, response.hovered());
-        self.place_input(&camera, rect, &input, response.hovered());
-        self.way_input(&input, response.hovered());
-        self.measure_input(&input, response.hovered());
-        self.quest_input(&camera, rect, &input, response.hovered());
-        self.unit_input(&camera, rect, &input, response.hovered());
-        self.spawn_input(&camera, rect, &input, response.hovered());
-        let back = response.secondary_clicked();
-        self.water_input(&camera, rect, &input, (response.hovered(), back));
-        self.cave_input(&camera, rect, &input, (response.hovered(), back));
+        self.place_object(hit, input.pressed);
+        self.place_structure(hit, input.pressed);
+        self.place_template(hit, input.pressed);
+        self.pick_input(&camera, rect, &input);
+        self.slab_input(ui, &camera, rect, &input);
+        self.marker_input(&camera, rect, &input);
+        self.gather_input(&input);
+        self.zone_input(&camera, rect, &input);
+        self.location_input(&camera, rect, &input);
+        self.road_input(ui.ctx(), &camera, rect, &input);
+        self.place_input(&camera, rect, &input);
+        self.way_input(&input);
+        self.measure_input(&input);
+        self.quest_input(&camera, rect, &input);
+        self.unit_input(&camera, rect, &input);
+        self.spawn_input(&camera, rect, &input);
+        self.water_input(&camera, rect, &input);
+        self.cave_input(&camera, rect, &input);
         if let Some(tiles) = &self.tiles {
             tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
@@ -1776,8 +1742,7 @@ impl EditScreen {
             && !self.brush.tool.places()
             && !self.brush.tool.waters()
             && !self.brush.tool.erodes()
-            && pressed
-            && response.hovered()
+            && input.pressed
             && let Some(at) = cursor
         {
             if self.brush.tool.clicks() {

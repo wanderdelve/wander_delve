@@ -298,13 +298,7 @@ impl EditScreen {
     }
 
     /// The tools' presses and drags over the view.
-    pub(super) fn draft_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &super::pick::Pointer,
-        hovered: bool,
-    ) {
+    pub(super) fn draft_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &super::pick::Pointer) {
         self.caves.draft_hover = None;
         let Some(at) = pointer.at.map(|p| [p.x, p.y]) else {
             return;
@@ -313,7 +307,7 @@ impl EditScreen {
             return;
         };
         let view = Seen::of(camera, rect, editing);
-        let pressed = pointer.pressed && hovered;
+        let pressed = pointer.pressed;
         if self.brush.tool == Tool::Passage {
             let over = dot_at(&view, &self.ends(), at);
             if pressed {
@@ -349,14 +343,14 @@ impl EditScreen {
         }
         let dots = self.caves.draft.caverns.iter();
         let dots: Vec<_> = dots.map(|p| (p.cavern.id.clone(), p.cavern.at)).collect();
-        if let Some(id) = dot_at(&view, &dots, at).filter(|_| hovered) {
+        if let Some(id) = dot_at(&view, &dots, at).filter(|_| pointer.hovered) {
             if pressed {
                 self.caves.picked = Some(id.clone());
                 self.caves.draft.dragging = Some(id);
             }
             return;
         }
-        let Some([x, y, z]) = ground.filter(|_| hovered) else {
+        let Some([x, y, z]) = ground.filter(|_| pointer.hovered) else {
             return;
         };
         let mut next = self.caves.draft.next.clone();

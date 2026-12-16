@@ -62,14 +62,13 @@ impl EditScreen {
         }
     }
 
-    pub(super) fn measure_input(&mut self, pointer: &super::pick::Pointer, hovered: bool) {
+    pub(super) fn measure_input(&mut self, pointer: &super::pick::Pointer) {
         if self.brush.tool != Tool::Measure {
             return;
         }
         let m = &mut self.measuring;
-        let here = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
+        let here = pointer.spot();
         if pointer.pressed
-            && hovered
             && let Some(at) = here
         {
             m.laid = Some([at, at]);

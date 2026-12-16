@@ -176,15 +176,9 @@ impl EditScreen {
         self.caves.hands.corners.take().is_some()
     }
 
-    /// The tools' presses and drags over the view; `back`, a right click, does the other of digging
+    /// The tools' presses and drags over the view; a right click does the other of digging
     /// and filling with Blocks.
-    pub(super) fn hands_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &super::pick::Pointer,
-        (hovered, back): (bool, bool),
-    ) {
+    pub(super) fn hands_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &super::pick::Pointer) {
         let tool = self.brush.tool;
         let Some(editing) = self.editing.as_mut() else {
             return;
@@ -197,7 +191,10 @@ impl EditScreen {
         let from = camera.at.to_array().map(f64::from);
         let terrain = editing.terrain().clone();
         let hit = ray.and_then(|way| Some((terrain.cave_hit(from, way, REACH_FT)?, way)));
-        self.caves.aimed = hit.as_ref().map(|(hit, _)| hit.clone()).filter(|_| hovered);
+        self.caves.aimed = hit
+            .as_ref()
+            .map(|(hit, _)| hit.clone())
+            .filter(|_| pointer.hovered);
 
         if !pointer.down
             && let Some(drag) = hands.drag.take()
@@ -208,15 +205,15 @@ impl EditScreen {
             }
             return;
         }
-        let pressed = pointer.pressed && hovered;
+        let pressed = pointer.pressed;
         let Some((hit, way)) = hit else {
             hands.shown = None;
-            if pressed || back {
+            if pressed || pointer.back {
                 self.caves.refuse(AIM);
             }
             return;
         };
-        if back && tool == Tool::Blocks {
+        if pointer.back && tool == Tool::Blocks {
             let op = hands.block(&hit, !hands.fills);
             self.do_cave(&op);
             return;
@@ -258,7 +255,7 @@ impl EditScreen {
             return;
         }
         // What smoothing or a stamp would change here, worked out as the aim moves on.
-        if matches!(tool, Tool::SmoothRock | Tool::Stamp) && hovered {
+        if matches!(tool, Tool::SmoothRock | Tool::Stamp) && pointer.hovered {
             let aimed = (hands.op(tool, &hit, way, None), terrain.caves_version());
             if hands.shown.as_ref().is_none_or(|(for_, ..)| *for_ != aimed) {
                 let (lines, problem) = match editing.cave_preview(&aimed.0) {

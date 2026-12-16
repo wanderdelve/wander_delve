@@ -465,13 +465,7 @@ impl EditScreen {
     }
 
     /// The tool's presses and drags over the view.
-    pub(super) fn zone_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &super::pick::Pointer,
-        hovered: bool,
-    ) {
+    pub(super) fn zone_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &super::pick::Pointer) {
         if self.brush.tool != Tool::Zone || self.busy() {
             return;
         }
@@ -479,10 +473,10 @@ impl EditScreen {
             return;
         };
         let outlines = self.outlines();
-        let hit = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
+        let hit = pointer.spot();
         let px = [at.x, at.y];
         let view = Seen::of(camera, rect, editing);
-        let act = if pointer.pressed && hovered {
+        let act = if pointer.pressed {
             self.zoning.press(&outlines, px, hit, &view)
         } else if pointer.down && self.zoning.holding() {
             self.zoning.drag(&outlines, px, hit);

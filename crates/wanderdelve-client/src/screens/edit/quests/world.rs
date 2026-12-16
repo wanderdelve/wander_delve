@@ -219,32 +219,20 @@ fn keep_area(e: &mut Editing, id: &str, at: &str, ring: &[[f64; 2]]) -> Result<(
 }
 
 impl EditScreen {
-    pub(in crate::screens::edit) fn quest_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        ptr: &Pointer,
-        hovered: bool,
-    ) {
+    pub(in crate::screens::edit) fn quest_input(&mut self, camera: &Camera, rect: egui::Rect, ptr: &Pointer) {
         if self.brush.tool != Tool::Quest || self.busy() {
             return;
         }
         let Some(e) = self.editing.as_ref() else { return };
         let Some(pos) = ptr.at else { return };
         let screen = [pos.x, pos.y];
-        let ground = ptr.ground.map(|p| [p.x as f64, p.z as f64]);
+        let ground = ptr.spot();
         let view = Seen::of(camera, rect, e);
         if let Some(Pick::Outline(_, poly) | Pick::Area(_, poly)) = &mut self.questing.pick {
-            if hovered && ptr.pressed {
-                poly.press(&view, screen, ground);
-            } else if ptr.down {
-                poly.drag_to(ground);
-            } else if ptr.released {
-                poly.release();
-            }
+            ptr.lay(poly, &view);
             return;
         }
-        if !hovered || !ptr.pressed {
+        if !ptr.pressed {
             return;
         }
         let id = self.questing.selected.clone();

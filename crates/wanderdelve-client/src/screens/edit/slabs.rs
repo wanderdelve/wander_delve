@@ -226,14 +226,7 @@ impl EditScreen {
     }
 
     /// The Slab tool's presses, drags and Enter over the view, and the ghost of what's drawn.
-    pub(super) fn slab_input(
-        &mut self,
-        ui: &egui::Ui,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &Pointer,
-        hovered: bool,
-    ) {
+    pub(super) fn slab_input(&mut self, ui: &egui::Ui, camera: &Camera, rect: egui::Rect, pointer: &Pointer) {
         self.slab_snap = None;
         if self.brush.tool != Tool::Slab || self.busy() {
             self.slab.drawing = None;
@@ -252,7 +245,7 @@ impl EditScreen {
                 self.slab_snap = Some(point.at);
             }
             self.slab.point(point);
-            if pointer.pressed && hovered {
+            if pointer.pressed {
                 let near_first = self.slab.first().is_some_and(|first| {
                     let editing = self.editing.as_ref().expect("open");
                     let view = Seen::of(camera, rect, editing);

@@ -169,44 +169,16 @@ impl EditScreen {
     }
 
     /// The tool's presses and drags over the view.
-    pub(super) fn marker_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &super::pick::Pointer,
-        hovered: bool,
-    ) {
+    pub(super) fn marker_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &super::pick::Pointer) {
         if !matches!(self.brush.tool, Tool::Graveyard | Tool::Arrival) || self.busy() {
             return;
         }
-        let (Some(at), Some(editing)) = (pointer.at, self.editing.as_ref()) else {
+        let Some(editing) = self.editing.as_ref() else {
             return;
         };
         let markers = self.markers();
-        // One picked that isn't among them, as after an undo or the other tool, is let go.
-        if self
-            .marking
-            .picked
-            .as_ref()
-            .is_some_and(|id| !markers.iter().any(|m| &m.id == id))
-        {
-            self.marking.picked = None;
-        }
-        let ground = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
-        let p = [at.x, at.y];
-        let act = {
-            let view = Seen::of(camera, rect, editing);
-            if pointer.pressed && hovered {
-                self.marking.press(&markers, p, ground, &view)
-            } else if pointer.down && self.marking.holding() {
-                self.marking.drag(&markers, p, ground)
-            } else if pointer.released {
-                self.marking.release()
-            } else {
-                None
-            }
-        };
-        let Some(act) = act else {
+        let view = Seen::of(camera, rect, editing);
+        let Some(act) = pointer.mark(&mut self.marking, &markers, &view) else {
             return;
         };
         let editing = self.editing.as_mut().expect("open");

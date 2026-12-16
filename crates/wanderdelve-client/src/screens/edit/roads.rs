@@ -378,7 +378,6 @@ impl EditScreen {
         camera: &Camera,
         rect: egui::Rect,
         pointer: &super::pick::Pointer,
-        hovered: bool,
     ) {
         if self.brush.tool != Tool::Road || self.busy() {
             return;
@@ -387,10 +386,10 @@ impl EditScreen {
             return;
         };
         let lines = self.road_lines();
-        let hit = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
+        let hit = pointer.spot();
         let px = [at.x, at.y];
         let view = Seen::of(camera, rect, editing);
-        let act = if pointer.pressed && hovered {
+        let act = if pointer.pressed {
             self.roading.press(&lines, px, hit, &view)
         } else if pointer.down && self.roading.holding() {
             self.roading.drag(&lines, px, hit);

@@ -12,8 +12,10 @@ use wanderdelve_render::camera::Camera;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::handles::{Change, FREE_DEG};
+use crate::editor::markers::{Act, Marker, Markers};
 use crate::editor::pick::{FARTHEST_FT, placed_hit};
 use crate::editor::picked::{self, Picked, structure_turn};
+use crate::editor::polygon::Polygon;
 use crate::editor::selection::holds;
 use crate::editor::slab_tool;
 use crate::editor::view::{Shown, View};
@@ -42,11 +44,60 @@ pub(super) struct Pointer {
     /// Where it is on the screen, and the ground under it.
     pub at: Option<egui::Pos2>,
     pub ground: Option<Vec3>,
+    /// Whether it's over the view, with nothing on top.
+    pub hovered: bool,
+    /// The button's pressed over the view.
     pub pressed: bool,
     pub down: bool,
     pub released: bool,
     /// Shift is held, to add to what's picked.
     pub add: bool,
+    /// A right click over the view, to take the last thing back.
+    pub back: bool,
+}
+
+impl Pointer {
+    /// The ground under it, x and z in feet.
+    pub fn spot(&self) -> Option<[f64; 2]> {
+        self.ground.map(|g| [f64::from(g.x), f64::from(g.z)])
+    }
+
+    /// Lays and drags `polygon`'s points.
+    pub fn lay(&self, polygon: &mut Polygon, view: &Seen) {
+        match self.at {
+            Some(at) if self.pressed => polygon.press(view, [at.x, at.y], self.spot()),
+            _ if self.released => polygon.release(),
+            _ if self.down => polygon.drag_to(self.spot()),
+            _ => {}
+        }
+    }
+
+    /// The same, a right click taking back the last point.
+    pub fn lay_or_take(&self, polygon: &mut Polygon, view: &Seen) {
+        self.lay(polygon, view);
+        if self.back && !(self.pressed || self.down || self.released) {
+            polygon.take_last();
+        }
+    }
+
+    /// Picks, drags or adds one of `all` with tool `markers`, and gives what that does. One picked
+    /// that isn't among them, as after an undo, is let go.
+    pub fn mark(&self, markers: &mut Markers, all: &[Marker], view: &Seen) -> Option<Act> {
+        let gone = |id: &String| !all.iter().any(|m| &m.id == id);
+        if markers.picked.as_ref().is_some_and(gone) {
+            markers.picked = None;
+        }
+        let at = self.at.map(|p| [p.x, p.y])?;
+        if self.pressed {
+            markers.press(all, at, self.spot(), view)
+        } else if self.down && markers.holding() {
+            markers.drag(all, at, self.spot())
+        } else if self.released {
+            markers.release()
+        } else {
+            None
+        }
+    }
 }
 
 /// `v` in quarter feet.
@@ -108,7 +159,7 @@ impl EditScreen {
     }
 
     /// The Pick tool's clicks, drags and boxes over the view.
-    pub(super) fn pick_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &Pointer, hovered: bool) {
+    pub(super) fn pick_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &Pointer) {
         if self.brush.tool != Tool::Pick {
             self.pasting = None;
         }
@@ -116,13 +167,13 @@ impl EditScreen {
             return;
         }
         if self.pasting.is_some() {
-            self.paste_input(pointer, hovered);
+            self.paste_input(pointer);
             return;
         }
         let Some(at) = pointer.at else {
             return;
         };
-        if pointer.pressed && hovered && self.press_handle(camera, rect, at) {
+        if pointer.pressed && self.press_handle(camera, rect, at) {
             return;
         }
         if self.handles.holding() {
@@ -137,7 +188,7 @@ impl EditScreen {
             }
             return;
         }
-        if pointer.pressed && hovered {
+        if pointer.pressed {
             let hit = self.thing_under(camera, rect, at, pointer.ground);
             let start = hit.as_ref().and_then(|p| self.foot(p));
             let drags = self.pick.press([at.x, at.y], hit, pointer.add);
@@ -165,7 +216,7 @@ impl EditScreen {
                 return;
             };
             let middle = on_level(camera, rect, rect.center(), f64::from(camera.at.y) - 1.0)
-                .or_else(|| pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]))
+                .or_else(|| pointer.spot())
                 .unwrap_or([f64::from(camera.at.x), f64::from(camera.at.z)]);
             let view = Seen::of(camera, rect, editing);
             let terrain = editing.terrain();
@@ -192,15 +243,15 @@ impl EditScreen {
 
     /// While pasting, shows what was copied over the ground under the pointer, its anchor on the
     /// 4 ft grid, and a click stamps it, as one change to undo.
-    fn paste_input(&mut self, pointer: &Pointer, hovered: bool) {
+    fn paste_input(&mut self, pointer: &Pointer) {
         let (Some(turn), Some(copied)) = (self.pasting, self.copied.clone()) else {
             return;
         };
         let hit = pointer
             .ground
-            .filter(|_| hovered || pointer.pressed)
+            .filter(|_| pointer.hovered)
             .map(|g| [f64::from(g.x), f64::from(g.z)]);
-        if self.ghost_template(Some((COPIED, &copied)), hit, turn) && pointer.pressed && hovered {
+        if self.ghost_template(Some((COPIED, &copied)), hit, turn) && pointer.pressed {
             self.stamp_ghost(&copied);
         }
     }

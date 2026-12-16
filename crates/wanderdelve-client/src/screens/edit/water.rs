@@ -351,20 +351,14 @@ impl EditScreen {
         took
     }
 
-    /// The tool's presses and drags over the view; `back`, a right click, takes back a point.
-    pub(super) fn water_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &super::pick::Pointer,
-        (hovered, back): (bool, bool),
-    ) {
+    /// The tool's presses and drags over the view; a right click takes back a point.
+    pub(super) fn water_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &super::pick::Pointer) {
         let tool = self.brush.tool;
         let Some(editing) = self.editing.as_mut().filter(|_| tool.waters()) else {
             return;
         };
-        let hit = pointer.ground.map(|p| [f64::from(p.x), f64::from(p.z)]);
-        let pressed = pointer.pressed && hovered;
+        let hit = pointer.spot();
+        let pressed = pointer.pressed;
         let w = &mut self.water;
         match tool {
             Tool::Pools => {
@@ -416,15 +410,7 @@ impl EditScreen {
             }
             _ => {
                 let view = Seen::of(camera, rect, editing);
-                match pointer.at {
-                    Some(at) if pressed => w.shape.press(&view, [at.x, at.y], hit),
-                    _ if pointer.released => w.shape.release(),
-                    _ if pointer.down => w.shape.drag_to(hit),
-                    _ if back => {
-                        w.shape.take_last();
-                    }
-                    _ => {}
-                }
+                pointer.lay_or_take(&mut w.shape, &view);
                 if w.shape.points != w.worked {
                     self.work_water();
                 }

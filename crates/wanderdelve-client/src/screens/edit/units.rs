@@ -650,37 +650,23 @@ impl EditScreen {
     }
 
     /// The tool's presses and drags over the view.
-    pub(super) fn unit_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &super::pick::Pointer,
-        hovered: bool,
-    ) {
+    pub(super) fn unit_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &super::pick::Pointer) {
         if self.brush.tool != Tool::Unit || self.busy() {
             return;
         }
-        let (Some(at), Some(editing)) = (pointer.at, self.editing.as_ref()) else {
+        let Some(editing) = self.editing.as_ref() else {
             return;
         };
-        let ground = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
-        let p = [at.x, at.y];
+        let ground = pointer.spot();
         let view = Seen::of(camera, rect, editing);
         // Laying a patrol or drawing a rest area takes the clicks first.
         if let Some(adding) = &mut self.uniting.adding {
             match adding {
                 Adding::Rest(polygon) => {
-                    if pointer.pressed && hovered {
-                        polygon.press(&view, p, ground);
-                    } else if pointer.down {
-                        polygon.drag_to(ground);
-                    } else if pointer.released {
-                        polygon.release();
-                    }
+                    pointer.lay(polygon, &view);
                 }
                 Adding::Patrol => {
                     if pointer.pressed
-                        && hovered
                         && let (Some(hit), Some(u)) = (ground, self.unit_picked())
                     {
                         let mut patrol = u.settings.get("patrol").cloned().unwrap_or_else(|| json!({}));
@@ -697,25 +683,7 @@ impl EditScreen {
             return;
         }
         let markers = self.unit_markers();
-        if self
-            .uniting
-            .markers
-            .picked
-            .as_ref()
-            .is_some_and(|id| !markers.iter().any(|m| &m.id == id))
-        {
-            self.uniting.markers.picked = None;
-        }
-        let act = if pointer.pressed && hovered {
-            self.uniting.markers.press(&markers, p, ground, &view)
-        } else if pointer.down && self.uniting.markers.holding() {
-            self.uniting.markers.drag(&markers, p, ground)
-        } else if pointer.released {
-            self.uniting.markers.release()
-        } else {
-            None
-        };
-        let Some(act) = act else {
+        let Some(act) = pointer.mark(&mut self.uniting.markers, &markers, &view) else {
             return;
         };
         let editing = self.editing.as_mut().expect("open");

@@ -421,13 +421,7 @@ impl EditScreen {
 
     /// The tool's presses over the view: one on a dot picks it, and with Cave entrance one on the
     /// ground places one.
-    pub(super) fn cave_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &super::pick::Pointer,
-        (hovered, back): (bool, bool),
-    ) {
+    pub(super) fn cave_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &super::pick::Pointer) {
         self.caves.hover = None;
         self.caves.aimed = None;
         let tool = self.brush.tool;
@@ -448,12 +442,12 @@ impl EditScreen {
             self.caves.current = None;
         }
         if tool.works_rock() {
-            return self.hands_input(camera, rect, pointer, (hovered, back));
+            return self.hands_input(camera, rect, pointer);
         }
         if tool.drafts_caves() {
-            return self.draft_input(camera, rect, pointer, hovered);
+            return self.draft_input(camera, rect, pointer);
         }
-        let Some(at) = pointer.at.filter(|_| hovered) else {
+        let Some(at) = pointer.at.filter(|_| pointer.hovered) else {
             return;
         };
         let view = Seen::of(camera, rect, editing);

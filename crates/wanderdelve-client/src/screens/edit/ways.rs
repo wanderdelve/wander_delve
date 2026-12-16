@@ -198,12 +198,11 @@ impl EditScreen {
         }
     }
 
-    pub(super) fn way_input(&mut self, pointer: &super::pick::Pointer, hovered: bool) {
+    pub(super) fn way_input(&mut self, pointer: &super::pick::Pointer) {
         let (Tool::Way, Some(editing)) = (self.brush.tool, &self.editing) else {
             return;
         };
         if pointer.pressed
-            && hovered
             && let Some(g) = pointer.ground
         {
             self.ways

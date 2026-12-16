@@ -289,7 +289,6 @@ impl EditScreen {
         camera: &Camera,
         rect: egui::Rect,
         pointer: &super::pick::Pointer,
-        hovered: bool,
     ) {
         if self.brush.tool != Tool::Location || self.busy() {
             return;
@@ -298,11 +297,11 @@ impl EditScreen {
             return;
         };
         let outlines = self.location_outlines();
-        let hit = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
+        let hit = pointer.spot();
         let px = [at.x, at.y];
         let regions = self.picked_regions();
         let view = Seen::of(camera, rect, editing);
-        if pointer.pressed && hovered {
+        if pointer.pressed {
             if self.locating.draft.is_none()
                 && !self.locating.on_picked(&outlines, px, &view)
                 && let Some((zone, regions)) = &regions

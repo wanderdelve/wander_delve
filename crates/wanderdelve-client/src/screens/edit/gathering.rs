@@ -378,8 +378,8 @@ impl EditScreen {
     }
 
     /// A click over the view: takes away the point by it, or places one there.
-    pub(super) fn gather_input(&mut self, pointer: &super::pick::Pointer, hovered: bool) {
-        if self.brush.tool != Tool::Gather || self.busy() || !(pointer.pressed && hovered) {
+    pub(super) fn gather_input(&mut self, pointer: &super::pick::Pointer) {
+        if self.brush.tool != Tool::Gather || self.busy() || !(pointer.pressed) {
             return;
         }
         let Some(g) = pointer.ground else {

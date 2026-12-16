@@ -409,33 +409,20 @@ impl EditScreen {
     }
 
     /// The tool's presses over the view: drawing an outline, or picking the area clicked in.
-    pub(super) fn spawn_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &super::pick::Pointer,
-        hovered: bool,
-    ) {
+    pub(super) fn spawn_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &super::pick::Pointer) {
         if self.brush.tool != Tool::SpawnArea || self.busy() || self.spawning.asking.is_some() {
             return;
         }
-        let (Some(at), Some(editing)) = (pointer.at, self.editing.as_ref()) else {
+        let Some(editing) = self.editing.as_ref() else {
             return;
         };
-        let ground = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
+        let ground = pointer.spot();
         if let Some((polygon, _)) = &mut self.spawning.drawing {
             let view = Seen::of(camera, rect, editing);
-            if pointer.pressed && hovered {
-                polygon.press(&view, [at.x, at.y], ground);
-            } else if pointer.down {
-                polygon.drag_to(ground);
-            } else if pointer.released {
-                polygon.release();
-            }
+            pointer.lay(polygon, &view);
             return;
         }
         if pointer.pressed
-            && hovered
             && let Some([x, z]) = ground
         {
             self.spawning.picked = editing.spawn_areas_at(x, z).into_iter().next().map(|a| a.id);

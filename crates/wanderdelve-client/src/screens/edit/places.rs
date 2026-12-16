@@ -329,44 +329,16 @@ impl EditScreen {
     }
 
     /// The tool's presses and drags over the view.
-    pub(super) fn place_input(
-        &mut self,
-        camera: &Camera,
-        rect: egui::Rect,
-        pointer: &super::pick::Pointer,
-        hovered: bool,
-    ) {
+    pub(super) fn place_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &super::pick::Pointer) {
         if self.brush.tool != Tool::Place || self.busy() {
             return;
         }
-        let (Some(at), Some(editing)) = (pointer.at, self.editing.as_ref()) else {
+        let Some(editing) = self.editing.as_ref() else {
             return;
         };
         let markers = self.place_markers();
-        if self
-            .placing
-            .markers
-            .picked
-            .as_ref()
-            .is_some_and(|id| !markers.iter().any(|m| &m.id == id))
-        {
-            self.placing.markers.picked = None;
-        }
-        let ground = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
-        let p = [at.x, at.y];
-        let act = {
-            let view = Seen::of(camera, rect, editing);
-            if pointer.pressed && hovered {
-                self.placing.markers.press(&markers, p, ground, &view)
-            } else if pointer.down && self.placing.markers.holding() {
-                self.placing.markers.drag(&markers, p, ground)
-            } else if pointer.released {
-                self.placing.markers.release()
-            } else {
-                None
-            }
-        };
-        let Some(act) = act else {
+        let view = Seen::of(camera, rect, editing);
+        let Some(act) = pointer.mark(&mut self.placing.markers, &markers, &view) else {
             return;
         };
         let editing = self.editing.as_mut().expect("open");
