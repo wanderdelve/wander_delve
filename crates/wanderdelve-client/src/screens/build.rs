@@ -1,14 +1,19 @@
-//! Open a package source folder. Only one editor owns its records at a time.
+//! Build: your packages (`listing.rs`), what's in one (`package.rs`), and the editor of its
+//! definitions. Only one editor owns a package's records at a time.
 mod arranging;
 mod drawing;
 mod fields;
 mod gallery;
+mod listing;
+mod package;
 mod painting;
+mod parts;
 mod preview;
 mod shaping;
 mod units;
 
-use super::{edit::EditScreen, records::RecordsScreen};
+pub use listing::Build;
+
 use crate::{
     Shared,
     form::Obj,
@@ -23,13 +28,6 @@ use wanderdelve_edit::{
     collections::Shelved,
 };
 
-#[derive(Default)]
-pub struct Build {
-    folder: String,
-    package: Option<(String, Vec<String>)>,
-    error: Option<String>,
-}
-
 const TABS: [(Kind, &str); 7] = [
     (Kind::Creature, "Creatures"),
     (Kind::Npc, "NPCs"),
@@ -39,81 +37,6 @@ const TABS: [(Kind, &str); 7] = [
     (Kind::Template, "Templates"),
     (Kind::StructureCollection, "Structure collections"),
 ];
-
-impl Screen for Build {
-    fn title(&self) -> &str {
-        "Build"
-    }
-    fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
-        let mut nav = Nav::Stay;
-        ui.label("Open the source folder containing package.json.");
-        ui.horizontal_wrapped(|ui| {
-            let label = ui.label("Package folder");
-            let path = ui
-                .add(egui::TextEdit::singleline(&mut self.folder).desired_width(420.))
-                .labelled_by(label.id);
-            if path.changed() {
-                self.package = None;
-                self.error = None;
-            }
-            let browse = ui.button("Browse…").clicked() && choose_folder(&mut self.folder);
-            if browse
-                || ui.button("Open package").clicked()
-                || path.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
-            {
-                self.package = None;
-                self.error = None;
-                match Catalog::open(Path::new(&self.folder))
-                    .and_then(|mut c| Ok((c.slug().to_string(), c.lands()?)))
-                {
-                    Ok(p) => self.package = Some(p),
-                    Err(e) => self.error = Some(e),
-                }
-            }
-        });
-        if let Some((name, lands)) = &self.package {
-            ui.heading(name);
-            let folder = Path::new(&self.folder);
-            ui.horizontal_wrapped(|ui| {
-                for (kind, title) in TABS {
-                    if ui.button(title).clicked() {
-                        match Library::open(folder, kind, shared) {
-                            Ok(lib) => nav = Nav::open(lib),
-                            Err(e) => self.error = Some(e),
-                        }
-                    }
-                }
-                if ui.button("Records").clicked() {
-                    nav = Nav::open(RecordsScreen::open(folder));
-                }
-            });
-            if !lands.is_empty() {
-                ui.heading("Lands");
-                for land in lands {
-                    if ui.button(land).clicked() {
-                        nav = Nav::open(EditScreen::open(folder, Some(land.clone())));
-                    }
-                }
-            }
-        }
-        if let Some(e) = &self.error {
-            ui.colored_label(egui::Color32::LIGHT_RED, e);
-        }
-        nav
-    }
-}
-
-fn choose_folder(folder: &mut String) -> bool {
-    if let Some(path) = rfd::FileDialog::new()
-        .set_title("Package source folder")
-        .pick_folder()
-    {
-        *folder = path.to_string_lossy().into_owned();
-        true
-    } else {
-        false
-    }
-}
 
 fn word<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or_default()
@@ -774,13 +697,14 @@ mod tests {
     #[test]
     fn build_opens_each_editor_in_one_package_without_a_land() {
         let dir = package();
-        let mut h = testing::harness(App::new(Start::default(), testing::fileless()));
+        let (_home, shared) = testing::fresh();
+        crate::projects::add(&shared.folders, dir.path()).unwrap();
+        let mut h = testing::harness(App::new(Start::default(), shared));
         click(&mut h, "Build");
-        let path = h.get_by_label("Package folder");
-        path.click();
-        path.type_text(dir.path().to_str().unwrap());
+        testing::wait_for(&mut h, "0.1.0");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Workshop")
+            .click();
         h.run();
-        click(&mut h, "Open package");
         for (kind, title) in TABS {
             click(&mut h, title);
             h.get_by_label("New name").click();

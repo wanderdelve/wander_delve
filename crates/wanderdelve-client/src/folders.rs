@@ -56,6 +56,16 @@ impl Folders {
         wanderdelve_game::packages_dir(&self.root)
     }
 
+    /// The packages you make, a source folder each. It's made with the first one.
+    pub fn projects(&self) -> PathBuf {
+        self.root.join("projects")
+    }
+
+    /// The packages you make in folders elsewhere.
+    pub fn projects_file(&self) -> PathBuf {
+        self.root.join("projects.toml")
+    }
+
     /// The Games, a folder each.
     pub fn games(&self) -> PathBuf {
         wanderdelve_game::games_dir(&self.root)

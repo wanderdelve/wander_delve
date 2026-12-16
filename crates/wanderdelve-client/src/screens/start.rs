@@ -91,7 +91,7 @@ impl Screen for Start {
                 nav = Nav::open(ManageScreen::default());
             }
             if item(ui, "Build", true, false)
-                .on_hover_text("Edit a package source folder.")
+                .on_hover_text("Make packages: Lands, creatures, items, objects and the rest.")
                 .clicked()
             {
                 nav = Nav::open(super::build::Build::default());

@@ -14,7 +14,7 @@ use crate::{Error, pretty};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) const DIR: &str = "assets";
+pub const DIR: &str = "assets";
 const EXT: &str = ".json";
 
 /// One asset: its metadata, and its file's name and bytes. Two are equal when those are, whatever

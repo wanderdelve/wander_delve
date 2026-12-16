@@ -137,6 +137,7 @@ mod ops_tests;
 pub mod outlines;
 #[cfg(test)]
 mod outlines_tests;
+pub mod packages;
 pub mod painting;
 #[cfg(test)]
 mod painting_tests;

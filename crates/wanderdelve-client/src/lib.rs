@@ -64,6 +64,7 @@ pub mod pins;
 pub mod problem_reports;
 pub mod professions;
 pub mod professions_view;
+pub mod projects;
 pub mod quest_map;
 pub mod quest_view;
 pub mod quests;
@@ -203,6 +204,8 @@ mod problem_reports_tests;
 mod professions_tests;
 #[cfg(test)]
 mod professions_view_tests;
+#[cfg(test)]
+mod projects_tests;
 #[cfg(test)]
 mod quest_map_tests;
 #[cfg(test)]
