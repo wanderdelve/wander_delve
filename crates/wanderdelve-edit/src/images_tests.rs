@@ -101,6 +101,24 @@ fn an_image_is_added_worn_painted_undone_and_saved_as_play_reads_it() {
     let o = c
         .add_definition(Definition::Object, "Box", &fields(box_wearing))
         .unwrap();
+    let o_id = o["id"].as_str().unwrap();
+    let mut swatch = |index, value| c.edit_part(Definition::Object, o_id, "/palette", index, value);
+    swatch(None, Some(json!({"color": "#112233"}))).unwrap();
+    swatch(None, Some(json!({"color": "#445566"}))).unwrap();
+    swatch(Some(2), None).unwrap();
+    let mut blue = p.clone();
+    blue.fill(
+        [0, 5],
+        Some(Pixel {
+            ink: b'b',
+            opacity: 1,
+        }),
+    );
+    let blue = fields(json!({"rows": blue.rows()}));
+    c.change_definition(Definition::Image, &id, &blue).unwrap();
+    let held = c.edit_part(Definition::Object, o_id, "/palette", Some(1), None);
+    assert!(held.unwrap_err().contains(&id), "the image's painted in it");
+    c.change_definition(Definition::Image, &id, &painted).unwrap();
     let used = c.remove_definition(Definition::Image, &id, false).unwrap_err();
     assert!(used.contains(o["id"].as_str().unwrap()), "{used}");
     c.save().unwrap();

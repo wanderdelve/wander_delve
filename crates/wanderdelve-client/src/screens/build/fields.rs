@@ -9,7 +9,10 @@ use crate::form::{self, Opts};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
-use wanderdelve_edit::catalog_definitions::{palette_used, renumber_palette};
+use wanderdelve_edit::{
+    catalog_definitions::{palette_used, renumber_palette},
+    images::palette_held,
+};
 use wanderdelve_ground::StructureLooks;
 use wanderdelve_render::objects::primitives::TYPES;
 
@@ -503,6 +506,13 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, k: Kind, c: &Choices) {
         } else {
             BTreeSet::new()
         },
+        held: if k == Kind::Object {
+            let wears = wanderdelve_edit::images::worn(v);
+            let worn = c.lists.pictures.iter().filter(|p| wears.contains(&p.id));
+            palette_held(worn.flat_map(|p| p.image.rows.iter().map(String::as_str)))
+        } else {
+            0
+        },
         moved: Cell::new(None),
         parts: if k == Kind::Structure {
             PARTS
@@ -635,6 +645,8 @@ struct Tree<'a> {
     kind: Kind,
     /// The palette colours an object's pieces use, which can't be taken away.
     used: BTreeSet<usize>,
+    /// How many places at the palette's start have to keep their colours, for the images worn.
+    held: usize,
     /// What the palette's list did this frame, for the pieces to follow.
     moved: Cell<Option<Moved>>,
     /// The plan's parts as a new one starts, by list. One that can't be added yet isn't here.
@@ -764,21 +776,33 @@ impl Tree<'_> {
                                 .find(|s| !s.is_empty())
                                 .unwrap_or(key);
                             let header = format!("{}  {}", n + 1, title);
+                            // What's at each of these places has to stay there.
+                            let held = if key == "palette" { self.held } else { 0 };
+                            let small = |words: &'static str, stays: bool| {
+                                let why = "an image it wears is painted in this colour or one after it";
+                                move |ui: &mut egui::Ui| {
+                                    ui.add_enabled(!stays, egui::Button::new(words).small())
+                                        .on_disabled_hover_text(why)
+                                        .clicked()
+                                }
+                            };
                             egui::CollapsingHeader::new(header)
                                 .id_salt("entry")
                                 .default_open(len == 1)
                                 .show(ui, |ui| {
                                     ui.horizontal_wrapped(|ui| {
-                                        if n > 0 && ui.small_button("Up").clicked() {
+                                        if n > 0 && small("Up", n <= held)(ui) {
                                             action = Some(Moved::Up(n));
                                         }
-                                        if n + 1 < len && ui.small_button("Down").clicked() {
+                                        if n + 1 < len && small("Down", n < held)(ui) {
                                             action = Some(Moved::Down(n));
                                         }
-                                        if len < max && ui.small_button("Copy").clicked() {
+                                        if len < max && small("Copy", n + 1 < held)(ui) {
                                             action = Some(Moved::Copied(n));
                                         }
-                                        if len > min {
+                                        if len > min && n < held {
+                                            small("Remove entry", true)(ui);
+                                        } else if len > min {
                                             let used = key == "palette" && self.used.contains(&n);
                                             let gone = ui
                                                 .add_enabled(!used, egui::Button::new("Remove entry").small())
@@ -1037,6 +1061,48 @@ mod tests {
             renumber_palette(&mut v, |n| moved.to(n));
             assert_eq!(colours(&v), colours(&object()));
         }
+    }
+
+    #[test]
+    fn colours_a_worn_image_is_painted_in_keep_their_places() {
+        use egui_kittest::{
+            Harness,
+            kittest::{NodeT, Queryable},
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let (mut c, _, mut v) = starter(dir.path(), Kind::Object);
+        let image = json!({"id": "sign0001", "rows": vec!["b4".repeat(32); 32]});
+        c.add_definition(Kind::Image, "Sign", image.as_object().unwrap())
+            .unwrap();
+        v["palette"] = json!([{"color": "#111111"}, {"color": "#222222"}, {"color": "#333333"}]);
+        let mut buttons = |v: &Value| {
+            let choices = Choices::read(&mut c, Kind::Object).unwrap();
+            let mut h = Harness::builder()
+                .with_size(egui::vec2(700., 4800.))
+                .build_ui_state(
+                    |ui, v: &mut Value| {
+                        crate::theme::install(ui.ctx());
+                        draw(ui, v, Kind::Object, &choices);
+                    },
+                    v.clone(),
+                );
+            for n in 1..=3 {
+                h.get_by_label(&format!("{n}  palette")).click();
+                h.run();
+            }
+            let on = |label| {
+                let all = h.query_all_by_label(label);
+                all.filter(|b| !b.accesskit_node().is_disabled()).count()
+            };
+            ["Up", "Down", "Remove entry"].map(on)
+        };
+        assert_eq!(
+            buttons(&v),
+            [2, 2, 3],
+            "only what a piece uses stays, and the piece can go"
+        );
+        v["pieces"][0]["tile"] = json!({"image": "sign0001", "every": 1, "jitter": 0});
+        assert_eq!(buttons(&v), [0, 0, 2], "only the last, or the piece");
     }
 
     #[test]

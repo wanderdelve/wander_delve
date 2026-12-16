@@ -170,6 +170,15 @@ pub fn worn(o: &Value) -> std::collections::BTreeSet<String> {
     images.filter_map(|i| i.as_str().map(str::to_owned)).collect()
 }
 
+/// How many of its wearer's palette places an image of `rows` needs to stay where they are: up to
+/// the last it's painted in, as its inks name them by place.
+pub fn palette_held<'a>(rows: impl IntoIterator<Item = &'a str>) -> usize {
+    let inks = rows.into_iter().flat_map(|row| row.bytes().step_by(2));
+    inks.filter_map(|ink| PALETTE_INKS.bytes().position(|p| p == ink))
+        .max()
+        .map_or(0, |last| last + 1)
+}
+
 /// Checks an image's one the game can draw.
 pub(crate) fn check(r: &Fields) -> Result<(), String> {
     let image = json!(r);

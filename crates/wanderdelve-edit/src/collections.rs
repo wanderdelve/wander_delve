@@ -166,7 +166,7 @@ impl Catalog {
     }
 
     /// Image `id`, from this package or one it's read among.
-    fn image(&self, id: &str) -> Option<Fields> {
+    pub(crate) fn image(&self, id: &str) -> Option<Fields> {
         if let Ok(own) = self.definition(Definition::Image, id) {
             return Some(own);
         }

@@ -341,6 +341,15 @@ impl Catalog {
             if palette_used(&v).contains(&i) {
                 return Err(format!("a piece uses colour {i}"));
             }
+            for id in crate::images::worn(&v) {
+                let image = json!(self.image(&id));
+                let rows = image["rows"].as_array().into_iter().flatten();
+                if i < crate::images::palette_held(rows.filter_map(Value::as_str)) {
+                    return Err(format!(
+                        "image {id}, which it wears, is painted in colour {i} or one after it"
+                    ));
+                }
+            }
             renumber_palette(&mut v, |colour| if colour > i { colour - 1 } else { colour });
         }
         let (parent, key) = path.rsplit_once('/').ok_or("give a list path starting with /")?;
