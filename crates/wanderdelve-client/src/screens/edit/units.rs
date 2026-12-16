@@ -69,7 +69,7 @@ fn typed_number(typed: &str) -> Option<Value> {
     if t.is_empty() {
         return Some(Value::Null);
     }
-    t.parse::<f64>().ok().map(|n| {
+    crate::form::number_in(t).map(|n| {
         if n.fract() == 0.0 {
             json!(n as i64)
         } else {

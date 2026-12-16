@@ -196,3 +196,11 @@ fn a_list_shows_what_it_holds_that_is_not_among_its_options_to_take_off() {
     assert_eq!(harness.state().0["dispels"], json!(["curse"]));
     assert!(harness.query_by_label_contains("missing").is_none());
 }
+
+#[test]
+fn a_number_typed_is_one_a_record_can_keep() {
+    assert_eq!(super::form::number_in(" 1.5 "), Some(1.5));
+    for text in ["", "ten", "nan", "inf", "-infinity"] {
+        assert_eq!(super::form::number_in(text), None, "{text}");
+    }
+}

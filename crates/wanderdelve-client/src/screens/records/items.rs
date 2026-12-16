@@ -235,14 +235,14 @@ impl RecordsScreen {
                         "" => {
                             fields.insert(key.into(), Value::Null);
                         }
-                        t => match t.parse::<f64>() {
-                            Ok(n) if n.fract() == 0.0 => {
+                        t => match form::number_in(t) {
+                            Some(n) if n.fract() == 0.0 => {
                                 fields.insert(key.into(), json!(n as i64));
                             }
-                            Ok(n) => {
+                            Some(n) => {
                                 fields.insert(key.into(), json!(n));
                             }
-                            Err(_) => self.problem = Some(format!("{} is a number", label.to_lowercase())),
+                            None => self.problem = Some(format!("{} is a number", label.to_lowercase())),
                         },
                     }
                 }

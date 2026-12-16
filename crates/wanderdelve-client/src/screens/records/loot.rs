@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_items::{ITEMS, LOOT_TABLES, loot_table_problems};
 
 use super::{RecordsScreen, red};
+use crate::form::number_in;
 
 /// The Loot tables tab's state.
 #[derive(Default)]
@@ -154,12 +155,12 @@ impl RecordsScreen {
                     if let Some(t) = self.field(ui, fid(format!("{b}/{key}")), label, &now, hint) {
                         match t.trim() {
                             "" if key == "gear" => change = Some(Change::Set(b, None, key, Value::Null)),
-                            t => match t.parse::<f64>() {
-                                Ok(n) if key == "gear" => change = Some(Change::Set(b, None, key, json!(n))),
-                                Ok(n) => change = Some(Change::Set(b, None, key, json!(n.round() as i64))),
-                                Err(_) => {
-                                    self.problem = Some(format!("{} is a number", label.to_lowercase()))
+                            t => match number_in(t) {
+                                Some(n) if key == "gear" => {
+                                    change = Some(Change::Set(b, None, key, json!(n)))
                                 }
+                                Some(n) => change = Some(Change::Set(b, None, key, json!(n.round() as i64))),
+                                None => self.problem = Some(format!("{} is a number", label.to_lowercase())),
                             },
                         }
                     }
@@ -178,9 +179,9 @@ impl RecordsScreen {
                         if let Some(t) =
                             self.field(ui, fid(format!("{b}/{p}/chance")), "Chance", &chance, "0 to 1")
                         {
-                            match t.trim().parse::<f64>() {
-                                Ok(n) => change = Some(Change::Set(b, Some(p), "chance", json!(n))),
-                                Err(_) => self.problem = Some("a chance is a number from 0 to 1".into()),
+                            match number_in(&t) {
+                                Some(n) => change = Some(Change::Set(b, Some(p), "chance", json!(n))),
+                                None => self.problem = Some("a chance is a number from 0 to 1".into()),
                             }
                         }
                         ui.end_row();

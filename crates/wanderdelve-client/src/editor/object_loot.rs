@@ -94,7 +94,7 @@ impl Loot {
     /// What's wrong with what's typed, as sentences: it's not kept till they're put right.
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
-        let number = |s: &str| s.trim().parse::<f64>().ok();
+        let number = crate::form::number_in;
         let whole = |s: &str| number(s).filter(|n| n.fract() == 0.0 && *n >= 1.0);
         if !self.level.trim().is_empty() && whole(&self.level).is_none() {
             out.push("its level needs to be a whole number, 1 or more".to_string());

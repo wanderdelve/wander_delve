@@ -737,7 +737,12 @@ fn typed_number(
     if t.is_empty() {
         return Some(None);
     }
-    t.parse::<f64>().ok().filter(|x| x.is_finite()).map(Some)
+    number_in(t).map(Some)
+}
+
+/// The number typed in `text`, or None where it isn't one a record can keep.
+pub fn number_in(text: &str) -> Option<f64> {
+    text.trim().parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
 /// The words a value shows as in a select.
