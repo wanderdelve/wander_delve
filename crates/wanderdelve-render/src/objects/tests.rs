@@ -1056,3 +1056,44 @@ fn the_catalogue_keeps_each_variant_set_by_its_collection_and_name() {
         "no set without a name"
     );
 }
+
+#[test]
+fn a_piece_whose_picture_is_missing_is_drawn_in_its_own_colour() {
+    use super::pictures::{Use, bare_where_missing, picture_sets};
+    let tube = super::tubes::pack_tube(&super::tubes::Tube {
+        parent: None,
+        points: vec![[0.0, 0.0, 0.0, 0.5], [0.0, 2.0, 0.0, 0.5]],
+    });
+    let recipe = super::recipe::Recipe::parse(
+        format!(
+            r##"{{"palette": [{{"color": "#806040"}}], "pieces": [
+                {{"type": "tubes", "size": [1, 2, 1], "at": [0, 1, 0], "bark": "ridged", "tubes": ["{tube}"]}},
+                {{"type": "leafset", "size": [1, 1, 1], "at": [0, 0, 0], "sheet": "fir", "cell": 0,
+                  "strips": [[[0, 0, 0, 1, 0], [0, 1, 0, 1, 0]]]}}]}}"##
+        )
+        .as_bytes(),
+    )
+    .unwrap();
+    assert!(
+        super::build::object_mesh(&recipe, &[]).is_none(),
+        "both wear pictures"
+    );
+    let none = |_: &str| None;
+    let bare = bare_where_missing(&recipe, &none);
+    let mesh = super::build::object_mesh(&bare, &[]).unwrap();
+    assert!(mesh.positions.iter().any(|p| p[1] > 1.5), "the tube");
+    assert!(mesh.positions.iter().any(|p| p[1] < 0.5), "and the leaves");
+    // Only what's missing goes bare.
+    let bark = |key: &str| (key == "bark:ridged").then_some(Use::Bark { size: [2.0, 2.0] });
+    let bare = bare_where_missing(&recipe, &bark);
+    assert_eq!(picture_sets(&bare, &[], &bark).len(), 1);
+    assert_eq!(
+        (bare.pieces[0].bark.as_deref(), &bare.pieces[1].sheet),
+        (Some("ridged"), &None)
+    );
+    let all = |key: &str| bark(key).or(Some(Use::Sheet { columns: 1, rows: 1 }));
+    assert!(matches!(
+        bare_where_missing(&recipe, &all),
+        std::borrow::Cow::Borrowed(_)
+    ));
+}

@@ -25,7 +25,7 @@ use crate::lighting::window::CaveShine;
 use crate::objects::build::{NO_RANGE, ObjectMesh, copy_tint, object_mesh};
 use crate::objects::decals::{DecalSet, decal_sets, sign_sets};
 use crate::objects::lofi::lofi_recipe;
-use crate::objects::pictures::{Picture, PictureSet, picture_sets};
+use crate::objects::pictures::{Picture, PictureSet, bare_where_missing, picture_sets};
 use crate::objects::recipe::Recipe;
 use crate::objects::tiled::{TiledSet, tiled_sets};
 use crate::passes::moving::{Moving, MovingPart, SharedMoving, moving_parts};
@@ -264,6 +264,7 @@ pub(crate) fn parts(
     let none = BTreeMap::new();
     let (params, placed) = looks.map_or((&[][..], &none), |l| (&l.colors[..], &l.texts));
     let uses = |key: &str| source.object_picture(key).map(|p| p.use_);
+    let recipe = &*bare_where_missing(recipe, &uses);
     let (table, slots) = range_table(recipe, params);
     let ranges = |corners: &[ObjectVertex]| {
         if corners.iter().any(|c| c.swatch[2] > 0) {

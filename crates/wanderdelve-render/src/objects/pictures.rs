@@ -5,6 +5,7 @@
 //! `assets/barks/<name>.json`, says how many feet round and along its picture covers, `size`; a
 //! sheet, `assets/sheets/<name>.json`, how many cells it's cut into, `columns` and `rows`.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use glam::DVec3;
@@ -89,15 +90,35 @@ pub struct PictureSet {
     pub swatches: Vec<u32>,
 }
 
+/// The key of the picture a piece says it wears.
+fn wears(piece: &Piece) -> Option<String> {
+    match piece.kind.as_str() {
+        "cards" | "leafset" => Some(format!("sheet:{}", piece.sheet.as_deref()?)),
+        "tubes" if !piece.cut => Some(format!("bark:{}", piece.bark.as_deref()?)),
+        _ => None,
+    }
+}
+
 /// The picture a piece is drawn with, by key, if it's one of `uses`.
 pub fn picture_of(piece: &Piece, uses: &dyn Fn(&str) -> Option<Use>) -> Option<(String, Use)> {
-    let key = match piece.kind.as_str() {
-        "cards" | "leafset" => format!("sheet:{}", piece.sheet.as_deref()?),
-        "tubes" if !piece.cut => format!("bark:{}", piece.bark.as_deref()?),
-        _ => return None,
-    };
+    let key = wears(piece)?;
     let use_ = uses(&key)?;
     Some((key, use_))
+}
+
+/// `recipe` with its tube sets and leafsets whose picture `uses` doesn't have left bare, so they're
+/// drawn in their own colour. Cards stay as they are: without a sheet they have no shape to show.
+pub fn bare_where_missing<'a>(recipe: &'a Recipe, uses: &dyn Fn(&str) -> Option<Use>) -> Cow<'a, Recipe> {
+    let missing = |p: &Piece| p.kind != "cards" && !p.cut && wears(p).is_some_and(|key| uses(&key).is_none());
+    if !recipe.pieces.iter().any(missing) {
+        return Cow::Borrowed(recipe);
+    }
+    let mut bare = recipe.clone();
+    for piece in bare.pieces.iter_mut().filter(|p| missing(p)) {
+        piece.bark = None;
+        piece.sheet = None;
+    }
+    Cow::Owned(bare)
 }
 
 /// The object's pictured pieces, a set a picture in the order they're first met, their colours
