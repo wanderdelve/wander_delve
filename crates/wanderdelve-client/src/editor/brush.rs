@@ -53,6 +53,8 @@ pub enum Tool {
     Area,
     /// Squares, yards and camp floors.
     Worn,
+    /// The way through a zone, hub to hub, and what each hub's quests come to.
+    Path,
     Caves,
     Entrance,
     Cavern,
@@ -66,7 +68,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 52] = [
+    pub const ALL: [Tool; 53] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -104,6 +106,7 @@ impl Tool {
         Tool::Place,
         Tool::Unit,
         Tool::Quest,
+        Tool::Path,
         Tool::Finds,
         Tool::Review,
         Tool::Way,
@@ -162,6 +165,7 @@ impl Tool {
             Tool::Way => "Find a way",
             Tool::Measure => "Measure",
             Tool::Quest => "Quests",
+            Tool::Path => "Adventure path",
             Tool::SpawnArea => "Spawn areas",
             Tool::Area => "Areas",
             Tool::Worn => "Worn ground",
@@ -250,6 +254,9 @@ impl Tool {
             Tool::Measure => {
                 "Drag over the ground to measure it: how long a line is, or a circle's radius and area"
             }
+            Tool::Path => {
+                "Click a hub to pick it, or drag from one to another to put that one next on the path  ·  click the path to bend it, drag a bend to move it, Delete takes it away"
+            }
             Tool::Quest => "Edit quests on this Land. Click an NPC or object to pick a target.",
             Tool::Area => {
                 "Outlines that quests, the map and rest areas name  ·  Draw outline, then click its corners  ·  click in one to pick it, again for the one under it"
@@ -325,6 +332,7 @@ impl Tool {
                 | Tool::Way
                 | Tool::Measure
                 | Tool::Quest
+                | Tool::Path
                 | Tool::SpawnArea
                 | Tool::Area
                 | Tool::Worn
@@ -335,6 +343,11 @@ impl Tool {
     /// Whether it lays or levels roads, or wears the ground.
     pub fn wears(self) -> bool {
         matches!(self, Tool::Road | Tool::LevelRoad | Tool::Worn)
+    }
+
+    /// Whether it plans how a zone plays.
+    pub fn plans(self) -> bool {
+        matches!(self, Tool::Path)
     }
 
     /// Whether it looks the Land over, changing nothing on the ground.
@@ -478,6 +491,7 @@ impl Brush {
             | Tool::Way
             | Tool::Measure
             | Tool::Quest
+            | Tool::Path
             | Tool::SpawnArea
             | Tool::Area
             | Tool::Worn

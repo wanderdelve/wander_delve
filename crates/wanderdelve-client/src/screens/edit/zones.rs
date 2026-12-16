@@ -5,7 +5,7 @@
 //! its size, and labels stretches of its edge.
 
 use egui::{Key, Modifiers};
-use wanderdelve_edit::outlines::{area_of, stretch_of};
+use wanderdelve_edit::outlines::{area_of, inside, stretch_of};
 use wanderdelve_edit::zones::{Beyond, Zone, ZoneChange, ZoneDone, size_text};
 use wanderdelve_render::camera::Camera;
 
@@ -70,6 +70,30 @@ fn middle(points: &[[f64; 2]]) -> [f64; 2] {
         points.iter().map(|p| p[0]).sum::<f64>() / n,
         points.iter().map(|p| p[1]).sum::<f64>() / n,
     ]
+}
+
+/// The zone `chosen`, or where it's gone or none is, the one under `at`, or else the first.
+pub(super) fn zone_or_here(zones: &[Zone], chosen: Option<&str>, at: Option<[f64; 2]>) -> Option<String> {
+    let there = chosen.and_then(|id| zones.iter().find(|z| z.id == id));
+    let here = || zones.iter().find(|z| at.is_some_and(|at| inside(&z.points, at)));
+    let zone = there.or_else(here).or(zones.first());
+    zone.map(|z| z.id.clone())
+}
+
+/// The box that chooses one of `zones`.
+pub(super) fn zone_box(ui: &mut egui::Ui, zones: &[Zone], chosen: &mut Option<String>) {
+    let now = zones.iter().find(|z| Some(&z.id) == chosen.as_ref());
+    egui::ComboBox::from_label("Zone")
+        .selected_text(now.map_or("", |z| name_or_id(z)))
+        .show_ui(ui, |ui| {
+            for z in zones {
+                ui.selectable_value(chosen, Some(z.id.clone()), name_or_id(z));
+            }
+        });
+}
+
+fn name_or_id(z: &Zone) -> &str {
+    if z.name.is_empty() { &z.id } else { &z.name }
 }
 
 impl EditScreen {

@@ -14,7 +14,7 @@ use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::markers::{Act, Marker, Markers};
 
-const ROUTE: egui::Color32 = egui::Color32::from_rgb(120, 200, 255);
+pub(super) const ROUTE: egui::Color32 = egui::Color32::from_rgb(120, 200, 255);
 
 /// A kind's colour on the view.
 fn colour_of(kind: &str) -> egui::Color32 {
@@ -360,23 +360,10 @@ impl EditScreen {
             return;
         };
         let view = Seen::of(camera, rect, editing);
-        let hubs = editing.pins("hubs").unwrap_or_default();
         for route in editing.routes() {
-            let mut points = Vec::new();
-            for (k, h) in route.hubs.iter().enumerate() {
-                if let Some(hub) = hubs.iter().find(|p| &p.id == h) {
-                    if k > 0
-                        && let Some(leg) = route
-                            .legs
-                            .iter()
-                            .find(|l| l.to == *h && l.from == route.hubs[k - 1])
-                    {
-                        points.extend(leg.points.iter().copied());
-                    }
-                    points.push(hub.at);
-                }
+            for leg in editing.route_legs(&route.zone) {
+                view.line(painter, &leg.points, false, egui::Stroke::new(2.5, ROUTE));
             }
-            view.line(painter, &points, false, egui::Stroke::new(2.5, ROUTE));
         }
         let picked = self.placing.markers.picked.as_deref();
         for k in PINS {

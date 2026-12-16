@@ -90,6 +90,15 @@ pub struct HubReview {
     pub trains: BTreeSet<String>,
 }
 
+impl HubReview {
+    /// About how many more quests it wants, where its own fall short of its goal.
+    pub fn short(&self) -> Option<usize> {
+        let goal = self.goal? as f64;
+        ((self.xp as f64) < goal * SHORT_SHARE)
+            .then(|| self.wanted.unwrap_or(0).saturating_sub(self.quests).max(1))
+    }
+}
+
 /// A mob as the review shows it.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct MobReview {
@@ -165,8 +174,7 @@ fn hub_problems(hubs: &[HubReview]) -> Vec<Found> {
                 let fixes = vec!["set its levels".into()];
                 return Some(found(h, "nolevels", "it has no levels".into(), fixes));
             };
-            let goal = h.goal.filter(|&g| (h.xp as f64) < g as f64 * SHORT_SHARE)?;
-            let more = h.wanted.unwrap_or(0).saturating_sub(h.quests).max(1);
+            let (goal, more) = (h.goal?, h.short()?);
             let say = format!("its quests give {} of its {goal} experience goal", h.xp);
             let fixes = vec![
                 format!("add about {} for {}", counted(more, "quest"), levels_text(levels)),
@@ -370,8 +378,9 @@ impl Editing {
         })
     }
 
-    /// Zone `id`'s hubs, each with its quests and what's in its reach.
-    pub fn zone_hubs(&self, id: &str, catalog: &mut Catalog) -> Result<Vec<HubReview>, String> {
+    /// Zone `id`'s hubs, each with its quests against its goal, and nothing yet of what's in its
+    /// reach.
+    pub fn hub_goals(&self, id: &str) -> Result<Vec<HubReview>, String> {
         let zone = self.zone(id)?;
         let mut out: Vec<HubReview> = self
             .pins("hubs")?
@@ -403,6 +412,12 @@ impl Editing {
                 h.xp += quest_pay(&Value::Object(q.clone())).xp;
             }
         }
+        Ok(out)
+    }
+
+    /// Zone `id`'s hubs, each with its quests and what's in its reach.
+    pub fn zone_hubs(&self, id: &str, catalog: &mut Catalog) -> Result<Vec<HubReview>, String> {
+        let mut out = self.hub_goals(id)?;
         for u in self.units().into_iter().filter(Unit::is_npc) {
             let far = |h: &HubReview| (u.at.0 - h.at[0]).hypot(u.at.2 - h.at[1]);
             let hub = out

@@ -248,6 +248,32 @@ impl Editing {
         self.rows(ROUTES)
     }
 
+    /// The legs of zone `zone`'s route in order, each from hub to hub by its bends, with the two
+    /// hubs' places as its ends.
+    pub fn route_legs(&self, zone: &str) -> Vec<Leg> {
+        let Some(route) = self.route_of(zone) else {
+            return Vec::new();
+        };
+        let hubs: Vec<Pin> = self.rows("hubs");
+        let there = route
+            .hubs
+            .iter()
+            .filter_map(|id| hubs.iter().find(|h| h.id == *id));
+        let there: Vec<&Pin> = there.collect();
+        there
+            .windows(2)
+            .map(|w| {
+                let bent = route.legs.iter().find(|l| l.from == w[0].id && l.to == w[1].id);
+                let bends = bent.into_iter().flat_map(|l| l.points.iter().copied());
+                Leg {
+                    from: w[0].id.clone(),
+                    to: w[1].id.clone(),
+                    points: [w[0].at].into_iter().chain(bends).chain([w[1].at]).collect(),
+                }
+            })
+            .collect()
+    }
+
     /// Why a route can't be: its zone or a hub isn't there, a hub comes twice, or a leg isn't
     /// between hubs that follow each other on it.
     fn route_refusal(&self, r: &Route) -> Option<String> {

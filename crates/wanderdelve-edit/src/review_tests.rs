@@ -93,6 +93,14 @@ fn a_hub_counts_its_quests_and_whos_in_reach_and_falls_short_of_its_goal() {
     assert!(h.trains.contains("cooking"));
     let found = hub_problems(&hubs);
     assert_eq!(whys(&found), [("mill", "short")]);
+    assert_eq!(h.short(), Some(4));
+    let goals = e.hub_goals("vale").unwrap();
+    assert_eq!((goals[0].xp, goals[0].wanted), (h.xp, h.wanted));
+    assert_eq!(
+        (goals[0].vendors, goals[0].trains.len()),
+        (0, 0),
+        "not looked for"
+    );
     assert_eq!(h.wanted, Some(5), "1,400 and a quarter more, at about 353 each");
     assert_eq!(found[0].fixes[0], "add about 4 quests for levels 3 to 5");
 

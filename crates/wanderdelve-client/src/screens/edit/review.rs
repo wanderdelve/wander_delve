@@ -6,13 +6,13 @@
 
 use egui::{Align2, Color32, FontId, RichText, Stroke};
 use wanderdelve_edit::checking::ZoneCheck;
-use wanderdelve_edit::outlines::inside;
 use wanderdelve_edit::ready::Found;
 use wanderdelve_edit::review::{HubReview, MOB_OVER, MobReview};
 use wanderdelve_edit::skilling::{Ease, From, SkillCell, Skilling};
 use wanderdelve_render::camera::Camera;
 
 use super::ready::{RED, draw_found, tip};
+use super::zones::{zone_box, zone_or_here};
 use super::{EditScreen, Seen, Tool};
 use crate::editor::checked::Checked;
 use crate::editor::view::{View, distance};
@@ -331,13 +331,8 @@ impl EditScreen {
             r.skilling = Some((of, done));
         }
         let zones = editing.zones();
-        if r.zone.as_ref().is_none_or(|id| zones.iter().all(|z| z.id != *id)) {
-            let under = self.fly.map(|f| [f64::from(f.at.x), f64::from(f.at.z)]);
-            let here = zones
-                .iter()
-                .find(|z| under.is_some_and(|at| inside(&z.points, at)));
-            r.zone = here.or(zones.first()).map(|z| z.id.clone());
-        }
+        let under = self.fly.map(|f| [f64::from(f.at.x), f64::from(f.at.z)]);
+        r.zone = zone_or_here(&zones, r.zone.as_deref(), under);
         let Some(zone) = r.zone.clone() else { return };
         if self.stroking {
             return;
@@ -375,18 +370,7 @@ impl EditScreen {
             ui.label("Draw a zone with the Zones tool, then review it here.");
             return;
         };
-        let named = |id: &str| {
-            let z = zones.iter().find(|z| z.id == id);
-            z.filter(|z| !z.name.is_empty())
-                .map_or_else(|| id.to_string(), |z| z.name.clone())
-        };
-        egui::ComboBox::from_label("Zone")
-            .selected_text(named(&zone))
-            .show_ui(ui, |ui| {
-                for z in &zones {
-                    ui.selectable_value(&mut r.zone, Some(z.id.clone()), named(&z.id));
-                }
-            });
+        zone_box(ui, &zones, &mut r.zone);
         if ui
             .button("Traps…")
             .on_hover_text("Where a character can get in and not out, with the Finds tool")

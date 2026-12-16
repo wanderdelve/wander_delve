@@ -200,6 +200,8 @@ pub struct EditScreen {
     measuring: measure::Measuring,
     walking: Option<about::Walking>,
     questing: quests::Questing,
+    /// The Zone flow tools' state.
+    planning: planning::Planning,
     /// The Spawn areas tool's outline, area picked and question.
     spawning: spawn_areas::Spawning,
     /// The Areas and the Worn ground tools.
@@ -258,6 +260,7 @@ mod outlined;
 mod overlay;
 mod pick;
 mod places;
+mod planning;
 mod quests;
 mod ready;
 #[cfg(test)]
@@ -362,6 +365,7 @@ impl EditScreen {
             measuring: Default::default(),
             walking: None,
             questing: Default::default(),
+            planning: Default::default(),
             spawning: Default::default(),
             areas: Default::default(),
             wearing: Default::default(),
@@ -602,23 +606,26 @@ impl EditScreen {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             // The cave tools are behind one button, with a row of their own, and so are those that
-            // look the Land over, and those for roads and worn ground.
+            // look the Land over, those for roads and worn ground, and those that plan a zone.
             let shown = |t: &Tool| match t {
-                Tool::Caves | Tool::Review | Tool::Road => true,
-                t => !t.caves() && !t.reviews() && !t.wears(),
+                Tool::Caves | Tool::Review | Tool::Road | Tool::Path => true,
+                t => !t.caves() && !t.reviews() && !t.wears() && !t.plans(),
             };
             for tool in Tool::ALL.into_iter().filter(shown) {
                 let now = self.brush.tool;
                 let grouped = tool.caves() && now.caves()
                     || tool.reviews() && now.reviews()
-                    || tool.wears() && now.wears();
+                    || tool.wears() && now.wears()
+                    || tool.plans() && now.plans();
+                let name = match tool {
+                    Tool::Path => "Zone flow",
+                    tool => tool.name(),
+                };
                 let chosen = ui
-                    .add_enabled(
-                        !busy,
-                        egui::Button::selectable(grouped || now == tool, tool.name()),
-                    )
+                    .add_enabled(!busy, egui::Button::selectable(grouped || now == tool, name))
                     .on_hover_text(match tool {
                         Tool::Road => "Roads, levelling them, and worn ground such as squares and yards",
+                        Tool::Path => "Plan how a zone plays: the way through it, hub to hub",
                         tool => tool.tip(),
                     });
                 if chosen.clicked() && now != tool && !grouped {
@@ -642,6 +649,8 @@ impl EditScreen {
                         (Tool::Worn, Tool::Worn.name()),
                     ],
                 );
+            } else if self.brush.tool.plans() {
+                self.planning_switch(ui);
             }
             match self.brush.tool {
                 tool if tool.erodes() => self.erosion_tools(ui),
@@ -666,6 +675,7 @@ impl EditScreen {
                 Tool::Way => self.way_tools(ui),
                 Tool::Measure => self.measure_tools(ui),
                 Tool::Quest => self.quest_tools(ui),
+                Tool::Path => {}
                 Tool::Unit => self.unit_tools(ui),
                 Tool::SpawnArea => self.spawn_tools(ui),
                 Tool::Area | Tool::Worn => self.outlined_tools(ui),
@@ -723,6 +733,7 @@ impl EditScreen {
             Tool::Location => self.location_keys(ui),
             Tool::Road => self.road_keys(ui),
             Tool::Place => self.place_keys(ui),
+            Tool::Path => self.path_keys(ui),
             Tool::Unit => self.unit_keys(ui),
             Tool::Area | Tool::Worn => self.outlined_keys(ui),
             tool if tool.waters() => self.water_keys(ui),
@@ -747,6 +758,7 @@ impl EditScreen {
             Tool::Way => self.ways.escape(),
             Tool::Measure => self.measuring.escape(),
             Tool::Quest => self.questing.escape(),
+            Tool::Path => self.planning.path.escape(),
             Tool::Unit => self.unit_escape(),
             Tool::Place => self.placing.markers.picked.take().is_some(),
             Tool::Road => self.roading.escape(),
@@ -964,6 +976,7 @@ impl EditScreen {
         self.location_input(camera, rect, input);
         self.road_input(ui.ctx(), camera, rect, input);
         self.place_input(camera, rect, input);
+        self.planning_input(camera, rect, input);
         self.way_input(input);
         self.measure_input(input);
         self.quest_input(camera, rect, input);
@@ -1004,6 +1017,7 @@ impl EditScreen {
         self.draw_locations(ui.painter(), camera, rect, pointer);
         self.draw_roads(ui.painter(), camera, rect, pointer);
         self.draw_places(ui.painter(), camera, rect);
+        self.draw_planning(ui.painter(), camera, rect, pointer);
         self.draw_finds(ui.painter(), camera, rect, pointer, input.clicked);
         self.draw_review(ui.painter(), camera, rect, pointer);
         self.draw_not_ready(ui.painter(), camera, rect, pointer);
@@ -1207,6 +1221,7 @@ impl Screen for EditScreen {
         self.zone_window(ui.ctx());
         self.location_window(ui.ctx());
         self.place_window(ui.ctx());
+        self.planning_window(ui.ctx());
         self.find_window(ui.ctx());
         self.review_window(ui.ctx());
         let origins = self.ready_window(ui.ctx());

@@ -197,6 +197,15 @@ fn a_route_is_reordered_and_bent_keeping_the_bends_it_can() {
     assert_eq!(legs.len(), 1, "A to B's bend is kept");
     assert_eq!((&legs[0].from, &legs[0].to), (&a, &b));
     assert_eq!(legs[0].points, [[200.0, 200.0]]);
+    let drawn: Vec<_> = e.route_legs(&zone).into_iter().map(|l| l.points).collect();
+    assert_eq!(
+        drawn,
+        [
+            vec![[100.0, 100.0], [200.0, 200.0], [300.0, 100.0]],
+            vec![[300.0, 100.0], [500.0, 100.0]]
+        ]
+    );
+    assert!(e.route_legs("nope").is_empty());
     assert!(e.bend_route(&zone, &c, &[]).is_err(), "nothing comes after it");
     // C between them parts A from B, and its bend goes.
     e.route_after(&zone, &c, Some(&a)).unwrap();
