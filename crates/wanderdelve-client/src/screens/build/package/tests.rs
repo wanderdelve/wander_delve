@@ -238,11 +238,11 @@ fn validating_lists_what_is_wrong_and_keeps_it_while_its_put_right() {
     assert!(h.query_all_by_label_contains("crown").count() > 0);
 
     press(&mut h, "Loot tables");
-    press(&mut h, "‹ Back");
-    assert!(h.query_all_by_label_contains("crown").count() > 0, "still listed");
-
+    // Put right before it's back on the page, which reads the package again on another thread.
     p.records = Default::default();
     p.write(&at).unwrap();
+    press(&mut h, "‹ Back");
+    assert!(h.query_all_by_label_contains("crown").count() > 0, "still listed");
     press(&mut h, "Validate");
     wait_for(&mut h, "Nothing's wrong with it.");
     retype(&mut h, "Version", "0.2.0");
