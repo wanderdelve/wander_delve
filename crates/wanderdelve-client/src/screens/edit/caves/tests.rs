@@ -6,10 +6,12 @@ use egui_kittest::{Harness, HarnessBuilder};
 use wanderdelve_edit::Editing;
 use wanderdelve_source::Package;
 
-type Window = Harness<'static, (EditScreen, Shared)>;
+pub(in crate::screens::edit) type Window = Harness<'static, (EditScreen, Shared)>;
 
 /// Flat ground at 10 ft west of x 800, and a hill 160 ft up east of x 840, steep between.
-fn window(builder: HarnessBuilder<(EditScreen, Shared)>) -> (tempfile::TempDir, Window) {
+pub(in crate::screens::edit) fn window(
+    builder: HarnessBuilder<(EditScreen, Shared)>,
+) -> (tempfile::TempDir, Window) {
     let (dir, installed) = crate::edit_screen_tests::with_biomes();
     let hills = dir.path().join("hills");
     let mut package = Package::read(&hills).unwrap();
@@ -29,21 +31,28 @@ fn window(builder: HarnessBuilder<(EditScreen, Shared)>) -> (tempfile::TempDir, 
         },
         (EditScreen::of(editing), testing::fileless()),
     );
-    h.run();
+    h.run_ok();
     // Low over the flat, looking east at the hillside along z 800.
     let fly = h.state_mut().0.fly.as_mut().unwrap();
     (fly.at, fly.heading, fly.tilt) = (glam::Vec3::new(700.0, 40.0, 800.0), 90.0, -10.0);
-    h.run();
+    h.run_ok();
     (dir, h)
 }
 
-fn press(h: &mut Window, label: &str) {
+pub(in crate::screens::edit) fn press(h: &mut Window, label: &str) {
     h.get_by_label(label).click();
-    h.run();
+    h.run_ok();
+}
+
+/// Presses `label`, scrolling the panel to it first.
+pub(in crate::screens::edit) fn reach(h: &mut Window, label: &str) {
+    h.get_by_label(label).scroll_to_me();
+    h.run_ok();
+    press(h, label);
 }
 
 /// Clicks the view where (x, y, z) shows.
-fn click_at(h: &mut Window, at: Place) {
+pub(in crate::screens::edit) fn click_at(h: &mut Window, at: Place) {
     let screen = &h.state().0;
     let rect = screen.view_rect.unwrap();
     let camera = screen.fly.as_ref().unwrap().camera(rect.width() / rect.height());
@@ -55,7 +64,7 @@ fn click_at(h: &mut Window, at: Place) {
     let [x, y] = view.screen([at[0], at[2]], at[1]).unwrap();
     let pos = egui::pos2(x, y);
     h.event(egui::Event::PointerMoved(pos));
-    h.run();
+    h.run_ok();
     for pressed in [true, false] {
         h.event(egui::Event::PointerButton {
             pos,
@@ -63,12 +72,12 @@ fn click_at(h: &mut Window, at: Place) {
             pressed,
             modifiers: Modifiers::NONE,
         });
-        h.run();
+        h.run_ok();
     }
 }
 
 /// Opens an entrance in the hillside at `z`.
-fn open_at(h: &mut Window, z: f64) {
+pub(in crate::screens::edit) fn open_at(h: &mut Window, z: f64) {
     press(h, "Caves");
     press(h, "Cave entrance");
     let height = h
@@ -82,7 +91,7 @@ fn open_at(h: &mut Window, z: f64) {
     click_at(h, [812.0, height.unwrap(), z]);
 }
 
-fn caves(h: &Window) -> Arc<Vec<Arc<DrawnCave>>> {
+pub(in crate::screens::edit) fn caves(h: &Window) -> Arc<Vec<Arc<DrawnCave>>> {
     h.state().0.drawn_caves()
 }
 
@@ -99,6 +108,8 @@ fn a_click_on_a_hillside_opens_an_entrance_and_one_on_its_dot_picks_it() {
     assert!(h.query_by_label("Entrance e1 into cave-1").is_some());
 
     press(&mut h, "Mine");
+    h.get_by_label("Length").click();
+    h.run_ok();
     press(&mut h, "64 ft");
     let e = caves(&h)[0].laid[0].entrance.clone();
     assert_eq!((e.style.as_str(), e.length), ("mine", 64));
@@ -111,7 +122,7 @@ fn a_click_on_a_hillside_opens_an_entrance_and_one_on_its_dot_picks_it() {
     assert_eq!(h.state().0.caves.picked, None, "a click off it lets go");
     click_at(&mut h, e.mouth);
     assert_eq!(h.state().0.caves.picked.as_deref(), Some("e1"));
-    press(&mut h, "Delete entrance");
+    reach(&mut h, "Delete entrance");
     assert!(caves(&h).iter().all(|c| c.laid.is_empty()));
     press(&mut h, "Undo (Ctrl+Z)");
     assert_eq!(caves(&h)[0].laid.len(), 1);
@@ -137,6 +148,7 @@ fn an_entrance_that_cant_go_there_says_why() {
 fn the_panel_names_the_cave_and_takes_you_in_and_out() {
     let (_dir, mut h) = window(Harness::builder());
     open_at(&mut h, 800.0);
+    press(&mut h, "Pick entrances");
     press(&mut h, "Go inside");
     let in_cave = |h: &Window| {
         let s = &h.state().0;
@@ -144,7 +156,7 @@ fn the_panel_names_the_cave_and_takes_you_in_and_out() {
         s.editing.as_ref().unwrap().terrain().cave_at(at)
     };
     assert_eq!(in_cave(&h).as_deref(), Some("cave-1"));
-    h.run();
+    h.run_ok();
     assert!(
         h.state().0.under.is_none(),
         "there's no ground to point at from inside"
@@ -153,22 +165,46 @@ fn the_panel_names_the_cave_and_takes_you_in_and_out() {
     assert_eq!(in_cave(&h), None);
 
     h.get_by_label("Cave name").focus();
-    h.run();
+    h.run_ok();
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
-    h.run();
+    h.run_ok();
     h.get_by_label("Cave name").type_text("The Deep Den");
-    h.run();
+    h.run_ok();
     h.key_press(Key::Tab);
-    h.run();
+    h.run_ok();
     assert_eq!(caves(&h)[0].slug, "the-deep-den");
     assert_eq!(h.state().0.caves.current.as_deref(), Some("the-deep-den"));
-    press(&mut h, "Hewn");
+    reach(&mut h, "Hewn");
     assert_eq!(caves(&h)[0].record["hewn"], true);
     let west = caves(&h)[0].laid[0].entrance.mouth[0];
-    press(&mut h, "East");
+    reach(&mut h, "East");
     assert_eq!(caves(&h)[0].laid[0].entrance.mouth[0], west + 8.0);
-    h.get_by_label("Delete cave").scroll_to_me();
-    h.run();
-    press(&mut h, "Delete cave");
+    reach(&mut h, "Delete cave");
     assert!(caves(&h).is_empty(), "{}", h.state().0.caves.says);
+}
+
+/// Saves the window as it looks, the world drawn under what's over it, as `target/screens/<name>`.
+pub(in crate::screens::edit) fn picture(h: &mut Window, gpu: &wanderdelve_render::Gpu, name: &str) {
+    use wanderdelve_render::{Offscreen, Renderer};
+    h.state_mut().1.view_texture = None;
+    h.run_ok();
+    let shot = {
+        let view = h.state().1.view.as_ref().unwrap();
+        let mut renderer = Renderer::new(gpu);
+        renderer.sky = view.sky;
+        renderer.fogged = view.fogged;
+        renderer.ground = view.ground.clone();
+        renderer.settle(gpu, &view.camera);
+        let shot = Offscreen::new(gpu, view.size.0, view.size.1);
+        renderer.draw(gpu, &view.camera, &shot.view(), view.size);
+        shot.read(gpu)
+    };
+    let size = [shot.width() as usize, shot.height() as usize];
+    let seen = egui::ColorImage::from_rgba_unmultiplied(size, shot.as_raw());
+    let texture = h.ctx.load_texture("world", seen, Default::default());
+    h.state_mut().1.view_texture = Some(texture.id());
+    h.run_ok();
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&dir).unwrap();
+    h.render().unwrap().save(dir.join(name)).unwrap();
 }

@@ -14,10 +14,10 @@ use crate::editor::cave_tool::{Details, LENGTHS, Place, dot_at, entrance_dots, e
 use crate::editor::view::View;
 use crate::theme;
 
-const OPENING: Color32 = Color32::from_rgb(115, 255, 230);
-const PICKED: Color32 = Color32::from_rgb(255, 224, 77);
+pub(super) const OPENING: Color32 = Color32::from_rgb(115, 255, 230);
+pub(super) const PICKED: Color32 = Color32::from_rgb(255, 224, 77);
 const LOCKED: Color32 = Color32::from_rgb(130, 140, 160);
-const REFUSED: Color32 = Color32::from_rgb(255, 80, 64);
+pub(super) const REFUSED: Color32 = Color32::from_rgb(255, 80, 64);
 /// How far C and V turn an entrance, degrees.
 const TURN_DEG: f64 = 15.0;
 /// How far outside a mouth, and over its floor, Go outside stands you, feet.
@@ -25,7 +25,7 @@ const OUTSIDE_FT: f64 = 40.0;
 const OVER_FT: f64 = 12.0;
 
 impl EditScreen {
-    fn drawn_caves(&self) -> Arc<Vec<Arc<DrawnCave>>> {
+    pub(super) fn drawn_caves(&self) -> Arc<Vec<Arc<DrawnCave>>> {
         self.editing
             .as_ref()
             .map(|e| e.terrain().caves())
@@ -55,9 +55,15 @@ impl EditScreen {
         }
     }
 
-    /// The tool chosen's settings: the entrance picked's, or the next one's.
+    /// Which cave tool, and the draft's row with those that lay it out.
     pub(super) fn cave_tools(&mut self, ui: &mut egui::Ui) {
-        for (tool, name) in [(Tool::Caves, "Pick entrances"), (Tool::Entrance, "Cave entrance")] {
+        let tools = [
+            (Tool::Caves, "Pick entrances"),
+            (Tool::Entrance, Tool::Entrance.name()),
+            (Tool::Cavern, Tool::Cavern.name()),
+            (Tool::Passage, Tool::Passage.name()),
+        ];
+        for (tool, name) in tools {
             let button = egui::Button::selectable(self.brush.tool == tool, name);
             if ui.add(button).on_hover_text(tool.tip()).clicked() {
                 self.brush.pick(tool);
@@ -65,13 +71,19 @@ impl EditScreen {
             }
         }
         ui.separator();
+        if self.brush.tool.drafts_caves() {
+            self.draft_tools(ui);
+        }
+    }
+
+    /// The entrance picked's details, or the next one's with Cave entrance.
+    fn entrance_details(&mut self, ui: &mut egui::Ui) {
         let caves = self.drawn_caves();
         let picked = self.caves.picked.as_ref().and_then(|id| {
             let find = |c: &Arc<DrawnCave>| Some((c.clone(), c.laid.iter().find(|l| l.id == *id)?.clone()));
             caves.iter().find_map(find)
         });
         if picked.is_none() && self.brush.tool == Tool::Caves {
-            ui.label("Click an entrance's dot to pick it.");
             return;
         }
         let was = picked
@@ -79,22 +91,28 @@ impl EditScreen {
             .map_or_else(|| self.caves.details.clone(), |(_, l)| Details::from(&l.entrance));
         let locked = picked.as_ref().is_some_and(|(_, l)| l.locked);
         let mut now = was.clone();
-        ui.label(match &picked {
+        ui.strong(match &picked {
             Some((cave, l)) => format!("Entrance {} into {}", l.id, cave.slug),
             None => "The next entrance".to_string(),
         });
         ui.add_enabled_ui(!locked, |ui| {
-            for (style, name) in [("natural", "Natural"), ("mine", "Mine")] {
-                ui.selectable_value(&mut now.style, style.into(), name);
-            }
-            ui.separator();
-            for (slope, name) in [("level", "Level"), ("down", "Sloping down")] {
-                ui.selectable_value(&mut now.slope, slope.into(), name);
-            }
-            ui.separator();
-            for length in LENGTHS {
-                ui.selectable_value(&mut now.length, length, format!("{length} ft"));
-            }
+            ui.horizontal(|ui| {
+                for (style, name) in [("natural", "Natural"), ("mine", "Mine")] {
+                    ui.selectable_value(&mut now.style, style.into(), name);
+                }
+            });
+            ui.horizontal(|ui| {
+                for (slope, name) in [("level", "Level"), ("down", "Sloping down")] {
+                    ui.selectable_value(&mut now.slope, slope.into(), name);
+                }
+            });
+            egui::ComboBox::from_label("Length")
+                .selected_text(format!("{} ft", now.length))
+                .show_ui(ui, |ui| {
+                    for length in LENGTHS {
+                        ui.selectable_value(&mut now.length, length, format!("{length} ft"));
+                    }
+                });
         });
         // Carved as a slider's let go, not all along the way.
         let held = egui::Id::unique("entrance width");
@@ -151,7 +169,6 @@ impl EditScreen {
     /// What's done to the entrance picked: its mouth locked and dressed, and it deleted.
     fn picked_entrance(&mut self, ui: &mut egui::Ui, cave: &DrawnCave, id: &str, locked: bool) {
         let opens = cave.mouths.iter().any(|m| m.entrance == id);
-        ui.separator();
         let mut lock = locked;
         ui.add_enabled(opens, egui::Checkbox::new(&mut lock, "Lock its mouth"))
             .on_hover_text("Keeps the ground round it as it is under every tool")
@@ -221,6 +238,24 @@ impl EditScreen {
     fn cave_panel(&mut self, ui: &mut egui::Ui) {
         let caves = self.drawn_caves();
         ui.set_max_width(280.0);
+        match self.brush.tool {
+            tool if tool.drafts_caves() => self.draft_panel(ui),
+            Tool::Entrance => self.entrance_details(ui),
+            _ => self.caves_panel(ui, &caves),
+        }
+        if !self.caves.says.is_empty() {
+            let said = egui::RichText::new(&self.caves.says);
+            ui.separator();
+            ui.label(if self.caves.refused {
+                said.color(REFUSED)
+            } else {
+                said
+            });
+        }
+    }
+
+    /// The cave picked, its details and those of the entrance picked.
+    fn caves_panel(&mut self, ui: &mut egui::Ui, caves: &[Arc<DrawnCave>]) {
         if caves.is_empty() {
             ui.label("No caves yet. Start one with the Cave entrance tool.");
         } else {
@@ -234,17 +269,38 @@ impl EditScreen {
                 });
         }
         if let Some(cave) = self.current_cave() {
+            self.ways_in(ui, &cave);
+            if self.caves.picked.is_some() {
+                ui.separator();
+                self.entrance_details(ui);
+                ui.separator();
+            }
             self.cave_details(ui, &cave);
         }
-        if !self.caves.says.is_empty() {
-            let said = egui::RichText::new(&self.caves.says);
-            ui.separator();
-            ui.label(if self.caves.refused {
-                said.color(REFUSED)
-            } else {
-                said
-            });
-        }
+    }
+
+    /// How many entrances `cave` has, and the buttons that take you in and out of it.
+    fn ways_in(&mut self, ui: &mut egui::Ui, cave: &DrawnCave) {
+        let count = cave.laid.len();
+        ui.label(format!("{count} entrance{}", if count == 1 { "" } else { "s" }));
+        ui.horizontal(|ui| {
+            if ui.button("Go inside").clicked()
+                && let (Some((at, heading)), Some(fly)) = (cave.spot(), &mut self.fly)
+            {
+                (fly.at, fly.heading, fly.tilt) = (at.map(|v| v as f32).into(), heading as f32, 0.0);
+            }
+            let way_out = cave.laid.first().map(|l| &l.entrance);
+            if ui
+                .add_enabled(way_out.is_some(), egui::Button::new("Go outside"))
+                .clicked()
+                && let (Some(e), Some(fly), Some(editing)) = (way_out, &mut self.fly, &self.editing)
+            {
+                let [x, y, z] = e.along(-OUTSIDE_FT);
+                let ground = editing.terrain().height_at(x, z).unwrap_or(y);
+                let y = y.max(ground) + OVER_FT;
+                (fly.at, fly.heading, fly.tilt) = ([x, y, z].map(|v| v as f32).into(), e.yaw as f32, -8.0);
+            }
+        });
     }
 
     fn cave_details(&mut self, ui: &mut egui::Ui, cave: &DrawnCave) {
@@ -294,26 +350,6 @@ impl EditScreen {
                 self.do_cave(&json!({"op": op, "net": net, key: to}));
             }
         }
-        let count = cave.laid.len();
-        ui.label(format!("{count} entrance{}", if count == 1 { "" } else { "s" }));
-        ui.horizontal(|ui| {
-            if ui.button("Go inside").clicked()
-                && let (Some((at, heading)), Some(fly)) = (cave.spot(), &mut self.fly)
-            {
-                (fly.at, fly.heading, fly.tilt) = (at.map(|v| v as f32).into(), heading as f32, 0.0);
-            }
-            let way_out = cave.laid.first().map(|l| &l.entrance);
-            if ui
-                .add_enabled(way_out.is_some(), egui::Button::new("Go outside"))
-                .clicked()
-                && let (Some(e), Some(fly), Some(editing)) = (way_out, &mut self.fly, &self.editing)
-            {
-                let [x, y, z] = e.along(-OUTSIDE_FT);
-                let ground = editing.terrain().height_at(x, z).unwrap_or(y);
-                let y = y.max(ground) + OVER_FT;
-                (fly.at, fly.heading, fly.tilt) = ([x, y, z].map(|v| v as f32).into(), e.yaw as f32, -8.0);
-            }
-        });
         ui.horizontal_wrapped(|ui| {
             ui.label("Move");
             let ways = [
@@ -355,15 +391,22 @@ impl EditScreen {
                 i.consume_key(Modifiers::NONE, Key::Delete) || i.consume_key(Modifiers::NONE, Key::Backspace),
             )
         });
-        self.caves.turn += TURN_DEG * (f64::from(u8::from(c)) - f64::from(u8::from(v)));
-        if delete && let Some(id) = self.caves.picked.clone() {
+        let by = TURN_DEG * (f64::from(u8::from(c)) - f64::from(u8::from(v)));
+        match self.brush.tool {
+            Tool::Cavern => self.turn_cavern(by),
+            _ => self.caves.turn += by,
+        }
+        if delete
+            && let Some(id) = self.caves.picked.clone()
+            && !self.delete_drafted(&id)
+        {
             self.delete_entrance(&id);
         }
     }
 
     /// Escape lets go of what's picked. False when nothing was.
     pub(super) fn cave_escape(&mut self) -> bool {
-        self.caves.picked.take().is_some()
+        self.caves.draft.linking.take().is_some() || self.caves.picked.take().is_some()
     }
 
     /// The tool's presses over the view: one on a dot picks it, and with Cave entrance one on the
@@ -388,6 +431,9 @@ impl EditScreen {
         let current = self.caves.current.as_ref();
         if current.is_some_and(|name| caves.iter().all(|c| c.slug != *name)) {
             self.caves.current = None;
+        }
+        if tool.drafts_caves() {
+            return self.draft_input(camera, rect, pointer, hovered);
         }
         let Some(at) = pointer.at.filter(|_| hovered) else {
             return;
@@ -483,6 +529,8 @@ impl EditScreen {
                 dot(painter, &view, e.mouth, colour);
             }
         }
+        // The draft shows with every cave tool, so it isn't lost sight of.
+        self.draw_draft(painter, &view, pointer);
         if let Some((e, problem)) = &self.caves.hover {
             let colour = if problem.is_some() { REFUSED } else { OPENING };
             for line in entrance_lines(e) {
@@ -518,4 +566,4 @@ pub(super) fn dot(painter: &egui::Painter, view: &Seen, at: Place, colour: Color
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

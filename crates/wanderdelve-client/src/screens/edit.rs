@@ -216,6 +216,7 @@ pub struct EditScreen {
     view_rect: Option<egui::Rect>,
 }
 
+mod cave_draft;
 mod caves;
 mod finds;
 mod gathering;

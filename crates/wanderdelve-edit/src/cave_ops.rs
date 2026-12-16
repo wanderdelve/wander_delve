@@ -25,7 +25,7 @@ use wanderdelve_source::{
 pub(crate) type Point = [f64; 3];
 pub(crate) const NET: &str = "cave-networks";
 pub(crate) const ENTRY: &str = "cave-entrances";
-const POINT: &str = "cave-points";
+pub(crate) const POINT: &str = "cave-points";
 const LENGTHS: [u32; 4] = [16, 32, 48, 64];
 
 /// An entrance: a tube in from its mouth.

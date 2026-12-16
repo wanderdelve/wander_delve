@@ -48,11 +48,13 @@ pub enum Tool {
     SpawnArea,
     Caves,
     Entrance,
+    Cavern,
+    Passage,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 40] = [
+    pub const ALL: [Tool; 42] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -92,6 +94,8 @@ impl Tool {
         Tool::SpawnArea,
         Tool::Caves,
         Tool::Entrance,
+        Tool::Cavern,
+        Tool::Passage,
         Tool::Pick,
     ];
 
@@ -136,6 +140,8 @@ impl Tool {
             Tool::SpawnArea => "Spawn areas",
             Tool::Caves => "Caves",
             Tool::Entrance => "Cave entrance",
+            Tool::Cavern => "Cavern",
+            Tool::Passage => "Passage",
             Tool::Pick => "Pick",
         }
     }
@@ -216,6 +222,12 @@ impl Tool {
             Tool::Entrance => {
                 "Click a hillside to open an entrance into it, the way you're looking  ·  C and V turn it  ·  red where it can't go"
             }
+            Tool::Cavern => {
+                "Click over where a cavern goes, then drag its dot to move it  ·  C and V turn it  ·  red where its roof's too near the ground  ·  Carve digs the draft"
+            }
+            Tool::Passage => {
+                "Drag from one dot to another to join them  ·  click a passage to pick it  ·  red where there's no way  ·  Carve digs the draft"
+            }
             Tool::Pick => {
                 "Click a thing to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
@@ -255,7 +267,12 @@ impl Tool {
 
     /// Whether it works on caves.
     pub fn caves(self) -> bool {
-        matches!(self, Tool::Caves | Tool::Entrance)
+        matches!(self, Tool::Caves | Tool::Entrance) || self.drafts_caves()
+    }
+
+    /// Whether it lays out caverns and passages to carve.
+    pub fn drafts_caves(self) -> bool {
+        matches!(self, Tool::Cavern | Tool::Passage)
     }
 
     /// Whether it sets water, or a bed for it, by its own clicks and drags.
@@ -376,6 +393,8 @@ impl Brush {
             | Tool::SpawnArea
             | Tool::Caves
             | Tool::Entrance
+            | Tool::Cavern
+            | Tool::Passage
             | Tool::Pick => None,
         }
     }

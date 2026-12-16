@@ -15,7 +15,7 @@ use wanderdelve_source::placements::Placement;
 
 use crate::Editing;
 use crate::cave_ground;
-use crate::cave_ops::{ENTRY, Entrance, NET, entrance_of};
+use crate::cave_ops::{ENTRY, Entrance, NET, POINT, entrance_of};
 use crate::terrain::Terrain;
 
 /// An entrance, its id, and whether the ground at its mouth is locked.
@@ -37,6 +37,8 @@ pub struct DrawnCave {
     pub mouths: Vec<Mouth>,
     /// Its entrances as they're edited.
     pub laid: Vec<LaidEntrance>,
+    /// Its named points, where passages can go on from.
+    pub points: Vec<(String, [f64; 3])>,
     /// Its record: whether it's `hewn`, and the `theme` and `score` it names.
     pub record: Map<String, Value>,
     /// What it was made from: its air and objects, and its entrances' records.
@@ -318,9 +320,22 @@ impl Editing {
                 .map(|(id, r)| (id.to_string(), r.clone()))
                 .collect();
             let old = was.iter().find(|c| c.slug == net);
+            let of_net = land
+                .records
+                .of(POINT)
+                .filter(|(_, r)| r.get("net").and_then(Value::as_str) == Some(net));
+            let points: Vec<_> = of_net
+                .filter_map(|(id, r)| {
+                    Some((id.to_string(), serde_json::from_value(r.get("at")?.clone()).ok()?))
+                })
+                .collect();
             let kept = record.cloned().unwrap_or_default();
             let same = |c: &&Arc<DrawnCave>| {
-                c.theme == theme && c.ends == ends && c.record == kept && c.cave == *cave
+                c.points == points
+                    && c.theme == theme
+                    && c.ends == ends
+                    && c.record == kept
+                    && c.cave == *cave
             };
             if let Some(old) = old.filter(same) {
                 return old.clone();
@@ -360,6 +375,7 @@ impl Editing {
                     .collect(),
                 mouths,
                 laid: ends.iter().filter_map(laid).collect(),
+                points,
                 record: kept,
                 cave: cave.clone(),
                 ends,

@@ -8,7 +8,7 @@ use wanderdelve_edit::drawn_caves::DrawnCave;
 use super::view::{View, distance};
 
 /// How near the pointer a dot's picked, points.
-const PICK_PX: f32 = 14.0;
+pub const PICK_PX: f32 = 14.0;
 /// How far in from its mouth an entrance is held by the pointer, feet.
 const HOLD_FT: f64 = 10.0;
 pub const LENGTHS: [u32; 4] = [16, 32, 48, 64];
@@ -60,6 +60,9 @@ pub struct CaveTool {
     pub joining: Option<String>,
     /// The entrance the pointer would place, and why it can't go there.
     pub hover: Option<(Entrance, Option<String>)>,
+    /// The caverns and passages laid out, not yet carved, and the cavern the pointer would add.
+    pub draft: super::cave_draft::CaveDraft,
+    pub draft_hover: Option<super::cave_draft::Placed>,
     /// What the last thing done said, and whether it was refused.
     pub says: String,
     pub refused: bool,
