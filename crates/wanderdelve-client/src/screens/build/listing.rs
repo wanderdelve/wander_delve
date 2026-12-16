@@ -1,10 +1,10 @@
 //! The packages you can open in Build: yours, with ways to start one and to add one you keep in a
-//! folder elsewhere.
+//! folder elsewhere, and those installed, to look at or copy to edit.
 
 use std::path::{Path, PathBuf};
 
-use wanderdelve_edit::packages::{new_package, slug_for};
-use wanderdelve_source::manifest::Holds;
+use wanderdelve_edit::packages::{self, new_package, slug_for};
+use wanderdelve_source::manifest::{Holds, Manifest};
 
 use super::package::PackageScreen;
 use super::parts::{self, Tile};
@@ -19,13 +19,34 @@ const TILE_HEIGHT: f32 = 112.0;
 #[derive(Default)]
 struct Listed {
     yours: Vec<Project>,
+    /// The newest installed release of each package, with what it holds and where it is.
+    installed: Vec<(Manifest, Holds, PathBuf)>,
     problem: Option<String>,
 }
 
 impl Listed {
     fn read(folders: &Folders) -> Listed {
         let (yours, problem) = projects::list(folders);
-        Listed { yours, problem }
+        let mut installed: Vec<(Manifest, Holds, PathBuf)> = Vec::new();
+        for (_, at) in packages::installed(&folders.packages()) {
+            let Ok((manifest, holds)) = projects::look(&at) else {
+                continue;
+            };
+            // In order of version, so a newer one takes an older one's place.
+            installed.pop_if(|(m, ..)| m.slug == manifest.slug);
+            installed.push((manifest, holds, at));
+        }
+        Listed {
+            yours,
+            installed,
+            problem,
+        }
+    }
+
+    /// Whether one of yours has this slug.
+    fn mine(&self, slug: &str) -> bool {
+        let yours = self.yours.iter().filter_map(|p| p.found.as_ref().ok());
+        yours.into_iter().any(|(m, _)| m.slug == slug)
     }
 }
 
@@ -43,6 +64,8 @@ pub struct Build {
     /// Whether what was listed may have changed since.
     stale: bool,
     starting: Option<Starting>,
+    /// An installed package being copied to edit.
+    copying: Option<Loading<Result<PathBuf, String>>>,
     problem: Option<String>,
 }
 
@@ -60,12 +83,16 @@ impl Build {
         self.read(ctx, shared);
     }
 
-    /// Whether there's a package of yours with this slug.
-    fn have(&self, slug: &str) -> bool {
-        let yours = self.listed.iter().flat_map(|l| &l.yours);
-        yours
-            .filter_map(|p| p.found.as_ref().ok())
-            .any(|(m, _)| m.slug == slug)
+    /// Why a new package can't have this slug, where another package has it.
+    fn taken(&self, slug: &str) -> Option<String> {
+        let listed = self.listed.as_ref()?;
+        if listed.mine(slug) {
+            return Some(format!("You already have a package with the id {slug}."));
+        }
+        let installed = listed.installed.iter().any(|(m, ..)| m.slug == slug);
+        installed.then(|| {
+            format!("There's a package with the id {slug} installed. Copy it to edit it, or pick another id.")
+        })
     }
 
     /// The fields to start a package with: the folder it's in, once it's made.
@@ -99,8 +126,8 @@ impl Build {
             self.problem = None;
         }
         let (slug, name) = made?;
-        if self.have(&slug) {
-            self.problem = Some(format!("You already have a package with the id {slug}."));
+        if let Some(taken) = self.taken(&slug) {
+            self.problem = Some(taken);
             return None;
         }
         match new_package(&shared.folders.projects(), &slug, &name) {
@@ -115,6 +142,27 @@ impl Build {
             }
         }
     }
+}
+
+/// Copies the installed package at `from` in among yours, off the window's thread.
+pub(super) fn copy_off_thread(
+    ctx: &egui::Context,
+    shared: &Shared,
+    from: &Path,
+) -> Loading<Result<PathBuf, String>> {
+    let (from, folders) = (from.to_path_buf(), shared.folders.clone());
+    Loading::start(ctx, move || {
+        let (manifest, _) = projects::look(&from)?;
+        let mut yours = projects::list(&folders).0.into_iter();
+        let mine = yours.find(|p| p.found.as_ref().is_ok_and(|(m, _)| m.slug == manifest.slug));
+        match mine {
+            Some(p) => Err(format!(
+                "You already have a package with its id, in {}.",
+                p.folder.display()
+            )),
+            None => packages::copy_to_edit(&from, &folders.projects()),
+        }
+    })
 }
 
 /// The tile of a package called `name` that holds `holds`.
@@ -167,13 +215,20 @@ impl Screen for Build {
         if let Some(folder) = self.start(ui, shared) {
             nav = Nav::open(PackageScreen::open(&folder));
         }
+        if let Some(copied) = self.copying.as_ref().and_then(Loading::take) {
+            self.copying = None;
+            match copied {
+                Ok(folder) => nav = Nav::open(PackageScreen::open(&folder)),
+                Err(e) => self.problem = Some(e),
+            }
+        }
         let Some(listed) = &self.listed else {
             return nav;
         };
         for problem in self.problem.iter().chain(&listed.problem) {
             ui.label(parts::red(problem));
         }
-        let mut forgotten = None;
+        let (mut forgotten, mut copy) = (None, None);
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -211,7 +266,41 @@ impl Screen for Build {
                         nav = Nav::open(PackageScreen::open(&p.folder));
                     }
                 });
+                if listed.installed.is_empty() {
+                    return;
+                }
+                ui.add_space(12.0);
+                ui.label(theme::section("Installed"));
+                parts::tiles(ui, &listed.installed, |ui, size, (m, holds, at)| {
+                    let more = |ui: &mut egui::Ui| {
+                        let words = match self.copying.is_some() {
+                            true => "Copying…",
+                            false => "Copy to edit",
+                        };
+                        let button = egui::Button::new(egui::RichText::new(words).size(12.0));
+                        let mine = listed.mine(&m.slug);
+                        let shown = ui
+                            .add_enabled(!mine && self.copying.is_none(), button)
+                            .on_hover_text("Makes a copy of its own among yours.")
+                            .on_disabled_hover_text(match mine {
+                                true => "You have one with its id among yours already.",
+                                false => "One's being copied.",
+                            });
+                        if shown.clicked() {
+                            copy = Some(at.clone());
+                        }
+                    };
+                    let shown = tile(&m.name, &m.version.to_string(), holds);
+                    let shown = shown.show(ui, [size, TILE_HEIGHT].into(), true, more);
+                    if shown.on_hover_text(at.display().to_string()).clicked() {
+                        nav = Nav::open(PackageScreen::view(at));
+                    }
+                });
             });
+        if let Some(from) = copy {
+            self.problem = None;
+            self.copying = Some(copy_off_thread(ui.ctx(), shared, &from));
+        }
         if let Some(folder) = forgotten {
             self.problem = projects::forget(&shared.folders, &folder).err();
             self.read(ui.ctx(), shared);

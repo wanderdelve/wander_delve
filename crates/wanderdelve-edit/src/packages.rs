@@ -1,5 +1,6 @@
 //! Packages as a whole, as the Build screen works with them: starting one, what one holds, giving
-//! one a new Land, and changing its name, version and what it builds on.
+//! one a new Land, changing its name, version and what it builds on, and copying an installed one to
+//! edit.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -144,6 +145,44 @@ pub fn installed(dir: &Path) -> Vec<(Manifest, PathBuf)> {
         .collect();
     out.sort_by(|(a, at), (b, bt)| (&a.slug, a.version, at).cmp(&(&b.slug, b.version, bt)));
     out
+}
+
+/// Copies the installed package at `from`, a release zip or a source folder, into a new folder in
+/// `dir` named for its slug, as source to edit: where it is.
+pub fn copy_to_edit(from: &Path, dir: &Path) -> Result<PathBuf, String> {
+    let source = Folder::open(from).map_err(|e| e.to_string())?;
+    let slug = Manifest::read(&source).map_err(|e| e.to_string())?.slug;
+    let to = dir.join(&slug);
+    if to.exists() {
+        return Err(format!("{} is there already.", to.display()));
+    }
+    // Made beside it first, so a copy that fails part way is never taken for the package.
+    let part = dir.join(format!(".{slug}.part"));
+    let io = |e: std::io::Error| format!("{}: {e}", part.display());
+    if part.exists() {
+        std::fs::remove_dir_all(&part).map_err(io)?;
+    }
+    let copied = match source.is_release() {
+        true => wanderdelve_source::release::unpack(from, &part).map(|_| ()),
+        false => copy_files(&source, &part),
+    };
+    if let Err(e) = copied {
+        let _ = std::fs::remove_dir_all(&part);
+        return Err(e.to_string());
+    }
+    std::fs::rename(&part, &to).map_err(io)?;
+    Ok(to)
+}
+
+/// Copies every file of the package in `source` into folder `to`.
+fn copy_files(source: &Folder, to: &Path) -> Result<(), wanderdelve_source::Error> {
+    let out = Folder::create(to)?;
+    for file in source.walk("")? {
+        if let Some(bytes) = source.read(&file)? {
+            out.write(&file, &bytes)?;
+        }
+    }
+    Ok(())
 }
 
 /// How wide a square of a Land's ground is, feet: the least it comes in.

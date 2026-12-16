@@ -1,5 +1,5 @@
 use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use wanderdelve_source::{Manifest, Package};
 
 use crate::screens::start::Start;
@@ -76,6 +76,46 @@ fn a_folder_elsewhere_can_be_taken_off_the_list_and_one_thats_gone_wont_open() {
 }
 
 #[test]
+fn an_installed_package_is_listed_once_and_copied_to_edit() {
+    let (dir, shared) = testing::fresh();
+    let folders = shared.folders.clone();
+    for version in ["1.1.0", "1.2.0"] {
+        let source = dir.path().join("source");
+        let mut manifest = Manifest::new("props", "Props");
+        manifest.version = version.parse().unwrap();
+        Package::new(manifest).write(&source).unwrap();
+        let release = wanderdelve_source::release::build(&source).unwrap();
+        release.write_to(&folders.packages()).unwrap();
+        std::fs::remove_dir_all(&source).unwrap();
+    }
+    let mut h = testing::harness(App::new(Start::default(), shared));
+    click(&mut h, "Build");
+    wait_for(&mut h, "INSTALLED");
+    h.get_by_label("1.2.0");
+    assert!(h.query_by_label("1.1.0").is_none(), "only the newest shows");
+
+    // Its id is taken.
+    click(&mut h, "New package");
+    h.get_by_label("Name").click();
+    h.run();
+    h.get_by_label("Name").type_text("Props");
+    h.run();
+    click(&mut h, "Create");
+    h.get_by_label_contains("There's a package with the id props installed.");
+    click(&mut h, "Cancel");
+
+    click(&mut h, "Copy to edit");
+    wait_for(&mut h, "ADD");
+    let copy = Package::read(&folders.projects().join("props")).unwrap();
+    assert_eq!(copy.manifest.version.to_string(), "1.2.0");
+    click(&mut h, "‹ Back");
+    wait_until(&mut h, "Copy to edit", "was greyed out", |h| {
+        h.query_by_label("Copy to edit")
+            .is_some_and(|n| n.accesskit_node().is_disabled())
+    });
+}
+
+#[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_build() {
     use crate::pictures_tests::picture;
@@ -87,6 +127,10 @@ fn pictures_of_build() {
         wanderdelve_edit::packages::new_package(&shared.folders.projects(), slug, name).unwrap();
     }
     projects::add(&shared.folders, &fixture_path()).unwrap();
+    wanderdelve_source::release::build(&fixture_path())
+        .unwrap()
+        .write_to(&shared.folders.packages())
+        .unwrap();
     let build = super::Build::default;
     let name = Package::read(&fixture_path()).unwrap().manifest.name;
     let again = || {
@@ -98,8 +142,11 @@ fn pictures_of_build() {
         wait_for_enabled_button(h, "My Keep");
     });
     picture("build-package", build(), again(), |h| {
-        wait_for_enabled_button(h, &name);
-        press(h, &name);
+        wait_for_enabled_button(h, "My Keep");
+        h.get_all_by_role_and_label(Role::Button, &name)
+            .next()
+            .unwrap()
+            .click();
         wait_for(h, "ADD");
     });
 }

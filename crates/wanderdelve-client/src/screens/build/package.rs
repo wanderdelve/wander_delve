@@ -12,6 +12,7 @@ use wanderdelve_source::manifest::Manifest;
 
 use self::details::Details;
 use super::Library;
+use super::listing::copy_off_thread;
 use super::parts::{self, Tile};
 use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
@@ -78,6 +79,9 @@ pub(super) struct PackageScreen {
     found: Option<Result<Contents, String>>,
     reading: Option<Loading<Read>>,
     details: Details,
+    /// Whether it's an installed package, to look at and copy but not change.
+    installed: bool,
+    copying: Option<Loading<Result<PathBuf, String>>>,
     /// Whether what it holds may have changed since it was read.
     stale: bool,
     adding: Option<NewLand>,
@@ -85,6 +89,15 @@ pub(super) struct PackageScreen {
 }
 
 impl PackageScreen {
+    /// The page of the installed package at `at`, which can't be changed.
+    pub fn view(at: &Path) -> PackageScreen {
+        PackageScreen {
+            installed: true,
+            ..PackageScreen::open(at)
+        }
+    }
+
+    /// The page of your package in source folder `folder`.
     pub fn open(folder: &Path) -> PackageScreen {
         let manifest = Folder::open(folder).and_then(|f| Manifest::read(&f));
         PackageScreen {
@@ -93,6 +106,8 @@ impl PackageScreen {
             found: None,
             reading: None,
             details: Details::default(),
+            installed: false,
+            copying: None,
             stale: true,
             adding: None,
             problem: None,
@@ -131,6 +146,37 @@ impl PackageScreen {
         }
     }
 
+    /// For an installed package, that it can't be changed, and a button to copy it to edit, whose
+    /// page this becomes.
+    fn copy_row(&mut self, ui: &mut egui::Ui, shared: &Shared) {
+        if !self.installed {
+            return;
+        }
+        if let Some(copied) = self.copying.as_ref().and_then(Loading::take) {
+            self.copying = None;
+            match copied {
+                Ok(folder) => {
+                    *self = PackageScreen::open(&folder);
+                    ui.ctx().request_repaint();
+                    return;
+                }
+                Err(e) => self.problem = Some(e),
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label("This one's installed, so it can't be changed.");
+            let words = match self.copying.is_some() {
+                true => "Copying…",
+                false => "Copy to edit",
+            };
+            let button = ui.add_enabled(self.copying.is_none(), egui::Button::new(words));
+            if button.clicked() {
+                self.problem = None;
+                self.copying = Some(copy_off_thread(ui.ctx(), shared, &self.folder));
+            }
+        });
+    }
+
     /// What it holds, then what it could.
     fn contents(&mut self, ui: &mut egui::Ui, shared: &Shared, held: &Contents) -> Nav {
         let size = |width| egui::vec2(width, TILE_HEIGHT);
@@ -147,7 +193,7 @@ impl PackageScreen {
                     line: key.clone(),
                     ..Default::default()
                 };
-                if tile.show(ui, size(width), true, |_| {}).clicked() {
+                if tile.show(ui, size(width), !self.installed, |_| {}).clicked() {
                     nav = Nav::open(EditScreen::open(&self.folder, Some(key.clone())));
                 }
             });
@@ -161,7 +207,7 @@ impl PackageScreen {
                     line: count(kind).to_string(),
                     ..Default::default()
                 };
-                if tile.show(ui, size(width), true, |_| {}).clicked() {
+                if tile.show(ui, size(width), !self.installed, |_| {}).clicked() {
                     opened = Some(*editor);
                 }
             });
@@ -175,10 +221,17 @@ impl PackageScreen {
             .collect();
         if !others.is_empty() {
             ui.label(theme::muted(format!(
-                "It also has these, which Build can't edit yet: {}.",
+                "{}: {}.",
+                match self.installed {
+                    true => "It also has these",
+                    false => "It also has these, which Build can't edit yet",
+                },
                 others.join(", ")
             )));
             ui.add_space(8.0);
+        }
+        if self.installed {
+            return Nav::Stay;
         }
         ui.label(theme::section("Add"));
         ui.horizontal_wrapped(|ui| {
@@ -261,6 +314,7 @@ impl Screen for PackageScreen {
             Some(Ok(held)) => held.clone(),
         };
         self.details(ui, &held.manifest);
+        self.copy_row(ui, shared);
         if let Some(e) = &self.problem {
             ui.label(parts::red(e));
         }

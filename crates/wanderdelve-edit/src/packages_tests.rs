@@ -151,3 +151,39 @@ fn installed_packages_are_the_folders_and_zips_that_read() {
     );
     assert!(installed(&dir.path().join("nowhere")).is_empty());
 }
+
+#[test]
+fn an_installed_package_is_copied_whole_from_its_release_or_its_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = wanderdelve_source::testing::fixture_path();
+    let zip = wanderdelve_source::release::build(&source)
+        .unwrap()
+        .write_to(&dir.path().join("packages"))
+        .unwrap();
+    let package = Package::read(&source).unwrap();
+    for (from, to) in [(&zip, "from-zip"), (&source, "from-folder")] {
+        let to = dir.path().join(to);
+        // One cut short before doesn't get in the way.
+        let part = to.join(format!(".{}.part", package.manifest.slug));
+        std::fs::create_dir_all(&part).unwrap();
+        std::fs::write(part.join("old.json"), "{}").unwrap();
+        let at = copy_to_edit(from, &to).unwrap();
+        assert_eq!(at, to.join(&package.manifest.slug));
+        let copy = Package::read(&at).unwrap();
+        assert_eq!(copy.manifest, package.manifest);
+        assert_eq!(copy.records, package.records);
+        assert_eq!(contents(&at).unwrap(), contents(&source).unwrap());
+        assert!(!at.join("old.json").exists());
+        assert!(!part.exists());
+        assert!(copy_to_edit(from, &to).unwrap_err().contains("there already"));
+    }
+}
+
+#[test]
+fn a_copy_that_fails_leaves_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(copy_to_edit(&dir.path().join("nowhere.zip"), dir.path()).is_err());
+    std::fs::write(dir.path().join("broken.zip"), "no").unwrap();
+    assert!(copy_to_edit(&dir.path().join("broken.zip"), dir.path()).is_err());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}

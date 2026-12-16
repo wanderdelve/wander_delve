@@ -174,3 +174,54 @@ fn a_package_that_isnt_installed_is_said_to_be_missing() {
     let h = open(shared, &at);
     h.get_by_label("That very release isn't installed.");
 }
+
+#[test]
+fn an_installed_package_shows_what_it_is_and_its_page_becomes_its_copys() {
+    let (_dir, shared, at) = page();
+    install(&shared, "props", "Props", "1.1.0");
+    wanderdelve_edit::packages::change_manifest(&at, |m| {
+        m.slug = "keep".into();
+        wanderdelve_edit::packages::depend_on(m, "props", "1.0.0".parse().unwrap(), None);
+    })
+    .unwrap();
+    let zip = wanderdelve_source::release::build(&at)
+        .unwrap()
+        .write_to(&shared.folders.packages())
+        .unwrap();
+    std::fs::remove_dir_all(&at).unwrap();
+
+    let mut app = App::new(Start::default(), shared);
+    app.open(PackageScreen::view(&zip));
+    let mut h = testing::harness(app);
+    wait_for(&mut h, "WHAT'S IN IT");
+    h.get_by_label("Props, 1.0.0 or later 1.x");
+    assert!(h.query_by_label("ADD").is_none());
+    assert!(h.query_by_label("Name").is_none());
+    press(&mut h, "Items");
+    h.get_by_label("This one's installed, so it can't be changed.");
+
+    h.get_by_role_and_label(Role::Button, "Copy to edit").click();
+    wait_for(&mut h, "ADD");
+    h.get_by_label("The Keep");
+    assert!(h.query_by_label_contains("can't be changed").is_none());
+    assert_eq!(Package::read(&at).unwrap().records.of("items").count(), 2);
+}
+
+#[test]
+fn a_package_you_already_have_elsewhere_isnt_copied_again() {
+    let (dir, shared, at) = page();
+    let zip = wanderdelve_source::release::build(&at)
+        .unwrap()
+        .write_to(&shared.folders.packages())
+        .unwrap();
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::rename(&at, &elsewhere).unwrap();
+    crate::projects::add(&shared.folders, &elsewhere).unwrap();
+    let mut app = App::new(Start::default(), shared);
+    app.open(PackageScreen::view(&zip));
+    let mut h = testing::harness(app);
+    wait_for(&mut h, "Copy to edit");
+    h.get_by_label("Copy to edit").click();
+    testing::wait_until_shows(&mut h, "You already have a package with its id");
+    assert!(!at.exists());
+}

@@ -85,8 +85,12 @@ impl PackageScreen {
     }
 
     fn draw_details(&mut self, ui: &mut egui::Ui, manifest: &Manifest) -> Option<Asked> {
-        let mut asked = None;
         ui.label(theme::section("Package"));
+        if self.installed {
+            self.draw_installed(ui, manifest);
+            return None;
+        }
+        let mut asked = None;
         if let Some(name) = field(ui, "Name", &mut self.details.name, &manifest.name) {
             asked = Some(Asked::Name(name));
         }
@@ -113,6 +117,36 @@ impl PackageScreen {
             ui.label(theme::muted("Nothing: it stands alone."));
         }
         asked.or(self.draw_more(ui, manifest))
+    }
+
+    /// An installed package's details, which can't be changed.
+    fn draw_installed(&self, ui: &mut egui::Ui, manifest: &Manifest) {
+        ui.label(format!("Version {}", manifest.version));
+        ui.label(theme::muted(format!("Id: {}", manifest.slug)));
+        ui.add_space(12.0);
+        ui.label(theme::section("Builds on"));
+        for need in &manifest.dependencies {
+            let version = match (need.version, &need.hash) {
+                (Some(v), Some(_)) => format!("exactly {v}"),
+                (Some(v), None) => format!("{v} or later {}", v.series()),
+                (None, _) => "one release".to_string(),
+            };
+            ui.label(format!("{}, {version}", self.called(&need.slug)));
+            self.draw_missing(ui, need);
+        }
+        if manifest.dependencies.is_empty() {
+            ui.label(theme::muted("Nothing: it stands alone."));
+        }
+    }
+
+    /// Says where nothing installed is what `need` asks for.
+    fn draw_missing(&self, ui: &mut egui::Ui, need: &Dependency) {
+        if !self.met(need) {
+            ui.label(red(match need.hash.is_some() {
+                true => "That very release isn't installed.",
+                false => "No version that would do is installed.",
+            }));
+        }
     }
 
     /// What package `need` is called here: its newest installed release's name, or its slug.
@@ -185,13 +219,7 @@ impl PackageScreen {
                 asked = Some(Asked::Need(need.slug.clone(), version, exactly));
             }
         });
-        if !self.met(need) {
-            let missing = match pinned {
-                true => "That very release isn't installed.",
-                false => "No version that would do is installed.",
-            };
-            ui.label(red(missing));
-        }
+        self.draw_missing(ui, need);
         ui.add_space(8.0);
         asked
     }
