@@ -159,3 +159,46 @@ fn the_quest_checks_follow_the_old_editor() {
     );
     let _: Value = json!(chain);
 }
+
+#[test]
+fn an_objectives_map_areas_follow_its_own_and_leave_those_set_by_hand() {
+    let (_dir, mut c) = package();
+    let id = c.add_quest("main", "Rats", "farmer01", "").unwrap();
+    c.add_objective(&id, "reach").unwrap();
+    let marks = |c: &mut Catalog, o: Value| {
+        let mut c_o = o;
+        c_o["id"] = json!("a");
+        let (_, before) = c.quest(&id).unwrap();
+        let mut q = before.clone();
+        q.insert("objectives".into(), json!([c_o]));
+        crate::catalog_quests::follow_map_areas(Some(&before), &mut q);
+        q["objectives"][0]["mapAreas"].clone()
+    };
+    c.put_objective(&id, &json!({"id": "a", "reach": "field001", "text": "Go"}))
+        .unwrap();
+    assert_eq!(
+        c.quest(&id).unwrap().1["objectives"][0]["mapAreas"],
+        json!(["field001"])
+    );
+    let drawn = json!([[0, 0], [1, 0], [1, 1]]);
+    let hand = json!(["field001", drawn, "byhand01"]);
+    assert_eq!(
+        marks(&mut c, json!({"reach": "other001", "mapAreas": hand})),
+        json!([drawn, "byhand01", "other001"])
+    );
+    assert_eq!(
+        marks(&mut c, json!({"reach": "field001"})),
+        Value::Null,
+        "taken off by hand"
+    );
+    assert_eq!(
+        marks(
+            &mut c,
+            json!({"bring": "pelt", "drops": [{"creature": "wolf", "area": "woods001"}, {"pool": "p1"}]})
+        ),
+        json!(["woods001", "pool:p1"])
+    );
+    assert_eq!(marks(&mut c, json!({"use": "pool:p2"})), json!(["pool:p2"]));
+    c.set_objective_kind(&id, "a", "talk").unwrap();
+    assert!(c.quest(&id).unwrap().1["objectives"][0].get("mapAreas").is_none());
+}

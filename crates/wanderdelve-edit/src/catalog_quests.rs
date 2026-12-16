@@ -95,6 +95,58 @@ fn blank(v: &Value, key: &str) -> bool {
     s(v, key).trim().is_empty()
 }
 
+/// What an objective's own areas and pools would show on the map: where it's killed or reached,
+/// where its drops and acts are, and the pools it uses.
+fn implied_map_areas(o: &Value) -> Vec<String> {
+    let mut out: Vec<String> = [s(o, "area"), s(o, "reach")].map(str::to_owned).into();
+    if s(o, "use").starts_with("pool:") {
+        out.push(s(o, "use").to_owned());
+    }
+    for d in list(o, "drops").iter().chain(list(o, "act")) {
+        out.push(s(d, "area").to_owned());
+        if !blank(d, "pool") {
+            out.push(format!("pool:{}", s(d, "pool")));
+        }
+    }
+    out.retain(|e| !e.trim().is_empty());
+    out
+}
+
+/// Keeps the map areas of quest `q`'s objectives in step with their own areas and pools as it
+/// changes from `before`: one an objective lost goes, and one it gained is added. Those drawn, and
+/// those put on or taken off by hand, stay as they are.
+pub fn follow_map_areas(before: Option<&Map<String, Value>>, q: &mut Map<String, Value>) {
+    let was = before.and_then(|b| b.get("objectives")).and_then(Value::as_array);
+    let Some(objectives) = q.get_mut("objectives").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for o in objectives {
+        let mut old = was.into_iter().flatten();
+        let old = old.find(|b| s(b, "id") == s(o, "id"));
+        let old = old.map(implied_map_areas).unwrap_or_default();
+        let now = implied_map_areas(o);
+        let mut kept = list(o, "mapAreas").to_vec();
+        kept.retain(|e| {
+            e.as_str()
+                .is_none_or(|e| now.iter().any(|n| n == e) || !old.iter().any(|b| b == e))
+        });
+        for e in now.iter().filter(|e| !old.contains(e)) {
+            if !kept.contains(&json!(e)) {
+                kept.push(json!(e));
+            }
+        }
+        if kept != list(o, "mapAreas")
+            && let Some(o) = o.as_object_mut()
+        {
+            if kept.is_empty() {
+                o.remove("mapAreas");
+            } else {
+                o.insert("mapAreas".into(), json!(kept));
+            }
+        }
+    }
+}
+
 /// The kind of an objective, from the field it has.
 pub fn kind_of(o: &Value) -> &'static str {
     OBJECTIVE_KINDS
@@ -780,6 +832,8 @@ impl Catalog {
         };
         // A quest always lists its objectives, even none.
         q.insert("objectives".into(), tidy(objectives).unwrap_or(json!([])));
+        let before = self.quest(id).ok().map(|(_, before)| before);
+        follow_map_areas(before.as_ref(), &mut q);
         self.set_land_record(land, QUESTS, id, Some(q))
     }
 
@@ -859,6 +913,7 @@ impl Catalog {
         // Kept as made, empty target and all, for the window to fill in.
         let made = with_kind(&o, kind)?;
         let (land, mut q) = self.quest(id)?;
+        let before = q.clone();
         let mut objectives = q
             .get("objectives")
             .and_then(Value::as_array)
@@ -868,6 +923,7 @@ impl Catalog {
             *x = made.clone();
         }
         q.insert("objectives".into(), json!(objectives));
+        follow_map_areas(Some(&before), &mut q);
         self.set_land_record(&land, QUESTS, id, Some(q))
     }
 
@@ -1012,6 +1068,7 @@ impl crate::Editing {
             }
             row.insert("id".into(), json!(id));
             row.entry("objectives").or_insert_with(|| json!([]));
+            follow_map_areas(old.as_ref(), &mut row);
             self.put_rows(QUESTS, &[row], &[])
         } else if let Some(old) = old {
             let others: Vec<_> = self
