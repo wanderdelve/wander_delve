@@ -15,20 +15,20 @@ const SHORTEST_FT: f64 = 0.5;
 /// How near a wall a point has to be to split it, feet.
 const SPLIT_FT: f64 = 0.5;
 /// How high a low wall stands, feet.
-const LOW_WALL_FT: f64 = 3.5;
+pub(crate) const LOW_WALL_FT: f64 = 3.5;
 
-type Point = [f64; 2];
+pub type Point = [f64; 2];
 
-#[derive(Clone)]
-struct Wall {
-    from: Point,
-    to: Point,
-    arc: f64,
-    fields: Fields,
+#[derive(Clone, Debug)]
+pub(crate) struct Wall {
+    pub from: Point,
+    pub to: Point,
+    pub arc: f64,
+    pub fields: Fields,
 }
 
 impl Wall {
-    fn read(v: &Value) -> Result<Wall, String> {
+    pub fn read(v: &Value) -> Result<Wall, String> {
         let fields = v.as_object().ok_or("a wall line needs endpoints")?;
         let end = |k: &str| -> Result<Point, String> {
             serde_json::from_value(v[k].clone()).map_err(|_| "a wall line needs endpoints".to_string())
@@ -41,12 +41,34 @@ impl Wall {
         })
     }
 
-    fn edge(&self) -> PlanEdge {
+    /// One with nothing to it but where it runs.
+    pub fn along(from: Point, to: Point, arc: f64) -> Wall {
+        Wall {
+            from,
+            to,
+            arc,
+            fields: Fields::new(),
+        }
+    }
+
+    /// It as a plan has it.
+    pub fn value(&self) -> Value {
+        let mut out = self.fields.clone();
+        out.insert("from".into(), json!(self.from.map(number)));
+        out.insert("to".into(), json!(self.to.map(number)));
+        out.remove("arc");
+        if self.arc != 0.0 {
+            out.insert("arc".into(), number(self.arc));
+        }
+        Value::Object(out)
+    }
+
+    pub fn edge(&self) -> PlanEdge {
         PlanEdge::new(self.from, self.to, self.arc)
     }
 
     /// How far `p` is from it, and the share of the way along it the nearest point is.
-    fn near(&self, p: Point) -> (f64, f64) {
+    pub fn near(&self, p: Point) -> (f64, f64) {
         let gap = |q: Point| (q[0] - p[0]).hypot(q[1] - p[1]);
         let e = self.edge();
         if self.arc == 0.0 {
@@ -96,11 +118,11 @@ impl Wall {
     }
 }
 
-fn same(a: Point, b: Point) -> bool {
+pub(crate) fn same(a: Point, b: Point) -> bool {
     (a[0] - b[0]).abs() < EPS && (a[1] - b[1]).abs() < EPS
 }
 
-fn on_grid(p: Point) -> Point {
+pub(crate) fn on_grid(p: Point) -> Point {
     // Adding nothing keeps -0 out.
     [p[0].round() + 0.0, p[1].round() + 0.0]
 }
@@ -124,7 +146,7 @@ fn crossing(a: &Wall, b: &Wall) -> Option<Point> {
 }
 
 /// A number as JSON, a whole one without its point.
-fn number(x: f64) -> Value {
+pub(crate) fn number(x: f64) -> Value {
     if x.fract() == 0.0 {
         json!(x as i64)
     } else {

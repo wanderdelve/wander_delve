@@ -280,30 +280,24 @@ impl Catalog {
     }
 
     pub fn build_floors(&self, r: &mut Fields, old: Option<&Fields>) -> Result<(), String> {
+        let shape = |r: &Fields| -> Option<Vec<[Value; 5]>> {
+            let floors = r.get("floors")?.as_array()?;
+            let keys = ["id", "pieces", "lines", "y", "height"];
+            Some(floors.iter().map(|f| keys.map(|k| f[k].clone())).collect())
+        };
+        if old.and_then(shape) != shape(r) {
+            let mut plan = Value::Object(std::mem::take(r));
+            let settled = crate::plan_shapes::settle(&mut plan);
+            if let Value::Object(plan) = plan {
+                *r = plan;
+            }
+            settled?;
+        }
         let floors = r
             .get_mut("floors")
             .and_then(Value::as_array_mut)
             .ok_or("give a list of floors")?;
         for f in floors.iter_mut() {
-            let prev = old
-                .and_then(|r| r.get("floors"))
-                .and_then(Value::as_array)
-                .and_then(|a| a.iter().find(|p| p["id"] == f["id"]));
-            if prev.is_none_or(|p| p["pieces"] != f["pieces"])
-                && let Some(pieces) = f["pieces"].as_array()
-                && !pieces.is_empty()
-            {
-                let (areas, holes) = floor_shape(pieces)?;
-                f["areas"] = json!(areas);
-                f["holes"] = json!(holes);
-            }
-            if prev.is_none_or(|p| p["lines"] != f["lines"])
-                && let Some(lines) = f["lines"].as_array()
-            {
-                let before = f["walls"].as_array().map_or(&[][..], Vec::as_slice);
-                let walls = crate::plan_walls::walls_of(lines, before)?;
-                f["walls"] = json!(walls);
-            }
             if let Some(objects) = f.get_mut("objects").and_then(Value::as_array_mut) {
                 for o in objects {
                     let name = o["type"]
@@ -365,59 +359,6 @@ impl Catalog {
         }
         Ok(())
     }
-}
-
-/// The builder adds and cuts pieces in order. Holes go through the finished floor.
-type Rings = Vec<Vec<[f64; 2]>>;
-fn floor_shape(pieces: &[Value]) -> Result<(Rings, Rings), String> {
-    use wanderdelve_render::structures::shapes::{difference, rings, twice_area};
-    let mut shape = Vec::new();
-    let mut holes = Vec::new();
-    for piece in pieces {
-        let mut points = if let Some(v) = piece.get("rect") {
-            let [x, z, u, w]: [f64; 4] = serde_json::from_value(v.clone()).map_err(|e| e.to_string())?;
-            vec![[x, z], [u, z], [u, w], [x, w]]
-        } else if let Some(v) = piece.get("circle") {
-            let [x, z, r]: [f64; 3] = serde_json::from_value(v.clone()).map_err(|e| e.to_string())?;
-            if !(0.01..=10000.).contains(&r) {
-                return Err("invalid circle radius".into());
-            }
-            let n = ((std::f64::consts::PI / (1. - 0.01 / r).acos()).ceil() as usize).max(16);
-            (0..n)
-                .map(|i| {
-                    let (s, c) = (std::f64::consts::TAU * i as f64 / n as f64).sin_cos();
-                    [x + r * c, z + r * s]
-                })
-                .collect()
-        } else {
-            let outline: Vec<Vec<f64>> =
-                serde_json::from_value(piece["outline"].clone()).map_err(|e| e.to_string())?;
-            ring(&outline)?;
-            wanderdelve_ground::outline_points(&outline)
-        };
-        if points.iter().flatten().any(|n| n.abs() > 1e5) || twice_area(&points).abs() < 1e-6 {
-            return Err("invalid floor piece".into());
-        }
-        if twice_area(&points) < 0. {
-            points.reverse();
-        }
-        match piece["op"].as_str() {
-            Some("hole") => holes.push(points),
-            Some("cut") => shape = rings(&difference(&shape, &[points])),
-            Some("add") => {
-                shape.push(points);
-                shape = rings(&difference(&shape, &[]));
-            }
-            _ => return Err("a floor piece adds, cuts or makes a hole".into()),
-        }
-    }
-    let mut areas = Vec::new();
-    let mut cuts = Vec::new();
-    for mut polygon in difference(&shape, &holes) {
-        areas.push(polygon.remove(0));
-        cuts.extend(polygon);
-    }
-    Ok((areas, cuts))
 }
 
 /// As in world/structures/doors.js, swing a leaf from the wall face and write

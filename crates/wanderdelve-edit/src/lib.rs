@@ -120,6 +120,9 @@ pub mod placing;
 #[cfg(test)]
 mod placing_tests;
 pub mod plan;
+pub mod plan_shapes;
+#[cfg(test)]
+mod plan_shapes_tests;
 pub mod plan_walls;
 pub mod pools;
 #[cfg(test)]
