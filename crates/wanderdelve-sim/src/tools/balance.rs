@@ -166,12 +166,7 @@ pub fn run(args: &[String], out: &mut dyn Write, errs: &mut dyn Write) -> Result
         return Err("give a --world".into());
     }
     let w = load_once(Path::new(&a.world)).map_err(|e| format!("reading the world: {e}"))?;
-    let dir = a.rotations_dir.clone().unwrap_or_else(|| {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../data")
-            .to_string_lossy()
-            .into_owned()
-    });
+    let dir = a.rotations_dir.clone().unwrap_or_else(rotations_dir);
     let mut book = Book::new(&dir, &a.rotation);
     let lvls = numbers(&a.levels).map_err(|e| format!("--levels: {e}"))?;
     let list = |s: &str| s.split(',').map(str::to_string).collect::<Vec<_>>();
@@ -604,8 +599,16 @@ fn tanks_apart(rows: &mut [Row]) {
     }
 }
 
+/// Where the stock classes' rotations are.
+pub(super) fn rotations_dir() -> String {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data")
+        .to_string_lossy()
+        .into_owned()
+}
+
 /// The world's own classes and the stock ones it has, not items'.
-fn classes(w: &World) -> Vec<Arc<Class>> {
+pub(super) fn classes(w: &World) -> Vec<Arc<Class>> {
     w.classes
         .iter()
         .filter(|c| !c.id.starts_with("item") && !c.id.contains("items/"))
@@ -793,7 +796,7 @@ fn write_last(path: &Path, rows: &[Row]) -> Result<(), String> {
 /// id, as stock-system/rotations/knight.json for stock-system:knight, and in it each spec's rotation called
 /// name. A class or spec with none plays as the bot does on its own, every ability it knows in
 /// its class's order.
-struct Book {
+pub(super) struct Book {
     dir: String,
     name: String,
     /// By class id, None for a class with no file.
@@ -801,7 +804,7 @@ struct Book {
 }
 
 impl Book {
-    fn new(dir: &str, name: &str) -> Book {
+    pub(super) fn new(dir: &str, name: &str) -> Book {
         Book {
             dir: dir.into(),
             name: name.into(),
@@ -820,7 +823,7 @@ impl Book {
     }
 
     /// The class's rotations file and where it is, or None when it has none.
-    fn file(&mut self, class: &str) -> Result<Option<&(PathBuf, rotation::File)>, String> {
+    pub(super) fn file(&mut self, class: &str) -> Result<Option<&(PathBuf, rotation::File)>, String> {
         if self.dir.is_empty() {
             return Ok(None);
         }
@@ -843,7 +846,7 @@ impl Book {
     }
 
     /// The class's spec's rotations for a job, none when it has no file.
-    fn for_job(&mut self, class: &str, spec: &str, job: &str) -> Result<Vec<Rotation>, String> {
+    pub(super) fn for_job(&mut self, class: &str, spec: &str, job: &str) -> Result<Vec<Rotation>, String> {
         Ok(self
             .file(class)?
             .map(|(_, f)| f.for_job(spec, job).into_iter().cloned().collect())
@@ -1060,7 +1063,7 @@ impl std::fmt::Display for Cleaved {
 /// How much faster cleave may make a pack of 3 fall than single-target play, the pack it's
 /// judged on (docs/class-design.md: it beats single-target on 3, by under 10%), and each fight's
 /// length.
-const CLEAVE_MOST: f64 = 0.10;
+pub(super) const CLEAVE_MOST: f64 = 0.10;
 const CLEAVE_PACK: i64 = 3;
 const CLEAVE_SECONDS: f64 = 120.0;
 

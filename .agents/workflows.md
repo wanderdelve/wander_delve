@@ -148,7 +148,8 @@ DELVE_GO_REPO=~/src/nev/delve scripts/sim-compare.py [--levels 10,30,60] [--runs
 cargo run --release -p wanderdelve-sim --bin wanderdelve-botsim -- --runs 50 setup.json   # spreads, comparisons, sweeps, weights
 cargo run --release -p wanderdelve-sim --bin wanderdelve-fight -- --world WORLD            # the stock group fights in fights/
 cargo run --release -p wanderdelve-sim --bin wanderdelve-balance -- --world WORLD           # the balance matrix, diffed against the last run
+cargo run --release -p wanderdelve-sim --bin wanderdelve-sweep -- --world WORLD             # ranks each damage specialization's rotations (class-sweeps.md)
 cargo run --release -p wanderdelve-sim --bin wanderdelve-combatcompare -- --log combat.jsonl --world WORLD
 ```
 
-A world offers the stock classes only when its `world.json` names them in `stockClasses`.
+A World offers another package's classes only when its settings list them in `classes`.

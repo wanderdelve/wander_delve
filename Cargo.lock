@@ -5811,6 +5811,7 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+ "sha2",
  "wanderdelve-bots",
  "wanderdelve-combat",
  "wanderdelve-ground",

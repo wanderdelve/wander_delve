@@ -8,6 +8,7 @@ The game server for WanderDelve, a 3D MMO in tiled, height-mapped worlds. It's a
 - [.agents/workflows.md](.agents/workflows.md): building, checking, running the server and comparing it with the Go one.
 - [.agents/parity.md](.agents/parity.md): what of the Go server isn't ported yet, and what's ported differently.
 - [.agents/load-test.md](.agents/load-test.md): running the load test, and what it found.
+- [.agents/class-sweeps.md](.agents/class-sweeps.md): ranking each damage specialization's rotations, and reading the pages.
 - [.agents/package-source.md](.agents/package-source.md): the package source format, what authors keep in git.
 - [README.md](README.md): what this is, and how to build and test it.
 

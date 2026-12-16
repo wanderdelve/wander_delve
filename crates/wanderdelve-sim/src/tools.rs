@@ -5,6 +5,7 @@ pub mod balance;
 pub mod botsim;
 pub mod combatcompare;
 pub mod fight;
+pub mod sweep;
 
 use std::io::Write;
 
