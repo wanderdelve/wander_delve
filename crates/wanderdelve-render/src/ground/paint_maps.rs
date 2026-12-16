@@ -2,7 +2,8 @@
 //! (`render/groundPaint.js`): each chunk's looks and patches, and its weights every 2 ft, a cell's
 //! blend map's where it has one, else blended from its chunk's points. A chunk's edge points are
 //! first made to show what the chunks they're shared with show there (`seal`), so where one keeps
-//! a look the next doesn't, the look fades out by the edge rather than stopping at a line.
+//! a look the next doesn't, the look fades out by the edge rather than stopping at a line. The old
+//! client left the line where neither shows a look they share.
 
 use wanderdelve_ground::paint::{Chunk, PATCH_STEPS, POINTS, Paint, SPOTS, WEIGHT_STEPS};
 use wanderdelve_ground::{CHUNK_CELLS, TILE_CELLS};
@@ -180,7 +181,10 @@ fn seal<'a>(chunk_at: &impl Fn(i64, i64) -> Option<&'a Chunk>, ci: i64, cj: i64)
                 }
             }
             if total <= 0.0 {
-                continue;
+                // None of them shows a look they all keep there, so they all fade to the same one.
+                let to = common.iter().copied().min_by_key(|&(look, patch)| (patch, look));
+                shares = vec![(to.expect("they've one in common"), 1.0)];
+                total = 1.0;
             }
             for (_, share) in &mut shares {
                 *share /= total;
