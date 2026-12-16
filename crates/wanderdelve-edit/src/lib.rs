@@ -18,6 +18,8 @@ pub mod catalog_classes;
 #[cfg(test)]
 mod catalog_classes_tests;
 pub mod catalog_definitions;
+#[cfg(test)]
+mod catalog_definitions_tests;
 pub mod catalog_dialogues;
 #[cfg(test)]
 mod catalog_dialogues_tests;
@@ -28,6 +30,8 @@ pub mod catalog_items;
 #[cfg(test)]
 mod catalog_items_tests;
 pub mod catalog_lore;
+#[cfg(test)]
+mod catalog_lore_tests;
 pub mod catalog_objects;
 pub mod catalog_origins;
 #[cfg(test)]
@@ -230,6 +234,8 @@ mod terrain_tests;
 mod testing;
 pub mod touching;
 pub mod traps;
+#[cfg(test)]
+mod traps_tests;
 pub mod units;
 #[cfg(test)]
 mod units_tests;

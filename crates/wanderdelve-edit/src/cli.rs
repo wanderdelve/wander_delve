@@ -3,15 +3,35 @@
 //! undo: whoever runs it keeps the folder's history.
 
 mod definitions;
+#[cfg(test)]
+mod definitions_tests;
 mod finds;
+#[cfg(test)]
+mod finds_tests;
 mod flow;
+#[cfg(test)]
+mod flow_tests;
 mod ground;
+#[cfg(test)]
+mod ground_tests;
 mod layout;
+#[cfg(test)]
+mod layout_tests;
 mod looking;
+#[cfg(test)]
+mod looking_tests;
 mod placing;
+#[cfg(test)]
+mod placing_tests;
 mod records;
+#[cfg(test)]
+mod records_tests;
 mod stories;
+#[cfg(test)]
+mod stories_tests;
 mod surface;
+#[cfg(test)]
+mod surface_tests;
 
 use definitions::DefinitionCommand;
 use ground::{WaterCommand, apply_op, erode, run_ops, water};
