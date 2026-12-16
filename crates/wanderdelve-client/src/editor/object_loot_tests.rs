@@ -1,6 +1,7 @@
 use serde_json::json;
+use wanderdelve_edit::finds::secret_problems;
 
-use super::object_loot::{Item, Loot, secret_of, secret_problems, secret_settings};
+use super::object_loot::{Item, Loot, secret_of, secret_settings};
 
 #[test]
 fn loot_reads_what_a_file_keeps_and_writes_only_what_isnt_the_default() {
@@ -63,13 +64,17 @@ fn a_secrets_loot_keeps_a_secrets_rules() {
         json!({"refill": "never", "items": [{"item": "ring", "count": [2, 2]}]})
     );
     assert_eq!(secret_of(Some(&s)), Some(false));
-    assert!(secret_problems(Some(&s)).is_empty());
+    assert!(secret_problems(&s).is_empty());
     assert!(secret_settings(None, Some(&loot))["secret"].is_null());
     let bad = json!({"secret": true, "loot": file});
-    assert_eq!(secret_problems(bad.as_object()).len(), 4);
-    let empty = json!({"secret": true});
-    assert_eq!(
-        secret_problems(empty.as_object()),
-        ["a secret needs loot, text to read or both"]
-    );
+    assert_eq!(secret_problems(bad.as_object().unwrap()).len(), 4);
+    for empty in [
+        json!({"secret": true}),
+        json!({"secret": true, "text": " ", "loot": {"refill": "never"}}),
+    ] {
+        assert_eq!(
+            secret_problems(empty.as_object().unwrap()),
+            ["a secret needs loot, text to read or both"]
+        );
+    }
 }

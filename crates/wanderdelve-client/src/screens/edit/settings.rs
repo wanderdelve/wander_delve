@@ -8,12 +8,11 @@ use wanderdelve_edit::placing::{Change, OwnOr};
 use wanderdelve_source::placements::{Blocking, Placement};
 
 use wanderdelve_edit::Editing;
+use wanderdelve_edit::finds::secret_problems;
 
 use super::EditScreen;
 use crate::editor::brush::Tool;
-use crate::editor::object_loot::{
-    DEFAULT_REFILL_HOURS, Item, Loot, secret_of, secret_problems, secret_settings,
-};
+use crate::editor::object_loot::{DEFAULT_REFILL_HOURS, Item, Loot, secret_of, secret_settings};
 use crate::editor::object_settings::{LOOKS, Readable, night, night_change};
 use crate::editor::object_tool::SIZES;
 use crate::editor::picked::{self, Picked};
@@ -654,7 +653,7 @@ impl EditScreen {
                 .on_hover_text("Counted toward its zone's found N of M")
                 .changed();
         }
-        for problem in secret_problems(settings) {
+        for problem in settings.map(secret_problems).unwrap_or_default() {
             let red = ui.visuals().error_fg_color;
             ui.label(egui::RichText::new(problem).color(red));
         }

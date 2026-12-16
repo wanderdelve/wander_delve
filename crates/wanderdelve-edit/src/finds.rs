@@ -4,13 +4,14 @@ use serde_json::{Map, Value, json};
 use wanderdelve_source::{placements::Placement, records::is_id};
 type Fields = Map<String, Value>;
 
+/// What's wrong with a secret, as sentences: none for settings that don't say one.
 pub fn secret_problems(s: &Fields) -> Vec<String> {
     let Some(secret) = s.get("secret") else {
         return vec![];
     };
     let mut errors = Vec::new();
     if secret != true && secret != "uncounted" {
-        errors.push("a secret must be true or uncounted".into());
+        errors.push("a secret is true or uncounted".into());
     }
     let loot = s.get("loot");
     if !s
@@ -21,27 +22,33 @@ pub fn secret_problems(s: &Fields) -> Vec<String> {
             .and_then(|v| v["items"].as_array())
             .is_some_and(|a| !a.is_empty())
     {
-        errors.push("a secret needs text or loot".into());
+        errors.push("a secret needs loot, text to read or both".into());
     }
     if let Some(v) = loot {
-        if v.get("table").is_some() || v.get("level").is_some() {
-            errors.push("secret loot cannot roll a table or level".into());
+        if v.get("table").is_some() {
+            errors.push(
+                "a secret's loot can't name a table: it never rolls, so it holds only its items".into(),
+            );
+        }
+        if v.get("level").is_some() {
+            errors.push("a secret's loot has no table, so no level to roll for".into());
         }
         if v.get("refill").is_some_and(|r| r != "never") {
-            errors.push("secret loot never refills".into());
+            errors.push("a secret fills only once".into());
         }
         for item in v["items"].as_array().into_iter().flatten() {
-            if item["item"].as_str().is_none_or(str::is_empty)
-                || item.get("chance").is_some_and(|c| c.as_f64() != Some(1.0))
-                || item.get("count").is_some_and(|c| {
-                    c.as_array()
-                        .is_none_or(|a| a.len() != 2 || a[0] != a[1] || a[0].as_u64().is_none_or(|v| v == 0))
-                })
-            {
-                errors.push(format!(
-                    "{} needs a guaranteed drop and a fixed count",
-                    item["item"]
-                ));
+            let name = item["item"].as_str().unwrap_or_default();
+            if name.is_empty() {
+                errors.push("each item of a secret's needs naming".into());
+            }
+            if item.get("chance").is_some_and(|c| c.as_f64() != Some(1.0)) {
+                errors.push(format!("a secret's {name} needs to drop every time"));
+            }
+            if item.get("count").is_some_and(|c| {
+                c.as_array()
+                    .is_none_or(|a| a.len() != 2 || a[0] != a[1] || a[0].as_u64().is_none_or(|v| v == 0))
+            }) {
+                errors.push(format!("a secret's {name} needs one count, not a range"));
             }
         }
     }
