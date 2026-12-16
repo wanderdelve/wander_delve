@@ -22,7 +22,7 @@
 
 struct Ground {
     // How far paint's drawn in detail, how far cliffs are drawn broken, and how far short of that
-    // their breaks start easing away, in feet.
+    // their breaks start easing away, in feet; then the dirt look's id, for packed earth.
     near: vec4<f32>,
     // The patch noise's value each share, in 63rds, of it is over.
     cuts: array<vec4<f32>, 16>,
@@ -401,11 +401,19 @@ fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
 
 // Packed earth at p, over broad damp and dry patches, paler by pale (0 to 1).
 fn packed_earth(p: vec2<f32>, at: Laid, pale: f32) -> vec3<f32> {
-    let dirt = 0.8 + 0.2 * flat_noise(p, at, 1.0 / 12.0, 0.0).g + 0.2 * flat_noise(p, at, 1.0 / 6.0, 0.37).r;
+    // How light the dirt look's texture is against its average, or where no package has it, a fine mottle.
+    let id = ground.near.w;
+    var dirt = 0.8 + 0.2 * flat_noise(p, at, 1.0 / 12.0, 0.0).g + 0.2 * flat_noise(p, at, 1.0 / 6.0, 0.37).r;
+    if textureLoad(paint_looks, vec2<u32>(u32(id + 0.5), 0u), 0).z > 0.5 {
+        let flat_laid = Laid(vec3<f32>(0.0, 1.0, 0.0), at.dx, at.dy);
+        let light = vec3<f32>(0.3, 0.59, 0.11);
+        let here = dot(look_at(id, vec3<f32>(p.x, 0.0, p.y), flat_laid).rgb, light);
+        dirt = clamp(here / max(dot(look(id), light), 0.01), 0.2, 2.5);
+    }
     let patches = flat_noise(p, at, 0.035, 0.41).g;
     let mottle = flat_noise(p, at, 0.16, 0.23).g;
-    var earth = mix(vec3<f32>(0.42, 0.32, 0.21), vec3<f32>(0.58, 0.47, 0.33), smoothstep(0.3, 0.7, patches));
-    earth = mix(earth, vec3<f32>(0.62, 0.55, 0.43), 0.45 * pale);
+    var earth = mix(vec3<f32>(0.25, 0.16, 0.085), vec3<f32>(0.36, 0.24, 0.135), smoothstep(0.3, 0.7, patches));
+    earth = mix(earth, vec3<f32>(0.46, 0.34, 0.22), 0.45 * pale);
     return earth * dirt * (0.85 + 0.3 * mottle);
 }
 
@@ -456,7 +464,7 @@ fn cobbles(p: vec2<f32>, at: Laid, earth: vec3<f32>, kept: f32, pixel: f32) -> v
     // Rounded, darker toward the joints.
     stone *= 0.62 + 0.38 * sqrt(smoothstep(0.0, 0.45, gap));
     let joint = 1.0 - smoothstep(0.08, 0.16 + step_q, gap);
-    let grout = earth * 0.55;
+    let grout = earth * 0.8;
     let here = step(h.y, kept * 1.4 - 0.2);
     let under = mix(grout, earth, (1.0 - here) * (1.0 - joint));
     let close = mix(under, stone, (1.0 - joint) * here);

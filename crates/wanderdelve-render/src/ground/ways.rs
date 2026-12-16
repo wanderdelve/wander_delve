@@ -14,15 +14,15 @@ const BIN_FT: f32 = TILE_FT as f32 / BINS as f32;
 
 /// How much of a footpath, trail and road shows, on average, and its colour, linear, from afar.
 const ROAD_FAR: [(f32, [f32; 3]); 3] = [
-    (0.2, [0.46, 0.37, 0.25]),
-    (0.5, [0.46, 0.37, 0.25]),
-    (1.0, [0.52, 0.44, 0.32]),
+    (0.2, [0.28, 0.186, 0.102]),
+    (0.5, [0.28, 0.186, 0.102]),
+    (1.0, [0.35, 0.245, 0.149]),
 ];
 /// And packed earth, trodden grass and cobbles.
 const WORN_FAR: [(f32, [f32; 3]); 3] = [
-    (1.0, [0.48, 0.39, 0.27]),
-    (0.5, [0.48, 0.39, 0.27]),
-    (1.0, [0.40, 0.38, 0.33]),
+    (1.0, [0.30, 0.20, 0.114]),
+    (0.5, [0.30, 0.20, 0.114]),
+    (1.0, [0.40, 0.36, 0.31]),
 ];
 /// How many spots a side a cell's looked at to see how much of it's covered.
 const SPOTS: usize = 4;

@@ -44,7 +44,8 @@ struct Instance {
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct GroundUniforms {
-    /// How far paint's drawn in detail, in feet, then unused.
+    /// How far paint's drawn in detail, how far cliffs are drawn broken and how far short of that
+    /// they ease away, in feet, then the dirt look's id, whose texture packed earth has.
     near: [f32; 4],
     /// The patch noise's value each share of it is over, 4 shares a vector.
     cuts: [[f32; 4]; 16],
@@ -708,8 +709,9 @@ impl Pass for GroundPass {
         }
         let ranges = Ranges::new(prepare.settings.detail);
         let cuts = noise::patch_cuts(&noise::DETAIL);
+        let dirt = LOOKS.id("dirt").expect("the stock looks have dirt");
         let uniforms = GroundUniforms {
-            near: [ranges.range[1], cliff_ft(&ranges), CLIFF_FADE_FT, 0.0],
+            near: [ranges.range[1], cliff_ft(&ranges), CLIFF_FADE_FT, f32::from(dirt)],
             cuts: std::array::from_fn(|n| std::array::from_fn(|c| cuts[n * 4 + c])),
             holes: self.holes_at,
         };
