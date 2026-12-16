@@ -41,7 +41,24 @@ More cave operations, each refused whole when it can't be done:
 
 - `{"op":"caveSet","id":"e1","fields":{"width":20,"mouth":[804,8,820]}}` changes an entrance's `style`, `width`, `length`, `slope`, `yaw` or `mouth`, fills its old tube and carves the new one.
 - `caveStamp` puts a piece into a network's air or rock: `{"op":"caveStamp","net":"den","kind":"pillar","at":[900,8,800],"size":[10,40,10],"yaw":90,"mirror":false}`. The kinds are ledge, alcove, pillar, stepDown, squeeze, overhang, switchback, spiral, arch, sinkhole, shelf, niche, squarePillar and cutStair. `size` is width, height and depth, 2 to 200 ft, and each kind has its own when it's left out. `at` is on the floor for most. `cave_stamps.rs` says where it is for each.
+- `caveRoughOut` carves caverns and the passages between them, and makes the network if there's none. See below.
 - `{"op":"caveMove","net":"den","by":[16,4,-8]}` moves a whole network, a multiple of 8 ft across and 4 up or down, with its objects, entrances and points. The ground stays as it is. The result warns of each entrance that no longer fits it.
 - `caveRename` (`net`, `to`), `caveScore` (`net`, `score`), `caveTheme` (`net`, `theme`) and `caveHewn` (`net`, `hewn`) change a network's name and look. A null score or theme takes it away.
 - `{"op":"caveRemove","net":"den"}` takes away a whole network with its entrances, points and objects.
 - `{"op":"caveNetworks"}` lists the networks with their entrances and points.
+
+# Rough out a cave
+
+```json
+{"op":"caveRoughOut","net":"den","seed":5,"density":0.4,
+ "caverns":[
+   {"id":"hall","shape":"pillared","at":[1080,72,960],"size":[160,40,140],"yaw":20},
+   {"id":"rift","shape":"chasm","at":[1340,60,1020],"size":[64,96,200],"mirror":true}],
+ "connections":[{"from":"e1","to":"hall"},{"from":"hall","to":"rift","style":"wide"}]}
+```
+
+- A cavern's `at` is the middle of its floor. Its `size` is width, height and depth, 16 to 400 ft. The shapes are dome, hall, shaft, crescent, funnel, pillared, split, twin, grotto, gallery, chasm and cathedral, and square, hewnShaft, timbered and track for a mine. `cave_caverns.rs` says what each is and gives a size that suits it.
+- A connection joins caverns, or one of the network's entrances or points, by id. Its style is winding, wide, squeeze, ramped or hewn. It finds its own way under the ground and clear of other networks. One with no way is left out, with a warning.
+- `density`, 0 to 1, is how many side pockets and dead ends the passages get. The same `seed` gives the same cave.
+- The air adds to what's there, and the description isn't kept. Undo, or remove the network, to try another.
+- The result warns of places a character can't get to or out of. Fix those before going on.

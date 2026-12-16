@@ -40,9 +40,15 @@ mod catalog_quests_tests;
 pub mod catalog_structures;
 pub mod catalog_units;
 mod cave_air;
+pub mod cave_caverns;
 pub mod cave_ops;
 #[cfg(test)]
 mod cave_ops_tests;
+mod cave_passage;
+pub mod cave_rough;
+#[cfg(test)]
+mod cave_rough_tests;
+pub mod cave_route;
 mod cave_shapes;
 pub mod cave_stamps;
 #[cfg(test)]

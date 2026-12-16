@@ -142,18 +142,27 @@ pub(crate) struct Place {
 }
 
 impl Place {
-    pub(crate) fn put(&self, p: Piece) -> Piece {
+    /// Where its own [u, v] is in the Land, [x, z].
+    pub(crate) fn flat(&self, [u, v]: [f64; 2]) -> [f64; 2] {
         let (s, c) = self.yaw.to_radians().sin_cos();
-        let flip = if self.mirror { -1. } else { 1. };
-        let [u, y, v] = p.at;
-        let u = u * flip;
+        let u = if self.mirror { -u } else { u };
+        [self.at[0] + u * c + v * s, self.at[2] - u * s + v * c]
+    }
+
+    /// Where [x, z] in the Land is in its own feet, [u, v].
+    pub(crate) fn back(&self, [x, z]: [f64; 2]) -> [f64; 2] {
+        let (s, c) = self.yaw.to_radians().sin_cos();
+        let (dx, dz) = (x - self.at[0], z - self.at[2]);
+        let u = dx * c - dz * s;
+        [if self.mirror { -u } else { u }, dx * s + dz * c]
+    }
+
+    pub(crate) fn put(&self, p: Piece) -> Piece {
+        let [x, z] = self.flat([p.at[0], p.at[2]]);
+        let turn = if self.mirror { -p.yaw } else { p.yaw };
         Piece {
-            at: [
-                self.at[0] + u * c + v * s,
-                self.at[1] + y,
-                self.at[2] - u * s + v * c,
-            ],
-            yaw: p.yaw * flip + self.yaw.to_radians(),
+            at: [x, self.at[1] + p.at[1], z],
+            yaw: turn + self.yaw.to_radians(),
             ..p
         }
     }

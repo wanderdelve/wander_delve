@@ -121,7 +121,7 @@ pub(crate) fn fill(cols: &mut Cuts, cuts: &Cuts) {
 
 const SIDES: [(i32, i32); 4] = [(4, 0), (-4, 0), (0, 4), (0, -4)];
 /// A column's corner and a span's floor in it.
-type Spot = (i32, i32, i32);
+pub(crate) type Spot = (i32, i32, i32);
 
 /// The ground's height over column `(x, z)`, by its corner.
 fn over(ground: &impl Fn(f64, f64) -> Option<f64>, x: i32, z: i32) -> Option<f64> {
@@ -177,12 +177,10 @@ pub(crate) fn close_pockets(cols: &mut Cuts, rock: &Cuts, ground: impl Fn(f64, f
     }
 }
 
-/// Fills the slivers of air no character can get to from outside, or out of again, in pieces of 4
-/// spots at most: what the edge of a carved shape leaves, not caves left unjoined. A spot is a
-/// span with room to stand. From one a character walks to a spot beside it no more than a voxel up,
-/// or drops any way down. How many spots it filled.
-pub(crate) fn slivers(cols: &mut Cuts, ground: impl Fn(f64, f64) -> Option<f64>) -> usize {
-    const MOST: usize = 4;
+/// The air no character can get to from outside, or out of again, a list for each piece of spots that
+/// touch. A spot is a span with room to stand. From one a character walks to a spot beside it no
+/// more than a voxel up, or drops any way down. A cave with no way in goes by its biggest piece.
+pub(crate) fn strays(cols: &Cuts, ground: impl Fn(f64, f64) -> Option<f64>) -> Vec<Vec<Spot>> {
     const HEAD: i32 = 8; // a character needs 6 ft, so two voxels
     let mut ids = BTreeMap::new();
     let mut spots = vec![];
@@ -257,14 +255,23 @@ pub(crate) fn slivers(cols: &mut Cuts, ground: impl Fn(f64, f64) -> Option<f64>)
         seen
     };
     let (from, to) = (reached(&out), reached(&back));
-    let thin: Vec<usize> = pieces(&|i| !from[i] || !to[i])
+    pieces(&|i| !from[i] || !to[i])
         .into_iter()
-        .filter(|p| p.len() <= MOST)
+        .map(|piece| {
+            let at = |i: usize| (spots[i].0, spots[i].1, spots[i].2.lo);
+            piece.into_iter().map(at).collect()
+        })
+        .collect()
+}
+
+/// Fills the strays of 4 spots at most: slivers the edge of a carved shape leaves, not caves left
+/// unjoined. How many spots it filled.
+pub(crate) fn slivers(cols: &mut Cuts, ground: impl Fn(f64, f64) -> Option<f64>) -> usize {
+    let thin: Vec<Spot> = strays(cols, ground)
+        .into_iter()
+        .filter(|piece| piece.len() <= 4)
         .flatten()
         .collect();
-    for &i in &thin {
-        let (x, z, s) = spots[i];
-        remove(cols, (x, z, s.lo));
-    }
+    thin.iter().for_each(|&spot| remove(cols, spot));
     thin.len()
 }

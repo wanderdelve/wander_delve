@@ -4,8 +4,10 @@
 //! undoes with the stroke it's made in.
 use crate::{
     Editing,
-    cave_air::{Air, Cuts, fill, insert, open, pack, slivers, snap, unpack},
-    cave_shapes::Piece,
+    cave_air::{Air, Cuts, fill, insert, open, pack, slivers, snap, strays, unpack},
+    cave_rough::{Description, SQUEEZE_MOST_FT},
+    cave_route::Style,
+    cave_shapes::{Piece, Shape},
     cave_stamps,
     terrain::Terrain,
 };
@@ -287,8 +289,19 @@ fn apart(land: &Land, net: &str, cuts: &Cuts) -> Result<(), String> {
     Ok(())
 }
 
+/// What `pieces` fill or open.
+fn cuts(t: &Terrain, pieces: &[Piece], filled: bool) -> Cuts {
+    let mut out = Cuts::new();
+    for piece in pieces {
+        for (key, a) in piece.cuts(|x, z| t.height_at(x, z), filled) {
+            insert(out.entry(key).or_default(), a);
+        }
+    }
+    out
+}
+
 /// Network `net`'s air; none where it has none yet.
-fn air_of(land: &Land, net: &str) -> Cuts {
+pub(crate) fn air_of(land: &Land, net: &str) -> Cuts {
     land.caves.get(net).map(|c| unpack(&c.voxels)).unwrap_or_default()
 }
 
@@ -387,7 +400,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 11] = [
+pub const OPS: [&str; 12] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -398,6 +411,7 @@ pub const OPS: [&str; 11] = [
     "caveHewn",
     "caveStamp",
     "caveMove",
+    "caveRoughOut",
     "caveNetworks",
 ];
 
@@ -481,6 +495,7 @@ impl Dig<'_> {
             }
             "caveStamp" => self.stamp(t, op),
             "caveMove" => self.shift(t, op),
+            "caveRoughOut" => self.rough_out(t, op),
             other => Err(format!("no cave operation {other}")),
         }
     }
@@ -726,19 +741,10 @@ impl Dig<'_> {
         let (fills, opens) = stamp.carve();
         let before = air_of(self.land, &net);
         let mut cols = before.clone();
-        let cuts = |pieces: &[Piece], filled: bool| {
-            let mut out = Cuts::new();
-            for piece in pieces {
-                for (key, a) in piece.cuts(|x, z| t.height_at(x, z), filled) {
-                    insert(out.entry(key).or_default(), a);
-                }
-            }
-            out
-        };
-        let rock = cuts(&fills, true);
+        let rock = cuts(t, &fills, true);
         fill(&mut cols, &rock);
         crate::cave_air::close_pockets(&mut cols, &rock, |x, z| t.height_at(x, z));
-        let air = cuts(&opens, false);
+        let air = cuts(t, &opens, false);
         apart(self.land, &net, &air)?;
         open(&mut cols, air);
         let filled = slivers(&mut cols, |x, z| t.height_at(x, z));
@@ -790,5 +796,92 @@ impl Dig<'_> {
             self.row(kind, &id, Some(r))?;
         }
         Ok(json!({"moved":net,"by":by,"warnings":warnings}))
+    }
+
+    /// Carves a network's caverns and the passages between them, adding to its air, and making it
+    /// where there's none.
+    fn rough_out(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
+        let mut fields = op.as_object().cloned().unwrap_or_default();
+        fields.remove("op");
+        let asked: Description = serde_json::from_value(Value::Object(fields)).map_err(|e| e.to_string())?;
+        let net = asked.net.as_str();
+        slug(net)?;
+        let end_of = |id: &str| {
+            endpoint(self.land, id)
+                .ok()
+                .filter(|(of, _)| of == net)
+                .map(|(_, p)| p)
+        };
+        asked.check(|id| end_of(id).is_some())?;
+        let others: Vec<[f64; 6]> = self
+            .land
+            .caves
+            .nets()
+            .filter(|n| *n != net)
+            .filter_map(|n| self.land.caves.get(n))
+            .map(|c| {
+                let v = &c.voxels;
+                std::array::from_fn(|i| {
+                    f64::from(v.origin[i % 3] + if i < 3 { v.low[i] } else { v.high[i - 3] })
+                })
+            })
+            .collect();
+        let made = asked.carve(end_of, |x, z| t.height_at(x, z), &others)?;
+        let mut warnings = vec![];
+        for p in &made.passages {
+            let (from, to) = (&p.from, &p.to);
+            if !p.found {
+                warnings.push(format!(
+                    "there's no way from {from} to {to} under the ground and clear of other caves, so it's left out"
+                ));
+            } else if p.style == Style::Squeeze && p.length > SQUEEZE_MOST_FT {
+                warnings.push(format!(
+                    "the squeeze from {from} to {to} runs {} ft; keep one to {SQUEEZE_MOST_FT} ft, or give it another style",
+                    p.length
+                ));
+            }
+        }
+        if made.air.is_empty() {
+            return Err(warnings.join("; "));
+        }
+        let air = cuts(t, &made.air, false);
+        apart(self.land, net, &air)?;
+        let mut cols = air_of(self.land, net);
+        open(&mut cols, air);
+        let passages = cuts(t, &made.air[made.passages_from..], false);
+        // a pillar a passage runs through isn't left standing, as its top would hang from the roof
+        let standing: Vec<Piece> = made
+            .rock
+            .into_iter()
+            .filter(|p| {
+                let rock = cuts(t, std::slice::from_ref(p), true);
+                !matches!(p.shape, Shape::Cylinder { .. })
+                    || !rock.iter().any(|(key, col)| {
+                        let air = passages.get(key).into_iter().flatten();
+                        air.into_iter()
+                            .any(|a| col.iter().any(|r| a.lo < r.hi && r.lo < a.hi))
+                    })
+            })
+            .collect();
+        if !standing.is_empty() {
+            let rock = cuts(t, &standing, true);
+            fill(&mut cols, &rock);
+            crate::cave_air::close_pockets(&mut cols, &rock, |x, z| t.height_at(x, z));
+            open(&mut cols, passages);
+        }
+        let filled = slivers(&mut cols, |x, z| t.height_at(x, z));
+        let cut_off = strays(&cols, |x, z| t.height_at(x, z));
+        if let Some((x, z, y)) = cut_off.first().and_then(|piece| piece.first()) {
+            let spots: usize = cut_off.iter().map(Vec::len).sum();
+            warnings.push(format!(
+                "a character can't get to {spots} spots from outside, or can't get out of them, such as at [{}, {y}, {}]",
+                x + 2,
+                z + 2
+            ));
+        }
+        self.air(net, cols)?;
+        // its air may run through its entrances' tubes now, so they're never filled
+        self.field(net, "roughed", Some(json!(true)))?;
+        Ok(json!({"net":net,"passages":made.passages,"sliversFilled":filled,"warnings":warnings}))
     }
 }
