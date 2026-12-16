@@ -104,7 +104,7 @@ impl RecordsScreen {
         }
         let quests = self.dialogues.quests.clone().unwrap_or_default();
         let mut add = false;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.heading(&id);
             add = ui
                 .button("Add line")
@@ -113,12 +113,11 @@ impl RecordsScreen {
             if ui.button("Show the start").clicked() {
                 self.dialogues.graph.show_start();
             }
+            self.dialogues.graph.zoom_buttons(ui);
             if ui.button("Remove dialogue").clicked() {
                 self.ask_to_remove(&id);
             }
-            ui.label(crate::theme::muted(
-                "Drag a card by its top, or the graph to look around",
-            ));
+            ui.label(crate::theme::muted("Drag to look around"));
         });
         let known = quests.iter().map(|(id, _)| id.clone()).collect();
         let problems = dialogue_problems(&d, Some(&known));

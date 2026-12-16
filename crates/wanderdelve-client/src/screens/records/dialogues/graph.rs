@@ -1,11 +1,13 @@
 //! A dialogue as a graph, as the old browser editor drew it: each line a card dragged by its top,
 //! with its choices under it and an arrow from each to the line it goes to. Dragging where it's
-//! empty, or scrolling, moves the view, and a double click there adds a line.
+//! empty, or scrolling, moves the view, pinching or scrolling with Ctrl zooms it, and a double
+//! click there adds a line.
 
 use std::collections::BTreeMap;
 
+use egui::emath::TSTransform;
 use egui::epaint::CubicBezierShape;
-use egui::{Color32, Pos2, Rect, Sense, Shape, Stroke, UiBuilder, Vec2, vec2};
+use egui::{Color32, LayerId, Pos2, Rangef, Rect, Sense, Shape, Stroke, UiBuilder, Vec2, vec2};
 use serde_json::{Map, Value};
 use wanderdelve_edit::catalog_dialogues::{Aim, ChoiceChange, DOES, unreachable};
 
@@ -22,13 +24,21 @@ const GAP: f32 = 30.0;
 const START: Vec2 = vec2(GAP, GAP);
 const ARROW: Color32 = Color32::from_rgb(214, 178, 94);
 
+/// How far it zooms out and in.
+const ZOOM: Rangef = Rangef { min: 0.2, max: 1.5 };
+
 /// How the graph is looked at.
-#[derive(Default)]
 pub(super) struct Graph {
     /// The dialogue shown, to look at its start when that changes.
     of: String,
-    /// Where the graph's 0, 0 is in the view.
+    /// Where the graph's 0, 0 is in the view, before it's zoomed.
     pan: Vec2,
+    /// How big it's drawn, 1 for full size.
+    zoom: f32,
+    /// How big the view was when last drawn.
+    view: Vec2,
+    /// Bring every card into view once they're drawn.
+    fit: bool,
     /// Where that was as the view was pressed, while it's dragged.
     held: Option<Vec2>,
     /// The card being dragged, and how far.
@@ -89,10 +99,56 @@ fn arrow(from: Pos2, to: Rect) -> Shape {
     Shape::Vec(vec![line.into(), head])
 }
 
+impl Default for Graph {
+    fn default() -> Graph {
+        Graph {
+            of: String::new(),
+            pan: Vec2::ZERO,
+            zoom: 1.0,
+            view: Vec2::ZERO,
+            fit: false,
+            held: None,
+            dragging: None,
+            added: None,
+        }
+    }
+}
+
 impl Graph {
-    /// Looks at the start again.
+    /// Looks at the start again, full size.
     pub fn show_start(&mut self) {
         self.of.clear();
+    }
+
+    /// Zooms to `zoom`, what's at `about` in the view staying there.
+    fn zoom_to(&mut self, zoom: f32, about: Vec2) {
+        let zoom = ZOOM.clamp(zoom);
+        self.pan += about / zoom - about / self.zoom;
+        self.zoom = zoom;
+    }
+
+    /// The buttons that zoom it, and the size it's at, which goes back to full size.
+    pub fn zoom_buttons(&mut self, ui: &mut egui::Ui) {
+        let middle = self.view / 2.0;
+        let out = ui.add_enabled(self.zoom > ZOOM.min, egui::Button::new("−"));
+        if out
+            .on_hover_text("Zoom out, as Ctrl and scrolling does")
+            .clicked()
+        {
+            self.zoom_to(self.zoom / 1.25, middle);
+        }
+        let size = ui.button(format!("{:.0}%", self.zoom * 100.0));
+        if size.on_hover_text("Back to full size").clicked() {
+            self.zoom_to(1.0, middle);
+        }
+        let closer = ui.add_enabled(self.zoom < ZOOM.max, egui::Button::new("+"));
+        if closer
+            .on_hover_text("Zoom in, as Ctrl and scrolling does")
+            .clicked()
+        {
+            self.zoom_to(self.zoom * 1.25, middle);
+        }
+        self.fit |= ui.button("Show all").clicked();
     }
 }
 
@@ -121,19 +177,36 @@ impl RecordsScreen {
                 ..Graph::default()
             };
         }
+        graph.view = view.size();
+        // The graph's on a layer of its own, which is zoomed about the view's corner.
+        let layer = LayerId::new(ui.layer_id().order, ui.scope_id().with("dialogue graph"));
+        ui.ctx().set_sublayer(ui.layer_id(), layer);
         // From where it was pressed, so a press that comes with a jump doesn't count the jump.
         if let Some(by) = behind.total_drag_delta() {
-            graph.pan = *graph.held.get_or_insert(graph.pan) + by;
+            graph.pan = *graph.held.get_or_insert(graph.pan) + by / graph.zoom;
         } else {
             graph.held = None;
         }
-        if graph.held.is_none() && ui.rect_contains_pointer(view) {
-            graph.pan += ui.input(|i| i.smooth_scroll_delta());
+        let over_it = ui.input(|i| i.pointer.hover_pos()).filter(|at| {
+            let on = ui.ctx().layer_id_at(*at);
+            view.contains(*at) && on.is_none_or(|on| on == ui.layer_id() || on == layer)
+        });
+        if let (None, Some(at)) = (graph.held, over_it) {
+            let (by, scrolled) = ui.input(|i| (i.zoom_delta(), i.smooth_scroll_delta()));
+            if by != 1.0 {
+                graph.zoom_to(graph.zoom * by, at - view.min);
+            }
+            graph.pan += scrolled / graph.zoom;
         }
+        let corner = view.min.to_vec2();
+        let drawn_as = TSTransform::new(corner * (1.0 - graph.zoom), graph.zoom);
+        ui.ctx().set_transform_layer(layer, drawn_as);
+        // What's in view of the graph, as its cards are laid out.
+        let seen = drawn_as.inverse() * view;
         let origin = view.min + graph.pan;
 
-        let mut over = ui.new_child(UiBuilder::new().max_rect(view).id_salt("graph"));
-        over.set_clip_rect(view.intersect(ui.clip_rect()));
+        let mut over = ui.new_child(UiBuilder::new().layer_id(layer).max_rect(seen).id_salt("graph"));
+        over.set_clip_rect(drawn_as.inverse() * view.intersect(ui.clip_rect()));
         // The arrows go under the cards, whose places are known once they're drawn.
         let under = over.painter().add(Shape::Noop);
         let mut cards: BTreeMap<&str, Rect> = BTreeMap::new();
@@ -177,7 +250,7 @@ impl RecordsScreen {
 
         let graph = &mut self.dialogues.graph;
         if let Some(rect) = graph.added.as_ref().and_then(|key| cards.get(key.as_str())) {
-            let room = view.shrink(GAP.min(view.width() / 4.0));
+            let room = seen.shrink(GAP.min(seen.width() / 4.0));
             // Its top left shows, whatever of the rest doesn't fit.
             let into = |from: f32, to: f32, least: f32, most: f32| {
                 let by = (most - to).min(0.0);
@@ -190,9 +263,16 @@ impl RecordsScreen {
             graph.added = None;
             ui.ctx().request_repaint();
         }
+        if std::mem::take(&mut graph.fit) && !cards.is_empty() {
+            let all = cards.values().fold(Rect::NOTHING, |all, card| all.union(*card));
+            let least = (view.size() / all.expand(GAP).size()).min_elem();
+            graph.zoom = ZOOM.clamp(least.min(1.0));
+            graph.pan += view.min + view.size() / (2.0 * graph.zoom) - all.center();
+            ui.ctx().request_repaint();
+        }
         let spot = match behind.interact_pointer_pos() {
-            Some(at) if behind.double_clicked() => Some(at),
-            _ if add => Some(free_spot(view, &cards)),
+            Some(at) if behind.double_clicked() => Some(drawn_as.inverse() * at),
+            _ if add => Some(free_spot(seen, &cards)),
             _ => None,
         };
         if let Some(at) = spot {

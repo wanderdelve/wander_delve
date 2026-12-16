@@ -441,6 +441,53 @@ fn a_dialogues_cards_are_dragged_by_their_tops_and_the_graph_by_where_its_empty(
 }
 
 #[test]
+fn a_dialogues_graph_zooms_about_the_pointer_shows_all_and_still_drags_true() {
+    let dir = with_greeting();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Dialogue");
+    click(&mut harness, "greet: Hail.");
+    // Places on the zoomed layer are as it's laid out, so they're taken where it's drawn.
+    let shown = |h: &egui_kittest::Harness<'_, App>| {
+        let at = h.get_by_label("starts here").rect().center();
+        let all = h
+            .ctx
+            .memory(|m| m.to_global.values().copied().collect::<Vec<_>>());
+        assert!(all.len() <= 1, "only the graph's");
+        all.first().map_or(at, |drawn_as| *drawn_as * at)
+    };
+    let was = shown(&harness);
+    harness.event(egui::Event::PointerMoved(was));
+    harness.event(egui::Event::Zoom(0.5));
+    harness.run();
+    assert!(harness.query_by_label("50%").is_some());
+    assert!(
+        (shown(&harness) - was).length() < 1.0,
+        "what's under the pointer stays"
+    );
+
+    drag_by(&mut harness, was, egui::vec2(60.0, 30.0));
+    assert!((shown(&harness) - was - egui::vec2(60.0, 30.0)).length() < 1.0);
+    let at = &saved(&mut harness, &dir, "dialogues")[0]["lines"]["hello"]["at"];
+    assert_eq!(*at, json!([120.0, 60.0]), "twice as far at half the size");
+
+    for _ in 0..12 {
+        if !testing::disabled(&harness, "−") {
+            click(&mut harness, "−");
+        }
+    }
+    assert!(harness.query_by_label("20%").is_some(), "as far out as it goes");
+    click(&mut harness, "Add line");
+    click(&mut harness, "Show all");
+    assert!(harness.query_by_label("20%").is_none());
+    let view = egui::Rect::from_min_max(egui::pos2(320.0, 180.0), testing::SIZE.to_pos2());
+    assert!(view.contains(shown(&harness)));
+    click(&mut harness, "Show the start");
+    assert!(harness.query_by_label("100%").is_some());
+    let across = shown(&harness).x - was.x;
+    assert!(across.abs() < 1.0, "lower down, under the new line's problems");
+}
+
+#[test]
 #[ignore = "needs a GPU; run by hand to look the graph over"]
 fn pictures_of_the_dialogue_graph() {
     let dir = with_greeting();
@@ -469,6 +516,21 @@ fn pictures_of_the_dialogue_graph() {
         .unwrap()
         .save(out.join("dialogue-graph.png"))
         .unwrap();
+    click(&mut harness, "Show all");
+    harness.run_steps(4);
+    let drawn_as = harness.ctx.memory(|m| *m.to_global.values().next().unwrap());
+    let at = drawn_as * last(&harness, "Only when…").rect().center();
+    harness.hover_at(at);
+    harness.drag_at(at);
+    harness.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run_steps(6);
+    let zoomed = harness.render().unwrap();
+    zoomed.save(out.join("dialogue-zoomed.png")).unwrap();
 }
 
 #[test]

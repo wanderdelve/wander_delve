@@ -27,8 +27,14 @@ fn pick_quest(ui: &mut egui::Ui, words: egui::RichText, quests: &Quests) -> Opti
             let typing = ui.scope_id().with("find");
             let mut find: String = ui.data(|d| d.get_temp(typing)).unwrap_or_default();
             let label = ui.label("Find a quest");
-            ui.add(egui::TextEdit::singleline(&mut find).desired_width(240.0))
-                .labelled_by(label.id);
+            // A menu draws its widgets without edges, so this has one of its own.
+            let edge = ui.visuals().window_stroke();
+            let field = egui::TextEdit::singleline(&mut find)
+                .hint_text("Part of its name")
+                .desired_width(240.0);
+            let field = ui.add(field).labelled_by(label.id);
+            ui.painter()
+                .rect_stroke(field.rect, 4.0, edge, egui::StrokeKind::Inside);
             let needle = find.trim().to_lowercase();
             egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 for (id, name) in quests {
