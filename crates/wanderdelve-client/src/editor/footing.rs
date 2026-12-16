@@ -29,6 +29,30 @@ const OVER_FT: f64 = 2.0;
 /// How far past its box a cave's rock can be, feet.
 const PAST_FT: f64 = 16.0;
 
+/// The trees and objects in tile (tx, tz) of `terrain` where `near` has them, on the ground and in
+/// caves, as they stand in play: of the kinds in `objects`, bare ones those of package `slug`.
+pub fn things_in(
+    terrain: &Terrain,
+    objects: &Objects,
+    slug: &str,
+    (tx, tz): (i64, i64),
+    near: impl Fn(f64, f64) -> bool,
+) -> Vec<Thing> {
+    let ground = |x: f64, z: f64| Ok(terrain.height_at(x, z));
+    let stand = |p: &Placement, in_cave: bool| {
+        let (of, id) = wanderdelve_source::names::split(slug, &p.kind);
+        let kind = objects.entry(&format!("{of}:{id}"))?;
+        Thing::standing_on(p, kind, &ground, in_cave).ok()
+    };
+    let in_sight = |placed: Vec<Placement>, in_cave: bool| -> Vec<Thing> {
+        let placed = placed.iter().filter(|p| near(p.x(), p.z()));
+        placed.filter_map(|p| stand(p, in_cave)).collect()
+    };
+    let mut out = in_sight(terrain.placed_in(tx, tz), false);
+    out.extend(in_sight(terrain.cave_objects_in(tx, tz), true));
+    out
+}
+
 /// The ground near where you are.
 pub struct Footing {
     terrain: Arc<Terrain>,
@@ -109,19 +133,10 @@ impl Footing {
         let Some(objects) = &self.objects else {
             return out;
         };
-        let ground = |x: f64, z: f64| Ok(self.terrain.height_at(x, z));
-        let mut stand = |placed: Vec<Placement>, in_cave: bool| {
-            for p in placed.iter().filter(|p| near(p.x(), p.z())) {
-                let (slug, id) = wanderdelve_source::names::split(&self.slug, &p.kind);
-                let entry = objects.entry(&format!("{slug}:{id}"));
-                out.extend(entry.and_then(|kind| Thing::standing_on(p, kind, &ground, in_cave).ok()));
-            }
-        };
         let tile = |v: f64| (v / TILE_FT).floor() as i64;
         for tz in tile(z - reach)..=tile(z + reach) {
             for tx in tile(x - reach)..=tile(x + reach) {
-                stand(self.terrain.placed_in(tx, tz), false);
-                stand(self.terrain.cave_objects_in(tx, tz), true);
+                out.extend(things_in(&self.terrain, objects, &self.slug, (tx, tz), near));
             }
         }
         out

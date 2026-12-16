@@ -290,3 +290,50 @@ fn pictures_of_a_cave_as_its_carved() {
     println!("a touch of a brush took {:?}", start.elapsed());
     shot("inside", [1700.0, 0.0, 1060.0], 20.0, 0.0);
 }
+
+#[test]
+fn whats_placed_stands_as_in_play_for_lamps_to_be_shaded_by() {
+    use wanderdelve_source::placements::{Placement, Placements};
+    let dir = tempfile::tempdir().unwrap();
+    let objects = dir.path().join("own/assets/objects");
+    std::fs::create_dir_all(&objects).unwrap();
+    let write = |path: std::path::PathBuf, json: serde_json::Value| std::fs::write(path, json.to_string());
+    let manifest =
+        serde_json::json!({"slug": "own", "kind": "assets", "name": "Own", "version": "0.1.0", "format": 1});
+    write(dir.path().join("own/package.json"), manifest).unwrap();
+    let meta = serde_json::json!({"name": "Boulder", "file": "boulder.object.json"});
+    write(objects.join("boulder.json"), meta).unwrap();
+    let boulder = serde_json::json!({"footprint": {"circle": 4}, "height": 8});
+    write(objects.join("boulder.object.json"), boulder).unwrap();
+    let set = wanderdelve_source::PackageSet::in_folder(dir.path()).unwrap();
+
+    let mut ground = Ground::default();
+    ground.insert(0, 0, Chunk::flat(40));
+    let terrain = Arc::new(Terrain::with(ground, Placements::default()));
+    let tiles = Tiles::of(terrain.clone());
+    assert!(tiles.tile_things(1, 0).is_empty(), "nothing to size them by yet");
+    tiles.set_objects(super::tiles::Drawn {
+        grounds: Arc::default(),
+        catalogue: Arc::default(),
+        objects: Arc::new(wanderdelve_edit::growing::Objects::read(&set).unwrap()),
+        slug: "own".into(),
+    });
+    tiles.lights_changed();
+    terrain.edit_all(|_, placed| {
+        let mut boulder = Placement::new("boulder", 600.0, 20.0);
+        boulder.scale = 1.5;
+        placed.add(boulder).unwrap();
+        vec![(75, 2)]
+    });
+    let things = tiles.tile_things(1, 0);
+    assert_eq!(things.len(), 1);
+    let boulder = &things[0];
+    assert_eq!((boulder.x, boulder.z, boulder.bottom), (600.0, 20.0, 10.0));
+    assert_eq!(boulder.height, 12.0);
+    assert_eq!(
+        tiles.lights_changed(),
+        [(1, 0)],
+        "and its shade's worked out again"
+    );
+    assert!(tiles.tile_things(0, 0).is_empty());
+}

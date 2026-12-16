@@ -20,6 +20,8 @@ use wanderdelve_render::objects::pictures::Picture;
 use wanderdelve_render::objects::recipe::Recipe;
 use wanderdelve_source::placements::Placement as Placed;
 
+use super::footing::things_in;
+
 /// The kind a placement whose kind no package has is drawn as.
 pub const MISSING: &str = "~missing";
 /// How big the box a missing kind's drawn as is, ft.
@@ -258,6 +260,13 @@ impl TileSource for Tiles {
 
     fn water_level(&self, x: f64, z: f64) -> Option<f64> {
         self.terrain.water_at(x, z)
+    }
+
+    fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {
+        let Some(drawn) = self.drawn() else {
+            return Vec::new();
+        };
+        things_in(&self.terrain, &drawn.objects, &drawn.slug, (tx, tz), |_, _| true)
     }
 
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
