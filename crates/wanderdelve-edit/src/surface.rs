@@ -158,6 +158,16 @@ impl Editing {
         self.surface.as_ref().map_or(0, |s| s.list.len())
     }
 
+    /// Whether the biome cells of terrain `code` have is one for wet ground, by its tags.
+    pub(crate) fn is_wet_biome(&self, code: u16) -> bool {
+        self.surface.as_ref().is_some_and(|surface| {
+            let name = surface.list.get(usize::from(code / 16)).cloned().flatten();
+            let asset = surface.assets.iter().find(|a| Some(&a.name) == name.as_ref());
+            let tags = asset.and_then(|a| a.definition.get("tags")?.as_array());
+            tags.is_some_and(|t| t.iter().any(|t| t == Kind::Wet.name()))
+        })
+    }
+
     /// The biomes that fit `climate` and `kind`, by name.
     pub fn fitting_biomes(&self, climate: Climate, kind: Kind) -> Vec<String> {
         let assets = self.surface.as_ref().map(|s| &s.assets[..]).unwrap_or_default();

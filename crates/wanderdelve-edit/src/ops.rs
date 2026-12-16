@@ -1,6 +1,7 @@
 //! The operations on a Land's ground: the simple brushes, raise, lower, smooth, flatten and ramp,
 //! ridges (`ridge.rs`), erosion (`erosion`), still water filled and drained (`water.rs`), rivers
-//! (`river.rs`) and channels for water to follow (`channel.rs`). `delvedit` runs them from the
+//! (`river.rs`), channels for water to follow (`channel.rs`), pools (`pools.rs`), shallows
+//! (`shallows.rs`) and water touched up by hand (`touching.rs`). `delvedit` runs them from the
 //! command line, and the app's tools run the same ones.
 //!
 //! Each fades out toward its edge on a smoothstep curve, as terrain sculpting tools commonly do.
@@ -16,10 +17,13 @@ use wanderdelve_source::land::Ground;
 use crate::channel::Channel;
 use crate::draft::Draft;
 use crate::erosion::{self, Shape};
+use crate::pools::{self, Scatter};
 use crate::ridge::{self, Peak};
 use crate::river::River;
-use crate::water::{self, Kind};
-use crate::wetting::Area;
+use crate::shallows::{self, Shelf};
+use crate::touching;
+use crate::water::{self, Kind, Lake};
+use crate::wetting::{Area, given};
 
 /// The farthest a brush reaches: a mile.
 pub const MOST_FT: f64 = 5280.0;
@@ -122,6 +126,62 @@ pub enum Op {
         #[serde(default)]
         seed: u64,
     },
+    /// Sets still water inside an outline, or dries it (`water.rs`).
+    Lake(Lake),
+    /// Wets the dry cells inside `points` or the circle at their 64 ft square's level, where it has
+    /// water, or dries the wet ones; never the sea (`touching.rs`).
+    Wet {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        points: Option<Vec<[f64; 2]>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        radius: Option<f64>,
+        wet: bool,
+    },
+    /// Runs the water inside `points` or the circle `direction` degrees from east toward south at
+    /// `speed` feet a second, 0 for still; never the sea (`touching.rs`).
+    WaterFlow {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        points: Option<Vec<[f64; 2]>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        radius: Option<f64>,
+        #[serde(default)]
+        direction: f64,
+        speed: f64,
+    },
+    /// Digs up to `count` pools about `size` feet across in the circle, rolled from `seed`, and
+    /// fills them (`pools.rs`). Without a `kind`, they're swamp on wet ground's biomes, otherwise
+    /// ponds.
+    Pools {
+        at: [f64; 2],
+        radius: f64,
+        #[serde(default = "pool_count")]
+        count: u32,
+        #[serde(default = "pool_size")]
+        size: f64,
+        #[serde(default = "one")]
+        seed: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<Kind>,
+    },
+    /// Shelves the sea floor up toward the shore inside `points` or the circle (`shallows.rs`).
+    Shallows {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        points: Option<Vec<[f64; 2]>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        radius: Option<f64>,
+        #[serde(default = "shallows_width")]
+        width: f64,
+        #[serde(default = "shallows_depth")]
+        depth: f64,
+        #[serde(default = "shallows_fade")]
+        fade: f64,
+    },
     /// Sets a stretch of river along a line, or dries it (`river.rs`).
     River(River),
     /// Digs a channel `width` feet wide along `points`, from upstream, its floor `depth` feet under
@@ -141,6 +201,30 @@ pub enum Op {
 pub const DIG_WIDTH_FT: f64 = 12.0;
 pub const DIG_DEPTH_FT: f64 = 3.0;
 pub const DIG_MOST_FT: f64 = 20.0;
+
+fn pool_count() -> u32 {
+    pools::COUNT
+}
+
+fn pool_size() -> f64 {
+    pools::SIZE_FT
+}
+
+fn one() -> u32 {
+    1
+}
+
+fn shallows_width() -> f64 {
+    shallows::WIDTH_FT
+}
+
+fn shallows_depth() -> f64 {
+    shallows::DEPTH_FT
+}
+
+fn shallows_fade() -> f64 {
+    shallows::FADE_FT
+}
 
 fn dig_width() -> f64 {
     DIG_WIDTH_FT
@@ -206,6 +290,57 @@ impl Op {
             }
             Op::Drain { .. } => Ok(()),
             Op::River(river) => river.check(),
+            Op::Lake(lake) => lake.check(),
+            Op::Wet {
+                points, at, radius, ..
+            } => given(points.as_deref(), *at, *radius).map(|_| ()),
+            Op::WaterFlow {
+                points,
+                at,
+                radius,
+                direction,
+                speed,
+            } => {
+                given(points.as_deref(), *at, *radius)?;
+                touching::check_run(*direction, *speed)
+            }
+            Op::Pools {
+                radius, count, size, ..
+            } => {
+                if !(*radius > 0.0 && *radius <= pools::MOST_RADIUS_FT) {
+                    return Err(format!(
+                        "give a radius over 0 and at most {} ft",
+                        pools::MOST_RADIUS_FT
+                    ));
+                }
+                if !(1..=pools::MOST).contains(count) {
+                    return Err(format!("give a count from 1 to {}", pools::MOST));
+                }
+                if !pools::SIZES_FT.contains(size) {
+                    return Err(format!(
+                        "give a size from {} to {} ft",
+                        pools::SIZES_FT.start(),
+                        pools::SIZES_FT.end()
+                    ));
+                }
+                Ok(())
+            }
+            Op::Shallows {
+                points,
+                at,
+                radius,
+                width,
+                depth,
+                fade,
+            } => {
+                let shelf = Shelf {
+                    width: *width,
+                    depth: *depth,
+                    fade: *fade,
+                };
+                shelf.check()?;
+                given(points.as_deref(), *at, radius.map(|r| r + fade)).map(|_| ())
+            }
             Op::Dig {
                 points,
                 width,
@@ -257,6 +392,57 @@ impl Op {
                 });
             }
             Op::River(river) => river.set(&mut draft)?,
+            Op::Lake(lake) => lake.set(&mut draft)?,
+            Op::Wet {
+                points,
+                at,
+                radius,
+                wet,
+            } => touching::wet(&mut draft, &given(points.as_deref(), *at, *radius)?, *wet),
+            Op::WaterFlow {
+                points,
+                at,
+                radius,
+                direction,
+                speed,
+            } => {
+                let area = given(points.as_deref(), *at, *radius)?;
+                touching::run(&mut draft, &area, *direction, *speed)?;
+            }
+            Op::Pools {
+                at,
+                radius,
+                count,
+                size,
+                seed,
+                kind,
+            } => {
+                let scatter = Scatter {
+                    at: *at,
+                    radius: *radius,
+                    count: *count,
+                    size: *size,
+                    seed: *seed,
+                    kind: kind.unwrap_or(Kind::Pond).code(),
+                };
+                pools::set(&mut draft, &scatter);
+                draft.settle_sea();
+            }
+            Op::Shallows {
+                points,
+                at,
+                radius,
+                width,
+                depth,
+                fade,
+            } => {
+                let shelf = Shelf {
+                    width: *width,
+                    depth: *depth,
+                    fade: *fade,
+                };
+                shelf.raise(&mut draft, &given(points.as_deref(), *at, *radius)?);
+            }
             Op::Dig {
                 points,
                 width,
@@ -292,7 +478,7 @@ impl Op {
     }
 
     /// The heights it gives the corners it changes, quarter feet, on `ground` as it is; none for
-    /// water, rivers and channels, which `changes` works out whole.
+    /// the water operations, which `changes` works out whole.
     pub fn heights(&self, ground: &Ground) -> Result<Vec<(Corner, i32)>, String> {
         self.check()?;
         if let Op::Ridge {
@@ -360,6 +546,11 @@ impl Op {
             Op::Fill { .. }
             | Op::Drain { .. }
             | Op::River(_)
+            | Op::Lake(_)
+            | Op::Wet { .. }
+            | Op::WaterFlow { .. }
+            | Op::Pools { .. }
+            | Op::Shallows { .. }
             | Op::Dig { .. }
             | Op::Ridge { .. }
             | Op::Erode { .. }

@@ -61,7 +61,7 @@ impl Area<'_> {
     }
 
     /// The first and last cells of the box round it.
-    fn bounds(&self) -> (Cell, Cell) {
+    pub fn bounds(&self) -> (Cell, Cell) {
         let (points, by) = match self {
             Area::Ring(p) => (*p, 0.0),
             Area::Line(p, r) => (*p, *r),
@@ -126,6 +126,21 @@ impl Area<'_> {
         }
         out
     }
+}
+
+/// The area inside an outline or within so many feet of a point, whichever's given.
+pub fn given<'a>(
+    points: Option<&'a [Point]>,
+    at: Option<Point>,
+    radius: Option<f64>,
+) -> Result<Area<'a>, String> {
+    let area = match (points, at, radius) {
+        (Some(points), None, None) => Area::Ring(points),
+        (None, Some(at), Some(radius)) => Area::Circle(at, radius),
+        _ => return Err("give points going round the area, or at and a radius".into()),
+    };
+    area.check()?;
+    Ok(area)
 }
 
 /// The point of the segment from `a` to `b` nearest `p`.
@@ -225,6 +240,22 @@ pub struct Wetting<'a> {
     pub yields: bool,
 }
 
+/// How still water measures up, feet.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Measured {
+    /// The cells it wets, and their area in square feet.
+    pub cells: usize,
+    pub area: f64,
+    pub deepest: f64,
+    pub average: f64,
+    /// The lowest and highest of the cells inside, each at its lowest corner.
+    pub lowest: Option<f64>,
+    pub highest: Option<f64>,
+    /// The lowest of those along the area's edge: the most it fills to without the edge standing in
+    /// for a shore.
+    pub rim: Option<f64>,
+}
+
 /// What a wetting would do: the cells it's kept to, and those it wets.
 pub struct Planned {
     pub within: Mask,
@@ -253,6 +284,33 @@ impl Wetting<'_> {
             self.refuse_mixing(draft, if self.keep { &wet } else { &within }, &wet, level)?;
         }
         Ok(Planned { within, wet })
+    }
+
+    /// How it measures up before it's set.
+    pub fn measure(&self, draft: &Draft) -> Result<Measured, String> {
+        let Planned { within, wet } = self.plan(draft)?;
+        let feet = |h: i32| f64::from(h) / 4.0;
+        let low =
+            |cells: &mut dyn Iterator<Item = Cell>| cells.filter_map(|c| draft.lowest(c)).min().map(feet);
+        let deep: Vec<f64> = self
+            .level
+            .into_iter()
+            .flat_map(|level| {
+                wet.cells()
+                    .filter_map(move |c| Some(feet(level - draft.lowest(c)?)))
+            })
+            .collect();
+        Ok(Measured {
+            cells: deep.len(),
+            area: deep.len() as f64 * CELL_FT * CELL_FT,
+            deepest: deep.iter().copied().fold(0.0, f64::max),
+            average: deep.iter().sum::<f64>() / deep.len().max(1) as f64,
+            lowest: low(&mut within.cells()),
+            highest: within.cells().filter_map(|c| draft.lowest(c)).max().map(feet),
+            rim: low(&mut within
+                .cells()
+                .filter(|&c| beside(c).into_iter().any(|n| !within.has(n)))),
+        })
     }
 
     /// Sets it on `draft`; how many cells it leaves wet.

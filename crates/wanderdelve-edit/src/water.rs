@@ -15,7 +15,8 @@ use wanderdelve_source::edit::{SQUARE_CELLS, Square};
 use wanderdelve_source::grid::Water;
 use wanderdelve_source::land::Ground;
 
-use crate::draft::{Cell, cell_at, square_of};
+use crate::draft::{Cell, Draft, cell_at, square_of};
+use crate::wetting::{Area, Measured, Wetting};
 
 /// How far from where it starts water spreads at most: a mile.
 pub const MOST_FT: f64 = 5280.0;
@@ -38,6 +39,63 @@ impl Kind {
             Kind::Pond => 3,
             Kind::Swamp => 4,
         }
+    }
+}
+
+/// Still water held inside an outline: the ground inside under its level, joined to where it
+/// starts, goes wet, and other water inside dries but the sea.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lake {
+    /// Round where it can be.
+    pub points: Vec<[f64; 2]>,
+    /// Its surface, feet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<f64>,
+    #[serde(default)]
+    pub kind: Kind,
+    /// Where it starts from; the lowest ground inside without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<[f64; 2]>,
+    /// Dries the water inside in place of setting it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry: bool,
+}
+
+impl Lake {
+    /// Why it can't be set, if it can't.
+    pub fn check(&self) -> Result<(), String> {
+        Area::Ring(&self.points).check()?;
+        match self.level {
+            Some(_) if self.dry => Err("water to dry takes no level".into()),
+            Some(level) if level.is_finite() => Ok(()),
+            None if self.dry => Ok(()),
+            _ => Err("give the water's level in feet, or dry".into()),
+        }
+    }
+
+    fn wetting(&self) -> Wetting<'_> {
+        Wetting {
+            area: Area::Ring(&self.points),
+            level: self.level.map(|l| (l * 4.0).round() as i32),
+            kind: self.kind.code(),
+            at: self.at,
+            arrows: &[],
+            speed: 0.0,
+            keep: false,
+            yields: false,
+        }
+    }
+
+    pub fn set(&self, draft: &mut Draft) -> Result<(), String> {
+        self.check()?;
+        self.wetting().set(draft)?;
+        Ok(())
+    }
+
+    /// How it measures up on `draft`.
+    pub fn measure(&self, draft: &Draft) -> Result<Measured, String> {
+        self.wetting().measure(draft)
     }
 }
 

@@ -639,6 +639,64 @@ fn check_says_heights_and_finds_ground_too_steep_to_walk() {
 }
 
 #[test]
+fn lakes_pools_and_touched_up_water_are_set_from_the_command_line() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    delvedit(&[
+        "lower", at, "--at", "800,800", "--radius", "120", "--height", "30",
+    ])
+    .unwrap();
+    let ring = [
+        "--point", "640,640", "--point", "960,640", "--point", "960,960", "--point", "640,960",
+    ];
+    let lake = |more: &[&str]| delvedit(&[&["water", "lake", at][..], &ring, more].concat());
+    let bare = lake(&["--plan"]).unwrap();
+    assert!(
+        bare["lake"]["lowest"].is_number() && bare.get("changed").is_none(),
+        "{bare}"
+    );
+    assert!(lake(&[]).is_err(), "no level");
+    let set = lake(&["--level", "0", "--kind", "swamp"]).unwrap();
+    assert!(set["changed"].as_u64().unwrap() > 20 && set["lake"]["deepest"].as_f64().unwrap() > 5.0);
+    let water = || delvedit(&["check", "heights", at, "800,800"]).unwrap()[0]["water"].clone();
+    assert_eq!(water(), json!(0.0));
+    let spot = ["--at", "800,800", "--radius", "16"];
+    let flow = delvedit(
+        &[
+            &["water", "flow", at, "--speed", "2", "--direction", "-90"][..],
+            &spot,
+        ]
+        .concat(),
+    );
+    flow.unwrap();
+    let dried = delvedit(&[&["water", "wet", at, "--dry"][..], &spot].concat()).unwrap();
+    assert!(dried["changed"].as_u64().unwrap() >= 4);
+    assert_eq!(water(), Value::Null);
+    delvedit(&[&["water", "wet", at][..], &spot].concat()).unwrap();
+    assert_eq!(water(), json!(0.0));
+    lake(&["--dry"]).unwrap();
+    assert_eq!(water(), Value::Null);
+
+    let pools = delvedit(&[
+        "water",
+        "pools",
+        at,
+        "--at",
+        "2000,2000",
+        "--radius",
+        "900",
+        "--count",
+        "20",
+        "--kind",
+        "pond",
+    ]);
+    assert!(pools.unwrap()["changed"].is_number());
+    let shelf = delvedit(&["water", "shallows", at, "--at", "800,800", "--radius", "500"]).unwrap();
+    assert_eq!(shelf["changed"], 0, "no sea there");
+    assert!(delvedit(&["water", "shallows", at, "--radius", "500"]).is_err());
+}
+
+#[test]
 fn a_channel_is_dug_and_a_river_planned_set_and_dried() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

@@ -76,6 +76,9 @@ mod draft_tests;
 pub mod erosion;
 #[cfg(test)]
 mod erosion_tests;
+pub mod falls;
+#[cfg(test)]
+mod falls_tests;
 pub mod finds;
 pub mod gather_fill;
 #[cfg(test)]
@@ -118,6 +121,9 @@ pub mod placing;
 mod placing_tests;
 pub mod plan;
 pub mod plan_walls;
+pub mod pools;
+#[cfg(test)]
+mod pools_tests;
 pub mod regions;
 #[cfg(test)]
 mod regions_tests;
@@ -139,6 +145,9 @@ mod roads_tests;
 pub mod scatter;
 #[cfg(test)]
 mod scatter_tests;
+pub mod shallows;
+#[cfg(test)]
+mod shallows_tests;
 pub mod sketch;
 #[cfg(test)]
 mod sketch_tests;
@@ -163,6 +172,7 @@ mod templates_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;
+pub mod touching;
 pub mod traps;
 pub mod units;
 #[cfg(test)]
@@ -275,6 +285,8 @@ impl Editing {
     /// and cells of water it changed. One that would break a cave or move a locked mouth's ground is
     /// refused, but erosion leaves that ground as it was.
     pub fn apply(&mut self, op: &ops::Op) -> Result<usize, String> {
+        let op = self.with_water_kind(op);
+        let op = &*op;
         let mut changes = self.terrain.read(|ground| op.changes(ground))?;
         if matches!(op, ops::Op::Erode { .. } | ops::Op::Valleys { .. }) {
             self.spare_caves(&mut changes);
@@ -320,6 +332,8 @@ impl Editing {
     /// changing what it made, each time from the ground as it was before. How many corners and
     /// cells of water it changed; on a problem, the stroke's left as it was.
     pub fn replace_stroke(&mut self, op: Option<&ops::Op>) -> Result<usize, String> {
+        let op = op.map(|op| self.with_water_kind(op));
+        let op = op.as_deref();
         let old = self.stroke.take().unwrap_or_default();
         let mut result = Ok(0);
         let mut stroke = Stroke::default();
@@ -349,6 +363,46 @@ impl Editing {
             self.stroke = Some(stroke);
         }
         result
+    }
+
+    /// `op` with its pools' kind of water worked out where it doesn't say: swamp where most of the
+    /// ground in their circle has a biome for wet ground, otherwise ponds.
+    fn with_water_kind<'a>(&self, op: &'a ops::Op) -> std::borrow::Cow<'a, ops::Op> {
+        use std::borrow::Cow;
+        let ops::Op::Pools {
+            at,
+            radius,
+            kind: None,
+            ..
+        } = op
+        else {
+            return Cow::Borrowed(op);
+        };
+        let area = wetting::Area::Circle(*at, *radius);
+        if area.check().is_err() {
+            return Cow::Borrowed(op);
+        }
+        let cells = area.cells();
+        let wet = self.terrain.read(|ground| {
+            let codes = cells.cells().filter_map(|(gx, gz)| ground.terrain(gx, gz));
+            codes.filter(|code| self.is_wet_biome(*code)).count()
+        });
+        let mut op = op.clone();
+        if let ops::Op::Pools { kind, .. } = &mut op {
+            *kind = Some(if 2 * wet > cells.count() {
+                water::Kind::Swamp
+            } else {
+                water::Kind::Pond
+            });
+        }
+        Cow::Owned(op)
+    }
+
+    /// How `lake` measures up on the ground as it is, or why it can't be set. One with no level
+    /// gives the ground it could stand on. Changes nothing.
+    pub fn measure_lake(&self, lake: &water::Lake) -> Result<wetting::Measured, String> {
+        self.terrain
+            .read(|ground| lake.measure(&draft::Draft::new(ground)))
     }
 
     /// How `river` measures up on the ground as it is, with its bed dug if it digs one, or why it

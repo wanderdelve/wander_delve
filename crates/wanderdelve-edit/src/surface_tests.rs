@@ -75,6 +75,36 @@ fn terrain(editing: &Editing, x: f64, z: f64) -> u16 {
 }
 
 #[test]
+fn pools_that_dont_say_are_swamp_on_a_biome_for_wet_ground() {
+    let (dir, installed) = package();
+    let wet = json!({"name": "grass", "tags": ["flat", "wet", "temperate"], "color": "#808080",
+        "ground": {}, "water": null, "clutter": [], "subBiomes": []});
+    let kind = |editing: &mut Editing| {
+        let pools = json!({"op": "pools", "at": [2000, 2000], "radius": 500});
+        let pools = serde_json::from_value(pools).unwrap();
+        let first = editing.apply(&pools).unwrap();
+        assert!(first > 50);
+        assert!(editing.replace_stroke(Some(&pools)).unwrap() > 50);
+        let kinds: Vec<u8> = editing.terrain().read(|g| {
+            let squares = (0..64 * 64).filter_map(|k| g.water(k % 64, k / 64));
+            squares.map(|w| w.kind).filter(|&k| k > 0).collect()
+        });
+        assert!(
+            !kinds.is_empty() && kinds.iter().all(|k| *k == kinds[0]),
+            "{kinds:?}"
+        );
+        kinds[0]
+    };
+    assert_eq!(kind(&mut open(&dir, &installed)), 3);
+    std::fs::write(
+        installed.join("bio/assets/biomes/grass.biome.json"),
+        wet.to_string(),
+    )
+    .unwrap();
+    assert_eq!(kind(&mut open(&dir, &installed)), 4);
+}
+
+#[test]
 fn reading_the_biomes_picks_each_climates_and_bakes_unpainted_ground_with_them() {
     let (dir, installed) = package();
     let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();

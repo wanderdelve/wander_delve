@@ -150,6 +150,19 @@ impl Objects {
         self.tags.get(kind).map_or(&[], Vec::as_slice)
     }
 
+    /// The kinds tagged `tag`, in order.
+    pub fn tagged(&self, tag: &str) -> Vec<&str> {
+        let has = |tags: &Vec<String>| tags.iter().any(|t| t == tag);
+        let mut kinds: Vec<&str> = self
+            .tags
+            .iter()
+            .filter(|(_, tags)| has(tags))
+            .map(|(kind, _)| kind.as_str())
+            .collect();
+        kinds.sort_unstable();
+        kinds
+    }
+
     pub fn is_tree(&self, kind: &str) -> bool {
         self.trees.contains(kind)
     }
