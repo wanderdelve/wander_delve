@@ -10,11 +10,11 @@ use std::sync::Arc;
 
 use wanderdelve_ground::KindEntry;
 use wanderdelve_source::PackageSet;
-use wanderdelve_source::placements::Placement;
+use wanderdelve_source::placements::{CHUNK_FT as PLACEMENT_CHUNK_FT, Placement};
 
 use crate::Editing;
 use crate::outlines::{Outline, bounds, inside};
-use crate::scatter::{Area, Biome, Fill, Grid, Land, Scatter, plan};
+use crate::scatter::{Area, Biome, CHUNK_FT, Fill, Grid, Land, Scatter, plan};
 use crate::terrain::Terrain;
 
 /// Round the area, what stands is kept clear of.
@@ -23,8 +23,6 @@ const MARGIN_FT: f64 = 64.0;
 const NEAREST_FT: f64 = 4.0;
 /// The widest a fill goes, ft: 4 miles.
 const MOST_FT: f64 = 21120.0;
-const CHUNK_FT: f64 = 64.0;
-const PLACEMENT_CHUNK_FT: f64 = 4096.0;
 /// Degrees in a 64th of a turn.
 const TURN_STEP: f64 = 5.625;
 

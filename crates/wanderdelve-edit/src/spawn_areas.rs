@@ -24,6 +24,7 @@ use crate::noise::Mulberry;
 use crate::outlines::bounds;
 use crate::slab_shapes::{area, in_polygon, is_shape};
 use crate::units::{self, DEFAULT_RESPAWN, Unit};
+use crate::walking::{SWIM_FT, WALK_DEG};
 
 /// The Land records spawn areas are.
 pub const KIND: &str = "spawn-areas";
@@ -43,10 +44,6 @@ const CANDIDATES: usize = 12;
 const SAMPLES: f64 = 40.0;
 /// How many times the spots move to the middles of their ground.
 const RELAX_ROUNDS: usize = 8;
-/// As steep as a character walks, which a mob scattered should stand on.
-const WALK_DEG: f64 = 50.0;
-/// Water deeper than this is swum in.
-const SWIM_FT: f64 = 4.0;
 
 /// One of a spawn area's spawns: a creature, how many, at what levels, and how they come back.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

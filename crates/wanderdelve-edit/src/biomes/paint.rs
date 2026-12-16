@@ -8,9 +8,9 @@ use wanderdelve_source::edit::Square;
 use wanderdelve_source::land::Ground;
 
 use super::kinds::slope_deg;
+use super::seeds::SQUARE_FT;
 use crate::outlines::{bounds, inside};
 
-const SQUARE_FT: f64 = 64.0;
 /// How many squares a fill jumps, so a gap a square or two wide doesn't stop it.
 pub const FILL_REACH: i64 = 2;
 /// The most squares a fill covers.

@@ -20,9 +20,9 @@ use crate::Editing;
 use crate::terrain::Terrain;
 
 /// Water deeper than this is swum in, ft.
-const SWIM_FT: f64 = 4.0;
-/// The walkable slope limit, degrees.
-const WALK_DEG: f64 = 50.0;
+pub(crate) const SWIM_FT: f64 = 4.0;
+/// As steep as a character walks, degrees.
+pub(crate) const WALK_DEG: f64 = 50.0;
 /// How steeply running water falls at least, ft a foot, to be too steep to swim up.
 const FALLS_STEEP: f64 = 1.0 / 8.0;
 /// The most tiles it reaches before it gives up.

@@ -6,14 +6,13 @@
 //! them all. Every spot has to be reached from outside and get back out.
 use crate::Editing;
 use crate::cave_air::{Air, unpack};
+use crate::walking::WALK_DEG;
 use std::collections::HashMap;
 
 /// The room a character needs over its feet, ft.
 const HEAD_FT: i32 = 6;
 /// How wide a column is, ft.
 const VOXEL_FT: i32 = 4;
-/// The walkable slope limit, degrees.
-const WALK_DEG: f64 = 50.0;
 /// How near a cave's floor something stands on it, ft.
 const ON_FLOOR_FT: f64 = 3.0;
 

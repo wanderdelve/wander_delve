@@ -24,7 +24,7 @@ pub const KIND: &str = "templates";
 /// The Land records slabs are.
 pub const SLABS: &str = "slabs";
 /// The grid a template's anchor keeps to, ft.
-pub const CELL_FT: f64 = 8.0;
+pub use wanderdelve_ground::CELL_FT;
 /// How many slabs, objects and structures a template holds at most.
 pub const MOST_PARTS: usize = 1024;
 /// How far from its anchor a template reaches, in cells.

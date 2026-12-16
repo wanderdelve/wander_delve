@@ -14,6 +14,8 @@ use std::collections::BinaryHeap;
 
 use wanderdelve_source::land::Ground;
 
+use super::seeds::SQUARE_FT;
+
 /// A kind of ground.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -41,7 +43,6 @@ impl Kind {
 
 /// A square's side, cells.
 const SQUARE_CELLS: i64 = 8;
-const SQUARE_FT: f64 = 64.0;
 /// Ground steeper than this is steep.
 pub const STEEP_DEG: f64 = 35.0;
 /// Ground flatter than this is wet where enough drains into it.

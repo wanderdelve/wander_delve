@@ -16,6 +16,7 @@ use wanderdelve_source::records::Records;
 use crate::Editing;
 use crate::building::{Identified, new_id};
 use crate::slab_shapes::{in_polygon, is_shape};
+use crate::walking::{SWIM_FT, WALK_DEG};
 
 /// The Land records placed mobs and NPCs are.
 pub const KIND: &str = "spawns";
@@ -38,10 +39,6 @@ pub const NPC_OWN: [&str; 11] = [
 /// A unit higher than this over the ground stands on something else, and lower is in it.
 const ON_GROUND_FT: f64 = 1.0;
 const UNDER_FT: f64 = 1.0;
-/// Water deeper than this is swum in.
-const SWIM_FT: f64 = 4.0;
-/// As steep as a character walks, which a unit should stand on.
-const WALK_DEG: f64 = 50.0;
 /// As steep as a mob walks, which a patrol's legs should be.
 const MOB_WALK_DEG: f64 = 70.0;
 /// How far apart a patrol's legs are looked at, ft.

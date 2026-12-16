@@ -21,8 +21,10 @@
 use std::collections::{BTreeSet, HashMap};
 
 use serde::Deserialize;
+use wanderdelve_ground::CELL_FT;
 
 use crate::noise::hash2;
+use crate::walking::WALK_DEG;
 
 /// How far round a place its floor, the lowest ground, is looked for.
 pub const FLOOR_FT: f64 = 1000.0;
@@ -32,10 +34,8 @@ const MARGIN_FT: f64 = 256.0;
 pub const FAR_FT: f64 = 9999.0;
 const BUCKET_FT: f64 = 32.0;
 const DEFAULT_SCALE: [f64; 2] = [0.85, 1.15];
-const CELL_FT: f64 = 8.0;
-const CHUNK_FT: f64 = 64.0;
-/// Ground steeper than this, degrees, is too steep to walk.
-const STEEP_DEG: f64 = 50.0;
+/// A chunk's side, ft.
+pub(crate) const CHUNK_FT: f64 = 64.0;
 
 /// Bands: [min, max] at full density, or [min, max, share].
 pub type Bands = Vec<Vec<f64>>;
@@ -72,7 +72,7 @@ impl Scatter {
     fn bands(&self) -> [Option<Bands>; 5] {
         let w = &self.conditions;
         [
-            Some(w.slope.clone().unwrap_or_else(|| vec![vec![0.0, STEEP_DEG]])),
+            Some(w.slope.clone().unwrap_or_else(|| vec![vec![0.0, WALK_DEG]])),
             w.above_floor.clone(),
             Some(w.water.clone().unwrap_or_else(|| vec![vec![0.0, f64::INFINITY]])),
             w.edge.clone(),
@@ -274,7 +274,7 @@ impl Grid {
                 there[k] = true;
                 height[k] = h as f32;
                 slope[k] = land.slope_at(x, z) as f32;
-                steep[k] = f64::from(slope[k]) > STEEP_DEG;
+                steep[k] = f64::from(slope[k]) > WALK_DEG;
                 biome[k] = land.biome_at(x, z);
                 wet[k] = land.water_at(x, z).is_some_and(|level| level > h);
             }

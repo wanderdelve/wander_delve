@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
-use wanderdelve_ground::Biomes;
 use wanderdelve_ground::paint::Paint;
+use wanderdelve_ground::{Biomes, TILE_FT};
 use wanderdelve_render::ground::features::{paint_of, with_features};
 use wanderdelve_render::looks::LOOKS;
 use wanderdelve_source::land::SquarePaint;
@@ -16,8 +16,6 @@ use crate::Editing;
 use crate::looks::{Shares, brush_paint, shares_at};
 use crate::outlines::{bounds, inside, to_edge};
 use crate::terrain::{TILE_SQUARES, cell_of, square_of};
-
-const TILE_FT: f64 = 512.0;
 
 /// Where paint goes.
 #[derive(Clone, Debug, PartialEq)]

@@ -23,6 +23,7 @@ use crate::gather_fill::{
 };
 use crate::outlines::{area_of, bounds, inside, nearest_on, share_along};
 use crate::terrain::Terrain;
+use crate::walking::WALK_DEG;
 use crate::zones::Zone;
 
 /// The Land records points and targets are.
@@ -40,8 +41,7 @@ const SLAB_CLEAR_FT: f64 = 5.0;
 /// How far off the sea and running water, lakes and ponds are looked for, ft.
 const SHORE_LOOKS: [f64; 2] = [10.0, 20.0];
 const WATER_LOOKS: [f64; 3] = [4.0, 10.0, 20.0];
-/// The walkable slope limit, and the steepest a slope's foot can be, degrees.
-const STEEPEST_DEG: f64 = 50.0;
+/// The steepest a slope's foot can be, degrees.
 const FOOT_FLAT_DEG: f64 = 25.0;
 /// How far off the rise over a slope's foot is looked for, and how much higher it has to be, ft.
 const FOOT_LOOK_FT: f64 = 24.0;
@@ -670,7 +670,7 @@ impl Sampler {
         let ground = t.height_at(x, z)?;
         let cell = ((x / 8.0).floor() as i64, (z / 8.0).floor() as i64);
         let steep = t.steepness(cell.0, cell.1)?;
-        if steep > STEEPEST_DEG || t.water_kind_at(x, z).is_some() {
+        if steep > WALK_DEG || t.water_kind_at(x, z).is_some() {
             return None;
         }
         if near.around(x, z, CLEAR_OF_FT).next().is_some() || t.on_slab(x, z, SLAB_CLEAR_FT) {
