@@ -109,6 +109,34 @@ fn a_zone_whose_regions_are_edited_by_hand_keeps_them() {
     // Taken away, its region goes to its neighbour.
     editing.remove_locations(std::slice::from_ref(&well.id)).unwrap();
     assert!(inside(&editing.location(&inn.id).unwrap().region, [325.0, 325.0]));
+    // Neighbours taken away together leave no hole, whichever goes first.
+    for turned in [false, true] {
+        let a = editing.add_location("Well", &square(300.0, 300.0, 50.0)).unwrap();
+        // Round three sides of it, so each is the other's nearest.
+        let yard = [
+            [250.0, 300.0],
+            [300.0, 300.0],
+            [300.0, 350.0],
+            [350.0, 350.0],
+            [350.0, 300.0],
+            [400.0, 300.0],
+            [400.0, 400.0],
+            [250.0, 400.0],
+        ];
+        let b = editing.add_location("Yard", &yard).unwrap();
+        let mut ids = [a.id, b.id];
+        if turned {
+            ids.reverse();
+        }
+        editing.remove_locations(&ids).unwrap();
+        let left: f64 = editing
+            .zone_regions(&glen.id)
+            .unwrap()
+            .values()
+            .map(|r| area_of(r))
+            .sum();
+        assert!((left - area_of(&glen.points)).abs() < 100.0, "{left} covered");
+    }
     // Letting the regions go grows them again.
     editing.keep_regions(&glen.id, false).unwrap();
     assert!(editing.zone(&glen.id).unwrap().rest.get(PROTECTED).is_none());

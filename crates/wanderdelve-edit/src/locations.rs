@@ -233,7 +233,7 @@ impl Editing {
         }
         let gone: Vec<Location> = ids.iter().map(|id| self.location(id)).collect::<Result<_, _>>()?;
         let mut zones = Vec::new();
-        for l in &gone {
+        for (n, l) in gone.iter().enumerate() {
             let Some(zone) = self.zone_of(&l.points) else {
                 continue;
             };
@@ -244,10 +244,17 @@ impl Editing {
             let mut regions: Regions = self
                 .locations_in(&zone)
                 .into_iter()
-                .filter(|o| o.region.len() >= 3)
+                .filter(|o| o.region.len() >= 3 && !gone[..n].iter().any(|g| g.id == o.id))
                 .map(|o| (o.id, o.region))
                 .collect();
-            if let Some(heir) = longest_neighbour(&regions, &l.id)
+            // One that stays is its heir, or else one still to go, which hands both on in turn.
+            let staying: Regions = regions
+                .iter()
+                .filter(|(id, _)| **id == l.id || !gone.iter().any(|g| g.id == **id))
+                .map(|(id, r)| (id.clone(), r.clone()))
+                .collect();
+            if let Some(heir) =
+                longest_neighbour(&staying, &l.id).or_else(|| longest_neighbour(&regions, &l.id))
                 && let Some(merged) = union_ring(&[regions[&heir].clone(), regions[&l.id].clone()])
             {
                 regions.remove(&l.id);
