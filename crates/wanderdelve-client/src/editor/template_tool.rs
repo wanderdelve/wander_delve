@@ -2,11 +2,9 @@
 //! used last or the library, stamped a click each, its anchor on the 4 ft grid and its turn set by
 //! C and V; and the ghost it shows, kept so it's worked out again only as it moves.
 
+use super::placing::{lead, turned};
 use wanderdelve_edit::building::on_grid;
 use wanderdelve_edit::templates::{Template, TemplateEntry};
-
-/// How many templates the strip of those used last keeps.
-pub const RECENT: usize = 12;
 
 /// A template to stamp: its id, as the package names it, and its name.
 #[derive(Clone, Debug, PartialEq)]
@@ -47,7 +45,7 @@ impl TemplateTool {
 
     /// Turns the next one by `deg` degrees.
     pub fn turn_by(&mut self, deg: f64) {
-        self.turn = (self.turn + deg).rem_euclid(360.0);
+        self.turn = turned(self.turn, deg);
     }
 
     /// Where a click at [x, z] puts the anchor: on the grid.
@@ -60,9 +58,7 @@ impl TemplateTool {
         let Some(chosen) = self.chosen.clone() else {
             return;
         };
-        self.recent.retain(|c| c.id != chosen.id);
-        self.recent.insert(0, chosen);
-        self.recent.truncate(RECENT);
+        lead(&mut self.recent, chosen.clone(), |c| c.id == chosen.id);
     }
 }
 

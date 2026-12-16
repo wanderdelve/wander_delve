@@ -8,7 +8,7 @@ use wanderdelve_edit::cave_near::cave_slug;
 use wanderdelve_edit::drawn_caves::DrawnCave;
 use wanderdelve_render::camera::Camera;
 
-use super::overlay::details;
+use super::overlay::{details, turn_keys};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::cave_tool::{Details, LENGTHS, Place, dot_at, entrance_dots, entrance_lines};
@@ -385,14 +385,13 @@ impl EditScreen {
         if self.brush.tool.works_rock() {
             return self.hands_keys(ui);
         }
-        let (c, v, delete) = ui.input_mut(|i| {
+        let (way, delete) = ui.input_mut(|i| {
             (
-                i.consume_key(Modifiers::NONE, Key::C),
-                i.consume_key(Modifiers::NONE, Key::V),
+                turn_keys(i),
                 i.consume_key(Modifiers::NONE, Key::Delete) || i.consume_key(Modifiers::NONE, Key::Backspace),
             )
         });
-        let by = TURN_DEG * (f64::from(u8::from(c)) - f64::from(u8::from(v)));
+        let by = TURN_DEG * way;
         match self.brush.tool {
             Tool::Cavern => self.turn_cavern(by),
             _ => self.caves.turn += by,

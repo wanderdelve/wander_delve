@@ -193,12 +193,7 @@ impl EditScreen {
                             } else {
                                 format!(" · {}", e.roles.join(", "))
                             };
-                            let [a, b] = e.levels;
-                            let levels = if a == b {
-                                format!("{a}")
-                            } else {
-                                format!("{a}-{b}")
-                            };
+                            let levels = super::zones::span(e.levels);
                             if ui.button(format!("{} · {levels}{roles}", e.label)).clicked() {
                                 jump = Some((e.id, e.at));
                             }
@@ -244,8 +239,7 @@ impl EditScreen {
         let mut changes = Map::new();
         let id = |key: &str| egui::Id::unique(("unit", key.to_string()));
         egui::Grid::new("unit fields").num_columns(2).show(ui, |ui| {
-            let [a, b] = u.levels();
-            let now = if a == b { a.to_string() } else { format!("{a}-{b}") };
+            let now = super::zones::span(u.levels());
             if let Some(t) = self.zone_field(ui, id("levels"), "Levels", &now, "") {
                 match super::zones::parse_levels(&t) {
                     Ok(Some(l)) => {

@@ -209,9 +209,7 @@ impl EditScreen {
                     }
                 }
                 ui.end_row();
-                let pack = s
-                    .pack
-                    .map(|[a, b]| if a == b { a.to_string() } else { format!("{a}-{b}") });
+                let pack = s.pack.map(super::zones::span);
                 if let Some(t) = self.zone_field(ui, id("pack"), "Pack", &pack.unwrap_or_default(), "1") {
                     match super::zones::parse_levels(&t) {
                         Ok(p) => {

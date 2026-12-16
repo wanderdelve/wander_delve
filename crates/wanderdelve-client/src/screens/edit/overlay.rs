@@ -25,6 +25,32 @@ pub(super) fn details(ctx: &egui::Context, title: &str, view: egui::Rect, show: 
         });
 }
 
+/// Shows the things used last in a strip called `name`, along the top of the view at `view`.
+pub(super) fn strip(
+    ctx: &egui::Context,
+    name: &str,
+    view: egui::Rect,
+    none: bool,
+    show: impl FnOnce(&mut egui::Ui),
+) {
+    egui::Area::new(egui::Id::unique(name))
+        .fixed_pos(view.left_top() + egui::vec2(8.0, 8.0))
+        .show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                if none {
+                    ui.label(egui::RichText::new("None used yet").weak());
+                }
+                show(ui);
+            });
+        });
+}
+
+/// Which way the keys turn things: 1 with C, -1 with V, 0 with neither or both.
+pub(super) fn turn_keys(i: &mut InputState) -> f64 {
+    let mut key = |k| f64::from(u8::from(i.consume_key(Modifiers::NONE, k)));
+    key(Key::C) - key(Key::V)
+}
+
 /// Whether a key that takes away what's picked is pressed: Delete, Backspace or X.
 pub(super) fn take_away(i: &mut InputState) -> bool {
     let mut key = |k| i.consume_key(Modifiers::NONE, k);

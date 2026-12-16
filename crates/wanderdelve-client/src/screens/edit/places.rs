@@ -159,8 +159,7 @@ impl EditScreen {
                     .and_then(Value::as_array)
                     .map(|a| a.iter().filter_map(Value::as_u64).collect::<Vec<_>>())
                 {
-                    Some(l) if l.len() == 2 && l[0] == l[1] => l[0].to_string(),
-                    Some(l) if l.len() == 2 => format!("{}-{}", l[0], l[1]),
+                    Some(l) if l.len() == 2 => super::zones::span([l[0], l[1]]),
                     _ => String::new(),
                 };
                 if let Some(typed) =

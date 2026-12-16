@@ -2,12 +2,12 @@
 //! every structure by collection, the ghost under the pointer, red where it would overlap another,
 //! and a click placing one.
 
-use egui::{Key, Modifiers};
 use wanderdelve_edit::building::StructurePlacement;
 use wanderdelve_edit::growing::Shelf;
 use wanderdelve_render::ground::tiles::GhostStructure;
 
 use super::EditScreen;
+use super::overlay::{strip, turn_keys};
 use crate::editor::brush::Tool;
 use crate::editor::structure_tool::{Chosen, StructureTool, chosen_of};
 
@@ -35,21 +35,20 @@ impl EditScreen {
         if self.brush.tool != Tool::Structure {
             return;
         }
-        egui::Area::new(egui::Id::unique("recent structures"))
-            .fixed_pos(view.left_top() + egui::vec2(8.0, 8.0))
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if self.structure.recent.is_empty() {
-                        ui.label(egui::RichText::new("None used yet").weak());
+        strip(
+            ctx,
+            "recent structures",
+            view,
+            self.structure.recent.is_empty(),
+            |ui| {
+                for chosen in self.structure.recent.clone() {
+                    let lit = self.structure.chosen.as_ref() == Some(&chosen);
+                    if ui.add(egui::Button::selectable(lit, &chosen.name)).clicked() {
+                        self.structure.arm(&chosen);
                     }
-                    for chosen in self.structure.recent.clone() {
-                        let lit = self.structure.chosen.as_ref() == Some(&chosen);
-                        if ui.add(egui::Button::selectable(lit, &chosen.name)).clicked() {
-                            self.structure.arm(&chosen);
-                        }
-                    }
-                });
-            });
+                }
+            },
+        );
     }
 
     /// The Structure tool's settings: the library, what's chosen, and how C and V turn it.
@@ -119,21 +118,10 @@ impl EditScreen {
 
     /// The Structure tool's keys: C and V turn the next one.
     pub(super) fn structure_keys(&mut self, ui: &egui::Ui) {
-        let (c, v) = ui.input_mut(|i| {
-            (
-                i.consume_key(Modifiers::NONE, Key::C),
-                i.consume_key(Modifiers::NONE, Key::V),
-            )
-        });
         // A structure's turn goes the other way round from an object's, so C and V turn it the
         // way they turn objects.
-        let step = self.turn_step();
-        if c {
-            self.structure.turn_by(-step);
-        }
-        if v {
-            self.structure.turn_by(step);
-        }
+        let turn = self.turn_step() * ui.input_mut(turn_keys);
+        self.structure.turn_by(-turn);
     }
 
     /// Shows the ghost of what the Structure tool would place over the ground at `hit`, red where

@@ -1,6 +1,7 @@
 use wanderdelve_edit::templates::{Template, TemplateEntry};
 
-use super::template_tool::{Chosen, RECENT, TemplateTool, shelves};
+use super::placing::RECENT;
+use super::template_tool::{Chosen, TemplateTool, shelves};
 
 fn entry(id: &str, package: &str, collection: Option<&str>) -> TemplateEntry {
     TemplateEntry {

@@ -1,4 +1,5 @@
-use super::structure_tool::{Chosen, RECENT, StructureTool};
+use super::placing::RECENT;
+use super::structure_tool::{Chosen, StructureTool};
 
 fn chosen(name: &str, kinds: &[&str]) -> Chosen {
     Chosen {

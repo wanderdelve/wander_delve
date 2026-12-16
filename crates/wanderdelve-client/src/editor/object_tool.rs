@@ -2,10 +2,9 @@
 //! last or the library, placed a click each, its size set or rolled within a range and its turn
 //! set or rolled; a kind in a variant set gives way to another of its set after each.
 
+use super::placing::{Rolls, lead, turned};
 use wanderdelve_source::placements::{Placement, TURN_STEP};
 
-/// How many kinds the strip of those used last keeps.
-pub const RECENT: usize = 12;
 /// The least and most size it places at.
 pub const SIZES: (f64, f64) = (0.25, 5.0);
 /// How much `[` and `]` shrink and grow the size, as a factor.
@@ -30,7 +29,7 @@ pub struct ObjectTool {
     next: f64,
     /// Whether the library's open.
     pub library_open: bool,
-    rolls: u64,
+    rolls: Rolls,
 }
 
 impl Default for ObjectTool {
@@ -45,7 +44,7 @@ impl Default for ObjectTool {
             turn: 0.0,
             next: 1.0,
             library_open: false,
-            rolls: 0x9e37_79b9_7f4a_7c15,
+            rolls: Rolls::default(),
         };
         tool.turn = tool.rolled_turn();
         tool
@@ -53,17 +52,8 @@ impl Default for ObjectTool {
 }
 
 impl ObjectTool {
-    /// A number from 0 to 1, the next of its own.
-    fn roll(&mut self) -> f64 {
-        // xorshift64*
-        self.rolls ^= self.rolls >> 12;
-        self.rolls ^= self.rolls << 25;
-        self.rolls ^= self.rolls >> 27;
-        (self.rolls.wrapping_mul(0x2545_f491_4f6c_dd1d) >> 11) as f64 / (1u64 << 53) as f64
-    }
-
     fn rolled_turn(&mut self) -> f64 {
-        (self.roll() * 64.0).floor() * TURN_STEP
+        (self.rolls.roll() * 64.0).floor() * TURN_STEP
     }
 
     /// Chooses kind `kind` to place, at its own size, as the old editor did.
@@ -88,7 +78,7 @@ impl ObjectTool {
 
     /// Turns the next one by `deg` degrees.
     pub fn turn_by(&mut self, deg: f64) {
-        self.turn = (self.turn + deg).rem_euclid(360.0);
+        self.turn = turned(self.turn, deg);
     }
 
     /// The size the next one's placed at: `scale`, or rolled within the range.
@@ -96,7 +86,7 @@ impl ObjectTool {
         let (lo, hi) = (self.scale.min(self.scale_to), self.scale.max(self.scale_to));
         let size = if self.vary {
             // Even on a log scale, as the slider is.
-            (lo.ln() + (hi.ln() - lo.ln()) * self.roll()).exp()
+            (lo.ln() + (hi.ln() - lo.ln()) * self.rolls.roll()).exp()
         } else {
             self.scale
         };
@@ -125,13 +115,9 @@ impl ObjectTool {
             return;
         };
         let first = variants.first().cloned().unwrap_or_else(|| kind.clone());
-        self.recent.retain(|k| *k != first);
-        self.recent.insert(0, first);
-        self.recent.truncate(RECENT);
-        let others: Vec<&String> = variants.iter().filter(|k| **k != kind).collect();
-        if !others.is_empty() {
-            let pick = (self.roll() * others.len() as f64) as usize;
-            self.kind = Some(others[pick.min(others.len() - 1)].clone());
+        lead(&mut self.recent, first.clone(), |k| *k == first);
+        if let Some(other) = self.rolls.another(variants, Some(&kind)) {
+            self.kind = Some(other);
         }
         if self.random_turn {
             self.turn = self.rolled_turn();

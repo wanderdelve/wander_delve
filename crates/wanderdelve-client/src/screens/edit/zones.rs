@@ -40,6 +40,11 @@ fn levels_text(levels: Option<[u32; 2]>) -> String {
     }
 }
 
+/// A level or a number, or the lowest and the highest, as they're typed: "5" or "3-7".
+pub(super) fn span<T: std::fmt::Display + PartialEq>([a, b]: [T; 2]) -> String {
+    if a == b { a.to_string() } else { format!("{a}-{b}") }
+}
+
 /// Levels as typed: "3-7", "5", or nothing for its hubs'.
 pub(crate) fn parse_levels(text: &str) -> Result<Option<[u32; 2]>, String> {
     let text = text.trim();
@@ -176,11 +181,7 @@ impl EditScreen {
                 });
             }
             ui.end_row();
-            let now = match zone.levels {
-                Some([a, b]) if a == b => a.to_string(),
-                Some([a, b]) => format!("{a}-{b}"),
-                None => String::new(),
-            };
+            let now = zone.levels.map(span).unwrap_or_default();
             if let Some(typed) = self.zone_field(
                 ui,
                 egui::Id::unique(("zone", "levels")),

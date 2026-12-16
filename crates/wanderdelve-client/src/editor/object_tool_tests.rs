@@ -1,4 +1,5 @@
-use super::object_tool::{ObjectTool, RECENT, SIZES};
+use super::object_tool::{ObjectTool, SIZES};
+use super::placing::RECENT;
 
 #[test]
 fn nothing_is_placed_till_a_kind_is_chosen_and_its_own_packages_kinds_go_by_bare_id() {

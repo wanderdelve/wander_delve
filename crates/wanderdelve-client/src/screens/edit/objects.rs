@@ -8,6 +8,7 @@ use egui::{Key, Modifiers};
 use wanderdelve_edit::growing::Objects;
 
 use super::EditScreen;
+use super::overlay::{strip, turn_keys};
 use crate::Shared;
 use crate::editor::brush::Tool;
 use crate::editor::object_tool::SIZES;
@@ -72,23 +73,16 @@ impl EditScreen {
             [] => vec![k.to_string()],
             set => set.to_vec(),
         });
-        egui::Area::new(egui::Id::unique("recent objects"))
-            .fixed_pos(view.left_top() + egui::vec2(8.0, 8.0))
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if self.object.recent.is_empty() {
-                        ui.label(egui::RichText::new("None used yet").weak());
-                    }
-                    for kind in self.object.recent.clone() {
-                        let lit = armed_set.as_ref().is_some_and(|set| set.contains(&kind));
-                        let name = objects.name(&kind).to_string();
-                        let thumb = self.thumb(shared, &objects, &kind);
-                        if kind_button(ui, thumb, &name, STRIP_PX, lit).clicked() {
-                            self.object.arm(&kind);
-                        }
-                    }
-                });
-            });
+        strip(ctx, "recent objects", view, self.object.recent.is_empty(), |ui| {
+            for kind in self.object.recent.clone() {
+                let lit = armed_set.as_ref().is_some_and(|set| set.contains(&kind));
+                let name = objects.name(&kind).to_string();
+                let thumb = self.thumb(shared, &objects, &kind);
+                if kind_button(ui, thumb, &name, STRIP_PX, lit).clicked() {
+                    self.object.arm(&kind);
+                }
+            }
+        });
     }
 
     /// The Object tool's settings: the library, the size or its range, turning at random, and the
@@ -197,21 +191,14 @@ impl EditScreen {
 
     /// The Object tool's keys: C and V turn the next one, [ and ] size it.
     pub(super) fn object_keys(&mut self, ui: &egui::Ui) {
-        let (c, v, less, more) = ui.input_mut(|i| {
+        let (way, less, more) = ui.input_mut(|i| {
             (
-                i.consume_key(Modifiers::NONE, Key::C),
-                i.consume_key(Modifiers::NONE, Key::V),
+                turn_keys(i),
                 i.consume_key(Modifiers::NONE, Key::OpenBracket),
                 i.consume_key(Modifiers::NONE, Key::CloseBracket),
             )
         });
-        let step = self.turn_step();
-        if c {
-            self.object.turn_by(step);
-        }
-        if v {
-            self.object.turn_by(-step);
-        }
+        self.object.turn_by(self.turn_step() * way);
         if less || more {
             self.object.grow(i32::from(more) - i32::from(less));
         }

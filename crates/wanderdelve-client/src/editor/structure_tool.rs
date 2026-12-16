@@ -2,11 +2,9 @@
 //! strip of those used last or the library, placed a click each, its anchor on the 4 ft grid and
 //! its turn set by C and V; one in a variant set gives way to another of its set after each.
 
+use super::placing::{Rolls, lead, turned};
 use wanderdelve_edit::building::on_grid;
 use wanderdelve_edit::growing::Shelf;
-
-/// How many structures the strip of those used last keeps.
-pub const RECENT: usize = 12;
 
 /// A structure to place, as the library lists it: its name and its variant set's structures, the
 /// one to place among them.
@@ -28,7 +26,7 @@ pub struct StructureTool {
     pub turn: f64,
     /// Whether the library's open.
     pub library_open: bool,
-    rolls: u64,
+    rolls: Rolls,
 }
 
 impl StructureTool {
@@ -40,7 +38,7 @@ impl StructureTool {
 
     /// Turns the next one by `deg` degrees.
     pub fn turn_by(&mut self, deg: f64) {
-        self.turn = (self.turn + deg).rem_euclid(360.0);
+        self.turn = turned(self.turn, deg);
     }
 
     /// Where a click at [x, z] puts the anchor: on the grid.
@@ -54,35 +52,15 @@ impl StructureTool {
         let Some(chosen) = self.chosen.clone() else {
             return;
         };
-        self.recent.retain(|c| c.kinds != chosen.kinds);
-        self.recent.insert(0, chosen.clone());
-        self.recent.truncate(RECENT);
-        let others: Vec<&String> = chosen
-            .kinds
-            .iter()
-            .filter(|k| Some(*k) != self.kind.as_ref())
-            .collect();
-        if !others.is_empty() {
-            let pick = (self.roll() * others.len() as f64) as usize;
-            self.kind = Some(others[pick.min(others.len() - 1)].clone());
+        lead(&mut self.recent, chosen.clone(), |c| c.kinds == chosen.kinds);
+        if let Some(other) = self.rolls.another(&chosen.kinds, self.kind.as_deref()) {
+            self.kind = Some(other);
         }
     }
 
     /// The name of the structure it places, if any.
     pub fn name(&self) -> Option<&str> {
         self.chosen.as_ref().map(|c| c.name.as_str())
-    }
-
-    /// A number from 0 to 1, the next of its own.
-    fn roll(&mut self) -> f64 {
-        if self.rolls == 0 {
-            self.rolls = 0x9e37_79b9_7f4a_7c15;
-        }
-        // xorshift64*
-        self.rolls ^= self.rolls >> 12;
-        self.rolls ^= self.rolls << 25;
-        self.rolls ^= self.rolls >> 27;
-        (self.rolls.wrapping_mul(0x2545_f491_4f6c_dd1d) >> 11) as f64 / (1u64 << 53) as f64
     }
 }
 

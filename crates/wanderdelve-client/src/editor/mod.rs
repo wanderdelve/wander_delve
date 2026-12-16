@@ -62,6 +62,7 @@ pub mod pick;
 #[cfg(test)]
 mod pick_tests;
 pub mod picked;
+pub mod placing;
 pub mod polygon;
 #[cfg(test)]
 mod polygon_tests;

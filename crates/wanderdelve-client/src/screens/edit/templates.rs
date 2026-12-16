@@ -2,11 +2,11 @@
 //! every template by collection, the ghost under the pointer, its structures red where they'd
 //! overlap others, and a click stamping it. Pasting what was copied shows and stamps the same way.
 
-use egui::{Key, Modifiers};
 use wanderdelve_edit::templates::{Stamped, Template};
 use wanderdelve_render::ground::tiles::{GhostSlab, GhostStructure};
 
 use super::EditScreen;
+use super::overlay::{strip, turn_keys};
 use crate::editor::brush::Tool;
 use crate::editor::template_tool::{Chosen, TemplateTool, shelves};
 
@@ -39,21 +39,20 @@ impl EditScreen {
             return;
         }
         let mut chosen = None;
-        egui::Area::new(egui::Id::unique("recent templates"))
-            .fixed_pos(view.left_top() + egui::vec2(8.0, 8.0))
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if self.template.recent.is_empty() {
-                        ui.label(egui::RichText::new("None used yet").weak());
+        strip(
+            ctx,
+            "recent templates",
+            view,
+            self.template.recent.is_empty(),
+            |ui| {
+                for c in &self.template.recent {
+                    let lit = self.template.chosen.as_ref() == Some(c);
+                    if ui.add(egui::Button::selectable(lit, &c.name)).clicked() {
+                        chosen = Some(c.clone());
                     }
-                    for c in &self.template.recent {
-                        let lit = self.template.chosen.as_ref() == Some(c);
-                        if ui.add(egui::Button::selectable(lit, &c.name)).clicked() {
-                            chosen = Some(c.clone());
-                        }
-                    }
-                });
-            });
+                }
+            },
+        );
         if let Some(c) = chosen {
             self.arm_template(c);
         }
@@ -122,14 +121,7 @@ impl EditScreen {
 
     /// The Template tool's keys: C and V turn the next one.
     pub(super) fn template_keys(&mut self, ui: &egui::Ui) {
-        let (c, v) = ui.input_mut(|i| {
-            (
-                i.consume_key(Modifiers::NONE, Key::C),
-                i.consume_key(Modifiers::NONE, Key::V),
-            )
-        });
-        let step = self.turn_step();
-        let turn = step * (f64::from(u8::from(c)) - f64::from(u8::from(v)));
+        let turn = self.turn_step() * ui.input_mut(turn_keys);
         self.template.turn_by(turn);
     }
 
