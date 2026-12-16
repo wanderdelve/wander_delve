@@ -9,10 +9,13 @@ use wanderdelve_edit::catalog_definitions::{palette_used, renumber_palette};
 use wanderdelve_ground::StructureLooks;
 use wanderdelve_render::objects::primitives::TYPES;
 
-/// The images in the packages it's among, its own with them.
-fn images(c: &Catalog) -> Vec<Named> {
-    let mut out = vec![];
+/// The images in the packages it's among, and its own as they are now.
+fn images(c: &Catalog) -> Result<Vec<Named>, String> {
+    let mut out = c.definitions(Kind::Image)?;
     for m in c.set().into_iter().flat_map(|set| set.members()) {
+        if m.slug() == c.slug() {
+            continue;
+        }
         for a in wanderdelve_source::assets::list(&m.folder, "images").unwrap_or_default() {
             let name = a.meta.get("name").and_then(Value::as_str).unwrap_or(&a.id);
             out.push(Named {
@@ -22,7 +25,7 @@ fn images(c: &Catalog) -> Vec<Named> {
         }
     }
     out.sort_by_key(|i| i.name.to_lowercase());
-    out
+    Ok(out)
 }
 
 /// The objects in the other packages it's among.
@@ -100,7 +103,7 @@ pub(super) struct Choices {
     /// Each body's colorations by name, for a unit's look to pick from.
     pub colorations: Colorations,
     pub bases: Vec<Named>,
-    objects: Vec<Named>,
+    pub objects: Vec<Named>,
     structures: Vec<Named>,
     collections: Vec<Named>,
 }
@@ -112,10 +115,13 @@ impl Choices {
             objects = c.definitions(Kind::Object)?;
             objects.extend(others_objects(c));
         }
+        if k == Kind::Image {
+            objects = c.definitions(Kind::Object)?;
+        }
         let mut lists = Lists::default();
         if matches!(k, Kind::Structure | Kind::Template) {
             lists = looks(c);
-            lists.images = images(c);
+            lists.images = images(c)?;
             lists.objects = objects.clone();
             lists.objects.sort_by_key(|o| o.name.to_lowercase());
         }

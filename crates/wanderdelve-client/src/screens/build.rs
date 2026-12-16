@@ -2,6 +2,7 @@
 mod arranging;
 mod drawing;
 mod fields;
+mod painting;
 mod preview;
 mod shaping;
 mod units;
@@ -27,10 +28,11 @@ pub struct Build {
     error: Option<String>,
 }
 
-const TABS: [(Kind, &str); 6] = [
+const TABS: [(Kind, &str); 7] = [
     (Kind::Creature, "Creatures"),
     (Kind::Npc, "NPCs"),
     (Kind::Object, "Objects"),
+    (Kind::Image, "Images"),
     (Kind::Structure, "Structures"),
     (Kind::Template, "Templates"),
     (Kind::StructureCollection, "Collections"),
@@ -139,6 +141,7 @@ struct Library {
     original: Value,
     draft: Value,
     preview: preview::Preview,
+    painter: painting::Painter,
     /// The definition the preview's of.
     shown: (Kind, String),
     error: Option<String>,
@@ -163,6 +166,7 @@ impl Library {
             original: Value::Null,
             draft: Value::Null,
             preview: Default::default(),
+            painter: Default::default(),
             shown: (kind, String::new()),
             error,
             removing: None,
@@ -202,6 +206,7 @@ impl Library {
     fn refresh(&mut self) -> Result<(), String> {
         self.rows = rows(&self.catalog, self.kind)?;
         self.choices = fields::Choices::read(&mut self.catalog, self.kind)?;
+        self.painter.look_again();
         self.error = None;
         self.removing = None;
         if self.rows.iter().any(|r| r.id == self.id) {
@@ -242,7 +247,11 @@ impl Library {
         self.catalog.end_step();
         if let Err(why) = done {
             self.draft = self.original.clone();
-            self.preview.refused(self.kind, why);
+            if self.kind == Kind::Image {
+                self.error = Some(why);
+            } else {
+                self.preview.refused(self.kind, why);
+            }
         }
     }
 
@@ -318,6 +327,53 @@ impl Library {
         Ok(())
     }
 
+    /// The definition's name, and buttons to check it and take it away. Gives whether it's gone.
+    fn heading(&mut self, ui: &mut egui::Ui) -> Result<bool, String> {
+        let pending = self.draft != self.original;
+        ui.horizontal_wrapped(|ui| -> Result<(), String> {
+            ui.strong(word(&self.draft, "name"));
+            ui.weak(&self.id);
+            if ui.add_enabled(!pending, egui::Button::new("Check")).clicked() {
+                self.catalog.check_definition(self.kind, &self.id)?;
+                self.error = Some("No problems found.".into());
+            }
+            if ui.add_enabled(!pending, egui::Button::new("Remove")).clicked() {
+                self.removing = Some(self.catalog.definition_uses(self.kind, &self.id)?);
+            }
+            Ok(())
+        })
+        .inner?;
+        if let Some(uses) = &self.removing {
+            ui.label(format!(
+                "Remove this definition? Used by {}",
+                if uses.is_empty() {
+                    "nothing".into()
+                } else {
+                    uses.join(", ")
+                }
+            ));
+            if ui.button("Confirm removal").clicked() {
+                self.catalog.remove_definition(self.kind, &self.id, true)?;
+                self.catalog.end_step();
+                self.refresh()?;
+                return Ok(true);
+            }
+            if ui.button("Keep").clicked() {
+                self.removing = None;
+            }
+        }
+        Ok(false)
+    }
+
+    /// Puts what's been done to the draft in the package as a step, once the pointer or the
+    /// keyboard's done with it.
+    fn apply_when_done(&mut self, ui: &egui::Ui) {
+        let busy = ui.ctx().egui_is_using_pointer() || ui.ctx().egui_wants_keyboard_input();
+        if self.draft != self.original && !busy {
+            self.apply_drawn();
+        }
+    }
+
     fn draw(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Result<Nav, String> {
         let mut nav = Nav::Stay;
         let pending = self.draft != self.original;
@@ -325,7 +381,8 @@ impl Library {
         // Escape closes an open list, ends a walk or lets go of a wall begun before it's Back.
         let escaped = !ui.ctx().any_popup_open()
             && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
-            && !self.preview.escape();
+            && !self.preview.escape()
+            && !self.painter.escape();
         if ui.button("‹ Back").clicked() || escaped {
             if dirty {
                 self.leaving = true;
@@ -479,47 +536,27 @@ impl Library {
                     self.preview
                         .draw_on(ui, shared, &mut self.catalog, self.kind, &mut self.draft, lists);
                 });
-                // Each thing drawn is a step, once the pointer or the keyboard's done with it.
-                let busy = ui.ctx().egui_is_using_pointer() || ui.ctx().egui_wants_keyboard_input();
-                if self.draft != self.original && !busy {
-                    self.apply_drawn();
-                }
+                self.apply_when_done(ui);
                 return Ok(());
+            }
+            if self.kind == Kind::Image {
+                return ui
+                    .vertical(|ui| -> Result<(), String> {
+                        if !self.heading(ui)? {
+                            let objects = &self.choices.objects;
+                            self.painter
+                                .draw(ui, &self.catalog, &self.id, &mut self.draft, objects);
+                            self.apply_when_done(ui);
+                        }
+                        Ok(())
+                    })
+                    .inner;
             }
             let width = (ui.available_width() * 0.55).max(300.);
             ui.vertical(|ui| -> Result<(), String> {
                 ui.set_width(width);
-                ui.horizontal_wrapped(|ui| -> Result<(), String> {
-                    ui.strong(word(&self.draft, "name"));
-                    ui.weak(&self.id);
-                    if ui.add_enabled(!pending, egui::Button::new("Check")).clicked() {
-                        self.catalog.check_definition(self.kind, &self.id)?;
-                        self.error = Some("No problems found.".into());
-                    }
-                    if ui.add_enabled(!pending, egui::Button::new("Remove")).clicked() {
-                        self.removing = Some(self.catalog.definition_uses(self.kind, &self.id)?);
-                    }
-                    Ok(())
-                })
-                .inner?;
-                if let Some(uses) = &self.removing {
-                    ui.label(format!(
-                        "Remove this definition? Used by {}",
-                        if uses.is_empty() {
-                            "nothing".into()
-                        } else {
-                            uses.join(", ")
-                        }
-                    ));
-                    if ui.button("Confirm removal").clicked() {
-                        self.catalog.remove_definition(self.kind, &self.id, true)?;
-                        self.catalog.end_step();
-                        self.refresh()?;
-                        return Ok(());
-                    }
-                    if ui.button("Keep").clicked() {
-                        self.removing = None;
-                    }
+                if self.heading(ui)? {
+                    return Ok(());
                 }
                 egui::ScrollArea::vertical()
                     .id_salt((self.kind.kind(), &self.id))

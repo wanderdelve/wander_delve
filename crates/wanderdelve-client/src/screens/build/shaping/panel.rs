@@ -22,7 +22,7 @@ const FAR_FT: f64 = 128.;
 const NEW_COLOR: &str = "#a08060";
 
 /// A colour of the palette as a button. Gives whether it's clicked.
-fn swatch(ui: &mut egui::Ui, color: &str, name: &str, lit: bool) -> bool {
+pub(in super::super) fn swatch(ui: &mut egui::Ui, color: &str, name: &str, lit: bool) -> bool {
     let edge = if lit {
         egui::Stroke::new(2., egui::Color32::WHITE)
     } else {

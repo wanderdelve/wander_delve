@@ -5,6 +5,8 @@ mod panel;
 #[cfg(test)]
 mod tests;
 
+pub(super) use panel::swatch;
+
 use super::preview::{Preview, pan};
 use super::{Catalog, Value};
 use crate::{

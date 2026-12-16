@@ -672,7 +672,14 @@ pub(super) struct Made {
 
 impl Made {
     fn new(c: &Catalog, far: bool) -> Self {
-        let catalogue = c.set().map(crate::packages::catalogue);
+        let kept = c.set().map(crate::packages::catalogue);
+        let mut catalogue = kept.map_or_else(Catalogue::default, |kept| (*kept).clone());
+        for (id, image) in c.unsaved_images() {
+            match image.and_then(|r| super::painting::image_of(&json!(r))) {
+                Some(image) => catalogue.images.insert(id.to_owned(), Arc::new(image)),
+                None => catalogue.images.remove(id),
+            };
+        }
         Self {
             slug: c.slug().to_owned(),
             scene: Scene {
@@ -682,7 +689,7 @@ impl Made {
                 slabs: vec![],
             },
             solids: vec![],
-            catalogue: catalogue.map_or_else(Catalogue::default, |c| (*c).clone()),
+            catalogue,
             points: vec![],
             far,
         }
