@@ -142,6 +142,7 @@ pub mod plan_walls;
 pub mod pools;
 #[cfg(test)]
 mod pools_tests;
+pub mod questing;
 pub mod ready;
 #[cfg(test)]
 mod ready_tests;

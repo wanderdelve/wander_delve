@@ -49,6 +49,13 @@ pub enum Command {
     /// where its activity comes from and strokes to where it pushes. The game never reads them.
     #[command(subcommand)]
     Force(flow::ForceCommand),
+    /// Plans a zone's quest lines and quests, makes quests from their plans, and links quests to the
+    /// hubs whose goals they count toward. `note change` sets the rest of a plan.
+    #[command(subcommand)]
+    QuestPlan(flow::QuestPlanCommand),
+    /// Plans a zone's NPCs, and places them. `note change` sets the rest of a plan.
+    #[command(subcommand)]
+    NpcPlan(flow::NpcPlanCommand),
     /// Prints what the package holds as JSON. With no kind, the kinds of record it and each of its
     /// Lands hold. With a kind, its records' ids, or with an id too, that record. Kind `package`
     /// is its manifest, and kind `land` a Land's settings.
@@ -3326,6 +3333,8 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Finds(c) => finds::finds(c),
         Command::Note(c) => finds::note(c),
         Command::Force(c) => flow::force(c),
+        Command::QuestPlan(c) => flow::quest_plan(c),
+        Command::NpcPlan(c) => flow::npc_plan(c),
         Command::Check(Check::Entrance {
             land,
             at,

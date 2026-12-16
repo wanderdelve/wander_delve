@@ -315,6 +315,17 @@ impl Editing {
     /// degrees: a creature at the lowest of its levels, an NPC at level 1, coming back
     /// DEFAULT_RESPAWN seconds after it dies. Gives it as placed.
     pub fn place_unit(&mut self, who: &Who, at: &[f64], yaw: f64) -> Result<Unit, String> {
+        self.place_unit_as(None, who, at, yaw)
+    }
+
+    /// The same, with the id and name in `planned` when they're given.
+    pub(crate) fn place_unit_as(
+        &mut self,
+        planned: Option<(&str, &str)>,
+        who: &Who,
+        at: &[f64],
+        yaw: f64,
+    ) -> Result<Unit, String> {
         let (x, y, z) = match at {
             [x, z] => (*x, None, *z),
             [x, y, z] => (*x, Some(*y), *z),
@@ -334,8 +345,16 @@ impl Editing {
         settings.insert("levels".into(), Value::from(low));
         settings.insert("respawn".into(), Value::from(DEFAULT_RESPAWN));
         let mut taken: BTreeSet<String> = self.units().into_iter().map(|u| u.id).collect();
+        let id = match planned {
+            Some((id, _)) if taken.contains(id) => return Err(format!("unit {id} is placed already")),
+            Some((id, _)) => id.to_string(),
+            None => new_id(kind.id.as_str(), [x, y.unwrap_or(0.0), z], &mut taken),
+        };
+        for (_, name) in planned.iter().filter(|(_, name)| !name.is_empty()) {
+            settings.insert("name".into(), Value::from(*name));
+        }
         let unit = Unit {
-            id: new_id(kind.id.as_str(), [x, y.unwrap_or(0.0), z], &mut taken),
+            id,
             creature,
             npc,
             at: (x, y, z),

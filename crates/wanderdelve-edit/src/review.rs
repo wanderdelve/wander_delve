@@ -35,7 +35,7 @@ const SHORT_SHARE: f64 = 0.75;
 /// How many more quests a hub wants than would just reach its goal, for players who skip fights.
 const QUEST_PAD: f64 = 1.25;
 /// How far a hub reaches when it doesn't say, ft.
-const HUB_REACH_FT: f64 = 400.0;
+pub(crate) const HUB_REACH_FT: f64 = 400.0;
 /// Plate's only asked for in a zone whose levels go over this.
 const PLATE_OVER: i64 = 40;
 const ARMOR_PIECES: [&str; 8] = [
@@ -100,6 +100,11 @@ pub struct MobReview {
     /// How many levels over its zone's highest it can be; less than 0 for under. None in a zone
     /// with no levels.
     pub over: Option<i64>,
+}
+
+/// A pin's own field `key`, if it's a number over 0.
+pub(crate) fn pin_number(pin: &Pin, key: &str) -> Option<f64> {
+    pin.rest.get(key).and_then(Value::as_f64).filter(|v| *v > 0.0)
 }
 
 /// "level 3" or "levels 3 to 5".
@@ -374,10 +379,9 @@ impl Editing {
             .filter(|h| inside(&zone.points, h.at))
             .map(|h| {
                 let levels = pin_levels(&h);
-                let num = |k: &str| h.rest.get(k).and_then(Value::as_f64).filter(|v| *v > 0.0);
-                let goal = num("goal").map(|g| levels_xp(g, levels.map_or(1, |l| l[0])));
+                let goal = pin_number(&h, "goal").map(|g| levels_xp(g, levels.map_or(1, |l| l[0])));
                 HubReview {
-                    reach: num("reach").unwrap_or(HUB_REACH_FT),
+                    reach: pin_number(&h, "reach").unwrap_or(HUB_REACH_FT),
                     levels,
                     quests: 0,
                     xp: 0,
