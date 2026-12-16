@@ -36,7 +36,7 @@ pub struct Channels {
 }
 
 /// The areas `light` reaches, and the spot it blends into past it.
-fn areas_of(light: &Lit) -> Vec<(i64, i64)> {
+pub(super) fn areas_of(light: &Lit) -> Vec<(i64, i64)> {
     let [x, _, z] = light.at;
     let reach = light.reach.unwrap_or(light.radius) + 4.0;
     let mut out = Vec::new();

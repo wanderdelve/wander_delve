@@ -9,16 +9,11 @@ use crate::plan_stories::thickness;
 use crate::plan_tools::Part;
 use crate::plan_walls::Point;
 use serde_json::Value;
-use std::collections::HashMap;
 use wanderdelve_ground::{
     Placement, PlanEdge, Structure, StructureFloor, StructureLooks, StructureObject, StructureWall,
     outline_points, wall_height,
 };
-use wanderdelve_render::lighting::{
-    channels::{Lit, assign_channels},
-    palette::Palette,
-    sources::fixture_sources,
-};
+use wanderdelve_render::lighting::{crowding::crowded_of, sources::fixture_sources};
 use wanderdelve_render::structures::ambient::{Open, spaces};
 use wanderdelve_render::structures::walls::in_polygon;
 
@@ -268,30 +263,15 @@ fn crowded(s: &Structure) -> Option<Trouble> {
         turn: 0.,
         tiles: vec![],
     };
-    let mut palette = Palette::default();
-    let lights: Vec<Lit> = fixture_sources(&here, s, 1.)
-        .iter()
-        .enumerate()
-        .map(|(k, light)| {
-            let entry = palette.entry_of(light);
-            Lit {
-                id: k.to_string(),
-                at: light.at,
-                radius: light.radius,
-                reach: None,
-                strength: light.strength,
-                palette: entry.index,
-                color: entry.color,
-            }
-        })
+    let lights: Vec<_> = fixture_sources(&here, s, 1.)
+        .into_iter()
+        .map(|light| (light, None))
         .collect();
-    let colors: HashMap<_, _> = palette.entries().map(|e| (e.index, e.color)).collect();
-    let channels = assign_channels(&lights, &|p| colors.get(&p).copied(), &HashMap::new());
-    let mut borrowed = lights.iter().zip(&channels.borrowed).filter(|(_, b)| **b);
-    let [x, _, z] = borrowed.next()?.0.at;
-    let many = match borrowed.count() {
-        0 => "A light looks".to_owned(),
-        n => format!("{} lights look", n + 1),
+    let borrowed = crowded_of(&lights);
+    let [x, _, z] = lights[borrowed.first()?.0].0.at;
+    let many = match borrowed.len() {
+        1 => "A light looks".to_owned(),
+        n => format!("{n} lights look"),
     };
     let text = format!(
         "{many} like those beside, as more kinds of light reach there than can be drawn. Take some out, or make some the same."

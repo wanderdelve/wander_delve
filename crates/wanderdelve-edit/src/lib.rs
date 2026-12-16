@@ -94,6 +94,7 @@ pub mod growing;
 mod growing_tests;
 #[cfg(test)]
 mod lib_tests;
+pub mod lights;
 pub mod locations;
 #[cfg(test)]
 mod locations_tests;

@@ -95,6 +95,21 @@ pub struct Drawing {
     pub night: bool,
 }
 
+/// `ground`, a Land's of `world`, with the world's packages' objects and paint.
+pub fn with_objects(
+    world: &wanderdelve_world::World,
+    ground: std::sync::Arc<wanderdelve_ground::Ground>,
+) -> anyhow::Result<crate::ground::loader::Shared> {
+    let set = &world.source.set;
+    let catalogue = crate::objects::Catalogue::read(set)?.owned_by(&world.source.slug);
+    let grounds = crate::ground::textures::GroundTextures::read(set)?;
+    Ok(std::sync::Arc::new(crate::objects::WithObjects {
+        inner: ground,
+        catalogue: std::sync::Arc::new(catalogue),
+        grounds: std::sync::Arc::new(grounds),
+    }))
+}
+
 /// Draws each view of `world`'s continent `continent`, with its objects, into a PNG in `out`,
 /// on `gpu`: the files written, in the views' order.
 pub fn draw(
@@ -116,16 +131,7 @@ pub fn draw(
         use crate::day_night::{MIDNIGHT, sky_at};
         renderer.sky = crate::sky::Sky::at(&sky_at(MIDNIGHT));
     }
-    renderer.ground = Some({
-        let set = &world.source.set;
-        let catalogue = crate::objects::Catalogue::read(set)?.owned_by(&world.source.slug);
-        let grounds = crate::ground::textures::GroundTextures::read(set)?;
-        Arc::new(crate::objects::WithObjects {
-            inner: ground.clone(),
-            catalogue: Arc::new(catalogue),
-            grounds: Arc::new(grounds),
-        })
-    });
+    renderer.ground = Some(with_objects(world, ground.clone())?);
     let (w, h) = how.size;
     let picture = crate::Offscreen::new(gpu, w, h);
     let mut written = Vec::new();

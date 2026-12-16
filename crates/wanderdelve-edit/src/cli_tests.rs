@@ -345,6 +345,59 @@ fn details_looks_no_farther_than_a_mile() {
     assert!(too_far.to_string().contains("a mile"), "{too_far}");
 }
 
+#[test]
+fn lights_lists_those_that_look_like_another_over_the_land_or_round_a_point() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let mut last = String::new();
+    for k in 0..9 {
+        let fields = json!({"pieces": [{"type": "box", "at": [0, 4, 0], "turn": [0, 0, 0], "size": [1, 8, 1], "color": 0}],
+            "light": {"at": [0, 7, 0], "color": format!("#{k}0aa11"), "strength": 1.0 - f64::from(k) * 0.05, "radius": 20}});
+        let (name, fields) = (format!("Lamp {k}"), fields.to_string());
+        let made = delvedit(&["object-kind", "add", f, "--name", &name, "--fields", &fields]).unwrap();
+        last = format!("hills:{}", made["id"].as_str().unwrap());
+        let at = format!("{},100", 100 + k * 3);
+        delvedit(&["object", "place", f, "--kind", &last, "--at", &at]).unwrap();
+    }
+    let packages = dir.path().to_str().unwrap();
+    let said = delvedit(&["lights", f, "--packages", packages]).unwrap();
+    assert_eq!((&said["land"], &said["lights"]), (&json!("main"), &json!(9)));
+    let crowded = said["crowded"].as_array().unwrap();
+    assert_eq!(crowded.len(), 1, "{said}");
+    assert_eq!(crowded[0]["object"], json!(last));
+    assert_eq!(crowded[0]["structure"], Value::Null);
+    assert_eq!(crowded[0]["caveMouth"], false);
+    assert_eq!(crowded[0]["at"], json!([124.0, 17.0, 100.0]));
+    assert_eq!(
+        (&crowded[0]["color"], &crowded[0]["kinds"]),
+        (&json!("#80aa11"), &json!(9))
+    );
+    let round = |at: &str, radius: &str| {
+        delvedit(&[
+            "lights",
+            f,
+            "--at",
+            at,
+            "--radius",
+            radius,
+            "--packages",
+            packages,
+        ])
+    };
+    let far = round("2000,2000", "100").unwrap();
+    assert_eq!((&far["lights"], &far["crowded"]), (&json!(0), &json!([])));
+    assert_eq!(round("124,100", "2").unwrap()["crowded"], said["crowded"]);
+    assert!(round("0,0", "6000").unwrap_err().to_string().contains("a mile"));
+}
+
+#[test]
+fn lights_finds_none_on_a_land_with_no_ground() {
+    let dir = package(&["main"]);
+    let f = dir.path().to_str().unwrap();
+    let said = delvedit(&["lights", f]).unwrap();
+    assert_eq!(said, json!({"land": "main", "lights": 0, "crowded": []}));
+}
+
 /// A package's source in a temp dir with one Land, `main`: a chunk of ground flat at 10 ft.
 pub(crate) fn hills() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();

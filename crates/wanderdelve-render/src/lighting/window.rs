@@ -15,8 +15,9 @@ use wanderdelve_ground::{CELL_FT, PLATE_FT, PreparedStructure, SLAB_REACH_FT, Sl
 use super::air::{AIR_FT, AirLight, add_air, air_window};
 use super::atlas::{Atlas, FaceLight, face_key, structure_face_key};
 use super::cave_field::{CaveField, light_seeds};
-use super::caves::{CaveAir, DAYLIGHT_COLOR, DAYLIGHT_STRENGTH};
+use super::caves::{CaveAir, DAYLIGHT_COLOR, DAYLIGHT_STRENGTH, Mouth};
 use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
+use super::crowding::Owner;
 use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
 use super::palette::{Entry, Palette};
 use super::records::{
@@ -198,25 +199,14 @@ impl LightWork {
             }
         }
         self.caves = caves.into_inner();
-        let daylight: Vec<Source> = mouths
-            .iter()
-            .map(|m| Source {
-                at: m.at,
-                radius: m.radius,
-                strength: DAYLIGHT_STRENGTH,
-                color: DAYLIGHT_COLOR.into(),
-                motion: Motion::Day,
-                night: false,
-                variant: 0,
-            })
-            .collect();
+        let days: Vec<Source> = mouths.iter().map(daylight).collect();
         let reaches = sources
             .iter()
             .map(|_| None)
             .chain(mouths.iter().map(|m| Some(m.reach)));
         let lits: Vec<Lit> = sources
             .iter()
-            .chain(&daylight)
+            .chain(&days)
             .zip(ids.iter().chain(&mouth_ids))
             .zip(reaches)
             .map(|((s, id), reach)| {
@@ -241,7 +231,7 @@ impl LightWork {
         for (k, id) in ids.iter().chain(&mouth_ids).enumerate() {
             let (field, s) = match k.checked_sub(ids.len()) {
                 None => (self.records[id].field.clone(), &sources[k]),
-                Some(m) => (self.mouths.get(id).cloned(), &daylight[m]),
+                Some(m) => (self.mouths.get(id).cloned(), &days[m]),
             };
             if let Some(field) = field {
                 (id, channels.channel[k]).hash(&mut hash);
@@ -326,44 +316,69 @@ impl LightWork {
     }
 }
 
-/// The placed lights within `reach` of (x, z): lit objects', and structures' light fixtures. Those
-/// in caves, which the day never reaches, shine by day too.
+/// The day through cave mouth `m`, as a light.
+pub(super) fn daylight(m: &Mouth) -> Source {
+    Source {
+        at: m.at,
+        radius: m.radius,
+        strength: DAYLIGHT_STRENGTH,
+        color: DAYLIGHT_COLOR.into(),
+        motion: Motion::Day,
+        night: false,
+        variant: 0,
+    }
+}
+
+/// The placed lights within `reach` of (x, z).
 fn sources_within(source: &dyn TileSource, x: f64, z: f64, reach: f64, caves: &mut CaveAir) -> Vec<Source> {
     let mut sources = Vec::new();
+    each_source(source, x, z, reach, caves, &mut |s, _| sources.push(s));
+    sources
+}
+
+/// Gives `each` the placed lights within `reach` of (x, z), and what each belongs to: lit objects',
+/// and structures' light fixtures. Those in caves, which the day never reaches, shine by day too.
+pub(super) fn each_source(
+    source: &dyn TileSource,
+    x: f64,
+    z: f64,
+    reach: f64,
+    caves: &mut CaveAir,
+    each: &mut dyn FnMut(Source, Owner),
+) {
+    let mut give = |mut s: Source, owner: Owner| {
+        if (s.at[0] - x).hypot(s.at[2] - z) >= reach {
+            return;
+        }
+        if s.night && caves.in_cave(source, s.at) {
+            s.night = false;
+        }
+        each(s, owner);
+    };
     for (tx, tz) in within(x as f32, z as f32, reach as f32) {
         for object in source.placed_objects(tx, tz) {
             let Some(light) = source.object_recipe(&object.kind).and_then(|r| r.light.clone()) else {
                 continue;
             };
-            sources.extend(sources_of(&object, &light, 1.0));
+            for s in sources_of(&object, &light, 1.0) {
+                give(s, Owner::Object(&object.kind));
+            }
         }
     }
-    sources.extend(fixtures_round(source, x, z, reach));
-    sources.retain(|s| (s.at[0] - x).hypot(s.at[2] - z) < reach);
-    for s in &mut sources {
-        if s.night && caves.in_cave(source, s.at) {
-            s.night = false;
-        }
-    }
-    sources
-}
-
-/// The light fixtures of the structures placed on the plates within `reach` of (x, z), each
-/// placement once.
-fn fixtures_round(source: &dyn TileSource, x: f64, z: f64, reach: f64) -> Vec<Source> {
     let plate = |v: f64| (v / PLATE_FT).floor() as i64;
     let mut seen = HashSet::new();
-    let mut out = Vec::new();
     for pz in plate(z - reach)..=plate(z + reach) {
         for px in plate(x - reach)..=plate(x + reach) {
+            // Each placement once.
             for (placement, structure) in source.plate_structures(px, pz) {
                 if seen.insert(placement.id.clone()) {
-                    out.extend(fixture_sources(&placement, &structure, 1.0));
+                    for s in fixture_sources(&placement, &structure, 1.0) {
+                        give(s, Owner::Structure(&placement.id));
+                    }
                 }
             }
         }
     }
-    out
 }
 
 impl LightWork {

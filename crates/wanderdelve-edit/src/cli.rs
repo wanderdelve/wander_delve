@@ -147,6 +147,28 @@ pub enum Command {
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
     },
+    /// Lists the lights that look like another instead of themselves, because too many kinds of
+    /// light reach the same place, as JSON: where each is, the object or structure it's on, or that
+    /// it's the day at a cave's mouth, its colour, and how many kinds meet there. Lights alike in
+    /// colour, motion and whether they're only at night are one kind, though a flickering one is
+    /// one of three by where it stands. A place holds eight kinds at most, and sometimes fewer, as
+    /// places side by side share them. Changes nothing.
+    Lights {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// Looks only round a point, X,Z in feet, not over the whole Land.
+        #[arg(long, value_parser = place, allow_hyphen_values = true, requires = "radius")]
+        at: Option<[f64; 2]>,
+        /// How far round it to look, feet: a mile at most.
+        #[arg(long, requires = "at")]
+        radius: Option<f64>,
+        /// The Land, by its key, when the package has more than one.
+        #[arg(long, value_name = "KEY")]
+        land: Option<String>,
+        /// The installed packages it's read among: the newest of each it depends on.
+        #[arg(long, default_value = "packages")]
+        packages: PathBuf,
+    },
     /// Raises the ground in a soft dome, HEIGHT feet at its middle, and saves the Land. Prints the
     /// corners changed.
     Raise {
@@ -2817,6 +2839,18 @@ pub fn run(cli: Cli) -> Result<Printed> {
             land.as_deref(),
             &packages,
         ),
+        Command::Lights {
+            folder,
+            at,
+            radius,
+            land,
+            packages,
+        } => {
+            let circle = at
+                .zip(radius)
+                .map(|(at, radius)| crate::details::Circle { at, radius });
+            lights(&folder, circle, land.as_deref(), &packages)
+        }
         Command::Raise { land, brush, height } => brush_ops(
             &land,
             vec![Op::Raise {
@@ -4963,6 +4997,34 @@ fn details(
     let world = wanderdelve_world::World::open_among(path, packages)
         .with_context(|| format!("couldn't read {}", path.display()))?;
     Printed::json(&crate::details::details(&world, &key, circle).map_err(anyhow::Error::msg)?)
+}
+
+fn lights(
+    path: &std::path::Path,
+    circle: Option<crate::details::Circle>,
+    land: Option<&str>,
+    packages: &std::path::Path,
+) -> Result<Printed> {
+    let folder = open(path)?;
+    let key = land_key(&folder, land)?;
+    let circle = match circle {
+        Some(c) => {
+            c.check().map_err(anyhow::Error::msg)?;
+            Some(c)
+        }
+        None => crate::terrain::Terrain::new(Land::read(&folder, &key)?.ground)
+            .bounds()
+            .map(|[west, north, east, south]| crate::details::Circle {
+                at: [(west + east) / 2., (north + south) / 2.],
+                radius: (east - west).hypot(south - north) / 2.,
+            }),
+    };
+    let Some(circle) = circle else {
+        return Printed::json(&json!({"land": key, "lights": 0, "crowded": []}));
+    };
+    let world = wanderdelve_world::World::open_among(path, packages)
+        .with_context(|| format!("couldn't read {}", path.display()))?;
+    Printed::json(&crate::lights::lights(&world, &key, circle)?)
 }
 
 fn map(
