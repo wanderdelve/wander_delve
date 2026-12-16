@@ -99,9 +99,10 @@ pub(super) fn run(what: Definition, command: DefinitionCommand) -> Result<Printe
                     problems.push(json!({"id":row.id,"problem":e}));
                 }
             }
-            let mut out = Printed::json(&json!({"checked":rows.len(),"problems":problems}))?;
-            out.wanting = !problems.is_empty();
-            Ok(out)
+            Printed::checked(
+                &json!({"checked":rows.len(),"problems":problems}),
+                !problems.is_empty(),
+            )
         }
         DefinitionCommand::Add { on, name, fields } => {
             let mut c = catalog(&on)?;

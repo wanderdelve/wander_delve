@@ -1,6 +1,6 @@
 //! The commands for a zone's story seen from above, after the old editor's Flow view: its forces,
 //! and the plans for its quests and NPCs.
-use super::{Among, OnLand, Printed, editing, json_object, opened_among, place};
+use super::{Among, OnLand, Printed, editing, json_object, opened_among, place, saved};
 use anyhow::{Error, Result};
 use clap::Subcommand;
 use serde_json::{Value, json};
@@ -56,11 +56,6 @@ pub enum ForceCommand {
         #[arg(long)]
         id: String,
     },
-}
-
-fn saved(mut e: crate::Editing, out: Value) -> Result<Printed> {
-    e.save().map_err(Error::msg)?;
-    Printed::json(&out)
 }
 
 /// `force` with `fields` in place of its own.

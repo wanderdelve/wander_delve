@@ -1,4 +1,4 @@
-use super::{Among, OnLand, Printed, editing, json_object, opened_among, picked, place};
+use super::{Among, OnLand, Printed, editing, json_object, opened_among, picked, place, saved};
 use anyhow::{Error, Result};
 use clap::Subcommand;
 use serde_json::{Value, json};
@@ -71,8 +71,7 @@ pub fn note(command: Note) -> Result<Printed> {
     };
     let mut e = editing(&land)?;
     let note = e.change_note(&id, fields.as_ref()).map_err(Error::msg)?;
-    e.save().map_err(Error::msg)?;
-    Printed::json(&json!({"id":id,"note":note}))
+    saved(e, json!({"id":id,"note":note}))
 }
 pub fn finds(command: Finds) -> Result<Printed> {
     match command {
@@ -130,8 +129,7 @@ pub fn finds(command: Finds) -> Result<Printed> {
             {
                 anyhow::bail!("{problem}");
             }
-            e.save().map_err(Error::msg)?;
-            Printed::json(&json!(objects[0]))
+            saved(e, json!(objects[0]))
         }
     }
 }

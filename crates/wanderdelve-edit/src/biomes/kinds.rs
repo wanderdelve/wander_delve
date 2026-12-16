@@ -17,7 +17,7 @@ use wanderdelve_source::land::Ground;
 use super::seeds::SQUARE_FT;
 
 /// A kind of ground.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Flat,
     Steep,

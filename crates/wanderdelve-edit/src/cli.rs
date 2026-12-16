@@ -821,16 +821,16 @@ pub enum ClimateCommand {
         #[command(flatten)]
         on: Surfaced,
         #[arg(long, value_enum)]
-        climate: ClimateName,
+        climate: Climate,
     },
     /// Sets a climate's biome for a kind of ground, and saves the Land.
     Pick {
         #[command(flatten)]
         on: Surfaced,
         #[arg(long, value_enum)]
-        climate: ClimateName,
+        climate: Climate,
         #[arg(long, value_enum)]
-        kind: KindName,
+        kind: GroundKind,
         /// The biome, by name, such as stock-biomes:taiga.
         #[arg(long)]
         biome: String,
@@ -840,7 +840,7 @@ pub enum ClimateCommand {
         #[command(flatten)]
         on: Surfaced,
         #[arg(long, value_enum)]
-        climate: ClimateName,
+        climate: Climate,
         /// A point round the area, X,Z in feet, in order. Give three or more.
         #[arg(long = "area", value_parser = place, allow_hyphen_values = true, required = true)]
         area: Vec<[f64; 2]>,
@@ -852,48 +852,6 @@ pub enum ClimateCommand {
         #[arg(long)]
         id: String,
     },
-}
-
-/// A climate, as the command line names it.
-#[derive(clap::ValueEnum, Clone, Copy, Debug)]
-pub enum ClimateName {
-    Cold,
-    Temperate,
-    Hot,
-    Dry,
-}
-
-impl From<ClimateName> for Climate {
-    fn from(c: ClimateName) -> Climate {
-        match c {
-            ClimateName::Cold => Climate::Cold,
-            ClimateName::Temperate => Climate::Temperate,
-            ClimateName::Hot => Climate::Hot,
-            ClimateName::Dry => Climate::Dry,
-        }
-    }
-}
-
-/// A kind of ground, as the command line names it.
-#[derive(clap::ValueEnum, Clone, Copy, Debug)]
-pub enum KindName {
-    Flat,
-    Steep,
-    Wet,
-    Shore,
-    High,
-}
-
-impl From<KindName> for GroundKind {
-    fn from(k: KindName) -> GroundKind {
-        match k {
-            KindName::Flat => GroundKind::Flat,
-            KindName::Steep => GroundKind::Steep,
-            KindName::Wet => GroundKind::Wet,
-            KindName::Shore => GroundKind::Shore,
-            KindName::High => GroundKind::High,
-        }
-    }
 }
 
 /// A Land whose biomes are read from the installed packages.
@@ -2980,6 +2938,14 @@ pub struct Printed {
 }
 
 impl Printed {
+    /// Prints `value`, saying whether it found the package `wanting`.
+    fn checked(value: &Value, wanting: bool) -> Result<Printed> {
+        Ok(Printed {
+            wanting,
+            ..Printed::json(value)?
+        })
+    }
+
     fn json(value: &Value) -> Result<Printed> {
         Ok(Printed {
             text: serde_json::to_string_pretty(value)?,
@@ -3107,47 +3073,43 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 return Printed::json(&json!({ "zone": zone, "hubs": hubs, "mobs": mobs }));
             }
             let review = e.review(&zone, &mut c).map_err(msg)?;
-            let mut out = Printed::json(&json!({ "zone": zone, "problems": review }))?;
-            out.wanting = !review.is_fine();
-            Ok(out)
+            Printed::checked(&json!({ "zone": zone, "problems": review }), !review.is_fine())
         }
         Command::Walk { land, from, to, most } => {
             let (state, way) = editing(&land)?.walk(from, to, most).map_err(anyhow::Error::msg)?;
-            let mut out = Printed::json(&json!({ "state": state, "way": way }))?;
-            out.wanting = way.is_none();
-            Ok(out)
+            Printed::checked(&json!({ "state": state, "way": way }), way.is_none())
         }
-        Command::Raise { land, brush, height } => brush_ops(
+        Command::Raise { land, brush, height } => apply_op(
             &land,
-            vec![Op::Raise {
+            Op::Raise {
                 at: brush.at,
                 radius: brush.radius,
                 height,
-            }],
+            },
         ),
-        Command::Lower { land, brush, height } => brush_ops(
+        Command::Lower { land, brush, height } => apply_op(
             &land,
-            vec![Op::Lower {
+            Op::Lower {
                 at: brush.at,
                 radius: brush.radius,
                 height,
-            }],
+            },
         ),
-        Command::Smooth { land, brush, share } => brush_ops(
+        Command::Smooth { land, brush, share } => apply_op(
             &land,
-            vec![Op::Smooth {
+            Op::Smooth {
                 at: brush.at,
                 radius: brush.radius,
                 share,
-            }],
+            },
         ),
-        Command::Flatten { land, brush, to } => brush_ops(
+        Command::Flatten { land, brush, to } => apply_op(
             &land,
-            vec![Op::Flatten {
+            Op::Flatten {
                 at: brush.at,
                 radius: brush.radius,
                 to,
-            }],
+            },
         ),
         Command::Ramp {
             land,
@@ -3156,28 +3118,28 @@ pub fn run(cli: Cli) -> Result<Printed> {
             width,
             from_height,
             to_height,
-        } => brush_ops(
+        } => apply_op(
             &land,
-            vec![Op::Ramp {
+            Op::Ramp {
                 from,
                 to,
                 width,
                 from_height,
                 to_height,
-            }],
+            },
         ),
         Command::Ridge {
             land,
             points,
             roughness,
             seed,
-        } => brush_ops(
+        } => apply_op(
             &land,
-            vec![Op::Ridge {
+            Op::Ridge {
                 points,
                 roughness,
                 seed,
-            }],
+            },
         ),
         Command::Erode {
             land,
@@ -3214,8 +3176,8 @@ pub fn run(cli: Cli) -> Result<Printed> {
             at,
             level,
             kind,
-        }) => brush_ops(&land, vec![Op::Fill { at, level, kind }]),
-        Command::Water(WaterCommand::Drain { land, at }) => brush_ops(&land, vec![Op::Drain { at }]),
+        }) => apply_op(&land, Op::Fill { at, level, kind }),
+        Command::Water(WaterCommand::Drain { land, at }) => apply_op(&land, Op::Drain { at }),
         Command::Water(WaterCommand::River {
             land,
             points,
@@ -3275,29 +3237,29 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 None => Printed::json(&json!({ "changed": changed })),
             }
         }
-        Command::Water(WaterCommand::Wet { land, area, dry }) => brush_ops(
+        Command::Water(WaterCommand::Wet { land, area, dry }) => apply_op(
             &land,
-            vec![Op::Wet {
+            Op::Wet {
                 points: area.points(),
                 at: area.at,
                 radius: area.radius,
                 wet: !dry,
-            }],
+            },
         ),
         Command::Water(WaterCommand::Flow {
             land,
             area,
             direction,
             speed,
-        }) => brush_ops(
+        }) => apply_op(
             &land,
-            vec![Op::WaterFlow {
+            Op::WaterFlow {
                 points: area.points(),
                 at: area.at,
                 radius: area.radius,
                 direction,
                 speed,
-            }],
+            },
         ),
         Command::Water(WaterCommand::Pools {
             land,
@@ -3319,8 +3281,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 kind,
             };
             let changed = e.apply(&op).map_err(anyhow::Error::msg)?;
-            e.save().map_err(anyhow::Error::msg)?;
-            Printed::json(&json!({ "changed": changed }))
+            saved(e, json!({ "changed": changed }))
         }
         Command::Water(WaterCommand::Shallows {
             land,
@@ -3328,16 +3289,16 @@ pub fn run(cli: Cli) -> Result<Printed> {
             width,
             depth,
             fade,
-        }) => brush_ops(
+        }) => apply_op(
             &land,
-            vec![Op::Shallows {
+            Op::Shallows {
                 points: area.points(),
                 at: area.at,
                 radius: area.radius,
                 width,
                 depth,
                 fade,
-            }],
+            },
         ),
         Command::Water(WaterCommand::Dig {
             land,
@@ -3345,14 +3306,14 @@ pub fn run(cli: Cli) -> Result<Printed> {
             width,
             depth,
             max_depth,
-        }) => brush_ops(
+        }) => apply_op(
             &land,
-            vec![Op::Dig {
+            Op::Dig {
                 points,
                 width,
                 depth,
                 max_depth,
-            }],
+            },
         ),
         Command::Object(c) => object(c),
         Command::Structure(c) => structure(c),
@@ -3426,8 +3387,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Biome(BiomeCommand::Bake { on }) => {
             let mut editing = surfaced(&on)?;
             let changed = editing.bake_biomes().map_err(anyhow::Error::msg)?;
-            editing.save().map_err(anyhow::Error::msg)?;
-            Printed::json(&json!({ "changed": changed }))
+            saved(editing, json!({ "changed": changed }))
         }
         Command::Climate(c) => climate(c),
         Command::Fill {
@@ -3451,8 +3411,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
                     }
                 })
                 .map_err(anyhow::Error::msg)?;
-            editing.save().map_err(anyhow::Error::msg)?;
-            Printed::json(&json!({ "cleared": cleared, "placed": placed }))
+            saved(editing, json!({ "cleared": cleared, "placed": placed }))
         }
         Command::ClearScatter {
             on,
@@ -3465,8 +3424,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
             let count = editing
                 .clear_scatter(at, radius, !objects_only, !trees_only)
                 .map_err(anyhow::Error::msg)?;
-            editing.save().map_err(anyhow::Error::msg)?;
-            Printed::json(&json!({ "count": count }))
+            saved(editing, json!({ "count": count }))
         }
         Command::Paint {
             on,
@@ -3498,8 +3456,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
             let changed = editing
                 .paint_look(&reach, strength, look)
                 .map_err(anyhow::Error::msg)?;
-            editing.save().map_err(anyhow::Error::msg)?;
-            Printed::json(&json!({ "changed": changed }))
+            saved(editing, json!({ "changed": changed }))
         }
         Command::Finds(c) => finds::finds(c),
         Command::Note(c) => finds::note(c),
@@ -3519,18 +3476,17 @@ pub fn run(cli: Cli) -> Result<Printed> {
         }
         Command::Check(Check::Hubs { land, zone }) => {
             let report = editing(&land)?.hub_sight(&zone).map_err(anyhow::Error::msg)?;
-            let mut out = Printed::json(&report)?;
-            out.wanting = report["visible"].as_array().is_some_and(|a| !a.is_empty());
-            Ok(out)
+            Printed::checked(
+                &report,
+                report["visible"].as_array().is_some_and(|a| !a.is_empty()),
+            )
         }
         Command::Check(Check::Ready { land, among }) => {
             let mut e = opened_among(&land, &among)?;
             let mut c = among_catalog(&land, &among)?;
             let mut found = e.not_ready().map_err(anyhow::Error::msg)?;
             found.extend(e.package_not_ready(&mut c).map_err(anyhow::Error::msg)?);
-            let mut out = Printed::json(&json!({ "land": e.land(), "notReady": found }))?;
-            out.wanting = !found.is_empty();
-            Ok(out)
+            Printed::checked(&json!({ "land": e.land(), "notReady": found }), !found.is_empty())
         }
         Command::Check(Check::Traps {
             land,
@@ -3579,8 +3535,7 @@ fn erode(
         .unwrap_or_default();
     editing.spare_caves(&mut changes);
     let changed = editing.apply_changes(&changes).map_err(anyhow::Error::msg)?;
-    editing.save().map_err(anyhow::Error::msg)?;
-    Printed::json(&json!({ "changed": changed }))
+    saved(editing, json!({ "changed": changed }))
 }
 
 /// Opens the Land to edit with its biomes read.
@@ -3598,15 +3553,10 @@ fn paint_biome(on: &Surfaced, shape: &Painted, only: &Only, biome: Option<(&str,
     let painted = editing
         .paint_biome(shape, only, biome)
         .map_err(anyhow::Error::msg)?;
-    editing.save().map_err(anyhow::Error::msg)?;
-    Printed::json(&json!({ "painted": painted }))
+    saved(editing, json!({ "painted": painted }))
 }
 
 fn climate(command: ClimateCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     match command {
         ClimateCommand::Show { on } => {
             let mut editing = surfaced(&on)?;
@@ -3637,7 +3587,7 @@ fn climate(command: ClimateCommand) -> Result<Printed> {
         }
         ClimateCommand::Set { on, climate } => {
             let mut editing = surfaced(&on)?;
-            let changed = editing.set_climate(climate.into()).map_err(anyhow::Error::msg)?;
+            let changed = editing.set_climate(climate).map_err(anyhow::Error::msg)?;
             saved(editing, json!({ "changed": changed }))
         }
         ClimateCommand::Pick {
@@ -3648,7 +3598,7 @@ fn climate(command: ClimateCommand) -> Result<Printed> {
         } => {
             let mut editing = surfaced(&on)?;
             let changed = editing
-                .set_pick(climate.into(), kind.into(), &biome)
+                .set_pick(climate, kind, &biome)
                 .map_err(anyhow::Error::msg)?;
             saved(editing, json!({ "changed": changed }))
         }
@@ -3656,10 +3606,7 @@ fn climate(command: ClimateCommand) -> Result<Printed> {
             let mut editing = surfaced(&on)?;
             let points = area.iter().map(|p| (p[0], p[1])).collect();
             let id = editing
-                .add_climate_area(Area {
-                    climate: climate.into(),
-                    points,
-                })
+                .add_climate_area(Area { climate, points })
                 .map_err(anyhow::Error::msg)?;
             saved(editing, json!({ "id": id }))
         }
@@ -3674,10 +3621,6 @@ fn climate(command: ClimateCommand) -> Result<Printed> {
 /// Runs an `object` command.
 fn object(command: ObjectCommand) -> Result<Printed> {
     use wanderdelve_source::placements::Placement;
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     match command {
         ObjectCommand::Place {
             land,
@@ -3760,11 +3703,10 @@ fn skilling(s: &crate::skilling::Skilling) -> Result<Printed> {
             json!({"profession": row.profession, "name": row.name, "runs": runs})
         })
         .collect();
-    let mut out = Printed::json(
+    Printed::checked(
         &json!({"zone": s.zone, "skills": s.skills, "professions": rows, "problems": s.problems}),
-    )?;
-    out.wanting = !s.problems.is_empty();
-    Ok(out)
+        !s.problems.is_empty(),
+    )
 }
 
 /// The package's own records, read among the installed packages when they're given.
@@ -3799,8 +3741,7 @@ fn template(command: TemplateCommand) -> Result<Printed> {
                 None => at.to_vec(),
             };
             let stamped = editing.stamp_template(&template, &at, turn).map_err(msg)?;
-            editing.save().map_err(msg)?;
-            Printed::json(&serde_json::to_value(stamped)?)
+            saved(editing, serde_json::to_value(stamped)?)
         }
         TemplateCommand::Save {
             land,
@@ -3827,10 +3768,6 @@ fn template(command: TemplateCommand) -> Result<Printed> {
 
 /// Runs a `slab` command.
 fn slab(command: SlabCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         SlabCommand::Draw {
@@ -3895,10 +3832,6 @@ fn slab(command: SlabCommand) -> Result<Printed> {
 
 /// Runs a `spawn-area` command.
 fn spawn_area(command: SpawnAreaCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         SpawnAreaCommand::List { land } => {
@@ -3965,10 +3898,6 @@ fn spawn_area(command: SpawnAreaCommand) -> Result<Printed> {
 
 /// Runs an `arrival` command.
 fn arrival(command: ArrivalCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         ArrivalCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.arrivals())?),
@@ -4560,10 +4489,6 @@ fn loot_table(command: LootTableCommand) -> Result<Printed> {
 
 /// Runs a `gather` command.
 fn gather(command: GatherCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         GatherCommand::Professions { on } => {
@@ -4637,10 +4562,6 @@ fn pin_fields(text: Option<String>) -> Result<Map<String, Value>> {
 /// Runs a `pin` command.
 fn pin(command: PinCommand) -> Result<Printed> {
     use crate::sketch::PinChange;
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         PinCommand::List { land, kind } => {
@@ -4705,10 +4626,6 @@ fn pin(command: PinCommand) -> Result<Printed> {
 
 /// Runs a `route` command.
 fn route(command: RouteCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         RouteCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.routes())?),
@@ -4764,10 +4681,6 @@ fn route(command: RouteCommand) -> Result<Printed> {
 
 /// Runs a `location` command.
 fn location(command: LocationCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         LocationCommand::List { land, zone } => {
@@ -4806,10 +4719,6 @@ fn location(command: LocationCommand) -> Result<Printed> {
 
 /// Runs a `region` command.
 fn region(command: RegionCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         RegionCommand::Grow { land, zone } => {
@@ -4844,10 +4753,6 @@ fn region(command: RegionCommand) -> Result<Printed> {
 /// Runs a `zone` command.
 fn zone(command: ZoneCommand) -> Result<Printed> {
     use crate::zones::ZoneChange;
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         ZoneCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.zones())?),
@@ -4907,10 +4812,6 @@ fn zone(command: ZoneCommand) -> Result<Printed> {
 /// Runs a `road` command.
 fn road(command: RoadCommand) -> Result<Printed> {
     use crate::roads::{RoadChange, RoadRoute};
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         RoadCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.roads())?),
@@ -4971,10 +4872,6 @@ fn road(command: RoadCommand) -> Result<Printed> {
 
 /// Runs a `graveyard` command.
 fn graveyard(command: GraveyardCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         GraveyardCommand::List { land } => {
@@ -5001,10 +4898,6 @@ fn graveyard(command: GraveyardCommand) -> Result<Printed> {
 /// Runs an `area` command.
 fn area(command: AreaCommand) -> Result<Printed> {
     let msg = anyhow::Error::msg;
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(msg)?;
-        Printed::json(&out)
-    };
     match command {
         AreaCommand::List { land, at } => {
             let editing = editing(&land)?;
@@ -5051,10 +4944,6 @@ fn area(command: AreaCommand) -> Result<Printed> {
 /// Runs a `worn` command.
 fn worn(command: WornCommand) -> Result<Printed> {
     let msg = anyhow::Error::msg;
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(msg)?;
-        Printed::json(&out)
-    };
     match command {
         WornCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.worn())?),
         WornCommand::Add {
@@ -5092,10 +4981,6 @@ fn worn(command: WornCommand) -> Result<Printed> {
 /// Runs a `unit` command.
 fn unit(command: UnitCommand) -> Result<Printed> {
     use crate::units::{UnitFilter, Who};
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let msg = anyhow::Error::msg;
     match command {
         UnitCommand::Place {
@@ -5196,10 +5081,6 @@ fn unit(command: UnitCommand) -> Result<Printed> {
 
 /// Runs a `structure` command.
 fn structure(command: StructureCommand) -> Result<Printed> {
-    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
-        editing.save().map_err(anyhow::Error::msg)?;
-        Printed::json(&out)
-    };
     let among = opened_among;
     let msg = anyhow::Error::msg;
     match command {
@@ -5291,6 +5172,12 @@ fn editing(land: &OnLand) -> Result<crate::Editing> {
     crate::Editing::open(&land.folder, Some(&key)).map_err(anyhow::Error::msg)
 }
 
+/// Saves the Land and prints `out`.
+fn saved(mut editing: crate::Editing, out: Value) -> Result<Printed> {
+    editing.save().map_err(anyhow::Error::msg)?;
+    Printed::json(&out)
+}
+
 /// An isolated copy of the Land is saved once after every operation has succeeded.
 fn run_ops(land: &OnLand, among: &Among, list: Vec<Value>) -> Result<Printed> {
     let mut e = opened_among(land, among)?;
@@ -5323,25 +5210,13 @@ fn run_ops(land: &OnLand, among: &Among, list: Vec<Value>) -> Result<Printed> {
     Printed::json(&json!({"changed":value}))
 }
 
-/// Runs brush operations `ops` on the Land in order, checking them all first, and saves it.
-fn brush_ops(land: &OnLand, ops: Vec<Op>) -> Result<Printed> {
-    for (n, op) in ops.iter().enumerate() {
-        op.check().map_err(|e| anyhow!("operation {}: {e}", n + 1))?;
-    }
+/// Runs brush operation `op` on the Land, and saves it.
+fn apply_op(land: &OnLand, op: Op) -> Result<Printed> {
+    let refused = |e: String| anyhow!("operation 1: {e}");
+    op.check().map_err(refused)?;
     let mut editing = editing(land)?;
-    let mut changed = Vec::new();
-    for (n, op) in ops.iter().enumerate() {
-        changed.push(
-            editing
-                .apply(op)
-                .map_err(|e| anyhow!("operation {}: {e}", n + 1))?,
-        );
-    }
-    editing.save().map_err(anyhow::Error::msg)?;
-    Printed::json(&match changed[..] {
-        [one] => json!({ "changed": one }),
-        _ => json!({ "changed": changed }),
-    })
+    let changed = editing.apply(&op).map_err(refused)?;
+    saved(editing, json!({ "changed": changed }))
 }
 
 /// Sets `river`, with a fall at its foot if asked, and saves the Land, or with `plan` only
@@ -5612,9 +5487,7 @@ fn render(
 fn validate(path: &std::path::Path, packages: &std::path::Path) -> Result<Printed> {
     open(path)?;
     let problems = wanderdelve_server::compact::compact(path, packages).problems;
-    let mut printed = Printed::json(&json!({ "problems": problems }))?;
-    printed.wanting = !problems.is_empty();
-    Ok(printed)
+    Printed::checked(&json!({ "problems": problems }), !problems.is_empty())
 }
 
 /// The package source in `folder`, which has to be one.

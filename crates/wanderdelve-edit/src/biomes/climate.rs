@@ -3,7 +3,7 @@
 //! over it.
 
 /// A climate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Climate {
     Cold,
     Temperate,
