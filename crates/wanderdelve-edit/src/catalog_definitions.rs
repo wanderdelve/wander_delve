@@ -105,8 +105,33 @@ pub(crate) fn write_asset(f: &Folder, kind: &str, id: &str, record: Option<&Fiel
 /// Where a piece names a palette colour: its own, the one laid over it, and the one it shades into.
 const PALETTE_AT: [&str; 3] = ["/color", "/over/color", "/ramp"];
 
-/// The numbers of the palette colours an object's pieces use. A piece that doesn't say uses the
-/// first.
+/// The inks that name a palette's colours, in its order, as what's written on a piece is in.
+pub(crate) const PALETTE_INKS: &str = "abcdefghijklmnopqrstuvwxyz";
+
+/// The inks of what's written on an object's pieces that name a palette colour.
+fn written_inks(object: &mut Value) -> impl Iterator<Item = (&mut Value, usize)> {
+    let pieces = object["pieces"].as_array_mut().into_iter().flatten();
+    let texts = pieces
+        .filter_map(|p| p.get_mut("texts")?.as_array_mut())
+        .flatten();
+    texts.filter_map(|t| {
+        let ink = t.get_mut("ink")?;
+        let n = PALETTE_INKS.find(ink.as_str().filter(|s| s.len() == 1)?)?;
+        Some((ink, n))
+    })
+}
+
+/// The names of what's written on an object's pieces.
+pub(crate) fn text_names(object: &Value) -> BTreeSet<String> {
+    let pieces = object["pieces"].as_array().into_iter().flatten();
+    let texts = pieces.filter_map(|p| p["texts"].as_array()).flatten();
+    texts
+        .filter_map(|t| t["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The numbers of the palette colours an object's pieces use, and what's written on them. A piece
+/// that doesn't say uses the first.
 pub fn palette_used(object: &Value) -> BTreeSet<usize> {
     let mut used = BTreeSet::new();
     for p in object["pieces"].as_array().into_iter().flatten() {
@@ -115,11 +140,12 @@ pub fn palette_used(object: &Value) -> BTreeSet<usize> {
             used.extend(p.pointer(at).and_then(Value::as_u64).map(|n| n as usize));
         }
     }
+    used.extend(written_inks(&mut object.clone()).map(|(_, n)| n));
     used
 }
 
-/// Has an object's pieces keep their colours as its palette's entries move, each from its number to
-/// `to` of it.
+/// Has an object's pieces and what's written on them keep their colours as its palette's entries
+/// move, each from its number to `to` of it.
 pub fn renumber_palette(object: &mut Value, to: impl Fn(usize) -> usize) {
     for p in object["pieces"].as_array_mut().into_iter().flatten() {
         for at in PALETTE_AT {
@@ -128,6 +154,11 @@ pub fn renumber_palette(object: &mut Value, to: impl Fn(usize) -> usize) {
             {
                 *v = json!(to(n as usize));
             }
+        }
+    }
+    for (ink, n) in written_inks(object) {
+        if let Some(c) = PALETTE_INKS.chars().nth(to(n)) {
+            *ink = json!(c.to_string());
         }
     }
 }
