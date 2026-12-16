@@ -19,6 +19,8 @@ pub struct Readable {
     pub look: String,
     pub in_library: bool,
     pub set: String,
+    /// The lore its text tells, as its settings link it, which go and come back with the text.
+    pub lore: Option<Value>,
 }
 
 impl Readable {
@@ -45,6 +47,7 @@ impl Readable {
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
             set: text("set"),
+            lore: settings.and_then(|s| s.get("lore")).cloned(),
         }
     }
 
@@ -71,6 +74,9 @@ impl Readable {
             "set".into(),
             own(!self.set.trim().is_empty(), json!(self.set.trim())),
         );
+        if let Some(lore) = &self.lore {
+            out.insert("lore".into(), own(true, lore.clone()));
+        }
         out
     }
 }
