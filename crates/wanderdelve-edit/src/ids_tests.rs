@@ -21,7 +21,7 @@ fn new_ids_are_the_same_each_time() {
     let (_dir, mut e) = open();
     let mut worn = || e.add_worn(&square(12.0, 8.0, 10.0), WORN_SURFACES[0]).unwrap().id;
     let worn = [worn(), worn()];
-    assert_eq!(worn, ["wornwds6", "worn5ix3"]);
+    assert_eq!(worn, ["wornwds6", "wornyzfs"], "the second over the first");
     let route = RoadRoute {
         pins: vec![[40.0, 40.0], [200.0, 40.0]],
         kind: Some("trail".into()),

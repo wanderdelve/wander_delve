@@ -65,3 +65,36 @@ fn worn_ground_needs_an_outline_and_a_surface() {
             .contains("no worn ground")
     );
 }
+
+#[test]
+fn worn_ground_drawn_goes_over_what_it_overlaps_and_what_is_under_is_put_on_top() {
+    let dir = hills();
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    let mut last = editing.add_worn(&YARD, "earth").unwrap().id;
+    let first = last.clone();
+    for n in 1..8 {
+        let within = YARD.map(|p| p.map(|v| v * 0.9_f64.powi(n)));
+        let now = editing.add_worn(&within, "cobbles").unwrap().id;
+        assert!(now > last, "{now} shows over {last}");
+        last = now;
+    }
+    assert!(editing.worn_under(&first) && !editing.worn_under(&last));
+
+    let raised = editing.raise_worn(&first).unwrap();
+    assert!(raised.id > last);
+    assert_eq!(
+        (raised.surface.as_str(), raised.outline),
+        ("earth", YARD.to_vec())
+    );
+    assert!(editing.worn_ground(&first).is_err());
+    assert_eq!(editing.worn().len(), 8);
+    let again = editing.raise_worn(&raised.id).unwrap();
+    assert_eq!(again.id, raised.id, "it's on top already");
+
+    let aside = YARD.map(|[x, z]| [x + 64.0, z]);
+    let aside = editing.add_worn(&aside, "earth").unwrap();
+    assert!(
+        !editing.worn_under(&aside.id),
+        "sharing an edge isn't overlapping"
+    );
+}
