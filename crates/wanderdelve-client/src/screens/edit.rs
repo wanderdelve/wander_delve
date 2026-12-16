@@ -358,9 +358,16 @@ impl EditScreen {
     /// Opens Land `land` of the package in source folder `folder`, or its only Land, off the
     /// window's thread once it shows.
     pub fn open(folder: &Path, land: Option<String>) -> EditScreen {
+        let mut screen = EditScreen::titled(format!("Edit {}", folder.display()));
+        screen.to_open = Some((folder.to_path_buf(), land));
+        screen
+    }
+
+    /// The screen called `title`, with no Land yet.
+    fn titled(title: String) -> EditScreen {
         EditScreen {
-            title: format!("Edit {}", folder.display()),
-            to_open: Some((folder.to_path_buf(), land)),
+            title,
+            to_open: None,
             opening: None,
             editing: None,
             tiles: None,
@@ -451,95 +458,8 @@ impl EditScreen {
 
     /// The editor on a Land already open.
     pub fn of(editing: Editing) -> EditScreen {
-        let mut screen = EditScreen {
-            title: String::new(),
-            to_open: None,
-            opening: Some(Loading::done(Ok((editing, None, None)))),
-            editing: None,
-            tiles: None,
-            fly: None,
-            problem: None,
-            biome_problem: None,
-            listed: None,
-            leaving: false,
-            brush: Brush::default(),
-            stroking: false,
-            across: 1500.0,
-            show_steep: true,
-            fogged: false,
-            steep: None,
-            shapes: Arc::new(Mutex::new(Vec::new())),
-            under: None,
-            under_water: None,
-            ridge: RidgeTool::default(),
-            area: Polygon::default(),
-            whole: false,
-            valley_steps: VALLEY_STEPS,
-            erode_steps: ERODE_STEPS,
-            style: Style::Mountains,
-            job: None,
-            flow: None,
-            flowing: None,
-            flow_shown: None,
-            water: Default::default(),
-            caves: Default::default(),
-            biome: BiomeTool::default(),
-            climate_area: Polygon::default(),
-            area_climate: Climate::Cold,
-            picks_open: false,
-            paint: PaintTool::default(),
-            grow: GrowTool::default(),
-            biome_looks: Vec::new(),
-            object: ObjectTool::default(),
-            objects: None,
-            catalogue: None,
-            structure: StructureTool::default(),
-            shelves: None,
-            structure_ghost: None,
-            template: TemplateTool::default(),
-            template_ghost: None,
-            saving: None,
-            scenes: 0,
-            ghosts: Vec::new(),
-            ghost_structures: Vec::new(),
-            slab: Default::default(),
-            ghost_slabs: Vec::new(),
-            slab_snap: None,
-            marking: Default::default(),
-            marker_name: None,
-            gathering: Default::default(),
-            zoning: Default::default(),
-            zone_text: Typing::default(),
-            locating: Default::default(),
-            regioning: Default::default(),
-            roading: Default::default(),
-            roads: Default::default(),
-            placing: Default::default(),
-            uniting: Default::default(),
-            finds: Default::default(),
-            ready: Default::default(),
-            reviewing: Default::default(),
-            ways: Default::default(),
-            measuring: Default::default(),
-            walking: None,
-            questing: Default::default(),
-            spawning: Default::default(),
-            grid: SnapGrid::default(),
-            pick: Selection::default(),
-            reaches: Default::default(),
-            inside: None,
-            moving: None,
-            handles: Handles::default(),
-            copied: None,
-            pasting: None,
-            draft: None,
-            loot_tables: None,
-            item_hints: None,
-            hinting: None,
-            typing: None,
-            typed: false,
-            view_rect: None,
-        };
+        let mut screen = EditScreen::titled(String::new());
+        screen.opening = Some(Loading::done(Ok((editing, None, None))));
         screen.opened_with(None);
         screen
     }
@@ -722,6 +642,23 @@ impl EditScreen {
         }
     }
 
+    /// Takes back the last change, or with `again` makes the last one taken back again.
+    fn go_back(&mut self, again: bool) {
+        self.finds.refresh();
+        self.questing.refresh();
+        self.harden();
+        self.pick.clear();
+        // What the ghost would overlap may have changed.
+        self.structure_ghost = None;
+        self.template_ghost = None;
+        if let Some(editing) = &mut self.editing {
+            match again {
+                true => editing.redo(),
+                false => editing.undo(),
+            };
+        }
+    }
+
     /// The row over the view: Back, Undo, Redo, Save, and what's not saved.
     fn bar(&mut self, ui: &mut egui::Ui, packages: &Path) -> Nav {
         let mut nav = Nav::Stay;
@@ -746,21 +683,13 @@ impl EditScreen {
                 .add_enabled(can_undo, egui::Button::new("Undo (Ctrl+Z)"))
                 .clicked()
             {
-                self.harden();
-                self.pick.clear();
-                self.finds.refresh();
-                self.questing.refresh();
-                self.editing.as_mut().expect("open").undo();
+                self.go_back(false);
             }
             if ui
                 .add_enabled(can_redo, egui::Button::new("Redo (Ctrl+Shift+Z)"))
                 .clicked()
             {
-                self.harden();
-                self.pick.clear();
-                self.finds.refresh();
-                self.questing.refresh();
-                self.editing.as_mut().expect("open").redo();
+                self.go_back(true);
             }
             if ui
                 .add_enabled(changed && !busy, egui::Button::new("Save (Ctrl+S)"))
@@ -1408,20 +1337,7 @@ impl EditScreen {
             )
         });
         if redo || undo {
-            self.finds.refresh();
-            self.questing.refresh();
-            self.harden();
-            self.pick.clear();
-            // What the ghost would overlap may have changed.
-            self.structure_ghost = None;
-            self.template_ghost = None;
-        }
-        if let Some(editing) = &mut self.editing {
-            if redo {
-                editing.redo();
-            } else if undo {
-                editing.undo();
-            }
+            self.go_back(redo);
         }
         if save {
             self.save();
