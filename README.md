@@ -12,7 +12,7 @@ On Linux the game's sound needs ALSA's headers too: `sudo apt-get install libaso
 
 ```sh
 cargo build
-bin/check    # cargo fmt --check, cargo hakari's checks, cargo clippy --all-targets -D warnings, cargo nextest run --all-targets
+bin/check    # cargo fmt --check, cargo hakari's checks, cargo clippy --all-targets -D warnings, cargo check --workspace, cargo nextest run --all-targets
 ```
 
 After changing a dependency, run `cargo hakari generate && cargo hakari manage-deps --yes`, or `bin/check` fails ([why](.agents/workflows.md#changing-dependencies)).

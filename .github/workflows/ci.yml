@@ -32,5 +32,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: cargo hakari manage-deps --dry-run
       - run: cargo clippy --all-targets -- -D warnings
+      # Without the tests' features, which shipped code mustn't need.
+      - run: cargo check --workspace
       - uses: taiki-e/install-action@nextest
       - run: cargo nextest run --all-targets
