@@ -12,6 +12,7 @@ mod biome_tool_tests;
 pub mod brush;
 #[cfg(test)]
 mod brush_tests;
+pub mod cave_tool;
 pub mod dabs;
 pub mod flow;
 #[cfg(test)]

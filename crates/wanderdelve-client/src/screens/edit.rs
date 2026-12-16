@@ -126,6 +126,8 @@ pub struct EditScreen {
     flow_shown: Option<FlowShown>,
     /// The water tools: what's being drawn, and their settings.
     water: crate::editor::water_tool::WaterTool,
+    /// The cave tools: what's picked, and their settings.
+    caves: crate::editor::cave_tool::CaveTool,
     /// The Biome tool: what it paints and how.
     biome: BiomeTool,
     /// The Climates tool: the area being laid, the climate it's to have, and whether the picks
@@ -214,6 +216,7 @@ pub struct EditScreen {
     view_rect: Option<egui::Rect>,
 }
 
+mod caves;
 mod finds;
 mod gathering;
 mod locations;
@@ -362,6 +365,7 @@ impl EditScreen {
             flowing: None,
             flow_shown: None,
             water: Default::default(),
+            caves: Default::default(),
             biome: BiomeTool::default(),
             climate_area: Polygon::default(),
             area_climate: Climate::Cold,
@@ -449,6 +453,7 @@ impl EditScreen {
             flowing: None,
             flow_shown: None,
             water: Default::default(),
+            caves: Default::default(),
             biome: BiomeTool::default(),
             climate_area: Polygon::default(),
             area_climate: Climate::Cold,
@@ -779,14 +784,17 @@ impl EditScreen {
         }
         let busy = self.busy();
         ui.horizontal_wrapped(|ui| {
-            for tool in Tool::ALL {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            // The cave tools are behind one button, with a row of their own.
+            for tool in Tool::ALL.into_iter().filter(|t| !t.caves() || *t == Tool::Caves) {
+                let caves = tool.caves() && self.brush.tool.caves();
                 let chosen = ui
                     .add_enabled(
                         !busy,
-                        egui::Button::selectable(self.brush.tool == tool, tool.name()),
+                        egui::Button::selectable(caves || self.brush.tool == tool, tool.name()),
                     )
                     .on_hover_text(tool.tip());
-                if chosen.clicked() && self.brush.tool != tool {
+                if chosen.clicked() && self.brush.tool != tool && !caves {
                     self.harden();
                     self.brush.pick(tool);
                     self.water.start_over(tool);
@@ -802,6 +810,10 @@ impl EditScreen {
             }
             if self.brush.tool.waters() {
                 self.water_tools(ui);
+                return;
+            }
+            if self.brush.tool.caves() {
+                self.cave_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Biome {
@@ -1393,6 +1405,9 @@ impl EditScreen {
         if self.brush.tool.waters() {
             self.water_keys(ui);
         }
+        if self.brush.tool.caves() {
+            self.cave_keys(ui);
+        }
     }
 
     /// The terrain in 3D, flown over, filling what's left of the screen.
@@ -1670,6 +1685,7 @@ impl EditScreen {
         self.spawn_input(&camera, rect, &input, response.hovered());
         let back = response.secondary_clicked();
         self.water_input(&camera, rect, &input, (response.hovered(), back));
+        self.cave_input(&camera, rect, &input, response.hovered());
         if let Some(tiles) = &self.tiles {
             tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
@@ -1869,6 +1885,7 @@ impl EditScreen {
         self.draw_units(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_spawn_areas(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_water(ui.painter(), &camera, rect, pointer.filter(|_| over));
+        self.draw_caves(ui.painter(), &camera, rect, pointer.filter(|_| over));
         if self.brush.tool == Tool::Pick
             && let Some(middle) = self.picked_middle()
         {
@@ -1995,6 +2012,9 @@ impl Screen for EditScreen {
         if escaped && self.brush.tool.waters() && self.water_escape() {
             escaped = false;
         }
+        if escaped && self.brush.tool.caves() && self.cave_escape() {
+            escaped = false;
+        }
         if escaped && self.brush.tool == Tool::Slab && self.slab.escape() {
             escaped = false;
         }
@@ -2067,6 +2087,7 @@ impl Screen for EditScreen {
         self.unit_list_window(ui.ctx());
         self.spawn_window(ui.ctx());
         self.water_window(ui.ctx());
+        self.cave_window(ui.ctx());
         self.keys(ui);
         self.view(ui, shared);
         if self.leaving {

@@ -46,11 +46,13 @@ pub enum Tool {
     Quest,
     Finds,
     SpawnArea,
+    Caves,
+    Entrance,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 38] = [
+    pub const ALL: [Tool; 40] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -88,6 +90,8 @@ impl Tool {
         Tool::Quest,
         Tool::Finds,
         Tool::SpawnArea,
+        Tool::Caves,
+        Tool::Entrance,
         Tool::Pick,
     ];
 
@@ -130,6 +134,8 @@ impl Tool {
             Tool::Finds => "Finds",
             Tool::Quest => "Quests",
             Tool::SpawnArea => "Spawn areas",
+            Tool::Caves => "Caves",
+            Tool::Entrance => "Cave entrance",
             Tool::Pick => "Pick",
         }
     }
@@ -204,6 +210,12 @@ impl Tool {
             Tool::Unit => {
                 "Click the ground to place the kind chosen, or one to pick it  ·  drag it to move, its handle to face  ·  Delete takes away"
             }
+            Tool::Caves => {
+                "Click an entrance's dot to pick it  ·  fly in by a mouth, or Go inside  ·  Delete takes away"
+            }
+            Tool::Entrance => {
+                "Click a hillside to open an entrance into it, the way you're looking  ·  C and V turn it  ·  red where it can't go"
+            }
             Tool::Pick => {
                 "Click a thing to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
@@ -238,7 +250,12 @@ impl Tool {
                 | Tool::Quest
                 | Tool::SpawnArea
                 | Tool::Pick
-        )
+        ) || self.caves()
+    }
+
+    /// Whether it works on caves.
+    pub fn caves(self) -> bool {
+        matches!(self, Tool::Caves | Tool::Entrance)
     }
 
     /// Whether it sets water, or a bed for it, by its own clicks and drags.
@@ -357,6 +374,8 @@ impl Brush {
             | Tool::Finds
             | Tool::Quest
             | Tool::SpawnArea
+            | Tool::Caves
+            | Tool::Entrance
             | Tool::Pick => None,
         }
     }
