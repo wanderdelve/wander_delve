@@ -102,6 +102,36 @@ pub(crate) fn write_asset(f: &Folder, kind: &str, id: &str, record: Option<&Fiel
     Ok(())
 }
 
+/// Where a piece names a palette colour: its own, the one laid over it, and the one it shades into.
+const PALETTE_AT: [&str; 3] = ["/color", "/over/color", "/ramp"];
+
+/// The numbers of the palette colours an object's pieces use. A piece that doesn't say uses the
+/// first.
+pub fn palette_used(object: &Value) -> BTreeSet<usize> {
+    let mut used = BTreeSet::new();
+    for p in object["pieces"].as_array().into_iter().flatten() {
+        used.insert(p["color"].as_u64().unwrap_or_default() as usize);
+        for at in &PALETTE_AT[1..] {
+            used.extend(p.pointer(at).and_then(Value::as_u64).map(|n| n as usize));
+        }
+    }
+    used
+}
+
+/// Has an object's pieces keep their colours as its palette's entries move, each from its number to
+/// `to` of it.
+pub fn renumber_palette(object: &mut Value, to: impl Fn(usize) -> usize) {
+    for p in object["pieces"].as_array_mut().into_iter().flatten() {
+        for at in PALETTE_AT {
+            if let Some(v) = p.pointer_mut(at)
+                && let Some(n) = v.as_u64()
+            {
+                *v = json!(to(n as usize));
+            }
+        }
+    }
+}
+
 impl Catalog {
     /// Lists just this package's definitions, including unsaved additions and edits.
     pub fn definitions(&self, what: Definition) -> Result<Vec<Named>, String> {
@@ -250,15 +280,10 @@ impl Catalog {
             && value.is_none()
             && let Some(i) = index
         {
-            for p in v["pieces"].as_array_mut().ok_or("missing pieces")? {
-                let colour = p["color"].as_u64().unwrap_or_default() as usize;
-                if colour == i {
-                    return Err(format!("a piece uses colour {i}"));
-                }
-                if colour > i {
-                    p["color"] = json!(colour - 1);
-                }
+            if palette_used(&v).contains(&i) {
+                return Err(format!("a piece uses colour {i}"));
             }
+            renumber_palette(&mut v, |colour| if colour > i { colour - 1 } else { colour });
         }
         let (parent, key) = path.rsplit_once('/').ok_or("give a list path starting with /")?;
         let m = v

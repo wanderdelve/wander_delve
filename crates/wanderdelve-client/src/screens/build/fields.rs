@@ -2,7 +2,10 @@
 //! including baked data and settings on individual pieces.
 use super::{Catalog, Kind, Named, Value, json, word};
 use crate::form::{self, Opts};
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
+use wanderdelve_edit::catalog_definitions::{palette_used, renumber_palette};
 use wanderdelve_render::objects::primitives::TYPES;
 
 pub(super) struct Choices {
@@ -131,6 +134,48 @@ pub(super) fn starter_slab() -> Value {
     json!({"at":[0,0,0],"turn":[0,0,0],"outline":[[-4,-4],[4,-4],[4,4],[-4,4]],"thickness":1,"surface":"stone"})
 }
 
+/// The schema of a list of numbers, such as a corner, if `s` is one.
+fn points(s: &Value) -> Option<&Value> {
+    let s = resolve(s, &Value::Null);
+    let numbers = s["items"]["type"] == "number" || s["prefixItems"][0]["type"] == "number";
+    (s["type"] == "array" && numbers).then_some(s)
+}
+
+/// A square outline of corners as `corner` says they are: on the ground in feet, shares of a box
+/// from its middle, or standing up where they have three numbers.
+fn outline(corner: &Value) -> Value {
+    if corner["minItems"] == 3 {
+        return json!([[-1, 0, 0], [1, 0, 0], [1, 2, 0], [-1, 2, 0]]);
+    }
+    let half = if corner["items"]["maximum"] == 0.5 {
+        json!(0.5)
+    } else {
+        json!(4)
+    };
+    let less = number_less(&half);
+    json!([[less, less], [half, less], [half, half], [less, half]])
+}
+
+fn number_less(n: &Value) -> Value {
+    form::number_value(-n.as_f64().unwrap_or_default())
+}
+
+/// Lists packed as text by what makes them, which no one can type.
+const PACKED: [&str; 2] = ["tubes", "cards"];
+
+/// Whether the form can fill in what field `key`, `s`, holds. Some the schema leaves unsaid.
+fn can_fill(key: &str, s: &Value) -> bool {
+    if PACKED.contains(&key) {
+        return false;
+    }
+    let s = resolve(s, &Value::Null);
+    match s["type"].as_str() {
+        Some("array") => s["items"].is_object() || s["prefixItems"].is_array(),
+        Some("object") => s["properties"].is_object() || s["additionalProperties"].is_object(),
+        _ => true,
+    }
+}
+
 fn blank(key: &str, s: &Value, n: usize) -> Value {
     let s = resolve(s, &Value::Null);
     if let Some(v) = s["enum"].as_array().and_then(|a| a.first()) {
@@ -157,16 +202,15 @@ fn blank(key: &str, s: &Value, n: usize) -> Value {
             json!({"kind":"stairs","lower":"ground","upper":"floor2","foot":[0,0],"head":[0,-16],"width":5,"steps":16})
         }
         ("roofs", "object") => {
-            json!({"outline":[[-10,-20],[10,-20],[10,0],[-10,0]],"y":12,"style":"gable","pitch":0.5})
+            json!({"outline":[[-10,-20],[10,-20],[10,0],[-10,0]],"y":12,"style":"gable","pitch":35})
         }
         ("slabs", "object") => starter_slab(),
         ("objects", "object") => json!({"type":"","at":[0,0],"scale":1}),
         ("structures", "object") => json!({"structure":"","at":[0,0,0],"turn":0}),
-        ("outline" | "areas" | "holes", "array")
-            if s["items"]["type"] != "number" && (s["items"].is_object()) =>
-        {
-            json!([[-4, -4], [4, -4], [4, 4], [-4, 4]])
+        ("outline" | "areas" | "holes", "array") if points(&s["items"]).is_some() => {
+            outline(points(&s["items"]).expect("checked"))
         }
+        ("areas" | "holes", "array") => json!([blank(key, &s["items"], 0)]),
         ("size", "array") => json!([1, 1]),
         ("color", "string") => json!("#ffffff"),
         (_, "object") => {
@@ -183,10 +227,19 @@ fn blank(key: &str, s: &Value, n: usize) -> Value {
         }
         (_, "array") => {
             let count = s["minItems"].as_u64().unwrap_or(0).min(16);
-            Value::Array((0..count).map(|_| json!(0)).collect())
+            let item = resolve(&s["items"], &Value::Null);
+            let one = || match item["type"].as_str() {
+                Some("array" | "object") => blank(key, item, 0),
+                _ => json!(0),
+            };
+            Value::Array((0..count).map(|_| one()).collect())
         }
         (_, "boolean") => json!(true),
-        (_, "integer" | "number") => s.get("minimum").cloned().unwrap_or(json!(1)),
+        (_, "integer" | "number") => match (s.get("minimum"), s["maximum"].as_f64()) {
+            (Some(least), _) => least.clone(),
+            (None, Some(most)) if most < 1. => json!(most),
+            _ => json!(1),
+        },
         _ => json!(""),
     }
 }
@@ -245,7 +298,9 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, k: Kind, c: &Choices) {
                 ("connections", "New stairs"),
                 ("roofs", "New roof"),
             ] {
-                if ui.button(title).clicked() {
+                // Stairs go between two stories.
+                let ready = key != "connections" || v["floors"].as_array().is_some_and(|f| f.len() > 1);
+                if ui.add_enabled(ready, egui::Button::new(title)).clicked() {
                     let part = new_part(v, key);
                     if v.get(key).is_none() {
                         v[key] = json!([]);
@@ -285,8 +340,68 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, k: Kind, c: &Choices) {
         }
         _ => {}
     });
-    let tree = Tree { choices: c, kind: k };
+    let floors = v["floors"].as_array().map_or(0, Vec::len);
+    let tree = Tree {
+        choices: c,
+        kind: k,
+        used: if k == Kind::Object {
+            palette_used(v)
+        } else {
+            BTreeSet::new()
+        },
+        moved: Cell::new(None),
+        parts: if k == Kind::Structure {
+            PARTS
+                .into_iter()
+                .filter(|key| *key != "connections" || floors > 1)
+                .map(|key| (key, new_part(v, key)))
+                .collect()
+        } else {
+            BTreeMap::new()
+        },
+    };
     tree.properties(ui, v, schema, true);
+    if let Some(moved) = tree.moved.get() {
+        renumber_palette(v, |n| moved.to(n));
+    }
+}
+
+/// The parts of a plan that start from the floors it has.
+const PARTS: [&str; 3] = ["floors", "connections", "roofs"];
+
+/// What happened to an entry of a list.
+#[derive(Clone, Copy)]
+enum Moved {
+    Up(usize),
+    Down(usize),
+    Copied(usize),
+    Removed(usize),
+}
+
+impl Moved {
+    /// Where the entry at `n` is now.
+    fn to(self, n: usize) -> usize {
+        match self {
+            Moved::Up(i) if n == i => n - 1,
+            Moved::Up(i) if n + 1 == i => n + 1,
+            Moved::Down(i) if n == i => n + 1,
+            Moved::Down(i) if n == i + 1 => n - 1,
+            Moved::Copied(i) if n > i => n + 1,
+            Moved::Removed(i) if n > i => n - 1,
+            _ => n,
+        }
+    }
+
+    fn make(self, a: &mut Vec<Value>) {
+        match self {
+            Moved::Up(n) => a.swap(n, n - 1),
+            Moved::Down(n) => a.swap(n, n + 1),
+            Moved::Copied(n) => a.insert(n + 1, a[n].clone()),
+            Moved::Removed(n) => {
+                a.remove(n);
+            }
+        }
+    }
 }
 
 fn new_part(plan: &Value, key: &str) -> Value {
@@ -325,9 +440,51 @@ fn new_part(plan: &Value, key: &str) -> Value {
     part
 }
 
+/// Fields the builder works out, never set by an author.
+const MADE: [&str; 2] = ["shared", "doors"];
+
+/// A field's key as words: walkThrough is "Walk through".
+fn spaced(key: &str) -> String {
+    let mut out = String::new();
+    for c in key.chars() {
+        if c.is_uppercase() {
+            out.push(' ');
+        }
+        out.extend(c.to_lowercase());
+    }
+    form::capital(&out)
+}
+
+/// A check for a field that's `only` one thing or left out. One that's only false is checked till
+/// it's set, as what it says holds unless told otherwise.
+fn fixed(ui: &mut egui::Ui, v: &mut Value, key: &str, only: &Value, hint: &str) {
+    let (label, set_when) = match only {
+        Value::Bool(b) => (spaced(key), *b),
+        only => (form::capital(only.as_str().unwrap_or(key)), true),
+    };
+    let mut on = v.get(key).is_some_and(|x| x == only) == set_when;
+    let r = ui.checkbox(&mut on, label);
+    let r = if hint.is_empty() { r } else { r.on_hover_text(hint) };
+    if r.changed()
+        && let Some(o) = v.as_object_mut()
+    {
+        if on == set_when {
+            o.insert(key.into(), only.clone());
+        } else {
+            o.remove(key);
+        }
+    }
+}
+
 struct Tree<'a> {
     choices: &'a Choices,
     kind: Kind,
+    /// The palette colours an object's pieces use, which can't be taken away.
+    used: BTreeSet<usize>,
+    /// What the palette's list did this frame, for the pieces to follow.
+    moved: Cell<Option<Moved>>,
+    /// The plan's parts as a new one starts, by list. One that can't be added yet isn't here.
+    parts: BTreeMap<&'static str, Value>,
 }
 impl Tree<'_> {
     fn properties(&self, ui: &mut egui::Ui, v: &mut Value, s: &Value, root: bool) {
@@ -351,11 +508,20 @@ impl Tree<'_> {
             {
                 continue;
             }
-            if field.get("const").is_some() {
+            if MADE.contains(&k) {
+                continue;
+            }
+            if let Some(only) = field.get("const") {
+                let needed = s["required"].as_array().is_some_and(|a| a.iter().any(|x| x == k));
+                if !needed {
+                    fixed(ui, v, k, only, word(field, "description"));
+                }
                 continue;
             }
             if v.get(k).is_none() {
-                available.push(k);
+                if can_fill(k, field) && !(root && k == "connections" && !self.parts.contains_key(k)) {
+                    available.push(k);
+                }
                 continue;
             }
             let required = s["required"].as_array().is_some_and(|a| a.iter().any(|x| x == k));
@@ -450,24 +616,34 @@ impl Tree<'_> {
                                 .show(ui, |ui| {
                                     ui.horizontal_wrapped(|ui| {
                                         if n > 0 && ui.small_button("Up").clicked() {
-                                            action = Some((n, "up"));
+                                            action = Some(Moved::Up(n));
                                         }
                                         if n + 1 < len && ui.small_button("Down").clicked() {
-                                            action = Some((n, "down"));
+                                            action = Some(Moved::Down(n));
                                         }
                                         if len < max && ui.small_button("Copy").clicked() {
-                                            action = Some((n, "copy"));
+                                            action = Some(Moved::Copied(n));
                                         }
-                                        if len > min && ui.small_button("Remove entry").clicked() {
-                                            action = Some((n, "remove"));
+                                        if len > min {
+                                            let used = key == "palette" && self.used.contains(&n);
+                                            let gone = ui
+                                                .add_enabled(!used, egui::Button::new("Remove entry").small())
+                                                .on_disabled_hover_text("a piece uses this colour");
+                                            if gone.clicked() {
+                                                action = Some(Moved::Removed(n));
+                                            }
                                         }
                                     });
                                     self.value(ui, key, item, &s["items"]);
                                 });
                         });
                     }
-                    if len < max && ui.button(format!("Add {}", singular(key))).clicked() {
-                        let mut x = blank(key, &s["items"], len);
+                    let ready = key != "connections" || self.parts.contains_key(key);
+                    if len < max && ready && ui.button(format!("Add {}", singular(key))).clicked() {
+                        let mut x = match self.parts.get(key) {
+                            Some(part) => part.clone(),
+                            None => blank(key, &s["items"], len),
+                        };
                         if key == "objects"
                             && let Some(first) = self.choices.objects.first()
                         {
@@ -481,14 +657,10 @@ impl Tree<'_> {
                         a.push(x);
                     }
                 });
-            if let Some((n, act)) = action {
-                match act {
-                    "up" => a.swap(n, n - 1),
-                    "down" => a.swap(n, n + 1),
-                    "copy" => a.insert(n + 1, a[n].clone()),
-                    _ => {
-                        a.remove(n);
-                    }
+            if let Some(moved) = action {
+                moved.make(a);
+                if key == "palette" {
+                    self.moved.set(Some(moved));
                 }
             }
         } else if v.is_object() {
@@ -594,5 +766,150 @@ mod tests {
         assert_eq!(plan.floors[1].y, 12.);
         assert_eq!(plan.connections[0].upper, plan.floors[1].id);
         assert_eq!(v["roofs"][0]["y"], 24);
+    }
+
+    fn starter(dir: &std::path::Path, k: Kind) -> (Catalog, String, Value) {
+        use wanderdelve_source::{Manifest, Package};
+        Package::new(Manifest::new("workshop", "Workshop"))
+            .write(dir)
+            .unwrap();
+        let mut c = Catalog::open(dir).unwrap();
+        let mut fields = form::Obj::new();
+        if k == Kind::Template {
+            fields.insert("slabs".into(), json!([starter_slab()]));
+            fields.insert("structures".into(), json!([]));
+        }
+        let r = c.add_definition(k, "First", &fields).unwrap();
+        let id = r["id"].as_str().unwrap().to_string();
+        c.end_step();
+        let v = Value::Object(c.definition(k, &id).unwrap());
+        (c, id, v)
+    }
+
+    /// Every place in `v` the form offers a field or an entry, with `v` as it's after adding it.
+    fn offers(v: &Value, s: &Value, at: &str, root: &Value, out: &mut Vec<(String, Value)>) {
+        let s = resolve(s, v);
+        if let Some(a) = v.as_array() {
+            for (n, x) in a.iter().enumerate() {
+                offers(x, &s["items"], &format!("{at}/{n}"), root, out);
+            }
+            let key = at.rsplit('/').next().unwrap();
+            let most = s["maxItems"].as_u64().unwrap_or(u64::MAX) as usize;
+            // Objects start as one the package has, and a plan's parts from its floors.
+            if a.len() < most
+                && !a.iter().all(Value::is_number)
+                && !["objects", "tags"].contains(&key)
+                && !PARTS.contains(&key)
+            {
+                let mut next = root.clone();
+                let list = next.pointer_mut(at).unwrap().as_array_mut().unwrap();
+                list.push(blank(key, &s["items"], list.len()));
+                out.push((format!("{at}/+"), next));
+            }
+        }
+        for (k, field) in s["properties"].as_object().into_iter().flatten() {
+            if MADE.contains(&k.as_str()) || ["revision", "revisionOf"].contains(&k.as_str()) {
+                continue;
+            }
+            let to = format!("{at}/{k}");
+            if let Some(held) = v.get(k) {
+                offers(held, field, &to, root, out);
+            } else if field.get("const").is_none() && can_fill(k, field) && v.is_object() {
+                let mut next = root.clone();
+                next.pointer_mut(at).unwrap()[k] = blank(k, field, 0);
+                out.push((to.clone(), next.clone()));
+                // And an entry more in a list just added.
+                let added = next.pointer(&to).unwrap().clone();
+                if added.is_array() {
+                    offers(&added, field, &to, &next, out);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn what_the_form_adds_applies_as_it_is() {
+        for (k, schema) in [(Kind::Object, &*OBJECT), (Kind::Structure, &*STRUCTURE)] {
+            let dir = tempfile::tempdir().unwrap();
+            let (mut c, id, v) = starter(dir.path(), k);
+            let mut out = vec![];
+            offers(&v, schema, "", &v, &mut out);
+            let mut wrong = vec![];
+            for (at, next) in out {
+                let before = v.as_object().unwrap();
+                let changes: form::Obj = next
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .filter(|(k, x)| before.get(*k) != Some(x))
+                    .map(|(k, x)| (k.clone(), x.clone()))
+                    .collect();
+                match c.change_definition(k, &id, &changes) {
+                    // A cut needs another piece to cut.
+                    Err(_) if at == "/pieces/0/cut" => {}
+                    Err(e) => wrong.push(format!("{at}: {e}")),
+                    Ok(now) => {
+                        c.end_step();
+                        if now != *before {
+                            c.undo();
+                        }
+                    }
+                }
+            }
+            assert!(wrong.is_empty(), "{wrong:#?}");
+        }
+    }
+
+    #[test]
+    fn pieces_keep_their_colours_as_the_palette_moves() {
+        let object = || {
+            json!({"pieces": [{"color": 0}, {"color": 2, "ramp": 1, "over": {"color": 3}}],
+                   "palette": ["a", "b", "c", "d", "e"]})
+        };
+        let colours = |v: &Value| {
+            let p = &v["pieces"];
+            [
+                &p[0]["color"],
+                &p[1]["color"],
+                &p[1]["ramp"],
+                &p[1]["over"]["color"],
+            ]
+            .map(|n| v["palette"][n.as_u64().unwrap() as usize].clone())
+        };
+        assert_eq!(palette_used(&object()), BTreeSet::from([0, 1, 2, 3]));
+        for moved in [Moved::Up(2), Moved::Down(0), Moved::Copied(1), Moved::Removed(4)] {
+            let mut v = object();
+            moved.make(v["palette"].as_array_mut().unwrap());
+            renumber_palette(&mut v, |n| moved.to(n));
+            assert_eq!(colours(&v), colours(&object()));
+        }
+    }
+
+    #[test]
+    fn settings_that_are_on_or_off_show_as_checks() {
+        use egui_kittest::{Harness, kittest::Queryable};
+        let dir = tempfile::tempdir().unwrap();
+        let (mut c, _, v) = starter(dir.path(), Kind::Object);
+        let choices = Choices::read(&mut c, Kind::Object).unwrap();
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(700., 2400.))
+            .build_ui_state(
+                |ui, v: &mut Value| {
+                    crate::theme::install(ui.ctx());
+                    draw(ui, v, Kind::Object, &choices);
+                },
+                v,
+            );
+        for (label, key, set) in [
+            ("Walk through", "walkThrough", true),
+            ("Blocks sight", "blocksSight", false),
+        ] {
+            h.get_by_label(label).click();
+            h.run();
+            assert_eq!(h.state()[key], set, "{label}");
+            h.get_by_label(label).click();
+            h.run();
+            assert!(h.state().get(key).is_none(), "{label}");
+        }
     }
 }
