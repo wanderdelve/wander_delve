@@ -242,14 +242,27 @@ pub struct ObjectPool {
 }
 
 /// Where a pool's object stands, as a placed object's are kept.
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct PoolSpot {
     pub at: [f64; 2],
     pub y: Option<f64>,
     pub yaw: f64,
+    /// 1 where it doesn't say.
     pub scale: f64,
     pub colors: Option<serde_json::Value>,
+}
+
+impl Default for PoolSpot {
+    fn default() -> Self {
+        PoolSpot {
+            at: [0.0, 0.0],
+            y: None,
+            yaw: 0.0,
+            scale: 1.0,
+            colors: None,
+        }
+    }
 }
 
 /// What handing in a quest gives. `xp` and `money` set the numbers; `xp_scale` and `money_scale`

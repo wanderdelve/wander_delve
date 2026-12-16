@@ -2,7 +2,7 @@
 //! of reading quests, factions, dialogues and areas.
 
 use crate::factions::{MAX_POINTS, MIN_POINTS, STANDINGS, clamp_points, standing_at};
-use crate::quests::{QuestPlace, Quests};
+use crate::quests::{PoolSpot, QuestPlace, Quests};
 use crate::testworld::TestWorld;
 
 const ONE: &str = r#"{"origins":[{"origin":"stock-system:human","arrivals":["start"]}]}"#;
@@ -239,4 +239,11 @@ fn areas_read_from_regions_and_hold_what_they_cover() {
     let sq = w.area("main", "sq").unwrap();
     assert!(sq.holds(5.0, 5.0) && !sq.holds(15.0, 5.0));
     assert!(w.area("main", "line").is_none());
+}
+
+#[test]
+fn a_quest_object_s_spot_is_full_size_unless_it_says() {
+    let spots: Vec<PoolSpot> =
+        serde_json::from_str(r#"[{"at": [1, 2]}, {"at": [1, 2], "scale": 2.5}]"#).unwrap();
+    assert_eq!((spots[0].scale, spots[1].scale), (1.0, 2.5));
 }

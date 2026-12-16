@@ -230,7 +230,7 @@ impl EditScreen {
                     let Some(spot) = spots.get_mut(*n) else { return };
                     spot["at"] = json!(at);
                 } else {
-                    spots.push(json!({"at":at}));
+                    spots.push(json!({"at":at,"scale":1}));
                     again = true;
                 }
             }
