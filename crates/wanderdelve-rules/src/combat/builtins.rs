@@ -1,6 +1,8 @@
 //! What every class has, besides its own:
 //!   - Homeward, an ability that takes a character home. It has no effects of its own, and the
 //!     game server moves the character when it's let go.
+//!   - Stealth, an ability and its status. Using it again ends it, which is the combat's doing.
+//!   - Quick Stealth, a passive that makes Stealth less slow from its level on.
 //!   - Resting, a status the game server puts on a character in a rest area.
 //!   - Sitting, which a character has while it sits out of combat. It does nothing but sit it down.
 //!   - Ghost, which a character has while it's a ghost.
@@ -10,16 +12,17 @@ use std::sync::LazyLock;
 
 use serde::Deserialize;
 
-use super::{Ability, Class, Status};
+use super::{Ability, Class, Passive, Status};
 
 pub const HOMEWARD_ID: &str = "homeward";
+/// The id of both the ability and the status it puts on.
+pub const STEALTH_ID: &str = "stealth";
 pub const RESTING_ID: &str = "resting";
 pub const SITTING_ID: &str = "sitting";
 pub const GHOST_ID: &str = "ghost";
 pub const WEAKNESS_ID: &str = "spiritWeakness";
 
-/// The builtin abilities every class gets (data/stock/builtins.json, the client's
-/// abilities/builtins.json).
+/// The builtin abilities, statuses and passives every class gets (data/stock/builtins.json).
 const BUILTINS_JSON: &str = include_str!("../../../../data/stock/builtins.json");
 
 #[derive(Deserialize, Default)]
@@ -27,6 +30,7 @@ const BUILTINS_JSON: &str = include_str!("../../../../data/stock/builtins.json")
 struct Builtins {
     abilities: Vec<Ability>,
     statuses: Vec<Status>,
+    passives: Vec<Passive>,
 }
 
 static BUILTINS: LazyLock<Builtins> =
@@ -42,6 +46,10 @@ impl Class {
         for s in &BUILTINS.statuses {
             self.statuses.retain(|o| o.id != s.id);
             self.statuses.push(s.clone());
+        }
+        for p in &BUILTINS.passives {
+            self.passives.retain(|o| o.status != p.status);
+            self.passives.push(p.clone());
         }
     }
 }
@@ -74,7 +82,7 @@ mod tests {
         };
         c.with_builtins();
         assert!(
-            c.abilities.len() == 2
+            c.abilities.len() == 1 + BUILTINS.abilities.len()
                 && c.abilities[0].id == "strike"
                 && c.abilities[1].name == "Homeward"
                 && c.abilities[1].cast_time == 10.0,
@@ -93,6 +101,20 @@ mod tests {
         assert!(
             c.knows(c.ability(HOMEWARD_ID).unwrap(), 1, &Build::default()),
             "a level 1 character should know Homeward"
+        );
+    }
+
+    #[test]
+    fn every_class_can_stealth_and_moves_faster_in_it_from_level_30() {
+        let mut c = Class::default();
+        c.with_builtins();
+        c.with_builtins();
+        assert!(c.knows(c.ability(STEALTH_ID).unwrap(), 1, &Build::default()));
+        assert!(c.held_from(29, &Build::default()).is_empty());
+        assert_eq!(
+            c.held_from(30, &Build::default()),
+            ["quickStealth"],
+            "once, at level 30"
         );
     }
 }

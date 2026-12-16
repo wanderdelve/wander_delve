@@ -8,7 +8,8 @@ use serde::de::DeserializeOwned;
 use tracing::warn;
 use wanderdelve_protocol::messages::{ServerMessage, StoppedFromServer, UsedFromServer};
 use wanderdelve_rules::combat::{
-    Ability, Cost, Effect, GCD_SECONDS, HOMEWARD_ID, LOWEST_GCD, Mod, all, blocked, class_for, max_resource,
+    Ability, Cost, Effect, GCD_SECONDS, HOMEWARD_ID, LOWEST_GCD, Mod, STEALTH_ID, all, blocked, class_for,
+    max_resource,
 };
 
 use crate::combat::{
@@ -151,6 +152,13 @@ impl<S: CombatState> Combat<S> {
     pub fn use_then(&mut self, u: i64, m: &Use, paid: Option<crate::consumables::UseUp>) -> bool {
         if !self.casts_now(self.uref(u)) {
             return false;
+        }
+        if m.ability == STEALTH_ID {
+            let key = crate::StatusKey::new(STEALTH_ID, u);
+            if self.units.get(&u).is_some_and(|v| v.statuses.contains_key(&key)) {
+                self.take_off(u, &key); // using it again ends it, whatever its cooldown
+                return true;
+            }
         }
         let now = self.now();
         let (ability, target) = match self.check(u, m, now) {

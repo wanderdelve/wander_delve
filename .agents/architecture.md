@@ -28,7 +28,7 @@ The old browser game (its Rails app, three.js client and Go game server) is in `
 
 ## Data and fixtures
 
-The game's own data and the fixtures came from the client and the Go server in `nevinera/delve`, byte for byte. Crates embed the data with `include_str!` or read it from `CARGO_MANIFEST_DIR`, so the repo builds on its own.
+The game's own data and the fixtures came from the client and the Go server in `nevinera/delve`, byte for byte but for `builtins.json`. Crates embed the data with `include_str!` or read it from `CARGO_MANIFEST_DIR`, so the repo builds on its own.
 
 | Here | What it is | In the old repo |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `data/stock/person-base.json` | the rules a person's look is kept inside, under its origin's | `game-server/internal/worlds/person-base.json` (the client's `character/personBase.json` too) |
 | `data/stock/grounds.json` | the looks paint names, by id, each a texture's name and a tint; the textures come from packages | `client/src/world/builtin/grounds.json` |
 | `data/stock/ground-colors.json` | each ground texture's average colour, for paint from afar and where a texture isn't there | `client/src/render/ground/colors.json` |
-| `data/stock/builtins.json` | the abilities every class gets | `client/src/abilities/builtins.json` |
+| `data/stock/builtins.json` | the abilities, statuses and passives every class gets, ours to change | `client/src/abilities/builtins.json` |
 | `data/stock/gear-rules.json` | the gear vocabulary the client reads, written by `wanderdelve-rules` | `client/src/items/gearRules.json` |
 | `data/stock/class-refs.json` | where a class names its parts, from the class schema | `game-server/internal/combat/classrefs.json` |
 | `schema/` | JSON Schemas for package records, assets and messages | `docs/schema/` |

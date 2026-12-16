@@ -71,6 +71,43 @@ fn stealth_cant_start_in_combat_and_counts_for_conditions() {
     f.refusal(p, "you need to be stealthed");
 }
 
+/// Frost with what every class has, at `level`, and the speed Stealth leaves it.
+fn stealth_at_level(level: i64) -> (Fight, i64, f64) {
+    let mut class = wanderdelve_rules::combat::Class::clone(&class_of(frost()));
+    class.with_builtins();
+    let (mut f, _) = Fight::fighting();
+    let p = f.enter(2, Some(Arc::new(class)), level);
+    f.use_(p, "stealth");
+    f.pass(0.1);
+    let now = f.now();
+    let speed = f.cm.stats_of(p, None, now).movement_speed;
+    (f, p, speed)
+}
+
+#[test]
+fn everyones_stealth_slows_them_less_from_level_30() {
+    for (level, speed) in [(1, 60.0), (29, 60.0), (30, 75.0)] {
+        let (f, p, got) = stealth_at_level(level);
+        assert!(hidden(&f, p), "level {level} didn't stealth");
+        assert!((got - speed).abs() < 1e-9, "level {level} moves at {got}%");
+    }
+}
+
+#[test]
+fn using_stealth_again_ends_it_and_so_does_acting() {
+    let (mut f, p, _) = stealth_at_level(1);
+    f.use_(p, "stealth");
+    f.pass(0.1);
+    assert!(!hidden(&f, p), "using it again kept it");
+    f.pass(7.0);
+    f.use_(p, "stealth");
+    f.pass(0.1);
+    assert!(hidden(&f, p), "it didn't start again after its cooldown");
+    f.use_(p, "nova");
+    f.pass(0.1);
+    assert!(!hidden(&f, p), "acting kept it");
+}
+
 /// A goblin that spawns stealthed by its own sneak, 100 ft north of the spawn point, neutral
 /// unless `hostile` (stealth_test.go's sneakingWorld).
 fn sneaking_goblin(f: &mut Fight, hostile: bool) -> i64 {

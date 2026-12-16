@@ -32,6 +32,32 @@
           "opacity": 0.5
         }
       ]
+    },
+    {
+      "id": "stealth",
+      "name": "Stealth",
+      "description": "Creep out of sight, moving at 60% speed, or 75% from level 30. Enemies see you only up close. Only out of combat. Acting or taking damage ends it, and so does using it again.",
+      "icon": "ninja-mask",
+      "level": 1,
+      "target": "self",
+      "cooldown": 6,
+      "gcd": 0,
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "stealth"
+        }
+      ],
+      "tags": [
+        "shared"
+      ],
+      "animation": "castSelf"
     }
   ],
   "statuses": [
@@ -117,6 +143,52 @@
           "multiply": 0.25
         }
       ]
+    },
+    {
+      "id": "stealth",
+      "name": "Stealth",
+      "description": "Enemies see you only up close, and you move slower.",
+      "icon": "ninja-mask",
+      "kind": "buff",
+      "duration": 0,
+      "breaksOn": [
+        "damage",
+        "action"
+      ],
+      "effects": [
+        {
+          "type": "stealth"
+        },
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.6,
+          "param": "pace"
+        }
+      ]
+    },
+    {
+      "id": "quickStealth",
+      "name": "Quick Stealth",
+      "description": "You move at 75% speed in Stealth.",
+      "kind": "hidden",
+      "duration": 0,
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": [
+            "stealth"
+          ],
+          "change": "pace",
+          "set": 0.75
+        }
+      ]
+    }
+  ],
+  "passives": [
+    {
+      "status": "quickStealth",
+      "level": 30
     }
   ]
 }
