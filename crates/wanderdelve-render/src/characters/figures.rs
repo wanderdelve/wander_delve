@@ -167,6 +167,8 @@ pub struct Figure {
     /// Where it stands, and its middle, in the world.
     pub foot: [f32; 3],
     pub middle: [f32; 3],
+    /// Drawn see-through.
+    pub stealthed: bool,
 }
 
 impl Figure {
@@ -186,6 +188,7 @@ impl Figure {
             matrices,
             foot: at,
             middle,
+            stealthed: false,
         }
     }
 }

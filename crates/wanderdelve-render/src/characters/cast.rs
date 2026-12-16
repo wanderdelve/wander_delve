@@ -120,6 +120,8 @@ pub struct Unit<'a> {
     pub stance: Stance,
     /// Kept and posed, but not drawn, as your own body is while the camera sees from your eyes.
     pub hidden: bool,
+    /// Drawn see-through.
+    pub stealthed: bool,
 }
 
 /// A unit as drawn: the look it was made from, its figure's mesh, its rig, a creature's roles'
@@ -165,12 +167,15 @@ impl Cast {
             if unit.hidden {
                 continue;
             }
-            out.push(Figure::placed(
-                drawn.mesh.clone(),
-                &pose,
-                unit.at.map(|v| v as f32),
-                unit.yaw as f32,
-            ));
+            out.push(Figure {
+                stealthed: unit.stealthed,
+                ..Figure::placed(
+                    drawn.mesh.clone(),
+                    &pose,
+                    unit.at.map(|v| v as f32),
+                    unit.yaw as f32,
+                )
+            });
         }
         out
     }

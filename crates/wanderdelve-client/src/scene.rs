@@ -221,6 +221,15 @@ impl Scene {
                     c.untargetable = !m.targetable;
                 }
             }
+            ServerMessage::Stealth(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.stealth = if m.shown == "none" {
+                        String::new()
+                    } else {
+                        m.shown.clone()
+                    };
+                }
+            }
             ServerMessage::StatusOn(m) => {
                 let now = self.now;
                 if let Some(c) = self.character_mut(m.id) {

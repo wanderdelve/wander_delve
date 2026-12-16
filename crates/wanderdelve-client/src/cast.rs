@@ -2,7 +2,7 @@
 //! each one where they're drawn, facing as drawn, playing the clip for how they move. Their
 //! footsteps go by the same bodies.
 
-use wanderdelve_protocol::messages::Move;
+use wanderdelve_protocol::messages::{Character, Move};
 use wanderdelve_render::characters::cast::{Stance, Unit, Way};
 
 use crate::footsteps::Body;
@@ -52,6 +52,11 @@ pub fn their_stance(mv: &Move, airborne: bool, dead: bool) -> Stance {
     }
 }
 
+/// Whether the server says someone you can see is stealthed.
+fn stealthed(c: &Character) -> bool {
+    c.stealth == "seen"
+}
+
 /// You and everyone near you, as drawn now.
 pub fn units<'a>(scene: &'a Scene, walking: &Walking) -> Vec<Unit<'a>> {
     let w = &walking.walker;
@@ -65,6 +70,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking) -> Vec<Unit<'a>> {
         stance: your_stance(w),
         // Seeing from your eyes, you don't see your own body.
         hidden: walking.rig.first_person(),
+        stealthed: stealthed(you),
     });
     let others = walking.others.drawn.iter().filter_map(|(id, d)| {
         let c = scene.near.get(id)?;
@@ -77,6 +83,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking) -> Vec<Unit<'a>> {
             yaw: d.shown_yaw,
             stance: their_stance(&d.mv, d.vy != 0.0 || d.trip.is_some(), c.dead),
             hidden: false,
+            stealthed: stealthed(c),
         })
     });
     you.into_iter().chain(others).collect()

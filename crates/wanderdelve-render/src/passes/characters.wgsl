@@ -104,8 +104,7 @@ fn mail_rings(uv: vec2<f32>) -> f32 {
     return v;
 }
 
-@fragment
-fn fs(in: FigureOut) -> @location(0) vec4<f32> {
+fn drawn(in: FigureOut) -> vec4<f32> {
     var color = in.color;
     if in.mail > 0.5 {
         let facing = abs(normalize(cross(dpdx(in.rest), dpdy(in.rest))));
@@ -130,4 +129,21 @@ fn fs(in: FigureOut) -> @location(0) vec4<f32> {
         * pow(1.0 - max(dot(normalize(in.smooth_normal), to_eye), 0.0), RIM_POWER);
     shaded += RIM_COLOR * rim;
     return vec4<f32>(fogged(to_srgb(shaded), in.at), 1.0);
+}
+
+@fragment
+fn fs(in: FigureOut) -> @location(0) vec4<f32> {
+    return drawn(in);
+}
+
+struct SeeThrough {
+    @location(0) color: vec4<f32>,
+    @builtin(sample_mask) mask: u32,
+}
+
+// Someone stealthed, see-through: drawn on half of each pixel's four samples, so what's behind
+// keeps the other half. The nearest of its faces still hides the rest of it, in any order.
+@fragment
+fn fs_stealthed(in: FigureOut) -> SeeThrough {
+    return SeeThrough(drawn(in), 0x6u);
 }

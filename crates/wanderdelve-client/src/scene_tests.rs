@@ -87,6 +87,24 @@ fn units_health_level_absorb_and_target_keep_up_with_the_server() {
 }
 
 #[test]
+fn someone_is_stealthed_while_the_server_says_theyre_seen_in_it() {
+    use wanderdelve_protocol::messages::StealthFromServer;
+    let mut scene = welcomed();
+    scene.hear(&ServerMessage::Appear(AppearFromServer {
+        character: named(2, "Bob"),
+    }));
+    for id in [1, 2] {
+        for (shown, kept) in [("seen", "seen"), ("none", "")] {
+            scene.hear(&ServerMessage::Stealth(StealthFromServer {
+                id,
+                shown: shown.into(),
+            }));
+            assert_eq!(scene.unit(id).unwrap().stealth, kept);
+        }
+    }
+}
+
+#[test]
 fn statuses_come_change_and_go_and_run_down() {
     use wanderdelve_protocol::messages::{StatusChangedFromServer, StatusGoneFromServer, StatusOnFromServer};
     let mut scene = welcomed();

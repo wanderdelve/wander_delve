@@ -1700,6 +1700,18 @@ fn figure_lit(
     time: f64,
     name: &str,
 ) -> [i32; 4] {
+    figure_drawn(gpu, ground, at, time, false, name)
+}
+
+/// figure_lit, `stealthed` or not.
+fn figure_drawn(
+    gpu: &Gpu,
+    ground: crate::ground::loader::Shared,
+    at: [f32; 3],
+    time: f64,
+    stealthed: bool,
+    name: &str,
+) -> [i32; 4] {
     use crate::characters::figures::{Figure, FigureMesh};
     use crate::characters::{Bodies, Look, body_mesh, skeleton};
     use crate::day_night::sky_at;
@@ -1707,7 +1719,10 @@ fn figure_lit(
     let look = Look::from_value(&serde_json::json!({"height": 6.0}));
     let mesh = std::sync::Arc::new(FigureMesh::of(&body_mesh(&look, &Bodies::new())));
     let rig = crate::characters::clips::Rig::new(&skeleton(&look), &look);
-    let figure = Figure::placed(mesh, &rig.pose(None, 0.0), at, std::f32::consts::PI);
+    let figure = Figure {
+        stealthed,
+        ..Figure::placed(mesh, &rig.pose(None, 0.0), at, std::f32::consts::PI)
+    };
     let camera = Camera {
         at: Vec3::new(at[0], at[1] + 4.0, at[2] - 10.0),
         heading: 0.0,
@@ -1727,6 +1742,22 @@ fn figure_lit(
         image.save(format!("{dir}/{name}.png")).unwrap();
     }
     image.get_pixel(64, 45).0.map(i32::from)
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn someone_stealthed_lets_whats_behind_them_show_through() {
+    use crate::day_night::MIDDAY;
+    let gpu = Gpu::headless().unwrap();
+    let chest = |at: [f32; 3], stealthed: bool, name: &str| {
+        figure_drawn(&gpu, std::sync::Arc::new(Lawn), at, MIDDAY, stealthed, name)
+    };
+    let at = [100.0, 0.0, 100.0];
+    let solid = chest(at, false, "figure-solid");
+    let through = chest(at, true, "figure-stealthed");
+    let far = |a: [i32; 4], b: [i32; 4]| (0..3).map(|k| (a[k] - b[k]).abs()).sum::<i32>();
+    assert!(far(solid, through) > 15, "{through:?} vs {solid:?}");
+    assert_eq!(through[3], solid[3], "the picture itself stays as solid");
 }
 
 #[test]
@@ -1827,6 +1858,7 @@ fn creatures_stand_and_walk_on_their_own_frames() {
                 yaw: std::f64::consts::PI,
                 stance: stance.clone(),
                 hidden: false,
+                stealthed: false,
             })
             .collect();
         let mut cast = Cast::default();

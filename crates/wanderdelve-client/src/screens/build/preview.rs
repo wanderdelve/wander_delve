@@ -379,6 +379,7 @@ impl Preview {
             yaw: std::f64::consts::PI + self.angle as f64,
             stance: Stance::default(),
             hidden: false,
+            stealthed: false,
         };
         let figures = self
             .cast
@@ -452,6 +453,7 @@ impl Preview {
             yaw: 0.,
             stance: Stance::default(),
             hidden: false,
+            stealthed: false,
         };
         let dt = ui.input(|i| i.stable_dt).min(0.1);
         let figures = self.cast.frame(&kit, &[unit], f64::from(dt));

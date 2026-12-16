@@ -72,6 +72,7 @@ fn unit(id: i64, look: &Value, stance: Stance) -> Unit<'_> {
         yaw: 0.0,
         stance,
         hidden: false,
+        stealthed: false,
     }
 }
 
@@ -157,6 +158,12 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
     assert!(cast.frame(&kit, &[hidden], 0.1).is_empty());
     let shown = cast.frame(&kit, &[unit(1, &bald, standing.clone())], 0.1);
     assert_eq!(shown[0].mesh.id, first[0].mesh.id);
+    // One stealthed is drawn see-through.
+    let stealthed = Unit {
+        stealthed: true,
+        ..unit(1, &bald, standing.clone())
+    };
+    assert!(!shown[0].stealthed && cast.frame(&kit, &[stealthed], 0.1)[0].stealthed);
 }
 
 #[test]

@@ -57,6 +57,8 @@ type Plan = (Arc<PreparedStructure>, Option<Arc<Daylight>>);
 
 pub struct CharacterPass {
     pipeline: wgpu::RenderPipeline,
+    /// The same, but see-through, for those stealthed.
+    see_through: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     /// Every figure's bones, as many as it holds, and the group binding it.
     bones: wgpu::Buffer,
@@ -65,8 +67,8 @@ pub struct CharacterPass {
     /// Each figure's first bone, as an instance.
     firsts: wgpu::Buffer,
     meshes: HashMap<u64, Mesh>,
-    /// This frame's draws: a mesh, and which first bone in `firsts`.
-    draws: Vec<(u64, u32)>,
+    /// This frame's draws: a mesh, which first bone in `firsts`, and whether it's stealthed.
+    draws: Vec<(u64, u32, bool)>,
     /// The ground the light was worked out on, the caves' air there, each structure's plan by name,
     /// and each figure's light by its mesh.
     source: Option<Shared>,
@@ -196,54 +198,58 @@ impl CharacterPass {
             bind_group_layouts: &[Some(context.frame_layout), Some(&layout)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("characters"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<FigureVertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x3, 1 => Float32x3, 2 => Uint16x4, 3 => Float32x4,
-                            4 => Float32, 5 => Float32x3
-                        ],
-                    }),
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<Instance>() as u64,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![
-                            6 => Uint32, 7 => Float32, 8 => Float32x3, 9 => Float32x3,
-                            10 => Float32x4, 11 => Float32x4, 12 => Float32x4
-                        ],
-                    }),
-                ],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(COLOR_FORMAT.into())],
-            }),
-            // Seen from both sides, as the old client's flat-shaded bodies are.
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: SAMPLES,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = |label: &str, entry: &str| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[
+                        Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<FigureVertex>() as u64,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: &wgpu::vertex_attr_array![
+                                0 => Float32x3, 1 => Float32x3, 2 => Uint16x4, 3 => Float32x4,
+                                4 => Float32, 5 => Float32x3
+                            ],
+                        }),
+                        Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<Instance>() as u64,
+                            step_mode: wgpu::VertexStepMode::Instance,
+                            attributes: &wgpu::vertex_attr_array![
+                                6 => Uint32, 7 => Float32, 8 => Float32x3, 9 => Float32x3,
+                                10 => Float32x4, 11 => Float32x4, 12 => Float32x4
+                            ],
+                        }),
+                    ],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: &[Some(COLOR_FORMAT.into())],
+                }),
+                // Seen from both sides, as the old client's flat-shaded bodies are.
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: SAMPLES,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let see_through = pipeline("stealthed characters", "fs_stealthed");
+        let pipeline = pipeline("characters", "fs");
         let capacity = 256;
         let (bones, bind) = bones_buffer(device, &layout, capacity);
         let firsts = device.create_buffer(&wgpu::BufferDescriptor {
@@ -254,6 +260,7 @@ impl CharacterPass {
         });
         CharacterPass {
             pipeline,
+            see_through,
             layout,
             bones,
             capacity,
@@ -316,7 +323,7 @@ impl Pass for CharacterPass {
                 }),
                 count: mesh.vertices.len() as u32,
             });
-            self.draws.push((mesh.id, firsts.len() as u32));
+            self.draws.push((mesh.id, firsts.len() as u32, figure.stealthed));
             let first = matrices.len() as u32;
             firsts.push(lit(
                 &mut self.probes,
@@ -345,13 +352,15 @@ impl Pass for CharacterPass {
         if self.draws.is_empty() {
             return;
         }
-        pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.bind, &[]);
         pass.set_vertex_buffer(1, self.firsts.slice(..));
-        for (id, k) in &self.draws {
-            if let Some(mesh) = self.meshes.get(id) {
-                pass.set_vertex_buffer(0, mesh.buffer.slice(..));
-                pass.draw(0..mesh.count, *k..*k + 1);
+        for (pipeline, stealthed) in [(&self.pipeline, false), (&self.see_through, true)] {
+            pass.set_pipeline(pipeline);
+            for (id, k, _) in self.draws.iter().filter(|d| d.2 == stealthed) {
+                if let Some(mesh) = self.meshes.get(id) {
+                    pass.set_vertex_buffer(0, mesh.buffer.slice(..));
+                    pass.draw(0..mesh.count, *k..*k + 1);
+                }
             }
         }
     }

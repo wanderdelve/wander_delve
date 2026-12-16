@@ -323,6 +323,7 @@ impl LookStep {
             yaw: self.yaw,
             stance: Stance::default(),
             hidden: false,
+            stealthed: false,
         };
         *self.figures.lock().expect("the figures' lock") = self.cast.frame(&kit, &[unit], dt);
 
