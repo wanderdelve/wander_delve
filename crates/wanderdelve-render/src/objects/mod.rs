@@ -96,6 +96,36 @@ impl Catalogue {
         Ok(out)
     }
 
+    /// How many triangles `recipe` is drawn with, wearing this catalogue's pictures and images: its
+    /// plain and pictured pieces, the images and signs on them, its flowing surfaces, and two for
+    /// each puff of its clouds.
+    pub fn triangles(&self, recipe: &Recipe) -> usize {
+        let uses = |key: &str| self.pictures.get(key).map(|p| p.use_);
+        let has = |id: &str| self.images.contains_key(id);
+        let recipe = &*pictures::bare_where_missing(recipe, &uses);
+        let mut corners = build::object_mesh(recipe, &[]).map_or(0, |m| m.positions.len());
+        let mut add = |n: usize| corners += n;
+        for s in pictures::picture_sets(recipe, &[], &uses) {
+            add(s.positions.len());
+        }
+        for s in tiled::tiled_sets(recipe, &has) {
+            add(s.positions.len());
+        }
+        for s in decals::decal_sets(recipe, &has) {
+            add(s.positions.len());
+        }
+        for s in decals::sign_sets(recipe, &recipe.colors(&[]), &Default::default()) {
+            add(s.positions.len());
+        }
+        for (_, surface) in flowing::flowing_sets(recipe, &[]) {
+            add(surface.len());
+        }
+        for (_, puffs) in clouds::cloud_sets(recipe, &[]) {
+            add(puffs.len() * 6);
+        }
+        corners / 3
+    }
+
     /// This catalogue with package `slug`'s objects known by bare id too, as that package names
     /// its own: a World's catalogue.
     pub fn owned_by(&self, slug: &str) -> Catalogue {
@@ -220,6 +250,8 @@ impl TileSource for WithObjects {
     }
 }
 
+#[cfg(test)]
+mod catalogue_tests;
 #[cfg(test)]
 mod clouds_tests;
 #[cfg(test)]

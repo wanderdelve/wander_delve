@@ -388,7 +388,7 @@ impl Preview {
         match k {
             Kind::Object => {
                 prepare_object(&mut row, None)?;
-                self.info = object_details(&row, self.probe)?;
+                self.info = object_details(&row, self.probe, &made.catalogue)?;
                 made.object("draft:draft", &json!(row), [0.; 3], 0., 1.)?;
             }
             Kind::Structure => {

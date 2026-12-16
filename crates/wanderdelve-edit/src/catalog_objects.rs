@@ -6,7 +6,7 @@ use std::f64::consts::PI;
 use wanderdelve_ground::convex_hull;
 use wanderdelve_ground::{ObjectSolid, PlacedSolid, SolidPlacement, SolidRecipe};
 use wanderdelve_render::objects::{
-    build::object_mesh,
+    Catalogue,
     lofi::lofi_recipe,
     primitives::TYPES,
     recipe::{Piece, Recipe},
@@ -227,7 +227,7 @@ pub fn prepare_object(r: &mut Fields, before: Option<&Fields>) -> Result<(), Str
 }
 
 /// Draw and stand on the same recipes that play uses, without opening a Land.
-pub fn object_details(r: &Fields, [x, z]: [f64; 2]) -> Result<Value, String> {
+pub fn object_details(r: &Fields, [x, z]: [f64; 2], wears: &Catalogue) -> Result<Value, String> {
     let recipe: Recipe = serde_json::from_value(json!(r)).map_err(|e| e.to_string())?;
     let solid: SolidRecipe =
         serde_json::from_value(r.get("solid").cloned().ok_or("no solid")?).map_err(|e| e.to_string())?;
@@ -240,7 +240,7 @@ pub fn object_details(r: &Fields, [x, z]: [f64; 2]) -> Result<Value, String> {
             ..Default::default()
         },
     );
-    let triangles = |r: &Recipe| object_mesh(r, &[]).map_or(0, |m| m.triangles());
+    let triangles = |r: &Recipe| wears.triangles(r);
     Ok(
         json!({"parts":made.part_count(),"footholds":placed.footholds(x,z,50f64.to_radians().tan()),
         "triangles":triangles(&recipe),"lofiTriangles":lofi_recipe(&recipe).as_ref().map(triangles)}),

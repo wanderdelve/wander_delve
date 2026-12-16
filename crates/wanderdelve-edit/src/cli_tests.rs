@@ -2248,7 +2248,7 @@ fn package_definitions_share_a_folder_without_a_land() {
     let object = add(
         "object-kind",
         "Bench",
-        json!({"collection":"furniture","set":"seats","lofi":true,"pieces":[{"type":"box","size":[6,2,2],"at":[0,1,0],"turn":[0,0,0],"color":0}]}),
+        json!({"collection":"furniture","set":"seats","lofi":true,"pieces":[{"type":"box","size":[6,2,2],"at":[0,1,0],"turn":[0,0,0],"color":0,"texts":[{"name":"plaque","text":"SIT","ink":"0","face":"0,0,1","at":[0.5,0.5],"size":[4,1]}]}]}),
     );
     let plan = add("structure-plan", "Lodge", json!({}));
     let template = add(
@@ -2260,7 +2260,7 @@ fn package_definitions_share_a_folder_without_a_land() {
     assert_eq!(get("npc", &unit)["definition"]["levels"], json!([4, 9]));
     let shown = get("object-kind", &object);
     assert_eq!(shown["details"]["footholds"], json!([2.0]));
-    assert!(shown["details"]["triangles"].as_u64().unwrap() > 0);
+    assert_eq!(shown["details"]["triangles"], 14, "its box, and its words' two");
     assert_eq!(shown["definition"]["footprint"]["rect"], json!([6.0, 2.0]));
     assert_eq!(shown["uses"].as_array().unwrap().len(), 1);
     assert!(

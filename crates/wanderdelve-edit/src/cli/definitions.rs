@@ -3,6 +3,7 @@ use crate::catalog_definitions::Definition;
 use anyhow::Result;
 use clap::Subcommand;
 use serde_json::{Value, json};
+use wanderdelve_render::objects::Catalogue;
 
 #[derive(Subcommand, Debug)]
 pub enum DefinitionCommand {
@@ -79,7 +80,10 @@ pub(super) fn run(what: Definition, command: DefinitionCommand) -> Result<Printe
             let r = c.definition(what, &id).map_err(msg)?;
             let details = match what {
                 Definition::Structure => c.plan_details(&r, at).map_err(msg)?,
-                Definition::Object => crate::catalog_objects::object_details(&r, at).map_err(msg)?,
+                Definition::Object => {
+                    let worn = c.set().map(Catalogue::read).transpose()?.unwrap_or_default();
+                    crate::catalog_objects::object_details(&r, at, &worn).map_err(msg)?
+                }
                 _ => Value::Null,
             };
             Printed::json(
