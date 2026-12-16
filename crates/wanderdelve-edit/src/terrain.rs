@@ -11,7 +11,7 @@ use wanderdelve_ground::{
     Biomes, CELL_CORNERS, CELL_FT, CHUNK_CELLS, DrawnTile, TILE_CELLS, face_height, face_slope, splits_down,
 };
 use wanderdelve_source::edit::Corner;
-use wanderdelve_source::grid::{CELLS, CORNERS, SMALL};
+use wanderdelve_source::grid::{CELLS, CORNERS, SMALL, Water};
 
 /// The cells a 64 ft water chunk is a side.
 const SMALL_CELLS: usize = CELLS / SMALL;
@@ -51,6 +51,13 @@ pub type DrawnStructure = (wanderdelve_ground::Placement, Arc<wanderdelve_ground
 /// A cell too steep to walk: its northwest corner, and its corners' heights in feet, northwest,
 /// northeast, southwest and southeast.
 pub type SteepCell = ((i64, i64), [f64; 4]);
+
+/// Empties a list of tiles or plates changed, giving what it held, in order.
+fn taken(changed: &Mutex<BTreeSet<(i64, i64)>>) -> Vec<(i64, i64)> {
+    std::mem::take(&mut *changed.lock().expect("the editor's changed tiles"))
+        .into_iter()
+        .collect()
+}
 
 impl Terrain {
     pub fn new(ground: Ground) -> Terrain {
@@ -160,25 +167,19 @@ impl Terrain {
 
     /// The tiles changed since it was last asked, in order.
     pub fn take_changed(&self) -> Vec<(i64, i64)> {
-        std::mem::take(&mut *self.changed.lock().expect("the editor's changed tiles"))
-            .into_iter()
-            .collect()
+        taken(&self.changed)
     }
 
     /// The tiles changed since it was last asked this, in order, for drawing what's placed on
     /// them again.
     pub fn take_changed_objects(&self) -> Vec<(i64, i64)> {
-        std::mem::take(&mut *self.changed_objects.lock().expect("the editor's changed tiles"))
-            .into_iter()
-            .collect()
+        taken(&self.changed_objects)
     }
 
     /// The tiles whose ground changed since it was last asked this, in order, for drawing them from
     /// afar again.
     pub fn take_changed_far(&self) -> Vec<(i64, i64)> {
-        std::mem::take(&mut *self.changed_far.lock().expect("the editor's changed tiles"))
-            .into_iter()
-            .collect()
+        taken(&self.changed_far)
     }
 
     /// The structures placed, with their plans.
@@ -305,9 +306,7 @@ impl Terrain {
 
     /// The 4096 ft plates whose structures or slabs changed since it was last asked, in order.
     pub fn take_changed_plates(&self) -> Vec<(i64, i64)> {
-        std::mem::take(&mut *self.changed_plates.lock().expect("the editor's changed plates"))
-            .into_iter()
-            .collect()
+        taken(&self.changed_plates)
     }
 
     /// Where the ground is, in feet: its chunks' west, north, east and south edges, or None for
@@ -494,8 +493,8 @@ impl Terrain {
         out
     }
 
-    /// The water's level over (x, z) in feet, or None where it's dry or off the ground.
-    pub fn water_at(&self, x: f64, z: f64) -> Option<f64> {
+    /// The water over (x, z), or None where it's dry or off the ground.
+    fn water_over(&self, x: f64, z: f64) -> Option<Water> {
         let (gx, gz) = ((x / CELL_FT).floor() as i64, (z / CELL_FT).floor() as i64);
         let n = CELLS as i64;
         let (cx, cz) = (
@@ -509,28 +508,19 @@ impl Terrain {
                 .water
                 .get((j / SMALL_CELLS) * SMALL + i / SMALL_CELLS);
             let bit = (j % SMALL_CELLS) * SMALL_CELLS + i % SMALL_CELLS;
-            (water.kind > 0 && water.wet >> bit & 1 == 1).then(|| f64::from(water.level) / 4.0)
+            (water.kind > 0 && water.wet >> bit & 1 == 1).then_some(*water)
         })
+    }
+
+    /// The water's level over (x, z) in feet, or None where it's dry or off the ground.
+    pub fn water_at(&self, x: f64, z: f64) -> Option<f64> {
+        self.water_over(x, z).map(|w| f64::from(w.level) / 4.0)
     }
 
     /// The water's type at (x, z), an index into `WATER_TYPES`, or None where it's dry or off the
     /// ground.
     pub fn water_kind_at(&self, x: f64, z: f64) -> Option<usize> {
-        let (gx, gz) = ((x / CELL_FT).floor() as i64, (z / CELL_FT).floor() as i64);
-        let n = CELLS as i64;
-        let (cx, cz) = (
-            i32::try_from(gx.div_euclid(n)).ok()?,
-            i32::try_from(gz.div_euclid(n)).ok()?,
-        );
-        let (i, j) = (gx.rem_euclid(n) as usize, gz.rem_euclid(n) as usize);
-        self.read(|g| {
-            let water = g
-                .chunk(cx, cz)?
-                .water
-                .get((j / SMALL_CELLS) * SMALL + i / SMALL_CELLS);
-            let bit = (j % SMALL_CELLS) * SMALL_CELLS + i % SMALL_CELLS;
-            (water.kind > 0 && water.wet >> bit & 1 == 1).then(|| usize::from(water.kind - 1))
-        })
+        self.water_over(x, z).map(|w| usize::from(w.kind - 1))
     }
 
     /// Whether (x, z) is on a slab, or within `by` ft of one across the ground.

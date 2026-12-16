@@ -3,7 +3,8 @@
 //! its own points. Its stairs and ramps stay where they are, and say what's wrong once they no
 //! longer join it. A plan's anchor is its main entrance, on its ground floor's edge.
 
-use crate::plan_shapes::{list, outlines, set};
+use crate::json::list;
+use crate::plan_shapes::{outlines, set};
 use crate::plan_walls::{Point, Wall, number, on_grid};
 use serde_json::{Value, json};
 use wanderdelve_ground::{SlopeShape, StructureConnection, StructureFloor, StructureLooks, slope_parts};

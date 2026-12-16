@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 use wanderdelve_source::files::Folder;
+use wanderdelve_source::placements::{Placement, read_lines};
 use wanderdelve_source::{Manifest, PackageSet, Records};
 
 use crate::ids;
@@ -27,6 +28,9 @@ type Entry = Option<Map<String, Value>>;
 
 /// A Land's record: its Land's key, its id, and the record.
 pub type LandRecord = (String, String, Map<String, Value>);
+
+/// The record the World's settings are, its kind and id.
+const WORLD: (&str, &str) = ("world", "settings");
 
 /// A package's own records, being edited.
 pub struct Catalog {
@@ -158,6 +162,50 @@ impl Catalog {
         let key = (land.into(), kind.into(), id.into());
         self.step.entry(key).or_insert((before, None)).1 = after;
         self.changed = true;
+    }
+
+    /// The World's settings, or None for a package that isn't a World.
+    pub(crate) fn world(&self) -> Option<&Map<String, Value>> {
+        self.get(WORLD.0, WORLD.1)
+    }
+
+    /// Has `change` change the World's settings, in the step. Refused, changing nothing, where it
+    /// refuses.
+    pub(crate) fn change_world(
+        &mut self,
+        change: impl FnOnce(&mut Map<String, Value>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut world = self
+            .world()
+            .cloned()
+            .ok_or("the package isn't a World: it has no world settings")?;
+        change(&mut world)?;
+        self.set_record(WORLD.0, WORLD.1, Some(world))
+    }
+
+    /// Everything placed on its Lands, out in the open and in their caves, as it's saved: each
+    /// file's Land, its path in the package and what it places.
+    pub(crate) fn placement_files(&mut self) -> Result<Vec<(String, String, Vec<Placement>)>, String> {
+        let f = Folder::open(&self.folder).map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for land in self.lands()? {
+            for (dir, suffix) in [("placements", ".jsonl"), ("caves", ".objects.jsonl")] {
+                let root = format!("lands/{land}/{dir}");
+                for file in f.files(&root).map_err(|e| e.to_string())? {
+                    if !file.ends_with(suffix) {
+                        continue;
+                    }
+                    let path = format!("{root}/{file}");
+                    let bytes = f
+                        .read(&path)
+                        .map_err(|e| e.to_string())?
+                        .ok_or_else(|| format!("missing {path}"))?;
+                    let placed = read_lines(&bytes, &path).map_err(|e| e.to_string())?;
+                    out.push((land.clone(), path, placed));
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// Ends the step: what follows is undone apart from it.

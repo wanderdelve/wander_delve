@@ -7,6 +7,7 @@
 //! stretches it does away with, so the edge has walls until they're taken away, and those taken
 //! away stay away.
 
+use crate::json::list;
 use crate::plan_hull::Within;
 use crate::plan_walls::{Point, Wall, number, on_grid, same, walls_of};
 use serde_json::{Value, json};
@@ -36,10 +37,6 @@ pub type Outline = Vec<Vec<f64>>;
 
 fn read<T: serde::de::DeserializeOwned>(v: &Value) -> Result<T, String> {
     serde_json::from_value(v.clone()).map_err(|e| e.to_string())
-}
-
-pub(crate) fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
-    v[key].as_array().map_or(&[], Vec::as_slice)
 }
 
 /// What's wrong with an outline without enough corners.

@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_source::files::Folder;
 
 use crate::catalog::Catalog;
+use crate::json::{list, set_field, text as s};
 
 pub const QUESTS: &str = "quests";
 
@@ -81,14 +82,6 @@ pub struct Chain {
     /// Each quest's column and row.
     pub cards: BTreeMap<String, (usize, usize)>,
     pub links: Vec<Link>,
-}
-
-fn s<'a>(v: &'a Value, key: &str) -> &'a str {
-    v.get(key).and_then(Value::as_str).unwrap_or("")
-}
-
-fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
-    v.get(key).and_then(Value::as_array).map_or(&[], Vec::as_slice)
 }
 
 fn blank(v: &Value, key: &str) -> bool {
@@ -602,8 +595,8 @@ pub fn chain_layout(quests: &[Value]) -> Chain {
     sorted.sort_by(|a, b| lvl(a).cmp(&lvl(b)).then_with(|| s(a, "name").cmp(s(b, "name"))));
     let lone = sorted
         .iter()
-        .filter(|q| linked.contains(s(q, "id")))
-        .map(|q| depth(s(q, "id"), &before, &mut col, &mut BTreeSet::new()) + 1)
+        .filter(|q| linked.contains(s(*q, "id")))
+        .map(|q| depth(s(*q, "id"), &before, &mut col, &mut BTreeSet::new()) + 1)
         .max()
         .unwrap_or(0);
     // Groups sit together in their column.
@@ -849,11 +842,7 @@ impl Catalog {
             if k == "id" || k == "objectives" {
                 return Err(format!("{k} isn't set here"));
             }
-            if v.is_null() {
-                q.remove(k);
-            } else {
-                q.insert(k.clone(), v.clone());
-            }
+            set_field(&mut q, k, v);
         }
         if q.get("name")
             .and_then(Value::as_str)
@@ -919,7 +908,7 @@ impl Catalog {
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        for x in objectives.iter_mut().filter(|x| s(x, "id") == oid) {
+        for x in objectives.iter_mut().filter(|x| s(&**x, "id") == oid) {
             *x = made.clone();
         }
         q.insert("objectives".into(), json!(objectives));

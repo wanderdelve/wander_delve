@@ -2,6 +2,7 @@
 //! library fields in metadata alongside the file that play reads.
 use crate::catalog::Catalog;
 use crate::images::{DECAL_PX, Pixels};
+use crate::json::text;
 use crate::naming::Named;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -39,9 +40,6 @@ impl Definition {
 
 fn folder(c: &Catalog) -> Result<Folder, String> {
     Folder::open(c.folder()).map_err(|e| e.to_string())
-}
-pub(crate) fn text<'a>(r: &'a Fields, key: &str) -> &'a str {
-    r.get(key).and_then(Value::as_str).unwrap_or("")
 }
 const META: [&str; 6] = ["name", "tags", "collection", "set", "source", "notes"];
 
@@ -500,30 +498,13 @@ impl Catalog {
             }
         }
         if matches!(what, Definition::Object | Definition::Template) {
-            let f = folder(self)?;
-            for land in self.lands()? {
-                for (dir, suffix) in [("placements", ".jsonl"), ("caves", ".objects.jsonl")] {
-                    let root = format!("lands/{land}/{dir}");
-                    for file in f.files(&root).map_err(|e| e.to_string())? {
-                        if !file.ends_with(suffix) {
-                            continue;
-                        }
-                        let path = format!("{root}/{file}");
-                        let bytes = f
-                            .read(&path)
-                            .map_err(|e| e.to_string())?
-                            .ok_or("missing placement file")?;
-                        if wanderdelve_source::placements::read_lines(&bytes, &path)
-                            .map_err(|e| e.to_string())?
-                            .iter()
-                            .any(|p| match what {
-                                Definition::Object => names.contains(&p.kind),
-                                _ => p.settings.as_ref().is_some_and(used),
-                            })
-                        {
-                            uses.push(path);
-                        }
-                    }
+            for (_, path, placed) in self.placement_files()? {
+                let named = placed.iter().any(|p| match what {
+                    Definition::Object => names.contains(&p.kind),
+                    _ => p.settings.as_ref().is_some_and(used),
+                });
+                if named {
+                    uses.push(path);
                 }
             }
         }

@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::catalog::Catalog;
+use crate::json::{list, set_field, text as s};
 
 pub const CLASSES: &str = "classes";
 
@@ -107,14 +108,6 @@ pub struct ClassRow {
 
 pub fn is_talent_tier(level: i64) -> bool {
     level >= FIRST_TALENT_TIER && (level - FIRST_TALENT_TIER) % TALENT_TIER_STEP == 0
-}
-
-fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
-    v.get(key).and_then(Value::as_array).map_or(&[], Vec::as_slice)
-}
-
-fn s<'a>(v: &'a Value, key: &str) -> &'a str {
-    v.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
 fn name_or<'a>(v: &'a Value, or: &'a str) -> &'a str {
@@ -398,11 +391,7 @@ impl Catalog {
                     FIELDS.join(", ")
                 ));
             }
-            if v.is_null() {
-                c.remove(k);
-            } else {
-                c.insert(k.clone(), v.clone());
-            }
+            set_field(&mut c, k, v);
         }
         if c.get("name")
             .and_then(Value::as_str)

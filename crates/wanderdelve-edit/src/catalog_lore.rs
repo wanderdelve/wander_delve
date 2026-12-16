@@ -452,40 +452,19 @@ impl Catalog {
                 });
             }
         }
-        let f = Folder::open(self.folder()).map_err(|e| e.to_string())?;
-        for land in self.lands()? {
-            for (dir, suffix) in [("placements", ".jsonl"), ("caves", ".objects.jsonl")] {
-                let base = format!("lands/{land}/{dir}");
-                for file in f.files(&base).map_err(|e| e.to_string())? {
-                    if !file.ends_with(suffix) {
-                        continue;
-                    }
-                    let path = format!("{base}/{file}");
-                    let bytes = f
-                        .read(&path)
-                        .map_err(|e| e.to_string())?
-                        .ok_or_else(|| format!("missing {path}"))?;
-                    for p in wanderdelve_source::placements::read_lines(&bytes, &path)
-                        .map_err(|e| e.to_string())?
-                    {
-                        if let (Some(key), Some(r)) = (p.id, p.settings)
-                            && r.contains_key("text")
-                        {
-                            let record = self
-                                .object_changes
-                                .get(&path)
-                                .and_then(|m| m.get(&key))
-                                .cloned()
-                                .unwrap_or(r);
-                            sources.push(Source {
-                                land: land.clone(),
-                                kind: "objects",
-                                key,
-                                path: Some(path.clone()),
-                                record,
-                            });
-                        }
-                    }
+        for (land, path, placed) in self.placement_files()? {
+            for p in placed {
+                if let (Some(key), Some(r)) = (p.id, p.settings)
+                    && r.contains_key("text")
+                {
+                    let changed = self.object_changes.get(&path).and_then(|m| m.get(&key));
+                    sources.push(Source {
+                        land: land.clone(),
+                        kind: "objects",
+                        record: changed.cloned().unwrap_or(r),
+                        key,
+                        path: Some(path.clone()),
+                    });
                 }
             }
         }

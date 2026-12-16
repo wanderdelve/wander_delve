@@ -111,6 +111,7 @@ mod ids_tests;
 pub mod images;
 #[cfg(test)]
 mod images_tests;
+mod json;
 mod land_rows;
 #[cfg(test)]
 mod lib_tests;
@@ -247,8 +248,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use wanderdelve_source::Package;
+use wanderdelve_source::caves::Caves;
 use wanderdelve_source::edit::{Corner, History, Stroke};
 use wanderdelve_source::land::Ground;
+use wanderdelve_source::placements::Placements;
+use wanderdelve_source::records::Records;
 
 use terrain::Terrain;
 
@@ -536,24 +540,20 @@ impl Editing {
     /// Takes back the latest stroke.
     pub fn undo(&mut self) {
         self.end_stroke();
-        let history = &mut self.history;
-        let land = self
-            .package
-            .lands
-            .get_mut(&self.land)
-            .expect("the Land being edited");
-        self.terrain
-            .edit_all(|ground, placed| history.undo(ground, placed, &mut land.records, &mut land.caves));
-        self.rows_edited();
-        self.show_structures();
-        self.show_slabs();
-        self.show_roads();
-        self.show_caves();
+        self.go_through_history(History::undo);
     }
 
     /// Does again the latest stroke undone.
     pub fn redo(&mut self) {
         self.end_stroke();
+        self.go_through_history(History::redo);
+    }
+
+    /// Has `step` take back or do again a stroke, and shows the Land as it then is.
+    fn go_through_history(
+        &mut self,
+        step: impl FnOnce(&mut History, &mut Ground, &mut Placements, &mut Records, &mut Caves) -> Vec<Corner>,
+    ) {
         let history = &mut self.history;
         let land = self
             .package
@@ -561,7 +561,7 @@ impl Editing {
             .get_mut(&self.land)
             .expect("the Land being edited");
         self.terrain
-            .edit_all(|ground, placed| history.redo(ground, placed, &mut land.records, &mut land.caves));
+            .edit_all(|ground, placed| step(history, ground, placed, &mut land.records, &mut land.caves));
         self.rows_edited();
         self.show_structures();
         self.show_slabs();

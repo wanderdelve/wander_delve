@@ -7,11 +7,12 @@
 //! wall stands, onto floors beside one at about its height, up and down stairs and ramps that work,
 //! and down through holes and drops. A door's leaves are in the way as walls are.
 
+use crate::json::list;
 use crate::plan_decor_problems::decor_trouble;
 use crate::plan_moves::{
     WAYS, connection_trouble, ends_of, entrance, floor, floor_name, is_ship, on_area, parts_of,
 };
-use crate::plan_shapes::{list, off_floor, outlines};
+use crate::plan_shapes::{off_floor, outlines};
 use crate::plan_stories::thickness;
 use crate::plan_tools::{Part, WallAt, room_at};
 use crate::plan_walls::{Point, Wall, number, wall_length, wall_point};

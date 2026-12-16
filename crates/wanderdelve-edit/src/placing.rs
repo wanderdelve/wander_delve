@@ -494,7 +494,7 @@ impl Editing {
     }
 
     /// Puts what stands in each chunk of `changes`, in the stroke.
-    fn put(&mut self, changes: BTreeMap<(i32, i32), Vec<Placement>>) {
+    pub(crate) fn put(&mut self, changes: impl IntoIterator<Item = ((i32, i32), Vec<Placement>)>) {
         let stroke = self.stroke.get_or_insert_with(Default::default);
         self.terrain.edit_all(|_, placements| {
             let mut corners = Vec::new();

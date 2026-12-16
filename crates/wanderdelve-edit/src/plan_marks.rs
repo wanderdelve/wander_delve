@@ -2,7 +2,7 @@
 //! side of its wall, so many feet along it and up from its floor. Kinds and places as the old
 //! browser editor's `decor.js` has them.
 
-use crate::plan_shapes::list;
+use crate::json::list;
 use crate::plan_stories::wall_thickness;
 use crate::plan_tools::WallAt;
 use crate::plan_walls::{Point, along, number, wall_length, wall_point};

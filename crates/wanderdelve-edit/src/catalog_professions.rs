@@ -13,10 +13,10 @@ use serde_json::{Map, Value, json};
 
 use crate::catalog::Catalog;
 use crate::ids;
+use crate::json::set_field;
 
 pub const PROFESSIONS: &str = "professions";
 const OVERRIDES: &str = "$overrides";
-const WORLD: (&str, &str) = ("world", "settings");
 
 /// The lists of entries a profession has, each kept by id, and what one of each is called.
 pub const ENTRY_LISTS: [(&str, &str); 6] = [
@@ -301,7 +301,7 @@ impl Catalog {
     /// by id, another package's as `<package>:<id>`. A package that isn't a World lists its own.
     pub fn listed_professions(&self) -> BTreeMap<String, String> {
         match self
-            .get(WORLD.0, WORLD.1)
+            .world()
             .and_then(|w| w.get("professions"))
             .and_then(Value::as_object)
         {
@@ -468,7 +468,7 @@ impl Catalog {
         });
         let Value::Object(p) = p else { unreachable!() };
         self.set_record(PROFESSIONS, &id, Some(p))?;
-        if self.get(WORLD.0, WORLD.1).is_some() {
+        if self.world().is_some() {
             self.list_profession(&id, &id)?;
         }
         Ok(id)
@@ -514,11 +514,7 @@ impl Catalog {
             .cloned()
             .ok_or_else(|| format!("there's no profession {id}"))?;
         for (k, v) in fields {
-            if v.is_null() {
-                p.remove(k);
-            } else {
-                p.insert(k.clone(), v.clone());
-            }
+            set_field(&mut p, k, v);
         }
         if p.get("name")
             .and_then(Value::as_str)
@@ -685,32 +681,25 @@ impl Catalog {
         if self.named(PROFESSIONS, id).is_none() && (self.set().is_some() || !id.contains(':')) {
             return Err(format!("there's no profession {id}"));
         }
-        let mut world = self
-            .get(WORLD.0, WORLD.1)
-            .cloned()
-            .ok_or("the package isn't a World: it has no world settings")?;
-        let listed = world.entry("professions").or_insert_with(|| json!({}));
-        listed
-            .as_object_mut()
-            .ok_or("its professions aren't an object")?
-            .insert(name.into(), json!(id));
-        self.set_record(WORLD.0, WORLD.1, Some(world))
+        self.change_world(|world| {
+            let listed = world.entry("professions").or_insert_with(|| json!({}));
+            listed
+                .as_object_mut()
+                .ok_or("its professions aren't an object")?
+                .insert(name.into(), json!(id));
+            Ok(())
+        })
     }
 
     /// Stops the World listing profession `name`.
     pub fn unlist_profession(&mut self, name: &str) -> Result<(), String> {
-        let mut world = self
-            .get(WORLD.0, WORLD.1)
-            .cloned()
-            .ok_or("the package isn't a World: it has no world settings")?;
-        let gone = world
-            .get_mut("professions")
-            .and_then(Value::as_object_mut)
-            .and_then(|m| m.remove(name));
-        if gone.is_none() {
-            return Err(format!("the World doesn't list {name}"));
-        }
-        self.set_record(WORLD.0, WORLD.1, Some(world))
+        self.change_world(|world| {
+            let listed = world.get_mut("professions").and_then(Value::as_object_mut);
+            match listed.and_then(|m| m.remove(name)) {
+                Some(_) => Ok(()),
+                None => Err(format!("the World doesn't list {name}")),
+            }
+        })
     }
 
     /// Takes a profession of the package's own away, and its listing.
@@ -727,7 +716,7 @@ impl Catalog {
             .filter(|(_, v)| v == id)
             .map(|(k, _)| k)
             .collect();
-        if self.get(WORLD.0, WORLD.1).is_some() {
+        if self.world().is_some() {
             for n in names {
                 self.unlist_profession(&n)?;
             }

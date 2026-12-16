@@ -2,8 +2,9 @@
 //! floor, and roofs drawn or fitted over the top one. Rules as the old browser editor's
 //! `structureEditor.js` has them.
 
+use crate::json::list;
 use crate::plan_moves::{anchor_at, floor, is_ship, south_middle};
-use crate::plan_shapes::{list, set};
+use crate::plan_shapes::set;
 use crate::plan_tools::new_floor_id;
 use crate::plan_walls::number;
 use serde_json::{Value, json};

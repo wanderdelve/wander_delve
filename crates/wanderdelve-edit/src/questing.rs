@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 use crate::Editing;
 use crate::building::new_id;
 use crate::catalog_quests::QUESTS;
+use crate::json::text;
 use crate::outlines::inside;
 use crate::review::{HUB_REACH_FT, pin_number};
 use crate::sketch::Pin;
@@ -75,10 +76,6 @@ pub struct NpcPlan {
     /// The hub its plan names.
     pub hub: Option<String>,
     pub note: Fields,
-}
-
-fn text<'a>(r: &'a Fields, key: &str) -> &'a str {
-    r.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
 fn words(r: &Fields, key: &str) -> Vec<String> {

@@ -3,8 +3,8 @@
 //! draw, and spaces set pitch dark that the day gets into. Rules as the old browser editor's
 //! `problems.js` has them. A light an object of its own gives isn't counted.
 
+use crate::json::list;
 use crate::plan_moves::{WAYS, ends_of, floor_name, parts_of};
-use crate::plan_shapes::list;
 use crate::plan_stories::thickness;
 use crate::plan_tools::Part;
 use crate::plan_walls::Point;

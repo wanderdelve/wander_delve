@@ -2,9 +2,10 @@
 //! openings placed, slid and widened along a wall. Rules as the old browser editor's
 //! `structureEditor.js` has them.
 
+use crate::json::list;
 use crate::plan_decor::{light_at, object_at};
 use crate::plan_moves::{floor, parts_of};
-use crate::plan_shapes::{list, outlines, pieces_at};
+use crate::plan_shapes::{outlines, pieces_at};
 use crate::plan_walls::{Point, Wall, number};
 use serde_json::{Value, json};
 use wanderdelve_ground::outline_points;

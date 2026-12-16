@@ -1,5 +1,6 @@
 //! Creature and NPC definitions, as in bestiary/creatureFile.js and npcFile.js.
 //! A placement's name, stock and dialogue stay on the Land.
+use crate::json::set_field;
 use crate::{
     catalog::Catalog,
     catalog_definitions::{Definition, Fields},
@@ -106,11 +107,7 @@ impl Catalog {
                 if k == "$overrides" || k == "id" {
                     continue;
                 }
-                if v.is_null() {
-                    unit.remove(k);
-                } else {
-                    unit.insert(k.clone(), v.clone());
-                }
+                set_field(&mut unit, k, v);
             }
             unit
         };

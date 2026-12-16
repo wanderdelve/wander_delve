@@ -3,7 +3,8 @@
 use crate::plan_shapes::{FEW_CORNERS, has_corners};
 use crate::{
     catalog::Catalog,
-    catalog_definitions::{Definition, Fields, text},
+    catalog_definitions::{Definition, Fields},
+    json::text,
     templates::Template,
 };
 use serde_json::{Value, json};

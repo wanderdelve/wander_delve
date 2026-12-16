@@ -2,7 +2,7 @@
 //! wall, and light fixtures, hung from walls and ceilings or stood up. Rules as the old browser
 //! editor's `decor.js` has them, worked from above.
 
-use crate::plan_shapes::list;
+use crate::json::list;
 use crate::plan_stories::wall_thickness;
 use crate::plan_tools::walls_seen;
 use crate::plan_walls::{Point, Wall, number, wall_point};

@@ -2,8 +2,9 @@
 //! they're in, so there's one for as long as something's in it. One can be written to a file with
 //! the images its objects wear, and read into another package.
 use crate::catalog::Catalog;
-use crate::catalog_definitions::{Definition, Fields, text};
+use crate::catalog_definitions::{Definition, Fields};
 use crate::images::worn;
+use crate::json::text;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use wanderdelve_source::{assets, files::Folder};

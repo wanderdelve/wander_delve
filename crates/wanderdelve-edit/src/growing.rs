@@ -395,15 +395,7 @@ impl Editing {
     /// Places what a planting grew, in the stroke. Gives how many it cleared and how many it
     /// placed.
     pub fn plant(&mut self, grown: Grown) -> (usize, usize) {
-        let stroke = self.stroke.get_or_insert_with(Default::default);
-        self.terrain.edit_all(|_, placements| {
-            let mut corners = Vec::new();
-            for (at, now) in grown.changes {
-                stroke.set_placements(placements, at, now);
-                corners.extend(chunk_tiles(at));
-            }
-            corners
-        });
+        self.put(grown.changes);
         (grown.cleared, grown.placed)
     }
 }
@@ -578,22 +570,15 @@ impl Editing {
         for (c, i, _) in &picked {
             gone.entry(*c).or_default().insert(*i);
         }
-        let stroke = self.stroke.get_or_insert_with(Default::default);
-        self.terrain.edit_all(|_, placements| {
-            let mut corners = Vec::new();
-            for (c, out) in gone {
-                let left = placements
-                    .chunk(c.0, c.1)
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| !out.contains(i))
-                    .map(|(_, p)| p.clone())
-                    .collect();
-                stroke.set_placements(placements, c, left);
-                corners.extend(chunk_tiles(c));
-            }
-            corners
+        let left = self.terrain.read_placed(|placed| {
+            let kept = |(c, out): ((i32, i32), HashSet<usize>)| {
+                let all = placed.chunk(c.0, c.1).iter().enumerate();
+                let left = all.filter(|(i, _)| !out.contains(i)).map(|(_, p)| p.clone());
+                (c, left.collect::<Vec<_>>())
+            };
+            gone.into_iter().map(kept).collect::<Vec<_>>()
         });
+        self.put(left);
         Ok(picked.len())
     }
 }

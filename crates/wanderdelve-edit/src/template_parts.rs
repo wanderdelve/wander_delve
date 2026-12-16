@@ -2,7 +2,7 @@
 //! out, and its structures put on their latest versions. Its drafts are JSON, as its form has them.
 
 use crate::catalog::Catalog;
-use crate::catalog_definitions::text;
+use crate::json::text;
 use crate::plan_walls::number;
 use serde_json::{Value, json};
 

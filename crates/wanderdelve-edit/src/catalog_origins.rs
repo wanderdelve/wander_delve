@@ -13,9 +13,6 @@ use crate::catalog::Catalog;
 use crate::ready::Found;
 
 pub const ORIGINS: &str = "origins";
-/// The World's settings, the record holding what it offers.
-const WORLD: (&str, &str) = ("world", "settings");
-
 /// An origin the World offers: the classes its characters can take, every class the World has
 /// when it doesn't say, and where they start.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -38,19 +35,17 @@ pub struct OriginRow {
 impl Catalog {
     /// The origins the World offers, in order; none in a package that isn't a World.
     pub fn offers(&self) -> Vec<Offer> {
-        self.get(WORLD.0, WORLD.1)
+        self.world()
             .and_then(|w| w.get("origins"))
             .and_then(|o| serde_json::from_value(o.clone()).ok())
             .unwrap_or_default()
     }
 
     fn put_offers(&mut self, offers: &[Offer]) -> Result<(), String> {
-        let mut world = self
-            .get(WORLD.0, WORLD.1)
-            .cloned()
-            .ok_or("the package isn't a World: it has no world settings")?;
-        world.insert("origins".into(), json!(offers));
-        self.set_record(WORLD.0, WORLD.1, Some(world))
+        self.change_world(|world| {
+            world.insert("origins".into(), json!(offers));
+            Ok(())
+        })
     }
 
     /// The package's own origins, by name, each saying whether the World offers it.
@@ -166,7 +161,7 @@ impl Catalog {
 
     /// The World's origins that can't be played as they're offered, and none where it isn't a World.
     pub(crate) fn origins_not_ready(&mut self) -> Result<Vec<Found>, String> {
-        if self.get(WORLD.0, WORLD.1).is_none() {
+        if self.world().is_none() {
             return Ok(Vec::new());
         }
         let offers = self.offers();
