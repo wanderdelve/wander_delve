@@ -17,6 +17,7 @@ use wanderdelve_source::placements::Placement;
 
 use crate::Editing;
 use crate::building::{StructurePlacement, new_id};
+use crate::outlines::bounds;
 
 /// The asset kind templates are.
 pub const KIND: &str = "templates";
@@ -210,10 +211,7 @@ pub fn hull_cells(hull: &[[f64; 2]]) -> Vec<(i64, i64)> {
     if hull.is_empty() {
         return Vec::new();
     }
-    let (mut x0, mut z0, mut x1, mut z1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-    for p in hull {
-        (x0, z0, x1, z1) = (x0.min(p[0]), z0.min(p[1]), x1.max(p[0]), z1.max(p[1]));
-    }
+    let [x0, z0, x1, z1] = bounds(hull);
     let (i0, i1) = ((x0 / CELL_FT).floor() as i64, (x1 / CELL_FT).ceil() as i64);
     let (j0, j1) = ((z0 / CELL_FT).floor() as i64, (z1 / CELL_FT).ceil() as i64);
     let flat = hull.len() < 3;
@@ -528,10 +526,7 @@ impl Editing {
         if points.is_empty() {
             return Err("pick something to make a template of".into());
         }
-        let (mut x0, mut z0, mut x1, mut z1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-        for p in &points {
-            (x0, z0, x1, z1) = (x0.min(p[0]), z0.min(p[1]), x1.max(p[0]), z1.max(p[1]));
-        }
+        let [x0, z0, x1, z1] = bounds(&points);
         let (ai, aj) = (
             ((x0 + x1) / 2.0 / CELL_FT).round() as i64,
             ((z0 + z1) / 2.0 / CELL_FT).round() as i64,

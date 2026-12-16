@@ -1,7 +1,7 @@
 use crate::{
     Editing,
     cave_air::strays,
-    cave_caverns::{Cavern, KINDS, edge_distance, inside, ray_to_edge},
+    cave_caverns::{Cavern, KINDS, edge_distance, ray_to_edge},
     cave_ops::{Point, air_of},
     cave_ops_tests::dig,
     cave_passage::{line, offshoots, pieces, size},
@@ -9,6 +9,7 @@ use crate::{
     cave_route::{Style, route},
     cave_shapes::{Piece, Shape},
     cli_tests::hills,
+    outlines::inside,
 };
 use serde_json::{Value, json};
 

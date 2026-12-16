@@ -7,6 +7,7 @@ use crate::{
     cave_shapes::{Piece, Place, Shape, ledge},
     cave_stamps::Kind,
     noise::value_noise,
+    outlines::inside,
 };
 use serde::{Deserialize, Serialize};
 use std::f64::consts::{PI, TAU};
@@ -840,15 +841,6 @@ impl Cavern {
 fn edges(polygon: &[Flat]) -> impl Iterator<Item = (Flat, Flat)> + '_ {
     let last = polygon.len() - 1;
     (0..polygon.len()).map(move |i| (polygon[if i == 0 { last } else { i - 1 }], polygon[i]))
-}
-
-/// Whether a point is inside `polygon`.
-pub(crate) fn inside(polygon: &[Flat], [x, z]: Flat) -> bool {
-    edges(polygon)
-        .filter(|&(j, i)| (i[1] > z) != (j[1] > z) && x < (j[0] - i[0]) * (z - i[1]) / (j[1] - i[1]) + i[0])
-        .count()
-        % 2
-        == 1
 }
 
 /// How far a point is from `polygon`'s edge.

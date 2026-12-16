@@ -8,6 +8,7 @@ use wanderdelve_source::edit::Square;
 use wanderdelve_source::land::Ground;
 
 use super::kinds::slope_deg;
+use crate::outlines::{bounds, inside};
 
 const SQUARE_FT: f64 = 64.0;
 /// How many squares a fill jumps, so a gap a square or two wide doesn't stop it.
@@ -110,22 +111,14 @@ impl Shape {
                     .collect())
             }
             Shape::Area(points) => {
-                let xs = points.iter().map(|p| p[0]);
-                let zs = points.iter().map(|p| p[1]);
-                let (x0, x1) = (xs.clone().fold(f64::MAX, f64::min), xs.fold(f64::MIN, f64::max));
-                let (z0, z1) = (zs.clone().fold(f64::MAX, f64::min), zs.fold(f64::MIN, f64::max));
+                let [x0, z0, x1, z1] = bounds(points);
                 if !boxed(x0, z0, x1, z1) {
                     return Err("the area's too big: keep it within 12 miles across".into());
                 }
-                let ring: Vec<(f64, f64)> = points.iter().map(|p| (p[0], p[1])).collect();
-                let outline = super::climate::Area {
-                    climate: super::climate::Climate::Temperate,
-                    points: ring,
-                };
                 Ok(within(x0, z0, x1, z1)
                     .filter(|&s| {
                         let (mx, mz) = middle(s);
-                        outline.holds(mx, mz) && on(s)
+                        inside(points, [mx, mz]) && on(s)
                     })
                     .collect())
             }

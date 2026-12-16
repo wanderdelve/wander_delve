@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use crate::Editing;
 use crate::building::new_id;
-use crate::slab_shapes::{area, crosses};
+use crate::slab_shapes::is_shape;
 
 /// The Land records areas are.
 pub const KIND: &str = "regions";
@@ -60,7 +60,7 @@ pub(crate) fn outline(points: &[[f64; 2]], most: usize) -> Result<Vec<[f64; 2]>,
         .iter()
         .map(|p| p.map(|v| (v * 10.0).round() / 10.0))
         .collect();
-    if kept.len() < 3 || crosses(&kept) || area(&kept).abs() < 1.0 {
+    if !is_shape(&kept) {
         return Err("it needs an outline: 3 corners or more, edges not crossing".into());
     }
     if kept.len() > most {

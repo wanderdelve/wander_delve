@@ -21,7 +21,7 @@ use crate::building::{Identified, new_id};
 use crate::gather_fill::{
     Band, FAR, FillZone, POINTS_PER_NODE, Random, Sample, fill_zone, needed, suiting, target_for, zone_bands,
 };
-use crate::outlines::{area_of, inside};
+use crate::outlines::{area_of, bounds, inside, nearest_on, share_along};
 use crate::terrain::Terrain;
 use crate::zones::Zone;
 
@@ -574,10 +574,7 @@ impl Editing {
     /// What spots across `zone` are looked at with: the ground, the objects and roads round it,
     /// and each biome's name and tags by its place in the Land's list.
     fn sampler(&mut self, zone: &Zone) -> Sampler {
-        let (mut x0, mut z0, mut x1, mut z1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-        for p in &zone.points {
-            (x0, z0, x1, z1) = (x0.min(p[0]), z0.min(p[1]), x1.max(p[0]), z1.max(p[1]));
-        }
+        let [x0, z0, x1, z1] = bounds(&zone.points);
         let near = self.nearby([x0, z0, x1, z1]);
         let roads: Vec<Vec<[f64; 3]>> = self
             .roads()
@@ -778,15 +775,9 @@ fn road_gap(roads: &[Vec<[f64; 3]>], x: f64, z: f64) -> f64 {
     for points in roads {
         for w in points.windows(2) {
             let (a, b) = (w[0], w[1]);
-            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-            let length = dx * dx + dz * dz;
-            let t = if length > 0.0 {
-                (((x - a[0]) * dx + (z - a[1]) * dz) / length).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let width = a[2] + (b[2] - a[2]) * t;
-            best = best.min((a[0] + dx * t - x).hypot(a[1] + dz * t - z) - width / 2.0);
+            let t = share_along([x, z], [a[0], a[1]], [b[0], b[1]]);
+            let (_, off) = nearest_on([x, z], [a[0], a[1]], [b[0], b[1]]);
+            best = best.min(off - (a[2] + (b[2] - a[2]) * t) / 2.0);
         }
     }
     best

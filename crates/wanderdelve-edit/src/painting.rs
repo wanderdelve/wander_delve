@@ -13,8 +13,8 @@ use wanderdelve_render::looks::LOOKS;
 use wanderdelve_source::land::SquarePaint;
 
 use crate::Editing;
-use crate::biomes::climate::Area;
 use crate::looks::{Shares, brush_paint, shares_at};
+use crate::outlines::{bounds, inside, to_edge};
 use crate::terrain::{TILE_SQUARES, cell_of, square_of};
 
 const TILE_FT: f64 = 512.0;
@@ -55,12 +55,8 @@ impl Reach {
                 if d < 0.0 { 0.0 } else { ease(d, *fade) }
             }
             Reach::Area { points, fade } => {
-                let outline = Area {
-                    climate: crate::biomes::climate::Climate::Temperate,
-                    points: points.iter().map(|p| (p[0], p[1])).collect(),
-                };
-                if outline.holds(x, z) {
-                    ease(edge_distance(points, x, z), *fade)
+                if inside(points, [x, z]) {
+                    ease(to_edge(points, [x, z]), *fade)
                 } else {
                     0.0
                 }
@@ -74,11 +70,7 @@ impl Reach {
             Reach::Circle { at, radius, .. } => {
                 [at[0] - radius, at[1] - radius, at[0] + radius, at[1] + radius]
             }
-            Reach::Area { points, .. } => points
-                .iter()
-                .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| {
-                    [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]
-                }),
+            Reach::Area { points, .. } => bounds(points),
         }
     }
 
@@ -105,19 +97,6 @@ impl Reach {
 
 /// The widest paint goes at once, ft.
 const MOST_FT: f64 = 10560.0;
-
-/// How far (x, z) is from the nearest edge of outline `points`.
-fn edge_distance(points: &[[f64; 2]], x: f64, z: f64) -> f64 {
-    let mut best = f64::INFINITY;
-    for (k, a) in points.iter().enumerate() {
-        let b = points[(k + 1) % points.len()];
-        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-        let len = dx * dx + dz * dz;
-        let t = (((x - a[0]) * dx + (z - a[1]) * dz) / if len > 0.0 { len } else { 1.0 }).clamp(0.0, 1.0);
-        best = best.min((x - a[0] - dx * t).hypot(z - a[1] - dz * t));
-    }
-    best
-}
 
 /// The id of look `name`, such as grass or rock.
 pub fn look_id(name: &str) -> Result<u16, String> {

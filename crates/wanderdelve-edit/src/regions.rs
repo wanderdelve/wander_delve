@@ -11,11 +11,9 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap};
 
-use solidmesh_clipper::clipper6::{
-    ClipType, Clipper, IntPoint, Path, Paths, PolyFillType, PolyType, area, orientation,
-};
+use solidmesh_clipper::clipper6::{ClipType, Paths, area, orientation};
 
-use crate::outlines::{Outline, area_of, inside};
+use crate::outlines::{Outline, area_of, bounds, clip, covered, inside, middle, nearest_on, points_of};
 
 /// The grid's cells at most, which sets how fine it is.
 const MOST_CELLS: f64 = 40_000.0;
@@ -33,8 +31,6 @@ const SAME_FT: f64 = 0.05;
 const ON_EDGE_FT: f64 = 0.5;
 /// Areas that differ by less than this are the same, square feet.
 const SLACK_SQFT: f64 = 4.0;
-/// Outline points per foot, for clipping.
-const SCALE: f64 = 100.0;
 
 /// Regions by their locations' ids.
 pub type Regions = BTreeMap<String, Outline>;
@@ -46,34 +42,6 @@ fn round(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
 
-fn path(points: &[[f64; 2]]) -> Path {
-    let mut p: Path = points
-        .iter()
-        .map(|q| IntPoint::new((q[0] * SCALE).round() as i64, (q[1] * SCALE).round() as i64))
-        .collect();
-    if !orientation(&p) {
-        p.reverse();
-    }
-    p
-}
-
-fn points_of(p: &Path) -> Outline {
-    p.iter()
-        .map(|q| [q.x as f64 / SCALE, q.y as f64 / SCALE])
-        .collect()
-}
-
-fn clip(kind: ClipType, subject: &[Outline], clips: &[Outline]) -> Paths {
-    let mut c = Clipper::new();
-    let s: Paths = subject.iter().map(|o| path(o)).collect();
-    let k: Paths = clips.iter().map(|o| path(o)).collect();
-    let _ = c.add_paths(&s, PolyType::Subject, true);
-    let _ = c.add_paths(&k, PolyType::Clip, true);
-    let mut out = Paths::new();
-    let _ = c.execute(kind, &mut out, PolyFillType::NonZero, PolyFillType::NonZero);
-    out
-}
-
 /// The largest outer ring among these paths.
 fn largest(paths: &Paths) -> Option<Outline> {
     paths
@@ -81,11 +49,6 @@ fn largest(paths: &Paths) -> Option<Outline> {
         .filter(|p| orientation(p))
         .max_by(|a, b| area(a).abs().total_cmp(&area(b).abs()))
         .map(points_of)
-}
-
-/// The area these paths cover, holes taken away, square feet.
-fn covered(paths: &Paths) -> f64 {
-    paths.iter().map(|p| area(p)).sum::<f64>() / (SCALE * SCALE)
 }
 
 /// The grid over a zone's box, a cell's margin all round.
@@ -99,10 +62,7 @@ struct Grid {
 
 impl Grid {
     fn over(zone: &[[f64; 2]]) -> Grid {
-        let (mut x0, mut z0, mut x1, mut z1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-        for p in zone {
-            (x0, z0, x1, z1) = (x0.min(p[0]), z0.min(p[1]), x1.max(p[0]), z1.max(p[1]));
-        }
+        let [x0, z0, x1, z1] = bounds(zone);
         let cell = FINEST_FT.max(((x1 - x0) * (z1 - z0) / MOST_CELLS).sqrt());
         Grid {
             x0: x0 - cell,
@@ -179,15 +139,6 @@ impl Ord for Cheapest {
     }
 }
 
-/// The middle of an outline's corners.
-fn middle(points: &[[f64; 2]]) -> [f64; 2] {
-    let n = points.len() as f64;
-    [
-        points.iter().map(|p| p[0]).sum::<f64>() / n,
-        points.iter().map(|p| p[1]).sum::<f64>() / n,
-    ]
-}
-
 /// The regions of `locations` (id and outline each) in the zone outlined by `zone`, each a closed
 /// outline inside it. A location too small to hold a cell grows from the cell its middle's in.
 pub fn grow_regions(zone: &[[f64; 2]], locations: &[(String, Outline)], sample: Sample) -> Regions {
@@ -207,7 +158,10 @@ pub fn grow_regions(zone: &[[f64; 2]], locations: &[(String, Outline)], sample: 
                 any = true;
             }
         }
-        if !any && let Some(k) = grid.cell_of(middle(points)) {
+        if !any
+            && !points.is_empty()
+            && let Some(k) = grid.cell_of(middle(points))
+        {
             labels[k] = n as i32;
         }
     }
@@ -536,22 +490,9 @@ fn same(a: [f64; 2], b: [f64; 2]) -> bool {
     (a[0] - b[0]).abs() <= SAME_FT && (a[1] - b[1]).abs() <= SAME_FT
 }
 
-/// How far `p` is from the segment a-b, and the nearest spot on it.
-fn to_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> (f64, [f64; 2]) {
-    let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-    let l2 = dx * dx + dz * dz;
-    let t = if l2 > 0.0 {
-        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let at = [a[0] + t * dx, a[1] + t * dz];
-    ((p[0] - at[0]).hypot(p[1] - at[1]), at)
-}
-
 /// Whether `p` lies on the zone's outline.
 pub fn on_zone_edge(zone: &[[f64; 2]], p: [f64; 2]) -> bool {
-    (0..zone.len()).any(|k| to_segment(p, zone[k], zone[(k + 1) % zone.len()]).0 <= ON_EDGE_FT)
+    (0..zone.len()).any(|k| nearest_on(p, zone[k], zone[(k + 1) % zone.len()]).1 <= ON_EDGE_FT)
 }
 
 /// The regions with a point at `at`, and where in each.
@@ -599,7 +540,7 @@ pub fn nearest_edge(regions: &Regions, at: [f64; 2], reach: f64) -> Option<EdgeS
     for points in regions.values() {
         for k in 0..points.len() {
             let (a, b) = (points[k], points[(k + 1) % points.len()]);
-            let (d, on) = to_segment(at, a, b);
+            let (on, d) = nearest_on(at, a, b);
             if d <= reach && best.is_none_or(|x| d < x.0) {
                 best = Some((d, (a, b, on)));
             }
@@ -783,7 +724,7 @@ pub fn share_points(regions: &mut Regions) {
             let length = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-9);
             let mut between: Vec<([f64; 2], f64)> = others
                 .iter()
-                .filter(|&&p| !same(p, a) && !same(p, b) && to_segment(p, a, b).0 <= SAME_FT)
+                .filter(|&&p| !same(p, a) && !same(p, b) && nearest_on(p, a, b).1 <= SAME_FT)
                 .map(|&p| (p, (p[0] - a[0]).hypot(p[1] - a[1]) / length))
                 .collect();
             between.sort_by(|x, y| x.1.total_cmp(&y.1));

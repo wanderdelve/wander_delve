@@ -14,7 +14,9 @@ use serde_json::{Map, Value};
 
 use crate::Editing;
 use crate::building::{Identified, new_id};
-use crate::outlines::{Outline, along_others, area_of, clip_outline, inside, overlapping, snap_outline};
+use crate::outlines::{
+    Outline, along_others, area_of, clip_outline, inside, middle, overlapping, snap_outline,
+};
 
 /// The Land records zones are.
 pub const KIND: &str = "zones";
@@ -213,13 +215,7 @@ fn spot_of(kind: &str, r: &Map<String, Value>) -> Option<[f64; 2]> {
         .iter()
         .filter_map(|p| Some([p.get(0)?.as_f64()?, p.get(1)?.as_f64()?]))
         .collect();
-    (!points.is_empty()).then(|| {
-        let n = points.len() as f64;
-        [
-            points.iter().map(|p| p[0]).sum::<f64>() / n,
-            points.iter().map(|p| p[1]).sum::<f64>() / n,
-        ]
-    })
+    (!points.is_empty()).then(|| middle(&points))
 }
 
 impl Editing {
@@ -307,14 +303,9 @@ impl Editing {
     pub fn add_zone(&mut self, name: &str, points: &[[f64; 2]]) -> Result<ZoneDone, String> {
         let (points, cut) = self.fit_zone(points, None)?;
         let mut taken: BTreeSet<String> = self.zones().into_iter().map(|z| z.id).collect();
-        let n = points.len() as f64;
-        let middle = [
-            points.iter().map(|p| p[0]).sum::<f64>() / n,
-            0.0,
-            points.iter().map(|p| p[1]).sum::<f64>() / n,
-        ];
+        let [x, z] = middle(&points);
         let zone = Zone {
-            id: new_id(name, middle, &mut taken),
+            id: new_id(name, [x, 0.0, z], &mut taken),
             name: name.trim().to_string(),
             points,
             levels: None,

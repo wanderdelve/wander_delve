@@ -137,6 +137,12 @@ pub fn area(points: &[[f64; 2]]) -> f64 {
     sum / 2.0
 }
 
+/// Whether a ring is a shape to draw round something: 3 corners or more, its edges not crossing,
+/// and a square foot at least.
+pub fn is_shape(points: &[[f64; 2]]) -> bool {
+    !(points.len() < 3 || crosses(points) || area(points).abs() < 1.0)
+}
+
 /// Whether [u, v] is inside a ring.
 pub fn in_polygon(polygon: &[[f64; 2]], [x, z]: [f64; 2]) -> bool {
     let mut into = false;

@@ -19,6 +19,7 @@ const STEP_FT: f64 = 8.0;
 /// An outline's corners, [x, z] ft, closed back to the first.
 pub type Outline = Vec<[f64; 2]>;
 
+/// An outline for clipping, wound the way Clipper winds one that isn't a hole.
 fn path(points: &[[f64; 2]]) -> Path {
     let mut p: Path = points
         .iter()
@@ -30,20 +31,28 @@ fn path(points: &[[f64; 2]]) -> Path {
     p
 }
 
-fn points_of(p: &Path) -> Outline {
+/// An outline from Clipper's path.
+pub(crate) fn points_of(p: &Path) -> Outline {
     p.iter()
         .map(|q| [q.x as f64 / SCALE, q.y as f64 / SCALE])
         .collect()
 }
 
-fn clipped(kind: ClipType, subject: &[[f64; 2]], clip: &[Outline]) -> Paths {
+/// `subject` and `clips` put through Clipper: the rings left, holes wound the other way.
+pub(crate) fn clip(kind: ClipType, subject: &[Outline], clips: &[Outline]) -> Paths {
     let mut c = Clipper::new();
-    let _ = c.add_path(&path(subject), PolyType::Subject, true);
-    let clips: Paths = clip.iter().map(|o| path(o)).collect();
+    let subject: Paths = subject.iter().map(|o| path(o)).collect();
+    let clips: Paths = clips.iter().map(|o| path(o)).collect();
+    let _ = c.add_paths(&subject, PolyType::Subject, true);
     let _ = c.add_paths(&clips, PolyType::Clip, true);
     let mut out = Paths::new();
     let _ = c.execute(kind, &mut out, PolyFillType::NonZero, PolyFillType::NonZero);
     out
+}
+
+/// The area these rings cover, holes taken away, square feet.
+pub(crate) fn covered(paths: &Paths) -> f64 {
+    paths.iter().map(|p| area(p)).sum::<f64>() / (SCALE * SCALE)
 }
 
 /// An outline's area, square feet.
@@ -68,16 +77,37 @@ pub fn perimeter(points: &[[f64; 2]]) -> f64 {
 }
 
 /// Whether (x, z) is inside an outline.
-pub fn inside(points: &[[f64; 2]], [x, z]: [f64; 2]) -> bool {
-    let mut inside = false;
-    let n = points.len();
-    for k in 0..n {
-        let (a, b) = (points[k], points[(k + n - 1) % n]);
-        if (a[1] > z) != (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0] {
-            inside = !inside;
-        }
+pub fn inside(points: &[[f64; 2]], at: [f64; 2]) -> bool {
+    wanderdelve_world::areas::in_polygon(points, at)
+}
+
+/// The middle of an outline's corners.
+pub fn middle(points: &[[f64; 2]]) -> [f64; 2] {
+    let n = points.len().max(1) as f64;
+    [
+        points.iter().map(|p| p[0]).sum::<f64>() / n,
+        points.iter().map(|p| p[1]).sum::<f64>() / n,
+    ]
+}
+
+/// The box round `points`: west, north, east and south, ft.
+pub fn bounds(points: &[[f64; 2]]) -> [f64; 4] {
+    points
+        .iter()
+        .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| {
+            [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]
+        })
+}
+
+/// How far (x, z) is from an outline's nearest edge, ft.
+pub fn to_edge(points: &[[f64; 2]], [x, z]: [f64; 2]) -> f64 {
+    let mut best = f64::INFINITY;
+    for (k, &a) in points.iter().enumerate() {
+        let b = points[(k + 1) % points.len()];
+        let t = share_along([x, z], a, b);
+        best = best.min((x - a[0] - (b[0] - a[0]) * t).hypot(z - a[1] - (b[1] - a[1]) * t));
     }
-    inside
+    best
 }
 
 /// An outline less its neighbours `others`, so it overlaps none: the largest part left when they
@@ -87,7 +117,7 @@ pub fn clip_outline(points: &[[f64; 2]], others: &[Outline], noun: &str) -> Resu
     if others.is_empty() {
         return Ok((points.to_vec(), false));
     }
-    let left = clipped(ClipType::Difference, points, others);
+    let left = clip(ClipType::Difference, &[points.to_vec()], others);
     let outers: Vec<&Path> = left.iter().filter(|p| orientation(p)).collect();
     let Some(largest) = outers
         .iter()
@@ -101,16 +131,21 @@ pub fn clip_outline(points: &[[f64; 2]], others: &[Outline], noun: &str) -> Resu
     Ok((points_of(largest), outers.len() > 1))
 }
 
-/// The nearest spot to `p` on segment a-b, and how far it is.
-fn nearest_on(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> ([f64; 2], f64) {
+/// How far along segment a-b, 0 to 1, the nearest spot on it to `p` is.
+pub fn share_along(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
     let l2 = dx * dx + dz * dz;
-    let t = if l2 > 0.0 {
+    if l2 > 0.0 {
         (((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2).clamp(0.0, 1.0)
     } else {
         0.0
-    };
-    let at = [a[0] + dx * t, a[1] + dz * t];
+    }
+}
+
+/// The nearest spot to `p` on segment a-b, and how far it is.
+pub fn nearest_on(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> ([f64; 2], f64) {
+    let t = share_along(p, a, b);
+    let at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     (at, (at[0] - p[0]).hypot(at[1] - p[1]))
 }
 
@@ -157,19 +192,27 @@ pub fn snap_outline(points: &[[f64; 2]], others: &[Outline]) -> Outline {
     let touching: Vec<Outline> = others
         .iter()
         .filter(|o| {
-            clipped(ClipType::Intersection, &out, std::slice::from_ref(o))
-                .iter()
-                .any(|p| area(p).abs() > 0.0)
+            clip(
+                ClipType::Intersection,
+                std::slice::from_ref(&out),
+                std::slice::from_ref(o),
+            )
+            .iter()
+            .any(|p| area(p).abs() > 0.0)
         })
         .cloned()
         .collect();
     let shallow = touching.iter().all(|o| {
-        clipped(ClipType::Intersection, &out, std::slice::from_ref(o))
-            .iter()
-            .all(|p| {
-                let pts = points_of(p);
-                2.0 * area_of(&pts) / perimeter(&pts).max(1e-9) <= SNAP_FT
-            })
+        clip(
+            ClipType::Intersection,
+            std::slice::from_ref(&out),
+            std::slice::from_ref(o),
+        )
+        .iter()
+        .all(|p| {
+            let pts = points_of(p);
+            2.0 * area_of(&pts) / perimeter(&pts).max(1e-9) <= SNAP_FT
+        })
     });
     if !touching.is_empty()
         && shallow
@@ -187,13 +230,10 @@ pub fn snap_outline(points: &[[f64; 2]], others: &[Outline]) -> Outline {
 
 /// Which of `others` an outline overlaps by more than a square foot, the first.
 pub fn overlapping(points: &[[f64; 2]], others: &[Outline]) -> Option<usize> {
-    others.iter().position(|o| {
-        let shared: f64 = clipped(ClipType::Intersection, points, std::slice::from_ref(o))
-            .iter()
-            .map(|p| area(p) / (SCALE * SCALE))
-            .sum();
-        shared > 1.0
-    })
+    let own = [points.to_vec()];
+    others
+        .iter()
+        .position(|o| covered(&clip(ClipType::Intersection, &own, std::slice::from_ref(o))) > 1.0)
 }
 
 /// Where a spot is round an outline: the nearest spot on it, on the side from point `segment` to

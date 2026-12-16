@@ -13,6 +13,7 @@ use wanderdelve_source::edit::{SQUARE_CELLS, Square};
 use wanderdelve_source::grid::Water;
 
 use crate::draft::{Cell, Draft, SEA, beside, cell_at, middle, square_of};
+use crate::outlines::nearest_on;
 use crate::water_flow;
 
 pub type Point = [f64; 2];
@@ -106,7 +107,7 @@ impl Area<'_> {
                     let (from, to) = Area::Line(w, *reach).bounds();
                     for gz in from.1..=to.1 {
                         for gx in from.0..=to.0 {
-                            if distance(w[0], w[1], middle((gx, gz))) <= *reach {
+                            if nearest_on(middle((gx, gz)), w[0], w[1]).1 <= *reach {
                                 out.set((gx, gz));
                             }
                         }
@@ -141,24 +142,6 @@ pub fn given<'a>(
     };
     area.check()?;
     Ok(area)
-}
-
-/// The point of the segment from `a` to `b` nearest `p`.
-pub fn nearest_on(a: Point, b: Point, p: Point) -> Point {
-    let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-    let l2 = dx * dx + dz * dz;
-    let t = if l2 > 0.0 {
-        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    [a[0] + t * dx, a[1] + t * dz]
-}
-
-/// How far `p` is from the segment from `a` to `b`.
-pub fn distance(a: Point, b: Point, p: Point) -> f64 {
-    let n = nearest_on(a, b, p);
-    (n[0] - p[0]).hypot(n[1] - p[1])
 }
 
 /// Some of the cells of a box.

@@ -13,7 +13,7 @@ use wanderdelve_source::PackageSet;
 use wanderdelve_source::placements::Placement;
 
 use crate::Editing;
-use crate::biomes::climate::{Area as Outline, Climate};
+use crate::outlines::{Outline, bounds, inside};
 use crate::scatter::{Area, Biome, Fill, Grid, Land, Scatter, plan};
 use crate::terrain::Terrain;
 
@@ -258,7 +258,7 @@ struct Covered {
 impl Covered {
     fn holds(&self, x: f64, z: f64) -> bool {
         match &self.outline {
-            Some(o) => o.holds(x, z),
+            Some(o) => inside(o, [x, z]),
             None => self
                 .chunks
                 .contains(&((x / CHUNK_FT).floor() as i64, (z / CHUNK_FT).floor() as i64)),
@@ -289,17 +289,10 @@ impl Editing {
                 if points.len() < 3 {
                     return Err("a fill's outline takes 3 points or more".into());
                 }
-                let bounds = points
-                    .iter()
-                    .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| {
-                        [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]
-                    });
+                let bounds = bounds(points);
                 Covered {
                     bounds,
-                    outline: Some(Outline {
-                        climate: Climate::Temperate,
-                        points: points.iter().map(|p| (p[0], p[1])).collect(),
-                    }),
+                    outline: Some(points.clone()),
                     chunks: HashSet::new(),
                     biome: None,
                 }

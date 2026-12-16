@@ -20,6 +20,7 @@ use crate::Editing;
 use crate::building::Identified;
 use crate::ids;
 use crate::ops::{Changes, fade};
+use crate::outlines::{bounds, nearest_on, share_along};
 use crate::road_route::{Grid, Route, Way, length_of, route};
 
 /// The Land records roads are.
@@ -339,15 +340,8 @@ impl Along {
         let mut best: Option<(f64, f64, [f64; 2], f64)> = None;
         for k in 1..self.points.len() {
             let (a, b) = (self.points[k - 1], self.points[k]);
-            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-            let l2 = dx * dx + dz * dz;
-            let u = if l2 > 0.0 {
-                (((x - a[0]) * dx + (z - a[1]) * dz) / l2).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let p = [a[0] + dx * u, a[1] + dz * u];
-            let d = (p[0] - x).hypot(p[1] - z);
+            let (p, d) = nearest_on([x, z], [a[0], a[1]], [b[0], b[1]]);
+            let u = share_along([x, z], [a[0], a[1]], [b[0], b[1]]);
             if best.is_none_or(|b| d < b.0) {
                 let t = self.t[k - 1] + (self.t[k] - self.t[k - 1]) * u;
                 best = Some((d, t, p, a[2] + (b[2] - a[2]) * u));
@@ -458,10 +452,7 @@ impl Editing {
     /// The grid routing reads round `ends`: the ground's heights, its water, structures, and what's
     /// placed by hand. Off the ground counts as a structure, never crossed.
     pub fn road_grid(&mut self, ends: &[[f64; 2]]) -> Grid {
-        let (mut x0, mut z0, mut x1, mut z1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-        for p in ends {
-            (x0, z0, x1, z1) = (x0.min(p[0]), z0.min(p[1]), x1.max(p[0]), z1.max(p[1]));
-        }
+        let [x0, z0, x1, z1] = bounds(ends);
         let margin = MARGIN_FT.max((x1 - x0).hypot(z1 - z0) * MARGIN_SHARE);
         let (i0, j0) = (
             ((x0 - margin) / CELL_FT).floor() as i64,

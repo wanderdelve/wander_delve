@@ -326,23 +326,8 @@ pub(crate) fn inside(points: &[[f64; 2]], x: f64, z: f64) -> bool {
 
 /// How far `p` is from the polygon `points`: 0 inside it.
 pub(crate) fn distance_to(points: &[[f64; 2]], p: [f64; 2]) -> f64 {
-    if points.is_empty() {
-        return f64::INFINITY;
-    }
     if inside(points, p[0], p[1]) {
         return 0.0;
     }
-    (0..points.len())
-        .map(|i| {
-            let (a, b) = (points[i], points[(i + 1) % points.len()]);
-            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-            let length = dx * dx + dz * dz;
-            let t = if length == 0.0 {
-                0.0
-            } else {
-                (((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / length).clamp(0.0, 1.0)
-            };
-            (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dz)
-        })
-        .fold(f64::INFINITY, f64::min)
+    crate::outlines::to_edge(points, p)
 }

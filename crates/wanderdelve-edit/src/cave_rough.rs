@@ -2,11 +2,12 @@
 //! and a passage for each connection, routed through the rock, with side pockets and dead ends by
 //! its density. The description isn't kept; only the air is.
 use crate::{
-    cave_caverns::{self, Cavern, edge_distance, inside, ray_to_edge},
+    cave_caverns::{self, Cavern, edge_distance, ray_to_edge},
     cave_ops::Point,
     cave_passage::{Spot, line, offshoots, pieces, size},
     cave_route::{LAYER, Style, route},
     cave_shapes::Piece,
+    outlines::inside,
 };
 use serde::{Deserialize, Serialize};
 use std::{cell::RefCell, collections::HashMap};

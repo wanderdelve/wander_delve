@@ -187,10 +187,9 @@ pub fn marks_at(
     let mut out = vec![];
     for (at, k, m) in marks_on(plan, n) {
         let line = line_of(plan, at, m, looks).unwrap_or_default();
-        let near = line.windows(2).any(|e| {
-            let q = crate::wetting::nearest_on(e[0], e[1], p);
-            (q[0] - p[0]).hypot(q[1] - p[1]) <= reach
-        });
+        let near = line
+            .windows(2)
+            .any(|e| crate::outlines::nearest_on(p, e[0], e[1]).1 <= reach);
         if near {
             out.push((at, k));
         }

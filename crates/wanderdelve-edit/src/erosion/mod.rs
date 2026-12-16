@@ -28,6 +28,7 @@ use wanderdelve_source::edit::{Corner, SQUARE_CELLS, Square};
 use wanderdelve_source::grid::Water;
 
 use crate::ops::Changes;
+use crate::outlines::{inside, to_edge};
 use wanderdelve_source::land::Ground;
 use wanderdelve_source::placements::CHUNK_FT;
 
@@ -259,37 +260,6 @@ fn height_at(ground: &Ground, x: f64, z: f64) -> f64 {
     (nw * (1.0 - fu) + ne * fu) * (1.0 - fv) + (sw * (1.0 - fu) + se * fu) * fv
 }
 
-/// Whether (x, z) is inside the ring `points`.
-pub fn in_ring(points: &[[f64; 2]], x: f64, z: f64) -> bool {
-    let mut inside = false;
-    let mut j = points.len() - 1;
-    for i in 0..points.len() {
-        let (a, b) = (points[i], points[j]);
-        if (a[1] > z) != (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0] {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
-}
-
-/// How far (x, z) is from the ring `points`' nearest edge, feet.
-pub fn to_edge(points: &[[f64; 2]], x: f64, z: f64) -> f64 {
-    let mut best = f64::INFINITY;
-    for i in 0..points.len() {
-        let (a, b) = (points[i], points[(i + 1) % points.len()]);
-        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-        let length2 = dx * dx + dz * dz;
-        let t = if length2 > 0.0 {
-            (((x - a[0]) * dx + (z - a[1]) * dz) / length2).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        best = best.min((x - a[0] - dx * t).hypot(z - a[1] - dz * t));
-    }
-    best
-}
-
 fn smooth(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -382,8 +352,8 @@ impl Run {
             if coarse.edge(k) || sea {
                 outlets[k] = 1;
             }
-            if !sea && area.is_none_or(|p| in_ring(p, x, z)) {
-                weight[k] = area.map_or(1.0, |p| smooth(to_edge(p, x, z) / FEATHER_FT));
+            if !sea && area.is_none_or(|p| inside(p, [x, z])) {
+                weight[k] = area.map_or(1.0, |p| smooth(to_edge(p, [x, z]) / FEATHER_FT));
             }
         }
         let grid = Grid {
@@ -500,7 +470,7 @@ impl Run {
         };
         let b = self.bounds;
         let area = self.area.as_deref();
-        let inside = |x: f64, z: f64| area.is_none_or(|p| in_ring(p, x, z));
+        let inside = |x: f64, z: f64| area.is_none_or(|p| inside(p, [x, z]));
         let fine = lattice(b, FINE_FT, MOST_FINE_CELLS, FINE_FT, 0.0);
         let moved = laid(ground, &self.coarse, change, self.smooth, &fine, &inside, breach);
         let read = |i: i64, j: i64| {
@@ -526,7 +496,7 @@ impl Run {
                     + (read(i, j + 1) * (1.0 - fu) + read(i + 1, j + 1) * fu) * fv;
                 let d = if self.smooth { d - f64::from(h) / 4.0 } else { d };
                 // Breaching on the fine lattice cuts right to the edge, so ease it in there too.
-                let d = d * area.map_or(1.0, |p| smooth(to_edge(p, x, z) / FEATHER_FT));
+                let d = d * area.map_or(1.0, |p| smooth(to_edge(p, [x, z]) / FEATHER_FT));
                 let after = (f64::from(h) + d * 4.0).round() as i32;
                 if after != h {
                     out.push(((gx, gz), after));

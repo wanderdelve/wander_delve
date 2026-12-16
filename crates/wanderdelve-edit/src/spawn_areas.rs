@@ -21,7 +21,8 @@ use wanderdelve_ground::CELL_FT;
 use crate::Editing;
 use crate::building::{Identified, new_id};
 use crate::noise::Mulberry;
-use crate::slab_shapes::{area, crosses, in_polygon};
+use crate::outlines::bounds;
+use crate::slab_shapes::{area, in_polygon, is_shape};
 use crate::units::{self, DEFAULT_RESPAWN, Unit};
 
 /// The Land records spawn areas are.
@@ -281,7 +282,7 @@ impl Editing {
     /// isn't there, or its density, levels or pack can't be. None when it can.
     pub fn spawn_area_refusal(&mut self, a: &SpawnArea) -> Option<String> {
         let id = &a.id;
-        if a.points.len() < 3 || crosses(&a.points) || area(&a.points).abs() < 1.0 {
+        if !is_shape(&a.points) {
             return Some(format!(
                 "{id} needs an outline: 3 corners or more, edges not crossing"
             ));
@@ -428,14 +429,7 @@ impl Editing {
             }
         }
 
-        let xs = a.points.iter().map(|p| p[0]);
-        let zs = a.points.iter().map(|p| p[1]);
-        let bounds = [
-            xs.clone().fold(f64::INFINITY, f64::min),
-            zs.clone().fold(f64::INFINITY, f64::min),
-            xs.fold(f64::NEG_INFINITY, f64::max),
-            zs.fold(f64::NEG_INFINITY, f64::max),
-        ];
+        let bounds = bounds(&a.points);
         let [x0, z0, x1, z1] = bounds;
         let terrain = &self.terrain;
         let ground = |x: f64, z: f64, lives: Lives| -> Option<f64> {

@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 
 use crate::Editing;
 use crate::building::{Identified, new_id};
-use crate::outlines::{Outline, clip_outline, inside, snap_outline};
+use crate::outlines::{Outline, clip_outline, inside, middle, snap_outline};
 use crate::regions::{
     Regions, add_boundary, cut_out, grow_regions, longest_neighbour, move_boundary, regions_trouble,
     remove_boundary, share_points, union_ring,
@@ -47,15 +47,6 @@ impl Identified for Location {
     fn id(&self) -> &str {
         &self.id
     }
-}
-
-/// The middle of an outline's corners.
-fn middle(points: &[[f64; 2]]) -> [f64; 2] {
-    let n = points.len().max(1) as f64;
-    [
-        points.iter().map(|p| p[0]).sum::<f64>() / n,
-        points.iter().map(|p| p[1]).sum::<f64>() / n,
-    ]
 }
 
 fn protected(zone: &Zone) -> bool {
@@ -452,10 +443,7 @@ impl LocationBatch {
     pub fn finish(self, e: &mut Editing) -> Result<(), String> {
         let all = e.locations();
         for l in all.iter().filter(|l| self.edited.contains(&l.id)) {
-            if l.points.len() < 3
-                || crate::outlines::area_of(&l.points) < 1.
-                || crate::slab_shapes::crosses(&l.points)
-            {
+            if !crate::slab_shapes::is_shape(&l.points) {
                 return Err(format!("invalid outline for location {}", l.id));
             }
             for other in all.iter().filter(|o| o.id != l.id) {

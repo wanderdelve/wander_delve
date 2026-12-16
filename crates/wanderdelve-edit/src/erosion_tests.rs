@@ -10,8 +10,9 @@ use crate::erosion::hydrology::{Basins, basins, drain, drain_basin, edges};
 use crate::erosion::job::{Job, Stage, show};
 use crate::erosion::rock::{LAYER_CONTRAST, body_at, hardness, wavy_hardness};
 use crate::erosion::weather;
-use crate::erosion::{self, Pass, in_ring, to_edge};
+use crate::erosion::{self, Pass};
 use crate::noise::{fbm, hash2};
+use crate::outlines::{inside, to_edge};
 use crate::terrain::Terrain;
 
 fn near(a: f64, b: f64) {
@@ -188,10 +189,10 @@ fn drops_wear_as_the_old_editors_wore() {
 #[test]
 fn rings_say_whats_inside_them_and_how_far_their_edge_is() {
     let square = [[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]];
-    assert!(in_ring(&square, 50.0, 50.0));
-    assert!(!in_ring(&square, 150.0, 50.0));
-    assert_eq!(to_edge(&square, 50.0, 20.0), 20.0);
-    assert_eq!(to_edge(&square, 130.0, 50.0), 30.0);
+    assert!(inside(&square, [50.0, 50.0]));
+    assert!(!inside(&square, [150.0, 50.0]));
+    assert_eq!(to_edge(&square, [50.0, 20.0]), 20.0);
+    assert_eq!(to_edge(&square, [130.0, 50.0]), 30.0);
 }
 
 /// One chunk with a ridge of a hill across it, 300 ft high, and sea over its west edge.
@@ -279,13 +280,13 @@ fn erosion_changes_only_the_area_and_leaves_the_sea_floor() {
     assert!(changed.len() > 1000, "{} changed", changed.len());
     for &((gx, gz), _) in &changed {
         let (x, z) = (gx as f64 * 8.0, gz as f64 * 8.0);
-        assert!(in_ring(&area, x, z), "{gx},{gz} outside");
+        assert!(inside(&area, [x, z]), "{gx},{gz} outside");
     }
     let near_edge = changed
         .iter()
         .filter(|&&((gx, gz), h)| {
             let (x, z) = (gx as f64 * 8.0, gz as f64 * 8.0);
-            to_edge(&area, x, z) < 16.0 && (h - ground.height(gx, gz).unwrap()).abs() > 4
+            to_edge(&area, [x, z]) < 16.0 && (h - ground.height(gx, gz).unwrap()).abs() > 4
         })
         .count();
     assert_eq!(near_edge, 0, "the change eases in from the edge");

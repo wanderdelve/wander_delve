@@ -16,7 +16,8 @@ use wanderdelve_source::edit::Square;
 use wanderdelve_source::grid::Flows;
 
 use crate::draft::{Cell, cell_at, middle, square_of};
-use crate::wetting::{Mask, Point, nearest_on};
+use crate::outlines::nearest_on;
+use crate::wetting::{Mask, Point};
 
 const SMOOTHING: usize = 3;
 /// Cells round the water its banks are looked for in.
@@ -81,8 +82,7 @@ impl Pieces {
                 for &n in self.buckets.get(&(i, j)).into_iter().flatten() {
                     if seen.insert(n) {
                         let piece = &self.all[n];
-                        let at = nearest_on(piece.a, piece.b, p);
-                        let d = (at[0] - p[0]).hypot(at[1] - p[1]);
+                        let (at, d) = nearest_on(p, piece.a, piece.b);
                         if d <= reach {
                             out.push((piece, d, at));
                         }

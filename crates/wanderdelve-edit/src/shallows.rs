@@ -8,7 +8,7 @@ use wanderdelve_ground::CELL_FT;
 
 use crate::draft::{Draft, SEA};
 use crate::outlines;
-use crate::wetting::{Area, Point, distance};
+use crate::wetting::{Area, Point};
 
 pub const WIDTH_FT: f64 = 1800.0;
 pub const DEPTH_FT: f64 = 8.0;
@@ -64,7 +64,7 @@ impl Shelf {
                     return 0.0;
                 }
                 let edge = (0..points.len())
-                    .map(|k| distance(points[k], points[(k + 1) % points.len()], p))
+                    .map(|k| outlines::nearest_on(p, points[k], points[(k + 1) % points.len()]).1)
                     .fold(f64::INFINITY, f64::min);
                 if self.fade > 0.0 {
                     smooth(edge / self.fade)

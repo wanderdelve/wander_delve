@@ -15,7 +15,7 @@ use wanderdelve_source::records::Records;
 
 use crate::Editing;
 use crate::building::{Identified, new_id};
-use crate::slab_shapes::{area, crosses, in_polygon};
+use crate::slab_shapes::{in_polygon, is_shape};
 
 /// The Land records placed mobs and NPCs are.
 pub const KIND: &str = "spawns";
@@ -424,7 +424,7 @@ impl Editing {
             return Some(format!("{} is in spawn area {area}, which there isn't", u.id));
         }
         let rest = u.rest();
-        if u.settings.contains_key("rest") && (rest.len() < 3 || crosses(&rest) || area(&rest).abs() < 1.0) {
+        if u.settings.contains_key("rest") && !is_shape(&rest) {
             return Some(format!(
                 "{} has a rest area that isn't a shape: 3 corners or more, edges not crossing",
                 u.id
