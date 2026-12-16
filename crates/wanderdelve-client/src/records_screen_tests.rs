@@ -50,27 +50,27 @@ fn saved(harness: &mut egui_kittest::Harness<'_, App>, dir: &tempfile::TempDir, 
 /// Puts `text` in place of what's in the field labelled `label`, and leaves it.
 fn retype(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
     harness.get_by_label(label).scroll_to_me();
-    harness.run();
+    testing::settle(harness);
     harness.get_by_label(label).click();
-    harness.run();
+    testing::settle(harness);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.get_by_label(label).type_text(text);
-    harness.run();
+    testing::settle(harness);
     harness.key_press(egui::Key::Tab);
-    harness.run();
+    testing::settle(harness);
 }
 
 /// Picks the faction in the list whose line starts with `name`.
 fn pick_faction(harness: &mut egui_kittest::Harness<'_, App>, name: &str) {
     let line = format!("{name} ·");
     harness.query_all_by_label_contains(&line).next().unwrap().click();
-    harness.run();
+    testing::settle(harness);
 }
 
 /// Clicks what's labelled `label`, scrolled to first.
 fn press(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
     harness.get_by_label(label).scroll_to_me();
-    harness.run();
+    testing::settle(harness);
     click(harness, label);
 }
 
@@ -86,22 +86,22 @@ fn last<'h>(harness: &'h egui_kittest::Harness<'_, App>, label: &'h str) -> egui
 /// Puts `text` in place of what's in the last field labelled `label`, and leaves it.
 fn retype_last(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
     last(harness, label).scroll_to_me();
-    harness.run();
+    testing::settle(harness);
     last(harness, label).click();
-    harness.run();
+    testing::settle(harness);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     last(harness, label).type_text(text);
-    harness.run();
+    testing::settle(harness);
     harness.key_press(egui::Key::Tab);
-    harness.run();
+    testing::settle(harness);
 }
 
 /// Clicks the last widget labelled `label`, scrolled to first.
 fn press_last(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
     last(harness, label).scroll_to_me();
-    harness.run();
+    testing::settle(harness);
     last(harness, label).click();
-    harness.run();
+    testing::settle(harness);
 }
 
 #[test]
@@ -142,9 +142,9 @@ fn an_item_casts_an_ability_and_puts_on_statuses_set_in_their_forms() {
     // The ability's status effect offers the item's statuses.
     let first = harness.get_all_by_label("Type").next().unwrap();
     first.scroll_to_me();
-    harness.run();
+    testing::settle(&mut harness);
     harness.get_all_by_label("Type").next().unwrap().click();
-    harness.run();
+    testing::settle(&mut harness);
     click(&mut harness, "status");
     press_last(&mut harness, "Status");
     click(&mut harness, "Soothed");
@@ -191,7 +191,7 @@ fn an_item_is_added_set_and_given_stats_three_ways() {
     click(&mut harness, "versatilityRating");
     retype(&mut harness, "versatilityRating", "5000");
     harness.key_press(egui::Key::Enter);
-    harness.run();
+    testing::settle(&mut harness);
     let item = helm(&saved(&mut harness, &dir, "items"));
     assert_eq!(item["stats"]["versatilityRating"], json!(5000));
     press(&mut harness, "Fit to budget");
@@ -205,7 +205,7 @@ fn an_item_is_added_set_and_given_stats_three_ways() {
     click(&mut harness, "Undo (Ctrl+Z)");
     wait_until_shows(&mut harness, "Fit to budget");
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     wait_for(&mut harness, "Leave without saving?");
     click(&mut harness, "Stay");
 }
@@ -219,10 +219,10 @@ fn undo_and_redo_have_keys_of_their_own() {
     let stack = |h: &mut _| saved(h, &dir, "items")[0]["stack"].clone();
     let keys = egui::Modifiers::COMMAND;
     harness.key_press_modifiers(keys, egui::Key::Z);
-    harness.run();
+    testing::settle(&mut harness);
     assert_eq!(stack(&mut harness), json!(20));
     harness.key_press_modifiers(keys | egui::Modifiers::SHIFT, egui::Key::Z);
-    harness.run();
+    testing::settle(&mut harness);
     assert_eq!(stack(&mut harness), json!(40));
 }
 
@@ -258,7 +258,7 @@ fn a_loot_table_gets_bands_and_pools_and_refuses_what_the_game_wouldnt_read() {
 
     let first_chance = harness.query_all_by_label("Chance").next().unwrap();
     first_chance.click();
-    harness.run();
+    testing::settle(&mut harness);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness
         .query_all_by_label("Chance")
@@ -266,7 +266,7 @@ fn a_loot_table_gets_bands_and_pools_and_refuses_what_the_game_wouldnt_read() {
         .unwrap()
         .type_text("7");
     harness.key_press(egui::Key::Tab);
-    harness.run();
+    testing::settle(&mut harness);
     wait_until_shows(&mut harness, "no chance from 0 to 1");
     assert_eq!(
         saved(&mut harness, &dir, "loot-tables")[0]["bands"][0]["pools"][0]["chance"],
@@ -301,24 +301,24 @@ fn with_greeting() -> tempfile::TempDir {
 /// Types `text` in the field labelled `label`, shown already, and leaves it.
 fn say(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
     harness.get_by_label(label).click();
-    harness.run();
+    testing::settle(harness);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.get_by_label(label).type_text(text);
-    harness.run();
+    testing::settle(harness);
     harness.key_press(egui::Key::Tab);
-    harness.run();
+    testing::settle(harness);
 }
 
 /// Drags from `from` by `by`.
 fn drag_by(harness: &mut egui_kittest::Harness<'_, App>, from: egui::Pos2, by: egui::Vec2) {
     harness.drag_at(from);
-    harness.run();
+    testing::settle(harness);
     harness.hover_at(from + by / 2.0);
-    harness.run();
+    testing::settle(harness);
     harness.hover_at(from + by);
-    harness.run();
+    testing::settle(harness);
     harness.drop_at(from + by);
-    harness.run();
+    testing::settle(harness);
 }
 
 /// The dialogue saved that isn't greet.
@@ -373,7 +373,7 @@ fn a_dialogue_gets_lines_choices_conditions_and_openings_and_asks_before_going_i
             .next()
             .unwrap()
             .click();
-        harness.run();
+        testing::settle(&mut harness);
     }
     let d = new_dialogue(&mut harness, &dir);
     assert!(d["lines"]["hello"]["choices"][0].get("when").is_none());
@@ -433,7 +433,7 @@ fn a_dialogues_cards_are_dragged_by_their_tops_and_the_graph_by_where_its_empty(
             modifiers: egui::Modifiers::NONE,
         });
     }
-    harness.run();
+    testing::settle(&mut harness);
     wait_until_shows(&mut harness, "line2 says");
     assert!(harness.query_by_label("nothing leads here").is_some());
     click(&mut harness, "Add line");
@@ -458,7 +458,7 @@ fn a_dialogues_graph_zooms_about_the_pointer_shows_all_and_still_drags_true() {
     let was = shown(&harness);
     harness.event(egui::Event::PointerMoved(was));
     harness.event(egui::Event::Zoom(0.5));
-    harness.run();
+    testing::settle(&mut harness);
     assert!(harness.query_by_label("50%").is_some());
     assert!(
         (shown(&harness) - was).length() < 1.0,
@@ -556,7 +556,7 @@ fn a_faction_is_added_set_linked_closes_an_area_and_asks_before_going_if_named()
         .next()
         .unwrap()
         .click();
-    harness.run();
+    testing::settle(&mut harness);
     retype(&mut harness, "Group", "The Vale");
     press(&mut harness, "Starts at");
     click(&mut harness, "Friendly");
@@ -597,7 +597,7 @@ fn a_faction_is_added_set_linked_closes_an_area_and_asks_before_going_if_named()
         .next()
         .unwrap()
         .click();
-    harness.run();
+    testing::settle(&mut harness);
     press(&mut harness, "Add link");
     wait_until_shows(&mut harness, "there's no other faction to link to");
 }
@@ -835,7 +835,7 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
     );
 
     harness.get_by_label("Simulate").scroll_to_me();
-    harness.run();
+    testing::settle(&mut harness);
     harness.get_by_label("Simulate").click();
     // A spinner shows while it fights, so step rather than run till it's done. The package has no
     // mob for it to fight, so it says so.
@@ -847,7 +847,7 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    harness.run();
+    testing::settle(&mut harness);
     assert!(harness.query_by_label_contains(said).is_some(), "{said}");
     assert!(!testing::disabled(&harness, "Simulate"), "it can run again");
 
@@ -859,7 +859,7 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
         .next()
         .unwrap()
         .click();
-    harness.run();
+    testing::settle(&mut harness);
     press(&mut harness, "Opens every class");
     for name in ["Knight", "Guard"] {
         let ticked = harness.get_by_label(name).accesskit_node().toggled();
@@ -875,7 +875,7 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
         .next()
         .unwrap()
         .click();
-    harness.run();
+    testing::settle(&mut harness);
     press(&mut harness, "Remove class");
     wait_until_shows(&mut harness, "They stop opening it.");
     // Another picked while it asks stays: the one asked about goes.
@@ -884,7 +884,7 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
         .next()
         .unwrap()
         .click();
-    harness.run();
+    testing::settle(&mut harness);
     click(&mut harness, "Take it away anyway");
     let classes = saved(&mut harness, &dir, "classes");
     assert_eq!(classes.len(), 1, "only Guard's left");
@@ -898,10 +898,10 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
 /// Types `text` in place of what's in the field labelled `label`, and stays in it.
 fn start_typing(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
     harness.get_by_label(label).click();
-    harness.run();
+    testing::settle(harness);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.get_by_label(label).type_text(text);
-    harness.run();
+    testing::settle(harness);
 }
 
 #[test]
@@ -917,13 +917,13 @@ fn text_still_being_typed_is_kept_by_a_click_elsewhere_saving_or_escape() {
         .next()
         .unwrap()
         .click();
-    harness.run();
+    testing::settle(&mut harness);
     start_typing(&mut harness, "Name", "Rye");
     click(&mut harness, "Save (Ctrl+S)");
     assert_eq!(name(&dir), "Rye", "the click that saves");
     start_typing(&mut harness, "Name", "Oat");
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
-    harness.run();
+    testing::settle(&mut harness);
     assert_eq!(name(&dir), "Oat", "the keys that save");
     start_typing(&mut harness, "Name", "Barley");
     click(&mut harness, "Loot tables");
@@ -935,10 +935,10 @@ fn text_still_being_typed_is_kept_by_a_click_elsewhere_saving_or_escape() {
         .next()
         .unwrap()
         .click();
-    harness.run();
+    testing::settle(&mut harness);
     start_typing(&mut harness, "Name", "Spelt");
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     click(&mut harness, "Save and leave");
     assert_eq!(name(&dir), "Spelt", "Escape, which asks first");
 }

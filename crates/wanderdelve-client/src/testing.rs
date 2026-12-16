@@ -75,7 +75,7 @@ pub fn press(harness: &mut Harness<'_, App>, label: &str) {
 }
 
 /// Runs till the screen's still, as `click` does.
-fn settle(harness: &mut Harness<'_, App>) {
+pub fn settle(harness: &mut Harness<'_, App>) {
     if harness.try_run().is_err() {
         harness.run();
     }

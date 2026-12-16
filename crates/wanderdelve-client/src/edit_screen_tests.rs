@@ -30,14 +30,14 @@ fn app_with(screen: EditScreen) -> App {
 fn opened(dir: &tempfile::TempDir) -> egui_kittest::Harness<'static, App> {
     let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
     wait_for(&mut harness, "Edit hills · main");
-    harness.run();
+    testing::settle(&mut harness);
     harness
 }
 
 /// `editing`, shown in the editor.
 fn showing(editing: Editing) -> egui_kittest::Harness<'static, App> {
     let mut harness = testing::harness(app_with(EditScreen::of(editing)));
-    harness.run();
+    testing::settle(&mut harness);
     harness
 }
 
@@ -74,7 +74,7 @@ fn flying_forward_moves_the_camera_the_way_it_heads() {
     harness.key_down(egui::Key::W);
     harness.run_steps(5);
     harness.key_up(egui::Key::W);
-    harness.run();
+    testing::settle(&mut harness);
     let after = harness.state().shared().view.as_ref().unwrap().camera.at;
     assert!(after.z > before.z, "{before:?} to {after:?}");
 }
@@ -114,7 +114,7 @@ fn leaving_without_saving_leaves_the_folder_as_it_was() {
     editing.set_height((10, 10), 80);
     let mut harness = showing(editing);
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     wait_for(&mut harness, "Leave without saving?");
     click(&mut harness, "Leave without saving");
     assert!(harness.query_by_label("Edit hills · main").is_none());
@@ -172,7 +172,7 @@ fn holding_a_brush_on_the_ground_shapes_it_as_one_stroke_and_shows_where_it_is()
     assert!(harness.query_by_label(Tool::Raise.tip()).is_some());
     let at = middle(&harness);
     harness.event(egui::Event::PointerMoved(at));
-    harness.run();
+    testing::settle(&mut harness);
     let shapes = harness
         .state()
         .shared()
@@ -243,7 +243,7 @@ fn a_ramp_takes_two_clicks_and_steep_ground_shows_red() {
     assert!(editing_steep, "the overlay over steep ground");
     click(&mut harness, "Show ground too steep to walk");
     harness.event(egui::Event::PointerMoved(at));
-    harness.run();
+    testing::settle(&mut harness);
     assert_eq!(shapes.lock().unwrap().len(), 1, "the overlay hidden");
 }
 
@@ -257,7 +257,7 @@ fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
         hold(&mut harness, at);
     }
     harness.event(egui::Event::PointerMoved(at));
-    harness.run();
+    testing::settle(&mut harness);
     assert!(harness.query_by_label_contains("Ground here").is_some());
 
     click(&mut harness, "Fill water");
@@ -266,13 +266,13 @@ fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
     // round the hollow, so it would spill; set it just under that ground instead.
     let level = harness.get_by_label("Level ft");
     level.click();
-    harness.run();
+    testing::settle(&mut harness);
     harness.get_by_label("Level ft").type_text("9");
     harness.key_press(egui::Key::Enter);
-    harness.run();
+    testing::settle(&mut harness);
     hold(&mut harness, at);
     harness.event(egui::Event::PointerMoved(at));
-    harness.run();
+    testing::settle(&mut harness);
     assert!(
         harness.query_by_label_contains("water 9.0 ft").is_some(),
         "filled"
@@ -281,14 +281,14 @@ fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
     click(&mut harness, "Drain water");
     hold(&mut harness, at);
     harness.event(egui::Event::PointerMoved(at));
-    harness.run();
+    testing::settle(&mut harness);
     assert!(
         harness.query_by_label_contains("water 9.0 ft").is_none(),
         "drained"
     );
     click(&mut harness, "Undo (Ctrl+Z)");
     harness.event(egui::Event::PointerMoved(at));
-    harness.run();
+    testing::settle(&mut harness);
     assert!(
         harness.query_by_label_contains("water 9.0 ft").is_some(),
         "the drain undone"
@@ -298,7 +298,7 @@ fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
 /// Whether the screen says `said` of the ground under the pointer at `at`.
 fn says_at(harness: &mut egui_kittest::Harness<'_, App>, at: egui::Pos2, said: &str) -> bool {
     harness.event(egui::Event::PointerMoved(at));
-    harness.run();
+    testing::settle(harness);
     harness.query_by_label_contains(said).is_some()
 }
 
@@ -347,7 +347,7 @@ fn a_river_is_set_along_its_line_warns_of_dry_ends_and_clears() {
     assert!(harness.query_by_label_contains("NO WATER AT ITS HEAD").is_some());
     assert!(says_at(&mut harness, at, "· water"), "it runs");
     harness.get_by_label("Dig its bed").click();
-    harness.run();
+    testing::settle(&mut harness);
     assert!(harness.query_by_label_contains("Its bed cuts").is_some());
     click(&mut harness, "Clear points");
     assert!(!says_at(&mut harness, at, "· water"));
@@ -364,7 +364,7 @@ fn a_channel_is_dug_pools_scatter_and_water_is_touched_up_each_to_undo() {
         hold(&mut harness, at + egui::vec2(x, 0.0));
     }
     harness.key_press(egui::Key::Enter);
-    harness.run();
+    testing::settle(&mut harness);
     click(&mut harness, "Save (Ctrl+S)");
     let dug = shaped(&dir);
     assert!(!dug.is_empty() && dug.iter().all(|&h| h < 40));
@@ -372,7 +372,7 @@ fn a_channel_is_dug_pools_scatter_and_water_is_touched_up_each_to_undo() {
 
     click(&mut harness, "Touch up water");
     hold(&mut harness, at);
-    harness.run();
+    testing::settle(&mut harness);
     assert!(harness.query_by_label_contains("Nothing to wet").is_some());
     assert!(disabled(&harness, "Undo (Ctrl+Z)"));
 
@@ -400,7 +400,7 @@ fn the_ridge_tool_lays_points_by_clicks_raises_a_ridge_and_undoes_it_whole() {
         "raised as the third point went down"
     );
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     assert!(
         harness.query_by_label("Leave without saving?").is_none(),
         "Escape stopped laying points"
@@ -446,7 +446,7 @@ fn erosion_runs_over_points_laid_or_the_whole_land_and_undoes_whole() {
     hold(&mut harness, at + egui::vec2(0.0, 60.0));
     assert!(!disabled(&harness, "Run"));
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     assert!(disabled(&harness, "Run"), "Escape took back the last point");
     assert!(harness.query_by_label("Leave without saving?").is_none());
 
@@ -470,7 +470,7 @@ fn erosion_runs_over_points_laid_or_the_whole_land_and_undoes_whole() {
     }
     click(&mut harness, "Whole Land");
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     click(&mut harness, "Stay");
     click(&mut harness, "Whole Land");
     assert!(!disabled(&harness, "Run"), "all three points are there");
@@ -555,7 +555,7 @@ fn the_biome_tool_fills_ground_with_a_biome_and_undoes_it() {
     click(&mut harness, "Biomes");
     wait_for(&mut harness, "Biome");
     harness.get_by_label("Biome").click();
-    harness.run();
+    testing::settle(&mut harness);
     click(&mut harness, "bio:woods");
     click(&mut harness, "Fill");
     wait_for(
@@ -634,7 +634,7 @@ fn the_paint_tool_paints_a_look_while_held_and_undoes_it() {
     click(&mut harness, "Paint");
     wait_for(&mut harness, Tool::Paint.tip());
     harness.get_by_label("Look").click();
-    harness.run();
+    testing::settle(&mut harness);
     click(&mut harness, "rock");
     hold(&mut harness, at);
     click(&mut harness, "Save (Ctrl+S)");
@@ -770,7 +770,7 @@ fn the_object_tool_places_a_kind_from_the_library_a_click_each_and_undoes_each()
     click(&mut harness, "Library…");
     click(&mut harness, "bio: props");
     click(&mut harness, "post");
-    harness.run();
+    testing::settle(&mut harness);
     assert!(
         harness.query_by_label("bio: props").is_none(),
         "choosing closes the library"
@@ -893,14 +893,14 @@ fn the_pick_tool_turns_raises_and_takes_away_what_a_click_picks_each_to_undo() {
     harness.key_press(egui::Key::C);
     harness.key_press(egui::Key::ArrowUp);
     harness.key_press(egui::Key::ArrowUp);
-    harness.run();
+    testing::settle(&mut harness);
     let after = saved(&mut harness, &dir);
     assert_eq!(after[0], before[0], "only the one picked");
     assert_eq!(after[1].turn, (before[1].turn + 22.5) % 360.0);
     assert_eq!(after[1].lift, 1.0);
     assert_eq!(after[1].at, before[1].at, "turned about its own middle");
     harness.key_press(egui::Key::Delete);
-    harness.run();
+    testing::settle(&mut harness);
     assert_eq!(saved(&mut harness, &dir).len(), 1);
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(
@@ -931,7 +931,7 @@ fn a_box_picks_every_object_in_it_and_shift_click_takes_one_back() {
     let corner = egui::vec2(40.0, 40.0);
     drag(&mut harness, posts[0] - corner, posts[1] + corner);
     harness.key_press(egui::Key::ArrowUp);
-    harness.run();
+    testing::settle(&mut harness);
     assert!(
         saved(&mut harness, &dir).iter().all(|p| p.lift == 0.5),
         "both raised"
@@ -943,7 +943,7 @@ fn a_box_picks_every_object_in_it_and_shift_click_takes_one_back() {
         repeat: false,
         modifiers: Default::default(),
     });
-    harness.run();
+    testing::settle(&mut harness);
     assert!(
         harness.query_by_label("Leave without saving?").is_none(),
         "Escape lets go first"
@@ -953,7 +953,7 @@ fn a_box_picks_every_object_in_it_and_shift_click_takes_one_back() {
     hold(&mut harness, posts[0]);
     harness.event(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
     harness.key_press(egui::Key::Delete);
-    harness.run();
+    testing::settle(&mut harness);
     let left = saved(&mut harness, &dir);
     assert_eq!(left.len(), 1, "only the other taken away");
     assert_eq!(left[0].lift, 0.5);
@@ -982,7 +982,7 @@ fn an_arrow_handle_moves_whats_picked_along_it_and_turning_freely_turns_by_64ths
     hold(&mut harness, posts[1]);
     click(&mut harness, "Turn freely");
     harness.key_press(egui::Key::V);
-    harness.run();
+    testing::settle(&mut harness);
     let turned = saved(&mut harness, &dir);
     assert_eq!(turned[1].turn, (before[1].turn - 5.625).rem_euclid(360.0));
 }
@@ -994,9 +994,9 @@ fn what_s_copied_pastes_a_click_each_till_escape() {
     drag(&mut harness, posts[0] - corner, posts[1] + corner);
     wait_for(&mut harness, "2 picked");
     harness.event(egui::Event::Copy);
-    harness.run();
+    testing::settle(&mut harness);
     harness.event(egui::Event::Paste(String::new()));
-    harness.run();
+    testing::settle(&mut harness);
     wait_for(
         &mut harness,
         "Pasting 2: click to place, C and V turn, Escape stops",
@@ -1019,7 +1019,7 @@ fn what_s_copied_pastes_a_click_each_till_escape() {
         "{spreads:?}"
     );
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     assert!(harness.query_by_label("Leave without saving?").is_none());
     wait_for(&mut harness, "Nothing picked");
     hold(&mut harness, at + egui::vec2(0.0, 200.0));
@@ -1039,20 +1039,20 @@ fn one_object_picked_takes_a_label_text_blocking_and_its_height_each_to_undo() {
             .is_none()
     );
     harness.get_by_label("Label").click();
-    harness.run();
+    testing::settle(&mut harness);
     harness.get_by_label("Label").type_text("Old sign");
-    harness.run();
+    testing::settle(&mut harness);
     harness.key_press(egui::Key::Tab);
-    harness.run();
+    testing::settle(&mut harness);
     click_in_pane(&mut harness, "Text to read");
     harness.get_by_label("Text to read, by clicking it").click();
-    harness.run();
+    testing::settle(&mut harness);
     harness
         .get_by_label("Text to read, by clicking it")
         .type_text("Road north");
-    harness.run();
+    testing::settle(&mut harness);
     harness.key_press(egui::Key::Tab);
-    harness.run();
+    testing::settle(&mut harness);
     click_in_pane(&mut harness, "Look");
     click(&mut harness, "wood");
     click_in_pane(&mut harness, "Blocks");
@@ -1105,20 +1105,20 @@ fn several_objects_picked_block_together() {
 /// Clicks what's labelled `label` in the Pick tool's window, scrolled to first.
 fn click_in_pane(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
     harness.get_by_label(label).scroll_to_me();
-    harness.run();
+    testing::settle(harness);
     click(harness, label);
 }
 
 /// Types `text` into the field labelled `label`, scrolled to first, then leaves it.
 fn type_into(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
     harness.get_by_label(label).scroll_to_me();
-    harness.run();
+    testing::settle(harness);
     harness.get_by_label(label).click();
-    harness.run();
+    testing::settle(harness);
     harness.get_by_label(label).type_text(text);
-    harness.run();
+    testing::settle(harness);
     harness.key_press(egui::Key::Tab);
-    harness.run();
+    testing::settle(harness);
 }
 
 #[test]
@@ -1281,7 +1281,7 @@ fn the_pick_tool_picks_a_structure_turns_raises_drags_and_takes_it_away_each_to_
         before
     );
     harness.key_press(egui::Key::Delete);
-    harness.run();
+    testing::settle(&mut harness);
     assert!(records_saved(&mut harness, &dir, "placed-structures").is_empty());
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(
@@ -1399,9 +1399,9 @@ fn a_structure_copied_pastes_with_the_objects_picked() {
     hold(&mut harness, at + egui::vec2(-5.0, -2.0));
     wait_for(&mut harness, "Picked structure");
     harness.event(egui::Event::Copy);
-    harness.run();
+    testing::settle(&mut harness);
     harness.event(egui::Event::Paste(String::new()));
-    harness.run();
+    testing::settle(&mut harness);
     wait_for(
         &mut harness,
         "Pasting 1: click to place, C and V turn, Escape stops",
@@ -1435,7 +1435,7 @@ fn what_s_picked_saves_as_a_template_and_replaces_one_showing_what_changes() {
     };
     let (key, _, posts_shown) = turning(&harness).expect("asks for its picture, turning");
     assert_eq!(posts_shown, 2);
-    harness.run();
+    testing::settle(&mut harness);
     assert_eq!(turning(&harness).unwrap().0, key, "the same scene each frame");
     type_into(&mut harness, "Name", "Two posts");
     click(&mut harness, "Make it");
@@ -1603,7 +1603,7 @@ fn the_pick_tool_picks_a_slab_changes_its_surface_turns_and_takes_it_away() {
     );
     let pieces = drawn.len();
     click(&mut harness, "Pick");
-    harness.run();
+    testing::settle(&mut harness);
     let at = middle(&harness);
     hold(&mut harness, at);
     wait_for(&mut harness, "Picked slab");
@@ -1661,14 +1661,14 @@ fn a_slab_copied_pastes_showing_its_ghost() {
     editing.end_stroke();
     let mut harness = showing(editing);
     click(&mut harness, "Pick");
-    harness.run();
+    testing::settle(&mut harness);
     let at = middle(&harness);
     hold(&mut harness, at);
     wait_for(&mut harness, "Picked slab");
     harness.event(egui::Event::Copy);
-    harness.run();
+    testing::settle(&mut harness);
     harness.event(egui::Event::Paste(String::new()));
-    harness.run();
+    testing::settle(&mut harness);
     wait_for(
         &mut harness,
         "Pasting 1: click to place, C and V turn, Escape stops",
@@ -1699,7 +1699,7 @@ fn loot_picks_its_table_from_a_list_and_items_from_suggestions() {
     wait_for(&mut harness, "Picked object");
     click_in_pane(&mut harness, "Loot");
     click_in_pane(&mut harness, "Players can loot it");
-    harness.run();
+    testing::settle(&mut harness);
     let shown = harness.get_by_label("Table").value();
     assert_eq!(shown.as_deref(), Some("stock-items:crate, not in the world"));
     click_in_pane(&mut harness, "Table");
@@ -1707,7 +1707,7 @@ fn loot_picks_its_table_from_a_list_and_items_from_suggestions() {
     click_in_pane(&mut harness, "Add an item");
     type_into(&mut harness, "Item", "bro");
     click_in_pane(&mut harness, "Bean Broth (food/broth)");
-    harness.run();
+    testing::settle(&mut harness);
     let loot = saved(&mut harness, &dir)[1].settings.clone().unwrap()["loot"].clone();
     assert_eq!(loot, json!({"table": "sack", "items": [{"item": "food/broth"}]}));
     click_in_pane(&mut harness, "Table");
@@ -1745,11 +1745,11 @@ fn graveyards_are_added_by_a_click_renamed_dragged_and_taken_away() {
     assert_eq!(added.len(), 1);
     assert_eq!(added[0]["name"], "Graveyard");
     harness.get_by_label("Name").click();
-    harness.run();
+    testing::settle(&mut harness);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.get_by_label("Name").type_text("Hollow rest");
     harness.key_press(egui::Key::Tab);
-    harness.run();
+    testing::settle(&mut harness);
     drag(&mut harness, at, at + egui::vec2(-60.0, 0.0));
     let moved = records_saved(&mut harness, &dir, "graveyards");
     assert_eq!(moved[0]["name"], "Hollow rest");
@@ -1758,7 +1758,7 @@ fn graveyards_are_added_by_a_click_renamed_dragged_and_taken_away() {
         "dragged east"
     );
     harness.key_press(egui::Key::Delete);
-    harness.run();
+    testing::settle(&mut harness);
     assert!(records_saved(&mut harness, &dir, "graveyards").is_empty());
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(
@@ -1894,13 +1894,13 @@ fn the_gathering_tool_says_when_the_world_gathers_from_no_nodes() {
 /// Types `text` over what field `label` holds, and leaves it.
 fn retype(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
     harness.get_by_label(label).scroll_to_me();
-    harness.run();
+    testing::settle(harness);
     harness.get_by_label(label).click();
-    harness.run();
+    testing::settle(harness);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.get_by_label(label).type_text(text);
     harness.key_press(egui::Key::Tab);
-    harness.run();
+    testing::settle(harness);
 }
 
 #[test]
@@ -1989,7 +1989,7 @@ fn locations_drawn_in_a_zone_grow_its_regions_which_edit_by_hand_and_grow_again(
         hold(&mut harness, p);
     }
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     click(&mut harness, "Locations");
     wait_for(&mut harness, "No locations yet");
     for at in [egui::vec2(-80.0, 0.0), egui::vec2(80.0, 0.0)] {
@@ -2131,7 +2131,7 @@ fn places_are_placed_named_routed_hidden_from_the_map_and_taken_away() {
         (&serde_json::json!("dungeon"), &serde_json::json!(false))
     );
     harness.key_press(egui::Key::Delete);
-    harness.run();
+    testing::settle(&mut harness);
     assert!(records_saved(&mut harness, &dir, "dungeons").is_empty());
 }
 
@@ -2197,7 +2197,7 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     );
 
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     type_into(&mut harness, "Kind", "towns");
     click(&mut harness, "Townsman (NPC)");
     hold(&mut harness, m + egui::vec2(80.0, -60.0));
@@ -2216,14 +2216,14 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     );
 
     harness.key_press(egui::Key::Escape);
-    harness.run();
+    testing::settle(&mut harness);
     click(&mut harness, "List…");
     type_into(&mut harness, "Filter", "ta");
     assert!(harness.query_by_label_contains("Wolf").is_none(), "filtered out");
     click(&mut harness, "Tam · 1 · innkeeper");
     wait_for(&mut harness, "NPC Townsman");
     harness.key_press(egui::Key::Delete);
-    harness.run();
+    testing::settle(&mut harness);
     let spawns = records_saved(&mut harness, &dir, "spawns");
     assert_eq!(spawns.len(), 1);
     assert_eq!(spawns[0]["creature"], "wolf");
@@ -2286,7 +2286,7 @@ fn spawn_areas_are_drawn_spawn_scatter_let_mobs_go_and_are_removed() {
     click(&mut harness, "Mobs and NPCs");
     click(&mut harness, "List…");
     harness.query_all_by_label("Wolf · 2").next().unwrap().click();
-    harness.run();
+    testing::settle(&mut harness);
     click_in_pane(&mut harness, "Spawn area");
     click(&mut harness, "none");
     let spawns = records_saved(&mut harness, &dir, "spawns");
@@ -2357,7 +2357,7 @@ fn a_reach_objectives_area_is_drawn_from_the_quest_as_one_step() {
     e.edit_quest(&id, Some(q)).unwrap();
     e.save().unwrap();
     let mut h = testing::harness(app_with(EditScreen::of(e)));
-    h.run();
+    testing::settle(&mut h);
     click(&mut h, "Quests");
     click(&mut h, "1  The crossing  (!6)");
     click(&mut h, "Objectives");
@@ -2368,9 +2368,9 @@ fn a_reach_objectives_area_is_drawn_from_the_quest_as_one_step() {
             if click { node.click() } else { node.scroll_to_me() }
         };
         button(h, false);
-        h.run();
+        testing::settle(h);
         button(h, true);
-        h.run();
+        testing::settle(h);
     };
     let corners = [(40.0, -60.0), (160.0, -60.0), (160.0, 60.0)];
     let lay = |h: &mut egui_kittest::Harness<'_, App>, keep: bool| {
@@ -2387,7 +2387,7 @@ fn a_reach_objectives_area_is_drawn_from_the_quest_as_one_step() {
     lay(&mut h, false);
     for _ in 0..4 {
         h.key_press(egui::Key::Escape);
-        h.run();
+        testing::settle(&mut h);
     }
     wait_for(&mut h, "Objectives");
     assert!(records_saved(&mut h, &dir, "regions").is_empty());
@@ -2418,7 +2418,7 @@ fn review_annotates_subjects_with_land_history_and_preserves_extra_fields() {
     e.change_note("npcs/master", fields.as_object()).unwrap();
     e.save().unwrap();
     let mut h = testing::harness(app_with(EditScreen::of(e)));
-    h.run();
+    testing::settle(&mut h);
     click(&mut h, "Review");
     click(&mut h, "Finds");
     click(&mut h, "Annotate");
