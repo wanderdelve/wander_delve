@@ -31,7 +31,7 @@ impl Piece {
     }
 
     /// The heights it covers over (x, z).
-    fn reach(&self, x: f64, z: f64) -> Option<(f64, f64)> {
+    pub(crate) fn reach(&self, x: f64, z: f64) -> Option<(f64, f64)> {
         let [cx, cy, cz] = self.at;
         let (dx, dz) = (x - cx, z - cz);
         let (s, c) = self.yaw.sin_cos();

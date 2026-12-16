@@ -448,12 +448,66 @@ fn a_connection_with_no_way_is_left_out() {
     let made = asked
         .carve(|_| None, |x, _| (x <= 140. || x >= 180.).then_some(1000.), &[])
         .unwrap();
-    assert!(!made.passages[0].found);
+    assert!(!made.passages[0].passage.found);
     assert_eq!(made.air.len(), made.passages_from);
     let made = asked.carve(|_| None, |_, _| Some(1000.), &[]).unwrap();
-    assert!(made.passages[0].found && made.air.len() > made.passages_from);
+    assert!(made.passages[0].passage.found && made.air.len() > made.passages_from);
     // another network in the way
     let wall = [[140., -1000., -5000., 180., 1000., 5000.]];
     let made = asked.carve(|_| None, |_, _| Some(1000.), &wall).unwrap();
-    assert!(!made.passages[0].found);
+    assert!(!made.passages[0].passage.found);
+}
+
+#[test]
+fn a_draft_planned_on_another_thread_carves_the_same_as_at_once() {
+    use crate::cave_ops_tests::{entrance, hill};
+    let op = json!({"op":"caveRoughOut","net":"den","seed":3,"density":0.5,
+        "caverns":[{"id":"c1","shape":"dome","at":[960,4,880],"size":[40,20,40]}],
+        "connections":[{"from":"e1","to":"c1"}]});
+    let (_dir, mut at_once) = hill();
+    dig(&mut at_once, entrance("den", "e1", 800.));
+    let said = dig(&mut at_once, op.clone());
+
+    let (_dir, mut e) = hill();
+    dig(&mut e, entrance("den", "e1", 800.));
+    let mut fields = op.as_object().unwrap().clone();
+    fields.remove("op");
+    let asked: crate::cave_rough::Description = serde_json::from_value(json!(fields)).unwrap();
+    let plan = e.plan_rough(&asked).unwrap();
+    let made = std::thread::spawn(plan).join().unwrap().unwrap();
+    let way = &made.passages[0];
+    assert!(way.passage.found && way.lines.len() >= 3, "{way:?}");
+    assert_eq!(e.carve_rough("den", made).unwrap(), said);
+    e.end_stroke();
+    let air = |e: &crate::Editing| e.package.lands["main"].caves.get("den").unwrap().voxels.clone();
+    assert_eq!(air(&e), air(&at_once));
+    assert!(
+        e.plan_rough(&crate::cave_rough::Description {
+            caverns: vec![],
+            ..asked
+        })
+        .is_err(),
+        "c1's gone"
+    );
+}
+
+#[test]
+fn a_cavern_is_drawn_round_and_says_when_its_roof_is_too_near_the_ground() {
+    let mut c: crate::cave_caverns::Cavern =
+        serde_json::from_value(json!({"id":"c1","at":[0,0,0],"size":[64,32,48]})).unwrap();
+    let ground = |h: f64| move |_: f64, _: f64| Some(h);
+    for kind in &crate::cave_caverns::KINDS {
+        (c.shape, c.size) = (kind.name.into(), kind.size);
+        assert!(c.lines().len() >= 6, "{}", kind.name);
+        assert_eq!(c.problem(ground(kind.size[1] * 1.5 + 8.)), None, "{}", kind.name);
+        assert!(
+            c.problem(ground(kind.size[1] / 2.))
+                .unwrap()
+                .contains("under the ground")
+        );
+    }
+    let plain = c.lines().len();
+    c.mirror = true;
+    assert_eq!(c.lines().len(), plain + 1);
+    assert!(c.problem(|_, _| None).unwrap().contains("no ground"));
 }

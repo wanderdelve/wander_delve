@@ -160,6 +160,8 @@ const DRIFT_WAVE: f64 = 36.; // how far a hewn drift's S-curves swing either sid
 const DRIFT_WAVE_LENGTH: f64 = 200.; // and over how long
 const STAIR: f64 = 16.; // how wide a hewn shaft's stair is
 const STAIR_GRADE: f64 = 0.45; // and how steeply it climbs
+const ROOF: f64 = 4.; // how much rock has to be left over a cavern
+const TOPS_EVERY: f64 = 8.; // how far apart its roof's looked at for that
 const LUMPS: f64 = 0.15; // how far past its footprint a cavern can reach, as a share of its size
 
 fn block(at: Point, half: Point, yaw: f64) -> Piece {
@@ -629,6 +631,57 @@ impl Cavern {
     pub fn footprint(&self) -> Vec<Flat> {
         let place = self.place();
         self.outline().into_iter().map(|p| place.flat(p)).collect()
+    }
+
+    /// The lines it's drawn with before it's carved: its outline on its floor and at its height,
+    /// joined at four sides, a line out its front, one toward the side it's mirrored to, and its
+    /// ways in over its floor.
+    pub fn lines(&self) -> Vec<Vec<Point>> {
+        let outline = self.footprint();
+        let at = |y: f64| move |p: &Flat| [p[0], y, p[1]];
+        let top = self.at[1] + self.size[1];
+        let closed = |y: f64| outline.iter().chain(&outline[..1]).map(at(y)).collect();
+        let mut out: Vec<Vec<Point>> = vec![closed(self.at[1]), closed(top)];
+        let sides = outline.iter().step_by((outline.len() / 4).max(1));
+        out.extend(sides.map(|p| vec![at(self.at[1])(p), at(top)(p)]));
+        let to = |flat: Flat| vec![self.at, at(self.at[1])(&self.place().flat(flat))];
+        out.push(to([0., self.size[2] / 2. + 8.]));
+        if self.mirror {
+            // Laid out along its width, which mirroring flips.
+            out.push(to([self.size[0] / 2., 0.]));
+        }
+        out.extend(self.stubs().into_iter().map(|s| vec![s.at, s.end]));
+        out
+    }
+
+    /// Why it can't go where it is under ground whose height is `ground`, or None where it can: its
+    /// roof has to stay under the ground everywhere over it.
+    pub fn problem(&self, ground: impl Fn(f64, f64) -> Option<f64>) -> Option<String> {
+        let (air, _) = self.carve(self.seed.unwrap_or_default(), &[]);
+        let outline = self.footprint();
+        let range = |k: usize| {
+            let low = outline.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min);
+            let high = outline.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max);
+            (0..=((high - low) / TOPS_EVERY) as usize).map(move |n| low + n as f64 * TOPS_EVERY)
+        };
+        let mut short: f64 = 0.;
+        for (x, z) in range(0).flat_map(|x| range(1).map(move |z| (x, z))) {
+            let tops = air.iter().filter_map(|p| p.reach(x, z)).map(|(_, top)| top);
+            let top = tops.fold(f64::NEG_INFINITY, f64::max);
+            if top == f64::NEG_INFINITY {
+                continue;
+            }
+            match ground(x, z) {
+                None => return Some("there's no ground over part of it".into()),
+                Some(over) => short = short.max(top + ROOF - over),
+            }
+        }
+        (short > 0.).then(|| {
+            format!(
+                "its roof has to stay {ROOF} ft under the ground, {} ft lower than it is",
+                short.ceil()
+            )
+        })
     }
 
     /// The spots on its floor passages head from: one leaves from the nearest to where it's going.

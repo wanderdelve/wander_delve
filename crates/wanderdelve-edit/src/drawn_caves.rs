@@ -15,8 +15,16 @@ use wanderdelve_source::placements::Placement;
 
 use crate::Editing;
 use crate::cave_ground;
-use crate::cave_ops::{ENTRY, NET};
+use crate::cave_ops::{ENTRY, Entrance, NET, entrance_of};
 use crate::terrain::Terrain;
+
+/// An entrance, its id, and whether the ground at its mouth is locked.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LaidEntrance {
+    pub id: String,
+    pub entrance: Entrance,
+    pub locked: bool,
+}
 
 /// A cave network as it's drawn.
 pub struct DrawnCave {
@@ -27,10 +35,14 @@ pub struct DrawnCave {
     pub objects: Vec<Placement>,
     pub entrances: Vec<CaveEntrance>,
     pub mouths: Vec<Mouth>,
+    /// Its entrances as they're edited.
+    pub laid: Vec<LaidEntrance>,
+    /// Its record: whether it's `hewn`, and the `theme` and `score` it names.
+    pub record: Map<String, Value>,
     /// What it was made from: its air and objects, and its entrances' records.
     cave: Cave,
     ends: Vec<(String, Map<String, Value>)>,
-    bake: OnceLock<CaveBake>,
+    bake: Arc<OnceLock<CaveBake>>,
     version: AtomicU64,
 }
 
@@ -44,6 +56,34 @@ impl DrawnCave {
     /// A number that changes when its rock has to be drawn again.
     pub fn version(&self) -> u64 {
         self.version.load(Ordering::Relaxed)
+    }
+
+    /// Where to stand in it, and the way to look, degrees: at its first entrance's end, or over the
+    /// floor nearest its middle where that's filled.
+    pub fn spot(&self) -> Option<([f64; 3], f64)> {
+        let over = |[x, y, z]: [f64; 3]| {
+            let spans = self.air.spans_at(x, z);
+            let here = spans
+                .iter()
+                // An end's floor is its block's, a little over where the entrance says.
+                .find(|s| s.floor as f64 <= y + VOXEL_FT && y + VOXEL_FT < s.ceiling as f64)?;
+            let y = (here.floor as f64 + EYES_FT).min(here.ceiling as f64 - 2.0);
+            Some([x, y, z])
+        };
+        let ends = self.laid.iter().map(|l| (l.entrance.end(), l.entrance.yaw));
+        if let Some(found) = ends.filter_map(|(end, yaw)| Some((over(end)?, yaw))).next() {
+            return Some(found);
+        }
+        let b = self.air.bounds;
+        let middle = [(b[0] + b[3]) as f64 / 2.0, (b[2] + b[5]) as f64 / 2.0];
+        let across = |lo: i64, hi: i64| (lo..hi).step_by(VOXEL_FT as usize).map(|v| v as f64 + 2.0);
+        let places = across(b[0], b[3]).flat_map(|x| across(b[2], b[5]).map(move |z| [x, z]));
+        let off = |p: &[f64; 2]| (p[0] - middle[0]).hypot(p[1] - middle[1]);
+        let nearest = places
+            .filter(|&[x, z]| !self.air.spans_at(x, z).is_empty())
+            .min_by(|a, b| off(a).total_cmp(&off(b)))?;
+        let floor = self.air.spans_at(nearest[0], nearest[1])[0].floor as f64;
+        Some((over([nearest[0], floor, nearest[1]])?, 0.0))
     }
 
     /// The tiles its mouths open in and its objects stand in.
@@ -95,6 +135,8 @@ pub struct CaveHit {
 }
 
 const VOXEL_FT: f64 = 4.0;
+/// How high over a cave's floor `DrawnCave::spot` stands you, feet.
+const EYES_FT: f64 = 6.0;
 
 impl Terrain {
     /// The cave networks there are.
@@ -276,13 +318,26 @@ impl Editing {
                 .map(|(id, r)| (id.to_string(), r.clone()))
                 .collect();
             let old = was.iter().find(|c| c.slug == net);
-            let same = |c: &&Arc<DrawnCave>| c.theme == theme && c.ends == ends && c.cave == *cave;
+            let kept = record.cloned().unwrap_or_default();
+            let same = |c: &&Arc<DrawnCave>| {
+                c.theme == theme && c.ends == ends && c.record == kept && c.cave == *cave
+            };
             if let Some(old) = old.filter(same) {
                 return old.clone();
             }
             // Its rock stays as baked while its air does.
             let rock = old.filter(|c| c.cave.voxels == cave.voxels);
             let air = rock.map_or_else(|| Arc::new(Network::of(&cave.voxels)), |c| c.air.clone());
+            let mouths = cave_ground::mouths(land, net, &cave.voxels);
+            let looks = rock.filter(|c| c.theme == theme && c.mouths == mouths);
+            let version = looks.map_or_else(|| self.terrain.drawn_caves.next(), |c| c.version());
+            let laid = |(id, r): &(String, Map<String, Value>)| {
+                Some(LaidEntrance {
+                    id: id.clone(),
+                    entrance: entrance_of(r).ok()?,
+                    locked: cave_ground::is_locked(r),
+                })
+            };
             let origin = cave.voxels.origin.map(f64::from);
             let objects = cave.objects.iter().map(|p| {
                 let mut p = p.clone();
@@ -303,11 +358,13 @@ impl Editing {
                     .iter()
                     .filter_map(|(_, r)| serde_json::from_value(Value::Object(r.clone())).ok())
                     .collect(),
-                mouths: cave_ground::mouths(land, net, &cave.voxels),
+                mouths,
+                laid: ends.iter().filter_map(laid).collect(),
+                record: kept,
                 cave: cave.clone(),
                 ends,
-                bake: OnceLock::new(),
-                version: AtomicU64::new(self.terrain.drawn_caves.next()),
+                bake: rock.map_or_else(Default::default, |c| c.bake.clone()),
+                version: AtomicU64::new(version),
             })
         });
         let now = now.collect();

@@ -50,6 +50,7 @@ mod cave_dress_tests;
 mod cave_ground;
 #[cfg(test)]
 mod cave_ground_tests;
+pub mod cave_near;
 pub mod cave_ops;
 #[cfg(test)]
 mod cave_ops_tests;

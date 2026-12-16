@@ -4,7 +4,7 @@
 use crate::{
     cave_caverns::{self, Cavern, edge_distance, inside, ray_to_edge},
     cave_ops::Point,
-    cave_passage::{line, offshoots, pieces, size},
+    cave_passage::{Spot, line, offshoots, pieces, size},
     cave_route::{LAYER, Style, route},
     cave_shapes::Piece,
 };
@@ -56,15 +56,42 @@ pub struct Passage {
     pub offshoots: usize,
 }
 
+/// How a connection's passage will run, to draw before it's carved.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Planned {
+    pub passage: Passage,
+    /// Its floor's middle and walls, and its offshoots' middles; none where there's no way.
+    pub lines: Vec<Vec<Point>>,
+}
+
 /// What a description carves.
-pub(crate) struct Rough {
+#[derive(Debug)]
+pub struct Rough {
     /// The air of its caverns, then of its passages.
-    pub air: Vec<Piece>,
+    pub(crate) air: Vec<Piece>,
     /// Where the passages' starts in `air`.
-    pub passages_from: usize,
+    pub(crate) passages_from: usize,
     /// The rock left standing in its caverns, as pillars and bridges.
-    pub rock: Vec<Piece>,
-    pub passages: Vec<Passage>,
+    pub(crate) rock: Vec<Piece>,
+    pub passages: Vec<Planned>,
+}
+
+/// The lines `line`, a passage, and `shoots` off it are drawn with.
+fn lines(line: &[Spot], shoots: &[Vec<Spot>]) -> Vec<Vec<Point>> {
+    let side = |by: f64| {
+        let off = move |s: &Spot| {
+            let (sin, cos) = s.yaw.sin_cos();
+            [
+                s.at[0] + cos * s.width / 2. * by,
+                s.at[1],
+                s.at[2] - sin * s.width / 2. * by,
+            ]
+        };
+        line.iter().map(off).collect()
+    };
+    let mut out: Vec<Vec<Point>> = vec![side(0.), side(1.), side(-1.)];
+    out.extend(shoots.iter().map(|shoot| shoot.iter().map(|s| s.at).collect()));
+    out
 }
 
 /// The longest a squeeze should run, feet.
@@ -188,21 +215,26 @@ impl Description {
             };
             let way = route(a, b, *style, free);
             let mut shoots = vec![];
+            let mut drawn = vec![];
             if let Some(way) = &way {
                 let line = line(&way.points, *style, seed);
                 shoots = offshoots(&line, self.density, seed, *style);
+                drawn = lines(&line, &shoots);
                 out.air.extend(pieces(&line, seed));
                 for shoot in &shoots {
                     out.air.extend(pieces(shoot, seed.wrapping_add(1)));
                 }
             }
-            out.passages.push(Passage {
-                from: from.clone(),
-                to: to.clone(),
-                style: *style,
-                found: way.is_some(),
-                length: way.map_or(0., |w| w.length.round()),
-                offshoots: shoots.len(),
+            out.passages.push(Planned {
+                passage: Passage {
+                    from: from.clone(),
+                    to: to.clone(),
+                    style: *style,
+                    found: way.is_some(),
+                    length: way.map_or(0., |w| w.length.round()),
+                    offshoots: shoots.len(),
+                },
+                lines: drawn,
             });
         }
         Ok(out)

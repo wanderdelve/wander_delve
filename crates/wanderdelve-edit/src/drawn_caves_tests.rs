@@ -99,3 +99,51 @@ fn a_ray_meets_a_cave_s_rock_only_from_inside_it() {
     assert_eq!(t.cave_hit([880., 60., 800.], [0., -1., 0.], 64.), None);
     assert_eq!(t.cave_hit(from, [-1., 0., 0.], 300.), None, "out by its mouth");
 }
+
+#[test]
+fn caves_near_a_place_are_found_and_new_ones_named() {
+    use crate::cave_near::cave_slug;
+    let (_dir, mut e) = hill();
+    assert_eq!(e.new_cave_name([800., 800.]), "cave-1");
+    dig(&mut e, entrance("cave-1", "e1", 800.));
+    dig(&mut e, entrance("den", "e2", 900.));
+    assert_eq!(e.new_cave_name([800., 800.]), "cave-2");
+    assert_eq!(e.caves_near([800., 890.]), ["den", "cave-1"], "nearest first");
+    assert!(e.caves_near([800., 2500.]).is_empty());
+    assert_eq!(cave_slug("  The Deep, Den! "), "the-deep-den");
+    assert!(e.cave_looks("cave-themes").is_empty(), "no packages read");
+}
+
+#[test]
+fn a_cave_says_where_to_stand_in_it_and_keeps_its_rock_when_only_its_record_changes() {
+    let (_dir, mut e) = hill();
+    dig(&mut e, entrance("den", "e1", 800.));
+    let t = e.terrain().clone();
+    let den = t.caves()[0].clone();
+    let (at, yaw) = den.spot().unwrap();
+    assert_eq!(yaw, 90.);
+    assert_eq!(t.cave_at(at).as_deref(), Some("den"));
+    assert!(den.laid[0].entrance.problem(&t).is_none() && !den.laid[0].locked);
+
+    dig(&mut e, json!({"op":"caveLock","id":"e1","locked":true}));
+    let locked = t.caves()[0].clone();
+    assert!(locked.laid[0].locked);
+    dig(&mut e, json!({"op":"caveScore","net":"den","score":"drips"}));
+    let scored = t.caves()[0].clone();
+    assert_eq!(scored.record["score"], "drips");
+    assert_eq!(scored.version(), locked.version(), "its rock's as it was");
+
+    dig(&mut e, json!({"op":"caveLock","id":"e1","locked":false}));
+    dig(
+        &mut e,
+        json!({"op":"cavePassage","from":"e1","to":[920,8,800],"id":"p1"}),
+    );
+    dig(
+        &mut e,
+        json!({"op":"caveRoughOut","net":"den","connections":[],"caverns":[
+        {"id":"hall","shape":"hall","at":[940,0,860],"size":[32,16,32]}]}),
+    );
+    dig(&mut e, json!({"op":"caveRemove","id":"e1"}));
+    let (at, _) = t.caves()[0].spot().expect("somewhere in it without an entrance");
+    assert_eq!(t.cave_at(at).as_deref(), Some("den"));
+}

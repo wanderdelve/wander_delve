@@ -7,7 +7,7 @@ use crate::{
     cave_air::{Air, Cuts, fill, insert, open, pack, slivers, snap, strays, unpack},
     cave_brush::{Brush, less, voxels},
     cave_ground,
-    cave_rough::{Description, SQUEEZE_MOST_FT},
+    cave_rough::{Description, Planned, Rough, SQUEEZE_MOST_FT},
     cave_route::Style,
     cave_shapes::{Piece, Shape},
     cave_stamps,
@@ -15,6 +15,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::{collections::HashMap, ops::Deref};
 use wanderdelve_source::{
     caves::{Cave, Voxels},
     edit::Stroke,
@@ -27,13 +28,20 @@ pub(crate) const ENTRY: &str = "cave-entrances";
 const POINT: &str = "cave-points";
 const LENGTHS: [u32; 4] = [16, 32, 48, 64];
 
-#[derive(Serialize, Deserialize, Clone)]
-pub(crate) struct Entrance {
-    pub mouth: Point,
+/// An entrance: a tube in from its mouth.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+pub struct Entrance {
+    /// The middle of its mouth's floor.
+    pub mouth: [f64; 3],
+    /// The way it goes in, degrees, 0 toward +z and 90 toward +x.
     pub yaw: f64,
+    /// How wide it is, 16 to 24 ft, and as tall.
     pub width: f64,
-    length: u32,
+    /// How far in it goes, 16, 32, 48 or 64 ft.
+    pub length: u32,
+    /// `natural`, an arch, or `mine`, square.
     pub style: String,
+    /// `level`, or `down` a foot in five.
     pub slope: String,
 }
 fn round(p: Point) -> Point {
@@ -44,8 +52,32 @@ fn advance([x, y, z]: Point, yaw: f64, down: bool, d: f64) -> Point {
     round([x + s * d, if down { y - d * 0.2 } else { y }, z + c * d])
 }
 impl Entrance {
-    fn end(&self) -> Point {
-        advance(self.mouth, self.yaw, self.slope == "down", self.length as f64)
+    /// The middle of its floor at its far end.
+    pub fn end(&self) -> [f64; 3] {
+        self.along(f64::from(self.length))
+    }
+    /// The middle of its floor `ft` in from its mouth, or out from it where that's negative.
+    pub fn along(&self, ft: f64) -> [f64; 3] {
+        advance(self.mouth, self.yaw, self.slope == "down", ft)
+    }
+    /// Points round its mouth, from the bottom, as wide and tall as its tube.
+    pub fn ring(&self) -> Vec<[f64; 3]> {
+        let (s, c) = self.yaw.to_radians().sin_cos();
+        let r = self.width / 2.;
+        let [x, y, z] = self.mouth;
+        let point = |i: u32| {
+            let (a, b) = (std::f64::consts::TAU * f64::from(i) / 32.).sin_cos();
+            let q = match self.style == "mine" {
+                true => r / a.abs().max(b.abs()),
+                false => r,
+            };
+            [x + a * q * c, y + r - b * q, z - a * q * s]
+        };
+        (0..32).map(point).collect()
+    }
+    /// Why it can't go in ground `t`, or None where it can.
+    pub fn problem(&self, t: &Terrain) -> Option<String> {
+        self.fits(t).err()
     }
     fn fits(&self, t: &Terrain) -> Result<(), String> {
         if !(16. ..=24.).contains(&self.width)
@@ -473,6 +505,21 @@ impl Editing {
         })
     }
 
+    /// Works out what `asked` carves, as `caveRoughOut` would, once it's called, for a thread of its
+    /// own; an error where `asked` is wrong. `carve_rough` carves it.
+    pub fn plan_rough(
+        &self,
+        asked: &Description,
+    ) -> Result<impl FnOnce() -> Result<Rough, String> + Send + use<>, String> {
+        plan(&self.package.lands[&self.land], self.terrain.clone(), asked)
+    }
+
+    /// Carves what `plan_rough` worked out for network `net`, as part of the stroke being made; what
+    /// it did, as `caveRoughOut` says it. The ground and caves have to be as they were then.
+    pub fn carve_rough(&mut self, net: &str, made: Rough) -> Result<Value, String> {
+        self.dig(|dig, t| dig.lay_rough(t, net, made))
+    }
+
     /// Does cave operation `op`, an object with `op` one of `OPS`, as part of the stroke being made;
     /// what it did. One that's refused changes nothing.
     pub fn cave_op(&mut self, op: &Value) -> Result<Value, String> {
@@ -482,17 +529,55 @@ impl Editing {
         if op["op"] == "caveDress" {
             return self.dress_mouth(op);
         }
+        self.dig(|dig, t| dig.run(t, op))
+    }
+
+    /// Changes the Land's caves with `work`, as part of the stroke being made.
+    fn dig(
+        &mut self,
+        work: impl FnOnce(&mut Dig, &Terrain) -> Result<Value, String>,
+    ) -> Result<Value, String> {
         let t = self.terrain.clone();
         let land = self.package.lands.get_mut(&self.land).expect("open Land");
         let mut dig = Dig {
             land,
             stroke: self.stroke.get_or_insert_with(Stroke::default),
         };
-        let done = dig.run(&t, op)?;
+        let done = work(&mut dig, &t)?;
         self.rows_changed = true;
         self.show_caves();
         Ok(done)
     }
+}
+
+/// Works out what `asked` carves in `t`, once it's called, on whatever thread; an error where `asked`
+/// is wrong.
+fn plan<T: Deref<Target = Terrain>>(
+    land: &Land,
+    t: T,
+    asked: &Description,
+) -> Result<impl FnOnce() -> Result<Rough, String> + use<T>, String> {
+    let net = asked.net.as_str();
+    slug(net)?;
+    let ids = asked.connections.iter().flat_map(|c| [&c.from, &c.to]);
+    let caverns = asked.caverns.iter().map(|c| &c.id);
+    let ends: HashMap<String, Point> = ids
+        .chain(caverns)
+        .filter_map(|id| Some((id.clone(), endpoint(land, id).ok().filter(|(of, _)| of == net)?.1)))
+        .collect();
+    asked.check(|id| ends.contains_key(id))?;
+    let others: Vec<[f64; 6]> = land
+        .caves
+        .nets()
+        .filter(|n| *n != net)
+        .filter_map(|n| land.caves.get(n))
+        .map(|c| {
+            let v = &c.voxels;
+            std::array::from_fn(|i| f64::from(v.origin[i % 3] + if i < 3 { v.low[i] } else { v.high[i - 3] }))
+        })
+        .collect();
+    let asked = asked.clone();
+    Ok(move || asked.carve(|id| ends.get(id).copied(), |x, z| t.height_at(x, z), &others))
 }
 
 /// Stamp operation `op`'s stamp, network `net`'s air with it put in, and how many slivers that
@@ -928,31 +1013,14 @@ impl Dig<'_> {
         let mut fields = op.as_object().cloned().unwrap_or_default();
         fields.remove("op");
         let asked: Description = serde_json::from_value(Value::Object(fields)).map_err(|e| e.to_string())?;
-        let net = asked.net.as_str();
-        slug(net)?;
-        let end_of = |id: &str| {
-            endpoint(self.land, id)
-                .ok()
-                .filter(|(of, _)| of == net)
-                .map(|(_, p)| p)
-        };
-        asked.check(|id| end_of(id).is_some())?;
-        let others: Vec<[f64; 6]> = self
-            .land
-            .caves
-            .nets()
-            .filter(|n| *n != net)
-            .filter_map(|n| self.land.caves.get(n))
-            .map(|c| {
-                let v = &c.voxels;
-                std::array::from_fn(|i| {
-                    f64::from(v.origin[i % 3] + if i < 3 { v.low[i] } else { v.high[i - 3] })
-                })
-            })
-            .collect();
-        let made = asked.carve(end_of, |x, z| t.height_at(x, z), &others)?;
+        let made = plan(self.land, t, &asked)?()?;
+        self.lay_rough(t, &asked.net, made)
+    }
+
+    /// Carves what's `made` of a description for network `net`.
+    fn lay_rough(&mut self, t: &Terrain, net: &str, made: Rough) -> Result<Value, String> {
         let mut warnings = vec![];
-        for p in &made.passages {
+        for Planned { passage: p, .. } in &made.passages {
             let (from, to) = (&p.from, &p.to);
             if !p.found {
                 warnings.push(format!(
@@ -1006,6 +1074,7 @@ impl Dig<'_> {
         self.air(net, cols)?;
         // its air may run through its entrances' tubes now, so they're never filled
         self.field(net, "roughed", Some(json!(true)))?;
-        Ok(json!({"net":net,"passages":made.passages,"sliversFilled":filled,"warnings":warnings}))
+        let passages: Vec<_> = made.passages.iter().map(|p| &p.passage).collect();
+        Ok(json!({"net":net,"passages":passages,"sliversFilled":filled,"warnings":warnings}))
     }
 }
