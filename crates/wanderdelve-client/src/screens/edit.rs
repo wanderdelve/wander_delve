@@ -203,8 +203,13 @@ pub struct EditScreen {
     pick: Selection<Picked>,
     /// How far each structure picked reaches from its anchor, by structure, for its ring.
     reaches: std::collections::HashMap<String, f64>,
-    /// The objects poking into the structures picked, and what was picked when they were found.
-    inside: Option<(Vec<Picked>, Vec<wanderdelve_source::placements::Placement>)>,
+    /// The objects poking into the structures picked, with what was picked and the Land's edits
+    /// when they were found.
+    inside: Option<(
+        Vec<Picked>,
+        [u64; 2],
+        Vec<wanderdelve_source::placements::Placement>,
+    )>,
     moving: Option<pick::Moving>,
     /// The handles that move and turn what's picked, and whether things turn freely.
     handles: Handles,
@@ -1405,10 +1410,9 @@ impl EditScreen {
             self.questing.refresh();
             self.harden();
             self.pick.clear();
-            // What the ghost would overlap, and what pokes into what's picked, may have changed.
+            // What the ghost would overlap may have changed.
             self.structure_ghost = None;
             self.template_ghost = None;
-            self.inside = None;
         }
         if let Some(editing) = &mut self.editing {
             if redo {

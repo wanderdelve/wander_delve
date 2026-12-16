@@ -1166,7 +1166,7 @@ fn one_object_picked_takes_loot_and_a_secret_keeps_its_loot_to_a_secrets_rules()
 
 /// The Land open with its biomes read, a farm collection of the test cottage in two variants,
 /// cott0001 and cott0002, an older version of cott0001, cott0000, 2 ft west of it, and a post.
-fn with_structures() -> (tempfile::TempDir, Editing) {
+pub(crate) fn with_structures() -> (tempfile::TempDir, Editing) {
     use serde_json::json;
     let (dir, installed) = with_biomes();
     let hills = dir.path().join("hills");

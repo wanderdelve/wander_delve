@@ -212,16 +212,19 @@ impl EditScreen {
         }
     }
 
-    /// The objects poking into the structures picked, worked out again as what's picked changes.
+    /// The objects poking into the structures picked, worked out again as what's picked or
+    /// the Land changes.
     pub(super) fn objects_inside(&mut self) -> Vec<Placement> {
-        if let Some((of, inside)) = &self.inside
-            && *of == self.pick.picked
-        {
-            return inside.clone();
-        }
         let Some(editing) = &mut self.editing else {
             return Vec::new();
         };
+        let edits = editing.edits();
+        if let Some((of, when, inside)) = &self.inside
+            && *of == self.pick.picked
+            && *when == edits
+        {
+            return inside.clone();
+        }
         let mut inside: Vec<Placement> = Vec::new();
         for s in picked::structures(&self.pick.picked) {
             for o in editing.objects_inside(&s).unwrap_or_default() {
@@ -230,7 +233,7 @@ impl EditScreen {
                 }
             }
         }
-        self.inside = Some((self.pick.picked.clone(), inside.clone()));
+        self.inside = Some((self.pick.picked.clone(), edits, inside.clone()));
         inside
     }
 
@@ -669,3 +672,6 @@ impl EditScreen {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
