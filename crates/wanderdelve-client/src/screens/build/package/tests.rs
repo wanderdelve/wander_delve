@@ -1,0 +1,91 @@
+use std::path::PathBuf;
+
+use egui::accesskit::Role;
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use serde_json::json;
+use wanderdelve_source::{Manifest, Package};
+
+use super::PackageScreen;
+use crate::screens::start::Start;
+use crate::testing::{self, click, wait_for};
+use crate::{App, Shared};
+
+/// The page of a package with two items and a sound theme nothing edits, in the app.
+fn page() -> (tempfile::TempDir, Shared, PathBuf) {
+    let (dir, shared) = testing::fresh();
+    let at = shared.folders.projects().join("keep");
+    let mut p = Package::new(Manifest::new("keep", "The Keep"));
+    for (kind, id) in [("items", "axe"), ("items", "bow"), ("cave-themes", "damp")] {
+        let record = json!({"id": id, "name": id}).as_object().unwrap().clone();
+        p.records.insert(kind, id, record).unwrap();
+    }
+    p.write(&at).unwrap();
+    (dir, shared, at)
+}
+
+fn open(shared: Shared, at: &std::path::Path) -> Harness<'static, App> {
+    let mut app = App::new(Start::default(), shared);
+    app.open(PackageScreen::open(at));
+    let mut h = testing::harness(app);
+    wait_for(&mut h, "ADD");
+    h
+}
+
+fn press(h: &mut Harness<'_, App>, label: &str) {
+    h.get_by_role_and_label(Role::Button, label).click();
+    h.run();
+}
+
+#[test]
+fn the_page_counts_what_a_package_holds_and_opens_each_kind_in_its_editor() {
+    let (_dir, shared, at) = page();
+    let mut h = open(shared, &at);
+    h.get_by_label("The Keep");
+    h.get_by_label("2");
+    h.get_by_label("It also has these, which Build can't edit yet: Cave themes (1).");
+    press(&mut h, "Items");
+    h.get_by_label("Records of keep");
+    assert!(h.query_all_by_label_contains("axe").count() > 0);
+    press(&mut h, "‹ Back");
+    press(&mut h, "Factions");
+    h.get_by_label("Records of keep");
+    press(&mut h, "‹ Back");
+    h.get_by_label("The Keep");
+}
+
+#[test]
+fn a_land_is_added_with_its_size_and_opens_in_the_land_editor() {
+    let (_dir, shared, at) = page();
+    let mut h = open(shared, &at);
+    press(&mut h, "Land");
+    assert!(testing::disabled(&h, "Add Land"), "it has no name yet");
+    h.get_by_label("1.6 by 1.6 miles");
+    h.get_by_label("Land's name").click();
+    h.run();
+    h.get_by_label("Land's name").type_text("North Isle");
+    h.run();
+    press(&mut h, "Add Land");
+    wait_for(&mut h, "LANDS");
+    assert!(h.query_by_label("Add Land").is_none());
+    assert_eq!(
+        Package::read(&at).unwrap().lands["north-isle"]
+            .ground
+            .chunks()
+            .count(),
+        4
+    );
+
+    press(&mut h, "Land");
+    h.get_by_label("Land's name").click();
+    h.run();
+    h.get_by_label("Land's name").type_text("north isle");
+    h.run();
+    press(&mut h, "Add Land");
+    h.get_by_label("There's already a Land north-isle.");
+    click(&mut h, "Cancel");
+    h.get_by_role_and_label(Role::Button, "North Isle").click();
+    testing::wait_until(&mut h, "ADD", "went as the Land editor opened", |h| {
+        h.query_by_label("ADD").is_none()
+    });
+}

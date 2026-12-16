@@ -1,32 +1,224 @@
-//! One package's page: what it holds, each opening in its editor.
+//! One package's page: what it holds and how many of each, each opening in its editor, and what
+//! can be added.
 
 use std::path::{Path, PathBuf};
 
-use super::{Library, TABS, parts};
+use wanderdelve_edit::catalog_definitions::Definition;
+use wanderdelve_edit::packages::{self, Contents, MOST_SQUARES, SQUARE_FT};
+use wanderdelve_source::files::Folder;
+use wanderdelve_source::manifest::Manifest;
+
+use super::Library;
+use super::parts::{self, Tile};
+use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
-use crate::screens::{edit::EditScreen, records::RecordsScreen};
+use crate::screens::edit::EditScreen;
+use crate::screens::records::{RecordsScreen, Tab};
 use crate::{Shared, theme};
-use wanderdelve_source::manifest::{Holds, Manifest};
+
+/// The editor a kind of thing opens in.
+#[derive(Clone, Copy)]
+enum Editor {
+    Definitions(Definition),
+    Records(Tab),
+}
+
+/// The kinds with editors, each as it's named in a package and on the page, in the page's order.
+const KINDS: [(&str, &str, Editor); 14] = [
+    (
+        "creatures",
+        "Creatures",
+        Editor::Definitions(Definition::Creature),
+    ),
+    ("npcs", "NPCs", Editor::Definitions(Definition::Npc)),
+    ("items", "Items", Editor::Records(Tab::Items)),
+    ("loot-tables", "Loot tables", Editor::Records(Tab::Loot)),
+    ("dialogues", "Dialogue", Editor::Records(Tab::Dialogues)),
+    ("objects", "Objects", Editor::Definitions(Definition::Object)),
+    ("images", "Images", Editor::Definitions(Definition::Image)),
+    (
+        "structures",
+        "Structures",
+        Editor::Definitions(Definition::Structure),
+    ),
+    (
+        "structure-collections",
+        "Structure collections",
+        Editor::Definitions(Definition::StructureCollection),
+    ),
+    (
+        "templates",
+        "Templates",
+        Editor::Definitions(Definition::Template),
+    ),
+    ("factions", "Factions", Editor::Records(Tab::Factions)),
+    ("origins", "Origins", Editor::Records(Tab::Origins)),
+    ("professions", "Professions", Editor::Records(Tab::Professions)),
+    ("classes", "Classes", Editor::Records(Tab::Classes)),
+];
+
+const TILE_HEIGHT: f32 = 78.0;
+
+/// The Land being added.
+struct NewLand {
+    name: String,
+    squares: [i32; 2],
+}
 
 pub(super) struct PackageScreen {
     folder: PathBuf,
     title: String,
-    /// What it is and holds, once it's read.
-    found: Result<(Manifest, Holds), String>,
+    /// What it holds, once it's read, or why it doesn't read.
+    found: Option<Result<Contents, String>>,
+    reading: Option<Loading<Result<Contents, String>>>,
+    /// Whether what it holds may have changed since it was read.
+    stale: bool,
+    adding: Option<NewLand>,
     problem: Option<String>,
 }
 
 impl PackageScreen {
     pub fn open(folder: &Path) -> PackageScreen {
-        let found = crate::projects::look(folder);
+        let manifest = Folder::open(folder).and_then(|f| Manifest::read(&f));
         PackageScreen {
             folder: folder.to_path_buf(),
-            title: match &found {
-                Ok((m, _)) => m.name.clone(),
-                Err(_) => "Package".to_string(),
-            },
-            found,
+            title: manifest.map_or_else(|_| "Package".to_string(), |m| m.name),
+            found: None,
+            reading: None,
+            stale: true,
+            adding: None,
             problem: None,
+        }
+    }
+
+    /// Reads what it holds off the window's thread, showing it as it was till that's done.
+    fn read(&mut self, ctx: &egui::Context) {
+        if std::mem::take(&mut self.stale) {
+            let folder = self.folder.clone();
+            self.reading = Some(Loading::start(ctx, move || packages::contents(&folder)));
+        }
+        if let Some(found) = self.reading.as_ref().and_then(Loading::take) {
+            self.reading = None;
+            self.found = Some(found);
+        }
+    }
+
+    /// Opens `editor` on the package.
+    fn edit(&mut self, editor: Editor, shared: &Shared) -> Nav {
+        match editor {
+            Editor::Records(tab) => Nav::open(RecordsScreen::at(&self.folder, tab)),
+            Editor::Definitions(kind) => match Library::open(&self.folder, kind, shared) {
+                Ok(lib) => {
+                    self.problem = None;
+                    Nav::open(lib)
+                }
+                Err(e) => {
+                    self.problem = Some(e);
+                    Nav::Stay
+                }
+            },
+        }
+    }
+
+    /// What it holds, then what it could.
+    fn contents(&mut self, ui: &mut egui::Ui, shared: &Shared, held: &Contents) -> Nav {
+        let size = |width| egui::vec2(width, TILE_HEIGHT);
+        let count = |kind: &str| held.counts.get(kind).copied().unwrap_or(0);
+        let (has, hasnt): (Vec<_>, Vec<_>) = KINDS.iter().partition(|(kind, ..)| count(kind) > 0);
+        let mut nav = Nav::Stay;
+        let mut opened = None;
+
+        if !held.lands.is_empty() {
+            ui.label(theme::section("Lands"));
+            parts::tiles(ui, &held.lands, |ui, width, (key, name)| {
+                let tile = Tile {
+                    title: name.clone(),
+                    line: key.clone(),
+                    ..Default::default()
+                };
+                if tile.show(ui, size(width), true, |_| {}).clicked() {
+                    nav = Nav::open(EditScreen::open(&self.folder, Some(key.clone())));
+                }
+            });
+            ui.add_space(8.0);
+        }
+        if !has.is_empty() {
+            ui.label(theme::section("What's in it"));
+            parts::tiles(ui, &has, |ui, width, (kind, title, editor)| {
+                let tile = Tile {
+                    title: title.to_string(),
+                    line: count(kind).to_string(),
+                    ..Default::default()
+                };
+                if tile.show(ui, size(width), true, |_| {}).clicked() {
+                    opened = Some(*editor);
+                }
+            });
+            ui.add_space(8.0);
+        }
+        let others: Vec<String> = held
+            .counts
+            .iter()
+            .filter(|(kind, _)| !KINDS.iter().any(|(k, ..)| k == kind))
+            .map(|(kind, n)| format!("{} ({n})", parts::kind_name(kind)))
+            .collect();
+        if !others.is_empty() {
+            ui.label(theme::muted(format!(
+                "It also has these, which Build can't edit yet: {}.",
+                others.join(", ")
+            )));
+            ui.add_space(8.0);
+        }
+        ui.label(theme::section("Add"));
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Land").clicked() {
+                self.adding = Some(NewLand {
+                    name: String::new(),
+                    squares: [2, 2],
+                });
+            }
+            for (_, title, editor) in hasnt {
+                if ui.button(title).clicked() {
+                    opened = Some(editor);
+                }
+            }
+        });
+        if let Some(editor) = opened {
+            nav = self.edit(editor, shared);
+        }
+        self.new_land(ui);
+        nav
+    }
+
+    /// The fields to add a Land with.
+    fn new_land(&mut self, ui: &mut egui::Ui) {
+        let Some(adding) = &mut self.adding else {
+            return;
+        };
+        let (mut add, mut cancel) = (false, false);
+        ui.horizontal_wrapped(|ui| {
+            let label = ui.label("Land's name");
+            ui.add(egui::TextEdit::singleline(&mut adding.name).desired_width(220.0))
+                .labelled_by(label.id);
+            for (i, way) in ["West to east", "North to south"].into_iter().enumerate() {
+                let label = ui.label(way).on_hover_text(format!(
+                    "In squares {SQUARE_FT} ft wide. It can't be changed later."
+                ));
+                ui.add(egui::DragValue::new(&mut adding.squares[i]).range(1..=MOST_SQUARES))
+                    .labelled_by(label.id);
+            }
+            let [x, z] = adding.squares.map(|n| f64::from(n) * SQUARE_FT / 5280.0);
+            ui.label(theme::muted(format!("{x:.1} by {z:.1} miles")));
+            let ready = !adding.name.trim().is_empty();
+            add = ui.add_enabled(ready, egui::Button::new("Add Land")).clicked();
+            cancel = ui.button("Cancel").clicked();
+        });
+        if add {
+            self.problem = packages::new_land(&self.folder, &adding.name, adding.squares).err();
+            self.stale = true;
+        }
+        if cancel || add && self.problem.is_none() {
+            self.adding = None;
         }
     }
 }
@@ -36,43 +228,37 @@ impl Screen for PackageScreen {
         &self.title
     }
 
+    fn keeps_typing(&self) -> bool {
+        true
+    }
+
     fn returned(&mut self, _shared: &mut Shared) {
-        *self = PackageScreen::open(&self.folder);
+        self.stale = true;
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
-        let mut nav = Nav::Stay;
-        let holds = match &self.found {
-            Ok((_, holds)) => holds,
-            Err(e) => {
-                ui.label(parts::red(e));
-                return nav;
+        self.read(ui.ctx());
+        let held = match &self.found {
+            None => {
+                ui.label(theme::muted("Reading…"));
+                return Nav::Stay;
             }
+            Some(Err(e)) => {
+                ui.label(parts::red(e));
+                return Nav::Stay;
+            }
+            Some(Ok(held)) => held.clone(),
         };
         if let Some(e) = &self.problem {
             ui.label(parts::red(e));
         }
-        ui.horizontal_wrapped(|ui| {
-            for (kind, title) in TABS {
-                if ui.button(title).clicked() {
-                    match Library::open(&self.folder, kind, shared) {
-                        Ok(lib) => nav = Nav::open(lib),
-                        Err(e) => self.problem = Some(e),
-                    }
-                }
-            }
-            if ui.button("Records").clicked() {
-                nav = Nav::open(RecordsScreen::open(&self.folder));
-            }
-        });
-        if !holds.lands.is_empty() {
-            ui.label(theme::section("Lands"));
-            for land in &holds.lands {
-                if ui.button(land).clicked() {
-                    nav = Nav::open(EditScreen::open(&self.folder, Some(land.clone())));
-                }
-            }
-        }
-        nav
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| self.contents(ui, shared, &held))
+            .inner
     }
 }
+
+#[cfg(test)]
+#[path = "package/tests.rs"]
+mod tests;

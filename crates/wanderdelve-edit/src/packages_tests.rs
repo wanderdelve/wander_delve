@@ -43,3 +43,59 @@ fn what_a_package_holds_is_the_same_from_its_source_and_its_release() {
     assert_eq!(of(&source), of(&zip));
     assert!(of(&source).records.iter().any(|k| k == "world"));
 }
+
+#[test]
+fn contents_are_counted_alike_in_a_source_and_its_release() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = wanderdelve_source::testing::fixture_path();
+    let zip = wanderdelve_source::release::build(&source)
+        .unwrap()
+        .write_to(dir.path())
+        .unwrap();
+    let (own, released) = (contents(&source).unwrap(), contents(&zip).unwrap());
+    assert_eq!(own.counts, released.counts);
+    assert_eq!(own.lands, released.lands);
+    let package = Package::read(&source).unwrap();
+    assert_eq!(own.counts["creatures"], package.records.of("creatures").count());
+    assert_eq!(own.lands.len(), package.lands.len());
+}
+
+#[test]
+fn a_structures_old_versions_arent_counted() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = Package::new(Manifest::new("keep", "Keep"));
+    for (id, json) in [
+        ("inn", serde_json::json!({"id": "inn"})),
+        ("inn-1", serde_json::json!({"id": "inn-1", "revisionOf": "inn"})),
+    ] {
+        let record = json.as_object().unwrap().clone();
+        p.records.insert("structures", id, record).unwrap();
+    }
+    p.write(dir.path()).unwrap();
+    assert_eq!(contents(dir.path()).unwrap().counts["structures"], 1);
+}
+
+#[test]
+fn a_new_land_is_flat_ground_the_land_editor_opens() {
+    let dir = tempfile::tempdir().unwrap();
+    let at = new_package(dir.path(), "keep", "Keep").unwrap();
+    assert_eq!(new_land(&at, " North Isle ", [3, 2]).unwrap(), "north-isle");
+    let found = contents(&at).unwrap();
+    assert_eq!(found.lands, [("north-isle".into(), "North Isle".into())]);
+
+    let editing = crate::Editing::open(&at, Some("north-isle")).unwrap();
+    let edges = editing.terrain().bounds().unwrap();
+    assert_eq!(edges[2] - edges[0], 3.0 * SQUARE_FT);
+    assert_eq!(edges[3] - edges[1], 2.0 * SQUARE_FT);
+    assert_eq!(editing.terrain().height_at(0.0, 0.0), Some(10.0));
+
+    for (name, squares) in [
+        ("North isle", [1, 1]),
+        ("!", [1, 1]),
+        ("South", [0, 1]),
+        ("South", [9, 1]),
+    ] {
+        assert!(new_land(&at, name, squares).is_err(), "{name} {squares:?}");
+    }
+    assert_eq!(contents(&at).unwrap().lands.len(), 1);
+}

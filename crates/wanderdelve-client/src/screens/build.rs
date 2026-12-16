@@ -705,8 +705,13 @@ mod tests {
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Workshop")
             .click();
         h.run();
-        for (kind, title) in TABS {
-            click(&mut h, title);
+        for (i, (kind, title)) in TABS.into_iter().enumerate() {
+            testing::wait_until(&mut h, title, "followed what was added", |h| {
+                h.query_by_label("ADD").is_some() && h.query_all_by_label("1").count() == i
+            });
+            h.get_by_role_and_label(egui::accesskit::Role::Button, title)
+                .click();
+            h.run();
             h.get_by_label("New name").click();
             h.run();
             h.get_by_label("New name").type_text("Pine");

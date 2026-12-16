@@ -28,13 +28,13 @@ fn a_new_package_opens_and_is_listed_from_then_on() {
     assert_eq!(h.get_by_label("Id").value().as_deref(), Some("my-keep"));
     click(&mut h, "Create");
     h.get_by_label("My Keep");
-    h.get_by_label("Creatures");
+    wait_for(&mut h, "ADD");
     assert!(folders.projects().join("my-keep/package.json").is_file());
 
     click(&mut h, "‹ Back");
     wait_for(&mut h, "0.1.0");
     press(&mut h, "My Keep");
-    h.get_by_label("Creatures");
+    wait_for(&mut h, "ADD");
     click(&mut h, "‹ Back");
 
     // Its id is taken now.
@@ -65,7 +65,7 @@ fn a_folder_elsewhere_can_be_taken_off_the_list_and_one_thats_gone_wont_open() {
     wait_for(&mut h, "0.1.0");
     std::fs::remove_dir_all(&source).unwrap();
     press(&mut h, "Props");
-    h.get_by_label("Package");
+    testing::wait_until_shows(&mut h, "props");
     click(&mut h, "‹ Back");
     wait_for(&mut h, "can't be opened");
     click(&mut h, "Take off the list");
@@ -73,4 +73,34 @@ fn a_folder_elsewhere_can_be_taken_off_the_list_and_one_thats_gone_wont_open() {
         h.query_by_label("can't be opened").is_none()
     });
     assert_eq!(projects::list(&folders).0, []);
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_build() {
+    use crate::pictures_tests::picture;
+    use crate::testing::wait_for_enabled_button;
+    use wanderdelve_source::testing::fixture_path;
+
+    let (dir, shared) = testing::fresh();
+    for (slug, name) in [("my-keep", "My Keep"), ("props", "Props for the harbour")] {
+        wanderdelve_edit::packages::new_package(&shared.folders.projects(), slug, name).unwrap();
+    }
+    projects::add(&shared.folders, &fixture_path()).unwrap();
+    let build = super::Build::default;
+    let name = Package::read(&fixture_path()).unwrap().manifest.name;
+    let again = || {
+        let mut shared = testing::fileless();
+        shared.folders = crate::Folders::at(dir.path());
+        shared
+    };
+    picture("build", build(), again(), |h| {
+        wait_for_enabled_button(h, "My Keep");
+    });
+    picture("build-package", build(), again(), |h| {
+        wait_for_enabled_button(h, &name);
+        press(h, &name);
+        wait_for(h, "ADD");
+        press(h, "Land");
+    });
 }

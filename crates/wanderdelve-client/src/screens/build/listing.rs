@@ -161,7 +161,7 @@ impl Screen for Build {
                 self.add(ui.ctx(), shared, &folder);
             }
             if self.reading.is_some() {
-                ui.spinner();
+                ui.label(theme::muted("Reading…"));
             }
         });
         if let Some(folder) = self.start(ui, shared) {
@@ -195,7 +195,7 @@ impl Screen for Build {
                     let more = |ui: &mut egui::Ui| {
                         if p.added
                             && ui
-                                .small_button("Take off the list")
+                                .button(egui::RichText::new("Take off the list").size(12.0))
                                 .on_hover_text("The folder stays as it is.")
                                 .clicked()
                         {

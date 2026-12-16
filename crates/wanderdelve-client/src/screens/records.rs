@@ -28,7 +28,7 @@ fn red(text: impl Into<String>) -> egui::RichText {
 
 /// The kinds of record, a tab each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Tab {
+pub(super) enum Tab {
     Items,
     Loot,
     Dialogues,
@@ -110,12 +110,17 @@ impl RecordsScreen {
         }
     }
 
-    /// The same, at its origins.
-    pub fn at_origins(folder: &Path) -> RecordsScreen {
+    /// The same, at the kind on `tab`.
+    pub(super) fn at(folder: &Path, tab: Tab) -> RecordsScreen {
         RecordsScreen {
-            tab: Tab::Origins,
+            tab,
             ..RecordsScreen::open(folder)
         }
+    }
+
+    /// The same, at its origins.
+    pub fn at_origins(folder: &Path) -> RecordsScreen {
+        RecordsScreen::at(folder, Tab::Origins)
     }
 
     fn changed(&self) -> bool {

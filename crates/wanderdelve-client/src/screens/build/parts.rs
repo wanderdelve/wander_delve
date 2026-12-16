@@ -93,6 +93,7 @@ impl Tile {
         let builder = UiBuilder::new()
             .id_salt(&self.title)
             .max_rect(egui::Rect::from_min_size(ui.cursor().min, size))
+            .layout(egui::Layout::top_down(egui::Align::Min))
             .sense(sense);
         let title = self.title.clone();
         let shown = ui.scope_builder(builder, |ui| {
@@ -109,7 +110,8 @@ impl Tile {
                 .show(ui, |ui| {
                     ui.set_min_size(ui.available_size());
                     ui.style_mut().interaction.selectable_labels = false;
-                    ui.spacing_mut().item_spacing.y = 6.0;
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    ui.spacing_mut().interact_size.y = 22.0;
                     self.inside(ui, more);
                 });
         });
@@ -137,6 +139,9 @@ impl Tile {
             }
             ui.add(egui::Label::new(theme::muted(names.join(" · ")).size(13.0)).truncate());
         }
-        more(ui);
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            ui.spacing_mut().button_padding = egui::vec2(8.0, 3.0);
+            more(ui);
+        });
     }
 }
