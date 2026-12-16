@@ -22,6 +22,7 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 serde = { version = "1.0.229", features = ["derive"] }
 solidmesh-clipper = "0.2"
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
+wanderdelve-combat = { version = "0.1.0", path = "../wanderdelve-combat" }
 wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
 wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }

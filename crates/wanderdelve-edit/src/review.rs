@@ -8,8 +8,8 @@
 //! - Rewards: the gear none of its quests give.
 //! - Secrets: its secrets and readables that break their rules.
 //!
-//! Finding where a character can't get out takes longer, so it's asked for by itself
-//! (`Editing::trap_check`).
+//! Two more take longer, so they're asked for by themselves: `Editing::trap_check` finds where a
+//! character can't get out, and `Editing::skilling` whether each profession can level through it.
 
 use std::collections::{BTreeMap, BTreeSet};
 

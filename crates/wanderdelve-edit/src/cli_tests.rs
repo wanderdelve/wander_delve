@@ -444,6 +444,30 @@ fn review_and_check_ready_list_whats_wrong_with_a_zone() {
     assert_eq!(shown, json!({"zone": zone, "hubs": [], "mobs": []}));
 }
 
+#[test]
+fn review_says_how_professions_level_and_sources_where_recipes_come_from() {
+    use crate::recipe_sources::tests::{trader, world};
+    let (dir, _) = world(&[trader(&["vial"])]);
+    let at = dir.path().to_str().unwrap();
+    let said = delvedit(&["review", at, "--zone", "vale", "--professions"]).unwrap();
+    assert_eq!(said["skills"], json!([20, 30]));
+    let brewing = &said["professions"][0];
+    // The spare brew, learned at 1, still gives skill at 20.
+    let runs = json!([{"skills": [20, 20], "ease": "yellow"}, {"skills": [21, 30], "ease": "red"}]);
+    assert_eq!(brewing["runs"], runs);
+    assert_eq!(said["problems"][0]["id"], "brewing");
+    let all = delvedit(&["profession", "sources", at]).unwrap();
+    let brewing = delvedit(&["profession", "sources", at, "--name", "brewing"]).unwrap();
+    assert_eq!(all, brewing, "the rest have no recipes");
+    assert!(
+        all.as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["missing"][0] == "Sage: no points spawn Sage")
+    );
+    assert!(delvedit(&["profession", "sources", at, "--name", "nope"]).is_err());
+}
+
 /// The ground's heights at points of the Land in `dir`, as `check heights` says them.
 fn heights_at(dir: &std::path::Path, points: &[&str]) -> Vec<Value> {
     let mut args = vec!["check", "heights", dir.to_str().unwrap()];

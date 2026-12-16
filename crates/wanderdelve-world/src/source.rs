@@ -56,6 +56,9 @@ pub struct Source {
     pub lands: Vec<LandOf>,
     /// The records of the packages the World needs, and those they need, by slug, in order of slug.
     pub others: Vec<(String, Arc<Texts>)>,
+    /// Whether its professions keep only the recipes it has the makings of though it has no World
+    /// record, as a World's do (`alone`).
+    pub(crate) alone: bool,
 }
 
 impl Source {
@@ -99,7 +102,28 @@ impl Source {
             records,
             lands,
             others,
+            alone: false,
         })
+    }
+
+    /// It with the World's own Land `key`'s records as `records` has them, such as an editor's
+    /// before they're saved.
+    pub fn with_land(mut self, key: &str, records: Texts) -> Source {
+        let own = self
+            .lands
+            .iter_mut()
+            .find(|l| l.slug == self.slug && l.key == key);
+        if let Some(land) = own {
+            land.records = Arc::new(records);
+        }
+        self
+    }
+
+    /// It judged as a World though it has no World record, such as a package of Lands: its
+    /// professions keep only the recipes its own Lands and packages have the makings of.
+    pub fn alone(mut self) -> Source {
+        self.alone = true;
+        self
     }
 
     /// A hash of every file of the World's package, by its path in it, for a server to say what

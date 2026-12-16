@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use wanderdelve_rules::combat::base_line;
 use wanderdelve_sim::sim::{Setup, Summary, many, summarize};
 use wanderdelve_world::World;
+use wanderdelve_world::source::Source;
 
 /// What to simulate.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -55,12 +56,17 @@ pub struct Band {
 
 /// The World saved in `folder`, read among the packages in `packages`.
 fn world(folder: &Path, packages: &[PathBuf]) -> Result<World, String> {
+    World::read(source(folder, packages)?).map_err(|e| e.to_string())
+}
+
+/// What that World's read from.
+pub(crate) fn source(folder: &Path, packages: &[PathBuf]) -> Result<Source, String> {
     let set = wanderdelve_source::PackageSet::among(folder, packages).map_err(|e| e.to_string())?;
     let f = wanderdelve_source::files::Folder::open(folder).map_err(|e| e.to_string())?;
     let slug = wanderdelve_source::Manifest::read(&f)
         .map_err(|e| e.to_string())?
         .slug;
-    World::read_package(Arc::new(set), &slug).map_err(|e| e.to_string())
+    Source::package(Arc::new(set), &slug).map_err(|e| e.to_string())
 }
 
 /// Simulates `ask` in the World saved in `folder`.

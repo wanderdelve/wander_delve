@@ -28,22 +28,25 @@ pub(crate) struct Givers<'a> {
     pub quests: &'a Quests,
 }
 
-/// Leaves out the recipes the world hasn't the makings of, and the items that teach them.
+/// Leaves out the recipes the world hasn't the makings of, and the items that teach them. Gives
+/// those left out, by profession.
 pub(crate) fn keep_recipes_with_sources(
     professions: &mut BTreeMap<String, Profession>,
     library: &mut Library,
     drops: &mut BTreeMap<String, Vec<ProfessionDrop>>,
     givers: &Givers,
-) {
+) -> BTreeMap<String, Vec<Recipe>> {
     let given = given_outside_recipes(professions, library, givers);
     let all: BTreeMap<Key, &Recipe> = professions
         .iter()
         .flat_map(|(id, p)| p.recipes.iter().map(move |r| ((id.clone(), r.id.clone()), r)))
         .collect();
     let kept = kept_recipes(&all, &given, library);
+    let mut left_out = BTreeMap::new();
     for (id, p) in professions.iter_mut() {
         let mut gone = BTreeSet::new();
         let mut told = Vec::new();
+        let mut out = Vec::new();
         p.recipes.retain(|r| {
             if kept.contains(&(id.clone(), r.id.clone())) {
                 return true;
@@ -52,11 +55,13 @@ pub(crate) fn keep_recipes_with_sources(
                 told.push(r.id.clone());
             }
             gone.insert(format!("{id}/{}", r.id));
+            out.push(r.clone());
             false
         });
         if gone.is_empty() {
             continue;
         }
+        left_out.insert(id.clone(), out);
         if !told.is_empty() {
             let more = if told.len() > 5 {
                 format!(" and {} more", told.len() - 5)
@@ -80,6 +85,7 @@ pub(crate) fn keep_recipes_with_sources(
             d.retain(|d| d.item.is_empty() || !teachers.contains(&d.item));
         }
     }
+    left_out
 }
 
 /// The recipes that stay, of all of them by profession and id, given what the world gives

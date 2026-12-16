@@ -144,6 +144,7 @@ mod pools_tests;
 pub mod ready;
 #[cfg(test)]
 mod ready_tests;
+pub mod recipe_sources;
 pub mod regions;
 #[cfg(test)]
 mod regions_tests;
@@ -172,6 +173,7 @@ mod shallows_tests;
 pub mod sketch;
 #[cfg(test)]
 mod sketch_tests;
+pub mod skilling;
 pub mod slab_shapes;
 #[cfg(test)]
 mod slab_shapes_tests;

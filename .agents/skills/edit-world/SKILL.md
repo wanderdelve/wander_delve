@@ -11,6 +11,7 @@ Use a package source folder for FOLDER. Add `--land KEY` for a package with seve
 - `delvedit check hubs FOLDER --zone ID` tests each pair in both directions, from 6 ft above the ground to a 20 ft roof. Only terrain blocks sight. A visible pair in either direction gives exit status 1.
 - `delvedit check ready FOLDER --packages DIR` lists what on the Land can't work as it is, such as roads too steep, units under the ground, caves with parts cut off and zones with no locations. It also checks the package's lore links and its origins. Anything listed gives exit status 1.
 - `delvedit review FOLDER --zone ID --packages DIR` lists what's wrong in a zone, each with what to do about it: its hubs' levels and quests, mobs too high for it, packs too spread out, roads, caves, gear no quest rewards and secrets. Anything listed gives exit status 1.
+- `delvedit review FOLDER --zone ID --professions --packages DIR` says how easily each profession gains skill through the zone's levels, green, yellow or red, and what to add where one can't. Any stretch of red gives exit status 1. `delvedit profession sources FOLDER --name ID --packages DIR` shows where what its recipes use comes from.
 - `delvedit walk FOLDER --from X,Z --to X,Z` finds the shortest way on foot or swimming, over the ground alone.
 - `delvedit check traps FOLDER --at X,Z --radius 500` looks for places a character can enter but can't leave. Use `--zone ID` for a whole zone. Supply `--packages DIR` for structures from other packages.
 

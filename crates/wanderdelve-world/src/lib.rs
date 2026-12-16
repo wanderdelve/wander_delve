@@ -114,6 +114,9 @@ pub struct World {
     pub quests: quests::Quests,
     /// Its professions, by id, with the recipes it has the makings of.
     pub professions: BTreeMap<String, Arc<professions::Profession>>,
+    /// The recipes left out of its professions, by profession id, since it hasn't their makings
+    /// or nothing needs what they make.
+    pub left_out: BTreeMap<String, Vec<professions::Recipe>>,
     /// The station tags its professions' recipes need, before those it hasn't the makings of
     /// are left out, as stations are read.
     pub station_tags: std::collections::BTreeSet<String>,
@@ -444,7 +447,12 @@ impl World {
 
     /// Reads World package `slug` of `set`.
     pub fn read_package(set: Arc<wanderdelve_source::PackageSet>, slug: &str) -> Result<Self, Error> {
-        let source = Arc::new(Source::package(set, slug).map_err(|e| Error::Package(e.to_string()))?);
+        Self::read(Source::package(set, slug).map_err(|e| Error::Package(e.to_string()))?)
+    }
+
+    /// Reads the World of `source`.
+    pub fn read(source: Source) -> Result<Self, Error> {
+        let source = Arc::new(source);
         let info = settings_of(&source)?;
         if info.version != 2 {
             return Err(Error::Version(info.version));
@@ -547,8 +555,9 @@ impl World {
         objectkinds::key_object_kinds(&source, &mut professions, &mut library, &mut quests);
         let gathering = gathering::read_gathering(&source, &keys, &professions);
         // A package read alone isn't a world with vendors and creatures to give what recipes use,
-        // so it keeps every recipe.
-        if !bare {
+        // so it keeps every recipe, unless it's asked to be judged as one.
+        let mut left_out = BTreeMap::new();
+        if !bare || source.alone {
             let creature = |id: &str| find(&creatures, id).map(|c| c.as_ref());
             let givers = recipesources::Givers {
                 placed: &placed,
@@ -558,7 +567,7 @@ impl World {
                 zones: &zones,
                 quests: &quests,
             };
-            recipesources::keep_recipes_with_sources(
+            left_out = recipesources::keep_recipes_with_sources(
                 &mut professions,
                 &mut library,
                 &mut profession_drops,
@@ -588,6 +597,7 @@ impl World {
             dialogues: dialogues::read_dialogues(&source),
             quests,
             professions: professions.into_iter().map(|(k, p)| (k, Arc::new(p))).collect(),
+            left_out,
             station_tags,
             zones,
             gathering,

@@ -336,6 +336,31 @@ impl Editing {
         }
     }
 
+    /// Each biome's name and tags, by its place in the Land's list.
+    pub(crate) fn biome_tags(&self) -> Vec<Vec<String>> {
+        self.surface.as_ref().map_or_else(Vec::new, |surface| {
+            surface
+                .list
+                .iter()
+                .map(|name| {
+                    let Some(name) = name else {
+                        return Vec::new();
+                    };
+                    let mut out = vec![name.clone()];
+                    if let Some(asset) = surface.assets.iter().find(|a| &a.name == name) {
+                        let tags = asset.definition.get("tags").and_then(Value::as_array);
+                        out.extend(
+                            tags.into_iter()
+                                .flatten()
+                                .filter_map(|t| t.as_str().map(str::to_string)),
+                        );
+                    }
+                    out
+                })
+                .collect()
+        })
+    }
+
     /// Fills zone `zone` for `profession`, the same `seed` giving the same points: its filled
     /// points go, those placed by hand stay, new ones come, and its target's set. A zone short of
     /// places keeps up only as many nodes as its points hold, and none without points.
@@ -564,27 +589,7 @@ impl Editing {
             })
             .map(|t| t.points())
             .collect();
-        let places = self.surface.as_ref().map_or_else(Vec::new, |surface| {
-            surface
-                .list
-                .iter()
-                .map(|name| {
-                    let Some(name) = name else {
-                        return Vec::new();
-                    };
-                    let mut out = vec![name.clone()];
-                    if let Some(asset) = surface.assets.iter().find(|a| &a.name == name) {
-                        let tags = asset.definition.get("tags").and_then(Value::as_array);
-                        out.extend(
-                            tags.into_iter()
-                                .flatten()
-                                .filter_map(|t| t.as_str().map(str::to_string)),
-                        );
-                    }
-                    out
-                })
-                .collect()
-        });
+        let places = self.biome_tags();
         Sampler {
             terrain: self.terrain.clone(),
             places,

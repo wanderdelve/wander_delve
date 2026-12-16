@@ -5646,6 +5646,7 @@ dependencies = [
  "serde_yaml_ng",
  "solidmesh-clipper",
  "tempfile",
+ "wanderdelve-combat",
  "wanderdelve-ground",
  "wanderdelve-render",
  "wanderdelve-rules",

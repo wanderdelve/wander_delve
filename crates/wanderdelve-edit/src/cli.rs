@@ -172,7 +172,9 @@ pub enum Command {
     /// Reviews a zone: prints as JSON what's wrong with its hubs, its mobs' levels and packs, its
     /// roads and caves, the gear its quests reward, and its secrets, each with what to do about it.
     /// Exits 1 for any. `check traps` finds where a character can't get out of it. With --show, it
-    /// prints its hubs and mobs as they're judged instead.
+    /// prints its hubs and mobs as they're judged instead. With --professions, it says how easily
+    /// each of the World's professions gains skill through the zone's levels, green, yellow or red,
+    /// and what to add where one can't, from the nodes, skinnable mobs, water and recipes it has.
     Review {
         #[command(flatten)]
         land: OnLand,
@@ -183,6 +185,8 @@ pub enum Command {
         zone: String,
         #[arg(long)]
         show: bool,
+        #[arg(long, conflicts_with = "show")]
+        professions: bool,
     },
     /// Finds the shortest way between two points on foot or swimming, over the ground alone, and
     /// prints it as JSON: how long it is, how much of it's swum, and where it turns. Exits 1 when
@@ -1732,6 +1736,14 @@ pub enum ProfessionCommand {
         #[arg(long)]
         name: String,
     },
+    /// Prints the World's professions' recipes, or one profession's: whether play has each, why not,
+    /// and where what it uses comes from, with how easily near the recipe's level. Changes nothing.
+    Sources {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: Option<String>,
+    },
     /// Adds a profession of the package's own, listed in the World, and saves the package.
     Add {
         #[command(flatten)]
@@ -2897,10 +2909,18 @@ pub fn run(cli: Cli) -> Result<Printed> {
             among,
             zone,
             show,
+            professions,
         } => {
             let mut e = opened_among(&land, &among)?;
-            let mut c = among_catalog(&land, &among)?;
             let msg = anyhow::Error::msg;
+            if professions {
+                // The World's own professions need its packages read, if only itself.
+                if e.surface.is_none() {
+                    e.read_biomes(&[]).map_err(msg)?;
+                }
+                return skilling(&e.skilling(&zone).map_err(msg)?);
+            }
+            let mut c = among_catalog(&land, &among)?;
             if show {
                 let hubs = e.zone_hubs(&zone, &mut c).map_err(msg)?;
                 let mobs = e.zone_mobs(&zone).map_err(msg)?;
@@ -3539,6 +3559,27 @@ fn opened_among(land: &OnLand, among: &Among) -> Result<crate::Editing> {
     Ok(editing)
 }
 
+/// How a zone's professions level, each skill's ease in runs of skills alike.
+fn skilling(s: &crate::skilling::Skilling) -> Result<Printed> {
+    let rows: Vec<Value> = s
+        .rows
+        .iter()
+        .map(|row| {
+            let runs: Vec<Value> = row
+                .cells
+                .chunk_by(|a, b| a.ease == b.ease)
+                .map(|run| json!({"skills": [run[0].skill, run[run.len() - 1].skill], "ease": run[0].ease}))
+                .collect();
+            json!({"profession": row.profession, "name": row.name, "runs": runs})
+        })
+        .collect();
+    let mut out = Printed::json(
+        &json!({"zone": s.zone, "skills": s.skills, "professions": rows, "problems": s.problems}),
+    )?;
+    out.wanting = !s.problems.is_empty();
+    Ok(out)
+}
+
 /// The package's own records, read among the installed packages when they're given.
 fn among_catalog(land: &OnLand, among: &Among) -> Result<crate::catalog::Catalog> {
     let mut c = crate::catalog::Catalog::open(&land.folder).map_err(anyhow::Error::msg)?;
@@ -4034,6 +4075,19 @@ fn profession(command: ProfessionCommand) -> Result<Printed> {
     let msg = anyhow::Error::msg;
     match command {
         ProfessionCommand::List { on } => Printed::json(&serde_json::to_value(catalog(&on)?.professions())?),
+        ProfessionCommand::Sources { on, name } => {
+            let among: Vec<PathBuf> = on.packages.iter().cloned().collect();
+            let source = crate::class_sim::source(&on.folder, &among).map_err(anyhow::Error::msg)?;
+            let world = wanderdelve_world::World::read(source.alone())?;
+            let mut report = crate::recipe_sources::recipe_report(&world);
+            if let Some(name) = name {
+                if !world.professions.contains_key(&name) {
+                    bail!("the World has no profession {name}");
+                }
+                report.retain(|r| r.profession == name);
+            }
+            Printed::json(&serde_json::to_value(report)?)
+        }
         ProfessionCommand::Show { on, name } => {
             let mut c = catalog(&on)?;
             let problems = c.check_profession(&name).map_err(msg)?;
