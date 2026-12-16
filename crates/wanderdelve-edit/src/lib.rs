@@ -69,6 +69,9 @@ mod cli_tests;
 pub mod details;
 #[cfg(test)]
 mod details_tests;
+pub mod draft;
+#[cfg(test)]
+mod draft_tests;
 pub mod erosion;
 #[cfg(test)]
 mod erosion_tests;
@@ -171,7 +174,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use wanderdelve_source::Package;
-use wanderdelve_source::edit::{Corner, History, SQUARE_CELLS, Stroke};
+use wanderdelve_source::edit::{Corner, History, Stroke};
 use wanderdelve_source::land::Ground;
 
 use terrain::Terrain;
@@ -303,20 +306,7 @@ impl Editing {
                 .sum()
         });
         let stroke = self.stroke.get_or_insert_with(Stroke::default);
-        self.terrain.edit(|ground| {
-            let mut changed: Vec<_> = changes
-                .heights
-                .iter()
-                .filter(|&&(at, h)| stroke.set(ground, at, h))
-                .map(|&(at, _)| at)
-                .collect();
-            for &((sx, sz), w) in &changes.water {
-                if stroke.set_water(ground, (sx, sz), w) {
-                    changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
-                }
-            }
-            changed
-        });
+        self.terrain.edit(|ground| changes.make(ground, stroke));
         Ok(changes.heights.len() + cells as usize)
     }
 
@@ -345,16 +335,7 @@ impl Editing {
                     return changed;
                 }
             };
-            for &(at, h) in &changes.heights {
-                if stroke.set(ground, at, h) {
-                    changed.push(at);
-                }
-            }
-            for &((sx, sz), w) in &changes.water {
-                if stroke.set_water(ground, (sx, sz), w) {
-                    changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
-                }
-            }
+            changed.extend(changes.make(ground, &mut stroke));
             result = Ok(changes.heights.len() + changes.water.len());
             changed
         });

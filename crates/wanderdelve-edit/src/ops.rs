@@ -8,10 +8,11 @@
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_ground::CELL_FT;
-use wanderdelve_source::edit::{Corner, Square};
-use wanderdelve_source::grid::Water;
+use wanderdelve_source::edit::{Corner, SQUARE_CELLS, Square, Stroke};
+use wanderdelve_source::grid::{Flows, Water};
 use wanderdelve_source::land::Ground;
 
+use crate::draft::Draft;
 use crate::erosion::{self, Shape};
 use crate::ridge::{self, Peak};
 use crate::water::{self, Kind};
@@ -19,11 +20,38 @@ use crate::water::{self, Kind};
 /// The farthest a brush reaches: a mile.
 pub const MOST_FT: f64 = 5280.0;
 
-/// What an operation changes: corners' heights in quarter feet, and squares' water.
+/// What an operation changes: corners' heights in quarter feet, squares' water, and how it runs,
+/// None for still.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Changes {
     pub heights: Vec<(Corner, i32)>,
     pub water: Vec<(Square, Water)>,
+    pub flows: Vec<(Square, Option<Flows>)>,
+}
+
+impl Changes {
+    /// Makes them on `ground` as part of `stroke`: the corners they touch, a square by its
+    /// northwest one.
+    pub fn make(&self, ground: &mut Ground, stroke: &mut Stroke) -> Vec<Corner> {
+        let mut changed: Vec<Corner> = self
+            .heights
+            .iter()
+            .filter(|&&(at, h)| stroke.set(ground, at, h))
+            .map(|&(at, _)| at)
+            .collect();
+        let corner = |(sx, sz): Square| (sx * SQUARE_CELLS, sz * SQUARE_CELLS);
+        for &(at, w) in &self.water {
+            if stroke.set_water(ground, at, w) {
+                changed.push(corner(at));
+            }
+        }
+        for &(at, flows) in &self.flows {
+            if stroke.set_flows(ground, at, flows) {
+                changed.push(corner(at));
+            }
+        }
+        changed
+    }
 }
 
 /// One operation, as a list of them in a JSON file has it, `op` naming which.
@@ -160,7 +188,7 @@ impl Op {
         }
     }
 
-    /// What it changes on `ground` as it is.
+    /// What it changes on `ground` as it is, the sea following the ground it moves.
     pub fn changes(&self, ground: &Ground) -> Result<Changes, String> {
         self.check()?;
         if let Some(done) = self.erosion(ground) {
@@ -175,10 +203,14 @@ impl Op {
                 water: water::drain(ground, at)?,
                 ..Changes::default()
             },
-            _ => Changes {
-                heights: self.heights(ground)?,
-                ..Changes::default()
-            },
+            _ => {
+                let mut draft = Draft::new(ground);
+                for (at, h) in self.heights(ground)? {
+                    draft.set_height(at, h);
+                }
+                draft.settle_sea();
+                draft.changes()
+            }
         })
     }
 

@@ -15,6 +15,8 @@ use wanderdelve_source::edit::{SQUARE_CELLS, Square};
 use wanderdelve_source::grid::Water;
 use wanderdelve_source::land::Ground;
 
+use crate::draft::{Cell, cell_at, square_of};
+
 /// How far from where it starts water spreads at most: a mile.
 pub const MOST_FT: f64 = 5280.0;
 
@@ -37,21 +39,6 @@ impl Kind {
             Kind::Swamp => 4,
         }
     }
-}
-
-/// A cell, (gx, gz), from the Land's origin.
-type Cell = (i64, i64);
-
-/// The square a cell's in, and its bit there.
-fn square_of((gx, gz): Cell) -> (Square, u32) {
-    let (sx, sz) = (gx.div_euclid(SQUARE_CELLS), gz.div_euclid(SQUARE_CELLS));
-    let bit = gz.rem_euclid(SQUARE_CELLS) * SQUARE_CELLS + gx.rem_euclid(SQUARE_CELLS);
-    ((sx, sz), bit as u32)
-}
-
-/// The cell at (x, z) in feet.
-fn cell_at(at: [f64; 2]) -> Cell {
-    ((at[0] / CELL_FT).floor() as i64, (at[1] / CELL_FT).floor() as i64)
 }
 
 /// The cell's lowest corner, quarter feet, or None off the ground.
