@@ -1,73 +1,157 @@
 ---
 name: edit-world
-description: Review a Land's zone plan, check hub sight and traps, and batch location and cave edits with delvedit.
+description: Change a package's source with delvedit, the editor on the command line. It covers the ground, water, biomes, roads, zones, hubs, buildings, objects, creatures, NPCs, spawn areas, quests, dialogue, items, notes and lore, and draws maps and renders to look at. Use it whenever you change or check a World or a Land, before writing JSON by hand.
 ---
 
-# Review a zone
+# Edit a World
 
-Use a package source folder for FOLDER. Add `--land KEY` for a package with several Lands. Coordinates and distances are in feet.
+`delvedit` changes a package's source in a folder. It fills in ids, checks each change, and saves nothing when it refuses one. [Package source](../../package-source.md) says what's in the folder.
 
-- `delvedit map FOLDER --plan --zone ID --out plan.png` draws the zone's hubs, camps, locations, regions and forces. Combine it with `--flow` to see drainage. Use `--from X,Z --to X,Z` to crop or `--ft-per-px 4` to zoom in. The JSON lists names that didn't fit in `plan.unplacedLabels`.
-- `delvedit check hubs FOLDER --zone ID` tests each pair in both directions, from 6 ft above the ground to a 20 ft roof. Only terrain blocks sight. A visible pair in either direction gives exit status 1.
-- `delvedit check ready FOLDER --packages DIR` lists what on the Land can't work as it is, such as roads too steep, units under the ground, caves with parts cut off and zones with no locations. It also checks the package's lore links and its origins. Anything listed gives exit status 1.
-- `delvedit review FOLDER --zone ID --packages DIR` lists what's wrong in a zone, each with what to do about it: its hubs' levels and quests, mobs too high for it, packs too spread out, roads, caves, gear no quest rewards and secrets. Anything listed gives exit status 1.
-- `delvedit review FOLDER --zone ID --professions --packages DIR` says how easily each profession gains skill through the zone's levels, green, yellow or red, and what to add where one can't. Any stretch of red gives exit status 1. `delvedit profession sources FOLDER --name ID --packages DIR` shows where what its recipes use comes from.
-- `delvedit walk FOLDER --from X,Z --to X,Z` finds the shortest way on foot or swimming, over the ground alone.
-- `delvedit check traps FOLDER --at X,Z --radius 500` looks for places a character can enter but can't leave. Use `--zone ID` for a whole zone. Supply `--packages DIR` for structures from other packages.
+```sh
+cargo build -p wanderdelve-edit --bin delvedit     # then target/debug/delvedit
+delvedit --help                                    # every command
+delvedit water river --help                        # every option of one
+```
 
-# Move neighboring locations
+In the examples here and in the other skills:
 
-Read the outlines with `delvedit location list FOLDER --zone ID`. Each record includes its points and any region. Put changes together in a JSON file and run `delvedit run FOLDER ops.json`. The final outlines must fit together. Validation failures leave the folder alone.
+- `$W` is the package's folder, and `$P` the folder of installed packages. Give `--packages $P` to any command that has it, or other packages' creatures, objects and structures aren't found. Every package it depends on has to be there, and `validate` reads only release zips.
+- A package with several Lands needs `--land KEY` too. `get` and `lore link` need it for anything on a Land, even when there's only one.
+- Places are `X,Z` in feet, x east and z south. Heights are feet over the sea. Turns and slopes are degrees.
+- A bare id is the package's own thing. Another package's is `<package>:<id>`, such as `stock-creatures:wolf`.
+
+## Work safely
+
+Each command saves as it finishes, and the command line has no undo. So keep the package in git, on a branch, and commit before each step you might want back. `git restore` and `git clean` on the folder then undo a bad one. Push only when the author says to.
+
+Start from a release zip with `wanderdelve-server unpack`, and make a new one with `wanderdelve-server compact`. Never change a zip.
+
+To make several ground, water, cave or location changes as one, put them in a JSON list and give it to `run`. They go in order, and nothing's saved if one fails:
 
 ```json
 [
-  {"op":"locationSet","id":"east","points":[[300,100],[400,100],[400,200],[300,200]]},
-  {"op":"locationSet","id":"west","points":[[100,100],[300,100],[300,200],[100,200]]}
+  {"op": "raise", "at": [800, 800], "radius": 300, "height": 60},
+  {"op": "smooth", "at": [800, 800], "radius": 340, "share": 0.5},
+  {"op": "locationSet", "id": "east", "points": [[300, 100], [400, 100], [400, 200], [300, 200]]}
 ]
 ```
 
-# Connect cave points
+```sh
+delvedit run $W ops.json --packages $P
+```
 
-Use `delvedit check entrance FOLDER --at X,Z --width 18` to try the terrain every 15 degrees, level and down. Choose a fit and use its mouth, yaw, width, length, slope and style in a `caveEntrance` operation with a network slug. Entrances are 16–24 ft wide and 16, 32, 48 or 64 ft long. The Land also needs 12 ft of clearance from other networks.
+`locationAdd`, `locationSet` and `locationRemove` only have to leave outlines that fit together at the end, so use them to move neighbours at once. The other commands change one thing at a time.
 
-A passage point is **16–64 ft wide and 16–48 ft high**. Both dimensions default to 16 ft. Either end of a passage can be an entrance ID, a named point ID or a floor position in [x,y,z]. Give `net` if both ends are coordinates. A new destination gets a point ID in `cave-points`. Use the same ID in later operations.
+## Look
+
+```sh
+delvedit map $W --plan --zone vale --out plan.png                     # hubs, camps, locations and forces, named
+delvedit map $W --from 0,0 --to 8000,8000 --ft-per-px 16 --flow --out flow.png
+delvedit details $W --at 800,800 --radius 200 --packages $P           # everything there
+delvedit render $W views.json --out renders --packages $P
+```
+
+`--flow` draws the streams that would run, the basins they drain and the pits water can't leave. The map's JSON lists the names that didn't fit.
+
+A views file is a list of cameras. `above` is feet over the ground, `heading` is 0 south, 90 east, 180 north and 270 west, and a negative `tilt` looks down:
 
 ```json
 [
-  {"op":"cavePassage","from":"e1","to":[920,8,800],"id":"p1","width":20,"height":16},
-  {"op":"cavePassage","from":"p1","to":"e2"}
+  {"name": "over", "at": [800, 1000], "above": 100, "heading": 180, "tilt": -35},
+  {"name": "arrive", "at": [400, 800], "above": 6, "heading": 90, "tilt": 0},
+  {"name": "inside", "at": [800, 22, 800], "heading": 90, "tilt": 0}
 ]
 ```
 
-Use `{"op":"caveRemove","id":"e1"}` to remove an entrance. The result says whether the tube remains. Passages beyond the inner end and named points remain. Check for dead ends with `check traps` after carving.
+Renders draw the ground within about 2,500 ft, so keep the camera close and use `map` for the wide view. `--no-fog` clears the air, and `--night` draws midnight, for lights. Open every picture you make and look at it.
 
-More cave operations, each refused whole when it can't be done:
+## Change
 
-- `{"op":"caveSet","id":"e1","fields":{"width":20,"mouth":[804,8,820]}}` changes an entrance's `style`, `width`, `length`, `slope`, `yaw` or `mouth`, fills its old tube and carves the new one.
-- `caveStamp` puts a piece into a network's air or rock: `{"op":"caveStamp","net":"den","kind":"pillar","at":[900,8,800],"size":[10,40,10],"yaw":90,"mirror":false}`. The kinds are ledge, alcove, pillar, stepDown, squeeze, overhang, switchback, spiral, arch, sinkhole, shelf, niche, squarePillar and cutStair. `size` is width, height and depth, 2 to 200 ft, and each kind has its own when it's left out. `at` is on the floor for most. `cave_stamps.rs` says where it is for each.
-- `{"op":"caveBrush","net":"den","work":"carve","shape":"sphere","at":[900,12,800],"radius":8}` polishes the rock by hand. `work` is carve, fill, smooth or flatten. `shape` is sphere, cylinder, box (with a `radius`, or a `size` of width, height and depth) or block, the one 4 ft voxel `at` is in. Flatten brings floors to `level`, or ceilings with `"face":"ceiling"`. A brush reaches 4 to 64 ft.
-- `caveRoughOut` carves caverns and the passages between them, and makes the network if there's none. See below.
-- `{"op":"caveMove","net":"den","by":[16,4,-8]}` moves a whole network, a multiple of 8 ft across and 4 up or down, with its objects, entrances and points. The ground is brought to its mouths and lifted to 2 ft over its air, by 32 ft at most. The result warns where that isn't enough, and lists the mouths it unlocked.
-- `{"op":"caveLock","id":"e1","locked":true}` keeps the ground at an entrance's mouth, and the entrance, as they are till it's unlocked.
-- `{"op":"caveDress","id":"e1"}` puts stones or timbers round an entrance's mouth, from a template tagged `mouth`, the entrance's style (`natural` or `mine`) and the ground's slope there (`gentle`, `sloped`, `steep` or `cliff`), or from the `template` it names. Give `run` `--packages` to use other packages' templates. They move with the cave, and dressing it again replaces them.
-- `caveRename` (`net`, `to`), `caveScore` (`net`, `score`), `caveTheme` (`net`, `theme`) and `caveHewn` (`net`, `hewn`) change a network's name and look. A null score or theme takes it away.
-- `{"op":"caveRemove","net":"den"}` takes away a whole network with its entrances, points and objects.
-- `{"op":"caveNetworks"}` lists the networks with their entrances and points.
+| To change | Use |
+|---|---|
+| Ground | `raise`, `lower`, `smooth`, `flatten`, `ramp`, `ridge`, `valleys`, `erode`. [landform](../landform/SKILL.md) says which makes what |
+| Water | `water river`, `water lake`, `water pools`, `water dig` and the rest, below |
+| Caves | `run`, as [build-caves](../build-caves/SKILL.md) says |
+| Biomes and looks | `climate`, `biome`, `fill`, `clear-scatter`, `paint`, below |
+| Roads | `road route`, `road check`, `road level`, below |
+| Zones and their plan | `zone`, `pin`, `route`, `location`, `region`, `force`, `note`, `quest-plan`, `npc-plan` |
+| Buildings and objects | `structure`, `template`, `object`, `slab`. [make-scene](../make-scene/SKILL.md) puts them together |
+| Creatures and NPCs, placed | `unit`, `spawn-area`, `npc-plan place` |
+| Where characters start, and ghosts go | `arrival`, `graveyard` |
+| Gathering points | `gather` |
+| Quests and dialogue | `quest`, `dialogue` |
+| Readables, loot and secrets on objects | `finds`, `loot`, `object change` |
+| Kinds of creature and NPC | `creature`, `npc`, `unit-choices`. [make-creature](../make-creature/SKILL.md) |
+| Kinds of object, structure and template | `object-kind`, `structure-plan`, `structure-collection`, `template-plan`. [make-structure](../make-structure/SKILL.md) |
+| Items and loot tables | `item`, `loot-table` |
+| Classes, professions, origins, factions, achievements | `class`, `profession`, `origin`, `faction`, `achievement` |
+| Lore | `lore`. [world-lore](../world-lore/SKILL.md) |
 
-A change to the ground that would open a cave's roof, bury its mouth or run into it is refused, and so is one at a locked mouth. Erosion leaves the ground there as it was.
+Most take `list`, `show`, `add`, `change` and `remove`. `change` takes JSON fields, and `null` takes one away. Print any record with `delvedit get $W KIND ID`.
 
-# Rough out a cave
+## Water
 
-```json
-{"op":"caveRoughOut","net":"den","seed":5,"density":0.4,
- "caverns":[
-   {"id":"hall","shape":"pillared","at":[1080,72,960],"size":[160,40,140],"yaw":20},
-   {"id":"rift","shape":"chasm","at":[1340,60,1020],"size":[64,96,200],"mirror":true}],
- "connections":[{"from":"e1","to":"hall"},{"from":"hall","to":"rift","style":"wide"}]}
+The sea follows the ground: ground lowered beside it floods, and ground raised out of it dries. Other water you set, on ground you've shaped for it:
+
+```sh
+delvedit water dig $W --point 1000,200 --point 1400,900 --depth 6
+delvedit water river $W --point 1000,200 --point 1400,900 --level 34 --bed 4 --plan
+delvedit water lake $W --point 1300,900 --point 1700,900 --point 1500,1300 --level 28
 ```
 
-- A cavern's `at` is the middle of its floor. Its `size` is width, height and depth, 16 to 400 ft. The shapes are dome, hall, shaft, crescent, funnel, pillared, split, twin, grotto, gallery, chasm and cathedral, and square, hewnShaft, timbered and track for a mine. `cave_caverns.rs` says what each is and gives a size that suits it.
-- A connection joins caverns, or one of the network's entrances or points, by id. Its style is winding, wide, squeeze, ramped or hewn. It finds its own way under the ground and clear of other networks. One with no way is left out, with a warning.
-- `density`, 0 to 1, is how many side pockets and dead ends the passages get. The same `seed` gives the same cave.
-- The air adds to what's there, and the description isn't kept. Undo, or remove the network, to try another.
-- The result warns of places a character can't get to or out of. Fix those before going on.
+- `--plan` says how the water would measure up and changes nothing. Try that first.
+- Each 64 ft square holds water at one level. A river is stretches, each a little lower than the one before, drawn from upstream on into the water it ends in.
+- `--fall plunge --packages $P` puts a waterfall where a stretch drops.
+- A lake needs a hollow. Water that would spill is refused.
+
+## Biomes and what grows
+
+Ground nobody painted takes its climate's biome for its kind of ground: flat, steep, wet, shore or high. So set the climates first, and paint only what should differ.
+
+```sh
+delvedit climate show $W --packages $P
+delvedit biome paint $W --biome stock-biomes:forest --at 900,900 --radius 400 --slope 0,35 --packages $P
+delvedit biome bake $W --packages $P
+delvedit fill $W --area 500,500 --area 1300,500 --area 1300,1300 --area 500,1300 --packages $P
+delvedit clear-scatter $W --at 900,900 --radius 40 --packages $P
+```
+
+- Paint with plain shapes. Borders mix on their own.
+- The ground commands leave biomes as they were, so `biome bake` after you reshape.
+- `fill` places trees and rocks. It clears what it placed there before and keeps what was placed by hand. It doesn't keep off roads, structures or slabs, so fill before you build, or clear after.
+- `paint` puts down one look, such as rock or sand, over what the biome gives. Paint last.
+
+## Roads
+
+```sh
+delvedit road route $W --pin 300,300 --pin 1500,900 --kind road
+delvedit road check $W
+delvedit road level $W --at 900,600 --radius 60
+```
+
+A road is routed over the ground between its pins, keeping to its grade where it can. Add pins to steer it, and route it again with `--id`. `road check` says where it's too steep or needs a bridge. A bridge is a template or slabs you place: put it square across the narrowest channel, its ends on the banks, and bend the road to meet it.
+
+## Check
+
+| Command | What it finds |
+|---|---|
+| `validate $W --packages $P` | Anything that would stop the package being built |
+| `check ready $W --packages $P` | What can't work as it is: roads, units, caves you can't leave, broken lore links, origins that can't be played |
+| `review $W --zone ID --packages $P` | What's wrong in a zone, each with what to do about it. With `--show` it lists its hubs and mobs as they're judged, and with `--professions` whether each profession can level there |
+| `zone check $W --id ID` | A zone's size, hubs and camps against [zone sizes](../../../docs/zones.md), and its neighbours |
+| `check hubs $W --zone ID` | Hubs that can see each other over the ground |
+| `check traps $W --zone ID --packages $P` | Places a character gets into and not out of |
+| `walk $W --from X,Z --to X,Z` | The shortest way on foot or swimming, over the ground alone |
+| `check profile $W --from X,Z --to X,Z` | Height and slope along a line |
+| `check steepness`, `check heights` | Ground too steep to walk in a circle, and heights at points |
+| `unit check $W --packages $P` | Units standing where they can't, or at the wrong levels |
+| `lights $W --packages $P` | Lights that look wrong because too many kinds meet |
+
+`validate`, `review`, `walk`, `check ready`, `check hubs` and `check traps` exit 1 when something's wrong. Run `validate` and `check ready` before you call any change done.
+
+## What has no command yet
+
+Two kinds of record you write by hand, each in a file named for its id. Run `validate` after.
+
+- An area is an outline that quests and inns name: `lands/<land>/records/regions/<id>.json`, as `{"id": "area0001", "points": [[x, z], ...]}`. Its id is 8 lowercase letters and digits.
+- Worn ground is a square, yard or camp floor: `lands/<land>/records/worn/<id>.json`, as `{"id": "worn0001", "outline": [[x, z], ...], "surface": "earth"}`. `surface` is `earth`, `trodden` or `cobbles`, and `fray`, 0 to 8 ft, is how far its edge wanders.

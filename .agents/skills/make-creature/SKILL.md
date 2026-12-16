@@ -1,0 +1,95 @@
+---
+name: make-creature
+description: Make a creature or NPC kind for a package with delvedit, with its look, level range, numbers, abilities, tactics and loot, aimed at the balance targets. Use when asked for a new creature, a variant of one, or a change to a creature's look, levels or numbers.
+---
+
+# Make a creature
+
+A creature is a record in a package. Make it in the package that should own it: a creatures package such as `stock/stock-creatures` when any World might place it, or the World's own when only that World will. It can use only what its package and those it needs have. [edit-world](../edit-world/SKILL.md) has the commands and how to work safely.
+
+## Ask first
+
+One at a time, skipping what the request answers:
+
+1. What is it, how does it fight, and where does it live?
+2. What are its levels, lowest to highest?
+3. How dangerous is it for its level: a weak mob, a normal one, an elite, a rare or a boss?
+4. Melee, archer or caster? Hostile or neutral? Does it hide?
+5. An existing body as it is, or with new colours?
+
+## See what there is
+
+```sh
+delvedit unit-choices $W --packages $P              # bodies, kits and their abilities, statuses, loot
+delvedit get $W creatures                           # ids, and one record with an id after
+```
+
+Start from a creature that fights the same way. Read it, and copy what fits.
+
+## Make it
+
+```sh
+delvedit creature add $W --name "Marsh Skulker" --packages $P --fields '{
+  "id": "marsh-skulker", "family": "kobolds", "creatureType": "humanoid",
+  "look": {"body": "kobold", "loadouts": [{"weapon": "dagger", "weaponStyle": "crude"}]},
+  "levels": [4, 8], "reaction": "hostile", "stealthed": "stock-creatures:humanoid/sneak",
+  "attack": {"speed": 1.6}, "health": 0.85, "damage": 1.15, "armor": 0.8,
+  "abilities": ["stock-creatures:humanoid/strike"], "tags": ["melee"], "notes": "Reed beds, by night."}'
+```
+
+`creature change` changes fields, and `creature part` one entry of a list. `npc` has the same commands for kinds of NPC.
+
+### Its look
+
+- Use the smallest change that gives the look: a body as it is, then `coloration`, then `scale`, 0.5 to 2. New colours for a body go in the package's `colorations` records.
+- A creature needs a body that exists. If none fits, say so, and offer the nearest.
+- `variants` is how many looks its mobs have: 1 for slimes, snakes and bugs, 3 for other beasts. Leave it out where gear varies.
+
+### Its numbers
+
+`health`, `damage` and `armor` are shares of a normal mob's at its level, so they keep pace as it levels. Swing damage goes with `attack.speed`, so a fast one does the same damage in smaller hits. `classification` multiplies them again:
+
+| | Health | Damage |
+|---|---|---|
+| trivial | 0.5 | 0.5 |
+| normal | 1 | 1 |
+| elite, built for one player | 3 | 3 |
+| boss | 10 | 2.5 |
+| `rare: true`, on top | 1.4 | 1.2 |
+
+Fight in one of these styles, or have a reason not to:
+
+| Style | `attack.speed` | `health` | `damage` | `armor` |
+|---|---|---|---|---|
+| quick | 1.4 | 0.85 | 1.15 | 0.85 |
+| brute | 2.8 | 1.25 | 0.9 | 1 |
+| armored | 2.2 | 0.9 | 0.95 | 1.7 |
+| frail | 1.6 | 0.7 | 1.1 | 0.6 |
+| lumbering | 2.6 | 1.3 | 0.85 | 0.6 |
+| guard | 2.2 | 1 | 0.95 | 1.3 |
+| skulker | 1.6 | 0.85 | 1.15 | 0.8 |
+
+- A caster takes 0.85 health and armor and 0.73 damage, with a ranged `attack`: a `range` and a `school`.
+- An archer takes 0.92 armor.
+- A critter is `trivial` and `neutral`, with no numbers of its own.
+
+[Balance](../../../docs/balance.md) says how long a normal mob should take to kill and what it should cost. Kill time goes with `health`, and cost with `health` times `damage`. Check one that's meant to be harder or easier with [a class sim](../make-class/SKILL.md#5-tune-it) that names it.
+
+### What it does
+
+- `abilities` name a kit's, as `<kit>/<ability>`, with the package in front when it's another's. Any creature can use any kit. `params` size an ability where the kit lets it.
+- `tactics` picks between them: at random unless you give `priority` or `rotation`.
+- Add `onDeath`, `aggroRadius`, `speed` or `resists` only when the idea needs them.
+- Loot is gold, junk and rolled gear unless the request says. `loot-table` makes a table to share.
+
+## Names
+
+- The id is the name in lowercase with dashes, such as `marsh-skulker`. Never change one that's in use, since spawns point at it.
+- `family` groups it with its kind. [The glossary](../../glossary.md#creature-names) has what name endings mean.
+- Run the name and the look through [check-ip](../check-ip/SKILL.md).
+
+## Check it
+
+1. `delvedit creature check $W --packages $P` lists what's wrong with every one.
+2. Place it on a scratch copy of a World and render it from 10 ft, front and side: `unit place --creature ID --at X,Z`. Look at it beside a 6 ft character for size.
+3. Say what you made: its levels, style, abilities, and anything you picked yourself.

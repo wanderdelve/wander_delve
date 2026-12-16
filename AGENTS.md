@@ -10,7 +10,25 @@ The game server for WanderDelve, a 3D MMO in tiled, height-mapped worlds. It's a
 - [.agents/load-test.md](.agents/load-test.md): running the load test, and what it found.
 - [.agents/class-sweeps.md](.agents/class-sweeps.md): ranking each damage specialization's rotations, and reading the pages.
 - [.agents/package-source.md](.agents/package-source.md): the package source format, what authors keep in git.
+- [.agents/glossary.md](.agents/glossary.md): what our words mean, creature name endings, and words to avoid.
+- [docs/balance.md](docs/balance.md), [docs/class-design.md](docs/class-design.md), [docs/zones.md](docs/zones.md) and [docs/structures.md](docs/structures.md): what to aim for in combat, classes, zones and buildings.
 - [README.md](README.md): what this is, and how to build and test it.
+
+## Skills
+
+Each is a folder in `.agents/skills/`. Read its `SKILL.md` before you do that work.
+
+- [edit-world](.agents/skills/edit-world/SKILL.md): change anything in a package with `delvedit`. The rest build on it.
+- [landform](.agents/skills/landform/SKILL.md): shape hills, ranges, cliffs, valleys and shores that read as real.
+- [build-caves](.agents/skills/build-caves/SKILL.md): design, carve and dress caves and mines.
+- [build-zone](.agents/skills/build-zone/SKILL.md): plan, build, fill and check a zone, beside an author or alone.
+- [make-scene](.agents/skills/make-scene/SKILL.md): build a village, camp or ruin from its note.
+- [make-structure](.agents/skills/make-structure/SKILL.md): draw buildings and ships, and furnish them as templates.
+- [make-creature](.agents/skills/make-creature/SKILL.md): make creatures and kinds of NPC.
+- [make-class](.agents/skills/make-class/SKILL.md): design, build, tune and dress a class.
+- [class-review](.agents/skills/class-review/SKILL.md): pick the classes apart as an optimizer would.
+- [world-lore](.agents/skills/world-lore/SKILL.md): build up a World's lore with its author.
+- [check-ip](.agents/skills/check-ip/SKILL.md): check names and designs against other people's works.
 
 The world formats and the game protocol are still documented in the old repo, `nevinera/delve`: `.agents/formats.md` there, and the JSON Schemas copied here into `schema/`.
 
