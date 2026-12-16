@@ -202,3 +202,31 @@ fn an_objectives_map_areas_follow_its_own_and_leave_those_set_by_hand() {
     c.set_objective_kind(&id, "a", "talk").unwrap();
     assert!(c.quest(&id).unwrap().1["objectives"][0].get("mapAreas").is_none());
 }
+
+#[test]
+fn a_save_that_fails_partway_can_be_tried_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("vale", "Vale"));
+    for land in ["east", "west"] {
+        package.lands.insert(land.into(), Land::new(land).unwrap());
+    }
+    package.write(dir.path()).unwrap();
+    let mut c = Catalog::open(dir.path()).unwrap();
+    for land in ["east", "west"] {
+        let quest = fields(json!({"id": "quest001", "name": land}));
+        c.set_land_record(land, "quests", "quest001", Some(quest))
+            .unwrap();
+    }
+    // A file where the first Land's records go.
+    let blocked = dir.path().join("lands/east/records");
+    std::fs::remove_dir_all(&blocked).ok();
+    std::fs::write(&blocked, "in the way").unwrap();
+    assert!(c.save().is_err() && c.changed());
+    std::fs::remove_file(&blocked).unwrap();
+    c.save().unwrap();
+    let saved = Package::read(dir.path()).unwrap();
+    for land in ["east", "west"] {
+        let quest = saved.lands[land].records.get("quests", "quest001").unwrap();
+        assert_eq!(quest["name"], land);
+    }
+}

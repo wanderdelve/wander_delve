@@ -247,12 +247,14 @@ impl Catalog {
             }
         }
         self.records.write(&f, "records").map_err(|e| e.to_string())?;
-        for land in std::mem::take(&mut self.lands_changed) {
+        // Each is kept till it's written, so a save that fails partway can be tried again.
+        while let Some(land) = self.lands_changed.first().cloned() {
             if let Some(records) = self.lands.as_ref().and_then(|l| l.get(&land)) {
                 records
                     .write(&f, &format!("lands/{land}/records"))
                     .map_err(|e| format!("land {land}: {e}"))?;
             }
+            self.lands_changed.remove(&land);
         }
         for (id, entry) in &self.lore_changes {
             if entry.is_none() {
