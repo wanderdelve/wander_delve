@@ -184,10 +184,11 @@ pub struct EditScreen {
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
     finds: finds::Review,
-    /// What isn't ready on the Land, the Review and Find a way tools' work.
+    /// What isn't ready on the Land, the Review, Find a way and Measure tools' work.
     ready: ready::Readiness,
     reviewing: review::Reviewing,
     ways: ways::Wayfinding,
+    measuring: measure::Measuring,
     questing: quests::Questing,
     /// The Spawn areas tool's outline, area picked and question.
     spawning: spawn_areas::Spawning,
@@ -227,6 +228,7 @@ mod finds;
 mod gathering;
 mod locations;
 mod markers;
+mod measure;
 mod objects;
 mod pick;
 mod places;
@@ -412,6 +414,7 @@ impl EditScreen {
             ready: Default::default(),
             reviewing: Default::default(),
             ways: Default::default(),
+            measuring: Default::default(),
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -503,6 +506,7 @@ impl EditScreen {
             ready: Default::default(),
             reviewing: Default::default(),
             ways: Default::default(),
+            measuring: Default::default(),
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -906,6 +910,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Way {
                 self.way_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Measure {
+                self.measure_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Quest {
@@ -1713,6 +1721,7 @@ impl EditScreen {
         self.road_input(ui.ctx(), &camera, rect, &input, response.hovered());
         self.place_input(&camera, rect, &input, response.hovered());
         self.way_input(&input, response.hovered());
+        self.measure_input(&input, response.hovered());
         self.quest_input(&camera, rect, &input, response.hovered());
         self.unit_input(&camera, rect, &input, response.hovered());
         self.spawn_input(&camera, rect, &input, response.hovered());
@@ -1920,6 +1929,7 @@ impl EditScreen {
         self.draw_review(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_not_ready(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_way(ui.painter(), &camera, rect);
+        self.draw_measure(ui.painter(), &camera, rect);
         self.draw_quest(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_units(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_spawn_areas(ui.painter(), &camera, rect, pointer.filter(|_| over));
@@ -2086,6 +2096,9 @@ impl Screen for EditScreen {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Way && self.ways.escape() {
+            escaped = false;
+        }
+        if escaped && self.brush.tool == Tool::Measure && self.measuring.escape() {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Quest && self.questing.escape() {

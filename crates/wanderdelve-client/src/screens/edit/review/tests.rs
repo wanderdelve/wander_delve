@@ -169,6 +169,24 @@ fn two_clicks_find_a_way_and_a_third_starts_again() {
 }
 
 #[test]
+fn a_drag_measures_a_line_or_a_circle() {
+    let (_dir, mut h) = window(Harness::builder());
+    press(&mut h, "Review");
+    press(&mut h, "Measure");
+    click_at(&mut h, [740.0, 10.0, 800.0]);
+    let laid = h.state().0.measuring.laid.unwrap();
+    assert!((laid[0][0] - 740.0).abs() < 1.0, "{laid:?}");
+    h.state_mut().0.measuring.laid = Some([[740.0, 800.0], [740.0, 1000.0]]);
+    h.run_ok();
+    assert!(h.query_by_label("200 ft · 0.04 mi").is_some());
+    press(&mut h, "Circle");
+    assert!(h.query_by_label_contains("acres").is_some());
+    h.key_press(egui::Key::Escape);
+    h.run_ok();
+    assert!(h.state().0.measuring.laid.is_none());
+}
+
+#[test]
 fn pressing_the_button_over_the_view_doesnt_use_the_tool_under_it() {
     let (_dir, mut h) = vale(Harness::builder());
     ready(&mut h);

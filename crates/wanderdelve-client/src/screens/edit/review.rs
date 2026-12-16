@@ -362,6 +362,7 @@ impl EditScreen {
             (Tool::Review, "Zone checks"),
             (Tool::Finds, Tool::Finds.name()),
             (Tool::Way, Tool::Way.name()),
+            (Tool::Measure, Tool::Measure.name()),
         ] {
             let button = egui::Button::selectable(self.brush.tool == tool, name);
             if ui.add_enabled(!busy, button).on_hover_text(tool.tip()).clicked() {
