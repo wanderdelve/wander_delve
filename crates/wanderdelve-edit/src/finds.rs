@@ -198,12 +198,12 @@ impl Editing {
         if !is_id(id) || !id.contains('/') {
             return Err("give kind/key, for example hubs/harbour".into());
         }
-        let rows = &mut self.package.lands.get_mut(&self.land).expect("open Land").records;
-        let old = rows.get("notes", id);
+        let rows = &self.package.lands[&self.land].records;
+        let old = rows.get("notes", id).cloned();
         if patch.is_none() && old.is_none() {
             return Err(format!("no note {id}"));
         }
-        let mut note = old.cloned().unwrap_or_default();
+        let mut note = old.clone().unwrap_or_default();
         if let Some(patch) = patch {
             for (key, value) in patch {
                 if value.is_null() {
@@ -220,12 +220,8 @@ impl Editing {
             }
         }
         let new = patch.and((!note.is_empty()).then_some(note));
-        if old != new.as_ref() {
-            self.stroke
-                .get_or_insert_with(Default::default)
-                .set_row(rows, "notes", id, new.clone())
-                .map_err(|e| e.to_string())?;
-            self.rows_changed = true;
+        if old != new {
+            self.put_row("notes", id, new.clone())?;
         }
         Ok(new)
     }

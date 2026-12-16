@@ -4,6 +4,7 @@
 
 mod definitions;
 mod finds;
+mod flow;
 mod stories;
 
 use std::path::PathBuf;
@@ -44,6 +45,10 @@ pub enum Command {
     /// Annotate the Land's zones, hubs, NPCs and other subjects.
     #[command(subcommand)]
     Note(finds::Note),
+    /// Adds the forces at work in a zone, changes, rubs out and removes them: each a name, a colour,
+    /// where its activity comes from and strokes to where it pushes. The game never reads them.
+    #[command(subcommand)]
+    Force(flow::ForceCommand),
     /// Prints what the package holds as JSON. With no kind, the kinds of record it and each of its
     /// Lands hold. With a kind, its records' ids, or with an id too, that record. Kind `package`
     /// is its manifest, and kind `land` a Land's settings.
@@ -3320,6 +3325,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         }
         Command::Finds(c) => finds::finds(c),
         Command::Note(c) => finds::note(c),
+        Command::Force(c) => flow::force(c),
         Command::Check(Check::Entrance {
             land,
             at,

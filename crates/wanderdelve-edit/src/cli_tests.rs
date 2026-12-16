@@ -468,6 +468,38 @@ fn review_says_how_professions_level_and_sources_where_recipes_come_from() {
     assert!(delvedit(&["profession", "sources", at, "--name", "nope"]).is_err());
 }
 
+#[test]
+fn force_adds_changes_rubs_out_and_removes_a_zones_forces() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let mut add = vec!["zone", "add", at, "--name", "Vale"];
+    for p in ["0,0", "900,0", "900,900", "0,900"] {
+        add.extend(["--point", p]);
+    }
+    let zone = delvedit(&add).unwrap();
+    let zone = zone["zone"]["id"].as_str().unwrap();
+    let fields = r#"{"strokes": [[[0, 0], [100, 0]]], "notes": "Hungry."}"#;
+    let add = [
+        "force", "add", at, "--zone", zone, "--name", "Wolves", "--fields", fields,
+    ];
+    let wolves = delvedit(&add).unwrap();
+    let id = wolves["id"].as_str().unwrap();
+    let change = |fields: &str| delvedit(&["force", "change", at, "--id", id, "--fields", fields]);
+    let changed = change(r#"{"loci": [[10, 20]], "notes": null}"#).unwrap();
+    assert_eq!(
+        (&changed["loci"], &changed["notes"]),
+        (&json!([[10.0, 20.0]]), &Value::Null)
+    );
+    assert!(change(r#"{"id": "other"}"#).is_err() && change(r#"{"color": "red"}"#).is_err());
+    let rubbed = delvedit(&["force", "erase", at, "--at", "100,0", "--radius", "40"]).unwrap();
+    assert_eq!(rubbed, json!({"changed": [id]}));
+    let list = delvedit(&["force", "list", at, "--zone", zone]).unwrap();
+    assert_eq!(list[0]["strokes"], json!([[[0.0, 0.0], [60.0, 0.0]]]));
+    assert!(delvedit(&["force", "list", at, "--zone", "nope"]).is_err());
+    delvedit(&["force", "remove", at, "--id", id]).unwrap();
+    assert_eq!(delvedit(&["force", "list", at]).unwrap(), json!([]));
+}
+
 /// The ground's heights at points of the Land in `dir`, as `check heights` says them.
 fn heights_at(dir: &std::path::Path, points: &[&str]) -> Vec<Value> {
     let mut args = vec!["check", "heights", dir.to_str().unwrap()];

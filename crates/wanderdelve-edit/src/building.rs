@@ -440,6 +440,24 @@ impl Editing {
         Ok(())
     }
 
+    /// Sets the Land's record `id` of kind `kind` to `row`, or takes it away, in the stroke. For
+    /// records nothing draws from.
+    pub(crate) fn put_row(
+        &mut self,
+        kind: &str,
+        id: &str,
+        row: Option<Map<String, Value>>,
+    ) -> Result<(), String> {
+        let land = self.package.lands.get_mut(&self.land);
+        let records = &mut land.expect("the Land being edited").records;
+        self.stroke
+            .get_or_insert_with(Default::default)
+            .set_row(records, kind, id, row)
+            .map_err(|e| e.to_string())?;
+        self.rows_changed = true;
+        Ok(())
+    }
+
     /// Hands the structures placed, with their plans, to whatever draws the ground, which draws
     /// those that changed again. One whose structure can't be read is left out.
     pub fn show_structures(&mut self) {
