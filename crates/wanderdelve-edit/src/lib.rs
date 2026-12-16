@@ -105,6 +105,8 @@ mod graveyards_tests;
 pub mod growing;
 #[cfg(test)]
 mod growing_tests;
+#[cfg(test)]
+mod ids_tests;
 pub mod images;
 #[cfg(test)]
 mod images_tests;
