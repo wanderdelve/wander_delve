@@ -81,11 +81,12 @@ impl Choices {
             objects = c.definitions(Kind::Object)?;
             objects.extend(others_objects(c));
         }
-        let lists = if k == Kind::Structure {
-            looks(c)
-        } else {
-            Lists::default()
-        };
+        let mut lists = Lists::default();
+        if k == Kind::Structure {
+            lists = looks(c);
+            lists.objects = objects.clone();
+            lists.objects.sort_by_key(|o| o.name.to_lowercase());
+        }
         Ok(Self {
             lists,
             units: if unit { c.unit_choices() } else { Value::Null },

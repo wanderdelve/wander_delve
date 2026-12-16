@@ -18,9 +18,11 @@ pub(in super::super) struct Lists {
     /// Opening styles for doorways and archways, and those for windows and slits.
     pub doors: Vec<Named>,
     pub windows: Vec<Named>,
+    /// What can be built in.
+    pub objects: Vec<Named>,
 }
 
-const TOOLS: [(Tool, &str, &str); 11] = [
+const TOOLS: [(Tool, &str, &str); 13] = [
     (
         Tool::Select,
         "Select",
@@ -56,6 +58,12 @@ const TOOLS: [(Tool, &str, &str); 11] = [
         "Click a doorway, arch or gap on one floor, then one on another floor beside it. Escape starts over.",
     ),
     (Tool::Move, "Move floor", "Drag the whole floor."),
+    (Tool::Object, "Object", "Choose one, then click where it goes."),
+    (
+        Tool::Light,
+        "Light",
+        "Click where it goes. A sconce goes on the nearest wall.",
+    ),
 ];
 
 /// The choice of floor that shows the roofs.
@@ -231,6 +239,9 @@ impl Drawing {
         if self.tool == Tool::Stairs {
             self.slope_choices(ui);
         }
+        if matches!(self.tool, Tool::Object | Tool::Light) {
+            self.arming_panel(ui, lists);
+        }
         if let Some((_, _, hint)) = TOOLS.iter().find(|t| t.0 == self.tool) {
             ui.label(theme::muted(*hint));
         }
@@ -257,6 +268,8 @@ impl Drawing {
                 pick_named(ui, "Room theme", room, "theme", "The floor's", &lists.themes);
             }
             Some(Part::Connection(k)) => self.connection_panel(ui, plan, k),
+            Some(Part::Object(k)) => self.object_panel(ui, plan, n, k, lists),
+            Some(Part::Light(k)) => self.light_panel(ui, plan, n, k),
             Some(Part::Roof(_)) | None => {
                 ui.label(theme::muted("Nothing picked."));
             }

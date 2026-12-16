@@ -7,7 +7,7 @@ use crate::plan_shapes::{list, set};
 use crate::plan_tools::new_floor_id;
 use crate::plan_walls::number;
 use serde_json::{Value, json};
-use wanderdelve_ground::{Structure, StructureLooks};
+use wanderdelve_ground::{Structure, StructureLooks, StructureWall};
 
 /// How high a floor's walls stand where there's no other floor to take it from, feet.
 const WALLS_FT: f64 = 12.;
@@ -49,6 +49,17 @@ pub fn thickness(plan: &Value, f: &Value, looks: Option<&'static StructureLooks>
     serde_json::from_value::<Structure>(alone).map_or(1., |mut s| {
         s.wear(looks);
         s.floor_thickness(&s.floors[0])
+    })
+}
+
+/// How thick wall `w` of a plan is, its own or its theme's.
+pub fn wall_thickness(plan: &Value, w: &Value, looks: Option<&'static StructureLooks>) -> f64 {
+    let alone = json!({"id": "", "name": "", "version": 1, "ground": "", "floors": [], "theme": plan["theme"].as_str().unwrap_or_default()});
+    let read = serde_json::from_value::<Structure>(alone)
+        .and_then(|s| Ok((s, serde_json::from_value::<StructureWall>(w.clone())?)));
+    read.map_or(1., |(mut s, w)| {
+        s.wear(looks);
+        s.wall_thickness(&w)
     })
 }
 

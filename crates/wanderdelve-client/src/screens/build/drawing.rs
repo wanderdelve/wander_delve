@@ -2,6 +2,7 @@
 //! walls, openings, rooms, the entrance, and stairs and passages to other floors. Whatever's drawn
 //! goes straight in the plan.
 mod canvas;
+mod decor;
 mod panel;
 mod stories;
 #[cfg(test)]
@@ -21,6 +22,9 @@ use wanderdelve_edit::{
     },
     plan_walls::{Point, number, wall_point},
 };
+
+use canvas::{DRAWN, PICKED};
+use wanderdelve_ground::StructureLooks;
 
 pub(super) use panel::Lists;
 
@@ -45,6 +49,8 @@ enum Tool {
     Stairs,
     Passage,
     Move,
+    Object,
+    Light,
 }
 
 /// What's being drawn or dragged.
@@ -67,6 +73,9 @@ enum Drag {
     /// The whole floor, or a roof, from where it's held.
     Floor(Point),
     Roof(usize, Point),
+    /// Something built in, or a light, from where it's held.
+    Object(usize, Point),
+    Light(usize, Point),
     View,
 }
 
@@ -87,6 +96,9 @@ pub(super) struct Drawing {
     /// Whether it's the roofs that are shown, over the top floor.
     roofs: bool,
     roof: &'static str,
+    arming: decor::Arming,
+    /// The looks the plan wears.
+    looks: Option<&'static StructureLooks>,
     /// The doorway a passage starts from: its floor and its middle.
     from: Option<(String, Point)>,
     /// What's wrong with the plan, and the plan that's so of.
@@ -116,6 +128,8 @@ impl Default for Drawing {
             slope: ("stairs", Climb::Straight),
             roofs: false,
             roof: "gable",
+            arming: Default::default(),
+            looks: None,
             from: None,
             problems: Default::default(),
             picked: None,
@@ -251,6 +265,7 @@ impl Drawing {
 
     /// Draws the plan with its tools beside it.
     pub fn draw(&mut self, ui: &mut egui::Ui, plan: &mut Value, lists: &Lists) {
+        self.looks = lists.looks;
         ui.horizontal_top(|ui| {
             let size = egui::vec2((ui.available_width() - 300.).max(240.), ui.available_height());
             let size = size.max(egui::vec2(240., 360.));
@@ -265,7 +280,7 @@ impl Drawing {
                 self.problems = (plan.clone(), problems(plan, lists.looks));
             }
             ui.painter().rect_filled(rect, 4., theme::PANEL);
-            self.paint(&ui.painter_at(rect), plan);
+            self.paint(&ui.painter_at(rect), plan, lists);
             let corner = egui::Rect::from_min_size(rect.min + Vec2::splat(8.), egui::vec2(110., 30.));
             if ui.place(corner, egui::Button::new("Fit in view")).clicked() {
                 self.scale = None;
@@ -349,6 +364,7 @@ impl Drawing {
             Tool::Rectangle | Tool::Circle | Tool::Wall | Tool::Stairs => self.drag = Some(Drag::New(p)),
             Tool::Move => self.drag = Some(Drag::Floor(p)),
             Tool::Passage => self.join(plan, exact),
+            Tool::Object | Tool::Light => self.furnish(plan, n, exact),
             Tool::Opening => {
                 self.drag = wall_near(plan, n, exact, PICK_FT, true).map(|(at, along)| Drag::Cut(at, along));
             }
@@ -419,6 +435,8 @@ impl Drawing {
                             Drag::Slide(at, k, how)
                         })
                     }
+                    Some(Part::Object(k)) => Some(Drag::Object(k, exact)),
+                    Some(Part::Light(k)) => Some(Drag::Light(k, exact)),
                     Some(_) => None,
                     None => Some(Drag::View),
                 };
@@ -539,6 +557,9 @@ impl Drawing {
                 let by = [p[0] - from[0], 0., p[1] - from[1]];
                 self.move_floor(plan, by, 0);
             }
+            Some(ref held @ (Drag::Object(_, from) | Drag::Light(_, from))) if from != exact => {
+                self.put_down(plan, n, held, exact);
+            }
             Some(Drag::Roof(k, from)) if from != p => {
                 self.change(plan, |plan, _| {
                     let roof = &mut plan["roofs"][k];
@@ -642,6 +663,18 @@ impl Drawing {
             Some(Part::Room(k)) => {
                 self.change(plan, |plan, n| {
                     remove_at(&mut plan["floors"][n], "rooms", k);
+                    Ok(())
+                });
+            }
+            Some(Part::Object(k)) => {
+                self.change(plan, |plan, n| {
+                    remove_at(&mut plan["floors"][n], "objects", k);
+                    Ok(())
+                });
+            }
+            Some(Part::Light(k)) => {
+                self.change(plan, |plan, n| {
+                    remove_at(&mut plan["floors"][n], "lights", k);
                     Ok(())
                 });
             }

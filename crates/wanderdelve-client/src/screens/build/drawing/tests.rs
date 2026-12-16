@@ -441,10 +441,89 @@ fn problems_are_listed_gone_to_and_dismissed() {
     assert!(plan(&h).get("dismissed").is_none());
 }
 
+/// The window again, with a chest 4 ft wide and 2 ft deep in the package.
+fn window_with_a_chest(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Window) {
+    let (dir, mut h) = window_from(builder);
+    let lib = &mut h.state_mut().0;
+    let made = lib
+        .catalog
+        .add_definition(Kind::Object, "Chest", &Default::default())
+        .unwrap();
+    let id = made["id"].as_str().unwrap().to_owned();
+    let pieces = json!([{"type": "box", "at": [0, 0, 0], "size": [4, 3, 2], "color": 0}]);
+    let fields = [("pieces".to_owned(), pieces)].into_iter().collect();
+    lib.catalog.change_definition(Kind::Object, &id, &fields).unwrap();
+    lib.refresh().unwrap();
+    h.run();
+    (dir, h)
+}
+
+#[test]
+fn objects_are_chosen_stood_against_walls_turned_and_dragged() {
+    let (_dir, mut h) = window_with_a_chest(Harness::builder());
+    press(&mut h, "Object");
+    click(&mut h, [0., -10.]);
+    assert_eq!(note(&h), Some("Choose an object first."));
+    press(&mut h, "Chest");
+    press(&mut h, "Turn a quarter");
+    click(&mut h, [0., -10.]);
+    assert_eq!(note(&h), None);
+    let object = |h: &Window, k: usize| floor(h)["objects"][k].clone();
+    let first = object(&h, 0);
+    assert_eq!(first["at"], json!([0, -10]));
+    assert_eq!(first["yaw"], -1.571, "faces west");
+    assert_eq!(first["footprint"]["rect"], json!([4.0, 2.0]));
+
+    click(&mut h, [5., -18.8]);
+    let second = object(&h, 1);
+    assert_eq!(second["yaw"], 0, "it backs onto the north wall");
+    let back = second["at"][1].as_f64().unwrap() - 1.;
+    assert!(
+        (-20. ..-19.).contains(&back),
+        "its back's at the wall's face: {back}"
+    );
+
+    press(&mut h, "Select");
+    drag(&mut h, [0., -10.], [2., -7.]);
+    assert_eq!(object(&h, 0)["at"], json!([2, -7]));
+    assert_eq!(drawing(&h).picked, Some(Part::Object(0)));
+    click(&mut h, [2., -7.]);
+    assert_eq!(drawing(&h).picked, None, "past it, where no piece is");
+    click(&mut h, [2., -7.]);
+    h.key_press(Key::Delete);
+    h.run();
+    assert_eq!(count(&floor(&h), "objects"), 1);
+}
+
+#[test]
+fn lights_hang_on_walls_or_stand_and_change_kind() {
+    let (_dir, mut h) = window();
+    press(&mut h, "Light");
+    click(&mut h, [0., -10.]);
+    assert_eq!(note(&h), Some("A sconce goes on a wall."));
+    click(&mut h, [9., -10.]);
+    let light = |h: &Window| floor(h)["lights"][0].clone();
+    let sconce = light(&h);
+    assert_eq!(
+        (&sconce["yaw"], &sconce["up"]),
+        (&json!(270), &json!(6)),
+        "it faces in"
+    );
+    press(&mut h, "Select");
+    let x = sconce["at"][0].as_f64().unwrap();
+    drag(&mut h, [x, -10.], [x, -5.]);
+    assert_eq!(light(&h)["at"], json!([sconce["at"][0], -5]));
+    choose(&mut h, "Kind of light", "Lamp");
+    assert_eq!(light(&h)["up"], 8);
+    assert!(light(&h).get("yaw").is_none());
+    press(&mut h, "Take away (Delete)");
+    assert_eq!(count(&floor(&h), "lights"), 0);
+}
+
 #[test]
 #[ignore = "needs a GPU; run by hand to look the floor plan over"]
 fn pictures_of_the_floor_plan() {
-    let (_dir, mut h) = window_from(Harness::builder().wgpu());
+    let (_dir, mut h) = window_with_a_chest(Harness::builder().wgpu());
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
     std::fs::create_dir_all(&dir).unwrap();
     let picture = |h: &mut Window, name: &str| {
@@ -484,6 +563,15 @@ fn pictures_of_the_floor_plan() {
     picture(&mut h, "drawing");
     h.drop_at(to);
     h.run();
+    press(&mut h, "Object");
+    press(&mut h, "Chest");
+    click(&mut h, [2., -18.8]);
+    click(&mut h, [-7., -11.]);
+    press(&mut h, "Light");
+    click(&mut h, [21., -11.]);
+    press(&mut h, "Chandelier");
+    click(&mut h, [4., -12.]);
+    picture(&mut h, "decor");
     press(&mut h, "Copy this floor");
     choose(&mut h, "Floor", "ground at 0 ft");
     press(&mut h, "Stairs and ramps");

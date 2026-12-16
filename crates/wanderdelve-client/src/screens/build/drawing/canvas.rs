@@ -1,5 +1,5 @@
 //! What the floor plan shows.
-use super::{Drag, Drawing, Part, SCALE, Tool, Value, along_wall, number_at};
+use super::{Drag, Drawing, Lists, Part, SCALE, Tool, Value, along_wall, number_at};
 use crate::theme;
 use egui::{Align2, Color32, FontId, Painter, Shape, Stroke};
 use wanderdelve_edit::{
@@ -56,7 +56,7 @@ impl Drawing {
         }
     }
 
-    pub(super) fn paint(&self, painter: &Painter, plan: &Value) {
+    pub(super) fn paint(&self, painter: &Painter, plan: &Value, lists: &Lists) {
         self.grid(painter);
         let Some(n) = self.index(plan) else { return };
         let floor = &plan["floors"][n];
@@ -161,13 +161,7 @@ impl Drawing {
             let ends = [[at[0] - dx, at[1] - dz], [at[0] + dx, at[1] + dz]];
             self.line(painter, &ends, (2., DOOR));
         }
-        for (key, tint) in [("objects", theme::MUTED), ("lights", DRAWN)] {
-            for o in floor[key].as_array().into_iter().flatten() {
-                if let (Some(x), Some(z)) = (o["at"][0].as_f64(), o["at"][1].as_f64()) {
-                    painter.circle_stroke(self.screen([x, z]), 4., (1.5, tint));
-                }
-            }
-        }
+        self.paint_decor(painter, plan, n, lists);
         if let Some(door) = entrance(plan).filter(|_| !is_ship(plan) && floor["id"] == plan["ground"]) {
             let at = self.screen([0., 0.]);
             painter.circle_stroke(at, 7., (3., WAY_IN));
@@ -217,8 +211,11 @@ impl Drawing {
     /// Shows where the pointer draws, and the corners clicked so far.
     fn paint_chain(&self, painter: &Painter) {
         let Some((_, p)) = self.pointer else { return };
-        use Tool::{Entrance, Move, Opening, Passage, Select};
-        if !matches!(self.tool, Select | Opening | Entrance | Passage | Move) {
+        use Tool::{Entrance, Light, Move, Object, Opening, Passage, Select};
+        if !matches!(
+            self.tool,
+            Select | Opening | Entrance | Passage | Move | Object | Light
+        ) {
             painter.circle_filled(self.screen(p), 3.5, DRAWN);
         }
         let mut chain = self.chain.clone();

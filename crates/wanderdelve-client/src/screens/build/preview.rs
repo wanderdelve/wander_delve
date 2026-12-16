@@ -69,6 +69,7 @@ impl Preview {
             ui.colored_label(Color32::LIGHT_RED, error);
         }
         self.drawing.draw(ui, v, lists);
+        self.drawing.sized(|kind| c.built_object(kind).map(Value::Object));
     }
 
     /// The ways to look at it.

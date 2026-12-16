@@ -2,6 +2,7 @@
 //! openings placed, slid and widened along a wall. Rules as the old browser editor's
 //! `structureEditor.js` has them.
 
+use crate::plan_decor::{light_at, object_at};
 use crate::plan_moves::{floor, parts_of};
 use crate::plan_shapes::{list, outlines, pieces_at};
 use crate::plan_walls::{Point, Wall, number};
@@ -207,6 +208,9 @@ pub enum Part {
     Connection(usize),
     /// A roof, by its place among the plan's.
     Roof(usize),
+    /// Something built in, and a light, each by its place on the floor shown.
+    Object(usize),
+    Light(usize),
 }
 
 fn within(outline: &Value, p: Point) -> bool {
@@ -234,9 +238,18 @@ pub fn roof_at(plan: &Value, p: Point) -> Option<usize> {
     (0..roofs.len()).rev().find(|&k| within(&roofs[k]["outline"], p))
 }
 
-/// What's at `p` on floor `n`: an opening, a wall, stairs or the latest piece there. Picking again
-/// where the stairs or piece `was` picked is gives what's next under it.
+/// What's at `p` on floor `n`: a light, an object, an opening, a wall, stairs or the latest piece
+/// there. Picking again where the object, stairs or piece `was` picked is gives what's next under it.
 pub fn part_at(plan: &Value, n: usize, p: Point, reach: f64, was: Option<Part>) -> Option<Part> {
+    let floor = plan["floors"].get(n)?;
+    if let Some(k) = light_at(floor, p, reach / 2.) {
+        return Some(Part::Light(k));
+    }
+    if let Some(k) = object_at(floor, p, reach / 4.)
+        && was != Some(Part::Object(k))
+    {
+        return Some(Part::Object(k));
+    }
     if let Some((at, k, _)) = opening_near(plan, n, p, reach) {
         return Some(Part::Opening(at, k));
     }
