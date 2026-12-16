@@ -143,6 +143,25 @@ fn a_tiles_water_is_each_wet_cells_level_and_type() {
 }
 
 #[test]
+fn a_tiles_flow_is_each_cells_way_and_speed() {
+    use wanderdelve_ground::plate::flow_code;
+    let t = terrain();
+    assert_eq!(t.tile_flow(1, 0), None, "still");
+    t.edit(|g| {
+        let mut runs = [0; 64];
+        runs[3 * 8 + 2] = flow_code(0.0, 4.0);
+        g.set_flows(9, 1, Some(runs));
+        Vec::new()
+    });
+    let flow = t.tile_flow(1, 0).unwrap();
+    let cell = (8 + 3) * 64 + 8 + 2;
+    assert!(flow[2 * cell].abs() < 1e-5 && (flow[2 * cell + 1] - 4.0).abs() < 1e-5);
+    assert_eq!(flow.iter().filter(|v| v.abs() > 1e-5).count(), 1);
+    assert_eq!(flow_code(0.1, 0.0), 0, "too slow to keep");
+    assert_eq!(flow_code(99.0, -0.001), 63, "held to the fastest, east");
+}
+
+#[test]
 fn its_tiles_cells_are_the_grounds_terrain_and_all_can_be_drawn_again() {
     let t = terrain();
     t.edit(|g| {

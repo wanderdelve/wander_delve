@@ -239,6 +239,32 @@ impl Ground {
         self.change(cx, cz, Layer::Water, |c| c.water.set(square(i, j), water))
     }
 
+    /// How 64 ft square (sx, sz)'s water runs, or None where it's still or off the ground.
+    pub fn flows(&self, sx: i64, sz: i64) -> Option<Flows> {
+        let ((cx, cz), (i, j)) = split_square(sx, sz);
+        let flows = &self.chunks.get(&(cx, cz))?.flows;
+        flows.get(&(square(i, j) as u32)).copied()
+    }
+
+    /// Sets how 64 ft square (sx, sz)'s water runs, None for still; false off the ground.
+    pub fn set_flows(&mut self, sx: i64, sz: i64, flows: Option<Flows>) -> bool {
+        let flows = flows.filter(|f| f.iter().any(|&c| c & 63 != 0));
+        let ((cx, cz), (i, j)) = split_square(sx, sz);
+        if !self.chunks.contains_key(&(cx, cz)) {
+            return false;
+        }
+        if self.flows(sx, sz) == flows {
+            return true;
+        }
+        let k = square(i, j) as u32;
+        self.change(cx, cz, Layer::Water, |c| {
+            match flows {
+                Some(f) => c.flows.insert(k, f),
+                None => c.flows.remove(&k),
+            };
+        })
+    }
+
     /// The biome painted on 64 ft square (sx, sz), counted from the Land's origin, or None off the
     /// ground.
     pub fn seed(&self, sx: i64, sz: i64) -> Option<u16> {

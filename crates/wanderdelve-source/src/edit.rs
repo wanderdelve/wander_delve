@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use crate::caves::{Cave, Caves};
-use crate::grid::{CELLS, SMALL, Water};
+use crate::grid::{CELLS, Flows, SMALL, Water};
 use crate::land::{Ground, SquarePaint};
 use crate::placements::{Placement, Placements};
 use crate::records::Records;
@@ -83,6 +83,8 @@ pub struct Stroke {
     terrain: BTreeMap<(i64, i64), Block<u16>>,
     seeds: BTreeMap<Square, (u16, u16)>,
     water: BTreeMap<Square, (Water, Water)>,
+    /// How each square's water runs; None where it's still.
+    flows: BTreeMap<Square, (Option<Flows>, Option<Flows>)>,
     paint: BTreeMap<Square, (SquarePaint, SquarePaint)>,
     /// Each 4096 ft chunk's placements it changed, before and after.
     placed: BTreeMap<(i32, i32), (Vec<Placement>, Vec<Placement>)>,
@@ -140,13 +142,32 @@ impl Stroke {
     }
 
     /// Sets square `at`'s water on `ground`, keeping what it was the first time the stroke
-    /// changes it; false off the ground.
+    /// changes it; false off the ground. Cells it dries run no more.
     pub fn set_water(&mut self, ground: &mut Ground, at: Square, water: Water) -> bool {
         let Some(before) = ground.water(at.0, at.1) else {
             return false;
         };
         ground.set_water(at.0, at.1, water);
         self.water.entry(at).or_insert((before, water)).1 = water;
+        if let Some(mut flows) = ground.flows(at.0, at.1) {
+            for (k, flow) in flows.iter_mut().enumerate() {
+                if water.kind == 0 || water.wet >> k & 1 == 0 {
+                    *flow = 0;
+                }
+            }
+            self.set_flows(ground, at, Some(flows));
+        }
+        true
+    }
+
+    /// Sets how square `at`'s water runs on `ground`, None for still, keeping what it was the first
+    /// time the stroke changes it; false off the ground.
+    pub fn set_flows(&mut self, ground: &mut Ground, at: Square, flows: Option<Flows>) -> bool {
+        let before = ground.flows(at.0, at.1);
+        if !ground.set_flows(at.0, at.1, flows) {
+            return false;
+        }
+        self.flows.entry(at).or_insert((before, None)).1 = ground.flows(at.0, at.1);
         true
     }
 
@@ -308,6 +329,7 @@ impl Stroke {
             && self.terrains().all(|(_, before, after)| before == after)
             && self.seeds.values().all(|(before, after)| before == after)
             && self.water.values().all(|(before, after)| before == after)
+            && self.flows.values().all(|(before, after)| before == after)
             && self.paint.values().all(|(before, after)| before == after)
             && !self.placed()
             && !self.rows()
@@ -385,6 +407,10 @@ impl Stroke {
         }
         for (&(sx, sz), &(before, now)) in self.water.iter().filter(|(_, w)| w.0 != w.1) {
             ground.set_water(sx, sz, if after { now } else { before });
+            changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
+        }
+        for (&(sx, sz), &(before, now)) in self.flows.iter().filter(|(_, f)| f.0 != f.1) {
+            ground.set_flows(sx, sz, if after { now } else { before });
             changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
         }
         for (&(sx, sz), (before, now)) in self.paint.iter().filter(|(_, p)| p.0 != p.1) {
@@ -780,6 +806,46 @@ mod tests {
         back.set_water(&mut g, (9, 1), Water { kind: 3, ..lake });
         back.set_water(&mut g, (9, 1), lake);
         assert!(back.is_empty(), "set back as it was");
+    }
+
+    #[test]
+    fn water_runs_till_its_cells_dry_and_undo_sets_it_running_again() {
+        let mut g = ground();
+        let river = Water {
+            kind: 5,
+            level: 60,
+            wet: 0b11,
+        };
+        let mut runs = [0u16; 64];
+        (runs[0], runs[1]) = (16 * 64 + 8, 8);
+        let mut s = Stroke::default();
+        s.set_water(&mut g, (9, 1), river);
+        assert!(s.set_flows(&mut g, (9, 1), Some(runs)));
+        assert!(!s.set_flows(&mut g, (-1, 0), Some(runs)), "off the ground");
+        assert_eq!(g.flows(9, 1), Some(runs));
+
+        let mut dry = Stroke::default();
+        dry.set_water(&mut g, (9, 1), Water { wet: 0b10, ..river });
+        let mut left = runs;
+        left[0] = 0;
+        assert_eq!(g.flows(9, 1), Some(left));
+        dry.set_water(&mut g, (9, 1), Water::default());
+        assert_eq!(g.flows(9, 1), None);
+        dry.undo(&mut g);
+        assert_eq!((g.water(9, 1), g.flows(9, 1)), (Some(river), Some(runs)));
+        dry.redo(&mut g);
+        assert_eq!(g.flows(9, 1), None);
+        dry.undo(&mut g);
+
+        let mut still = Stroke::default();
+        assert!(
+            still.set_flows(&mut g, (9, 1), Some([64; 64])),
+            "a way with no speed"
+        );
+        assert_eq!(g.flows(9, 1), None);
+        assert!(!still.is_empty());
+        still.set_flows(&mut g, (9, 1), Some(runs));
+        assert!(still.is_empty(), "set back as it was");
     }
 
     #[test]

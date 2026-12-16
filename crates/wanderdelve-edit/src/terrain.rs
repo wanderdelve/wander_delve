@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use wanderdelve_ground::paint::{self, POINTS, Paint, SPOTS};
+use wanderdelve_ground::plate::code_flow;
 use wanderdelve_ground::{
     Biomes, CELL_CORNERS, CELL_FT, CHUNK_CELLS, DrawnTile, TILE_CELLS, face_height, face_slope, splits_down,
 };
@@ -353,7 +354,7 @@ impl Terrain {
             heights,
             level,
             kind,
-            flow: None,
+            flow: self.tile_flow(tx, tz),
             paint: self.tile_paint(tx, tz),
             mouth: None,
             road: self.tile_road(tx, tz),
@@ -443,6 +444,27 @@ impl Terrain {
             }
         });
         any.then_some((level, kind))
+    }
+
+    /// How tile (tx, tz)'s water runs as the renderer takes it: each cell's way east and south, feet
+    /// a second, row by row; None where it's all still.
+    pub fn tile_flow(&self, tx: i64, tz: i64) -> Option<Vec<f32>> {
+        let per = (TILE_CELLS / SMALL_CELLS) as i64;
+        let mut out: Option<Vec<f32>> = None;
+        self.read(|g| {
+            for (sj, si) in (0..per).flat_map(|sj| (0..per).map(move |si| (sj, si))) {
+                let Some(flows) = g.flows(tx * per + si, tz * per + sj) else {
+                    continue;
+                };
+                let out = out.get_or_insert_with(|| vec![0.0; TILE_CELLS * TILE_CELLS * 2]);
+                for (k, &code) in flows.iter().enumerate() {
+                    let (ci, cj) = (k % SMALL_CELLS, k / SMALL_CELLS);
+                    let cell = (sj as usize * SMALL_CELLS + cj) * TILE_CELLS + si as usize * SMALL_CELLS + ci;
+                    (out[2 * cell], out[2 * cell + 1]) = code_flow(i64::from(code));
+                }
+            }
+        });
+        out
     }
 
     /// The water's level over (x, z) in feet, or None where it's dry or off the ground.

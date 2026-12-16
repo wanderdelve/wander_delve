@@ -57,6 +57,20 @@ impl Tile {
 const FLOW_WAYS: i64 = 64;
 const FLOW_STEP: f32 = 0.25;
 
+/// The fastest water's kept running, ft/s.
+pub const MAX_FLOW: f64 = 15.75;
+
+/// The code for a flow of (x, z) ft/s, 0 for still: its way times 64 plus its speed
+/// (`v2/water.js`'s `flowCode`).
+pub fn flow_code(x: f64, z: f64) -> u16 {
+    let speed = (x.hypot(z) / f64::from(FLOW_STEP)).round().min(63.0) as i64;
+    if speed == 0 {
+        return 0;
+    }
+    let way = (z.atan2(x) / std::f64::consts::TAU * FLOW_WAYS as f64).round() as i64;
+    (way.rem_euclid(FLOW_WAYS) * 64 + speed) as u16
+}
+
 /// The flow a code stands for, (x, z) ft/s: its way round from east toward south, and its speed
 /// (`v2/water.js`'s `codeFlow`).
 pub fn code_flow(code: i64) -> (f32, f32) {
