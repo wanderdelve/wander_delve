@@ -3,14 +3,8 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use wanderdelve_source::{Manifest, Package};
 
 use crate::screens::start::Start;
-use crate::testing::{self, click, wait_for, wait_until};
+use crate::testing::{self, click, press, wait_for, wait_until};
 use crate::{App, projects};
-
-/// Clicks the button, or the tile, labelled `label`.
-fn press(h: &mut egui_kittest::Harness<'_, App>, label: &str) {
-    h.get_by_role_and_label(Role::Button, label).click();
-    h.run();
-}
 
 #[test]
 fn a_new_package_opens_and_is_listed_from_then_on() {
@@ -144,9 +138,12 @@ fn pictures_of_build() {
     picture("build-package", build(), again(), |h| {
         wait_for_enabled_button(h, "My Keep");
         h.get_all_by_role_and_label(Role::Button, &name)
-            .next()
+            .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
             .unwrap()
             .click();
+        h.run();
         wait_for(h, "ADD");
+        press(h, "Validate");
+        testing::wait_until_shows(h, "when it was last checked");
     });
 }

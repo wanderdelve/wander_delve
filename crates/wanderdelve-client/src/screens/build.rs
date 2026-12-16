@@ -702,16 +702,12 @@ mod tests {
         let mut h = testing::harness(App::new(Start::default(), shared));
         click(&mut h, "Build");
         testing::wait_for(&mut h, "0.1.0");
-        h.get_by_role_and_label(egui::accesskit::Role::Button, "Workshop")
-            .click();
-        h.run();
+        testing::press(&mut h, "Workshop");
         for (i, (kind, title)) in TABS.into_iter().enumerate() {
             testing::wait_until(&mut h, title, "followed what was added", |h| {
                 h.query_by_label("ADD").is_some() && h.query_all_by_label("1").count() == i
             });
-            h.get_by_role_and_label(egui::accesskit::Role::Button, title)
-                .click();
-            h.run();
+            testing::press(&mut h, title);
             h.get_by_label("New name").click();
             h.run();
             h.get_by_label("New name").type_text("Pine");

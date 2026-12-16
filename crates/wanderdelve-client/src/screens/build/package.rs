@@ -1,6 +1,6 @@
 //! One package's page: what it holds and how many of each, each opening in its editor, and what
 //! can be added. What the package is, beside it, is in `package/details.rs`, and
-//! checking it in `package/checking.rs`.
+//! checking and releasing it in `package/checking.rs`.
 
 mod checking;
 mod details;
@@ -308,6 +308,7 @@ impl Screen for PackageScreen {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
+        self.take_checked();
         self.read(ui.ctx(), shared);
         let held = match &self.found {
             None => {
@@ -328,7 +329,7 @@ impl Screen for PackageScreen {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                self.draw_checked(ui);
+                self.draw_checked(ui, shared);
                 // Changing it while it's read could check half of each.
                 ui.add_enabled_ui(!self.checking.busy(), |ui| self.contents(ui, shared, &held))
                     .inner

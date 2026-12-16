@@ -55,6 +55,20 @@ pub fn fileless() -> Shared {
 /// one run allows, so it gets a second.
 pub fn click(harness: &mut Harness<'_, App>, label: &str) {
     harness.get_by_label(label).click();
+    settle(harness);
+}
+
+/// Clicks the button labelled `label`, for a label that shows elsewhere too, and runs as `click`
+/// does.
+pub fn press(harness: &mut Harness<'_, App>, label: &str) {
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, label)
+        .click();
+    settle(harness);
+}
+
+/// Runs till the screen's still, as `click` does.
+fn settle(harness: &mut Harness<'_, App>) {
     if harness.try_run().is_err() {
         harness.run();
     }

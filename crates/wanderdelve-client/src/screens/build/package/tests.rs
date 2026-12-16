@@ -8,7 +8,7 @@ use wanderdelve_source::{Manifest, Package};
 
 use super::PackageScreen;
 use crate::screens::start::Start;
-use crate::testing::{self, click, wait_for};
+use crate::testing::{self, click, press, wait_for};
 use crate::{App, Shared};
 
 /// The page of a package with two items and a sound theme nothing edits, in the app.
@@ -30,11 +30,6 @@ fn open(shared: Shared, at: &std::path::Path) -> Harness<'static, App> {
     let mut h = testing::harness(app);
     wait_for(&mut h, "ADD");
     h
-}
-
-fn press(h: &mut Harness<'_, App>, label: &str) {
-    h.get_by_role_and_label(Role::Button, label).click();
-    h.run();
 }
 
 #[test]
@@ -243,8 +238,7 @@ fn validating_lists_what_is_wrong_and_keeps_it_while_its_put_right() {
     assert!(h.query_all_by_label_contains("crown").count() > 0);
 
     press(&mut h, "Loot tables");
-    h.get_by_role_and_label(Role::Button, "‹ Back").click();
-    h.run();
+    press(&mut h, "‹ Back");
     assert!(h.query_all_by_label_contains("crown").count() > 0, "still listed");
 
     p.records = Default::default();
@@ -256,4 +250,58 @@ fn validating_lists_what_is_wrong_and_keeps_it_while_its_put_right() {
         h.query_by_label("Nothing's wrong with it.").is_none(),
         "it's changed since"
     );
+}
+
+/// The releases installed, by version.
+fn released(packages: &std::path::Path) -> Vec<String> {
+    wanderdelve_edit::packages::installed(packages)
+        .iter()
+        .map(|(m, _)| m.version.to_string())
+        .collect()
+}
+
+#[test]
+fn a_release_is_made_once_and_a_changed_package_needs_another_version() {
+    let (_dir, shared, at) = page();
+    let mut p = Package::read(&at).unwrap();
+    p.records = Default::default();
+    p.write(&at).unwrap();
+    let packages = shared.folders.packages();
+    let mut h = open(shared, &at);
+    press(&mut h, "Make release");
+    wait_for(&mut h, "0.1.0 is made and installed.");
+    h.get_by_label("Packages and Games can build on it now.");
+    assert_eq!(released(&packages), ["0.1.0"]);
+    let zips = || std::fs::read_dir(&packages).unwrap().count();
+    let first = wanderdelve_edit::packages::installed(&packages).remove(0).1;
+    let bytes = std::fs::read(&first).unwrap();
+
+    // The same package again is the same release.
+    press(&mut h, "Make release");
+    wait_for(&mut h, "0.1.0 is made and installed.");
+    assert_eq!(zips(), 1);
+
+    retype(&mut h, "Name", "The New Keep");
+    press(&mut h, "Make release");
+    testing::wait_until_shows(&mut h, "There's already a release 0.1.0");
+    assert_eq!(zips(), 1);
+    press(&mut h, "Make it 0.1.1");
+    wait_for(&mut h, "0.1.1 is made and installed.");
+    assert_eq!(released(&packages), ["0.1.0", "0.1.1"]);
+    assert_eq!(Package::read(&at).unwrap().manifest.version.to_string(), "0.1.1");
+    assert_eq!(std::fs::read(&first).unwrap(), bytes, "the first is as it was");
+}
+
+#[test]
+fn a_package_with_something_wrong_isnt_released() {
+    let (_dir, shared, at) = page();
+    let mut p = Package::read(&at).unwrap();
+    let table = json!({"id": "chest"}).as_object().unwrap().clone();
+    p.records.insert("loot-tables", "chest", table).unwrap();
+    p.write(&at).unwrap();
+    let packages = shared.folders.packages();
+    let mut h = open(shared, &at);
+    press(&mut h, "Make release");
+    testing::wait_until_shows(&mut h, "when it was last checked");
+    assert_eq!(released(&packages), Vec::<String>::new());
 }

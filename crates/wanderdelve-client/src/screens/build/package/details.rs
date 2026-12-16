@@ -13,6 +13,8 @@ use crate::screens::build::parts::red;
 use crate::theme;
 
 const WIDTH: f32 = 340.0;
+/// How tall the part about releasing it is, whatever it says, so its buttons keep their place.
+const RELEASE_HEIGHT: f32 = 88.0;
 
 /// A release found to pin a package by: the package, its version, and its hash.
 type Pinned = Result<(String, Version, String), String>;
@@ -76,14 +78,19 @@ impl PackageScreen {
                     }),
             )
             .show(ui, |ui| {
+                // At the foot, so a long list of what it builds on never hides them.
+                if !self.installed {
+                    egui::Panel::bottom("package release")
+                        .exact_size(RELEASE_HEIGHT)
+                        .resizable(false)
+                        .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 12)))
+                        .show(ui, |ui| self.check_buttons(ui, shared));
+                }
                 egui::ScrollArea::vertical()
                     .id_salt("package details")
                     .show(ui, |ui| {
                         let busy = self.checking.busy();
                         ui.add_enabled_ui(!busy, |ui| asked = self.draw_details(ui, manifest));
-                        if !self.installed {
-                            self.check_buttons(ui, shared);
-                        }
                     });
             });
         if let Some(asked) = asked {
@@ -288,7 +295,7 @@ impl PackageScreen {
     }
 
     /// Saves the manifest changed as `change` says, and shows it.
-    fn change(&mut self, change: impl FnOnce(&mut Manifest)) {
+    pub(super) fn change(&mut self, change: impl FnOnce(&mut Manifest)) {
         self.checking.changed();
         match change_manifest(&self.folder, change) {
             Ok(manifest) => {

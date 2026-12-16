@@ -25,11 +25,18 @@ pub fn set(dir: &Path) -> PackageSet {
     })
 }
 
+/// The pool's folder, and its set once it's read.
+static POOL: Mutex<Option<(PathBuf, Arc<PackageSet>)>> = Mutex::new(None);
+
+/// Has the pool read again when it's next asked for, as a package has been installed.
+pub fn forget_pool() {
+    *POOL.lock().expect("the pool's lock") = None;
+}
+
 /// The packages in folder `dir` as one set, the newest of each, read once and kept: what's drawn
 /// from outside play, as a new character is.
 pub fn pool(dir: &Path) -> Arc<PackageSet> {
-    static KEPT: Mutex<Option<(PathBuf, Arc<PackageSet>)>> = Mutex::new(None);
-    let mut kept = KEPT.lock().expect("the pool's lock");
+    let mut kept = POOL.lock().expect("the pool's lock");
     if let Some((at, set)) = kept.as_ref()
         && at == dir
     {
