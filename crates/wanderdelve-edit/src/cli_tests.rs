@@ -828,6 +828,74 @@ fn check_says_heights_and_finds_ground_too_steep_to_walk() {
 }
 
 #[test]
+fn check_profile_says_how_the_ground_climbs_along_a_line() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let profile = |from: &str, to: &str, step: &str| {
+        delvedit(&["check", "profile", at, "--from", from, "--to", to, "--step", step])
+    };
+    let flat = profile("600,800", "1000,800", "100").unwrap();
+    assert_eq!(
+        (&flat["length"], &flat["steepest"], &flat["walls"]),
+        (&json!(400.0), &json!(0.0), &json!([]))
+    );
+    assert_eq!(flat["percent"]["under 5"], json!(100.0));
+    assert_eq!(flat["points"].as_array().unwrap().len(), 5);
+    assert_eq!(
+        flat["points"][0],
+        json!({"ft": 0.0, "height": 10.0, "slope": null, "water": null})
+    );
+
+    // 20 ft up over 80 is 14°, and the line's end counts though it's no whole step.
+    delvedit(&[
+        "ramp",
+        at,
+        "--from",
+        "800,800",
+        "--to",
+        "880,800",
+        "--width",
+        "200",
+        "--to-height",
+        "30",
+    ])
+    .unwrap();
+    let climb = profile("800,800", "900,800", "16").unwrap();
+    let points = climb["points"].as_array().unwrap();
+    assert_eq!(points[1]["slope"], json!(14.0));
+    assert_eq!(points.last().unwrap()["ft"], json!(100.0));
+
+    // A wall is one run of steps, however many it takes.
+    delvedit(&[
+        "raise",
+        at,
+        "--at",
+        "1600,1600",
+        "--radius",
+        "40",
+        "--height",
+        "120",
+    ])
+    .unwrap();
+    let wall = profile("1560,1600", "1600,1600", "8").unwrap();
+    assert_eq!(wall["walls"].as_array().unwrap().len(), 1, "{wall}");
+
+    // Past the ground there's no height, and a line has to be worth measuring.
+    assert_eq!(
+        profile("-80,0", "0,0", "16").unwrap()["points"][0]["height"],
+        Value::Null
+    );
+    for (to, step, why) in [
+        ("1000,800", "4", "8 ft or more"),
+        ("610,800", "16", "shorter than its step"),
+        ("90000,800", "8", "longer --step"),
+    ] {
+        let refused = profile("600,800", to, step).unwrap_err().to_string();
+        assert!(refused.contains(why), "{refused}");
+    }
+}
+
+#[test]
 fn lakes_pools_and_touched_up_water_are_set_from_the_command_line() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

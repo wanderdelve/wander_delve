@@ -2746,6 +2746,21 @@ pub enum Check {
         #[arg(value_parser = place, allow_hyphen_values = true, required = true)]
         points: Vec<[f64; 2]>,
     },
+    /// Prints the ground's height and slope along a straight line, where it's a wall, steeper than
+    /// the 50° characters can walk, and how much of the line is in each band of slope.
+    Profile {
+        #[command(flatten)]
+        land: OnLand,
+        /// Where the line starts, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        from: [f64; 2],
+        /// Where it ends.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        to: [f64; 2],
+        /// How far apart it reads the ground, feet, 8 or more. Over 16 ft can miss a low cliff.
+        #[arg(long, default_value_t = 16.0)]
+        step: f64,
+    },
 }
 
 /// A Land of a package's source.
@@ -2771,6 +2786,18 @@ pub struct Round {
 
 /// The most cells `check steepness` lists.
 const MOST_STEEP: usize = 200;
+
+/// The most steps `check profile` takes.
+const MOST_STEPS: f64 = 2000.0;
+
+/// The bands of slope `check profile` shares a line between, each up to so many degrees.
+const SLOPE_BANDS: [(&str, f64); 5] = [
+    ("under 5", 5.0),
+    ("5 to 15", 15.0),
+    ("15 to 35", 35.0),
+    ("35 to 50", 50.0),
+    ("over 50", f64::INFINITY),
+];
 
 /// A place given as X,Z, in feet.
 fn place(text: &str) -> Result<[f64; 2], String> {
@@ -3410,6 +3437,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         }
         Command::Check(Check::Steepness { land, brush }) => steepness(&land, &brush),
         Command::Check(Check::Heights { land, points }) => heights(&land, &points),
+        Command::Check(Check::Profile { land, from, to, step }) => profile(&land, from, to, step),
     }
 }
 
@@ -5200,6 +5228,76 @@ fn heights(land: &OnLand, points: &[[f64; 2]]) -> Result<Printed> {
         })
         .collect();
     Printed::json(&Value::Array(found))
+}
+
+fn profile(land: &OnLand, from: [f64; 2], to: [f64; 2], step: f64) -> Result<Printed> {
+    let length = (to[0] - from[0]).hypot(to[1] - from[1]);
+    if !(step.is_finite() && step >= CELL_FT) {
+        bail!("give a step of {CELL_FT} ft or more");
+    }
+    if length < step {
+        bail!("the line is shorter than its step, {step} ft");
+    }
+    if length / step > MOST_STEPS {
+        bail!("that's more than {MOST_STEPS} steps: give a longer --step or a shorter line");
+    }
+    let editing = editing(land)?;
+    let terrain = editing.terrain();
+    let round = |v: f64| (v * 10.0).round() / 10.0;
+    let (mut points, mut walls) = (Vec::new(), Vec::<[f64; 2]>::new());
+    let mut bands = [0usize; SLOPE_BANDS.len()];
+    let mut last: Option<(f64, f64)> = None;
+    let mut steepest: Option<f64> = None;
+    // The line's whole steps, then its end where they don't reach it.
+    let whole = (length / step).floor() as usize;
+    let mut along: Vec<f64> = (0..=whole).map(|i| i as f64 * step).collect();
+    if length - whole as f64 * step > 1e-6 {
+        along.push(length);
+    }
+    for ft in along {
+        let at = [0, 1].map(|i| from[i] + (to[i] - from[i]) * ft / length);
+        let height = terrain.height_at(at[0], at[1]);
+        let slope = last
+            .zip(height)
+            .map(|((was_ft, was), now)| ((now - was) / (ft - was_ft)).atan().to_degrees());
+        if let (Some(slope), Some((was_ft, _))) = (slope, last) {
+            let steep = slope.abs();
+            let band = SLOPE_BANDS.iter().position(|b| steep <= b.1);
+            bands[band.unwrap_or(SLOPE_BANDS.len() - 1)] += 1;
+            steepest = Some(steepest.map_or(steep, |s: f64| s.max(steep)));
+            if steep > 50.0 {
+                match walls.last_mut() {
+                    Some(wall) if wall[1] == round(was_ft) => wall[1] = round(ft),
+                    _ => walls.push([round(was_ft), round(ft)]),
+                }
+            }
+        }
+        points.push(json!({
+            "ft": round(ft),
+            "height": height.map(round),
+            "slope": slope.map(round),
+            "water": terrain.water_at(at[0], at[1]).map(round),
+        }));
+        last = height.map(|h| (ft, h));
+    }
+    let steps: usize = bands.iter().sum();
+    let shares: Map<String, Value> = SLOPE_BANDS
+        .iter()
+        .zip(bands)
+        .map(|((name, _), n)| {
+            (
+                (*name).into(),
+                json!((n as f64 * 100.0 / steps.max(1) as f64).round()),
+            )
+        })
+        .collect();
+    Printed::json(&json!({
+        "length": round(length),
+        "steepest": steepest.map(round),
+        "walls": walls,
+        "percent": shares,
+        "points": points,
+    }))
 }
 
 fn details(
