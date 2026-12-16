@@ -1,7 +1,7 @@
 //! Draws the ground past what's read in full, where there's no fog to hide it: tiles from afar
 //! (`ground/far.rs`) out to `TILES_FT`, and plates past that.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use glam::Vec3;
 use wanderdelve_ground::{PLATE_FT, PLATE_TILES, TILE_FT};
@@ -101,6 +101,28 @@ fn chosen(
     out
 }
 
+/// Gives each of `tiles` with no place in `places`, and its plate, the next there is, the plates
+/// first and then the tiles nearest tile `from`, up to `limit` in all. Gives the tiles that had none.
+fn give_places(
+    places: &mut HashMap<Place, u32>,
+    tiles: Vec<(i64, i64)>,
+    from: (i64, i64),
+    limit: usize,
+) -> Vec<(i64, i64)> {
+    let mut new = tiles;
+    new.retain(|&(x, z)| !places.contains_key(&Place::Tile(x, z)));
+    new.sort_unstable_by_key(|&(x, z)| ((x - from.0).pow(2) + (z - from.1).pow(2), x, z));
+    let plates: BTreeSet<(i64, i64)> = new.iter().map(|&t| plate_of(t)).collect();
+    let plates = plates.into_iter().map(|(x, z)| Place::Plate(x, z));
+    for place in plates.chain(new.iter().map(|&(x, z)| Place::Tile(x, z))) {
+        let next = places.len();
+        if next < limit {
+            places.entry(place).or_insert(next as u32);
+        }
+    }
+    new
+}
+
 impl FarGround {
     pub fn new(context: &Context<'_>) -> FarGround {
         let device = context.device;
@@ -187,16 +209,27 @@ impl FarGround {
         self.clear();
         // Changes till now are in what's read from now on.
         source.far_changed();
-        let tiles = source.far_tiles();
-        let plates: HashSet<(i64, i64)> = tiles.iter().map(|&t| plate_of(t)).collect();
-        let mut nearest = tiles.clone();
-        nearest.sort_unstable_by_key(|&(x, z)| ((x - from.0).pow(2) + (z - from.1).pow(2), x, z));
-        let places = plates.into_iter().map(|(x, z)| Place::Plate(x, z));
-        let places = places.chain(nearest.into_iter().map(|(x, z)| Place::Tile(x, z)));
+        let tiles = self.make_room(gpu, source.far_tiles(), from);
+        self.worker = Some(FarWorker::new(source.clone(), &tiles, from));
+    }
+
+    /// Gives those of `tiles`, and their plates, that have no place one, keeping what's drawn.
+    /// Gives the tiles that were new.
+    fn make_room(&mut self, gpu: &Gpu, tiles: Vec<(i64, i64)>, from: (i64, i64)) -> Vec<(i64, i64)> {
         // A Land too big for the GPU's buffers, some 46 miles square, goes without its furthest.
         let limit = gpu.device.limits().max_storage_buffer_binding_size as usize / std::mem::size_of::<Far>();
-        self.places = places.take(limit).zip(0..).collect();
-        let room = self.places.len().max(LEAST) as u64;
+        let new = give_places(&mut self.places, tiles, from, limit);
+        let had =
+            self.fars.as_ref().map_or(0, |(fars, ..)| fars.size() as usize) / std::mem::size_of::<Far>();
+        if self.places.len() <= had {
+            return new;
+        }
+        // Half as many again, so that adding ground a little at a time seldom makes new buffers.
+        let room = self
+            .places
+            .len()
+            .max(had + had / 2)
+            .clamp(LEAST, limit.max(LEAST)) as u64;
         let buffer = |label, size: usize, usage| {
             gpu.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
@@ -208,13 +241,18 @@ impl FarGround {
         let fars = buffer(
             "far ground",
             std::mem::size_of::<Far>(),
-            wgpu::BufferUsages::STORAGE,
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         );
         let instances = buffer(
             "far ground drawn",
             std::mem::size_of::<Instance>(),
             wgpu::BufferUsages::VERTEX,
         );
+        if let Some((before, ..)) = &self.fars {
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            encoder.copy_buffer_to_buffer(before, 0, &fars, 0, before.size());
+            gpu.queue.submit([encoder.finish()]);
+        }
         let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("far ground"),
             layout: &self.layout,
@@ -224,7 +262,7 @@ impl FarGround {
             }],
         });
         self.fars = Some((fars, instances, group));
-        self.worker = Some(FarWorker::new(source.clone(), &tiles, from));
+        new
     }
 
     /// Makes ready what `at` sees of `source`'s ground but the tiles in `full`.
@@ -241,21 +279,16 @@ impl FarGround {
         if !self.worker.as_ref().is_some_and(|w| w.reads(source)) {
             self.start(gpu, source, from);
         } else {
-            let changed = source.far_changed();
-            let new = |&tile: &(i64, i64)| {
+            let mut changed = source.far_changed();
+            let placed = |&tile: &(i64, i64)| {
                 let (px, pz) = plate_of(tile);
-                !self.places.contains_key(&Place::Plate(px, pz))
+                self.places.contains_key(&Place::Plate(px, pz))
             };
-            let new: Vec<_> = changed.iter().filter(|tile| new(tile)).collect();
-            // An edge's changes are the tiles' past it too, where there's no ground.
-            let there = |new: &[&(i64, i64)]| {
-                let tiles: HashSet<_> = source.far_tiles().into_iter().collect();
-                new.iter().any(|tile| tiles.contains(tile))
-            };
-            if !new.is_empty() && there(&new) {
-                // Ground where there was none.
-                self.start(gpu, source, from);
-            } else if !changed.is_empty() {
+            // Ground where there was none, or past an edge, where there's none still.
+            if !changed.iter().all(placed) {
+                changed.extend(self.make_room(gpu, source.far_tiles(), from));
+            }
+            if !changed.is_empty() {
                 let worker = self.worker.as_ref().expect("checked");
                 worker.want(&changed, from);
             }

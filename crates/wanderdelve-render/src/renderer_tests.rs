@@ -2467,3 +2467,75 @@ fn clutter_grows_again_where_the_ground_has_changed() {
     renderer.settle(&gpu, &camera);
     assert!(looked() > first);
 }
+
+/// The downs, but for their eastern plates till they're added, read slowly from then on.
+#[derive(Default)]
+struct Growable {
+    added: std::sync::atomic::AtomicBool,
+    heard: std::sync::atomic::AtomicBool,
+}
+
+impl Growable {
+    fn there(&self, tx: i64) -> bool {
+        tx < 64 || self.added.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+impl crate::ground::TileSource for Growable {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        if self.added.load(std::sync::atomic::Ordering::Relaxed) {
+            std::thread::sleep(std::time::Duration::from_micros(200));
+        }
+        self.there(tx).then(|| Downs.tile(tx, tz))?
+    }
+
+    fn far_tiles(&self) -> Vec<(i64, i64)> {
+        let mut all = Downs.far_tiles();
+        all.retain(|t| self.there(t.0));
+        all
+    }
+
+    fn far_changed(&self) -> Vec<(i64, i64)> {
+        use std::sync::atomic::Ordering::Relaxed;
+        match self.added.load(Relaxed) && !self.heard.swap(true, Relaxed) {
+            true => vec![(64, 0)],
+            false => Vec::new(),
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn ground_seen_from_afar_stays_while_more_is_added() {
+    let gpu = Gpu::headless().unwrap();
+    let source = std::sync::Arc::new(Growable::default());
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(source.clone());
+    renderer.fogged = false;
+    let camera = Camera {
+        at: Vec3::new(32768.0, 9000.0, 60000.0),
+        heading: 180.0,
+        tilt: -60.0,
+        fov: 50.0,
+        aspect: 1.5,
+    };
+    renderer.settle(&gpu, &camera);
+    let shot = |renderer: &mut Renderer| {
+        let picture = Offscreen::new(&gpu, 720, 480);
+        renderer.draw(&gpu, &camera, &picture.view(), (720, 480));
+        picture.read(&gpu)
+    };
+    let green = |image: &image::RgbaImage| {
+        let green = image.pixels().filter(|p| p.0[1] > p.0[2] + 10).count();
+        green as f32 / (720.0 * 480.0)
+    };
+    let half = green(&shot(&mut renderer));
+    assert!((0.4..0.6).contains(&half), "{half}");
+    source.added.store(true, std::sync::atomic::Ordering::Relaxed);
+    // While the rest is still coming, what was there shows.
+    let during = green(&shot(&mut renderer));
+    assert!(renderer.busy());
+    assert!(during >= half, "{during} of {half}");
+    renderer.settle(&gpu, &camera);
+    assert_eq!(green(&shot(&mut renderer)), 1.0);
+}

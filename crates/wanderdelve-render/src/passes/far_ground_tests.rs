@@ -62,3 +62,19 @@ fn tiles_drawn_in_full_are_left_out() {
     assert!(!has(&far, [0.0, -32768.0]));
     assert!(has(&far, [512.0, -32768.0]));
 }
+
+#[test]
+fn ground_added_takes_the_next_places_and_whats_there_keeps_its_own() {
+    let mut places = HashMap::new();
+    let first = give_places(&mut places, vec![(9, 0), (0, 0), (1, 0)], (0, 0), 100);
+    assert_eq!(first, [(0, 0), (1, 0), (9, 0)], "nearest first");
+    assert_eq!(places.len(), 5, "and their two plates");
+    let before = places.clone();
+    let tiles = vec![(0, 0), (1, 0), (2, 0), (9, 0)];
+    assert_eq!(give_places(&mut places, tiles, (0, 0), 100), [(2, 0)]);
+    assert!(before.iter().all(|(place, at)| places[place] == *at));
+    assert_eq!(places[&Place::Tile(2, 0)], 5);
+    // Past the most there's room for, the furthest go without.
+    give_places(&mut places, vec![(30, 0), (3, 0)], (0, 0), 8);
+    assert!(places.contains_key(&Place::Tile(3, 0)) && !places.contains_key(&Place::Tile(30, 0)));
+}
