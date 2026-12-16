@@ -217,6 +217,7 @@ pub struct EditScreen {
 }
 
 mod cave_draft;
+mod cave_hands;
 mod caves;
 mod finds;
 mod gathering;
@@ -1686,7 +1687,7 @@ impl EditScreen {
         self.spawn_input(&camera, rect, &input, response.hovered());
         let back = response.secondary_clicked();
         self.water_input(&camera, rect, &input, (response.hovered(), back));
-        self.cave_input(&camera, rect, &input, response.hovered());
+        self.cave_input(&camera, rect, &input, (response.hovered(), back));
         if let Some(tiles) = &self.tiles {
             tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
@@ -1802,6 +1803,8 @@ impl EditScreen {
         }
         *self.shapes.lock().expect("the editor's shapes") = shapes;
 
+        // What's drawn over the view stays off the tools above it.
+        ui.shrink_clip_rect(rect);
         ui.painter().rect_filled(rect, 0.0, theme::PANEL);
         if let Some(id) = shared.view_texture {
             let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));

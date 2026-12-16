@@ -15,6 +15,9 @@ mod brush_tests;
 pub mod cave_draft;
 #[cfg(test)]
 mod cave_draft_tests;
+pub mod cave_hands;
+#[cfg(test)]
+mod cave_hands_tests;
 pub mod cave_tool;
 pub mod dabs;
 pub mod flow;

@@ -62,6 +62,8 @@ pub struct Tiles {
     /// The slabs shown but not made, the same.
     ghost_slabs: Mutex<Vec<GhostSlab>>,
     ghost_slabs_changed: AtomicBool,
+    /// Whether caves are drawn as the blocks they're made of, not as they're played.
+    blocks: AtomicBool,
 }
 
 impl Tiles {
@@ -76,6 +78,7 @@ impl Tiles {
             ghost_structures_changed: AtomicBool::new(false),
             ghost_slabs: Mutex::new(Vec::new()),
             ghost_slabs_changed: AtomicBool::new(false),
+            blocks: AtomicBool::new(false),
         }
     }
 
@@ -83,6 +86,16 @@ impl Tiles {
     pub fn set_objects(&self, drawn: Drawn) {
         *self.drawn.lock().expect("the editor's objects") = Some(Arc::new(drawn));
         self.terrain.touch_all();
+    }
+
+    /// Draws caves as the 4 ft blocks they're made of, or as they're played.
+    pub fn show_blocks(&self, blocks: bool) {
+        self.blocks.store(blocks, Ordering::Relaxed);
+    }
+
+    /// `version` of a cave, apart for how it's drawn.
+    fn as_drawn(&self, version: u64) -> u64 {
+        version * 2 + u64::from(self.blocks.load(Ordering::Relaxed))
     }
 
     /// Shows `ghosts`, in place of those shown before.
@@ -183,20 +196,25 @@ impl TileSource for Tiles {
         let network = |c: &Arc<DrawnCave>| CaveNetwork {
             slug: c.slug.clone(),
             bounds: c.air.bounds.map(|v| v as f32),
-            version: c.version(),
+            version: self.as_drawn(c.version()),
         };
         caves.iter().map(network).collect()
     }
 
     fn caves_version(&self) -> u64 {
-        self.terrain.caves_version()
+        self.as_drawn(self.terrain.caves_version())
     }
 
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
         let caves = self.terrain.caves();
         let cave = caves.iter().find(|c| c.slug == slug)?;
         let in_mouth = |x, z| self.terrain.in_mouth(x, z);
-        Some(mesh_on(self, &in_mouth, cave.bake(), &cave.theme))
+        if self.blocks.load(Ordering::Relaxed) {
+            let (corners, triangles) = cave.blocks(&self.terrain);
+            let blocks = std::iter::once((&corners[..], &triangles[..]));
+            return Some(mesh_on(self, &in_mouth, blocks, &cave.theme));
+        }
+        Some(mesh_on(self, &in_mouth, cave.bake().meshes(), &cave.theme))
     }
 
     fn cave_entrances(&self) -> Arc<Vec<CaveEntrance>> {

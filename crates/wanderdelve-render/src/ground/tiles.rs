@@ -8,8 +8,7 @@ use std::sync::Arc;
 
 use wanderdelve_ground::platter::Platters;
 use wanderdelve_ground::{
-    CELL_FT, CaveBake, CaveEntrance, DrawnTile, Ground, MouthRock, Placement, Slab, Structure, TILE_CELLS,
-    TILE_FT,
+    CELL_FT, CaveEntrance, DrawnTile, Ground, MouthRock, Placement, Slab, Structure, TILE_CELLS, TILE_FT,
 };
 
 use wanderdelve_ground::cave_themes::CaveTheme;
@@ -247,12 +246,12 @@ impl CaveGround for GroundRound<'_> {
     }
 }
 
-/// The rock `bake` has, drawn in cave theme `theme`, on `ground`, whose mouths `in_mouth` says are
+/// The rock of `sections`, a bake's (`CaveBake::meshes`), drawn in cave theme `theme`, on `ground`, whose mouths `in_mouth` says are
 /// where.
-pub fn mesh_on(
+pub fn mesh_on<'a>(
     ground: &dyn TileSource,
     in_mouth: &dyn Fn(f64, f64) -> bool,
-    bake: &CaveBake,
+    sections: impl Iterator<Item = (&'a [f64], &'a [u32])>,
     theme: &CaveTheme,
 ) -> Vec<CaveVertex> {
     let round = GroundRound {
@@ -260,7 +259,7 @@ pub fn mesh_on(
         in_mouth,
         colors: RefCell::new(HashMap::new()),
     };
-    cave_mesh(bake.meshes(), theme, &round)
+    cave_mesh(sections, theme, &round)
 }
 
 impl TileSource for Ground {
@@ -374,7 +373,7 @@ impl TileSource for Ground {
             None
         })?;
         let in_mouth = |x, z| self.in_mouth(x, z).unwrap_or(false);
-        Some(mesh_on(self, &in_mouth, &bake, &self.cave_theme(slug)))
+        Some(mesh_on(self, &in_mouth, bake.meshes(), &self.cave_theme(slug)))
     }
 }
 

@@ -63,6 +63,9 @@ pub struct CaveTool {
     /// The caverns and passages laid out, not yet carved, and the cavern the pointer would add.
     pub draft: super::cave_draft::CaveDraft,
     pub draft_hover: Option<super::cave_draft::Placed>,
+    /// The tools that work rock by hand, and the rock they're aimed at.
+    pub hands: super::cave_hands::Hands,
+    pub aimed: Option<wanderdelve_edit::drawn_caves::CaveHit>,
     /// What the last thing done said, and whether it was refused.
     pub says: String,
     pub refused: bool,

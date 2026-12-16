@@ -50,11 +50,16 @@ pub enum Tool {
     Entrance,
     Cavern,
     Passage,
+    Blocks,
+    Sculpt,
+    SmoothRock,
+    FlattenRock,
+    Stamp,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 42] = [
+    pub const ALL: [Tool; 47] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -96,6 +101,11 @@ impl Tool {
         Tool::Entrance,
         Tool::Cavern,
         Tool::Passage,
+        Tool::Blocks,
+        Tool::Sculpt,
+        Tool::SmoothRock,
+        Tool::FlattenRock,
+        Tool::Stamp,
         Tool::Pick,
     ];
 
@@ -142,6 +152,11 @@ impl Tool {
             Tool::Entrance => "Cave entrance",
             Tool::Cavern => "Cavern",
             Tool::Passage => "Passage",
+            Tool::Blocks => "Blocks",
+            Tool::Sculpt => "Sculpt",
+            Tool::SmoothRock => "Smooth rock",
+            Tool::FlattenRock => "Flatten rock",
+            Tool::Stamp => "Stamp",
             Tool::Pick => "Pick",
         }
     }
@@ -228,6 +243,21 @@ impl Tool {
             Tool::Passage => {
                 "Drag from one dot to another to join them  ·  click a passage to pick it  ·  red where there's no way  ·  Carve digs the draft"
             }
+            Tool::Blocks => {
+                "From inside a cave, click a block of rock to dig it out, or Fill in to put one there  ·  a right click does the other"
+            }
+            Tool::Sculpt => {
+                "From inside a cave, hold the left button to dig or fill rock  ·  [ and ] size it  ·  Box works between two blocks you click"
+            }
+            Tool::SmoothRock => {
+                "From inside a cave, hold the left button to even out floors, walls and roofs  ·  [ and ] size it"
+            }
+            Tool::FlattenRock => {
+                "From inside a cave, hold the left button on a floor or roof to level it to the height where you started  ·  [ and ] size it"
+            }
+            Tool::Stamp => {
+                "From inside a cave, click a floor, wall or roof to put the piece there  ·  C and V turn it  ·  orange fills, blue opens"
+            }
             Tool::Pick => {
                 "Click a thing to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
@@ -267,7 +297,15 @@ impl Tool {
 
     /// Whether it works on caves.
     pub fn caves(self) -> bool {
-        matches!(self, Tool::Caves | Tool::Entrance) || self.drafts_caves()
+        matches!(self, Tool::Caves | Tool::Entrance) || self.drafts_caves() || self.works_rock()
+    }
+
+    /// Whether it works a cave's rock by hand, from inside it.
+    pub fn works_rock(self) -> bool {
+        matches!(
+            self,
+            Tool::Blocks | Tool::Sculpt | Tool::SmoothRock | Tool::FlattenRock | Tool::Stamp
+        )
     }
 
     /// Whether it lays out caverns and passages to carve.
@@ -395,6 +433,11 @@ impl Brush {
             | Tool::Entrance
             | Tool::Cavern
             | Tool::Passage
+            | Tool::Blocks
+            | Tool::Sculpt
+            | Tool::SmoothRock
+            | Tool::FlattenRock
+            | Tool::Stamp
             | Tool::Pick => None,
         }
     }

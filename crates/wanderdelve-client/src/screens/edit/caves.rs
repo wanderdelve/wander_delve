@@ -62,6 +62,11 @@ impl EditScreen {
             (Tool::Entrance, Tool::Entrance.name()),
             (Tool::Cavern, Tool::Cavern.name()),
             (Tool::Passage, Tool::Passage.name()),
+            (Tool::Blocks, Tool::Blocks.name()),
+            (Tool::Sculpt, Tool::Sculpt.name()),
+            (Tool::SmoothRock, Tool::SmoothRock.name()),
+            (Tool::FlattenRock, Tool::FlattenRock.name()),
+            (Tool::Stamp, Tool::Stamp.name()),
         ];
         for (tool, name) in tools {
             let button = egui::Button::selectable(self.brush.tool == tool, name);
@@ -70,8 +75,8 @@ impl EditScreen {
                 self.caves.say("");
             }
         }
-        ui.separator();
         if self.brush.tool.drafts_caves() {
+            ui.separator();
             self.draft_tools(ui);
         }
     }
@@ -240,6 +245,7 @@ impl EditScreen {
         ui.set_max_width(280.0);
         match self.brush.tool {
             tool if tool.drafts_caves() => self.draft_panel(ui),
+            tool if tool.works_rock() => self.hands_panel(ui),
             Tool::Entrance => self.entrance_details(ui),
             _ => self.caves_panel(ui, &caves),
         }
@@ -384,6 +390,9 @@ impl EditScreen {
 
     /// C and V turn the next entrance; Delete takes away the one picked.
     pub(super) fn cave_keys(&mut self, ui: &egui::Ui) {
+        if self.brush.tool.works_rock() {
+            return self.hands_keys(ui);
+        }
         let (c, v, delete) = ui.input_mut(|i| {
             (
                 i.consume_key(Modifiers::NONE, Key::C),
@@ -406,7 +415,7 @@ impl EditScreen {
 
     /// Escape lets go of what's picked. False when nothing was.
     pub(super) fn cave_escape(&mut self) -> bool {
-        self.caves.draft.linking.take().is_some() || self.caves.picked.take().is_some()
+        self.hands_escape() || self.caves.draft.linking.take().is_some() || self.caves.picked.take().is_some()
     }
 
     /// The tool's presses over the view: one on a dot picks it, and with Cave entrance one on the
@@ -416,10 +425,15 @@ impl EditScreen {
         camera: &Camera,
         rect: egui::Rect,
         pointer: &super::pick::Pointer,
-        hovered: bool,
+        (hovered, back): (bool, bool),
     ) {
         self.caves.hover = None;
+        self.caves.aimed = None;
         let tool = self.brush.tool;
+        if let Some(tiles) = &self.tiles {
+            tiles.show_blocks(tool.works_rock() && self.caves.hands.as_blocks);
+        }
+        self.drop_hands();
         let Some(editing) = self.editing.as_ref().filter(|_| tool.caves()) else {
             return;
         };
@@ -431,6 +445,9 @@ impl EditScreen {
         let current = self.caves.current.as_ref();
         if current.is_some_and(|name| caves.iter().all(|c| c.slug != *name)) {
             self.caves.current = None;
+        }
+        if tool.works_rock() {
+            return self.hands_input(camera, rect, pointer, (hovered, back));
         }
         if tool.drafts_caves() {
             return self.draft_input(camera, rect, pointer, hovered);
@@ -499,6 +516,9 @@ impl EditScreen {
             rect,
             editing,
         };
+        if self.brush.tool.works_rock() {
+            return self.draw_hands(painter, &view);
+        }
         let caves = editing.terrain().caves();
         let over = pointer.and_then(|p| dot_at(&view, &entrance_dots(&caves), [p.x, p.y]));
         for cave in caves.iter() {

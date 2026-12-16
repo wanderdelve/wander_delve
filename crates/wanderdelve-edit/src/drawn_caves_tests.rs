@@ -147,3 +147,27 @@ fn a_cave_says_where_to_stand_in_it_and_keeps_its_rock_when_only_its_record_chan
     let (at, _) = t.caves()[0].spot().expect("somewhere in it without an entrance");
     assert_eq!(t.cave_at(at).as_deref(), Some("den"));
 }
+
+#[test]
+fn a_cave_s_blocks_face_its_air() {
+    let (_dir, mut e) = hill();
+    dig(&mut e, entrance("den", "e1", 800.));
+    dig(
+        &mut e,
+        json!({"op":"cavePassage","from":"e1","to":[920,8,800],"id":"p1"}),
+    );
+    let t = e.terrain();
+    let (corners, triangles) = t.caves()[0].blocks(t);
+    assert!(triangles.len() > 600);
+    let corner = |n: u32| -> [f64; 3] { std::array::from_fn(|k| corners[n as usize * 3 + k]) };
+    for t3 in triangles.as_chunks::<6>().0 {
+        let [a, b, c] = [t3[0], t3[1], t3[2]].map(corner);
+        let (u, v) = ([0, 1, 2].map(|k| b[k] - a[k]), [0, 1, 2].map(|k| c[k] - a[k]));
+        let n = [0, 1, 2].map(|k| u[(k + 1) % 3] * v[(k + 2) % 3] - u[(k + 2) % 3] * v[(k + 1) % 3]);
+        let long = n.iter().map(|v| v * v).sum::<f64>().sqrt();
+        // A foot off the face's middle is air before it and rock behind.
+        let at = |by: f64| -> [f64; 3] { std::array::from_fn(|k| (a[k] + c[k]) / 2. + n[k] / long * by) };
+        let air = |[x, y, z]: [f64; 3]| t.cave_air(x, z).iter().any(|s| s[0] <= y && y < s[1]);
+        assert!(air(at(1.)) && !air(at(-1.)), "{a:?} {c:?} faces {n:?}");
+    }
+}

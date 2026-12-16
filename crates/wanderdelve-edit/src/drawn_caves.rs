@@ -60,6 +60,55 @@ impl DrawnCave {
         self.version.load(Ordering::Relaxed)
     }
 
+    /// Its rock as the 4 ft blocks it's made of, under `ground`, as `CaveBake::meshes` gives a
+    /// section: each face by itself, wound to face the air.
+    pub fn blocks(&self, ground: &Terrain) -> (Vec<f64>, Vec<u32>) {
+        const SIDES: [[i64; 2]; 4] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        let (mut corners, mut triangles) = (Vec::new(), Vec::new());
+        // A face from `at`, its sides `u` and `v`, facing along u across v.
+        let mut face = |at: [i64; 3], u: [i64; 3], v: [i64; 3]| {
+            let first = (corners.len() / 3) as u32;
+            for (m, n) in [(0, 0), (1, 0), (1, 1), (0, 1)] {
+                corners.extend((0..3).map(|k| (at[k] + u[k] * m + v[k] * n) as f64));
+            }
+            triangles.extend([0, 1, 2, 0, 2, 3].map(|n| first + n));
+        };
+        let b = self.air.bounds;
+        let spans = |x: i64, z: i64| self.air.spans_at(x as f64 + 2.0, z as f64 + 2.0);
+        for z in (b[2]..b[5]).step_by(4) {
+            for x in (b[0]..b[3]).step_by(4) {
+                for s in spans(x, z) {
+                    // Over the ground there's no rock round it.
+                    let top = match s.open {
+                        true => ground.height_at(x as f64 + 2.0, z as f64 + 2.0),
+                        false => None,
+                    };
+                    face([x, s.floor, z], [0, 0, 4], [4, 0, 0]);
+                    if !s.open {
+                        face([x, s.ceiling, z], [4, 0, 0], [0, 0, 4]);
+                    }
+                    for [dx, dz] in SIDES {
+                        let beside = spans(x + dx * 4, z + dz * 4);
+                        for y in (s.floor..s.ceiling).step_by(4) {
+                            let opens = beside.iter().any(|o| o.floor <= y && y < o.ceiling);
+                            if opens || top.is_some_and(|top| y as f64 >= top) {
+                                continue;
+                            }
+                            let at = [x + (dx + 1) / 2 * 4, y, z + (dz + 1) / 2 * 4];
+                            match [dx, dz] {
+                                [1, _] => face(at, [0, 0, 4], [0, 4, 0]),
+                                [-1, _] => face(at, [0, 4, 0], [0, 0, 4]),
+                                [_, 1] => face(at, [0, 4, 0], [4, 0, 0]),
+                                _ => face(at, [4, 0, 0], [0, 4, 0]),
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        (corners, triangles)
+    }
+
     /// Where to stand in it, and the way to look, degrees: at its first entrance's end, or over the
     /// floor nearest its middle where that's filled.
     pub fn spot(&self) -> Option<([f64; 3], f64)> {
