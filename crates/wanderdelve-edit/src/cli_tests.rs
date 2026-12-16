@@ -346,7 +346,7 @@ fn details_looks_no_farther_than_a_mile() {
 }
 
 /// A package's source in a temp dir with one Land, `main`: a chunk of ground flat at 10 ft.
-fn hills() -> tempfile::TempDir {
+pub(crate) fn hills() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let mut package = Package::new(Manifest::new("hills", "Hills"));
     let mut land = Land::new("main").unwrap();

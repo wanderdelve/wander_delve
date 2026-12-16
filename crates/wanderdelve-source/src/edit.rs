@@ -1,5 +1,5 @@
 //! Changing a Land's ground with undo: each change is a stroke, the heights, terrain, seeds,
-//! water, paint and placements it changed before and after, and a history keeps the strokes done and undone.
+//! water, paint, placements, records and caves it changed before and after, and a history keeps the strokes done and undone.
 //!
 //! Heights are by corner, quarter feet, terrain by cell, and seeds and water by 64 ft square, as
 //! `Ground` keeps them. A
@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::caves::{Cave, Caves};
 use crate::grid::{CELLS, SMALL, Water};
 use crate::land::{Ground, SquarePaint};
 use crate::placements::{Placement, Placements};
@@ -87,6 +88,8 @@ pub struct Stroke {
     placed: BTreeMap<(i32, i32), (Vec<Placement>, Vec<Placement>)>,
     /// The Land's records it changed, by kind and id, before and after; None where there was none.
     rows: BTreeMap<(String, String), Row>,
+    /// The cave networks it changed, before and after; None where there was none.
+    caves: BTreeMap<String, (Option<Cave>, Option<Cave>)>,
 }
 
 /// A record a stroke changed, before and after; None where there was none.
@@ -188,6 +191,41 @@ impl Stroke {
         Ok(())
     }
 
+    /// Puts cave network `net` in `caves` as `now`, or takes it away with None, keeping what it was
+    /// the first time the stroke changes it.
+    pub fn set_cave(&mut self, caves: &mut Caves, net: &str, now: Option<Cave>) -> Result<(), crate::Error> {
+        let before = caves.get(net).cloned();
+        match &now {
+            Some(cave) => caves.insert(net, cave.clone())?,
+            None => drop(caves.remove(net)),
+        }
+        self.caves
+            .entry(net.to_string())
+            .or_insert_with(|| (before, None))
+            .1 = now;
+        Ok(())
+    }
+
+    /// The slugs of the cave networks it changed.
+    pub fn changed_caves(&self) -> impl Iterator<Item = &str> {
+        self.caves
+            .iter()
+            .filter(|(_, (before, now))| before != now)
+            .map(|(net, _)| net.as_str())
+    }
+
+    /// Puts each cave network it set back as it was before, or with `after` as it left it.
+    pub fn put_caves(&self, caves: &mut Caves, after: bool) {
+        for (net, (before, now)) in self.caves.iter().filter(|(_, c)| c.0 != c.1) {
+            match if after { now } else { before } {
+                Some(cave) => {
+                    let _ = caves.insert(net, cave.clone());
+                }
+                None => drop(caves.remove(net)),
+            }
+        }
+    }
+
     /// Whether it changed any records.
     pub fn rows(&self) -> bool {
         self.rows.values().any(|(b, a)| b != a)
@@ -273,6 +311,7 @@ impl Stroke {
             && self.paint.values().all(|(before, after)| before == after)
             && !self.placed()
             && !self.rows()
+            && self.changed_caves().next().is_none()
     }
 
     /// The corners from and to which it changed heights or water, a square's water by its
@@ -376,6 +415,7 @@ impl History {
         ground: &mut Ground,
         placements: &mut Placements,
         records: &mut Records,
+        caves: &mut Caves,
     ) -> Vec<Corner> {
         let Some(stroke) = self.done.pop() else {
             return Vec::new();
@@ -383,6 +423,7 @@ impl History {
         let mut changed = stroke.undo(ground);
         changed.extend(stroke.put_placed(placements, false));
         stroke.put_rows(records, false);
+        stroke.put_caves(caves, false);
         self.undone.push(stroke);
         changed
     }
@@ -394,6 +435,7 @@ impl History {
         ground: &mut Ground,
         placements: &mut Placements,
         records: &mut Records,
+        caves: &mut Caves,
     ) -> Vec<Corner> {
         let Some(stroke) = self.undone.pop() else {
             return Vec::new();
@@ -401,6 +443,7 @@ impl History {
         let mut changed = stroke.redo(ground);
         changed.extend(stroke.put_placed(placements, true));
         stroke.put_rows(records, true);
+        stroke.put_caves(caves, true);
         self.done.push(stroke);
         changed
     }
@@ -510,13 +553,23 @@ mod tests {
         assert!(s.placed() && !s.is_empty());
         let mut h = History::default();
         h.push(s);
-        let changed = h.undo(&mut g, &mut placements, &mut Records::default());
+        let changed = h.undo(
+            &mut g,
+            &mut placements,
+            &mut Records::default(),
+            &mut Caves::default(),
+        );
         assert!(placements.is_empty());
         assert!(
             changed.contains(&(0, 0)) && changed.contains(&(448, 448)),
             "its chunk's tiles"
         );
-        h.redo(&mut g, &mut placements, &mut Records::default());
+        h.redo(
+            &mut g,
+            &mut placements,
+            &mut Records::default(),
+            &mut Caves::default(),
+        );
         assert_eq!(placements.chunk(0, 0), [tree]);
     }
 
@@ -557,23 +610,43 @@ mod tests {
         h.push(second);
 
         assert_eq!(
-            h.undo(&mut g, &mut Placements::default(), &mut Records::default()),
+            h.undo(
+                &mut g,
+                &mut Placements::default(),
+                &mut Records::default(),
+                &mut Caves::default()
+            ),
             vec![(1, 1)]
         );
         assert_eq!((g.height(1, 1), g.height(2, 1)), (Some(80), Some(80)));
         assert_eq!(
-            h.undo(&mut g, &mut Placements::default(), &mut Records::default()),
+            h.undo(
+                &mut g,
+                &mut Placements::default(),
+                &mut Records::default(),
+                &mut Caves::default()
+            ),
             vec![(1, 1), (2, 1)]
         );
         assert_eq!((g.height(1, 1), g.height(2, 1)), (Some(40), Some(40)));
         assert!(!h.can_undo());
         assert!(
-            h.undo(&mut g, &mut Placements::default(), &mut Records::default())
-                .is_empty()
+            h.undo(
+                &mut g,
+                &mut Placements::default(),
+                &mut Records::default(),
+                &mut Caves::default()
+            )
+            .is_empty()
         );
 
         assert_eq!(
-            h.redo(&mut g, &mut Placements::default(), &mut Records::default()),
+            h.redo(
+                &mut g,
+                &mut Placements::default(),
+                &mut Records::default(),
+                &mut Caves::default()
+            ),
             vec![(1, 1), (2, 1)]
         );
         assert_eq!(g.height(1, 1), Some(80));
@@ -587,7 +660,12 @@ mod tests {
         let mut s = Stroke::default();
         s.set(&mut g, (1, 1), 80);
         h.push(s);
-        h.undo(&mut g, &mut Placements::default(), &mut Records::default());
+        h.undo(
+            &mut g,
+            &mut Placements::default(),
+            &mut Records::default(),
+            &mut Caves::default(),
+        );
 
         let mut back = Stroke::default();
         back.set(&mut g, (5, 5), 90);
@@ -613,7 +691,12 @@ mod tests {
         let mut s = Stroke::default();
         s.set(&mut g, edge, 200);
         h.push(s);
-        h.undo(&mut g, &mut Placements::default(), &mut Records::default());
+        h.undo(
+            &mut g,
+            &mut Placements::default(),
+            &mut Records::default(),
+            &mut Caves::default(),
+        );
         for (cx, i) in [(0, crate::grid::CELLS), (1, 0)] {
             let c = g.chunk(cx, 0).unwrap();
             assert_eq!(*c.heights.get(7 * crate::grid::CORNERS + i), 40, "chunk {cx}");
@@ -632,14 +715,24 @@ mod tests {
         }
         h.push(s);
         assert_eq!(
-            h.undo(&mut g, &mut Placements::default(), &mut Records::default())
-                .len(),
+            h.undo(
+                &mut g,
+                &mut Placements::default(),
+                &mut Records::default(),
+                &mut Caves::default()
+            )
+            .len(),
             680 * 4
         );
         assert!((20..700).all(|gx| g.height(gx, 32) == Some(40)));
         assert_eq!(
-            h.redo(&mut g, &mut Placements::default(), &mut Records::default())
-                .len(),
+            h.redo(
+                &mut g,
+                &mut Placements::default(),
+                &mut Records::default(),
+                &mut Caves::default()
+            )
+            .len(),
             680 * 4
         );
         assert_eq!(g.height(699, 200), Some(99));
@@ -660,17 +753,56 @@ mod tests {
         assert_eq!(g.water(9, 1), Some(lake));
         h.push(s);
         assert_eq!(
-            h.undo(&mut g, &mut Placements::default(), &mut Records::default()),
+            h.undo(
+                &mut g,
+                &mut Placements::default(),
+                &mut Records::default(),
+                &mut Caves::default()
+            ),
             [(72, 8)],
             "the square's northwest corner"
         );
         assert_eq!(g.water(9, 1), Some(Water::default()));
-        h.redo(&mut g, &mut Placements::default(), &mut Records::default());
+        h.redo(
+            &mut g,
+            &mut Placements::default(),
+            &mut Records::default(),
+            &mut Caves::default(),
+        );
         assert_eq!(g.water(9, 1), Some(lake));
 
         let mut back = Stroke::default();
         back.set_water(&mut g, (9, 1), Water { kind: 3, ..lake });
         back.set_water(&mut g, (9, 1), lake);
         assert!(back.is_empty(), "set back as it was");
+    }
+
+    #[test]
+    fn a_history_takes_back_caves_with_the_rest() {
+        use crate::caves::Voxels;
+        let cave = |tall| Cave {
+            voxels: Voxels::empty([0; 3], [0; 3], [4, tall, 4]),
+            objects: Vec::new(),
+        };
+        let (mut g, mut p, mut r) = (ground(), Placements::default(), Records::default());
+        let (mut caves, mut h) = (Caves::default(), History::default());
+        let mut dig = Stroke::default();
+        dig.set_cave(&mut caves, "mine", Some(cave(4))).unwrap();
+        dig.set_cave(&mut caves, "mine", Some(cave(8))).unwrap();
+        assert_eq!(dig.changed_caves().collect::<Vec<_>>(), ["mine"]);
+        h.push(dig);
+        let mut fill = Stroke::default();
+        fill.set_cave(&mut caves, "mine", None).unwrap();
+        h.push(fill);
+        assert!(caves.get("mine").is_none());
+        h.undo(&mut g, &mut p, &mut r, &mut caves);
+        assert_eq!(caves.get("mine"), Some(&cave(8)));
+        h.undo(&mut g, &mut p, &mut r, &mut caves);
+        assert!(caves.get("mine").is_none());
+        h.redo(&mut g, &mut p, &mut r, &mut caves);
+        assert_eq!(caves.get("mine"), Some(&cave(8)));
+        let mut same = Stroke::default();
+        same.set_cave(&mut caves, "mine", Some(cave(8))).unwrap();
+        assert!(same.is_empty());
     }
 }

@@ -1,11 +1,14 @@
-//! Cave operations for delvedit run. The Land stores the carved air, not a graph.
-//! Named endpoints are editor records. Passage width is 16–64 ft and height 16–48 ft.
+//! Cave operations, for the window and `delvedit run`, after the old editor's `caveOps.js`. The
+//! Land stores the carved air, not a graph. Named endpoints are editor records. Passage width is
+//! 16-64 ft and height 16-48 ft. Each operation is checked whole before it changes anything, and
+//! undoes with the stroke it's made in.
 use crate::{Editing, terrain::Terrain};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use wanderdelve_source::{
     caves::{Cave, MOST_COLUMNS, Span, Voxels},
+    edit::Stroke,
     land::Land,
     records::is_word,
 };
@@ -277,7 +280,65 @@ fn tube(
     Ok(cuts)
 }
 
-fn save_air(land: &mut Land, net: &str, cuts: Cuts, fill: bool) -> Result<(), String> {
+/// A Land's caves and their records, changed as part of a stroke.
+struct Dig<'a> {
+    land: &'a mut Land,
+    stroke: &'a mut Stroke,
+}
+impl Dig<'_> {
+    fn row(&mut self, kind: &str, id: &str, now: Option<Map<String, Value>>) -> Result<(), String> {
+        self.stroke
+            .set_row(&mut self.land.records, kind, id, now)
+            .map_err(|e| e.to_string())
+    }
+    fn cave(&mut self, net: &str, now: Option<Cave>) -> Result<(), String> {
+        self.stroke
+            .set_cave(&mut self.land.caves, net, now)
+            .map_err(|e| e.to_string())
+    }
+    /// The entrances and points of network `net`, by kind and id.
+    fn ends(&self, net: &str) -> Vec<(&'static str, String, Map<String, Value>)> {
+        [ENTRY, POINT]
+            .into_iter()
+            .flat_map(|kind| {
+                self.land
+                    .records
+                    .of(kind)
+                    .filter(|(_, r)| r.get("net").and_then(Value::as_str) == Some(net))
+                    .map(move |(id, r)| (kind, id.to_string(), r.clone()))
+            })
+            .collect()
+    }
+    fn network(&self, op: &Value) -> Result<String, String> {
+        let net = op["net"].as_str().ok_or("give a network")?;
+        if self.land.caves.get(net).is_none() && self.land.records.get(NET, net).is_none() {
+            return Err(format!("no cave {net}"));
+        }
+        Ok(net.to_string())
+    }
+    /// Puts network `net`'s air as `cols`, and its box in its record.
+    fn air(&mut self, net: &str, cols: Cuts) -> Result<(), String> {
+        let old = self.land.caves.get(net);
+        let voxels = pack(cols, old.map_or([0; 3], |c| c.voxels.origin))?;
+        let objects = old.map(|c| c.objects.clone()).unwrap_or_default();
+        let mut record = self.land.records.get(NET, net).cloned().unwrap_or_default();
+        record.insert("slug".into(), json!(net));
+        let origin = voxels.origin;
+        let bounds: Vec<_> = voxels
+            .low
+            .iter()
+            .chain(&voxels.high)
+            .enumerate()
+            .map(|(i, v)| v + origin[i % 3])
+            .collect();
+        record.insert("box".into(), json!(bounds));
+        self.row(NET, net, Some(record))?;
+        self.cave(net, Some(Cave { voxels, objects }))
+    }
+}
+
+/// Network `net`'s air with `cuts` opened in it, or filled; refused too near another network's.
+fn cut(land: &Land, net: &str, cuts: Cuts, fill: bool) -> Result<Cuts, String> {
     let old = land.caves.get(net);
     let mut cols = old.map(|c| unpack(&c.voxels)).unwrap_or_default();
     if !fill {
@@ -325,33 +386,15 @@ fn save_air(land: &mut Land, net: &str, cuts: Cuts, fill: bool) -> Result<(), St
         }
     }
     cols.retain(|_, c| !c.is_empty());
-    let origin = old.map_or([0; 3], |c| c.voxels.origin);
-    let voxels = pack(cols, origin)?;
-    let mut record = land.records.get(NET, net).cloned().unwrap_or_default();
-    record.insert("slug".into(), json!(net));
-    let bounds: Vec<_> = voxels
-        .low
-        .iter()
-        .chain(&voxels.high)
-        .enumerate()
-        .map(|(i, v)| v + origin[i % 3])
-        .collect();
-    record.insert("box".into(), json!(bounds));
-    land.records.insert(NET, net, record).map_err(|e| e.to_string())?;
-    if let Some(c) = land.caves.get_mut(net) {
-        c.voxels = voxels;
+    Ok(cols)
+}
+fn slug(net: &str) -> Result<(), String> {
+    let part = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    if net.split('-').all(part) {
+        Ok(())
     } else {
-        land.caves
-            .insert(
-                net,
-                Cave {
-                    voxels,
-                    objects: vec![],
-                },
-            )
-            .map_err(|e| e.to_string())?;
+        Err("a network's name is lowercase words and digits joined by hyphens".into())
     }
-    Ok(())
 }
 fn coord(v: &Value) -> Result<Point, String> {
     serde_json::from_value(v.clone()).map_err(|_| "give a point id or [x,y,z]".into())
@@ -393,99 +436,324 @@ fn named(op: &Value, key: &str, default: &str) -> Result<String, String> {
         .ok_or_else(|| format!("give text for {key}"))?;
     Ok(v.to_owned())
 }
+/// What carves entrance `e`.
+fn tube_of(t: &Terrain, e: &Entrance) -> Result<Cuts, String> {
+    tube(t, e.mouth, e.end(), e.width, e.width, Some(e))
+}
+fn entrance_of(r: &Map<String, Value>) -> Result<Entrance, String> {
+    serde_json::from_value(json!(r)).map_err(|e| e.to_string())
+}
+/// An entrance as it was last carved.
+fn carved(r: &Map<String, Value>) -> Result<Entrance, String> {
+    match r.get("carved").and_then(Value::as_object) {
+        Some(c) => entrance_of(c),
+        None => entrance_of(r),
+    }
+}
+
+/// The air of entrance `id`'s network with the tube it last carved filled, but where the network's
+/// other entrances' tubes run; None where the network's been roughed out, as its air may run
+/// through the tube.
+fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<Cuts>, String> {
+    let roughed = land.records.get(NET, net).and_then(|r| r.get("roughed"));
+    if roughed == Some(&Value::Bool(true)) {
+        return Ok(None);
+    }
+    let r = land.records.get(ENTRY, id).ok_or("expected an entrance")?;
+    let mut cuts = tube_of(t, &carved(r)?)?;
+    for (other, o) in land.records.of(ENTRY) {
+        if other != id && o.get("net").and_then(Value::as_str) == Some(net) {
+            for key in tube_of(t, &carved(o)?)?.keys() {
+                cuts.remove(key);
+            }
+        }
+    }
+    cut(land, net, cuts, true).map(Some)
+}
+
+/// The cave operations, by the names `delvedit run` gives them.
+pub const OPS: [&str; 9] = [
+    "caveEntrance",
+    "caveSet",
+    "caveRemove",
+    "cavePassage",
+    "caveRename",
+    "caveScore",
+    "caveTheme",
+    "caveHewn",
+    "caveNetworks",
+];
+
 impl Editing {
-    /// Only used on the disposable working Land of a CLI run.
-    pub(crate) fn cave_op(&mut self, op: &Value) -> Result<Value, String> {
-        let land = self.package.lands.get_mut(&self.land).expect("open Land");
-        let t = &self.terrain;
-        let action = op["op"].as_str().ok_or("give a cave op")?;
-        if action == "caveRemove" {
-            let id = op["id"].as_str().ok_or("give an entrance id")?;
-            let (net, end) = endpoint(land, id)?;
-            let r = land.records.get(ENTRY, id).ok_or("expected an entrance")?;
-            let e: Entrance = serde_json::from_value(r.get("carved").cloned().unwrap_or_else(|| json!(r)))
-                .map_err(|e| e.to_string())?;
-            let keep = land.records.get(NET, &net).and_then(|r| r.get("roughed")) == Some(&Value::Bool(true));
-            if !keep {
-                let mut cuts = tube(t, e.mouth, e.end(), e.width, e.width, Some(&e))?;
-                // Where entrances overlap, the other entrance still needs its air.
-                for (key, other) in land.records.of(ENTRY) {
-                    if key == id || other.get("net") != Some(&json!(net)) {
-                        continue;
-                    }
-                    let other: Entrance = serde_json::from_value(json!(other)).map_err(|e| e.to_string())?;
-                    for key in tube(
-                        t,
-                        other.mouth,
-                        other.end(),
-                        other.width,
-                        other.width,
-                        Some(&other),
-                    )?
-                    .keys()
-                    {
-                        cuts.remove(key);
-                    }
-                }
-                save_air(land, &net, cuts, true)?;
-            }
-            land.records.remove(ENTRY, id);
-            return Ok(
-                json!({"removed":id,"net":net,"innerEnd":end,"tubeRetained":keep,"warning":"Any passages past the inner end and their named points remain. Check for a dead end."}),
-            );
-        }
-        if action == "caveEntrance" {
-            let net = op["net"].as_str().ok_or("give a network")?;
-            if !net
-                .split('-')
-                .all(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
-            {
-                return Err("invalid network slug".into());
-            }
-            let yaw = op["yaw"].as_f64().ok_or("give yaw in degrees")?.rem_euclid(360.);
-            let slope = named(op, "slope", "level")?;
-            let mouth = if op.get("mouth").is_some() {
-                coord(&op["mouth"])?
-            } else {
-                let [x, z]: [f64; 2] =
-                    serde_json::from_value(op["at"].clone()).map_err(|_| "give at [x,z] or mouth [x,y,z]")?;
-                advance(
-                    [x, t.height_at(x, z).ok_or("no ground here")?, z],
-                    yaw,
-                    slope == "down",
-                    -10.,
-                )
-            };
-            let e = Entrance {
-                mouth,
-                yaw,
-                width: number(op, "width", 18.)?,
-                length: serde_json::from_value(op.get("length").cloned().unwrap_or(json!(48)))
-                    .map_err(|_| "invalid length")?,
-                style: named(op, "style", "natural")?,
-                slope,
-            };
-            e.fits(t)?;
-            let id = named(op, "id", &fresh(land, "e"))?;
-            if !id
-                .strip_prefix('e')
-                .is_some_and(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()))
-                || land.records.get(ENTRY, &id).is_some()
-                || land.records.get(POINT, &id).is_some()
-            {
-                return Err("give an unused entrance id like e1".into());
-            }
-            let cuts = tube(t, e.mouth, e.end(), e.width, e.width, Some(&e))?;
-            save_air(land, net, cuts, false)?;
-            let mut r = json!(e);
-            r["net"] = json!(net);
-            r["id"] = json!(id);
-            r["carved"] = r.clone();
+    /// The Land's cave networks, each with its record, entrances and points.
+    pub fn cave_networks(&self) -> Vec<Value> {
+        let land = &self.package.lands[&self.land];
+        let of = |kind: &str, net: &str| -> Vec<Value> {
             land.records
-                .insert(ENTRY, &id, r.as_object().unwrap().clone())
-                .map_err(|e| e.to_string())?;
-            return Ok(json!({"added":id,"net":net,"end":e.end()}));
+                .of(kind)
+                .filter(|(_, r)| r.get("net").and_then(Value::as_str) == Some(net))
+                .map(|(id, r)| {
+                    let mut r = r.clone();
+                    r.remove("carved");
+                    r.insert("id".into(), json!(id));
+                    json!(r)
+                })
+                .collect()
+        };
+        land.caves
+            .nets()
+            .map(|net| {
+                let mut r = land.records.get(NET, net).cloned().unwrap_or_default();
+                r.insert("slug".into(), json!(net));
+                r.insert("entrances".into(), json!(of(ENTRY, net)));
+                r.insert("points".into(), json!(of(POINT, net)));
+                r.insert(
+                    "objects".into(),
+                    json!(land.caves.get(net).map_or(0, |c| c.objects.len())),
+                );
+                json!(r)
+            })
+            .collect()
+    }
+
+    /// Does cave operation `op`, an object with `op` one of `OPS`, as part of the stroke being made;
+    /// what it did. One that's refused changes nothing.
+    pub fn cave_op(&mut self, op: &Value) -> Result<Value, String> {
+        if op["op"] == "caveNetworks" {
+            return Ok(json!(self.cave_networks()));
         }
+        let t = self.terrain.clone();
+        let land = self.package.lands.get_mut(&self.land).expect("open Land");
+        let mut dig = Dig {
+            land,
+            stroke: self.stroke.get_or_insert_with(Stroke::default),
+        };
+        let done = dig.run(&t, op)?;
+        self.rows_changed = true;
+        Ok(done)
+    }
+}
+
+/// Refuses a field operation `op` doesn't read.
+fn only(op: &Value, fields: &[&str]) -> Result<(), String> {
+    let unknown = op
+        .as_object()
+        .and_then(|m| m.keys().find(|k| *k != "op" && !fields.contains(&k.as_str())));
+    match unknown {
+        Some(k) => Err(format!("{} has no {k}", op["op"].as_str().unwrap_or_default())),
+        None => Ok(()),
+    }
+}
+
+impl Dig<'_> {
+    fn run(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
+        match op["op"].as_str().ok_or("give a cave op")? {
+            "caveEntrance" => self.entrance(t, op),
+            "caveSet" => self.set(t, op),
+            "caveRemove" if op.get("net").is_some() => self.remove_network(op),
+            "caveRemove" => self.remove_entrance(t, op),
+            "cavePassage" => self.passage(t, op),
+            "caveRename" => self.rename(op),
+            "caveScore" => self.look(op, "score"),
+            "caveTheme" => self.look(op, "theme"),
+            "caveHewn" => {
+                only(op, &["net", "hewn"])?;
+                let net = self.network(op)?;
+                let hewn = op["hewn"].as_bool().ok_or("give hewn, true or false")?;
+                self.field(&net, "hewn", Some(json!(hewn)))
+            }
+            other => Err(format!("no cave operation {other}")),
+        }
+    }
+
+    fn field(&mut self, net: &str, key: &str, v: Option<Value>) -> Result<Value, String> {
+        let mut r = self.land.records.get(NET, net).cloned().unwrap_or_default();
+        r.insert("slug".into(), json!(net));
+        let said = json!({"net": net, key: v});
+        match v {
+            Some(v) => r.insert(key.into(), v),
+            None => r.remove(key),
+        };
+        self.row(NET, net, Some(r))?;
+        Ok(said)
+    }
+
+    /// Sets the network's `key`, a name, or takes it away with null.
+    fn look(&mut self, op: &Value, key: &str) -> Result<Value, String> {
+        only(op, &["net", key])?;
+        let net = self.network(op)?;
+        let v = match op.get(key) {
+            Some(Value::Null) => None,
+            Some(Value::String(s)) if !s.trim().is_empty() => Some(json!(s)),
+            _ => return Err(format!("give {key}, a name, or null to take it away")),
+        };
+        self.field(&net, key, v)
+    }
+
+    fn rename(&mut self, op: &Value) -> Result<Value, String> {
+        only(op, &["net", "to"])?;
+        let net = self.network(op)?;
+        let to = op["to"].as_str().ok_or("give to, the network's new name")?;
+        slug(to)?;
+        if self.land.caves.get(to).is_some() || self.land.records.get(NET, to).is_some() {
+            return Err(format!("there's a network named {to} already"));
+        }
+        let mut r = self.land.records.get(NET, &net).cloned().unwrap_or_default();
+        r.insert("slug".into(), json!(to));
+        self.row(NET, &net, None)?;
+        self.row(NET, to, Some(r))?;
+        if let Some(cave) = self.land.caves.get(&net).cloned() {
+            self.cave(&net, None)?;
+            self.cave(to, Some(cave))?;
+        }
+        for (kind, id, mut r) in self.ends(&net) {
+            r.insert("net".into(), json!(to));
+            if let Some(c) = r.get_mut("carved").and_then(Value::as_object_mut) {
+                c.insert("net".into(), json!(to));
+            }
+            self.row(kind, &id, Some(r))?;
+        }
+        Ok(json!({"renamed": net, "net": to}))
+    }
+
+    fn remove_network(&mut self, op: &Value) -> Result<Value, String> {
+        only(op, &["net"])?;
+        let net = self.network(op)?;
+        let objects = self.land.caves.get(&net).map_or(0, |c| c.objects.len());
+        let ends = self.ends(&net);
+        for (kind, id, _) in &ends {
+            self.row(kind, id, None)?;
+        }
+        self.cave(&net, None)?;
+        self.row(NET, &net, None)?;
+        let gone: Vec<_> = ends.iter().map(|(_, id, _)| id).collect();
+        Ok(json!({"removed": net, "ends": gone, "objects": objects}))
+    }
+
+    fn remove_entrance(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
+        only(op, &["id"])?;
+        let id = op["id"].as_str().ok_or("give an entrance id or a network")?;
+        let (net, end) = endpoint(self.land, id)?;
+        if self.land.records.get(ENTRY, id).is_none() {
+            return Err("expected an entrance".into());
+        }
+        let air = without_tube(self.land, t, id, &net)?;
+        let keep = air.is_none();
+        if let Some(cols) = air {
+            self.air(&net, cols)?;
+        }
+        self.row(ENTRY, id, None)?;
+        Ok(
+            json!({"removed":id,"net":net,"innerEnd":end,"tubeRetained":keep,"warning":"Any passages past the inner end and their named points remain. Check for a dead end."}),
+        )
+    }
+
+    /// Changes an entrance's details, filling its old tube and carving the new one.
+    fn set(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
+        only(op, &["id", "fields"])?;
+        let id = op["id"].as_str().ok_or("give an entrance id")?;
+        let old = self
+            .land
+            .records
+            .get(ENTRY, id)
+            .cloned()
+            .ok_or_else(|| format!("no cave entrance {id}"))?;
+        let net = old
+            .get("net")
+            .and_then(Value::as_str)
+            .ok_or("missing cave network")?
+            .to_string();
+        let mut r = old;
+        for (k, v) in op["fields"].as_object().ok_or("give fields to change")? {
+            if !["style", "width", "length", "slope", "yaw", "mouth"].contains(&k.as_str()) {
+                return Err(format!("an entrance has no {k}"));
+            }
+            r.insert(k.clone(), v.clone());
+        }
+        let mut e = entrance_of(&r)?;
+        e.yaw = e.yaw.rem_euclid(360.);
+        e.fits(t)?;
+        let base = without_tube(self.land, t, id, &net)?;
+        let tube = tube_of(t, &e)?;
+        // checked against the other networks as it's opened, then laid over what was filled
+        let opened = cut(self.land, &net, tube.clone(), false)?;
+        let cols = match base {
+            Some(mut cols) => {
+                for (key, spans) in tube {
+                    let col = cols.entry(key).or_default();
+                    spans.into_iter().for_each(|s| insert(col, s));
+                }
+                cols
+            }
+            None => opened,
+        };
+        self.air(&net, cols)?;
+        self.entrance_row(id, &net, &e)?;
+        Ok(json!({"changed":id,"net":net,"end":e.end()}))
+    }
+
+    /// Keeps entrance `e` as `id`, as it's now carved.
+    fn entrance_row(&mut self, id: &str, net: &str, e: &Entrance) -> Result<(), String> {
+        let Value::Object(mut r) = json!(e) else {
+            unreachable!("an entrance is an object")
+        };
+        r.insert("net".into(), json!(net));
+        r.insert("id".into(), json!(id));
+        r.insert("carved".into(), json!(r.clone()));
+        self.row(ENTRY, id, Some(r))
+    }
+
+    fn entrance(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
+        only(
+            op,
+            &[
+                "net", "at", "mouth", "yaw", "slope", "width", "length", "style", "id",
+            ],
+        )?;
+        let net = op["net"].as_str().ok_or("give a network")?;
+        slug(net)?;
+        let yaw = op["yaw"].as_f64().ok_or("give yaw in degrees")?.rem_euclid(360.);
+        let slope = named(op, "slope", "level")?;
+        let mouth = if op.get("mouth").is_some() {
+            coord(&op["mouth"])?
+        } else {
+            let [x, z]: [f64; 2] =
+                serde_json::from_value(op["at"].clone()).map_err(|_| "give at [x,z] or mouth [x,y,z]")?;
+            advance(
+                [x, t.height_at(x, z).ok_or("no ground here")?, z],
+                yaw,
+                slope == "down",
+                -10.,
+            )
+        };
+        let e = Entrance {
+            mouth,
+            yaw,
+            width: number(op, "width", 18.)?,
+            length: serde_json::from_value(op.get("length").cloned().unwrap_or(json!(48)))
+                .map_err(|_| "invalid length")?,
+            style: named(op, "style", "natural")?,
+            slope,
+        };
+        e.fits(t)?;
+        let id = named(op, "id", &fresh(self.land, "e"))?;
+        if !id
+            .strip_prefix('e')
+            .is_some_and(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()))
+            || self.land.records.get(ENTRY, &id).is_some()
+            || self.land.records.get(POINT, &id).is_some()
+        {
+            return Err("give an unused entrance id like e1".into());
+        }
+        let cols = cut(self.land, net, tube_of(t, &e)?, false)?;
+        self.air(net, cols)?;
+        self.entrance_row(&id, net, &e)?;
+        Ok(json!({"added":id,"net":net,"end":e.end()}))
+    }
+
+    fn passage(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
+        only(op, &["net", "from", "to", "width", "height", "id"])?;
+        let land = &*self.land;
         let mut net = op["net"].as_str().map(String::from);
         let mut resolve = |v: &Value| -> Result<Point, String> {
             if let Some(id) = v.as_str() {
@@ -507,24 +775,27 @@ impl Editing {
         }
         let width = number(op, "width", 16.)?;
         let height = number(op, "height", 16.)?;
-        let cuts = tube(t, from, to, width, height, None)?;
-        let id = if let Some(id) = op["to"].as_str() {
-            id.to_string()
-        } else {
-            let id = named(op, "id", &fresh(land, "p"))?;
-            if !is_word(&id)
-                || land.records.get(POINT, &id).is_some()
-                || land.records.get(ENTRY, &id).is_some()
-            {
-                return Err("give an unused point id".into());
+        let cols = cut(land, &net, tube(t, from, to, width, height, None)?, false)?;
+        let joined = op["to"].as_str().map(String::from);
+        let id = match &joined {
+            Some(id) => id.clone(),
+            None => {
+                let id = named(op, "id", &fresh(land, "p"))?;
+                if !is_word(&id)
+                    || land.records.get(POINT, &id).is_some()
+                    || land.records.get(ENTRY, &id).is_some()
+                {
+                    return Err("give an unused point id".into());
+                }
+                id
             }
-            let r = json!({"id":id,"net":net,"at":to,"width":width,"height":height});
-            land.records
-                .insert(POINT, &id, r.as_object().unwrap().clone())
-                .map_err(|e| e.to_string())?;
-            id
         };
-        save_air(land, &net, cuts, false)?;
-        Ok(json!({"net":net,"from":from,"to":id,"end":to,"joined":op["to"].is_string()}))
+        self.air(&net, cols)?;
+        if joined.is_none()
+            && let Value::Object(r) = json!({"id":id,"net":net,"at":to,"width":width,"height":height})
+        {
+            self.row(POINT, &id, Some(r))?;
+        }
+        Ok(json!({"net":net,"from":from,"to":id,"end":to,"joined":joined.is_some()}))
     }
 }

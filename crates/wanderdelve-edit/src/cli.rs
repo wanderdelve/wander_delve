@@ -4514,7 +4514,7 @@ fn run_ops(land: &OnLand, list: Vec<Value>) -> Result<Printed> {
             {
                 return Ok(json!({"location":batch.apply(&mut e,&v).map_err(anyhow::Error::msg)?}));
             }
-            if matches!(action, "caveEntrance" | "cavePassage" | "caveRemove") {
+            if crate::cave_ops::OPS.contains(&action) {
                 return e.cave_op(&v).map_err(anyhow::Error::msg);
             }
             let op: Op = serde_json::from_value(v)?;

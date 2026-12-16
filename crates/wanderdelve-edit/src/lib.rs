@@ -39,7 +39,9 @@ pub mod catalog_quests;
 mod catalog_quests_tests;
 pub mod catalog_structures;
 pub mod catalog_units;
-mod cave_ops;
+pub mod cave_ops;
+#[cfg(test)]
+mod cave_ops_tests;
 pub mod class_sim;
 pub mod cli;
 #[cfg(test)]
@@ -361,14 +363,13 @@ impl Editing {
     pub fn undo(&mut self) {
         self.end_stroke();
         let history = &mut self.history;
-        let records = &mut self
+        let land = self
             .package
             .lands
             .get_mut(&self.land)
-            .expect("the Land being edited")
-            .records;
+            .expect("the Land being edited");
         self.terrain
-            .edit_all(|ground, placed| history.undo(ground, placed, records));
+            .edit_all(|ground, placed| history.undo(ground, placed, &mut land.records, &mut land.caves));
         self.rows_changed = true;
         self.show_structures();
         self.show_slabs();
@@ -379,14 +380,13 @@ impl Editing {
     pub fn redo(&mut self) {
         self.end_stroke();
         let history = &mut self.history;
-        let records = &mut self
+        let land = self
             .package
             .lands
             .get_mut(&self.land)
-            .expect("the Land being edited")
-            .records;
+            .expect("the Land being edited");
         self.terrain
-            .edit_all(|ground, placed| history.redo(ground, placed, records));
+            .edit_all(|ground, placed| history.redo(ground, placed, &mut land.records, &mut land.caves));
         self.rows_changed = true;
         self.show_structures();
         self.show_slabs();
