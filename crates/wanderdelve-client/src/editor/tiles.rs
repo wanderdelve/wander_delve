@@ -1,16 +1,18 @@
 //! The editor's terrain as the renderer draws it: heights, still water, each cell's biome and the
-//! paint on it, and the trees and objects placed on it, with no caves, and the tiles it changed
+//! paint on it, the trees and objects placed on it, and its caves, and the tiles and caves it changed
 //! drawn again, and ghosts: objects, structures and slabs shown but not placed, such as the one
 //! under the pointer. An object whose kind no package has is drawn as a pink box.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use wanderdelve_edit::drawn_caves::DrawnCave;
 use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::terrain::Terrain;
-use wanderdelve_ground::{Biomes, DrawnTile, Placement, Structure};
+use wanderdelve_ground::{Biomes, CaveEntrance, DrawnTile, Placement, Structure};
 use wanderdelve_render::ground::TileSource;
-use wanderdelve_render::ground::tiles::{GhostSlab, GhostStructure, PlacedObject};
+use wanderdelve_render::ground::caves::CaveVertex;
+use wanderdelve_render::ground::tiles::{CaveNetwork, GhostSlab, GhostStructure, PlacedObject, mesh_on};
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_render::objects::images::Image;
 use wanderdelve_render::objects::pictures::Picture;
@@ -176,6 +178,40 @@ impl TileSource for Tiles {
         self.terrain.plate_slabs(px, pz)
     }
 
+    fn caves(&self) -> Vec<CaveNetwork> {
+        let caves = self.terrain.caves();
+        let network = |c: &Arc<DrawnCave>| CaveNetwork {
+            slug: c.slug.clone(),
+            bounds: c.air.bounds.map(|v| v as f32),
+            version: c.version(),
+        };
+        caves.iter().map(network).collect()
+    }
+
+    fn caves_version(&self) -> u64 {
+        self.terrain.caves_version()
+    }
+
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
+        let caves = self.terrain.caves();
+        let cave = caves.iter().find(|c| c.slug == slug)?;
+        let in_mouth = |x, z| self.terrain.in_mouth(x, z);
+        Some(mesh_on(self, &in_mouth, cave.bake(), &cave.theme))
+    }
+
+    fn cave_entrances(&self) -> Arc<Vec<CaveEntrance>> {
+        let caves = self.terrain.caves();
+        Arc::new(caves.iter().flat_map(|c| c.entrances.clone()).collect())
+    }
+
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        self.terrain.cave_air(x, z)
+    }
+
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        self.terrain.near_caves(x, z)
+    }
+
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
         self.terrain.height_at(x, z)
     }
@@ -184,7 +220,8 @@ impl TileSource for Tiles {
         let Some(drawn) = self.drawn() else {
             return Vec::new();
         };
-        let placed = self.terrain.placed_in(tx, tz);
+        let mut placed = self.terrain.placed_in(tx, tz);
+        placed.extend(self.terrain.cave_objects_in(tx, tz));
         placed.iter().filter_map(|p| self.drawn_as(&drawn, p)).collect()
     }
 

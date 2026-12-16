@@ -225,6 +225,7 @@ impl Editing {
             )
             .map_err(|e| e.to_string())?;
         self.rows_changed = true;
+        self.show_caves();
         Ok(
             json!({"dressed":id,"net":net,"template":found,"slope":slope,"objects":placed,"replaced":replaced}),
         )

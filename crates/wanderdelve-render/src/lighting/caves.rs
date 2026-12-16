@@ -48,12 +48,25 @@ pub struct Mouth {
 /// The caves' columns as they're asked for, kept while the caves stay as they are.
 #[derive(Debug, Default)]
 pub struct CaveAir {
+    /// The source's version of the caves these are of.
+    version: u64,
     columns: HashMap<(i64, i64), Column>,
     /// Each tile's open columns.
     mouth_tiles: HashMap<(i64, i64), Vec<(i64, i64)>>,
 }
 
 impl CaveAir {
+    /// Forgets the caves as they were once `source`'s have changed.
+    fn keep_up(&mut self, source: &dyn TileSource) {
+        let version = source.caves_version();
+        if self.version != version {
+            *self = CaveAir {
+                version,
+                ..CaveAir::default()
+            };
+        }
+    }
+
     fn column(&mut self, source: &dyn TileSource, ci: i64, cj: i64) -> &Column {
         self.columns.entry((ci, cj)).or_insert_with(|| {
             let (x, z) = ((ci as f64 + 0.5) * VOXEL_FT, (cj as f64 + 0.5) * VOXEL_FT);
@@ -70,6 +83,7 @@ impl CaveAir {
 
     /// Whether continent feet (x, y, z) is in a cave's air, under the ground.
     pub fn in_cave(&mut self, source: &dyn TileSource, [x, y, z]: [f64; 3]) -> bool {
+        self.keep_up(source);
         if !source.near_caves(x, z) {
             return false;
         }
@@ -106,6 +120,7 @@ impl CaveAir {
     /// The caves' mouths whose middles are within `reach` of (x, z): the open columns touching
     /// each other, corners too, each mouth one.
     pub fn mouths(&mut self, source: &dyn TileSource, x: f64, z: f64, reach: f64) -> Vec<Mouth> {
+        self.keep_up(source);
         let side = TILE_COLUMNS as f64 * VOXEL_FT;
         let tile = |v: f64| (v / side).floor() as i64;
         let mut open: BTreeSet<(i64, i64)> = BTreeSet::new();

@@ -212,3 +212,72 @@ fn ghost_slabs_are_heard_of_when_they_change() {
     assert!(tiles.ghost_slabs()[0].wrong);
     assert!(!tiles.ghost_structures_changed(), "apart from the structures'");
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the caves over"]
+fn pictures_of_a_cave_as_its_carved() {
+    use serde_json::json;
+    use wanderdelve_render::{Camera, Gpu, Offscreen, Renderer};
+    use wanderdelve_source::{Manifest, Package, land::Land};
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    for gz in 0..=512 {
+        for gx in 101..=512 {
+            land.ground
+                .set_height(gx, gz, 40 + ((gx - 100) * 60).min(800) as i32);
+        }
+    }
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    let mut e = wanderdelve_edit::Editing::open(dir.path(), None).unwrap();
+    let shots = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&shots).unwrap();
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    let tiles = Arc::new(Tiles::of(e.terrain().clone()));
+    renderer.ground = Some(tiles);
+    let mut shot = |name: &str, at: [f32; 3], heading: f32, tilt: f32| {
+        let camera = Camera {
+            at: at.into(),
+            heading,
+            tilt,
+            fov: 60.0,
+            aspect: 1.5,
+        };
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 720, 480);
+        renderer.draw(&gpu, &camera, &picture.view(), (720, 480));
+        let image = picture.read(&gpu);
+        image.save(shots.join(format!("editor-cave-{name}.png"))).unwrap();
+    };
+    shot("before", [700.0, 60.0, 900.0], 135.0, -8.0);
+    let entrance = json!({"op": "caveEntrance", "net": "den", "id": "e1", "at": [812, 800], "yaw": 90,
+        "width": 20, "length": 64, "slope": "down"});
+    e.cave_op(&entrance).unwrap();
+    shot("mouth", [700.0, 60.0, 900.0], 135.0, -8.0);
+    let rough = json!({"op": "caveRoughOut", "net": "den", "seed": 5, "density": 0.4, "caverns": [
+        {"id": "hall", "shape": "hall", "at": [1250, 0, 800], "size": [72, 40, 200]},
+        {"id": "dome", "shape": "dome", "at": [1700, -20, 1100], "size": [160, 60, 160]},
+        {"id": "big", "shape": "cathedral", "at": [2300, -40, 700], "size": [200, 80, 300]}],
+        "connections": [{"from": "e1", "to": "hall"}, {"from": "hall", "to": "dome"},
+        {"from": "dome", "to": "big", "style": "wide"}]});
+    e.cave_op(&rough).unwrap();
+    let cave = e.terrain().caves()[0].clone();
+    let start = std::time::Instant::now();
+    let corners: usize = cave.bake().meshes().map(|(_, t)| t.len()).sum();
+    let baked = start.elapsed();
+    let start = std::time::Instant::now();
+    e.show_caves();
+    println!(
+        "baked {} triangles in {baked:?}, kept up with in {:?}",
+        corners / 3,
+        start.elapsed()
+    );
+    let start = std::time::Instant::now();
+    let brush = json!({"op": "caveBrush", "net": "den", "work": "carve", "shape": "sphere", "at": [1700, 0, 1100], "radius": 12});
+    e.cave_op(&brush).unwrap();
+    println!("a touch of a brush took {:?}", start.elapsed());
+    shot("inside", [1700.0, 0.0, 1060.0], 20.0, 0.0);
+}

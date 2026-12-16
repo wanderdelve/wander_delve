@@ -26,7 +26,8 @@ pub struct SeaPass {
     holes: wgpu::Buffer,
     bind: wgpu::BindGroup,
     /// The source the networks are of, and its networks.
-    networks: Option<(Shared, Vec<CaveNetwork>)>,
+    /// The caves of the ground drawn, and its version of them.
+    networks: Option<(Shared, u64, Vec<CaveNetwork>)>,
 }
 
 impl SeaPass {
@@ -120,19 +121,20 @@ impl Pass for SeaPass {
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
         let mut holes = Holes::zeroed();
         if let Some(source) = prepare.ground {
+            let version = source.caves_version();
             if !self
                 .networks
                 .as_ref()
-                .is_some_and(|(s, _)| std::sync::Arc::ptr_eq(s, source))
+                .is_some_and(|(s, v, _)| std::sync::Arc::ptr_eq(s, source) && *v == version)
             {
-                self.networks = Some((source.clone(), source.caves()));
+                self.networks = Some((source.clone(), version, source.caves()));
             }
             let at = prepare.camera.at;
             let sight = prepare.settings.sight_ft;
             let mut near: Vec<(f32, &CaveNetwork)> = self
                 .networks
                 .iter()
-                .flat_map(|(_, n)| n)
+                .flat_map(|(_, _, n)| n)
                 .map(|n| (gap(n, at.x, at.z), n))
                 .filter(|(g, _)| *g <= sight)
                 .collect();

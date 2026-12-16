@@ -7,6 +7,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::plate::{CELL_FT, TILE_CELLS};
+use crate::{MouthPieces, face_height, splits_down};
 
 /// The ways a step goes: east, southeast, south, southwest, west, northwest, north, northeast.
 pub(crate) const MOUTH_STEPS: [[i64; 2]; 8] = [
@@ -173,6 +174,65 @@ pub fn cut(mouths: &[Mouth], tx: i64, tz: i64, inside: &HashSet<i64>) -> (HashSe
         }
     }
     (cells, rim)
+}
+
+/// The height of 4 ft point (pi, pj) of a tile, counted from its northwest corner, in a cell a
+/// mouth reaches: its height in `rim` (`cut`) where it has one, else on the cell's face, whose
+/// corners' heights `corner` gives.
+pub fn piece_height(rim: &HashMap<i64, f64>, corner: &impl Fn(usize, usize) -> f64, pi: i64, pj: i64) -> f64 {
+    if let Some(&r) = rim.get(&(pj * (TILE_PIECES + 1) + pi)) {
+        return r;
+    }
+    let last = TILE_CELLS as i64 - 1;
+    let (ci, cj) = (last.min(pi / 2), last.min(pj / 2));
+    let (cu, cv) = (ci as usize, cj as usize);
+    face_height(
+        corner(cu, cv),
+        corner(cu + 1, cv),
+        corner(cu, cv + 1),
+        corner(cu + 1, cv + 1),
+        pi as f64 / 2.0 - ci as f64,
+        pj as f64 / 2.0 - cj as f64,
+        splits_down(ci, cj),
+    )
+}
+
+/// What's drawn in place of a tile's `cells` that mouths reach, leaving out the pieces in `holes`
+/// (`cut` and `holes` give them, and `rim`); None where no mouth reaches any. `corner` gives the
+/// tile's cell corners' heights.
+pub fn pieces(
+    cells: &HashSet<i64>,
+    holes: &HashSet<i64>,
+    rim: &HashMap<i64, f64>,
+    corner: impl Fn(usize, usize) -> f64,
+) -> Option<MouthPieces> {
+    if cells.is_empty() {
+        return None;
+    }
+    let mut cells: Vec<usize> = cells.iter().map(|&c| c as usize).collect();
+    cells.sort_unstable();
+    let mut corners = Vec::new();
+    for &c in &cells {
+        let (ci, cj) = ((c % TILE_CELLS) as i64, (c / TILE_CELLS) as i64);
+        for pj in 2 * cj..2 * cj + 2 {
+            for pi in 2 * ci..2 * ci + 2 {
+                for half in 0..2 {
+                    if holes.contains(&((pj * TILE_PIECES + pi) * 2 + half as i64)) {
+                        continue;
+                    }
+                    for [du, dv] in triangle_corners(pi, pj, half) {
+                        let (qi, qj) = (pi + du, pj + dv);
+                        corners.push([
+                            (qi as f64 * PIECE_FT) as f32,
+                            piece_height(rim, &corner, qi, qj) as f32,
+                            (qj as f64 * PIECE_FT) as f32,
+                        ]);
+                    }
+                }
+            }
+        }
+    }
+    Some(MouthPieces { cells, corners })
 }
 
 #[cfg(test)]

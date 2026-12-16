@@ -37,6 +37,8 @@ pub struct Terrain {
     changed_plates: Mutex<BTreeSet<(i64, i64)>>,
     /// The roads and worn areas, which paint the cells they cover.
     roads: RwLock<wanderdelve_ground::road_cells::RoadCells>,
+    /// The caves under it.
+    pub(crate) drawn_caves: crate::drawn_caves::DrawnCaves,
     /// How many times it's been changed.
     edits: AtomicU64,
 }
@@ -64,6 +66,7 @@ impl Terrain {
             slabs: RwLock::new(Vec::new()),
             changed_plates: Mutex::new(BTreeSet::new()),
             roads: RwLock::new(Default::default()),
+            drawn_caves: Default::default(),
             edits: AtomicU64::new(0),
         }
     }
@@ -78,10 +81,11 @@ impl Terrain {
             .iter()
             .map(|&(gx, gz)| (gx.div_euclid(cells), gz.div_euclid(cells)))
             .collect();
+        self.drawn_caves.ground_changed(&tiles);
         self.mark(tiles);
     }
 
-    fn mark(&self, tiles: Vec<(i64, i64)>) {
+    pub(crate) fn mark(&self, tiles: Vec<(i64, i64)>) {
         let mut objects = self.changed_objects.lock().expect("the editor's changed tiles");
         objects.extend(tiles.iter().copied());
         drop(objects);
@@ -351,12 +355,12 @@ impl Terrain {
         Some(DrawnTile {
             terrain: codes.iter().map(|&c| biomes.place(c)).collect(),
             biomes,
-            heights,
             level,
             kind,
             flow: self.tile_flow(tx, tz),
             paint: self.tile_paint(tx, tz),
-            mouth: None,
+            mouth: self.tile_mouth(tx, tz, &heights),
+            heights,
             road: self.tile_road(tx, tz),
         })
     }

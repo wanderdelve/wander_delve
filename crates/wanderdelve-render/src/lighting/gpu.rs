@@ -115,10 +115,16 @@ impl Worker {
             .name("lights".into())
             .spawn(move || {
                 let mut work = LightWork::default();
+                let mut caves = theirs.caves_version();
                 while let Ok(mut at) = asked.recv() {
                     // Only the latest place matters.
                     while let Ok(later) = asked.try_recv() {
                         at = later;
+                    }
+                    // Light through caves that have changed is worked out afresh.
+                    let now = theirs.caves_version();
+                    if caves != now {
+                        (caves, work) = (now, LightWork::default());
                     }
                     let mut shown = work.work(theirs.as_ref(), at.eye[0], at.eye[2], at.most);
                     shown.halos = work.halos(theirs.as_ref(), at.eye, at.sight);
@@ -148,7 +154,8 @@ pub struct Lights {
     worker: Option<Worker>,
     /// Where the lights were last asked for, by LOOK_EVERY_FT cube, how many at most and how far
     /// glows show, and how many answers are still to come.
-    asked: Option<(i64, i64, i64, usize, u32)>,
+    /// And the version of the caves it was with.
+    asked: Option<(i64, i64, i64, usize, u32, u64)>,
     waiting: usize,
     entries: Vec<Entry>,
     grid_at: (i64, i64),
@@ -304,7 +311,14 @@ impl Lights {
         }
         let worker = self.worker.as_ref().expect("just made");
         let cube = |v: f32| (f64::from(v) / LOOK_EVERY_FT).floor() as i64;
-        let look = (cube(eye.x), cube(eye.y), cube(eye.z), most, sight as u32);
+        let look = (
+            cube(eye.x),
+            cube(eye.y),
+            cube(eye.z),
+            most,
+            sight as u32,
+            source.caves_version(),
+        );
         if self.asked != Some(look) {
             self.asked = Some(look);
             self.waiting += 1;

@@ -158,6 +158,9 @@ impl TileSource for WithObjects {
     fn caves(&self) -> Vec<CaveNetwork> {
         self.inner.caves()
     }
+    fn caves_version(&self) -> u64 {
+        self.inner.caves_version()
+    }
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
         self.inner.cave_mesh(slug)
     }

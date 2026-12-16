@@ -1,11 +1,14 @@
-//! The editor's camera, flown freely over the ground: turned by dragging, moved by keys, and
-//! faster the higher it is.
+//! The editor's camera, flown freely over the ground and into the caves under it, by their mouths:
+//! turned by dragging, moved by keys, and faster the higher it is.
 
 use glam::Vec3;
+use wanderdelve_edit::terrain::Terrain;
 use wanderdelve_render::Camera;
 
 /// How far the camera stays above the ground, in feet.
 const ABOVE_FT: f32 = 6.0;
+/// How far it stays from a cave's floor and roof, in feet.
+const FROM_ROCK_FT: f32 = 1.5;
 /// Degrees turned per point dragged.
 const TURN_PER_POINT: f32 = 0.25;
 /// How fast it flies, per foot above the ground, each second, and its least and most.
@@ -27,6 +30,40 @@ pub struct Moving {
     pub forward: f32,
     pub right: f32,
     pub up: f32,
+}
+
+/// What the camera flies round: the ground it stays over, and the caves it can be in.
+pub trait Room {
+    /// The ground's height at (x, z), or None where there's none.
+    fn ground(&self, x: f32, z: f32) -> Option<f32>;
+    /// The caves' air over (x, z), each span's floor and ceiling.
+    fn air(&self, _x: f32, _z: f32) -> Vec<[f32; 2]> {
+        Vec::new()
+    }
+}
+
+/// Level ground, or none, with no caves.
+impl Room for Option<f32> {
+    fn ground(&self, _x: f32, _z: f32) -> Option<f32> {
+        *self
+    }
+}
+
+impl Room for &Terrain {
+    fn ground(&self, x: f32, z: f32) -> Option<f32> {
+        self.height_at(f64::from(x), f64::from(z)).map(|h| h as f32)
+    }
+
+    fn air(&self, x: f32, z: f32) -> Vec<[f32; 2]> {
+        let spans = self.cave_air(f64::from(x), f64::from(z));
+        spans.iter().map(|s| s.map(|v| v as f32)).collect()
+    }
+}
+
+/// The air at `p` in a cave, its floor and ceiling.
+fn air_at(p: Vec3, room: &impl Room) -> Option<[f32; 2]> {
+    let spans = room.air(p.x, p.z);
+    spans.into_iter().find(|s| s[0] <= p.y && p.y <= s[1])
 }
 
 impl Fly {
@@ -65,27 +102,67 @@ impl Fly {
         (above * SPEED_PER_FT).clamp(SLOWEST, FASTEST)
     }
 
-    /// Flies it `moving` for `dt` seconds over ground at height `ground` beneath it, keeping it
-    /// above the ground.
-    pub fn fly(&mut self, moving: Moving, dt: f32, ground: Option<f32>) {
-        let above = ground.map_or(800.0, |g| self.at.y - g);
+    /// Flies it `moving` for `dt` seconds in `room`, keeping it above the ground or in a cave.
+    pub fn fly(&mut self, moving: Moving, dt: f32, room: impl Room) {
+        let was = self.at;
+        let above = self.above(&room);
         let step = Fly::speed(above) * dt;
         self.at += (self.ahead() * moving.forward + self.right() * moving.right + Vec3::Y * moving.up) * step;
-        self.keep_above(ground);
+        self.keep_in(was, &room);
     }
 
     /// Moves it along the way it looks by a scroll of `scrolled` points, further the higher it is.
-    pub fn scroll(&mut self, scrolled: f32, ground: Option<f32>) {
-        let above = ground.map_or(800.0, |g| self.at.y - g);
+    pub fn scroll(&mut self, scrolled: f32, room: impl Room) {
+        let was = self.at;
+        let above = self.above(&room);
         let camera = self.camera(1.0);
         self.at += camera.forward() * scrolled * Fly::speed(above) * 0.004;
-        self.keep_above(ground);
+        self.keep_in(was, &room);
     }
 
-    fn keep_above(&mut self, ground: Option<f32>) {
-        if let Some(g) = ground {
-            self.at.y = self.at.y.max(g + ABOVE_FT);
+    /// How far over the ground it is.
+    fn above(&self, room: &impl Room) -> f32 {
+        let ground = room.ground(self.at.x, self.at.z);
+        ground.map_or(800.0, |g| self.at.y - g)
+    }
+
+    /// Whether it's in a cave, under the ground.
+    pub fn in_cave(&self, room: impl Room) -> bool {
+        self.above(&room) < 0.0 && air_at(self.at, &room).is_some()
+    }
+
+    /// Keeps it in `room` as it moves from `was`: over the ground, or in a cave's air, which it
+    /// gets into by a mouth and out by one. It slides along rock it runs into.
+    fn keep_in(&mut self, was: Vec3, room: &impl Room) {
+        let over = |p: Vec3| room.ground(p.x, p.z).is_none_or(|g| p.y >= g + ABOVE_FT);
+        if over(self.at) {
+            return;
         }
+        let inside = |p: Vec3| {
+            let [floor, roof] = air_at(p, room)?;
+            let y = p.y.min(roof - FROM_ROCK_FT).max(floor + FROM_ROCK_FT);
+            Some(Vec3::new(p.x, y, p.z))
+        };
+        let to = self.at;
+        // Up out of a mouth it's over the ground, and down into rock from there it stays over it.
+        let under = |p: Vec3| room.ground(p.x, p.z).is_some_and(|g| p.y < g);
+        self.at = match (inside(to), inside(was)) {
+            (Some(p), _) => p,
+            (None, Some(stay)) if under(to) && under(was) => {
+                let ways = [
+                    Vec3::new(to.x, was.y, to.z),
+                    Vec3::new(to.x, to.y, was.z),
+                    Vec3::new(was.x, to.y, to.z),
+                    Vec3::new(to.x, was.y, was.z),
+                    Vec3::new(was.x, was.y, to.z),
+                ];
+                ways.into_iter().find_map(inside).unwrap_or(stay)
+            }
+            _ => {
+                let ground = room.ground(to.x, to.z).unwrap_or(to.y);
+                Vec3::new(to.x, ground + ABOVE_FT, to.z)
+            }
+        };
     }
 
     /// Looks at `target` from `distance` feet off, keeping the way it heads, and looking down

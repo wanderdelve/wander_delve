@@ -77,6 +77,8 @@ impl Editing {
         // Other packages' structures can be read now, and wear their looks.
         self.plans = crate::building::Plans::default();
         self.show_structures();
+        // And other packages' cave themes.
+        self.show_caves();
         Ok(())
     }
 

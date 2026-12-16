@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::fly::{Fly, Moving};
+use super::fly::{Fly, Moving, Room};
 
 fn fly() -> Fly {
     Fly {
@@ -80,4 +80,70 @@ fn looking_at_a_spot_puts_it_ahead_at_the_distance_asked_and_looks_down_on_it() 
     assert!((fly.at.distance(target) - 300.0).abs() < 0.01);
     let ahead = (target - fly.at).normalize();
     assert!(ahead.dot(fly.camera(1.0).forward()) > 0.999, "straight ahead");
+}
+
+/// Ground at 50 ft from x = 0, over a tunnel along z = 0 from there to x = 100, 0 to 20 ft up and
+/// 20 ft wide, and level at 0 ft west of it.
+#[derive(Clone, Copy)]
+struct Hill;
+
+impl Room for Hill {
+    fn ground(&self, x: f32, _z: f32) -> Option<f32> {
+        Some(if x < 0.0 { 0.0 } else { 50.0 })
+    }
+
+    fn air(&self, x: f32, z: f32) -> Vec<[f32; 2]> {
+        let inside = (0.0..=100.0).contains(&x) && z.abs() <= 10.0;
+        inside.then_some([0.0, 20.0]).into_iter().collect()
+    }
+}
+
+#[test]
+fn it_flies_into_a_cave_by_its_mouth_and_stays_in_its_air() {
+    let east = Fly {
+        at: Vec3::new(-20.0, 8.0, 0.0),
+        heading: 90.0,
+        tilt: 0.0,
+    };
+    let go = |f: &mut Fly, moving: Moving, frames: usize| {
+        for _ in 0..frames {
+            f.fly(moving, 1.0 / 60.0, Hill);
+        }
+    };
+    let ahead = Moving {
+        forward: 1.0,
+        ..Moving::default()
+    };
+    let mut f = east;
+    go(&mut f, ahead, 60);
+    assert!(f.in_cave(Hill) && f.at.x > 5.0 && f.at.y == 8.0, "{:?}", f.at);
+    let up = Moving {
+        up: 1.0,
+        ..Moving::default()
+    };
+    go(&mut f, up, 120);
+    assert_eq!(f.at.y, 18.5, "under its roof");
+    go(&mut f, Moving { up: -1.0, ..up }, 120);
+    assert_eq!(f.at.y, 1.5, "over its floor");
+    go(&mut f, ahead, 600);
+    assert!((99.0..=100.0).contains(&f.at.x), "its end stops it: {:?}", f.at);
+    let back = Moving {
+        forward: -1.0,
+        right: 1.0,
+        ..Moving::default()
+    };
+    go(&mut f, back, 600);
+    assert!(
+        f.at.x < 0.0 && f.at.y >= 6.0,
+        "sliding along its wall, and out: {:?}",
+        f.at
+    );
+
+    // Over the hill, it doesn't sink into the cave.
+    let mut f = Fly {
+        at: Vec3::new(50.0, 60.0, 0.0),
+        ..east
+    };
+    go(&mut f, Moving { up: -1.0, ..up }, 120);
+    assert_eq!(f.at.y, 56.0);
 }

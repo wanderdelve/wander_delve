@@ -133,7 +133,7 @@ use std::sync::Arc;
 use wanderdelve_world::source::Source;
 
 use cache::Cache;
-use mouths::{PIECE_FT, TILE_PIECES, half_at, piece_face, triangle_corners};
+use mouths::{PIECE_FT, TILE_PIECES, half_at, piece_face};
 use navfurniture::NavShut;
 use navmesh::NavMesh;
 use plate::Tile;
@@ -585,66 +585,18 @@ impl Ground {
                 kind: tile.kind.clone(),
                 flow: tile.flow.clone(),
                 paint,
-                mouth: Self::mouth_pieces(tile, tx, tz),
+                mouth: mouths::pieces(&tile.cut, &tile.holes, &tile.rim, |i, j| tile.corner(i, j)),
                 road: tile.road.clone(),
             })
         })?;
         tile.transpose()
     }
 
-    /// The pieces of tile (tx, tz)'s cells that cave mouths reach, or None where none do.
-    fn mouth_pieces(t: &Tile, tx: i64, tz: i64) -> Option<MouthPieces> {
-        if t.cut.is_empty() {
-            return None;
-        }
-        let mut cells: Vec<usize> = t.cut.iter().map(|&c| c as usize).collect();
-        cells.sort_unstable();
-        let mut corners = Vec::new();
-        for &c in &cells {
-            let (ci, cj) = ((c % TILE_CELLS) as i64, (c / TILE_CELLS) as i64);
-            for pj in 2 * cj..2 * cj + 2 {
-                for pi in 2 * ci..2 * ci + 2 {
-                    for half in 0..2 {
-                        if t.holes.contains(&((pj * TILE_PIECES + pi) * 2 + half as i64)) {
-                            continue;
-                        }
-                        for [du, dv] in triangle_corners(pi, pj, half) {
-                            let (qi, qj) = (pi + du, pj + dv);
-                            let y =
-                                Self::piece_corner(t, tx, tz, qi + tx * TILE_PIECES, qj + tz * TILE_PIECES);
-                            corners.push([
-                                (qi as f64 * PIECE_FT) as f32,
-                                y as f32,
-                                (qj as f64 * PIECE_FT) as f32,
-                            ]);
-                        }
-                    }
-                }
-            }
-        }
-        Some(MouthPieces { cells, corners })
-    }
-
     /// The height of tile `t`'s ground at 4 ft point (si, sj), continent feet over PIECE_FT, in a
     /// cell a mouth reaches: a mouth's point's height where it has one, else on the cell's face.
     fn piece_corner(t: &Tile, tx: i64, tz: i64, si: i64, sj: i64) -> f64 {
-        let side = TILE_PIECES + 1;
         let (pi, pj) = (si - tx * TILE_PIECES, sj - tz * TILE_PIECES);
-        if let Some(&r) = t.rim.get(&(pj * side + pi)) {
-            return r;
-        }
-        let last = TILE_CELLS as i64 - 1;
-        let (ci, cj) = (last.min(pi / 2), last.min(pj / 2));
-        let (cu, cv) = (ci as usize, cj as usize);
-        face_height(
-            t.corner(cu, cv),
-            t.corner(cu + 1, cv),
-            t.corner(cu, cv + 1),
-            t.corner(cu + 1, cv + 1),
-            pi as f64 / 2.0 - ci as f64,
-            pj as f64 / 2.0 - cj as f64,
-            splits_down(ci, cj),
-        )
+        mouths::piece_height(&t.rim, &|i, j| t.corner(i, j), pi, pj)
     }
 
     /// Runs `f` on tile (tx, tz), or gives None where there's none.

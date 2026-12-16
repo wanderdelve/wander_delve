@@ -1406,11 +1406,6 @@ impl EditScreen {
         let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
         let terrain = editing.terrain().clone();
         let height = |x: f32, z: f32| terrain.height_at(f64::from(x), f64::from(z)).map(|h| h as f32);
-        let below = |fly: &Fly| {
-            terrain
-                .height_at(f64::from(fly.at.x), f64::from(fly.at.z))
-                .map(|h| h as f32)
-        };
         if response.dragged_by(PointerButton::Secondary) {
             let d = response.drag_delta();
             fly.turn(d.x, d.y);
@@ -1435,16 +1430,14 @@ impl EditScreen {
                 }
             });
             if moving != Moving::default() {
-                let ground = below(fly);
-                fly.fly(moving, dt, ground);
+                fly.fly(moving, dt, &*terrain);
                 ui.ctx().request_repaint();
             }
         }
         if response.hovered() {
             let wheel = ui.input(|i| i.smooth_scroll_delta.y);
             if wheel != 0.0 {
-                let ground = below(fly);
-                fly.scroll(wheel, ground);
+                fly.scroll(wheel, &*terrain);
             }
         }
 
@@ -1457,6 +1450,9 @@ impl EditScreen {
         };
         let pointer = ui.input(|i| i.pointer.latest_pos());
         let over = response.hovered() || self.stroking;
+        // From inside a cave there's no ground to point at.
+        let in_cave = fly.in_cave(&*terrain);
+        let pick = |p| (!in_cave).then(|| pick(p)).flatten();
         let cursor = pointer.filter(|_| over).and_then(pick);
         let middle = pick(rect.center());
         self.gathering.middle = middle.map(|g| [f64::from(g.x), f64::from(g.z)]);

@@ -74,6 +74,9 @@ mod details_tests;
 pub mod draft;
 #[cfg(test)]
 mod draft_tests;
+pub mod drawn_caves;
+#[cfg(test)]
+mod drawn_caves_tests;
 pub mod erosion;
 #[cfg(test)]
 mod erosion_tests;
@@ -276,6 +279,7 @@ impl Editing {
         editing.show_structures();
         editing.show_slabs();
         editing.show_roads();
+        editing.show_caves();
         Ok(editing)
     }
 
@@ -514,6 +518,7 @@ impl Editing {
         self.show_structures();
         self.show_slabs();
         self.show_roads();
+        self.show_caves();
     }
 
     /// Does again the latest stroke undone.
@@ -531,6 +536,7 @@ impl Editing {
         self.show_structures();
         self.show_slabs();
         self.show_roads();
+        self.show_caves();
     }
 
     pub fn can_undo(&self) -> bool {

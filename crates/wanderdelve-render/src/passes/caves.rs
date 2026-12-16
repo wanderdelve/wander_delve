@@ -24,16 +24,20 @@ const KEEP_SHARE: f32 = 1.5;
 /// Where each corner of a network's rock is and the way it faces.
 type Points = Arc<Vec<([f32; 3], [f32; 3])>>;
 
-/// What the thread's asked for: a network's mesh, or its corners' light from the light through
-/// the caves' air with its key.
+/// What the thread's asked for: a network's mesh, lit by the light through the caves' air with its
+/// key, or only its corners' light from that.
 enum Job {
-    Mesh(String),
+    Mesh(String, u64, Arc<Vec<CaveShine>>),
     Light(String, u64, Points, Arc<Vec<CaveShine>>),
 }
 
 /// What it's made.
 enum Made {
-    Mesh(String, Option<Vec<CaveVertex>>),
+    Mesh(
+        String,
+        u64,
+        Option<(Vec<CaveVertex>, Points, Vec<[f32; CHANNELS]>)>,
+    ),
     Light(String, u64, Vec<[f32; CHANNELS]>),
 }
 
@@ -41,6 +45,8 @@ enum Made {
 struct Worker {
     source: Shared,
     networks: Vec<CaveNetwork>,
+    /// The source's version of them.
+    version: u64,
     ask: Option<Sender<Job>>,
     done: Receiver<Made>,
     thread: Option<JoinHandle<()>>,
@@ -48,6 +54,7 @@ struct Worker {
 
 impl Worker {
     fn new(source: Shared) -> Worker {
+        let version = source.caves_version();
         let networks = source.caves();
         let (ask, asked) = channel::<Job>();
         let (send, done) = channel();
@@ -58,9 +65,15 @@ impl Worker {
                 .spawn(move || {
                     for job in asked {
                         let made = match job {
-                            Job::Mesh(slug) => {
-                                let mesh = source.cave_mesh(&slug);
-                                Made::Mesh(slug, mesh)
+                            Job::Mesh(slug, key, shine) => {
+                                let mesh = source.cave_mesh(&slug).filter(|m| !m.is_empty());
+                                let lit = mesh.map(|corners| {
+                                    let points: Points =
+                                        Arc::new(corners.iter().map(|c| (c.at, c.normal)).collect());
+                                    let light = rock_light(&points, &shine);
+                                    (corners, points, light)
+                                });
+                                Made::Mesh(slug, key, lit)
                             }
                             Job::Light(slug, key, points, shine) => {
                                 Made::Light(slug, key, rock_light(&points, &shine))
@@ -76,6 +89,7 @@ impl Worker {
         Worker {
             source,
             networks,
+            version,
             ask: Some(ask),
             done,
             thread: Some(thread),
@@ -95,8 +109,9 @@ impl Drop for Worker {
 pub struct CavePass {
     pipeline: wgpu::RenderPipeline,
     worker: Option<Worker>,
-    /// The networks asked for, and those made.
-    asked: HashSet<String>,
+    /// The networks asked for, each at the version it was then; those being made; and those made.
+    asked: HashMap<String, u64>,
+    making: HashSet<String>,
     meshes: HashMap<String, Option<Network>>,
     drawn: Vec<String>,
     /// The key of the light through the caves now.
@@ -182,7 +197,8 @@ impl CavePass {
         CavePass {
             pipeline,
             worker: None,
-            asked: HashSet::new(),
+            asked: HashMap::new(),
+            making: HashSet::new(),
             meshes: HashMap::new(),
             drawn: Vec::new(),
             key: 0,
@@ -208,34 +224,52 @@ impl Pass for CavePass {
         {
             self.worker = Some(Worker::new(source.clone()));
             self.asked.clear();
+            self.making.clear();
             self.meshes.clear();
         }
-        let worker = self.worker.as_ref().expect("just made");
+        let worker = self.worker.as_mut().expect("just made");
+        let version = source.caves_version();
+        if worker.version != version {
+            worker.version = version;
+            worker.networks = source.caves();
+            let there: HashSet<&String> = worker.networks.iter().map(|n| &n.slug).collect();
+            self.asked.retain(|slug, _| there.contains(slug));
+            self.meshes.retain(|slug, _| there.contains(slug));
+        }
+        let worker = &*worker;
         let device = &prepare.gpu.device;
         while let Ok(made) = worker.done.try_recv() {
             match made {
-                Made::Mesh(slug, mesh) => {
-                    let made = mesh.filter(|m| !m.is_empty()).map(|corners| Network {
+                Made::Mesh(slug, key, mesh) => {
+                    self.making.remove(&slug);
+                    // One that's gone since isn't kept.
+                    if !self.asked.contains_key(&slug) {
+                        continue;
+                    }
+                    let made = mesh.map(|(corners, points, light)| Network {
                         buffer: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                             label: Some("cave"),
                             contents: bytemuck::cast_slice(&corners),
                             usage: wgpu::BufferUsages::VERTEX,
                         }),
                         count: corners.len() as u32,
-                        light: device.create_buffer(&wgpu::BufferDescriptor {
+                        light: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                             label: Some("cave light"),
-                            size: (corners.len() * std::mem::size_of::<[f32; CHANNELS]>()) as u64,
+                            contents: bytemuck::cast_slice(&light),
                             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                            mapped_at_creation: false,
                         }),
-                        points: Arc::new(corners.iter().map(|c| (c.at, c.normal)).collect()),
-                        lit: 0,
+                        points,
+                        lit: key,
                         asked: None,
                     });
                     self.meshes.insert(slug, made);
                 }
                 Made::Light(slug, key, values) => {
-                    if let Some(Some(network)) = self.meshes.get_mut(&slug) {
+                    // Light for its rock as it was before it was made again is let go.
+                    if let Some(Some(network)) = self.meshes.get_mut(&slug)
+                        && network.points.len() == values.len()
+                        && network.asked == Some(key)
+                    {
                         prepare
                             .gpu
                             .queue
@@ -269,7 +303,7 @@ impl Pass for CavePass {
         for network in &worker.networks {
             let gap = gap(network, at.x, at.z);
             if gap > sight * KEEP_SHARE {
-                if self.asked.remove(&network.slug) {
+                if self.asked.remove(&network.slug).is_some() {
                     self.meshes.remove(&network.slug);
                 }
                 continue;
@@ -277,19 +311,26 @@ impl Pass for CavePass {
             if gap > sight {
                 continue;
             }
-            if self.asked.insert(network.slug.clone())
+            // One changed while it's being made is made again after, drawn as it was till then.
+            if self.asked.get(&network.slug) != Some(&network.version)
+                && !self.making.contains(&network.slug)
                 && let Some(ask) = &worker.ask
             {
-                let _ = ask.send(Job::Mesh(network.slug.clone()));
+                self.asked.insert(network.slug.clone(), network.version);
+                self.making.insert(network.slug.clone());
+                let _ = ask.send(Job::Mesh(network.slug.clone(), key, shine.clone()));
             }
             self.drawn.push(network.slug.clone());
         }
     }
 
     fn busy(&self) -> bool {
-        self.drawn.iter().any(|slug| match self.meshes.get(slug) {
-            None => true,
-            Some(network) => network.as_ref().is_some_and(|n| n.lit != self.key),
+        self.drawn.iter().any(|slug| {
+            self.making.contains(slug)
+                || match self.meshes.get(slug) {
+                    None => true,
+                    Some(network) => network.as_ref().is_some_and(|n| n.lit != self.key),
+                }
         })
     }
 

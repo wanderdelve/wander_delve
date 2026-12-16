@@ -1,0 +1,101 @@
+use crate::cave_ops_tests::{dig, entrance, hill};
+use crate::ops::Op;
+use serde_json::json;
+use std::sync::Arc;
+use wanderdelve_ground::Biomes;
+
+#[test]
+fn its_drawn_caves_keep_up_with_carving_and_undo() {
+    let (_dir, mut e) = hill();
+    let t = e.terrain().clone();
+    assert!(t.caves().is_empty() && !t.near_caves(800., 800.));
+    t.take_changed();
+    let mouth = |e: &crate::Editing| {
+        let tile = e.terrain().drawn_tile(1, 1, Arc::new(Biomes::default())).unwrap();
+        tile.mouth
+    };
+    assert_eq!(mouth(&e), None);
+    dig(&mut e, entrance("den", "e1", 800.));
+    let version = t.caves_version();
+    assert!(version > 0 && t.near_caves(800., 800.));
+    assert_eq!(t.take_changed(), [(1, 1)], "where its mouth opens");
+    let pieces = mouth(&e).expect("the ground's left out at its mouth");
+    assert!(!pieces.cells.is_empty() && !pieces.corners.is_empty());
+    let den = t.caves()[0].clone();
+    assert_eq!(
+        (den.slug.as_str(), den.entrances.len(), den.mouths.len()),
+        ("den", 1, 1)
+    );
+    assert!(den.bake().meshes().any(|(_, t)| !t.is_empty()));
+
+    dig(
+        &mut e,
+        json!({"op":"cavePassage","from":"e1","to":[920,8,800],"id":"p1"}),
+    );
+    assert!(t.caves_version() > version);
+    assert!(!Arc::ptr_eq(&t.caves()[0], &den), "it's drawn again");
+    assert!(t.cave_air(912., 800.).len() == 1);
+    let now = t.caves()[0].clone();
+    e.show_caves();
+    assert!(Arc::ptr_eq(&t.caves()[0], &now), "nothing changed");
+
+    e.undo();
+    assert!(t.cave_air(912., 800.).is_empty());
+    e.undo();
+    assert!(t.caves().is_empty());
+    assert_eq!(mouth(&e), None);
+}
+
+#[test]
+fn ground_changed_over_a_cave_has_it_drawn_again() {
+    let (_dir, mut e) = hill();
+    dig(&mut e, entrance("den", "e1", 800.));
+    let t = e.terrain().clone();
+    let (version, all) = (t.caves()[0].version(), t.caves_version());
+    let raise = |at| Op::Raise {
+        at,
+        radius: 20.,
+        height: 4.,
+    };
+    e.apply(&raise([2000., 2000.])).unwrap();
+    assert_eq!(
+        (t.caves()[0].version(), t.caves_version()),
+        (version, all),
+        "far off"
+    );
+    e.apply(&raise([900., 900.])).unwrap();
+    assert!(t.caves()[0].version() > version && t.caves_version() > all);
+}
+
+#[test]
+fn a_ray_meets_a_cave_s_rock_only_from_inside_it() {
+    let (_dir, mut e) = hill();
+    dig(&mut e, entrance("den", "e1", 800.));
+    dig(
+        &mut e,
+        json!({"op":"cavePassage","from":"e1","to":[920,8,800],"id":"p1"}),
+    );
+    let t = e.terrain();
+    let from = [880., 14., 800.];
+    assert_eq!(t.cave_at(from).as_deref(), Some("den"));
+    assert_eq!(t.cave_at([880., 60., 800.]), None, "over the ground");
+    assert_eq!(t.cave_at([880., 40., 800.]), None, "in the rock");
+
+    let down = t.cave_hit(from, [0., -1., 0.], 64.).unwrap();
+    assert_eq!((down.net.as_str(), down.out), ("den", [0, 1, 0]));
+    assert_eq!(down.at[1], 8.);
+    assert_eq!(
+        (down.rock[1], down.air[1]),
+        (4, 8),
+        "the blocks either side of the floor"
+    );
+    let up = t.cave_hit(from, [0., 1., 0.], 64.).unwrap();
+    assert_eq!(up.out, [0, -1, 0]);
+    let side = t.cave_hit(from, [0., 0., 1.], 64.).unwrap();
+    assert_eq!(side.out, [0, 0, -1]);
+    assert_eq!(side.rock[2] - side.air[2], 4);
+
+    assert_eq!(t.cave_hit(from, [0., -1., 0.], 2.), None, "too far");
+    assert_eq!(t.cave_hit([880., 60., 800.], [0., -1., 0.], 64.), None);
+    assert_eq!(t.cave_hit(from, [-1., 0., 0.], 300.), None, "out by its mouth");
+}

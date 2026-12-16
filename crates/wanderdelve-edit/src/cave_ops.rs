@@ -22,7 +22,7 @@ use wanderdelve_source::{
     records::is_word,
 };
 pub(crate) type Point = [f64; 3];
-const NET: &str = "cave-networks";
+pub(crate) const NET: &str = "cave-networks";
 pub(crate) const ENTRY: &str = "cave-entrances";
 const POINT: &str = "cave-points";
 const LENGTHS: [u32; 4] = [16, 32, 48, 64];
@@ -490,6 +490,7 @@ impl Editing {
         };
         let done = dig.run(&t, op)?;
         self.rows_changed = true;
+        self.show_caves();
         Ok(done)
     }
 }
