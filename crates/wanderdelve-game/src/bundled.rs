@@ -30,7 +30,10 @@ pub enum Copied {
 
 /// Copies each release in folder `bundled` that `packages` hasn't got (by its file name, which
 /// names its hash) into it, making a first Game in folder `games` for each World no Game there is
-/// made from. Those already installed are left alone and not reported.
+/// made from. Those already installed are left alone and not reported. Worlds come last, so what
+/// they need is there to make their Games with, and one that fails is tried again after the rest,
+/// since it may need another World. One whose Game still can't be made isn't installed, so it's
+/// tried again the next time.
 pub fn copy_in(bundled: &Path, packages: &Packages, games: &Path) -> Vec<Copied> {
     let Ok(dir) = std::fs::read_dir(bundled) else {
         return Vec::new();
@@ -40,37 +43,56 @@ pub fn copy_in(bundled: &Path, packages: &Packages, games: &Path) -> Vec<Copied>
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|e| e == "zip"))
         .collect();
-    zips.sort();
+    zips.retain(|zip| {
+        zip.file_name()
+            .is_some_and(|name| !packages.dir().join(name).is_file())
+    });
+    zips.sort_by_cached_key(|zip| (holds_world(zip), zip.clone()));
     let mut out = Vec::new();
-    for zip in zips {
-        let Some(name) = zip.file_name() else { continue };
-        if packages.dir().join(name).is_file() {
-            continue;
+    loop {
+        let trying = zips.len();
+        let mut failed = Vec::new();
+        for zip in zips {
+            match copy_one(&zip, packages, games) {
+                Ok((path, game, swapped)) => out.push(Copied::Installed { path, game, swapped }),
+                Err(e) => failed.push((zip, e)),
+            }
         }
-        out.push(match copy_one(&zip, packages, games) {
-            Ok((path, game, swapped)) => Copied::Installed { path, game, swapped },
-            Err(e) => Copied::Failed(zip, e),
-        });
+        if failed.is_empty() || failed.len() == trying {
+            out.extend(failed.into_iter().map(|(zip, e)| Copied::Failed(zip, e)));
+            return out;
+        }
+        zips = failed.into_iter().map(|(zip, _)| zip).collect();
     }
-    out
+}
+
+/// Whether the release at `zip` is a World, as far as it can be read.
+fn holds_world(zip: &Path) -> bool {
+    Folder::open(zip)
+        .and_then(|f| Manifest::read(&f))
+        .is_ok_and(|m| m.holds_world())
 }
 
 type Done = (PathBuf, Option<Game>, Vec<Game>);
 
 fn copy_one(zip: &Path, packages: &Packages, games: &Path) -> Result<Done> {
-    let path = packages.install_file(zip)?;
-    let manifest = Manifest::read(&Folder::open(&path)?)?;
-    let swapped = swap_in(&manifest, &hash_of(&path)?, games)?;
+    let manifest = Manifest::read(&Folder::open(zip)?)?;
     let has_game = crate::installed::read_games(games)
         .iter()
         .any(|g| g.file.world == manifest.slug);
-    if !manifest.holds_world() || has_game {
-        return Ok((path, None, swapped));
+    // Worked out before the World's installed, since one that's installed isn't tried again.
+    let game = if manifest.holds_world() && !has_game {
+        let folder = crate::free_folder(games, &manifest.slug);
+        Some(Game::of_world(&folder, &manifest.name, zip, packages.dir())?)
+    } else {
+        None
+    };
+    let path = packages.install_file(zip)?;
+    let swapped = swap_in(&manifest, &hash_of(&path)?, games)?;
+    if let Some(game) = &game {
+        game.write()?;
     }
-    let folder = crate::free_folder(games, &manifest.slug);
-    let game = Game::of_world(&folder, &manifest.name, &path, packages.dir())?;
-    game.write()?;
-    Ok((path, Some(game), swapped))
+    Ok((path, game, swapped))
 }
 
 /// Moves each Game in folder `games` that pins another release of `manifest`'s package and

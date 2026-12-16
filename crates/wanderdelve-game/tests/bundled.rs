@@ -7,7 +7,7 @@ use wanderdelve_game::Game;
 use wanderdelve_game::bundled::{Copied, copy_in};
 use wanderdelve_game::installed::Packages;
 use wanderdelve_source::land::Land;
-use wanderdelve_source::manifest::Manifest;
+use wanderdelve_source::manifest::{Dependency, Manifest};
 use wanderdelve_source::package::Package;
 
 fn bundle(dir: &Path, slug: &str, world: bool) {
@@ -127,4 +127,75 @@ fn a_newer_version_of_a_world_is_installed_and_the_game_kept_as_it_was() {
     assert_eq!(packages.list().len(), 2);
     assert_eq!(wanderdelve_game::game_folders(&games), [games.join("small")]);
     assert_eq!(Game::read(&games.join("small")).unwrap(), before);
+}
+
+/// Bundles World `slug`, needing version 0.1.0 of each package in `needs`.
+fn bundle_needing(dir: &Path, slug: &str, needs: &[&str]) {
+    let mut manifest = Manifest::new(slug, &format!("The {slug}"));
+    manifest.dependencies = needs
+        .iter()
+        .map(|need| Dependency {
+            slug: need.to_string(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash: None,
+        })
+        .collect();
+    let mut p = Package::new(manifest);
+    let settings = json!({"name": slug}).as_object().unwrap().clone();
+    p.records.insert("world", "settings", settings).unwrap();
+    p.lands.insert("main".into(), Land::new("main").unwrap());
+    let src = dir.join("src").join(slug);
+    p.write(&src).unwrap();
+    wanderdelve_source::release::build(&src)
+        .unwrap()
+        .write_to(&dir.join("bundled"))
+        .unwrap();
+}
+
+/// The slugs of the packages installed.
+fn installed(packages: &Packages) -> Vec<String> {
+    packages.list().into_iter().map(|p| p.manifest.slug).collect()
+}
+
+#[test]
+fn a_world_gets_its_game_whatever_order_what_it_needs_comes_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = Packages::new(dir.path().join("packages"));
+    let games = dir.path().join("games");
+    // Each comes before what it needs by name, and one needs another World.
+    bundle_needing(dir.path(), "all", &["big", "stock-bits"]);
+    bundle_needing(dir.path(), "big", &["stock-bits"]);
+    bundle(dir.path(), "stock-bits", false);
+
+    let copied = copy_in(&dir.path().join("bundled"), &packages, &games);
+    assert!(
+        copied.iter().all(|c| matches!(c, Copied::Installed { .. })),
+        "{copied:?}"
+    );
+    assert_eq!(installed(&packages), ["all", "big", "stock-bits"]);
+    for slug in ["all", "big"] {
+        let game = Game::read(&games.join(slug)).unwrap();
+        assert!(game.load(packages.dir()).is_ok(), "{slug}");
+    }
+}
+
+#[test]
+fn a_world_missing_what_it_needs_is_tried_again_once_thats_bundled() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = Packages::new(dir.path().join("packages"));
+    let games = dir.path().join("games");
+    bundle_needing(dir.path(), "big", &["stock-bits"]);
+    let copied = copy_in(&dir.path().join("bundled"), &packages, &games);
+    assert!(matches!(&copied[..], [Copied::Failed(..)]), "{copied:?}");
+    assert!(installed(&packages).is_empty());
+
+    bundle(dir.path(), "stock-bits", false);
+    copy_in(&dir.path().join("bundled"), &packages, &games);
+    assert_eq!(installed(&packages), ["big", "stock-bits"]);
+    assert!(Game::read(&games.join("big")).is_ok());
+
+    // Its Game deleted, it isn't made again.
+    std::fs::remove_dir_all(games.join("big")).unwrap();
+    assert!(copy_in(&dir.path().join("bundled"), &packages, &games).is_empty());
+    assert!(wanderdelve_game::game_folders(&games).is_empty());
 }
