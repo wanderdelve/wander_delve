@@ -97,6 +97,8 @@ pub(super) struct Choices {
     /// What a structure's floors can wear.
     pub lists: Lists,
     pub units: Value,
+    /// Each body's colorations by name, for a unit's look to pick from.
+    pub colorations: Colorations,
     pub bases: Vec<Named>,
     objects: Vec<Named>,
     structures: Vec<Named>,
@@ -128,6 +130,11 @@ impl Choices {
         Ok(Self {
             lists,
             units: if unit { c.unit_choices() } else { Value::Null },
+            colorations: if unit {
+                colorations(c)
+            } else {
+                Colorations::default()
+            },
             bases: if unit {
                 c.nameable(k.kind())
                     .into_iter()
@@ -146,6 +153,27 @@ impl Choices {
         })
     }
 }
+/// Each body's colorations, by its name.
+pub(super) type Colorations = std::rc::Rc<std::collections::BTreeMap<String, Vec<String>>>;
+
+/// The colorations of the bodies in the packages read, as the preview draws them.
+fn colorations(c: &Catalog) -> Colorations {
+    let Some(set) = c.set() else {
+        return Colorations::default();
+    };
+    let names = |body: &wanderdelve_render::characters::bodies::BodyDef| {
+        let named = body.colorations.iter().filter_map(|c| c["name"].as_str());
+        named.map(str::to_string).collect()
+    };
+    let kit = crate::packages::kit(set);
+    Colorations::new(
+        kit.bodies
+            .iter()
+            .map(|(id, b)| (id.to_string(), names(b)))
+            .collect(),
+    )
+}
+
 pub(super) fn options(v: &Value) -> Opts {
     form::owned(
         v.as_array()

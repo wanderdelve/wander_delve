@@ -1,7 +1,7 @@
 //! Edit the unit itself. Its placements and their dialogue remain on a Land.
 use super::{
     Kind, Obj, Value,
-    fields::{Choices, options},
+    fields::{Choices, Colorations, options},
     json, word,
 };
 use crate::form::{self, area, check, group, list, number, opts, select, text, whole, words};
@@ -71,7 +71,11 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
             return;
         };
         let mut fields = crate::screens::records::class_fields::look_fields();
-        fields[0] = select("body", options(&data["bodies"]));
+        let of = c.colorations.clone();
+        fields[0] = select("body", options(&data["bodies"])).then(move |l| keep_colorations(l, &of));
+        if let Some(f) = fields.iter_mut().find(|f| f.key == "coloration") {
+            *f = coloration(look, &c.colorations);
+        }
         fields.retain(|f| {
             !crate::look::SLIDERS
                 .iter()
@@ -120,9 +124,9 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
             number("speed").min(0.1),
             number("reach").min(0.01),
             group("resists", || {
-                ["holy", "fire", "nature", "frost", "shadow", "arcane"]
+                ["physical", "holy", "fire", "nature", "frost", "shadow", "arcane"]
                     .into_iter()
-                    .map(number)
+                    .map(|school| number(school).min(-100.).max(100.))
                     .collect()
             }),
             group("attack", || {
@@ -191,6 +195,49 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
             v.as_object_mut().unwrap(),
         );
     });
+}
+
+/// The colorations of the body a look names.
+fn own<'a>(look: &Obj, all: &'a Colorations) -> &'a [String] {
+    let body = look.get("body").and_then(Value::as_str).unwrap_or("humanoid");
+    let of = all.get(body);
+    of.or_else(|| all.get(body.strip_prefix("core:")?))
+        .map_or(&[], Vec::as_slice)
+}
+
+/// A pick of the body's own colorations. A look that picks among several shows them all till one's
+/// picked, and one its body lacks shows so it can be taken away.
+fn coloration(look: &Obj, all: &Colorations) -> form::Field {
+    let mut names: Vec<_> = own(look, all).iter().map(|n| (n.clone(), n.clone())).collect();
+    let several = |v: &Value| {
+        let list = v.as_array()?.iter().filter_map(Value::as_str);
+        Some(list.collect::<Vec<_>>().join(", "))
+    };
+    if let Some(held) = look.get("coloration").and_then(several) {
+        names.insert(0, (held.clone(), held));
+    }
+    let any = !names.is_empty();
+    select("coloration", form::owned(names))
+        .none("The body's own")
+        .read_write(
+            move |v| v.as_str().map(str::to_string).or_else(|| several(v)),
+            |name| json!(name),
+        )
+        .show(move |l| any || l.contains_key("coloration"))
+}
+
+/// Takes away what a look's body, newly picked, has no coloration for.
+fn keep_colorations(look: &mut Obj, all: &Colorations) {
+    let has = |v: &Value| v.as_str().is_some_and(|n| own(look, all).iter().any(|o| o == n));
+    let kept = match look.get("coloration") {
+        Some(Value::Array(list)) => {
+            let left: Vec<_> = list.iter().filter(|v| has(v)).cloned().collect();
+            if left.is_empty() { Value::Null } else { json!(left) }
+        }
+        Some(one) if has(one) => return,
+        _ => Value::Null,
+    };
+    form::set_key(look, "coloration", kept);
 }
 
 fn id(p: &Value) -> &str {
@@ -334,6 +381,90 @@ fn set_tactics(v: &mut Value, mode: &str, ids: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui_kittest::{Harness, kittest::Queryable};
+    use wanderdelve_edit::catalog::Catalog;
+    use wanderdelve_source::{Manifest, Package};
+
+    fn look(v: Value) -> Obj {
+        v.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn a_new_body_keeps_only_the_colorations_it_has() {
+        let all = Colorations::new([("boar".to_string(), vec!["black".to_string(), "brown".into()])].into());
+        for (held, kept) in [
+            (json!("black"), json!("black")),
+            (json!("green"), Value::Null),
+            (json!(["green", "brown"]), json!(["brown"])),
+            (json!(["green"]), Value::Null),
+        ] {
+            for body in ["boar", "core:boar"] {
+                let mut l = look(json!({"body": body, "coloration": held}));
+                keep_colorations(&mut l, &all);
+                assert_eq!(l.get("coloration").cloned().unwrap_or_default(), kept, "{held}");
+            }
+        }
+        let mut l = look(json!({"body": "humanoid", "coloration": "black"}));
+        keep_colorations(&mut l, &all);
+        assert_eq!(l, look(json!({"body": "humanoid"})));
+    }
+
+    #[test]
+    fn a_creature_s_coloration_is_picked_from_its_body_s_and_it_resists_physical() {
+        let dir = tempfile::tempdir().unwrap();
+        Package::new(Manifest::new("workshop", "Workshop"))
+            .write(dir.path())
+            .unwrap();
+        let root = dir.path().join("assets/bodies");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("boar.json"),
+            json!({"name": "boar", "file": "boar.body.json"}).to_string(),
+        )
+        .unwrap();
+        let boar =
+            include_str!("../../../../wanderdelve-render/testdata/characters/creatures/boar.body.json");
+        std::fs::write(root.join("boar.body.json"), boar).unwrap();
+        let mut c = Catalog::open(dir.path()).unwrap();
+        c.read_among(&[]).unwrap();
+        let choices = Choices::read(&mut c, Kind::Creature).unwrap();
+        let names = choices.colorations["boar"].clone();
+        assert!(names.len() > 1);
+
+        let v = json!({"name": "Tusker", "look": {"body": "boar", "coloration": names}});
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(700., 2400.))
+            .build_ui_state(
+                |ui, v: &mut Value| {
+                    crate::theme::install(ui.ctx());
+                    draw(ui, v, Kind::Creature, &choices);
+                },
+                v,
+            );
+        for part in ["Appearance", "Levels and stats"] {
+            h.get_by_label(part).click();
+            h.run();
+        }
+        assert_eq!(h.state()["look"]["coloration"], json!(names), "several are kept");
+        h.get_by_label("Coloration").click();
+        h.run();
+        h.get_by_label(&names[1]).click();
+        h.run();
+        assert_eq!(h.state()["look"]["coloration"], json!(names[1]));
+        h.get_by_label("Coloration").click();
+        h.run();
+        h.get_by_label("The body's own").click();
+        h.run();
+        assert!(h.state()["look"].get("coloration").is_none());
+
+        h.get_by_label("Physical").click();
+        h.run();
+        h.get_by_label("Physical").type_text("25");
+        h.run();
+        h.key_press(egui::Key::Tab);
+        h.run();
+        assert_eq!(h.state()["resists"], json!({"physical": 25}));
+    }
 
     #[test]
     fn tactics_start_with_the_creature_s_abilities_and_keep_their_order() {
