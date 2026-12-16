@@ -12,6 +12,7 @@ use crate::editor::checked::Checked;
 use crate::editor::view::{View, distance, to_segment};
 use crate::loading::Loading;
 use crate::screen::Nav;
+use crate::screens::records::RecordsScreen;
 
 /// The colour of what's wrong.
 pub(super) const RED: Color32 = Color32::from_rgb(255, 77, 77);
@@ -164,10 +165,8 @@ impl EditScreen {
         if let Some(f) = to {
             self.go_to(&f);
         }
-        if origins && let Some(editing) = &self.editing {
-            nav = Nav::open(crate::screens::records::RecordsScreen::at_origins(
-                editing.folder(),
-            ));
+        if origins {
+            nav = self.open_records(RecordsScreen::at_origins);
         }
         nav
     }

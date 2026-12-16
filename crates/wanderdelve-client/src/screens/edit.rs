@@ -36,7 +36,8 @@ use crate::editor::tiles::{Drawn, Tiles};
 use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
 use crate::screens::playing::{PlayingScreen, Starter};
-use crate::screens::widgets::{Leaving, Typing, ask_to_leave};
+use crate::screens::records::RecordsScreen;
+use crate::screens::widgets::{Leaving, Typing, ask, ask_to_leave};
 use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
 use wanderdelve_edit::Editing;
@@ -95,6 +96,8 @@ pub struct EditScreen {
     listed: Option<usize>,
     /// Asking whether to leave with changes not saved.
     leaving: bool,
+    /// The Records screen to open once the Land's changes are saved.
+    records: Option<RecordsScreen>,
     brush: Brush,
     /// A brush stroke is being made, the left button held since it started.
     stroking: bool,
@@ -257,6 +260,8 @@ mod pick;
 mod places;
 mod quests;
 mod ready;
+#[cfg(test)]
+mod returned_tests;
 mod review;
 mod ridge;
 mod roads;
@@ -294,6 +299,7 @@ impl EditScreen {
             biome_problem: None,
             listed: None,
             leaving: false,
+            records: None,
             brush: Brush::default(),
             stroking: false,
             across: 1500.0,
@@ -415,7 +421,9 @@ impl EditScreen {
                 let terrain = editing.terrain();
                 let bounds = terrain.bounds().unwrap_or([0.0; 4]);
                 let middle = ((bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0);
-                self.fly = Some(Fly::over(bounds, terrain.height_at(middle.0, middle.1)));
+                // One read again is looked at from where it was.
+                self.fly
+                    .get_or_insert_with(|| Fly::over(bounds, terrain.height_at(middle.0, middle.1)));
                 let tiles = Tiles::of(terrain.clone());
                 if let Some(drawn) = drawn {
                     self.catalogue = Some(drawn.catalogue.clone());
@@ -544,8 +552,7 @@ impl EditScreen {
                 .on_hover_text("The package's items and loot tables")
                 .clicked()
             {
-                let folder = self.editing.as_ref().expect("open").folder().to_path_buf();
-                nav = Nav::open(crate::screens::records::RecordsScreen::open(&folder));
+                nav = self.open_records(RecordsScreen::open);
             }
         });
         nav
@@ -1027,8 +1034,8 @@ impl EditScreen {
     }
 
     /// The buttons over the view's bottom left corner, which no tool's panel takes: what isn't
-    /// ready, walking about and night, under how many lights look like another. They're in a layer of their own, so a press on one isn't a press
-    /// on the view.
+    /// ready, walking about and night, under how many lights look like another. They're in a layer
+    /// of their own, so a press on one isn't a press on the view.
     fn view_buttons(&mut self, ctx: &egui::Context, rect: egui::Rect) {
         let busy = self.busy();
         let back = egui::Frame::new()
@@ -1060,6 +1067,41 @@ impl EditScreen {
         }
         self.problem = done.err();
         self.problem.is_none()
+    }
+
+    /// Opens the package's records as `open` does. They can change what's on the Land, so it asks
+    /// to save the Land's own changes first.
+    fn open_records(&mut self, open: impl Fn(&Path) -> RecordsScreen) -> Nav {
+        let Some(editing) = &self.editing else {
+            return Nav::Stay;
+        };
+        let records = open(editing.folder());
+        if editing.changed() {
+            self.records = Some(records);
+            return Nav::Stay;
+        }
+        Nav::open(records)
+    }
+
+    /// Asks to save the Land before its records open.
+    fn ask_to_save_first(&mut self, ctx: &egui::Context) -> Nav {
+        if self.records.is_none() {
+            return Nav::Stay;
+        }
+        let why = "Records can change what's on the Land, so its own changes are saved first.";
+        let Some(yes) = ask(ctx, "Save this Land?", why, "Save and open records") else {
+            return Nav::Stay;
+        };
+        let records = self.records.take();
+        if yes {
+            self.save();
+            if self.problem.is_none()
+                && let Some(records) = records
+            {
+                return Nav::open(records);
+            }
+        }
+        Nav::Stay
     }
 
     /// Asks whether to leave with changes not saved.
@@ -1094,7 +1136,30 @@ impl Screen for EditScreen {
         false
     }
 
+    /// Reads the Land again where another screen wrote to it, with the same view and tool.
+    fn returned(&mut self, shared: &mut Shared) {
+        let Some(editing) = &self.editing else {
+            return;
+        };
+        let here = (editing.folder().to_path_buf(), editing.land().to_string());
+        if !shared.lands_written.remove(&here) {
+            return;
+        }
+        let mut again = EditScreen::open(&here.0, Some(here.1));
+        again.title.clone_from(&self.title);
+        again.fly = self.fly.take();
+        again.brush.pick(self.brush.tool);
+        again.show_steep = self.show_steep;
+        again.fogged = self.fogged;
+        again.lights.night = self.lights.night;
+        *self = again;
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
+        if let Some((folder, _)) = &self.to_open {
+            // It's about to be read as it is now.
+            shared.lands_written.retain(|(written, _)| written != folder);
+        }
         self.opened(ui.ctx(), shared.folders.packages());
         self.show_biomes();
         self.take_job();
@@ -1157,6 +1222,10 @@ impl Screen for EditScreen {
         self.cave_window(ui.ctx());
         self.keys(ui);
         self.view(ui, shared);
+        let records = self.ask_to_save_first(ui.ctx());
+        if !matches!(records, Nav::Stay) {
+            nav = records;
+        }
         if self.leaving {
             let asked = self.ask_to_leave(ui);
             if !matches!(asked, Nav::Stay) {
