@@ -31,6 +31,11 @@ fn its_tiles_are_the_terrains_heights_and_it_says_which_changed() {
         [(1, 0)],
         "heard apart, to draw what stands there again"
     );
+    assert_eq!(tiles.far_changed(), [(1, 0)], "and to draw it from afar");
+    assert!(tiles.far_changed().is_empty());
+    let far = tiles.far_tiles();
+    assert_eq!(far.len(), 64);
+    assert!(far.contains(&(0, 0)) && far.contains(&(7, 7)));
     assert_eq!(tiles.ground_height(0.0, 0.0), Some(10.0));
 }
 

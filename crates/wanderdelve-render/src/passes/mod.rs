@@ -7,6 +7,7 @@ use crate::{Camera, Gpu, Settings};
 pub mod caves;
 pub mod characters;
 pub mod clutter;
+pub mod far_ground;
 pub mod ground;
 pub mod ground_paint;
 pub mod ground_ways;
@@ -33,6 +34,8 @@ pub struct Prepare<'a> {
     pub gpu: &'a Gpu,
     pub camera: &'a Camera,
     pub settings: &'a Settings,
+    /// Whether there's fog, hiding what's past sight.
+    pub fogged: bool,
     /// Where the ground comes from, or None for no ground.
     pub ground: Option<&'a Shared>,
     /// Ability effects' particles, or None for none.
@@ -75,6 +78,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("skyline", source(include_str!("skyline.wgsl"))),
         ("sea", source(include_str!("sea.wgsl"))),
         ("ground", source(include_str!("ground.wgsl"))),
+        ("far ground", source(include_str!("far.wgsl"))),
         ("caves", source(include_str!("caves.wgsl"))),
         ("characters", source(include_str!("characters.wgsl"))),
         ("slabs", source(include_str!("slabs.wgsl"))),

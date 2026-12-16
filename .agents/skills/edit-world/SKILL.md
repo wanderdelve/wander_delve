@@ -63,7 +63,7 @@ A views file is a list of cameras. `above` is feet over the ground, `heading` is
 ]
 ```
 
-Renders draw the ground within about 2,500 ft, so keep the camera close and use `map` for the wide view. `--no-fog` clears the air, and `--night` draws midnight, for lights. Open every picture you make and look at it.
+Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air and draws the rest of the Land too, in plain colours with no trees or buildings, so a camera high up shows all of it, and `--night` draws midnight, for lights. Open every picture you make and look at it.
 
 ## Change
 

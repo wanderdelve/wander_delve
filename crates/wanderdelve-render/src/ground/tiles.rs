@@ -54,6 +54,17 @@ pub trait TileSource {
         Vec::new()
     }
 
+    /// Where there may be ground, for drawing all of it from afar: every tile that has some, and
+    /// others perhaps.
+    fn far_tiles(&self) -> Vec<(i64, i64)> {
+        Vec::new()
+    }
+
+    /// The tiles changed since it was last asked, asked apart, for drawing them from afar again.
+    fn far_changed(&self) -> Vec<(i64, i64)> {
+        Vec::new()
+    }
+
     /// Every platter of the continent, the ground from afar, by where each is.
     fn platters(&self) -> Platters {
         Vec::new()
@@ -282,6 +293,10 @@ impl TileSource for Ground {
             eprintln!("couldn't read tile {tx}, {tz}: {e}");
             None
         })
+    }
+
+    fn far_tiles(&self) -> Vec<(i64, i64)> {
+        self.tiles()
     }
 
     fn platters(&self) -> Platters {

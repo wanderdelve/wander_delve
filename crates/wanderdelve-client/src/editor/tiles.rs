@@ -175,6 +175,14 @@ impl TileSource for Tiles {
         self.terrain.take_changed()
     }
 
+    fn far_tiles(&self) -> Vec<(i64, i64)> {
+        self.terrain.tiles()
+    }
+
+    fn far_changed(&self) -> Vec<(i64, i64)> {
+        self.terrain.take_changed_far()
+    }
+
     fn objects_changed(&self) -> Vec<(i64, i64)> {
         self.terrain.take_changed_objects()
     }

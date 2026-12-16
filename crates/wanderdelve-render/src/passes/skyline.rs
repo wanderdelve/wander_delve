@@ -181,7 +181,8 @@ impl Pass for SkylinePass {
     }
 
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
-        let Some(source) = prepare.ground else {
+        // With no fog, far land's drawn itself.
+        let Some(source) = prepare.ground.filter(|_| prepare.fogged) else {
             self.worker = None;
             self.faces = None;
             return;

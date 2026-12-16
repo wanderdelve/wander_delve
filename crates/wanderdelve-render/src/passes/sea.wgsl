@@ -3,6 +3,8 @@
 
 // How far it reaches each way from the camera, and how far under sea level it lies, ft.
 const REACH_FT: f32 = 6000.0;
+// And where there's no fog.
+const CLEAR_REACH_FT: f32 = 160000.0;
 const BELOW_FT: f32 = 2.0;
 const COLOR = vec3<f32>(0.1804, 0.3765, 0.5490);
 
@@ -26,7 +28,7 @@ fn vs(@builtin(vertex_index) i: u32) -> SeaOut {
         vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(-1.0, 1.0),
         vec2<f32>(-1.0, 1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
     );
-    let c = corners[i] * REACH_FT;
+    let c = corners[i] * select(REACH_FT, CLEAR_REACH_FT, frame.fog.x > CLEAR_REACH_FT);
     let at = vec3<f32>(frame.camera.x + c.x, -BELOW_FT, frame.camera.z + c.y);
     var out: SeaOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);

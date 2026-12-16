@@ -196,6 +196,62 @@ fn roads_and_worn_ground_are_drawn_near_and_far() {
     }
 }
 
+/// Green hills 400 ft high all over 16 plates each way, for drawing from afar.
+struct Downs;
+
+impl crate::ground::TileSource for Downs {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_FT};
+        let at = |t: i64, i: usize| t as f64 * TILE_FT + i as f64 * CELL_FT;
+        Some(wanderdelve_ground::DrawnTile {
+            heights: (0..CELL_CORNERS * CELL_CORNERS)
+                .map(|k| {
+                    let (x, z) = (at(tx, k % CELL_CORNERS), at(tz, k / CELL_CORNERS));
+                    (220.0 + 100.0 * ((x / 310.0).sin() + (z / 270.0).cos())) as f32
+                })
+                .collect(),
+            paint: Some(wanderdelve_ground::paint::Paint::plain(0)),
+            ..crate::ground::TileSource::tile(&Lawn, tx, tz)?
+        })
+    }
+
+    fn far_tiles(&self) -> Vec<(i64, i64)> {
+        (0..128).flat_map(|z| (0..128).map(move |x| (x, z))).collect()
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn without_fog_the_ground_goes_on_past_sight_with_no_cracks() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Downs));
+    let green = |renderer: &mut Renderer, up: f32, tilt: f32| {
+        // North over 12 plates of it, the nearest drawn in full.
+        let camera = Camera {
+            at: Vec3::new(32768.0, up, 60000.0),
+            heading: 180.0,
+            tilt,
+            fov: 50.0,
+            aspect: 1.5,
+        };
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 720, 480);
+        renderer.draw(&gpu, &camera, &picture.view(), (720, 480));
+        let image = picture.read(&gpu);
+        let green = |p: &&image::Rgba<u8>| p.0[1] > p.0[2] + 10;
+        image.pixels().filter(green).count() as f32 / (720.0 * 480.0)
+    };
+    // So high that all in sight is past the full tiles, and low enough to see where each meets.
+    for (up, tilt) in [(9000.0, -60.0), (3000.0, -32.0), (1200.0, -27.0)] {
+        renderer.fogged = false;
+        assert_eq!(green(&mut renderer, up, tilt), 1.0, "from {up} ft");
+        renderer.fogged = true;
+        let fogged = green(&mut renderer, up, tilt);
+        assert!(fogged < 0.9, "play's fog still hides it, from {up} ft: {fogged}");
+    }
+}
+
 /// Grass rising east at about 62 degrees from 800 ft, steep enough to be drawn broken near, and
 /// painted so it's green all over.
 struct Hillside;

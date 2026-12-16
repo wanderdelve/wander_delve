@@ -412,6 +412,20 @@ impl Ground {
         self.plates.get(&(px, pz), || self.package_plate(px, pz))
     }
 
+    /// The tiles its chunks cover.
+    pub fn tiles(&self) -> Vec<(i64, i64)> {
+        let side = 0..PLATE_TILES;
+        self.package_chunks()
+            .into_iter()
+            .flat_map(|(cx, cz)| {
+                let of = move |j: i64, i: i64| (cx * PLATE_TILES + i, cz * PLATE_TILES + j);
+                let side = side.clone();
+                side.clone()
+                    .flat_map(move |j| side.clone().map(move |i| of(j, i)))
+            })
+            .collect()
+    }
+
     /// Platter (px, pz)'s renditions, read the first time it's asked for, or None where it has no
     /// file.
     pub fn platter(&self, px: i64, pz: i64) -> Result<Option<Arc<platter::Platter>>> {

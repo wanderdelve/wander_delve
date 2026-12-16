@@ -211,6 +211,7 @@ impl Renderer {
             gpu,
             camera,
             settings: &self.settings,
+            fogged: self.fogged,
             ground: self.ground.as_ref(),
             particles: self.particles.as_ref(),
             shapes: self.shapes.as_ref(),

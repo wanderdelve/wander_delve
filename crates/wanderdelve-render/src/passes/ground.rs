@@ -90,6 +90,8 @@ pub struct GroundPass {
     group: wgpu::BindGroup,
     /// Paint's textures, group 2.
     paint: super::ground_paint::PaintTextures,
+    /// The ground past it, drawn where there's no fog.
+    far: super::far_ground::FarGround,
     /// Each slot's roads and worn ground, and those near, group 3.
     ways: Vec<Option<Arc<Binned>>>,
     near_ways: super::ground_ways::WayBuffers,
@@ -474,6 +476,7 @@ impl GroundPass {
             uniforms,
             group,
             paint,
+            far: super::far_ground::FarGround::new(context),
             ways: vec![None; capacity as usize],
             near_ways,
             holes: None,
@@ -576,6 +579,7 @@ impl Pass for GroundPass {
             self.loader = None;
             self.holes = None;
             self.drawn = 0;
+            self.far.clear();
             return;
         };
         if !self.holes.as_ref().is_some_and(|h| h.reads(source)) {
@@ -740,6 +744,16 @@ impl Pass for GroundPass {
             .filter(|&(tile, slot)| self.cliffs[slot as usize].is_some() && off(tile) < cliff_ft(&ranges))
             .map(|(_, slot)| slot)
             .collect();
+        if prepare.fogged {
+            self.far.hide();
+        } else {
+            let full = self
+                .slots
+                .kept()
+                .filter(|&(_, slot)| self.bounds[slot as usize].is_some());
+            let full: HashSet<_> = full.map(|(tile, _)| tile).collect();
+            self.far.prepare(prepare.gpu, source, at, &frustum, &full);
+        }
         self.nodes.clear();
         for (tile, slot) in self.slots.kept() {
             if let Some(bounds) = &self.bounds[slot as usize] {
@@ -769,11 +783,13 @@ impl Pass for GroundPass {
 
     fn busy(&self) -> bool {
         self.held.is_some()
+            || self.far.busy()
             || self.loader.as_ref().is_some_and(Loader::busy)
             || self.holes.as_ref().is_some_and(HolesWorker::busy)
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        self.far.draw(pass);
         if self.drawn == 0 {
             return;
         }

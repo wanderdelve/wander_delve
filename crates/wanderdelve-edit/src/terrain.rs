@@ -29,6 +29,8 @@ pub struct Terrain {
     changed: Mutex<BTreeSet<(i64, i64)>>,
     /// The same, for drawing what's placed on them, which hears of them apart from the ground.
     changed_objects: Mutex<BTreeSet<(i64, i64)>>,
+    /// The same, for drawing it from afar.
+    changed_far: Mutex<BTreeSet<(i64, i64)>>,
     /// The structures placed on it, each with its plan, for drawing.
     structures: RwLock<Vec<DrawnStructure>>,
     /// The slabs on it, for drawing.
@@ -62,6 +64,7 @@ impl Terrain {
             placed: RwLock::new(placed),
             changed: Mutex::new(BTreeSet::new()),
             changed_objects: Mutex::new(BTreeSet::new()),
+            changed_far: Mutex::new(BTreeSet::new()),
             structures: RwLock::new(Vec::new()),
             slabs: RwLock::new(Vec::new()),
             changed_plates: Mutex::new(BTreeSet::new()),
@@ -89,10 +92,19 @@ impl Terrain {
         let mut objects = self.changed_objects.lock().expect("the editor's changed tiles");
         objects.extend(tiles.iter().copied());
         drop(objects);
-        self.changed
-            .lock()
-            .expect("the editor's changed tiles")
-            .extend(tiles);
+        self.ground_changed(tiles);
+    }
+
+    /// Marks these tiles' ground to be drawn again, near and from afar.
+    fn ground_changed(&self, tiles: impl IntoIterator<Item = (i64, i64)>) {
+        let tiles: Vec<_> = tiles.into_iter().collect();
+        let lock = |m: &Mutex<BTreeSet<_>>| {
+            m.lock()
+                .expect("the editor's changed tiles")
+                .extend(tiles.clone())
+        };
+        lock(&self.changed);
+        lock(&self.changed_far);
     }
 
     /// Changes the ground and what's placed on it by `f`, which gives the corners it changed, so
@@ -157,6 +169,14 @@ impl Terrain {
     /// them again.
     pub fn take_changed_objects(&self) -> Vec<(i64, i64)> {
         std::mem::take(&mut *self.changed_objects.lock().expect("the editor's changed tiles"))
+            .into_iter()
+            .collect()
+    }
+
+    /// The tiles whose ground changed since it was last asked this, in order, for drawing them from
+    /// afar again.
+    pub fn take_changed_far(&self) -> Vec<(i64, i64)> {
+        std::mem::take(&mut *self.changed_far.lock().expect("the editor's changed tiles"))
             .into_iter()
             .collect()
     }
@@ -279,10 +299,7 @@ impl Terrain {
         if tiles.is_empty() {
             return;
         }
-        self.changed
-            .lock()
-            .expect("the editor's changed tiles")
-            .extend(tiles);
+        self.ground_changed(tiles);
         self.edits.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -401,18 +418,23 @@ impl Terrain {
         Some(out)
     }
 
-    /// Marks every tile changed, so all are drawn again, as when what the cells' terrains mean
-    /// has changed.
-    pub fn touch_all(&self) {
+    /// The tiles its chunks cover.
+    pub fn tiles(&self) -> Vec<(i64, i64)> {
         let per = (CELLS / TILE_CELLS) as i64;
-        let tiles: Vec<(i64, i64)> = self.read(|g| {
+        self.read(|g| {
             g.chunks()
                 .flat_map(|(cx, cz)| {
                     let (x0, z0) = (i64::from(cx) * per, i64::from(cz) * per);
                     (0..per).flat_map(move |j| (0..per).map(move |i| (x0 + i, z0 + j)))
                 })
                 .collect()
-        });
+        })
+    }
+
+    /// Marks every tile changed, so all are drawn again, as when what the cells' terrains mean
+    /// has changed.
+    pub fn touch_all(&self) {
+        let tiles = self.tiles();
         self.edits.fetch_add(1, Ordering::Relaxed);
         self.mark(tiles);
     }

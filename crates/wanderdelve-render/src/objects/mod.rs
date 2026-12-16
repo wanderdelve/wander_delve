@@ -155,6 +155,12 @@ impl TileSource for WithObjects {
     fn platters(&self) -> Platters {
         self.inner.platters()
     }
+    fn far_tiles(&self) -> Vec<(i64, i64)> {
+        self.inner.far_tiles()
+    }
+    fn far_changed(&self) -> Vec<(i64, i64)> {
+        self.inner.far_changed()
+    }
     fn caves(&self) -> Vec<CaveNetwork> {
         self.inner.caves()
     }
