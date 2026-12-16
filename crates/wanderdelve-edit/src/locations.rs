@@ -91,7 +91,7 @@ impl Editing {
     }
 
     /// The locations in zone `zone`.
-    fn locations_in(&self, zone: &Zone) -> Vec<Location> {
+    pub fn locations_in(&self, zone: &Zone) -> Vec<Location> {
         self.locations()
             .into_iter()
             .filter(|l| l.points.len() >= 3 && inside(&zone.points, middle(&l.points)))
@@ -166,25 +166,7 @@ impl Editing {
         let zone = self.zone_of(&location.points);
         match &zone {
             Some(z) if protected(z) => {
-                location.region.clone_from(&location.points);
-                let mut regions: Regions = self
-                    .locations_in(z)
-                    .into_iter()
-                    .filter(|l| l.region.len() >= 3)
-                    .map(|l| (l.id, l.region))
-                    .collect();
-                if let Some((host, _)) = regions
-                    .iter()
-                    .find(|(_, r)| inside(r, m))
-                    .map(|(i, r)| (i.clone(), r.clone()))
-                    && let Some(rest) = cut_out(&regions[&host], &location.points)
-                {
-                    regions.insert(host, rest);
-                }
-                regions.insert(location.id.clone(), location.region.clone());
-                share_points(&mut regions);
-                location.region = regions.remove(&location.id).unwrap_or_default();
-                self.put_regions(&regions)?;
+                self.make_room(z, &mut location)?;
                 self.put_rows(KIND, std::slice::from_ref(&location), &[])?;
             }
             _ => {
@@ -195,6 +177,29 @@ impl Editing {
             }
         }
         self.location(&location.id)
+    }
+
+    fn make_room(&mut self, z: &Zone, location: &mut Location) -> Result<(), String> {
+        let m = middle(&location.points);
+        location.region.clone_from(&location.points);
+        let mut regions: Regions = self
+            .locations_in(z)
+            .into_iter()
+            .filter(|l| l.id != location.id && l.region.len() >= 3)
+            .map(|l| (l.id, l.region))
+            .collect();
+        if let Some((host, _)) = regions
+            .iter()
+            .find(|(_, r)| inside(r, m))
+            .map(|(i, r)| (i.clone(), r.clone()))
+            && let Some(rest) = cut_out(&regions[&host], &location.points)
+        {
+            regions.insert(host, rest);
+        }
+        regions.insert(location.id.clone(), location.region.clone());
+        share_points(&mut regions);
+        location.region = regions.remove(&location.id).unwrap_or_default();
+        self.put_regions(&regions)
     }
 
     /// Renames location `id` or gives it a new outline, cut back to where the others end, growing
@@ -358,6 +363,113 @@ impl Editing {
         self.put_rows(crate::zones::KIND, std::slice::from_ref(&zone), &[])?;
         if !keep {
             self.grow_regions(&[zone.id])?;
+        }
+        Ok(())
+    }
+}
+
+/// The CLI's private, unsaved Land allows neighbouring outlines to cross during a run.
+/// Only the final outlines take part in overlap checks and region growth.
+#[derive(Default)]
+pub(crate) struct LocationBatch {
+    added: BTreeSet<String>,
+    edited: BTreeSet<String>,
+    zones: BTreeSet<String>,
+}
+impl LocationBatch {
+    pub fn apply(&mut self, e: &mut Editing, op: &Value) -> Result<String, String> {
+        let action = op["op"].as_str().ok_or("expected a location operation")?;
+        let add = matches!(action, "add" | "locationAdd");
+        let id = op["id"].as_str();
+        let fields = match action {
+            "add" => &op["record"],
+            "set" => &op["fields"],
+            _ => op.get("fields").unwrap_or(op),
+        };
+        let inline = op.get("fields").is_none() && action != "add";
+        let mut location = if add {
+            let name = fields["name"].as_str().ok_or("give a location name")?;
+            let points: Outline =
+                serde_json::from_value(fields["points"].clone()).map_err(|_| "give location points")?;
+            let at = middle(&points);
+            let mut taken = e.locations().into_iter().map(|l| l.id).collect::<BTreeSet<_>>();
+            let id = if let Some(id) = id.or_else(|| fields["id"].as_str()) {
+                if taken.contains(id) {
+                    return Err(format!("location {id} already exists"));
+                }
+                id.to_string()
+            } else {
+                new_id(name, [at[0], 0., at[1]], &mut taken)
+            };
+            Location {
+                id,
+                name: name.into(),
+                points,
+                region: vec![],
+                rest: Map::new(),
+            }
+        } else {
+            let l = e.location(id.ok_or("give a location id")?)?;
+            if let Some(z) = e.zone_of(&l.points) {
+                self.zones.insert(z.id);
+            }
+            l
+        };
+        let id = location.id.clone();
+        if matches!(action, "remove" | "locationRemove") {
+            e.remove_locations(std::slice::from_ref(&id))?;
+            return Ok(id);
+        }
+        for (field, v) in fields.as_object().ok_or("give location fields")? {
+            match field.as_str() {
+                "name" => location.name = v.as_str().ok_or("give a name")?.trim().into(),
+                "points" => {
+                    location.points =
+                        serde_json::from_value(v.clone()).map_err(|_| "expected [x,z] points")?
+                }
+                "id" if add || inline => {}
+                "op" | "table" if inline => {}
+                _ => return Err(format!("unsupported location field {field}")),
+            }
+        }
+        if let Some(z) = e.zone_of(&location.points) {
+            self.zones.insert(z.id.clone());
+        }
+        if add {
+            self.added.insert(id.clone());
+        }
+        self.edited.insert(id.clone());
+        e.put_rows(KIND, &[location], &[])?;
+        Ok(id)
+    }
+    pub fn finish(self, e: &mut Editing) -> Result<(), String> {
+        let all = e.locations();
+        for l in all.iter().filter(|l| self.edited.contains(&l.id)) {
+            if l.points.len() < 3
+                || crate::outlines::area_of(&l.points) < 1.
+                || crate::slab_shapes::crosses(&l.points)
+            {
+                return Err(format!("invalid outline for location {}", l.id));
+            }
+            for other in all.iter().filter(|o| o.id != l.id) {
+                if crate::outlines::overlapping(&l.points, std::slice::from_ref(&other.points)).is_some() {
+                    return Err(format!(
+                        "location {} overlaps {} ({})",
+                        l.id, other.name, other.id
+                    ));
+                }
+            }
+        }
+        for mut l in all.into_iter().filter(|l| self.added.contains(&l.id)) {
+            if let Some(z) = e.zone_of(&l.points)
+                && protected(&z)
+            {
+                e.make_room(&z, &mut l)?;
+                e.put_rows(KIND, &[l], &[])?;
+            }
+        }
+        if !self.zones.is_empty() || !self.edited.is_empty() {
+            e.grow_regions(&self.zones.into_iter().collect::<Vec<_>>())?;
         }
         Ok(())
     }

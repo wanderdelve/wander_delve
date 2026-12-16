@@ -2474,3 +2474,188 @@ fn a_deep_pool_can_be_swum_out_of_when_the_shore_is_low_enough() {
     let z = e.zones()[0].id.clone();
     assert_eq!(e.traps(Some(&z), None).unwrap(), json!([]));
 }
+
+fn batch(dir: &std::path::Path, ops: Value) -> anyhow::Result<Value> {
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("ops.json");
+    std::fs::write(&path, serde_json::to_vec(&ops)?)?;
+    delvedit(&["run", dir.to_str().unwrap(), path.to_str().unwrap()])
+}
+
+#[test]
+fn run_exchanges_outlines_and_refuses_a_final_overlap_without_saving() {
+    let dir = hills();
+    let mut e = crate::Editing::open(dir.path(), None).unwrap();
+    e.add_zone("Vale", &[[0., 0.], [1024., 0.], [1024., 1024.], [0., 1024.]])
+        .unwrap();
+    let zone = e.zones()[0].id.clone();
+    e.save().unwrap();
+    let a = json!([[100., 100.], [200., 100.], [200., 200.], [100., 200.]]);
+    let b = json!([[400., 400.], [500., 400.], [500., 500.], [400., 500.]]);
+    batch(
+        dir.path(),
+        json!([
+            {"op":"locationAdd","name":"East","id":"east","points":a},
+            {"op":"add","table":"locations","record":{"id":"west","name":"West","points":b}}
+        ]),
+    )
+    .unwrap();
+    let exchange = json!([
+        {"op":"set","table":"locations","id":"east","fields":{"points":b}},
+        {"op":"locationSet","id":"west","points":a}
+    ]);
+    batch(dir.path(), exchange).unwrap();
+    let list = || delvedit(&["location", "list", dir.path().to_str().unwrap(), "--zone", &zone]).unwrap();
+    let placed = list();
+    assert_eq!(placed[0]["points"], b);
+    assert_eq!(placed[1]["points"], a);
+    assert!(placed[0]["region"].is_array());
+    let error=batch(dir.path(),json!([{"op":"raise","at":[800,800],"radius":80,"height":10},{"op":"locationSet","id":"east","points":a}])).unwrap_err();
+    assert!(error.to_string().contains("overlaps"));
+    assert_eq!(placed, list());
+    assert_eq!(heights_at(dir.path(), &["800,800"]), [json!(10.)]);
+}
+
+#[test]
+fn plans_include_names_and_sight_checks_every_pair_in_both_directions() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let mut e = crate::Editing::open(dir.path(), None).unwrap();
+    e.add_zone("Vale", &[[0., 0.], [1024., 0.], [1024., 1024.], [0., 1024.]])
+        .unwrap();
+    let zone = e.zones()[0].id.clone();
+    for (name, x) in [("East", 128.), ("Center", 384.), ("West", 640.), ("Away", 1500.)] {
+        e.add_pin(
+            "hubs",
+            name,
+            [x, 256.],
+            json!({"type":"town"}).as_object().unwrap(),
+        )
+        .unwrap();
+    }
+    e.add_pin("camps", "Camp", [320., 512.], &Default::default())
+        .unwrap();
+    e.set_height((20, 32), 80);
+    e.save().unwrap();
+    let mut p = Package::read(dir.path()).unwrap();
+    p.lands
+        .get_mut("main")
+        .unwrap()
+        .records
+        .insert(
+            "forces",
+            &format!("{zone}/wind"),
+            json!({"name":"Wind","loci":[[200,700]],"strokes":[[[200,700],[500,700]]]})
+                .as_object()
+                .unwrap()
+                .clone(),
+        )
+        .unwrap();
+    p.write(dir.path()).unwrap();
+    let check =
+        || run(Cli::try_parse_from(["delvedit", "check", "hubs", f, "--zone", &zone]).unwrap()).unwrap();
+    let printed = check();
+    assert!(printed.wanting);
+    let report: Value = serde_json::from_str(&printed.text).unwrap();
+    assert_eq!(report["checked"], 3);
+    let seen = report["visible"].as_array().unwrap();
+    assert_eq!(seen.len(), 3);
+    assert!(
+        seen.iter()
+            .any(|p| p["distance"] == 512. && p["forward"] != p["reverse"])
+    );
+    let out = dir.path().join("plan.png");
+    let info = delvedit(&[
+        "map",
+        f,
+        "--plan",
+        "--zone",
+        &zone,
+        "--ft-per-px",
+        "4",
+        "--out",
+        out.to_str().unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(info["plan"]["hubs"], 3);
+    assert_eq!(info["plan"]["forces"], 1);
+    assert_eq!(info["plan"]["camps"], 1);
+    assert!(
+        image::open(out)
+            .unwrap()
+            .to_rgba8()
+            .pixels()
+            .any(|p| p.0 == [116, 254, 234, 255])
+    );
+    let mut e = crate::Editing::open(dir.path(), None).unwrap();
+    for x in [30, 60] {
+        e.set_height((x, 32), 200);
+    }
+    e.save().unwrap();
+    assert!(!check().wanting);
+}
+
+#[test]
+fn run_joins_two_named_cave_points_and_reports_what_remains() {
+    let dir = hills();
+    let mut e = crate::Editing::open(dir.path(), None).unwrap();
+    for x in 101..=135 {
+        for z in 90..=125 {
+            e.set_height((x, z), 200);
+        }
+    }
+    e.save().unwrap();
+    let report = delvedit(&[
+        "check",
+        "entrance",
+        dir.path().to_str().unwrap(),
+        "--at",
+        "800,800",
+        "--width",
+        "16",
+    ])
+    .unwrap();
+    assert!(
+        report["fits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["yaw"] == 90. && v["length"] == 48)
+    );
+    let start = json!({"op":"caveEntrance","net":"den","id":"e1","at":[800,800],"yaw":90,"width":16});
+    batch(
+        dir.path(),
+        json!([start,
+            {"op":"cavePassage","from":"e1","to":[920,8,800],"id":"p1"},
+            {"op":"cavePassage","from":"e1","to":[840,8,896],"id":"p2"}
+        ]),
+    )
+    .unwrap();
+    let before = std::fs::read(dir.path().join("lands/main/caves/den.voxels")).unwrap();
+    assert!(
+        batch(
+            dir.path(),
+            json!([{"op":"cavePassage","from":"p1","to":"p2","height":50}])
+        )
+        .is_err()
+    );
+    assert_eq!(
+        std::fs::read(dir.path().join("lands/main/caves/den.voxels")).unwrap(),
+        before
+    );
+    let joined = batch(dir.path(), json!([{"op":"cavePassage","from":"p1","to":"p2"}])).unwrap();
+    assert_eq!(joined["changed"]["joined"], true);
+    let air = |x, z| {
+        let p = Package::read(dir.path()).unwrap();
+        let v = &p.lands["main"].caves.get("den").unwrap().voxels;
+        !wanderdelve_ground::baking::Network::of(v)
+            .spans_at(x, z)
+            .is_empty()
+    };
+    assert!(air(880., 848.));
+    assert!(air(816., 800.));
+    let remove = batch(dir.path(), json!([{"op":"caveRemove","id":"e1"}])).unwrap();
+    assert!(remove["changed"]["warning"].as_str().unwrap().contains("remain"));
+    assert!(air(880., 848.));
+    assert!(!air(816., 800.));
+}

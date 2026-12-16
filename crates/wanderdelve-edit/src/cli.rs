@@ -101,10 +101,16 @@ pub enum Command {
         folder: PathBuf,
         /// The area's northwest corner, X,Z in feet.
         #[arg(long, value_parser = place, allow_hyphen_values = true)]
-        from: [f64; 2],
+        from: Option<[f64; 2]>,
         /// The area's southeast corner, X,Z in feet.
         #[arg(long, value_parser = place, allow_hyphen_values = true)]
-        to: [f64; 2],
+        to: Option<[f64; 2]>,
+        /// Overlay named hubs, camps, locations, regions and forces.
+        #[arg(long)]
+        plan: bool,
+        /// Limit the plan to this zone and use its bounds if corners are omitted.
+        #[arg(long)]
+        zone: Option<String>,
         /// The picture.
         #[arg(long)]
         out: PathBuf,
@@ -268,7 +274,10 @@ pub enum Command {
     /// Runs the operations in a JSON file in order and saves the Land once: a list of objects,
     /// each with `op` (raise, lower, smooth, flatten, ramp, ridge, erode, valleys, fill or drain) and that command's
     /// options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
-    /// corners each changed.
+    /// corners each changed. Also accepts locationSet (id and fields), locationAdd,
+    /// locationRemove, caveEntrance, caveRemove and cavePassage. A passage takes from and
+    /// to as point or entrance ids or [x,y,z], width 16–64 ft and height 16–48 ft.
+    /// Location overlaps are checked at the end. Nothing is saved on validation failure.
     Run {
         #[command(flatten)]
         land: OnLand,
@@ -2019,10 +2028,12 @@ pub enum RouteCommand {
 /// What `location` does. A location is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum LocationCommand {
-    /// Lists the Land's locations, with their regions. Changes nothing.
+    /// Lists locations with outlines and regions, optionally limited to one zone.
     List {
         #[command(flatten)]
         land: OnLand,
+        #[arg(long)]
+        zone: Option<String>,
     },
     /// Draws a location, cut back to where the others end, grows its zone's regions again, and
     /// saves the Land. Prints it.
@@ -2392,6 +2403,24 @@ fn picked(
 /// What `check` looks at.
 #[derive(Subcommand, Debug)]
 pub enum Check {
+    /// Try entrance yaws, lengths and slopes against the terrain at X,Z.
+    Entrance {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long,value_parser=place,allow_hyphen_values=true)]
+        at: [f64; 2],
+        #[arg(long, default_value_t = 18.)]
+        width: f64,
+        #[arg(long,value_parser=["natural","mine"],default_value="natural")]
+        style: String,
+    },
+    /// Check every hub pair in both directions, eye 6 ft to roof 20 ft. Exit 1 for any visible pair.
+    Hubs {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+    },
     /// Find places characters can enter but cannot walk or swim out of.
     Traps {
         #[command(flatten)]
@@ -2564,13 +2593,43 @@ pub fn run(cli: Cli) -> Result<Printed> {
             ft_per_px,
             land,
             flow,
-        } => map(
-            &folder,
-            crate::map::Area { from, to, ft_per_px },
-            &out,
-            land.as_deref(),
-            flow,
-        ),
+            plan,
+            zone,
+        } => {
+            let mut e = None;
+            if plan || zone.is_some() {
+                e = Some(crate::Editing::open(&folder, land.as_deref()).map_err(anyhow::Error::msg)?);
+            }
+            let (from, to) = match (from, to) {
+                (Some(a), Some(b)) => (a, b),
+                (None, None) if zone.is_some() => {
+                    let z = e
+                        .as_ref()
+                        .unwrap()
+                        .zone(zone.as_deref().unwrap())
+                        .map_err(anyhow::Error::msg)?;
+                    let mut lo = [f64::INFINITY; 2];
+                    let mut hi = [f64::NEG_INFINITY; 2];
+                    for p in &z.points {
+                        for d in 0..2 {
+                            lo[d] = lo[d].min(p[d] - ft_per_px * 16.);
+                            hi[d] = hi[d].max(p[d] + ft_per_px * 16.);
+                        }
+                    }
+                    (lo, hi)
+                }
+                _ => bail!("give --from and --to, or --zone"),
+            };
+            map(
+                &folder,
+                crate::map::Area { from, to, ft_per_px },
+                &out,
+                land.as_deref(),
+                flow,
+                e.as_ref(),
+                zone.as_deref(),
+            )
+        }
         Command::Details {
             folder,
             at,
@@ -2671,9 +2730,9 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Run { land, ops } => {
             let text =
                 std::fs::read_to_string(&ops).with_context(|| format!("couldn't read {}", ops.display()))?;
-            let list: Vec<Op> = serde_json::from_str(&text)
+            let list: Vec<Value> = serde_json::from_str(&text)
                 .with_context(|| format!("{} isn't a list of operations", ops.display()))?;
-            brush_ops(&land, list)
+            run_ops(&land, list)
         }
         Command::Water(WaterCommand::Fill {
             land,
@@ -2828,6 +2887,23 @@ pub fn run(cli: Cli) -> Result<Printed> {
         }
         Command::Finds(c) => finds::finds(c),
         Command::Note(c) => finds::note(c),
+        Command::Check(Check::Entrance {
+            land,
+            at,
+            width,
+            style,
+        }) => {
+            let e = editing(&land)?;
+            Printed::json(
+                &crate::cave_ops::entrances(e.terrain(), at, width, &style).map_err(anyhow::Error::msg)?,
+            )
+        }
+        Command::Check(Check::Hubs { land, zone }) => {
+            let report = editing(&land)?.hub_sight(&zone).map_err(anyhow::Error::msg)?;
+            let mut out = Printed::json(&report)?;
+            out.wanting = report["visible"].as_array().is_some_and(|a| !a.is_empty());
+            Ok(out)
+        }
         Command::Check(Check::Traps {
             land,
             among,
@@ -3992,7 +4068,14 @@ fn location(command: LocationCommand) -> Result<Printed> {
     };
     let msg = anyhow::Error::msg;
     match command {
-        LocationCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.locations())?),
+        LocationCommand::List { land, zone } => {
+            let e = editing(&land)?;
+            let locations = match zone {
+                Some(id) => e.locations_in(&e.zone(&id).map_err(msg)?),
+                None => e.locations(),
+            };
+            Printed::json(&json!(locations))
+        }
         LocationCommand::Add { land, name, points } => {
             let mut editing = editing(&land)?;
             let l = editing.add_location(&name, &points).map_err(msg)?;
@@ -4418,6 +4501,38 @@ fn editing(land: &OnLand) -> Result<crate::Editing> {
     crate::Editing::open(&land.folder, Some(&key)).map_err(anyhow::Error::msg)
 }
 
+/// An isolated copy of the Land is saved once after every operation has succeeded.
+fn run_ops(land: &OnLand, list: Vec<Value>) -> Result<Printed> {
+    let mut e = editing(land)?;
+    let mut batch = crate::locations::LocationBatch::default();
+    let mut changed = vec![];
+    for (i, v) in list.into_iter().enumerate() {
+        let apply = || -> Result<Value> {
+            let action = v["op"].as_str().ok_or_else(|| anyhow!("give an op"))?;
+            if matches!(action, "locationSet" | "locationAdd" | "locationRemove")
+                || (matches!(action, "set" | "add" | "remove") && v["table"] == "locations")
+            {
+                return Ok(json!({"location":batch.apply(&mut e,&v).map_err(anyhow::Error::msg)?}));
+            }
+            if matches!(action, "caveEntrance" | "cavePassage" | "caveRemove") {
+                return e.cave_op(&v).map_err(anyhow::Error::msg);
+            }
+            let op: Op = serde_json::from_value(v)?;
+            op.check().map_err(anyhow::Error::msg)?;
+            Ok(json!(e.apply(&op).map_err(anyhow::Error::msg)?))
+        };
+        changed.push(apply().map_err(|err| anyhow!("operation {}: {err}", i + 1))?);
+    }
+    batch.finish(&mut e).map_err(anyhow::Error::msg)?;
+    e.save().map_err(anyhow::Error::msg)?;
+    let value = if changed.len() == 1 {
+        changed.remove(0)
+    } else {
+        Value::Array(changed)
+    };
+    Printed::json(&json!({"changed":value}))
+}
+
 /// Runs brush operations `ops` on the Land in order, checking them all first, and saves it.
 fn brush_ops(land: &OnLand, ops: Vec<Op>) -> Result<Printed> {
     for (n, op) in ops.iter().enumerate() {
@@ -4509,11 +4624,16 @@ fn map(
     out: &std::path::Path,
     land: Option<&str>,
     flow: bool,
+    plan: Option<&crate::Editing>,
+    zone: Option<&str>,
 ) -> Result<Printed> {
     let folder = open(path)?;
     let key = land_key(&folder, land)?;
     area.pixels().map_err(anyhow::Error::msg)?;
-    let terrain = crate::terrain::Terrain::new(Land::read(&folder, &key)?.ground);
+    let terrain = match plan {
+        Some(e) => e.terrain().clone(),
+        None => std::sync::Arc::new(crate::terrain::Terrain::new(Land::read(&folder, &key)?.ground)),
+    };
     let mut map = crate::map::draw(
         area,
         |x, z| terrain.height_at(x, z),
@@ -4526,6 +4646,10 @@ fn map(
     if let Some(routed) = &routed {
         routed.draw(&mut map.picture, area);
     }
+    let counts = plan
+        .map(|e| e.draw_plan(&mut map.picture, area, zone))
+        .transpose()
+        .map_err(anyhow::Error::msg)?;
     map.picture
         .save(out)
         .with_context(|| format!("couldn't write {}", out.display()))?;
@@ -4538,6 +4662,9 @@ fn map(
     if let Some(routed) = &routed {
         said["basins"] = json!(routed.basins);
         said["pits"] = json!(routed.pits.len());
+    }
+    if let Some(c) = counts {
+        said["plan"] = c;
     }
     Printed::json(&said)
 }
