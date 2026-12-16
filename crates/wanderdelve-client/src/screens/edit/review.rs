@@ -358,7 +358,11 @@ impl EditScreen {
     /// The buttons that switch between the tools that look the Land over.
     pub(super) fn review_switch(&mut self, ui: &mut egui::Ui) {
         let busy = self.busy();
-        for (tool, name) in [(Tool::Review, "Zone checks"), (Tool::Finds, Tool::Finds.name())] {
+        for (tool, name) in [
+            (Tool::Review, "Zone checks"),
+            (Tool::Finds, Tool::Finds.name()),
+            (Tool::Way, Tool::Way.name()),
+        ] {
             let button = egui::Button::selectable(self.brush.tool == tool, name);
             if ui.add_enabled(!busy, button).on_hover_text(tool.tip()).clicked() {
                 self.brush.pick(tool);

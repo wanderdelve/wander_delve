@@ -46,6 +46,7 @@ pub enum Tool {
     Quest,
     Finds,
     Review,
+    Way,
     SpawnArea,
     Caves,
     Entrance,
@@ -60,7 +61,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 48] = [
+    pub const ALL: [Tool; 49] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -98,6 +99,7 @@ impl Tool {
         Tool::Quest,
         Tool::Finds,
         Tool::Review,
+        Tool::Way,
         Tool::SpawnArea,
         Tool::Caves,
         Tool::Entrance,
@@ -149,6 +151,7 @@ impl Tool {
             Tool::Unit => "Mobs and NPCs",
             Tool::Finds => "Finds",
             Tool::Review => "Review",
+            Tool::Way => "Find a way",
             Tool::Quest => "Quests",
             Tool::SpawnArea => "Spawn areas",
             Tool::Caves => "Caves",
@@ -230,6 +233,9 @@ impl Tool {
             Tool::Review => {
                 "What's wrong in a zone: its hubs, mobs' levels, professions, paths, rewards and secrets"
             }
+            Tool::Way => {
+                "Click where to start, then where to go, for the shortest way on foot or swimming  ·  over the ground alone, not slabs, structures or caves"
+            }
             Tool::Quest => "Edit quests on this Land. Click an NPC or object to pick a target.",
             Tool::SpawnArea => {
                 "Draw area, then click its corners  ·  click in one to pick it  ·  Escape takes back a corner"
@@ -296,6 +302,7 @@ impl Tool {
                 | Tool::Unit
                 | Tool::Finds
                 | Tool::Review
+                | Tool::Way
                 | Tool::Quest
                 | Tool::SpawnArea
                 | Tool::Pick
@@ -304,7 +311,7 @@ impl Tool {
 
     /// Whether it looks the Land over, changing nothing on the ground.
     pub fn reviews(self) -> bool {
-        matches!(self, Tool::Review | Tool::Finds)
+        matches!(self, Tool::Review | Tool::Finds | Tool::Way)
     }
 
     /// Whether it works on caves.
@@ -440,6 +447,7 @@ impl Brush {
             | Tool::Unit
             | Tool::Finds
             | Tool::Review
+            | Tool::Way
             | Tool::Quest
             | Tool::SpawnArea
             | Tool::Caves

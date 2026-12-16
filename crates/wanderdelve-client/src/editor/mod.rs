@@ -5,7 +5,7 @@
 //! an area (`polygon`), what the tools on the screen need of the view (`view`), and the overlay
 //! over ground too steep to walk (`steep`), the Biome tool (`biome_tool`), the Paint tool (`paint_tool`), the Grow tool (`grow_tool`), the Object tool (`object_tool`), one placed object's settings (`object_settings`) and its loot (`object_loot`), the grid placing snaps to (`snap`), the Structure tool (`structure_tool`), the Template tool (`template_tool`), the Slab tool (`slab_tool`), markers on the ground for the Graveyards and Arrivals tools (`markers`), things picked on the screen (`selection`), objects, structures and slabs among them (`picked`), and the handles that move and turn them (`handles`), where brushes held down dab
 //! (`dabs`), what's worked out again as the Land changes (`checked`)
-//! and the water tools' settings (`water_tool`). The editor's model is `wanderdelve_edit`'s.
+//! where a search for a way has reached (`spread`), and the water tools' settings (`water_tool`). The editor's model is `wanderdelve_edit`'s.
 
 pub mod biome_tool;
 #[cfg(test)]
@@ -80,6 +80,9 @@ mod slab_tool_tests;
 pub mod snap;
 #[cfg(test)]
 mod snap_tests;
+pub mod spread;
+#[cfg(test)]
+mod spread_tests;
 pub mod steep;
 #[cfg(test)]
 mod steep_tests;

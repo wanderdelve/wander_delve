@@ -85,7 +85,7 @@ pub fn overlay(flow: &Flow, terrain: &Terrain, x: f64, z: f64) -> Vec<Shape> {
 
 /// Adds a quad to `mesh`, its corners (x, z in feet, and height) in the order a, b, c, d where a
 /// and d are opposite, placed from `origin`.
-fn quad(mesh: &mut Mesh, origin: Vec3, corners: [([f64; 2], f32); 4]) {
+pub(super) fn quad(mesh: &mut Mesh, origin: Vec3, corners: [([f64; 2], f32); 4]) {
     let first = mesh.corners.len() as u32;
     for (p, y) in corners {
         mesh.corners.push(ShapeVertex {

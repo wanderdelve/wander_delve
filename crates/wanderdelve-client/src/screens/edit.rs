@@ -184,9 +184,10 @@ pub struct EditScreen {
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
     finds: finds::Review,
-    /// What isn't ready on the Land, the Review tool's work.
+    /// What isn't ready on the Land, the Review and Find a way tools' work.
     ready: ready::Readiness,
     reviewing: review::Reviewing,
+    ways: ways::Wayfinding,
     questing: quests::Questing,
     /// The Spawn areas tool's outline, area picked and question.
     spawning: spawn_areas::Spawning,
@@ -241,6 +242,7 @@ mod structures;
 mod templates;
 mod units;
 mod water;
+mod ways;
 mod zones;
 pub(crate) use zones::parse_levels;
 
@@ -409,6 +411,7 @@ impl EditScreen {
             finds: Default::default(),
             ready: Default::default(),
             reviewing: Default::default(),
+            ways: Default::default(),
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -499,6 +502,7 @@ impl EditScreen {
             finds: Default::default(),
             ready: Default::default(),
             reviewing: Default::default(),
+            ways: Default::default(),
             questing: Default::default(),
             spawning: Default::default(),
             grid: SnapGrid::default(),
@@ -898,6 +902,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Review {
                 self.review_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Way {
+                self.way_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Quest {
@@ -1704,6 +1712,7 @@ impl EditScreen {
         self.location_input(&camera, rect, &input, response.hovered());
         self.road_input(ui.ctx(), &camera, rect, &input, response.hovered());
         self.place_input(&camera, rect, &input, response.hovered());
+        self.way_input(&input, response.hovered());
         self.quest_input(&camera, rect, &input, response.hovered());
         self.unit_input(&camera, rect, &input, response.hovered());
         self.spawn_input(&camera, rect, &input, response.hovered());
@@ -1788,6 +1797,7 @@ impl EditScreen {
             let around = [f64::from(look.x), f64::from(look.z)];
             shapes.extend(self.flow_overlay(ui.ctx(), &terrain, around));
         }
+        shapes.extend(self.way_shapes(ui.ctx()));
         let ring = |center: Vec3, radius: f32, color: [f32; 3]| {
             let inner = (1.0 - RING_PX * ft_per_point / radius).clamp(0.5, 0.98);
             let mesh = disc(radius, inner, 0.0, std::f32::consts::TAU, center, 0.0, &height);
@@ -1909,6 +1919,7 @@ impl EditScreen {
         );
         self.draw_review(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_not_ready(ui.painter(), &camera, rect, pointer.filter(|_| over));
+        self.draw_way(ui.painter(), &camera, rect);
         self.draw_quest(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_units(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_spawn_areas(ui.painter(), &camera, rect, pointer.filter(|_| over));
@@ -2072,6 +2083,9 @@ impl Screen for EditScreen {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::SpawnArea && self.spawn_escape() {
+            escaped = false;
+        }
+        if escaped && self.brush.tool == Tool::Way && self.ways.escape() {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Quest && self.questing.escape() {

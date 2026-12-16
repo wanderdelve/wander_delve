@@ -4,7 +4,7 @@ use wanderdelve_source::Package;
 
 use super::*;
 use crate::screens::edit::EditScreen;
-use crate::screens::edit::caves::tests::{Window, press, window};
+use crate::screens::edit::caves::tests::{Window, click_at, press, window};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::{Harness, HarnessBuilder};
 
@@ -68,7 +68,7 @@ fn wait(h: &mut Window, what: &str, done: impl Fn(&EditScreen) -> bool) {
         std::thread::sleep(std::time::Duration::from_millis(10));
         h.step();
     }
-    panic!("never {what}");
+    panic!("never {what}: {}", h.state().0.ways.says());
 }
 
 fn ready(h: &mut Window) {
@@ -145,6 +145,27 @@ fn professions_are_worked_out_on_a_click_and_say_when_theyre_old() {
         h.query_by_label("The Land's changed since this was worked out.")
             .is_some()
     );
+}
+
+#[test]
+fn two_clicks_find_a_way_and_a_third_starts_again() {
+    let (_dir, mut h) = window(Harness::builder());
+    press(&mut h, "Review");
+    press(&mut h, "Find a way");
+    h.state_mut().0.ways.miles = 0.25;
+    assert!(h.query_by_label("Click where to start.").is_some());
+    click_at(&mut h, [740.0, 10.0, 800.0]);
+    assert!(h.query_by_label("Click where to go.").is_some());
+    click_at(&mut h, [780.0, 10.0, 830.0]);
+    wait(&mut h, "found", |s| s.ways.says().contains("on the way"));
+    assert!(!h.state().0.shapes.lock().unwrap().is_empty());
+    // Up the steep hillside there's none.
+    click_at(&mut h, [740.0, 10.0, 800.0]);
+    click_at(&mut h, [804.0, 25.0, 800.0]);
+    wait(&mut h, "given up", |s| s.ways.says().starts_with("No way within"));
+    h.key_press(egui::Key::Escape);
+    h.run_ok();
+    assert!(h.query_by_label("Click where to start.").is_some());
 }
 
 #[test]
