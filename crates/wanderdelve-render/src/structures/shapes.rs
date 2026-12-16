@@ -75,6 +75,21 @@ pub fn twice_area(ring: &[[f64; 2]]) -> f64 {
     area
 }
 
+/// A polygon as triangles.
+pub fn triangles(polygon: &Polygon) -> Vec<[[f64; 2]; 3]> {
+    let flat: Vec<[f64; 2]> = polygon.iter().flatten().copied().collect();
+    let coords: Vec<f64> = flat.iter().flat_map(|p| [p[0], p[1]]).collect();
+    let mut holes = Vec::new();
+    let mut start = polygon.first().map_or(0, Vec::len);
+    for hole in polygon.iter().skip(1) {
+        holes.push(start);
+        start += hole.len();
+    }
+    let tris = earcutr::earcut(&coords, &holes, 2).unwrap_or_default();
+    let (tris, _) = tris.as_chunks::<3>();
+    tris.iter().map(|t| t.map(|n| flat[n])).collect()
+}
+
 /// Polygons from `top` down `depth`, wearing `surface`: flat top and bottom, the picture laid by
 /// [x, z], and sides round the outline facing out and round each hole facing into it, laid by the
 /// distance round and down from the top.
@@ -150,21 +165,12 @@ pub fn prism_fine(
         if rings.is_empty() || rings[0].len() < 3 {
             continue;
         }
-        let flat: Vec<[f64; 2]> = rings.iter().flatten().copied().collect();
-        let coords: Vec<f64> = flat.iter().flat_map(|p| [p[0], p[1]]).collect();
-        let mut holes = Vec::new();
-        let mut start = rings[0].len();
-        for hole in &rings[1..] {
-            holes.push(start);
-            start += hole.len();
-        }
-        let tris = earcutr::earcut(&coords, &holes, 2).unwrap_or_default();
+        let tris = triangles(rings);
         // Its top and its bottom are a light face each.
         for (y, up) in [(top, 1.0), (bottom, -1.0)] {
             faces.face([0.0, y, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, up, 0.0]);
             let mut cut = Vec::new();
-            for t in tris.as_chunks::<3>().0 {
-                let p = [flat[t[0]], flat[t[1]], flat[t[2]]];
+            for &p in &tris {
                 match fine {
                     Some(day_at) if up > 0.0 => finer(p, day_at, &mut cut),
                     _ => cut.push(p),

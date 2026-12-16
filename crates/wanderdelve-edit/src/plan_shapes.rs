@@ -37,8 +37,17 @@ fn read<T: serde::de::DeserializeOwned>(v: &Value) -> Result<T, String> {
     serde_json::from_value(v.clone()).map_err(|e| e.to_string())
 }
 
-fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
+pub(crate) fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
     v[key].as_array().map_or(&[], Vec::as_slice)
+}
+
+/// What's wrong with an outline without enough corners.
+pub(crate) const FEW_CORNERS: &str = "give at least three corners in feet, or two with a curve between them";
+
+/// Whether an outline has enough corners to go round something: three, or two where an edge curves.
+pub(crate) fn has_corners(outline: &[Vec<f64>]) -> bool {
+    let curves = outline.iter().any(|c| c.get(2).is_some_and(|arc| *arc != 0.));
+    outline.len() >= if curves { 2 } else { 3 } && outline.iter().all(|c| (2..=3).contains(&c.len()))
 }
 
 /// A piece's outline as points.
@@ -60,8 +69,8 @@ pub fn piece_ring(piece: &Value) -> Result<Vec<Point>, String> {
             .collect()
     } else {
         let outline: Outline = read(&piece["outline"])?;
-        if outline.len() < 3 || outline.iter().any(|c| !(2..=3).contains(&c.len())) {
-            return Err("give at least three corners in feet".into());
+        if !has_corners(&outline) {
+            return Err(FEW_CORNERS.into());
         }
         outline_points(&outline)
     };
@@ -336,7 +345,7 @@ fn wall_line(w: &Value) -> Value {
     out
 }
 
-fn set(floor: &mut Value, key: &str, list: Vec<Value>) {
+pub(crate) fn set(floor: &mut Value, key: &str, list: Vec<Value>) {
     if list.is_empty() {
         if let Some(f) = floor.as_object_mut() {
             f.remove(key);

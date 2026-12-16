@@ -1,5 +1,6 @@
 //! Building plans and furnished templates. As in model/structureVersions.js,
 //! a plan in use gets a frozen revision before its geometry changes.
+use crate::plan_shapes::{FEW_CORNERS, has_corners};
 use crate::{
     catalog::Catalog,
     catalog_definitions::{Definition, Fields, text},
@@ -7,7 +8,7 @@ use crate::{
 };
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
-use wanderdelve_ground::{PlanEdge, Slab, Structure, StructureLooks, prepare, slope_parts};
+use wanderdelve_ground::{PlanEdge, Slab, Structure, StructureLooks, outline_points, prepare, slope_parts};
 
 /// The entrance is centred on the anchor. A floor's areas and walls are the
 /// actual surfaces the game walks on, independent of an author's drawing guides.
@@ -53,15 +54,10 @@ impl Catalog {
 }
 
 fn ring(points: &[Vec<f64>]) -> Result<(), String> {
-    if points.len() < 3
-        || points
-            .iter()
-            .any(|v| !(2..=3).contains(&v.len()) || v.iter().any(|n| n.abs() > 1e5))
-    {
-        return Err("give at least three corners in feet".into());
+    if !has_corners(points) || points.iter().flatten().any(|n| n.abs() > 1e5) {
+        return Err(FEW_CORNERS.into());
     }
-    let points: Vec<_> = points.iter().map(|v| [v[0], v[1]]).collect();
-    if crate::slab_shapes::area(&points).abs() < 1e-6 {
+    if crate::slab_shapes::area(&outline_points(points)).abs() < 1e-6 {
         return Err("outline has no area".into());
     }
     Ok(())
@@ -186,6 +182,26 @@ impl Catalog {
         Ok(
             json!({"bounds":p.bounds(),"footholds":p.footholds(x,z,limit),"inside":p.in_footprint(x,z),"problems":problems}),
         )
+    }
+
+    /// Keeps the older versions of plan `id` in step once its floors have all moved by `by` to put its
+    /// anchor somewhere new, so a copy of one stays where it stands when it's brought up to date.
+    pub fn anchor_moved(&mut self, id: &str, by: [f64; 3]) -> Result<(), String> {
+        let older: Vec<(String, Fields)> = self
+            .of("structures")
+            .filter(|(_, p)| text(p, "revisionOf") == id)
+            .map(|(key, p)| (key.to_string(), p.clone()))
+            .collect();
+        for (key, mut p) in older {
+            let was: [f64; 3] = p
+                .get("shift")
+                .and_then(|v| serde_json::from_value(v.clone()).ok())
+                .unwrap_or_default();
+            let shift: [f64; 3] = std::array::from_fn(|k| was[k] - by[k]);
+            p.insert("shift".into(), json!(shift.map(crate::plan_walls::number)));
+            self.set_record("structures", &key, Some(p))?;
+        }
+        Ok(())
     }
 
     pub(crate) fn prepare_plan(

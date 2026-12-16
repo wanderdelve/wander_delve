@@ -213,3 +213,49 @@ fn whatever_draws_the_ground_hears_of_structures_as_they_change() {
     assert!(terrain.structures().is_empty());
     assert_eq!(terrain.take_changed_plates(), [(0, 0), (1, 0)]);
 }
+
+#[test]
+fn a_placed_copy_stays_where_it_stands_once_its_plans_anchor_moves_and_its_upgraded() {
+    use crate::catalog::Catalog;
+    use crate::catalog_definitions::Definition;
+    use crate::plan_moves::anchor_at;
+    let (dir, mut editing) = open();
+    let placed = editing
+        .place_structure("cott0002", &[100.0, 200.0], 90.0)
+        .unwrap();
+    editing.end_stroke();
+    editing.save().unwrap();
+    let corner = |editing: &mut Editing, p: &StructurePlacement| {
+        let plan = editing.plan(&p.structure).unwrap();
+        let at = plan.floors[0].areas[0][0].clone();
+        let (s, c) = p.turn.to_radians().sin_cos();
+        [p.at[0] + at[0] * c - at[1] * s, p.at[2] + at[0] * s + at[1] * c].map(|v| v.round())
+    };
+    let before = corner(&mut editing, &placed);
+
+    let mut c = Catalog::open(dir.path()).unwrap();
+    let mut plan = Value::Object(c.definition(Definition::Structure, "cott0002").unwrap());
+    let ground = plan["ground"].as_str().unwrap().to_owned();
+    let by = anchor_at(&mut plan, [3.0, -5.0], &ground);
+    let fields = plan.as_object().unwrap().clone();
+    let fields = fields.into_iter().filter(|(k, _)| k != "id").collect();
+    c.change_definition(Definition::Structure, "cott0002", &fields)
+        .unwrap();
+    c.anchor_moved("cott0002", by).unwrap();
+    c.end_step();
+    c.save().unwrap();
+
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    let old = editing.structures()[0].clone();
+    assert_ne!(old.structure, "cott0002", "it keeps its old plan");
+    assert_eq!(corner(&mut editing, &old), before);
+    let up = editing.upgrade_structures(std::slice::from_ref(&old.id)).unwrap();
+    assert_eq!(up[0].structure, "cott0002");
+    assert_ne!(up[0].at, placed.at);
+    assert_eq!(corner(&mut editing, &up[0]), before);
+    let shift = |id: &str| c.get("structures", id).unwrap()["shift"].clone();
+    assert_eq!(shift("cott0001"), json!([5, 0, -5]), "and the version before it");
+    assert!(c.undo());
+    let shift = |id: &str| c.get("structures", id).unwrap()["shift"].clone();
+    assert_eq!(shift("cott0001"), json!([2, 0, 0]), "undone in one step");
+}

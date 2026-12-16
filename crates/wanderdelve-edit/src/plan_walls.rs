@@ -146,12 +146,41 @@ fn crossing(a: &Wall, b: &Wall) -> Option<Point> {
 }
 
 /// A number as JSON, a whole one without its point.
-pub(crate) fn number(x: f64) -> Value {
+pub fn number(x: f64) -> Value {
     if x.fract() == 0.0 {
         json!(x as i64)
     } else {
         json!(x)
     }
+}
+
+/// How long a plan's wall is, feet.
+pub fn wall_length(w: &Value) -> f64 {
+    Wall::read(w).map_or(0.0, |w| w.edge().length)
+}
+
+/// The point a share of the way along a plan's wall.
+pub fn wall_point(w: &Value, share: f64) -> Point {
+    Wall::read(w).map_or([0.0; 2], |w| w.edge().point_at(share))
+}
+
+/// A plan's wall from one share of the way along it to another, as points to draw it by.
+pub fn wall_points(w: &Value, from: f64, to: f64) -> Vec<Point> {
+    let Ok(wall) = Wall::read(w) else { return vec![] };
+    let e = wall.edge();
+    let runs = if wall.arc == 0.0 {
+        1
+    } else {
+        (wall.arc.abs() * (to - from) / 6.0).ceil().max(1.0) as usize
+    };
+    (0..=runs)
+        .map(|k| e.point_at(from + (to - from) * k as f64 / runs as f64))
+        .collect()
+}
+
+/// How far along a plan's wall the nearest point to `p` is, feet.
+pub fn along(w: &Value, p: Point) -> f64 {
+    Wall::read(w).map_or(0.0, |w| w.near(p).1 * w.edge().length)
 }
 
 /// What a wall has along it: the list's key, and whether two of them can't share a stretch.

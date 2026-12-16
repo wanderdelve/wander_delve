@@ -279,3 +279,23 @@ fn floors_side_by_side_share_the_wall_between_them_with_both_their_doors() {
     let own = along(&plan["floors"][0]);
     assert!(own[0].get("shared").is_none() && own[0].get("height").is_none());
 }
+
+#[test]
+fn a_round_floor_with_a_round_hole_is_a_plan_that_reads() {
+    use crate::catalog_structures::read_plan;
+    let mut f = json!({"id": "ground", "y": 0, "height": 12, "areas": [], "walls": []});
+    reshape(&mut f, |f| {
+        f["pieces"] = json!([{"op": "add", "circle": [0, 0, 20]}, {"op": "cut", "circle": [0, 0, 5]}]);
+    })
+    .unwrap();
+    assert_eq!(f["areas"][0].as_array().unwrap().len(), 2, "{}", f["areas"]);
+    assert_eq!(f["holes"].as_array().unwrap().len(), 1);
+    let plan = json!({"id": "tower", "name": "Tower", "version": 1, "ground": "ground", "floors": [f]});
+    read_plan(plan.as_object().unwrap()).unwrap();
+    let mut flat = plan.clone();
+    flat["floors"][0]["areas"] = json!([[[0, 0], [9, 0]]]);
+    assert!(
+        read_plan(flat.as_object().unwrap()).is_err(),
+        "two corners with no curve"
+    );
+}
