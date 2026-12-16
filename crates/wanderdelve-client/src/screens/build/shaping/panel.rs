@@ -1,6 +1,9 @@
 //! Beside an object being shaped: the handles, its pieces, the points it shines from, and what's
 //! picked.
-use super::super::{drawing::amount, json};
+use super::super::{
+    drawing::{Picture, amount},
+    json,
+};
 use super::{Key, Mode, Part, SNAP_DEG, SNAP_FT, Shaping, Value};
 use crate::{look::color_of, theme};
 use wanderdelve_edit::{
@@ -74,7 +77,7 @@ fn called(k: usize, p: &Value) -> String {
 }
 
 impl Shaping {
-    pub(super) fn panel(&mut self, ui: &mut egui::Ui, info: &Value, o: &mut Value) {
+    pub(super) fn panel(&mut self, ui: &mut egui::Ui, info: &Value, o: &mut Value, images: &[Picture]) {
         ui.label(format!(
             "{} of {MOST_PIECES} pieces, {} triangles, {} solid parts",
             piece_count(o),
@@ -106,7 +109,7 @@ impl Shaping {
         self.parts_list(ui, o);
         ui.separator();
         match self.picked.filter(|part| part.place(o).is_some()) {
-            Some(Part::Piece(k)) => self.piece_panel(ui, o, k),
+            Some(Part::Piece(k)) => self.piece_panel(ui, o, k, images),
             Some(Part::Light(k)) => self.light_panel(ui, o, k),
             None => {
                 ui.label(theme::muted("Nothing picked."));
@@ -154,13 +157,13 @@ impl Shaping {
                 for (part, name) in parts {
                     if ui.selectable_label(self.picked == Some(part), name).clicked() {
                         self.picked = Some(part);
-                        self.note = None;
+                        (self.note, self.placing) = (None, None);
                     }
                 }
             });
     }
 
-    fn piece_panel(&mut self, ui: &mut egui::Ui, o: &mut Value, k: usize) {
+    fn piece_panel(&mut self, ui: &mut egui::Ui, o: &mut Value, k: usize, images: &[Picture]) {
         let mut p = o["pieces"][k].clone();
         ui.strong(called(k, &p));
         let kind = p["type"].as_str().unwrap_or_default().to_owned();
@@ -229,6 +232,10 @@ impl Shaping {
                 self.take_out(o);
             }
         });
+        // It may have just gone.
+        if self.picked == Some(Part::Piece(k)) && k < piece_count(o) {
+            self.wearing(ui, o, k, images);
+        }
     }
 
     /// Where a piece is, how it's turned and how big it is, as numbers.

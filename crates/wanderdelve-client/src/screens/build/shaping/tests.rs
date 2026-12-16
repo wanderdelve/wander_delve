@@ -27,6 +27,30 @@ fn window_from(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir
     shared.folders = crate::folders::Folders::at(dir.path().join("app"));
     std::fs::create_dir_all(shared.folders.packages()).unwrap();
     let mut lib = Library::open(dir.path(), Kind::Object, &shared).unwrap();
+    for (id, name, kind) in [
+        ("sign0001", "Anchor sign", "decal"),
+        ("wood0001", "Planks", "tiled"),
+    ] {
+        let mut pixels = wanderdelve_edit::images::Pixels::clear(32);
+        let ink = |ink| Some(wanderdelve_edit::images::Pixel { ink, opacity: 4 });
+        for y in 0..32 {
+            let on = if kind == "tiled" {
+                y % 8 == 0
+            } else {
+                (8..24).contains(&y)
+            };
+            pixels.line(
+                [0, y],
+                [31, y],
+                ink(if on { b'7' } else { b'b' }).filter(|_| on || kind == "decal"),
+            );
+        }
+        let image = json!({"id": id, "kind": kind, "rows": pixels.rows()});
+        lib.catalog
+            .add_definition(Kind::Image, name, image.as_object().unwrap())
+            .unwrap();
+    }
+    lib.refresh().unwrap();
     lib.name = "Lamp".into();
     lib.add(false).unwrap();
     lib.draft["palette"] = json!([{"color": "#887766"}, {"color": "#ddaa44"}]);
@@ -271,6 +295,81 @@ fn the_form_is_still_beside_the_3d_view_and_the_view_comes_round() {
 }
 
 #[test]
+fn images_and_words_go_on_the_face_clicked_and_come_off() {
+    let (_dir, mut h) = window();
+    press(&mut h, "1. box 2 × 4 × 2");
+    press(&mut h, "Put an image on it");
+    press(&mut h, "Anchor sign");
+    click(&mut h, [0.5, 1., 1.]);
+    let post = |h: &Window| kept(h)["pieces"][0].clone();
+    let d = post(&h)["decals"][0].clone();
+    assert_eq!((&d["image"], &d["face"]), (&json!("sign0001"), &json!("0,0,1")));
+    assert_eq!(d["size"], json!([1.6, 1.6]));
+    assert_eq!(shaping(&h).picked, Some(Part::Piece(0)), "it's still picked");
+    assert_eq!(shaping(&h).placing, None);
+
+    press(&mut h, "Move to another place");
+    click(&mut h, [0., 4., 0.]);
+    assert_eq!(post(&h)["decals"][0]["face"], json!("0,1,0"));
+    press(&mut h, "Take off");
+    assert!(post(&h).get("decals").is_none());
+
+    press(&mut h, "Write on it");
+    click(&mut h, [0., 2., 1.]);
+    h.get_by_label("Says").scroll_to_me();
+    run(&mut h);
+    h.get_by_label("Says").focus();
+    run(&mut h);
+    h.get_by_label("Says").type_text("inn & bar");
+    run(&mut h);
+    press(&mut h, "Write on it");
+    h.key_press(Key::Escape);
+    run(&mut h);
+    let text = post(&h)["texts"][0].clone();
+    assert_eq!(
+        (&text["text"], &text["name"]),
+        (&json!("INN BAR"), &json!("text 1"))
+    );
+    assert_eq!(shaping(&h).placing, None);
+    assert_eq!(
+        shaping(&h).picked,
+        Some(Part::Piece(0)),
+        "Escape only stops the writing"
+    );
+}
+
+#[test]
+fn a_piece_is_covered_with_an_image_and_a_new_one_is_painted_and_come_back_from() {
+    let (_dir, mut h) = window();
+    press(&mut h, "1. box 2 × 4 × 2");
+    press(&mut h, "Cover it with an image");
+    press(&mut h, "Planks");
+    let tile = json!({"image": "wood0001", "every": 1, "jitter": 0});
+    assert_eq!(kept(&h)["pieces"][0]["tile"], tile);
+    press(&mut h, "Paint");
+    assert_eq!(
+        (h.state().0.kind, h.state().0.id.as_str()),
+        (Kind::Image, "wood0001")
+    );
+    h.get_by_label("Colour 2, #ddaa44");
+    press(&mut h, "Back to Lamp");
+    assert!(h.state().0.preview.is_drawing(Kind::Object), "shaping again");
+
+    press(&mut h, "1. box 2 × 4 × 2");
+    press(&mut h, "Put an image on it");
+    press(&mut h, "New image…");
+    assert_eq!(h.state().0.draft["name"], "Lamp image");
+    press(&mut h, "Back to Lamp");
+    press(&mut h, "1. box 2 × 4 × 2");
+    press(&mut h, "Take it off");
+    press(&mut h, "Put an image on it");
+    press(&mut h, "Lamp image");
+    click(&mut h, [0.5, 1., 1.]);
+    let post = kept(&h)["pieces"][0].clone();
+    assert!(post["decals"][0]["image"].is_string() && post.get("tile").is_none());
+}
+
+#[test]
 fn someone_stands_beside_it_for_scale_till_they_are_sent_off() {
     let (_dir, mut h) = window();
     let people = |h: &Window| {
@@ -303,33 +402,46 @@ fn someone_stands_beside_it_for_scale_till_they_are_sent_off() {
 #[test]
 #[ignore = "needs a GPU; run by hand to look the Shape view over"]
 fn pictures_of_an_object_being_shaped() {
-    use wanderdelve_render::{Gpu, Offscreen, Renderer};
     let (_dir, mut h) = window_from(Harness::builder().wgpu());
     let out = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
     std::fs::create_dir_all(&out).unwrap();
-    let gpu = Gpu::headless().unwrap();
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    press(&mut h, "1. box 2 × 4 × 2");
+    press(&mut h, "Cover it with an image");
+    press(&mut h, "Planks");
+    press(&mut h, "Put an image on it");
+    press(&mut h, "Anchor sign");
+    click(&mut h, [0.5, 1., 1.]);
+    click(&mut h, [0., 1.4, 1.]);
+    picture(&mut h, &gpu, &out, "faces");
     click(&mut h, [4., 1., 0.]);
     for (name, label) in [("move", "Move (G)"), ("turn", "Turn (R)"), ("size", "Size (S)")] {
         press(&mut h, label);
-        let rect = h.get_by_label("Object").rect();
-        let size = (rect.width() as u32, rect.height() as u32);
-        let mut renderer = Renderer::new(&gpu);
-        renderer.fogged = false;
-        renderer.figures = h.state().1.view.as_ref().unwrap().figures.clone();
-        renderer.ground = Some(h.state().0.preview.scene.as_ref().unwrap().lawn.clone());
-        let camera = h.state().0.preview.seen_from(rect);
-        renderer.settle(&gpu, &camera);
-        let shot = Offscreen::new(&gpu, size.0, size.1);
-        renderer.draw(&gpu, &camera, &shot.view(), size);
-        let picture = shot.read(&gpu);
-        let image =
-            egui::ColorImage::from_rgba_unmultiplied([size.0 as usize, size.1 as usize], picture.as_raw());
-        let texture = h.ctx.load_texture("view", image, Default::default());
-        h.state_mut().1.view_texture = Some(texture.id());
-        run(&mut h);
-        h.render()
-            .unwrap()
-            .save(out.join(format!("shape-{name}.png")))
-            .unwrap();
+        picture(&mut h, &gpu, &out, name);
     }
+}
+
+/// The window with its view drawn, kept as `shape-<name>.png`.
+fn picture(h: &mut Window, gpu: &wanderdelve_render::Gpu, out: &std::path::Path, name: &str) {
+    use wanderdelve_render::{Offscreen, Renderer};
+    let rect = h.get_by_label("Object").rect();
+    let size = (rect.width() as u32, rect.height() as u32);
+    let mut renderer = Renderer::new(gpu);
+    renderer.fogged = false;
+    renderer.figures = h.state().1.view.as_ref().unwrap().figures.clone();
+    renderer.ground = Some(h.state().0.preview.scene.as_ref().unwrap().lawn.clone());
+    let camera = h.state().0.preview.seen_from(rect);
+    renderer.settle(gpu, &camera);
+    let shot = Offscreen::new(gpu, size.0, size.1);
+    renderer.draw(gpu, &camera, &shot.view(), size);
+    let picture = shot.read(gpu);
+    let image =
+        egui::ColorImage::from_rgba_unmultiplied([size.0 as usize, size.1 as usize], picture.as_raw());
+    let texture = h.ctx.load_texture("view", image, Default::default());
+    h.state_mut().1.view_texture = Some(texture.id());
+    run(h);
+    h.render()
+        .unwrap()
+        .save(out.join(format!("shape-{name}.png")))
+        .unwrap();
 }

@@ -374,6 +374,45 @@ impl Library {
         }
     }
 
+    /// Turns to definition `id` of another kind.
+    fn turn_to(&mut self, kind: Kind, id: &str) -> Result<(), String> {
+        self.kind = kind;
+        self.id = id.into();
+        self.filter.clear();
+        self.name.clear();
+        self.painter.from = None;
+        self.refresh()
+    }
+
+    /// Opens an image of the object being shaped to paint, adding it first where it's new.
+    fn paint(&mut self, wanted: shaping::Wanted) -> Result<(), String> {
+        if self.draft != self.original {
+            self.apply_drawn();
+        }
+        let image = match wanted {
+            shaping::Wanted::Paint(id) => id,
+            shaping::Wanted::New { kind } => {
+                let name = format!("{} image", word(&self.draft, "name"));
+                let fields = Obj::from_iter([
+                    ("kind".into(), json!(kind)),
+                    ("collection".into(), self.draft["collection"].clone()),
+                ]);
+                let fields = fields.into_iter().filter(|(_, v)| !v.is_null()).collect();
+                let r = self.catalog.add_definition(Kind::Image, &name, &fields)?;
+                self.catalog.end_step();
+                r["id"].as_str().unwrap_or_default().to_owned()
+            }
+        };
+        let object = Named {
+            id: self.id.clone(),
+            name: word(&self.draft, "name").to_owned(),
+        };
+        self.turn_to(Kind::Image, &image)?;
+        self.painter.paint_for(&self.catalog, &object.id, &image);
+        self.painter.from = Some(object);
+        Ok(())
+    }
+
     fn draw(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Result<Nav, String> {
         let mut nav = Nav::Stay;
         let pending = self.draft != self.original;
@@ -435,11 +474,7 @@ impl Library {
                     .clicked()
                     && self.kind != kind
                 {
-                    self.kind = kind;
-                    self.id.clear();
-                    self.filter.clear();
-                    self.name.clear();
-                    self.refresh()?;
+                    self.turn_to(kind, "")?;
                 }
             }
             Ok(())
@@ -537,6 +572,9 @@ impl Library {
                         .draw_on(ui, shared, &mut self.catalog, self.kind, &mut self.draft, lists);
                 });
                 self.apply_when_done(ui);
+                if let Some(wanted) = self.preview.shaping.wanted.take() {
+                    self.paint(wanted)?;
+                }
                 return Ok(());
             }
             if self.kind == Kind::Image {
@@ -547,6 +585,12 @@ impl Library {
                             self.painter
                                 .draw(ui, &self.catalog, &self.id, &mut self.draft, objects);
                             self.apply_when_done(ui);
+                        }
+                        if std::mem::take(&mut self.painter.back)
+                            && let Some(from) = self.painter.from.take()
+                        {
+                            self.turn_to(Kind::Object, &from.id)?;
+                            self.preview.edit();
                         }
                         Ok(())
                     })
@@ -603,6 +647,13 @@ impl Library {
         Ok(nav)
     }
 }
+impl Drop for Library {
+    /// What's drawn elsewhere is read again, as it may have been changed here.
+    fn drop(&mut self) {
+        crate::packages::forget_objects(self.catalog.folder());
+    }
+}
+
 impl Screen for Library {
     fn keeps_typing(&self) -> bool {
         true

@@ -1,14 +1,16 @@
 //! An object's pieces shaped on the lawn as play draws them: one picked, then moved, turned and
 //! sized by its handles, and the points its light shines from moved. Whatever's done goes straight
 //! in the object.
+mod faces;
 mod panel;
 #[cfg(test)]
 mod tests;
 
+pub(super) use faces::Wanted;
 pub(super) use panel::swatch;
 
 use super::preview::{Preview, pan};
-use super::{Catalog, Value};
+use super::{Catalog, Value, drawing::Picture};
 use crate::{
     Shared,
     editor::{
@@ -32,6 +34,8 @@ const ROOM_FT: f32 = 10.;
 /// pick it, points.
 const STILL_PX: f32 = 4.;
 const LIGHT_PX: f32 = 9.;
+/// How wide the tools beside the view are, points.
+const TOOLS_PX: f32 = 345.;
 const PICKED: Color32 = Color32::from_rgb(240, 200, 80);
 const HOLE: Color32 = Color32::from_rgb(255, 90, 90);
 /// The ways to look at it: what each is called, how far it's turned, and how far up it is, radians.
@@ -60,6 +64,11 @@ pub(super) struct Shaping {
     snap: bool,
     level: bool,
     drag: Option<Drag>,
+    /// What's to go on the next face clicked, the images as they're worn, and what's been asked of
+    /// one.
+    placing: Option<faces::Placing>,
+    thumbs: faces::Thumbs,
+    pub wanted: Option<Wanted>,
     /// Where the pointer was pressed to begin it.
     pressed: Option<Pos2>,
     /// The object as it'll be once what's dragged is let go of.
@@ -79,6 +88,9 @@ impl Default for Shaping {
             snap: true,
             level: false,
             drag: None,
+            placing: None,
+            thumbs: Default::default(),
+            wanted: None,
             pressed: None,
             next: None,
             shown: Value::Null,
@@ -91,6 +103,12 @@ impl Default for Shaping {
 /// `v` to the nearest `step`.
 fn to_step(v: f64, step: f64) -> f64 {
     (v / step).round() * step
+}
+
+/// The line of sight through `p` on the screen: where from, and which way.
+fn sight(shown: &Shown, p: Pos2) -> ([f64; 3], [f64; 3]) {
+    let floats = |v: glam::Vec3| v.to_array().map(f64::from);
+    (floats(shown.camera.at), floats(shown.ray(p)))
 }
 
 /// What the handles of part `part` of object `o` are round.
@@ -113,14 +131,14 @@ impl Shaping {
     pub fn escape(&mut self) -> bool {
         self.next = None;
         self.handles.release();
-        self.drag.take().is_some() || self.picked.take().is_some()
+        self.drag.take().is_some() || self.placing.take().is_some() || self.picked.take().is_some()
     }
 
     /// Lets go of everything, as after an undo, when what was held may be gone.
     pub fn let_go(&mut self) {
         self.next = None;
         self.handles.release();
-        (self.drag, self.picked) = (None, None);
+        (self.drag, self.placing, self.picked) = (None, None, None);
     }
 
     /// Lets go of what's dragged as it was, saying why it couldn't be so.
@@ -158,8 +176,7 @@ impl Shaping {
         if let Some((_, k)) = nearest {
             return Some(Part::Light(k));
         }
-        let from = shown.camera.at.to_array().map(f64::from);
-        let way = shown.ray(p).to_array().map(f64::from);
+        let (from, way) = sight(shown, p);
         nearest_piece(o, from, way).map(|(_, k)| Part::Piece(k))
     }
 
@@ -215,13 +232,15 @@ impl Shaping {
         {
             self.note = None;
             self.pressed = Some(p);
-            let on_handles = self.picked.filter(|&part| {
+            // A press is on a face, or turns the view, while there's something to put on one.
+            let free = self.placing.is_none();
+            let on_handles = self.picked.filter(|_| free).filter(|&part| {
                 self.handles.mode = self.mode(part);
                 let frame = frame(o, part, self.levelled(part));
                 frame.is_some_and(|f| self.handles.press(shown, &f, p))
             });
             let level = |y| shown.on_level([p.x, p.y], y);
-            self.drag = match (on_handles, self.under(shown, p, o)) {
+            self.drag = match (on_handles, self.under(shown, p, o).filter(|_| free)) {
                 (Some(part), _) => Some(Drag::Handles(part)),
                 (_, Some(part)) => {
                     self.picked = Some(part);
@@ -260,7 +279,7 @@ impl Shaping {
                 *o = next;
             }
         }
-        if clicked {
+        if clicked && !self.place_laid(shown, p, o) {
             self.picked = self.under(shown, p, o);
         }
     }
@@ -336,9 +355,16 @@ impl Shaping {
 
 impl Preview {
     /// Shapes object `o`, in all the room there is.
-    pub(super) fn shape(&mut self, ui: &mut egui::Ui, shared: &mut Shared, c: &Catalog, o: &mut Value) {
+    pub(super) fn shape(
+        &mut self,
+        ui: &mut egui::Ui,
+        shared: &mut Shared,
+        c: &Catalog,
+        o: &mut Value,
+        images: &[Picture],
+    ) {
         ui.horizontal_top(|ui| {
-            let size = egui::vec2((ui.available_width() - 300.).max(240.), ui.available_height());
+            let size = egui::vec2((ui.available_width() - TOOLS_PX).max(240.), ui.available_height());
             let size = size.max(egui::vec2(240., 360.));
             let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, "Object"));
@@ -369,7 +395,7 @@ impl Preview {
                 .show(ui, |ui| {
                     ui.vertical(|ui| {
                         self.person_box(ui);
-                        s.panel(ui, self.info(), o);
+                        s.panel(ui, self.info(), o, images);
                     });
                 });
             self.shaping = s;

@@ -75,6 +75,9 @@ pub(super) struct Painter {
     /// What's drawn, and what from.
     shown: Option<(Value, Wearer, TextureHandle, TextureHandle)>,
     note: Option<String>,
+    /// The object this was come to from, to go back to, and whether that's been asked for.
+    pub from: Option<Named>,
+    pub back: bool,
 }
 
 impl Default for Painter {
@@ -88,6 +91,8 @@ impl Default for Painter {
             stroke: None,
             shown: None,
             note: None,
+            from: None,
+            back: false,
         }
     }
 }
@@ -280,6 +285,11 @@ impl Painter {
     }
 
     fn panel(&mut self, ui: &mut egui::Ui, c: &Catalog, id: &str, v: &mut Value, objects: &[Named]) {
+        if let Some(from) = &self.from
+            && ui.button(format!("Back to {}", from.name)).clicked()
+        {
+            self.back = true;
+        }
         ui.horizontal_wrapped(|ui| {
             for (tool, name, _) in TOOLS {
                 ui.selectable_value(&mut self.tool, tool, name);

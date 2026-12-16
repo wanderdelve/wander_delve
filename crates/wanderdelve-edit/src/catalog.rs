@@ -32,6 +32,8 @@ pub struct Catalog {
     lore_changes: BTreeMap<String, Option<Map<String, Value>>>,
     /// An asset kind and id, with the editable fields together as the author sees them.
     pub(crate) asset_changes: BTreeMap<(String, String), Option<Map<String, Value>>>,
+    /// Its images saved since it was opened, as they were saved, with None for one removed.
+    pub(crate) saved_images: BTreeMap<String, Option<Map<String, Value>>>,
     /// Changes to readable settings by placement file and object id.
     pub(crate) object_changes: BTreeMap<String, BTreeMap<String, Map<String, Value>>>,
     done: Vec<Step>,
@@ -66,6 +68,7 @@ impl Catalog {
             records,
             lore_changes: BTreeMap::new(),
             asset_changes: BTreeMap::new(),
+            saved_images: BTreeMap::new(),
             object_changes: BTreeMap::new(),
             done: Vec::new(),
             undone: Vec::new(),
@@ -262,7 +265,11 @@ impl Catalog {
                 crate::catalog_definitions::write_asset(&f, kind, id, None)?;
             }
         }
-        self.asset_changes.clear();
+        for ((kind, id), r) in std::mem::take(&mut self.asset_changes) {
+            if kind == "images" {
+                self.saved_images.insert(id, r);
+            }
+        }
         self.changed = false;
         Ok(())
     }

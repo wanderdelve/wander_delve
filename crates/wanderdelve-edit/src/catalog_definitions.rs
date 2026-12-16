@@ -210,13 +210,16 @@ impl Catalog {
         Ok(rows)
     }
 
-    /// This package's images that aren't saved as they are yet, by id, with None for one removed.
-    pub fn unsaved_images(&self) -> impl Iterator<Item = (&str, Option<&Fields>)> {
-        let images = self
+    /// This package's images changed since it was opened, saved or not, as they are now by id, with
+    /// None for one removed.
+    pub fn changed_images(&self) -> BTreeMap<&str, Option<&Fields>> {
+        let saved = self.saved_images.iter().map(|(id, r)| (id.as_str(), r.as_ref()));
+        let unsaved = self
             .asset_changes
             .iter()
             .filter(|((kind, _), _)| kind == "images");
-        images.map(|((_, id), r)| (id.as_str(), r.as_ref()))
+        let unsaved = unsaved.map(|((_, id), r)| (id.as_str(), r.as_ref()));
+        saved.chain(unsaved).collect()
     }
 
     pub fn definition(&self, what: Definition, id: &str) -> Result<Fields, String> {

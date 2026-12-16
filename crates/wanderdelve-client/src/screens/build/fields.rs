@@ -1,6 +1,10 @@
 //! Geometry forms follow the package schemas. Retain fields the author hasn't touched,
 //! including baked data and settings on individual pieces.
-use super::{Catalog, Kind, Named, Value, drawing::Lists, json, word};
+use super::{
+    Catalog, Kind, Named, Value,
+    drawing::{Lists, Picture},
+    json, word,
+};
 use crate::form::{self, Opts};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,6 +30,26 @@ fn images(c: &Catalog) -> Result<Vec<Named>, String> {
     }
     out.sort_by_key(|i| i.name.to_lowercase());
     Ok(out)
+}
+
+/// The images an object can wear, as they look now.
+fn pictures(c: &Catalog) -> Result<Vec<Picture>, String> {
+    let own = c.definitions(Kind::Image)?;
+    let kept = c.set().map(crate::packages::catalogue);
+    let changed = c.changed_images();
+    let drawn = |id: &str| match changed.get(id) {
+        Some(r) => super::painting::image_of(&json!(r)).map(std::sync::Arc::new),
+        None => kept.as_ref()?.images.get(id).cloned(),
+    };
+    let pictured = images(c)?.into_iter().filter_map(|i| {
+        Some(Picture {
+            image: drawn(&i.id)?,
+            own: own.iter().any(|o| o.id == i.id),
+            id: i.id,
+            name: i.name,
+        })
+    });
+    Ok(pictured.collect())
 }
 
 /// The objects in the other packages it's among.
@@ -124,6 +148,9 @@ impl Choices {
             lists.images = images(c)?;
             lists.objects = objects.clone();
             lists.objects.sort_by_key(|o| o.name.to_lowercase());
+        }
+        if k == Kind::Object {
+            lists.pictures = pictures(c)?;
         }
         if k == Kind::Template {
             // A structure's older versions are kept for where they're placed, not to place again.

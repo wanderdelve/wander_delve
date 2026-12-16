@@ -10,6 +10,14 @@ use wanderdelve_edit::{
 };
 use wanderdelve_ground::StructureLooks;
 
+/// An image an object can wear, and whether it's this package's own to paint.
+pub(in super::super) struct Picture {
+    pub id: String,
+    pub name: String,
+    pub own: bool,
+    pub image: std::sync::Arc<wanderdelve_render::objects::images::Image>,
+}
+
 /// What a plan's parts can wear.
 #[derive(Default)]
 pub(in super::super) struct Lists {
@@ -22,6 +30,8 @@ pub(in super::super) struct Lists {
     pub hulls: Vec<Named>,
     /// The images a mark can show.
     pub images: Vec<Named>,
+    /// The images an object can wear, as they look.
+    pub pictures: Vec<Picture>,
     /// What can be built in, or placed in a template.
     pub objects: Vec<Named>,
     /// The structures a template can place, each at its latest.

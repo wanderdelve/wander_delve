@@ -60,10 +60,22 @@ fn key(set: &PackageSet) -> Vec<PathBuf> {
 /// How many sets' worth `kept` holds of each thing, the least recently used going first.
 const KEPT_SETS: usize = 4;
 
+/// What's kept of each thing, by the set it was read from, the least recently used first.
+type Kept<T> = Mutex<Vec<(Vec<PathBuf>, Arc<T>)>>;
+static CATALOGUES: Kept<Catalogue> = Mutex::new(Vec::new());
+
+/// Has the objects and images in the package in `folder` read again when they're next drawn, as
+/// they've been changed there.
+pub fn forget_objects(folder: &Path) {
+    let has = |key: &[PathBuf]| key.iter().any(|at| at == folder);
+    let mut kept = CATALOGUES.lock().expect("the packages' lock");
+    kept.retain(|(key, _)| !has(key));
+}
+
 /// What `slot` keeps for set `set`, read from it by `read` the first time it's asked for; `T`'s
 /// default, with a warning naming `what`, where it can't be read.
 fn kept<T: Default, E: std::fmt::Display>(
-    slot: &Mutex<Vec<(Vec<PathBuf>, Arc<T>)>>,
+    slot: &Kept<T>,
     set: &PackageSet,
     what: &str,
     read: impl FnOnce(&PackageSet) -> Result<T, E>,
@@ -90,8 +102,7 @@ fn kept<T: Default, E: std::fmt::Display>(
 /// The object definitions in set `set`, read once and kept; none, with a warning, where they
 /// can't be read.
 pub fn catalogue(set: &PackageSet) -> Arc<Catalogue> {
-    static KEPT: Mutex<Vec<(Vec<PathBuf>, Arc<Catalogue>)>> = Mutex::new(Vec::new());
-    kept(&KEPT, set, "objects", Catalogue::read)
+    kept(&CATALOGUES, set, "objects", Catalogue::read)
 }
 
 /// Ground paint's textures in set `set`, read once and kept; none, with a warning, where they

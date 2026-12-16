@@ -159,7 +159,7 @@ impl Preview {
         self.views(ui, kind);
         self.beside = false;
         if kind == Kind::Object {
-            self.shape(ui, shared, c, v);
+            self.shape(ui, shared, c, v, &lists.pictures);
             return;
         }
         self.look_again(c, kind, v);
@@ -205,6 +205,11 @@ impl Preview {
                 self.last = Value::Null;
             }
         });
+    }
+
+    /// Has what's shown drawn on, arranged or shaped.
+    pub fn edit(&mut self) {
+        self.editing = true;
     }
 
     /// Has it stood afresh, for another way of looking at it.
@@ -674,7 +679,7 @@ impl Made {
     fn new(c: &Catalog, far: bool) -> Self {
         let kept = c.set().map(crate::packages::catalogue);
         let mut catalogue = kept.map_or_else(Catalogue::default, |kept| (*kept).clone());
-        for (id, image) in c.unsaved_images() {
+        for (id, image) in c.changed_images() {
             match image.and_then(|r| super::painting::image_of(&json!(r))) {
                 Some(image) => catalogue.images.insert(id.to_owned(), Arc::new(image)),
                 None => catalogue.images.remove(id),
