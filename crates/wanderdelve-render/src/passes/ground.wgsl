@@ -75,16 +75,24 @@ struct In {
 }
 
 struct Out {
-    @builtin(position) clip: vec4<f32>,
+    // Worked out to the same bits by the ground and the broken cliff faces, so no pixel falls between
+    // them where they meet.
+    @invariant @builtin(position) clip: vec4<f32>,
+    // A pixel on a triangle's edge is shaded at its middle, which can be well past the edge: in the
+    // next cell, or far off where the triangle's nearly edge-on. So these are taken at a spot it
+    // covers (centroid), all but the one slopes are worked out from, which has to be evenly spaced.
+    //
     // From the camera, so the faces' slopes are worked out finely far from the continent's middle.
     @location(0) from_camera: vec3<f32>,
     // Feet across the tile from its corner.
-    @location(1) local: vec2<f32>,
+    @location(1) @interpolate(perspective, centroid) local: vec2<f32>,
     @location(2) @interpolate(flat) layer: u32,
     // The ground's smooth normal, as near ground's shaded.
-    @location(3) normal: vec3<f32>,
+    @location(3) @interpolate(perspective, centroid) normal: vec3<f32>,
     // Whether it's a broken cliff face, which no cell's left out of.
     @location(4) @interpolate(flat) cliff: u32,
+    // From the camera too, at the spot covered.
+    @location(5) @interpolate(perspective, centroid) covered: vec3<f32>,
 }
 
 // How much cell c of the tile whose corner is at `corner` is drawn broken: fully, easing to
@@ -98,9 +106,13 @@ fn broken(c: vec2<i32>, layer: u32, corner: vec2<f32>) -> f32 {
     if reach.y < 0.0 {
         return 1.0;
     }
+    return 1.0 - smoothstep(ground.near.y - ground.near.z, ground.near.y, farthest(c, reach, corner));
+}
+
+// How far the farthest corner of cell c, of this reach, is from the camera.
+fn farthest(c: vec2<i32>, reach: vec2<f32>, corner: vec2<f32>) -> f32 {
     let middle = vec3<f32>(corner.x + (f32(c.x) + 0.5) * CELL_FT, reach.x, corner.y + (f32(c.y) + 0.5) * CELL_FT);
-    let farthest = distance(middle, frame.camera.xyz) + reach.y;
-    return 1.0 - smoothstep(ground.near.y - ground.near.z, ground.near.y, farthest);
+    return distance(middle, frame.camera.xyz) + reach.y;
 }
 
 // Whether cell c is drawn by broken faces: a cliff's, in the tile, near enough.
@@ -116,13 +128,28 @@ fn drawn_broken(c: vec2<i32>, layer: u32, corner: vec2<f32>) -> bool {
     return reach >= 0.0 && broken(c, layer, corner) > 0.0;
 }
 
+// Whether the ground leaves cell c out, for broken faces to draw. It does a little nearer than they
+// start, so however each rounds how far off it is, one of them draws it: they're the same there.
+const BOTH_FT: f32 = 0.5;
+fn left_out(c: vec2<i32>, layer: u32, corner: vec2<f32>) -> bool {
+    if any(c < vec2<i32>(0)) || any(c > vec2<i32>(63)) {
+        return false;
+    }
+    let reach = textureLoad(cliff_cells, c, layer, 0).rg;
+    // A cell a cave mouth reaches is always drawn by its pieces.
+    if reach.y < -1.5 {
+        return true;
+    }
+    return reach.y >= 0.0 && farthest(c, reach, corner) < ground.near.y - BOTH_FT;
+}
+
 // Whether the ground has the other side of cell own's edge toward cell c, so a hair of it's kept
 // along there. Past the tile's edge it does, but where a cave mouth opens across it.
 fn grounds_edge(own: vec2<i32>, c: vec2<i32>, layer: u32, corner: vec2<f32>) -> bool {
     if any(c < vec2<i32>(0)) || any(c > vec2<i32>(63)) {
         return textureLoad(cliff_cells, own, layer, 0).g > -2.5;
     }
-    return !drawn_broken(c, layer, corner);
+    return !left_out(c, layer, corner);
 }
 
 struct CliffIn {
@@ -202,6 +229,7 @@ fn vs_cliff(in: CliffIn) -> Out {
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.from_camera = at - frame.camera.xyz;
     out.local = local;
+    out.covered = out.from_camera;
     out.layer = in.layer;
     out.normal = normalize(mix(in.smooth_normal, in.normal, amount));
     out.cliff = 1u;
@@ -238,6 +266,7 @@ fn vs(in: In) -> Out {
     out.clip = frame.view_projection * vec4<f32>(place, 1.0);
     out.from_camera = place - frame.camera.xyz;
     out.local = local;
+    out.covered = out.from_camera;
     out.layer = in.layer;
     out.normal = mix(mix(n00, n10, t.x), mix(n01, n11, t.x), t.y);
     out.cliff = 0u;
@@ -358,7 +387,7 @@ fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
 
 @fragment
 fn fs(in: Out) -> @location(0) vec4<f32> {
-    let p = in.from_camera + frame.camera.xyz;
+    let p = in.covered + frame.camera.xyz;
     if ground.holes.z > 0.0 {
         let uv = (p.xz - ground.holes.xy) / ground.holes.z;
         if all(uv >= vec2<f32>(0.0)) && all(uv < vec2<f32>(1.0)) {
@@ -372,13 +401,13 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     // as the old client shades ground drawn in full.
     var flat = normalize(cross(dpdy(in.from_camera), dpdx(in.from_camera)));
     flat = select(flat, -flat, flat.y < 0.0);
-    let near = 1.0 - smoothstep(ground.near.x * 0.85, ground.near.x, length(in.from_camera));
+    let near = 1.0 - smoothstep(ground.near.x * 0.85, ground.near.x, length(in.covered));
     let normal = normalize(mix(flat, normalize(in.normal), near));
     let at = Laid(sideways(normal), dpdx(in.from_camera), dpdy(in.from_camera));
     let cell = vec2<u32>(clamp(floor(in.local / CELL_FT), vec2<f32>(0.0), vec2<f32>(63.0)));
     // Cells broken cliff faces draw are theirs, but for a hair along an edge whose other side is
     // the ground's, so rounding where a pixel falls never leaves the edge uncovered.
-    if in.cliff == 0u && drawn_broken(vec2<i32>(cell), in.layer, p.xz - in.local) {
+    if in.cliff == 0u && left_out(vec2<i32>(cell), in.layer, p.xz - in.local) {
         let within = in.local / CELL_FT - vec2<f32>(cell);
         let c = vec2<i32>(cell);
         let origin = p.xz - in.local;

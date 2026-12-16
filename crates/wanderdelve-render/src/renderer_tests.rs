@@ -125,6 +125,59 @@ fn draws_the_ground_once_its_tiles_are_read() {
     assert!(sky[2] > sky[1], "sky at the top, got {sky:?}");
 }
 
+/// Grass rising east at about 62 degrees from 800 ft, steep enough to be drawn broken near, and
+/// painted so it's green all over.
+struct Hillside;
+
+impl crate::ground::TileSource for Hillside {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_FT};
+        let east = |i: usize| tx as f64 * TILE_FT + i as f64 * CELL_FT;
+        Some(wanderdelve_ground::DrawnTile {
+            heights: (0..CELL_CORNERS * CELL_CORNERS)
+                .map(|k| ((east(k % CELL_CORNERS) - 800.0) * 1.875).max(0.0) as f32)
+                .collect(),
+            paint: Some(wanderdelve_ground::paint::Paint::plain(0)),
+            ..crate::ground::TileSource::tile(&Lawn, tx, tz)?
+        })
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn nothing_shows_through_where_broken_cliffs_meet_the_ground_past_them() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Hillside));
+    let mut through = Vec::new();
+    for step in 0..600 {
+        // Looking along the hillside, with where its broken cliffs end in sight.
+        let camera = Camera {
+            at: Vec3::new(740.0 + step as f32 * 0.11, 160.0, 900.0 + step as f32 * 1.37),
+            heading: 130.0 + step as f32 * 0.083,
+            tilt: -24.0,
+            fov: 40.0,
+            aspect: 1.5,
+        };
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 720, 480);
+        renderer.draw(&gpu, &camera, &picture.view(), (720, 480));
+        let image = picture.read(&gpu);
+        // Sky or sea behind a gap has more blue in it than the grass two pixels either side of it.
+        let blue = |x: u32, y: u32| {
+            let [r, g, b, _] = image.get_pixel(x, y).0.map(f32::from);
+            b / (r + g + b)
+        };
+        for (x, y) in (0..480).flat_map(|y| (2..718).map(move |x| (x, y))) {
+            if blue(x, y) > blue(x - 2, y).max(blue(x + 2, y)) + 0.04 {
+                through.push((step, x, y, image.get_pixel(x, y).0));
+            }
+        }
+    }
+    let few = &through[..through.len().min(10)];
+    assert!(through.is_empty(), "{} pixels, as {few:?}", through.len());
+}
+
 /// No tiles near, but a platter of land 1,000 ft high all over, seen from afar.
 struct Highlands;
 
