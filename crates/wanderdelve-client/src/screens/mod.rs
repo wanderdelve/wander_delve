@@ -18,3 +18,4 @@ pub mod playing;
 pub mod records;
 pub mod server;
 pub mod start;
+mod widgets;

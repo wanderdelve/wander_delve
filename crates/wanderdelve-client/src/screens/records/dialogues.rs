@@ -6,7 +6,8 @@
 use serde_json::{Map, Value};
 use wanderdelve_edit::catalog_dialogues::{Aim, ChoiceChange, dialogue_problems};
 
-use super::{RecordsScreen, red};
+use super::RecordsScreen;
+use crate::screens::widgets::{ask, pick, red};
 
 mod graph;
 mod when;
@@ -52,11 +53,7 @@ fn aim_of(choice: &Value) -> Aim {
 
 impl RecordsScreen {
     pub(super) fn dialogue_tab(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::left("dialogue list")
-            .resizable(false)
-            .default_size(280.0)
-            .show(ui, |ui| self.dialogue_list(ui));
-        egui::CentralPanel::default().show(ui, |ui| self.dialogue_form(ui));
+        self.sides(ui, "dialogue list", Self::dialogue_list, Self::dialogue_form);
         self.dialogue_removing(ui.ctx());
     }
 
@@ -75,10 +72,8 @@ impl RecordsScreen {
         rows.sort_by(|a, b| a.id.cmp(&b.id));
         egui::ScrollArea::vertical().show(ui, |ui| {
             for r in rows {
-                let picked = self.dialogues.picked.as_deref() == Some(r.id.as_str());
-                if ui.selectable_label(picked, &r.label).clicked() {
-                    self.dialogues.picked = Some(r.id);
-                    self.typing = None;
+                if pick(ui, &mut self.dialogues.picked, &r.id, &r.label) {
+                    self.typing.clear();
                 }
             }
         });
@@ -197,22 +192,8 @@ impl RecordsScreen {
         let Some((id, saying)) = self.dialogues.removing.clone() else {
             return;
         };
-        let mut answer = None;
-        egui::Window::new("Remove dialogue?")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .show(ctx, |ui| {
-                ui.label(format!("{} say it.", saying.join(", ")));
-                ui.horizontal(|ui| {
-                    if ui.button("Remove anyway").clicked() {
-                        answer = Some(true);
-                    }
-                    if ui.button("Cancel").clicked() {
-                        answer = Some(false);
-                    }
-                });
-            });
+        let why = format!("{} say it.", saying.join(", "));
+        let answer = ask(ctx, "Remove dialogue?", why, "Remove anyway");
         if let Some(yes) = answer {
             self.dialogues.removing = None;
             if yes {

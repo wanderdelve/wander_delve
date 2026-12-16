@@ -10,11 +10,12 @@ use wanderdelve_edit::catalog_classes::{
 };
 use wanderdelve_edit::class_sim::{SimAsk, SimReport, simulate};
 
+use super::RecordsScreen;
 use super::class_fields::{class_fields, part_fields, talent_fields};
 use super::fields::Made;
-use super::{RecordsScreen, red};
 use crate::form;
 use crate::loading::Loading;
+use crate::screens::widgets::{ask, count, new_named, pick, red};
 
 /// How many fights a simulation runs.
 const RUNS: usize = 20;
@@ -60,33 +61,12 @@ impl RecordsScreen {
             self.classes.simulating = None;
             self.classes.report = Some(report);
         }
-        egui::Panel::left("class list")
-            .resizable(false)
-            .default_size(280.0)
-            .show(ui, |ui| self.class_list(ui));
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| self.class_form(ui));
-        });
+        self.scrolled_sides(ui, "class list", Self::class_list, Self::class_form);
         self.class_removing(ui.ctx());
     }
 
     fn class_list(&mut self, ui: &mut egui::Ui) {
-        let mut add = false;
-        ui.horizontal(|ui| {
-            let label = ui.label("New class");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.classes.new_name)
-                    .hint_text("its name")
-                    .desired_width(130.0),
-            )
-            .labelled_by(label.id);
-            add = ui
-                .add_enabled(
-                    !self.classes.new_name.trim().is_empty(),
-                    egui::Button::new("Add class"),
-                )
-                .clicked();
-        });
+        let (_, add) = new_named(ui, "New class", "Add class", &mut self.classes.new_name, 130.0);
         if add && let Ok(c) = &mut self.catalog {
             let done = c.add_class(self.classes.new_name.trim()).map(|id| {
                 self.classes.picked = Some(id);
@@ -102,15 +82,13 @@ impl RecordsScreen {
             for r in c.classes() {
                 let trouble = match r.problems {
                     0 => String::new(),
-                    n => format!(" · {n} problem{}", if n == 1 { "" } else { "s" }),
+                    n => format!(" · {}", count(n, "problem")),
                 };
                 let line = format!("{} · {} abilities{trouble}", r.name, r.abilities);
-                let picked = self.classes.picked.as_deref() == Some(r.id.as_str());
-                if ui.selectable_label(picked, line).clicked() {
-                    self.classes.picked = Some(r.id);
+                if pick(ui, &mut self.classes.picked, &r.id, &line) {
                     self.classes.report = None;
                     self.classes.open = None;
-                    self.typing = None;
+                    self.typing.clear();
                 }
             }
         });
@@ -430,22 +408,7 @@ impl RecordsScreen {
             Some((_, pid)) => format!("Take away {pid}? {why}"),
             None => format!("Remove {class}? {why}. They stop opening it."),
         };
-        let mut answer = None;
-        egui::Window::new("Take it away?")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .show(ctx, |ui| {
-                ui.label(asking);
-                ui.horizontal(|ui| {
-                    if ui.button("Take it away anyway").clicked() {
-                        answer = Some(true);
-                    }
-                    if ui.button("Cancel").clicked() {
-                        answer = Some(false);
-                    }
-                });
-            });
+        let answer = ask(ctx, "Take it away?", asking, "Take it away anyway");
         let Some(yes) = answer else {
             return;
         };

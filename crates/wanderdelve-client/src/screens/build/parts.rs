@@ -6,11 +6,6 @@ use wanderdelve_source::manifest::{Holds, WORLD};
 
 use crate::theme;
 
-/// Words in the red problems show in.
-pub(super) fn red(text: impl Into<String>) -> egui::RichText {
-    egui::RichText::new(text).color(egui::Color32::from_rgb(230, 90, 80))
-}
-
 /// A kind of thing's name as people read it: `cave-themes` as Cave themes.
 pub(super) fn kind_name(kind: &str) -> String {
     match kind {

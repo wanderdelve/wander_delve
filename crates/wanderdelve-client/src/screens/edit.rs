@@ -35,6 +35,7 @@ use crate::editor::tiles::{Drawn, Tiles};
 use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
 use crate::screens::playing::{PlayingScreen, Starter};
+use crate::screens::widgets::{Leaving, Typing, ask_to_leave};
 use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
 use wanderdelve_edit::Editing;
@@ -175,7 +176,7 @@ pub struct EditScreen {
     gathering: gathering::Gathering,
     /// The Zones tool's state, and a field's text as it's typed.
     zoning: crate::editor::outline_tool::OutlineTool,
-    zone_text: Option<(egui::Id, String)>,
+    zone_text: Typing,
     /// The Locations tool's outlines and region points.
     locating: crate::editor::outline_tool::OutlineTool,
     regioning: locations::RegionEdit,
@@ -414,7 +415,7 @@ impl EditScreen {
             marker_name: None,
             gathering: Default::default(),
             zoning: Default::default(),
-            zone_text: None,
+            zone_text: Typing::default(),
             locating: Default::default(),
             regioning: Default::default(),
             roading: Default::default(),
@@ -507,7 +508,7 @@ impl EditScreen {
             marker_name: None,
             gathering: Default::default(),
             zoning: Default::default(),
-            zone_text: None,
+            zone_text: Typing::default(),
             locating: Default::default(),
             regioning: Default::default(),
             roading: Default::default(),
@@ -2059,30 +2060,20 @@ impl EditScreen {
 
     /// Asks whether to leave with changes not saved.
     fn ask_to_leave(&mut self, ui: &mut egui::Ui) -> Nav {
-        let mut nav = Nav::Stay;
-        egui::Window::new("Leave without saving?")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .show(ui.ctx(), |ui| {
-                ui.label("This Land has changes that aren't saved.");
-                ui.horizontal(|ui| {
-                    if ui.button("Save and leave").clicked() {
-                        self.save();
-                        if self.problem.is_none() {
-                            nav = Nav::Back;
-                        }
-                        self.leaving = false;
-                    }
-                    if ui.button("Leave without saving").clicked() {
-                        nav = Nav::Back;
-                    }
-                    if ui.button("Stay").clicked() {
-                        self.leaving = false;
-                    }
-                });
-            });
-        nav
+        let Some(answer) = ask_to_leave(ui.ctx(), "This Land has changes that aren't saved.") else {
+            return Nav::Stay;
+        };
+        if answer == Leaving::Discard {
+            return Nav::Back;
+        }
+        self.leaving = false;
+        if answer == Leaving::Save {
+            self.save();
+            if self.problem.is_none() {
+                return Nav::Back;
+            }
+        }
+        Nav::Stay
     }
 }
 

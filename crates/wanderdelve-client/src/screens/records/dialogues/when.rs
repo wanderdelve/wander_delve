@@ -6,7 +6,7 @@ use egui::{Id, PopupCloseBehavior};
 use serde_json::{Map, Value};
 use wanderdelve_edit::catalog_dialogues::{WHEN, when_of, when_rows};
 
-use crate::screens::records::red;
+use crate::screens::widgets::red;
 
 /// Quests by id, and what to call each.
 pub(super) type Quests = [(String, String)];

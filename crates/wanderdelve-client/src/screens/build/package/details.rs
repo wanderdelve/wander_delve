@@ -9,7 +9,7 @@ use wanderdelve_source::manifest::{Dependency, Manifest, Version};
 use super::PackageScreen;
 use crate::Shared;
 use crate::loading::Loading;
-use crate::screens::build::parts::red;
+use crate::screens::widgets::red;
 use crate::theme;
 
 const WIDTH: f32 = 340.0;

@@ -21,6 +21,7 @@ use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
 use crate::screens::edit::EditScreen;
 use crate::screens::records::{RecordsScreen, Tab};
+use crate::screens::widgets::red;
 use crate::{Shared, theme};
 
 /// The editor a kind of thing opens in.
@@ -316,7 +317,7 @@ impl Screen for PackageScreen {
                 return Nav::Stay;
             }
             Some(Err(e)) => {
-                ui.label(parts::red(e));
+                ui.label(red(e));
                 return Nav::Stay;
             }
             Some(Ok(held)) => held.clone(),
@@ -324,7 +325,7 @@ impl Screen for PackageScreen {
         self.details(ui, &held.manifest, shared);
         self.copy_row(ui, shared);
         if let Some(e) = &self.problem {
-            ui.label(parts::red(e));
+            ui.label(red(e));
         }
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])

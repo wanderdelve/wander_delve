@@ -11,6 +11,7 @@ use super::parts::{self, Tile};
 use crate::loading::Loading;
 use crate::projects::{self, Project};
 use crate::screen::{Nav, Screen};
+use crate::screens::widgets::red;
 use crate::{Folders, Shared, theme};
 
 const TILE_HEIGHT: f32 = 112.0;
@@ -226,7 +227,7 @@ impl Screen for Build {
             return nav;
         };
         for problem in self.problem.iter().chain(&listed.problem) {
-            ui.label(parts::red(problem));
+            ui.label(red(problem));
         }
         let (mut forgotten, mut copy) = (None, None);
         egui::ScrollArea::vertical()

@@ -6,8 +6,9 @@ use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_factions::Uses;
 use wanderdelve_world::factions::STANDINGS;
 
+use super::RecordsScreen;
 use super::items::combo;
-use super::{RecordsScreen, red};
+use crate::screens::widgets::{ask, count, new_named, pick, red};
 
 /// The Factions tab's state.
 #[derive(Default)]
@@ -29,40 +30,25 @@ fn uses_words(u: &Uses) -> String {
     ]
     .iter()
     .filter(|(n, _)| *n > 0)
-    .map(|(n, w)| format!("{n} {w}{}", if *n == 1 { "" } else { "s" }))
+    .map(|(n, w)| count(*n, w))
     .collect::<Vec<_>>()
     .join(", ")
 }
 
 impl RecordsScreen {
     pub(super) fn faction_tab(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::left("faction list")
-            .resizable(false)
-            .default_size(280.0)
-            .show(ui, |ui| self.faction_list(ui));
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| self.faction_form(ui));
-        });
+        self.scrolled_sides(ui, "faction list", Self::faction_list, Self::faction_form);
         self.faction_removing(ui.ctx());
     }
 
     fn faction_list(&mut self, ui: &mut egui::Ui) {
-        let mut add = false;
-        ui.horizontal(|ui| {
-            let label = ui.label("New faction");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.factions.new_name)
-                    .hint_text("its name")
-                    .desired_width(130.0),
-            )
-            .labelled_by(label.id);
-            add = ui
-                .add_enabled(
-                    !self.factions.new_name.trim().is_empty(),
-                    egui::Button::new("Add faction"),
-                )
-                .clicked();
-        });
+        let (_, add) = new_named(
+            ui,
+            "New faction",
+            "Add faction",
+            &mut self.factions.new_name,
+            130.0,
+        );
         if add && let Ok(c) = &mut self.catalog {
             let done = c.add_faction(self.factions.new_name.trim()).map(|id| {
                 self.factions.picked = Some(id);
@@ -86,13 +72,9 @@ impl RecordsScreen {
                     ui.label(crate::theme::muted(g));
                     group = Some(r.group.clone());
                 }
-                let picked = self.factions.picked.as_deref() == Some(r.id.as_str());
-                if ui
-                    .selectable_label(picked, format!("{} · {}", r.name, r.start))
-                    .clicked()
-                {
-                    self.factions.picked = Some(r.id);
-                    self.typing = None;
+                let line = format!("{} · {}", r.name, r.start);
+                if pick(ui, &mut self.factions.picked, &r.id, &line) {
+                    self.typing.clear();
                 }
             }
         });
@@ -342,22 +324,8 @@ impl RecordsScreen {
             return;
         };
         let (id, words) = (id.clone(), uses_words(uses));
-        let mut answer = None;
-        egui::Window::new("Remove faction?")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .show(ctx, |ui| {
-                ui.label(format!("It's named by {words}."));
-                ui.horizontal(|ui| {
-                    if ui.button("Remove anyway").clicked() {
-                        answer = Some(true);
-                    }
-                    if ui.button("Cancel").clicked() {
-                        answer = Some(false);
-                    }
-                });
-            });
+        let why = format!("It's named by {words}.");
+        let answer = ask(ctx, "Remove faction?", why, "Remove anyway");
         if let Some(yes) = answer {
             self.factions.removing = None;
             if yes {

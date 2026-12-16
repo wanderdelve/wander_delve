@@ -6,10 +6,11 @@
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_professions::ENTRY_LISTS;
 
+use super::RecordsScreen;
 use super::items::combo;
 use super::profession_fields::{Lists, entry_fields, gathering_fields};
-use super::{RecordsScreen, red};
 use crate::form;
+use crate::screens::widgets::{new_named, pick, red};
 
 /// The Professions tab's state.
 #[derive(Default)]
@@ -39,32 +40,22 @@ fn summary(e: &Value) -> String {
 
 impl RecordsScreen {
     pub(super) fn profession_tab(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::left("profession list")
-            .resizable(false)
-            .default_size(280.0)
-            .show(ui, |ui| self.profession_list(ui));
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| self.profession_form(ui));
-        });
+        self.scrolled_sides(
+            ui,
+            "profession list",
+            Self::profession_list,
+            Self::profession_form,
+        );
     }
 
     fn profession_list(&mut self, ui: &mut egui::Ui) {
-        let mut add = false;
-        ui.horizontal(|ui| {
-            let label = ui.label("New profession");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.professions.new_name)
-                    .hint_text("its name")
-                    .desired_width(120.0),
-            )
-            .labelled_by(label.id);
-            add = ui
-                .add_enabled(
-                    !self.professions.new_name.trim().is_empty(),
-                    egui::Button::new("Add profession"),
-                )
-                .clicked();
-        });
+        let (_, add) = new_named(
+            ui,
+            "New profession",
+            "Add profession",
+            &mut self.professions.new_name,
+            120.0,
+        );
         if add && let Ok(c) = &mut self.catalog {
             let done = c.add_profession(&self.professions.new_name).map(|id| {
                 self.professions.picked = Some(id);
@@ -85,14 +76,10 @@ impl RecordsScreen {
                     (false, true, _) => "changed",
                     (false, false, _) => "as it is",
                 };
-                let picked = self.professions.picked.as_deref() == Some(r.name.as_str());
-                if ui
-                    .selectable_label(picked, format!("{} · {how}", r.title))
-                    .clicked()
-                {
-                    self.professions.picked = Some(r.name);
+                let line = format!("{} · {how}", r.title);
+                if pick(ui, &mut self.professions.picked, &r.name, &line) {
                     self.professions.open = None;
-                    self.typing = None;
+                    self.typing.clear();
                 }
             }
         });

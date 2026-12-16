@@ -9,7 +9,7 @@ use wanderdelve_source::manifest::Version;
 use super::PackageScreen;
 use crate::Shared;
 use crate::loading::Loading;
-use crate::screens::build::parts::red;
+use crate::screens::widgets::red;
 use crate::theme;
 
 /// How tall the list of problems gets before it scrolls.

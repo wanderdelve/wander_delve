@@ -24,7 +24,7 @@ const TOOLS: [(Tool, &str, &str); 3] = [
 
 fn count(v: &Value, key: &str, word: &str) -> String {
     let n = v[key].as_array().map_or(0, Vec::len);
-    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
+    crate::screens::widgets::count(n, word)
 }
 
 fn named<'a>(all: &'a [Named], id: &'a str) -> &'a str {

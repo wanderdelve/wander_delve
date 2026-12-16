@@ -4,6 +4,7 @@
 mod tests;
 
 use super::{Catalog, Kind, Value, json, preview::object_corners};
+use crate::screens::widgets::count;
 use crate::{Shared, screens::edit::kind_button, theme, thumbnails::Wanted};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, hash_map::DefaultHasher},
@@ -60,11 +61,6 @@ pub(super) fn found(s: &Shelved, find: &str) -> bool {
     let rest = [&s.name, &s.id, &s.collection];
     let mut words = rest.into_iter().chain(&s.tags).chain(&s.set);
     words.any(|w| w.to_lowercase().contains(find))
-}
-
-/// `n` of a thing, as "1 object" or "3 objects".
-fn count(n: usize, what: &str) -> String {
-    format!("{n} {what}{}", if n == 1 { "" } else { "s" })
 }
 
 /// Object `id` as its thumbnail's drawn, wearing the images `c` has now.

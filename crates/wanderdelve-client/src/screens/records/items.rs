@@ -9,8 +9,9 @@ use wanderdelve_edit::catalog_items::{
 };
 use wanderdelve_rules::items::{ARMOR_TYPES, PRIMARIES, QUALITIES, SECONDARIES, is_weapon, most_secondaries};
 
+use super::RecordsScreen;
 use super::fields::{Made, ability_fields, new_status, status_fields};
-use super::{RecordsScreen, red};
+use crate::screens::widgets::{ask, count, new_named, pick, red};
 
 /// The stats a hand-set item can be given.
 const HAND_STATS: [&str; 8] = [
@@ -64,13 +65,7 @@ fn mode_name(mode: Mode) -> &'static str {
 
 impl RecordsScreen {
     pub(super) fn items_tab(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::left("items list")
-            .resizable(false)
-            .default_size(280.0)
-            .show(ui, |ui| self.item_list(ui));
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| self.item_form(ui));
-        });
+        self.scrolled_sides(ui, "items list", Self::item_list, Self::item_form);
         self.remove_asking(ui.ctx());
     }
 
@@ -84,25 +79,9 @@ impl RecordsScreen {
             ui.add(egui::TextEdit::singleline(&mut self.items.filter).desired_width(180.0))
                 .labelled_by(label.id);
         });
-        let mut add = false;
-        ui.horizontal(|ui| {
-            let label = ui.label("New item");
-            let field = ui
-                .add(
-                    egui::TextEdit::singleline(&mut self.items.new_name)
-                        .hint_text("its name")
-                        .desired_width(130.0),
-                )
-                .labelled_by(label.id);
-            let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            add = ui
-                .add_enabled(
-                    !self.items.new_name.trim().is_empty(),
-                    egui::Button::new("Add item"),
-                )
-                .clicked()
-                || entered && !self.items.new_name.trim().is_empty();
-        });
+        let (field, clicked) = new_named(ui, "New item", "Add item", &mut self.items.new_name, 130.0);
+        let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let add = clicked || entered && !self.items.new_name.trim().is_empty();
         if add && let Ok(c) = &mut self.catalog {
             let done = c.add_item(&self.items.new_name, &Map::new()).map(|id| {
                 self.items.picked = Some(id);
@@ -117,21 +96,15 @@ impl RecordsScreen {
             .into_iter()
             .filter(|r| find.is_empty() || r.name.to_lowercase().contains(&find) || r.id.contains(&find))
             .collect();
-        ui.label(format!(
-            "{} item{}",
-            shown.len(),
-            if shown.len() == 1 { "" } else { "s" }
-        ));
+        ui.label(count(shown.len(), "item"));
         egui::ScrollArea::vertical().show(ui, |ui| {
             for r in shown {
                 let slot = SLOTS.iter().find(|(k, _)| *k == r.slot).map_or("", |(_, n)| n);
                 let line = format!("{} · {} {} · {slot}", r.name, r.quality, r.item_level);
-                let picked = self.items.picked.as_deref() == Some(r.id.as_str());
-                if ui.selectable_label(picked, line).clicked() {
-                    self.items.picked = Some(r.id);
+                if pick(ui, &mut self.items.picked, &r.id, &line) {
                     self.items.mode = None;
                     self.items.choice = None;
-                    self.typing = None;
+                    self.typing.clear();
                 }
             }
         });
@@ -504,22 +477,8 @@ impl RecordsScreen {
         let Some((id, naming)) = self.items.removing.clone() else {
             return;
         };
-        let mut answer = None;
-        egui::Window::new("Remove item?")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .show(ctx, |ui| {
-                ui.label(format!("{} name it.", naming.join(", ")));
-                ui.horizontal(|ui| {
-                    if ui.button("Remove anyway").clicked() {
-                        answer = Some(true);
-                    }
-                    if ui.button("Cancel").clicked() {
-                        answer = Some(false);
-                    }
-                });
-            });
+        let why = format!("{} name it.", naming.join(", "));
+        let answer = ask(ctx, "Remove item?", why, "Remove anyway");
         match answer {
             Some(true) => {
                 self.remove_item(&id);

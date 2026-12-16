@@ -10,6 +10,7 @@ use wanderdelve_render::ground::tiles::{GhostSlab, GhostStructure, PlacedObject}
 
 use crate::Shared;
 use crate::editor::scene::{Scene, framing};
+use crate::screens::widgets::count;
 
 use super::EditScreen;
 use crate::editor::picked;
@@ -192,7 +193,6 @@ impl EditScreen {
                 }
                 let t = &saving.template;
                 let f = footprint(t);
-                let count = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
                 ui.label(format!(
                     "{}, {} and {}, over {}: {} × {} ft",
                     count(t.objects.len(), "object"),

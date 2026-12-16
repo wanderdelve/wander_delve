@@ -10,6 +10,7 @@ use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::polygon::Polygon;
 use crate::editor::view::View;
+use crate::screens::widgets;
 
 const AREA: egui::Color32 = egui::Color32::from_rgb(240, 150, 90);
 const PICKED: egui::Color32 = egui::Color32::from_rgb(255, 224, 102);
@@ -179,7 +180,7 @@ impl EditScreen {
         {
             self.change_spawn(&a.id, "refill", if refill { json!(true) } else { Value::Null });
         }
-        ui.label(format!("{mobs} mob{} in it", if mobs == 1 { "" } else { "s" }));
+        ui.label(format!("{} in it", widgets::count(mobs, "mob")));
         ui.separator();
         let creatures: Vec<(String, String)> = self
             .editing
@@ -263,7 +264,7 @@ impl EditScreen {
             });
             ui.horizontal(|ui| {
                 let n = mobs_for(s.density, &a.points);
-                ui.label(format!("Gives {n} mob{}", if n == 1 { "" } else { "s" }));
+                ui.label(format!("Gives {}", widgets::count(n, "mob")));
                 if ui.small_button("Take away spawn").clicked() {
                     gone = Some(k);
                 }

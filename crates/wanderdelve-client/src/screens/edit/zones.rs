@@ -93,28 +93,7 @@ impl EditScreen {
         now: &str,
         hint: &str,
     ) -> Option<String> {
-        let mut text = match &self.zone_text {
-            Some((typing, text)) if *typing == id => text.clone(),
-            _ => now.to_string(),
-        };
-        let shown = ui.label(label);
-        let field = ui
-            .add(
-                egui::TextEdit::singleline(&mut text)
-                    .id(id)
-                    .hint_text(hint)
-                    .desired_width(160.0),
-            )
-            .labelled_by(shown.id);
-        if field.has_focus() {
-            self.zone_text = Some((id, text));
-            None
-        } else if field.lost_focus() {
-            self.zone_text = None;
-            (text != now).then_some(text)
-        } else {
-            None
-        }
+        self.zone_text.field(ui, id, label, now, hint, (160.0, 1))
     }
 
     /// The tool's settings: the zone picked's name, levels, group size, guidance and stretches,

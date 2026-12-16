@@ -8,6 +8,7 @@ use wanderdelve_edit::catalog::Catalog;
 
 use crate::Shared;
 use crate::screen::{Nav, Screen};
+use crate::screens::widgets::{Leaving, Typing, ask_to_leave, red};
 use crate::theme;
 
 pub(super) mod class_fields;
@@ -20,11 +21,6 @@ mod loot;
 mod origins;
 mod profession_fields;
 mod professions;
-
-/// Words in the red problems show in.
-fn red(text: impl Into<String>) -> egui::RichText {
-    egui::RichText::new(text).color(egui::Color32::from_rgb(230, 90, 80))
-}
 
 /// The kinds of record, a tab each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,8 +66,7 @@ pub struct RecordsScreen {
     problem: Option<String>,
     tab: Tab,
     leaving: bool,
-    /// The field being typed in, and what's typed, kept till it's left.
-    typing: Option<(egui::Id, String)>,
+    typing: Typing,
     items: items::Items,
     loot: loot::Loot,
     dialogues: dialogues::Dialogues,
@@ -98,7 +93,7 @@ impl RecordsScreen {
             problem: None,
             tab: Tab::Items,
             leaving: false,
-            typing: None,
+            typing: Typing::default(),
             items: Default::default(),
             loot: Default::default(),
             dialogues: Default::default(),
@@ -181,30 +176,37 @@ impl RecordsScreen {
         label: &str,
         now: &str,
         hint: &str,
-        (wide, rows): (f32, usize),
+        size: (f32, usize),
     ) -> Option<String> {
-        let mut text = match &self.typing {
-            Some((typing, text)) if *typing == id => text.clone(),
-            _ => now.to_string(),
-        };
-        let shown = ui.label(label);
-        let edit = if rows > 1 {
-            egui::TextEdit::multiline(&mut text).desired_rows(rows)
-        } else {
-            egui::TextEdit::singleline(&mut text)
-        };
-        let field = ui
-            .add(edit.id(id).hint_text(hint).desired_width(wide))
-            .labelled_by(shown.id);
-        if field.has_focus() {
-            self.typing = Some((id, text));
-            None
-        } else if field.lost_focus() {
-            self.typing = None;
-            (text != now).then_some(text)
-        } else {
-            None
-        }
+        self.typing.field(ui, id, label, now, hint, size)
+    }
+
+    /// A tab: its list at the left, called `name`, and what's picked beside it.
+    fn sides(
+        &mut self,
+        ui: &mut egui::Ui,
+        name: &'static str,
+        list: impl FnOnce(&mut Self, &mut egui::Ui),
+        form: impl FnOnce(&mut Self, &mut egui::Ui),
+    ) {
+        egui::Panel::left(name)
+            .resizable(false)
+            .default_size(280.0)
+            .show(ui, |ui| list(self, ui));
+        egui::CentralPanel::default().show(ui, |ui| form(self, ui));
+    }
+
+    /// The same, what's picked scrolling where it's long.
+    fn scrolled_sides(
+        &mut self,
+        ui: &mut egui::Ui,
+        name: &'static str,
+        list: impl FnOnce(&mut Self, &mut egui::Ui),
+        form: impl FnOnce(&mut Self, &mut egui::Ui),
+    ) {
+        self.sides(ui, name, list, |records, ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| form(records, ui));
+        });
     }
 
     /// The row over the tabs: Back, Undo, Redo, Save, what's not saved, and the tabs.
@@ -232,11 +234,11 @@ impl RecordsScreen {
             let redo = ui.button("Redo (Ctrl+Shift+Z)").clicked() || redo_keys;
             if undo {
                 c.undo();
-                self.typing = None;
+                self.typing.clear();
             }
             if redo {
                 c.redo();
-                self.typing = None;
+                self.typing.clear();
             }
             let save = ui
                 .add_enabled(changed, egui::Button::new("Save (Ctrl+S)"))
@@ -251,7 +253,7 @@ impl RecordsScreen {
             for tab in Tab::ALL {
                 if ui.selectable_label(self.tab == tab, tab.name()).clicked() {
                     self.tab = tab;
-                    self.typing = None;
+                    self.typing.clear();
                     self.problem = None;
                 }
             }
@@ -261,30 +263,20 @@ impl RecordsScreen {
 
     /// Asks whether to leave with changes not saved.
     fn ask_to_leave(&mut self, ctx: &egui::Context) -> Nav {
-        let mut nav = Nav::Stay;
-        egui::Window::new("Leave without saving?")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .show(ctx, |ui| {
-                ui.label("These records have changes that aren't saved.");
-                ui.horizontal(|ui| {
-                    if ui.button("Save and leave").clicked() {
-                        self.save();
-                        if self.problem.is_none() {
-                            nav = Nav::Back;
-                        }
-                        self.leaving = false;
-                    }
-                    if ui.button("Leave without saving").clicked() {
-                        nav = Nav::Back;
-                    }
-                    if ui.button("Stay").clicked() {
-                        self.leaving = false;
-                    }
-                });
-            });
-        nav
+        let Some(answer) = ask_to_leave(ctx, "These records have changes that aren't saved.") else {
+            return Nav::Stay;
+        };
+        if answer == Leaving::Discard {
+            return Nav::Back;
+        }
+        self.leaving = false;
+        if answer == Leaving::Save {
+            self.save();
+            if self.problem.is_none() {
+                return Nav::Back;
+            }
+        }
+        Nav::Stay
     }
 }
 

@@ -12,6 +12,7 @@ use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::cave_tool::{Details, LENGTHS, Place, dot_at, entrance_dots, entrance_lines};
 use crate::editor::view::View;
+use crate::screens::widgets;
 use crate::theme;
 
 pub(super) const OPENING: Color32 = Color32::from_rgb(115, 255, 230);
@@ -288,7 +289,7 @@ impl EditScreen {
     /// How many entrances `cave` has, and the buttons that take you in and out of it.
     fn ways_in(&mut self, ui: &mut egui::Ui, cave: &DrawnCave) {
         let count = cave.laid.len();
-        ui.label(format!("{count} entrance{}", if count == 1 { "" } else { "s" }));
+        ui.label(widgets::count(count, "entrance"));
         ui.horizontal(|ui| {
             if ui.button("Go inside").clicked()
                 && let (Some((at, heading)), Some(fly)) = (cave.spot(), &mut self.fly)

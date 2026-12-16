@@ -5,8 +5,9 @@
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_items::{ITEMS, LOOT_TABLES, loot_table_problems};
 
-use super::{RecordsScreen, red};
+use super::RecordsScreen;
 use crate::form::number_in;
+use crate::screens::widgets::{new_named, pick, red};
 
 /// The Loot tables tab's state.
 #[derive(Default)]
@@ -46,32 +47,11 @@ enum Change {
 
 impl RecordsScreen {
     pub(super) fn loot_tab(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::left("loot list")
-            .resizable(false)
-            .default_size(280.0)
-            .show(ui, |ui| self.loot_list(ui));
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| self.loot_form(ui));
-        });
+        self.scrolled_sides(ui, "loot list", Self::loot_list, Self::loot_form);
     }
 
     fn loot_list(&mut self, ui: &mut egui::Ui) {
-        let mut add = false;
-        ui.horizontal(|ui| {
-            let label = ui.label("New loot table");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.loot.new_name)
-                    .hint_text("its name")
-                    .desired_width(120.0),
-            )
-            .labelled_by(label.id);
-            add = ui
-                .add_enabled(
-                    !self.loot.new_name.trim().is_empty(),
-                    egui::Button::new("Add table"),
-                )
-                .clicked();
-        });
+        let (_, add) = new_named(ui, "New loot table", "Add table", &mut self.loot.new_name, 120.0);
         if add && let Ok(c) = &mut self.catalog {
             let name = self.loot.new_name.trim().to_string();
             let id = c.new_id(LOOT_TABLES, &name);
@@ -91,10 +71,8 @@ impl RecordsScreen {
         tables.sort_by(|a, b| a.1.cmp(&b.1));
         egui::ScrollArea::vertical().show(ui, |ui| {
             for (id, name) in tables {
-                let picked = self.loot.picked.as_deref() == Some(id.as_str());
-                if ui.selectable_label(picked, &name).clicked() {
-                    self.loot.picked = Some(id);
-                    self.typing = None;
+                if pick(ui, &mut self.loot.picked, &id, &name) {
+                    self.typing.clear();
                 }
             }
         });

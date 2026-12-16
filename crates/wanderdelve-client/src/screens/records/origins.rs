@@ -5,8 +5,9 @@
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_origins::Offer;
 
+use super::RecordsScreen;
 use super::items::combo;
-use super::{RecordsScreen, red};
+use crate::screens::widgets::{ask, new_named, pick, red};
 
 /// The Origins tab's state.
 #[derive(Default)]
@@ -19,33 +20,12 @@ pub(super) struct Origins {
 
 impl RecordsScreen {
     pub(super) fn origin_tab(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::left("origin list")
-            .resizable(false)
-            .default_size(280.0)
-            .show(ui, |ui| self.origin_list(ui));
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| self.origin_form(ui));
-        });
+        self.scrolled_sides(ui, "origin list", Self::origin_list, Self::origin_form);
         self.origin_removing(ui.ctx());
     }
 
     fn origin_list(&mut self, ui: &mut egui::Ui) {
-        let mut add = false;
-        ui.horizontal(|ui| {
-            let label = ui.label("New origin");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.origins.new_name)
-                    .hint_text("its name")
-                    .desired_width(130.0),
-            )
-            .labelled_by(label.id);
-            add = ui
-                .add_enabled(
-                    !self.origins.new_name.trim().is_empty(),
-                    egui::Button::new("Add origin"),
-                )
-                .clicked();
-        });
+        let (_, add) = new_named(ui, "New origin", "Add origin", &mut self.origins.new_name, 130.0);
         if add && let Ok(c) = &mut self.catalog {
             let done = c.add_origin(self.origins.new_name.trim()).map(|id| {
                 self.origins.picked = Some(id);
@@ -60,13 +40,9 @@ impl RecordsScreen {
         egui::ScrollArea::vertical().show(ui, |ui| {
             for r in c.origins() {
                 let offered = if r.offered { " · offered" } else { "" };
-                let picked = self.origins.picked.as_deref() == Some(r.id.as_str());
-                if ui
-                    .selectable_label(picked, format!("{} · {}{offered}", r.name, r.body))
-                    .clicked()
-                {
-                    self.origins.picked = Some(r.id);
-                    self.typing = None;
+                let line = format!("{} · {}{offered}", r.name, r.body);
+                if pick(ui, &mut self.origins.picked, &r.id, &line) {
+                    self.typing.clear();
                 }
             }
         });
@@ -257,22 +233,8 @@ impl RecordsScreen {
         let Some(id) = self.origins.removing.clone() else {
             return;
         };
-        let mut answer = None;
-        egui::Window::new("Remove origin?")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .show(ctx, |ui| {
-                ui.label(red("The World offers it. Its offer goes too."));
-                ui.horizontal(|ui| {
-                    if ui.button("Remove anyway").clicked() {
-                        answer = Some(true);
-                    }
-                    if ui.button("Cancel").clicked() {
-                        answer = Some(false);
-                    }
-                });
-            });
+        let why = red("The World offers it. Its offer goes too.");
+        let answer = ask(ctx, "Remove origin?", why, "Remove anyway");
         if let Some(yes) = answer {
             self.origins.removing = None;
             if yes {
