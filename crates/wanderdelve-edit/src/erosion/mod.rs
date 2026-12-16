@@ -141,14 +141,11 @@ impl Lattice {
 /// cover is ground like any other, where water pools in pits and spills on.
 fn sea_at(ground: &Ground, x: f64, z: f64) -> bool {
     let (gx, gz) = ((x / CELL_FT).floor() as i64, (z / CELL_FT).floor() as i64);
-    if ground.height(gx, gz).is_none() {
-        return true;
-    }
     let (sx, sz) = (gx.div_euclid(SQUARE_CELLS), gz.div_euclid(SQUARE_CELLS));
     let bit = gz.rem_euclid(SQUARE_CELLS) * SQUARE_CELLS + gx.rem_euclid(SQUARE_CELLS);
     ground
         .water(sx, sz)
-        .is_some_and(|w| w.kind == SEA && w.wet >> bit & 1 == 1)
+        .is_none_or(|w| w.kind == SEA && w.wet >> bit & 1 == 1)
 }
 
 /// The kind of water that's sea.
@@ -473,7 +470,11 @@ impl Run {
             Some(level) => sea_spread(ground, level, &heights),
             None => Vec::new(),
         };
-        Changes { heights, water }
+        Changes {
+            heights,
+            water,
+            ..Changes::default()
+        }
     }
 
     /// The coarse `change` laid on `ground`'s corners inside the area, on dry ground, breaching

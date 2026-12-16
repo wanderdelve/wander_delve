@@ -185,7 +185,22 @@ impl Ground {
     /// Corner (gx, gz)'s height, quarter feet, or None off the ground.
     pub fn height(&self, gx: i64, gz: i64) -> Option<i32> {
         let ((cx, cz), (i, j)) = split(gx, gz);
-        Some(*self.chunks.get(&(cx, cz))?.heights.get(corner(i, j)))
+        if let Some(chunk) = self.chunks.get(&(cx, cz)) {
+            return Some(*chunk.heights.get(corner(i, j)));
+        }
+        // On the Land's east or south edge, it's the last of the chunk to the west or north.
+        let n = CELLS as i64;
+        [(i == 0, -1, 0), (j == 0, 0, -1), (i == 0 && j == 0, -1, -1)]
+            .into_iter()
+            .filter(|&(on, _, _)| on)
+            .find_map(|(_, dx, dz)| {
+                let chunk = self.chunks.get(&(cx.checked_add(dx)?, cz.checked_add(dz)?))?;
+                Some(
+                    *chunk
+                        .heights
+                        .get(corner(i - i64::from(dx) * n, j - i64::from(dz) * n)),
+                )
+            })
     }
 
     /// Sets corner (gx, gz)'s height in every chunk it's in; false off the ground.
@@ -645,6 +660,20 @@ mod tests {
         g.insert(-1, 0, Chunk::flat(-400));
         g.insert(0, 0, Chunk::flat(40));
         g
+    }
+
+    #[test]
+    fn the_lands_east_and_south_edges_have_heights_like_the_rest() {
+        let mut g = Ground::default();
+        g.insert(0, 0, Chunk::flat(40));
+        for at in [(512, 100), (100, 512), (512, 512)] {
+            assert_eq!(g.height(at.0, at.1), Some(40), "{at:?}");
+            assert!(g.set_height(at.0, at.1, 8));
+            assert_eq!(g.height(at.0, at.1), Some(8), "{at:?}");
+        }
+        for at in [(513, 100), (100, 513), (-1, 0), (512, 513), (512, -1)] {
+            assert_eq!(g.height(at.0, at.1), None, "{at:?}");
+        }
     }
 
     #[test]
