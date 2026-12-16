@@ -187,14 +187,19 @@ impl Editing {
         self.put_row(KIND, &key, None)
     }
 
-    /// Rubs out what's within `radius` ft of `at` of every force's strokes, cutting those that run
-    /// through it in two. Gives the ids of the forces it changed.
-    pub fn erase_strokes(&mut self, at: [f64; 2], radius: f64) -> Result<Vec<String>, String> {
+    /// Rubs out what's within `radius` ft of `at` of the strokes of every force that's `among` those
+    /// to, cutting those that run through it in two. Gives the ids of the forces it changed.
+    pub fn erase_strokes(
+        &mut self,
+        at: [f64; 2],
+        radius: f64,
+        among: impl Fn(&Force) -> bool,
+    ) -> Result<Vec<String>, String> {
         if !(radius > 0.0 && radius.is_finite()) {
             return Err("give a radius over 0 ft".into());
         }
         let mut changed = Vec::new();
-        for mut force in self.forces(None) {
+        for mut force in self.forces(None).into_iter().filter(among) {
             let strokes: Vec<_> = force.strokes.iter().flat_map(|s| cut(s, at, radius)).collect();
             if strokes != force.strokes {
                 force.strokes = strokes;

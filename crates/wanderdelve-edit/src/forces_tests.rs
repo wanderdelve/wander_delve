@@ -93,7 +93,7 @@ fn rubbing_out_cuts_strokes_in_two_and_takes_away_what_it_covers() {
     e.put_force(&wolves).unwrap();
     e.add_force(&moor, "Fog").unwrap();
     assert_eq!(
-        e.erase_strokes([200.0, 100.0], 50.0).unwrap(),
+        e.erase_strokes([200.0, 100.0], 50.0, |_| true).unwrap(),
         [wolves.id.clone()]
     );
     assert_eq!(
@@ -106,8 +106,15 @@ fn rubbing_out_cuts_strokes_in_two_and_takes_away_what_it_covers() {
     );
     // Its end, its zone gone or not.
     e.remove_zones(std::slice::from_ref(&vale)).unwrap();
-    e.erase_strokes([0.0, 500.0], 100.0).unwrap();
+    e.erase_strokes([0.0, 500.0], 100.0, |_| true).unwrap();
     assert_eq!(e.force(&wolves.id).unwrap().strokes[2][0], [100.0, 500.0]);
-    assert!(e.erase_strokes([900.0, 900.0], 10.0).unwrap().is_empty());
-    assert!(e.erase_strokes([0.0, 0.0], 0.0).is_err());
+    assert!(
+        e.erase_strokes([900.0, 900.0], 10.0, |_| true)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(e.erase_strokes([0.0, 0.0], 0.0, |_| true).is_err());
+    let left = e.forces(None);
+    assert!(e.erase_strokes([0.0, 0.0], 5000.0, |_| false).unwrap().is_empty());
+    assert_eq!(e.forces(None), left, "none of those asked for");
 }

@@ -12,9 +12,9 @@ use wanderdelve_edit::review::HubReview;
 use wanderdelve_edit::sketch::PinChange;
 use wanderdelve_render::camera::Camera;
 
-use super::{DRAG_PX, GRAB_PX, INK, PICKED, SHORT, hub_name, listing, nearest, write};
+use super::{DRAG_PX, INK, PICKED, SHORT, arrow_tip, hub_name, listing, nearest, on_line, write};
 
-use crate::editor::view::{View, distance, to_segment};
+use crate::editor::view::distance;
 use crate::screens::edit::overlay::{details, take_away};
 use crate::screens::edit::pick::Pointer;
 use crate::screens::edit::places::ROUTE;
@@ -536,20 +536,11 @@ impl EditScreen {
 /// The leg of `legs` under `pointer` on the screen, by the hub it runs from, and which of its bends
 /// one added there would be.
 fn leg_under(legs: &[wanderdelve_edit::sketch::Leg], pointer: [f32; 2], view: &Seen) -> Option<Bend> {
-    let mut best: Option<(f32, Bend)> = None;
-    for leg in legs {
-        for (n, pair) in leg.points.windows(2).enumerate() {
-            let on = |p: [f64; 2]| view.screen(p, view.ground(p));
-            let (Some(a), Some(b)) = (on(pair[0]), on(pair[1])) else {
-                continue;
-            };
-            let far = to_segment(pointer, a, b);
-            if far <= GRAB_PX * 0.75 && best.as_ref().is_none_or(|(d, _)| far < *d) {
-                best = Some((far, (leg.from.clone(), n)));
-            }
-        }
-    }
-    best.map(|(_, bend)| bend)
+    let on = legs.iter().filter_map(|leg| {
+        let (far, n) = on_line(&leg.points, pointer, view)?;
+        Some((far, (leg.from.clone(), n)))
+    });
+    on.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, bend)| bend)
 }
 
 /// An arrowhead halfway from `a` to `b`, the way it runs.
@@ -561,14 +552,6 @@ fn arrowhead(painter: &Painter, view: &Seen, a: [f64; 2], b: [f64; 2], colour: C
         let (at, way) = (a + (b - a) * 0.5, (b - a).normalized());
         arrow_tip(painter, at + way * 6.0, way, 12.0, colour);
     }
-}
-
-/// An arrowhead `long` points long whose point's at `tip`, the way `way` runs.
-pub(super) fn arrow_tip(painter: &Painter, tip: Pos2, way: egui::Vec2, long: f32, colour: Color32) {
-    let side = way.rot90() * long * 0.5;
-    let back = tip - way * long;
-    let corners = vec![tip, back + side, back - side];
-    painter.add(egui::Shape::convex_polygon(corners, colour, Stroke::NONE));
 }
 
 #[cfg(test)]

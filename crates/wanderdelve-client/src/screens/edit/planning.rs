@@ -1,4 +1,5 @@
-//! The Zone flow tools, which plan how a zone plays: the way through it hub to hub. They share the
+//! The Zone flow tools, which plan how a zone plays: the way through it hub to hub, and the forces
+//! at work in it. They share the
 //! zone chosen, drawn over the view with its hubs. What they plan are the Land's own records and
 //! notes, in its undo, and the game reads only the hubs' and quests'.
 
@@ -10,8 +11,9 @@ use wanderdelve_render::camera::Camera;
 
 use super::zones::{zone_box, zone_or_here};
 use super::{EditScreen, Seen, Tool};
-use crate::editor::view::{View, distance};
+use crate::editor::view::{View, distance, to_segment};
 
+pub(super) mod forces;
 pub(super) mod path;
 
 const INK: Color32 = Color32::from_rgb(244, 240, 230);
@@ -20,6 +22,8 @@ const SHORT: Color32 = Color32::from_rgb(240, 200, 70);
 const QUIET: Color32 = Color32::from_rgb(170, 140, 240);
 /// How near something, on the screen, a press takes it, points.
 const GRAB_PX: f32 = 12.0;
+/// The same, for a line.
+const LINE_PX: f32 = 9.0;
 /// How far the pointer moves before a press on something drags it, points.
 const DRAG_PX: f32 = 4.0;
 /// How far off a thing gone to is looked at from, ft.
@@ -55,6 +59,7 @@ pub(super) struct Planning {
     pub(super) zone: Option<String>,
     hubs: Kept<Vec<HubReview>>,
     pub(super) path: path::Pathing,
+    pub(super) forces: forces::Forcing,
 }
 
 /// A hub's name as it shows.
@@ -91,7 +96,7 @@ fn nearest<T>(
 impl EditScreen {
     /// The row the tools share: which of them, and the zone they work on.
     pub(super) fn planning_switch(&mut self, ui: &mut egui::Ui) {
-        self.switch(ui, &[(Tool::Path, Tool::Path.name())]);
+        self.switch(ui, &[Tool::Path, Tool::Forces].map(|t| (t, t.name())));
         let Some(editing) = &self.editing else { return };
         let zones = editing.zones();
         let under = self.fly.map(|f| [f64::from(f.at.x), f64::from(f.at.z)]);
@@ -104,7 +109,11 @@ impl EditScreen {
         }
         zone_box(ui, &zones, &mut p.zone);
         if p.zone != was {
-            p.path = Default::default();
+            let zone = p.zone.take();
+            *p = Planning {
+                zone,
+                ..Planning::default()
+            };
         }
         let points = zones.iter().find(|z| Some(&z.id) == p.zone.as_ref());
         if ui
@@ -165,8 +174,10 @@ impl EditScreen {
         if self.planning.zone.is_none() {
             return;
         }
-        if self.brush.tool == Tool::Path {
-            self.path_window(ctx);
+        match self.brush.tool {
+            Tool::Path => self.path_window(ctx),
+            Tool::Forces => self.force_window(ctx),
+            _ => {}
         }
     }
 
@@ -180,8 +191,9 @@ impl EditScreen {
         if !self.brush.tool.plans() || self.busy() || self.planning.zone.is_none() {
             return;
         }
-        if self.brush.tool == Tool::Path {
-            self.path_input(camera, rect, pointer);
+        match self.brush.tool {
+            Tool::Path => self.path_input(camera, rect, pointer),
+            _ => self.force_input(camera, rect, pointer),
         }
     }
 
@@ -204,10 +216,44 @@ impl EditScreen {
         if let Ok(zone) = editing.zone(zone) {
             view.line(painter, &zone.points, true, Stroke::new(1.5, QUIET));
         }
-        if self.brush.tool == Tool::Path {
-            self.draw_path(painter, &view, &hubs, pointer);
+        match self.brush.tool {
+            Tool::Path => self.draw_path(painter, &view, &hubs, pointer),
+            _ => {
+                draw_hubs(painter, &view, &hubs);
+                self.draw_forces(painter, &view, pointer);
+            }
         }
     }
+}
+
+/// The zone's hubs and their names, quietly, for what's planned to be placed by.
+fn draw_hubs(painter: &egui::Painter, view: &Seen, hubs: &[HubReview]) {
+    for hub in hubs {
+        if let Some(at) = view.spot(hub.at) {
+            painter.circle(at, 5.0, INK, Stroke::new(1.5, Color32::BLACK));
+            let under = at + egui::vec2(0.0, 8.0);
+            write(painter, under, Align2::CENTER_TOP, hub_name(hub), 13.0, INK);
+        }
+    }
+}
+
+/// How far `pointer` is on the screen from the line through `points`, and which of its stretches
+/// is nearest, where that's near enough to press.
+fn on_line(points: &[[f64; 2]], pointer: [f32; 2], view: &Seen) -> Option<(f32, usize)> {
+    let on = |p: [f64; 2]| view.screen(p, view.ground(p));
+    let far = points.windows(2).enumerate().filter_map(|(n, pair)| {
+        let d = to_segment(pointer, on(pair[0])?, on(pair[1])?);
+        (d <= LINE_PX).then_some((d, n))
+    });
+    far.min_by(|a, b| a.0.total_cmp(&b.0))
+}
+
+/// An arrowhead `long` points long whose point's at `tip`, the way `way` runs.
+fn arrow_tip(painter: &egui::Painter, tip: Pos2, way: egui::Vec2, long: f32, colour: Color32) {
+    let side = way.rot90() * long * 0.5;
+    let back = tip - way * long;
+    let corners = vec![tip, back + side, back - side];
+    painter.add(egui::Shape::convex_polygon(corners, colour, Stroke::NONE));
 }
 
 /// The window the tool's list is in, called `title`.

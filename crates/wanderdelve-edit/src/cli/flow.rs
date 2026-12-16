@@ -101,7 +101,7 @@ pub fn force(command: ForceCommand) -> Result<Printed> {
         }
         ForceCommand::Erase { land, at, radius } => {
             let mut e = editing(&land)?;
-            let changed = e.erase_strokes(at, radius).map_err(msg)?;
+            let changed = e.erase_strokes(at, radius, |_| true).map_err(msg)?;
             saved(e, json!({ "changed": changed }))
         }
         ForceCommand::Remove { land, id } => {

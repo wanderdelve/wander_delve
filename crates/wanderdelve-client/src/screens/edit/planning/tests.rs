@@ -42,6 +42,11 @@ pub(super) fn vale(
     records.extend(more.iter().cloned());
     for (kind, r) in records {
         let id = r["id"].as_str().unwrap().to_string();
+        // A force is kept under its zone.
+        let (kind, id) = match kind.split_once('/') {
+            Some((zone, kind)) => (kind, format!("{zone}/{id}")),
+            None => (kind, id),
+        };
         land.records
             .insert(kind, &id, r.as_object().unwrap().clone())
             .unwrap();

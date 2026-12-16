@@ -625,7 +625,9 @@ impl EditScreen {
                     .add_enabled(!busy, egui::Button::selectable(grouped || now == tool, name))
                     .on_hover_text(match tool {
                         Tool::Road => "Roads, levelling them, and worn ground such as squares and yards",
-                        Tool::Path => "Plan how a zone plays: the way through it, hub to hub",
+                        Tool::Path => {
+                            "Plan how a zone plays: the way through it hub to hub, and the forces at work"
+                        }
                         tool => tool.tip(),
                     });
                 if chosen.clicked() && now != tool && !grouped {
@@ -676,6 +678,7 @@ impl EditScreen {
                 Tool::Measure => self.measure_tools(ui),
                 Tool::Quest => self.quest_tools(ui),
                 Tool::Path => {}
+                Tool::Forces => self.force_tools(ui),
                 Tool::Unit => self.unit_tools(ui),
                 Tool::SpawnArea => self.spawn_tools(ui),
                 Tool::Area | Tool::Worn => self.outlined_tools(ui),
@@ -734,6 +737,7 @@ impl EditScreen {
             Tool::Road => self.road_keys(ui),
             Tool::Place => self.place_keys(ui),
             Tool::Path => self.path_keys(ui),
+            Tool::Forces => self.force_keys(ui),
             Tool::Unit => self.unit_keys(ui),
             Tool::Area | Tool::Worn => self.outlined_keys(ui),
             tool if tool.waters() => self.water_keys(ui),
@@ -759,6 +763,7 @@ impl EditScreen {
             Tool::Measure => self.measuring.escape(),
             Tool::Quest => self.questing.escape(),
             Tool::Path => self.planning.path.escape(),
+            Tool::Forces => self.planning.forces.escape(),
             Tool::Unit => self.unit_escape(),
             Tool::Place => self.placing.markers.picked.take().is_some(),
             Tool::Road => self.roading.escape(),
