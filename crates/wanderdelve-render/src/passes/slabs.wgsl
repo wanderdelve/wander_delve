@@ -55,7 +55,8 @@ fn fs_marks(in: SlabOut) -> @location(0) vec4<f32> {
     if picture.a < 0.04 {
         discard;
     }
-    let shaded = to_srgb(lit_inside(picture.rgb, normalize(in.normal), in.day.x, in.day.y));
+    let placed = face_placed_light(in.light, in.spot, in.at);
+    let shaded = to_srgb(lit_inside(picture.rgb, normalize(in.normal), in.day.x, in.day.y) + picture.rgb * placed);
     return vec4<f32>(fogged(shaded, in.at), picture.a);
 }
 

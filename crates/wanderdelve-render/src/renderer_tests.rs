@@ -1006,8 +1006,9 @@ fn no_water_shows_inside_a_ships_hull() {
     assert!(b > r, "water at the edge, got {r} {g} {b}");
 }
 
-/// A dungeon-themed room on the lawn, a doorway in its north wall and a floor over it.
-struct Dungeon;
+/// A dungeon-themed room on the lawn, a doorway in its north wall and a floor over it, and a lamp
+/// or not in its middle, shining at night.
+struct Dungeon(bool);
 
 impl crate::ground::TileSource for Dungeon {
     fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
@@ -1015,6 +1016,16 @@ impl crate::ground::TileSource for Dungeon {
     }
     fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
         Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        let mut objects = LampLawn(self.0).placed_objects(tx, tz);
+        for o in &mut objects {
+            o.at = [115.0, 0.0, 112.0];
+        }
+        objects
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        LampLawn(self.0).object_recipe(kind)
     }
     fn plate_structures(
         &self,
@@ -1057,7 +1068,7 @@ impl crate::ground::TileSource for Dungeon {
 fn draws_the_marks_a_structures_theme_scatters() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
-    renderer.ground = Some(std::sync::Arc::new(Dungeon));
+    renderer.ground = Some(std::sync::Arc::new(Dungeon(false)));
     // Inside the dungeon, looking down at its floor.
     let camera = Camera {
         at: Vec3::new(115.0, 8.0, 104.0),
@@ -1087,6 +1098,47 @@ fn draws_the_marks_a_structures_theme_scatters() {
         .count();
     assert!(red > 50, "{red} red pixels");
     assert!(straw > 50, "{straw} straw pixels");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lamp_lights_the_marks_round_it_at_night() {
+    use crate::day_night::{MIDDAY, MIDNIGHT, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(115.0, 8.0, 104.0),
+        heading: 0.0,
+        tilt: -45.0,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    let draw = |lamp: bool, hour: f64, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(Dungeon(lamp)));
+        renderer.sky = Sky::at(&sky_at(hour));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image
+    };
+    let day = draw(false, MIDDAY, "marks-day");
+    let dark = draw(false, MIDNIGHT, "marks-dark");
+    let lit = draw(true, MIDNIGHT, "marks-lamp");
+    // Blood, told from the stone by its red by day, takes the lamp's light.
+    let blood: Vec<(i32, i32)> = day
+        .pixels()
+        .zip(dark.pixels().zip(lit.pixels()))
+        .filter(|(p, _)| p[0] > 40 && u16::from(p[0]) > u16::from(p[1]) * 2)
+        .map(|(_, (d, l))| (i32::from(d[0]), i32::from(l[0])))
+        .collect();
+    assert!(blood.len() > 50, "{} pixels of blood", blood.len());
+    let brighter = blood.iter().filter(|(d, l)| *l > d + 20).count();
+    assert!(brighter * 2 > blood.len(), "{brighter} of {}", blood.len());
 }
 
 #[test]

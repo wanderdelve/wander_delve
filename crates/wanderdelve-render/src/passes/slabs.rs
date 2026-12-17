@@ -249,7 +249,7 @@ fn make(
                     placement.turn,
                     layer,
                     1.0,
-                    None,
+                    lit,
                     &mut made.marks,
                 );
                 continue;
