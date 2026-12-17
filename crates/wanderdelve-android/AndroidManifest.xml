@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- bin/android-apk adds the versions. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.wanderdelve.game">
+  <uses-feature android:name="android.hardware.vulkan.level" android:required="true" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+  <!-- What's slow to make stays out of the OS's backups: the Worlds come with the app. -->
+  <application
+      android:label="WanderDelve"
+      android:hasCode="false"
+      android:allowBackup="false"
+      android:extractNativeLibs="false"
+      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+    <!-- The OS's own activity, which loads the library. Nothing that changes as it runs, such as
+         a keyboard coming, starts it again. -->
+    <activity
+        android:name="android.app.NativeActivity"
+        android:exported="true"
+        android:launchMode="singleTask"
+        android:screenOrientation="userLandscape"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+      <meta-data android:name="android.app.lib_name" android:value="wanderdelve_android" />
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

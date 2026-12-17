@@ -1,0 +1,68 @@
+#!/bin/sh
+# Builds the game app for Android as an APK, signed and ready to install: bin/android-apk <out.apk>
+# It needs the Android SDK with build-tools, a platform and the NDK, a JDK, and Rust's
+# aarch64-linux-android target (.agents/workflows.md).
+#   WD_BUNDLED    a folder of package releases to put in it (none by default)
+#   WD_KEYSTORE   the key it's signed with (default: ~/.config/wanderdelve/android-trial.jks, made
+#                 if it isn't there, its password beside it). Android only installs an update signed
+#                 with the same key, so keep it, and never in the repo.
+set -eu
+out=${1:?usage: bin/android-apk <out.apk>}
+case $out in /*) ;; *) out=$PWD/$out ;; esac
+cd "$(dirname "$0")/.."
+
+sdk=${ANDROID_HOME:-$HOME/Library/Android/sdk}
+JAVA_HOME=${JAVA_HOME:-$(/usr/libexec/java_home 2>/dev/null || true)}
+export JAVA_HOME PATH="$JAVA_HOME/bin:$PATH"
+newest() { ls -d "$1"/*/ 2>/dev/null | sort -V | tail -1 | sed 's,/$,,'; }
+tools=$(newest "$sdk/build-tools")
+platform=$(newest "$sdk/platforms")
+ndk=$(newest "$sdk/ndk")
+if [ -z "$tools" ] || [ -z "$platform" ] || [ -z "$ndk" ]; then
+  echo "android-apk: no build-tools, platform or NDK in $sdk" >&2
+  exit 1
+fi
+bin=$(newest "$ndk/toolchains/llvm/prebuilt")/bin
+
+# The oldest Android it runs on: 11, which the Pixel 4a 5G came with.
+api=30
+export CC_aarch64_linux_android="$bin/aarch64-linux-android$api-clang"
+export CXX_aarch64_linux_android="$bin/aarch64-linux-android$api-clang++"
+export AR_aarch64_linux_android="$bin/llvm-ar"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
+cargo build --release -p wanderdelve-android --target aarch64-linux-android
+target=$(cargo metadata --format-version 1 --no-deps |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/app/lib/arm64-v8a" "$work/app/assets/bundled"
+cp "$target/aarch64-linux-android/release/libwanderdelve_android.so" "$work/app/lib/arm64-v8a/"
+if [ -n "${WD_BUNDLED:-}" ]; then
+  cp "$WD_BUNDLED"/*.zip "$work/app/assets/bundled/"
+fi
+# Each build counts up, so it installs over the last.
+"$tools/aapt2" link -o "$work/app.apk" -I "$platform/android.jar" \
+  --manifest crates/wanderdelve-android/AndroidManifest.xml \
+  --min-sdk-version "$api" --target-sdk-version 34 \
+  --version-code "$(git rev-list --count HEAD)" \
+  --version-name "$(git describe --always --dirty)"
+# Stored, not squeezed: the OS loads the library where it lies, and the releases are zips already.
+(cd "$work/app" && zip -qr -n .zip:.so "$work/app.apk" lib assets)
+"$tools/zipalign" -P 16 4 "$work/app.apk" "$work/aligned.apk"
+
+keystore=${WD_KEYSTORE:-$HOME/.config/wanderdelve/android-trial.jks}
+if [ ! -f "$keystore" ]; then
+  mkdir -p "$(dirname "$keystore")"
+  (
+    umask 077
+    openssl rand -hex 24 >"$keystore.password"
+    keytool -genkeypair -keystore "$keystore" -storetype PKCS12 -storepass:file "$keystore.password" \
+      -alias wanderdelve -keyalg RSA -keysize 4096 -validity 20000 -dname "CN=WanderDelve trial"
+  )
+  echo "made a key to sign with: $keystore" >&2
+fi
+"$tools/apksigner" sign --ks "$keystore" --ks-pass "file:$keystore.password" --out "$out" "$work/aligned.apk"
+rm -f "$out.idsig"
+"$tools/apksigner" verify "$out"
+ls -lh "$out"

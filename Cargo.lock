@@ -5548,6 +5548,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "wanderdelve-android"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "jni",
+ "ndk",
+ "tracing",
+ "wanderdelve",
+ "wanderdelve-client",
+ "winit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wanderdelve-bots"
 version = "0.1.0"
 dependencies = [

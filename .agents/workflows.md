@@ -58,6 +58,20 @@ cargo run -p wanderdelve-render -- views <World package> views.json --packages <
 
 `--beside <old repo>` (or `DELVE_RAILS_REPO`) draws the same views with the old client's `bin/delvedit render` too, in a headless browser, and saves each pair as `<name>.beside.png`, ours on the left. That's how the renderer's look is checked against the old client's.
 
+## Building for Android
+
+```sh
+WD_BUNDLED=<folder of release zips> bin/android-apk <out.apk>
+```
+
+It builds the app for 64-bit ARM phones with Android 11 or later, and signs it. It doesn't need a phone attached. The releases in `WD_BUNDLED` go in the APK, and the app installs them when it first opens, making a Game of each World.
+
+It needs a JDK, Rust's target (`rustup target add aarch64-linux-android`), and the Android SDK in `ANDROID_HOME` (`~/Library/Android/sdk` by default) with a platform, build-tools and the NDK, from its `sdkmanager`.
+
+It signs with the key in `WD_KEYSTORE`, `~/.config/wanderdelve/android-trial.jks` by default, and makes one there if there's none. Android installs an update only over an app signed with the same key, so keep the key and its password file, and never commit them.
+
+A line at the top of the screen shows the frame rate, what the slowest frame took and the memory in use. Tapping it shares the log. After a crash, the next start shows what went wrong, with a button to share it. `WANDERDELVE_READOUT=1` shows the line on a desktop.
+
 ## Running the server
 
 Export the characters, import them into a save file, and serve a World package's folder or release, with the packages it needs:
