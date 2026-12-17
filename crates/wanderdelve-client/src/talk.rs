@@ -161,18 +161,27 @@ impl Talking {
                     send.extend(self.offer(&c.r#do));
                     return (send, matches!(c.r#do.as_str(), "mail" | "home"));
                 }
-                if self
-                    .dialogue
-                    .as_ref()
-                    .is_some_and(|d| d.lines.contains_key(&c.next))
-                {
-                    self.line = c.next.clone();
-                    return (send, false);
+                if self.closes(act) {
+                    send.push(leave());
+                    return (send, true);
                 }
-                send.push(leave());
-                (send, true)
+                self.line = c.next.clone();
+                (send, false)
             }
         }
+    }
+
+    /// Whether a choice ends the talk and does nothing more with the NPC: it closes it, or leads
+    /// to no line.
+    pub fn closes(&self, act: &Act) -> bool {
+        let Act::Line(c) = act else {
+            return false;
+        };
+        let leads_on = self
+            .dialogue
+            .as_ref()
+            .is_some_and(|d| d.lines.contains_key(&c.next));
+        c.r#do == "close" || (c.r#do.is_empty() && !leads_on)
     }
 
     /// Asks the NPC to do what it offers.

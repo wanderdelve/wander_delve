@@ -93,7 +93,7 @@ fn the_talk_shows_its_quests_and_asks_about_one() {
             ..Default::default()
         })]
     );
-    h.get_by_label("Goodbye").click();
+    h.get_by_label("Goodbye.").click();
     h.run();
     assert!(h.state().1.is_none());
     assert_eq!(
@@ -229,4 +229,43 @@ fn the_tracker_hangs_from_its_corner_and_stops_at_the_bars_below() {
     assert!(lines.iter().all(|l| l.rect().bottom() <= 300.0));
     // With no room at all, the first still shows.
     assert_eq!(shown(150.0).get_all_by_label_contains("Quest ").count(), 1);
+}
+
+#[test]
+fn the_talk_has_one_way_to_say_goodbye() {
+    let dialogue: wanderdelve_world::dialogues::Dialogue = serde_json::from_value(serde_json::json!({
+        "id": "abbess", "start": "hello", "lines": {
+            "hello": {"text": "Bless you.", "choices": [
+                {"text": "Who are you?", "next": "who"}, {"text": "Farewell.", "do": "close"}]},
+            "who": {"text": "The abbess.", "choices": [{"text": "I see.", "next": "hello"}]}}}))
+    .unwrap();
+    let npc = Character {
+        id: 7,
+        talk: Some(NpcTalk {
+            dialogue: "abbess".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let quests = Quests::default();
+    let all = [("abbess".to_string(), dialogue)].into();
+    let (t, _) = Talking::start(&npc, &all, &quests, |_| 0).unwrap();
+    let mut h = harness(Some(t), quests);
+    // Hers, where she has one.
+    h.get_by_label("Farewell.");
+    assert!(h.query_by_label("Goodbye.").is_none());
+    h.get_by_label("Who are you?").click();
+    h.run();
+    // The window's, on a line that only leads on.
+    h.get_by_label("I see.");
+    h.get_by_label("Goodbye.");
+    h.get_by_label("I see.").click();
+    h.run();
+    h.get_by_label("Farewell.").click();
+    h.run();
+    assert!(h.state().1.is_none());
+    assert_eq!(
+        h.state().3.last(),
+        Some(&ClientMessage::Talk(TalkFromClient::default()))
+    );
 }

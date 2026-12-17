@@ -77,14 +77,16 @@ pub fn talk_window(
                 }
             }
             ui.add_space(6.0);
-            for choice in t.choices(quests) {
+            let choices = t.choices(quests);
+            for choice in &choices {
                 if ui.button(&choice.text).clicked() {
                     let (more, ended) = t.choose(&choice.act);
                     send.extend(more);
                     over |= ended;
                 }
             }
-            if ui.button("Goodbye").clicked() {
+            // Its own goodbye, when nothing they'd have you say is one.
+            if !choices.iter().any(|c| t.closes(&c.act)) && ui.button("Goodbye.").clicked() {
                 send.push(talk::leave());
                 over = true;
             }
