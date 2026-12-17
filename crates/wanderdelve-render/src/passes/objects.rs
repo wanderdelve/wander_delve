@@ -543,8 +543,8 @@ pub struct ObjectPass {
     /// The copies this frame shows, a kind's together, and where each kind's are among them.
     shown: wgpu::Buffer,
     shown_kinds: Vec<(String, std::ops::Range<u32>)>,
-    /// The ghosts are being made again.
-    ghosts_asked: bool,
+    /// How many tiles, the ghosts among them, are asked for and not yet made.
+    coming: usize,
     /// The key of the light through the caves the batches hold.
     caves_key: u64,
     /// What the moving pass draws of the same objects.
@@ -742,7 +742,7 @@ impl ObjectPass {
             ghosts: Vec::new(),
             shown: shown_buffer(device, 1024),
             shown_kinds: Vec::new(),
-            ghosts_asked: false,
+            coming: 0,
             caves_key: 0,
             moving: SharedMoving::default(),
         }
@@ -936,6 +936,7 @@ impl Pass for ObjectPass {
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
         let Some(source) = prepare.ground else {
             self.worker = None;
+            self.coming = 0;
             self.drawn.clear();
             self.placed.clear();
             self.ghosts.clear();
@@ -953,6 +954,7 @@ impl Pass for ObjectPass {
             .is_some_and(|w| std::sync::Arc::ptr_eq(&w.source, source));
         if fresh {
             self.worker = Some(Worker::new(source.clone()));
+            self.coming = 0;
             self.kinds.clear();
             self.ranges.clear();
             self.pictures.clear();
@@ -973,6 +975,7 @@ impl Pass for ObjectPass {
             };
         }
         let had_ranges = self.ranges.len();
+        self.coming -= made.len();
         for mut made in made {
             self.moving
                 .lock()
@@ -1005,7 +1008,6 @@ impl Pass for ObjectPass {
                 self.kinds.insert(kind, GpuKind { parts, extent });
             }
             if made.tile == GHOSTS {
-                self.ghosts_asked = false;
                 ghosts_changed = true;
                 self.ghosts = made.copies;
                 continue;
@@ -1030,14 +1032,14 @@ impl Pass for ObjectPass {
         }
         // A new source's ghosts are asked for once, as are any changed since.
         if source.ghosts_changed() || fresh {
-            self.ghosts_asked = worker.ask.send(GHOSTS).is_ok();
+            self.coming += usize::from(worker.ask.send(GHOSTS).is_ok());
         }
         let drawn = within(at.x, at.z, LARGE_FT);
         changed |= drawn != self.drawn;
         self.drawn = drawn;
         for &tile in &self.drawn {
             if self.asked.insert(tile) {
-                let _ = worker.ask.send(tile);
+                self.coming += usize::from(worker.ask.send(tile).is_ok());
             }
         }
         // Copies in caves are lit again as the light through them changes.
@@ -1063,7 +1065,7 @@ impl Pass for ObjectPass {
     }
 
     fn busy(&self) -> bool {
-        self.ghosts_asked || self.drawn.iter().any(|t| !self.tiles.contains_key(t))
+        self.coming > 0
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {

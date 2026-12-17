@@ -11,6 +11,17 @@ use crate::screens::start::Start;
 use crate::testing::{click, fresh, harness_from};
 use crate::{App, Screen, Shared};
 
+/// Runs frames till no spinner turns, as one does till what it waits for is done, and what's
+/// shown has settled.
+fn still(harness: &mut Harness<'_, App>) {
+    harness.step();
+    crate::testing::wait_until(harness, "the spinner", "stopped", |h| {
+        h.query_by_role(egui::accesskit::Role::ProgressIndicator)
+            .is_none()
+    });
+    harness.run();
+}
+
 /// Draws `screen` in a 1280 by 800 window, after `steps` have clicked through it, and saves it
 /// as `<name>.png`.
 pub fn picture(
@@ -20,9 +31,9 @@ pub fn picture(
     steps: impl FnOnce(&mut Harness<'_, App>),
 ) {
     let mut harness = harness_from(Harness::builder().wgpu(), App::new(screen, shared));
-    harness.run();
+    still(&mut harness);
     steps(&mut harness);
-    harness.run();
+    still(&mut harness);
     let image = harness.render().expect("the GPU draws the screen");
     let dir = crate::testing::pictures_dir();
     image.save(dir.join(format!("{name}.png"))).unwrap();
@@ -897,6 +908,7 @@ fn pictures_of_manage() {
             h.get_by_label_contains("First ").click();
             h.run();
             click(h, "Users and characters");
+            crate::testing::wait_until_shows(h, "Ada");
             h.get_by_label_contains("Ada").click();
         },
     );
@@ -928,7 +940,7 @@ fn pictures_of_the_editors_erosion_tools() {
         ] {
             let at = middle + d;
             h.event(egui::Event::PointerMoved(at));
-            h.run();
+            h.step();
             for pressed in [true, false] {
                 h.event(egui::Event::PointerButton {
                     pos: at,
@@ -936,7 +948,7 @@ fn pictures_of_the_editors_erosion_tools() {
                     pressed,
                     modifiers: Default::default(),
                 });
-                h.run();
+                h.step();
             }
         }
         h.event(egui::Event::PointerMoved(middle + egui::vec2(-150.0, 120.0)));

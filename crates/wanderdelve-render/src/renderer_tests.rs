@@ -2716,10 +2716,11 @@ fn clutter_grows_again_where_the_ground_has_changed() {
     assert!(looked() > first);
 }
 
-/// The downs, but for their eastern plates till they're added, read slowly from then on.
+/// The downs, but for their eastern plates till they're added, read slowly while `slow`.
 #[derive(Default)]
 struct Growable {
     added: std::sync::atomic::AtomicBool,
+    slow: std::sync::atomic::AtomicBool,
     heard: std::sync::atomic::AtomicBool,
 }
 
@@ -2731,7 +2732,7 @@ impl Growable {
 
 impl crate::ground::TileSource for Growable {
     fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
-        if self.added.load(std::sync::atomic::Ordering::Relaxed) {
+        if self.slow.load(std::sync::atomic::Ordering::Relaxed) {
             std::thread::sleep(std::time::Duration::from_micros(200));
         }
         self.there(tx).then(|| Downs.tile(tx, tz))?
@@ -2779,11 +2780,67 @@ fn ground_seen_from_afar_stays_while_more_is_added() {
     };
     let half = green(&shot(&mut renderer));
     assert!((0.4..0.6).contains(&half), "{half}");
+    source.slow.store(true, std::sync::atomic::Ordering::Relaxed);
     source.added.store(true, std::sync::atomic::Ordering::Relaxed);
     // While the rest is still coming, what was there shows.
     let during = green(&shot(&mut renderer));
     assert!(renderer.busy());
     assert!(during >= half, "{during} of {half}");
+    source.slow.store(false, std::sync::atomic::Ordering::Relaxed);
     renderer.settle(&gpu, &camera);
     assert_eq!(green(&shot(&mut renderer)), 1.0);
+}
+
+/// A source whose only objects' tile changes once it's told to, and is slow to read from then on.
+#[derive(Default)]
+struct Swapped {
+    changed: std::sync::atomic::AtomicBool,
+    heard: std::sync::atomic::AtomicBool,
+    read: std::sync::atomic::AtomicBool,
+}
+
+impl crate::ground::TileSource for Swapped {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        use std::sync::atomic::Ordering::Relaxed;
+        // The lights read it too, on a thread of their own, so they don't count.
+        let drawing = std::thread::current().name() == Some("objects");
+        if drawing && (tx, tz) == (0, 0) && self.changed.load(Relaxed) {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            self.read.store(true, Relaxed);
+        }
+        Vec::new()
+    }
+
+    fn objects_changed(&self) -> Vec<(i64, i64)> {
+        use std::sync::atomic::Ordering::Relaxed;
+        match self.changed.load(Relaxed) && !self.heard.swap(true, Relaxed) {
+            true => vec![(0, 0)],
+            false => Vec::new(),
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn settling_waits_for_objects_that_changed_to_be_made_again() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let gpu = Gpu::headless().unwrap();
+    let source = std::sync::Arc::new(Swapped::default());
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(source.clone());
+    let camera = Camera {
+        at: Vec3::new(100.0, 9.0, 72.0),
+        heading: 0.0,
+        tilt: -8.0,
+        fov: 60.0,
+        aspect: 1.5,
+    };
+    renderer.settle(&gpu, &camera);
+    source.changed.store(true, Relaxed);
+    renderer.settle(&gpu, &camera);
+    assert!(source.read.load(Relaxed));
 }

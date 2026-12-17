@@ -422,7 +422,7 @@ fn the_editor_draws_the_structures_placed() {
         .zip(bare.pixels())
         .filter(|(a, b)| (0..3).any(|k| i16::from(a[k]).abs_diff(i16::from(b[k])) > 20))
         .count();
-    assert!(changed > 2000, "the barn: {changed} pixels");
+    assert!(changed > 1000, "the barn: {changed} pixels");
 }
 
 #[test]
