@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cave-theme.schema.json",
   "title": "Cave theme",
-  "description": "A cave theme, a package's cave-themes asset: the colours a cave network's rock and its walkable floors are drawn in, and its stone's grain. A network names it in its record's theme.",
+  "description": "A cave theme, a package's cave-themes asset: the colours and textures a cave network's rock and its walkable floors are drawn in, and its stone's grain. A network names it in its record's theme.",
   "type": "object",
   "required": [
     "rock",
@@ -27,6 +27,16 @@
         "mined"
       ],
       "description": "its stone's grain: jagged facets, smooth swells, carved chisel strokes or mined pick gouges"
+    },
+    "rockTexture": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the ground texture on its rock, a grounds asset's name, such as ice, shaded in the rock's colour; its grain's own where left out"
+    },
+    "floorTexture": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the ground texture on rock a character can walk on, as rockTexture is, shaded in the floor's colour"
     }
   },
   "$defs": {

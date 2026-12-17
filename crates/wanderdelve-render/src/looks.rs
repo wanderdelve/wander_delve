@@ -75,6 +75,12 @@ pub static LOOKS: LazyLock<Looks> = LazyLock::new(|| {
 });
 
 impl Looks {
+    /// A look drawn with texture `name`, by id; None where none is.
+    pub fn with_texture(&self, name: &str) -> Option<usize> {
+        let texture = self.textures.iter().position(|t| t == name)?;
+        self.texture.iter().position(|&t| usize::from(t) == texture)
+    }
+
     /// The colour of look `id`, sRGB bytes; a look this client doesn't know takes the first's.
     pub fn rgb(&self, id: u16) -> [u8; 3] {
         self.rgb.get(usize::from(id)).copied().unwrap_or(self.rgb[0])

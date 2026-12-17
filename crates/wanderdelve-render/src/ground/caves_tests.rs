@@ -1,4 +1,5 @@
 use super::caves::{CaveGround, cave_mesh};
+use crate::looks::LOOKS;
 use wanderdelve_ground::cave_themes::CaveTheme;
 
 /// Flat ground at height 0, a mouth west of x = 0, grass green.
@@ -122,9 +123,19 @@ fn a_themes_colours_and_grain_are_its_own() {
         rock: [255, 0, 0],
         floor: [0, 0, 255],
         grain: "carved".into(),
+        rock_texture: Some("ice".into()),
+        floor_texture: Some("nothing-like-it".into()),
     };
     let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &theme, &Flat);
     assert_eq!(mesh[0].theme, 2.0);
     assert_eq!(mesh[0].color, [0.0, 0.0, 1.0], "the floor");
     assert_eq!(mesh[3].color, [1.0, 0.0, 0.0], "the wall");
+    let texture = |look: f32| LOOKS.textures[usize::from(LOOKS.texture[look as usize])].as_str();
+    let [rock, floor] = mesh[0].looks;
+    assert_eq!(texture(rock), "ice");
+    assert_eq!(
+        texture(floor),
+        "soil",
+        "its grain's, where there's none by its name"
+    );
 }

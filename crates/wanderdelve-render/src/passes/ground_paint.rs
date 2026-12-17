@@ -1,9 +1,9 @@
-//! Ground paint's textures on the GPU, the ground pass's group 2: the textures as one array, a
+//! Ground paint's textures on the GPU, shared by the ground's pass and the caves': the textures as one array, a
 //! layer each, colour in RGB and height in alpha; and each look's place among them, as a row of
 //! two texels: its layer, how many times it repeats a foot and whether it has a texture, then its
 //! tint and its texture's together. With no textures, every look is drawn in its colour.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use wgpu::util::DeviceExt;
 
@@ -11,9 +11,12 @@ use crate::Gpu;
 use crate::ground::textures::{GroundTextures, LEVELS, PX};
 use crate::looks::LOOKS;
 
+pub type SharedPaint = Arc<Mutex<PaintTextures>>;
+
 pub struct PaintTextures {
     pub layout: wgpu::BindGroupLayout,
-    pub group: wgpu::BindGroup,
+    group: wgpu::BindGroup,
+    sampler: wgpu::Sampler,
     /// What it was made from, so it's made again only when that changes.
     from: Option<Arc<GroundTextures>>,
 }
@@ -37,27 +40,53 @@ impl PaintTextures {
         };
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ground paint"),
-            entries: &[entry(0, true), entry(1, false)],
+            entries: &[
+                entry(0, true),
+                entry(1, false),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
         });
-        let group = group(device, queue, &layout, None);
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("ground paint"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 8,
+            ..Default::default()
+        });
+        let group = group(device, queue, &layout, &sampler, None);
         PaintTextures {
             layout,
             group,
+            sampler,
             from: None,
         }
     }
 
-    /// Draws with `textures`, if they're others than it draws with now.
-    pub fn take(&mut self, gpu: &Gpu, textures: Option<Arc<GroundTextures>>) {
+    /// The group to draw with `textures`, made again if they're others than it was made from.
+    pub fn take(&mut self, gpu: &Gpu, textures: Option<Arc<GroundTextures>>) -> wgpu::BindGroup {
         let same = match (&self.from, &textures) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             (a, b) => a.is_none() && b.is_none(),
         };
-        if same {
-            return;
+        if !same {
+            self.group = group(
+                &gpu.device,
+                &gpu.queue,
+                &self.layout,
+                &self.sampler,
+                textures.as_deref(),
+            );
+            self.from = textures;
         }
-        self.group = group(&gpu.device, &gpu.queue, &self.layout, textures.as_deref());
-        self.from = textures;
+        self.group.clone()
     }
 }
 
@@ -86,6 +115,7 @@ fn group(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     layout: &wgpu::BindGroupLayout,
+    sampler: &wgpu::Sampler,
     textures: Option<&GroundTextures>,
 ) -> wgpu::BindGroup {
     let textures = textures.filter(|t| t.any());
@@ -165,6 +195,10 @@ fn group(
             wgpu::BindGroupEntry {
                 binding: 1,
                 resource: wgpu::BindingResource::TextureView(&looks_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::Sampler(sampler),
             },
         ],
     })

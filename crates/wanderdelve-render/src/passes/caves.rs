@@ -15,6 +15,7 @@ use crate::ground::tiles::CaveNetwork;
 use crate::lighting::caves::rock_light;
 use crate::lighting::channels::CHANNELS;
 use crate::lighting::window::CaveShine;
+use crate::passes::ground_paint::SharedPaint;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 
@@ -111,6 +112,9 @@ pub struct CavePass {
     /// For its shape from in the rock round it, and whether the camera's there.
     outline: wgpu::RenderPipeline,
     in_rock: bool,
+    /// The textures its rock's are among.
+    paint: SharedPaint,
+    paint_group: Option<wgpu::BindGroup>,
     worker: Option<Worker>,
     /// The networks asked for, each at the version it was then; those being made; and those made.
     asked: HashMap<String, u64>,
@@ -141,12 +145,12 @@ pub(crate) fn gap(network: &CaveNetwork, x: f32, z: f32) -> f32 {
 }
 
 impl CavePass {
-    pub fn new(context: &Context<'_>) -> CavePass {
+    pub fn new(context: &Context<'_>, paint: SharedPaint) -> CavePass {
         let device = context.device;
         let module = shader(context, "caves", include_str!("caves.wgsl"));
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("caves"),
-            bind_group_layouts: &[Some(context.frame_layout)],
+            bind_group_layouts: &[Some(context.frame_layout), Some(&paint.lock().unwrap().layout)],
             immediate_size: 0,
         });
         // Its faces face the air, so its rock is seen only from inside. Its outline, seen from in the
@@ -165,7 +169,7 @@ impl CavePass {
                             step_mode: wgpu::VertexStepMode::Vertex,
                             attributes: &wgpu::vertex_attr_array![
                                 0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32,
-                                4 => Float32x3, 5 => Float32, 6 => Float32x3
+                                4 => Float32x3, 5 => Float32, 6 => Float32x3, 9 => Float32x2
                             ],
                         }),
                         Some(wgpu::VertexBufferLayout {
@@ -211,6 +215,8 @@ impl CavePass {
             pipeline: pipeline(false),
             outline: pipeline(true),
             in_rock: false,
+            paint,
+            paint_group: None,
             worker: None,
             asked: HashMap::new(),
             making: HashSet::new(),
@@ -233,6 +239,9 @@ impl Pass for CavePass {
             self.drawn.clear();
             return;
         };
+        let mut paint = self.paint.lock().unwrap();
+        self.paint_group = Some(paint.take(prepare.gpu, source.ground_textures()));
+        drop(paint);
         if !self
             .worker
             .as_ref()
@@ -360,6 +369,7 @@ impl Pass for CavePass {
         } else {
             &self.pipeline
         });
+        pass.set_bind_group(1, self.paint_group.as_ref(), &[]);
         for slug in &self.drawn {
             if let Some(Some(network)) = self.meshes.get(slug) {
                 pass.set_vertex_buffer(0, network.buffer.slice(..));

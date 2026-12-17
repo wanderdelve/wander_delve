@@ -2,7 +2,9 @@
 // evenly from everywhere, a little darker than the night sky lights the surface, so what faces up
 // is a little lighter than what faces down. Each theme gives the stone its own grain, made from
 // noise over continent feet: a height that shades the colour and tilts the way the rock seems to
-// face. Jagged rock is drawn flat across each face, so it breaks into facets; smooth rock has a wet
+// face. Over it goes one of the ground's textures for its walls and roof and another for its floors
+// (passes/ground_paint.rs), shading the theme's colour, laid from above and from both sides and
+// blended by which way the rock faces, so it's never stretched. Jagged rock is drawn flat across each face, so it breaks into facets; smooth rock has a wet
 // sheen at glancing angles. Rock a character can walk on is worn: lighter, its grain half gone.
 // Near a mouth's lip the rock takes on the ground's colour and the day's light. Caves fade into
 // the dark with distance instead of into the sky. Inside a mouth, what lies along the ground is
@@ -22,6 +24,24 @@ const WORN_EDGE = vec2<f32>(0.6225, 0.6626);
 const DAY_LIGHT: f32 = 0.85;
 const DAY_SHADE = vec2<f32>(0.55, 1.0);
 
+// A texture's repeats are this much closer than on the ground, as rock's seen from nearer. Up close
+// it's laid again, finer, fading out over these feet.
+const CLOSER: f32 = 1.6;
+const FINER: f32 = 5.3;
+const FINE_FT = vec2<f32>(10.0, 45.0);
+const FINE_SHARE: f32 = 0.5;
+// How strongly a texture's light and dark show, as a power.
+const CONTRAST: f32 = 0.65;
+// How level rock is, its normal's y, where its floor's texture starts and is all there is.
+const FLOOR_FROM = vec2<f32>(0.5, 0.8);
+// How squarely a face has to face a side for its texture to be laid from there, none and all of it.
+const FACING = vec2<f32>(0.25, 0.55);
+
+@group(1) @binding(0) var paint_textures: texture_2d_array<f32>;
+// Each look's texture: its layer, repeats a foot and whether it has one; then its tint.
+@group(1) @binding(1) var paint_looks: texture_2d<f32>;
+@group(1) @binding(2) var paint_repeat: sampler;
+
 struct CaveIn {
     @location(0) at: vec3<f32>,
     @location(1) theme: f32,
@@ -33,6 +53,8 @@ struct CaveIn {
     // The placed lights' amounts by channel (lighting/caves.rs).
     @location(7) light_a: vec4<f32>,
     @location(8) light_b: vec4<f32>,
+    // The looks whose textures its rock and floors have, or -1.
+    @location(9) looks: vec2<f32>,
 }
 
 struct CaveOut {
@@ -49,6 +71,7 @@ struct CaveOut {
     // Where it is from the camera. Which way a face points is worked out from this: far out on a
     // continent, places are too coarse to tell two pixels apart up close.
     @location(8) from_camera: vec3<f32>,
+    @location(9) @interpolate(flat) looks: vec2<f32>,
 }
 
 @vertex
@@ -63,6 +86,7 @@ fn vs(in: CaveIn) -> CaveOut {
     out.color = in.color;
     out.ground = in.ground;
     out.ground_color = in.ground_color;
+    out.looks = in.looks;
     out.lamp = placed_light(in.light_a, in.light_b, in.at, 1.0);
     return out;
 }
@@ -140,15 +164,68 @@ fn cave_bump(n: vec3<f32>, p: vec3<f32>, theme: f32, h: f32, strength: f32) -> v
     return normalize(n - (grad - dot(grad, n) * n) * strength);
 }
 
+fn brightness(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+// Layer `layer`'s brightness, and its height in y, at p laid from the planes w weighs; dx and dy the
+// pixel's steps. All of it is in repeats.
+fn laid_stone(layer: i32, p: vec3<f32>, w: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -> vec2<f32> {
+    var sum = vec4<f32>(0.0);
+    if w.y > 0.01 {
+        sum += textureSampleGrad(paint_textures, paint_repeat, p.xz, layer, dx.xz, dy.xz) * w.y;
+    }
+    if w.x > 0.01 {
+        sum += textureSampleGrad(paint_textures, paint_repeat, p.zy, layer, dx.zy, dy.zy) * w.x;
+    }
+    if w.z > 0.01 {
+        sum += textureSampleGrad(paint_textures, paint_repeat, p.xy, layer, dx.xy, dy.xy) * w.z;
+    }
+    return vec2<f32>(brightness(sum.rgb), sum.a);
+}
+
+// How look `id`'s texture shades rock at p, 1 its average, and its height there in y; ft from the
+// camera. Plain where its texture isn't there.
+fn stone_shade(id: f32, p: vec3<f32>, w: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, ft: f32) -> vec2<f32> {
+    if id < -0.5 {
+        return vec2<f32>(1.0, 0.5);
+    }
+    let place = textureLoad(paint_looks, vec2<u32>(u32(id + 0.5), 0u), 0);
+    if place.z < 0.5 {
+        return vec2<f32>(1.0, 0.5);
+    }
+    let layer = i32(place.x + 0.5);
+    let s = place.y * CLOSER;
+    // Its smallest level is its average.
+    let average = max(brightness(textureSampleLevel(paint_textures, paint_repeat, vec2<f32>(0.5), layer, 16.0).rgb), 0.01);
+    let broad = laid_stone(layer, p * s, w, dx * s, dy * s);
+    let near = (1.0 - smoothstep(FINE_FT.x, FINE_FT.y, ft)) * FINE_SHARE;
+    var shade = broad.x / average;
+    if near > 0.0 {
+        let fine = laid_stone(layer, p * s * FINER, w, dx * s * FINER, dy * s * FINER);
+        shade *= mix(1.0, fine.x / average, near);
+    }
+    return vec2<f32>(pow(shade, CONTRAST), broad.y);
+}
+
 @fragment
 fn fs(in: CaveOut) -> @location(0) vec4<f32> {
     let facet_raw = normalize(cross(dpdx(in.from_camera), dpdy(in.from_camera)));
     let smooth_n = normalize(in.normal);
     let facet = select(facet_raw, -facet_raw, dot(facet_raw, smooth_n) < 0.0);
     let ft = length(in.from_camera);
+    let dx = dpdx(in.from_camera);
+    let dy = dpdy(in.from_camera);
+    // A wall's normals are rounded upward at its foot, where laying its texture from above would
+    // stretch it, so nothing's laid from a side its own face is edge on to.
+    let facing = smoothstep(vec3<f32>(FACING.x), vec3<f32>(FACING.y), abs(facet));
+    var w = pow(abs(smooth_n), vec3<f32>(4.0)) * facing + pow(abs(facet), vec3<f32>(8.0)) * 0.01;
+    w /= w.x + w.y + w.z;
+    let on_rock = stone_shade(in.looks.x, in.at, w, dx, dy, ft);
+    let on_floor = stone_shade(in.looks.y, in.at, w, dx, dy, ft);
     if in.ground > 0.5 {
         // Along the ground in a mouth: drawn as the ground, lit by the day.
-        let shaded = to_srgb(lit(in.color, smooth_n));
+        let shaded = to_srgb(lit(in.color * on_floor.x, smooth_n));
         return vec4<f32>(fogged(shaded, in.at), 1.0);
     }
     let stone = cave_stone(in.at, in.theme);
@@ -157,10 +234,14 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
     let worn = smoothstep(WORN_EDGE.x, WORN_EDGE.y, facet.y);
     // By a mouth's lip, the rock takes on the ground's colour, and its grain fades.
     let to_ground = clamp(in.day * (0.5 - lip_noise(in.at)), 0.0, 1.0);
+    // Where floor meets wall, the higher of the two's textures shows first.
+    let level = smoothstep(FLOOR_FROM.x, FLOOR_FROM.y, min(smooth_n.y, facet.y + 0.15));
+    let floored = smoothstep(0.25, 0.75, level + (on_floor.y - on_rock.y) * level * (1.0 - level) * 2.0);
+    let texture = mix(mix(on_rock.x, on_floor.x, floored), 1.0, to_ground);
     let own = mix(in.color * mix(1.0, WORN_LIGHT, worn), in.ground_color, to_ground);
     let grain_share = (1.0 - to_ground) * mix(1.0, WORN_GRAIN, worn);
     let n = cave_bump(base, in.at, in.theme, stone.x, stone.y * grain_share);
-    let grain = 1.0 + 0.4 * (stone.x - 0.5) * grain_share;
+    let grain = (1.0 + 0.4 * (stone.x - 0.5) * grain_share) * texture;
     var color = LIGHT * own * grain * mix(SHADE.x, SHADE.y, n.y * 0.5 + 0.5);
     let sun = frame.sky_misc.x;
     let day_lit = pow(own, vec3<f32>(2.2)) * DAY_LIGHT * grain * mix(DAY_SHADE.x, DAY_SHADE.y, n.y * 0.5 + 0.5);

@@ -16,11 +16,25 @@ pub const GRAINS: [&str; 4] = ["jagged", "smooth", "carved", "mined"];
 /// A cave theme: its rock's colour and its floors', sRGB 0 to 255, and its stone's grain, one of
 /// `GRAINS`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CaveTheme {
     pub rock: [u8; 3],
     pub floor: [u8; 3],
     pub grain: String,
+    /// The ground textures on its rock and its floors, by name, or None for its grain's.
+    #[serde(default)]
+    pub rock_texture: Option<String>,
+    #[serde(default)]
+    pub floor_texture: Option<String>,
 }
+
+/// The ground textures on the rock and the floors of each of `GRAINS`, where a theme names none.
+const GRAIN_TEXTURES: [[&str; 2]; 4] = [
+    ["slab", "stony"],
+    ["layered", "soil"],
+    ["cliff-plates", "soil"],
+    ["slab", "soil"],
+];
 
 impl CaveTheme {
     /// The plain theme a network without one, or naming one that isn't there, is drawn in: grey,
@@ -30,12 +44,24 @@ impl CaveTheme {
             rock: [110, 110, 110],
             floor: [140, 140, 140],
             grain: if hewn { "mined" } else { "jagged" }.into(),
+            rock_texture: None,
+            floor_texture: None,
         }
     }
 
     /// Its grain's number among `GRAINS`, the first for one that isn't.
     pub fn grain_number(&self) -> usize {
         GRAINS.iter().position(|g| *g == self.grain).unwrap_or(0)
+    }
+
+    /// The ground textures on its rock and on its floors, the best first: those it names, then its
+    /// grain's.
+    pub fn textures(&self) -> [[Option<&str>; 2]; 2] {
+        let [rock, floor] = GRAIN_TEXTURES[self.grain_number()].map(Some);
+        [
+            [self.rock_texture.as_deref(), rock],
+            [self.floor_texture.as_deref(), floor],
+        ]
     }
 }
 
@@ -84,5 +110,22 @@ impl Ground {
                 CaveTheme::plain(b.hewn)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_theme_may_name_its_textures_else_its_grains_are_used() {
+        let read = |json: &str| serde_json::from_str::<CaveTheme>(json).unwrap();
+        let plain = read(r#"{"rock":[1,2,3],"floor":[4,5,6],"grain":"mined"}"#);
+        assert_eq!(plain.textures(), [[None, Some("slab")], [None, Some("soil")]]);
+        let ice = read(r#"{"rock":[1,2,3],"floor":[4,5,6],"grain":"jagged","rockTexture":"ice"}"#);
+        assert_eq!(
+            ice.textures(),
+            [[Some("ice"), Some("slab")], [None, Some("stony")]]
+        );
     }
 }

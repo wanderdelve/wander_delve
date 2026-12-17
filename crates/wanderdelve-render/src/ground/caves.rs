@@ -1,11 +1,13 @@
 //! Caves' rock, from their networks' bakes, as players see it (the old client's
 //! `create/caveBakeMesh.js`). Inside a mouth, which the ground leaves out, the bake's triangles
 //! that lie along the ground, facing up near its height, are drawn as the ground. The rest is rock:
-//! its network's cave theme's colours and grain, its floors' colour where a character can walk, and near the ground the day's
-//! light and the ground's colour on it, fading `DAY_FT` down.
+//! its network's cave theme's colours, textures and grain, its floors' where a character can walk,
+//! and near the ground the day's light and the ground's colour on it, fading `DAY_FT` down.
 
 use bytemuck::{Pod, Zeroable};
 use wanderdelve_ground::cave_themes::CaveTheme;
+
+use crate::looks::LOOKS;
 
 /// How far under the ground the day's light and the ground's colour reach the rock.
 const DAY_FT: f64 = 12.0;
@@ -33,7 +35,8 @@ pub struct CaveVertex {
     pub ground: f32,
     /// The ground's colour near it, sRGB.
     pub ground_color: [f32; 3],
-    pub pad: f32,
+    /// Looks with the textures of its rock and its floors, by id, or -1 for none.
+    pub looks: [f32; 2],
 }
 
 /// What a cave's mesh needs of the ground round it.
@@ -46,6 +49,14 @@ pub trait CaveGround {
     fn color_at(&self, x: f64, z: f64) -> [f32; 3];
 }
 
+/// Looks with the textures of `theme`'s rock and its floors, by id, or -1 for none.
+pub(crate) fn looks_of(theme: &CaveTheme) -> [f32; 2] {
+    theme.textures().map(|names| {
+        let look = names.into_iter().flatten().find_map(|n| LOOKS.with_texture(n));
+        look.map_or(-1.0, |id| id as f32)
+    })
+}
+
 /// A network's mesh, its sections each given as positions (three numbers a corner, continent
 /// feet) and triangles' indices, drawn in cave theme `theme`: a triangle list.
 pub fn cave_mesh<'a>(
@@ -55,6 +66,7 @@ pub fn cave_mesh<'a>(
 ) -> Vec<CaveVertex> {
     let walk_up = WALK_DEG.to_radians().cos();
     let (rock, floor, grain) = (theme.rock, theme.floor, theme.grain_number());
+    let looks = looks_of(theme);
     let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
     let linear = |c: [f32; 3]| {
         c.map(|v| {
@@ -108,7 +120,7 @@ pub fn cave_mesh<'a>(
                     color,
                     ground: if along { 1.0 } else { 0.0 },
                     ground_color: near,
-                    pad: 0.0,
+                    looks,
                 });
             }
         }

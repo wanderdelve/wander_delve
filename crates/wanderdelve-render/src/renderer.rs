@@ -11,6 +11,7 @@ use crate::passes::caves::CavePass;
 use crate::passes::characters::CharacterPass;
 use crate::passes::clutter::ClutterPass;
 use crate::passes::ground::GroundPass;
+use crate::passes::ground_paint::PaintTextures;
 use crate::passes::moving::MovingPass;
 use crate::passes::objects::ObjectPass;
 use crate::passes::overhead::OverheadPass;
@@ -135,19 +136,21 @@ impl Renderer {
         };
         let objects = ObjectPass::new(&context);
         let moving = objects.moving();
+        let paint = PaintTextures::new(&gpu.device, &gpu.queue);
+        let paint = std::sync::Arc::new(std::sync::Mutex::new(paint));
         let passes: Vec<Box<dyn Pass>> = vec![
             Box::new(SkyPass::new(&context)),
             Box::new(SkylinePass::new(&context)),
             // Before the caves, whose shapes show through it.
             Box::new(OverheadPass::new(&context)),
-            Box::new(CavePass::new(&context)),
+            Box::new(CavePass::new(&context, paint.clone())),
             Box::new(SlabPass::new(&context)),
             Box::new(objects),
             Box::new(CharacterPass::new(&context)),
             Box::new(ClutterPass::new(&context)),
             // After the slabs' lids, which hide it inside boats.
             Box::new(SeaPass::new(&context)),
-            Box::new(GroundPass::new(&context)),
+            Box::new(GroundPass::new(&context, paint)),
             // After the water, which waterfalls and foam show over.
             Box::new(MovingPass::new(&context, moving)),
             // Over everything, writing no depth.

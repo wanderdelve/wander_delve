@@ -1,6 +1,8 @@
 use glam::Vec3;
 
+use crate::ground::textures::GroundTextures;
 use crate::{Camera, Gpu, Offscreen, Renderer, Settings};
+use wanderdelve_ground::cave_themes::CaveTheme;
 
 #[test]
 #[ignore = "needs a GPU"]
@@ -558,6 +560,63 @@ const FAR: [f32; 3] = [15276.0, -50.0, 19116.0];
 /// The lawn over a cave with a flat floor of jagged rock at `FAR`.
 struct FarCave;
 
+/// `FarCave` with a wall in place of its floor, facing south, its normals rounded upward as they
+/// are at a wall's foot.
+struct FarWall;
+
+impl crate::ground::TileSource for FarWall {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        FarCave.tile(tx, tz)
+    }
+    fn caves(&self) -> Vec<crate::ground::tiles::CaveNetwork> {
+        FarCave.caves()
+    }
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
+        let mut mesh = FarCave.cave_mesh(slug)?;
+        for v in &mut mesh {
+            v.at = [v.at[0], FAR[1] + (v.at[2] - FAR[2] + 40.0) / 2.0, FAR[2]];
+            v.normal = [0.0, 0.8, -0.6];
+            v.looks = crate::ground::caves::looks_of(&CaveTheme::plain(false));
+        }
+        Some(mesh)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        FarCave.cave_air(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        FarCave.near_caves(x, z)
+    }
+    fn ground_textures(&self) -> Option<std::sync::Arc<GroundTextures>> {
+        Some(chequered())
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn at_a_walls_foot_its_texture_isnt_stretched() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(FarWall));
+    let camera = Camera {
+        at: Vec3::from(FAR) + Vec3::new(0.0, 15.0, -15.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 50.0,
+        aspect: 320.0 / 180.0,
+    };
+    let image = shot(&gpu, &mut renderer, &camera, "cave-wall-foot");
+    let grey = |x: u32, y: u32| i32::from(image.get_pixel(x, y).0[1]);
+    let edges = |dx: u32, dy: u32| {
+        (0..176)
+            .flat_map(|y| (0..316).map(move |x| (x, y)))
+            .filter(|&(x, y)| (grey(x, y) - grey(x + dx, y + dy)).abs() > 8)
+            .count()
+    };
+    let (across, down) = (edges(2, 0), edges(0, 2));
+    assert!(across > 1000, "its texture shows: {across} edges");
+    assert!(down * 2 > across, "streaks: {across} edges across, {down} down");
+}
+
 impl crate::ground::TileSource for FarCave {
     fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
         Lawn.tile(tx, tz)
@@ -580,7 +639,7 @@ impl crate::ground::TileSource for FarCave {
             color: [0.6; 3],
             ground: 0.0,
             ground_color: [0.3; 3],
-            pad: 0.0,
+            looks: [-1.0; 2],
         };
         Some(corners.into_iter().map(vertex).collect())
     }
@@ -1581,8 +1640,12 @@ fn a_lamps_glow_shows_at_night_round_its_light() {
 }
 
 /// The test world, with a crate on the floor of its domed cave, and a lamp lit only at night
-/// before it, or not.
-struct CaveLamp(crate::ground::loader::Shared, bool);
+/// before it, or not; its rock in a theme with textures, or as it is.
+struct CaveLamp(
+    crate::ground::loader::Shared,
+    bool,
+    Option<(CaveTheme, std::sync::Arc<GroundTextures>)>,
+);
 
 impl crate::ground::tiles::TileSource for CaveLamp {
     fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
@@ -1595,7 +1658,25 @@ impl crate::ground::tiles::TileSource for CaveLamp {
         self.0.caves()
     }
     fn cave_mesh(&self, slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
-        self.0.cave_mesh(slug)
+        let mut mesh = self.0.cave_mesh(slug)?;
+        if let Some((theme, _)) = &self.2 {
+            let plain = wanderdelve_ground::cave_themes::CaveTheme::plain(false);
+            let floor = f32::from(plain.floor[0]) / 255.0;
+            let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
+            let looks = crate::ground::caves::looks_of(theme);
+            for v in mesh.iter_mut().filter(|v| v.ground == 0.0) {
+                v.color = unit(if v.color[0] >= floor {
+                    theme.floor
+                } else {
+                    theme.rock
+                });
+                (v.theme, v.looks) = (theme.grain_number() as f32, looks);
+            }
+        }
+        Some(mesh)
+    }
+    fn ground_textures(&self) -> Option<std::sync::Arc<GroundTextures>> {
+        self.2.as_ref().map(|(_, textures)| textures.clone())
     }
     fn mouth_rock(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::MouthRock> {
         self.0.mouth_rock(tx, tz)
@@ -1679,7 +1760,11 @@ fn a_lamp_in_a_cave_lights_the_rock_round_it_even_by_day() {
     let draw = |lamp: bool, name: &str| {
         let ground = crate::testworld::fixture_ground();
         let mut renderer = Renderer::new(&gpu);
-        renderer.ground = Some(std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp)));
+        renderer.ground = Some(std::sync::Arc::new(CaveLamp(
+            std::sync::Arc::new(ground),
+            lamp,
+            None,
+        )));
         renderer.sky = Sky::at(&sky_at(MIDDAY));
         renderer.settle(&gpu, &camera);
         assert!(!renderer.busy());
@@ -1725,7 +1810,11 @@ fn a_lamp_in_a_cave_lights_a_crate_by_it_even_by_day() {
     let draw = |lamp: bool, time: f64, name: &str| {
         let ground = crate::testworld::fixture_ground();
         let mut renderer = Renderer::new(&gpu);
-        renderer.ground = Some(std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp)));
+        renderer.ground = Some(std::sync::Arc::new(CaveLamp(
+            std::sync::Arc::new(ground),
+            lamp,
+            None,
+        )));
         renderer.sky = Sky::at(&sky_at(time));
         renderer.settle(&gpu, &camera);
         let picture = Offscreen::new(&gpu, 128, 128);
@@ -1939,7 +2028,7 @@ fn a_lamp_in_a_cave_lights_a_character_by_it_even_by_day() {
     let gpu = Gpu::headless().unwrap();
     let cave = |lamp: bool| -> crate::ground::loader::Shared {
         let ground = crate::testworld::fixture_ground();
-        std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp))
+        std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp, None))
     };
     // Beside the lamp, in the fixture's domed cave.
     let at = [552.0, -20.0, 453.0];
@@ -3034,4 +3123,105 @@ fn a_thing_changes_to_its_lofi_rendition_whole_and_its_own_size_and_fades_at_its
     );
     let (_, gone, _) = block_from(&gpu, &mut plain, 1590.0);
     assert!(gone < 20, "{gone}");
+}
+
+/// The fixture's domed cave in theme `theme` with `textures`, lit by a lamp, from inside it.
+fn themed_cave(
+    gpu: &Gpu,
+    theme: &CaveTheme,
+    textures: &std::sync::Arc<GroundTextures>,
+    tilt: f32,
+    name: &str,
+) -> image::RgbaImage {
+    let ground = std::sync::Arc::new(crate::testworld::fixture_ground());
+    let mut renderer = Renderer::new(gpu);
+    let themed = Some((theme.clone(), textures.clone()));
+    renderer.ground = Some(std::sync::Arc::new(CaveLamp(ground, true, themed)));
+    let camera = Camera {
+        at: Vec3::new(550.0, -15.0, 425.0),
+        heading: 20.0,
+        tilt,
+        fov: 60.0,
+        aspect: 960.0 / 540.0,
+    };
+    renderer.settle(gpu, &camera);
+    let picture = Offscreen::new(gpu, 960, 540);
+    renderer.draw(gpu, &camera, &picture.view(), (960, 540));
+    let image = picture.read(gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/{name}.png")).unwrap();
+    }
+    image
+}
+
+/// Every texture the looks name, half dark and half light in 2 ft squares.
+fn chequered() -> std::sync::Arc<GroundTextures> {
+    use crate::ground::textures::{PX, Texture};
+    let mut level: Vec<u8> = (0..PX * PX)
+        .flat_map(|n| {
+            let (x, y) = (n % PX, n / PX);
+            let v = if (x * 8 / PX + y * 8 / PX).is_multiple_of(2) {
+                60
+            } else {
+                180
+            };
+            [v, v, v, 128]
+        })
+        .collect();
+    let mut levels = vec![level.clone()];
+    let mut size = PX;
+    while size > 1 {
+        size /= 2;
+        let row = size as usize * 2;
+        level = (0..size as usize * size as usize)
+            .flat_map(|n| {
+                let (x, y) = (n % size as usize * 2, n / size as usize * 2);
+                [0, 1, 2, 3].map(|c| {
+                    let at = |x: usize, y: usize| u32::from(level[(y * row + x) * 4 + c]);
+                    ((at(x, y) + at(x + 1, y) + at(x, y + 1) + at(x + 1, y + 1)) / 4) as u8
+                })
+            })
+            .collect();
+        levels.push(level.clone());
+    }
+    let one = |_: &String| {
+        Some(Texture {
+            ft: 16.0,
+            tint: [1.0; 3],
+            levels: levels.clone(),
+        })
+    };
+    std::sync::Arc::new(GroundTextures {
+        textures: crate::looks::LOOKS.textures.iter().map(one).collect(),
+    })
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn cave_rock_has_its_themes_texture_all_round_and_keeps_its_colour() {
+    let gpu = Gpu::headless().unwrap();
+    let theme = CaveTheme::plain(false);
+    let textures = chequered();
+    for (tilt, what) in [(-60.0, "floor"), (0.0, "wall"), (70.0, "roof")] {
+        let plain = themed_cave(&gpu, &theme, &Default::default(), tilt, &format!("plain-{what}"));
+        let laid = themed_cave(&gpu, &theme, &textures, tilt, &format!("laid-{what}"));
+        let grey = |image: &image::RgbaImage, x, y| i32::from(image.get_pixel(x, y).0[1]);
+        let spots = || {
+            (20..520)
+                .step_by(4)
+                .flat_map(|y| (20..940).step_by(4).map(move |x| (x, y)))
+        };
+        let edges = |image: &image::RgbaImage| {
+            spots()
+                .filter(|&(x, y)| (grey(image, x, y) - grey(image, x + 4, y)).abs() > 8)
+                .count()
+        };
+        let mean = |image: &image::RgbaImage| {
+            spots().map(|(x, y)| grey(image, x, y)).sum::<i32>() / spots().count() as i32
+        };
+        let (smooth, rough) = (edges(&plain), edges(&laid));
+        assert!(rough > smooth + 500, "the {what}: {rough} edges, {smooth} plain");
+        let (was, now) = (mean(&plain), mean(&laid));
+        assert!((was - now).abs() < 20, "the {what}'s {now} bright, {was} plain");
+    }
 }

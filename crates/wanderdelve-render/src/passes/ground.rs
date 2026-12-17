@@ -89,7 +89,8 @@ pub struct GroundPass {
     uniforms: wgpu::Buffer,
     group: wgpu::BindGroup,
     /// Paint's textures, group 2.
-    paint: super::ground_paint::PaintTextures,
+    paint: super::ground_paint::SharedPaint,
+    paint_group: Option<wgpu::BindGroup>,
     /// The ground past it, drawn where there's no fog.
     far: super::far_ground::FarGround,
     /// Each slot's roads and worn ground, and those near, group 3.
@@ -116,7 +117,7 @@ pub struct GroundPass {
 }
 
 impl GroundPass {
-    pub fn new(context: &Context<'_>) -> GroundPass {
+    pub fn new(context: &Context<'_>, paint: super::ground_paint::SharedPaint) -> GroundPass {
         let device = context.device;
         let capacity = capacity();
         let array = |label, (width, height), format| {
@@ -341,7 +342,6 @@ impl GroundPass {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let paint = super::ground_paint::PaintTextures::new(device, context.queue);
         let near_ways = super::ground_ways::WayBuffers::new(device, capacity);
         let module = shader(context, "ground", include_str!("ground.wgsl"));
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -349,7 +349,7 @@ impl GroundPass {
             bind_group_layouts: &[
                 Some(context.frame_layout),
                 Some(&layout),
-                Some(&paint.layout),
+                Some(&paint.lock().unwrap().layout),
                 Some(&near_ways.layout),
             ],
             immediate_size: 0,
@@ -476,6 +476,7 @@ impl GroundPass {
             uniforms,
             group,
             paint,
+            paint_group: None,
             far: super::far_ground::FarGround::new(context),
             ways: vec![None; capacity as usize],
             near_ways,
@@ -595,7 +596,9 @@ impl Pass for GroundPass {
             self.held = None;
             self.fresh_from.clear();
         }
-        self.paint.take(prepare.gpu, source.ground_textures());
+        let mut paint = self.paint.lock().unwrap();
+        self.paint_group = Some(paint.take(prepare.gpu, source.ground_textures()));
+        drop(paint);
         let loader = self.loader.as_ref().expect("just made");
         let changed = source.changed();
         if !changed.is_empty() {
@@ -799,7 +802,7 @@ impl Pass for GroundPass {
         }
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.group, &[]);
-        pass.set_bind_group(2, &self.paint.group, &[]);
+        pass.set_bind_group(2, self.paint_group.as_ref(), &[]);
         pass.set_bind_group(3, &self.near_ways.group, &[]);
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint16);
         pass.set_vertex_buffer(0, self.instances.slice(..));
