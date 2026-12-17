@@ -548,12 +548,16 @@ pub struct ObjectPass {
 
 /// The objects' pipeline: with `layouts` the frame's, a picture's where it wears one, and the
 /// colour ranges', drawn by the shader's fragment entry point `fs`.
+/// `cull` leaves out the faces turned away. Leaf cards and leafsets have a face each way and tubes
+/// are closed, so pictured parts leave theirs out; the rest are seen from both sides, as the old
+/// client draws them.
 fn pipeline(
     context: &Context<'_>,
     module: &wgpu::ShaderModule,
     layouts: &[Option<&wgpu::BindGroupLayout>],
     fs: &str,
     overlay: bool,
+    cull: Option<wgpu::Face>,
 ) -> wgpu::RenderPipeline {
     let device = context.device;
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -594,8 +598,10 @@ fn pipeline(
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
-        // Seen from both sides, as the old client draws them.
-        primitive: wgpu::PrimitiveState::default(),
+        primitive: wgpu::PrimitiveState {
+            cull_mode: cull,
+            ..Default::default()
+        },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: DEPTH_FORMAT,
             // An overlay lies just off what it's over, toward the camera, which reversed depth
@@ -678,6 +684,7 @@ impl ObjectPass {
                 &[Some(context.frame_layout), None, Some(&ranges_layout)],
                 "fs",
                 false,
+                None,
             ),
             pictured: pipeline(
                 context,
@@ -689,6 +696,7 @@ impl ObjectPass {
                 ],
                 "fs_pictured",
                 false,
+                Some(wgpu::Face::Back),
             ),
             overlaid: pipeline(
                 context,
@@ -700,6 +708,7 @@ impl ObjectPass {
                 ],
                 "fs_overlay",
                 true,
+                None,
             ),
             ranges_group: ranges_group(device, &ranges_layout, &[]),
             ranges: Vec::new(),

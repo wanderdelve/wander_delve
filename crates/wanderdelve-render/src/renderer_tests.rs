@@ -2433,6 +2433,84 @@ fn a_clouds_puffs_show_where_its_box_is_and_glow_at_night() {
     }
 }
 
+/// A broad leaf standing straight up at (100, 100) over the lawn, facing east, wearing a plain
+/// green sheet, or bare.
+struct Leaf {
+    pictured: bool,
+}
+
+impl crate::ground::TileSource for Leaf {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        crate::ground::TileSource::placed_objects(&Standing(Some("")), tx, tz)
+    }
+    fn object_recipe(&self, _kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        let sheet = if self.pictured {
+            r#""sheet": "leaf", "cell": 0,"#
+        } else {
+            ""
+        };
+        let recipe = format!(
+            r##"{{"palette": [{{"color": "#80c060"}}], "pieces": [{{"type": "leafset", "size": [8, 8, 8],
+                "at": [0, 0, 0], {sheet} "strips": [[[0, 0, 0, 8, 0], [0, 8, 0, 8, 0]]]}}]}}"##
+        );
+        let recipe = crate::objects::recipe::Recipe::parse(recipe.as_bytes());
+        Some(std::sync::Arc::new(recipe.unwrap()))
+    }
+    fn object_picture(&self, key: &str) -> Option<std::sync::Arc<crate::objects::pictures::Picture>> {
+        assert_eq!(key, "sheet:leaf");
+        let mut bytes = Vec::new();
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([255; 4]))
+            .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
+            .unwrap();
+        Some(std::sync::Arc::new(crate::objects::pictures::Picture {
+            use_: crate::objects::pictures::Use::Sheet { columns: 1, rows: 1 },
+            bytes,
+        }))
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_leafs_side_toward_the_sun_is_lit_and_its_other_side_isnt() {
+    let gpu = Gpu::headless().unwrap();
+    for pictured in [true, false] {
+        // How green its middle's pixels are, seen aslant from 20 ft to its east or west, with the
+        // sun low in the east or west.
+        let greens = |from: f32, sun: f32| -> Vec<u8> {
+            let mut renderer = Renderer::new(&gpu);
+            renderer.ground = Some(std::sync::Arc::new(Leaf { pictured }));
+            renderer.sky.sun_dir = Vec3::new(sun, 0.3, 0.0).normalize();
+            let camera = Camera {
+                at: Vec3::new(100.0 + 18.0 * from, 6.5, 92.0),
+                heading: from * -66.0,
+                tilt: -7.0,
+                fov: 60.0,
+                aspect: 1.0,
+            };
+            renderer.settle(&gpu, &camera);
+            let picture = Offscreen::new(&gpu, 128, 128);
+            renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+            let image = picture.read(&gpu);
+            let middle = (54..74).flat_map(|x| (54..74).map(move |y| (x, y)));
+            middle.map(|(x, y)| image.get_pixel(x, y).0[1]).collect()
+        };
+        for side in [1.0, -1.0] {
+            let (lit, unlit) = (greens(side, side), greens(side, -side));
+            let (dimmest, brightest) = (*lit.iter().min().unwrap(), *unlit.iter().max().unwrap());
+            assert!(
+                dimmest > brightest + 30,
+                "pictured {pictured}, seen from {side}: {dimmest} at least with the sun behind you, {brightest} at most with it behind the leaf"
+            );
+        }
+    }
+}
+
 /// A lawn that notes each time clutter looks for what to grow, and can say it's changed.
 #[derive(Default)]
 struct Growing {
