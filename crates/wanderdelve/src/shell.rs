@@ -25,6 +25,11 @@ pub fn run(app: App) -> anyhow::Result<()> {
     let event_loop = EventLoop::new().context("couldn't start the window system")?;
     let egui = egui::Context::default();
     theme::install(&egui);
+    let waker = event_loop.create_proxy();
+    wake_on_repaint(&egui, move || {
+        // It only fails once the window system's stopped, with nothing left to draw.
+        let _ = waker.send_event(());
+    });
     let mut shell = Shell {
         app,
         egui,
@@ -33,6 +38,16 @@ pub fn run(app: App) -> anyhow::Result<()> {
     };
     event_loop.run_app(&mut shell)?;
     shell.failed.map_or(Ok(()), Err)
+}
+
+/// Calls `wake` whenever a frame's asked for at once, as work on other threads asks when it's done:
+/// the window's asleep then, and wouldn't know.
+fn wake_on_repaint(egui: &egui::Context, wake: impl Fn() + Send + Sync + 'static) {
+    egui.set_request_repaint_callback(move |asked| {
+        if asked.delay.is_zero() {
+            wake();
+        }
+    });
 }
 
 struct Shell {
@@ -99,11 +114,20 @@ impl ApplicationHandler for Shell {
         }
     }
 
+    /// Something asked for a frame.
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, (): ()) {
+        if let Some(open) = &self.open {
+            open.window.request_redraw();
+        }
+    }
+
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         let Some(open) = &mut self.open else {
             return;
         };
-        if open.input.on_window_event(&open.window, &event).repaint {
+        // egui asks for a redraw even of the event that is one, which would have us draw without end.
+        let asked = open.input.on_window_event(&open.window, &event).repaint;
+        if asked && event != WindowEvent::RedrawRequested {
             open.window.request_redraw();
         }
         match event {
@@ -514,5 +538,29 @@ impl Gpu {
         self.config.width = width;
         self.config.height = height;
         self.surface.configure(&self.render.device, &self.config);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn work_on_another_thread_wakes_the_window_when_its_done() {
+        let egui = egui::Context::default();
+        let (woken, wakes) = std::sync::mpsc::channel();
+        let woken = std::sync::Mutex::new(woken);
+        wake_on_repaint(&egui, move || woken.lock().unwrap().send(()).unwrap());
+        // Let the frames it asks for as it starts go by.
+        for _ in 0..3 {
+            let mut out = egui.run_ui(Default::default(), |_| {});
+            out.textures_delta.clear();
+        }
+        while wakes.try_recv().is_ok() {}
+        let loading = wanderdelve_client::loading::Loading::start(&egui, || "done");
+        wakes
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the window was never woken");
+        assert_eq!(loading.take(), Some("done"));
     }
 }
