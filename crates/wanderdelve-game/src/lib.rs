@@ -124,18 +124,7 @@ impl Game {
     /// Locks the Game as running, for as long as the lock's kept: refused if it's running
     /// already, here or in another process.
     pub fn lock(&self) -> Result<Running> {
-        let path = self.folder.join(LOCK_FILE);
-        let file = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&path)
-            .map_err(|e| Error::Io(path.display().to_string(), e))?;
-        match file.try_lock() {
-            Ok(()) => Ok(Running { _file: file }),
-            Err(std::fs::TryLockError::WouldBlock) => Err(Error::Running(self.file.name.clone())),
-            Err(std::fs::TryLockError::Error(e)) => Err(Error::Io(path.display().to_string(), e)),
-        }
+        lock(&self.folder, &self.file.name)
     }
 
     /// Whether the Game's running, here or in another process.
@@ -249,6 +238,53 @@ impl Game {
     }
 }
 
+/// Locks the Game in `folder`, called `name`, as [`Game::lock`] does.
+fn lock(folder: &Path, name: &str) -> Result<Running> {
+    let path = folder.join(LOCK_FILE);
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .map_err(|e| Error::Io(path.display().to_string(), e))?;
+    match file.try_lock() {
+        Ok(()) => Ok(Running { _file: file }),
+        Err(std::fs::TryLockError::WouldBlock) => Err(Error::Running(name.to_owned())),
+        Err(std::fs::TryLockError::Error(e)) => Err(Error::Io(path.display().to_string(), e)),
+    }
+}
+
+/// Deletes the Game in `folder`, one of those in folder `games`, with its save and all else in its
+/// folder. There's no getting it back. Refused while it's running, and for a folder that isn't a
+/// Game's. Its packages stay installed. One whose game.toml doesn't read can be deleted too.
+pub fn delete(games: &Path, folder: &Path) -> Result<()> {
+    if !game_folders(games).iter().any(|game| game == folder) {
+        return Err(Error::Invalid(format!(
+            "{} isn't a Game in {}",
+            folder.display(),
+            games.display()
+        )));
+    }
+    let io = |path: &Path, e| Error::Io(path.display().to_string(), e);
+    let shown = folder
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let name = Game::read(folder).map_or_else(|_| shown.clone(), |game| game.file.name);
+    let running = lock(folder, &name)?;
+    // Windows won't move a folder while a file in it is open, which keeps a Game that starts just
+    // now safe there instead.
+    let _running = (!cfg!(windows)).then_some(running);
+    // Out of the list in one step, so one that's interrupted doesn't leave half a Game there.
+    let going = games.join(format!(".{shown}.deleting"));
+    if going.exists() {
+        std::fs::remove_dir_all(&going).map_err(|e| io(&going, e))?;
+    }
+    std::fs::rename(folder, &going).map_err(|e| io(folder, e))?;
+    std::fs::remove_dir_all(&going).map_err(|e| io(&going, e))
+}
+
 /// Pins in `pins` what `todo` needs, and what that needs in turn: the newest installed release
 /// that fits each. One pinned by its hash and version that isn't installed is pinned as it is,
 /// missing till it's supplied, and what it needs is pinned then.
@@ -303,7 +339,8 @@ pub fn packages_dir(root: &Path) -> PathBuf {
 }
 
 /// The Game folders in folder `games`, those with a game.toml, in order: whether each reads is
-/// for the caller to find out.
+/// for the caller to find out. Those whose names start with a dot are being unpacked or deleted,
+/// and aren't Games.
 pub fn game_folders(games: &Path) -> Vec<PathBuf> {
     let Ok(dir) = std::fs::read_dir(games) else {
         return Vec::new();
@@ -311,6 +348,10 @@ pub fn game_folders(games: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = dir
         .flatten()
         .map(|e| e.path())
+        .filter(|p| {
+            !p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with('.'))
+        })
         .filter(|p| p.join(GAME_FILE).is_file())
         .collect();
     out.sort();

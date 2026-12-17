@@ -257,3 +257,58 @@ fn a_package_pinned_by_hash_but_missing_is_pinned_and_what_it_needs_pinned_once_
         "one not pinned by hash has to be installed"
     );
 }
+
+#[test]
+fn a_stopped_game_is_deleted_whole_and_a_running_one_or_another_folder_isnt() {
+    let dir = tempfile::tempdir().unwrap();
+    let world = released(dir.path());
+    let (games, packages) = (dir.path().join("games"), dir.path().join("packages"));
+    let make = |folder: &str, name: &str| {
+        let game = Game::of_world(&games.join(folder), name, &world, &packages).unwrap();
+        game.write().unwrap();
+        std::fs::write(game.save(), "a save").unwrap();
+        game
+    };
+    let (mine, other) = (make("mine", "Mine"), make("other", "Other"));
+
+    let running = mine.lock().unwrap();
+    let refused = wanderdelve_game::delete(&games, &mine.folder).unwrap_err();
+    assert!(matches!(refused, Error::Running(name) if name == "Mine"));
+    assert!(mine.save().is_file(), "a running Game's left as it is");
+    drop(running);
+
+    // Only a Game's own folder in games/ goes.
+    for folder in [
+        &games,
+        &packages,
+        &dir.path().to_path_buf(),
+        &games.join("mine/.."),
+        &games.join("none"),
+    ] {
+        assert!(wanderdelve_game::delete(&games, folder).is_err(), "{folder:?}");
+    }
+
+    // One left by a delete that was interrupted isn't listed, and is out of the way.
+    let left = games.join(".mine.deleting");
+    std::fs::create_dir_all(&left).unwrap();
+    std::fs::write(left.join(GAME_FILE), "").unwrap();
+    assert_eq!(
+        wanderdelve_game::game_folders(&games),
+        [mine.folder.clone(), other.folder.clone()]
+    );
+    wanderdelve_game::delete(&games, &mine.folder).unwrap();
+    let held: Vec<_> = std::fs::read_dir(&games)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(held, std::slice::from_ref(&other.folder));
+    assert!(other.save().is_file());
+
+    // One that doesn't read goes too, and its World is free to delete once no Game is made of it.
+    let installed = wanderdelve_game::installed::Packages::new(&packages);
+    assert!(installed.delete(&world, &games).is_err());
+    std::fs::write(other.folder.join(GAME_FILE), "nonsense").unwrap();
+    wanderdelve_game::delete(&games, &other.folder).unwrap();
+    assert!(!other.folder.exists());
+    installed.delete(&world, &games).unwrap();
+}

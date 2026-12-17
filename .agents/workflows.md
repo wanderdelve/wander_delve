@@ -69,7 +69,7 @@ cargo run -p wanderdelve-server -- serve --world <World package> --packages <fol
 
 A World package plays the same way, from its source folder or its release zip, among only the packages in `--packages` it needs (`PackageSet::among`). A Game plays with `serve --game games/<name> --hostname <name> [--packages <folder>]`, its save in its folder and its packages by default in the `packages/` beside `games/`. Serving a Game over TLS needs `--hostname` (or `DELVE_HOSTNAME`), the name friends reach the server by, which its invites carry. An agent serving a Game passes the machine's IP address, or `127.0.0.1` for one only it plays on. `--no-tls` and `--world` runs don't need it. Check a package and build its release with `cargo run --release -p wanderdelve-server -- compact <source folder> <out folder> [--packages <folder>]`: it prints every problem it finds, with where, and builds nothing till there are none. Turn a release back into its source with `cargo run --release -p wanderdelve-server -- unpack <release zip> <out folder>`.
 
-On a server without the app, such as a VPS reached over SSH, the `game` command does what Manage does, in the data folder `--root` names (by default the current one), holding `games/` and `packages/`. It changes a Game only while it's stopped:
+On a server without the app, such as a VPS reached over SSH, the `game` command does what Manage does, in the data folder `--root` names (by default the current one), holding `games/` and `packages/`. It changes a Game only while it's stopped, and leaves deleting one to Manage:
 
 ```sh
 wanderdelve-server game list                              # each Game, running or stopped, its World, missing packages

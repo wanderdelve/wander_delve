@@ -29,7 +29,7 @@ pub struct PlayScreen {
     /// Your name in the picked world, as you're typing it.
     name: String,
     characters: Result<Vec<CharacterEntry>, String>,
-    /// Whether the characters may have changed, as when one's been made.
+    /// Whether the characters and worlds may have changed, as when one's been made.
     stale: bool,
     character: Option<i64>,
     covers: HashMap<String, Option<egui::TextureHandle>>,
@@ -71,6 +71,10 @@ impl Screen for PlayScreen {
         }
         if std::mem::take(&mut self.stale) {
             self.load_characters(shared);
+            // Manage may have made or deleted a Game.
+            if self.looking.is_none() {
+                self.look(ui.ctx(), shared);
+            }
         }
         if let Some((id, details)) = self.reading.as_ref().and_then(Loading::take) {
             self.reading = None;

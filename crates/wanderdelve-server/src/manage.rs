@@ -1,6 +1,6 @@
 //! What Manage does for the Games in a data folder, the app's or a server's: one that holds a
 //! `games/` and a `packages/`. It lists each Game with its World and packages, and the Worlds a new
-//! one can be made of; makes one; supplies a missing package's zip; and lists and changes a Game's
+//! one can be made of; makes one; deletes one; supplies a missing package's zip; and lists and changes a Game's
 //! players and characters. The app's Manage screen and the server's command line both use it. It
 //! never changes a running Game.
 
@@ -115,6 +115,13 @@ pub fn make(root: &Path, name: &str, world: &Path) -> Result<Game, String> {
     let game = Game::of_world(&folder, name, world, &packages_dir(root)).map_err(|e| e.to_string())?;
     game.write().map_err(|e| e.to_string())?;
     Ok(game)
+}
+
+/// Deletes the Game at `folder` in data folder `root`, with its save and characters, for good.
+/// Refused while it's running.
+pub fn delete(root: &Path, folder: &Path) -> Result<(), String> {
+    let _turn = turn();
+    wanderdelve_game::delete(&games_dir(root), folder).map_err(|e| e.to_string())
 }
 
 /// Installs the zip at `zip` for one of the Game at `folder`'s missing packages. Refused while
@@ -236,6 +243,23 @@ pub fn users(folder: &Path) -> Result<Users, String> {
             invites: saves.invites().map_err(|e| e.to_string())?,
         })
     })
+}
+
+/// What's lost with the Game at `folder`, to say before it's deleted.
+pub fn goes_with(folder: &Path) -> String {
+    // Looking mustn't make a save where there's none.
+    if !folder.join(wanderdelve_game::SAVE_FILE).is_file() {
+        return "No one has played it yet. Its packages stay installed.".into();
+    }
+    let Ok(users) = users(folder) else {
+        return "Its save goes with it, and every character in it. Its packages stay installed.".into();
+    };
+    let count = |n: i64, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+    format!(
+        "Its save goes with it: {} and {}. Its packages stay installed.",
+        count(users.players.len() as i64, "player"),
+        count(users.players.iter().map(|p| p.characters).sum(), "character"),
+    )
 }
 
 /// A player's characters in the Game at `folder`. Refused while it's running.

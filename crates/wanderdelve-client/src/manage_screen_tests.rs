@@ -327,3 +327,89 @@ fn a_game_here_by_invite_lists_its_invites_but_makes_none() {
     );
     assert!(harness.query_by_label("Revoke").is_some());
 }
+
+#[test]
+fn a_stopped_game_is_deleted_once_youve_said_so_and_is_gone_from_play() {
+    let (data, shared) = fresh();
+    let world = game_in(data.path(), "mine", "Mine");
+    game_in(data.path(), "other", "Other");
+    newer_small(data.path());
+    let folder = data.path().join("games/mine");
+    let saves = wanderdelve_saves::Saves::open(folder.join("save.sqlite")).unwrap();
+    for _ in 0..2 {
+        saves
+            .create_character(&wanderdelve_protocol::create::NewCharacter {
+                player: "Ada".into(),
+                origin: "stock-system:human".into(),
+                class: "stock-system:knight".into(),
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    drop(saves);
+    let mut harness = testing::harness(App::new(crate::screens::play::PlayScreen::default(), shared));
+    testing::wait_for(&mut harness, "Mine");
+    harness.get_by_label("Mine").click();
+    testing::wait_for(&mut harness, "A newer version, 0.2.0, is installed.");
+    click(&mut harness, "Manage…");
+
+    click(&mut harness, "Delete…");
+    harness.get_by_label("Delete Mine?");
+    harness.get_by_label(
+        "Its save goes with it: 1 player and 2 characters. Its packages stay installed. This can't be undone.",
+    );
+    click(&mut harness, "Keep it");
+    assert!(folder.join("save.sqlite").is_file());
+    // Picking another Game doesn't leave the question up for it.
+    click(&mut harness, "Delete…");
+    harness.get_by_label_contains("Other ").click();
+    testing::settle(&mut harness);
+    assert!(harness.query_by_label_contains("for good").is_none());
+    click(&mut harness, "Delete…");
+    harness.get_by_label("No one has played it yet. Its packages stay installed. This can't be undone.");
+    assert!(
+        !data.path().join("games/other/save.sqlite").exists(),
+        "asking makes no save"
+    );
+
+    harness.get_by_label_contains("Mine ").click();
+    testing::settle(&mut harness);
+    click(&mut harness, "Delete…");
+    click(&mut harness, "Delete Mine for good");
+    assert!(!folder.exists());
+    assert!(data.path().join("games/other/game.toml").is_file());
+    assert!(world.is_file(), "its packages stay");
+    assert!(harness.query_by_label_contains("Mine").is_none());
+    harness.get_by_label("Pick a Game, or make a new one.");
+
+    click(&mut harness, "‹ Back");
+    testing::wait_for(&mut harness, "Other");
+    testing::wait_for(&mut harness, "Pick a world.");
+    assert!(harness.query_by_label("Mine").is_none());
+}
+
+#[test]
+fn a_game_that_starts_while_manage_asks_isnt_deleted() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    let folder = data.path().join("games/mine");
+    let mut harness = testing::harness(App::new(ManageScreen::with_game(folder.clone()), shared));
+    click(&mut harness, "Delete…");
+    let _running = wanderdelve_game::Game::read(&folder).unwrap().lock().unwrap();
+    click(&mut harness, "Delete Mine for good");
+    assert!(folder.join("game.toml").is_file());
+    assert!(harness.query_by_label_contains("It's running").is_some());
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn picture_of_deleting_a_game() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    let screen = ManageScreen::with_game(data.path().join("games/mine"));
+    let builder = egui_kittest::Harness::builder().wgpu();
+    let mut h = testing::harness_from(builder, App::new(screen, shared));
+    click(&mut h, "Delete…");
+    let path = testing::pictures_dir().join("delete-game.png");
+    h.render().unwrap().save(path).unwrap();
+}

@@ -68,6 +68,8 @@ pub struct ManageScreen {
     remote_packages: super::manage_remote_packages::PackagesTab,
     stop_in: i64,
     acting: Option<Loading<Result<wanderdelve_server::admin::Shown, String>>>,
+    /// The Game it's asking whether to delete, by its folder, and what would go with it.
+    deleting: Option<(std::path::PathBuf, String)>,
 }
 
 impl Default for ManageScreen {
@@ -95,6 +97,7 @@ impl Default for ManageScreen {
             remote_packages: Default::default(),
             stop_in: wanderdelve_server::admin::STOP_IN,
             acting: None,
+            deleting: None,
         }
     }
 }
@@ -154,6 +157,7 @@ impl ManageScreen {
             let picked = self.pane == Pane::Game(row.folder.clone());
             if parts::game_button(ui, &row.name, row.summary(), picked).clicked() {
                 self.pane = Pane::Game(row.folder.clone());
+                self.deleting = None;
                 self.problem = None;
                 self.forget_users();
             }
@@ -171,6 +175,7 @@ impl ManageScreen {
             let picked = self.pane == Pane::Remote(addr.clone());
             if parts::game_button(ui, &name, summary, picked).clicked() {
                 self.pane = Pane::Remote(addr);
+                self.deleting = None;
                 self.problem = None;
                 self.forget_users();
                 self.remote_state = None;
@@ -184,6 +189,7 @@ impl ManageScreen {
             .clicked()
         {
             self.pane = Pane::New;
+            self.deleting = None;
             self.problem = None;
             self.name.clear();
             self.worlds = manage::worlds(shared.folders.root());
@@ -206,6 +212,9 @@ impl ManageScreen {
         ui.add_space(12.0);
         if let Err(why) = &row.game {
             ui.label(theme::muted(format!("Its game.toml doesn't read: {why}")));
+            ui.add_space(8.0);
+            self.delete_row(ui, shared, &row);
+            parts::problem(ui, &self.problem);
             return;
         }
         if row.running {
@@ -213,6 +222,7 @@ impl ManageScreen {
             return;
         }
         self.export_row(ui, shared, &row);
+        self.delete_row(ui, shared, &row);
         ui.add_space(8.0);
         self.tabs(ui);
         let target = Target::Local(folder.to_path_buf());
@@ -312,6 +322,33 @@ impl ManageScreen {
         if let Some(out) = &self.exported {
             ui.label(theme::muted(format!("Exported to {}.", out.display())));
         }
+    }
+
+    /// Delete…, which asks first, saying what goes with the Game, then deletes it for good.
+    fn delete_row(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &manage::GameRow) {
+        let Some((_, goes)) = self.deleting.as_ref().filter(|(folder, _)| *folder == row.folder) else {
+            // Not while something's reading or changing it.
+            let idle = self.exporting.is_none() && self.changing.is_none();
+            if ui.add_enabled(idle, egui::Button::new("Delete…")).clicked() {
+                self.problem = None;
+                self.deleting = Some((row.folder.clone(), manage::goes_with(&row.folder)));
+            }
+            return;
+        };
+        ui.add_space(8.0);
+        ui.label(RichText::new(format!("Delete {}?", row.name)).strong());
+        ui.label(format!("{goes} This can't be undone."));
+        ui.horizontal(|ui| {
+            if ui.button("Keep it").clicked() {
+                self.deleting = None;
+            }
+            if ui.button(format!("Delete {} for good", row.name)).clicked() {
+                self.deleting = None;
+                self.problem = manage::delete(shared.folders.root(), &row.folder).err();
+                self.games = None;
+                self.forget_users();
+            }
+        });
     }
 
     /// The remote Game of the server at `addr`: how it is, stopping and starting it, and while it's
