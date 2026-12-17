@@ -17,7 +17,7 @@ use crate::ground::loader::Shared;
 use crate::lighting::caves::{CaveAir, CaveLit};
 use crate::lighting::window::CaveShine;
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use crate::structures::daylight::Daylight;
 
 /// A mat4's bytes.
@@ -241,7 +241,7 @@ impl CharacterPass {
                     bias: Default::default(),
                 }),
                 multisample: wgpu::MultisampleState {
-                    count: SAMPLES,
+                    count: context.samples,
                     ..Default::default()
                 },
                 multiview_mask: None,

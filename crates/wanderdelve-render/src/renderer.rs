@@ -59,7 +59,15 @@ pub struct Renderer {
     pub left_out: Vec<&'static str>,
     /// Parts of the ground's shading left out, as bits (`ground::SHADING`); none, usually.
     pub ground_left_out: u32,
+    /// Whether lamps, fires and the rest light what's near them; without, only the sun, moon and sky
+    /// do.
+    pub placed_lights: bool,
+    /// The farthest objects are drawn, in feet, whatever their own reach.
+    pub object_reach_ft: f32,
     uniforms: wgpu::Buffer,
+    frame_layout: wgpu::BindGroupLayout,
+    /// Samples a pixel, which every pass's pipelines are made for.
+    samples: u32,
     frame: wgpu::BindGroup,
     passes: Vec<Box<dyn Pass>>,
     /// The placed lights, which every pass may take.
@@ -139,31 +147,9 @@ impl Renderer {
             device: &gpu.device,
             queue: &gpu.queue,
             frame_layout: &frame_layout,
+            samples: SAMPLES,
         };
-        let objects = ObjectPass::new(&context);
-        let moving = objects.moving();
-        let paint = PaintTextures::new(&gpu.device, &gpu.queue);
-        let paint = std::sync::Arc::new(std::sync::Mutex::new(paint));
-        let passes: Vec<Box<dyn Pass>> = vec![
-            Box::new(SkyPass::new(&context)),
-            Box::new(SkylinePass::new(&context)),
-            // Before the caves, whose shapes show through it.
-            Box::new(OverheadPass::new(&context)),
-            Box::new(CavePass::new(&context, paint.clone())),
-            Box::new(SlabPass::new(&context)),
-            Box::new(objects),
-            Box::new(CharacterPass::new(&context)),
-            Box::new(ClutterPass::new(&context)),
-            // After the slabs' lids, which hide it inside boats.
-            Box::new(SeaPass::new(&context)),
-            Box::new(GroundPass::new(&context, paint)),
-            // After the water, which waterfalls and foam show over.
-            Box::new(MovingPass::new(&context, moving)),
-            // Over everything, writing no depth.
-            Box::new(ShapePass::new(&context)),
-            Box::new(ParticlePass::new(&context)),
-        ];
-        let halos = Halos::new(&context);
+        let (passes, halos) = Renderer::passes_for(&context);
         Renderer {
             settings,
             fogged: true,
@@ -176,7 +162,11 @@ impl Renderer {
             budget: Budget::default(),
             left_out: Vec::new(),
             ground_left_out: 0,
+            placed_lights: true,
+            object_reach_ft: f32::INFINITY,
             uniforms,
+            frame_layout,
+            samples: SAMPLES,
             frame,
             passes,
             lights,
@@ -187,6 +177,56 @@ impl Renderer {
             held_at: None,
             times: None,
         }
+    }
+
+    /// Samples a pixel, for smooth edges.
+    pub fn samples(&self) -> u32 {
+        self.samples
+    }
+
+    /// Draws with `samples` a pixel from now on: 1 draws no smooth edges. Every pass is made
+    /// again, so what they'd loaded is loaded again.
+    pub fn set_samples(&mut self, gpu: &Gpu, samples: u32) {
+        if samples == self.samples {
+            return;
+        }
+        let context = Context {
+            device: &gpu.device,
+            queue: &gpu.queue,
+            frame_layout: &self.frame_layout,
+            samples,
+        };
+        (self.passes, self.halos) = Renderer::passes_for(&context);
+        self.samples = samples;
+        self.targets = None;
+    }
+
+    /// Every pass, in the order they draw, and the halos drawn after them.
+    fn passes_for(context: &Context<'_>) -> (Vec<Box<dyn Pass>>, Halos) {
+        let objects = ObjectPass::new(context);
+        let moving = objects.moving();
+        let paint = PaintTextures::new(context.device, context.queue);
+        let paint = std::sync::Arc::new(std::sync::Mutex::new(paint));
+        let passes: Vec<Box<dyn Pass>> = vec![
+            Box::new(SkyPass::new(context)),
+            Box::new(SkylinePass::new(context)),
+            // Before the caves, whose shapes show through it.
+            Box::new(OverheadPass::new(context)),
+            Box::new(CavePass::new(context, paint.clone())),
+            Box::new(SlabPass::new(context)),
+            Box::new(objects),
+            Box::new(CharacterPass::new(context)),
+            Box::new(ClutterPass::new(context)),
+            // After the slabs' lids, which hide it inside boats.
+            Box::new(SeaPass::new(context)),
+            Box::new(GroundPass::new(context, paint)),
+            // After the water, which waterfalls and foam show over.
+            Box::new(MovingPass::new(context, moving)),
+            // Over everything, writing no depth.
+            Box::new(ShapePass::new(context)),
+            Box::new(ParticlePass::new(context)),
+        ];
+        (passes, Halos::new(context))
     }
 
     /// Times each pass's parts on the GPU from now on, drawing each as a render pass of its own. Gives
@@ -253,6 +293,7 @@ impl Renderer {
             camera,
             settings: &self.settings,
             ground_left_out: self.ground_left_out,
+            object_reach_ft: self.object_reach_ft,
             fogged: self.fogged,
             within: self.within,
             ground: self.ground.as_ref(),
@@ -290,7 +331,8 @@ impl Renderer {
         let uniforms = FrameUniforms::new(camera, self.within, self.fog(), &self.sky, seconds);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
-        self.lights.write(gpu, seconds, self.sky.darkness, camera.at);
+        self.lights
+            .write(gpu, seconds, self.sky.darkness, camera.at, self.placed_lights);
         let drawn = self.settings.drawn(size);
         self.halos.prepare(
             &gpu.device,
@@ -306,11 +348,12 @@ impl Renderer {
             .as_ref()
             .is_none_or(|targets| targets.size != drawn || targets.smaller.is_some() != smaller)
         {
-            self.targets = Some(Targets::new(gpu, drawn, smaller));
+            self.targets = Some(Targets::new(gpu, drawn, smaller, self.samples));
         }
         let targets = self.targets.as_ref().expect("just made");
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         let resolve = targets.smaller.as_ref().unwrap_or(target);
+        let single = self.samples == 1;
         // One render pass for them all, or while timing the parts, one for each, the first clearing
         // and the last resolving the samples into the picture.
         if let Some(times) = self.times.as_mut() {
@@ -334,16 +377,17 @@ impl Renderer {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("main"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &targets.color,
+                    // With one sample a pixel, there's nothing to resolve: it's drawn straight in.
+                    view: if single { resolve } else { &targets.color },
                     depth_slice: None,
-                    resolve_target: last.then_some(resolve),
+                    resolve_target: (last && !single).then_some(resolve),
                     ops: wgpu::Operations {
                         load: if first {
                             wgpu::LoadOp::Clear(wgpu::Color::BLACK)
                         } else {
                             wgpu::LoadOp::Load
                         },
-                        store: if last {
+                        store: if last && !single {
                             wgpu::StoreOp::Discard
                         } else {
                             wgpu::StoreOp::Store
@@ -393,7 +437,7 @@ impl Renderer {
 }
 
 impl Targets {
-    fn new(gpu: &Gpu, size: (u32, u32), smaller: bool) -> Targets {
+    fn new(gpu: &Gpu, size: (u32, u32), smaller: bool, samples: u32) -> Targets {
         let texture = |label, format, samples, usage| {
             gpu.device
                 .create_texture(&wgpu::TextureDescriptor {
@@ -415,8 +459,8 @@ impl Targets {
         let attachment = wgpu::TextureUsages::RENDER_ATTACHMENT;
         Targets {
             size,
-            color: texture("color", COLOR_FORMAT, SAMPLES, attachment),
-            depth: texture("depth", DEPTH_FORMAT, SAMPLES, attachment),
+            color: texture("color", COLOR_FORMAT, samples, attachment),
+            depth: texture("depth", DEPTH_FORMAT, samples, attachment),
             smaller: smaller.then(|| {
                 let usage = attachment | wgpu::TextureUsages::TEXTURE_BINDING;
                 texture("smaller", COLOR_FORMAT, 1, usage)

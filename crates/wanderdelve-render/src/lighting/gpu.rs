@@ -449,14 +449,16 @@ impl Lights {
 
     /// Sets the palette as it is `seconds` into the frame's clock, `darkness` 0 by day to 1 at
     /// night, with the camera at `focus`.
-    pub fn write(&self, gpu: &Gpu, seconds: f32, darkness: f32, focus: glam::Vec3) {
+    /// `on` false leaves every placed light out: an area grid of none, which the shaders find
+    /// nothing in.
+    pub fn write(&self, gpu: &Gpu, seconds: f32, darkness: f32, focus: glam::Vec3, on: bool) {
         let dark = f64::from(darkness);
         let uniforms = LightUniforms {
             grid: [
                 (self.grid_at.0 as f64 * AREA_FT) as f32,
                 (self.grid_at.1 as f64 * AREA_FT) as f32,
                 AREA_FT as f32,
-                GRID_AREAS as f32,
+                if on { GRID_AREAS as f32 } else { 0.0 },
             ],
             window: [
                 (self.window_at.0 as f64 * CELL_FT) as f32,

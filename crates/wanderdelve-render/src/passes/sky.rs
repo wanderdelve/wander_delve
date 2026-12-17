@@ -4,7 +4,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ground::noise::mips;
 use crate::passes::{Context, Pass, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use crate::sky::{CLOUD_SIZE, cloud_noise};
 
 pub struct SkyPass {
@@ -116,7 +116,7 @@ impl SkyPass {
                     bias: Default::default(),
                 }),
                 multisample: wgpu::MultisampleState {
-                    count: SAMPLES,
+                    count: context.samples,
                     ..Default::default()
                 },
                 multiview_mask: None,

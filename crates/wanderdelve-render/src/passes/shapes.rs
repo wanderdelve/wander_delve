@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use wgpu::util::DeviceExt;
 
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use crate::shapes::{REPEATING_PNGS, ShapeLook, ShapeVertex};
 
 /// A mesh on the GPU: its corners, its triangles and how many indices.
@@ -193,7 +193,7 @@ impl ShapePass {
                 bias: Default::default(),
             }),
             multisample: wgpu::MultisampleState {
-                count: SAMPLES,
+                count: context.samples,
                 ..Default::default()
             },
             multiview_mask: None,

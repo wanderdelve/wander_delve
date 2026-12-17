@@ -10,7 +10,7 @@ use wgpu::util::DeviceExt;
 
 use crate::particles::{CAPACITY, Particle, Particles, STOCK_SHEET_PNG, stock_sheet};
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -219,7 +219,7 @@ impl ParticlePass {
                 bias: Default::default(),
             }),
             multisample: wgpu::MultisampleState {
-                count: SAMPLES,
+                count: context.samples,
                 ..Default::default()
             },
             multiview_mask: None,

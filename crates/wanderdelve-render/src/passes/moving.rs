@@ -17,7 +17,7 @@ use crate::objects::flowing::{FlowCorner, FlowLook, Noise, Surface, flowing_sets
 use crate::objects::recipe::Recipe;
 use crate::passes::objects::{Batch, Copy};
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 
 /// The flowing surfaces' shader.
 pub(crate) const FLOWING: &str = concat!(include_str!("placed.wgsl"), "\n", include_str!("flowing.wgsl"));
@@ -291,7 +291,7 @@ fn pipeline(
             bias: Default::default(),
         }),
         multisample: wgpu::MultisampleState {
-            count: SAMPLES,
+            count: context.samples,
             ..Default::default()
         },
         multiview_mask: None,

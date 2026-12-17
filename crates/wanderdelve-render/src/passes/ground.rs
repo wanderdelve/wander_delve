@@ -19,7 +19,7 @@ use crate::ground::water::WaterVertex;
 use crate::ground::ways::Binned;
 use crate::looks::LOOKS;
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use crate::{Gpu, Settings};
 
 /// How many tiles the GPU keeps at once: enough for the furthest sight on offer.
@@ -394,7 +394,7 @@ impl GroundPass {
                     bias: Default::default(),
                 }),
                 multisample: wgpu::MultisampleState {
-                    count: SAMPLES,
+                    count: context.samples,
                     ..Default::default()
                 },
                 multiview_mask: None,
@@ -466,7 +466,7 @@ impl GroundPass {
                 bias: Default::default(),
             }),
             multisample: wgpu::MultisampleState {
-                count: SAMPLES,
+                count: context.samples,
                 ..Default::default()
             },
             multiview_mask: None,

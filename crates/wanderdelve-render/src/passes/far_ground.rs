@@ -11,7 +11,7 @@ use crate::ground::cdlod::Frustum;
 use crate::ground::far::{Far, FarWorker, Place, SIDE, plate_of};
 use crate::ground::loader::Shared;
 use crate::passes::{Context, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 
 /// How far off plates are drawn a tile at a time.
 const TILES_FT: f32 = 16384.0;
@@ -173,7 +173,7 @@ impl FarGround {
                 bias: Default::default(),
             }),
             multisample: wgpu::MultisampleState {
-                count: SAMPLES,
+                count: context.samples,
                 ..Default::default()
             },
             multiview_mask: None,

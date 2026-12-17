@@ -38,11 +38,12 @@ pub enum Showing {
 }
 
 /// How `copy`, of a kind reaching `extent`, shows to a camera at `at` seeing `frustum`, or None
-/// where it doesn't. Out of its reach, the shaders would fade it to nothing (`fades`, placed.wgsl).
-pub fn shows(copy: &Copy, extent: &Extent, at: Vec3, frustum: &Frustum) -> Option<Showing> {
+/// where it doesn't, nor past `reach_ft`. Out of its reach, the shaders would fade it to nothing
+/// (`fades`, placed.wgsl).
+pub fn shows(copy: &Copy, extent: &Extent, at: Vec3, frustum: &Frustum, reach_ft: f32) -> Option<Showing> {
     let foot = Vec3::from_array(copy.foot);
     let gone = (foot.x - at.x).hypot(foot.z - at.z);
-    if gone >= copy.out_to || (copy.from > 0.0 && gone <= copy.from - FADE_FT) {
+    if gone >= copy.out_to.min(reach_ft) || (copy.from > 0.0 && gone <= copy.from - FADE_FT) {
         return None;
     }
     let out = extent.out * copy.scale;
@@ -62,6 +63,10 @@ mod tests {
     /// Whether a copy 10 ft wide and 20 tall, doubled, its foot at (x, 0, z), shows from the
     /// origin looking toward +z, drawn from `from` to 500 ft.
     fn shown(x: f32, z: f32, from: f32) -> Option<Showing> {
+        shown_within(x, z, from, f32::INFINITY)
+    }
+
+    fn shown_within(x: f32, z: f32, from: f32, reach_ft: f32) -> Option<Showing> {
         let extent = Extent::of([[3.0, 0.0, 4.0], [-1.0, 20.0, 0.0]]);
         let copy = Copy {
             foot: [x, 0.0, z],
@@ -78,7 +83,19 @@ mod tests {
             fov: 90.0,
             aspect: 1.0,
         };
-        shows(&copy, &extent, camera.at, &Frustum::of(camera.view_projection()))
+        shows(
+            &copy,
+            &extent,
+            camera.at,
+            &Frustum::of(camera.view_projection()),
+            reach_ft,
+        )
+    }
+
+    #[test]
+    fn nothing_shows_past_the_reach_asked() {
+        assert!(shown_within(0.0, 299.0, 0.0, 300.0).is_some());
+        assert_eq!(shown_within(0.0, 300.0, 0.0, 300.0), None);
     }
 
     #[test]

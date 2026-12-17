@@ -28,6 +28,8 @@ pub struct Context<'a> {
     pub device: &'a wgpu::Device,
     pub queue: &'a wgpu::Queue,
     pub frame_layout: &'a wgpu::BindGroupLayout,
+    /// Samples a pixel, for smooth edges.
+    pub samples: u32,
 }
 
 /// What a pass may look at as a frame's made, before it's drawn.
@@ -37,6 +39,8 @@ pub struct Prepare<'a> {
     pub settings: &'a Settings,
     /// The parts of the ground's shading left out, as bits (`ground::SHADING`).
     pub ground_left_out: u32,
+    /// The farthest objects are drawn, in feet, whatever their own reach.
+    pub object_reach_ft: f32,
     /// Whether there's fog, hiding what's past sight.
     pub fogged: bool,
     /// What the camera's in.

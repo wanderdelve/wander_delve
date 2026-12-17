@@ -3246,3 +3246,27 @@ fn a_pass_left_out_isnt_drawn() {
     renderer.draw(&gpu, &camera, &picture.view(), (32, 32));
     assert_eq!(picture.read(&gpu).get_pixel(16, 1).0[..3], [0, 0, 0]);
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn it_draws_the_same_sky_with_one_sample_a_pixel() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    let picture = Offscreen::new(&gpu, 32, 32);
+    let camera = Camera {
+        at: Vec3::new(0.0, 6.0, 0.0),
+        heading: 0.0,
+        tilt: 0.5,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    renderer.draw(&gpu, &camera, &picture.view(), (32, 32));
+    let smooth = picture.read(&gpu).get_pixel(16, 1).0;
+    renderer.set_samples(&gpu, 1);
+    assert_eq!(renderer.samples(), 1);
+    renderer.draw(&gpu, &camera, &picture.view(), (32, 32));
+    let single = picture.read(&gpu).get_pixel(16, 1).0;
+    for (a, b) in smooth.iter().zip(single) {
+        assert!(a.abs_diff(b) <= 2, "{smooth:?} vs {single:?}");
+    }
+}

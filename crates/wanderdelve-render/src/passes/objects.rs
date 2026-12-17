@@ -33,7 +33,7 @@ use crate::objects::seen::{Extent, Showing, shows};
 use crate::objects::tiled::{TiledSet, tiled_sets};
 use crate::passes::moving::{Moving, MovingPart, SharedMoving, moving_parts};
 use crate::passes::{Context, Pass, Prepare, halved, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use wanderdelve_ground::own::own_roll;
 
 /// How far from the camera small objects are drawn, and large ones.
@@ -638,7 +638,7 @@ fn pipeline(
             },
         }),
         multisample: wgpu::MultisampleState {
-            count: SAMPLES,
+            count: context.samples,
             ..Default::default()
         },
         multiview_mask: None,
@@ -851,7 +851,7 @@ impl ObjectPass {
 
     /// Puts the copies `camera` sees on the GPU. Most placed within reach are behind it, or are a
     /// whole tree or a lo-fi one where the other's drawn, and every one sent costs its corners.
-    fn show(&mut self, gpu: &crate::Gpu, camera: &crate::Camera) {
+    fn show(&mut self, gpu: &crate::Gpu, camera: &crate::Camera, reach_ft: f32) {
         let frustum = Frustum::of(camera.view_projection());
         let mut shown: Vec<Copy> = Vec::new();
         self.shown_kinds.clear();
@@ -862,7 +862,7 @@ impl ObjectPass {
             let start = shown.len() as u32;
             let mut going = Vec::new();
             for copy in copies {
-                match shows(copy, extent, camera.at, &frustum) {
+                match shows(copy, extent, camera.at, &frustum, reach_ft) {
                     Some(Showing::Steady) => shown.push(*copy),
                     Some(Showing::Fading) => going.push(*copy),
                     None => {}
@@ -1060,7 +1060,7 @@ impl Pass for ObjectPass {
             self.moving.lock().expect("the moving pieces' lock").batches =
                 batches(device, self.placed.iter().chain(&self.ghosts));
         }
-        self.show(prepare.gpu, prepare.camera);
+        self.show(prepare.gpu, prepare.camera, prepare.object_reach_ft);
     }
 
     fn busy(&self) -> bool {

@@ -30,40 +30,132 @@ pub struct Step {
     pub without: Vec<&'static str>,
     /// The parts of the ground's shading it leaves out, as bits (`ground::SHADING`).
     pub ground: u32,
+    /// Whether lamps, fires and the rest light what's near them.
+    pub placed_lights: bool,
+    /// The farthest objects are drawn, in feet.
+    pub object_reach_ft: f32,
+    /// Samples a pixel: 1 for no smooth edges.
+    pub samples: u32,
+    /// Whether the world's drawn, and the interface over it.
+    pub world: bool,
+    pub interface: bool,
+    /// Whether it's the least settings with something changed, told by how much it saves.
+    compared: bool,
 }
 
-/// Every way it's drawn, for a renderer with `parts`.
-fn steps(parts: &[&'static str], shading: &[(&str, u32)]) -> Vec<Step> {
-    let step = |name: &str, settings, without: &[&'static str]| Step {
+impl Step {
+    /// The view as play draws it, at `settings`.
+    fn at(name: &str, settings: Settings) -> Step {
+        Step {
+            name: name.into(),
+            settings,
+            without: Vec::new(),
+            ground: 0,
+            placed_lights: true,
+            object_reach_ft: f32::INFINITY,
+            samples: wanderdelve_render::renderer::SAMPLES,
+            world: true,
+            interface: true,
+            compared: false,
+        }
+    }
+
+    /// How play draws the world at `settings`, measuring nothing.
+    pub fn usual(settings: Settings) -> Step {
+        Step::at("", settings)
+    }
+
+    /// The least settings, changed as `name` says.
+    fn least(name: &str) -> Step {
+        Step {
+            compared: true,
+            ..Step::at(&format!("least, {name}"), LEAST_SETTINGS)
+        }
+    }
+}
+
+/// What looks likely to suit a phone, from earlier measurements: the ground flat and cut out of
+/// nothing, no clutter or placed lights, and nothing past the fog.
+fn for_a_phone(name: &str, flat: u32, cut_outs: u32) -> Step {
+    Step {
         name: name.into(),
-        settings,
-        without: without.to_vec(),
-        ground: 0,
+        without: vec!["clutter"],
+        ground: flat | cut_outs,
+        placed_lights: false,
+        object_reach_ft: LEAST_SETTINGS.sight_ft,
+        compared: false,
+        ..Step::least(name)
+    }
+}
+
+/// Every way it's drawn, for a renderer with `parts` and the ground's `shading`.
+fn steps(parts: &[&'static str], shading: &[(&str, u32)]) -> Vec<Step> {
+    let bit = |name: &str| shading.iter().find(|(n, _)| *n == name).map_or(0, |(_, b)| *b);
+    let (flat, cut_outs) = (bit("close-up detail"), bit("cut-out pixels"));
+    let quarter = Settings {
+        render_scale: 0.25,
+        ..LEAST_SETTINGS
     };
     let mut steps = vec![
-        step("high", Settings::HIGH, &[]),
-        step(
+        Step::at("high", Settings::HIGH),
+        Step::at(
             "low, every pixel",
             Settings {
                 render_scale: 1.0,
                 ..Settings::LOW
             },
-            &[],
         ),
-        step("least", LEAST_SETTINGS, &[]),
+        Step::at("least", LEAST_SETTINGS),
+        Step {
+            settings: quarter,
+            ..Step::least("a quarter of the pixels")
+        },
     ];
-    steps.extend(
-        parts
-            .iter()
-            .map(|part| step(&format!("least, no {part}"), LEAST_SETTINGS, &[part])),
-    );
+    steps.extend(parts.iter().map(|part| Step {
+        without: vec![part],
+        ..Step::least(&format!("no {part}"))
+    }));
     steps.extend(shading.iter().map(|&(part, bit)| Step {
         ground: bit,
-        ..step(&format!("least, ground without {part}"), LEAST_SETTINGS, &[])
+        ..Step::least(&format!("ground without {part}"))
     }));
-    steps.push(step("least, nothing drawn", LEAST_SETTINGS, parts));
-    // Again, to show whether the machine slowed as it warmed up.
-    steps.push(step("least, again", LEAST_SETTINGS, &[]));
+    steps.extend([
+        Step {
+            placed_lights: false,
+            ..Step::least("no placed lights anywhere")
+        },
+        Step {
+            object_reach_ft: LEAST_SETTINGS.sight_ft,
+            ..Step::least("no objects past the fog")
+        },
+        Step {
+            world: false,
+            ..Step::least("interface only, no world")
+        },
+        Step {
+            interface: false,
+            ..Step::least("world only, no interface")
+        },
+        Step {
+            without: parts.to_vec(),
+            ..Step::least("nothing drawn")
+        },
+        for_a_phone("for a phone", flat, cut_outs),
+        Step {
+            settings: quarter,
+            ..for_a_phone("for a phone, a quarter of the pixels", flat, cut_outs)
+        },
+        Step {
+            samples: 1,
+            ..for_a_phone("for a phone, no smooth edges", flat, cut_outs)
+        },
+        Step {
+            samples: 1,
+            ..Step::least("no smooth edges")
+        },
+        // Again, to show whether the machine slowed as it warmed up.
+        Step::at("least, again", LEAST_SETTINGS),
+    ]);
     steps
 }
 
@@ -130,13 +222,18 @@ impl Measure {
         let least = self
             .steps
             .iter()
-            .position(|step| step.settings == LEAST_SETTINGS && step.without.is_empty() && step.ground == 0)
+            .position(|step| step.name == "least")
             .map_or(0.0, |k| self.took[k]);
         let lines = self.steps.iter().zip(&self.took).map(|(step, took)| {
-            if step.without.is_empty() && step.ground == 0 {
-                format!("{}: {took:.1} ms", step.name)
+            let fps = 1000.0 / took.max(0.001);
+            if step.compared {
+                format!(
+                    "{}: {took:.1} ms ({fps:.0} fps), saves {:.1}",
+                    step.name,
+                    least - took
+                )
             } else {
-                format!("{}: {took:.1} ms, saves {:.1}", step.name, least - took)
+                format!("{}: {took:.1} ms ({fps:.0} fps)", step.name)
             }
         });
         lines.collect::<Vec<_>>().join("\n")
@@ -174,21 +271,44 @@ mod tests {
                 all
             }
         });
-        assert_eq!(
-            results.lines().collect::<Vec<_>>(),
-            [
-                "high: 400.0 ms",
-                "low, every pixel: 100.0 ms",
-                "least: 100.0 ms",
-                "least, no sky: 80.0 ms, saves 20.0",
-                "least, no ground: 30.0 ms, saves 70.0",
-                "least, ground without grain: 95.0 ms, saves 5.0",
-                "least, nothing drawn: 10.0 ms, saves 90.0",
-                "least, again: 100.0 ms",
-            ]
+        let lines: Vec<_> = results.lines().collect();
+        assert_eq!(lines[0], "high: 400.0 ms (2 fps)");
+        assert_eq!(lines[2], "least: 100.0 ms (10 fps)");
+        assert!(
+            lines.contains(&"least, no sky: 80.0 ms (12 fps), saves 20.0"),
+            "{results}"
         );
+        assert!(
+            lines.contains(&"least, no ground: 30.0 ms (33 fps), saves 70.0"),
+            "{results}"
+        );
+        assert!(
+            lines.contains(&"least, ground without grain: 95.0 ms (11 fps), saves 5.0"),
+            "{results}"
+        );
+        assert!(
+            lines.contains(&"least, nothing drawn: 10.0 ms (100 fps), saves 90.0"),
+            "{results}"
+        );
+        assert!(lines.contains(&"for a phone: 100.0 ms (10 fps)"), "{results}");
+        assert_eq!(lines.last(), Some(&"least, again: 100.0 ms (10 fps)"));
         assert_eq!(measure.step(), None);
         assert_eq!(measure.frame(false, now), None, "it tells once");
+    }
+
+    #[test]
+    fn a_phones_guess_leaves_out_what_looked_slowest() {
+        let steps = steps(
+            &["clutter", "ground"],
+            &[("close-up detail", 1), ("cut-out pixels", 16)],
+        );
+        let phone = steps.iter().find(|s| s.name == "for a phone").unwrap();
+        assert_eq!(phone.without, ["clutter"]);
+        assert_eq!(phone.ground, 17);
+        assert!(!phone.placed_lights);
+        assert_eq!(phone.object_reach_ft, LEAST_SETTINGS.sight_ft);
+        assert!(steps.iter().any(|s| s.samples == 1));
+        assert!(steps.iter().any(|s| !s.world) && steps.iter().any(|s| !s.interface));
     }
 
     #[test]
@@ -210,6 +330,7 @@ mod tests {
     #[test]
     fn it_tells_how_far_along_it_is() {
         let measure = Measure::new(&["sky"], &[], Instant::now());
-        assert_eq!(measure.progress(), "stand still, measuring 1 of 6: high");
+        assert!(measure.progress().starts_with("stand still, measuring 1 of "));
+        assert!(measure.progress().ends_with(": high"));
     }
 }

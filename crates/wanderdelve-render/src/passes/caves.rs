@@ -17,7 +17,7 @@ use crate::lighting::channels::CHANNELS;
 use crate::lighting::window::CaveShine;
 use crate::passes::ground_paint::SharedPaint;
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 
 /// How much further than sight a network's kept once made.
 const KEEP_SHARE: f32 = 1.5;
@@ -204,7 +204,7 @@ impl CavePass {
                     bias: Default::default(),
                 }),
                 multisample: wgpu::MultisampleState {
-                    count: SAMPLES,
+                    count: context.samples,
                     ..Default::default()
                 },
                 multiview_mask: None,

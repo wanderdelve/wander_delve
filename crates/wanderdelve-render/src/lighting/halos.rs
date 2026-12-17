@@ -13,7 +13,7 @@ use glam::{Vec3, Vec4};
 use super::window::Halo;
 use crate::Camera;
 use crate::passes::{Context, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 
 /// How much of a near glow's showing changes a second as it comes into sight or goes.
 pub const HALO_FADE_PER_S: f32 = 6.0;
@@ -163,7 +163,7 @@ impl Halos {
                     bias: Default::default(),
                 }),
                 multisample: wgpu::MultisampleState {
-                    count: SAMPLES,
+                    count: context.samples,
                     ..Default::default()
                 },
                 multiview_mask: None,

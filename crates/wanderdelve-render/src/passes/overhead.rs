@@ -7,7 +7,7 @@ use wgpu::util::DeviceExt;
 use crate::Within;
 use crate::ground::tiles::TileSource;
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 
 const EVERY_FT: f64 = 64.0;
 /// How many squares it reaches each way from the camera.
@@ -82,7 +82,7 @@ impl OverheadPass {
                 bias: Default::default(),
             }),
             multisample: wgpu::MultisampleState {
-                count: SAMPLES,
+                count: context.samples,
                 ..Default::default()
             },
             multiview_mask: None,

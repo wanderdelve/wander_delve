@@ -21,7 +21,7 @@ use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::passes::objects::{GpuRange, Wears, decode, parts};
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, TILE_CELLS, TILE_FT};
 
 use crate::clutter::covers::{covered_cells, covers_over};
@@ -437,7 +437,7 @@ impl ClutterPass {
                 bias: Default::default(),
             }),
             multisample: wgpu::MultisampleState {
-                count: SAMPLES,
+                count: context.samples,
                 ..Default::default()
             },
             multiview_mask: None,

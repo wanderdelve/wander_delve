@@ -7,7 +7,7 @@ use crate::ground::loader::Shared;
 use crate::ground::tiles::CaveNetwork;
 use crate::passes::caves::gap;
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 
 /// How many cave networks' boxes the sea's left out over, the nearest.
 const HOLES: usize = 16;
@@ -98,7 +98,7 @@ impl SeaPass {
                     bias: Default::default(),
                 }),
                 multisample: wgpu::MultisampleState {
-                    count: SAMPLES,
+                    count: context.samples,
                     ..Default::default()
                 },
                 multiview_mask: None,

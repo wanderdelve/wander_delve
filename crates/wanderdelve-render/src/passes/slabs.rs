@@ -17,7 +17,7 @@ use crate::ground::noise::mips;
 use crate::ground::tiles::GhostStructure;
 use crate::lighting::atlas::face_key;
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use crate::slabs::lids::ship_lid;
 use crate::slabs::mesh::{SlabVertex, slab_mesh};
 use crate::slabs::pictures::Picture;
@@ -418,7 +418,7 @@ impl SlabPass {
                     bias: Default::default(),
                 }),
                 multisample: wgpu::MultisampleState {
-                    count: SAMPLES,
+                    count: context.samples,
                     ..Default::default()
                 },
                 multiview_mask: None,

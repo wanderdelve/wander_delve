@@ -11,7 +11,7 @@ use crate::ground::TileSource;
 use crate::ground::loader::Shared;
 use crate::ground::skyline::Skyline;
 use crate::passes::{Context, Pass, Prepare, shader};
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 
 /// Where the outlines are wanted from: the eye, and how far off the nearest band starts.
 type Wanted = ([f64; 3], f64);
@@ -161,7 +161,7 @@ impl SkylinePass {
                     bias: Default::default(),
                 }),
                 multisample: wgpu::MultisampleState {
-                    count: SAMPLES,
+                    count: context.samples,
                     ..Default::default()
                 },
                 multiview_mask: None,

@@ -11,6 +11,7 @@ use wanderdelve_render::Renderer;
 
 use crate::display;
 use crate::frame_times::{self, FrameTimes, Parts, PassTimes};
+use crate::measure::Step;
 use crate::readout::Readout;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -295,15 +296,19 @@ impl Open {
 
         let world = Instant::now();
         let mut drawn = None;
+        // The world's picture alone, with no interface over it, as a measurement may ask.
+        let mut world_only = None;
         if let Some(view) = app.shared_mut().view.take() {
-            let mut graphics = app.shared().options.graphics.clone();
-            let step = readout.as_ref().and_then(Readout::step);
-            let without = step.map_or_else(Vec::new, |step| step.without.clone());
-            let ground = step.map_or(0, |step| step.ground);
-            if let Some(step) = step {
-                graphics.detail = step.settings;
+            let graphics = app.shared().options.graphics.clone();
+            let step = readout.as_ref().and_then(Readout::step).cloned();
+            let id = match step.as_ref().filter(|step| !step.world) {
+                // Measuring the rest, the last picture of the world shows again.
+                Some(_) => self.world.as_ref().and_then(|w| w.id),
+                None => Some(self.draw_world(view, &graphics, step.as_ref())),
+            };
+            if step.as_ref().is_some_and(|step| !step.interface) {
+                world_only = id;
             }
-            let id = self.draw_world(view, &graphics, without, ground);
             drawn = self
                 .world
                 .as_ref()
@@ -314,7 +319,7 @@ impl Open {
                 self.repaint_at = Some(self.repaint_at.map_or(soon, |at| at.min(soon)));
             }
             let shared = app.shared_mut();
-            shared.view_texture = Some(id);
+            shared.view_texture = id;
             if std::mem::take(&mut shared.screenshot_wanted)
                 && let Some((texture, _)) = self.world.as_ref().and_then(|w| w.picture.as_ref())
             {
@@ -327,7 +332,17 @@ impl Open {
         self.draw_thumbnails(app, egui);
         parts.world = world.elapsed();
 
-        let shapes = egui.tessellate(output.shapes, output.pixels_per_point);
+        let mut shapes = output.shapes;
+        if let Some(id) = world_only {
+            let rect = egui.content_rect();
+            let whole = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+            shapes = vec![egui::epaint::ClippedShape {
+                clip_rect: rect,
+                shape: egui::Shape::image(id, rect, whole, egui::Color32::WHITE),
+                transform_after_tessellation: egui::emath::TSTransform::IDENTITY,
+            }];
+        }
+        let shapes = egui.tessellate(shapes, output.pixels_per_point);
         let screen = egui_wgpu::ScreenDescriptor {
             size_in_pixels: [self.gpu.config.width, self.gpu.config.height],
             pixels_per_point: output.pixels_per_point,
@@ -403,15 +418,8 @@ impl Open {
     }
 
     /// Draws the world's view a screen asked for into its picture, and gives what egui knows the
-    /// picture as. The renderer's parts `without` are left out, and the ground's shading `ground`
-    /// says (`ground::SHADING`).
-    fn draw_world(
-        &mut self,
-        view: WorldView,
-        graphics: &Graphics,
-        without: Vec<&'static str>,
-        ground: u32,
-    ) -> egui::TextureId {
+    /// picture as, drawn as a measurement's `step` says if there's one.
+    fn draw_world(&mut self, view: WorldView, graphics: &Graphics, step: Option<&Step>) -> egui::TextureId {
         let gpu = &self.gpu;
         let world = self.world.get_or_insert_with(|| {
             let mut renderer = Renderer::new(&gpu.render);
@@ -428,9 +436,14 @@ impl Open {
                 id: None,
             }
         });
-        world.renderer.settings = graphics.detail;
-        world.renderer.left_out = without;
-        world.renderer.ground_left_out = ground;
+        let usual = Step::usual(graphics.detail);
+        let step = step.unwrap_or(&usual);
+        world.renderer.settings = step.settings;
+        world.renderer.left_out.clone_from(&step.without);
+        world.renderer.ground_left_out = step.ground;
+        world.renderer.placed_lights = step.placed_lights;
+        world.renderer.object_reach_ft = step.object_reach_ft;
+        world.renderer.set_samples(&gpu.render, step.samples);
         world.renderer.sky = view.sky;
         world.renderer.fogged = view.fogged;
         let same = match (&world.renderer.ground, &view.ground) {
