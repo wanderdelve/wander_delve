@@ -47,7 +47,6 @@ egui_kittest = { version = "0.38.0", features = ["wgpu", "snapshot"], optional =
 tempfile = { version = "3.27.0", optional = true }
 wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
-rfd = "0.18.0"
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [features]
@@ -63,6 +62,10 @@ wanderdelve-ground = { path = "../wanderdelve-ground", features = ["testing"] }
 tempfile = "3.27.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
+# The OS's own window for picking files.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rfd = "0.18.0"
+
 # The OS's own keychain, for remembered logins.
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
@@ -70,5 +73,5 @@ apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-native-keyring-store = "1.1.0"
 
-[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))'.dependencies]
 zbus-secret-service-keyring-store = { version = "1.0.1", features = ["crypto-rust"] }

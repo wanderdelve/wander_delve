@@ -1,5 +1,6 @@
 //! Remembered logins, one per server, kept in the OS's keychain: Keychain Services on macOS, the
-//! Credential Manager on Windows, the Secret Service elsewhere.
+//! Credential Manager on Windows, the Secret Service elsewhere. Android's isn't used yet, so logins
+//! there last only while the app runs.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -70,7 +71,9 @@ fn store() -> Result<(), String> {
             let store = apple_native_keyring_store::keychain::Store::new();
             #[cfg(target_os = "windows")]
             let store = windows_native_keyring_store::Store::new();
-            #[cfg(all(unix, not(target_os = "macos")))]
+            #[cfg(target_os = "android")]
+            let store: Result<Arc<keyring_core::CredentialStore>, _> = Err("Android's isn't used yet");
+            #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
             let store = zbus_secret_service_keyring_store::Store::new();
             keyring_core::set_default_store(store.map_err(|e| e.to_string())?);
             Ok(())

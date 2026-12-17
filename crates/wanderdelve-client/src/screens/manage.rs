@@ -264,11 +264,10 @@ impl ManageScreen {
                     ui.label(theme::muted("missing"));
                     if ui.button("Supply zip…").clicked() {
                         self.problem = None;
-                        if let Some(zip) = rfd::FileDialog::new()
-                            .set_title(format!("The zip of {} {}", pin.slug, pin.version))
-                            .add_filter("Package release", &["zip"])
-                            .pick_file()
-                            && let Err(why) = manage::supply(shared.folders.root(), folder, &zip)
+                        if let Some(zip) = crate::pick::file(
+                            &format!("The zip of {} {}", pin.slug, pin.version),
+                            ("Package release", &["zip"]),
+                        ) && let Err(why) = manage::supply(shared.folders.root(), folder, &zip)
                         {
                             self.problem = Some(why);
                         }
@@ -398,12 +397,11 @@ impl ManageScreen {
                 return;
             }
             let file = row.folder.file_name().map(|n| n.to_string_lossy().into_owned());
-            let Some(out) = rfd::FileDialog::new()
-                .set_title(format!("Export {}", row.name))
-                .set_file_name(format!("{}.zip", file.unwrap_or_default()))
-                .add_filter("Game export", &["zip"])
-                .save_file()
-            else {
+            let Some(out) = crate::pick::place_for(
+                &format!("Export {}", row.name),
+                ("Game export", &["zip"]),
+                &format!("{}.zip", file.unwrap_or_default()),
+            ) else {
                 return;
             };
             self.problem = None;

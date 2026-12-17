@@ -65,6 +65,7 @@ pub mod options;
 pub mod others;
 pub mod packages;
 pub mod pets;
+pub mod pick;
 pub mod pins;
 pub mod problem_reports;
 pub mod professions;

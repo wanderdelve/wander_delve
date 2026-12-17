@@ -352,20 +352,17 @@ impl Gallery {
                 (self.removing, self.shelf) = (None, None);
             }
             Asked::Export(name) => {
-                let to = rfd::FileDialog::new()
-                    .set_title("Export a collection")
-                    .add_filter("Collection", &["json"])
-                    .set_file_name(format!("{name}.json"))
-                    .save_file();
+                let to = crate::pick::place_for(
+                    "Export a collection",
+                    ("Collection", &["json"]),
+                    &format!("{name}.json"),
+                );
                 if let Some(to) = to {
                     self.export(c, &name, &to)?;
                 }
             }
             Asked::Import => {
-                let from = rfd::FileDialog::new()
-                    .set_title("Import a collection")
-                    .add_filter("Collection", &["json"])
-                    .pick_file();
+                let from = crate::pick::file("Import a collection", ("Collection", &["json"]));
                 if let Some(from) = from {
                     self.import(c, &from)?;
                 }

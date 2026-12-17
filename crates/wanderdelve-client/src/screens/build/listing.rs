@@ -195,9 +195,7 @@ impl Screen for Build {
                 "Add a package you keep in a folder elsewhere, the one with its package.json.",
             );
             if add.clicked()
-                && let Some(folder) = rfd::FileDialog::new()
-                    .set_title("A package's folder")
-                    .pick_folder()
+                && let Some(folder) = crate::pick::folder("A package's folder")
             {
                 self.add(ui.ctx(), shared, &folder);
             }

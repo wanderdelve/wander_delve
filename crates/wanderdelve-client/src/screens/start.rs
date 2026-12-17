@@ -20,6 +20,8 @@ pub struct Start {
 /// How tall the picture at the top is, as a share of the window.
 const PICTURE_SHARE: f32 = 0.48;
 const ITEM_SIZE: Vec2 = Vec2::new(340.0, 50.0);
+/// A phone has no editors, and its apps are left rather than quit.
+const ON_A_PHONE: bool = cfg!(target_os = "android");
 
 impl Screen for Start {
     fn title(&self) -> &str {
@@ -38,8 +40,9 @@ impl Screen for Start {
         let playable = *self.playable.get_or_insert_with(|| shared.worlds.has_any());
 
         let window = ui.ctx().content_rect();
-        // The menu always fits below the picture: six items, the gaps between, and room under.
-        let menu = 6.0 * ITEM_SIZE.y + 5.0 * 12.0 + 24.0 + 48.0;
+        // The menu always fits below the picture: its items, the gaps between, and room under.
+        let items = if ON_A_PHONE { 4.0 } else { 6.0 };
+        let menu = items * ITEM_SIZE.y + (items - 1.0) * 12.0 + 24.0 + 48.0;
         let tall = (window.height() * PICTURE_SHARE)
             .min(window.height() - menu)
             .max(120.0);
@@ -90,16 +93,17 @@ impl Screen for Start {
             {
                 nav = Nav::open(ManageScreen::default());
             }
-            if item(ui, "Build", true, false)
-                .on_hover_text("Make packages: Lands, creatures, items, objects and the rest.")
-                .clicked()
+            if !ON_A_PHONE
+                && item(ui, "Build", true, false)
+                    .on_hover_text("Make packages: Lands, creatures, items, objects and the rest.")
+                    .clicked()
             {
                 nav = Nav::open(super::build::Build::default());
             }
             if item(ui, "Options", true, false).clicked() {
                 nav = Nav::open(OptionsScreen::default());
             }
-            if item(ui, "Quit", true, false).clicked() {
+            if !ON_A_PHONE && item(ui, "Quit", true, false).clicked() {
                 nav = Nav::Quit;
             }
         });

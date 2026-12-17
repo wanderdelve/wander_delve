@@ -336,10 +336,10 @@ impl Painter {
                 .button("Import a picture…")
                 .on_hover_text("Each pixel in the nearest of these inks")
                 .clicked()
-                && let Some(path) = rfd::FileDialog::new()
-                    .set_title("A picture to paint over this image")
-                    .add_filter("Pictures", &["png", "jpg", "jpeg"])
-                    .pick_file()
+                && let Some(path) = crate::pick::file(
+                    "A picture to paint over this image",
+                    ("Pictures", &["png", "jpg", "jpeg"]),
+                )
             {
                 self.note = self.import(v, &path).err();
             }
