@@ -74,6 +74,8 @@ mod texts;
 mod texts_tests;
 mod warming;
 
+/// How far you go, feet, between being told the gathering nodes a status of yours reveals.
+const STRIDE_FT: f64 = 64.0;
 /// How often the game steps on.
 pub const TICK: Duration = Duration::from_millis(50);
 /// How many messages wait for a player before it's taken as unable to keep up.
@@ -1042,6 +1044,8 @@ impl Game {
         self.check_zone(id);
         if tile_of(was_at) != tile_of(r.at)
             || was_continent != self.player(id).map(|p| p.continent.clone()).unwrap_or_default()
+            // How far off a status reveals nodes is from where you are, so they're told more often.
+            || stride_of(was_at) != stride_of(r.at) && self.combat.reveals_nodes(id)
         {
             self.combat.send_nodes(id);
         }
@@ -1201,6 +1205,14 @@ fn shown(p: &Player) -> Shown {
 /// The tile a place is on.
 pub fn tile_of(at: [f64; 3]) -> (i64, i64) {
     ((at[0] / TILE_FT).floor() as i64, (at[2] / TILE_FT).floor() as i64)
+}
+
+/// The square STRIDE_FT on a side a place is in.
+fn stride_of(at: [f64; 3]) -> (i64, i64) {
+    (
+        (at[0] / STRIDE_FT).floor() as i64,
+        (at[2] / STRIDE_FT).floor() as i64,
+    )
 }
 
 /// The plate a place is on.

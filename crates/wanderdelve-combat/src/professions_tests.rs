@@ -618,6 +618,35 @@ fn nodes_are_shared_gathered_once_each_and_come_back() {
 }
 
 #[test]
+fn a_status_reveals_its_professions_nodes_as_far_as_it_reaches_and_no_farther() {
+    let (mut f, p, _) = miner();
+    let sense: wanderdelve_rules::combat::Status = serde_json::from_value(json!({
+        "id": "sense", "name": "Sense", "kind": "buff",
+        "effects": [{"type": "revealGathering", "profession": "mining", "radius": 600}]
+    }))
+    .unwrap();
+    let vein = copper(&f).1;
+    // How the vein's told from `ft` east of it: whether it's revealed, or None where it isn't told.
+    let told = |f: &mut Fight, ft: f64| {
+        f.cm.get_mut(p).unwrap().body.at = [vein[0] + ft, 0.0, vein[2]];
+        f.cm.send_nodes(p);
+        let nodes = f.heard(p, &["nodes"]).pop()?;
+        let node = nodes["nodes"].get(0)?.clone();
+        Some(node["revealed"] == json!(true))
+    };
+    assert_eq!(told(&mut f, 0.0), Some(false));
+    assert!(!f.cm.reveals_nodes(p));
+    let now = f.now();
+    let held = Held::new(Arc::new(sense), "", None, now);
+    f.cm.add_status(p, StatusKey::new("sense", p), held, now);
+    let nodes = f.heard(p, &["nodes"]).pop().expect("told as it comes");
+    assert_eq!(nodes["nodes"][0]["revealed"], true);
+    assert!(f.cm.reveals_nodes(p));
+    assert!(!told(&mut f, 700.0).unwrap_or(false), "past its reach");
+    assert_eq!(told(&mut f, 500.0), Some(true));
+}
+
+#[test]
 fn being_hurt_or_unskilled_stops_a_gather() {
     let (mut f, p, key) = miner();
     f.cm.use_object(p, &key);

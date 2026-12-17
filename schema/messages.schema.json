@@ -5976,7 +5976,7 @@
         },
         "revealed": {
           "type": "boolean",
-          "description": "farther off than you'd see it, shown by a status that reveals its profession's nodes (Stonesense), drawn with a column of light"
+          "description": "a status you have reveals its profession's nodes this far off (Stonesense), so the map marks it"
         }
       },
       "required": [

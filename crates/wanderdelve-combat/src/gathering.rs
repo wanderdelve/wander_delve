@@ -232,6 +232,11 @@ impl<S: CombatState> Combat<S> {
         out
     }
 
+    /// Whether any of a player's statuses reveals gathering nodes.
+    pub fn reveals_nodes(&self, id: i64) -> bool {
+        !self.revealed(id).is_empty()
+    }
+
     /// Tells a player the nodes it sees again when a status that reveals them comes or goes.
     pub(crate) fn reveal_changed(&mut self, id: i64, def: &wanderdelve_rules::combat::Status) {
         if def.effects.iter().any(|e| e.r#type == "revealGathering") {
@@ -257,8 +262,8 @@ impl<S: CombatState> Combat<S> {
                 let pt = &group.points[*i];
                 let d = (pt.at[0] - at[0]).hypot(pt.at[1] - at[2]);
                 let near = nearby([pt.at[0], 0.0, pt.at[1]], at);
-                let shown = near || reveal.get(&group.profession.id).is_some_and(|r| d <= *r);
-                if n.gathered.contains(&id) || !shown {
+                let revealed = reveal.get(&group.profession.id).is_some_and(|r| d <= *r);
+                if n.gathered.contains(&id) || !(near || revealed) {
                     continue;
                 }
                 nodes.push(GatherNode {
@@ -272,7 +277,7 @@ impl<S: CombatState> Combat<S> {
                     reach: NODE_REACH_FT,
                     time: GATHER_TIME,
                     need: n.node.needs_skill(),
-                    revealed: !near,
+                    revealed,
                 });
             }
         }

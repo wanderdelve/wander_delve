@@ -27,13 +27,12 @@ fn quest(key: &str, at: [f64; 2]) -> QuestObject {
     }
 }
 
-fn node(key: &str, profession: &str, revealed: bool) -> GatherNode {
+fn node(key: &str, profession: &str) -> GatherNode {
     GatherNode {
         key: key.into(),
         name: "Sage".into(),
         profession: profession.into(),
         reach: 18.0,
-        revealed,
         ..Default::default()
     }
 }
@@ -53,11 +52,7 @@ fn each_says_what_a_right_click_does_and_only_your_quests_glow() {
             id: "herbalism".into(),
             ..Default::default()
         }],
-        nodes: vec![
-            node("n", "herbalism", false),
-            node("vein", "mining", false),
-            node("afar", "herbalism", true),
-        ],
+        nodes: vec![node("n", "herbalism"), node("vein", "mining")],
         fishing: Some(FishingFromServer {
             at: Some([5.0, 6.0, 7.0]),
             bite: true,

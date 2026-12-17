@@ -3,7 +3,7 @@
 //! The map opens fitted to the zone you're in, drags to pan and zooms with the wheel, with buttons
 //! to fit it to your zone or the whole continent. The minimap stays in the top right corner round
 //! you, with your zone's name over it, and marks the gathering nodes near you of the professions
-//! you track. The pictures are made on a thread of their own as you arrive on a continent and as
+//! you track. Both mark the nodes a status reveals to you. The pictures are made on a thread of their own as you arrive on a continent and as
 //! you discover places, so play never waits on them.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -318,8 +318,14 @@ impl Maps {
         arrow(painter, view.to_screen(rect, you.at[0], you.at[1]), you.yaw, YOU);
     }
 
-    /// Draws the map while it's open.
-    pub fn show(&mut self, ctx: &egui::Context, you: &Marks) {
+    /// Draws the map while it's open, with those of `nodes` a status reveals to you.
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        you: &Marks,
+        nodes: &[GatherNode],
+        professions: &[ShownProfession],
+    ) {
         if !self.open {
             return;
         }
@@ -374,7 +380,18 @@ impl Maps {
                 }
                 self.view = Some(view);
                 self.paint(&painter, rect, &view, you);
-                name_quests(response, rect, &view, &you.quests);
+                let shown: Vec<(&GatherNode, Pos2)> = nodes
+                    .iter()
+                    .filter(|n| n.revealed)
+                    .map(|n| (n, view.to_screen(rect, n.at[0], n.at[1])))
+                    .filter(|(_, p)| rect.contains(*p))
+                    .collect();
+                draw_nodes(&painter, &shown);
+                if let Some(words) = node_under(&response, &shown, professions) {
+                    response.on_hover_text(words);
+                } else {
+                    name_quests(response, rect, &view, &you.quests);
+                }
             });
         if !open {
             self.open = false;
@@ -383,7 +400,7 @@ impl Maps {
     }
 
     /// Draws the minimap in the top right corner of `screen`, round you, with the nodes of the
-    /// professions you track. Gives where it is, its buttons too.
+    /// professions you track and those a status reveals to you. Gives where it is, its buttons too.
     pub fn minimap(
         &mut self,
         ctx: &egui::Context,
@@ -423,37 +440,21 @@ impl Maps {
                 let shown: Vec<(&GatherNode, Pos2)> = nodes
                     .iter()
                     .filter(|n| {
-                        trackable.iter().any(|p| p.id == n.profession)
-                            && !self.untracked.contains(&n.profession)
+                        n.revealed
+                            || trackable.iter().any(|p| p.id == n.profession)
+                                && !self.untracked.contains(&n.profession)
                     })
                     .map(|n| (n, view.to_screen(rect, n.at[0], n.at[1])))
                     .filter(|(_, p)| rect.contains(*p))
                     .collect();
-                for (n, p) in &shown {
-                    painter.circle(
-                        *p,
-                        3.5,
-                        node_color(&n.profession),
-                        Stroke::new(1.0, Color32::BLACK),
-                    );
-                }
+                draw_nodes(&painter, &shown);
                 painter.rect_stroke(
                     rect,
                     2.0,
                     Stroke::new(2.0, Color32::from_gray(20)),
                     egui::StrokeKind::Inside,
                 );
-                if let Some(pointer) = response.hover_pos()
-                    && let Some((n, _)) = shown.iter().find(|(_, p)| p.distance(pointer) <= 7.0)
-                {
-                    let short = trackable
-                        .iter()
-                        .find(|p| p.id == n.profession)
-                        .filter(|p| p.skill < n.need);
-                    let words = match short {
-                        Some(p) => format!("{} (needs {} {})", n.name, n.need, p.name),
-                        None => n.name.clone(),
-                    };
+                if let Some(words) = node_under(&response, &shown, professions) {
                     response.on_hover_text(words);
                 } else {
                     name_quests(response, rect, &view, &you.quests);
@@ -780,6 +781,31 @@ fn arrow(painter: &egui::Painter, at: Pos2, yaw: f64, color: Color32) {
         color,
         Stroke::new(1.0, Color32::BLACK),
     ));
+}
+
+/// Marks `nodes` where they are on the screen.
+fn draw_nodes(painter: &egui::Painter, nodes: &[(&GatherNode, Pos2)]) {
+    for (n, p) in nodes {
+        let edge = Stroke::new(1.0, Color32::BLACK);
+        painter.circle(*p, 3.5, node_color(&n.profession), edge);
+    }
+}
+
+/// What the one of `nodes` under the pointer is, and the skill it needs if yours is short.
+fn node_under(
+    response: &egui::Response,
+    nodes: &[(&GatherNode, Pos2)],
+    professions: &[ShownProfession],
+) -> Option<String> {
+    let pointer = response.hover_pos()?;
+    let (n, _) = nodes.iter().find(|(_, p)| p.distance(pointer) <= 7.0)?;
+    let short = professions
+        .iter()
+        .find(|p| p.id == n.profession && p.skill < n.need);
+    Some(match short {
+        Some(p) => format!("{} (needs {} {})", n.name, n.need, p.name),
+        None => n.name.clone(),
+    })
 }
 
 /// A node's mark, by its profession, as the old client's colours.

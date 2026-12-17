@@ -69,7 +69,7 @@ fn harness(maps: Maps) -> Harness<'static, Shown> {
                 };
                 let screen = ui.ctx().content_rect();
                 maps.minimap(ui.ctx(), screen, &marks, nodes, professions);
-                maps.show(ui.ctx(), &marks);
+                maps.show(ui.ctx(), &marks, nodes, professions);
                 maps.banner(ui.ctx(), screen);
             },
             (maps, nodes, professions),
@@ -89,6 +89,29 @@ fn the_minimap_names_your_zone_and_tracks_professions_nodes() {
     h.get_by_label("Mining").click();
     h.run();
     assert!(h.state().0.untracked.contains("mining"));
+}
+
+/// How many of the harness's one node's marks are drawn.
+fn node_marks(h: &Harness<'static, Shown>) -> usize {
+    let fill = crate::map_view::node_color("mining");
+    let shapes = h.output().shapes.iter();
+    shapes
+        .filter(|s| matches!(&s.shape, egui::Shape::Circle(c) if c.fill == fill))
+        .count()
+}
+
+#[test]
+fn a_revealed_node_shows_on_the_map_and_the_minimap_whether_or_not_you_have_its_profession() {
+    let mut maps = Maps::default();
+    maps.open = true;
+    let mut h = harness(maps);
+    assert_eq!(node_marks(&h), 1, "one you track is on the minimap");
+    h.state_mut().2.clear();
+    h.run();
+    assert_eq!(node_marks(&h), 0, "without its profession, on neither");
+    h.state_mut().1[0].revealed = true;
+    h.run();
+    assert_eq!(node_marks(&h), 2, "revealed, on both");
 }
 
 #[test]

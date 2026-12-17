@@ -113,18 +113,13 @@ fn your_quests_objects_and_the_nodes_near_you_are_drawn_till_theyre_used() {
         objects: vec![],
         pooled: vec![pooled],
     }));
-    let node = |x: f64, revealed: bool| GatherNode {
+    let node = |x: f64| GatherNode {
         r#type: "w:sage".into(),
         at: [x, 2.0],
-        revealed,
         ..Default::default()
     };
-    let shown = objects.shown(&[node(1.0, false), node(50.0, true), node(3.0, false)]);
-    assert_eq!(
-        shown.len(),
-        3,
-        "a node that's only revealed is too far off to see"
-    );
+    let shown = objects.shown(&[node(1.0), node(3.0)]);
+    assert_eq!(shown.len(), 3);
     let rush = &shown[0];
     assert_eq!((&*rush.kind, rush.x, rush.z, rush.y), ("w:rush", 4.0, 5.0, 9.0));
     assert!(rush.absolute && (rush.yaw, rush.scale) == (1.3, 2.0));

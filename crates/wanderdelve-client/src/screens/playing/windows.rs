@@ -210,7 +210,8 @@ impl Session {
             &self.quests,
         );
         crate::quest_view::moments(ctx, screen, &mut self.quests, self.scene.now());
-        self.maps.show(ctx, &marks);
+        self.maps
+            .show(ctx, &marks, &self.crafts.nodes, &self.crafts.professions);
         self.maps.banner(ctx, ctx.content_rect());
     }
 

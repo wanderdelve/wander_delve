@@ -66,9 +66,9 @@ pub fn use_words(o: &QuestObject) -> String {
 
 impl Objects {
     /// The objects drawn only for you: your quests' own, and `nodes`, the gathering nodes near
-    /// you, but for those farther off than you'd see them.
+    /// you.
     pub fn shown(&self, nodes: &[GatherNode]) -> Vec<ObjectPlacement> {
-        let nodes = nodes.iter().filter(|n| !n.revealed).map(node_placement);
+        let nodes = nodes.iter().map(node_placement);
         self.pooled.iter().map(pooled_placement).chain(nodes).collect()
     }
 

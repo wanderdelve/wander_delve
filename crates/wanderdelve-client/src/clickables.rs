@@ -104,9 +104,8 @@ pub fn clickables(objects: &Objects, crafts: &Crafts, loot: &Loot, mail: &Mail) 
             if o.reach > 0.0 { o.reach } else { USE_REACH_FT },
         )
     });
-    // A node that's only revealed isn't there to click, and one of a profession you haven't got
-    // shows the plain pointer.
-    let nodes = crafts.nodes.iter().filter(|n| !n.revealed).map(|n| Clickable {
+    // A node of a profession you haven't got shows the plain pointer.
+    let nodes = crafts.nodes.iter().map(|n| Clickable {
         stands: Stands::Shown(crate::objects::node_placement(n)),
         pointer: crafts
             .professions

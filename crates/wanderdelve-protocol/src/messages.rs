@@ -2652,8 +2652,7 @@ pub struct GatherNode {
     pub time: f64,
     #[serde(default)]
     pub need: i64,
-    /// farther off than you'd see it, shown by a status that reveals its profession's nodes (Stonesense),
-    /// drawn with a column of light
+    /// a status you have reveals its profession's nodes this far off (Stonesense), so the map marks it
     #[serde(default, skip_serializing_if = "is_default")]
     pub revealed: bool,
 }
