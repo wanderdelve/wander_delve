@@ -98,22 +98,8 @@ fn the_keys_walk_turn_and_fly_you_with_the_camera_over_your_shoulder() {
 #[test]
 fn you_go_up_onto_slabs_and_into_caves_but_not_through_rock() {
     let (_dir, mut h) = window(Harness::builder());
-    // Into the cliff, its foot eased so the way up to the mouth can be walked, with a slab on the
-    // way there.
+    // Into the cliff at its foot, with a slab on the way there.
     let terrain = h.state().0.editing.as_ref().unwrap().terrain().clone();
-    let raise = |to: i32| {
-        terrain.edit(|g| {
-            let corners = (98..=100).flat_map(|gx| (94..=106).map(move |gz| (gx, gz)));
-            let corners: Vec<_> = corners.collect();
-            for &(gx, gz) in &corners {
-                g.set_height(gx, gz, to);
-                g.set_height(101, gz, 80);
-            }
-            let eased = (94..=106).map(|gz| (101, gz));
-            corners.into_iter().chain(eased).collect()
-        });
-    };
-    raise(48);
     press(&mut h, "Pick entrances");
     press(&mut h, "Cave entrance");
     click_at(&mut h, [800.2, 12.75, 800.0]);

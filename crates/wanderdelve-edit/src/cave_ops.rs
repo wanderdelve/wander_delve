@@ -4,7 +4,7 @@
 //! undoes with the stroke it's made in.
 use crate::{
     Editing,
-    cave_air::{Air, Cuts, fill, insert, open, pack, slivers, snap, strays, unpack},
+    cave_air::{Air, Cuts, SIDES, fill, insert, open, pack, slivers, snap, strays, unpack},
     cave_brush::{Brush, less, voxels},
     cave_ground,
     cave_rough::{Description, Planned, Rough, SQUEEZE_MOST_FT},
@@ -236,7 +236,55 @@ fn tube(
     if cuts.is_empty() {
         return Err("nothing to carve".into());
     }
+    if let Some(e) = entrance {
+        open_foot(&mut cuts, t, e);
+    }
     Ok(cuts)
+}
+
+/// Opens the ground at the foot of a cliff entrance `e` goes into, a column of it, where the
+/// entrance's floor meets it. A mouth's edge is as high as the ground of the open columns along it,
+/// so without this it'd be up the cliff, too steep to walk over, with rock between it and the floor.
+/// A cliff so steep its first columns have rock over them is opened there too.
+fn open_foot(cuts: &mut Cuts, t: &Terrain, e: &Entrance) {
+    let (s, c) = e.yaw.to_radians().sin_cos();
+    let ground = |(x, z): (i32, i32)| t.height_at(f64::from(x + 2), f64::from(z + 2));
+    let mut foot = Cuts::new();
+    let mut through = vec![];
+    for (&(x, z), col) in cuts.iter() {
+        for (n, a) in col.iter().enumerate() {
+            // an open one's edge is at the floor already
+            if a.open && a.hi - a.lo <= 4 {
+                continue;
+            }
+            // those at its corners too, as the edge there goes by the columns all round it
+            for (dx, dz) in SIDES.into_iter().chain([(4, 4), (4, -4), (-4, 4), (-4, -4)]) {
+                let key = (x + dx, z + dz);
+                let Some(lo) = ground(key).map(snap) else { continue };
+                let outward = f64::from(dx) * s + f64::from(dz) * c < -2.;
+                if cuts.contains_key(&key) || !(a.lo - 4..=a.lo).contains(&lo) || !(a.open || outward) {
+                    continue;
+                }
+                foot.insert(
+                    key,
+                    vec![Air {
+                        lo,
+                        hi: lo + 4,
+                        open: true,
+                    }],
+                );
+                if !a.open {
+                    through.push(((x, z), n));
+                }
+            }
+        }
+    }
+    for (key, n) in through {
+        if let (Some(air), Some(over)) = (cuts.get_mut(&key).map(|col| &mut col[n]), ground(key)) {
+            (air.hi, air.open) = (snap(over) + 4, true);
+        }
+    }
+    cuts.extend(foot);
 }
 
 /// The network operation `op` names.

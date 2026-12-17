@@ -262,3 +262,63 @@ fn a_lock_saves() {
     let locked: &Value = &again.cave_networks()[0]["entrances"][0]["locked"];
     assert_eq!(locked, true);
 }
+
+#[test]
+fn an_entrance_at_a_cliffs_foot_can_be_walked_into() {
+    // the cliff's rise, quarter feet, how it runs, and how the entrance goes in
+    for (rise, skew, at, yaw, style) in [
+        (112, 0., 800., 90, "natural"),
+        (160, 0., 800., 90, "mine"),
+        (320, 0.5, 800., 60, "natural"),
+        (320, 1., 800., 45, "natural"),
+        (320, 1., 799., 45, "mine"),
+    ] {
+        let dir = crate::cli_tests::hills();
+        let mut e = Editing::open(dir.path(), None).unwrap();
+        for x in 80..=135 {
+            for z in 80..=125 {
+                let up = (x - 100) as f64 + (z - 100) as f64 * skew > 0.5;
+                e.set_height((x, z), if up { 48 + rise } else { 48 });
+            }
+        }
+        e.end_stroke();
+        let mut op = entrance("den", "e1", 800.);
+        (op["at"], op["yaw"], op["style"]) = (json!([at, 800.]), json!(yaw), json!(style));
+        let what = op.to_string();
+        dig(&mut e, op);
+        let m = mouth(&e);
+        let (s, c) = f64::from(yaw).to_radians().sin_cos();
+        let inside = |x: f64, z: f64| m.inside(x / 4., z / 4.);
+        // the way in along its middle, up to the mouth's edge
+        let mut way = (0..160).map(|n| f64::from(n) / 4. - 28.);
+        let mut edge = None;
+        for d in way.by_ref() {
+            let (x, z) = (at + 0.1 + s * d, 800.1 + c * d);
+            if inside(x, z) {
+                edge = Some((x, z));
+                break;
+            }
+            let (_, slope) = e.terrain().standing_face(x, z).unwrap();
+            assert!(slope.atan().to_degrees() < 50., "{what} at {x}, {z}: {slope}");
+        }
+        let (x, z) = edge.expect("the way goes in");
+        let (out, _) = e.terrain().standing_face(x - s * 0.3, z - c * 0.3).unwrap();
+        assert!((out - 12.).abs() < 1., "{what}: its edge is at {out}");
+    }
+}
+
+#[test]
+fn the_ground_at_an_entrances_foot_can_still_be_touched_up() {
+    let (_dir, mut e) = hill();
+    dig(&mut e, entrance("den", "e1", 800.));
+    let [i0, j0, ..] = mouth(&e).bounds();
+    let foot = ((i0 / 2), (j0 / 2 + 1));
+    let was = height(&e, foot);
+    for by in [0.25, -0.25] {
+        let heights = [(foot, ((was + by) * 4.) as i32)];
+        let land = &e.package.lands["main"];
+        e.terrain()
+            .read(|g| cave_ground::guard(land, g, &heights, None))
+            .unwrap();
+    }
+}

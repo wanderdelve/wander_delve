@@ -119,7 +119,7 @@ pub(crate) fn fill(cols: &mut Cuts, cuts: &Cuts) {
     cols.retain(|_, c| !c.is_empty());
 }
 
-const SIDES: [(i32, i32); 4] = [(4, 0), (-4, 0), (0, 4), (0, -4)];
+pub(crate) const SIDES: [(i32, i32); 4] = [(4, 0), (-4, 0), (0, 4), (0, -4)];
 /// A column's corner and a span's floor in it.
 pub(crate) type Spot = (i32, i32, i32);
 

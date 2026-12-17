@@ -170,6 +170,9 @@ fn broken(
                 spans.iter().find_map(|s| {
                     let lo = low[1] as f64 + 4. * f64::from(s.floor);
                     let hi = lo + 4. * f64::from(s.height);
+                    // at a cliff's foot the ground may be under the floor, which is at the voxel
+                    // nearest it
+                    let lo = if s.open && s.height == 1 { lo - 3. } else { lo };
                     let what = match (place(was, lo, hi), place(now, lo, hi)) {
                         (a, b) if a == b => return None,
                         (2, _) => "open the roof of",
