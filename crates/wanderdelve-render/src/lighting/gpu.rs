@@ -5,7 +5,7 @@
 //! table of where each face's is (6); the light in the air over the ground window (7); and the
 //! palette as it is this moment, an entry for each light setting seen (8). A
 //! thread works out the lights
-//! (window.rs) as the camera moves LOOK_EVERY_FT.
+//! (window.rs) as the camera moves LOOK_EVERY_FT, and another which near glows it sees (sight.rs).
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -17,6 +17,7 @@ use super::air::{AIR_FT, LAYERS_PER_LEVEL};
 use super::atlas::{ATLAS_TEXELS, TABLE};
 use super::channels::AREA_FT;
 use super::palette::{Entry, PALETTE, dim, value};
+use super::sight::{Glances, Sight};
 use super::window::{CaveShine, GRID_AREAS, Halo, LOOK_EVERY_FT, LightWork, Shown, WINDOW_TEXELS};
 use crate::Gpu;
 use crate::ground::loader::Shared;
@@ -130,7 +131,8 @@ impl Worker {
                         (caves, work) = (now, LightWork::default());
                     }
                     let mut shown = work.work(theirs.as_ref(), at.eye[0], at.eye[2], at.most);
-                    shown.halos = work.halos(theirs.as_ref(), at.eye, at.sight);
+                    let (halos, sight) = work.halos(theirs.as_ref(), at.eye, at.sight);
+                    (shown.halos, shown.sight) = (halos, Arc::new(sight));
                     shown.entries = work.entries();
                     if send.send(shown).is_err() {
                         return;
@@ -155,6 +157,8 @@ pub struct Lights {
     views: [wgpu::TextureView; 4],
     sampler: wgpu::Sampler,
     worker: Option<Worker>,
+    /// Looks at which near glows the camera sees, as it moves.
+    glances: Option<Glances>,
     /// Where the lights were last asked for, by LOOK_EVERY_FT cube, how many at most and how far
     /// glows show, and how many answers are still to come.
     /// And the version of the caves it was with.
@@ -165,8 +169,10 @@ pub struct Lights {
     window_at: (i64, i64),
     /// How many lights shine, as last worked out.
     pub lights: usize,
-    /// Their glows, as last worked out.
+    /// Their glows, as last worked out, the near ones seen or not as of the camera's last glance,
+    /// and what could hide those.
     pub halos: Vec<Halo>,
+    sight: Arc<Sight>,
     /// The light through caves' air, as last worked out, and a key that changes when it does.
     pub caves: Arc<Vec<CaveShine>>,
     pub caves_key: u64,
@@ -240,6 +246,7 @@ impl Lights {
                 ..Default::default()
             }),
             worker: None,
+            glances: None,
             asked: None,
             waiting: 0,
             entries: Vec::new(),
@@ -247,6 +254,7 @@ impl Lights {
             window_at: (0, 0),
             lights: 0,
             halos: Vec::new(),
+            sight: Arc::default(),
             caves: Arc::default(),
             caves_key: 0,
         }
@@ -295,10 +303,12 @@ impl Lights {
     pub fn prepare(&mut self, gpu: &Gpu, source: Option<&Shared>, eye: glam::Vec3, most: usize, sight: f32) {
         let Some(source) = source else {
             self.worker = None;
+            self.glances = None;
             self.asked = None;
             self.entries.clear();
             self.lights = 0;
             self.halos.clear();
+            self.sight = Arc::default();
             self.caves = Arc::default();
             self.caves_key = 0;
             return;
@@ -309,6 +319,7 @@ impl Lights {
             .is_some_and(|w| Arc::ptr_eq(&w.source, source))
         {
             self.worker = Some(Worker::new(source.clone()));
+            self.glances = Some(Glances::new(source.clone()));
             self.asked = None;
             self.waiting = 0;
         }
@@ -352,11 +363,14 @@ impl Lights {
         if let Some(shown) = latest {
             self.show(gpu, shown);
         }
+        if let Some(glances) = self.glances.as_mut() {
+            glances.follow(&self.sight, eye.as_dvec3().to_array(), &mut self.halos);
+        }
     }
 
-    /// Whether lights asked for are still being worked out.
+    /// Whether lights asked for, or which glows are seen, are still being worked out.
     pub fn busy(&self) -> bool {
-        self.worker.is_some() && self.waiting > 0
+        (self.worker.is_some() && self.waiting > 0) || self.glances.as_ref().is_some_and(Glances::busy)
     }
 
     fn show(&mut self, gpu: &Gpu, shown: Shown) {
@@ -414,6 +428,7 @@ impl Lights {
         self.caves = shown.caves;
         self.caves_key = shown.caves_key;
         self.halos = shown.halos;
+        self.sight = shown.sight;
     }
 
     /// The palette's entries' values `seconds` into the frame's clock, `darkness` 0 by day to 1

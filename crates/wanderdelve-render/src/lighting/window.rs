@@ -23,9 +23,10 @@ use super::crowding::Owner;
 use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
 use super::palette::{Entry, Palette};
 use super::records::{
-    AirRecord, Blocker, Clear, FaceRecord, GroundRecord, LitStructure, Reach, Shade, air_record, line_clear,
-    never, record,
+    AirRecord, Blocker, Clear, FaceRecord, GroundRecord, LitStructure, Reach, Shade, air_record, never,
+    record,
 };
+use super::sight::Sight;
 use super::sources::{Motion, Source, fixture_sources, sources_of};
 use crate::ground::tiles::{TileSource, within};
 use crate::structures::build;
@@ -54,8 +55,9 @@ pub struct Shown {
     pub air: Vec<Vec<u8>>,
     /// How many lights shine.
     pub lights: usize,
-    /// The glows of the lights in sight.
+    /// The glows of the lights in sight, and what could hide the near ones.
     pub halos: Vec<Halo>,
+    pub sight: Arc<Sight>,
     /// The light through caves' air, from the lights in them and the day at their mouths, and a
     /// key that changes when it does.
     pub caves: Arc<Vec<CaveShine>>,
@@ -333,6 +335,7 @@ impl LightWork {
             air: air_window(&air, window_at, WINDOW_TEXELS),
             lights: sources.len(),
             halos: Vec::new(),
+            sight: Arc::default(),
             caves: Arc::new(cave_shine),
             caves_key,
         }
@@ -480,8 +483,9 @@ fn shades_round(source: &dyn TileSource, sources: &[Source]) -> Vec<Shade> {
 impl LightWork {
     /// The glows of the lights within `sight` of the camera at `eye`, as the old client's
     /// `lighting/lighting.js` has them (splitHalos): those within NEAR_HALO_FT seen or not by a
-    /// line from their light, past slabs, structures and the ground.
-    pub fn halos(&mut self, source: &dyn TileSource, eye: [f64; 3], sight: f64) -> Vec<Halo> {
+    /// line from their light, past slabs, structures and the ground. And the near lights and what
+    /// could hide them, to look again as the camera moves.
+    pub fn halos(&mut self, source: &dyn TileSource, eye: [f64; 3], sight: f64) -> (Vec<Halo>, Sight) {
         let sources = sources_within(source, eye[0], eye[2], sight, &mut self.caves);
         let near = |s: &Source| distance3(s.at, eye) < NEAR_HALO_FT;
         let plates = if sources.iter().any(near) {
@@ -497,29 +501,30 @@ impl LightWork {
         } else {
             Vec::new()
         };
-        let slabs = slabs_on(source, &plates);
-        let structures = self.structures_on(source, &plates);
-        let blockers: Vec<&dyn Blocker> = slabs
+        let hiding = Sight {
+            lights: sources
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| near(s))
+                .map(|(k, s)| (k, s.at))
+                .collect(),
+            slabs: slabs_on(source, &plates).into_iter().map(|(_, _, s)| s).collect(),
+            structures: self.structures_on(source, &plates),
+        };
+        let mut halos: Vec<Halo> = sources
             .iter()
-            .map(|(_, _, s)| s as &dyn Blocker)
-            .chain(structures.iter().map(|s| s as &dyn Blocker))
-            .collect();
-        let height_at = |x: f64, z: f64| source.ground_height(x, z);
-        sources
-            .iter()
-            .map(|s| {
-                let near = near(s);
-                Halo {
-                    id: id_of(s),
-                    at: s.at,
-                    palette: self.palette.entry_of(s).index,
-                    size: (s.radius * 0.28).max(5.0),
-                    bright: s.strength.min(1.0),
-                    near,
-                    seen: near && line_clear(s.at, eye, &blockers, &height_at),
-                }
+            .map(|s| Halo {
+                id: id_of(s),
+                at: s.at,
+                palette: self.palette.entry_of(s).index,
+                size: (s.radius * 0.28).max(5.0),
+                bright: s.strength.min(1.0),
+                near: near(s),
+                seen: false,
             })
-            .collect()
+            .collect();
+        hiding.mark(&hiding.seen(source, eye), &mut halos);
+        (halos, hiding)
     }
 
     /// The palette's entries as they are.

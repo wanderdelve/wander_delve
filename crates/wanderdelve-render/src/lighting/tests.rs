@@ -823,13 +823,13 @@ fn a_lights_glow_is_near_and_seen_but_not_through_a_wall_and_far_ones_arent_look
     use super::window::{LightWork, NEAR_HALO_FT};
     let mut work = LightWork::default();
     // The brazier's light is 3.2 ft over (110, 120); the wall runs along x = 120.
-    let inside = work.halos(&WalledBrazier(true), [100.0, 5.0, 120.0], 1000.0);
+    let (inside, _) = work.halos(&WalledBrazier(true), [100.0, 5.0, 120.0], 1000.0);
     assert_eq!(inside.len(), 1);
     assert!(inside[0].near && inside[0].seen, "{:?}", inside[0]);
     assert_eq!(inside[0].size, 30.0 * 0.28);
-    let outside = work.halos(&WalledBrazier(true), [140.0, 5.0, 120.0], 1000.0);
+    let (outside, _) = work.halos(&WalledBrazier(true), [140.0, 5.0, 120.0], 1000.0);
     assert!(outside[0].near && !outside[0].seen, "behind the wall");
-    let far = work.halos(
+    let (far, _) = work.halos(
         &WalledBrazier(true),
         [110.0 + NEAR_HALO_FT + 50.0, 5.0, 120.0],
         1000.0,
@@ -837,9 +837,32 @@ fn a_lights_glow_is_near_and_seen_but_not_through_a_wall_and_far_ones_arent_look
     assert!(!far[0].near && !far[0].seen);
     assert!(
         work.halos(&WalledBrazier(true), [2000.0, 5.0, 120.0], 1000.0)
+            .0
             .is_empty(),
         "out of sight"
     );
+}
+
+#[test]
+fn near_glows_go_and_come_as_the_camera_rounds_a_wall_between_looks_at_the_lights() {
+    use super::sight::Glances;
+    use super::window::LightWork;
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(WalledBrazier(true));
+    // The lights are looked at once, from inside, and the camera then goes out through the wall.
+    let (mut halos, sight) = LightWork::default().halos(source.as_ref(), [100.0, 5.0, 120.0], 1000.0);
+    let sight = std::sync::Arc::new(sight);
+    let mut glances = Glances::new(source);
+    let mut look = |x: f64| {
+        glances.follow(&sight, [x, 5.0, 120.0], &mut halos);
+        while glances.busy() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            glances.follow(&sight, [x, 5.0, 120.0], &mut halos);
+        }
+        halos[0].seen
+    };
+    assert!(look(100.0), "inside");
+    assert!(!look(126.0), "just outside");
+    assert!(look(118.0), "back in");
 }
 
 #[test]
