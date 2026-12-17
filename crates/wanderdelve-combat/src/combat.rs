@@ -89,6 +89,12 @@ pub(crate) enum Run {
         amount: Amount,
         ctx: HitContext<'static>,
     },
+    /// A mob's swing, `base` before its stats.
+    MobSwing {
+        m: UnitRef,
+        on: UnitRef,
+        base: f64,
+    },
     /// A dead summon's body goes.
     TakeAway {
         m: UnitRef,
@@ -723,6 +729,12 @@ impl<S: CombatState> Combat<S> {
                 self.strike(u.id, target, amount, ctx, &mut h, now);
                 self.show_hit(u.id, target, h);
             }
+            Run::MobSwing { m, on, base } => {
+                let gone = |r: UnitRef| !self.alive(r) || self.dead(r.id);
+                if !gone(m) && !gone(on) {
+                    self.mob_swing_lands(m.id, on.id, base, now);
+                }
+            }
             Run::TakeAway { m } => self.body_goes(m),
         }
     }
@@ -748,7 +760,7 @@ impl<S: CombatState> Combat<S> {
                 | Run::LandArriving { cast, .. } => {
                     held.insert(*cast);
                 }
-                Run::Spend { .. } | Run::Swing { .. } | Run::TakeAway { .. } => {}
+                Run::Spend { .. } | Run::Swing { .. } | Run::MobSwing { .. } | Run::TakeAway { .. } => {}
             }
         }
         self.casts.retain(|k, _| held.contains(k));

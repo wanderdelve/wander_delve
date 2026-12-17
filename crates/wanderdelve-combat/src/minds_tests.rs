@@ -71,6 +71,35 @@ fn a_hostile_mob_notices_chases_and_swings() {
     );
 }
 
+/// Passes the time till the goblin swings, and gives your health as it does.
+fn till_it_swings(f: &mut Fight, p: i64) -> f64 {
+    f.heard(p, &[]);
+    for _ in 0..100 {
+        f.pass(0.05);
+        if !f.heard(p, &["swung"]).is_empty() {
+            return f.health(p);
+        }
+    }
+    panic!("it never swung");
+}
+
+#[test]
+fn a_mobs_swing_lands_a_moment_after_it_starts_unless_its_dead_by_then() {
+    let (mut f, p) = Fight::goblins(0.99); // nothing's avoided
+    let was = till_it_swings(&mut f, p);
+    assert_eq!(was, f.cm.get(p).unwrap().max_health, "it hit as it swung");
+    f.pass(0.2);
+    assert_eq!(f.health(p), was, "it hit early");
+    f.pass(0.15);
+    assert!(f.health(p) < was, "it never hit");
+
+    let was = till_it_swings(&mut f, p);
+    let now = f.now();
+    f.cm.harm(Some(p), MEAN, 1e6, &mut Default::default(), None, now);
+    f.pass(0.5);
+    assert!(f.health(p) >= was, "a dead goblin hit");
+}
+
 #[test]
 fn a_neutral_mob_fights_only_once_hit() {
     let (mut f, p) = Fight::goblins(0.5);

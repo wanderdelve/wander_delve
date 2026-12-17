@@ -8,7 +8,7 @@
 use wanderdelve_protocol::messages::{DiedFromServer, Move, ServerMessage, SwungFromServer};
 use wanderdelve_rules::combat::{BLOCK_SHARE, HitContext, SWING_SECONDS, blocks, can_swing, mob_up};
 
-use crate::combat::{Combat, DUMMY_FORGETS, SPAR_SHARE, distance, facing, hit};
+use crate::combat::{Combat, DUMMY_FORGETS, Run, SPAR_SHARE, STRIKE_DELAY, distance, facing, hit};
 use crate::facts::melee_reach;
 use crate::placed::ZoneGroup;
 use crate::state::{CombatState, Seen};
@@ -165,10 +165,16 @@ impl<S: CombatState> Combat<S> {
         self.mob_swing(d, u, most * SPAR_SHARE, now);
     }
 
-    /// A mob's swing landing on a unit, `base` before its stats.
+    /// Swings a mob at a unit, `base` before its stats, landing a moment later as a player's does.
     pub(crate) fn mob_swing(&mut self, m: i64, on: i64, base: f64, now: Time) {
         self.unstealth(m, "action", now);
         self.tell_of(on, &ServerMessage::Swung(SwungFromServer { id: m, target: on }));
+        let (m, on) = (self.uref(m), self.uref(on));
+        self.after(now.add(STRIKE_DELAY), None, Run::MobSwing { m, on, base });
+    }
+
+    /// A mob's swing landing on a unit, if neither's died or gone since.
+    pub(crate) fn mob_swing_lands(&mut self, m: i64, on: i64, base: f64, now: Time) {
         let ctx = HitContext {
             schools: vec!["physical".to_string()],
             kinds: ["auto", "melee", "direct", "main", "single"]

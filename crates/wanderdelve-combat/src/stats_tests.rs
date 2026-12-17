@@ -883,7 +883,7 @@ fn sparring_and_the_attack_table() {
         f.set_dice(roll);
         f.heard(p, &[]);
         let was = f.health(p);
-        f.pass(0.1);
+        f.pass(0.4); // it swings, and lands 0.3 s on
         let got = was - f.health(p);
         assert!((got - took).abs() <= 1e-9, "{stat}: took {got}, want {took}");
         assert_eq!(f.resource(p, "grit"), 1.0, "{stat}: from the trigger");
@@ -920,7 +920,7 @@ fn behind_cant_be_parried() {
     u.body.at = [at[0], at[1], at[2] + 5.0];
     u.body.yaw = 0.0; // facing away from the dummy, which is on the -z side
     let was = f.health(p);
-    f.pass(0.1);
+    f.pass(0.4); // it swings, and lands 0.3 s on
     assert_eq!(was - f.health(p), 2.75);
 }
 

@@ -416,7 +416,8 @@ fn a_player_killed_by_a_mob_lies_where_it_fell() {
         f.health(p),
         f.at(p)
     );
-    assert_eq!(f.mind(MEAN).mode, "home", "the goblin is {:?}", f.mind(MEAN));
+    let mind = f.mind(MEAN);
+    assert!(mind.mode != "fight" && mind.target == 0, "the goblin is {mind:?}");
     // It hears the blow that killed it, and then that it died.
     let last_hit = heard.iter().rposition(|m| m["type"] == "hit");
     let died = heard.iter().position(|m| m["text"] == "You died.");
