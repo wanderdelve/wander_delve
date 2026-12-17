@@ -185,7 +185,8 @@ impl Session {
         let bobber = self.crafts.fishing.as_ref().and_then(|f| Some((f.at?, f.bite)));
         let bobber =
             bobber.map(|(at, bite)| crate::bobber::shapes(at, bite, walking.walker.at, self.scene.now()));
-        let shapes = glows.into_iter().chain(bobber.into_iter().flatten());
+        let ring = crate::target_ring::target_ring(&self.scene, &*walking.ground);
+        let shapes = glows.into_iter().chain(bobber.into_iter().flatten()).chain(ring);
         self.stage.shapes.lock().expect("shapes").extend(shapes);
         self.picture(shared, walking, dt, size, camera, sky);
         match shared.view_texture {

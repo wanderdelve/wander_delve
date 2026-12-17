@@ -549,7 +549,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
 
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
-fn pictures_of_nameplates_and_the_target_ring() {
+fn pictures_of_nameplates() {
     use wanderdelve_protocol::messages::{Character, ServerMessage, SnapshotFromServer, WelcomeFromServer};
     let mut scene = crate::scene::Scene::default();
     scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
@@ -640,7 +640,6 @@ fn pictures_of_nameplates_and_the_target_ring() {
             let rect = ui.max_rect();
             ui.painter()
                 .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
-            crate::hud::target_ring(ui.painter(), rect, &scene, &camera);
             crate::hud::plates(ui.painter(), rect, &scene, &camera);
             crate::combat_text::draw(ui.painter(), rect, &scene, &camera, &floats);
         });

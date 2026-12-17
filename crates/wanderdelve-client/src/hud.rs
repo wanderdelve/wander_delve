@@ -1156,11 +1156,6 @@ const PLATE_TARGET: f32 = 1.25;
 /// The name's size up close as a share of the view's height, and the least it gets.
 pub(crate) const NAME_SCREEN: f32 = 0.00926;
 pub(crate) const NAME_MIN_PX: f32 = 10.0;
-/// The ring under your target: its radius, its inner edge's share of it, and its colours.
-const RING_FT: f32 = 3.0;
-const RING_INNER: f32 = 0.85;
-const HOSTILE_RING: Color32 = Color32::from_rgba_premultiplied(204, 64, 51, 204);
-const FRIENDLY_RING: Color32 = Color32::from_rgba_premultiplied(204, 173, 62, 204);
 
 /// How big a nameplate draws, as a share of full size, `feet` from the camera.
 pub fn plate_scale(feet: f32, targeted: bool) -> f32 {
@@ -1246,38 +1241,6 @@ pub fn plates(painter: &Painter, view: Rect, scene: &Scene, camera: &wanderdelve
             font,
             color.gamma_multiply(alpha),
         );
-    }
-}
-
-/// The ring on the ground under your target: red for a foe, gold for someone on your side.
-pub fn target_ring(painter: &Painter, view: Rect, scene: &Scene, camera: &wanderdelve_render::Camera) {
-    let Some(you) = scene.you.as_ref() else {
-        return;
-    };
-    let Some(target) = scene.near.get(&you.target) else {
-        return;
-    };
-    let friendly = !target.npc || target.reaction == "friendly";
-    let color = if friendly { FRIENDLY_RING } else { HOSTILE_RING };
-    let middle = feet_of(scene, target) + glam::Vec3::Y * 0.2;
-    let around = |r: f32, k: usize| {
-        let a = k as f32 / 48.0 * std::f32::consts::TAU;
-        on_view(
-            camera,
-            view,
-            middle + glam::Vec3::new(a.cos() * r, 0.0, a.sin() * r),
-        )
-    };
-    for k in 0..48 {
-        let corners = [
-            around(RING_FT, k),
-            around(RING_FT, k + 1),
-            around(RING_FT * RING_INNER, k + 1),
-            around(RING_FT * RING_INNER, k),
-        ];
-        if let [Some(a), Some(b), Some(c), Some(d)] = corners {
-            painter.add(egui::Shape::convex_polygon(vec![a, b, c, d], color, Stroke::NONE));
-        }
     }
 }
 

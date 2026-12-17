@@ -91,6 +91,9 @@ pub mod spellbook;
 pub mod stage;
 pub mod synth;
 pub mod talk;
+pub mod target_ring;
+#[cfg(test)]
+mod target_ring_tests;
 pub mod targeting;
 pub mod theme;
 pub mod thumbnails;
