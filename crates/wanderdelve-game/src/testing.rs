@@ -28,6 +28,25 @@ pub fn small_game(root: &Path, folder: &str, name: &str, cover: Option<&[u8]>) -
     world
 }
 
+/// Installs version `version` of the small World `small_game` makes Games of in `root/packages/`,
+/// giving its release.
+pub fn newer_small(root: &Path, version: &str) -> PathBuf {
+    use wanderdelve_source::{Manifest, Package};
+    let mut manifest = Manifest::new("small", "Small");
+    manifest.version = version.parse().unwrap();
+    let mut package = Package::new(manifest);
+    let serde_json::Value::Object(settings) = serde_json::json!({"name": "Small world"}) else {
+        unreachable!()
+    };
+    package.records.insert("world", "settings", settings).unwrap();
+    let src = root.join("src").join(format!("small-{version}"));
+    package.write(&src).unwrap();
+    let release = wanderdelve_source::release::build(&src).unwrap();
+    crate::installed::Packages::new(crate::packages_dir(root))
+        .install(&release.bytes, None)
+        .unwrap()
+}
+
 /// Takes the installed release at `release` away, though releases are made read-only, so the Game
 /// made from it misses it: its bytes, to supply again.
 pub fn take_away(release: &Path) -> Vec<u8> {

@@ -190,24 +190,6 @@ impl Packages {
         list.into_iter().filter(|p| chosen.contains(&p.path)).collect()
     }
 
-    /// The newest installed release that meets dependency `need`, with its hash: of its package,
-    /// a version that meets its version (`Version::meets`), and of its hash where it names one.
-    pub fn newest_fitting(
-        &self,
-        need: &wanderdelve_source::manifest::Dependency,
-    ) -> Result<Option<(Installed, String)>> {
-        let fits = self.list().into_iter().rev().filter(|p| {
-            p.manifest.slug == need.slug && need.version.is_none_or(|least| p.manifest.version.meets(least))
-        });
-        for p in fits {
-            let hash = hash_of(&p.path)?;
-            if need.hash.as_ref().is_none_or(|h| *h == hash) {
-                return Ok(Some((p, hash)));
-            }
-        }
-        Ok(None)
-    }
-
     /// Deletes an installed release, unless it's a World a Game in folder `games` is made from.
     pub fn delete(&self, path: &Path, games: &Path) -> Result<()> {
         let hash = hash_of(path)?;
@@ -228,6 +210,25 @@ impl Packages {
         let _ = std::fs::set_permissions(path, writable);
         std::fs::remove_file(path).map_err(|e| Error::Io(path.display().to_string(), e))
     }
+}
+
+/// The newest release in `list`, from `Packages::list`, that meets dependency `need`, with its hash:
+/// of its package, a version that meets its version (`Version::meets`), and of its hash where it
+/// names one.
+pub(crate) fn newest_fitting(
+    list: &[Installed],
+    need: &wanderdelve_source::manifest::Dependency,
+) -> Result<Option<(Installed, String)>> {
+    let fits = list.iter().rev().filter(|p| {
+        p.manifest.slug == need.slug && need.version.is_none_or(|least| p.manifest.version.meets(least))
+    });
+    for p in fits {
+        let hash = hash_of(&p.path)?;
+        if need.hash.as_ref().is_none_or(|h| *h == hash) {
+            return Ok(Some((p.clone(), hash)));
+        }
+    }
+    Ok(None)
 }
 
 /// The Games in folder `games`, each a folder with a game.toml; those that don't read are left

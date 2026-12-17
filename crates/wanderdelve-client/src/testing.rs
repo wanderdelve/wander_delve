@@ -543,15 +543,7 @@ pub fn game_in(root: &Path, folder: &str, name: &str) -> PathBuf {
 
 /// Installs version 0.2.0 of the small World `game_in` makes Games of, in `root/packages/`.
 pub fn newer_small(root: &Path) {
-    use wanderdelve_source::{Manifest, Package};
-    let mut manifest = Manifest::new("small", "Small");
-    manifest.version = "0.2.0".parse().unwrap();
-    let src = root.join("src/small-newer");
-    Package::new(manifest).write(&src).unwrap();
-    let release = wanderdelve_source::release::build(&src).unwrap();
-    wanderdelve_game::installed::Packages::new(root.join("packages"))
-        .install(&release.bytes, None)
-        .unwrap();
+    wanderdelve_game::testing::newer_small(root, "0.2.0");
 }
 
 #[cfg(test)]

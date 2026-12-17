@@ -7,6 +7,7 @@
 //! and each is checked against its full hash before it's used, so a Game always plays the packages
 //! it was made with.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -25,6 +26,8 @@ use wanderdelve_world::World;
 pub const GAME_FILE: &str = "game.toml";
 /// A Game's save file, in its folder.
 pub const SAVE_FILE: &str = "save.sqlite";
+/// The folder in a Game's where its last upgrade kept its game.toml and save as they were.
+pub const BEFORE_UPGRADE: &str = "before-upgrade";
 /// The file a running Game holds locked, in its folder.
 pub const LOCK_FILE: &str = "game.lock";
 
@@ -87,6 +90,35 @@ impl Pin {
     }
 }
 
+/// A package an upgrade moves: the version it's at, or None for one it brings in, and the one it
+/// goes to, or None for one nothing needs now. Both are the same for another build of a version.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Moved {
+    pub slug: String,
+    pub from: Option<Version>,
+    pub to: Option<Version>,
+}
+
+impl std::fmt::Display for Moved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let slug = &self.slug;
+        match (self.from, self.to) {
+            (Some(from), Some(to)) if from == to => write!(f, "{slug} {to}, another build"),
+            (Some(from), Some(to)) => write!(f, "{slug} {from} to {to}"),
+            (None, Some(to)) => write!(f, "{slug} {to}, new"),
+            (Some(from), None) => write!(f, "{slug} {from}, no longer needed"),
+            (None, None) => write!(f, "{slug}"),
+        }
+    }
+}
+
+/// What a Game would be, upgraded, and what moves, by slug. Nothing's written.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Upgrade {
+    pub game: Game,
+    pub moved: Vec<Moved>,
+}
+
 /// A Game, in its folder.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Game {
@@ -120,7 +152,11 @@ impl Game {
         std::fs::create_dir_all(&self.folder).map_err(|e| Error::Io(shown.clone(), e))?;
         let text =
             toml::to_string_pretty(&self.file).map_err(|e| Error::Toml(shown.clone(), e.to_string()))?;
-        std::fs::write(self.folder.join(GAME_FILE), text).map_err(|e| Error::Io(shown, e))
+        // In one step, so one that's interrupted leaves the file as it was.
+        let part = self.folder.join(format!(".{GAME_FILE}.part"));
+        std::fs::write(&part, text)
+            .and_then(|()| std::fs::rename(&part, self.folder.join(GAME_FILE)))
+            .map_err(|e| Error::Io(shown, e))
     }
 
     /// Locks the Game as running, for as long as the lock's kept: refused if it's running
@@ -162,6 +198,38 @@ impl Game {
             .list()
             .into_iter()
             .rfind(|p| p.manifest.slug == pin.slug && p.manifest.version > pin.version)
+    }
+
+    /// The Game moved to the newest release of its World installed in folder `packages`, or its own
+    /// where none's newer, and the newest of each package that needs, or None if it has them
+    /// already. Refused when they don't fit together, or one isn't installed. It hashes releases,
+    /// so it's slow.
+    pub fn upgrade(&self, packages: &Path) -> Result<Option<Upgrade>> {
+        let newer = self.newer_world(packages).map(|newer| newer.path);
+        let world = newer.or_else(|| Some(packages.join(self.world_pin()?.file_name())));
+        let world = world
+            .filter(|path| path.is_file())
+            .ok_or_else(|| Error::Missing(self.file.world.clone(), packages.display().to_string()))?;
+        let game = Game::of_world(&self.folder, &self.file.name, &world, packages)?;
+        if let Some((pin, _)) = game.pins_installed(packages).iter().find(|(_, have)| !have) {
+            return Err(Error::Missing(pin.file_name(), packages.display().to_string()));
+        }
+        let pin_in = |g: &Game, slug: &str| g.file.packages.iter().find(|p| p.slug == slug).cloned();
+        let slugs: BTreeSet<&String> = [self, &game]
+            .iter()
+            .flat_map(|g| g.file.packages.iter().map(|p| &p.slug))
+            .collect();
+        let moved: Vec<Moved> = slugs
+            .into_iter()
+            .map(|slug| (slug, pin_in(self, slug), pin_in(&game, slug)))
+            .filter(|(_, from, to)| from != to)
+            .map(|(slug, from, to)| Moved {
+                slug: slug.clone(),
+                from: from.map(|p| p.version),
+                to: to.map(|p| p.version),
+            })
+            .collect();
+        Ok((!moved.is_empty()).then_some(Upgrade { game, moved }))
     }
 
     /// Its packages' release zips in folder `packages`, each checked against its hash.
@@ -301,6 +369,7 @@ fn pin_needs(pins: &mut Vec<Pin>, of: &Manifest, installed: &installed::Packages
         let who = format!("{} {}", m.slug, m.version);
         m.dependencies.iter().map(|d| (who.clone(), d.clone())).collect()
     };
+    let list = installed.list();
     let mut unfit = Vec::new();
     let mut todo = needs_of(of);
     while let Some((who, need)) = todo.pop() {
@@ -315,7 +384,7 @@ fn pin_needs(pins: &mut Vec<Pin>, of: &Manifest, installed: &installed::Packages
             }
             continue;
         }
-        match (installed.newest_fitting(&need)?, need.hash, need.version) {
+        match (installed::newest_fitting(&list, &need)?, need.hash, need.version) {
             (Some((found, hash)), _, _) => {
                 todo.extend(needs_of(&found.manifest));
                 pins.push(Pin {

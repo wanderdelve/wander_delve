@@ -376,3 +376,76 @@ fn players_joining_invite_lists_and_revokes_invites() {
             .contains("Invite")
     );
 }
+
+#[test]
+fn game_upgrade_moves_a_stopped_game_to_the_newest_world_and_keeps_its_characters() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    game_in(root, "mine", "Mine");
+    let folder = root.join("games/mine");
+    players_in(&folder, &[("Ada", "stock-system:knight")]);
+    let none = run(root, &["game", "upgrade", "mine"]).unwrap_err();
+    assert_eq!(none, "Mine is made of the newest packages installed");
+    assert!(!folder.join("before-upgrade").exists());
+
+    wanderdelve_game::testing::newer_small(root, "0.2.0");
+    {
+        let game = wanderdelve_game::Game::read(&folder).unwrap();
+        let _running = game.lock().unwrap();
+        let refused = run(root, &["game", "upgrade", "mine"]).unwrap_err();
+        assert_eq!(refused, "the Game Mine is running");
+    }
+    let said = run(root, &["game", "upgrade", "mine"]).unwrap();
+    assert!(
+        said.starts_with("Upgraded it:\n  small 0.1.0 to 0.2.0\nIt's kept as it was in "),
+        "{said}"
+    );
+    let players = |folder: &std::path::Path| {
+        let saves = wanderdelve_saves::Saves::open(folder.join("save.sqlite")).unwrap();
+        saves.players().unwrap().iter().map(|p| p.characters).sum::<i64>()
+    };
+    assert_eq!(players(&folder), 1);
+    let kept = folder.join("before-upgrade");
+    assert_eq!(players(&kept), 1);
+    let version = |folder: &std::path::Path| {
+        let game = wanderdelve_game::Game::read(folder).unwrap();
+        game.world_pin().unwrap().version.to_string()
+    };
+    assert_eq!(
+        (version(&folder), version(&kept)),
+        ("0.2.0".into(), "0.1.0".into())
+    );
+
+    // The next takes the kept one's place, and only its own Games are listed.
+    wanderdelve_game::testing::newer_small(root, "0.3.0");
+    run(root, &["game", "upgrade", "mine"]).unwrap();
+    assert_eq!(
+        (version(&folder), version(&kept)),
+        ("0.3.0".into(), "0.2.0".into())
+    );
+    assert_eq!(
+        run(root, &["game", "list"]).unwrap(),
+        "mine: Mine · Stopped · small 0.3.0"
+    );
+}
+
+#[test]
+fn game_upgrade_leaves_a_game_as_it_was_when_the_new_world_doesnt_load() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    game_in(root, "mine", "Mine");
+    let toml = root.join("games/mine/game.toml");
+    let was = std::fs::read_to_string(&toml).unwrap();
+    let newer = wanderdelve_game::testing::newer_small(root, "0.2.0");
+    let mut bytes = wanderdelve_game::testing::take_away(&newer);
+    // Its manifest reads, but its records don't.
+    let at = bytes
+        .windows(6)
+        .position(|w| w == b"SQLite")
+        .unwrap_or(bytes.len() / 2);
+    bytes[at] ^= 0xff;
+    std::fs::write(&newer, bytes).unwrap();
+    assert!(run(root, &["game", "upgrade", "mine"]).is_err());
+    assert_eq!(std::fs::read_to_string(&toml).unwrap(), was);
+    assert!(!root.join("games/mine/before-upgrade").exists());
+}

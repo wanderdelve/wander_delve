@@ -1,13 +1,13 @@
 //! What Manage does for the Games in a data folder, the app's or a server's: one that holds a
 //! `games/` and a `packages/`. It lists each Game with its World and packages, and the Worlds a new
-//! one can be made of; makes one; deletes one; supplies a missing package's zip; and lists and changes a Game's
+//! one can be made of; makes one; upgrades one; deletes one; supplies a missing package's zip; and lists and changes a Game's
 //! players and characters. The app's Manage screen and the server's command line both use it. It
 //! never changes a running Game.
 
 use std::path::{Path, PathBuf};
 
 use wanderdelve_game::installed::{Installed, Packages};
-use wanderdelve_game::{Game, Pin};
+use wanderdelve_game::{BEFORE_UPGRADE, GAME_FILE, Game, Moved, Pin, SAVE_FILE, Upgrade};
 
 /// A Game on this machine, as Manage lists it.
 #[derive(Debug, Clone)]
@@ -115,6 +115,61 @@ pub fn make(root: &Path, name: &str, world: &Path) -> Result<Game, String> {
     let game = Game::of_world(&folder, name, world, &packages_dir(root)).map_err(|e| e.to_string())?;
     game.write().map_err(|e| e.to_string())?;
     Ok(game)
+}
+
+/// What upgrading the Game at `folder` would move, or None if it's made of the newest packages
+/// installed in data folder `root` already. It's slow.
+pub fn upgrade_of(root: &Path, folder: &Path) -> Result<Option<Upgrade>, String> {
+    let game = Game::read(folder).map_err(|e| e.to_string())?;
+    game.upgrade(&packages_dir(root)).map_err(|e| e.to_string())
+}
+
+/// Moves the Game at `folder` to the newest packages installed in data folder `root`, giving what
+/// moved. Its save stays as it is, and a copy of that and its game.toml goes in its
+/// `before-upgrade/`, in place of the last. Refused while it's running, and left as it was if the
+/// new packages don't load. It reads the whole world, so it's slow.
+pub fn upgrade(root: &Path, folder: &Path) -> Result<Vec<Moved>, String> {
+    let was = Game::read(folder).map_err(|e| e.to_string())?;
+    if was.is_running() {
+        return Err(wanderdelve_game::Error::Running(was.file.name).to_string());
+    }
+    let packages = packages_dir(root);
+    let Some(up) = was.upgrade(&packages).map_err(|e| e.to_string())? else {
+        return Err(format!(
+            "{} is made of the newest packages installed",
+            was.file.name
+        ));
+    };
+    up.game.load(&packages).map_err(|e| e.to_string())?;
+    with_stopped(folder, |game| {
+        if *game != was {
+            return Err(format!("{} was changed meanwhile: try again", was.file.name));
+        }
+        keep_as_it_was(game)?;
+        up.game.write().map_err(|e| e.to_string())
+    })?;
+    Ok(up.moved)
+}
+
+/// Copies a stopped Game's game.toml and save into its `before-upgrade/`.
+fn keep_as_it_was(game: &Game) -> Result<(), String> {
+    let kept = game.folder.join(BEFORE_UPGRADE);
+    let part = game.folder.join(format!(".{BEFORE_UPGRADE}.part"));
+    let io = |e: std::io::Error| format!("couldn't keep a copy of it as it was: {e}");
+    if part.exists() {
+        std::fs::remove_dir_all(&part).map_err(io)?;
+    }
+    std::fs::create_dir_all(&part).map_err(io)?;
+    std::fs::copy(game.folder.join(GAME_FILE), part.join(GAME_FILE)).map_err(io)?;
+    // Looking mustn't make a save where there's none.
+    if game.save().is_file() {
+        let saves = wanderdelve_saves::Saves::open(game.save()).map_err(|e| e.to_string())?;
+        saves.copy_to(&part.join(SAVE_FILE)).map_err(|e| e.to_string())?;
+    }
+    if kept.exists() {
+        std::fs::remove_dir_all(&kept).map_err(io)?;
+    }
+    std::fs::rename(&part, &kept).map_err(io)
 }
 
 /// Deletes the Game at `folder` in data folder `root`, with its save and characters, for good.

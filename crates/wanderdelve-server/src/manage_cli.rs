@@ -71,6 +71,17 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
                 folder.display()
             )),
         },
+        GameAction::Upgrade { game } => {
+            let folder = game_folder(root, game)?;
+            let moved = manage::upgrade(root, &folder)?;
+            let moved: Vec<String> = moved.iter().map(|m| format!("\n  {m}")).collect();
+            let kept = folder.join(wanderdelve_game::BEFORE_UPGRADE);
+            Ok(format!(
+                "Upgraded it:{}\nIt's kept as it was in {}.",
+                moved.concat(),
+                kept.display()
+            ))
+        }
         GameAction::Supply { game, zip } => {
             let folder = game_folder(root, game)?;
             manage::supply(root, &folder, zip)?;

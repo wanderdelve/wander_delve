@@ -140,7 +140,7 @@ fn a_games_entry_says_when_a_newer_version_of_its_world_is_installed() {
     assert_eq!(
         worlds.list()[0].newer,
         Some(crate::worlds::Newer {
-            version: "0.2.0".into(),
+            version: Some("0.2.0".into()),
             game: root.join("games/mine"),
         })
     );

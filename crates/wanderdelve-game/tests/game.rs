@@ -354,3 +354,64 @@ fn a_stopped_game_is_deleted_whole_and_a_running_one_or_another_folder_isnt() {
     assert!(!other.folder.exists());
     installed.delete(&world, &games).unwrap();
 }
+
+#[test]
+fn a_game_upgrades_to_its_newest_world_and_the_newest_of_what_it_needs() {
+    let dir = tempfile::tempdir().unwrap();
+    let world = released(dir.path());
+    let packages = dir.path().join("packages");
+    let game = Game::of_world(&dir.path().join("games/mine"), "Mine", &world, &packages).unwrap();
+    assert_eq!(
+        game.upgrade(&packages).unwrap(),
+        None,
+        "it has the newest already"
+    );
+
+    let bits = |version: &str| {
+        let mut m = Manifest::new("stock-bits", "Bits");
+        m.version = version.parse().unwrap();
+        release(dir.path(), Package::new(m))
+    };
+    bits("0.1.2");
+    let moved = |game: &Game| -> Vec<String> {
+        let up = game.upgrade(&packages).unwrap().unwrap();
+        assert_eq!(
+            (&up.game.folder, &up.game.file.name),
+            (&game.folder, &game.file.name)
+        );
+        up.moved.iter().map(ToString::to_string).collect()
+    };
+    assert_eq!(
+        moved(&game),
+        ["stock-bits 0.1.1 to 0.1.2"],
+        "its World's the same"
+    );
+
+    // A newer World that needs something else.
+    release(dir.path(), Package::new(Manifest::new("stock-tunes", "Tunes")));
+    let newer = |version: &str, slug: &str, hash: Option<String>| {
+        let mut m = Manifest::new("small", "Small");
+        m.version = version.parse().unwrap();
+        m.dependencies.push(Dependency {
+            slug: slug.into(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash,
+        });
+        let mut p = Package::new(m);
+        let settings = json!({"name": "Small"}).as_object().unwrap().clone();
+        p.records.insert("world", "settings", settings).unwrap();
+        release(dir.path(), p)
+    };
+    newer("0.2.0", "stock-tunes", None);
+    assert_eq!(
+        moved(&game),
+        [
+            "small 0.1.0 to 0.2.0",
+            "stock-bits 0.1.1, no longer needed",
+            "stock-tunes 0.1.0, new"
+        ]
+    );
+    // One that pins a release nobody has.
+    newer("0.3.0", "stock-gone", Some("0".repeat(64)));
+    assert!(matches!(game.upgrade(&packages), Err(Error::Missing(..))));
+}

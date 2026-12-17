@@ -75,6 +75,7 @@ On a server without the app, such as a VPS reached over SSH, the `game` command 
 wanderdelve-server game list                              # each Game, running or stopped, its World, missing packages
 wanderdelve-server game new "Our world" --world <slug or release zip>   # refused, saying which, if the packages don't fit together
 wanderdelve-server game show <game>                       # a Game's pinned packages, installed or missing
+wanderdelve-server game upgrade <game>                    # moves it to the newest installed World and what that needs
 wanderdelve-server game supply <game> <release zip>       # installs one of its missing packages
 wanderdelve-server game export <game> <zip>               # the Game and every package it uses, as one zip
 wanderdelve-server game import <zip>                      # unpacks an export, never over a Game that's there
@@ -83,6 +84,8 @@ wanderdelve-server game state <game>                      # running, stopping, s
 wanderdelve-server game stop <game> [--in <secs>]         # warns everyone playing (60 s by default), then stops it
 wanderdelve-server game start <game>                      # reads it afresh and runs it again
 ```
+
+A Game stays on the packages it was made with till it's upgraded, with `game upgrade` or Manage's Upgrade. That moves it to the newest installed version of its World and of each package that needs, so a Land's new release reaches it even when its World hasn't changed. Its save and characters stay. It's refused if the packages don't fit together or the world they make doesn't load. A copy of the Game's `game.toml` and save as they were goes in its `before-upgrade/`, in place of the last one: to go back, stop the Game, delete its `save.sqlite-wal` and `save.sqlite-shm` if they're there, and put both files back.
 
 To move a Game to a server, export it (Manage's Export…, or `game export`), copy the zip over, and run `serve --export <zip> [--root <data folder>]`. The first run unpacks it into the data folder and serves it. Later runs serve the Game it unpacked as it is, so a restart keeps its save. The export leaves out what belongs to the machine it came from: the Game's lock, its `admin.json` and the app's `you.toml`. Its save carries the Game's admins and its TLS certificate.
 

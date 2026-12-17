@@ -224,10 +224,11 @@ impl PlayScreen {
                 }
                 if let Some(newer) = &world.newer {
                     ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(format!("A newer version, {}, is installed.", newer.version))
-                                .color(theme::ACCENT),
-                        );
+                        let says = match &newer.version {
+                            Some(version) => format!("A newer version, {version}, is installed."),
+                            None => "Newer packages for it are installed.".to_owned(),
+                        };
+                        ui.label(RichText::new(says).color(theme::ACCENT));
                         if ui.button("Manage…").clicked() {
                             nav = Nav::open(crate::screens::manage::ManageScreen::with_game(
                                 newer.game.clone(),

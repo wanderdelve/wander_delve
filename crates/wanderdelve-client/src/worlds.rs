@@ -20,14 +20,15 @@ pub struct WorldEntry {
     pub cover: Option<Arc<[u8]>>,
     /// Why it can't be played, if it can't.
     pub problem: Option<String>,
-    /// A newer version of a Game's World that's installed, for Manage to upgrade it to.
+    /// What's newer that's installed than a Game's packages, for Manage to upgrade it to.
     pub newer: Option<Newer>,
 }
 
-/// A newer version of a Game's World: the version, and the Game's folder.
+/// What's newer than a Game's packages: its World's version, or None where only what its World
+/// needs is newer, and the Game's folder.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Newer {
-    pub version: String,
+    pub version: Option<String>,
     pub game: PathBuf,
 }
 
@@ -312,8 +313,12 @@ const GAMES: &str = "games/";
 fn game_entry(id: String, folder: &Path, packages: &Path) -> WorldEntry {
     let read = wanderdelve_game::Game::read(folder).and_then(|game| {
         let releases = game.releases(packages)?;
-        let newer = game.newer_world(packages).map(|newer| Newer {
-            version: newer.manifest.version.to_string(),
+        let version = game
+            .newer_world(packages)
+            .map(|newer| newer.manifest.version.to_string());
+        // A newer World shows even where it can't be moved to: Manage says why.
+        let newer = (version.is_some() || matches!(game.upgrade(packages), Ok(Some(_)))).then(|| Newer {
+            version,
             game: folder.to_path_buf(),
         });
         let world = game

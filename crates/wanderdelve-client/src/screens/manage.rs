@@ -35,6 +35,12 @@ enum Tab {
     Reports,
 }
 
+/// What an upgrade would move, None for nothing, or why it can't be made.
+type Newest = Result<Option<wanderdelve_game::Upgrade>, String>;
+
+/// An upgrade being made, giving what moved.
+type Upgrading = Loading<Result<Vec<wanderdelve_game::Moved>, String>>;
+
 /// The Manage screen.
 pub struct ManageScreen {
     tab: Tab,
@@ -62,6 +68,11 @@ pub struct ManageScreen {
     /// An export being written, and where the last one went.
     exporting: Option<Loading<Result<std::path::PathBuf, String>>>,
     exported: Option<std::path::PathBuf>,
+    /// What upgrading the picked Game would move, by its folder; the upgrade under way; and the
+    /// Game last upgraded, with how many packages moved.
+    upgrade: Option<(std::path::PathBuf, Fetched<Newest>)>,
+    upgrading: Option<(std::path::PathBuf, Upgrading)>,
+    upgraded: Option<(std::path::PathBuf, usize)>,
     /// The picked remote Game's state as last shown, its World and packages, how many seconds a
     /// stop waits, and a stop or start being asked for.
     remote_state: Option<wanderdelve_protocol::status::GameState>,
@@ -93,6 +104,9 @@ impl Default for ManageScreen {
             remotes: RemoteGames::default(),
             exporting: None,
             exported: None,
+            upgrade: None,
+            upgrading: None,
+            upgraded: None,
             remote_state: None,
             remote_packages: Default::default(),
             stop_in: wanderdelve_server::admin::STOP_IN,
@@ -221,6 +235,9 @@ impl ManageScreen {
             ui.label("It's running. Manage never changes a running Game: stop it first.");
             return;
         }
+        if self.upgrading(ui, &row) {
+            return;
+        }
         self.export_row(ui, shared, &row);
         self.delete_row(ui, shared, &row);
         ui.add_space(8.0);
@@ -235,16 +252,12 @@ impl ManageScreen {
             return;
         }
         ui.label(theme::section("Packages"));
+        self.upgrade_row(ui, shared, &row);
         let world = row.world().map(|p| p.slug.clone());
-        let newer = row.newer_world.as_ref().map(|v| v.to_string());
         for (pin, have) in &row.packages {
             ui.horizontal(|ui| {
                 let is_world = Some(&pin.slug) == world.as_ref();
-                parts::package(ui, pin, is_world, newer.as_deref());
-                if is_world && let Some(newer) = &newer {
-                    ui.add_enabled(false, egui::Button::new(format!("Upgrade to {newer}")))
-                        .on_disabled_hover_text("Upgrading a Game isn't built yet.");
-                }
+                parts::package(ui, pin, is_world, None);
                 if *have {
                     ui.label(theme::muted("installed"));
                 } else {
@@ -259,12 +272,93 @@ impl ManageScreen {
                         {
                             self.problem = Some(why);
                         }
+                        self.upgrade = None;
                         self.games = None;
                     }
                 }
             });
         }
         parts::problem(ui, &self.problem);
+    }
+
+    /// The upgrade under way, if there is one: nothing else shows till it's done.
+    fn upgrading(&mut self, ui: &mut egui::Ui, row: &GameRow) -> bool {
+        let Some((folder, work)) = &self.upgrading else {
+            return false;
+        };
+        let here = *folder == row.folder;
+        match work.take() {
+            None if here => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(theme::muted(
+                        "Upgrading… It reads the whole world first, to check it.",
+                    ));
+                });
+                return true;
+            }
+            None => return false,
+            Some(Ok(moved)) => self.upgraded = Some((folder.clone(), moved.len())),
+            Some(Err(why)) => self.problem = Some(format!("It wasn't upgraded: {why}")),
+        }
+        self.upgrading = None;
+        self.upgrade = None;
+        self.games = None;
+        // The list is read again before this Game's shown as it is now.
+        here
+    }
+
+    /// What upgrading the Game would move, with Upgrade to do it, or why it can't be.
+    fn upgrade_row(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &GameRow) {
+        if let Some((_, n)) = self.upgraded.as_ref().filter(|(folder, _)| *folder == row.folder) {
+            let packages = if *n == 1 {
+                "1 package".into()
+            } else {
+                format!("{n} packages")
+            };
+            ui.label(format!(
+                "Upgraded {packages}. It's kept as it was in its folder, in {}.",
+                wanderdelve_game::BEFORE_UPGRADE
+            ));
+        }
+        let (root, folder) = (shared.folders.root().to_path_buf(), row.folder.clone());
+        if self.upgrade.as_ref().is_none_or(|(of, _)| *of != row.folder) {
+            self.upgrade = Some((row.folder.clone(), Fetched::default()));
+        }
+        let Some((_, found)) = &mut self.upgrade else {
+            return;
+        };
+        let asked = (root.clone(), folder.clone());
+        match found.get(ui.ctx(), move || manage::upgrade_of(&asked.0, &asked.1)) {
+            None => {
+                ui.label(theme::muted("Looking for newer packages…"));
+            }
+            Some(Ok(None)) => {}
+            // What's missing is told beside it, with how to supply it.
+            Some(Err(_)) if row.missing() > 0 => {}
+            Some(Err(why)) => {
+                ui.label(theme::muted(format!("It can't be upgraded: {why}.")));
+            }
+            Some(Ok(Some(up))) => {
+                ui.label(RichText::new("Newer packages are installed:").color(theme::ACCENT));
+                for moved in &up.moved {
+                    ui.label(format!("  {moved}"));
+                }
+                let upgrade = ui
+                    .add_enabled(self.upgrading.is_none(), egui::Button::new("Upgrade"))
+                    .clicked();
+                ui.label(theme::muted(
+                    "Its save and characters stay. A copy of the Game as it is goes in its folder first.",
+                ));
+                if upgrade {
+                    self.problem = None;
+                    self.upgraded = None;
+                    let work = Loading::start(ui.ctx(), move || manage::upgrade(&root, &folder));
+                    self.upgrading = Some((row.folder.clone(), work));
+                }
+            }
+        }
+        ui.add_space(8.0);
     }
 
     /// A stopped Game's tabs, to pick between.
@@ -481,6 +575,8 @@ impl ManageScreen {
     }
 
     fn forget_users(&mut self) {
+        self.upgrade = None;
+        self.upgraded = None;
         self.users.forget();
         self.player = None;
         self.characters.forget();

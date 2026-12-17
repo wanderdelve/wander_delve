@@ -912,6 +912,14 @@ fn pictures_of_manage() {
             h.get_by_label_contains("Ada").click();
         },
     );
+    let (dir, shared) = fresh();
+    crate::worlds_tests::game_in(dir.path(), "first", "First");
+    crate::worlds_tests::newer_small(dir.path());
+    let manage = crate::screens::manage::ManageScreen::default();
+    picture("manage-upgrade", manage, shared, |h| {
+        h.get_by_label_contains("First ").click();
+        crate::testing::wait_for(h, "Upgrade");
+    });
 }
 
 #[test]

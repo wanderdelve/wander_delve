@@ -118,8 +118,16 @@ fn a_newer_world_shows_in_play_and_manage_offers_the_upgrade() {
 
     click(&mut harness, "Manage…");
     assert_eq!(harness.state().titles().last(), Some(&"Manage"));
-    assert!(harness.query_by_label("0.2.0 is installed").is_some());
-    assert!(testing::disabled(&harness, "Upgrade to 0.2.0"));
+    testing::wait_for(&mut harness, "  small 0.1.0 to 0.2.0");
+    click(&mut harness, "Upgrade");
+    testing::wait_until_shows(&mut harness, "Upgraded 1 package.");
+    testing::wait_until_shows(&mut harness, "World small 0.2.0");
+    assert!(
+        harness.query_by_label("Upgrade").is_none(),
+        "there's nothing newer"
+    );
+    let kept = data.path().join("games/mine/before-upgrade/game.toml");
+    assert!(std::fs::read_to_string(kept).unwrap().contains("0.1.0"));
 }
 
 #[test]
