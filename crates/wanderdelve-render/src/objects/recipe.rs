@@ -143,6 +143,16 @@ impl Recipe {
 }
 
 impl Recipe {
+    /// It with its light out: no light, and none of its pieces that shine by themselves, such as
+    /// flames and embers.
+    pub fn out(&self) -> Recipe {
+        Recipe {
+            light: None,
+            pieces: self.pieces.iter().filter(|p| !p.shines()).cloned().collect(),
+            ..self.clone()
+        }
+    }
+
     /// Each palette colour's ranges, none for a `param` one `params` sets, as a placement's own
     /// colour is kept as it is.
     pub fn ranges(&self, params: &[String]) -> Vec<&[HslRange]> {
@@ -176,6 +186,18 @@ impl Piece {
                     .collect()
             })
             .collect()
+    }
+
+    /// Whether it shines by itself: a flowing surface or a cloud that's mostly glow.
+    fn shines(&self) -> bool {
+        let glow = match self.kind.as_str() {
+            "flowingSurface" => {
+                super::flowing::surface(self.flow.surface.as_deref().unwrap_or_default()).glow
+            }
+            "cloud" => self.cloud.glow.unwrap_or(0.0),
+            _ => 0.0,
+        };
+        glow >= 0.5
     }
 
     /// Whether it's drawn apart from the plain pieces: with a picture, as leaf cards, a barked tube

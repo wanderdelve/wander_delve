@@ -103,3 +103,61 @@ fn a_readables_text_splits_into_pages_of_headings_and_paragraphs() {
         vec![vec![Block::Paragraph(vec!["#hashtag".into()])]]
     );
 }
+
+#[test]
+fn your_quests_objects_and_the_nodes_near_you_are_drawn_till_theyre_used() {
+    use wanderdelve_protocol::messages::{GatherNode, PoolObject};
+    let mut objects = Objects::default();
+    let pooled = PoolObject {
+        r#type: "w:rush".into(),
+        at: [4.0, 5.0],
+        y: Some(9.0),
+        yaw: 1.3,
+        scale: 2.0,
+        colors: serde_json::json!(["#aa2020"]),
+        ..Default::default()
+    };
+    objects.hear(&ServerMessage::QuestObjects(QuestObjectsFromServer {
+        objects: vec![],
+        pooled: vec![pooled],
+    }));
+    let node = |x: f64, revealed: bool| GatherNode {
+        r#type: "w:sage".into(),
+        at: [x, 2.0],
+        revealed,
+        ..Default::default()
+    };
+    let shown = objects.shown(&[node(1.0, false), node(50.0, true), node(3.0, false)]);
+    assert_eq!(
+        shown.len(),
+        3,
+        "a node that's only revealed is too far off to see"
+    );
+    let rush = &shown[0];
+    assert_eq!((&*rush.kind, rush.x, rush.z, rush.y), ("w:rush", 4.0, 5.0, 9.0));
+    assert!(rush.absolute && (rush.yaw, rush.scale) == (1.3, 2.0));
+    assert_eq!(rush.looks().unwrap().colors, ["#aa2020"]);
+    let (sage, other) = (&shown[1], &shown[2]);
+    assert!(!sage.absolute && sage.looks().is_none());
+    assert_eq!(sage.scale, 1.6);
+    assert!((0.0..std::f64::consts::TAU).contains(&sage.yaw) && sage.yaw != other.yaw);
+
+    objects.hear(&ServerMessage::QuestObjects(Default::default()));
+    assert!(objects.shown(&[]).is_empty());
+}
+
+#[test]
+fn an_object_you_havent_lit_is_out() {
+    let mut objects = Objects::default();
+    let lamp = |x: f64, unlit: bool| QuestObject {
+        r#type: "w:lamp".into(),
+        at: [x, 2.0],
+        unlit,
+        ..Default::default()
+    };
+    objects.hear(&ServerMessage::QuestObjects(QuestObjectsFromServer {
+        objects: vec![lamp(1.0, true), lamp(5.0, false)],
+        pooled: vec![],
+    }));
+    assert_eq!(objects.out(), [("w:lamp".to_string(), [1.0, 2.0])]);
+}

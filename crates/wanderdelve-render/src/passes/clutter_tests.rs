@@ -58,6 +58,7 @@ fn with_objects(inner: Shared) -> Shared {
         inner,
         catalogue: std::sync::Arc::new(crate::objects::Catalogue::read(&crate::testworld::assets()).unwrap()),
         grounds: Default::default(),
+        yours: None,
     })
 }
 

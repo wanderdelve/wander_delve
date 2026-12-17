@@ -107,6 +107,7 @@ pub fn with_objects(
         inner: ground,
         catalogue: std::sync::Arc::new(catalogue),
         grounds: std::sync::Arc::new(grounds),
+        yours: None,
     }))
 }
 

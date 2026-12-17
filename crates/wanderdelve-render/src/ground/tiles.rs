@@ -228,6 +228,22 @@ pub struct PlacedObject {
     pub night: Option<bool>,
 }
 
+impl From<wanderdelve_ground::Thing> for PlacedObject {
+    /// A thing the ground has stood at its bottom.
+    fn from(t: wanderdelve_ground::Thing) -> PlacedObject {
+        PlacedObject {
+            at: [t.x, t.bottom, t.z],
+            yaw: t.yaw,
+            scale: t.scale,
+            // The kind's own height: the ground's is already scaled.
+            height: t.height / t.scale_or_one(),
+            kind: t.kind,
+            looks: t.looks,
+            night: t.night,
+        }
+    }
+}
+
 /// A cave network: its slug, and the box its rock's in, continent feet, low corner then high.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CaveNetwork {
@@ -376,19 +392,7 @@ impl TileSource for Ground {
             eprintln!("couldn't read tile {tx}, {tz}'s objects: {e}");
             Vec::new()
         });
-        things
-            .into_iter()
-            .map(|t| PlacedObject {
-                at: [t.x, t.bottom, t.z],
-                yaw: t.yaw,
-                scale: t.scale,
-                // The kind's own height: the ground's is already scaled.
-                height: t.height / t.scale_or_one(),
-                kind: t.kind,
-                looks: t.looks,
-                night: t.night,
-            })
-            .collect()
+        things.into_iter().map(PlacedObject::from).collect()
     }
 
     fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {

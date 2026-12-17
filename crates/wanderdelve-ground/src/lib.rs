@@ -104,7 +104,7 @@ pub use faces::{face_height, face_slope, splits_down};
 pub use fill::{Standing, lowest_round};
 pub use kinds::KindEntry;
 pub use navsearch::{Entrance, Way, pull_taut};
-pub use placements::Looks;
+pub use placements::{Looks, Placement as ObjectPlacement};
 pub use plate::{CELL_CORNERS, CELL_FT, CHUNK_CELLS, PLATE_FT, PLATE_TILES, TILE_CELLS, TILE_FT};
 pub use platemesh::{MeshEntry, MeshPiece, MeshSpot, MeshStep};
 pub use sample::{SWIM_DEPTH, Sample, Stand, max_climb, mob_climb};

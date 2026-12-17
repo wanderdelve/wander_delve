@@ -62,6 +62,8 @@ pub struct Walking {
     pub ground: Arc<Ground>,
     /// The ground as drawn, with the packages' objects, where play has given it them.
     pub drawn: Option<wanderdelve_render::ground::loader::Shared>,
+    /// What's drawn on it that only you see.
+    pub yours: Arc<wanderdelve_render::objects::yours::Yours>,
     pub walker: Walker,
     pub rig: Rig,
     pub others: Others,
@@ -90,6 +92,7 @@ impl Walking {
         let height = you.look.get("height").and_then(|h| h.as_f64()).unwrap_or(BODY_FT);
         Walking {
             continent: continent.into(),
+            yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),
             ground,
             drawn: None,
             walker,

@@ -417,6 +417,9 @@ impl Session {
             figures
         };
         *walking.figures.lock().expect("the figures' lock") = figures;
+        walking
+            .yours
+            .set(self.objects.shown(&self.crafts.nodes), self.objects.out());
         let drawn = walking.drawn.get_or_insert_with(|| {
             Arc::new(wanderdelve_render::objects::WithObjects {
                 inner: walking.ground.clone(),
@@ -425,6 +428,7 @@ impl Session {
                     None => crate::packages::catalogue(&packages),
                 },
                 grounds: crate::packages::ground_textures(&packages),
+                yours: Some(walking.yours.clone()),
             })
         });
         shared.view = Some(WorldView {

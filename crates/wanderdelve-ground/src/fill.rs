@@ -88,6 +88,20 @@ impl Ground {
         Ok(Some(Thing::of(p, &kind)))
     }
 
+    /// The object `p` is, stood where it would be placed by hand: at its own height when it's
+    /// absolute, or else on the slab or ground under it. None for a kind there's none of.
+    pub fn stood(&self, p: &Placement) -> Result<Option<Thing>> {
+        let Some(mut t) = self.placed_thing(p)? else {
+            return Ok(None);
+        };
+        if !p.absolute {
+            t.y = f64::NAN;
+        }
+        t.bottom = self.object_y(&t)? + t.lift;
+        t.seated = true;
+        Ok(Some(t))
+    }
+
     /// What's placed in tile (tx, tz) (client/src/v2/standing.js standingIn). What's under slabs,
     /// on roads and at caves' mouths was taken away as they were placed
     /// (client/src/model/givingWay.js).

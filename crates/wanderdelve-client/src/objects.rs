@@ -1,15 +1,21 @@
 //! The placed objects play can use, as the server says them: those for your quests, the quests'
 //! own objects you see, and the readable ones; an object showing you its quests; and the readable
-//! you're reading. Objects aren't drawn yet, so the nearest in reach gets a button
-//! (objects_view.rs).
+//! you're reading. The nearest in reach gets a button (objects_view.rs). What's drawn only for you
+//! comes from here too (`shown`, `out`).
 
+use wanderdelve_ground::ObjectPlacement;
 use wanderdelve_protocol::messages::{
-    DialogueFromServer, NpcQuest, PoolObject, QuestObject, ReadTextFromServer, ReadableSpot, ServerMessage,
+    DialogueFromServer, GatherNode, NpcQuest, PoolObject, QuestObject, ReadTextFromServer, ReadableSpot,
+    ServerMessage,
 };
+use wanderdelve_render::objects::yours::Out;
 
 /// How near an object's middle you have to be to use or read one with no reach of its own, in
 /// feet.
 pub const USE_REACH_FT: f64 = 15.0;
+
+/// How much bigger than its kind a gathering node's drawn, so it stands out.
+const NODE_SCALE: f64 = 1.6;
 
 #[derive(Debug, Default)]
 pub struct Objects {
@@ -85,6 +91,48 @@ impl Objects {
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, _, words, key)| InReach { words, key })
     }
+}
+
+impl Objects {
+    /// The objects drawn only for you: your quests' own, and `nodes`, the gathering nodes near
+    /// you, but for those farther off than you'd see them.
+    pub fn shown(&self, nodes: &[GatherNode]) -> Vec<ObjectPlacement> {
+        let placed = |kind: &str, at: [f64; 2], y: Option<f64>| ObjectPlacement {
+            kind: kind.into(),
+            x: at[0],
+            z: at[1],
+            absolute: y.is_some(),
+            y: y.unwrap_or(0.0),
+            ..Default::default()
+        };
+        let pooled = self.pooled.iter().map(|o| ObjectPlacement {
+            yaw: o.yaw,
+            scale: if o.scale > 0.0 { o.scale } else { 1.0 },
+            settings: (!o.colors.is_null()).then(|| serde_json::json!({ "colors": o.colors }).to_string()),
+            ..placed(&o.r#type, o.at, o.y)
+        });
+        let nodes = nodes.iter().filter(|n| !n.revealed).map(|n| ObjectPlacement {
+            yaw: node_yaw(n.at),
+            scale: NODE_SCALE,
+            ..placed(&n.r#type, n.at, n.y)
+        });
+        pooled.chain(nodes).collect()
+    }
+
+    /// The placed objects drawn with their light out, till you've used them.
+    pub fn out(&self) -> Vec<Out> {
+        self.quest
+            .iter()
+            .filter(|o| o.unlit)
+            .map(|o| (o.r#type.clone(), o.at))
+            .collect()
+    }
+}
+
+/// How a node at `at` is turned, radians: any way round, the same every time.
+fn node_yaw([x, z]: [f64; 2]) -> f64 {
+    let n = (x * 12.9898 + z * 78.233).sin() * 43758.5453;
+    (n - n.floor()) * std::f64::consts::TAU
 }
 
 /// A block of a readable's page: a heading, 1 to 3, or a paragraph's lines.

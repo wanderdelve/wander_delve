@@ -17,6 +17,7 @@ pub mod recipe;
 pub mod seen;
 pub mod tiled;
 pub mod tubes;
+pub mod yours;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -147,6 +148,8 @@ pub struct WithObjects {
     pub catalogue: Arc<Catalogue>,
     /// Paint's textures, from the same packages.
     pub grounds: Arc<crate::ground::textures::GroundTextures>,
+    /// What only you see, in play.
+    pub yours: Option<Arc<yours::Yours>>,
 }
 
 impl TileSource for WithObjects {
@@ -193,7 +196,11 @@ impl TileSource for WithObjects {
         self.inner.water_level(x, z)
     }
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
-        self.inner.placed_objects(tx, tz)
+        let mut placed = self.inner.placed_objects(tx, tz);
+        if let Some(yours) = &self.yours {
+            yours.over(tx, tz, &mut placed);
+        }
+        placed
     }
     fn ghost_objects(&self) -> Vec<PlacedObject> {
         self.inner.ghost_objects()
@@ -220,7 +227,9 @@ impl TileSource for WithObjects {
         self.inner.plates_changed()
     }
     fn objects_changed(&self) -> Vec<(i64, i64)> {
-        self.inner.objects_changed()
+        let mut changed = self.inner.objects_changed();
+        changed.extend(self.yours.iter().flat_map(|y| y.objects_changed()));
+        changed
     }
 
     fn clutter_changed(&self) -> Vec<(i64, i64)> {
@@ -228,7 +237,9 @@ impl TileSource for WithObjects {
     }
 
     fn lights_changed(&self) -> Vec<(i64, i64)> {
-        self.inner.lights_changed()
+        let mut changed = self.inner.lights_changed();
+        changed.extend(self.yours.iter().flat_map(|y| y.lights_changed()));
+        changed
     }
 
     fn structures_version(&self) -> u64 {
@@ -244,6 +255,9 @@ impl TileSource for WithObjects {
         self.inner.near_caves(x, z)
     }
     fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {
+        if let Some(lit) = kind.strip_suffix(yours::OUT) {
+            return self.object_recipe(lit).map(|r| Arc::new(r.out()));
+        }
         self.catalogue
             .recipes
             .get(kind)
@@ -280,3 +294,5 @@ mod clouds_tests;
 mod flowing_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod yours_tests;
