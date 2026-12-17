@@ -16,9 +16,9 @@ fn a_new_package_opens_and_is_listed_from_then_on() {
     click(&mut h, "New package");
     assert!(testing::disabled(&h, "Create"), "it has no name yet");
     h.get_by_label("Name").click();
-    h.run();
+    testing::settle(&mut h);
     h.get_by_label("Name").type_text("My Keep");
-    h.run();
+    testing::settle(&mut h);
     assert_eq!(h.get_by_label("Id").value().as_deref(), Some("my-keep"));
     click(&mut h, "Create");
     h.get_by_label("My Keep");
@@ -35,9 +35,9 @@ fn a_new_package_opens_and_is_listed_from_then_on() {
     wait_for(&mut h, "0.1.0");
     click(&mut h, "New package");
     h.get_by_label("Name").click();
-    h.run();
+    testing::settle(&mut h);
     h.get_by_label("Name").type_text("My keep");
-    h.run();
+    testing::settle(&mut h);
     click(&mut h, "Create");
     h.get_by_label("You already have a package with the id my-keep.");
     click(&mut h, "Cancel");
@@ -91,9 +91,9 @@ fn an_installed_package_is_listed_once_and_copied_to_edit() {
     // Its id is taken.
     click(&mut h, "New package");
     h.get_by_label("Name").click();
-    h.run();
+    testing::settle(&mut h);
     h.get_by_label("Name").type_text("Props");
-    h.run();
+    testing::settle(&mut h);
     click(&mut h, "Create");
     h.get_by_label_contains("There's a package with the id props installed.");
     click(&mut h, "Cancel");
@@ -141,7 +141,7 @@ fn pictures_of_build() {
             .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
             .unwrap()
             .click();
-        h.run();
+        testing::settle(h);
         wait_for(h, "ADD");
         press(h, "Validate");
         testing::wait_until_shows(h, "when it was last checked");

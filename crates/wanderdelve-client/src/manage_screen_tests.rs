@@ -41,7 +41,7 @@ fn a_running_game_is_shown_but_not_changed_and_a_missing_package_asks_for_its_zi
     let running = game.lock().unwrap();
     let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
     harness.get_by_label_contains("Mine ").click();
-    harness.run();
+    testing::settle(&mut harness);
     assert!(harness.query_by_label_contains("It's running").is_some());
     drop(running);
 
@@ -49,7 +49,7 @@ fn a_running_game_is_shown_but_not_changed_and_a_missing_package_asks_for_its_zi
     // Coming back to Manage reads the Games again.
     let mut harness = testing::harness(App::new(ManageScreen::default(), fresh_at(data.path())));
     harness.get_by_label_contains("Mine ").click();
-    harness.run();
+    testing::settle(&mut harness);
     assert!(harness.query_by_label("missing").is_some());
     assert!(harness.query_by_label("Supply zip…").is_some());
     assert!(
@@ -78,7 +78,7 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
     drop(saves);
     let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
     harness.get_by_label_contains("Mine ").click();
-    harness.run();
+    testing::settle(&mut harness);
     assert!(!testing::disabled(&harness, "Export…"), "a stopped Game exports");
     click(&mut harness, "Users and characters");
     testing::wait_until_shows(&mut harness, "Trusted");
@@ -251,14 +251,14 @@ fn click_when_ready(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
     harness
         .get_by_role_and_label(egui::accesskit::Role::Button, label)
         .click();
-    harness.run();
+    testing::settle(harness);
 }
 
 /// Clicks the first of what's labelled with `text`: in Manage, its row in the list, before any
 /// pane's heading.
 fn pick(harness: &mut egui_kittest::Harness<'_, App>, text: &str) {
     harness.query_all_by_label_contains(text).next().unwrap().click();
-    harness.run();
+    testing::settle(harness);
 }
 
 /// A fresh app that has `server` saved as Far away, and remembers Nev's login there, an admin's.

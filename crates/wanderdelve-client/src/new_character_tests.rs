@@ -5,7 +5,7 @@ use egui_kittest::{Harness, Node};
 
 use crate::App;
 use crate::play_screen_tests::{FakeWorlds, harness, world};
-use crate::testing::{click, disabled, wait_for, wait_for_enabled};
+use crate::testing::{click, disabled, settle, wait_for, wait_for_enabled};
 
 /// The card to pick something by.
 fn card<'h>(harness: &'h Harness<'_, App>, name: &'h str) -> Node<'h> {
@@ -64,13 +64,13 @@ fn a_character_is_made_by_origin_then_class_then_look() {
     assert!(harness.query_by_label("1. Origin").is_some());
 
     card(&harness, "Elf").click();
-    harness.run();
+    settle(&mut harness);
     assert!(harness.query_by_label("2. Class").is_some());
     assert!(harness.query_by_role_and_label(Role::Button, "Cleric").is_some());
     assert!(harness.query_by_role_and_label(Role::Button, "Knight").is_none());
 
     card(&harness, "Cleric").click();
-    harness.run();
+    settle(&mut harness);
     assert!(harness.query_by_label("Elf Cleric").is_some());
     assert!(harness.query_by_role_and_label(Role::Slider, "Height").is_some());
     assert!(disabled(&harness, "Create"));
@@ -78,12 +78,12 @@ fn a_character_is_made_by_origin_then_class_then_look() {
 
     // Back goes a step at a time, to pick another class.
     harness.get_by_label("‹ Back").click();
-    harness.run();
+    settle(&mut harness);
     assert!(harness.query_by_label("2. Class").is_some());
     harness.get_by_label("‹ Back").click();
-    harness.run();
+    settle(&mut harness);
     card(&harness, "Human").click();
-    harness.run();
+    settle(&mut harness);
     assert!(harness.query_by_role_and_label(Role::Button, "Knight").is_some());
 }
 
@@ -95,9 +95,9 @@ fn to_the_look_step() -> Harness<'static, App> {
     wait_for_enabled(&mut harness, "New character");
     click(&mut harness, "New character");
     card(&harness, "Elf").click();
-    harness.run();
+    settle(&mut harness);
     card(&harness, "Cleric").click();
-    harness.run();
+    settle(&mut harness);
     harness
 }
 

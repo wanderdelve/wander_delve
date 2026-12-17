@@ -120,7 +120,7 @@ fn your_name_shows_your_characters_by_class_spec_and_level() {
     let mut harness = harness(knight_world());
     wait_for(&mut harness, "Emberwake");
     harness.get_by_label("Emberwake").click();
-    harness.run();
+    testing::settle(&mut harness);
     assert!(
         harness
             .query_by_label("Set your name to see your characters.")
@@ -130,9 +130,9 @@ fn your_name_shows_your_characters_by_class_spec_and_level() {
     let field = harness.get_by_label("Your name in this world");
     field.focus();
     field.type_text("nev");
-    harness.run();
+    testing::settle(&mut harness);
     harness.key_press(egui::Key::Enter);
-    harness.run();
+    testing::settle(&mut harness);
     wait_for(&mut harness, "Knight · Praesidium · level 24");
 
     assert!(disabled(&harness, "Enter"));
@@ -145,7 +145,7 @@ fn your_name_is_remembered_for_the_world() {
     let mut harness = harness(worlds);
     wait_for(&mut harness, "Emberwake");
     harness.get_by_label("Emberwake").click();
-    harness.run();
+    testing::settle(&mut harness);
     wait_for(&mut harness, "Knight · Praesidium · level 24");
 }
 
@@ -159,7 +159,7 @@ fn a_world_that_cant_be_played_says_why() {
     });
     wait_for(&mut harness, "Old World");
     harness.get_by_label("Old World").click();
-    harness.run();
+    testing::settle(&mut harness);
     assert!(
         harness
             .query_by_label("It can't be played: it's a version 1 world.")

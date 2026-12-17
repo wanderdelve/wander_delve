@@ -57,9 +57,7 @@ pub fn pictures_dir() -> PathBuf {
     dir
 }
 
-/// Clicks what's labelled `label`, and runs till the screen's still. A repaint asked for from
-/// another thread, as a screen's loading finishes, can keep it moving a few frames longer than
-/// one run allows, so it gets a second.
+/// Clicks what's labelled `label`, and runs till the screen's still.
 pub fn click(harness: &mut Harness<'_, App>, label: &str) {
     harness.get_by_label(label).click();
     settle(harness);
@@ -74,10 +72,13 @@ pub fn press(harness: &mut Harness<'_, App>, label: &str) {
     settle(harness);
 }
 
-/// Runs till the screen's still, as `click` does.
+/// Runs till the screen's still. Work on another thread, as a screen's loading, keeps it moving
+/// longer than one run allows, so it gets as many as it needs within `WAIT`.
 pub fn settle(harness: &mut Harness<'_, App>) {
-    if harness.try_run().is_err() {
-        harness.run();
+    let start = Instant::now();
+    while harness.try_run().is_err() {
+        assert!(start.elapsed() < WAIT, "the screen never came to rest");
+        std::thread::sleep(Duration::from_millis(5));
     }
 }
 
@@ -551,4 +552,35 @@ pub fn newer_small(root: &Path) {
     wanderdelve_game::installed::Packages::new(root.join("packages"))
         .install(&release.bytes, None)
         .unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A screen that keeps moving for this many frames, as one that's loading does.
+    struct Moving(usize);
+
+    impl crate::screen::Screen for Moving {
+        fn title(&self) -> &str {
+            "Moving"
+        }
+
+        fn ui(&mut self, ui: &mut egui::Ui, _shared: &mut Shared) -> crate::screen::Nav {
+            if self.0 > 0 {
+                self.0 -= 1;
+                ui.ctx().request_repaint();
+            } else {
+                ui.label("Still");
+            }
+            crate::screen::Nav::Stay
+        }
+    }
+
+    #[test]
+    fn settling_waits_however_many_frames_a_screen_moves_for() {
+        let mut harness = harness(App::new(Moving(60), fileless()));
+        settle(&mut harness);
+        assert!(harness.query_by_label("Still").is_some());
+    }
 }

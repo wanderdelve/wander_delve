@@ -57,9 +57,9 @@ fn a_land_is_added_with_its_size_and_opens_in_the_land_editor() {
     assert!(testing::disabled(&h, "Add Land"), "it has no name yet");
     h.get_by_label("1.6 by 1.6 miles");
     h.get_by_label("Land's name").click();
-    h.run();
+    testing::settle(&mut h);
     h.get_by_label("Land's name").type_text("North Isle");
-    h.run();
+    testing::settle(&mut h);
     press(&mut h, "Add Land");
     wait_for(&mut h, "LANDS");
     assert!(h.query_by_label("Add Land").is_none());
@@ -73,9 +73,9 @@ fn a_land_is_added_with_its_size_and_opens_in_the_land_editor() {
 
     press(&mut h, "Land");
     h.get_by_label("Land's name").click();
-    h.run();
+    testing::settle(&mut h);
     h.get_by_label("Land's name").type_text("north isle");
-    h.run();
+    testing::settle(&mut h);
     press(&mut h, "Add Land");
     h.get_by_label("There's already a Land north-isle.");
     click(&mut h, "Cancel");
@@ -88,12 +88,12 @@ fn a_land_is_added_with_its_size_and_opens_in_the_land_editor() {
 /// Types `text` over what's in the field labelled `label`, and leaves it.
 fn retype(h: &mut Harness<'_, App>, label: &str, text: &str) {
     h.get_by_label(label).click();
-    h.run();
+    testing::settle(h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.get_by_label(label).type_text(text);
-    h.run();
+    testing::settle(h);
     h.key_press(egui::Key::Enter);
-    h.run();
+    testing::settle(h);
 }
 
 /// Installs release `version` of package `slug`: its hash.
@@ -140,7 +140,7 @@ fn a_package_builds_on_installed_ones_by_version_or_exactly() {
     click(&mut h, "Exactly this");
     testing::wait_until(&mut h, "1.3.0", "was pinned", |_| needs()[0].hash.is_some());
     assert_eq!(needs()[0].hash.as_deref(), Some(&hash[..]));
-    h.run();
+    testing::settle(&mut h);
     click(&mut h, "Exactly this");
     assert_eq!(needs()[0].hash, None);
 

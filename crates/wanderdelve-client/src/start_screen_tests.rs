@@ -29,10 +29,10 @@ fn play_waits_for_a_game_join_is_ready_and_the_rest_are_coming() {
 
     // A Game made while Options is open shows when the start screen comes back.
     harness.get_by_label("Options").click();
-    harness.run();
+    testing::settle(&mut harness);
     game_in(folders.root(), "mine", "My game");
     harness.get_by_label("‹ Back").click();
-    harness.run();
+    testing::settle(&mut harness);
     assert!(!disabled(&harness, "Play"));
 
     // Play goes on looking for worlds on another thread, so the screen doesn't settle yet.
