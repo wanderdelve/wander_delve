@@ -127,7 +127,6 @@ impl Session {
                     }
                 });
             }
-            ui.separator();
         };
         for message in self.menu.show(
             ctx,

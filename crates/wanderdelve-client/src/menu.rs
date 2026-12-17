@@ -2,9 +2,9 @@
 //! `escape.js` have them.
 //!
 //! The menu opens from its button in the bottom right corner, or Escape: each entry opens a
-//! window as its key does, with the key beside it, then what play adds, such as the volumes, then
-//! Log off and Leave now. Logging off asks
-//! the server, which makes you wait out of combat, standing still, and says when you're done; Stay
+//! window as its key does, with the key beside it, and beside them what play adds, such as the
+//! volumes. Those scroll in a window too short for them, with Log off and Leave now always under
+//! them. Logging off asks the server, which makes you wait out of combat, standing still, and says when you're done; Stay
 //! or Escape calls it off. Leave now goes at once, and a server keeps your character in the world a
 //! while. Escape closes the windows that are open, or with none, lets go of your target, or with no
 //! target either, opens the menu. A text field that has the keys takes Escape itself.
@@ -32,6 +32,11 @@ pub const ENTRIES: [(&str, &str); 13] = [
     ("Key settings", "keySettings"),
     ("Report a problem…", "reportProblem"),
 ];
+
+/// How wide each of the menu's two columns is.
+const COLUMN_PX: f32 = 270.0;
+/// How much of the screen's height its title, Log off and Leave now, and a little room take.
+const ROUND_PX: f32 = 112.0;
 
 /// What Escape does now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,7 +106,7 @@ impl Menu {
 
     /// Draws the menu's button in the bottom right of `screen`, the menu while it's open, and the
     /// countdown while you log off, at `now`. `key_of(action)` is the label of its key. `more`
-    /// draws what play adds to the menu, under its windows. Gives what to send.
+    /// draws what play adds to the menu, beside its windows. Gives what to send.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
@@ -126,28 +131,46 @@ impl Menu {
                 .collapsible(false)
                 .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
                 .show(ctx, |ui| {
-                    ui.set_width(300.0);
-                    for (label, action) in ENTRIES {
-                        ui.horizontal(|ui| {
-                            if ui.button(label).clicked() {
-                                self.picked.push(action);
-                                self.open = false;
-                            }
-                            let key = key_of(action);
-                            if !key.is_empty() {
-                                ui.label(theme::muted(key));
-                            }
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    // As tall as it needs at once, so nothing moves as it opens.
+                    let most = (screen.height() - ROUND_PX).max(60.0);
+                    egui::ScrollArea::vertical()
+                        .max_height(most)
+                        .min_scrolled_height(most)
+                        .show(ui, |ui| {
+                            ui.horizontal_top(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.set_width(COLUMN_PX);
+                                    for (label, action) in ENTRIES {
+                                        ui.horizontal(|ui| {
+                                            if ui.button(label).clicked() {
+                                                self.picked.push(action);
+                                                self.open = false;
+                                            }
+                                            let key = key_of(action);
+                                            if !key.is_empty() {
+                                                ui.label(theme::muted(key));
+                                            }
+                                        });
+                                    }
+                                });
+                                ui.add_space(12.0);
+                                ui.vertical(|ui| {
+                                    ui.set_width(COLUMN_PX);
+                                    more(ui);
+                                });
+                            });
                         });
-                    }
                     ui.separator();
-                    more(ui);
-                    if ui.button("Log off").clicked() {
-                        send.push(ClientMessage::LogOff(LogOffFromClient {}));
-                        self.open = false;
-                    }
-                    if ui.button("Leave now").clicked() {
-                        self.leave = true;
-                    }
+                    ui.horizontal(|ui| {
+                        if ui.button("Log off").clicked() {
+                            send.push(ClientMessage::LogOff(LogOffFromClient {}));
+                            self.open = false;
+                        }
+                        if ui.button("Leave now").clicked() {
+                            self.leave = true;
+                        }
+                    });
                 });
             self.open &= open;
         }

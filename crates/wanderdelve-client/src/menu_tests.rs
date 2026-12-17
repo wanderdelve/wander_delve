@@ -130,3 +130,100 @@ fn a_character_with_no_class_picks_one_from_a_window() {
     h.run();
     assert!(h.query_by_label("Pick a class").is_none());
 }
+
+/// The open menu in a window `size` across and down, with as much beside its entries as play adds
+/// while its server's open to the LAN.
+fn open_in(size: [f32; 2]) -> Harness<'static> {
+    let mut menu = Menu::default();
+    menu.open = true;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(size[0], size[1]))
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            let screen = ui.ctx().content_rect();
+            menu.show(
+                ui.ctx(),
+                screen,
+                0.0,
+                |_| "Shift+K".into(),
+                |ui| {
+                    for k in 0..12 {
+                        let _ = ui.button(format!("More {k}"));
+                    }
+                },
+            );
+        });
+    h.run();
+    h
+}
+
+#[test]
+fn the_menu_fits_its_window_and_log_off_always_shows() {
+    for size in [[1280.0, 720.0], [1000.0, 600.0], [700.0, 300.0]] {
+        let h = open_in(size);
+        let whole = egui::Rect::from_min_size(egui::Pos2::ZERO, size.into());
+        for label in ["Log off", "Leave now", "Quest log"] {
+            let rect = h.get_by_label(label).rect();
+            assert!(whole.contains_rect(rect), "{label} at {rect:?} in {size:?}");
+        }
+    }
+    // With room for it, all of it shows at once, in two columns.
+    let h = open_in([1000.0, 600.0]);
+    let last = h.get_by_label("Report a problem…").rect();
+    assert!(last.bottom() < h.get_by_label("Log off").rect().top(), "{last:?}");
+    assert!(h.get_by_label("More 0").rect().left() > h.get_by_label("Quest log").rect().right());
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_play_menu() {
+    for (size, name) in [
+        ([1280.0, 720.0], "play-menu.png"),
+        ([700.0, 300.0], "play-menu-short.png"),
+    ] {
+        let mut menu = Menu::default();
+        menu.open = true;
+        let mut audio = crate::options::Options::default().audio;
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(size[0], size[1]))
+            .wgpu()
+            .build_ui(move |ui| {
+                crate::theme::install(ui.ctx());
+                let screen = ui.ctx().content_rect();
+                menu.show(
+                    ui.ctx(),
+                    screen,
+                    0.0,
+                    |_| "K".into(),
+                    |ui| {
+                        let _ = ui.button("Walk to a click: on");
+                        ui.separator();
+                        for (label, volume, muted) in audio.each() {
+                            ui.horizontal(|ui| {
+                                let label = ui.add_sized([64.0, 18.0], egui::Label::new(label));
+                                crate::volume_view::volume(ui, label.id, volume, muted, 110.0);
+                            });
+                        }
+                    },
+                );
+            });
+        h.run();
+        h.render()
+            .unwrap()
+            .save(crate::testing::pictures_dir().join(name))
+            .unwrap();
+    }
+}
+#[test]
+fn the_menu_stays_put_once_it_shows() {
+    let mut h = harness(Menu::default());
+    h.get_by_label("Menu").click();
+    h.run_steps(2);
+    let first = h.get_by_label("Quest log").rect();
+    h.run();
+    assert_eq!(
+        h.get_by_label("Quest log").rect(),
+        first,
+        "or a click lands on another entry"
+    );
+}
