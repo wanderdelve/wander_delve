@@ -5,7 +5,7 @@ use egui::{Color32, RichText};
 use crate::keys_editor::KeysEditor;
 use wanderdelve_render::Settings;
 
-use crate::options::{FrameCap, Quality, WindowMode};
+use crate::options::{FrameCap, Graphics, Quality, WindowMode};
 use crate::screen::{Nav, Screen};
 use crate::{Shared, theme};
 
@@ -82,13 +82,16 @@ impl Screen for OptionsScreen {
                     "For this machine. Each character can keep its own keys instead, in play.",
                 ));
                 ui.add_space(8.0);
-                match self.section {
-                    Section::Graphics => graphics(ui, shared),
-                    Section::Audio => audio(ui, shared),
-                    Section::Interface => interface(ui, shared),
-                    Section::Keys => self.keys(ui, shared),
-                    Section::Storage => self.storage(ui, shared),
-                }
+                // A section taller than the window, as on a phone, scrolls.
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| match self.section {
+                        Section::Graphics => graphics(ui, shared),
+                        Section::Audio => audio(ui, shared),
+                        Section::Interface => interface(ui, shared),
+                        Section::Keys => self.keys(ui, shared),
+                        Section::Storage => self.storage(ui, shared),
+                    });
                 if let Some(problem) = &self.save_failed {
                     ui.colored_label(Color32::from_rgb(0xe0, 0x6c, 0x5a), problem);
                 }
@@ -178,6 +181,10 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
             ui.checkbox(on, "").labelled_by(label);
         });
     }
+    // A phone's app always fills its screen.
+    if ON_A_PHONE {
+        return frame_cap(ui, graphics);
+    }
     row(ui, "Window", |ui, label| {
         let modes = WindowMode::ALL.map(|mode| (mode, mode.label().to_owned()));
         theme::choice(ui, label, &mut graphics.window, modes);
@@ -191,11 +198,17 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
         .response
         .on_disabled_hover_text("Only full screen changes the resolution.");
     });
+    frame_cap(ui, graphics);
+}
+
+fn frame_cap(ui: &mut egui::Ui, graphics: &mut Graphics) {
     row(ui, "Frame rate cap", |ui, label| {
         let caps = FrameCap::ALL.map(|cap| (cap, cap.label().to_owned()));
         theme::choice(ui, label, &mut graphics.frame_cap, caps);
     });
 }
+
+const ON_A_PHONE: bool = cfg!(target_os = "android");
 
 fn audio(ui: &mut egui::Ui, shared: &mut Shared) {
     for (label, volume, muted) in shared.options.audio.each() {

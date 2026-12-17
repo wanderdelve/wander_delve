@@ -188,3 +188,20 @@ fn picking_phone_quality_turns_off_what_a_phone_cant_draw_and_each_can_be_turned
     assert!(detail.placed_lights);
     assert!(detail.flat_ground, "the rest stay as they were");
 }
+
+#[test]
+fn a_window_too_short_for_the_graphics_options_scrolls_to_the_last() {
+    let dir = tempfile::tempdir().unwrap();
+    let folders = Folders::at(dir.path());
+    folders.create().unwrap();
+    let shared = Shared::new(folders, Options::default());
+    let builder = Harness::builder().with_size(egui::vec2(1000.0, 400.0));
+    let mut harness = testing::harness_from(builder, App::new(Start::default(), shared));
+    click(&mut harness, "Options");
+    let before = harness.get_by_label("Frame rate cap").rect();
+    harness.get_by_label("Frame rate cap").scroll_to_me();
+    harness.run_steps(30);
+    let cap = harness.get_by_label("Frame rate cap").rect();
+    let screen = harness.ctx.content_rect();
+    assert!(cap.bottom() <= screen.bottom(), "{before:?} {cap:?} {screen:?}");
+}
