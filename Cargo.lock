@@ -5533,6 +5533,7 @@ dependencies = [
  "egui",
  "egui-wgpu",
  "egui-winit",
+ "egui_kittest",
  "pollster",
  "tempfile",
  "tracing",

@@ -11,6 +11,7 @@ use wanderdelve_render::Renderer;
 
 use crate::display;
 use crate::frame_times::{self, FrameTimes, Parts, PassTimes};
+use crate::readout::Readout;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{StartCause, WindowEvent};
@@ -20,9 +21,32 @@ use winit::window::{Window, WindowId};
 /// How soon the world's drawn again while some of it's still being made ready.
 const BUSY_FRAME: Duration = Duration::from_millis(33);
 
+/// What the window does besides showing the app.
+#[derive(Default)]
+pub struct Extras {
+    /// Frame time and memory, shown over the screens.
+    pub readout: Option<Readout>,
+    /// Told as the window comes to the front (true) and goes away (false).
+    pub in_front: Option<Box<dyn Fn(bool)>>,
+}
+
+impl Extras {
+    /// The readout, if `WANDERDELVE_READOUT` asks for it.
+    pub fn from_env() -> Extras {
+        Extras {
+            readout: std::env::var_os("WANDERDELVE_READOUT").map(|_| Readout::default()),
+            in_front: None,
+        }
+    }
+}
+
+/// What brings the window its events.
+pub fn event_loop() -> anyhow::Result<EventLoop<()>> {
+    EventLoop::new().context("couldn't start the window system")
+}
+
 /// Opens the window and shows `app` in it until it's closed or the app quits.
-pub fn run(app: App) -> anyhow::Result<()> {
-    let event_loop = EventLoop::new().context("couldn't start the window system")?;
+pub fn run(app: App, event_loop: EventLoop<()>, extras: Extras) -> anyhow::Result<()> {
     let egui = egui::Context::default();
     theme::install(&egui);
     let waker = event_loop.create_proxy();
@@ -33,6 +57,7 @@ pub fn run(app: App) -> anyhow::Result<()> {
     let mut shell = Shell {
         app,
         egui,
+        extras,
         open: None,
         failed: None,
     };
@@ -53,6 +78,7 @@ fn wake_on_repaint(egui: &egui::Context, wake: impl Fn() + Send + Sync + 'static
 struct Shell {
     app: App,
     egui: egui::Context,
+    extras: Extras,
     /// The window and what draws into it, once the OS lets us make them.
     open: Option<Open>,
     failed: Option<anyhow::Error>,
@@ -89,22 +115,37 @@ struct WorldPicture {
 
 /// The GPU, as the renderer takes it, and the window's surface on it.
 struct Gpu {
+    instance: wgpu::Instance,
     render: wanderdelve_render::Gpu,
-    surface: wgpu::Surface<'static>,
+    /// None while the OS has taken the window's picture away, as Android does with the app in the
+    /// background.
+    surface: Option<wgpu::Surface<'static>>,
     config: wgpu::SurfaceConfiguration,
 }
 
 impl ApplicationHandler for Shell {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.open.is_some() {
-            return;
+        if let Some(told) = &self.extras.in_front {
+            told(true);
         }
-        match Open::new(event_loop, &self.egui, &mut self.app) {
-            Ok(open) => self.open = Some(open),
-            Err(err) => {
-                self.failed = Some(err);
-                event_loop.exit();
-            }
+        let opened = match &mut self.open {
+            Some(open) => open.come_back(),
+            None => Open::new(event_loop, &self.egui, &mut self.app).map(|open| self.open = Some(open)),
+        };
+        if let Err(err) = opened {
+            self.failed = Some(err);
+            event_loop.exit();
+        }
+    }
+
+    /// Only phones do this: the window's picture goes, and has to be let go of before we return.
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(open) = &mut self.open {
+            open.gpu.surface = None;
+            open.repaint_at = None;
+        }
+        if let Some(told) = &self.extras.in_front {
+            told(false);
         }
     }
 
@@ -137,7 +178,7 @@ impl ApplicationHandler for Shell {
                 open.window.request_redraw();
             }
             WindowEvent::RedrawRequested => {
-                open.frame(event_loop, &mut self.app, &self.egui);
+                open.frame(event_loop, &mut self.app, &self.egui, &mut self.extras.readout);
                 if self.app.wants_quit() {
                     event_loop.exit();
                 }
@@ -198,12 +239,44 @@ impl Open {
         })
     }
 
+    /// Draws into the window again after the OS took its picture away.
+    fn come_back(&mut self) -> anyhow::Result<()> {
+        if self.gpu.surface.is_some() {
+            return Ok(());
+        }
+        let surface = self
+            .gpu
+            .instance
+            .create_surface(self.window.clone())
+            .context("couldn't draw into the window again")?;
+        self.gpu.surface = Some(surface);
+        let size = self.window.inner_size();
+        self.gpu.resize(size.width, size.height);
+        self.window.request_redraw();
+        Ok(())
+    }
+
     /// Runs the app for a frame and draws it. The event loop makes the cursors the app draws.
-    fn frame(&mut self, event_loop: &ActiveEventLoop, app: &mut App, egui: &egui::Context) {
+    fn frame(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        app: &mut App,
+        egui: &egui::Context,
+        readout: &mut Option<Readout>,
+    ) {
+        if self.gpu.surface.is_none() {
+            return;
+        }
         let start = Instant::now();
         let mut parts = Parts::default();
-        let input = self.input.take_egui_input(&self.window);
-        let output = egui.run_ui(input, |ui| app.ui(ui));
+        let mut input = self.input.take_egui_input(&self.window);
+        back_is_escape(&mut input.events);
+        let output = egui.run_ui(input, |ui| {
+            app.ui(ui);
+            if let Some(readout) = readout {
+                readout.show(ui.ctx());
+            }
+        });
         parts.ui = start.elapsed();
         self.place(&app.shared().options.graphics);
         self.input
@@ -253,6 +326,9 @@ impl Open {
         parts.present = drawing.elapsed().saturating_sub(parts.acquire);
         let end = Instant::now();
         let summary = self.times.record(start, parts, end);
+        if let (Some(readout), Some(summary)) = (readout, &summary) {
+            readout.take(summary);
+        }
         let passes = summary.as_ref().and_then(|_| self.pass_times.take_line());
         frame_times::log(&parts, summary);
         if let Some(passes) = passes {
@@ -415,7 +491,11 @@ impl Open {
             render: wanderdelve_render::Gpu { device, queue, .. },
             surface,
             config,
+            ..
         } = &self.gpu;
+        let Some(surface) = surface else {
+            return Duration::ZERO;
+        };
         for (id, deltas) in &textures.set {
             for delta in deltas {
                 self.painter.update_texture(device, queue, *id, delta);
@@ -477,6 +557,17 @@ impl Open {
     }
 }
 
+/// A phone's back button does what Escape does.
+fn back_is_escape(events: &mut [egui::Event]) {
+    for event in events {
+        if let egui::Event::Key { key, .. } = event
+            && *key == egui::Key::BrowserBack
+        {
+            *key = egui::Key::Escape;
+        }
+    }
+}
+
 /// The background, as the surface stores it: sRGB values, unconverted.
 fn clear_color() -> wgpu::Color {
     let [r, g, b, a] = theme::BACKGROUND.to_array().map(|c| f64::from(c) / 255.0);
@@ -485,9 +576,13 @@ fn clear_color() -> wgpu::Color {
 
 impl Gpu {
     async fn new(event_loop: &ActiveEventLoop, window: Arc<Window>) -> anyhow::Result<Gpu> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
-            Box::new(event_loop.owned_display_handle()),
+        let mut described = wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(
+            event_loop.owned_display_handle(),
         ));
+        if cfg!(target_os = "android") {
+            described.backends = wgpu::Backends::VULKAN;
+        }
+        let instance = wgpu::Instance::new(described);
         let size = window.inner_size();
         let surface = instance
             .create_surface(window)
@@ -502,9 +597,15 @@ impl Gpu {
             .context("found no GPU that can draw into the window")?;
         let info = adapter.get_info();
         tracing::info!(gpu = %info.name, backend = ?info.backend, "drawing with");
+        let usual = wgpu::Limits::default();
+        let limits = usual.clone().or_worse_values_from(&adapter.limits());
+        if limits != usual {
+            tracing::warn!(?limits, "the GPU can't do all we'd ask of it");
+        }
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("wanderdelve"),
+                required_limits: limits,
                 required_features: wanderdelve_render::gpu::timestamps(&adapter),
                 ..Default::default()
             })
@@ -521,12 +622,13 @@ impl Gpu {
         }
         surface.configure(&device, &config);
         Ok(Gpu {
+            instance,
             render: wanderdelve_render::Gpu {
                 adapter,
                 device,
                 queue,
             },
-            surface,
+            surface: Some(surface),
             config,
         })
     }
@@ -537,13 +639,29 @@ impl Gpu {
         }
         self.config.width = width;
         self.config.height = height;
-        self.surface.configure(&self.render.device, &self.config);
+        if let Some(surface) = &self.surface {
+            surface.configure(&self.render.device, &self.config);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_phones_back_button_is_escape_and_other_keys_are_themselves() {
+        let pressed = |key| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let mut events = [pressed(egui::Key::BrowserBack), pressed(egui::Key::W)];
+        back_is_escape(&mut events);
+        assert_eq!(events, [pressed(egui::Key::Escape), pressed(egui::Key::W)]);
+    }
 
     #[test]
     fn work_on_another_thread_wakes_the_window_when_its_done() {

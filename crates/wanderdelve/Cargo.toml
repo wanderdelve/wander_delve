@@ -28,4 +28,6 @@ winit = "0.30.13"
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+egui_kittest = { version = "0.38.0", features = ["wgpu", "snapshot"] }
 tempfile = "3.27.0"
+wanderdelve-client = { path = "../wanderdelve-client", features = ["testing"] }

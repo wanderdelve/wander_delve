@@ -1,0 +1,209 @@
+//! What went wrong the last time the app ran, written down as it happens and shown the next time
+//! it opens, for a machine where nobody sees the terminal.
+
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+
+use wanderdelve_client::{Folders, Nav, Screen, Shared, theme};
+
+/// How much of the log's end goes with a crash that left no word, and with a shared log.
+const TAIL: usize = 60_000;
+
+/// Where crashes are written down, in the app's root folder.
+#[derive(Debug, Clone)]
+pub struct Crashes {
+    /// What panicked.
+    said: PathBuf,
+    /// There while the app's in front, so one left behind means it stopped without a word.
+    running: PathBuf,
+    logs: PathBuf,
+}
+
+impl Crashes {
+    pub fn of(folders: &Folders) -> Crashes {
+        Crashes {
+            said: folders.root().join("crashed.txt"),
+            running: folders.root().join("running"),
+            logs: folders.logs(),
+        }
+    }
+
+    /// Writes down every panic from here on, besides what's done with them already.
+    pub fn write_down_panics(&self) {
+        let said = self.said.clone();
+        let before = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |panic| {
+            let thread = std::thread::current();
+            let trace = std::backtrace::Backtrace::force_capture();
+            write_down(
+                &said,
+                &format!(
+                    "{} on thread {:?}: {panic}\n{trace}",
+                    crate::BUILD,
+                    thread.name().unwrap_or("unnamed")
+                ),
+            );
+            before(panic);
+        }));
+    }
+
+    /// Notes whether the app's in front, where it should only stop when it's told to.
+    pub fn in_front(&self, front: bool) {
+        let noted = if front {
+            std::fs::write(&self.running, "")
+        } else {
+            std::fs::remove_file(&self.running)
+        };
+        if let Err(e) = noted {
+            tracing::debug!("couldn't note whether the app's in front: {e}");
+        }
+    }
+
+    /// What went wrong the last time, if anything did, forgetting it.
+    pub fn take_last(&self) -> Option<String> {
+        let said = std::fs::read_to_string(&self.said).ok();
+        let cut_off = self.running.exists();
+        let _ = std::fs::remove_file(&self.said);
+        let _ = std::fs::remove_file(&self.running);
+        match (said, cut_off) {
+            (None, false) => None,
+            (Some(said), _) => Some(format!("{said}\n\nThe end of the log:\n{}", self.log())),
+            (None, true) => Some(format!(
+                "It stopped without saying why. The end of the log:\n{}",
+                self.log()
+            )),
+        }
+    }
+
+    /// The end of the newest log.
+    pub fn log(&self) -> String {
+        newest(&self.logs)
+            .and_then(|path| std::fs::read(path).ok())
+            .map(|bytes| tail(&bytes, TAIL))
+            .unwrap_or_default()
+    }
+}
+
+/// Adds `text` to the file at `to`, as well as it can.
+fn write_down(to: &Path, text: &str) {
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(to) {
+        let _ = writeln!(file, "{text}");
+    }
+}
+
+/// The last file in `folder` by name, as each day's log is named for its day.
+fn newest(folder: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .max()
+}
+
+/// The last `most` bytes of `bytes` as text, from the start of a line.
+fn tail(bytes: &[u8], most: usize) -> String {
+    if bytes.len() <= most {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    let end = &bytes[bytes.len() - most..];
+    let line = end.iter().position(|b| *b == b'\n').map_or(0, |at| at + 1);
+    String::from_utf8_lossy(&end[line..]).into_owned()
+}
+
+/// Shows what went wrong the last time.
+pub struct Crashed {
+    text: String,
+    /// What sends the text to someone.
+    share: Box<dyn Fn(&str)>,
+}
+
+impl Crashed {
+    pub fn new(text: String, share: Box<dyn Fn(&str)>) -> Crashed {
+        Crashed { text, share }
+    }
+}
+
+impl Screen for Crashed {
+    fn title(&self) -> &str {
+        "It stopped last time"
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _shared: &mut Shared) -> Nav {
+        if theme::primary_button(ui, "Share", true).clicked() {
+            (self.share)(&self.text);
+        }
+        ui.add_space(8.0);
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.label(egui::RichText::new(&self.text).monospace().small());
+        });
+        Nav::Stay
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn crashes() -> (tempfile::TempDir, Crashes) {
+        let dir = tempfile::tempdir().unwrap();
+        let folders = Folders::at(dir.path());
+        folders.create().unwrap();
+        std::fs::write(folders.logs().join("wanderdelve.2026-12-16.log"), "yesterday\n").unwrap();
+        std::fs::write(folders.logs().join("wanderdelve.2026-12-17.log"), "today\n").unwrap();
+        (dir, Crashes::of(&folders))
+    }
+
+    #[test]
+    fn nothing_is_told_of_a_run_that_went_away_in_the_background() {
+        let (_dir, crashes) = crashes();
+        crashes.in_front(true);
+        crashes.in_front(false);
+        assert_eq!(crashes.take_last(), None);
+    }
+
+    #[test]
+    fn a_run_cut_off_in_front_is_told_once_with_the_newest_log() {
+        let (_dir, crashes) = crashes();
+        crashes.in_front(true);
+        let told = crashes.take_last().unwrap();
+        assert!(
+            told.contains("without saying why") && told.contains("today"),
+            "{told}"
+        );
+        assert!(!told.contains("yesterday"));
+        assert_eq!(crashes.take_last(), None);
+    }
+
+    #[test]
+    fn what_a_panic_said_is_told() {
+        let (_dir, crashes) = crashes();
+        write_down(&crashes.said, "the GPU went away");
+        let told = crashes.take_last().unwrap();
+        assert!(told.starts_with("the GPU went away"), "{told}");
+        assert!(told.contains("today"));
+    }
+
+    #[test]
+    fn a_long_logs_end_starts_at_a_line() {
+        assert_eq!(tail(b"one\ntwo\nthree\n", 8), "three\n");
+        assert_eq!(tail(b"one\n", 8), "one\n");
+    }
+
+    #[test]
+    fn sharing_sends_what_went_wrong() {
+        use egui_kittest::kittest::Queryable as _;
+        let (dir, _) = crashes();
+        let sent = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+        let kept = sent.clone();
+        let screen = Crashed::new(
+            "the GPU went away".into(),
+            Box::new(move |text| *kept.borrow_mut() = text.into()),
+        );
+        let shared = Shared::new(Folders::at(dir.path()), Default::default());
+        let mut harness = wanderdelve_client::testing::harness(wanderdelve_client::App::new(screen, shared));
+        harness.get_by_label("Share").click();
+        harness.run();
+        assert_eq!(*sent.borrow(), "the GPU went away");
+    }
+}
