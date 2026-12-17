@@ -163,6 +163,8 @@ fn quest_objects_come_and_go_and_a_brazier_is_out_till_its_lit() {
     let mut renderer = crate::Renderer::new(&gpu);
     renderer.ground = Some(source);
     renderer.sky = crate::sky::Sky::at(&crate::day_night::sky_at(crate::day_night::MIDNIGHT));
+    // The braziers flicker, so the pictures are of one moment.
+    renderer.held_at = Some(0.0);
     let mut draw = |name: &str| {
         renderer.settle(&gpu, &camera);
         let picture = crate::Offscreen::new(&gpu, 600, 400);
@@ -196,6 +198,7 @@ fn quest_objects_come_and_go_and_a_brazier_is_out_till_its_lit() {
         "the dark round the one that's out"
     );
     yours.set(vec![], vec![]);
-    let (_, lights) = draw("lit");
+    let (lit, lights) = draw("lit");
     assert_eq!(lights, 2, "lit again");
+    assert_eq!(differ(&bare, &lit, 0..600), 0, "as it was");
 }

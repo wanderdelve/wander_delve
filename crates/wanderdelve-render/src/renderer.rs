@@ -62,6 +62,9 @@ pub struct Renderer {
     targets: Option<Targets>,
     /// When it started, for the clouds' drift.
     started: std::time::Instant,
+    /// The moment everything's drawn at, in seconds, as for pictures to compare, where lights would
+    /// flicker from one to the next; none, and time goes on.
+    pub held_at: Option<f32>,
     /// Each pass's time on the GPU, while it's timing them.
     times: Option<crate::gpu_times::GpuTimes>,
 }
@@ -170,6 +173,7 @@ impl Renderer {
             stretch: Stretch::new(&gpu.device),
             targets: None,
             started: std::time::Instant::now(),
+            held_at: None,
             times: None,
         }
     }
@@ -216,9 +220,15 @@ impl Renderer {
         }
     }
 
+    /// The moment it's drawing at, in seconds.
+    fn seconds(&self) -> f32 {
+        self.held_at
+            .unwrap_or_else(|| self.started.elapsed().as_secs_f32())
+    }
+
     /// Makes ready what `camera` sees, as a frame does.
     fn prepare(&mut self, gpu: &Gpu, camera: &Camera, settling: bool) {
-        let seconds = (!settling).then(|| self.started.elapsed().as_secs_f32());
+        let seconds = (!settling).then(|| self.seconds());
         self.lights
             .prepare(gpu, self.ground.as_ref(), camera.at, self.settings.sight_ft);
         let mut prepare = Prepare {
@@ -259,7 +269,7 @@ impl Renderer {
     /// Draws what `camera` sees into `target`, `size` pixels, of `COLOR_FORMAT`.
     pub fn draw(&mut self, gpu: &Gpu, camera: &Camera, target: &wgpu::TextureView, size: (u32, u32)) {
         self.prepare(gpu, camera, false);
-        let seconds = self.started.elapsed().as_secs_f32();
+        let seconds = self.seconds();
         let uniforms = FrameUniforms::new(camera, self.within, self.fog(), &self.sky, seconds);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
