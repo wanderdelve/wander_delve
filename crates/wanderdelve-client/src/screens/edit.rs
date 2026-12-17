@@ -148,6 +148,8 @@ pub struct EditScreen {
     grow: GrowTool,
     /// The looks of the biome under the cursor, which the Paint tool lists first.
     biome_looks: Vec<String>,
+    /// The cave themes and scores its packages have.
+    looks: looks::Looks,
     /// The Object tool: what it places and how.
     object: ObjectTool,
     /// The objects the packages have, once read, and what draws them, for their thumbnails.
@@ -254,6 +256,7 @@ mod gathering;
 mod ground;
 mod lights;
 mod locations;
+mod looks;
 mod markers;
 mod measure;
 mod objects;
@@ -332,6 +335,7 @@ impl EditScreen {
             paint: PaintTool::default(),
             grow: GrowTool::default(),
             biome_looks: Vec::new(),
+            looks: Default::default(),
             object: ObjectTool::default(),
             objects: None,
             catalogue: None,

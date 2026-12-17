@@ -5,6 +5,7 @@
 //! its size, and labels stretches of its edge.
 
 use egui::{Key, Modifiers};
+use wanderdelve_edit::music::Place;
 use wanderdelve_edit::outlines::{area_of, inside, stretch_of};
 use wanderdelve_edit::zones::{Beyond, Zone, ZoneChange, ZoneDone, size_text};
 use wanderdelve_render::camera::Camera;
@@ -265,6 +266,8 @@ impl EditScreen {
         if let Some(c) = wanted {
             self.change_zone(&id, &c);
         }
+        let place = Place::Zone(&id);
+        self.music_box(ui, "Music", place, zone.rest.get(place.field()), "the World's");
         let Some(editing) = &self.editing else {
             return;
         };

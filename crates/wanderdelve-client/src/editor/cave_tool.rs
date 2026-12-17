@@ -1,7 +1,6 @@
 //! The cave tools' settings and what's picked with them: an entrance's details, the cave being
 //! worked on, and the dots and lines entrances are picked by and drawn with.
 
-use wanderdelve_edit::cave_near::Look;
 use wanderdelve_edit::cave_ops::Entrance;
 use wanderdelve_edit::drawn_caves::DrawnCave;
 
@@ -69,8 +68,6 @@ pub struct CaveTool {
     /// What the last thing done said, and whether it was refused.
     pub says: String,
     pub refused: bool,
-    /// The themes and scores there are, once they've been listed.
-    pub looks: Option<[Vec<Look>; 2]>,
 }
 
 impl CaveTool {

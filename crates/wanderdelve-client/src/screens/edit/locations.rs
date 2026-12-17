@@ -6,6 +6,7 @@
 
 use egui::{Key, Modifiers};
 use wanderdelve_edit::locations::Location;
+use wanderdelve_edit::music::Place;
 use wanderdelve_edit::regions::{Regions, nearest_edge};
 use wanderdelve_render::camera::Camera;
 
@@ -136,6 +137,12 @@ impl EditScreen {
         {
             let done = editing.change_location(&l.id, Some(&name), None).map(drop);
             self.finish_location(done);
+        }
+        for (label, place, unset) in [
+            ("Music", Place::Location(&l.id), "its region's"),
+            ("Music round it", Place::Region(&l.id), "its zone's"),
+        ] {
+            self.music_box(ui, label, place, l.rest.get(place.field()), unset);
         }
         let Some(editing) = &self.editing else {
             return;

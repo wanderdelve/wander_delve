@@ -8,6 +8,7 @@ use wanderdelve_edit::cave_near::cave_slug;
 use wanderdelve_edit::drawn_caves::DrawnCave;
 use wanderdelve_render::camera::Camera;
 
+use super::looks::pick_look;
 use super::overlay::{details, turn_keys};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
@@ -322,31 +323,14 @@ impl EditScreen {
         {
             self.do_cave(&json!({"op": "caveHewn", "net": net, "hewn": hewn}));
         }
-        if self.caves.looks.is_none()
-            && let Some(editing) = &self.editing
-        {
-            self.caves.looks = Some(["cave-themes", "scores"].map(|kind| editing.cave_looks(kind)));
+        let [themes, scores] = self.looks();
+        let named = |key: &str| cave.record.get(key).and_then(Value::as_str);
+        if let Some(to) = pick_look(ui, "Theme", &themes, named("theme"), "none", false) {
+            self.do_cave(&json!({"op": "caveTheme", "net": net, "theme": to}));
         }
-        let looks = self.caves.looks.clone().unwrap_or_default();
-        let kinds = [("theme", "Theme", "caveTheme"), ("score", "Music", "caveScore")];
-        for ((key, label, op), looks) in kinds.into_iter().zip(looks) {
-            let now = cave.record.get(key).and_then(Value::as_str).map(String::from);
-            let title = |name: &str| {
-                let look = looks.iter().find(|l| l.name == name);
-                look.map_or(name.to_string(), |l| l.title.clone())
-            };
-            let mut to = now.clone();
-            egui::ComboBox::from_label(label)
-                .selected_text(now.as_deref().map_or("none".to_string(), title))
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut to, None, "none");
-                    for l in &looks {
-                        ui.selectable_value(&mut to, Some(l.name.clone()), &l.title);
-                    }
-                });
-            if to != now {
-                self.do_cave(&json!({"op": op, "net": net, key: to}));
-            }
+        let unset = "from the place above";
+        if let Some(to) = pick_look(ui, "Music", &scores, named("score"), unset, true) {
+            self.do_cave(&json!({"op": "caveScore", "net": net, "score": to}));
         }
         ui.horizontal_wrapped(|ui| {
             ui.label("Move");

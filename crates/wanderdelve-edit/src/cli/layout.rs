@@ -2,6 +2,8 @@
 //! ground.
 
 use super::{OnLand, Printed, editing, levels_of, place, saved};
+use crate::Editing;
+use crate::music::Place;
 use anyhow::Result;
 use clap::Subcommand;
 use serde_json::{Map, Value, json};
@@ -147,7 +149,7 @@ pub enum LocationCommand {
         #[arg(long = "point", value_parser = place, allow_hyphen_values = true, required = true)]
         points: Vec<[f64; 2]>,
     },
-    /// Renames a location or gives it a new outline, and saves the Land. Prints it.
+    /// Renames a location, gives it a new outline or sets its music, and saves the Land. Prints it.
     Change {
         #[command(flatten)]
         land: OnLand,
@@ -157,6 +159,14 @@ pub enum LocationCommand {
         name: Option<String>,
         #[arg(long = "point", value_parser = place, allow_hyphen_values = true)]
         points: Vec<[f64; 2]>,
+        /// The score that plays inside its outline: <package>:<name>, a name alone for the
+        /// package's own, "none" for silence, or "" for its region's.
+        #[arg(long)]
+        score: Option<String>,
+        /// The score that plays in the rest of its region, named as --score is, or "" for its
+        /// zone's.
+        #[arg(long)]
+        region_score: Option<String>,
     },
     /// Takes locations away, and saves the Land.
     Remove {
@@ -264,6 +274,11 @@ pub enum ZoneCommand {
         /// "label": "..."}, ...].
         #[arg(long)]
         beyond: Option<String>,
+        /// The score that plays where none of its locations or regions has its own:
+        /// <package>:<name>, a name alone for the package's own, "none" for silence, or "" for
+        /// the World's.
+        #[arg(long)]
+        score: Option<String>,
     },
     /// Takes zones away, and saves the Land. Prints what that left outside every zone.
     Remove {
@@ -582,6 +597,13 @@ pub(super) fn route(command: RouteCommand) -> Result<Printed> {
     }
 }
 
+/// Sets `place`'s music as it's given on the command line: nothing leaves it, and "" takes it away.
+fn set_music(editing: &mut Editing, place: Place, score: Option<&str>) -> Result<()> {
+    let Some(score) = score else { return Ok(()) };
+    let score = Some(score).filter(|s| !s.is_empty());
+    editing.set_music(place, score).map_err(anyhow::Error::msg)
+}
+
 /// Runs a `location` command.
 pub(super) fn location(command: LocationCommand) -> Result<Printed> {
     let msg = anyhow::Error::msg;
@@ -604,12 +626,25 @@ pub(super) fn location(command: LocationCommand) -> Result<Printed> {
             id,
             name,
             points,
+            score,
+            region_score,
         } => {
             let mut editing = editing(&land)?;
             let points = (!points.is_empty()).then_some(points);
-            let l = editing
-                .change_location(&id, name.as_deref(), points.as_deref())
-                .map_err(msg)?;
+            let music = [
+                (Place::Location(&id), &score),
+                (Place::Region(&id), &region_score),
+            ];
+            for (place, score) in music {
+                set_music(&mut editing, place, score.as_deref())?;
+            }
+            // Music alone leaves its zone's regions as they are.
+            if name.is_some() || points.is_some() || (score.is_none() && region_score.is_none()) {
+                editing
+                    .change_location(&id, name.as_deref(), points.as_deref())
+                    .map_err(msg)?;
+            }
+            let l = editing.location(&id).map_err(msg)?;
             saved(editing, serde_json::to_value(l)?)
         }
         LocationCommand::Remove { land, ids } => {
@@ -655,7 +690,7 @@ pub(super) fn region(command: RegionCommand) -> Result<Printed> {
 
 /// Runs a `zone` command.
 pub(super) fn zone(command: ZoneCommand) -> Result<Printed> {
-    use crate::zones::ZoneChange;
+    use crate::zones::{ZoneChange, ZoneDone};
     let msg = anyhow::Error::msg;
     match command {
         ZoneCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.zones())?),
@@ -672,6 +707,7 @@ pub(super) fn zone(command: ZoneCommand) -> Result<Printed> {
             levels,
             group_size,
             beyond,
+            score,
         } => {
             let levels = match levels.as_deref() {
                 None => None,
@@ -682,18 +718,24 @@ pub(super) fn zone(command: ZoneCommand) -> Result<Printed> {
                 .map(|b| serde_json::from_str(&b).map_err(|e| msg(format!("beyond as JSON: {e}"))))
                 .transpose()?;
             let mut editing = editing(&land)?;
-            let done = editing
-                .change_zone(
-                    &id,
-                    &ZoneChange {
-                        name,
-                        points: (!points.is_empty()).then_some(points),
-                        levels,
-                        group_size: group_size.map(Some),
-                        beyond,
-                    },
-                )
-                .map_err(msg)?;
+            set_music(&mut editing, Place::Zone(&id), score.as_deref())?;
+            let change = ZoneChange {
+                name,
+                points: (!points.is_empty()).then_some(points),
+                levels,
+                group_size: group_size.map(Some),
+                beyond,
+            };
+            // Music alone leaves its regions as they are.
+            let done = if score.is_some() && change == ZoneChange::default() {
+                ZoneDone {
+                    zone: editing.zone(&id).map_err(msg)?,
+                    cut: false,
+                    left_out: Vec::new(),
+                }
+            } else {
+                editing.change_zone(&id, &change).map_err(msg)?
+            };
             saved(editing, serde_json::to_value(done)?)
         }
         ZoneCommand::Remove { land, ids } => {

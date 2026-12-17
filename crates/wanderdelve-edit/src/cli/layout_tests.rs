@@ -74,6 +74,13 @@ fn zone_adds_changes_checks_and_removes_zones() {
     assert_eq!(delvedit(&["zone", "strays", f]).unwrap(), json!([]));
     delvedit(&["zone", "change", f, "--id", &id, "--levels", "hubs"]).unwrap();
     assert!(delvedit(&["zone", "list", f]).unwrap()[0].get("levels").is_none());
+    let score = |s: &str| delvedit(&["zone", "change", f, "--id", &id, "--score", s]);
+    assert_eq!(
+        score("stock-music:green-vale").unwrap()["zone"]["score"],
+        "stock-music:green-vale"
+    );
+    assert!(score("Green Vale").is_err());
+    assert!(score("").unwrap()["zone"].get("score").is_none());
     delvedit(&["zone", "remove", f, "--id", &id]).unwrap();
     assert_eq!(delvedit(&["zone", "list", f]).unwrap(), json!([]));
 }
@@ -115,6 +122,14 @@ fn location_and_region_draw_locations_and_edit_their_regions() {
     delvedit(&["region", "keep", f, "--zone", &zone, "--keep", "false"]).unwrap();
     let renamed = delvedit(&["location", "change", f, "--id", &id, "--name", "Old Mill"]).unwrap();
     assert_eq!(renamed["name"], "Old Mill");
+    let change = ["location", "change", f, "--id", &id];
+    let music = ["--score", "none", "--region-score", "stock-music:green-vale"];
+    let scored = delvedit(&[&change[..], &music[..]].concat()).unwrap();
+    assert_eq!(
+        (&scored["score"], &scored["regionScore"]),
+        (&json!("none"), &json!("stock-music:green-vale"))
+    );
+    assert_eq!(scored["region"], renamed["region"]);
     delvedit(&["location", "remove", f, "--id", &id]).unwrap();
     assert_eq!(
         delvedit(&["location", "list", f])
