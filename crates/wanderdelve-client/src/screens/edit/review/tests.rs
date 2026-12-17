@@ -120,6 +120,8 @@ fn a_zones_review_says_whats_wrong_by_check_and_keeps_up_with_changes() {
         s.reviewing.zone_check().is_some_and(|z| z.mobs.len() == 1)
     });
     assert!(h.query_by_label("Mob levels: nothing to fix").is_some());
+    press(&mut h, "Water");
+    assert!(h.query_by_label("Water: nothing to fix").is_some());
     press(&mut h, "Paths");
     assert!(!h.state().0.reviewing.hides_marks());
     press(&mut h, "Traps…");

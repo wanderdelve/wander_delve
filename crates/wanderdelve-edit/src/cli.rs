@@ -235,7 +235,7 @@ pub enum Command {
         packages: PathBuf,
     },
     /// Reviews a zone: prints as JSON what's wrong with its hubs, its mobs' levels and packs, its
-    /// roads and caves, the gear its quests reward, and its secrets, each with what to do about it.
+    /// roads and caves, water hanging in the air, the gear its quests reward, and its secrets, each with what to do about it.
     /// Exits 1 for any. `check traps` finds where a character can't get out of it. With --show, it
     /// prints its hubs and mobs as they're judged instead. With --professions, it says how easily
     /// each of the World's professions gains skill through the zone's levels, green, yellow or red,

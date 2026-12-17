@@ -104,7 +104,7 @@ delvedit water lake $W --point 1300,900 --point 1700,900 --point 1500,1300 --lev
 
 - `--plan` says how the water would measure up and changes nothing. Try that first.
 - Each 64 ft square holds water at one level. A river is stretches, each a little lower than the one before, drawn from upstream on into the water it ends in.
-- `--fall plunge --packages $P` puts a waterfall where a stretch drops.
+- `--fall plunge --packages $P` puts a waterfall where a stretch drops. Its lip stands behind its foot, 37 ft for a fall 200 ft tall, so bring the cliff's edge out to it, with the river's bed 2 or 3 ft under the water there and banks over its ends. `review` lists falls and water left hanging in the air.
 - A lake needs a hollow. Water that would spill is refused.
 
 ## Biomes and what grows

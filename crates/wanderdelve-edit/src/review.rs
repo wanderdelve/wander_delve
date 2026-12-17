@@ -5,6 +5,7 @@
 //! - Hubs: those with no levels, or whose quests give too little of their goal's experience.
 //! - Mobs: those too high for the zone, and packs too spread out to fight together.
 //! - Paths: its roads in trouble, and its caves someone can be stuck in.
+//! - Water: its falls and the edges of its rivers and lakes that hang in the air (`hanging.rs`).
 //! - Rewards: the gear none of its quests give.
 //! - Secrets: its secrets and readables that break their rules.
 //!
@@ -55,6 +56,7 @@ pub struct Review {
     pub hubs: Vec<Found>,
     pub mobs: Vec<Found>,
     pub paths: Vec<Found>,
+    pub water: Vec<Found>,
     pub rewards: Vec<Found>,
     pub secrets: Vec<Found>,
 }
@@ -62,9 +64,16 @@ pub struct Review {
 impl Review {
     /// Whether nothing's wrong.
     pub fn is_fine(&self) -> bool {
-        [&self.hubs, &self.mobs, &self.paths, &self.rewards, &self.secrets]
-            .iter()
-            .all(|l| l.is_empty())
+        [
+            &self.hubs,
+            &self.mobs,
+            &self.paths,
+            &self.water,
+            &self.rewards,
+            &self.secrets,
+        ]
+        .iter()
+        .all(|l| l.is_empty())
     }
 }
 
@@ -373,6 +382,7 @@ impl Editing {
             hubs: hub_problems(&self.zone_hubs(id, catalog)?),
             mobs,
             paths,
+            water: self.hanging_water(&zone.points),
             rewards: reward_problems(&self.rewarded(id, catalog), levels),
             secrets: self.secrets_wrong(id)?,
         })

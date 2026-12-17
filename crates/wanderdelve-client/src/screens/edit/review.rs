@@ -49,16 +49,18 @@ pub(super) enum Check {
     Mobs,
     Professions,
     Paths,
+    Water,
     Rewards,
     Secrets,
 }
 
 impl Check {
-    const ALL: [Check; 6] = [
+    const ALL: [Check; 7] = [
         Check::Hubs,
         Check::Mobs,
         Check::Professions,
         Check::Paths,
+        Check::Water,
         Check::Rewards,
         Check::Secrets,
     ];
@@ -69,6 +71,7 @@ impl Check {
             Check::Mobs => "Mob levels",
             Check::Professions => "Professions",
             Check::Paths => "Paths",
+            Check::Water => "Water",
             Check::Rewards => "Rewards",
             Check::Secrets => "Secrets",
         }
@@ -119,6 +122,7 @@ impl Reviewing {
             Check::Hubs => &r.hubs,
             Check::Mobs => &r.mobs,
             Check::Paths => &r.paths,
+            Check::Water => &r.water,
             Check::Rewards => &r.rewards,
             Check::Secrets | Check::Professions => &r.secrets,
         })
@@ -271,6 +275,9 @@ fn legend(ui: &mut egui::Ui, check: Check, zone: &ZoneCheck) {
         }
         Check::Paths => {
             ui.label("Roads are pale, and red where they're in trouble. A red ring's a spot in a cave.");
+        }
+        Check::Water => {
+            ui.label("A red ring's a fall's lip or the edge of water, hanging in the air.");
         }
         Check::Rewards => {
             ui.label("The gear no quest in the zone gives.");
@@ -504,7 +511,7 @@ impl EditScreen {
                     view.line(painter, road, false, Stroke::new(2.0, INK.gamma_multiply(0.5)));
                 }
             }
-            Check::Rewards | Check::Secrets => {}
+            Check::Water | Check::Rewards | Check::Secrets => {}
         }
         // The not-ready marks show what's wrong with its paths, and its mobs say it themselves.
         if !matches!(check, Check::Paths | Check::Mobs) {

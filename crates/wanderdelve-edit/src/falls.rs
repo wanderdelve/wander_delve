@@ -25,11 +25,17 @@ pub struct Fall {
 }
 
 impl Objects {
+    /// Whether `kind` is a whole fall.
+    pub fn is_fall(&self, kind: &str) -> bool {
+        let tags = self.tags(kind);
+        self.height(kind) > 0.0
+            && tags.iter().any(|t| t == FALL)
+            && !tags.iter().any(|t| PIECES.contains(&t.as_str()))
+    }
+
     /// The whole falls the packages have, in order.
     fn falls(&self) -> impl Iterator<Item = &str> {
-        self.tagged(FALL)
-            .into_iter()
-            .filter(|k| self.height(k) > 0.0 && !self.tags(k).iter().any(|t| PIECES.contains(&t.as_str())))
+        self.tagged(FALL).into_iter().filter(|k| self.is_fall(k))
     }
 
     /// The shapes of fall the packages have, in order.

@@ -27,7 +27,7 @@ fn falls(installed: &Path) {
 }
 
 /// Flat ground at 10 ft with a channel 8 ft down, dropping to a pond at -10 ft from x = 1024.
-fn stepped(editing: &mut Editing) {
+pub(crate) fn stepped(editing: &mut Editing) {
     editing.terrain().edit(|g| {
         for gz in 96..=160 {
             for gx in 0..=200 {
