@@ -30,7 +30,7 @@ type Uses = BTreeMap<String, BTreeSet<String>>;
 #[derive(Default)]
 pub(super) struct Outlining {
     /// The outline being drawn, and what it reshapes, if anything.
-    drawing: Option<(Polygon, Option<String>)>,
+    pub(super) drawing: Option<(Polygon, Option<String>)>,
     pub(super) picked: Option<String>,
     /// The area asked about before it's removed, as something names it.
     asking: Option<String>,

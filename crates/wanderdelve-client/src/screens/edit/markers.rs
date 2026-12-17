@@ -16,7 +16,7 @@ const GRAVEYARD: &str = "Graveyard";
 
 impl EditScreen {
     /// The markers of the tool chosen: the Land's graveyards or arrivals.
-    fn markers(&self) -> Vec<Marker> {
+    pub(super) fn markers(&self) -> Vec<Marker> {
         let Some(editing) = &self.editing else {
             return Vec::new();
         };

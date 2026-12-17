@@ -175,7 +175,7 @@ impl EditScreen {
         self.switch(ui, &tools.map(|t| (t, t.name())));
         let Some(editing) = &self.editing else { return };
         let zones = editing.zones();
-        let under = self.fly.map(|f| [f64::from(f.at.x), f64::from(f.at.z)]);
+        let under = self.here().map(|[x, _, z]| [x, z]);
         let p = &mut self.planning;
         let was = p.zone.clone();
         p.zone = zone_or_here(&zones, p.zone.as_deref(), under);
@@ -232,7 +232,7 @@ impl EditScreen {
     }
 
     /// The zone's hubs, with what their quests come to.
-    fn planning_hubs(&mut self) -> Arc<Vec<HubReview>> {
+    fn planning_hubs(&self) -> Arc<Vec<HubReview>> {
         let (Some(editing), Some(zone)) = (&self.editing, &self.planning.zone) else {
             return Arc::default();
         };

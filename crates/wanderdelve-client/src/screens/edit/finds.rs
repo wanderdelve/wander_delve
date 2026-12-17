@@ -227,6 +227,7 @@ impl EditScreen {
     }
 
     pub(super) fn find_window(&mut self, ctx: &egui::Context) {
+        let here = self.here().map_or([0.0; 2], |[x, _, z]| [x, z]);
         let f = &mut self.finds;
         if let Some((id, _)) = &f.typing
             && (self.brush.tool != Tool::Finds || !ctx.memory(|m| m.has_focus(*id)))
@@ -281,14 +282,14 @@ impl EditScreen {
                         let local = f.zone.is_empty();
                         if ui
                             .button(if local {
-                                "Check 500 ft around camera"
+                                "Check 500 ft around you"
                             } else {
                                 "Check zone"
                             })
                             .clicked()
                         {
                             f.refresh();
-                            let area = local.then_some(([fly.at.x as f64, fly.at.z as f64], 500.));
+                            let area = local.then_some((here, 500.));
                             match e.trap_check((!local).then_some(f.zone.as_str()), area) {
                                 Ok(check) => f.scan = Some(std::thread::spawn(move || check.run())),
                                 Err(err) => f.error = Some(err),

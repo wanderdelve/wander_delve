@@ -546,7 +546,7 @@ impl Walker {
 
 /// A step of (dx, dz) to try, in order: as it is, then turned further and further either way,
 /// each shortened to its part along the step, so it slides along what's in the way.
-fn tries(dx: f64, dz: f64) -> impl Iterator<Item = (f64, f64)> {
+pub fn tries(dx: f64, dz: f64) -> impl Iterator<Item = (f64, f64)> {
     const TURNS: [f64; 9] = [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2];
     TURNS.into_iter().map(move |a: f64| {
         let (sin, cos) = a.sin_cos();

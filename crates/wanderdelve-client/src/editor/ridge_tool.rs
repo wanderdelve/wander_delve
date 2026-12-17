@@ -96,6 +96,13 @@ impl RidgeTool {
         Some((i, self.point_on_screen(view, i)?))
     }
 
+    /// Whether a press at `p` on the screen takes a handle or a point to drag.
+    pub fn grabs(&self, view: &dyn View, p: [f32; 2]) -> bool {
+        let mut tried = self.clone();
+        tried.press(view, p, None);
+        tried.drag.is_some()
+    }
+
     /// The left button pressed at `p` on the screen, over the ground at `hit` (x, z) if any.
     pub fn press(&mut self, view: &dyn View, p: [f32; 2], hit: Option<[f64; 2]>) -> Outcome {
         if self.drawing.is_none() {

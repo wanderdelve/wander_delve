@@ -94,7 +94,7 @@ struct Grab {
 }
 
 /// The tool's state.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct OutlineTool {
     /// The outline picked, and its point picked.
     pub picked: Option<String>,
@@ -139,6 +139,13 @@ impl OutlineTool {
     /// Whether `px` on the screen is on the picked outline's points or edges.
     pub fn on_picked(&self, outlines: &Outlines, px: [f32; 2], view: &dyn View) -> bool {
         self.edge_spot(outlines, px, view).is_some()
+    }
+
+    /// Whether a press at `px` on the screen, over the ground at `hit`, takes a point to drag.
+    pub fn grabs(&self, outlines: &Outlines, px: [f32; 2], hit: Option<[f64; 2]>, view: &dyn View) -> bool {
+        let mut tried = self.clone();
+        tried.press(outlines, px, hit, view);
+        tried.holding()
     }
 
     /// A press at `px` on the screen, over the ground at `hit`.

@@ -189,146 +189,13 @@ fn a_drag_measures_a_line_or_a_circle() {
 }
 
 #[test]
-fn walking_about_is_at_eye_height_as_fast_as_play_till_you_stop() {
-    let (_dir, mut h) = window(Harness::builder());
-    press(&mut h, "Walk about");
-    let start = h.state().0.fly.unwrap();
-    assert!((start.at.y - 15.5).abs() < 0.01, "{:?}", start.at);
-    h.key_down(egui::Key::W);
-    h.run_steps(30);
-    h.key_up(egui::Key::W);
-    h.run_ok();
-    let on = h.state().0.fly.unwrap();
-    assert!(
-        on.at.x > start.at.x + 5.0 && (on.at.y - 15.5).abs() < 0.01,
-        "{:?}",
-        on.at
-    );
-    h.key_down(egui::Key::D);
-    h.run_steps(5);
-    h.key_up(egui::Key::D);
-    h.run_ok();
-    assert!(h.state().0.fly.unwrap().heading < on.heading, "turned right");
-    h.key_press(egui::Key::Escape);
-    h.run_ok();
-    assert!(h.state().0.walking.is_none());
-    // Going somewhere else stops it too.
-    press(&mut h, "Walk about");
-    h.state_mut().0.fly.as_mut().unwrap().at.x += 100.0;
-    h.run_ok();
-    assert!(h.state().0.walking.is_none());
-}
-
-#[test]
-fn walking_about_goes_up_onto_slabs_and_into_caves_but_not_through_rock() {
-    let (_dir, mut h) = window(Harness::builder());
-    // At the foot of the cliff, its floor 2 ft over the ground, with a slab for a doorstep.
-    press(&mut h, "Caves");
-    press(&mut h, "Cave entrance");
-    click_at(&mut h, [800.2, 10.75, 800.0]);
-    assert_eq!(h.state().0.drawn_caves().len(), 1, "{}", h.state().0.caves.says);
-    let step = serde_json::from_value(json!({
-        "at": [790, 12, 800], "outline": [[-10, -20], [10.5, -20], [10.5, 20], [-10, 20]],
-        "thickness": 2, "surface": {"color": "#808080"}, "turn": [0, 0, 0]
-    }))
-    .unwrap();
-    let editing = h.state_mut().0.editing.as_mut().unwrap();
-    editing.add_slabs(vec![step]).unwrap();
-    editing.end_stroke();
-    press(&mut h, "Walk about");
-    let mut highest: f32 = 0.0;
-    h.key_down(egui::Key::W);
-    for _ in 0..300 {
-        h.step();
-        let at = h.state().0.fly.unwrap().at;
-        if at.x < 798.0 {
-            highest = highest.max(at.y);
-        }
-    }
-    h.key_up(egui::Key::W);
-    h.run_ok();
-    let at = h.state().0.fly.unwrap().at;
-    assert!((highest - 17.5).abs() < 0.1, "over the slab: {highest}");
-    let ground = h
-        .state()
-        .0
-        .editing
-        .as_ref()
-        .unwrap()
-        .terrain()
-        .height_at(830.0, 800.0);
-    assert!(at.x > 825.0, "in the cave: {at:?}");
-    assert!(f64::from(at.y) < ground.unwrap(), "under the hill: {at:?}");
-    assert!(at.x < 900.0, "its end stops you: {at:?}");
-}
-
-/// Walks on from where you are for `frames` frames, and gives where you end up.
-fn walk(h: &mut Window, frames: usize) -> glam::Vec3 {
-    h.key_down(egui::Key::W);
-    h.run_steps(frames);
-    h.key_up(egui::Key::W);
-    h.run_ok();
-    h.state().0.fly.unwrap().at
-}
-
-#[test]
-fn objects_stop_you_walking_about_as_they_do_in_play_as_soon_as_theyre_placed() {
-    let (dir, mut h) = window(Harness::builder());
-    let folder = dir.path().join("installed/bio/assets/objects");
-    std::fs::create_dir_all(&folder).unwrap();
-    let solid = |through: bool| json!({"pieces": [{"type": "box", "size": [10, 6, 10], "at": [0, 3, 0]}], "walkThrough": through});
-    for (id, definition) in [
-        (
-            "crate",
-            json!({"footprint": {"rect": [10, 10]}, "height": 6, "solid": solid(false)}),
-        ),
-        (
-            "reeds",
-            json!({"footprint": {"rect": [10, 10]}, "height": 6, "solid": solid(true)}),
-        ),
-        ("fir", json!({"footprint": {"circle": 2}, "height": 20})),
-    ] {
-        let file = format!("{id}.object.json");
-        let meta = json!({"name": id, "file": file});
-        std::fs::write(folder.join(format!("{id}.json")), meta.to_string()).unwrap();
-        std::fs::write(folder.join(&file), definition.to_string()).unwrap();
-    }
-    let editing = h.state_mut().0.editing.as_mut().unwrap();
-    editing.read_biomes(&[dir.path().join("installed")]).unwrap();
-    press(&mut h, "Walk about");
-    let place = |h: &mut Window, kind: &str, x: f64| {
-        let editing = h.state_mut().0.editing.as_mut().unwrap();
-        let p = wanderdelve_source::Placement::new(kind, x, 800.0);
-        let p = editing.place_object(p).unwrap();
-        editing.end_stroke();
-        p
-    };
-    place(&mut h, "bio:reeds", 715.0);
-    let stood = place(&mut h, "bio:crate", 750.0);
-    let at = walk(&mut h, 200);
-    assert!(
-        (743.0..746.0).contains(&at.x),
-        "past the reeds, up to the crate: {at:?}"
-    );
-    let editing = h.state_mut().0.editing.as_mut().unwrap();
-    editing.remove_objects(&[stood]).unwrap();
-    editing.end_stroke();
-    place(&mut h, "bio:fir", 790.0);
-    let at = walk(&mut h, 200);
-    assert!(
-        at.x > 795.0 && (at.z - 800.0).abs() > 1.5,
-        "through where it was, and round the trunk: {at:?}"
-    );
-}
-
-#[test]
 fn pressing_the_buttons_over_the_view_doesnt_use_the_tool_under_them() {
     let (_dir, mut h) = vale(Harness::builder());
     ready(&mut h);
     let before = h.state().0.editing.as_ref().unwrap().edits();
     press(&mut h, "2 not ready");
-    press(&mut h, "Walk about");
-    assert!(h.state().0.walking.is_some());
+    press(&mut h, "Show night");
+    assert!(h.state().0.lights.night);
     assert_eq!(h.state().0.editing.as_ref().unwrap().edits(), before);
 }
 
@@ -345,7 +212,7 @@ fn a_mobs_colour_says_how_far_its_levels_are_from_its_zones() {
 
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
-fn pictures_of_reviewing_and_walking() {
+fn pictures_of_reviewing() {
     use crate::screens::edit::caves::tests::picture;
     let gpu = wanderdelve_render::Gpu::headless().unwrap();
     let (_dir, mut h) = vale(Harness::builder().wgpu());
@@ -381,6 +248,4 @@ fn pictures_of_reviewing_and_walking() {
     h.state_mut().0.measuring.laid = Some([[720.0, 800.0], [780.0, 800.0]]);
     h.run_ok();
     picture(&mut h, &gpu, "editor-circle.png");
-    press(&mut h, "Walk about");
-    picture(&mut h, &gpu, "editor-walk.png");
 }

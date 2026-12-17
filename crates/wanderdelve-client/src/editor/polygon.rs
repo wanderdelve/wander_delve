@@ -19,6 +19,12 @@ pub struct Polygon {
     dragging: Option<usize>,
 }
 
+/// A point of a polygon, or the edge after one.
+enum Under {
+    Point(usize),
+    Edge(usize),
+}
+
 impl Polygon {
     /// The ring it makes, once it has three points.
     pub fn ring(&self) -> Option<Vec<[f64; 2]>> {
@@ -57,24 +63,40 @@ impl Polygon {
     /// A press at `at` on the screen, over the ground at `hit`: takes the point there to drag,
     /// adds one on the edge there and takes it, or lays a new point at the end.
     pub fn press(&mut self, view: &dyn View, at: [f32; 2], hit: Option<[f64; 2]>) {
+        match self.under(view, at) {
+            Some(Under::Point(i)) => self.dragging = Some(i),
+            on => {
+                let Some(hit) = hit else { return };
+                let i = match on {
+                    Some(Under::Edge(i)) => i + 1,
+                    _ => self.points.len(),
+                };
+                self.points.insert(i, hit);
+                self.dragging = Some(i);
+            }
+        }
+    }
+
+    /// Its point at `at` on the screen, or else its edge there.
+    fn under(&self, view: &dyn View, at: [f32; 2]) -> Option<Under> {
         let n = self.points.len();
         let near = (0..n)
             .filter_map(|i| self.on_screen(view, i).map(|p| (i, distance(p, at))))
             .filter(|&(_, d)| d <= NEAR_PX)
             .min_by(|a, b| a.1.total_cmp(&b.1));
         if let Some((i, _)) = near {
-            self.dragging = Some(i);
-            return;
+            return Some(Under::Point(i));
         }
-        let Some(hit) = hit else { return };
-        let edges = self.edges();
-        let on_edge = (0..edges).find(|&i| {
+        let on_edge = (0..self.edges()).find(|&i| {
             let (a, b) = (self.on_screen(view, i), self.on_screen(view, (i + 1) % n));
             a.zip(b).is_some_and(|(a, b)| to_segment(at, a, b) <= NEAR_PX)
         });
-        let i = on_edge.map_or(n, |i| i + 1);
-        self.points.insert(i, hit);
-        self.dragging = Some(i);
+        on_edge.map(Under::Edge)
+    }
+
+    /// Whether a press at `at` on the screen takes one of its points to drag, or one on its edge.
+    pub fn grabs(&self, view: &dyn View, at: [f32; 2]) -> bool {
+        self.under(view, at).is_some()
     }
 
     /// The pointer moved to `at`, over the ground at `hit`, with the button held.

@@ -71,12 +71,12 @@ fn ring_ft(view: &Seen, at: [f64; 3]) -> f64 {
 impl EditScreen {
     /// What's looked for lights in now.
     pub(super) fn lit_round(&self) -> Option<LookedAt> {
-        let (editing, fly) = (self.editing.as_ref()?, self.fly.as_ref()?);
-        let square = |v: f32| (f64::from(v) / LOOK_EVERY_FT).floor() as i64;
+        let (editing, [x, _, z]) = (self.editing.as_ref()?, self.here()?);
+        let square = |v: f64| (v / LOOK_EVERY_FT).floor() as i64;
         Some((
             editing.edits(),
             editing.terrain().caves_version(),
-            [square(fly.at.x), square(fly.at.z)],
+            [square(x), square(z)],
         ))
     }
 

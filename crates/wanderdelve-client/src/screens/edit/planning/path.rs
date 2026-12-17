@@ -383,6 +383,19 @@ impl EditScreen {
         }
     }
 
+    /// Whether a press at `at` on the screen takes a hub, a bend or the path itself to drag.
+    pub(in crate::screens::edit) fn path_grabs(&self, at: [f32; 2], view: &Seen) -> bool {
+        let (Some(editing), Some(zone)) = (&self.editing, &self.planning.zone) else {
+            return false;
+        };
+        let legs = editing.route_legs(zone);
+        let bends = legs.iter().flat_map(|l| &l.points[1..l.points.len() - 1]);
+        let hubs = self.planning_hubs();
+        let hubs = hubs.iter().map(|h| ((), h.at));
+        let held = bends.map(|&p| ((), p)).chain(hubs);
+        nearest(held, at, view).is_some() || leg_under(&legs, at, view).is_some()
+    }
+
     pub(super) fn path_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &Pointer) {
         let hubs = self.planning_hubs();
         let (Some(editing), Some(zone)) = (&self.editing, self.planning.zone.clone()) else {

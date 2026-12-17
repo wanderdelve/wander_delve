@@ -328,6 +328,7 @@ impl EditScreen {
     /// its review up with the Land.
     fn keep_review(&mut self, ctx: &egui::Context) {
         let Some(editing) = &self.editing else { return };
+        let under = self.here().map(|[x, _, z]| [x, z]);
         let r = &mut self.reviewing;
         if let Some((of, done)) = r
             .working
@@ -338,7 +339,6 @@ impl EditScreen {
             r.skilling = Some((of, done));
         }
         let zones = editing.zones();
-        let under = self.fly.map(|f| [f64::from(f.at.x), f64::from(f.at.z)]);
         r.zone = zone_or_here(&zones, r.zone.as_deref(), under);
         let Some(zone) = r.zone.clone() else { return };
         if self.stroking {

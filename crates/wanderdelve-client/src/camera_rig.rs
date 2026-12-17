@@ -82,6 +82,36 @@ pub fn swim_pitch(pitch: f64) -> f64 {
     ((off - off.signum() * SWIM_LEVEL) * half / (MAX_PITCH - PITCH - SWIM_LEVEL)).clamp(-half, half)
 }
 
+/// How near and far the camera goes, and how steeply it looks up and down, radians.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Limits {
+    pub near: f64,
+    pub far: f64,
+    pub up: f64,
+    pub down: f64,
+    /// Zoomed in past the nearest, it sees from your eyes.
+    pub eyes: bool,
+}
+
+impl Limits {
+    /// In play.
+    pub const PLAYING: Limits = Limits {
+        near: MIN_FT,
+        far: MAX_FT,
+        up: MIN_PITCH,
+        down: MAX_PITCH,
+        eyes: false,
+    };
+    /// Building a Land, where you look over far more of it, and straight down.
+    pub const BUILDING: Limits = Limits {
+        near: MIN_FT,
+        far: 1000.0,
+        up: -1.55,
+        down: 1.55,
+        eyes: true,
+    };
+}
+
 /// Which mouse button drags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Drag {
@@ -102,6 +132,7 @@ pub struct Rig {
     pub look_back: bool,
     /// Which button's dragging, if one is.
     pub dragging: Option<Drag>,
+    pub limits: Limits,
     swing_speed: f64,
     reach: Option<f64>,
     clear_for: f64,
@@ -115,6 +146,7 @@ impl Default for Rig {
             distance: DISTANCE_FT,
             look_back: false,
             dragging: None,
+            limits: Limits::PLAYING,
             swing_speed: 0.0,
             reach: None,
             clear_for: 0.0,
@@ -132,6 +164,14 @@ fn length(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 impl Rig {
+    /// One that keeps to `limits`.
+    pub fn within(limits: Limits) -> Rig {
+        Rig {
+            limits,
+            ..Rig::default()
+        }
+    }
+
     /// A drag of (dx, dy) pixels with `drag`: swinging it round you, or turning you with it. Either
     /// way, up and down tips it.
     pub fn drag(&mut self, dx: f64, dy: f64, drag: Drag, walker: &mut Walker) {
@@ -142,18 +182,28 @@ impl Rig {
             }
             Drag::Swing => self.swung -= dx * DRAG,
         }
-        self.pitch = (self.pitch + dy * DRAG).clamp(MIN_PITCH, MAX_PITCH);
+        self.pitch = (self.pitch + dy * DRAG).clamp(self.limits.up, self.limits.down);
     }
 
     /// Zooms in or out by a wheel's turn, `delta` its points, positive out.
     pub fn zoom(&mut self, delta: f64) {
         let before = self.distance;
-        self.distance = (self.distance * (delta * 0.001).exp()).clamp(MIN_FT, MAX_FT);
+        let Limits { near, far, eyes, .. } = self.limits;
+        self.distance = match before {
+            b if eyes && b <= near && delta < 0.0 => 0.0,
+            b => (b.max(near) * (delta * 0.001).exp()).clamp(near, far),
+        };
         // In the open, it goes where the wheel says at once. Only a camera that what's behind you
         // has pushed in waits a moment clear before going back out.
         if self.reach.is_some_and(|reach| reach >= before - REACHED_FT) {
             self.reach = None;
         }
+    }
+
+    /// Starts `reach` feet from your head, rather than where it's zoomed to.
+    pub fn start_at(&mut self, reach: f64) {
+        self.reach = Some(reach);
+        self.clear_for = 0.0;
     }
 
     /// The pitch to swim forward at, while you steer with the camera.
@@ -191,6 +241,30 @@ impl Rig {
         self.reach.is_some_and(|reach| reach < FIRST_PERSON_FT)
     }
 
+    /// The way from your head to the camera.
+    fn away(&self, yaw: f64) -> [f64; 3] {
+        [
+            -yaw.sin() * self.pitch.cos(),
+            self.pitch.sin(),
+            -yaw.cos() * self.pitch.cos(),
+        ]
+    }
+
+    /// The camera as far off as it's zoomed to, whatever's in the way.
+    pub fn place_freely(&mut self, walker: &Walker, eye_ft: f64, aspect: f32) -> Camera {
+        let yaw = walker.yaw + self.swung;
+        let head = [walker.at[0], walker.at[1] + eye_ft, walker.at[2]];
+        self.start_at(self.distance);
+        let at = ahead(head, self.away(yaw), self.distance);
+        Camera {
+            at: Vec3::from_array(at.map(|v| v as f32)),
+            heading: yaw.to_degrees() as f32,
+            tilt: (-self.pitch).to_degrees() as f32,
+            fov: FOV,
+            aspect,
+        }
+    }
+
     /// The camera `dt` on, over `walker` with eyes `eye_ft` over its feet, kept clear of `ground`,
     /// for a view `aspect` wide over high.
     pub fn place(
@@ -203,11 +277,7 @@ impl Rig {
     ) -> Camera {
         let yaw = walker.yaw + self.swung + if self.look_back { std::f64::consts::PI } else { 0.0 };
         let head = [walker.at[0], walker.at[1] + eye_ft, walker.at[2]];
-        let away = [
-            -yaw.sin() * self.pitch.cos(),
-            self.pitch.sin(),
-            -yaw.cos() * self.pitch.cos(),
-        ];
+        let away = self.away(yaw);
         let clear = ground_clear(
             head,
             away,

@@ -13,6 +13,14 @@ pub(super) enum Pick {
 }
 
 impl Questing {
+    /// The outline being drawn, while one is.
+    pub(in crate::screens::edit) fn drawing(&self) -> Option<&Polygon> {
+        match &self.pick {
+            Some(Pick::Outline(_, polygon) | Pick::Area(_, polygon)) => Some(polygon),
+            _ => None,
+        }
+    }
+
     pub(super) fn giver_buttons(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             ui.label("Pick in view");

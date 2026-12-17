@@ -225,7 +225,7 @@ impl EditScreen {
     /// Where the draft is, by its first cavern, or where you are, x and z.
     fn draft_place(&self) -> Option<[f64; 2]> {
         let first = self.caves.draft.caverns.first().map(|p| p.cavern.at);
-        let here = self.fly.as_ref().map(|f| f.at.to_array().map(f64::from));
+        let here = self.here();
         first.or(here).map(|[x, _, z]| [x, z])
     }
 
@@ -295,6 +295,18 @@ impl EditScreen {
             let ends = [&link.to_carve.from, &link.to_carve.to];
             ends.into_iter().filter_map(|id| self.spot_of(id)).collect()
         })
+    }
+
+    /// Whether a drafted cavern's dot is at `at` on the screen.
+    pub(super) fn drafted_under(&self, at: [f32; 2], view: &Seen) -> bool {
+        let dots = self.caves.draft.caverns.iter();
+        let dots: Vec<_> = dots.map(|p| (p.cavern.id.clone(), p.cavern.at)).collect();
+        dot_at(view, &dots, at).is_some()
+    }
+
+    /// Whether the dot of something a passage can join is.
+    pub(super) fn end_under(&self, at: [f32; 2], view: &Seen) -> bool {
+        dot_at(view, &self.ends(), at).is_some()
     }
 
     /// The tools' presses and drags over the view.

@@ -114,7 +114,7 @@ pub(super) fn name_or_id(z: &Zone) -> &str {
 
 impl EditScreen {
     /// The Land's zones and locations' outlines, as the tool snaps among them.
-    fn outlines(&self) -> Outlines {
+    pub(super) fn outlines(&self) -> Outlines {
         let Some(editing) = &self.editing else {
             return Outlines::default();
         };

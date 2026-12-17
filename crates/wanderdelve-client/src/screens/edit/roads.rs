@@ -83,7 +83,7 @@ fn stretch(points: &[[f64; 2]], from: f64, to: f64) -> Vec<[f64; 2]> {
 
 impl EditScreen {
     /// The Land's roads as the tool sees them.
-    fn road_lines(&self) -> Vec<Line> {
+    pub(super) fn road_lines(&self) -> Vec<Line> {
         let Some(editing) = &self.editing else {
             return Vec::new();
         };

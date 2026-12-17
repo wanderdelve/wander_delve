@@ -152,9 +152,9 @@ impl EditScreen {
 
     /// Which cave the next entrance joins: one near where it'd go, or a new one.
     fn joining(&mut self, ui: &mut egui::Ui) {
-        let at = match (&self.caves.hover, &self.fly) {
+        let at = match (&self.caves.hover, self.here()) {
             (Some((e, _)), _) => [e.mouth[0], e.mouth[2]],
-            (None, Some(fly)) => [f64::from(fly.at.x), f64::from(fly.at.z)],
+            (None, Some([x, _, z])) => [x, z],
             _ => return,
         };
         let near = self

@@ -50,7 +50,7 @@ fn name_of(l: &Location) -> &str {
 
 impl EditScreen {
     /// The Land's locations, and the zones' outlines they snap to.
-    fn location_outlines(&self) -> Outlines {
+    pub(super) fn location_outlines(&self) -> Outlines {
         let Some(editing) = &self.editing else {
             return Outlines::default();
         };
@@ -265,6 +265,23 @@ impl EditScreen {
         self.regioning.point.take().is_some()
     }
 
+    /// The point of the picked location's zone's regions at `px` on the screen, where a press takes
+    /// it rather than the location's own outline.
+    pub(super) fn region_point_at(&self, px: [f32; 2], view: &Seen) -> Option<[f64; 2]> {
+        let outlines = self.location_outlines();
+        if self.locating.draft.is_some() || self.locating.on_picked(&outlines, px, view) {
+            return None;
+        }
+        let (_, regions) = self.picked_regions()?;
+        let near = regions.values().flatten().filter_map(|&p| {
+            let shown = view.screen(p, view.ground(p))?;
+            Some((p, distance(shown, px)))
+        });
+        near.filter(|&(_, d)| d <= SNAP_PX)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(p, _)| p)
+    }
+
     /// The tool's presses and drags over the view: on the location picked's own points and
     /// edges first, then on its zone's regions', then as the outline tool takes them.
     pub(super) fn location_input(
@@ -289,14 +306,7 @@ impl EditScreen {
                 && !self.locating.on_picked(&outlines, px, &view)
                 && let Some((zone, regions)) = &regions
             {
-                let on_screen = |p: [f64; 2]| view.screen(p, view.ground(p));
-                let near = regions
-                    .values()
-                    .flatten()
-                    .filter_map(|&p| on_screen(p).map(|s| (p, distance(s, px))))
-                    .filter(|&(_, d)| d <= SNAP_PX)
-                    .min_by(|a, b| a.1.total_cmp(&b.1));
-                if let Some((p, _)) = near {
+                if let Some(p) = self.region_point_at(px, &view) {
                     self.regioning.point = Some((zone.clone(), p));
                     self.regioning.grab = Some(RegionGrab {
                         zone: zone.clone(),

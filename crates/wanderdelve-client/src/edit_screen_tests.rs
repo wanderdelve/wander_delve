@@ -55,7 +55,7 @@ fn it_opens_a_land_and_draws_its_terrain_over_its_middle() {
         .view
         .as_ref()
         .expect("a view of the terrain");
-    assert!(view.ground.is_some() && view.figures.is_none());
+    assert!(view.ground.is_some() && view.figures.is_some());
     assert_eq!((view.camera.at.x, view.camera.at.z), (2048.0, 2048.0));
 }
 
@@ -139,7 +139,7 @@ fn hold(harness: &mut egui_kittest::Harness<'_, App>, at: egui::Pos2) {
     harness.event(button(at, true));
     harness.run_steps(6);
     harness.event(button(at, false));
-    harness.run_steps(2);
+    harness.run_steps(4);
 }
 
 /// How tall the view is, under the tools.
@@ -1045,8 +1045,7 @@ fn one_object_picked_takes_a_label_text_blocking_and_its_height_each_to_undo() {
     harness.key_press(egui::Key::Tab);
     testing::settle(&mut harness);
     click_in_pane(&mut harness, "Text to read");
-    harness.get_by_label("Text to read, by clicking it").click();
-    testing::settle(&mut harness);
+    click_in_pane(&mut harness, "Text to read, by clicking it");
     harness
         .get_by_label("Text to read, by clicking it")
         .type_text("Road north");
@@ -2464,7 +2463,7 @@ fn review_checks_the_ground_around_the_camera() {
     click(&mut h, "Review");
     click(&mut h, "Finds");
     click(&mut h, "Traps");
-    h.get_by_label("Check 500 ft around camera").click();
+    h.get_by_label("Check 500 ft around you").click();
     // A spinner turns while it checks, so the screen never settles.
     h.step();
     wait_for(&mut h, "0 traps found");

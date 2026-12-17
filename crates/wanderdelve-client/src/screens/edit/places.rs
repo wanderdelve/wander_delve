@@ -53,7 +53,7 @@ fn split(id: &str) -> (&str, &str) {
 
 impl EditScreen {
     /// Every hub, dungeon and camp as a marker, its id `<kind>/<id>`.
-    fn place_markers(&self) -> Vec<Marker> {
+    pub(super) fn place_markers(&self) -> Vec<Marker> {
         let Some(editing) = &self.editing else {
             return Vec::new();
         };

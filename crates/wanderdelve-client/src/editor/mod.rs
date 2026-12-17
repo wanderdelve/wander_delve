@@ -4,7 +4,8 @@
 //! (`ridge_tool`), where water runs (`flow`), a polygon laid on the ground for tools that work on
 //! an area (`polygon`), what the tools on the screen need of the view (`view`), and the overlay
 //! over ground too steep to walk (`steep`), the Biome tool (`biome_tool`), the Paint tool (`paint_tool`), the Grow tool (`grow_tool`), the Object tool (`object_tool`), one placed object's settings (`object_settings`) and its loot (`object_loot`), the grid placing snaps to (`snap`), the Structure tool (`structure_tool`), the Template tool (`template_tool`), the Slab tool (`slab_tool`), markers on the ground for the Graveyards and Arrivals tools (`markers`), things picked on the screen (`selection`), objects, structures and slabs among them (`picked`), and the handles that move and turn them (`handles`) or move, turn and size one piece along its own axes (`frame_handles`), where brushes held down dab
-//! (`dabs`), what's worked out again as the Land changes (`checked`), the ground you walk about on
+//! (`dabs`), what's worked out again as the Land changes (`checked`), you, building, on foot and flying
+//! (`builder`), the ground you're on
 //! (`footing`), what the Measure tool says (`ruler`), where a search for a way has reached (`spread`), and the water tools' settings (`water_tool`). The editor's model is `wanderdelve_edit`'s.
 
 pub mod biome_tool;
@@ -13,6 +14,9 @@ mod biome_tool_tests;
 pub mod brush;
 #[cfg(test)]
 mod brush_tests;
+pub mod builder;
+#[cfg(test)]
+mod builder_tests;
 pub mod cave_draft;
 #[cfg(test)]
 mod cave_draft_tests;

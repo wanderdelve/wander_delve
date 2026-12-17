@@ -1,4 +1,4 @@
-//! What you walk on as you walk about the Land being edited, as play's ground is: the ground and its
+//! What you walk on in the Land being edited, as play's ground is: the ground and its
 //! water, slabs, structures and caves, and the trees and objects in your way, as they stand, saved or
 //! not.
 
@@ -13,6 +13,7 @@ use wanderdelve_ground::{
 };
 use wanderdelve_source::placements::Placement;
 
+use super::builder::BuildGround;
 use crate::walker::WalkGround;
 
 /// How far round you structures and slabs are kept ready, feet, and how far you go before it looks
@@ -84,6 +85,33 @@ impl Footing {
             things: Standing::default(),
             ready: HashMap::new(),
         }
+    }
+
+    /// Whether it's the ground of `terrain`, with its objects as `objects` has them.
+    pub fn is_of(&self, terrain: &Arc<Terrain>, objects: Option<&Arc<Objects>>) -> bool {
+        let same = match (&self.objects, objects) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        same && Arc::ptr_eq(&self.terrain, terrain)
+    }
+
+    /// The air of the cave (x, y, z) is in, its floor and roof.
+    fn air_at(&self, [x, y, z]: [f64; 3]) -> Option<[f64; 2]> {
+        let mut found = None;
+        self.each_cave(x, z, |cave, baked| {
+            let holds = |floor: f64, roof: f64| (floor <= y && y < roof).then_some([floor, roof]);
+            found = found.or_else(|| match baked {
+                Some(bake) => bake.column(x, z).iter().find_map(|s| holds(s.floor, s.ceiling)),
+                None => cave
+                    .air
+                    .spans_at(x, z)
+                    .iter()
+                    .find_map(|s| holds(s.floor as f64, s.ceiling as f64)),
+            });
+        });
+        found
     }
 
     /// Looks round (x, z) again if you've gone far enough, or the Land's changed.
@@ -176,6 +204,20 @@ impl Footing {
             };
         });
         near && !air
+    }
+}
+
+impl BuildGround for Footing {
+    fn buried(&self, at: [f64; 3]) -> bool {
+        let ground = self.terrain.height_at(at[0], at[2]);
+        ground.is_some_and(|ground| at[1] < ground) && self.air_at(at).is_none()
+    }
+
+    /// Where the cave's air opens over the ground, at its mouth, there's no roof.
+    fn roof(&self, at: [f64; 3]) -> Option<f64> {
+        let ground = self.terrain.height_at(at[0], at[2])?;
+        let [_, roof] = self.air_at(at).filter(|_| at[1] < ground)?;
+        (roof <= ground).then_some(roof)
     }
 }
 

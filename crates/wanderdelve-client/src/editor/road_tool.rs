@@ -34,7 +34,7 @@ struct Grab {
 }
 
 /// The tool's state.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct RoadTool {
     /// The road picked, and its pin picked.
     pub picked: Option<String>,
@@ -84,6 +84,13 @@ impl RoadTool {
             .as_ref()
             .or(self.moving.as_ref())
             .filter(|p| p.len() >= 2)
+    }
+
+    /// Whether a press at `px` on the screen, over the ground at `hit`, takes a pin to drag.
+    pub fn grabs(&self, roads: &[Line], px: [f32; 2], hit: Option<[f64; 2]>, view: &dyn View) -> bool {
+        let mut tried = self.clone();
+        tried.press(roads, px, hit, view);
+        tried.holding()
     }
 
     /// A press at `px` on the screen, over the ground at `hit`.

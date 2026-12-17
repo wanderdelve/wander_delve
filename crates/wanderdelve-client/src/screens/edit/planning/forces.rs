@@ -10,6 +10,7 @@ use wanderdelve_render::camera::Camera;
 
 use super::{DRAG_PX, INK, Kept, PICKED, arrow_tip, initial, listing, nearest, on_line, write};
 use crate::editor::view::{View, distance};
+use crate::screens::edit::grabs::Takes;
 use crate::screens::edit::overlay::{details, take_away};
 use crate::screens::edit::pick::Pointer;
 use crate::screens::edit::{EditScreen, Seen};
@@ -332,6 +333,23 @@ impl EditScreen {
     pub(in crate::screens::edit) fn force_keys(&mut self, ui: &egui::Ui) {
         if ui.input_mut(take_away) {
             self.remove_part();
+        }
+    }
+
+    /// What a drag from `at` on the screen does: draws or rubs out, or moves the locus there.
+    pub(in crate::screens::edit) fn force_takes(
+        &self,
+        at: [f32; 2],
+        over_ground: bool,
+        view: &Seen,
+    ) -> Takes {
+        match self.planning.forces.mode {
+            Mode::Draw | Mode::Erase if over_ground => Takes::Tool,
+            Mode::Pick => match part_under(&self.forces_shown(&self.zone_forces()), at, view) {
+                Some((_, Part::Locus(_))) => Takes::Thing,
+                _ => Takes::Nothing,
+            },
+            _ => Takes::Nothing,
         }
     }
 

@@ -26,7 +26,7 @@ pub(super) enum Asking {
 #[derive(Default)]
 pub(super) struct Spawning {
     /// The outline being drawn, and the area it reshapes, if any.
-    drawing: Option<(Polygon, Option<String>)>,
+    pub(super) drawing: Option<(Polygon, Option<String>)>,
     pub(super) picked: Option<String>,
     asking: Option<Asking>,
     /// The seed the next scatter uses, so each one lays them out anew.

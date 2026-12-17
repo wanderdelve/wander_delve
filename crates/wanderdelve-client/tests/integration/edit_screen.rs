@@ -101,7 +101,7 @@ fn where_you_are(harness: &egui_kittest::Harness<'static, App>) -> Option<[f64; 
 }
 
 #[test]
-fn play_test_saves_the_land_and_plays_it_standing_under_the_camera() {
+fn play_test_saves_the_land_and_plays_it_standing_where_you_are() {
     use egui_kittest::kittest::Queryable;
     let (data, shared) = testing::fresh();
     let installed = wanderdelve_game::installed::Packages::new(shared.folders.packages());
@@ -146,13 +146,11 @@ fn play_test_saves_the_land_and_plays_it_standing_under_the_camera() {
         std::thread::sleep(std::time::Duration::from_millis(5));
         harness.step();
     };
+    // You're a little ahead of the camera, which looks over your shoulder.
+    let ahead = at[2] - f64::from(camera.z);
     assert!(
-        (at[0] - f64::from(camera.x)).abs() < 1.0,
-        "{at:?} under {camera:?}"
-    );
-    assert!(
-        (at[2] - f64::from(camera.z)).abs() < 1.0,
-        "{at:?} under {camera:?}"
+        (at[0] - f64::from(camera.x)).abs() < 1.0 && (10.0..22.0).contains(&ahead),
+        "{at:?} by {camera:?}"
     );
     assert!(harness.query_by_label("Save and play-test").is_none());
     drop(data);

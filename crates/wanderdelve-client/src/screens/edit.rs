@@ -6,12 +6,14 @@
 
 use self::erosion::{ERODE_STEPS, VALLEY_STEPS};
 use self::flow::FlowShown;
+use self::grabs::Takes;
 use self::ground::Steep;
 use self::overlay::Seen;
 pub(super) use objects::kind_button;
 use std::path::{Path, PathBuf};
+pub use you::{HINT, ROCK_HINT};
 
-use egui::{Key, Modifiers, PointerButton};
+use egui::{Key, Modifiers};
 use std::sync::{Arc, Mutex};
 
 use glam::Vec3;
@@ -19,7 +21,7 @@ use wanderdelve_render::shapes::SharedShapes;
 
 use crate::editor::biome_tool::{BiomeTool, How};
 use crate::editor::brush::{Brush, Tool};
-use crate::editor::fly::{Fly, Moving};
+use crate::editor::fly::Fly;
 use crate::editor::grow_tool::{GrowTool, Over};
 use crate::editor::handles::Handles;
 use crate::editor::object_tool::ObjectTool;
@@ -50,11 +52,6 @@ use wanderdelve_render::Within;
 use wanderdelve_render::camera::Camera;
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_world::World;
-
-/// What the view tells you of flying it.
-pub const HINT: &str = "Drag with the right button to look  ·  W A S D to fly  ·  Q down, E up, twice to go through rock  ·  scroll to go nearer";
-/// And in the rock.
-pub const ROCK_HINT: &str = "In the rock, caves show as outlines  ·  W A S D, Q and E to fly anywhere  ·  Come out over the ground or into a cave";
 
 /// A Land opened, with why its biomes couldn't be read if they couldn't, or why it couldn't open.
 /// The Land opened, a problem reading its biomes, and what draws its trees and objects.
@@ -193,15 +190,17 @@ pub struct EditScreen {
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
     finds: finds::Review,
-    /// What isn't ready on the Land, the Review, Find a way and Measure tools' work, and you, while
-    /// you walk about.
+    /// What isn't ready on the Land, and the Review, Find a way and Measure tools' work.
     ready: ready::Readiness,
     /// The lights that look like another, and whether it's night.
     lights: lights::Lights,
     reviewing: review::Reviewing,
     ways: ways::Wayfinding,
     measuring: measure::Measuring,
-    walking: Option<about::Walking>,
+    /// You in the Land, once it's shown, your body as it's drawn, and what the left button's doing.
+    you: Option<you::You>,
+    body: you::Body,
+    press: grabs::Press,
     questing: quests::Questing,
     /// The Zone flow tools' state.
     planning: planning::Planning,
@@ -244,7 +243,6 @@ pub struct EditScreen {
     view_rect: Option<egui::Rect>,
 }
 
-mod about;
 mod biomes;
 mod cave_draft;
 mod cave_hands;
@@ -253,6 +251,7 @@ mod erosion;
 mod finds;
 mod flow;
 mod gathering;
+mod grabs;
 mod ground;
 mod lights;
 mod locations;
@@ -281,6 +280,7 @@ mod templates;
 mod units;
 mod water;
 mod ways;
+mod you;
 mod zones;
 pub(crate) use zones::parse_levels;
 
@@ -368,7 +368,9 @@ impl EditScreen {
             reviewing: Default::default(),
             ways: Default::default(),
             measuring: Default::default(),
-            walking: None,
+            you: None,
+            body: Default::default(),
+            press: Default::default(),
             questing: Default::default(),
             planning: Default::default(),
             spawning: Default::default(),
@@ -569,17 +571,19 @@ impl EditScreen {
         nav
     }
 
-    /// Saves the Land, then plays it in the app among the packages in `packages`, standing under
-    /// the camera.
+    /// Saves the Land, then plays it in the app among the packages in `packages`, standing where you
+    /// are, or under there.
     fn play_test(&mut self, packages: &Path) -> Nav {
         self.save();
-        let (Some(editing), Some(fly), None) = (&self.editing, &self.fly, &self.problem) else {
+        let (Some(editing), Some([x, _, z]), None) = (&self.editing, self.here(), &self.problem) else {
             return Nav::Stay;
         };
         let folder = editing.folder().to_path_buf();
         let land = editing.land().to_string();
-        let (x, z) = (f64::from(fly.at.x), f64::from(fly.at.z));
-        let y = editing.terrain().height_at(x, z).unwrap_or(0.0);
+        let y = match self.standing() {
+            Some([_, y, _]) => y,
+            None => editing.terrain().height_at(x, z).unwrap_or(0.0),
+        };
         let packages = packages.to_path_buf();
         let start: Starter = Box::new(move || {
             let world =
@@ -810,77 +814,17 @@ impl EditScreen {
             return;
         }
         let in_rock = self.within() == Within::Rock;
-        ui.label(theme::muted(match self.walking {
-            Some(_) => about::HINT,
-            None if in_rock => ROCK_HINT,
-            None => HINT,
-        }));
+        ui.label(theme::muted(if in_rock { you::ROCK_HINT } else { you::HINT }));
         let rect = ui.available_rect_before_wrap();
         self.view_rect = Some(rect);
         let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
         let dt = ui.input(|i| i.stable_dt).min(0.1);
-        if response.dragged_by(PointerButton::Secondary) {
-            let d = response.drag_delta();
-            self.fly.as_mut().expect("open").turn(d.x, d.y);
-        }
-        let on_foot = self.walk_on(ui, f64::from(dt));
-        let (Some(editing), Some(fly)) = (&self.editing, &mut self.fly) else {
+        self.move_you(ui, &response, f64::from(dt));
+        let (Some(editing), Some(fly)) = (&self.editing, &self.fly) else {
             return;
         };
         let terrain = editing.terrain().clone();
         let height = |x: f32, z: f32| terrain.height_at(f64::from(x), f64::from(z)).map(|h| h as f32);
-        let picking = self.brush.tool == Tool::Pick;
-        if !on_foot && !ui.ctx().egui_wants_keyboard_input() {
-            let moving = ui.input(|i| {
-                let axis = |plus: &[Key], minus: &[Key]| {
-                    let down = |keys: &[Key]| keys.iter().any(|&k| i.key_down(k));
-                    f32::from(u8::from(down(plus))) - f32::from(u8::from(down(minus)))
-                };
-                // The Pick tool's up and down arrows raise and lower what's picked.
-                let (ahead, back): (&[Key], &[Key]) = match picking {
-                    true => (&[Key::W], &[Key::S]),
-                    false => (&[Key::W, Key::ArrowUp], &[Key::S, Key::ArrowDown]),
-                };
-                Moving {
-                    forward: axis(ahead, back),
-                    right: axis(&[Key::D, Key::ArrowRight], &[Key::A, Key::ArrowLeft]),
-                    up: axis(&[Key::E], &[Key::Q]),
-                }
-            });
-            // Flying down or up twice running goes through the ground, or a cave's floor or roof.
-            let (taps, now) = ui.input(|i| {
-                let tap = |e: &egui::Event| match e {
-                    egui::Event::Key {
-                        key,
-                        pressed: true,
-                        repeat: false,
-                        ..
-                    } => match key {
-                        Key::Q => Some(false),
-                        Key::E => Some(true),
-                        _ => None,
-                    },
-                    _ => None,
-                };
-                (i.events.iter().filter_map(tap).collect::<Vec<_>>(), i.time)
-            });
-            for up in taps {
-                fly.tap(up, now);
-            }
-            if moving.up == 0.0 {
-                fly.let_go();
-            }
-            if moving != Moving::default() {
-                fly.fly(moving, dt, &*terrain);
-                ui.ctx().request_repaint();
-            }
-        }
-        if response.hovered() && !on_foot {
-            let wheel = ui.input(|i| i.smooth_scroll_delta.y);
-            if wheel != 0.0 {
-                fly.scroll(wheel, &*terrain);
-            }
-        }
 
         let aspect = rect.width() / rect.height().max(1.0);
         let camera = fly.camera(aspect);
@@ -892,7 +836,7 @@ impl EditScreen {
         let pointer = ui.input(|i| i.pointer.latest_pos());
         let over = response.hovered() || self.stroking;
         // From inside a cave or the rock there's no ground to point at.
-        let inside = fly.in_cave(&*terrain) || fly.in_rock(&*terrain);
+        let inside = fly.in_cave(&terrain) || fly.in_rock(&terrain);
         let pick = |p| (!inside).then(|| pick(p)).flatten();
         let cursor = pointer.filter(|_| over).and_then(pick);
         let middle = pick(rect.center());
@@ -929,6 +873,14 @@ impl EditScreen {
             back: response.secondary_clicked(),
             clicked: response.clicked(),
         };
+        let mut takes = Takes::Nothing;
+        if input.pressed || input.hovered && !input.down {
+            takes = self.takes_drag(&camera, rect, &input);
+        }
+        if takes == Takes::Thing {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        }
+        let input = self.share_press(ui.ctx(), input, takes);
         self.take_input(ui, &camera, rect, &input);
         self.brush_input(ui, &input, f64::from(dt));
         let shapes = self.ground_shapes(ui, &camera, rect, (cursor, middle), &terrain);
@@ -951,6 +903,7 @@ impl EditScreen {
         };
         help_pane(ui.painter(), rect, self.brush.tool.name(), &help);
         self.view_buttons(ui.ctx(), rect);
+        let figures = self.your_body(ui.ctx(), shared.folders.packages(), f64::from(dt));
         let scale = ui.ctx().pixels_per_point();
         shared.view = Some(WorldView {
             size: ((rect.width() * scale) as u32, (rect.height() * scale) as u32),
@@ -964,7 +917,7 @@ impl EditScreen {
                 .map(|t| t as wanderdelve_render::ground::loader::Shared),
             particles: None,
             shapes: Some(self.shapes.clone()),
-            figures: None,
+            figures: Some(figures),
         });
     }
 
@@ -1068,10 +1021,9 @@ impl EditScreen {
     }
 
     /// The buttons over the view's bottom left corner, which no tool's panel takes: what isn't
-    /// ready, walking about and night, under how many lights look like another. They're in a layer
+    /// ready and night, under how many lights look like another. They're in a layer
     /// of their own, so a press on one isn't a press on the view.
     fn view_buttons(&mut self, ctx: &egui::Context, rect: egui::Rect) {
-        let busy = self.busy();
         let back = egui::Frame::new()
             .fill(egui::Color32::from_black_alpha(170))
             .corner_radius(6.0);
@@ -1085,7 +1037,6 @@ impl EditScreen {
                 }
                 ui.horizontal(|ui| {
                     back.show(ui, |ui| self.ready_button(ui));
-                    back.show(ui, |ui| ui.add_enabled_ui(!busy, |ui| self.walk_button(ui)));
                     back.inner_margin(egui::Margin::symmetric(6, 0))
                         .show(ui, |ui| self.night_box(ui));
                 });
@@ -1194,6 +1145,7 @@ impl Screen for EditScreen {
         let mut again = EditScreen::open(&folder, Some(editing.land().to_string()));
         again.title.clone_from(&self.title);
         again.fly = self.fly.take();
+        again.you = self.you.take();
         again.brush.pick(self.brush.tool);
         again.show_steep = self.show_steep;
         again.fogged = self.fogged;
@@ -1219,9 +1171,6 @@ impl Screen for EditScreen {
         self.picks_window(ui.ctx());
         // Escape is Back, which asks first when there are changes not saved.
         let mut escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
-        if escaped && self.walking.take().is_some() {
-            escaped = false;
-        }
         if escaped && self.tool_escape() {
             escaped = false;
         }

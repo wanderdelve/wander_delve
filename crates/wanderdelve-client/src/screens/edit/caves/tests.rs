@@ -191,6 +191,7 @@ pub(in crate::screens::edit) fn picture(h: &mut Window, gpu: &wanderdelve_render
         renderer.fogged = view.fogged;
         renderer.ground = view.ground.clone();
         renderer.shapes = view.shapes.clone();
+        renderer.figures = view.figures.clone();
         renderer.settle(gpu, &view.camera);
         let shot = Offscreen::new(gpu, view.size.0, view.size.1);
         renderer.draw(gpu, &view.camera, &shot.view(), view.size);
@@ -209,35 +210,28 @@ pub(in crate::screens::edit) fn picture(h: &mut Window, gpu: &wanderdelve_render
 fn flying_down_twice_running_goes_into_the_rock_and_up_comes_out() {
     use wanderdelve_render::Within;
     let (_dir, mut h) = window(Harness::builder().with_step_dt(1.0 / 60.0));
-    let place = |h: &mut Window, y: f32| {
-        let fly = h.state_mut().0.fly.as_mut().unwrap();
-        fly.at = [800.0, y, 800.0].into();
-    };
     let within = |h: &Window| h.state().1.view.as_ref().unwrap().within;
-    place(&mut h, 17.0);
+    let fly = h.state_mut().0.fly.as_mut().unwrap();
+    fly.at = [700.0, 17.0, 800.0].into();
     h.run_ok();
-    assert_eq!(within(&h), Within::Air);
-    let press = |h: &mut Window, key| {
-        h.key_down(key);
-        h.run_steps(1);
-        h.key_up(key);
+    let down = |h: &mut Window, frames| {
+        h.key_down(Key::F);
+        h.run_steps(frames);
+        h.key_up(Key::F);
         h.run_steps(1);
     };
-    press(&mut h, Key::Q);
+    down(&mut h, 30);
     assert_eq!(within(&h), Within::Air, "once, it stays over the ground");
     h.run_steps(60);
-    h.key_down(Key::Q);
-    h.key_up(Key::Q);
-    h.key_down(Key::Q);
-    h.run_steps(60);
-    h.key_up(Key::Q);
-    h.run_steps(1);
+    h.key_down(Key::F);
+    h.key_up(Key::F);
+    down(&mut h, 60);
     assert_eq!(within(&h), Within::Rock);
     assert!(h.query_by_label(super::super::ROCK_HINT).is_some());
     assert!(h.state().0.under.is_none(), "there's no ground to point at");
-    h.key_down(Key::E);
+    h.key_down(Key::Space);
     h.run_steps(300);
-    h.key_up(Key::E);
+    h.key_up(Key::Space);
     h.run_steps(2);
     assert_eq!(within(&h), Within::Air);
     assert!(h.query_by_label(super::super::HINT).is_some());
