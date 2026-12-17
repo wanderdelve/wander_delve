@@ -46,6 +46,9 @@ struct CaveOut {
     @location(6) ground_color: vec3<f32>,
     // The placed lights' light on it, linear, never dimmed by the day.
     @location(7) lamp: vec3<f32>,
+    // Where it is from the camera. Which way a face points is worked out from this: far out on a
+    // continent, places are too coarse to tell two pixels apart up close.
+    @location(8) from_camera: vec3<f32>,
 }
 
 @vertex
@@ -53,6 +56,7 @@ fn vs(in: CaveIn) -> CaveOut {
     var out: CaveOut;
     out.clip = frame.view_projection * vec4<f32>(in.at, 1.0);
     out.at = in.at;
+    out.from_camera = in.at - frame.camera.xyz;
     out.theme = in.theme;
     out.normal = in.normal;
     out.day = in.day;
@@ -138,10 +142,10 @@ fn cave_bump(n: vec3<f32>, p: vec3<f32>, theme: f32, h: f32, strength: f32) -> v
 
 @fragment
 fn fs(in: CaveOut) -> @location(0) vec4<f32> {
-    let facet_raw = normalize(cross(dpdx(in.at), dpdy(in.at)));
+    let facet_raw = normalize(cross(dpdx(in.from_camera), dpdy(in.from_camera)));
     let smooth_n = normalize(in.normal);
     let facet = select(facet_raw, -facet_raw, dot(facet_raw, smooth_n) < 0.0);
-    let ft = length(in.at - frame.camera.xyz);
+    let ft = length(in.from_camera);
     if in.ground > 0.5 {
         // Along the ground in a mouth: drawn as the ground, lit by the day.
         let shaded = to_srgb(lit(in.color, smooth_n));

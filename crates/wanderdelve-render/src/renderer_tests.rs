@@ -552,6 +552,69 @@ fn inside_a_cave_its_rock_is_drawn_all_round() {
     assert!(hi - lo > 4, "flat rock, {lo} to {hi}");
 }
 
+/// Where `FarCave`'s floor is: well out on a continent.
+const FAR: [f32; 3] = [15276.0, -50.0, 19116.0];
+
+/// The lawn over a cave with a flat floor of jagged rock at `FAR`.
+struct FarCave;
+
+impl crate::ground::TileSource for FarCave {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+    fn caves(&self) -> Vec<crate::ground::tiles::CaveNetwork> {
+        let [x, y, z] = FAR;
+        vec![crate::ground::tiles::CaveNetwork {
+            slug: "far".into(),
+            bounds: [x - 40.0, y, z - 40.0, x + 40.0, y + 30.0, z + 40.0],
+            version: 1,
+        }]
+    }
+    fn cave_mesh(&self, _slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
+        let corners = [(-40, -40), (-40, 40), (40, 40), (-40, -40), (40, 40), (40, -40)];
+        let vertex = |(dx, dz): (i32, i32)| crate::ground::caves::CaveVertex {
+            at: [FAR[0] + dx as f32, FAR[1], FAR[2] + dz as f32],
+            theme: 0.0,
+            normal: [0.0, 1.0, 0.0],
+            day: 0.0,
+            color: [0.6; 3],
+            ground: 0.0,
+            ground_color: [0.3; 3],
+            pad: 0.0,
+        };
+        Some(corners.into_iter().map(vertex).collect())
+    }
+    fn cave_air(&self, _x: f64, _z: f64) -> Vec<[f64; 2]> {
+        vec![[f64::from(FAR[1]), f64::from(FAR[1]) + 30.0]]
+    }
+    fn near_caves(&self, _x: f64, _z: f64) -> bool {
+        true
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_flat_cave_floor_far_out_has_no_speckles_up_close() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(FarCave));
+    let camera = Camera {
+        at: Vec3::from(FAR) + Vec3::Y,
+        heading: 200.0,
+        tilt: -75.0,
+        fov: 30.0,
+        aspect: 320.0 / 180.0,
+    };
+    let image = shot(&gpu, &mut renderer, &camera, "cave-far-floor");
+    let grey = |x: u32, y: u32| i32::from(image.get_pixel(x, y).0[1]);
+    assert!(grey(160, 90) > 30, "the floor's drawn: {}", grey(160, 90));
+    let speckles = (0..180)
+        .flat_map(|y| (1..320).map(move |x| (x, y)))
+        .filter(|&(x, y)| (grey(x, y) - grey(x - 1, y)).abs() > 6)
+        .count();
+    assert_eq!(speckles, 0, "speckles on a smooth floor");
+}
+
 /// What's drawn from `camera`, in a picture 320 by 180, saved as `name` where asked.
 fn shot(gpu: &Gpu, renderer: &mut Renderer, camera: &Camera, name: &str) -> image::RgbaImage {
     renderer.settle(gpu, camera);

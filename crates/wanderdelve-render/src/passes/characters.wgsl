@@ -56,6 +56,8 @@ struct FigureOut {
     @location(6) way: vec3<f32>,
     @location(7) day: f32,
     @location(8) glow: f32,
+    // Where it is from the camera, which tells two pixels apart up close far out on a continent.
+    @location(9) from_camera: vec3<f32>,
 }
 
 @vertex
@@ -67,6 +69,7 @@ fn vs(in: FigureIn) -> FigureOut {
     var out: FigureOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
+    out.from_camera = at - frame.camera.xyz;
     out.color = in.color;
     out.mail = in.mail;
     out.glow = in.glow;
@@ -121,7 +124,7 @@ fn drawn(in: FigureOut) -> vec4<f32> {
         }
         color *= 0.4 + 1.1 * mail_rings(uv);
     }
-    var normal = normalize(cross(dpdx(in.at), dpdy(in.at)));
+    var normal = normalize(cross(dpdx(in.from_camera), dpdy(in.from_camera)));
     let to_eye = normalize(frame.camera.xyz - in.at);
     if dot(normal, to_eye) < 0.0 {
         normal = -normal;
