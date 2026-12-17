@@ -2622,6 +2622,8 @@ fn thing_at_night(gpu: &Gpu, thing: Option<&'static str>, name: &str) -> image::
         aspect: 1.0,
     };
     let mut renderer = Renderer::new(gpu);
+    // The night sky shifts a little as time goes on, so each picture is of one moment.
+    renderer.held_at = Some(1.0);
     renderer.ground = Some(std::sync::Arc::new(Standing(thing)));
     renderer.sky = crate::sky::Sky::at(&crate::day_night::sky_at(crate::day_night::MIDNIGHT));
     renderer.settle(gpu, &camera);
