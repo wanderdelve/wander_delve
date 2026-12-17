@@ -141,3 +141,18 @@ fn a_corner_steered_round_is_reported_at_once() {
     r.report_soon();
     assert_eq!(kind(&r.next(&w, &still, 100.0)), "heartbeat");
 }
+
+#[test]
+fn at_a_frame_every_few_seconds_it_still_sends_a_heartbeat_each_second() {
+    let w = Walker::new([0.0; 3], 0.0, &Flat);
+    let mut r = Reporter::default();
+    let still = Controls::default();
+    r.next(&w, &still, 0.0);
+    // Each frame moves the client's clock on only a little.
+    for frame in 1..5 {
+        r.waited(1.5);
+        assert_eq!(kind(&r.next(&w, &still, f64::from(frame) * 50.0)), "heartbeat");
+    }
+    r.waited(0.4);
+    assert_eq!(kind(&r.next(&w, &still, 250.0)), "");
+}

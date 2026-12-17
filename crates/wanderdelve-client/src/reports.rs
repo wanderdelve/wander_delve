@@ -31,6 +31,8 @@ pub struct Reporter {
     last: Option<Sent>,
     /// The walker's last jump, as last seen.
     jumped_at: Option<f64>,
+    /// Real seconds since the last report.
+    quiet: f64,
 }
 
 /// How the walker moves, as `move` says it. Turning is the turning keys', not the mouse's.
@@ -98,12 +100,22 @@ impl Reporter {
                 yaw: walker.yaw,
             })
         };
+        self.quiet = 0.0;
         self.last = Some(Sent {
             mv,
             yaw: walker.yaw,
             ms: now_ms,
         });
         Some(message)
+    }
+
+    /// Counts `seconds` of real time passing. The client's clock falls behind it at a few frames a
+    /// second, and the server takes a client it hasn't heard from for gone.
+    pub fn waited(&mut self, seconds: f64) {
+        self.quiet += seconds;
+        if self.quiet * 1000.0 >= HEARTBEAT_STILL_MS {
+            self.report_soon();
+        }
     }
 
     /// Has the next frame report where you are, whatever's due: as you turn a corner you were

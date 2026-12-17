@@ -159,6 +159,7 @@ impl Walking {
 
     /// Moves on `dt` seconds by what's held, and gives what to tell the server, if anything.
     pub fn step(&mut self, dt: f64) -> Option<ClientMessage> {
+        self.reporter.waited(dt);
         let dt = dt.min(LONGEST_STEP);
         self.clock += dt;
         self.rig.look_back = self.held.contains("lookBack");
