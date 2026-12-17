@@ -33,6 +33,8 @@ pub const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// Samples a pixel, for smooth edges.
 pub const SAMPLES: u32 = 4;
+/// What the lights' halos, drawn after every pass, are called.
+const HALOS: &str = "halos";
 
 /// The renderer: its passes, in the order they draw, and what they share.
 pub struct Renderer {
@@ -53,6 +55,8 @@ pub struct Renderer {
     /// The frame's time for making what's drawn. The frame loop begins each frame in it; outside
     /// one, as in tools and tests, there's no limit.
     pub budget: Budget,
+    /// Passes not drawn, by name, for finding what each costs; none, usually.
+    pub left_out: Vec<&'static str>,
     uniforms: wgpu::Buffer,
     frame: wgpu::BindGroup,
     passes: Vec<Box<dyn Pass>>,
@@ -168,6 +172,7 @@ impl Renderer {
             shapes: None,
             figures: None,
             budget: Budget::default(),
+            left_out: Vec::new(),
             uniforms,
             frame,
             passes,
@@ -204,7 +209,12 @@ impl Renderer {
     /// The names of what's timed, in the order it's drawn: each pass's parts, then the halos.
     pub fn timed(&self) -> Vec<&'static str> {
         let parts = self.passes.iter().flat_map(|pass| pass.parts());
-        parts.chain(["halos"]).collect()
+        parts.chain([HALOS]).collect()
+    }
+
+    /// The names of all that can be left out (`left_out`): the passes and the halos.
+    pub fn can_leave_out(&self) -> Vec<&'static str> {
+        self.passes().into_iter().chain([HALOS]).collect()
     }
 
     /// The passes' names, in the order they draw.
@@ -311,7 +321,9 @@ impl Renderer {
             Vec::new()
         };
         let parts = timed.len() + 1;
-        let shown = |each: &dyn Pass| self.within != Within::Rock || each.in_rock();
+        let shown = |each: &dyn Pass| {
+            (self.within != Within::Rock || each.in_rock()) && !self.left_out.contains(&each.name())
+        };
         for part in 0..parts {
             let first = part == 0;
             let last = part + 1 == parts;
@@ -361,7 +373,7 @@ impl Renderer {
             } else if let Some(&(each, n)) = timed.get(part).filter(|(each, _)| shown(*each)) {
                 each.draw_part(n, &mut pass);
             }
-            if last && self.within != Within::Rock {
+            if last && self.within != Within::Rock && !self.left_out.contains(&HALOS) {
                 // Last, added over everything.
                 self.halos.draw(&mut pass);
             }

@@ -3225,3 +3225,24 @@ fn cave_rock_has_its_themes_texture_all_round_and_keeps_its_colour() {
         assert!((was - now).abs() < 20, "the {what}'s {now} bright, {was} plain");
     }
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_pass_left_out_isnt_drawn() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    assert!(renderer.can_leave_out().contains(&"sky"));
+    let picture = Offscreen::new(&gpu, 32, 32);
+    let camera = Camera {
+        at: Vec3::new(0.0, 6.0, 0.0),
+        heading: 0.0,
+        tilt: 0.5,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    renderer.draw(&gpu, &camera, &picture.view(), (32, 32));
+    assert_ne!(picture.read(&gpu).get_pixel(16, 1).0[..3], [0, 0, 0]);
+    renderer.left_out = renderer.can_leave_out();
+    renderer.draw(&gpu, &camera, &picture.view(), (32, 32));
+    assert_eq!(picture.read(&gpu).get_pixel(16, 1).0[..3], [0, 0, 0]);
+}

@@ -1,7 +1,14 @@
 //! Frame time and memory, shown over the screens for a trial on a machine whose log is hard to
-//! get at. Tapping it runs what it's been given to do, such as sharing the log.
+//! get at. Tapping it runs what it's been given to do, such as sharing the log. In the world, a
+//! button beside it finds what's slow to draw (`measure.rs`).
+
+use std::time::Instant;
 
 use crate::frame_times::Summary;
+use crate::measure::{Measure, Step};
+
+/// What's done with a measurement's results.
+type Told = Box<dyn Fn(&str)>;
 
 /// What's shown: the last few seconds' frames and the memory the app holds.
 #[derive(Default)]
@@ -10,6 +17,11 @@ pub struct Readout {
     memory: Option<String>,
     /// What tapping it does.
     tapped: Option<Box<dyn Fn()>>,
+    /// Takes a measurement's results.
+    measured: Option<Told>,
+    measuring: Option<Measure>,
+    /// The world's parts as last drawn, or none with no world on the screen.
+    parts: Vec<&'static str>,
 }
 
 impl Readout {
@@ -18,6 +30,38 @@ impl Readout {
         Readout {
             tapped: Some(Box::new(tapped)),
             ..Readout::default()
+        }
+    }
+
+    /// This one, giving `measured` what a measurement finds.
+    pub fn measured(self, measured: impl Fn(&str) + 'static) -> Readout {
+        Readout {
+            measured: Some(Box::new(measured)),
+            ..self
+        }
+    }
+
+    /// How a measurement under way wants the world drawn.
+    pub(crate) fn step(&self) -> Option<&Step> {
+        self.measuring.as_ref().and_then(Measure::step)
+    }
+
+    /// Counts a frame that ended at `now`, which drew the world if there's `world`: its parts, and
+    /// whether it's still making ready some of what it draws. A measurement stops if it's gone.
+    pub(crate) fn frame(&mut self, world: Option<(Vec<&'static str>, bool)>, now: Instant) {
+        let Some((parts, busy)) = world else {
+            self.parts.clear();
+            self.measuring = None;
+            return;
+        };
+        self.parts = parts;
+        let results = self.measuring.as_mut().and_then(|m| m.frame(busy, now));
+        if let Some(results) = results {
+            self.measuring = None;
+            tracing::info!("measured, a frame each way:\n{results}");
+            if let Some(measured) = &self.measured {
+                measured(&results);
+            }
         }
     }
 
@@ -37,6 +81,9 @@ impl Readout {
     }
 
     fn text(&self) -> String {
+        if let Some(measuring) = &self.measuring {
+            return measuring.progress();
+        }
         match (&self.frames, &self.memory) {
             (None, _) => "measuring…".into(),
             (Some(frames), None) => frames.clone(),
@@ -44,19 +91,37 @@ impl Readout {
         }
     }
 
-    pub(crate) fn show(&self, ctx: &egui::Context) {
+    pub(crate) fn show(&mut self, ctx: &egui::Context) {
         egui::Area::new(egui::Id::unique("readout"))
             .order(egui::Order::Foreground)
             .anchor(egui::Align2::CENTER_TOP, egui::Vec2::ZERO)
             .show(ctx, |ui| {
                 // The same size whatever the screen under it is zoomed to.
-                let text = egui::RichText::new(self.text()).size(11.0 / ctx.zoom_factor());
-                let button = egui::Button::new(text).wrap_mode(egui::TextWrapMode::Extend);
-                if ui.add(button).clicked()
-                    && let Some(tapped) = &self.tapped
-                {
-                    tapped();
-                }
+                let button = |text: String| {
+                    let text = egui::RichText::new(text).size(11.0 / ctx.zoom_factor());
+                    egui::Button::new(text).wrap_mode(egui::TextWrapMode::Extend)
+                };
+                ui.horizontal(|ui| {
+                    if ui.add(button(self.text())).clicked()
+                        && let Some(tapped) = &self.tapped
+                    {
+                        tapped();
+                    }
+                    if self.parts.is_empty() {
+                        return;
+                    }
+                    let does = if self.measuring.is_some() {
+                        "Stop"
+                    } else {
+                        "Measure"
+                    };
+                    if ui.add(button(does.into())).clicked() {
+                        self.measuring = match self.measuring {
+                            Some(_) => None,
+                            None => Some(Measure::new(&self.parts, Instant::now())),
+                        };
+                    }
+                });
             });
     }
 }
@@ -110,7 +175,7 @@ mod tests {
         use egui_kittest::kittest::Queryable as _;
         let taps = std::rc::Rc::new(std::cell::Cell::new(0));
         let counted = taps.clone();
-        let readout = Readout::tapped(move || counted.set(counted.get() + 1));
+        let mut readout = Readout::tapped(move || counted.set(counted.get() + 1));
         let mut harness = egui_kittest::Harness::new_ui(move |ui| {
             // Its fonts are there from the second frame on.
             if ui.ctx().cumulative_pass_nr() > 0 {
@@ -121,5 +186,47 @@ mod tests {
         harness.get_by_label("measuring…").click();
         harness.run();
         assert_eq!(taps.get(), 1);
+    }
+
+    #[test]
+    fn measuring_starts_in_the_world_and_tells_what_it_found() {
+        use egui_kittest::kittest::Queryable as _;
+        let found = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+        let kept = found.clone();
+        let readout = Readout::default().measured(move |text| *kept.borrow_mut() = text.into());
+        let mut harness = egui_kittest::Harness::new_ui_state(
+            |ui, readout: &mut Readout| {
+                if ui.ctx().cumulative_pass_nr() > 0 {
+                    readout.show(ui.ctx());
+                }
+                wanderdelve_client::theme::install(ui.ctx());
+            },
+            readout,
+        );
+        harness.run();
+        assert!(harness.query_by_label("Measure").is_none(), "no world yet");
+        let mut now = Instant::now();
+        harness.state_mut().frame(Some((vec!["sky"], false)), now);
+        harness.run();
+        harness.get_by_label("Measure").click();
+        harness.run();
+        harness.get_by_label("Stop");
+        assert_eq!(harness.state().step().unwrap().name, "high");
+        for _ in 0..200 {
+            now += std::time::Duration::from_secs(1);
+            harness.state_mut().frame(Some((vec!["sky"], false)), now);
+        }
+        assert!(found.borrow().contains("least, no sky: 1000.0 ms"), "{found:?}");
+        assert!(harness.state().step().is_none());
+    }
+
+    #[test]
+    fn leaving_the_world_stops_a_measurement() {
+        let mut readout = Readout {
+            measuring: Some(Measure::new(&["sky"], Instant::now())),
+            ..Readout::default()
+        };
+        readout.frame(None, Instant::now());
+        assert!(readout.step().is_none());
     }
 }

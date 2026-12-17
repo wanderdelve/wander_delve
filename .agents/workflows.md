@@ -70,7 +70,7 @@ It needs a JDK, Rust's target (`rustup target add aarch64-linux-android`), and t
 
 It signs with the key in `WD_KEYSTORE`, `~/.config/wanderdelve/android-trial.jks` by default, and makes one there if there's none. Android installs an update only over an app signed with the same key, so keep the key and its password file, and never commit them.
 
-A line at the top of the screen shows the frame rate, what the slowest frame took and the memory in use. Tapping it shares the log. After a crash, the next start shows what went wrong, with a button to share it. `WANDERDELVE_READOUT=1` shows the line on a desktop.
+A line at the top of the screen shows the frame rate, what the slowest frame took and the memory in use. Tapping it shares the log. After a crash, the next start shows what went wrong, with a button to share it. In a World, Measure beside it finds what's slow: for a minute or two it draws the view at a few settings, then without each part in turn, and shares how long a frame took each way. Stand still meanwhile. `WANDERDELVE_READOUT=1` shows them on a desktop, where the results go to the log.
 
 ## Running the server
 

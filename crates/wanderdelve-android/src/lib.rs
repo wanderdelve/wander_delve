@@ -69,9 +69,13 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
         }
     }));
 
-    let (shared, logs) = (android.clone(), crashes.clone());
+    let (shared, measured, logs) = (android.clone(), android.clone(), crashes.clone());
     let extras = Extras {
-        readout: Some(Readout::tapped(move || share::text(&shared, &logs.log()))),
+        readout: Some(
+            Readout::tapped(move || share::text(&shared, &logs.log())).measured(move |results| {
+                share::text(&measured, &format!("{}\n{results}", wanderdelve::BUILD));
+            }),
+        ),
         in_front: Some(Box::new(move |front| crashes.in_front(front))),
     };
     let events = EventLoop::builder()

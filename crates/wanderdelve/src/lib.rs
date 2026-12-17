@@ -5,6 +5,7 @@ pub mod crashes;
 mod display;
 mod frame_times;
 pub mod installing;
+mod measure;
 pub mod readout;
 pub mod shell;
 

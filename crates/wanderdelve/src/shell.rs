@@ -294,9 +294,19 @@ impl Open {
         };
 
         let world = Instant::now();
+        let mut drawn = None;
         if let Some(view) = app.shared_mut().view.take() {
-            let graphics = app.shared().options.graphics.clone();
-            let id = self.draw_world(view, &graphics);
+            let mut graphics = app.shared().options.graphics.clone();
+            let step = readout.as_ref().and_then(Readout::step);
+            let without = step.map_or_else(Vec::new, |step| step.without.clone());
+            if let Some(step) = step {
+                graphics.detail = step.settings;
+            }
+            let id = self.draw_world(view, &graphics, without);
+            drawn = self
+                .world
+                .as_ref()
+                .map(|w| (w.renderer.can_leave_out(), w.renderer.busy()));
             // What's still being made ready shows once it's drawn again, whatever the app waits for.
             if self.world.as_ref().is_some_and(|w| w.renderer.busy()) {
                 let soon = Instant::now() + BUSY_FRAME;
@@ -326,8 +336,11 @@ impl Open {
         parts.present = drawing.elapsed().saturating_sub(parts.acquire);
         let end = Instant::now();
         let summary = self.times.record(start, parts, end);
-        if let (Some(readout), Some(summary)) = (readout, &summary) {
-            readout.take(summary);
+        if let Some(readout) = readout {
+            readout.frame(drawn, end);
+            if let Some(summary) = &summary {
+                readout.take(summary);
+            }
         }
         let passes = summary.as_ref().and_then(|_| self.pass_times.take_line());
         frame_times::log(&parts, summary);
@@ -389,8 +402,13 @@ impl Open {
     }
 
     /// Draws the world's view a screen asked for into its picture, and gives what egui knows the
-    /// picture as.
-    fn draw_world(&mut self, view: WorldView, graphics: &Graphics) -> egui::TextureId {
+    /// picture as. The renderer's parts `without` are left out.
+    fn draw_world(
+        &mut self,
+        view: WorldView,
+        graphics: &Graphics,
+        without: Vec<&'static str>,
+    ) -> egui::TextureId {
         let gpu = &self.gpu;
         let world = self.world.get_or_insert_with(|| {
             let mut renderer = Renderer::new(&gpu.render);
@@ -408,6 +426,7 @@ impl Open {
             }
         });
         world.renderer.settings = graphics.detail;
+        world.renderer.left_out = without;
         world.renderer.sky = view.sky;
         world.renderer.fogged = view.fogged;
         let same = match (&world.renderer.ground, &view.ground) {
