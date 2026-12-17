@@ -1,5 +1,5 @@
 //! What's wrong with what's on a plan's floors, for its list of problems (`plan_problems`):
-//! objects floating, in walls or in the way, places with more kinds of light than the lighting can
+//! objects and candles floating, objects in walls or in the way, places with more kinds of light than the lighting can
 //! draw, and spaces set pitch dark that the day gets into. Rules as the old browser editor's
 //! `problems.js` has them. A light an object of its own gives isn't counted.
 
@@ -42,6 +42,7 @@ pub(crate) fn decor_trouble(
     };
     s.wear(looks);
     let mut out = object_trouble(plan, &s, looks, recipes);
+    out.extend(candles_floating(plan, &s));
     out.extend(crowded(&s));
     out.extend(not_dark(plan, &s));
     out
@@ -193,6 +194,40 @@ fn object_trouble(
             let text = format!("An object on floor {name} {why}.");
             (text, Some(*n), Some(Part::Object(*k)), Some(o.o.at))
         }));
+    }
+    out
+}
+
+/// Candles with no floor, object or wall's top under them. The other kinds of light bring their own
+/// bracket, chain or stand.
+fn candles_floating(plan: &Value, s: &Structure) -> Vec<Trouble> {
+    let stood: Vec<Stood> = s
+        .floors
+        .iter()
+        .flat_map(|f| f.objects.iter().filter_map(move |o| Stood::of(f, o)))
+        .collect();
+    let mut out = vec![];
+    for (n, f) in s.floors.iter().enumerate() {
+        for (k, l) in f.lights.iter().enumerate().filter(|(_, l)| l.kind == "candle") {
+            let foot = f.y + l.up;
+            let on_wall = |w: &StructureWall| {
+                (f.y + wall_height(f, w) - foot).abs() <= SUPPORT_FT
+                    && along(&edge(w), 0.5)
+                        .any(|q| (q[0] - l.at[0]).hypot(q[1] - l.at[1]) <= s.wall_thickness(w) / 2.)
+            };
+            // An object's height is to its highest part, so a candle may stand lower on it.
+            let on_object = |o: &Stood| o.low <= foot && foot <= o.high + SUPPORT_FT && o.covers(l.at, 0.);
+            let held = l.up.abs() <= SUPPORT_FT && on_areas(f, l.at)
+                || stood.iter().any(on_object)
+                || f.walls.iter().filter(|w| !w.rail).any(on_wall);
+            if !held {
+                let name = floor_name(&plan["floors"][n]);
+                let text = format!(
+                    "A candle on floor {name} floats, with nothing under it. Stand it on something, or make it a light that hangs."
+                );
+                out.push((text, Some(n), Some(Part::Light(k)), Some(l.at)));
+            }
+        }
     }
     out
 }

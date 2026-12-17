@@ -182,12 +182,22 @@ impl Catalog {
                 }
             }
         }
-        let trouble = crate::plan_problems::problems(&json!(r), s.looks, &self.recipes());
-        let trouble: Vec<Value> = trouble.iter().map(|p| p.value()).collect();
+        let trouble: Vec<Value> = self.plan_trouble(r)?.iter().map(|p| p.value()).collect();
         let p = prepare(&s);
         Ok(
             json!({"bounds":p.bounds(),"footholds":p.footholds(x,z,limit),"inside":p.in_footprint(x,z),"problems":problems,"trouble":trouble}),
         )
+    }
+
+    /// What's wrong with plan `r`, as the window that draws it lists it.
+    pub fn plan_trouble(&self, r: &Fields) -> Result<Vec<crate::plan_problems::Problem>, String> {
+        let mut s = read_plan(r)?;
+        s.wear(self.set().map(|set| StructureLooks::of(set, self.slug())));
+        Ok(crate::plan_problems::problems(
+            &json!(r),
+            s.looks,
+            &self.recipes(),
+        ))
     }
 
     /// Keeps the older versions of plan `id` in step once its floors have all moved by `by` to put its

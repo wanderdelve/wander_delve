@@ -51,6 +51,7 @@ Read a plan close to yours before you draw. Copying one and changing it is the s
 - A door has floor at its height on both sides. One that swings into a wall takes `door`'s `side`, `hinge` or `open`.
 - Fixtures, such as a hearth, altar or bar, go in the plan as its floors' `objects`. Furniture goes in a template.
 - An object that reaches into a wall cuts through it, as a fireplace should. Keep the rest clear of the walls.
+- Light a room with sconces on its walls, or with chandeliers and lamps where there's a ceiling or beam to hang them from. A candle needs an altar, a table or a ledge of the plan's own under it. Stand candles on furniture as objects, in the template.
 - Porches, yards and roof walks are `rooms` with an open theme, so they get no indoor light.
 - Shops stay plain: bare counters and shelves, so one serves any trade.
 - A ship has `"kind": "ship"` and a `hull`, its anchor the middle of the waterline and its bow to the east. Decks are 14 ft apart.

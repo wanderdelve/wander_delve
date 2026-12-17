@@ -243,6 +243,30 @@ fn objects_floating_in_walls_or_in_the_way_are_warned_of() {
 }
 
 #[test]
+fn a_candle_with_nothing_under_it_is_warned_of() {
+    let candle = |p: &Value, at: [f64; 2], up: f64| {
+        let mut p = p.clone();
+        p["floors"][0]["lights"] = json!([{"kind": "candle", "at": at, "up": up}]);
+        p
+    };
+    let table = with_object([10., -30.], json!({}));
+    let found = only(&candle(&table, [5., -30.], 3.), "candle");
+    assert_eq!((found.part, found.at), (Some(Part::Light(0)), Some([5., -30.])));
+    assert_eq!(found.floor.as_deref(), Some("hall"));
+    only(&candle(&table, [10., -30.], 5.), "candle");
+    for (at, up, on) in [
+        ([10., -30.], 3., "the table"),
+        ([10., -30.], 2., "a low part of it"),
+        ([5., -30.], 0., "the floor"),
+    ] {
+        assert_eq!(texts(&candle(&table, at, up)), Vec::<String>::new(), "on {on}");
+    }
+    let mut lamp = candle(&table, [5., -30.], 3.);
+    lamp["floors"][0]["lights"][0]["kind"] = json!("lamp");
+    assert_eq!(texts(&lamp), Vec::<String>::new(), "a lamp has its chain");
+}
+
+#[test]
 fn a_pitch_dark_floor_the_day_gets_into_is_warned_of() {
     let mut p = house();
     p["floors"][0]["ambient"] = json!("pitch-dark");

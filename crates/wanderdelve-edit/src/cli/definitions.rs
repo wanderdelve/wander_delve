@@ -21,7 +21,8 @@ pub enum DefinitionCommand {
         #[arg(long,value_parser=place,allow_hyphen_values=true,default_value="0,0")]
         at: [f64; 2],
     },
-    /// Check every definition without writing. Exits with 1 if any have problems.
+    /// Check every definition without writing. Exits with 1 if any have problems. Structures list
+    /// warnings too, such as an object or a candle that floats.
     Check {
         #[command(flatten)]
         on: OnPackage,
@@ -94,15 +95,32 @@ pub(super) fn run(what: Definition, command: DefinitionCommand) -> Result<Printe
             let mut c = catalog(&on)?;
             let rows = c.definitions(what).map_err(msg)?;
             let mut problems = Vec::new();
+            let mut warnings = Vec::new();
             for row in &rows {
                 if let Err(e) = c.check_definition(what, &row.id) {
                     problems.push(json!({"id":row.id,"problem":e}));
+                    continue;
+                }
+                // What a plan's own list of problems says of it, but for what its author dismissed.
+                // An older version's kept as it was for the copies on it, so there's nothing to fix.
+                if matches!(what, Definition::Structure) {
+                    let plan = c.definition(what, &row.id).map_err(msg)?;
+                    if plan.contains_key("revisionOf") {
+                        continue;
+                    }
+                    for t in c.plan_trouble(&plan).map_err(msg)? {
+                        let into = if t.error { &mut problems } else { &mut warnings };
+                        if !t.dismissed {
+                            into.push(json!({"id":row.id,"problem":t.text,"floor":t.floor,"at":t.at}));
+                        }
+                    }
                 }
             }
-            Printed::checked(
-                &json!({"checked":rows.len(),"problems":problems}),
-                !problems.is_empty(),
-            )
+            let mut out = json!({"checked":rows.len(),"problems":problems});
+            if matches!(what, Definition::Structure) {
+                out["warnings"] = json!(warnings);
+            }
+            Printed::checked(&out, !problems.is_empty())
         }
         DefinitionCommand::Add { on, name, fields } => {
             let mut c = catalog(&on)?;

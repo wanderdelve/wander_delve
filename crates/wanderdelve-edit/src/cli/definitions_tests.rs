@@ -74,3 +74,40 @@ fn package_definitions_share_a_folder_without_a_land() {
     assert!(dir.path().join("records/items/pebble.json").exists());
     assert!(!dir.path().join("lands").exists());
 }
+
+#[test]
+fn checking_structures_lists_each_plans_own_warnings_but_not_its_older_versions() {
+    let dir = package(&[]);
+    let at = dir.path().to_str().unwrap();
+    let plan = delvedit(&["structure-plan", "add", at, "--name", "Lodge", "--fields", "{}"]).unwrap();
+    let id = plan["id"].as_str().unwrap();
+    let check = || delvedit(&["structure-plan", "check", at]).unwrap();
+    let warned = |checked: &Value| {
+        let all = checked["warnings"].as_array().unwrap().iter();
+        all.filter(|w| w["problem"].as_str().unwrap().contains("candle"))
+            .map(|w| w["id"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(warned(&check()), Vec::<Value>::new());
+    let light = r#"{"kind":"candle","at":[1,-5],"up":3}"#;
+    let part = |more: &[&str]| {
+        let on = [
+            "structure-plan",
+            "part",
+            at,
+            "--id",
+            id,
+            "--path",
+            "/floors/0/lights",
+        ];
+        delvedit(&[&on[..], more].concat()).unwrap()
+    };
+    part(&["--value", light]);
+    assert_eq!(warned(&check()), vec![json!(id)]);
+    // A template on it keeps the version with the candle once it's gone from the plan.
+    let on_it = json!({"structures": [{"structure": id, "at": [0, 0, 0]}]}).to_string();
+    delvedit(&["template-plan", "add", at, "--name", "Home", "--fields", &on_it]).unwrap();
+    part(&["--index", "0"]);
+    let after = check();
+    assert_eq!((&after["checked"], warned(&after)), (&json!(2), vec![]));
+}
