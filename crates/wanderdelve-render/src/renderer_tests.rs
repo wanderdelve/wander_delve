@@ -753,10 +753,13 @@ fn draws_a_flight_of_stairs_as_its_steps() {
 /// The lawn with a brick cottage standing on it, its anchor this high.
 struct Cottage(f64);
 
-/// The lawn with the brick cottage less its loft and roof, open to the sky.
-struct OpenCottage;
+/// The lawn with the brick cottage less its loft, stairs and lamps, under its roof or open to the
+/// sky.
+struct OneRoom {
+    roofed: bool,
+}
 
-impl crate::ground::TileSource for OpenCottage {
+impl crate::ground::TileSource for OneRoom {
     fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
         Lawn.tile(tx, tz)
     }
@@ -773,11 +776,14 @@ impl crate::ground::TileSource for OpenCottage {
             .plate_structures(px, pz)
             .into_iter()
             .map(|(p, s)| {
-                let mut open = (*s).clone();
-                open.roofs.clear();
-                open.floors.truncate(1);
-                open.connections.clear();
-                (p, std::sync::Arc::new(open))
+                let mut room = (*s).clone();
+                if !self.roofed {
+                    room.roofs.clear();
+                }
+                room.floors.truncate(1);
+                room.floors[0].lights.clear();
+                room.connections.clear();
+                (p, std::sync::Arc::new(room))
             })
             .collect()
     }
@@ -861,11 +867,10 @@ fn draws_a_structures_walls_in_its_themes_surfaces() {
 #[ignore = "needs a GPU"]
 fn a_structures_walls_are_darker_inside_where_the_day_doesnt_reach() {
     let gpu = Gpu::headless().unwrap();
-    // Its wall along z = 100 from inside, roofed and open to the sky, with no placed lights, as
-    // the sky's light spilling down its stairwell would light it.
+    // Its wall along z = 100 from inside, roofed and open to the sky, with no lamps, nor a
+    // stairwell for the sky's light to spill down.
     let look = |source: crate::ground::loader::Shared, name: &str| {
         let mut renderer = Renderer::new(&gpu);
-        renderer.settings.lights = 0;
         renderer.ground = Some(source);
         let (at, heading) = (Vec3::new(108.0, 5.0, 112.0), 180.0);
         let camera = Camera {
@@ -884,8 +889,8 @@ fn a_structures_walls_are_darker_inside_where_the_day_doesnt_reach() {
         }
         image
     };
-    let open = look(std::sync::Arc::new(OpenCottage), "day-open");
-    let roofed = look(std::sync::Arc::new(Cottage(0.0)), "day-roofed");
+    let open = look(std::sync::Arc::new(OneRoom { roofed: false }), "day-open");
+    let roofed = look(std::sync::Arc::new(OneRoom { roofed: true }), "day-roofed");
     // A patch of wall low down, clear of its window.
     let bright = |image: &image::RgbaImage| {
         let mut sum = 0.0;
@@ -1868,7 +1873,13 @@ fn a_character_indoors_takes_less_of_the_day() {
         MIDDAY,
         "figure-indoors",
     );
-    let open = figure_lit(&gpu, std::sync::Arc::new(OpenCottage), at, MIDDAY, "figure-open");
+    let open = figure_lit(
+        &gpu,
+        std::sync::Arc::new(OneRoom { roofed: false }),
+        at,
+        MIDDAY,
+        "figure-open",
+    );
     assert!(open[0] > roofed[0] + 20, "{open:?} vs {roofed:?}");
 }
 

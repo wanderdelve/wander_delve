@@ -9,8 +9,9 @@ use super::ground::byte;
 
 /// The atlas's texels a side.
 pub const ATLAS_TEXELS: usize = 512;
-/// The table's entries; a power of two.
-pub const TABLE: usize = 16384;
+/// The table's entries; a power of two. A town's 300 lights light some 20,000 faces, and keys
+/// stop finding places well before it's full.
+pub const TABLE: usize = 65536;
 /// How far past its own place a key is looked for, at most.
 pub const PROBES: usize = 32;
 

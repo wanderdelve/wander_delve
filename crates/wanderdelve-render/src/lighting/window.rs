@@ -135,12 +135,12 @@ impl LightWork {
         });
     }
 
-    /// The placed lights near (x, z) from `source`, the `most` nearest, as the shaders take them.
-    pub fn work(&mut self, source: &dyn TileSource, x: f64, z: f64, most: usize) -> Shown {
+    /// The placed lights near (x, z) from `source`, all that shine, as the shaders take them.
+    pub fn work(&mut self, source: &dyn TileSource, x: f64, z: f64) -> Shown {
         let mut sources = sources_within(source, x, z, ACTIVE_FT, &mut self.caves);
+        // Where lights of more kinds meet than can be kept apart, the nearest keep theirs.
         let away = |s: &Source| (s.at[0] - x).hypot(s.at[2] - z);
         sources.sort_by(|a, b| away(a).total_cmp(&away(b)));
-        sources.truncate(most);
         let plates = plates_round(&sources);
         let slabs = slabs_on(source, &plates);
         let structures = self.structures_on(source, &plates);

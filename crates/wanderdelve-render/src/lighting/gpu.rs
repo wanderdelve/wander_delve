@@ -91,12 +91,11 @@ pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 8] {
     ]
 }
 
-/// What the lights are asked for: round the camera at `eye`, the `most` nearest lit, and the
-/// glows of those within `sight`, with the tiles changed since it was last asked.
+/// What the lights are asked for: round the camera at `eye`, and the glows of those within
+/// `sight`, with the tiles changed since it was last asked.
 #[derive(Debug, Clone)]
 struct Ask {
     eye: [f64; 3],
-    most: usize,
     sight: f64,
     changed: Vec<(i64, i64)>,
 }
@@ -130,7 +129,7 @@ impl Worker {
                     if caves != now {
                         (caves, work) = (now, LightWork::default());
                     }
-                    let mut shown = work.work(theirs.as_ref(), at.eye[0], at.eye[2], at.most);
+                    let mut shown = work.work(theirs.as_ref(), at.eye[0], at.eye[2]);
                     let (halos, sight) = work.halos(theirs.as_ref(), at.eye, at.sight);
                     (shown.halos, shown.sight) = (halos, Arc::new(sight));
                     shown.entries = work.entries();
@@ -159,10 +158,9 @@ pub struct Lights {
     worker: Option<Worker>,
     /// Looks at which near glows the camera sees, as it moves.
     glances: Option<Glances>,
-    /// Where the lights were last asked for, by LOOK_EVERY_FT cube, how many at most and how far
-    /// glows show, and how many answers are still to come.
+    /// Where the lights were last asked for, by LOOK_EVERY_FT cube, and how far glows show, and how many answers are still to come.
     /// And the version of the caves it was with.
-    asked: Option<(i64, i64, i64, usize, u32, u64)>,
+    asked: Option<(i64, i64, i64, u32, u64)>,
     waiting: usize,
     entries: Vec<Entry>,
     grid_at: (i64, i64),
@@ -298,9 +296,9 @@ impl Lights {
         ]
     }
 
-    /// Asks for the `most` nearest lights round the camera at `eye` from `source`, and the glows
+    /// Asks for the lights round the camera at `eye` from `source`, and the glows
     /// within `sight` of it, when the camera's moved on, and takes up what's been worked out.
-    pub fn prepare(&mut self, gpu: &Gpu, source: Option<&Shared>, eye: glam::Vec3, most: usize, sight: f32) {
+    pub fn prepare(&mut self, gpu: &Gpu, source: Option<&Shared>, eye: glam::Vec3, sight: f32) {
         let Some(source) = source else {
             self.worker = None;
             self.glances = None;
@@ -329,7 +327,6 @@ impl Lights {
             cube(eye.x),
             cube(eye.y),
             cube(eye.z),
-            most,
             sight as u32,
             source.caves_version(),
         );
@@ -340,7 +337,6 @@ impl Lights {
             // A worker gone is a source gone; the next frame makes another.
             let _ = worker.ask.send(Ask {
                 eye: eye.as_dvec3().to_array(),
-                most,
                 sight: f64::from(sight),
                 changed,
             });

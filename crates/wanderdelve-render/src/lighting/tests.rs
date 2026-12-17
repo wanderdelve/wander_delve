@@ -341,13 +341,8 @@ fn a_lamp_lights_the_ground_round_it_in_the_window_and_its_area_says_which_light
     use super::window::{GRID_AREAS, LightWork, WINDOW_TEXELS};
     let mut work = LightWork::default();
     let source = Lamps(vec![[100.0, 0.0, 60.0], [130.0, 0.0, 60.0]]);
-    let shown = work.work(&source, 100.0, 100.0, 64);
+    let shown = work.work(&source, 100.0, 100.0);
     assert_eq!(shown.lights, 2);
-    assert_eq!(
-        LightWork::default().work(&source, 100.0, 100.0, 1).lights,
-        1,
-        "the nearest, at most"
-    );
     assert_eq!(shown.entries.len(), 1, "alike, they share a palette entry");
     let entry = shown.entries[0].index;
     // The texel under the first lamp, and one past its reach.
@@ -374,8 +369,38 @@ fn a_lamp_lights_the_ground_round_it_in_the_window_and_its_area_says_which_light
     assert_eq!(area(96.0, 56.0)[channel], entry);
     assert!(area(900.0, 900.0).iter().all(|v| *v == 0));
     // Looked at again from near by, nothing's changed.
-    let again = work.work(&source, 120.0, 90.0, 64);
+    let again = work.work(&source, 120.0, 90.0);
     assert_eq!(again.entries, shown.entries);
+}
+
+#[test]
+fn every_light_round_the_camera_shines_and_none_change_as_it_moves() {
+    use super::window::{LightWork, WINDOW_TEXELS};
+    // Rows of 300 candles, as a great hall or a town has.
+    let lamps = (0..300).map(|k| [f64::from(k % 20) * 12.0, 0.0, f64::from(k / 20) * 12.0]);
+    let source = Lamps(lamps.collect());
+    let mut work = LightWork::default();
+    let mut light = |x: f64| {
+        let shown = work.work(&source, x, 90.0);
+        assert_eq!(shown.lights, 300);
+        let texel = |i: i64, j: i64| {
+            let (i, j) = (i - shown.window_at.0, j - shown.window_at.1);
+            let at = (j as usize * WINDOW_TEXELS + i as usize) * 4;
+            [&shown.window[0][at..at + 4], &shown.window[1][at..at + 4]].concat()
+        };
+        (0..22)
+            .flat_map(|j| (0..30).map(move |i| (i, j)))
+            .map(|(i, j)| texel(i, j))
+            .collect::<Vec<_>>()
+    };
+    let here = light(60.0);
+    assert!(
+        here.iter().all(|t| t.iter().any(|v| *v > 0)),
+        "lit from end to end"
+    );
+    // Past a line where the lights are looked at again, and on to the far end.
+    assert_eq!(light(68.0), here);
+    assert_eq!(light(230.0), here);
 }
 
 /// Flat ground, with lamps 8 ft tall standing on it at night, reaching 40 ft.
@@ -477,6 +502,18 @@ fn lights_shed_on_slab_faces_what_the_old_client_sheds() {
 }
 
 #[test]
+fn a_towns_lit_faces_all_fit_the_atlas() {
+    use super::atlas::{Atlas, FaceLight, structure_face_key};
+    let faces = (0..24_000).map(|n| FaceLight {
+        key: structure_face_key(&format!("house{}", n / 400), n % 400),
+        nu: 3,
+        nv: 3,
+        values: vec![[0.5; 8]; 9],
+    });
+    assert_eq!(Atlas::pack(faces.collect()).left_out, 0);
+}
+
+#[test]
 fn faces_pack_into_the_atlas_where_the_table_finds_them() {
     use super::atlas::{ATLAS_TEXELS, Atlas, FaceLight, face_key};
     let face = |key, nu, nv, amount: f32| FaceLight {
@@ -548,7 +585,7 @@ impl crate::ground::tiles::TileSource for LampsAndSlab {
 fn a_lamp_over_a_slab_lights_its_top_in_the_atlas_and_not_its_underside() {
     use super::atlas::{ATLAS_TEXELS, face_key};
     let source = LampsAndSlab(Lamps(vec![[112.0, 6.0, 112.0]]));
-    let shown = super::window::LightWork::default().work(&source, 112.0, 112.0, 64);
+    let shown = super::window::LightWork::default().work(&source, 112.0, 112.0);
     let atlas = &shown.atlas;
     let (x, y) = atlas.find(face_key((0, 0), 0, 0)).expect("the top's lit");
     // The top's spots are 8 ft apart, 4 by 4; its middle's under the lamp.
@@ -579,7 +616,6 @@ fn a_lamp_lights_the_air_round_it_but_not_under_a_slab_and_says_where_it_shines_
         &LampsAndSlab(Lamps(vec![[112.0, 6.0, 112.0]])),
         112.0,
         112.0,
-        64,
     );
     let texel = |x: f64, z: f64| {
         let (i, j) = (
@@ -686,7 +722,7 @@ impl crate::ground::tiles::TileSource for WalledBrazier {
 fn a_structures_walls_keep_its_lights_in() {
     use super::window::{LightWork, WINDOW_TEXELS};
     let lit = |walled: bool, x: f64, z: f64| -> u32 {
-        let shown = LightWork::default().work(&WalledBrazier(walled), 110.0, 120.0, 64);
+        let shown = LightWork::default().work(&WalledBrazier(walled), 110.0, 120.0);
         assert_eq!(shown.lights, 1);
         let (i, j) = (
             (x / 8.0) as i64 - shown.window_at.0,
@@ -706,7 +742,7 @@ fn a_structures_walls_keep_its_lights_in() {
 #[test]
 fn a_structures_fixture_lights_its_own_wall_in_the_atlas() {
     use super::window::LightWork;
-    let shown = LightWork::default().work(&WalledBrazier(true), 110.0, 120.0, 64);
+    let shown = LightWork::default().work(&WalledBrazier(true), 110.0, 120.0);
     // The wall's faces are keyed by the placement, their keys' top bit set; one of them is lit.
     let lit = shown
         .atlas
@@ -715,7 +751,7 @@ fn a_structures_fixture_lights_its_own_wall_in_the_atlas() {
         .filter(|[key, _]| key & 0x8000_0000 != 0)
         .count();
     assert!(lit > 0, "the wall facing the brazier is lit");
-    let none = LightWork::default().work(&WalledBrazier(false), 110.0, 120.0, 64);
+    let none = LightWork::default().work(&WalledBrazier(false), 110.0, 120.0);
     assert_eq!(
         none.atlas.table.iter().filter(|[key, _]| *key != 0).count(),
         0,
@@ -764,7 +800,7 @@ impl crate::ground::tiles::TileSource for LampAndBoulder {
 fn a_boulder_shades_the_ground_behind_it_from_a_lamp_but_a_slim_post_doesnt() {
     use super::window::{LightWork, WINDOW_TEXELS};
     let lit = |circle: f64, x: f64| -> u32 {
-        let shown = LightWork::default().work(&LampAndBoulder(circle), 100.0, 100.0, 64);
+        let shown = LightWork::default().work(&LampAndBoulder(circle), 100.0, 100.0);
         let (i, j) = (
             (x / 8.0) as i64 - shown.window_at.0,
             (100 / 8) as i64 - shown.window_at.1,
@@ -1128,7 +1164,7 @@ impl crate::ground::tiles::TileSource for TunnelLamps {
 fn lights_in_caves_and_the_day_at_their_mouths_spread_through_the_caves_air() {
     use super::window::LightWork;
     use crate::ground::tiles::TileSource;
-    let shown = LightWork::default().work(&TunnelLamps, 100.0, 0.0, 64);
+    let shown = LightWork::default().work(&TunnelLamps, 100.0, 0.0);
     assert_eq!(shown.lights, 2);
     // Each lamp's, then the day's at the shaft.
     assert_eq!(shown.caves.len(), 3);
@@ -1159,7 +1195,7 @@ fn lights_in_caves_and_the_day_at_their_mouths_spread_through_the_caves_air() {
         [&shown.window[0][at..at + 4], &shown.window[1][at..at + 4]].concat()
     };
     assert!(texel(208.0, 8.0).iter().all(|v| *v == 0));
-    let again = LightWork::default().work(&TunnelLamps, 100.0, 0.0, 64);
+    let again = LightWork::default().work(&TunnelLamps, 100.0, 0.0);
     assert_eq!(again.caves_key, shown.caves_key, "the same each time");
     assert!(TunnelLamps.near_caves(0.0, 0.0));
 }
@@ -1168,7 +1204,7 @@ fn lights_in_caves_and_the_day_at_their_mouths_spread_through_the_caves_air() {
 fn cave_rock_takes_more_light_where_it_faces_the_way_the_light_came() {
     use super::caves::rock_light;
     use super::window::{CaveShine, LightWork};
-    let shown = LightWork::default().work(&TunnelLamps, 100.0, 0.0, 64);
+    let shown = LightWork::default().work(&TunnelLamps, 100.0, 0.0);
     let tunnel: &CaveShine = &shown.caves[0];
     // Rock down the tunnel from the lamp, facing back at it and away; and rock out of reach.
     let points = [
@@ -1187,7 +1223,7 @@ fn cave_rock_takes_more_light_where_it_faces_the_way_the_light_came() {
 fn whats_in_a_caves_air_takes_its_light_and_the_way_it_comes() {
     use super::caves::point_light;
     use super::window::LightWork;
-    let shown = LightWork::default().work(&TunnelLamps, 100.0, 0.0, 64);
+    let shown = LightWork::default().work(&TunnelLamps, 100.0, 0.0);
     let tunnel = &shown.caves[0];
     // Down the tunnel from the lamp, its light comes back up the tunnel.
     let (value, way) = point_light([20.0, 12.0, 2.0], std::slice::from_ref(tunnel));
@@ -1234,7 +1270,7 @@ fn a_lamp_shines_where_a_slab_was_once_its_tile_has_changed() {
         let layers = shown.air[..2].iter().flat_map(|l| &l[texel..texel + 4]);
         layers.map(|&v| u32::from(v)).sum()
     };
-    let lit = |work: &mut LightWork| under(&work.work(&source, 112.0, 112.0, 64));
+    let lit = |work: &mut LightWork| under(&work.work(&source, 112.0, 112.0));
     assert_eq!(lit(&mut work), 0);
     source.1.store(false, std::sync::atomic::Ordering::Relaxed);
     work.forget(&[(5, 5)]);

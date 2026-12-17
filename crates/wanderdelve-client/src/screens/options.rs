@@ -149,10 +149,6 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
         let sights = Settings::SIGHTS.map(|ft| (ft, format!("{ft} ft")));
         theme::choice(ui, label, &mut detail.sight_ft, sights);
     });
-    row(ui, "Lights", |ui, label| {
-        let lights = Settings::LIGHTS.map(|n| (n, format!("{n} at once")));
-        theme::choice(ui, label, &mut detail.lights, lights);
-    });
     row(ui, "Shadows", |ui, label| {
         let shadows = Settings::SHADOWS.map(|px| (px, format!("{px} px")));
         theme::choice(ui, label, &mut detail.shadow_px, shadows);
