@@ -940,7 +940,8 @@ fn pictures_of_the_editors_erosion_tools() {
         crate::testing::wait_for(h, "Edit hills · main");
         click(h, "Erode");
         let under = h.get_by_label(crate::screens::edit::HINT).rect().bottom();
-        let middle = egui::pos2(640.0, (under + 800.0) / 2.0);
+        let right = 1280.0 - crate::screens::edit::PANEL_WIDTH;
+        let middle = egui::pos2(right / 2.0, (under + 800.0) / 2.0);
         for d in [
             egui::vec2(-200.0, -100.0),
             egui::vec2(200.0, -120.0),

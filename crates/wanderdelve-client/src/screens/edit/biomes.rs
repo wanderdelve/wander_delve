@@ -7,6 +7,7 @@ use wanderdelve_render::camera::Camera;
 
 use super::ground::clear_points;
 use super::pick::Pointer;
+use super::tool_panel::{next_row, slider};
 use super::{EditScreen, Seen};
 use crate::editor::biome_tool::How;
 use crate::editor::brush::Tool;
@@ -127,7 +128,7 @@ impl EditScreen {
             }
             How::Fill => {}
         }
-        ui.separator();
+        next_row(ui);
         ui.label("Only where");
         band(ui, "Slope (°)", &mut self.biome.slope, [0.0, 35.0], 0.0..=90.0);
         band(
@@ -177,7 +178,7 @@ impl EditScreen {
         }
         ui.toggle_value(&mut self.picks_open, "Biomes for each…")
             .on_hover_text("Which biome each climate gives each kind of ground");
-        ui.separator();
+        next_row(ui);
         egui::ComboBox::from_label("New area's climate")
             .selected_text(climate_name(self.area_climate))
             .show_ui(ui, |ui| {
@@ -281,7 +282,11 @@ impl EditScreen {
             self.paint.look = if erasing { Some("grass".into()) } else { None };
         }
         self.size_slider(ui);
-        ui.add(egui::Slider::new(&mut self.paint.strength, 0.05..=1.0).text("Strength"));
+        slider(
+            ui,
+            true,
+            egui::Slider::new(&mut self.paint.strength, 0.05..=1.0).text("Strength"),
+        );
     }
 
     /// The window of each climate's biome for each kind of ground, while it's open.

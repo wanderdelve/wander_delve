@@ -3,7 +3,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
 use super::*;
-use crate::screens::edit::caves::tests::{Window, picture, press, reach};
+use crate::screens::edit::caves::tests::{Window, picture, press};
 use crate::screens::edit::planning::tests::{
     click, drag, editing, fill, hold, hover, key, let_go, tap, vale,
 };
@@ -34,7 +34,7 @@ fn giver() -> (&'static str, Value) {
 #[test]
 fn dragging_from_hub_to_hub_puts_them_in_order() {
     let (_dir, mut h) = vale(Harness::builder(), &[]);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     assert!(
         h.query_by_label("No path yet: drag from one hub to another, or add the first here.")
             .is_some()
@@ -71,7 +71,7 @@ fn dragging_from_hub_to_hub_puts_them_in_order() {
 #[test]
 fn a_press_on_the_path_bends_it_and_bends_drag_and_go() {
     let (_dir, mut h) = vale(Harness::builder(), &[]);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     drag(&mut h, &[MILL, FORD]);
     let bends = |h: &Window| h.state().0.bends("mill");
     drag(&mut h, &[[695.0, 815.0], [700.0, 825.0], [705.0, 835.0]]);
@@ -110,7 +110,7 @@ fn a_hub_takes_its_goal_and_the_quests_that_count_toward_it() {
         quest("c", 3, "", ""),
     ];
     let (_dir, mut h) = vale(Harness::builder(), &more);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     click(&mut h, MILL);
     assert!(h.query_by_label("0 XP, 0 quests, no goal").is_some());
     fill(&mut h, "Goal (levels)", "2");
@@ -129,8 +129,8 @@ fn a_hub_takes_its_goal_and_the_quests_that_count_toward_it() {
     assert_eq!(hub(&mut h).levels, Some([2, 4]));
 
     // Those near it are the two its giver gives, one counted elsewhere till it's linked here.
-    reach(&mut h, "Tick those near");
-    reach(&mut h, "Link ticked (2)");
+    press(&mut h, "Tick those near");
+    press(&mut h, "Link ticked (2)");
     assert_eq!(hub(&mut h).quests, 2);
     h.get_all_by_label("Unlink").next().unwrap().click();
     h.run_ok();
@@ -148,7 +148,7 @@ fn a_hub_takes_its_goal_and_the_quests_that_count_toward_it() {
 #[test]
 fn what_s_typed_is_kept_when_another_hub_is_picked() {
     let (_dir, mut h) = vale(Harness::builder(), &[]);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     click(&mut h, MILL);
     h.get_by_label("Reach (ft)").focus();
     h.run_ok();
@@ -169,7 +169,7 @@ fn pictures_of_the_adventure_path() {
     let gpu = wanderdelve_render::Gpu::headless().unwrap();
     let more = [giver(), quest("a", 2, "tam", "mill"), quest("b", 2, "tam", "")];
     let (_dir, mut h) = vale(Harness::builder().wgpu(), &more);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     drag(&mut h, &[MILL, FORD]);
     drag(&mut h, &[FORD, CAMP]);
     drag(&mut h, &[[747.0, 810.0], [750.0, 795.0]]);
@@ -181,7 +181,7 @@ fn pictures_of_the_adventure_path() {
 #[test]
 fn a_quick_tap_on_a_bend_doesnt_hold_it() {
     let (_dir, mut h) = vale(Harness::builder(), &[]);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     drag(&mut h, &[MILL, [700.0, 800.0], FORD]);
     let bent = [690.0, 800.0];
     let editing = h.state_mut().0.editing.as_mut().unwrap();
@@ -197,7 +197,7 @@ fn a_quick_tap_on_a_bend_doesnt_hold_it() {
 #[test]
 fn an_undo_or_escape_in_the_middle_of_a_drag_ends_it() {
     let (_dir, mut h) = vale(Harness::builder(), &[]);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     drag(&mut h, &[MILL, [700.0, 800.0], FORD]);
     let bent = [690.0, 800.0];
     let editing = h.state_mut().0.editing.as_mut().unwrap();

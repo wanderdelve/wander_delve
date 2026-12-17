@@ -2,6 +2,7 @@
 //! every structure by collection, the ghost under the pointer, red where it would overlap another,
 //! and a click placing one.
 
+use super::tool_panel::next_row;
 use wanderdelve_edit::building::StructurePlacement;
 use wanderdelve_edit::growing::Shelf;
 use wanderdelve_render::ground::tiles::GhostStructure;
@@ -67,7 +68,7 @@ impl EditScreen {
             Some(name) => format!("Placing {name}"),
             None => "Choose a structure to place".to_string(),
         });
-        ui.separator();
+        next_row(ui);
         self.turn_tools(ui);
     }
 

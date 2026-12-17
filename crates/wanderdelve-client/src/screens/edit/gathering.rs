@@ -5,6 +5,7 @@
 //! placed by hand, and warns of skill bands left short; Clear asks whether to take away all that
 //! profession's points there or only those a fill placed. The panel shows how that zone's covered.
 
+use super::tool_panel::next_row;
 use std::sync::Arc;
 
 use wanderdelve_edit::Editing;
@@ -153,7 +154,7 @@ impl EditScreen {
                     ui.selectable_value(&mut self.gathering.node, Some(n.id.clone()), shown(n));
                 }
             });
-        ui.separator();
+        next_row(ui);
         if let Some((_, what)) = &self.gathering.filling {
             ui.horizontal(|ui| {
                 ui.spinner();

@@ -169,10 +169,8 @@ fn nearest<T>(
 }
 
 impl EditScreen {
-    /// The row the tools share: which of them, and the zone they work on.
-    pub(super) fn planning_switch(&mut self, ui: &mut egui::Ui) {
-        let tools = [Tool::Path, Tool::Forces, Tool::QuestPlans, Tool::NpcPlans];
-        self.switch(ui, &tools.map(|t| (t, t.name())));
+    /// What the planning tools share: the zone they work on.
+    pub(super) fn planning_tools(&mut self, ui: &mut egui::Ui) {
         let Some(editing) = &self.editing else { return };
         let zones = editing.zones();
         let under = self.here().map(|[x, _, z]| [x, z]);

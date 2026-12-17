@@ -1,5 +1,5 @@
 use super::*;
-use crate::screens::edit::caves::tests::{Window, caves, click_at, open_at, press, reach, window};
+use crate::screens::edit::caves::tests::{Window, caves, click_at, open_at, press, window};
 use egui_kittest::Harness;
 
 /// Looks down on the hilltop, 160 ft up, round (x, 800).
@@ -94,7 +94,7 @@ fn caverns_laid_out_and_joined_to_an_entrance_are_carved_as_one_change() {
 fn a_cavern_is_dragged_by_its_dot_and_deleted_with_its_passages() {
     let (_dir, mut h) = window(Harness::builder());
     look_down(&mut h, 1300.0);
-    press(&mut h, "Caves");
+    press(&mut h, "Pick entrances");
     press(&mut h, "Cavern");
     click_at(&mut h, [1250.0, 160.0, 750.0]);
     click_at(&mut h, [1450.0, 160.0, 850.0]);
@@ -110,7 +110,7 @@ fn a_cavern_is_dragged_by_its_dot_and_deleted_with_its_passages() {
         "{moved:?}"
     );
     assert_eq!(h.state().0.caves.picked.as_deref(), Some("c2"));
-    reach(&mut h, "Delete cavern");
+    press(&mut h, "Delete cavern");
     let draft = &h.state().0.caves.draft;
     assert_eq!((draft.caverns.len(), draft.links.len()), (1, 0));
     press(&mut h, "Clear draft");
@@ -124,7 +124,7 @@ fn a_cavern_is_dragged_by_its_dot_and_deleted_with_its_passages() {
 #[test]
 fn a_cavern_too_big_for_the_hill_isnt_laid() {
     let (_dir, mut h) = window(Harness::builder());
-    press(&mut h, "Caves");
+    press(&mut h, "Pick entrances");
     press(&mut h, "Cavern");
     // Over the foot of the hill, where its far side would be out of the ground.
     look_down(&mut h, 850.0);

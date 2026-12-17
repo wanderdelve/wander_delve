@@ -4,7 +4,7 @@ use wanderdelve_source::{Manifest, Package};
 
 use crate::App;
 use crate::editor::brush::Tool;
-use crate::screens::edit::{EditScreen, HINT};
+use crate::screens::edit::{EditScreen, HINT, PANEL_WIDTH};
 use crate::screens::start::Start;
 use crate::testing::{self, click, disabled, fileless, wait_for, wait_until_shows};
 use wanderdelve_edit::Editing;
@@ -147,11 +147,11 @@ fn view_height(harness: &egui_kittest::Harness<'_, App>) -> f32 {
     testing::SIZE.y - harness.get_by_label(HINT).rect().bottom()
 }
 
-/// The middle of the view, under the tools.
+/// The middle of the view, left of the tools.
 fn middle(harness: &egui_kittest::Harness<'_, App>) -> egui::Pos2 {
     let under = harness.get_by_label(HINT).rect().bottom();
-    let size = testing::SIZE;
-    egui::pos2(size.x / 2.0, (under + size.y) / 2.0)
+    let right = testing::SIZE.x - PANEL_WIDTH;
+    egui::pos2(right / 2.0, (under + testing::SIZE.y) / 2.0)
 }
 
 /// The heights the Land's saved with that aren't its flat 10 ft.
@@ -385,8 +385,7 @@ fn a_river_is_set_along_its_line_warns_of_dry_ends_and_clears() {
     }
     assert!(harness.query_by_label_contains("NO WATER AT ITS HEAD").is_some());
     assert!(says_at(&mut harness, at, "· water"), "it runs");
-    harness.get_by_label("Dig its bed").click();
-    testing::settle(&mut harness);
+    click(&mut harness, "Dig its bed");
     assert!(harness.query_by_label_contains("Its bed cuts").is_some());
     click(&mut harness, "Clear points");
     assert!(!says_at(&mut harness, at, "· water"));
@@ -429,7 +428,7 @@ fn the_ridge_tool_lays_points_by_clicks_raises_a_ridge_and_undoes_it_whole() {
     let dir = package();
     let mut harness = opened(&dir);
     click(&mut harness, "Ridge");
-    wait_for(&mut harness, Tool::Ridge.tip());
+    wait_for(&mut harness, "Right-click or Escape to stop");
     let at = middle(&harness);
     for dx in [-80.0, 0.0, 80.0] {
         hold(&mut harness, at + egui::vec2(dx, 0.0));
@@ -1083,19 +1082,19 @@ fn one_object_picked_takes_a_label_text_blocking_and_its_height_each_to_undo() {
     testing::settle(&mut harness);
     harness.key_press(egui::Key::Tab);
     testing::settle(&mut harness);
-    click_in_pane(&mut harness, "Text to read");
-    click_in_pane(&mut harness, "Text to read, by clicking it");
+    click(&mut harness, "Text to read");
+    click(&mut harness, "Text to read, by clicking it");
     harness
         .get_by_label("Text to read, by clicking it")
         .type_text("Road north");
     testing::settle(&mut harness);
     harness.key_press(egui::Key::Tab);
     testing::settle(&mut harness);
-    click_in_pane(&mut harness, "Look");
+    click(&mut harness, "Look");
     click(&mut harness, "wood");
-    click_in_pane(&mut harness, "Blocks");
+    open_blocks(&mut harness);
     click(&mut harness, "Fully");
-    click_in_pane(&mut harness, "Keep its height");
+    click(&mut harness, "Keep its height");
     let p = saved(&mut harness, &dir)[1].clone();
     let settings = p.settings.clone().unwrap();
     assert_eq!(settings["label"], "Old sign");
@@ -1131,7 +1130,7 @@ fn several_objects_picked_block_together() {
     let corner = egui::vec2(40.0, 40.0);
     drag(&mut harness, posts[0] - corner, posts[1] + corner);
     wait_for(&mut harness, "2 objects picked");
-    click_in_pane(&mut harness, "Blocks");
+    open_blocks(&mut harness);
     click(&mut harness, "Not at all");
     let all = saved(&mut harness, &dir);
     assert!(
@@ -1140,11 +1139,16 @@ fn several_objects_picked_block_together() {
     );
 }
 
-/// Clicks what's labelled `label` in the Pick tool's window, scrolled to first.
-fn click_in_pane(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
-    harness.get_by_label(label).scroll_to_me();
+/// Opens the list of what the objects picked block.
+fn open_blocks(harness: &mut egui_kittest::Harness<'_, App>) {
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::ComboBox, "Blocks")
+        .scroll_to_me();
     testing::settle(harness);
-    click(harness, label);
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::ComboBox, "Blocks")
+        .click();
+    testing::settle(harness);
 }
 
 /// Types `text` into the field labelled `label`, scrolled to first, then leaves it.
@@ -1169,10 +1173,10 @@ fn one_object_picked_takes_loot_and_a_secret_keeps_its_loot_to_a_secrets_rules()
         harness.query_by_label("It's a secret").is_none(),
         "nothing to find yet"
     );
-    click_in_pane(&mut harness, "Loot");
-    click_in_pane(&mut harness, "Players can loot it");
+    click(&mut harness, "Loot");
+    click(&mut harness, "Players can loot it");
     type_into(&mut harness, "Level", "3");
-    click_in_pane(&mut harness, "Add an item");
+    click(&mut harness, "Add an item");
     wait_for(
         &mut harness,
         "each item needs naming: not kept till it's put right",
@@ -1185,8 +1189,8 @@ fn one_object_picked_takes_loot_and_a_secret_keeps_its_loot_to_a_secrets_rules()
         *loot,
         json!({"table": "stock-items:crate", "level": 3, "items": [{"item": "stock-items:bread", "count": [1, 2]}]})
     );
-    click_in_pane(&mut harness, "It's a secret");
-    click_in_pane(&mut harness, "Counted in its zone");
+    click(&mut harness, "It's a secret");
+    click(&mut harness, "Counted in its zone");
     let p = saved(&mut harness, &dir)[1].clone();
     let settings = p.settings.unwrap();
     assert_eq!(settings["secret"], "uncounted");
@@ -1194,7 +1198,7 @@ fn one_object_picked_takes_loot_and_a_secret_keeps_its_loot_to_a_secrets_rules()
         settings["loot"],
         json!({"refill": "never", "items": [{"item": "stock-items:bread"}]})
     );
-    click_in_pane(&mut harness, "Players can loot it");
+    click(&mut harness, "Players can loot it");
     let settings = saved(&mut harness, &dir)[1].settings.clone().unwrap();
     assert!(settings.get("loot").is_none());
     wait_for(&mut harness, "a secret needs loot, text to read or both");
@@ -1625,8 +1629,8 @@ fn the_pick_tool_picks_a_slab_changes_its_surface_turns_and_takes_it_away() {
     click(&mut harness, "Slab");
     wait_for(&mut harness, "Thickness");
     click(&mut harness, "Snap to slabs");
-    click_in_pane(&mut harness, "Surface");
-    click_in_pane(&mut harness, "marble");
+    click(&mut harness, "Surface");
+    click(&mut harness, "marble");
     let at = middle(&harness);
     // Big enough to be under the view's middle, which moves as the tool's settings change size.
     drag(
@@ -1645,7 +1649,7 @@ fn the_pick_tool_picks_a_slab_changes_its_surface_turns_and_takes_it_away() {
     let at = middle(&harness);
     hold(&mut harness, at);
     wait_for(&mut harness, "Picked slab");
-    click_in_pane(&mut harness, "Surface");
+    click(&mut harness, "Surface");
     click(&mut harness, "brick");
     let bricks = |slabs: &[serde_json::Value]| -> Vec<serde_json::Value> {
         slabs
@@ -1735,20 +1739,20 @@ fn loot_picks_its_table_from_a_list_and_items_from_suggestions() {
     let (dir, mut harness, posts) = two_posts();
     hold(&mut harness, posts[1]);
     wait_for(&mut harness, "Picked object");
-    click_in_pane(&mut harness, "Loot");
-    click_in_pane(&mut harness, "Players can loot it");
+    click(&mut harness, "Loot");
+    click(&mut harness, "Players can loot it");
     testing::settle(&mut harness);
     let shown = harness.get_by_label("Table").value();
     assert_eq!(shown.as_deref(), Some("stock-items:crate, not in the world"));
-    click_in_pane(&mut harness, "Table");
+    click(&mut harness, "Table");
     click(&mut harness, "Sack (sack)");
-    click_in_pane(&mut harness, "Add an item");
+    click(&mut harness, "Add an item");
     type_into(&mut harness, "Item", "bro");
-    click_in_pane(&mut harness, "Bean Broth (food/broth)");
+    click(&mut harness, "Bean Broth (food/broth)");
     testing::settle(&mut harness);
     let loot = saved(&mut harness, &dir)[1].settings.clone().unwrap()["loot"].clone();
     assert_eq!(loot, json!({"table": "sack", "items": [{"item": "food/broth"}]}));
-    click_in_pane(&mut harness, "Table");
+    click(&mut harness, "Table");
     click(&mut harness, "none, its items only");
     let loot = saved(&mut harness, &dir)[1].settings.clone().unwrap()["loot"].clone();
     assert_eq!(loot, json!({"items": [{"item": "food/broth"}]}));
@@ -1990,7 +1994,7 @@ fn a_zone_is_drawn_by_clicks_named_reshaped_labelled_and_taken_away() {
         .unwrap()
         .len();
     assert_eq!(points, 5);
-    click_in_pane(&mut harness, "Take away point");
+    click(&mut harness, "Take away point");
     assert_eq!(
         records_saved(&mut harness, &dir, "zones")[0]["points"]
             .as_array()
@@ -1998,7 +2002,7 @@ fn a_zone_is_drawn_by_clicks_named_reshaped_labelled_and_taken_away() {
             .len(),
         4
     );
-    click_in_pane(&mut harness, "Label a stretch");
+    click(&mut harness, "Label a stretch");
     let ends = [egui::vec2(-100.0, -20.0), egui::vec2(-100.0, 20.0)].map(|by| spot(&harness, by));
     hold(&mut harness, ends[0]);
     hold(&mut harness, ends[1]);
@@ -2007,7 +2011,7 @@ fn a_zone_is_drawn_by_clicks_named_reshaped_labelled_and_taken_away() {
     assert_eq!(zones[0]["beyond"][0]["label"], "the Marsh");
     retype(&mut harness, "Levels", "seven");
     wait_until_shows(&mut harness, "levels are a number or two");
-    click_in_pane(&mut harness, "Remove zone");
+    click(&mut harness, "Remove zone");
     assert!(records_saved(&mut harness, &dir, "zones").is_empty());
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(records_saved(&mut harness, &dir, "zones").len(), 1);
@@ -2047,12 +2051,12 @@ fn locations_drawn_in_a_zone_grow_its_regions_which_edit_by_hand_and_grow_again(
     let zones = records_saved(&mut harness, &dir, "zones");
     assert_eq!(zones[0]["regionsProtected"], true);
     assert!(!disabled(&harness, "Take away region point"));
-    click_in_pane(&mut harness, "Its zone keeps its regions as they are");
+    click(&mut harness, "Its zone keeps its regions as they are");
     let zones = records_saved(&mut harness, &dir, "zones");
     assert!(zones[0].get("regionsProtected").is_none());
     let locations = records_saved(&mut harness, &dir, "locations");
     assert!(locations.iter().any(|l| l["name"] == "Old Mill"));
-    click_in_pane(&mut harness, "Remove location");
+    click(&mut harness, "Remove location");
     assert_eq!(records_saved(&mut harness, &dir, "locations").len(), 1);
 }
 
@@ -2140,9 +2144,9 @@ fn places_are_placed_named_routed_hidden_from_the_map_and_taken_away() {
         )
     );
     hold(&mut harness, m + egui::vec2(80.0, 0.0));
-    click_in_pane(&mut harness, "Add it to the route's end");
+    click(&mut harness, "Add it to the route's end");
     hold(&mut harness, m + egui::vec2(-80.0, 0.0));
-    click_in_pane(&mut harness, "Add it to the route's end");
+    click(&mut harness, "Add it to the route's end");
     wait_until_shows(&mut harness, "Glen's route: ");
     let routes = records_saved(&mut harness, &dir, "routes");
     assert_eq!(routes[0]["hubs"].as_array().unwrap().len(), 2);
@@ -2162,7 +2166,7 @@ fn places_are_placed_named_routed_hidden_from_the_map_and_taken_away() {
     click(&mut harness, "Kind");
     click(&mut harness, "dungeons");
     hold(&mut harness, m + egui::vec2(0.0, -60.0));
-    click_in_pane(&mut harness, "Shows on the player's map");
+    click(&mut harness, "Shows on the player's map");
     let dungeons = records_saved(&mut harness, &dir, "dungeons");
     assert_eq!(
         (&dungeons[0]["kind"], &dungeons[0]["shown"]),
@@ -2223,10 +2227,10 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
         (&json!("wolf"), &json!([3, 5]), &json!("den"))
     );
 
-    click_in_pane(&mut harness, "Lay patrol points");
+    click(&mut harness, "Lay patrol points");
     hold(&mut harness, m + egui::vec2(-60.0, 0.0));
     hold(&mut harness, m + egui::vec2(-60.0, 40.0));
-    click_in_pane(&mut harness, "Done laying points");
+    click(&mut harness, "Done laying points");
     let spawns = records_saved(&mut harness, &dir, "spawns");
     assert_eq!(
         spawns[0]["patrol"]["points"].as_array().unwrap().len(),
@@ -2240,10 +2244,10 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     click(&mut harness, "Townsman (NPC)");
     hold(&mut harness, m + egui::vec2(80.0, -60.0));
     retype(&mut harness, "Name", "Tam");
-    click_in_pane(&mut harness, "Innkeeper");
-    click_in_pane(&mut harness, "Dialogue");
+    click(&mut harness, "Innkeeper");
+    click(&mut harness, "Dialogue");
     click(&mut harness, "greet: Room's two silver.");
-    click_in_pane(&mut harness, "Looks");
+    click(&mut harness, "Looks");
     click(&mut harness, "feminine");
     let spawns = records_saved(&mut harness, &dir, "spawns");
     let tam = spawns.iter().find(|s| s["npc"] == "townsman").unwrap();
@@ -2282,7 +2286,7 @@ fn spawn_areas_are_drawn_spawn_scatter_let_mobs_go_and_are_removed() {
     click(&mut harness, "Keep area");
     wait_for(&mut harness, "Picked spawn area");
     retype(&mut harness, "Name", "Den");
-    click_in_pane(&mut harness, "Add spawn");
+    click(&mut harness, "Add spawn");
     let areas = records_saved(&mut harness, &dir, "spawn-areas");
     assert_eq!(
         (&areas[0]["name"], &areas[0]["spawns"][0]["creature"]),
@@ -2298,15 +2302,15 @@ fn spawn_areas_are_drawn_spawn_scatter_let_mobs_go_and_are_removed() {
     assert!(n > 1, "{n}");
     wait_until_shows(&mut harness, &format!("Gives {n} mobs"));
 
-    click_in_pane(&mut harness, "Scatter mobs");
+    click(&mut harness, "Scatter mobs");
     let spawns = records_saved(&mut harness, &dir, "spawns");
     assert_eq!(spawns.len(), n);
     let id = areas[0]["id"].clone();
     assert!(spawns.iter().all(|s| s["spawnArea"] == id));
-    click_in_pane(&mut harness, "Scatter again…");
+    click(&mut harness, "Scatter again…");
     wait_until_shows(&mut harness, &format!("in place of its {n} mobs"));
     click(&mut harness, "Cancel");
-    click_in_pane(&mut harness, "Reshape");
+    click(&mut harness, "Reshape");
     drag(
         &mut harness,
         m + egui::vec2(150.0, 100.0),
@@ -2325,7 +2329,7 @@ fn spawn_areas_are_drawn_spawn_scatter_let_mobs_go_and_are_removed() {
     click(&mut harness, "List…");
     harness.query_all_by_label("Wolf · 2").next().unwrap().click();
     testing::settle(&mut harness);
-    click_in_pane(&mut harness, "Spawn area");
+    click(&mut harness, "Spawn area");
     click(&mut harness, "none");
     let spawns = records_saved(&mut harness, &dir, "spawns");
     assert_eq!(
@@ -2336,7 +2340,7 @@ fn spawn_areas_are_drawn_spawn_scatter_let_mobs_go_and_are_removed() {
 
     click(&mut harness, "Spawn areas");
     hold(&mut harness, m);
-    click_in_pane(&mut harness, "Remove area…");
+    click(&mut harness, "Remove area…");
     click(&mut harness, "Remove it, leave its mobs");
     assert!(records_saved(&mut harness, &dir, "spawn-areas").is_empty());
     let spawns = records_saved(&mut harness, &dir, "spawns");
@@ -2457,7 +2461,7 @@ fn review_annotates_subjects_with_land_history_and_preserves_extra_fields() {
     e.save().unwrap();
     let mut h = testing::harness(app_with(EditScreen::of(e)));
     testing::settle(&mut h);
-    click(&mut h, "Review");
+    click(&mut h, "Zone checks");
     click(&mut h, "Finds");
     click(&mut h, "Annotate");
     click(&mut h, "Harbour master");
@@ -2483,10 +2487,10 @@ fn review_finds_a_readable_secret_and_opens_its_settings() {
     hold(&mut h, posts[1]);
     wait_for(&mut h, "Picked object");
     type_into(&mut h, "Label", "Old sign");
-    click_in_pane(&mut h, "Text to read");
+    click(&mut h, "Text to read");
     type_into(&mut h, "Text to read, by clicking it", "Road north");
-    click_in_pane(&mut h, "It's a secret");
-    click(&mut h, "Review");
+    click(&mut h, "It's a secret");
+    click(&mut h, "Zone checks");
     click(&mut h, "Finds");
     wait_for(&mut h, "1 counted · 0 uncounted · 1 readable");
     click(&mut h, "Old sign");
@@ -2499,7 +2503,7 @@ fn review_checks_the_ground_around_the_camera() {
     let dir = package();
     let mut h = testing::harness(app_with(EditScreen::open(dir.path(), None)));
     wait_for(&mut h, "Edit hills · main");
-    click(&mut h, "Review");
+    click(&mut h, "Zone checks");
     click(&mut h, "Finds");
     click(&mut h, "Traps");
     h.get_by_label("Check 500 ft around you").click();

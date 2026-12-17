@@ -9,6 +9,7 @@ use wanderdelve_edit::growing::Objects;
 
 use super::EditScreen;
 use super::overlay::{strip, turn_keys};
+use super::tool_panel::{next_row, slider};
 use crate::Shared;
 use crate::editor::brush::Tool;
 use crate::editor::object_tool::SIZES;
@@ -94,38 +95,40 @@ impl EditScreen {
         }
         ui.toggle_value(&mut self.object.library_open, "Library…")
             .on_hover_text("Every object the packages have, by collection");
-        ui.separator();
+        next_row(ui);
         let tool = &mut self.object;
-        let mut changed = ui
-            .add(
-                egui::Slider::new(&mut tool.scale, SIZES.0..=SIZES.1)
-                    .logarithmic(true)
-                    .prefix("×")
-                    .fixed_decimals(2)
-                    .text(if tool.vary { "Size from" } else { "Size" }),
-            )
-            .changed();
+        let mut changed = slider(
+            ui,
+            true,
+            egui::Slider::new(&mut tool.scale, SIZES.0..=SIZES.1)
+                .logarithmic(true)
+                .prefix("×")
+                .fixed_decimals(2)
+                .text(if tool.vary { "Size from" } else { "Size" }),
+        )
+        .changed();
         changed |= ui
             .checkbox(&mut tool.vary, "Vary size")
             .on_hover_text("Each one's size is rolled within a range")
             .changed();
         if tool.vary {
-            changed |= ui
-                .add(
-                    egui::Slider::new(&mut tool.scale_to, SIZES.0..=SIZES.1)
-                        .logarithmic(true)
-                        .prefix("×")
-                        .fixed_decimals(2)
-                        .text("to"),
-                )
-                .changed();
+            changed |= slider(
+                ui,
+                true,
+                egui::Slider::new(&mut tool.scale_to, SIZES.0..=SIZES.1)
+                    .logarithmic(true)
+                    .prefix("×")
+                    .fixed_decimals(2)
+                    .text("to"),
+            )
+            .changed();
         }
         if changed {
             tool.resized();
         }
         ui.checkbox(&mut tool.random_turn, "Turn at random");
         self.turn_tools(ui);
-        ui.separator();
+        next_row(ui);
         self.grid_tools(ui);
     }
 

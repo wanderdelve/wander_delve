@@ -1,6 +1,6 @@
 use super::*;
 use crate::editor::view::View;
-use crate::screens::edit::caves::tests::{Window, caves, click_at, open_at, press, reach, window};
+use crate::screens::edit::caves::tests::{Window, caves, click_at, open_at, press, window};
 use egui_kittest::Harness;
 
 /// The window with a cave 64 ft long and a hall off it, seen from inside the hall, looking at its
@@ -183,7 +183,7 @@ fn from_outside_they_say_to_go_in() {
         "{}",
         tool.says
     );
-    reach(&mut h, "Show the rock as blocks");
+    press(&mut h, "Show the rock as blocks");
     assert!(!h.state().0.caves.hands.as_blocks);
 }
 

@@ -39,16 +39,12 @@ pub(in crate::screens::edit) fn window(
     (dir, h)
 }
 
+/// Presses `label`, scrolled to first.
 pub(in crate::screens::edit) fn press(h: &mut Window, label: &str) {
-    h.get_by_label(label).click();
-    h.run_ok();
-}
-
-/// Presses `label`, scrolling the panel to it first.
-pub(in crate::screens::edit) fn reach(h: &mut Window, label: &str) {
     h.get_by_label(label).scroll_to_me();
     h.run_ok();
-    press(h, label);
+    h.get_by_label(label).click();
+    h.run_ok();
 }
 
 /// Clicks the view where (x, y, z) shows.
@@ -74,7 +70,7 @@ pub(in crate::screens::edit) fn click_at(h: &mut Window, at: Place) {
 
 /// Opens an entrance in the hillside at `z`.
 pub(in crate::screens::edit) fn open_at(h: &mut Window, z: f64) {
-    press(h, "Caves");
+    press(h, "Pick entrances");
     press(h, "Cave entrance");
     let height = h
         .state()
@@ -118,7 +114,7 @@ fn a_click_on_a_hillside_opens_an_entrance_and_one_on_its_dot_picks_it() {
     assert_eq!(h.state().0.caves.picked, None, "a click off it lets go");
     click_at(&mut h, e.mouth);
     assert_eq!(h.state().0.caves.picked.as_deref(), Some("e1"));
-    reach(&mut h, "Delete entrance");
+    press(&mut h, "Delete entrance");
     assert!(caves(&h).iter().all(|c| c.laid.is_empty()));
     press(&mut h, "Undo (Ctrl+Z)");
     assert_eq!(caves(&h)[0].laid.len(), 1);
@@ -127,7 +123,7 @@ fn a_click_on_a_hillside_opens_an_entrance_and_one_on_its_dot_picks_it() {
 #[test]
 fn an_entrance_that_cant_go_there_says_why() {
     let (_dir, mut h) = window(Harness::builder());
-    press(&mut h, "Caves");
+    press(&mut h, "Pick entrances");
     press(&mut h, "Cave entrance");
     click_at(&mut h, [760.0, 10.0, 800.0]);
     assert!(caves(&h).is_empty());
@@ -170,12 +166,12 @@ fn the_panel_names_the_cave_and_takes_you_in_and_out() {
     h.run_ok();
     assert_eq!(caves(&h)[0].slug, "the-deep-den");
     assert_eq!(h.state().0.caves.current.as_deref(), Some("the-deep-den"));
-    reach(&mut h, "Hewn");
+    press(&mut h, "Hewn");
     assert_eq!(caves(&h)[0].record["hewn"], true);
     let west = caves(&h)[0].laid[0].entrance.mouth[0];
-    reach(&mut h, "East");
+    press(&mut h, "East");
     assert_eq!(caves(&h)[0].laid[0].entrance.mouth[0], west + 8.0);
-    reach(&mut h, "Delete cave");
+    press(&mut h, "Delete cave");
     assert!(caves(&h).is_empty(), "{}", h.state().0.caves.says);
 }
 

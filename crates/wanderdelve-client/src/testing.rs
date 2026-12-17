@@ -57,8 +57,10 @@ pub fn pictures_dir() -> PathBuf {
     dir
 }
 
-/// Clicks what's labelled `label`, and runs till the screen's still.
+/// Clicks what's labelled `label`, scrolled to first, and runs till the screen's still.
 pub fn click(harness: &mut Harness<'_, App>, label: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    settle(harness);
     harness.get_by_label(label).click();
     settle(harness);
 }

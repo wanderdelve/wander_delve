@@ -122,3 +122,15 @@ fn the_level_road_brush_levels_round_where_it_s_held_and_nothing_else_does() {
     brush.pick(Tool::Smooth);
     assert!(brush.road_level([10.0, 5.0, 30.0], 0.1).is_none());
 }
+
+#[test]
+fn every_tool_is_in_one_group() {
+    let mut grouped: Vec<_> = Tool::GROUPS.iter().flat_map(|(_, tools)| *tools).collect();
+    assert_eq!(grouped.len(), Tool::ALL.len());
+    grouped.retain(|t| !Tool::ALL.contains(t));
+    assert!(grouped.is_empty(), "{grouped:?}");
+    for tool in Tool::ALL {
+        let groups = Tool::GROUPS.iter().filter(|(_, tools)| tools.contains(&tool));
+        assert_eq!(groups.count(), 1, "{tool:?}");
+    }
+}

@@ -4,6 +4,7 @@
 //! sets what the old editor's mob and NPC panels did, and trainers; a mob's patrol is laid by
 //! clicks, and an innkeeper's rest area drawn as a polygon. A list that filters jumps to each.
 
+use super::tool_panel::next_row;
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::units::{Unit, UnitFilter, UnitKind, Who};
 use wanderdelve_render::camera::Camera;
@@ -135,7 +136,7 @@ impl EditScreen {
             if ui.button("Cancel").clicked() {
                 self.uniting.planned = None;
             }
-            ui.separator();
+            next_row(ui);
         }
         let npcs_only = self.uniting.planned.is_some();
         let label = ui.label("Kind");

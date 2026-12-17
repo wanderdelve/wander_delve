@@ -1,5 +1,6 @@
 use super::*;
 use crate::screen::Screen;
+use crate::screens::edit::caves::tests::press;
 use crate::{Shared, testing};
 use egui_kittest::{Harness, HarnessBuilder};
 use serde_json::json;
@@ -112,7 +113,7 @@ fn a_river_leaves_its_lake_and_a_fall_stands_where_it_drops() {
     let fall = w.fall.clone().expect("a fall fits");
     assert_eq!((fall.at[1], fall.scale), (14.0, 0.83));
 
-    testing_click(&mut h, "Place the fall");
+    press(&mut h, "Place the fall");
     let screen = &mut h.state_mut().0;
     assert_eq!(screen.problem, None);
     assert!(screen.water.shape.is_empty(), "the river's kept");
@@ -168,16 +169,10 @@ fn a_level_set_moves_the_water_and_bad_shapes_say_why() {
 fn shallows_say_when_theres_no_sea_floor_to_raise() {
     let (_dir, mut h) = window(Harness::builder());
     lay(&mut h, Tool::Shallows, &LAKE);
-    testing_click(&mut h, "Raise the sea floor");
+    press(&mut h, "Raise the sea floor");
     let screen = &h.state().0;
     assert_eq!(screen.water.says, "There's no sea floor inside to raise.");
     assert!(!screen.editing.as_ref().unwrap().can_undo());
-}
-
-fn testing_click(h: &mut Window, label: &str) {
-    use egui_kittest::kittest::Queryable;
-    h.get_by_label(label).click();
-    h.run_ok();
 }
 
 #[test]

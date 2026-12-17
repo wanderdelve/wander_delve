@@ -114,7 +114,7 @@ fn you_go_up_onto_slabs_and_into_caves_but_not_through_rock() {
         });
     };
     raise(48);
-    press(&mut h, "Caves");
+    press(&mut h, "Pick entrances");
     press(&mut h, "Cave entrance");
     click_at(&mut h, [800.2, 12.75, 800.0]);
     assert_eq!(h.state().0.drawn_caves().len(), 1, "{}", h.state().0.caves.says);
@@ -310,7 +310,7 @@ fn pictures_of_you() {
     picture(&mut h, &gpu, "editor-you-flying.png");
     h.key_up(Key::W);
 
-    press(&mut h, "Caves");
+    press(&mut h, "Pick entrances");
     press(&mut h, "Cave entrance");
     let fly = h.state_mut().0.fly.as_mut().unwrap();
     (fly.at, fly.heading, fly.tilt) = (glam::Vec3::new(700.0, 40.0, 800.0), 90.0, -10.0);

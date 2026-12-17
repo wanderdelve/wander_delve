@@ -3,7 +3,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
 use super::*;
-use crate::screens::edit::caves::tests::{Window, picture, press, reach};
+use crate::screens::edit::caves::tests::{Window, picture, press};
 use crate::screens::edit::planning::tests::{click, editing, fill, key, vale};
 
 fn tam() -> (&'static str, Value) {
@@ -15,7 +15,7 @@ fn tam() -> (&'static str, Value) {
 
 fn open(more: &[(&str, Value)]) -> (tempfile::TempDir, Window) {
     let (dir, mut h) = vale(Harness::builder(), more);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     press(&mut h, "NPC plans");
     (dir, h)
 }
@@ -49,7 +49,7 @@ fn an_npc_is_planned_at_a_hub_then_placed_as_the_next_one_put_down() {
     assert_eq!((wen.hub.as_deref(), wen.at), (Some("mill"), Some([670.0, 840.0])));
     assert_eq!(wen.note["traits"], json!(["gruff", "kind"]));
 
-    reach(&mut h, "Place them");
+    press(&mut h, "Place them");
     assert_eq!(h.state().0.brush.tool, Tool::Unit);
     assert!(h.query_by_label("Placing Old Wen, as planned").is_some());
     let at = h.state().0.fly.unwrap();
@@ -72,7 +72,7 @@ fn an_npc_is_planned_at_a_hub_then_placed_as_the_next_one_put_down() {
     assert_eq!(units[0].settings["name"], "Old Wen");
     assert!(h.query_by_label("Placing Old Wen, as planned").is_none());
 
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     press(&mut h, "NPC plans");
     let placed = plans(&mut h).remove(0);
     assert!(placed.placed && placed.note["voice"] == "Clipped", "{placed:?}");
@@ -101,10 +101,10 @@ fn placing_one_planned_is_put_off_by_cancel_escape_or_another_tool() {
             press(&mut h, "Mobs and NPCs");
         }
         assert!(!placing(&h), "{stop}");
-        press(&mut h, "Zone flow");
+        press(&mut h, "Adventure path");
         press(&mut h, "NPC plans");
     }
-    reach(&mut h, "Remove plan");
+    press(&mut h, "Remove plan");
     assert!(plans(&mut h).is_empty());
 }
 
@@ -145,7 +145,7 @@ fn pictures_of_npc_plans() {
         note("npcs/cob", "Cob", "camp"),
     ];
     let (_dir, mut h) = vale(Harness::builder().wgpu(), &more);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     press(&mut h, "NPC plans");
     press(&mut h, "Old Wen");
     picture(&mut h, &gpu, "zone-flow-npcs.png");

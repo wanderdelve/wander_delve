@@ -3,7 +3,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
 use super::*;
-use crate::screens::edit::caves::tests::{Window, picture, press, reach};
+use crate::screens::edit::caves::tests::{Window, picture, press};
 use crate::screens::edit::planning::tests::{drag, editing, fill, key, vale};
 
 const MILL: [f64; 2] = [670.0, 840.0];
@@ -25,7 +25,7 @@ fn plan(key: &str, note: Value) -> (&'static str, Value) {
 /// Opens the tool on a Vale with `more`.
 fn open(more: &[(&str, Value)]) -> (tempfile::TempDir, Window) {
     let (dir, mut h) = vale(Harness::builder(), more);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     press(&mut h, "Quest plans");
     (dir, h)
 }
@@ -35,7 +35,7 @@ fn add(h: &mut Window, name: &str, button: &str) {
     h.run_ok();
     h.get_by_label("New").type_text(name);
     h.run_ok();
-    reach(h, button);
+    press(h, button);
 }
 
 fn plans(h: &mut Window) -> QuestPlans {
@@ -99,14 +99,14 @@ fn quests_are_planned_in_lines_and_put_in_order() {
 
     // One after another, and never round in a loop.
     press(&mut h, "?  Bail out");
-    reach(&mut h, "Sandbags");
+    press(&mut h, "Sandbags");
     let first = plans(&mut h).lines[0].quests[0].clone();
     assert_eq!(after(&mut h)[1], ("Bail out".into(), vec![first]));
     press(&mut h, "?  Sandbags");
-    reach(&mut h, "Bail out");
+    press(&mut h, "Bail out");
     assert!(after(&mut h)[0].1.is_empty(), "it comes after this one");
     press(&mut h, "?  Bail out");
-    reach(&mut h, "Sandbags");
+    press(&mut h, "Sandbags");
     assert!(after(&mut h)[1].1.is_empty());
 
     // Out of its line by its own box, it's still in the zone.
@@ -115,14 +115,14 @@ fn quests_are_planned_in_lines_and_put_in_order() {
     press(&mut h, "Line");
     press(&mut h, "None: a side quest");
     assert_eq!(order(&mut h), ["Sandbags", "Dry land"]);
-    reach(&mut h, "Remove plan");
+    press(&mut h, "Remove plan");
     assert_eq!(plans(&mut h).quests.len(), 2);
     assert!(h.state().0.planning.quests.quest.is_none());
 
     press(&mut h, "1. Sandbags");
     assert!(h.query_by_label("A plan, not made yet").is_some());
     key(&mut h, Key::Escape);
-    reach(&mut h, "Remove line");
+    press(&mut h, "Remove line");
     let left = plans(&mut h);
     assert_eq!((left.lines.len(), left.quests.len()), (0, 2));
     assert!(h.state().0.planning.quests.line.is_none());
@@ -186,7 +186,7 @@ fn a_plan_shows_by_its_givers_hub_and_becomes_a_quest_beside_its_plan() {
         h.query_by_label_contains("It isn't on the ground till its giver")
             .is_some()
     );
-    reach(&mut h, "Giver: pick a hub or NPC");
+    press(&mut h, "Giver: pick a hub or NPC");
     press(&mut h, "Tam");
     let of = |h: &mut Window, id: &str| plans(h).quests.into_iter().find(|q| q.id == id).unwrap();
     let a = of(&mut h, "a");
@@ -194,14 +194,16 @@ fn a_plan_shows_by_its_givers_hub_and_becomes_a_quest_beside_its_plan() {
     fill(&mut h, "Why", "The mill's wheel is under");
     fill(&mut h, "Summary", "Stack sandbags");
 
-    // Both show round the mill, apart from each other.
+    // Both show round the mill, apart from each other, once it's out from under the plan's window.
+    h.state_mut().0.fly.as_mut().unwrap().at.x -= 60.0;
+    h.run_ok();
     click_mark(&mut h, "Bail out");
     assert_eq!(h.state().0.planning.quests.quest.as_deref(), Some("b"));
     assert_eq!(of(&mut h, "b").hand_in.as_deref(), Some("ford"));
     click_mark(&mut h, "Sandbags");
     assert_eq!(h.state().0.planning.quests.quest.as_deref(), Some("a"));
 
-    reach(&mut h, "Make the quest");
+    press(&mut h, "Make the quest");
     assert_eq!(h.state().0.brush.tool, Tool::Quest);
     let quests = |h: &mut Window| -> Vec<Value> {
         let rows = editing(h).land_rows("quests");
@@ -215,7 +217,7 @@ fn a_plan_shows_by_its_givers_hub_and_becomes_a_quest_beside_its_plan() {
     press(&mut h, "Open its plan");
     assert_eq!(h.state().0.brush.tool, Tool::QuestPlans);
     assert!(h.query_by_label("A quest made from its plan").is_some());
-    reach(&mut h, "Edit the quest");
+    press(&mut h, "Edit the quest");
     assert_eq!(h.state().0.brush.tool, Tool::Quest);
     assert_eq!(quests(&mut h).len(), 1, "it's opened, not made again");
 }
@@ -256,14 +258,14 @@ fn pictures_of_quest_plans() {
         ),
     ];
     let (_dir, mut h) = vale(Harness::builder().wgpu(), &more);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     press(&mut h, "Quest plans");
     press(&mut h, "The flood (3)");
     drag(&mut h, &[[700.0, 870.0]]);
     press(&mut h, "4  Bail out");
     picture(&mut h, &gpu, "zone-flow-quests.png");
     press(&mut h, "4  Sandbags");
-    reach(&mut h, "Edit the quest");
+    press(&mut h, "Edit the quest");
     h.run_ok();
     press(&mut h, "Its plan");
     picture(&mut h, &gpu, "zone-flow-quest-editor.png");

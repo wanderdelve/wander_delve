@@ -2,6 +2,7 @@
 //! over the view, named, a click on the ground adding one, a click on one picking it to rename or
 //! take away, dragging one moving it, and an arrival's facing handle turning it.
 
+use super::tool_panel::next_row;
 use wanderdelve_edit::arrivals::ArrivalChange;
 use wanderdelve_render::camera::Camera;
 
@@ -78,7 +79,7 @@ impl EditScreen {
             .and_then(|id| markers.iter().find(|m| &m.id == id))
             .cloned();
         if let Some(m) = picked {
-            ui.separator();
+            next_row(ui);
             let label = ui.label("Name");
             let mut name = self.marker_name.take().unwrap_or_else(|| m.name.clone());
             let field = ui
@@ -93,7 +94,7 @@ impl EditScreen {
                 self.remove_marker(&m.id);
             }
         }
-        ui.separator();
+        next_row(ui);
         let label = ui.label("Next one's name");
         let hint = if self.brush.tool == Tool::Graveyard {
             GRAVEYARD

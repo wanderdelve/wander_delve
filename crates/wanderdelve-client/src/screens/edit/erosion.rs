@@ -7,6 +7,7 @@ use wanderdelve_render::camera::Camera;
 
 use super::ground::clear_points;
 use super::pick::Pointer;
+use super::tool_panel::slider;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 
@@ -89,7 +90,9 @@ impl EditScreen {
             Tool::Valleys => &mut self.valley_steps,
             _ => &mut self.erode_steps,
         };
-        ui.add(
+        slider(
+            ui,
+            true,
             egui::Slider::new(steps, 10..=MOST_STEPS)
                 .logarithmic(true)
                 .text("Amount"),

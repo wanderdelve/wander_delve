@@ -162,14 +162,14 @@ pub(super) fn key(h: &mut Window, key: egui::Key) {
 #[test]
 fn the_tools_share_a_zone_and_say_so_where_theres_none() {
     let (_dir, mut h) = window(Harness::builder());
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     let none = "Draw a zone with the Zones tool, then plan it here.";
     assert!(h.query_by_label(none).is_some());
     h.run_ok();
 
     let other = json!({"id": "far", "name": "Far", "points": [[100, 100], [300, 100], [300, 300]]});
     let (_dir, mut h) = vale(Harness::builder(), &[("zones", other)]);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     assert_eq!(
         h.state().0.planning.zone.as_deref(),
         Some("vale"),

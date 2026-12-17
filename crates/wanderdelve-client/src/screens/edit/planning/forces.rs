@@ -1,6 +1,7 @@
 //! The Forces tool: what pushes on what in a zone. Each force has a colour, notes, strokes drawn
 //! freehand from where it acts to where it pushes, and loci, the places its activity comes from.
 
+use crate::screens::edit::tool_panel::next_row;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -164,7 +165,7 @@ impl EditScreen {
         }
         let any = self.force_picked().is_some();
         let state = &mut self.planning.forces;
-        ui.separator();
+        next_row(ui);
         for mode in Mode::ALL {
             let on = any || !matches!(mode, Mode::Draw | Mode::Locus);
             let button = egui::Button::selectable(state.mode == mode, mode.name());

@@ -2,6 +2,7 @@
 //! a level and snapped to slabs' corners and edges, what's half drawn shown as a ghost, red where
 //! it can't be made, and drawn when it's finished, or refused saying why.
 
+use super::tool_panel::next_row;
 use egui::{Key, Modifiers};
 use glam::Vec3;
 use wanderdelve_edit::slab_shapes::{SlabShape, surface_problems};
@@ -92,7 +93,7 @@ impl EditScreen {
                 self.slab.choose(mode);
             }
         }
-        ui.separator();
+        next_row(ui);
         surface_picker(ui, &mut self.slab.surface, &mut self.slab.tint);
         let label = ui.label("Thickness");
         ui.add(

@@ -10,6 +10,7 @@ use wanderdelve_edit::water::Kind;
 use wanderdelve_render::camera::Camera;
 
 use super::ground::kind_name;
+use super::tool_panel::slider;
 use super::{EditScreen, Seen};
 use crate::editor::brush::{Tool, radii};
 use crate::editor::view::distance;
@@ -30,15 +31,15 @@ impl EditScreen {
         let w = &mut self.water;
         let mut changed = false;
         let slide = |ui: &mut egui::Ui, v: &mut f64, range, step, label: &str| {
-            ui.add(Slider::new(v, range).step_by(step).text(label)).changed()
+            slider(ui, true, Slider::new(v, range).step_by(step).text(label)).changed()
         };
         match tool {
             Tool::Lake | Tool::River => {
                 let (mut level, [low, high]) = (w.level, w.range);
-                let slider = Slider::new(&mut level, low..=high)
+                let level_slider = Slider::new(&mut level, low..=high)
                     .step_by(0.25)
                     .text("Level (ft)");
-                if ui.add_enabled(w.ready(), slider).changed() {
+                if slider(ui, w.ready(), level_slider).changed() {
                     (w.level, w.level_set) = (level, true);
                     changed = true;
                 }
@@ -88,14 +89,18 @@ impl EditScreen {
             Tool::Pools => {
                 let (least, most) = radii(self.across);
                 let most = most.clamp(least + 1.0, pools::MOST_RADIUS_FT.max(least + 1.0));
-                ui.add(
+                slider(
+                    ui,
+                    true,
                     Slider::new(&mut self.brush.radius, least..=most)
                         .logarithmic(true)
                         .fixed_decimals(0)
                         .text("Size (ft)"),
                 );
-                ui.add(Slider::new(&mut w.pools, 1..=40).text("Pools"));
-                ui.add(
+                slider(ui, true, Slider::new(&mut w.pools, 1..=40).text("Pools"));
+                slider(
+                    ui,
+                    true,
                     Slider::new(&mut w.pool_size, pools::SIZES_FT)
                         .step_by(4.0)
                         .text("Pool size (ft)"),
@@ -113,13 +118,17 @@ impl EditScreen {
                 for touch in Touch::ALL {
                     ui.selectable_value(&mut w.touch, touch, touch.name());
                 }
-                ui.add(
+                slider(
+                    ui,
+                    true,
                     Slider::new(&mut w.touch_radius, 4.0..=64.0)
                         .step_by(4.0)
                         .text("Size (ft)"),
                 );
                 if w.touch == Touch::Run {
-                    ui.add(
+                    slider(
+                        ui,
+                        true,
                         Slider::new(&mut w.touch_speed, 0.25..=15.75)
                             .step_by(0.25)
                             .text("Speed (ft/s)"),

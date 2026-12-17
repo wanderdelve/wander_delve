@@ -11,6 +11,8 @@ use self::ground::Steep;
 use self::overlay::Seen;
 pub(super) use objects::kind_button;
 use std::path::{Path, PathBuf};
+#[cfg(test)]
+pub(crate) use tool_panel::PANEL_WIDTH;
 pub use you::{HINT, ROCK_HINT};
 
 use egui::{Key, Modifiers};
@@ -276,6 +278,7 @@ mod slabs;
 mod spawn_areas;
 mod structures;
 mod templates;
+mod tool_panel;
 mod units;
 mod water;
 mod ways;
@@ -591,131 +594,6 @@ impl EditScreen {
         Nav::open(PlayingScreen::hosted(&self.title, Host::tester(), start))
     }
 
-    /// The buttons that switch between `tools`, which share one on the bar, each with its name here.
-    fn switch(&mut self, ui: &mut egui::Ui, tools: &[(Tool, &str)]) {
-        let busy = self.busy();
-        for &(tool, name) in tools {
-            let now = self.brush.tool == tool;
-            let button = ui.add_enabled(!busy, egui::Button::selectable(now, name));
-            if button.on_hover_text(tool.tip()).clicked() && !now {
-                self.harden();
-                self.brush.pick(tool);
-            }
-        }
-        ui.separator();
-    }
-
-    /// The rows of ground tools: which tool, then its settings, such as the brush's size and
-    /// strength.
-    fn tools(&mut self, ui: &mut egui::Ui) {
-        if self.editing.is_none() {
-            return;
-        }
-        let busy = self.busy();
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            // The cave tools are behind one button, with a row of their own, and so are those that
-            // look the Land over, those for roads and worn ground, and those that plan a zone.
-            let shown = |t: &Tool| match t {
-                Tool::Caves | Tool::Review | Tool::Road | Tool::Path => true,
-                t => !t.caves() && !t.reviews() && !t.wears() && !t.plans(),
-            };
-            for tool in Tool::ALL.into_iter().filter(shown) {
-                let now = self.brush.tool;
-                let grouped = tool.caves() && now.caves()
-                    || tool.reviews() && now.reviews()
-                    || tool.wears() && now.wears()
-                    || tool.plans() && now.plans();
-                let name = match tool {
-                    Tool::Path => "Zone flow",
-                    tool => tool.name(),
-                };
-                let chosen = ui
-                    .add_enabled(!busy, egui::Button::selectable(grouped || now == tool, name))
-                    .on_hover_text(match tool {
-                        Tool::Road => "Roads, levelling them, and worn ground such as squares and yards",
-                        Tool::Path => {
-                            "Plan how a zone plays: the way through it hub to hub, its forces, quests and NPCs"
-                        }
-                        tool => tool.tip(),
-                    });
-                if chosen.clicked() && now != tool && !grouped {
-                    self.harden();
-                    self.brush.pick(tool);
-                    self.water.start_over(tool);
-                }
-            }
-        });
-        // The tool's settings on a row of their own, so the view's the same size whatever tool
-        // while they fit on one line.
-        ui.horizontal_wrapped(|ui| {
-            if self.brush.tool.reviews() {
-                self.review_switch(ui);
-            } else if self.brush.tool.wears() {
-                self.switch(
-                    ui,
-                    &[
-                        (Tool::Road, "Lay roads"),
-                        (Tool::LevelRoad, Tool::LevelRoad.name()),
-                        (Tool::Worn, Tool::Worn.name()),
-                    ],
-                );
-            } else if self.brush.tool.plans() {
-                self.planning_switch(ui);
-            }
-            match self.brush.tool {
-                tool if tool.erodes() => self.erosion_tools(ui),
-                tool if tool.waters() => self.water_tools(ui),
-                tool if tool.caves() => self.cave_tools(ui),
-                Tool::Biome => self.biome_tools(ui),
-                Tool::Climate => self.climate_tools(ui),
-                Tool::Paint => self.paint_tools(ui),
-                Tool::Grow => self.grow_tools(ui),
-                Tool::Object => self.object_tools(ui),
-                Tool::Structure => self.structure_tools(ui),
-                Tool::Template => self.template_tools(ui),
-                Tool::Slab => self.slab_tools(ui),
-                Tool::Graveyard | Tool::Arrival => self.marker_tools(ui),
-                Tool::Gather => self.gather_tools(ui),
-                Tool::Zone => self.zone_tools(ui),
-                Tool::Location => self.location_tools(ui),
-                Tool::Road => self.road_tools(ui),
-                Tool::Place => self.place_tools(ui),
-                Tool::Finds => self.find_tools(ui),
-                Tool::Review => self.review_tools(ui),
-                Tool::Way => self.way_tools(ui),
-                Tool::Measure => self.measure_tools(ui),
-                Tool::Quest => self.quest_tools(ui),
-                Tool::Path | Tool::QuestPlans | Tool::NpcPlans => {}
-                Tool::Forces => self.force_tools(ui),
-                Tool::Unit => self.unit_tools(ui),
-                Tool::SpawnArea => self.spawn_tools(ui),
-                Tool::Area | Tool::Worn => self.outlined_tools(ui),
-                Tool::Pick => self.pick_tools(ui),
-                Tool::Flow => self.flow_tools(ui),
-                Tool::Ridge => self.ridge_tools(ui),
-                _ => self.brush_tools(ui),
-            }
-        });
-        let tip = match self.brush.ramp_from {
-            Some(_) => "Click where the ramp ends",
-            None if self.brush.tool == Tool::Biome => self.biome.how.tip(),
-            None if self.brush.tool == Tool::Grow => self.grow.over.tip(),
-            None => self.brush.tool.tip(),
-        };
-        ui.horizontal(|ui| {
-            ui.label(theme::muted(tip));
-            if let Some([_, ground, _]) = self.under {
-                ui.add_space(16.0);
-                let water = self
-                    .under_water
-                    .map(|w| format!(" · water {w:.1} ft"))
-                    .unwrap_or_default();
-                ui.label(theme::muted(format!("Ground here {ground:.1} ft{water}")));
-            }
-        });
-    }
-
     /// The keys the bar's buttons name.
     fn keys(&mut self, ui: &egui::Ui) {
         if ui.ctx().egui_wants_keyboard_input() || self.busy() {
@@ -811,8 +689,6 @@ impl EditScreen {
         if self.editing.is_none() || self.fly.is_none() {
             return;
         }
-        let in_rock = self.within() == Within::Rock;
-        ui.label(theme::muted(if in_rock { you::ROCK_HINT } else { you::HINT }));
         let rect = ui.available_rect_before_wrap();
         self.view_rect = Some(rect);
         let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
@@ -893,14 +769,6 @@ impl EditScreen {
             ui.painter().image(id, rect, whole, egui::Color32::WHITE);
         }
         self.draw_tool(ui, shared, &camera, rect, &input, pointer.filter(|_| over));
-        let help: Vec<&str> = match self.brush.tool {
-            Tool::Ridge => self.ridge.help().to_vec(),
-            Tool::Biome => vec![self.biome.how.tip()],
-            Tool::Grow => vec![self.grow.over.tip()],
-            Tool::Slab => vec![self.slab.mode.tip()],
-            tool => vec![tool.tip()],
-        };
-        help_pane(ui.painter(), rect, self.brush.tool.name(), &help);
         self.view_buttons(ui.ctx(), shared, rect);
         let figures = self.your_body(ui.ctx(), shared.folders.packages(), f64::from(dt));
         let scale = ui.ctx().pixels_per_point();
@@ -1191,7 +1059,11 @@ impl Screen for EditScreen {
                 ui.label("Opening the Land…");
             });
         }
-        self.tools(ui);
+        if self.editing.is_some() {
+            let in_rock = self.within() == Within::Rock;
+            ui.label(theme::muted(if in_rock { you::ROCK_HINT } else { you::HINT }));
+        }
+        self.tool_panel(ui);
         self.object_window(ui.ctx(), shared);
         self.structure_window(ui.ctx());
         self.template_window(ui.ctx());
@@ -1230,20 +1102,4 @@ impl Screen for EditScreen {
         }
         nav
     }
-}
-
-/// A small pane in the view's lower right saying how the tool works.
-fn help_pane(painter: &egui::Painter, rect: egui::Rect, title: &str, lines: &[&str]) {
-    let font = egui::FontId::proportional(13.0);
-    let text = format!("{title}\n{}", lines.join("\n"));
-    let galley = painter.layout(text, font, egui::Color32::WHITE, 360.0);
-    let pad = egui::vec2(10.0, 8.0);
-    let size = galley.size() + pad * 2.0;
-    let at = rect.right_bottom() - size - egui::vec2(12.0, 12.0);
-    painter.rect_filled(
-        egui::Rect::from_min_size(at, size),
-        6.0,
-        egui::Color32::from_black_alpha(170),
-    );
-    painter.galley(at + pad, galley, egui::Color32::WHITE);
 }

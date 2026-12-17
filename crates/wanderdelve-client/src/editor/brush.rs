@@ -133,6 +133,91 @@ impl Tool {
         Tool::Pick,
     ];
 
+    /// The tools as they're shown, grouped by what they're for.
+    pub const GROUPS: [(&str, &[Tool]); 7] = [
+        (
+            "Plan",
+            &[
+                Tool::Zone,
+                Tool::Location,
+                Tool::Area,
+                Tool::Place,
+                Tool::Path,
+                Tool::Forces,
+                Tool::QuestPlans,
+                Tool::NpcPlans,
+            ],
+        ),
+        (
+            "Shape",
+            &[
+                Tool::Raise,
+                Tool::Lower,
+                Tool::Smooth,
+                Tool::Flatten,
+                Tool::Ramp,
+                Tool::Ridge,
+                Tool::Valleys,
+                Tool::Erode,
+                Tool::Fill,
+                Tool::Drain,
+                Tool::Lake,
+                Tool::River,
+                Tool::Channel,
+                Tool::Shallows,
+                Tool::Touch,
+                Tool::Biome,
+                Tool::Climate,
+                Tool::Grow,
+            ],
+        ),
+        (
+            "Caves",
+            &[
+                Tool::Caves,
+                Tool::Entrance,
+                Tool::Cavern,
+                Tool::Passage,
+                Tool::Blocks,
+                Tool::Sculpt,
+                Tool::SmoothRock,
+                Tool::FlattenRock,
+                Tool::Stamp,
+            ],
+        ),
+        (
+            "Detail",
+            &[
+                Tool::Pools,
+                Tool::Road,
+                Tool::LevelRoad,
+                Tool::Worn,
+                Tool::Paint,
+                Tool::Gather,
+            ],
+        ),
+        (
+            "Build",
+            &[
+                Tool::Pick,
+                Tool::Object,
+                Tool::Structure,
+                Tool::Template,
+                Tool::Slab,
+                Tool::Graveyard,
+                Tool::Arrival,
+            ],
+        ),
+        (
+            "Mobs, NPCs and quests",
+            &[Tool::Unit, Tool::SpawnArea, Tool::Quest],
+        ),
+        (
+            "Review",
+            &[Tool::Review, Tool::Finds, Tool::Way, Tool::Measure, Tool::Flow],
+        ),
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Tool::Raise => "Raise",
@@ -170,7 +255,7 @@ impl Tool {
             Tool::Place => "Places",
             Tool::Unit => "Mobs and NPCs",
             Tool::Finds => "Finds",
-            Tool::Review => "Review",
+            Tool::Review => "Zone checks",
             Tool::Way => "Find a way",
             Tool::Measure => "Measure",
             Tool::Quest => "Quests",
@@ -181,7 +266,7 @@ impl Tool {
             Tool::SpawnArea => "Spawn areas",
             Tool::Area => "Areas",
             Tool::Worn => "Worn ground",
-            Tool::Caves => "Caves",
+            Tool::Caves => "Pick entrances",
             Tool::Entrance => "Cave entrance",
             Tool::Cavern => "Cavern",
             Tool::Passage => "Passage",
@@ -364,22 +449,12 @@ impl Tool {
         ) || self.caves()
     }
 
-    /// Whether it lays or levels roads, or wears the ground.
-    pub fn wears(self) -> bool {
-        matches!(self, Tool::Road | Tool::LevelRoad | Tool::Worn)
-    }
-
     /// Whether it plans how a zone plays.
     pub fn plans(self) -> bool {
         matches!(
             self,
             Tool::Path | Tool::Forces | Tool::QuestPlans | Tool::NpcPlans
         )
-    }
-
-    /// Whether it looks the Land over, changing nothing on the ground.
-    pub fn reviews(self) -> bool {
-        matches!(self, Tool::Review | Tool::Finds | Tool::Way | Tool::Measure)
     }
 
     /// Whether it works on caves.

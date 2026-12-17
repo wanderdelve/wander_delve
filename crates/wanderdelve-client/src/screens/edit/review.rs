@@ -357,17 +357,6 @@ impl EditScreen {
         });
     }
 
-    /// The buttons that switch between the tools that look the Land over.
-    pub(super) fn review_switch(&mut self, ui: &mut egui::Ui) {
-        let tools = [
-            (Tool::Review, "Zone checks"),
-            (Tool::Finds, Tool::Finds.name()),
-            (Tool::Way, Tool::Way.name()),
-            (Tool::Measure, Tool::Measure.name()),
-        ];
-        self.switch(ui, &tools);
-    }
-
     pub(super) fn review_tools(&mut self, ui: &mut egui::Ui) {
         self.keep_review(ui.ctx());
         let Some(editing) = &self.editing else { return };

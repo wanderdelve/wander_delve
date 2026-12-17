@@ -11,6 +11,7 @@ use wanderdelve_render::shapes::{Shape, area, disc};
 
 use super::EditScreen;
 use super::pick::Pointer;
+use super::tool_panel::slider;
 use crate::Shared;
 use crate::editor::biome_tool::How;
 use crate::editor::brush::{Tool, radii};
@@ -54,7 +55,9 @@ impl EditScreen {
     /// The brush's size.
     pub(super) fn size_slider(&mut self, ui: &mut egui::Ui) {
         let (least, most) = radii(self.across);
-        ui.add(
+        slider(
+            ui,
+            true,
             egui::Slider::new(&mut self.brush.radius, least..=most)
                 .logarithmic(true)
                 .clamping(egui::SliderClamping::Never)
@@ -104,7 +107,11 @@ impl EditScreen {
                     }
                 });
         } else {
-            ui.add(egui::Slider::new(&mut self.brush.strength, 0.05..=1.0).text("Strength"));
+            slider(
+                ui,
+                true,
+                egui::Slider::new(&mut self.brush.strength, 0.05..=1.0).text("Strength"),
+            );
         }
         self.fog_box(ui);
     }

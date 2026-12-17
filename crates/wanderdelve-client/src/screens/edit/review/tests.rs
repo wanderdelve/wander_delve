@@ -104,7 +104,7 @@ fn the_button_counts_what_isnt_ready_lists_it_and_goes_there() {
 #[test]
 fn a_zones_review_says_whats_wrong_by_check_and_keeps_up_with_changes() {
     let (_dir, mut h) = vale(Harness::builder());
-    press(&mut h, "Review");
+    press(&mut h, "Zone checks");
     wait(&mut h, "reviewed", |s| s.reviewing.zone_check().is_some());
     assert_eq!(h.state().0.reviewing.zone.as_deref(), Some("vale"));
     assert!(h.query_by_label("Hubs: 1 to fix").is_some());
@@ -131,7 +131,7 @@ fn a_zones_review_says_whats_wrong_by_check_and_keeps_up_with_changes() {
 #[test]
 fn professions_are_worked_out_on_a_click_and_say_when_theyre_old() {
     let (_dir, mut h) = vale(Harness::builder());
-    press(&mut h, "Review");
+    press(&mut h, "Zone checks");
     wait(&mut h, "reviewed", |s| s.reviewing.zone_check().is_some());
     press(&mut h, "Professions");
     press(&mut h, "Work out professions");
@@ -152,7 +152,7 @@ fn professions_are_worked_out_on_a_click_and_say_when_theyre_old() {
 #[test]
 fn two_clicks_find_a_way_and_a_third_starts_again() {
     let (_dir, mut h) = window(Harness::builder());
-    press(&mut h, "Review");
+    press(&mut h, "Zone checks");
     press(&mut h, "Find a way");
     h.state_mut().0.ways.miles = 0.25;
     assert!(h.query_by_label("Click where to start.").is_some());
@@ -173,7 +173,7 @@ fn two_clicks_find_a_way_and_a_third_starts_again() {
 #[test]
 fn a_drag_measures_a_line_or_a_circle() {
     let (_dir, mut h) = window(Harness::builder());
-    press(&mut h, "Review");
+    press(&mut h, "Zone checks");
     press(&mut h, "Measure");
     click_at(&mut h, [740.0, 10.0, 800.0]);
     let laid = h.state().0.measuring.laid.unwrap();
@@ -228,7 +228,7 @@ fn pictures_of_reviewing() {
     h.run_ok();
     picture(&mut h, &gpu, "editor-not-ready.png");
     press(&mut h, "2 not ready");
-    press(&mut h, "Review");
+    press(&mut h, "Zone checks");
     wait(&mut h, "reviewed", |s| s.reviewing.zone_check().is_some());
     over(&mut h, [300.0, 420.0, 840.0], 90.0, -40.0);
     picture(&mut h, &gpu, "editor-review-hubs.png");

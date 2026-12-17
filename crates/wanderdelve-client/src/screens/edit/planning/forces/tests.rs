@@ -10,7 +10,7 @@ use crate::screens::edit::planning::tests::{click, drag, editing, fill, key, val
 /// Opens the tool and adds a force called `name`, which starts it drawing.
 fn add(h: &mut Window, name: &str) -> Force {
     if h.state().0.brush.tool != crate::editor::brush::Tool::Forces {
-        press(h, "Zone flow");
+        press(h, "Adventure path");
         press(h, "Forces");
     }
     h.get_by_label("New force").focus();
@@ -33,22 +33,22 @@ fn near(a: [f64; 2], b: [f64; 2]) -> bool {
 #[test]
 fn a_force_is_added_drawn_and_given_loci_each_one_change() {
     let (_dir, mut h) = vale(Harness::builder(), &[]);
-    press(&mut h, "Zone flow");
+    press(&mut h, "Adventure path");
     press(&mut h, "Forces");
     assert!(h.query_by_label("None in this zone yet").is_some());
     let force = add(&mut h, "Bandits");
     assert_eq!((force.name.as_str(), force.zone.as_str()), ("Bandits", "vale"));
 
-    drag(&mut h, &[[680.0, 800.0], [700.0, 790.0], [720.0, 800.0]]);
+    drag(&mut h, &[[720.0, 800.0], [740.0, 790.0], [760.0, 800.0]]);
     let strokes = now(&h).strokes;
     assert_eq!((strokes.len(), strokes[0].len()), (1, 3));
-    assert!(near(strokes[0][2], [720.0, 800.0]), "{strokes:?}");
-    click(&mut h, [680.0, 820.0]);
+    assert!(near(strokes[0][2], [760.0, 800.0]), "{strokes:?}");
+    click(&mut h, [720.0, 820.0]);
     assert_eq!(now(&h).strokes.len(), 1, "a click draws nothing");
 
     press(&mut h, "Put loci");
-    click(&mut h, [680.0, 830.0]);
     click(&mut h, [720.0, 830.0]);
+    click(&mut h, [760.0, 830.0]);
     assert_eq!(now(&h).loci.len(), 2);
     assert!(h.query_by_label("1 stroke, 2 of 16 loci").is_some());
     press(&mut h, "Undo (Ctrl+Z)");
@@ -56,14 +56,14 @@ fn a_force_is_added_drawn_and_given_loci_each_one_change() {
 
     // Dragging a locus is one change too.
     press(&mut h, "Select");
-    drag(&mut h, &[[680.0, 830.0], [690.0, 835.0], [681.0, 845.0]]);
-    assert!(near(now(&h).loci[0], [681.0, 845.0]), "{:?}", now(&h).loci);
+    drag(&mut h, &[[720.0, 830.0], [730.0, 835.0], [721.0, 845.0]]);
+    assert!(near(now(&h).loci[0], [721.0, 845.0]), "{:?}", now(&h).loci);
     press(&mut h, "Undo (Ctrl+Z)");
-    assert!(near(now(&h).loci[0], [680.0, 830.0]), "{:?}", now(&h).loci);
-    click(&mut h, [680.0, 830.0]);
+    assert!(near(now(&h).loci[0], [720.0, 830.0]), "{:?}", now(&h).loci);
+    click(&mut h, [720.0, 830.0]);
     press(&mut h, "Remove locus (Delete)");
     assert!(now(&h).loci.is_empty());
-    click(&mut h, [690.0, 795.0]);
+    click(&mut h, [730.0, 795.0]);
     key(&mut h, Key::Delete);
     assert!(now(&h).strokes.is_empty());
 
@@ -148,13 +148,13 @@ fn an_undo_lets_go_of_the_part_picked_as_its_place_may_be_anothers() {
     let (_dir, mut h) = vale(Harness::builder(), &[]);
     add(&mut h, "Bandits");
     press(&mut h, "Put loci");
-    for at in [[680.0, 830.0], [700.0, 830.0], [720.0, 830.0]] {
+    for at in [[720.0, 830.0], [740.0, 830.0], [760.0, 830.0]] {
         click(&mut h, at);
     }
     press(&mut h, "Select");
-    click(&mut h, [680.0, 830.0]);
+    click(&mut h, [720.0, 830.0]);
     key(&mut h, Key::Delete);
-    click(&mut h, [700.0, 830.0]);
+    click(&mut h, [740.0, 830.0]);
     press(&mut h, "Undo (Ctrl+Z)");
     key(&mut h, Key::Delete);
     assert_eq!(now(&h).loci.len(), 3);

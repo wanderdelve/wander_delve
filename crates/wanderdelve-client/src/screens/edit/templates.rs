@@ -2,6 +2,7 @@
 //! every template by collection, the ghost under the pointer, its structures red where they'd
 //! overlap others, and a click stamping it. Pasting what was copied shows and stamps the same way.
 
+use super::tool_panel::next_row;
 use wanderdelve_edit::templates::{Stamped, Template};
 use wanderdelve_render::ground::tiles::{GhostSlab, GhostStructure};
 
@@ -29,7 +30,7 @@ impl EditScreen {
             Some(c) => format!("Stamping {}", c.name),
             None => "Choose a template to stamp".to_string(),
         });
-        ui.separator();
+        next_row(ui);
         self.turn_tools(ui);
     }
 

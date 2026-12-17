@@ -58,32 +58,6 @@ impl EditScreen {
         }
     }
 
-    /// Which cave tool, and the draft's row with those that lay it out.
-    pub(super) fn cave_tools(&mut self, ui: &mut egui::Ui) {
-        let tools = [
-            (Tool::Caves, "Pick entrances"),
-            (Tool::Entrance, Tool::Entrance.name()),
-            (Tool::Cavern, Tool::Cavern.name()),
-            (Tool::Passage, Tool::Passage.name()),
-            (Tool::Blocks, Tool::Blocks.name()),
-            (Tool::Sculpt, Tool::Sculpt.name()),
-            (Tool::SmoothRock, Tool::SmoothRock.name()),
-            (Tool::FlattenRock, Tool::FlattenRock.name()),
-            (Tool::Stamp, Tool::Stamp.name()),
-        ];
-        for (tool, name) in tools {
-            let button = egui::Button::selectable(self.brush.tool == tool, name);
-            if ui.add(button).on_hover_text(tool.tip()).clicked() {
-                self.brush.pick(tool);
-                self.caves.say("");
-            }
-        }
-        if self.brush.tool.drafts_caves() {
-            ui.separator();
-            self.draft_tools(ui);
-        }
-    }
-
     /// The entrance picked's details, or the next one's with Cave entrance.
     fn entrance_details(&mut self, ui: &mut egui::Ui) {
         let caves = self.drawn_caves();
