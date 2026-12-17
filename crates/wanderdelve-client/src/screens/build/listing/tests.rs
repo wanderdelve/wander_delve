@@ -84,7 +84,7 @@ fn an_installed_package_is_listed_once_and_copied_to_edit() {
     }
     let mut h = testing::harness(App::new(Start::default(), shared));
     click(&mut h, "Build");
-    wait_for(&mut h, "INSTALLED");
+    wait_for(&mut h, "Installed (1)");
     h.get_by_label("1.2.0");
     assert!(h.query_by_label("1.1.0").is_none(), "only the newest shows");
 
@@ -103,10 +103,76 @@ fn an_installed_package_is_listed_once_and_copied_to_edit() {
     let copy = Package::read(&folders.projects().join("props")).unwrap();
     assert_eq!(copy.manifest.version.to_string(), "1.2.0");
     click(&mut h, "‹ Back");
+    wait_for(&mut h, "YOURS");
     wait_until(&mut h, "Copy to edit", "was greyed out", |h| {
         h.query_by_label("Copy to edit")
             .is_some_and(|n| n.accesskit_node().is_disabled())
     });
+}
+
+/// Writes a package of yours, or installs it, holding a record of each of `kinds` and building on
+/// `on`.
+fn package(folders: &crate::Folders, mine: bool, slug: &str, kinds: &[&str], on: &[&str]) {
+    let at = tempfile::tempdir().unwrap();
+    let source = match mine {
+        true => folders.projects().join(slug),
+        false => at.path().join(slug),
+    };
+    let mut manifest = Manifest::new(slug, &slug.to_uppercase());
+    manifest.dependencies = on
+        .iter()
+        .map(|slug| wanderdelve_source::manifest::Dependency {
+            slug: slug.to_string(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash: None,
+        })
+        .collect();
+    Package::new(manifest).write(&source).unwrap();
+    for kind in kinds {
+        let dir = source.join("records").join(kind);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("one.json"), "{}").unwrap();
+    }
+    if !mine {
+        let release = wanderdelve_source::release::build(&source).unwrap();
+        release.write_to(&folders.packages()).unwrap();
+    }
+}
+
+#[test]
+fn yours_come_in_groups_worlds_first_and_a_world_lists_what_it_uses() {
+    let (_dir, shared) = testing::fresh();
+    let folders = shared.folders.clone();
+    package(&folders, true, "beasts", &["creatures"], &[]);
+    package(&folders, true, "ours", &["world"], &["beasts", "rules"]);
+    package(&folders, false, "rules", &["classes"], &["gone"]);
+    let mut h = testing::harness(App::new(Start::default(), shared));
+    click(&mut h, "Build");
+    wait_for(&mut h, "Worlds");
+    let top = |h: &egui_kittest::Harness<'_, App>, label: &str| h.get_by_label(label).rect().top();
+    assert!(top(&h, "Worlds") < top(&h, "Creatures and items"));
+    assert!(
+        h.query_by_label("RULES").is_none(),
+        "installed ones are folded away"
+    );
+
+    click(&mut h, "OURS uses 3 packages");
+    testing::settle(&mut h);
+    h.get_by_label("gone isn't installed");
+    h.get_by_label("yours");
+    assert_eq!(
+        h.get_all_by_label("BEASTS").count(),
+        2,
+        "among yours, and under its World"
+    );
+    click(&mut h, "RULES");
+    wait_for(&mut h, "This one's installed, so it can't be changed.");
+    click(&mut h, "‹ Back");
+
+    wait_for(&mut h, "Installed (1)");
+    click(&mut h, "Installed (1)");
+    testing::settle(&mut h);
+    h.get_by_label("Classes and rules");
 }
 
 #[test]

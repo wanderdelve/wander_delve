@@ -1,20 +1,22 @@
 //! The packages you can open in Build: yours, with ways to start one and to add one you keep in a
-//! folder elsewhere, and those installed, to look at or copy to edit.
+//! folder elsewhere, and those installed, to look at or copy to edit. Both are grouped by what they
+//! hold (`groups.rs`), and drawn in `shown.rs`.
+
+mod groups;
+mod shown;
 
 use std::path::{Path, PathBuf};
 
 use wanderdelve_edit::packages::{self, new_package, slug_for};
 use wanderdelve_source::manifest::{Holds, Manifest};
 
+use self::shown::Clicked;
 use super::package::PackageScreen;
-use super::parts::{self, Tile};
 use crate::loading::Loading;
 use crate::projects::{self, Project};
 use crate::screen::{Nav, Screen};
 use crate::screens::widgets::red;
 use crate::{Folders, Shared, theme};
-
-const TILE_HEIGHT: f32 = 112.0;
 
 /// What the list shows, read off the window's thread.
 #[derive(Default)]
@@ -166,16 +168,6 @@ pub(super) fn copy_off_thread(
     })
 }
 
-/// The tile of a package called `name` that holds `holds`.
-fn tile(name: &str, about: &str, holds: &Holds) -> Tile {
-    Tile {
-        title: name.to_string(),
-        about: about.to_string(),
-        chips: parts::kinds(holds),
-        ..Default::default()
-    }
-}
-
 impl Screen for Build {
     fn title(&self) -> &str {
         "Build"
@@ -229,82 +221,23 @@ impl Screen for Build {
         for problem in self.problem.iter().chain(&listed.problem) {
             ui.label(red(problem));
         }
-        let (mut forgotten, mut copy) = (None, None);
-        egui::ScrollArea::vertical()
+        let copying = self.copying.is_some();
+        let clicked = egui::ScrollArea::vertical()
             .auto_shrink([false, false])
-            .show(ui, |ui| {
-                ui.label(theme::section("Yours"));
-                if listed.yours.is_empty() {
-                    ui.label(theme::muted(
-                        "You haven't got any yet. Start one, or add one you keep in a folder.",
-                    ));
-                }
-                parts::tiles(ui, &listed.yours, |ui, size, p| {
-                    let (tile, opens) = match &p.found {
-                        Ok((m, holds)) => (tile(&m.name, &m.version.to_string(), holds), true),
-                        Err(_) => {
-                            let name = p.folder.file_name().unwrap_or(p.folder.as_os_str());
-                            let name = name.to_string_lossy();
-                            (tile(&name, "can't be opened", &Holds::default()), false)
-                        }
-                    };
-                    let more = |ui: &mut egui::Ui| {
-                        if p.added
-                            && ui
-                                .button(egui::RichText::new("Take off the list").size(12.0))
-                                .on_hover_text("The folder stays as it is.")
-                                .clicked()
-                        {
-                            forgotten = Some(p.folder.clone());
-                        }
-                    };
-                    let shown = tile.show(ui, [size, TILE_HEIGHT].into(), opens, more);
-                    let hover = match &p.found {
-                        Ok(_) => p.folder.display().to_string(),
-                        Err(e) => format!("{}\n{e}", p.folder.display()),
-                    };
-                    if shown.on_hover_text(hover).clicked() && opens {
-                        nav = Nav::open(PackageScreen::open(&p.folder));
-                    }
-                });
-                if listed.installed.is_empty() {
-                    return;
-                }
-                ui.add_space(12.0);
-                ui.label(theme::section("Installed"));
-                parts::tiles(ui, &listed.installed, |ui, size, (m, holds, at)| {
-                    let more = |ui: &mut egui::Ui| {
-                        let words = match self.copying.is_some() {
-                            true => "Copying…",
-                            false => "Copy to edit",
-                        };
-                        let button = egui::Button::new(egui::RichText::new(words).size(12.0));
-                        let mine = listed.mine(&m.slug);
-                        let shown = ui
-                            .add_enabled(!mine && self.copying.is_none(), button)
-                            .on_hover_text("Makes a copy of its own among yours.")
-                            .on_disabled_hover_text(match mine {
-                                true => "You have one with its id among yours already.",
-                                false => "One's being copied.",
-                            });
-                        if shown.clicked() {
-                            copy = Some(at.clone());
-                        }
-                    };
-                    let shown = tile(&m.name, &m.version.to_string(), holds);
-                    let shown = shown.show(ui, [size, TILE_HEIGHT].into(), true, more);
-                    if shown.on_hover_text(at.display().to_string()).clicked() {
-                        nav = Nav::open(PackageScreen::view(at));
-                    }
-                });
-            });
-        if let Some(from) = copy {
-            self.problem = None;
-            self.copying = Some(copy_off_thread(ui.ctx(), shared, &from));
-        }
-        if let Some(folder) = forgotten {
-            self.problem = projects::forget(&shared.folders, &folder).err();
-            self.read(ui.ctx(), shared);
+            .show(ui, |ui| listed.show(ui, copying))
+            .inner;
+        match clicked {
+            Some(Clicked::Open(folder)) => nav = Nav::open(PackageScreen::open(&folder)),
+            Some(Clicked::View(at)) => nav = Nav::open(PackageScreen::view(&at)),
+            Some(Clicked::Copy(from)) => {
+                self.problem = None;
+                self.copying = Some(copy_off_thread(ui.ctx(), shared, &from));
+            }
+            Some(Clicked::Forget(folder)) => {
+                self.problem = projects::forget(&shared.folders, &folder).err();
+                self.read(ui.ctx(), shared);
+            }
+            None => {}
         }
         nav
     }
