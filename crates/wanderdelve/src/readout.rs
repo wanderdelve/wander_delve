@@ -118,7 +118,11 @@ impl Readout {
                     if ui.add(button(does.into())).clicked() {
                         self.measuring = match self.measuring {
                             Some(_) => None,
-                            None => Some(Measure::new(&self.parts, Instant::now())),
+                            None => Some(Measure::new(
+                                &self.parts,
+                                &wanderdelve_render::passes::ground::SHADING,
+                                Instant::now(),
+                            )),
                         };
                     }
                 });
@@ -223,7 +227,7 @@ mod tests {
     #[test]
     fn leaving_the_world_stops_a_measurement() {
         let mut readout = Readout {
-            measuring: Some(Measure::new(&["sky"], Instant::now())),
+            measuring: Some(Measure::new(&["sky"], &[], Instant::now())),
             ..Readout::default()
         };
         readout.frame(None, Instant::now());

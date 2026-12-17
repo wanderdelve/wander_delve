@@ -299,10 +299,11 @@ impl Open {
             let mut graphics = app.shared().options.graphics.clone();
             let step = readout.as_ref().and_then(Readout::step);
             let without = step.map_or_else(Vec::new, |step| step.without.clone());
+            let ground = step.map_or(0, |step| step.ground);
             if let Some(step) = step {
                 graphics.detail = step.settings;
             }
-            let id = self.draw_world(view, &graphics, without);
+            let id = self.draw_world(view, &graphics, without, ground);
             drawn = self
                 .world
                 .as_ref()
@@ -402,12 +403,14 @@ impl Open {
     }
 
     /// Draws the world's view a screen asked for into its picture, and gives what egui knows the
-    /// picture as. The renderer's parts `without` are left out.
+    /// picture as. The renderer's parts `without` are left out, and the ground's shading `ground`
+    /// says (`ground::SHADING`).
     fn draw_world(
         &mut self,
         view: WorldView,
         graphics: &Graphics,
         without: Vec<&'static str>,
+        ground: u32,
     ) -> egui::TextureId {
         let gpu = &self.gpu;
         let world = self.world.get_or_insert_with(|| {
@@ -427,6 +430,7 @@ impl Open {
         });
         world.renderer.settings = graphics.detail;
         world.renderer.left_out = without;
+        world.renderer.ground_left_out = ground;
         world.renderer.sky = view.sky;
         world.renderer.fogged = view.fogged;
         let same = match (&world.renderer.ground, &view.ground) {

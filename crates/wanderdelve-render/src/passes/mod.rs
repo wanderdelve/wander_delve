@@ -35,6 +35,8 @@ pub struct Prepare<'a> {
     pub gpu: &'a Gpu,
     pub camera: &'a Camera,
     pub settings: &'a Settings,
+    /// The parts of the ground's shading left out, as bits (`ground::SHADING`).
+    pub ground_left_out: u32,
     /// Whether there's fog, hiding what's past sight.
     pub fogged: bool,
     /// What the camera's in.

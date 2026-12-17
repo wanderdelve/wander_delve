@@ -50,9 +50,20 @@ struct GroundUniforms {
     /// The patch noise's value each share of it is over, 4 shares a vector.
     cuts: [[f32; 4]; 16],
     /// Where structures leave the ground out: the mask's north-west corner and how far across it
-    /// is, 0 for none, then unused.
+    /// is, 0 for none, then the shading it leaves out (`SHADING`).
     holes: [f32; 4],
 }
+
+/// Parts of the ground's shading that can be left out, for finding what each costs, and the bit
+/// that leaves each out, as the shader reads them.
+pub const SHADING: [(&str, u32); 6] = [
+    ("close-up detail", 1),
+    ("paint", 2),
+    ("grain", 4),
+    ("roads and worn ground", 8),
+    ("cut-out pixels", 16),
+    ("placed lights", 32),
+];
 
 /// How far cliffs are drawn broken, in feet: a cell is while its farthest corner is short of
 /// where the ground's corners start sliding onto the next level, so the broken faces meet the
@@ -724,7 +735,11 @@ impl Pass for GroundPass {
         let uniforms = GroundUniforms {
             near: [ranges.range[1], cliff_ft(&ranges), CLIFF_FADE_FT, f32::from(dirt)],
             cuts: std::array::from_fn(|n| std::array::from_fn(|c| cuts[n * 4 + c])),
-            holes: self.holes_at,
+            holes: {
+                let mut holes = self.holes_at;
+                holes[3] = prepare.ground_left_out as f32;
+                holes
+            },
         };
         prepare
             .gpu

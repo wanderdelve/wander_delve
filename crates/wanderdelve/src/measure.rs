@@ -28,14 +28,17 @@ pub struct Step {
     pub settings: Settings,
     /// The renderer's parts it leaves out.
     pub without: Vec<&'static str>,
+    /// The parts of the ground's shading it leaves out, as bits (`ground::SHADING`).
+    pub ground: u32,
 }
 
 /// Every way it's drawn, for a renderer with `parts`.
-fn steps(parts: &[&'static str]) -> Vec<Step> {
+fn steps(parts: &[&'static str], shading: &[(&str, u32)]) -> Vec<Step> {
     let step = |name: &str, settings, without: &[&'static str]| Step {
         name: name.into(),
         settings,
         without: without.to_vec(),
+        ground: 0,
     };
     let mut steps = vec![
         step("high", Settings::HIGH, &[]),
@@ -54,6 +57,10 @@ fn steps(parts: &[&'static str]) -> Vec<Step> {
             .iter()
             .map(|part| step(&format!("least, no {part}"), LEAST_SETTINGS, &[part])),
     );
+    steps.extend(shading.iter().map(|&(part, bit)| Step {
+        ground: bit,
+        ..step(&format!("least, ground without {part}"), LEAST_SETTINGS, &[])
+    }));
     steps.push(step("least, nothing drawn", LEAST_SETTINGS, parts));
     // Again, to show whether the machine slowed as it warmed up.
     steps.push(step("least, again", LEAST_SETTINGS, &[]));
@@ -73,9 +80,9 @@ pub struct Measure {
 }
 
 impl Measure {
-    pub fn new(parts: &[&'static str], now: Instant) -> Measure {
+    pub fn new(parts: &[&'static str], shading: &[(&str, u32)], now: Instant) -> Measure {
         Measure {
-            steps: steps(parts),
+            steps: steps(parts, shading),
             took: Vec::new(),
             began: now,
             let_by: 0,
@@ -123,10 +130,10 @@ impl Measure {
         let least = self
             .steps
             .iter()
-            .position(|step| step.settings == LEAST_SETTINGS && step.without.is_empty())
+            .position(|step| step.settings == LEAST_SETTINGS && step.without.is_empty() && step.ground == 0)
             .map_or(0.0, |k| self.took[k]);
         let lines = self.steps.iter().zip(&self.took).map(|(step, took)| {
-            if step.without.is_empty() {
+            if step.without.is_empty() && step.ground == 0 {
                 format!("{}: {took:.1} ms", step.name)
             } else {
                 format!("{}: {took:.1} ms, saves {:.1}", step.name, least - took)
@@ -155,10 +162,12 @@ mod tests {
     #[test]
     fn it_tells_what_each_part_costs() {
         let now = Instant::now();
-        let mut measure = Measure::new(&["sky", "ground"], now);
+        let mut measure = Measure::new(&["sky", "ground"], &[("grain", 4)], now);
         let results = run(&mut measure, now, |step| {
             let cost = |part, ms| if step.without.contains(&part) { 0 } else { ms };
-            let all = 10 + cost("sky", 20) + cost("ground", 70);
+            // The ground's grain is part of the ground.
+            let grain = if step.ground & 4 == 0 { 5 } else { 0 };
+            let all = 10 + cost("sky", 20) + cost("ground", 65 + grain);
             if step.settings == Settings::HIGH {
                 4 * all
             } else {
@@ -173,6 +182,7 @@ mod tests {
                 "least: 100.0 ms",
                 "least, no sky: 80.0 ms, saves 20.0",
                 "least, no ground: 30.0 ms, saves 70.0",
+                "least, ground without grain: 95.0 ms, saves 5.0",
                 "least, nothing drawn: 10.0 ms, saves 90.0",
                 "least, again: 100.0 ms",
             ]
@@ -184,7 +194,7 @@ mod tests {
     #[test]
     fn it_waits_for_whats_drawn_to_be_ready_but_not_forever() {
         let mut now = Instant::now();
-        let mut measure = Measure::new(&[], now);
+        let mut measure = Measure::new(&[], &[], now);
         for _ in 0..10 {
             now += Duration::from_secs(1);
             measure.frame(true, now);
@@ -199,7 +209,7 @@ mod tests {
 
     #[test]
     fn it_tells_how_far_along_it_is() {
-        let measure = Measure::new(&["sky"], Instant::now());
+        let measure = Measure::new(&["sky"], &[], Instant::now());
         assert_eq!(measure.progress(), "stand still, measuring 1 of 6: high");
     }
 }

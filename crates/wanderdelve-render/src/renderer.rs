@@ -57,6 +57,8 @@ pub struct Renderer {
     pub budget: Budget,
     /// Passes not drawn, by name, for finding what each costs; none, usually.
     pub left_out: Vec<&'static str>,
+    /// Parts of the ground's shading left out, as bits (`ground::SHADING`); none, usually.
+    pub ground_left_out: u32,
     uniforms: wgpu::Buffer,
     frame: wgpu::BindGroup,
     passes: Vec<Box<dyn Pass>>,
@@ -173,6 +175,7 @@ impl Renderer {
             figures: None,
             budget: Budget::default(),
             left_out: Vec::new(),
+            ground_left_out: 0,
             uniforms,
             frame,
             passes,
@@ -249,6 +252,7 @@ impl Renderer {
             gpu,
             camera,
             settings: &self.settings,
+            ground_left_out: self.ground_left_out,
             fogged: self.fogged,
             within: self.within,
             ground: self.ground.as_ref(),

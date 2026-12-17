@@ -27,7 +27,7 @@ struct Ground {
     // The patch noise's value each share, in 63rds, of it is over.
     cuts: array<vec4<f32>, 16>,
     // Where structures leave the ground out: the mask's north-west corner and how far across it
-    // is, 0 for none.
+    // is, 0 for none; then the shading left out, for finding what each costs (ground.rs's SHADING).
     holes: vec4<f32>,
 }
 @group(1) @binding(8) var<uniform> ground: Ground;
@@ -595,10 +595,16 @@ fn ways_over(under: vec3<f32>, p: vec2<f32>, local: vec2<f32>, layer: u32, at: L
     return color;
 }
 
+// Whether the shading part `bit` is left out (ground.rs's SHADING).
+fn left_out_shading(bit: u32) -> bool {
+    return (u32(ground.holes.w + 0.5) & bit) != 0u;
+}
+
 @fragment
 fn fs(in: Out) -> @location(0) vec4<f32> {
     let p = in.covered + frame.camera.xyz;
-    if ground.holes.z > 0.0 {
+    let cutting = !left_out_shading(16u);
+    if cutting && ground.holes.z > 0.0 {
         let uv = (p.xz - ground.holes.xy) / ground.holes.z;
         if all(uv >= vec2<f32>(0.0)) && all(uv < vec2<f32>(1.0)) {
             let size = vec2<f32>(textureDimensions(holes_mask));
@@ -611,13 +617,13 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     // as the old client shades ground drawn in full.
     var flat = normalize(cross(dpdy(in.from_camera), dpdx(in.from_camera)));
     flat = select(flat, -flat, flat.y < 0.0);
-    let near = 1.0 - smoothstep(ground.near.x * 0.85, ground.near.x, length(in.covered));
+    let near = select(1.0 - smoothstep(ground.near.x * 0.85, ground.near.x, length(in.covered)), 0.0, left_out_shading(1u));
     let normal = normalize(mix(flat, normalize(in.normal), near));
     let at = Laid(sideways(normal), dpdx(in.from_camera), dpdy(in.from_camera));
     let cell = vec2<u32>(clamp(floor(in.local / CELL_FT), vec2<f32>(0.0), vec2<f32>(63.0)));
     // Cells broken cliff faces draw are theirs, but for a hair along an edge whose other side is
     // the ground's, so rounding where a pixel falls never leaves the edge uncovered.
-    if in.cliff == 0u && left_out(vec2<i32>(cell), in.layer, p.xz - in.local) {
+    if cutting && in.cliff == 0u && left_out(vec2<i32>(cell), in.layer, p.xz - in.local) {
         let within = in.local / CELL_FT - vec2<f32>(cell);
         let c = vec2<i32>(cell);
         let origin = p.xz - in.local;
@@ -642,17 +648,29 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     let far = to_linear(textureLoad(colors, cell, in.layer, 0).rgb);
     var albedo = far;
     if near > 0.0 {
-        let paint = painted(p, in.local, in.layer, at);
-        var grain = vec3<f32>(laid(p, at, 1.0 / GRAIN_FT.x, 0.0).r, laid(p, at, 1.0 / GRAIN_FT.y, 0.31).g, laid(p, at, 1.0 / GRAIN_FT.z, 0.67).g);
+        var paint = vec4<f32>(0.0, 0.0, 0.0, -1.0);
+        if !left_out_shading(2u) {
+            paint = painted(p, in.local, in.layer, at);
+        }
+        var grain = vec3<f32>(0.5);
+        if !left_out_shading(4u) {
+            grain = vec3<f32>(laid(p, at, 1.0 / GRAIN_FT.x, 0.0).r, laid(p, at, 1.0 / GRAIN_FT.y, 0.31).g, laid(p, at, 1.0 / GRAIN_FT.z, 0.67).g);
+        }
         var detail = far;
         if paint.w >= 0.0 {
             detail = paint.rgb;
             grain = mix(vec3<f32>(0.5), grain, PAINT_GRAIN);
         }
         detail *= 0.6 + 0.3 * grain.x + 0.35 * grain.y + 0.25 * grain.z;
-        detail = ways_over(detail, p.xz, in.local, in.layer, at);
+        if !left_out_shading(8u) {
+            detail = ways_over(detail, p.xz, in.local, in.layer, at);
+        }
         albedo = mix(far, detail, near);
     }
-    let color = to_srgb(lit(albedo, normal) + albedo * ground_placed_light(p));
+    var placed = vec3<f32>(0.0);
+    if !left_out_shading(32u) {
+        placed = ground_placed_light(p);
+    }
+    let color = to_srgb(lit(albedo, normal) + albedo * placed);
     return vec4<f32>(fogged(color, p), 1.0);
 }
