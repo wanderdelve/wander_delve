@@ -104,7 +104,8 @@ struct Ask {
 struct Worker {
     source: Shared,
     ask: Sender<Ask>,
-    done: Receiver<Shown>,
+    /// Each answer, with how many asks it answers.
+    done: Receiver<(usize, Shown)>,
 }
 
 impl Worker {
@@ -119,8 +120,10 @@ impl Worker {
                 let mut caves = theirs.caves_version();
                 while let Ok(mut at) = asked.recv() {
                     work.forget(&at.changed);
+                    let mut asks = 1;
                     // Only the latest place matters.
                     while let Ok(later) = asked.try_recv() {
+                        asks += 1;
                         at = later;
                         work.forget(&at.changed);
                     }
@@ -133,7 +136,7 @@ impl Worker {
                     let (halos, sight) = work.halos(theirs.as_ref(), at.eye, at.sight);
                     (shown.halos, shown.sight) = (halos, Arc::new(sight));
                     shown.entries = work.entries();
-                    if send.send(shown).is_err() {
+                    if send.send((asks, shown)).is_err() {
                         return;
                     }
                 }
@@ -158,7 +161,7 @@ pub struct Lights {
     worker: Option<Worker>,
     /// Looks at which near glows the camera sees, as it moves.
     glances: Option<Glances>,
-    /// Where the lights were last asked for, by LOOK_EVERY_FT cube, and how far glows show, and how many answers are still to come.
+    /// Where the lights were last asked for, by LOOK_EVERY_FT cube, and how far glows show, and how many asks are still to be answered.
     /// And the version of the caves it was with.
     asked: Option<(i64, i64, i64, u32, u64)>,
     waiting: usize,
@@ -344,8 +347,8 @@ impl Lights {
         let mut latest = None;
         loop {
             match worker.done.try_recv() {
-                Ok(shown) => {
-                    self.waiting = self.waiting.saturating_sub(1);
+                Ok((asks, shown)) => {
+                    self.waiting = self.waiting.saturating_sub(asks);
                     latest = Some(shown);
                 }
                 Err(TryRecvError::Empty) => break,
@@ -474,4 +477,46 @@ impl Lights {
 /// Each layer's bytes.
 fn bytes(layers: &[Vec<u8>]) -> Vec<&[u8]> {
     layers.iter().map(Vec::as_slice).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// Nothing at all, read slowly.
+    struct Slow;
+
+    impl crate::ground::TileSource for Slow {
+        fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+            None
+        }
+        fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+            None
+        }
+        fn caves_version(&self) -> u64 {
+            std::thread::sleep(Duration::from_millis(50));
+            0
+        }
+    }
+
+    #[test]
+    fn every_ask_is_answered_though_one_answer_does_for_several() {
+        let worker = Worker::new(Arc::new(Slow));
+        for _ in 0..5 {
+            let ask = Ask {
+                eye: [0.0; 3],
+                sight: 100.0,
+                changed: Vec::new(),
+            };
+            worker.ask.send(ask).unwrap();
+        }
+        let (mut answers, mut answered) = (0, 0);
+        while answered < 5 {
+            let (asks, _) = worker.done.recv_timeout(Duration::from_secs(10)).unwrap();
+            (answers, answered) = (answers + 1, answered + asks);
+        }
+        assert_eq!(answered, 5);
+        assert!(answers < 5, "{answers}");
+    }
 }
