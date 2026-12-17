@@ -2,10 +2,11 @@
 //! where it draws it (`client/src/v2/paintFeatures.js`, `v2/look.js`): each cell takes the look
 //! its biome gives ground of its class, by its slope and the water on or near it, with the class's
 //! patches. Ground is one of these classes:
-//! - bed: under water, its look by the water's type;
+//! - bed: under running water, or other water SHORE_FT deep or more, its look by the water's type;
 //! - steep: steeper than STEEP_DEG, too steep to walk;
 //! - bank: near running water, lower than SHORE_FT over it;
-//! - shore: near other water, lower than SHORE_FT over it;
+//! - shore: near other water, lower than SHORE_FT over it, and under it where it's shallower
+//!   than SHORE_FT, so the shore goes on into the water;
 //! - slope: steeper than SLOPE_DEG;
 //! - flat: the rest.
 
@@ -107,6 +108,7 @@ struct Near {
 /// A cell's class by its slope in degrees, its height, and the water on or near it.
 fn class(slope: f64, height: f64, water: Option<&Near>) -> &'static str {
     match water {
+        Some(w) if w.wet && !w.running && height > w.level - SHORE_FT => "shore",
         Some(w) if w.wet => "bed",
         _ if slope >= STEEP_DEG => "steep",
         Some(w) if height < w.level + SHORE_FT => {
@@ -196,7 +198,7 @@ pub fn cell_looks(tile: &DrawnTile, near: &[f32], runs: &[f32]) -> CellLooks {
 /// A chunk painted from its tile's cells' looks: each point weighs the layers of the cells round
 /// it, a layer being a look a cell's class gives it or the patches of one, and the chunk keeps its
 /// LAYERS commonest, the commonest look its base and patches over the rest.
-fn chunk_from_cells(cells: &CellLooks, c: usize) -> Chunk {
+pub(super) fn chunk_from_cells(cells: &CellLooks, c: usize) -> Chunk {
     let n = TILE_CELLS;
     let chunks = n / CHUNK_CELLS;
     let (ci, cj) = ((c % chunks) * CHUNK_CELLS, (c / chunks) * CHUNK_CELLS);
