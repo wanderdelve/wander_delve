@@ -51,6 +51,7 @@ pub mod map_shapes;
 pub mod map_view;
 pub mod menu;
 pub mod meter;
+pub mod motes;
 pub mod music;
 pub mod music_places;
 pub mod music_shelf;

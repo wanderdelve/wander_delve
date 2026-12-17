@@ -183,6 +183,8 @@ impl Session {
         let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
         let glows = crate::glows::glows(&standing, &camera, walking.walker.at, self.scene.now());
         let motes = crate::node_lights::motes(&standing, &camera, self.scene.now());
+        let off_bodies =
+            crate::motes::off_bodies(&self.loot.bodies, &self.scene.shown, &camera, self.scene.now());
         let bobber = self.crafts.fishing.as_ref().and_then(|f| Some((f.at?, f.bite)));
         let bobber =
             bobber.map(|(at, bite)| crate::bobber::shapes(at, bite, walking.walker.at, self.scene.now()));
@@ -190,6 +192,7 @@ impl Session {
         let shapes = glows
             .into_iter()
             .chain(motes)
+            .chain(off_bodies)
             .chain(bobber.into_iter().flatten())
             .chain(ring);
         self.stage.shapes.lock().expect("shapes").extend(shapes);
