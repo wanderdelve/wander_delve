@@ -39,13 +39,14 @@ pub struct Created {
     pub error: String,
 }
 
-/// A character's keys: whether it keeps its own, and when it does, those that aren't their
-/// action's default, by action id (`Shift+Digit1`). One that doesn't plays with its player's.
+/// A character's keys: whether it plays with its own, or with its player's, and its own, those
+/// that aren't their action's default, by action id (`Shift+Digit1`). It has its own still while it
+/// plays with its player's, and none if it never had any.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct CharacterKeys {
     pub own: bool,
-    pub keys: BTreeMap<String, String>,
+    pub keys: Option<BTreeMap<String, String>>,
 }
 
 /// The kinds of problem a player can report.

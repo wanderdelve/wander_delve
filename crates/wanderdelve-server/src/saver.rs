@@ -312,14 +312,9 @@ fn keys(saves: &Saves, player: &str, id: i64, set: Option<CharacterKeys>) -> Res
         return Err(format!("{} has no such character here", player.trim()));
     }
     if let Some(set) = set {
-        let own = set.own.then_some(&set.keys);
-        saves.set_character_keys(id, own).map_err(|e| e.to_string())?;
+        saves.set_character_keys(id, &set).map_err(|e| e.to_string())?;
     }
-    let own = saves.character_keys(id).map_err(|e| e.to_string())?;
-    Ok(CharacterKeys {
-        own: own.is_some(),
-        keys: own.unwrap_or_default(),
-    })
+    saves.character_keys(id).map_err(|e| e.to_string())
 }
 
 fn file_report(

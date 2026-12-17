@@ -1,7 +1,7 @@
 //! A character's own keys in play. A character plays with your keys from Options, the same for
 //! every character, unless it keeps its own, which the server keeps with it, so they follow it to
-//! another machine. The Key settings window turns that on, starting from your keys, or off, and
-//! changes them.
+//! another machine. The Key settings window turns that on, the first time from a copy of your keys,
+//! or off, which keeps its own for when it's on again, and changes them.
 
 use std::sync::Arc;
 
@@ -34,8 +34,13 @@ pub struct Keys {
     /// Where its keys are kept, and whose character it is, or none for one played by its own
     /// name, which can't keep keys.
     store: Option<(Store, String, i64)>,
-    /// Its own keys, once read, if it keeps them.
+    /// Its own keys, once read, if it's ever had any.
     own: Option<KeyBindings>,
+    /// Whether it plays with its own keys.
+    plays_own: bool,
+    /// Whether its keys have been read. Till they are, they can't be changed, or a change would
+    /// write over those it has.
+    read: bool,
     /// Asking the server for its keys, or to keep them, and what it said.
     asking: Option<Loading<Result<CharacterKeys, String>>>,
     problem: Option<String>,
@@ -50,6 +55,8 @@ impl Keys {
         Keys {
             store: None,
             own: None,
+            plays_own: false,
+            read: false,
             asking: None,
             problem: None,
             open: false,
@@ -66,6 +73,8 @@ impl Keys {
         Keys {
             store,
             own: None,
+            plays_own: false,
+            read: false,
             asking: None,
             problem: None,
             open: false,
@@ -80,7 +89,7 @@ impl Keys {
 
     /// The keys to play with: its own, if it keeps them, or yours.
     pub fn bindings<'a>(&'a self, yours: &'a KeyBindings) -> &'a KeyBindings {
-        self.own.as_ref().unwrap_or(yours)
+        self.own.as_ref().filter(|_| self.plays_own).unwrap_or(yours)
     }
 
     /// Asks where its keys are kept for them, as play starts.
@@ -96,7 +105,9 @@ impl Keys {
         self.asking = None;
         match answer {
             Ok(keys) => {
-                self.own = keys.own.then(|| KeyBindings::with_changes(keys.keys));
+                self.plays_own = keys.own;
+                self.own = keys.keys.map(KeyBindings::with_changes);
+                self.read = true;
                 self.problem = None;
             }
             Err(why) => self.problem = Some(why),
@@ -111,6 +122,7 @@ impl Keys {
         }
         let mut open = true;
         let mut changed = false;
+        let mut again = false;
         egui::Window::new("Key settings")
             .open(&mut open)
             .default_size([560.0, 480.0])
@@ -119,19 +131,19 @@ impl Keys {
                     ui.label(theme::muted("This character plays with your keys from Options."));
                     return;
                 }
-                let mut keeps = self.own.is_some();
-                if ui
-                    .checkbox(&mut keeps, "This character keeps its own keys")
-                    .changed()
-                {
-                    self.own = keeps.then(|| yours.clone());
+                let keeps = egui::Checkbox::new(&mut self.plays_own, "This character keeps its own keys");
+                if ui.add_enabled(self.read, keeps).changed() {
+                    if self.plays_own && self.own.is_none() {
+                        self.own = Some(yours.clone());
+                    }
                     self.editor.stop();
                     changed = true;
                 }
                 if let Some(problem) = &self.problem {
                     ui.label(theme::muted(format!("The server said: {problem}")));
+                    again = !self.read && ui.button("Try again").clicked();
                 }
-                match &mut self.own {
+                match self.own.as_mut().filter(|_| self.plays_own) {
                     Some(own) => {
                         let before = own.clone();
                         self.editor.ui(ui, own);
@@ -150,10 +162,13 @@ impl Keys {
         }
         if changed {
             let keys = CharacterKeys {
-                own: self.own.is_some(),
-                keys: self.own.as_ref().map(|k| k.changes().clone()).unwrap_or_default(),
+                own: self.plays_own,
+                keys: self.own.as_ref().map(|k| k.changes().clone()),
             };
             self.ask(ctx, host, Some(keys));
+        } else if again {
+            self.problem = None;
+            self.read(ctx, host);
         }
     }
 

@@ -128,10 +128,16 @@ fn a_players_character_keeps_its_own_keys_on_the_server_and_no_one_elses_may() {
 
     let own = CharacterKeys {
         own: true,
-        keys: [("jump".to_string(), "KeyF".to_string())].into(),
+        keys: Some([("jump".to_string(), "KeyF".to_string())].into()),
     };
     assert_eq!(keys("Nev", Some(&own)).unwrap(), own);
     assert_eq!(keys("Nev", None).unwrap(), own);
+    let resting = CharacterKeys {
+        own: false,
+        ..own.clone()
+    };
+    assert_eq!(keys("Nev", Some(&resting)).unwrap(), resting);
+    assert_eq!(keys("Nev", None).unwrap(), resting, "it has its own still");
     assert_eq!(
         keys("Sam", Some(&own)).unwrap_err(),
         "Sam has no such character here"

@@ -532,7 +532,7 @@ async fn ask(addr: std::net::SocketAddr, method: &str, path: &str, body: &str) -
 }
 
 #[tokio::test]
-async fn a_player_keeps_keys_for_their_character_till_it_goes_back_to_theirs() {
+async fn a_players_character_has_its_own_keys_still_when_it_goes_back_to_theirs() {
     let server = start_taking(KNIGHTS, 40).await;
     let made = ask(
         server.addr,
@@ -550,7 +550,7 @@ async fn a_player_keeps_keys_for_their_character_till_it_goes_back_to_theirs() {
     let (code, body) = ask(server.addr, "GET", &path, "").await;
     assert_eq!(
         (code, json(&body)),
-        (200, serde_json::json!({"own": false, "keys": {}}))
+        (200, serde_json::json!({"own": false, "keys": null}))
     );
 
     let own = r#"{"own": true, "keys": {"jump": "KeyF"}}"#;
@@ -566,7 +566,10 @@ async fn a_player_keeps_keys_for_their_character_till_it_goes_back_to_theirs() {
     )
     .await;
     assert_eq!(code, 200);
-    assert_eq!(json(&ask(server.addr, "GET", &path, "").await.1)["own"], false);
+    assert_eq!(
+        json(&ask(server.addr, "GET", &path, "").await.1),
+        serde_json::json!({"own": false, "keys": {"jump": "KeyF"}})
+    );
 
     // Only its player may.
     let (code, body) = ask(

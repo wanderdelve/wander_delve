@@ -1,45 +1,51 @@
-//! A character's own keys: whether it keeps its own, and those that aren't their action's default,
-//! by action id, as the app's key settings write them (`Shift+Digit1`).
+//! A character's own keys: whether it plays with them, and those that aren't their action's
+//! default, by action id, as the app's key settings write them (`Shift+Digit1`).
 
-use std::collections::BTreeMap;
-
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
+use wanderdelve_protocol::create::CharacterKeys;
 
 use crate::{Result, Saves};
 
 impl Saves {
-    /// A character's own keys, changes from the defaults by action, or None if it plays with its
-    /// player's.
-    pub fn character_keys(&self, id: i64) -> Result<Option<BTreeMap<String, String>>> {
-        let own: Option<bool> = self
+    /// A character's keys: whether it plays with its own, and its own if it's ever had any.
+    pub fn character_keys(&self, id: i64) -> Result<CharacterKeys> {
+        let flags: Option<(bool, bool)> = self
             .conn
-            .query_row("SELECT own_keys FROM characters WHERE id = ?1", [id], |r| {
-                r.get(0)
-            })
-            .ok();
-        if own != Some(true) {
-            return Ok(None);
-        }
+            .query_row(
+                "SELECT own_keys, has_keys FROM characters WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((own, true)) = flags else {
+            return Ok(CharacterKeys::default());
+        };
         let mut q = self
             .conn
             .prepare("SELECT action, combo FROM character_keys WHERE character_id = ?1")?;
         let rows = q.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        Ok(Some(rows.collect::<rusqlite::Result<_>>()?))
+        Ok(CharacterKeys {
+            own,
+            keys: Some(rows.collect::<rusqlite::Result<_>>()?),
+        })
     }
 
-    /// Keeps a character's own keys, or with None has it play with its player's again.
-    pub fn set_character_keys(&self, id: i64, keys: Option<&BTreeMap<String, String>>) -> Result<()> {
+    /// Has a character play with its own keys or its player's, and keeps its own if they're given.
+    /// With none given, those it has stay as they are.
+    pub fn set_character_keys(&self, id: i64, keys: &CharacterKeys) -> Result<()> {
         let tx = self.conn.unchecked_transaction()?;
         tx.execute(
-            "UPDATE characters SET own_keys = ?2 WHERE id = ?1",
-            params![id, keys.is_some()],
+            "UPDATE characters SET own_keys = ?2, has_keys = has_keys OR ?3 WHERE id = ?1",
+            params![id, keys.own, keys.own || keys.keys.is_some()],
         )?;
-        tx.execute("DELETE FROM character_keys WHERE character_id = ?1", [id])?;
-        for (action, combo) in keys.into_iter().flatten() {
-            tx.execute(
-                "INSERT INTO character_keys (character_id, action, combo) VALUES (?1, ?2, ?3)",
-                params![id, action, combo],
-            )?;
+        if let Some(keys) = &keys.keys {
+            tx.execute("DELETE FROM character_keys WHERE character_id = ?1", [id])?;
+            for (action, combo) in keys {
+                tx.execute(
+                    "INSERT INTO character_keys (character_id, action, combo) VALUES (?1, ?2, ?3)",
+                    params![id, action, combo],
+                )?;
+            }
         }
         tx.commit()?;
         Ok(())
@@ -61,17 +67,37 @@ mod tests {
                 ..Default::default()
             })
             .unwrap();
-        assert_eq!(saves.character_keys(id).unwrap(), None);
-        let own = BTreeMap::from([
-            ("jump".to_string(), "KeyF".to_string()),
-            ("map".to_string(), String::new()),
-        ]);
-        saves.set_character_keys(id, Some(&own)).unwrap();
-        assert_eq!(saves.character_keys(id).unwrap(), Some(own));
-        saves.set_character_keys(id, Some(&BTreeMap::new())).unwrap();
-        assert_eq!(saves.character_keys(id).unwrap(), Some(BTreeMap::new()));
-        saves.set_character_keys(id, None).unwrap();
-        assert_eq!(saves.character_keys(id).unwrap(), None);
-        assert_eq!(saves.character_keys(999).unwrap(), None);
+        let none = CharacterKeys::default();
+        assert_eq!(saves.character_keys(id).unwrap(), none);
+        let keeps = |own, keys: &[(&str, &str)]| CharacterKeys {
+            own,
+            keys: Some(keys.iter().map(|(a, c)| (a.to_string(), c.to_string())).collect()),
+        };
+        let own = keeps(true, &[("jump", "KeyF"), ("map", "")]);
+        saves.set_character_keys(id, &own).unwrap();
+        assert_eq!(saves.character_keys(id).unwrap(), own);
+        // Playing with its player's keys, it has its own still, sent again or not.
+        let resting = CharacterKeys {
+            own: false,
+            ..own.clone()
+        };
+        saves.set_character_keys(id, &resting).unwrap();
+        assert_eq!(saves.character_keys(id).unwrap(), resting);
+        saves.set_character_keys(id, &none).unwrap();
+        assert_eq!(saves.character_keys(id).unwrap(), resting);
+        saves
+            .set_character_keys(
+                id,
+                &CharacterKeys {
+                    own: true,
+                    keys: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(saves.character_keys(id).unwrap(), own);
+        // All at their defaults, they're its own still.
+        saves.set_character_keys(id, &keeps(true, &[])).unwrap();
+        assert_eq!(saves.character_keys(id).unwrap(), keeps(true, &[]));
+        assert_eq!(saves.character_keys(999).unwrap(), none);
     }
 }

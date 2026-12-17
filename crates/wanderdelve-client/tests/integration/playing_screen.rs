@@ -474,8 +474,9 @@ fn alone_a_character_keeps_its_own_keys_and_has_them_next_time() {
     // Yours are as they were; the character's are kept with it.
     assert_eq!(harness.state().shared().options.keys.key_of("jump"), "Space");
     let saves = Saves::open(worlds.saves(FIXTURE).unwrap()).unwrap();
-    let kept = saves.character_keys(1).unwrap().unwrap();
-    assert_eq!(kept.get("jump").map(String::as_str), Some("KeyF"));
+    let kept = saves.character_keys(1).unwrap();
+    assert!(kept.own);
+    assert_eq!(kept.keys.as_ref().unwrap()["jump"], "KeyF");
     drop(saves);
 
     // Play still has the world picked.
@@ -491,9 +492,16 @@ fn alone_a_character_keeps_its_own_keys_and_has_them_next_time() {
     run_until(&mut harness, "went back to yours", |h| {
         h.query_by_label("F").is_none()
     });
+    // Its own come back as they were, and it has them still while it plays with yours.
+    tap(&mut harness, "This character keeps its own keys");
+    run_until(&mut harness, "had its own back", |h| {
+        h.query_by_label("F").is_some()
+    });
+    tap(&mut harness, "This character keeps its own keys");
     leave(&mut harness);
     let saves = Saves::open(worlds.saves(FIXTURE).unwrap()).unwrap();
-    assert_eq!(saves.character_keys(1).unwrap(), None);
+    let resting = wanderdelve_protocol::create::CharacterKeys { own: false, ..kept };
+    assert_eq!(saves.character_keys(1).unwrap(), resting);
 }
 
 /// Clicks `label` in play, which never settles, and runs a frame.

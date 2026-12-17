@@ -1,5 +1,6 @@
-//! A character's own keys (`/characters/{id}/keys`): `GET` gives them, and `PUT` keeps them, or
-//! with `own` false has the character play with its player's keys again. Only its player may.
+//! A character's own keys (`/characters/{id}/keys`): `GET` gives them, and `PUT` keeps them.
+//! With `own` false the character plays with its player's keys, and has its own still. Only its
+//! player may.
 
 use axum::Json;
 use axum::extract::{Path, Query};
@@ -47,11 +48,13 @@ pub async fn put(
 
 /// Why the server won't keep these keys, if it won't.
 pub fn check(keys: &CharacterKeys) -> Result<(), String> {
-    if keys.keys.len() > MAX_KEYS {
+    let Some(keys) = &keys.keys else {
+        return Ok(());
+    };
+    if keys.len() > MAX_KEYS {
         return Err(format!("a character keeps keys for {MAX_KEYS} actions at most"));
     }
     if keys
-        .keys
         .iter()
         .any(|(action, combo)| action.is_empty() || action.len() > MAX_KEY_TEXT || combo.len() > MAX_KEY_TEXT)
     {

@@ -407,6 +407,10 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE players ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
     UPDATE players SET admin = 1 WHERE id IN (SELECT user_id FROM characters WHERE system_admin != 0);
     ALTER TABLE characters DROP COLUMN system_admin;",
+    // A character has its own keys still while it plays with its player's: has_keys says it has
+    // some, and own_keys that it plays with them.
+    "ALTER TABLE characters ADD COLUMN has_keys INTEGER NOT NULL DEFAULT 0;
+    UPDATE characters SET has_keys = own_keys;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -1425,12 +1429,13 @@ mod tests {
         );
     }
 
-    /// Undoes the admins migration, so it can run again.
+    /// Undoes the admins migration and those after it, so they can run again.
     fn unmake_admins(saves: &Saves) {
         saves
             .conn
             .execute_batch(
-                "ALTER TABLE players DROP COLUMN admin;
+                "ALTER TABLE characters DROP COLUMN has_keys;
+                 ALTER TABLE players DROP COLUMN admin;
                  ALTER TABLE characters ADD COLUMN system_admin INTEGER NOT NULL DEFAULT 0;",
             )
             .unwrap();
@@ -1467,10 +1472,38 @@ mod tests {
         } else {
             saves
                 .conn
-                .execute_batch("ALTER TABLE characters ADD COLUMN system_admin INTEGER NOT NULL DEFAULT 0;")
+                .execute_batch(
+                    "ALTER TABLE characters DROP COLUMN has_keys;
+                     ALTER TABLE characters ADD COLUMN system_admin INTEGER NOT NULL DEFAULT 0;",
+                )
                 .unwrap();
         }
         saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
+    }
+
+    #[test]
+    fn a_character_that_kept_its_own_keys_has_them_still() {
+        let mut saves = Saves::in_memory().unwrap();
+        let ada = saves.add_player("Ada").unwrap();
+        unmake_admins(&saves);
+        saves
+            .conn
+            .execute_batch(&format!(
+                "INSERT INTO characters (id, user_id, name, look, own_keys) VALUES
+                    (1, {ada}, 'Ada', '{{}}', 1), (2, {ada}, 'Bea', '{{}}', 0);
+                 INSERT INTO character_keys VALUES (1, 'jump', 'KeyF');"
+            ))
+            .unwrap();
+        let at = MIGRATIONS
+            .iter()
+            .position(|m| m.contains("ADD COLUMN admin"))
+            .unwrap();
+        saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
+        saves.migrate().unwrap();
+        let kept = saves.character_keys(1).unwrap();
+        assert!(kept.own);
+        assert_eq!(kept.keys.unwrap()["jump"], "KeyF");
+        assert_eq!(saves.character_keys(2).unwrap(), Default::default());
     }
 
     #[test]
