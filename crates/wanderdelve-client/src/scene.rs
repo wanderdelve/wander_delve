@@ -159,9 +159,7 @@ impl Scene {
         let Some(you) = self.you.as_ref().filter(|_| target != 0) else {
             return false;
         };
-        let gap = self
-            .unit(target)
-            .map(|c| crate::usable::distance(c.at, you.at));
+        let gap = self.unit(target).map(|c| crate::usable::distance(c.at, you.at));
         let in_party = self
             .party
             .as_ref()

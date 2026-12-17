@@ -51,6 +51,19 @@ impl QuestWorld {
         self.areas.get(continent)?.iter().find(|a| a.id == id)
     }
 
+    /// The outline an entry of a quest's objective's map areas shows: its own, an area's by its id,
+    /// or with "pool:<id>" one round that pool's spots. None for one naming what isn't there.
+    pub fn map_outline(&self, q: &Quest, entry: &serde_json::Value) -> Option<Vec<[f64; 2]>> {
+        let points = match entry.as_str() {
+            None => serde_json::from_value(entry.clone()).ok()?,
+            Some(id) => match id.strip_prefix(wanderdelve_world::quests::POOL_PREFIX) {
+                Some(pool) => q.object_pool(pool)?.outline(),
+                None => self.area(&q.continent, id)?.points.clone(),
+            },
+        };
+        (points.len() >= 3).then_some(points)
+    }
+
     /// The objects of one of a quest's pools.
     pub fn pool_objects(&self, q: &Quest, id: &str) -> Vec<QuestObject> {
         let r = q.pool_ref(id);

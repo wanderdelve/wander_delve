@@ -15,6 +15,11 @@ fn more_quests() -> Vec<Quest> {
          "objectPools": [{"id": "herbs", "type": "herb", "show": 1,
                           "spots": [{"at": [900, 900]}, {"at": [910, 900]}]}],
          "objectives": [{"id": "a", "use": "pool:herbs", "count": 2, "text": "Pick herbs"}]},
+        {"id": "maps0001", "name": "Here and There", "giver": "hols",
+         "objectPools": [{"id": "reeds", "type": "herb", "spots": [{"at": [800, 800]}]}],
+         "objectives": [{"id": "a", "use": "well0001", "text": "Bless the well", "mapAreas": ["hill0001"]},
+                        {"id": "b", "use": "pool:reeds", "text": "Pick reeds",
+                         "mapAreas": ["pool:reeds", [[1, 2], [3, 4], [5, 0]], "gone0001", "pool:gone"]}]},
         {"id": "ears0001", "name": "Goblin Ears", "giver": "hols",
          "objectives": [{"id": "a", "bring": "pelt0001", "count": 1,
                          "drops": [{"creature": "gobl0001", "chance": 1}]}]},
@@ -224,4 +229,38 @@ fn bags_mark_what_quests_want_and_come_again_as_that_changes() {
     give(&mut f, p, "pelt0001", 2);
     let sent = f.heard(p, &["inventory"]);
     assert!(sent.last().is_some_and(|m| !wanted(m)), "it has them all");
+}
+
+#[test]
+fn the_quest_log_outlines_what_each_objective_not_yet_done_shows_on_the_map() {
+    let (mut f, p) = objects_quester();
+    take(&mut f, p, "maps0001");
+    let areas = |f: &mut crate::harness::Fight| {
+        let logs = f.heard(p, &["questLog"]);
+        logs.last().expect("no quest log")["quests"][0]["map"]["areas"].clone()
+    };
+    let shown = areas(&mut f);
+    assert_eq!(shown.as_array().unwrap().len(), 3, "{shown}");
+    assert_eq!(
+        shown[0],
+        json!({"continent": "main", "points": [[500.0, 500.0], [600.0, 500.0], [600.0, 600.0], [500.0, 600.0]]})
+    );
+    // Round a pool's one spot, 30 ft out.
+    assert_eq!(
+        shown[1]["points"],
+        json!([
+            [770.0, 800.0],
+            [778.8, 778.8],
+            [800.0, 770.0],
+            [821.2, 778.8],
+            [830.0, 800.0],
+            [821.2, 821.2],
+            [800.0, 830.0],
+            [778.8, 821.2]
+        ])
+    );
+    assert_eq!(shown[2]["points"], json!([[1.0, 2.0], [3.0, 4.0], [5.0, 0.0]]));
+    // The well blessed, its area goes and the reeds' stay.
+    assert!(f.cm.use_object(p, &well().key()));
+    assert_eq!(areas(&mut f).as_array().unwrap().len(), 2);
 }

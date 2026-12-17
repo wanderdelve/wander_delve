@@ -253,6 +253,46 @@ pub struct PoolSpot {
     pub colors: Option<serde_json::Value>,
 }
 
+/// How far a pool's outline stays out from its spots, in feet.
+const POOL_PAD_FT: f64 = 30.0;
+
+impl ObjectPool {
+    /// The outline round its spots, as the map shows it: the hull of 8 points POOL_PAD_FT out
+    /// round each, counterclockwise from the lowest x, to a tenth of a foot. None with no spots.
+    pub fn outline(&self) -> Vec<[f64; 2]> {
+        let mut points: Vec<[f64; 2]> = self
+            .spots
+            .iter()
+            .flat_map(|spot| {
+                (0..8).map(|k| {
+                    let (z, x) = (f64::from(k) * std::f64::consts::FRAC_PI_4).sin_cos();
+                    [spot.at[0] + x * POOL_PAD_FT, spot.at[1] + z * POOL_PAD_FT]
+                })
+            })
+            .collect();
+        points.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+        let cross = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| {
+            (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+        };
+        let half = |points: &mut dyn Iterator<Item = &[f64; 2]>| {
+            let mut out: Vec<[f64; 2]> = Vec::new();
+            for &p in points {
+                while out.len() >= 2 && cross(out[out.len() - 2], out[out.len() - 1], p) <= 0.0 {
+                    out.pop();
+                }
+                out.push(p);
+            }
+            out.pop();
+            out
+        };
+        let mut hull = half(&mut points.iter());
+        hull.extend(half(&mut points.iter().rev()));
+        hull.iter()
+            .map(|p| p.map(|v| (v * 10.0).round() / 10.0))
+            .collect()
+    }
+}
+
 impl Default for PoolSpot {
     fn default() -> Self {
         PoolSpot {

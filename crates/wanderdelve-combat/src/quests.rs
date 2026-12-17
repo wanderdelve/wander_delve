@@ -8,7 +8,7 @@
 
 use wanderdelve_protocol::messages::{
     DialogueFromServer, LearnedFromServer, NpcQuest, QuestEntry, QuestFromServer, QuestLogFromServer,
-    QuestMail, QuestMap, QuestMapSpot, QuestMark, QuestMarksFromServer, QuestMomentFromServer,
+    QuestMail, QuestMap, QuestMapArea, QuestMapSpot, QuestMark, QuestMarksFromServer, QuestMomentFromServer,
     QuestObjective, ReadTextFromServer, ServerMessage, ShownItem,
 };
 use wanderdelve_rules::combat::{
@@ -402,10 +402,24 @@ impl<S: CombatState> Combat<S> {
         (until as f64 - self.now().0 as f64 / 1e9).max(0.001)
     }
 
-    /// Where the map shows a quest to a player: the spots of the NPCs or objects that give and
-    /// take it, where they were placed. An item that starts one has no spot.
-    fn quest_map_of(&self, q: &Quest) -> QuestMap {
-        let mut out = QuestMap::default();
+    /// Where the map shows a quest to a player: the areas of interest of the objectives it hasn't
+    /// done, and the spots of the NPCs or objects that give and take it, where they were placed.
+    /// An item that starts one has no spot.
+    fn quest_map_of(&self, id: i64, q: &Quest, state: &QuestState) -> QuestMap {
+        let mut out = QuestMap {
+            areas: q
+                .objectives
+                .iter()
+                .filter(|o| !o.map_areas.is_empty() && self.have_of(id, o, state) < o.need())
+                .flat_map(|o| &o.map_areas)
+                .filter_map(|entry| self.lore.world.map_outline(q, entry))
+                .map(|points| QuestMapArea {
+                    continent: q.continent.clone(),
+                    points: points.iter().map(|p| p.to_vec()).collect(),
+                })
+                .collect(),
+            spots: Vec::new(),
+        };
         let mut add = |at: QuestPlace, kind: &str| {
             if at.id.is_empty() {
                 return;
@@ -469,7 +483,7 @@ impl<S: CombatState> Combat<S> {
                 mail: self.mail_shown(id, q),
                 zone: q.zone.clone(),
                 zone_name: q.zone_name.clone(),
-                map: self.quest_map_of(q),
+                map: self.quest_map_of(id, q, state),
                 time_left: self.time_left(state),
                 failed: state.failed,
                 reputation: self.standing_rewards(q),
