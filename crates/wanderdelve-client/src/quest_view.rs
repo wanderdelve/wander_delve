@@ -18,6 +18,9 @@ use crate::theme;
 
 /// The most quests the tracker shows.
 pub const TRACKED: usize = 5;
+/// How wide the tracker is, and about how tall a line of it.
+const TRACKER_PX: f32 = 230.0;
+const LINE_PX: f32 = 20.0;
 
 /// The windows' state between frames.
 #[derive(Debug, Default)]
@@ -374,37 +377,53 @@ fn rewards(
     chose
 }
 
-/// The tracker at the right of the view: the first few quests you're on, with their objectives.
-pub fn tracker(ctx: &egui::Context, view: egui::Rect, quests: &Quests) {
+/// The tracker, its top right corner at `corner`: the first few quests you're on, with their
+/// objectives, as many as fit above `bottom`, and always the first.
+pub fn tracker(ctx: &egui::Context, corner: egui::Pos2, bottom: f32, quests: &Quests) {
     if quests.log.is_empty() {
         return;
     }
     egui::Area::new(egui::Id::unique("quest tracker"))
-        .fixed_pos(view.right_top() + egui::vec2(-330.0, 250.0))
+        .fixed_pos(corner)
+        .pivot(egui::Align2::RIGHT_TOP)
+        .constrain(false)
         .interactable(false)
         .show(ctx, |ui| {
-            ui.set_width(230.0);
-            for q in quests.log.iter().take(TRACKED) {
-                let name = if q.ready {
-                    format!("{} (ready)", q.name)
-                } else {
-                    q.name.clone()
-                };
-                ui.label(RichText::new(name).color(theme::ACCENT).size(13.0));
-                for o in &q.objectives {
-                    let color = if o.have >= o.need {
-                        theme::MUTED
-                    } else {
-                        theme::TEXT
-                    };
-                    ui.label(
-                        RichText::new(format!("  {}", quests::objective_line(&o.text, o.have, o.need)))
-                            .color(color)
-                            .size(12.0),
-                    );
-                }
-            }
+            egui::Frame::new()
+                .fill(Color32::from_black_alpha(90))
+                .corner_radius(4.0)
+                .inner_margin(4.0)
+                .show(ui, |ui| {
+                    ui.set_width(TRACKER_PX);
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    for (n, q) in quests.log.iter().take(TRACKED).enumerate() {
+                        let tall = LINE_PX * (1 + q.objectives.len()) as f32;
+                        if n > 0 && ui.cursor().top() + tall > bottom {
+                            break;
+                        }
+                        tracked(ui, q);
+                    }
+                });
         });
+}
+
+/// A quest as the tracker shows it: its name, and each objective, dimmed once it's done.
+fn tracked(ui: &mut egui::Ui, q: &QuestEntry) {
+    let name = if q.ready {
+        format!("{} (ready)", q.name)
+    } else {
+        q.name.clone()
+    };
+    ui.label(RichText::new(name).color(theme::ACCENT).size(13.0));
+    for o in &q.objectives {
+        let color = if o.have >= o.need {
+            theme::MUTED
+        } else {
+            theme::TEXT
+        };
+        let line = quests::objective_line(&o.text, o.have, o.need);
+        ui.label(RichText::new(format!("  {line}")).color(color).size(12.0));
+    }
 }
 
 /// The moments showing as objectives are done, over the view's top.

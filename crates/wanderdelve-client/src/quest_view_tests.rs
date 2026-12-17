@@ -181,3 +181,52 @@ fn the_log_shows_your_quests_and_asks_before_you_give_one_up() {
         })]
     );
 }
+
+#[test]
+fn the_tracker_hangs_from_its_corner_and_stops_at_the_bars_below() {
+    let entry = |n: usize| QuestEntry {
+        id: format!("q{n}"),
+        name: format!("Quest {n}"),
+        objectives: vec![QuestObjective {
+            text: "Foxes".into(),
+            have: 1,
+            need: 6,
+        }],
+        ..Default::default()
+    };
+    let shown = |bottom: f32| {
+        let mut quests = Quests::default();
+        quests.hear(
+            &ServerMessage::QuestLog(QuestLogFromServer {
+                quests: (0..7).map(entry).collect(),
+                finished: vec![],
+            }),
+            0.0,
+        );
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1000.0, 800.0))
+            .build_ui(move |ui| {
+                crate::theme::install(ui.ctx());
+                crate::quest_view::tracker(ui.ctx(), egui::pos2(900.0, 200.0), bottom, &quests);
+            });
+        h.run();
+        h
+    };
+    let h = shown(800.0);
+    let names: Vec<_> = h.get_all_by_label_contains("Quest ").collect();
+    assert_eq!(names.len(), crate::quest_view::TRACKED);
+    for n in &names {
+        assert!(
+            n.rect().top() >= 200.0 && n.rect().right() <= 900.0,
+            "{:?}",
+            n.rect()
+        );
+    }
+    assert_eq!(h.get_all_by_label("  Foxes: 1/6").count(), 5);
+    let h = shown(300.0);
+    let lines: Vec<_> = h.get_all_by_label("  Foxes: 1/6").collect();
+    assert_eq!(lines.len(), 2);
+    assert!(lines.iter().all(|l| l.rect().bottom() <= 300.0));
+    // With no room at all, the first still shows.
+    assert_eq!(shown(150.0).get_all_by_label_contains("Quest ").count(), 1);
+}

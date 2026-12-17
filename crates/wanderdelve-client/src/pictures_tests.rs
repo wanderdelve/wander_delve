@@ -376,6 +376,47 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
     log.add("Bob yells: RUN", "yell", "Bob");
     log.whisper("Cy", "Ada", "need a hand?", false, 0.0);
     log.add("Ann: lfg mill", "zone", "Ann");
+    let mut maps = crate::map_view::Maps::default();
+    let mut quests = crate::quests::Quests::default();
+    use wanderdelve_protocol::messages::{QuestEntry, QuestLogFromServer, QuestObjective};
+    let objective = |text: &str, have, need| QuestObjective {
+        text: text.into(),
+        have,
+        need,
+    };
+    let entry = |name: &str, ready, objectives| QuestEntry {
+        id: name.into(),
+        name: name.into(),
+        ready,
+        objectives,
+        ..Default::default()
+    };
+    quests.hear(
+        &ServerMessage::QuestLog(QuestLogFromServer {
+            quests: vec![
+                entry(
+                    "A Word with the Miller",
+                    true,
+                    vec![objective("Speak with the miller", 1, 1)],
+                ),
+                entry(
+                    "Lurkers in the Reeds",
+                    false,
+                    vec![
+                        objective("Mire Lurkers slain", 3, 8),
+                        objective("Find where the lurkers drag what they catch", 1, 1),
+                    ],
+                ),
+                entry(
+                    "Lights on the Water",
+                    false,
+                    vec![objective("Light the marsh lamps", 0, 4)],
+                ),
+            ],
+            finished: vec![],
+        }),
+        0.0,
+    );
     let mut harness = Harness::builder()
         .with_size(egui::vec2(980.0, 640.0))
         .wgpu()
@@ -452,6 +493,23 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                 crate::tips::draw(ui.painter(), rect, tile.center(), &tip);
             }
             let (bars_left, bars_top) = crate::hud::bottom_bars(rect, &slots);
+            // The minimap, with your quests under it, beside the bars down the right.
+            let here = crate::map_view::Marks {
+                at: [0.0, 0.0],
+                yaw: 0.0,
+                party: vec![],
+                pins: vec![],
+                givers: vec![],
+                quests: vec![],
+            };
+            let minimap = maps.minimap(ui.ctx(), rect, &here, &[], &[]);
+            let right = minimap.right().min(crate::hud::right_bars(rect, &slots) - 8.0);
+            crate::quest_view::tracker(
+                ui.ctx(),
+                egui::pos2(right, minimap.bottom() + 8.0),
+                bars_top,
+                &quests,
+            );
             let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
             egui::Area::new(egui::Id::unique("log"))
                 .pivot(egui::Align2::LEFT_BOTTOM)

@@ -1249,6 +1249,16 @@ pub fn target_ring(painter: &Painter, view: Rect, scene: &Scene, camera: &wander
     }
 }
 
+/// The left edge of the action bars down the right side that show in `slots`, in the view `view`:
+/// its right edge with none.
+pub fn right_bars(view: Rect, slots: &[SlotView]) -> f32 {
+    slots
+        .iter()
+        .filter(|v| v.bar >= crate::bars::BOTTOM_BARS)
+        .map(|v| slot_rect(view, v.bar, v.slot).left())
+        .fold(view.right(), f32::min)
+}
+
 /// The left edge and top of the bottom action bars that show in `slots`, in the view `view`.
 pub fn bottom_bars(view: Rect, slots: &[SlotView]) -> (f32, f32) {
     slots

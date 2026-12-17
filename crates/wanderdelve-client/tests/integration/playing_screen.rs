@@ -841,7 +841,8 @@ fn alone_you_use_a_quests_object_in_reach() {
     let quest = serde_json::json!({"id": "herb0001", "name": "Herbs", "giver": "hols",
         "text": {"offer": "Pick me a herb.", "done": "Thanks."},
         "objectPools": [{"id": "herbs", "type": "herb", "show": 1, "spots": [{"at": [258, 53]}]}],
-        "objectives": [{"id": "a", "use": "pool:herbs", "count": 1, "text": "Pick a herb"}]});
+        "objectives": [{"id": "a", "use": "pool:herbs", "count": 1, "text": "Pick a herb",
+            "doneText": "That's the one."}]});
     let (_dir, mut harness) = enter_by_the_captain(&[quest]);
     run_until(&mut harness, "targeted the captain", |h| {
         if h.query_by_label("Talk to Captain Hollis").is_some() {
@@ -870,7 +871,18 @@ fn alone_you_use_a_quests_object_in_reach() {
     run_until(&mut harness, "saw the herb", |h| {
         h.query_by_label("Pick a herb").is_some()
     });
+    // The tracker follows it, under the minimap.
+    let (tracked, objective) = (
+        harness.get_by_label("Herbs"),
+        harness.get_by_label("  Pick a herb"),
+    );
+    let minimap = harness.get_by_label("+").rect();
+    assert!(tracked.rect().top() > minimap.bottom());
+    assert!(objective.rect().top() > tracked.rect().top());
     tap(&mut harness, "Pick a herb");
+    run_until(&mut harness, "saw the moment and the tracker's word", |h| {
+        h.query_by_label("That's the one.").is_some() && h.query_by_label("Herbs (ready)").is_some()
+    });
     run_until(&mut harness, "picked the herb", |h| {
         h.query_by_label("Herbs is ready to hand in.").is_some()
     });

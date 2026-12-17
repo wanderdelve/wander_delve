@@ -383,7 +383,7 @@ impl Maps {
     }
 
     /// Draws the minimap in the top right corner of `screen`, round you, with the nodes of the
-    /// professions you track.
+    /// professions you track. Gives where it is, its buttons too.
     pub fn minimap(
         &mut self,
         ctx: &egui::Context,
@@ -391,7 +391,7 @@ impl Maps {
         you: &Marks,
         nodes: &[GatherNode],
         professions: &[ShownProfession],
-    ) {
+    ) -> Rect {
         let trackable: Vec<&ShownProfession> = professions
             .iter()
             .filter(|p| p.gathers == "node" || p.gathers == "water")
@@ -485,7 +485,9 @@ impl Maps {
                         });
                     }
                 });
-            });
+            })
+            .response
+            .rect
     }
 }
 

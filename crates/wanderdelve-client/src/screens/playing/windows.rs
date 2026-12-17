@@ -230,13 +230,19 @@ impl Session {
             &self.quests,
             self.quest_windows.picked(),
         );
-        self.maps.minimap(
+        let screen = ctx.content_rect();
+        let minimap = self
+            .maps
+            .minimap(ctx, screen, &marks, &self.crafts.nodes, &self.crafts.professions);
+        // Under the minimap, beside any bars down the right.
+        let bars = crate::hud::right_bars(screen, &self.slot_views);
+        crate::quest_view::tracker(
             ctx,
-            ctx.content_rect(),
-            &marks,
-            &self.crafts.nodes,
-            &self.crafts.professions,
+            egui::pos2(minimap.right().min(bars - 8.0), minimap.bottom() + 8.0),
+            crate::hud::bottom_bars(screen, &self.slot_views).1,
+            &self.quests,
         );
+        crate::quest_view::moments(ctx, screen, &mut self.quests, self.scene.now());
         self.maps.show(ctx, &marks);
         self.maps.banner(ctx, ctx.content_rect());
     }
