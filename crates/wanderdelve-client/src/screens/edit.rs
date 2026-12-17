@@ -1,5 +1,5 @@
 //! The editor's screen: a Land's terrain in 3D, flown over and shaped with the ground brushes, the
-//! ridge tool and erosion, with ground too steep to walk shown red, a pane saying how the tool
+//! ridge tool and erosion, with ground too steep to walk shown red if asked, a pane saying how the tool
 //! works, undo, redo and saving, and play-testing it in the app. Erosion runs on a thread of its
 //! own, the ground shown as it goes, and nothing else changes the ground till it's done.
 //! Leaving with changes not saved asks first.
@@ -101,7 +101,6 @@ pub struct EditScreen {
     stroking: bool,
     /// How wide the ground the screen shows is where the brush is, feet, for the brush's sizes.
     across: f64,
-    show_steep: bool,
     /// Whether the view's fogged as in play: clearer without, for shaping far ground.
     fogged: bool,
     /// The overlay over steep ground, where it was made round and the terrain's edits it shows,
@@ -310,7 +309,6 @@ impl EditScreen {
             brush: Brush::default(),
             stroking: false,
             across: 1500.0,
-            show_steep: true,
             fogged: false,
             steep: None,
             shapes: Arc::new(Mutex::new(Vec::new())),
@@ -608,7 +606,7 @@ impl EditScreen {
     }
 
     /// The rows of ground tools: which tool, then its settings, such as the brush's size and
-    /// strength, and the steepness overlay.
+    /// strength.
     fn tools(&mut self, ui: &mut egui::Ui) {
         if self.editing.is_none() {
             return;
@@ -883,7 +881,8 @@ impl EditScreen {
         let input = self.share_press(ui.ctx(), input, takes);
         self.take_input(ui, &camera, rect, &input);
         self.brush_input(ui, &input, f64::from(dt));
-        let shapes = self.ground_shapes(ui, &camera, rect, (cursor, middle), &terrain);
+        let show_steep = shared.options.editor.show_steep;
+        let shapes = self.ground_shapes(ui, &camera, rect, (cursor, middle), &terrain, show_steep);
         *self.shapes.lock().expect("the editor's shapes") = shapes;
 
         // What's drawn over the view stays off the tools above it.
@@ -902,7 +901,7 @@ impl EditScreen {
             tool => vec![tool.tip()],
         };
         help_pane(ui.painter(), rect, self.brush.tool.name(), &help);
-        self.view_buttons(ui.ctx(), rect);
+        self.view_buttons(ui.ctx(), shared, rect);
         let figures = self.your_body(ui.ctx(), shared.folders.packages(), f64::from(dt));
         let scale = ui.ctx().pixels_per_point();
         shared.view = Some(WorldView {
@@ -1021,9 +1020,9 @@ impl EditScreen {
     }
 
     /// The buttons over the view's bottom left corner, which no tool's panel takes: what isn't
-    /// ready and night, under how many lights look like another. They're in a layer
+    /// ready, night and steep ground, under how many lights look like another. They're in a layer
     /// of their own, so a press on one isn't a press on the view.
-    fn view_buttons(&mut self, ctx: &egui::Context, rect: egui::Rect) {
+    fn view_buttons(&mut self, ctx: &egui::Context, shared: &mut Shared, rect: egui::Rect) {
         let back = egui::Frame::new()
             .fill(egui::Color32::from_black_alpha(170))
             .corner_radius(6.0);
@@ -1039,6 +1038,8 @@ impl EditScreen {
                     back.show(ui, |ui| self.ready_button(ui));
                     back.inner_margin(egui::Margin::symmetric(6, 0))
                         .show(ui, |ui| self.night_box(ui));
+                    back.inner_margin(egui::Margin::symmetric(6, 0))
+                        .show(ui, |ui| self.steep_box(ui, shared));
                 });
             });
     }
@@ -1147,7 +1148,6 @@ impl Screen for EditScreen {
         again.fly = self.fly.take();
         again.you = self.you.take();
         again.brush.pick(self.brush.tool);
-        again.show_steep = self.show_steep;
         again.fogged = self.fogged;
         again.lights.night = self.lights.night;
         *self = again;

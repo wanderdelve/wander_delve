@@ -42,7 +42,7 @@ impl EditScreen {
         {
             self.harden();
         }
-        self.ground_checks(ui);
+        self.fog_box(ui);
     }
 
     /// The tool's presses and drags over the view.

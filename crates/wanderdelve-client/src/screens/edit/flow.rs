@@ -69,6 +69,6 @@ impl EditScreen {
                 flow.pits.len()
             ));
         }
-        self.ground_checks(ui);
+        self.fog_box(ui);
     }
 }

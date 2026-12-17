@@ -199,6 +199,8 @@ fn the_editor_draws_the_brush_and_ground_too_steep_to_walk_in_red() {
     app.open(EditScreen::of(editing));
     let mut harness = testing::harness(app);
     harness.run();
+    harness.get_by_label("Show too steep to walk").click();
+    harness.run();
     let size = testing::SIZE;
     harness.event(egui::Event::PointerMoved(egui::pos2(size.x * 0.35, size.y * 0.7)));
     harness.run();
@@ -208,7 +210,7 @@ fn the_editor_draws_the_brush_and_ground_too_steep_to_walk_in_red() {
     if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
         picture.save(format!("{path}-brush.png")).unwrap();
     }
-    harness.get_by_label("Show ground too steep to walk").click();
+    harness.get_by_label("Show too steep to walk").click();
     harness.run();
     harness.event(egui::Event::PointerMoved(egui::pos2(size.x * 0.35, size.y * 0.7)));
     harness.run();

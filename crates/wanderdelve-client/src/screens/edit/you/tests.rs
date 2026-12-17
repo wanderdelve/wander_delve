@@ -280,7 +280,6 @@ fn pictures_of_you() {
         panic!("your body wasn't read");
     };
     read(&mut h);
-    h.state_mut().0.show_steep = false;
     stand(&mut h, 600.0, 800.0);
     hold(&mut h, Key::W, 10);
     h.run_steps(60);

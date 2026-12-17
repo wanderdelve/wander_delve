@@ -111,7 +111,7 @@ impl EditScreen {
         if run.clicked() {
             self.run(ui.ctx());
         }
-        self.ground_checks(ui);
+        self.fog_box(ui);
     }
 
     /// Lays the points of the area.

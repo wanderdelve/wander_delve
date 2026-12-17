@@ -229,8 +229,9 @@ fn a_ramp_takes_two_clicks_and_steep_ground_shows_red() {
     click(&mut harness, "Save (Ctrl+S)");
     assert!(shaped(&dir).is_empty(), "flat ground ramps flat");
 
-    // Raise hard in one spot, and the overlay shows the steep sides.
+    // Raise hard in one spot, with the steep ground asked for, and the overlay shows the steep sides.
     click(&mut harness, "Raise");
+    click(&mut harness, "Show too steep to walk");
     let mut editing_steep = false;
     for _ in 0..8 {
         hold(&mut harness, at);
@@ -241,10 +242,48 @@ fn a_ramp_takes_two_clicks_and_steep_ground_shows_red() {
         }
     }
     assert!(editing_steep, "the overlay over steep ground");
-    click(&mut harness, "Show ground too steep to walk");
+    click(&mut harness, "Show too steep to walk");
     harness.event(egui::Event::PointerMoved(at));
     testing::settle(&mut harness);
     assert_eq!(shapes.lock().unwrap().len(), 1, "the overlay hidden");
+}
+
+#[test]
+fn steep_ground_shows_only_once_asked_for_whatever_the_tool_and_in_the_next_land_too() {
+    use egui_kittest::kittest::NodeT;
+    let dir = package();
+    let kept = tempfile::tempdir().unwrap();
+    let on = |h: &egui_kittest::Harness<App>| {
+        let ticked = h
+            .get_by_label("Show too steep to walk")
+            .accesskit_node()
+            .toggled();
+        ticked == Some(egui::accesskit::Toggled::True)
+    };
+    let open = || {
+        let folders = crate::folders::Folders::at(kept.path());
+        let options = crate::options::Options::load(&folders.options()).options;
+        let mut shared = fileless();
+        (shared.folders, shared.options) = (folders, options);
+        let mut app = App::new(Start::default(), shared);
+        app.open(EditScreen::open(dir.path(), None));
+        let mut h = testing::harness(app);
+        wait_for(&mut h, "Edit hills · main");
+        testing::settle(&mut h);
+        h
+    };
+    let mut h = open();
+    assert!(!on(&h), "off to start with");
+    click(&mut h, "Show too steep to walk");
+    for tool in ["Raise", "Object", "Biomes", "Pick"] {
+        click(&mut h, tool);
+        assert!(on(&h), "as it was left, with {tool}");
+    }
+    h.state_mut().open(EditScreen::open(dir.path(), None));
+    testing::settle(&mut h);
+    assert!(on(&h), "in another Land");
+    drop(h);
+    assert!(on(&open()), "the next time the app runs");
 }
 
 #[test]

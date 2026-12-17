@@ -1,4 +1,4 @@
-//! The app's options, for this machine: graphics, audio, the interface and the default keys. They're kept in
+//! The app's options, for this machine: graphics, audio, the interface, the editor and the default keys. They're kept in
 //! `options.toml` in the data folder, which people may edit by hand.
 
 use std::fmt;
@@ -17,6 +17,7 @@ pub struct Options {
     pub graphics: Graphics,
     pub audio: Audio,
     pub interface: Interface,
+    pub editor: Editor,
     /// The keys every character starts with. A character can change them in play.
     pub keys: KeyBindings,
 }
@@ -220,6 +221,14 @@ impl Default for Interface {
             size: 1.0,
         }
     }
+}
+
+/// How the Land editor shows.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Editor {
+    /// Paints ground too steep to walk red.
+    pub show_steep: bool,
 }
 
 /// The log's size and text, as you've set them in play.

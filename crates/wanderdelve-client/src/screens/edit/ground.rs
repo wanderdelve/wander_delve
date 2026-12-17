@@ -11,6 +11,7 @@ use wanderdelve_render::shapes::{Shape, area, disc};
 
 use super::EditScreen;
 use super::pick::Pointer;
+use crate::Shared;
 use crate::editor::biome_tool::How;
 use crate::editor::brush::{Tool, radii};
 use crate::editor::polygon::Polygon;
@@ -62,10 +63,21 @@ impl EditScreen {
         );
     }
 
-    /// What else the view shows of the ground: where it's too steep, and the fog.
-    pub(super) fn ground_checks(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
+    /// The tick box for the view's fog.
+    pub(super) fn fog_box(&mut self, ui: &mut egui::Ui) {
         ui.checkbox(&mut self.fogged, "Fog as in play");
+    }
+
+    /// The tick box for the overlay over ground too steep to walk, kept in the app's options.
+    pub(super) fn steep_box(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+        let on = &mut shared.options.editor.show_steep;
+        let ticked = ui
+            .checkbox(on, "Show too steep to walk")
+            .on_hover_text("Paints ground nobody can walk up red")
+            .changed();
+        if ticked && let Err(e) = shared.save_options() {
+            self.problem = Some(format!("Couldn't keep that choice for next time: {e}"));
+        }
     }
 
     /// The brushes' settings: the size and strength, or the level and kind of water.
@@ -94,7 +106,7 @@ impl EditScreen {
         } else {
             ui.add(egui::Slider::new(&mut self.brush.strength, 0.05..=1.0).text("Strength"));
         }
-        self.ground_checks(ui);
+        self.fog_box(ui);
     }
 
     /// The brushes' clicks and strokes over the view, `dt` seconds since the last.
@@ -139,7 +151,8 @@ impl EditScreen {
     }
 
     /// What's laid over the ground: the steep ground's overlay, where water runs, and rings round
-    /// the brush at `cursor` and what's picked. `middle` is the ground in the middle of the view.
+    /// the brush at `cursor` and what's picked. `middle` is the ground in the middle of the view, and
+    /// `show_steep` whether the steep ground shows.
     pub(super) fn ground_shapes(
         &mut self,
         ui: &egui::Ui,
@@ -147,6 +160,7 @@ impl EditScreen {
         rect: egui::Rect,
         (cursor, middle): (Option<Vec3>, Option<Vec3>),
         terrain: &Arc<Terrain>,
+        show_steep: bool,
     ) -> Vec<Shape> {
         let height = |x: f32, z: f32| terrain.height_at(f64::from(x), f64::from(z)).map(|h| h as f32);
         // Rings RING_PX points wide on the screen, whatever their size.
@@ -156,7 +170,7 @@ impl EditScreen {
         let half_fov = (camera.fov / 2.0).to_radians().tan();
         let lift = |at: Vec3| at.distance(camera.at) * half_fov * 2.0 / rect.height().max(1.0);
         let mut shapes = Vec::new();
-        if self.show_steep {
+        if show_steep {
             let look = middle.unwrap_or(camera.at);
             let around = [f64::from(look.x), f64::from(look.z)];
             let now = ui.input(|i| i.time);

@@ -15,6 +15,7 @@ fn options_save_and_read_back() {
     options.graphics.detail.sight_ft = 2500.0;
     options.graphics.detail.render_scale = 0.75;
     options.audio.music = 15;
+    options.editor.show_steep = true;
     options.keys.bind("map", "Shift+KeyM");
     options.save(&path).unwrap();
 
