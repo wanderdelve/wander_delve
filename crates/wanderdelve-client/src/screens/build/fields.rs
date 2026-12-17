@@ -41,7 +41,7 @@ fn pictures(c: &Catalog) -> Result<Vec<Picture>, String> {
     let kept = c.set().map(crate::packages::catalogue);
     let changed = c.changed_images();
     let drawn = |id: &str| match changed.get(id) {
-        Some(r) => super::painting::image_of(&json!(r)).map(std::sync::Arc::new),
+        Some(r) => wanderdelve_edit::images::drawn(&json!(r)).map(std::sync::Arc::new),
         None => kept.as_ref()?.images.get(id).cloned(),
     };
     let pictured = images(c)?.into_iter().filter_map(|i| {

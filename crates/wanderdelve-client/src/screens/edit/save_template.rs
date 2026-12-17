@@ -4,12 +4,12 @@
 
 use std::sync::Arc;
 
+use wanderdelve_edit::scene::{Scene, framing};
 use wanderdelve_edit::slab_shapes::SlabShape;
 use wanderdelve_edit::templates::Template;
 use wanderdelve_render::ground::tiles::{GhostSlab, GhostStructure, PlacedObject};
 
 use crate::Shared;
-use crate::editor::scene::{Scene, framing};
 use crate::screens::widgets::count;
 
 use super::EditScreen;

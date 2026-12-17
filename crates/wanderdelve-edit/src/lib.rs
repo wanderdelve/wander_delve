@@ -117,6 +117,7 @@ pub mod images;
 mod images_tests;
 pub mod json;
 mod land_rows;
+pub mod lawn;
 #[cfg(test)]
 mod lib_tests;
 pub mod lights;
@@ -201,6 +202,9 @@ mod roads_tests;
 pub mod scatter;
 #[cfg(test)]
 mod scatter_tests;
+pub mod scene;
+#[cfg(test)]
+mod scene_tests;
 pub mod shallows;
 #[cfg(test)]
 mod shallows_tests;

@@ -1,0 +1,402 @@
+//! A lawn with what's being built standing on it as it would in a World, so it's drawn and lit as
+//! it is in play.
+use std::sync::{
+    Arc, LazyLock, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
+
+use serde_json::{Value, json};
+use wanderdelve_ground::{
+    Biomes, CELL_CORNERS, DrawnTile, PLATE_FT, PlacedStructure, Placement, Slab, Structure, StructureLooks,
+    TILE_CELLS, TILE_FT,
+};
+use wanderdelve_render::{
+    ground::{
+        TileSource,
+        tiles::{GhostSlab, GhostStructure, PlacedObject},
+    },
+    objects::{Catalogue, images::Image, lofi::lofi_recipe, pictures::Picture, recipe::Recipe},
+};
+
+use crate::catalog::Catalog;
+use crate::catalog_definitions::Fields;
+use crate::catalog_structures::read_plan;
+use crate::images;
+use crate::json::text as word;
+use crate::scene::{Scene, framing};
+use crate::slab_shapes::SlabShape;
+use crate::template_parts::Part;
+
+/// The lawn's only biome, all grass.
+static GRASS: LazyLock<Arc<Biomes>> = LazyLock::new(|| {
+    let ground = serde_json::json!({ "flat": { "look": "grass", "patch": "meadow", "share": 0.3 } });
+    let grass = serde_json::json!({ "name": "lawn", "ground": ground });
+    Arc::new(Biomes::of(vec![(0, grass)]).expect("the lawn's biome"))
+});
+
+/// How many tiles the lawn reaches each way from the middle.
+const TILES: std::ops::Range<i64> = -2..2;
+
+/// What stands on the lawn, its catalogue holding the kinds of object used, and what's only shown
+/// on it, as something about to be put down is.
+pub struct Lawn {
+    stands: Scene,
+    ghosts: Mutex<Option<Scene>>,
+    /// Whether the ghost objects, structures and slabs are to be drawn again.
+    changed: [AtomicBool; 3],
+}
+
+impl Lawn {
+    pub fn new(stands: Scene) -> Self {
+        Self {
+            stands,
+            ghosts: Mutex::default(),
+            changed: Default::default(),
+        }
+    }
+
+    /// Shows what's in `scene`, in place of what was shown before.
+    pub fn ghost(&self, scene: Scene) {
+        *self.ghosts.lock().unwrap() = Some(scene);
+        for changed in &self.changed {
+            changed.store(true, Ordering::Relaxed);
+        }
+    }
+
+    fn ghosts<T>(&self, of: impl FnOnce(&Scene) -> Vec<T>) -> Vec<T> {
+        self.ghosts.lock().unwrap().as_ref().map_or_else(Vec::new, of)
+    }
+}
+
+/// Whether a place is in square (i, j), `side` ft across.
+fn within([x, z]: [f64; 2], (i, j): (i64, i64), side: f64) -> bool {
+    ((x / side).floor() as i64, (z / side).floor() as i64) == (i, j)
+}
+
+impl TileSource for Lawn {
+    fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
+        (TILES.contains(&tx) && TILES.contains(&tz)).then(|| DrawnTile {
+            biomes: GRASS.clone(),
+            heights: vec![0.; CELL_CORNERS * CELL_CORNERS],
+            terrain: vec![0; TILE_CELLS * TILE_CELLS],
+            level: None,
+            kind: vec![],
+            flow: None,
+            paint: None,
+            mouth: None,
+            road: None,
+            ways: None,
+        })
+    }
+
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.)
+    }
+
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        let here = |o: &&PlacedObject| within([o.at[0], o.at[2]], (tx, tz), TILE_FT);
+        self.stands.objects.iter().filter(here).cloned().collect()
+    }
+
+    fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {
+        let all = self.stands.structures.iter();
+        all.filter(|s| within([s.placement.at[0], s.placement.at[2]], (px, pz), PLATE_FT))
+            .map(|s| (s.placement.clone(), s.plan.clone()))
+            .collect()
+    }
+
+    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<Slab> {
+        // A template's slabs are all near its middle, so they go together.
+        match (px, pz) {
+            (0, 0) => self.stands.slabs.iter().map(|s| s.slab.clone()).collect(),
+            _ => vec![],
+        }
+    }
+
+    fn ghost_objects(&self) -> Vec<PlacedObject> {
+        self.ghosts(Scene::ghost_objects)
+    }
+
+    fn ghosts_changed(&self) -> bool {
+        self.changed[0].swap(false, Ordering::Relaxed)
+    }
+
+    fn ghost_structures(&self) -> Vec<GhostStructure> {
+        self.ghosts(Scene::ghost_structures)
+    }
+
+    fn ghost_structures_changed(&self) -> bool {
+        self.changed[1].swap(false, Ordering::Relaxed)
+    }
+
+    fn ghost_slabs(&self) -> Vec<GhostSlab> {
+        self.ghosts(Scene::ghost_slabs)
+    }
+
+    fn ghost_slabs_changed(&self) -> bool {
+        self.changed[2].swap(false, Ordering::Relaxed)
+    }
+
+    fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {
+        let stands = self.stands.object_recipe(kind);
+        stands.or_else(|| self.ghosts.lock().unwrap().as_ref()?.object_recipe(kind))
+    }
+
+    fn object_set(&self, name: &str) -> Vec<String> {
+        self.stands.object_set(name)
+    }
+
+    fn object_image(&self, id: &str) -> Option<Arc<Image>> {
+        self.stands.object_image(id)
+    }
+
+    fn object_picture(&self, key: &str) -> Option<Arc<Picture>> {
+        self.stands.object_picture(key)
+    }
+}
+
+/// What a part takes up, to be picked by.
+pub enum Solid {
+    Object { foot: [f64; 3], reach: f64, height: f64 },
+    Structure(Box<PlacedStructure>),
+    Slab(Box<SlabShape>),
+}
+
+/// What's being built, gathered to stand on the lawn.
+pub struct Made {
+    slug: String,
+    scene: Scene,
+    solids: Vec<(Part, Solid)>,
+    catalogue: Catalogue,
+    /// Places that have to be in view, feet.
+    points: Vec<[f64; 3]>,
+    /// Whether objects are as they're drawn from afar.
+    far: bool,
+}
+
+impl Made {
+    /// Nothing yet, in package `c`, whose packages hold `kept`, with the images `c` has changed.
+    /// Objects are drawn as from afar if `far`.
+    pub fn new(c: &Catalog, kept: &Catalogue, far: bool) -> Self {
+        let mut catalogue = kept.clone();
+        for (id, image) in c.changed_images() {
+            match image.and_then(|r| images::drawn(&json!(r))) {
+                Some(image) => catalogue.images.insert(id.to_owned(), Arc::new(image)),
+                None => catalogue.images.remove(id),
+            };
+        }
+        Self {
+            slug: c.slug().to_owned(),
+            scene: Scene {
+                catalogue: Arc::default(),
+                objects: vec![],
+                structures: vec![],
+                slabs: vec![],
+            },
+            solids: vec![],
+            catalogue,
+            points: vec![],
+            far,
+        }
+    }
+
+    /// The kinds of object there are to stand on it, and the images they wear.
+    pub fn catalogue(&self) -> &Catalogue {
+        &self.catalogue
+    }
+
+    /// What the parts of the template in it take up.
+    pub fn take_solids(&mut self) -> Vec<(Part, Solid)> {
+        std::mem::take(&mut self.solids)
+    }
+
+    /// Stands object `record` at `at`, known by `kind`.
+    pub fn object(
+        &mut self,
+        kind: &str,
+        record: &Value,
+        at: [f64; 3],
+        yaw: f64,
+        scale: f64,
+    ) -> Result<Solid, String> {
+        let mut recipe: Recipe = serde_json::from_value(record.clone()).map_err(|e| e.to_string())?;
+        if self.far
+            && let Some(low) = lofi_recipe(&recipe)
+        {
+            recipe = low;
+        }
+        let height = num(&record["height"]);
+        let f = &record["footprint"];
+        let wide = [&f["rect"][0], &f["rect"][1], &f["circle"]].map(num);
+        let wide = wide.into_iter().fold(0.5, f64::max);
+        let reach = wide.max(height / 2.) * scale;
+        self.points.push([at[0] - reach, at[1], at[2] - reach]);
+        self.points
+            .push([at[0] + reach, at[1] + height * scale, at[2] + reach]);
+        self.catalogue.recipes.insert(kind.to_owned(), Arc::new(recipe));
+        self.scene.objects.push(PlacedObject {
+            kind: kind.to_owned(),
+            at,
+            yaw,
+            scale,
+            height,
+            looks: None,
+            night: None,
+        });
+        Ok(Solid::Object {
+            foot: at,
+            reach: wide * scale,
+            height: (height * scale).max(1.),
+        })
+    }
+
+    /// Stands the object the packages know by `name` at `at`, as it is now, saved or not.
+    fn named(
+        &mut self,
+        c: &Catalog,
+        name: &str,
+        at: [f64; 3],
+        yaw: f64,
+        scale: f64,
+    ) -> Result<Solid, String> {
+        let (slug, id) = wanderdelve_source::names::split(&self.slug, name);
+        let kind = format!("{slug}:{id}");
+        self.object(&kind, &Value::Object(c.built_object(name)?), at, yaw, scale)
+    }
+
+    /// Stands the structure in `row` at `at`, turned `turn` degrees, with its objects.
+    pub fn plan(
+        &mut self,
+        c: &Catalog,
+        row: &Fields,
+        at: [f64; 3],
+        turn: f64,
+    ) -> Result<PlacedStructure, String> {
+        let mut plan = read_plan(row)?;
+        plan.wear(c.set().map(|set| StructureLooks::of(set, c.slug())));
+        let (s, cos) = turn.to_radians().sin_cos();
+        for floor in &mut plan.floors {
+            for o in &mut floor.objects {
+                let [x, z] = o.at;
+                let there = [
+                    at[0] + x * cos - z * s,
+                    at[1] + floor.y + o.up,
+                    at[2] + x * s + z * cos,
+                ];
+                // One that isn't in these packages is only left out: the plan's still shown.
+                let _ = self.named(c, &o.kind, there, o.yaw - turn.to_radians(), o.scale);
+                // As what's drawn is known, to find its holes by.
+                o.kind = wanderdelve_source::names::qualify(&self.slug, &o.kind);
+            }
+        }
+        let stood = wanderdelve_ground::place(Arc::new(wanderdelve_ground::prepare(&plan)), at, turn);
+        if let Some((middle, radius)) = stood.sphere() {
+            self.points.push(middle.map(|v| v - radius * 0.7));
+            self.points.push(middle.map(|v| v + radius * 0.7));
+        }
+        self.scene.structures.push(GhostStructure {
+            placement: Placement {
+                id: format!("built {}", self.scene.structures.len()),
+                structure: word(&json!(row), "id").to_owned(),
+                at,
+                turn,
+                tiles: vec![],
+            },
+            plan: Arc::new(plan),
+            clash: false,
+        });
+        Ok(stood)
+    }
+
+    /// Stands template `v`'s parts. Gives what's wrong with those that can't be shown.
+    pub fn template(&mut self, c: &mut Catalog, v: &Value) -> Vec<String> {
+        let mut missing = vec![];
+        let each = |key: &str| {
+            v[key]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .enumerate()
+        };
+        for (k, o) in each("objects") {
+            let at = [num(&o["at"][0]), num(&o["y"]), num(&o["at"][1])];
+            let scale = o["scale"].as_f64().unwrap_or(1.);
+            match self.named(c, word(&o, "type"), at, num(&o["yaw"]), scale) {
+                Ok(solid) => self.solids.push((Part::Object(k), solid)),
+                Err(why) => missing.push(why),
+            }
+        }
+        for (k, s) in each("structures") {
+            let name = word(&s, "structure");
+            let at = [0, 1, 2].map(|k| num(&s["at"][k]));
+            let plan = c
+                .named("structures", name)
+                .ok_or_else(|| format!("no structure {name}"));
+            match plan.and_then(|plan| self.plan(c, &plan, at, num(&s["turn"]))) {
+                Ok(stood) => self
+                    .solids
+                    .push((Part::Structure(k), Solid::Structure(Box::new(stood)))),
+                Err(why) => missing.push(why),
+            }
+        }
+        for (k, s) in each("slabs") {
+            let shape = serde_json::from_value::<SlabShape>(s.clone()).map_err(|e| e.to_string());
+            match self.slab(&s).and(shape) {
+                Ok(shape) => self.solids.push((Part::Slab(k), Solid::Slab(Box::new(shape)))),
+                Err(why) => missing.push(why),
+            }
+        }
+        missing
+    }
+
+    fn slab(&mut self, s: &Value) -> Result<(), String> {
+        let slab = Slab::read(s.clone()).map_err(|e| e.to_string())?;
+        let mut corners = vec![];
+        wanderdelve_render::slabs::mesh::slab_mesh(&slab, 0, 1., None, &mut corners);
+        self.points.extend(corners.iter().map(|c| c.at.map(f64::from)));
+        self.scene.slabs.push(GhostSlab { slab, wrong: false });
+        Ok(())
+    }
+
+    /// It all, to be shown on a lawn and not put there.
+    pub fn ghosts(mut self) -> Scene {
+        self.scene.catalogue = Arc::new(self.catalogue);
+        self.scene
+    }
+
+    /// It all on the lawn, as scene `n`, where to aim to see it, and how far across it is, feet.
+    pub fn lawn(mut self, n: u64) -> (Lawn, [f32; 3], f32) {
+        for s in &mut self.scene.structures {
+            s.placement.structure = format!("{} {n}", s.placement.structure);
+        }
+        self.scene.catalogue = Arc::new(self.catalogue);
+        let (aim, size) = framing(&self.points);
+        (Lawn::new(self.scene), aim, size)
+    }
+}
+
+fn num(v: &Value) -> f64 {
+    v.as_f64().unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use wanderdelve_render::ground::TileSource;
+
+    #[test]
+    fn the_lawns_all_grass() {
+        let tile = super::Lawn::new(Default::default()).tile(0, 0).unwrap();
+        let paint = wanderdelve_render::ground::features::paint_of(&tile, |_, _| None);
+        let id = |look| wanderdelve_render::looks::LOOKS.id(look).unwrap();
+        for chunk in &paint.chunks {
+            assert!(chunk.looks.contains(&id("grass")), "{:?}", chunk.looks);
+            assert!(
+                chunk
+                    .looks
+                    .iter()
+                    .all(|l| [id("grass"), id("meadow")].contains(l))
+            );
+        }
+    }
+}

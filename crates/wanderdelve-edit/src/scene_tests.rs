@@ -1,4 +1,4 @@
-use super::scene::framing;
+use crate::scene::framing;
 
 #[test]
 fn framing_aims_at_the_middle_and_fits_the_farthest_corners() {

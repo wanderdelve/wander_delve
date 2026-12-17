@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Catalog, Kind, Value, json, preview::object_corners};
+use super::{Catalog, Kind, Value, json};
 use crate::screens::widgets::count;
 use crate::{Shared, screens::edit::kind_button, theme, thumbnails::Wanted};
 use std::{
@@ -13,7 +13,11 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use wanderdelve_edit::{collections::Shelved, images::worn};
+use wanderdelve_edit::{
+    collections::Shelved,
+    images::{drawn, worn},
+    object_parts::object_corners,
+};
 use wanderdelve_render::objects::{Catalogue, recipe::Recipe};
 
 const TILE_PX: f32 = 96.;
@@ -76,13 +80,13 @@ fn read(c: &Catalog, id: &str) -> Option<Read> {
     let mut hash = DefaultHasher::new();
     o.to_string().hash(&mut hash);
     for image in worn(&o) {
-        let drawn = match changed.get(image.as_str()) {
-            Some(r) => super::painting::image_of(&json!(r)).map(Arc::new),
+        let seen = match changed.get(image.as_str()) {
+            Some(r) => drawn(&json!(r)).map(Arc::new),
             None => kept.images.get(&image).cloned(),
         };
-        if let Some(drawn) = drawn {
-            drawn.rows.hash(&mut hash);
-            catalogue.images.insert(image, drawn);
+        if let Some(seen) = seen {
+            seen.rows.hash(&mut hash);
+            catalogue.images.insert(image, seen);
         }
     }
     let key = format!("{}:{id} {:x}", c.slug(), hash.finish());

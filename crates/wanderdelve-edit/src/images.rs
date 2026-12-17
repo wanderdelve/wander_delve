@@ -161,6 +161,11 @@ impl Pixels {
     }
 }
 
+/// The image in `v`, as it's drawn.
+pub fn drawn(v: &Value) -> Option<wanderdelve_render::objects::images::Image> {
+    serde_json::from_value(serde_json::json!({"kind": v["kind"], "rows": v["rows"]})).ok()
+}
+
 /// The images object `o` wears, laid on its pieces' faces or tiled over them.
 pub fn worn(o: &Value) -> std::collections::BTreeSet<String> {
     let pieces = o["pieces"].as_array().into_iter().flatten();

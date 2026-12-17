@@ -271,7 +271,7 @@ fn pictures_of_a_template_being_arranged() {
     lawn(&h).lawn.ghost(super::super::preview::gathered(
         &mut Library::open(_dir.path(), Kind::Template, &testing::fileless()).unwrap().catalog,
         &json!({"slabs": [{"at": [-10, 2, 6], "turn": [0, 0, 0], "outline": [[-3, -3], [3, -3], [3, 3], [-3, 3]], "thickness": 1, "surface": "stone"}]}),
-    ).0);
+    ).0.ghosts());
     renderer.settle(&gpu, &camera);
     let shot = wanderdelve_render::Offscreen::new(&gpu, size.0, size.1);
     renderer.draw(&gpu, &camera, &shot.view(), size);

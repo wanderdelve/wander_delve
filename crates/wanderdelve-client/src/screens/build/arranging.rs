@@ -23,12 +23,12 @@ use egui::{Key, Modifiers, PointerButton, Pos2};
 use glam::Vec3;
 use wanderdelve_edit::{
     building::on_grid,
+    lawn::Solid,
     placing::cylinder_hit,
     plan_problems::problems,
     slab_shapes::SlabShape,
     template_parts::{Part, put, yaw_of},
 };
-use wanderdelve_ground::PlacedStructure;
 
 /// The least of the way up a slab's top faces for an object to stand on it.
 const STANDS_UP: f64 = 0.7;
@@ -39,15 +39,15 @@ const ROOM_FT: f32 = 60.;
 const STILL_PX: f32 = 4.;
 const PICKED: egui::Color32 = egui::Color32::from_rgb(240, 200, 80);
 
-/// What a part takes up, to be picked by.
-pub(super) enum Solid {
-    Object { foot: [f64; 3], reach: f64, height: f64 },
-    Structure(Box<PlacedStructure>),
-    Slab(Box<SlabShape>),
+/// What a part takes up, as the window picks and rings it.
+trait Takes {
+    /// How far along the way `way` from `from` it's met, feet.
+    fn hit(&self, from: [f64; 3], way: [f64; 3], within: f64) -> Option<f64>;
+    /// A ring round it, to show it's picked.
+    fn ring(&self) -> Vec<[f64; 3]>;
 }
 
-impl Solid {
-    /// How far along the way `way` from `from` it's met, feet.
+impl Takes for Solid {
     fn hit(&self, from: [f64; 3], way: [f64; 3], within: f64) -> Option<f64> {
         match self {
             Solid::Object { foot, reach, height } => cylinder_hit(from, way, *foot, *reach, *height),
@@ -57,7 +57,6 @@ impl Solid {
         .filter(|t| *t < within)
     }
 
-    /// A ring round it, to show it's picked.
     fn ring(&self) -> Vec<[f64; 3]> {
         match self {
             Solid::Object { foot, reach, .. } => (0..24)
@@ -436,7 +435,7 @@ impl Preview {
                 a.keys(ui, v);
                 let next = a.shown_next(c.slug(), stand, &shown, r.hover_pos());
                 if next != a.ghost {
-                    stand.lawn.ghost(super::preview::gathered(c, &next).0);
+                    stand.lawn.ghost(super::preview::gathered(c, &next).0.ghosts());
                     a.ghost = next;
                 }
                 self.picture(ui, rect, shared, camera);

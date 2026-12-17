@@ -141,11 +141,6 @@ fn checked_pixels(image: &Image, colors: &[&str], under: Color32) -> egui::Color
     egui::ColorImage::new([size * 2, size * 2], pixels)
 }
 
-/// The image in `v`, as it's drawn.
-pub(super) fn image_of(v: &Value) -> Option<Image> {
-    serde_json::from_value(json!({"kind": v["kind"], "rows": v["rows"]})).ok()
-}
-
 impl Painter {
     /// Has who wears the image looked for again, as after an undo or a change to an object.
     pub fn look_again(&mut self) {
@@ -269,7 +264,9 @@ impl Painter {
 
     /// The image with its pixels big enough to hit, and lines between them.
     fn show(&mut self, ui: &egui::Ui, rect: Rect, v: &Value) {
-        let Some(image) = image_of(v) else { return };
+        let Some(image) = wanderdelve_edit::images::drawn(v) else {
+            return;
+        };
         let as_drawn = |s: &(Value, Wearer, _, _)| s.0 == v["rows"] && s.1 == self.wearer;
         if !self.shown.as_ref().is_some_and(as_drawn) {
             let colors: Vec<&str> = self.wearer.colors.iter().map(String::as_str).collect();
