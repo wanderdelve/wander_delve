@@ -620,6 +620,9 @@ impl Gpu {
         if let Some(plain) = formats.iter().find(|format| !format.is_srgb()) {
             config.format = *plain;
         }
+        // At the screen's own rate, which every GPU can do. The default's only the first way the GPU
+        // lists, and a phone's draws frames nobody sees.
+        config.present_mode = wgpu::PresentMode::Fifo;
         surface.configure(&device, &config);
         Ok(Gpu {
             instance,
