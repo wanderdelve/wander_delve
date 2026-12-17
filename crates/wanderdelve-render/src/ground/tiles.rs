@@ -15,6 +15,7 @@ use wanderdelve_ground::cave_themes::CaveTheme;
 
 use crate::ground::caves::{CaveGround, CaveVertex, cave_mesh};
 use crate::ground::colors;
+use crate::structures::fittings::built_into_tile;
 
 /// A structure shown but not placed: where it stands, its plan, and whether it clashes with what's
 /// placed, drawn red where it does.
@@ -151,7 +152,8 @@ pub trait TileSource {
         false
     }
 
-    /// The trees and objects placed in tile (tx, tz), each where it stands.
+    /// The trees and objects placed in tile (tx, tz), and those built into the structures there,
+    /// each where it stands.
     fn placed_objects(&self, _tx: i64, _tz: i64) -> Vec<PlacedObject> {
         Vec::new()
     }
@@ -392,7 +394,9 @@ impl TileSource for Ground {
             eprintln!("couldn't read tile {tx}, {tz}'s objects: {e}");
             Vec::new()
         });
-        things.into_iter().map(PlacedObject::from).collect()
+        let mut out: Vec<_> = things.into_iter().map(PlacedObject::from).collect();
+        out.extend(built_into_tile(self, (tx, tz), self.slug()));
+        out
     }
 
     fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {

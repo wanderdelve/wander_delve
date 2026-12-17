@@ -10,6 +10,7 @@ pub mod cuts;
 pub mod daylight;
 pub mod edges;
 pub mod faces;
+pub mod fittings;
 pub mod fixtures;
 pub mod footings;
 pub mod hulls;

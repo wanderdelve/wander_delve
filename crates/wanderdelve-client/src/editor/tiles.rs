@@ -18,6 +18,7 @@ use wanderdelve_render::objects::Catalogue;
 use wanderdelve_render::objects::images::Image;
 use wanderdelve_render::objects::pictures::Picture;
 use wanderdelve_render::objects::recipe::Recipe;
+use wanderdelve_render::structures::fittings::built_into_tile;
 use wanderdelve_source::placements::Placement as Placed;
 
 use super::footing::things_in;
@@ -275,7 +276,9 @@ impl TileSource for Tiles {
         };
         let mut placed = self.terrain.placed_in(tx, tz);
         placed.extend(self.terrain.cave_objects_in(tx, tz));
-        placed.iter().filter_map(|p| self.drawn_as(&drawn, p)).collect()
+        let mut out: Vec<_> = placed.iter().filter_map(|p| self.drawn_as(&drawn, p)).collect();
+        out.extend(built_into_tile(self, (tx, tz), &drawn.slug));
+        out
     }
 
     fn ghost_objects(&self) -> Vec<PlacedObject> {

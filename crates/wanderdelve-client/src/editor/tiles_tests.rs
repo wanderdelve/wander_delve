@@ -133,6 +133,20 @@ fn it_draws_whats_placed_once_it_knows_the_objects_standing_on_the_ground_and_mi
     assert_eq!(drawn[0].at, [600.0, 11.5, 20.0]);
     assert!((drawn[0].yaw - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
     assert!(tiles.object_recipe("own:fir").is_some());
+    let plan = serde_json::json!({"id": "home", "floors": [
+        {"id": "ground", "objects": [{"type": "fir", "at": [4, 0], "scale": 1}]}]});
+    let stood = wanderdelve_ground::Placement {
+        id: "here".into(),
+        at: [700.0, 10.0, 20.0],
+        tiles: vec![[1, 0]],
+        ..Default::default()
+    };
+    tiles.objects_changed();
+    terrain.set_structures(vec![(stood, Arc::new(serde_json::from_value(plan).unwrap()))]);
+    let built = tiles.placed_objects(1, 0);
+    assert_eq!((built.len(), built[1].kind.as_str()), (2, "own:fir"));
+    assert_eq!(built[1].at, [704.0, 10.0, 20.0], "built into a structure");
+    assert_eq!(tiles.objects_changed(), [(1, 0)], "and drawn as it's placed");
     let rock = &tiles.placed_objects(0, 0)[0];
     assert_eq!(
         (rock.kind.as_str(), rock.height),

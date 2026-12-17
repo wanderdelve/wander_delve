@@ -237,6 +237,11 @@ struct LandPlaced {
 }
 
 impl Ground {
+    /// The World package's slug, whose own records its Lands name bare.
+    pub fn slug(&self) -> &str {
+        &self.source.slug
+    }
+
     /// Land `continent` of a World package.
     pub fn of(source: Arc<Source>, continent: &str) -> Ground {
         let at = match source.land(continent) {
