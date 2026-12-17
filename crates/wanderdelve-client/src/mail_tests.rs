@@ -6,7 +6,7 @@ use wanderdelve_protocol::messages::{
 };
 
 use crate::mail::{Mail, coin_words, copper_of, expires_in, letter_has, postage_for};
-use crate::mail_view::{MailWindow, check_mail};
+use crate::mail_view::MailWindow;
 
 fn letter(id: i64) -> MailLetter {
     MailLetter {
@@ -61,7 +61,7 @@ fn a_letter_says_what_it_has_and_how_long_it_has_left() {
 }
 
 #[test]
-fn a_mailbox_is_in_reach_within_15_feet_and_another_continents_are_forgotten() {
+fn another_continents_mailboxes_are_forgotten() {
     let mut mail = Mail::default();
     mail.hear(&ServerMessage::Mailboxes(MailboxesFromServer {
         mailboxes: vec![Mailbox {
@@ -71,8 +71,7 @@ fn a_mailbox_is_in_reach_within_15_feet_and_another_continents_are_forgotten() {
     }));
     mail.hear(&ServerMessage::NewMail(NewMailFromServer { unread: 2 }));
     assert_eq!(mail.unread, 2);
-    assert!(mail.mailbox_near([110.0, 5.0, 110.0]).is_some());
-    assert!(mail.mailbox_near([112.0, 5.0, 112.0]).is_none());
+    assert_eq!(mail.mailboxes.len(), 1);
     mail.hear(&ServerMessage::Welcome(Default::default()));
     assert!(mail.mailboxes.is_empty());
 }
@@ -85,7 +84,6 @@ fn harness(mail: Mail) -> Harness<'static, Shown> {
             let ctx = &ui.ctx().clone();
             crate::theme::install(ctx);
             sent.extend(window.show(ctx, mail, inventory, 0.0));
-            sent.extend(check_mail(ctx, mail, [100.0, 5.0, 100.0]));
         },
         (mail, MailWindow::default(), Vec::new(), Default::default()),
     );
@@ -331,33 +329,14 @@ fn a_letter_takes_twelve_items_at_most() {
 }
 
 #[test]
-fn at_a_mailbox_check_mail_opens_it_and_closing_the_window_shuts_it() {
+fn closing_the_mail_window_shuts_your_mail() {
     let mut mail = Mail::default();
-    mail.hear(&ServerMessage::Mailboxes(MailboxesFromServer {
-        mailboxes: vec![Mailbox {
-            key: "mailbox:0".into(),
-            at: [104.0, 100.0],
-        }],
-    }));
-    mail.unread = 1;
-    let mut harness = harness(mail);
-    harness.get_by_label("Check mail (1 unread)").click();
-    harness.run();
-    assert_eq!(
-        sent(&mut harness),
-        [serde_json::json!({"type": "useObject", "key": "mailbox:0"})]
-    );
-
-    harness.state_mut().0.hear(&ServerMessage::Mail(MailFromServer {
+    mail.hear(&ServerMessage::Mail(MailFromServer {
         open: true,
         letters: Vec::new(),
         sent: false,
     }));
-    harness.run();
-    assert!(
-        harness.query_by_label_contains("Check mail").is_none(),
-        "it's open"
-    );
+    let mut harness = harness(mail);
     harness.get_by_label("Close window").click();
     harness.run();
     assert_eq!(sent(&mut harness), [serde_json::json!({"type": "closeMail"})]);

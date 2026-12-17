@@ -4,12 +4,15 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use egui::PointerButton;
-use wanderdelve_protocol::messages::{AttackFromClient, ClientMessage, TargetFromClient, UseFromClient};
+use wanderdelve_protocol::messages::{
+    AttackFromClient, ClientMessage, ReelFromClient, TargetFromClient, UseFromClient, UseObjectFromClient,
+};
 use wanderdelve_render::Camera;
 use wanderdelve_render::day_night::sky_at;
 use wanderdelve_render::sky::Sky;
 
 use crate::camera_rig::Drag;
+use crate::clickables::{Does, Standing};
 use crate::keys::KeyBindings;
 use crate::scene::{Answer, Scene};
 use crate::walking::{Walking, held_in};
@@ -17,6 +20,8 @@ use crate::{Shared, WorldView, death, hud, targeting, theme};
 
 use super::session::Session;
 use super::windows::start_talk;
+
+const TOO_FAR: &str = "You're too far away.";
 
 impl Session {
     /// Plays a frame in the view `rect`, you `walking` in it: steering, targeting and using
@@ -59,6 +64,8 @@ impl Session {
         pressed.extend(self.menu.take_picked());
         self.toggle_windows(&pressed);
         let shown = self.seen(walking, rect);
+        let around = crate::clickables::clickables(&self.objects, &self.crafts, &self.loot, &self.mail);
+        let standing = walking.seats.stand(around, &walking.ground, walking.walker.at);
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
         let mut pick = self.scene.lets_go(target).then_some(0);
         // Abilities to use: those whose slots' keys were pressed, or whose slot was clicked.
@@ -86,14 +93,20 @@ impl Session {
         {
             pick = Some(picked);
         }
-        // A right-click, or a two-finger tap, on someone deals with them as a click does, and
-        // on a mob you can fight, attacks it.
+        // A right-click, or a two-finger tap, on something you can use uses it, and on someone
+        // deals with them as a click does, and on a mob you can fight, attacks it.
         let mut attack = None;
-        if response.secondary_clicked()
-            && let Some(pos) = response.interact_pointer_pos()
-            && let Some(picked) = self.unit_at(pos, &shown)
-        {
+        let right = response
+            .interact_pointer_pos()
+            .filter(|_| response.secondary_clicked());
+        if let Some(thing) = right.and_then(|pos| self.thing_at(pos, rect, &shown, &standing, walking)) {
+            let near = thing.near(walking.walker.at);
+            self.use_thing(shared, &thing.clickable.does, near);
+        } else if let Some(picked) = right.and_then(|pos| self.unit_at(pos, &shown)) {
             self.interact(shared, picked, walking);
+            if self.beyond(picked, walking) {
+                self.log.add(TOO_FAR, "error", "");
+            }
             pick = Some(picked);
             attack = self
                 .scene
@@ -101,10 +114,20 @@ impl Session {
                 .filter(|c| targeting::can_fight(c) && self.scene.attacking != picked)
                 .map(|c| c.id);
         }
-        // The cursor over someone says what a click on them does.
-        if self.carry.is_none()
-            && response.hovered()
-            && let Some(pos) = response.hover_pos()
+        // The cursor over something or someone says what a click on it does, and something's label
+        // shows by it.
+        let hover = response
+            .hover_pos()
+            .filter(|_| self.carry.is_none() && response.hovered());
+        let over = hover.and_then(|pos| self.thing_at(pos, rect, &shown, &standing, walking));
+        self.hovered_thing = over.map(|s| s.clickable.words.clone());
+        if let Some(over) = over {
+            if let Some(kind) = over.clickable.pointer {
+                let near = over.near(walking.walker.at);
+                let cursor = crate::cursors::Pointer { kind, near };
+                ui.ctx().set_cursor_image(Some(crate::cursors::image(cursor)));
+            }
+        } else if let Some(pos) = hover
             && let Some(you) = self.scene.you.as_ref()
             && let Some(unit) = targeting::pick_nearest(&shown, pos.x, pos.y)
                 .filter(|id| *id != you.id)
@@ -158,6 +181,12 @@ impl Session {
             .map(|(clock, said)| clock.cycles(now.duration_since(*said).as_secs_f64()));
         self.sounds(shared, walking, &camera, dt, cycles);
         let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
+        let glows = crate::glows::glows(&standing, &camera, walking.walker.at, self.scene.now());
+        let bobber = self.crafts.fishing.as_ref().and_then(|f| Some((f.at?, f.bite)));
+        let bobber =
+            bobber.map(|(at, bite)| crate::bobber::shapes(at, bite, walking.walker.at, self.scene.now()));
+        let shapes = glows.into_iter().chain(bobber.into_iter().flatten());
+        self.stage.shapes.lock().expect("shapes").extend(shapes);
         self.picture(shared, walking, dt, size, camera, sky);
         match shared.view_texture {
             Some(texture) => {
@@ -270,19 +299,92 @@ impl Session {
             .or_else(|| targeting::pick_nearest(shown, pos.x, pos.y))
     }
 
-    /// Deals with `id`, clicked on: a body that holds something for you opens, and an NPC in
-    /// reach that talks, talks to you.
+    /// The one of `standing` under `pos`, unless a slot, a party frame or a unit nearer the
+    /// pointer is.
+    fn thing_at<'a>(
+        &self,
+        pos: egui::Pos2,
+        rect: egui::Rect,
+        shown: &[targeting::Seen],
+        standing: &'a [Standing],
+        walking: &Walking,
+    ) -> Option<&'a Standing> {
+        let frames = self.party_frames.targets.iter().map(|(r, _)| r);
+        if self
+            .slots
+            .iter()
+            .map(|(r, _)| r)
+            .chain(frames)
+            .any(|r| r.contains(pos))
+        {
+            return None;
+        }
+        let (thing, share) = crate::clickables::under(
+            standing,
+            walking.last_camera()?,
+            [rect.left(), rect.top()],
+            [rect.width(), rect.height()],
+            [pos.x, pos.y],
+        )?;
+        let unit = targeting::pick_nearest(shown, pos.x, pos.y)
+            .and_then(|id| shown.iter().find(|u| u.id == id))
+            .map(|u| (u.x - pos.x).hypot(u.y - pos.y) / targeting::PICK_PX);
+        unit.is_none_or(|unit| share <= unit).then_some(thing)
+    }
+
+    /// Does what a right-click on something does, or says you're too far away.
+    fn use_thing(&mut self, shared: &Shared, does: &Does, near: bool) {
+        if !near {
+            self.log.add(TOO_FAR, "error", "");
+            return;
+        }
+        let ask = match does {
+            Does::Use(key) => ClientMessage::UseObject(UseObjectFromClient { key: key.clone() }),
+            Does::Loot(key) => self
+                .loot
+                .opening(0, key.clone(), shared.options.interface.auto_loot),
+            Does::Reel => ClientMessage::Reel(ReelFromClient::default()),
+        };
+        self.conn.send(ask);
+    }
+
+    /// Whether `id` is an NPC you could talk to, or a body you could skin, but for how far away
+    /// it is.
+    fn beyond(&self, id: i64, walking: &Walking) -> bool {
+        self.scene.unit(id).is_some_and(|c| {
+            let at = walking.walker.at;
+            let talks = c.talk.is_some() && !c.dead && !crate::talk::can_talk(c, at);
+            let skins = !self.loot.bodies.contains(&id)
+                && self.crafts.skinnable.contains(&id)
+                && !crate::professions::can_skin(c, at);
+            talks || skins
+        })
+    }
+
+    /// Deals with `id`, clicked on: a body that holds something for you opens, or else one in
+    /// reach you can skin is skinned, and an NPC in reach that talks, talks to you.
     fn interact(&mut self, shared: &Shared, id: i64, walking: &Walking) {
         if self.loot.bodies.contains(&id) {
             self.conn.send(
                 self.loot
                     .opening(id, String::new(), shared.options.interface.auto_loot),
             );
+        } else if self.crafts.skinnable.contains(&id)
+            && self
+                .scene
+                .unit(id)
+                .is_some_and(|c| crate::professions::can_skin(c, walking.walker.at))
+        {
+            self.conn.send(ClientMessage::UseObject(UseObjectFromClient {
+                key: format!("{}{id}", crate::professions::SKIN_PREFIX),
+            }));
         }
         if let Some(npc) = self
             .scene
             .unit(id)
             .filter(|c| crate::talk::can_talk(c, walking.walker.at))
+            // Starting over with someone you're talking to would end the talk you're in.
+            .filter(|c| self.talking.as_ref().is_none_or(|t| t.npc != c.id))
             .cloned()
         {
             start_talk(&npc, &self.dialogues, &self.quests, &mut self.talking, &self.conn);

@@ -5,12 +5,14 @@ pub mod app;
 pub mod arrange;
 pub mod audio;
 pub mod bars;
+pub mod bobber;
 pub mod bot;
 pub mod bubbles;
 pub mod camera_rig;
 pub mod cast;
 pub mod character_keys;
 pub mod chat_filter;
+pub mod clickables;
 pub mod combat_text;
 pub mod cursors;
 pub mod death;
@@ -20,6 +22,7 @@ pub mod footsteps;
 pub mod form;
 #[cfg(test)]
 mod form_tests;
+pub mod glows;
 pub mod grid;
 pub mod grid_spots;
 pub mod grid_spots_view;
@@ -120,6 +123,8 @@ mod camera_rig_tests;
 mod cast_tests;
 #[cfg(test)]
 mod character_keys_tests;
+#[cfg(test)]
+mod clickables_tests;
 #[cfg(test)]
 mod combat_text_tests;
 #[cfg(test)]

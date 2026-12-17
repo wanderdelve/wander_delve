@@ -3,13 +3,13 @@
 //! all at once; one that asks to be paid for its items, cash on delivery, is paid first. A letter
 //! can be sent back, unless an NPC sent it, and deleted once it's empty. A letter you write takes
 //! copper and up to 12 items from your bags, with postage for each, and with items it can
-//! ask its copper on delivery instead. Also the Check mail prompt
-//! while you stand at a mailbox.
+//! ask its copper on delivery instead. A right-click on a
+//! mailbox opens it (clickables.rs).
 
 use egui::RichText;
 use wanderdelve_protocol::messages::{
     ClientMessage, CloseMailFromClient, MailLetter, MailLetterFromClient, SendMailFromClient,
-    TakeMailFromClient, UseObjectFromClient,
+    TakeMailFromClient,
 };
 
 use crate::items::Inventory;
@@ -325,33 +325,6 @@ fn take(id: i64, what: &str) -> ClientMessage {
         take: what.into(),
         ..Default::default()
     })
-}
-
-/// While you stand at a mailbox with your mail shut, a Check mail button over the view, saying
-/// how many letters you haven't read. `at` is where you are.
-pub fn check_mail(ctx: &egui::Context, mail: &Mail, at: [f64; 3]) -> Option<ClientMessage> {
-    if mail.open {
-        return None;
-    }
-    let mailbox = mail.mailbox_near(at)?;
-    let mut asked = None;
-    egui::Area::new(egui::Id::unique("check mail"))
-        .anchor(egui::Align2::CENTER_TOP, [0.0, 150.0])
-        .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                let label = match mail.unread {
-                    0 => "Check mail".to_string(),
-                    1 => "Check mail (1 unread)".to_string(),
-                    n => format!("Check mail ({n} unread)"),
-                };
-                if ui.button(label).clicked() {
-                    asked = Some(ClientMessage::UseObject(UseObjectFromClient {
-                        key: mailbox.key.clone(),
-                    }));
-                }
-            });
-        });
-    asked
 }
 
 /// A note over the menu's button in the bottom right of `screen` while `unread` letters wait.

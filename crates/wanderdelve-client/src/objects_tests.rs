@@ -5,7 +5,7 @@ use wanderdelve_protocol::messages::{
     ReadTextFromServer, ReadableSpot, ReadablesFromServer, ServerMessage,
 };
 
-use crate::objects::{Block, InReach, Objects, pages_of};
+use crate::objects::{Block, Objects, pages_of, use_words};
 
 fn objects() -> Objects {
     let mut o = Objects::default();
@@ -43,24 +43,16 @@ fn objects() -> Objects {
     o
 }
 
-fn reach(words: &str, key: &str) -> Option<InReach> {
-    Some(InReach {
-        words: words.into(),
-        key: key.into(),
-    })
-}
-
 #[test]
-fn the_nearest_in_its_reach_is_used_or_read() {
+fn an_object_says_what_using_it_does_by_its_label_or_its_kind() {
     let o = objects();
-    assert_eq!(o.in_reach([0.0, 0.0, 0.0]), reach("Use Crate", "pool:1"));
-    assert_eq!(o.in_reach([0.0, 0.0, -10.0]), reach("Read", "read:stone"));
-    assert_eq!(o.in_reach([40.0, 0.0, 0.0]), reach("Use Stone well", "main:well"));
-    assert_eq!(
-        o.in_reach([0.0, 0.0, 50.0]),
-        reach("Open Notice board", "main:board")
-    );
-    assert_eq!(o.in_reach([200.0, 0.0, 200.0]), None);
+    let words: Vec<String> = o.quest.iter().map(use_words).collect();
+    assert_eq!(words, ["Use Stone well", "Open Notice board"]);
+    let labelled = QuestObject {
+        label: "Pick a herb".into(),
+        ..Default::default()
+    };
+    assert_eq!(use_words(&labelled), "Pick a herb");
 }
 
 #[test]

@@ -715,6 +715,42 @@ fn what_you_type_in_the_log_is_kept_for_next_time() {
     assert_eq!(kept, "hello there\n");
 }
 
+/// Right-clicks about the world, a place at a time from the bottom up, till `done`.
+fn right_click_about(
+    harness: &mut Harness<'static, App>,
+    what: &str,
+    done: impl Fn(&Harness<'static, App>) -> bool,
+) {
+    const APART: f32 = 45.0;
+    let start = Instant::now();
+    loop {
+        let view = harness.get_by_label("World view").rect();
+        let (across, up) = ((view.width() / APART) as i32, (view.height() / APART) as i32);
+        for (row, col) in (1..up).flat_map(|row| (1..across).map(move |col| (row, col))) {
+            let pos = view.left_bottom() + egui::vec2(col as f32, -row as f32) * APART;
+            // Moved and pressed in one frame is a drag, which turns the camera.
+            harness.event(egui::Event::PointerMoved(pos));
+            harness.step();
+            for pressed in [true, false] {
+                harness.event(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Secondary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                harness.step();
+            }
+            // What the click opened shows a frame later.
+            harness.step();
+            if done(harness) {
+                return;
+            }
+        }
+        assert!(start.elapsed() < testing::WAIT, "never {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 /// Enters the fixture World alone as Nev, a knight, with Captain Hollis by the spawn, in place of
 /// its creatures, giving `quests`, a quest record each.
 fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Harness<'static, App>) {
@@ -782,22 +818,8 @@ fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
         "rewards": {"money": 500}});
     let (_dir, mut harness) = enter_by_the_captain(&[quest]);
 
-    // Tab targets the captain, standing by, who has a quest for you.
-    run_until(&mut harness, "targeted the captain", |h| {
-        if h.query_by_label("Talk to Captain Hollis").is_some() {
-            return true;
-        }
-        h.event(egui::Event::Key {
-            key: egui::Key::Tab,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        });
-        false
-    });
-    tap(&mut harness, "Talk to Captain Hollis");
-    run_until(&mut harness, "saw the quest", |h| {
+    // The captain, standing by, has a quest for you.
+    right_click_about(&mut harness, "talked to the captain", |h| {
         h.query_by_label("A Potion for the Captain (new)").is_some()
     });
     tap(&mut harness, "A Potion for the Captain (new)");
@@ -865,21 +887,7 @@ fn alone_you_use_a_quests_object_in_reach() {
         "objectives": [{"id": "a", "use": "pool:herbs", "count": 1, "text": "Pick a herb",
             "doneText": "That's the one."}]});
     let (_dir, mut harness) = enter_by_the_captain(&[quest]);
-    run_until(&mut harness, "targeted the captain", |h| {
-        if h.query_by_label("Talk to Captain Hollis").is_some() {
-            return true;
-        }
-        h.event(egui::Event::Key {
-            key: egui::Key::Tab,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        });
-        false
-    });
-    tap(&mut harness, "Talk to Captain Hollis");
-    run_until(&mut harness, "saw the quest", |h| {
+    right_click_about(&mut harness, "talked to the captain", |h| {
         h.query_by_label("Herbs (new)").is_some()
     });
     tap(&mut harness, "Herbs (new)");
@@ -889,8 +897,8 @@ fn alone_you_use_a_quests_object_in_reach() {
     tap(&mut harness, "Accept");
 
     // The herb by the spawn shows for you once you're on the quest, and using it does it.
-    run_until(&mut harness, "saw the herb", |h| {
-        h.query_by_label("Pick a herb").is_some()
+    run_until(&mut harness, "tracked the herb", |h| {
+        h.query_by_label("  Pick a herb").is_some()
     });
     // The tracker follows it, under the minimap.
     let (tracked, objective) = (
@@ -900,8 +908,7 @@ fn alone_you_use_a_quests_object_in_reach() {
     let minimap = harness.get_by_label("+").rect();
     assert!(tracked.rect().top() > minimap.bottom());
     assert!(objective.rect().top() > tracked.rect().top());
-    tap(&mut harness, "Pick a herb");
-    run_until(&mut harness, "saw the moment and the tracker's word", |h| {
+    right_click_about(&mut harness, "saw the moment and the tracker's word", |h| {
         h.query_by_label("That's the one.").is_some() && h.query_by_label("Herbs (ready)").is_some()
     });
     run_until(&mut harness, "picked the herb", |h| {

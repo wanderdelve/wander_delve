@@ -82,7 +82,7 @@ impl Session {
         shown_slots
     }
 
-    /// What's under the pointer says what it is: a status, or an ability or item on a slot or in
+    /// What's under the pointer says what it is: something you can use, a status, or an ability or item on a slot or in
     /// the spellbook, whose numbers the server's asked for now and then while it shows.
     fn tooltip(
         &mut self,
@@ -107,10 +107,17 @@ impl Session {
                 crate::tips::draw(painter, rect, at, &crate::tips::status_tip(s, description));
                 return None;
             }
-            self.slots
-                .iter()
-                .find(|(r, _)| r.contains(at))
-                .map(|(_, id)| id.clone())
+            let slot = self.slots.iter().find(|(r, _)| r.contains(at));
+            if slot.is_none()
+                && let Some(words) = &self.hovered_thing
+            {
+                let tip = crate::tips::Tip {
+                    name: words.clone(),
+                    ..Default::default()
+                };
+                crate::tips::draw(painter, rect, at, &tip);
+            }
+            slot.map(|(_, id)| id.clone())
         });
         // An item's slot says what the item is.
         let item = tip.as_deref().and_then(|id| self.inventory.of_use(id));

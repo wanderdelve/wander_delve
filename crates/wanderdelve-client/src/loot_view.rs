@@ -1,7 +1,6 @@
 //! The Loot window, open on what you've looted while it holds something for you: its items and
 //! gold to take one at a time or all at once. Group loot rolls ask Need, Greed or Pass, counting
-//! down. A lootable placed object within reach shows a Loot button, since objects aren't drawn
-//! yet; a body opens with a click on it.
+//! down. A body or a lootable placed object opens with a right-click on it.
 
 use egui::RichText;
 use wanderdelve_protocol::messages::{ClientMessage, LootRollFromClient};
@@ -10,17 +9,10 @@ use crate::items_view::{SLOT, slot_cell};
 use crate::loot::Loot;
 use crate::theme;
 
-/// Draws the Loot window while something's open, the rolls waiting, and the Loot button by an
-/// object in reach of `at`, giving what to send. `now` is the scene's time in seconds, and
+/// Draws the Loot window while something's open, and the rolls waiting,
+/// giving what to send. `now` is the scene's time in seconds, and
 /// `level` yours, for tooltips.
-pub fn show(
-    ctx: &egui::Context,
-    loot: &mut Loot,
-    at: Option<[f64; 3]>,
-    now: f64,
-    level: i64,
-    auto: bool,
-) -> Vec<ClientMessage> {
+pub fn show(ctx: &egui::Context, loot: &mut Loot, now: f64, level: i64) -> Vec<ClientMessage> {
     let mut send: Vec<ClientMessage> = loot.auto_step(now).into_iter().collect();
     if loot.emptying() {
         ctx.request_repaint();
@@ -122,21 +114,6 @@ pub fn show(
     }
     if !rolls.is_empty() {
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
-    }
-    if loot.open.is_none()
-        && let Some(at) = at
-        && let Some(spot) = loot.spot_near(at)
-    {
-        let key = spot.key.clone();
-        egui::Area::new(egui::Id::unique("loot object"))
-            .anchor(egui::Align2::CENTER_TOP, [0.0, 200.0])
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    if ui.button("Loot").clicked() {
-                        send.push(loot.opening(0, key.clone(), auto));
-                    }
-                });
-            });
     }
     send
 }

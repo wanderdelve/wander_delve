@@ -64,6 +64,8 @@ pub struct Walking {
     pub drawn: Option<wanderdelve_render::ground::loader::Shared>,
     /// What's drawn on it that only you see.
     pub yours: Arc<wanderdelve_render::objects::yours::Yours>,
+    /// Where what you can right-click stands.
+    pub seats: crate::clickables::Seats,
     pub walker: Walker,
     pub rig: Rig,
     pub others: Others,
@@ -94,6 +96,7 @@ impl Walking {
             continent: continent.into(),
             yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),
             ground,
+            seats: Default::default(),
             drawn: None,
             walker,
             rig: Rig::default(),

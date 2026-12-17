@@ -1,15 +1,14 @@
-//! The buttons by objects in reach, an object's quests and the reading window.
+//! An object's quests and the reading window.
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use wanderdelve_protocol::messages::{
-    ClientMessage, DialogueFromServer, NpcQuest, QuestAcceptFromClient, QuestObject, QuestObjectsFromServer,
-    QuestOpenFromClient, ReadTextFromServer, ServerMessage, UseObjectFromClient,
+    ClientMessage, DialogueFromServer, NpcQuest, QuestAcceptFromClient, QuestOpenFromClient,
+    ReadTextFromServer, ServerMessage,
 };
 
 use crate::objects::Objects;
-use crate::objects_view::{reach_prompts, windows};
-use crate::professions::Crafts;
+use crate::objects_view::windows;
 
 type Shown = (Objects, Vec<ClientMessage>);
 
@@ -19,13 +18,6 @@ fn harness(objects: Objects) -> Harness<'static, Shown> {
         .build_ui_state(
             |ui, (objects, sent): &mut Shown| {
                 crate::theme::install(ui.ctx());
-                sent.extend(reach_prompts(
-                    ui.ctx(),
-                    &Crafts::default(),
-                    objects,
-                    None,
-                    Some([0.0, 0.0, 0.0]),
-                ));
                 sent.extend(windows(ui.ctx(), objects));
             },
             (objects, Vec::new()),
@@ -39,26 +31,8 @@ fn sent(h: &mut Harness<'static, Shown>) -> Vec<ClientMessage> {
 }
 
 #[test]
-fn an_object_in_reach_is_used_and_one_with_quests_shows_them() {
-    let mut objects = Objects::default();
-    objects.hear(&ServerMessage::QuestObjects(QuestObjectsFromServer {
-        objects: vec![QuestObject {
-            key: "main:board".into(),
-            label: "Read the notices".into(),
-            reach: 10.0,
-            ..Default::default()
-        }],
-        pooled: vec![],
-    }));
-    let mut h = harness(objects);
-    h.get_by_label("Read the notices").click();
-    h.run();
-    assert_eq!(
-        sent(&mut h),
-        vec![ClientMessage::UseObject(UseObjectFromClient {
-            key: "main:board".into()
-        })]
-    );
+fn an_object_with_quests_shows_them() {
+    let mut h = harness(Objects::default());
     h.state_mut().0.hear(&ServerMessage::Dialogue(DialogueFromServer {
         object: "main:board".into(),
         quests: vec![NpcQuest {

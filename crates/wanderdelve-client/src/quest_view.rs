@@ -101,27 +101,6 @@ pub fn talk_window(
     send
 }
 
-/// A Talk to button while `target` is an NPC you can talk to from `at`, giving it once clicked.
-pub fn talk_prompt<'a>(
-    ctx: &egui::Context,
-    target: Option<&'a wanderdelve_protocol::messages::Character>,
-    at: Option<[f64; 3]>,
-) -> Option<&'a wanderdelve_protocol::messages::Character> {
-    let (t, at) = (target?, at?);
-    if !talk::can_talk(t, at) {
-        return None;
-    }
-    let mut clicked = false;
-    egui::Area::new(egui::Id::unique("talk to"))
-        .anchor(egui::Align2::CENTER_TOP, [0.0, 250.0])
-        .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                clicked = ui.button(format!("Talk to {}", t.name)).clicked();
-            });
-        });
-    clicked.then_some(t)
-}
-
 impl QuestWindows {
     /// The quest picked in the quest log, while it's open.
     pub fn picked(&self) -> Option<&str> {

@@ -1,73 +1,12 @@
-//! What shows of placed objects before they're drawn: buttons by what's in reach, to use or read
-//! an object, gather, skin or reel in; the window of an object that has quests for you; and the
+//! What shows of placed objects beside themselves: the window of an object that has quests for you; and the
 //! reading window, a readable's pages one at a time, with Accept under the last for the quest it
 //! starts.
 
 use egui::RichText;
-use wanderdelve_protocol::messages::{
-    Character, ClientMessage, QuestAcceptFromClient, QuestOpenFromClient, ReelFromClient, UseObjectFromClient,
-};
+use wanderdelve_protocol::messages::{ClientMessage, QuestAcceptFromClient, QuestOpenFromClient};
 
 use crate::objects::{Block, Objects, pages_of};
-use crate::professions::{Crafts, SKIN_PREFIX, SKIN_REACH_FT};
 use crate::theme;
-
-/// Buttons for what's in reach of `at`, over the view's middle: Use or Read the nearest object,
-/// Gather the nearest node, Skin `target` when it's a body you can skin, and Reel in while you
-/// fish. Gives what to send.
-pub fn reach_prompts(
-    ctx: &egui::Context,
-    crafts: &Crafts,
-    objects: &Objects,
-    target: Option<&Character>,
-    at: Option<[f64; 3]>,
-) -> Vec<ClientMessage> {
-    let mut send = Vec::new();
-    let Some(at) = at else {
-        return send;
-    };
-    let object = objects.in_reach(at);
-    let node = crafts.node_in_reach(at);
-    let skin = target.filter(|t| {
-        t.dead
-            && crafts.skinnable.contains(&t.id)
-            && (t.at[0] - at[0]).hypot(t.at[2] - at[2]) <= SKIN_REACH_FT
-    });
-    if object.is_none() && node.is_none() && skin.is_none() && crafts.fishing.is_none() {
-        return send;
-    }
-    let use_object = |key: String| ClientMessage::UseObject(UseObjectFromClient { key });
-    egui::Area::new(egui::Id::unique("reach prompts"))
-        .anchor(egui::Align2::CENTER_TOP, [0.0, 300.0])
-        .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    if let Some(o) = &object
-                        && ui.button(&o.words).clicked()
-                    {
-                        send.push(use_object(o.key.clone()));
-                    }
-                    if let Some(n) = node
-                        && ui.button(format!("Gather {}", n.name)).clicked()
-                    {
-                        send.push(use_object(n.key.clone()));
-                    }
-                    if let Some(t) = skin
-                        && ui.button(format!("Skin {}", t.name)).clicked()
-                    {
-                        send.push(use_object(format!("{SKIN_PREFIX}{}", t.id)));
-                    }
-                    if let Some(f) = &crafts.fishing {
-                        let words = if f.bite { "Reel in: a bite!" } else { "Reel in" };
-                        if ui.button(words).clicked() {
-                            send.push(ClientMessage::Reel(ReelFromClient::default()));
-                        }
-                    }
-                });
-            });
-        });
-    send
-}
 
 /// Draws a page of a readable.
 fn blocks(ui: &mut egui::Ui, blocks: &[Block]) {

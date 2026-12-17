@@ -1,13 +1,14 @@
 //! The cursor over the world in play shows what a click on who's under it does: a sword over an
-//! enemy, a speech bubble over an NPC, coins over a vendor, a sack over a body you can loot, and a
-//! pinching hand over a body you can skin. Each is dimmed grey while it's out of reach. Its drawings
-//! are in `cursors/`, and `cursors/bake.sh` makes the PNGs from them.
+//! enemy, a speech bubble over an NPC, coins over a vendor, a sack over what you can loot, a
+//! pinching hand over a node or body you can gather from, and a gear over anything else you can use
+//! (clickables.rs). Each is dimmed grey while it's out of reach. Its drawings are in `cursors/`, and `cursors/bake.sh` makes the PNGs from them.
 
 use std::sync::{Arc, LazyLock};
 
 use wanderdelve_protocol::messages::Character;
 
 use crate::loot::LOOT_REACH_FT;
+use crate::professions::SKIN_REACH_FT;
 use crate::talk::TALK_REACH_FT;
 
 /// What a click does.
@@ -17,6 +18,7 @@ pub enum Kind {
     Gather,
     Loot,
     Talk,
+    Use,
     Vendor,
 }
 
@@ -49,7 +51,7 @@ pub fn pointer(under: Under) -> Option<Pointer> {
     let (kind, reach) = if under.lootable {
         (Kind::Loot, LOOT_REACH_FT)
     } else if under.skinnable {
-        (Kind::Gather, LOOT_REACH_FT)
+        (Kind::Gather, SKIN_REACH_FT)
     } else if unit.npc && !unit.dead {
         let kind = if unit.vendor { Kind::Vendor } else { Kind::Talk };
         (kind, TALK_REACH_FT)
@@ -73,12 +75,19 @@ pub fn image(pointer: Pointer) -> egui::CustomCursorImage {
     IMAGES[k * 2 + usize::from(!pointer.near)].clone()
 }
 
-const KINDS: [Kind; 5] = [Kind::Attack, Kind::Gather, Kind::Loot, Kind::Talk, Kind::Vendor];
+const KINDS: [Kind; 6] = [
+    Kind::Attack,
+    Kind::Gather,
+    Kind::Loot,
+    Kind::Talk,
+    Kind::Use,
+    Kind::Vendor,
+];
 
 /// Each kind's image in reach, then out of it, in KINDS' order. They're made once, so the window
 /// knows them again by their bytes.
 static IMAGES: LazyLock<Vec<egui::CustomCursorImage>> = LazyLock::new(|| {
-    let pngs: [&[u8]; 10] = [
+    let pngs: [&[u8]; 12] = [
         include_bytes!("../cursors/attack.png"),
         include_bytes!("../cursors/attack-far.png"),
         include_bytes!("../cursors/gather.png"),
@@ -87,6 +96,8 @@ static IMAGES: LazyLock<Vec<egui::CustomCursorImage>> = LazyLock::new(|| {
         include_bytes!("../cursors/loot-far.png"),
         include_bytes!("../cursors/talk.png"),
         include_bytes!("../cursors/talk-far.png"),
+        include_bytes!("../cursors/use.png"),
+        include_bytes!("../cursors/use-far.png"),
         include_bytes!("../cursors/vendor.png"),
         include_bytes!("../cursors/vendor-far.png"),
     ];

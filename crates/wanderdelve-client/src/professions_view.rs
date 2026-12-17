@@ -1,7 +1,6 @@
 //! What shows of professions: the Professions window (N), each with your skill, Craft and
 //! Unlearn; the Craft window, the recipes you know and the one picked to make; the Trainer window
-//! a trainer's talk opens; and a bar while you gather or make something. The Gather, Skin and
-//! Reel in buttons are with the other buttons by what's in reach (objects_view.rs).
+//! a trainer's talk opens; and a bar while you gather or make something.
 
 use egui::{Color32, RichText};
 use wanderdelve_protocol::messages::{

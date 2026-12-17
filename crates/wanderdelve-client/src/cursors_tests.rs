@@ -70,7 +70,14 @@ fn npcs_talk_or_sell_and_enemies_are_attacked_in_your_swings_reach() {
 
 #[test]
 fn each_cursor_has_a_32_point_image_made_once() {
-    for kind in [Kind::Attack, Kind::Gather, Kind::Loot, Kind::Talk, Kind::Vendor] {
+    for kind in [
+        Kind::Attack,
+        Kind::Gather,
+        Kind::Loot,
+        Kind::Talk,
+        Kind::Use,
+        Kind::Vendor,
+    ] {
         for near in [true, false] {
             let a = image(Pointer { kind, near });
             assert_eq!(a.size, [32, 32]);

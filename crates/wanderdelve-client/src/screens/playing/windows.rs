@@ -47,11 +47,6 @@ impl Session {
         if let Some(id) = self.spellbook.picked.take() {
             self.carry = Some(crate::arrange::Carry { id, from: None });
         }
-        let here = self
-            .walking
-            .as_ref()
-            .map(|w| w.walker.at)
-            .or(self.scene.you.as_ref().map(|y| y.at));
         for message in self
             .mail_window
             .show(ctx, &mut self.mail, &self.inventory, unix_now())
@@ -81,15 +76,6 @@ impl Session {
         // Closing the training ends the talk that opened it.
         for message in self.profession_windows.show(ctx, &mut self.crafts) {
             send_ending_talk(message, &mut self.talking, &self.conn);
-        }
-        for message in crate::objects_view::reach_prompts(
-            ctx,
-            &self.crafts,
-            &self.objects,
-            self.scene.unit(target),
-            here,
-        ) {
-            self.conn.send(message);
         }
         crate::professions_view::using_bar(ctx, &self.crafts, self.scene.now());
         let bindings = self.keys.bindings(&shared.options.keys);
@@ -164,13 +150,6 @@ impl Session {
         crate::records_view::toast(ctx, ctx.content_rect(), &mut self.records, self.scene.now());
         crate::records_view::restart_notice(ctx, ctx.content_rect(), &self.records, self.scene.now());
         self.show_maps(ctx);
-        if self.talking.is_none()
-            && self.shop.npc().is_none()
-            && self.crafts.trainer.is_none()
-            && let Some(npc) = crate::quest_view::talk_prompt(ctx, self.scene.unit(target), here)
-        {
-            start_talk(npc, &self.dialogues, &self.quests, &mut self.talking, &self.conn);
-        }
         for message in self.quest_windows.show(ctx, &mut self.quests, wearer.level) {
             self.conn.send(message);
         }
@@ -193,20 +172,8 @@ impl Session {
         if let Some(place) = self.items_windows.attach.take() {
             self.mail_window.attach(&place);
         }
-        for message in crate::loot_view::show(
-            ctx,
-            &mut self.loot,
-            here,
-            self.scene.now(),
-            wearer.level,
-            shared.options.interface.auto_loot,
-        ) {
+        for message in crate::loot_view::show(ctx, &mut self.loot, self.scene.now(), wearer.level) {
             self.conn.send(message);
-        }
-        if let Some(at) = here
-            && let Some(ask) = crate::mail_view::check_mail(ctx, &self.mail, at)
-        {
-            self.conn.send(ask);
         }
     }
 

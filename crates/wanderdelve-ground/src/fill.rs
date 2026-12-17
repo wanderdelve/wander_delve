@@ -102,6 +102,18 @@ impl Ground {
         Ok(Some(t))
     }
 
+    /// The object standing at (x, z), placed in a tile or brought by a structure, stood at its
+    /// bottom, or None where there's none.
+    pub fn placed_at(&self, x: f64, z: f64) -> Result<Option<Thing>> {
+        const SAME_FT: f64 = 0.05;
+        let here = |t: &Thing| (t.x - x).abs() <= SAME_FT && (t.z - z).abs() <= SAME_FT;
+        let Some(mut t) = self.things_around(x, z, 1.0, |_, _| true)?.into_iter().find(here) else {
+            return Ok(None);
+        };
+        t.bottom = self.thing_bottom(&t)?;
+        Ok(Some(t))
+    }
+
     /// What's placed in tile (tx, tz) (client/src/v2/standing.js standingIn). What's under slabs,
     /// on roads and at caves' mouths was taken away as they were placed
     /// (client/src/model/givingWay.js).

@@ -1,7 +1,7 @@
 //! The placed objects play can use, as the server says them: those for your quests, the quests'
 //! own objects you see, and the readable ones; an object showing you its quests; and the readable
-//! you're reading. The nearest in reach gets a button (objects_view.rs). What's drawn only for you
-//! comes from here too (`shown`, `out`).
+//! you're reading. A right-click uses them (clickables.rs). What's drawn only for you comes from
+//! here too (`shown`, `out`).
 
 use wanderdelve_ground::ObjectPlacement;
 use wanderdelve_protocol::messages::{
@@ -29,13 +29,6 @@ pub struct Objects {
     pub page: usize,
 }
 
-/// Something in reach to use or read: what its button says, and the key `useObject` names it by.
-#[derive(Debug, Clone, PartialEq)]
-pub struct InReach {
-    pub words: String,
-    pub key: String,
-}
-
 impl Objects {
     pub fn hear(&mut self, message: &ServerMessage) {
         match message {
@@ -58,65 +51,25 @@ impl Objects {
     pub fn open_quests(&self) -> &[NpcQuest] {
         self.open.as_ref().map_or(&[], |o| o.quests.as_slice())
     }
+}
 
-    /// The nearest thing within its reach of `at` to use or read, if any.
-    pub fn in_reach(&self, at: [f64; 3]) -> Option<InReach> {
-        let gap = |p: [f64; 2]| (p[0] - at[0]).hypot(p[1] - at[2]);
-        // An object's label says what using it does, as "Pick a herb"; one with none is named by
-        // its kind.
-        let quest = self.quest.iter().map(|o| {
-            let kind = crate::records::kind_words(&o.r#type);
-            let words = if !o.label.is_empty() {
-                o.label.clone()
-            } else if o.quests.is_empty() {
-                format!("Use {kind}")
-            } else {
-                format!("Open {kind}")
-            };
-            let reach = if o.reach > 0.0 { o.reach } else { USE_REACH_FT };
-            (gap(o.at), reach, words, o.key.clone())
-        });
-        let pooled = self.pooled.iter().map(|o| {
-            let words = format!("Use {}", crate::records::kind_words(&o.r#type));
-            (gap(o.at), USE_REACH_FT, words, o.key.clone())
-        });
-        let readables = self
-            .readables
-            .iter()
-            .map(|r| (gap(r.at), USE_REACH_FT, "Read".to_string(), r.key.clone()));
-        quest
-            .chain(pooled)
-            .chain(readables)
-            .filter(|(gap, reach, _, _)| gap <= reach)
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, _, words, key)| InReach { words, key })
+/// What using `o` does: what its label says, as "Pick a herb", or one with none is named by its
+/// kind.
+pub fn use_words(o: &QuestObject) -> String {
+    if !o.label.is_empty() {
+        return o.label.clone();
     }
+    let kind = crate::records::kind_words(&o.r#type);
+    let does = if o.quests.is_empty() { "Use" } else { "Open" };
+    format!("{does} {kind}")
 }
 
 impl Objects {
     /// The objects drawn only for you: your quests' own, and `nodes`, the gathering nodes near
     /// you, but for those farther off than you'd see them.
     pub fn shown(&self, nodes: &[GatherNode]) -> Vec<ObjectPlacement> {
-        let placed = |kind: &str, at: [f64; 2], y: Option<f64>| ObjectPlacement {
-            kind: kind.into(),
-            x: at[0],
-            z: at[1],
-            absolute: y.is_some(),
-            y: y.unwrap_or(0.0),
-            ..Default::default()
-        };
-        let pooled = self.pooled.iter().map(|o| ObjectPlacement {
-            yaw: o.yaw,
-            scale: if o.scale > 0.0 { o.scale } else { 1.0 },
-            settings: (!o.colors.is_null()).then(|| serde_json::json!({ "colors": o.colors }).to_string()),
-            ..placed(&o.r#type, o.at, o.y)
-        });
-        let nodes = nodes.iter().filter(|n| !n.revealed).map(|n| ObjectPlacement {
-            yaw: node_yaw(n.at),
-            scale: NODE_SCALE,
-            ..placed(&n.r#type, n.at, n.y)
-        });
-        pooled.chain(nodes).collect()
+        let nodes = nodes.iter().filter(|n| !n.revealed).map(node_placement);
+        self.pooled.iter().map(pooled_placement).chain(nodes).collect()
     }
 
     /// The placed objects drawn with their light out, till you've used them.
@@ -126,6 +79,37 @@ impl Objects {
             .filter(|o| o.unlit)
             .map(|o| (o.r#type.clone(), o.at))
             .collect()
+    }
+}
+
+/// An object of `kind` at `at`, at height `y` or on what's under it.
+fn placement(kind: &str, at: [f64; 2], y: Option<f64>) -> ObjectPlacement {
+    ObjectPlacement {
+        kind: kind.into(),
+        x: at[0],
+        z: at[1],
+        absolute: y.is_some(),
+        y: y.unwrap_or(0.0),
+        ..Default::default()
+    }
+}
+
+/// One of your quests' own objects, as it's drawn.
+pub fn pooled_placement(o: &PoolObject) -> ObjectPlacement {
+    ObjectPlacement {
+        yaw: o.yaw,
+        scale: if o.scale > 0.0 { o.scale } else { 1.0 },
+        settings: (!o.colors.is_null()).then(|| serde_json::json!({ "colors": o.colors }).to_string()),
+        ..placement(&o.r#type, o.at, o.y)
+    }
+}
+
+/// A gathering node, as it's drawn.
+pub fn node_placement(n: &GatherNode) -> ObjectPlacement {
+    ObjectPlacement {
+        yaw: node_yaw(n.at),
+        scale: NODE_SCALE,
+        ..placement(&n.r#type, n.at, n.y)
     }
 }
 

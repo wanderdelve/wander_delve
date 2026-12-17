@@ -1,19 +1,24 @@
 //! Your professions as the server says them: those you have, with your skill; the crafting window
 //! of one; a trainer's training; the gathering nodes near you, the bodies you can skin and your
-//! fishing line; and what you're using or making, for how long. Objects aren't drawn yet, so
-//! nodes, bodies and the bobber are reached through buttons (professions_view.rs).
+//! fishing line; and what you're using or making, for how long. A
+//! right-click gathers a node (clickables.rs) or skins a body.
 
 use std::collections::BTreeSet;
 
 use wanderdelve_protocol::messages::{
-    CraftRecipe, CraftingFromServer, FishingFromServer, GatherNode, ServerMessage, ShownProfession,
-    TrainerFromServer,
+    Character, CraftRecipe, CraftingFromServer, FishingFromServer, GatherNode, ServerMessage,
+    ShownProfession, TrainerFromServer,
 };
 
 /// How near a body you have to be to skin it, in feet.
 pub const SKIN_REACH_FT: f64 = 10.0;
 /// The prefix of the key that skins a body, `skin:<id>`.
 pub const SKIN_PREFIX: &str = "skin:";
+
+/// Whether body `c`, one you could skin, is in reach from `at`.
+pub fn can_skin(c: &Character, at: [f64; 3]) -> bool {
+    c.dead && (c.at[0] - at[0]).hypot(c.at[2] - at[2]) <= SKIN_REACH_FT
+}
 
 /// Something you're using or making: its label, and when it started and ends, in the scene's
 /// seconds.
@@ -84,17 +89,6 @@ impl Crafts {
         let u = self.using.as_ref().filter(|u| u.until > now)?;
         let share = ((now - u.from) / (u.until - u.from).max(0.001)).clamp(0.0, 1.0);
         Some((&u.label, share as f32))
-    }
-
-    /// The node nearest `at` that's within its reach, and not one only a status reveals.
-    pub fn node_in_reach(&self, at: [f64; 3]) -> Option<&GatherNode> {
-        self.nodes
-            .iter()
-            .filter(|n| !n.revealed)
-            .map(|n| (n, (n.at[0] - at[0]).hypot(n.at[1] - at[2])))
-            .filter(|(n, gap)| *gap <= n.reach)
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(n, _)| n)
     }
 }
 

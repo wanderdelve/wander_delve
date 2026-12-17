@@ -224,15 +224,9 @@ impl Loot {
         &self.rolls
     }
 
-    /// The lootable placed object within reach of `at`, not known to be empty, nearest first.
-    pub fn spot_near(&self, at: [f64; 3]) -> Option<&LootableSpot> {
-        self.spots
-            .iter()
-            .filter(|s| !self.emptied.contains(&s.key))
-            .map(|s| (s, (s.at[0] - at[0]).hypot(s.at[1] - at[2])))
-            .filter(|(_, gap)| *gap <= LOOT_REACH_FT)
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(s, _)| s)
+    /// The lootable placed objects not known to be empty.
+    pub fn spots_holding(&self) -> impl Iterator<Item = &LootableSpot> {
+        self.spots.iter().filter(|s| !self.emptied.contains(&s.key))
     }
 }
 

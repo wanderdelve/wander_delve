@@ -1,7 +1,7 @@
 //! Talking to an NPC, which play walks itself, so nothing waits on the server: each NPC comes with
 //! what its talk needs (its `talk`), its dialogue is a world file, and its quests for you come with
 //! its quest mark. Starting a talk asks the server, which checks you can and faces the NPC to you.
-//! Clicking an NPC within reach, or the Talk button with it targeted, starts a talk. Choosing a
+//! Clicking an NPC within reach starts a talk. Choosing a
 //! line goes on to the next at once. What changes something, as opening a shop or
 //! training, your mail, making an NPC your home or being restored, asks the server too (`talkDo`).
 //! The lines and choices your quests open are the server's own rules (`DialogueWhen`).

@@ -41,16 +41,6 @@ impl Mail {
             _ => {}
         }
     }
-
-    /// The mailbox within reach of `at`, a place as x, y and z, nearest first.
-    pub fn mailbox_near(&self, at: [f64; 3]) -> Option<&Mailbox> {
-        self.mailboxes
-            .iter()
-            .map(|b| (b, (b.at[0] - at[0]).hypot(b.at[1] - at[2])))
-            .filter(|(_, gap)| *gap <= MAILBOX_REACH_FT)
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(b, _)| b)
-    }
 }
 
 /// Postage for a letter with `items` on it.

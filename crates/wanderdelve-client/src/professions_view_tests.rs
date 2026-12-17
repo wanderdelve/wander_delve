@@ -1,36 +1,27 @@
-//! The Professions, Craft and Trainer windows, and the buttons for what's in reach.
+//! The Professions, Craft and Trainer windows.
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use wanderdelve_protocol::messages::{
-    Character, ClientMessage, CraftBreak, CraftReagent, CraftRecipe, CraftingFromServer, FishingFromServer,
-    GatherNode, ProfessionsFromServer, ReelFromClient, ServerMessage, ShownProfession, TrainFromClient,
-    TrainerFromServer, TrainerRank, TrainerRecipe, UnlearnFromClient, UseObjectFromClient,
+    ClientMessage, CraftBreak, CraftReagent, CraftRecipe, CraftingFromServer, ProfessionsFromServer,
+    ServerMessage, ShownProfession, TrainFromClient, TrainerFromServer, TrainerRank, TrainerRecipe,
+    UnlearnFromClient,
 };
 
-use crate::objects::Objects;
-use crate::objects_view::reach_prompts;
 use crate::professions::Crafts;
 use crate::professions_view::ProfessionWindows;
 
-type Shown = (ProfessionWindows, Crafts, Option<Character>, Vec<ClientMessage>);
+type Shown = (ProfessionWindows, Crafts, Vec<ClientMessage>);
 
-fn harness(crafts: Crafts, target: Option<Character>) -> Harness<'static, Shown> {
+fn harness(crafts: Crafts) -> Harness<'static, Shown> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1000.0, 800.0))
         .build_ui_state(
-            |ui, (windows, crafts, target, sent): &mut Shown| {
+            |ui, (windows, crafts, sent): &mut Shown| {
                 crate::theme::install(ui.ctx());
                 sent.extend(windows.show(ui.ctx(), crafts));
-                sent.extend(reach_prompts(
-                    ui.ctx(),
-                    crafts,
-                    &Objects::default(),
-                    target.as_ref(),
-                    Some([0.0, 0.0, 0.0]),
-                ));
             },
-            (ProfessionWindows::default(), crafts, target, Vec::new()),
+            (ProfessionWindows::default(), crafts, Vec::new()),
         );
     harness.run();
     harness
@@ -45,7 +36,7 @@ fn with(messages: &[ServerMessage]) -> Crafts {
 }
 
 fn sent(h: &mut Harness<'static, Shown>) -> Vec<ClientMessage> {
-    std::mem::take(&mut h.state_mut().3)
+    std::mem::take(&mut h.state_mut().2)
 }
 
 #[test]
@@ -61,7 +52,7 @@ fn the_professions_window_crafts_and_asks_before_unlearning() {
             ..Default::default()
         }],
     })]);
-    let mut h = harness(crafts, None);
+    let mut h = harness(crafts);
     h.state_mut().0.open = true;
     h.run();
     h.get_by_label("Apprentice, 12 / 75");
@@ -132,7 +123,7 @@ fn crafting() -> ServerMessage {
 
 #[test]
 fn the_craft_window_picks_what_you_can_make_and_makes_it() {
-    let mut h = harness(with(&[crafting()]), None);
+    let mut h = harness(with(&[crafting()]));
     h.get_by_label("Copper bar [3]");
     h.get_by_label("Copper ore  6/2");
     h.get_by_label("Forge");
@@ -194,7 +185,7 @@ fn the_trainer_teaches_ranks_and_recipes_and_leaves_the_talk_once_closed() {
         }],
         ..Default::default()
     })]);
-    let mut h = harness(crafts, None);
+    let mut h = harness(crafts);
     h.get_by_label("You don't know Smithing yet.");
     assert!(h.query_by_label("Journeyman Smithing").is_none());
     h.get_by_label("Learn Apprentice Smithing").click();
@@ -220,46 +211,4 @@ fn the_trainer_teaches_ranks_and_recipes_and_leaves_the_talk_once_closed() {
     h.run();
     h.get_by_label("Journeyman Smithing");
     h.get_by_label("Learn Apprentice first");
-}
-
-#[test]
-fn whats_in_reach_is_gathered_skinned_or_reeled_in() {
-    let mut crafts = with(&[
-        ServerMessage::Nodes(wanderdelve_protocol::messages::NodesFromServer {
-            nodes: vec![GatherNode {
-                key: "n1".into(),
-                name: "Copper vein".into(),
-                at: [3.0, 0.0],
-                reach: 8.0,
-                ..Default::default()
-            }],
-        }),
-        ServerMessage::Fishing(FishingFromServer {
-            at: Some([20.0, 0.0, 0.0]),
-            bite: true,
-        }),
-    ]);
-    crafts.skinnable.insert(9);
-    let wolf = Character {
-        id: 9,
-        name: "Wolf".into(),
-        dead: true,
-        at: [4.0, 0.0, 0.0],
-        ..Default::default()
-    };
-    let mut h = harness(crafts, Some(wolf));
-    h.get_by_label("Gather Copper vein").click();
-    h.run();
-    h.get_by_label("Skin Wolf").click();
-    h.run();
-    h.get_by_label("Reel in: a bite!").click();
-    h.run();
-    assert_eq!(
-        sent(&mut h),
-        vec![
-            ClientMessage::UseObject(UseObjectFromClient { key: "n1".into() }),
-            ClientMessage::UseObject(UseObjectFromClient { key: "skin:9".into() }),
-            ClientMessage::Reel(ReelFromClient {}),
-        ]
-    );
 }

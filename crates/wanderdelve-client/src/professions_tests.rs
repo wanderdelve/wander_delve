@@ -1,23 +1,11 @@
 //! Your professions as the server says them, and the rules their windows go by.
 
 use wanderdelve_protocol::messages::{
-    CraftRecipe, CraftingFromServer, DialogueEndFromServer, FishingFromServer, GatherNode, NodesFromServer,
-    ObjectUsingFromServer, ProfessionsFromServer, ServerMessage, ShownProfession, SkinnableFromServer,
-    TrainerFromServer,
+    CraftRecipe, CraftingFromServer, DialogueEndFromServer, FishingFromServer, ObjectUsingFromServer,
+    ProfessionsFromServer, ServerMessage, ShownProfession, SkinnableFromServer, TrainerFromServer,
 };
 
 use crate::professions::{Crafts, can_create, inspiration_words, station_words, trainer_shows};
-
-fn node(key: &str, at: [f64; 2], revealed: bool) -> GatherNode {
-    GatherNode {
-        key: key.into(),
-        name: key.into(),
-        at,
-        reach: 8.0,
-        revealed,
-        ..Default::default()
-    }
-}
 
 #[test]
 fn it_keeps_what_the_server_says() {
@@ -90,24 +78,6 @@ fn what_youre_making_fills_a_bar_till_its_done() {
     c.hear(&using(2.0), 10.0);
     c.hear(&using(0.0), 10.5);
     assert_eq!(c.using_at(11.0), None, "stopped");
-}
-
-#[test]
-fn the_nearest_node_in_reach_is_gathered() {
-    let mut c = Crafts::default();
-    c.hear(
-        &ServerMessage::Nodes(NodesFromServer {
-            nodes: vec![
-                node("far", [20.0, 0.0], false),
-                node("near", [5.0, 0.0], false),
-                node("nearer", [3.0, 0.0], false),
-                node("shown", [1.0, 0.0], true),
-            ],
-        }),
-        0.0,
-    );
-    assert_eq!(c.node_in_reach([0.0, 0.0, 0.0]).unwrap().key, "nearer");
-    assert!(c.node_in_reach([40.0, 0.0, 40.0]).is_none());
 }
 
 #[test]

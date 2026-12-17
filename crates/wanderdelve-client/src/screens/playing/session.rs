@@ -52,6 +52,8 @@ pub(super) struct Session {
     pub(super) slots: Vec<(egui::Rect, String)>,
     /// The slots as they last showed, for picking one up, and the ability you're carrying.
     pub(super) slot_views: Vec<hud::SlotView>,
+    /// The label of what's under the pointer in the world to use, if anything.
+    pub(super) hovered_thing: Option<String>,
     pub(super) carry: Option<crate::arrange::Carry>,
     /// Whether the log's look or the meter changed since the options were last saved, and
     /// whether what's kept of them and what you typed has been read.
@@ -164,6 +166,7 @@ impl Session {
             numbers: crate::tips::Numbers::default(),
             slots: Vec::new(),
             slot_views: Vec::new(),
+            hovered_thing: None,
             carry: None,
             interface_changed: false,
             kept_read: false,
