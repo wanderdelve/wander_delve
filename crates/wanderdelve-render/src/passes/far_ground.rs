@@ -221,7 +221,8 @@ impl FarGround {
         let new = give_places(&mut self.places, tiles, from, limit);
         let had =
             self.fars.as_ref().map_or(0, |(fars, ..)| fars.size() as usize) / std::mem::size_of::<Far>();
-        if self.places.len() <= had {
+        // What has no ground at all, as a thumbnail, still needs buffers.
+        if self.fars.is_some() && self.places.len() <= had {
             return new;
         }
         // Half as many again, so that adding ground a little at a time seldom makes new buffers.
