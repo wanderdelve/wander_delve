@@ -12,7 +12,7 @@ use egui::{
 use wanderdelve_protocol::messages::{Character, PartyMember, PartyStatusFromServer};
 use wanderdelve_rules::combat::Class;
 
-use crate::scene::Scene;
+use crate::scene::{Answer, Scene};
 
 /// A frame's width, its padding, and the gap between frames, in points.
 const FRAME_W: f32 = 190.0;
@@ -760,7 +760,11 @@ const RIGHT_SLOT_PX: f32 = 34.0;
 /// How far down the view the right bars start: below the minimap at the top right.
 pub const RIGHT_BARS_TOP: f32 = 240.0;
 const SLOT_GAP: f32 = 4.0;
-const SLOT_FILL: Color32 = Color32::from_rgba_premultiplied(17, 15, 20, 217);
+const SLOT_FILL: Color32 = Color32::from_rgba_premultiplied(58, 53, 68, 235);
+/// What a slot's lit with: as it goes off, as it's refused, and while you cast it.
+const WENT: Color32 = Color32::from_rgb(0xff, 0xf2, 0xc0);
+const REFUSED: Color32 = Color32::from_rgb(0xff, 0x30, 0x28);
+const CASTING: Color32 = Color32::from_rgb(0x8c, 0xc8, 0xff);
 const SLOT_EDGE: Color32 = Color32::from_rgba_premultiplied(89, 89, 89, 89);
 const KEY_TEXT: Color32 = Color32::from_rgb(0xff, 0xd0, 0x70);
 const LOCKED_EDGE: Color32 = Color32::from_rgb(0xc0, 0x40, 0x40);
@@ -787,6 +791,10 @@ pub struct SlotView {
     pub queued: bool,
     /// For Attack while you're auto-attacking, how far its border's dashes have marched, in px.
     pub attacking: Option<f32>,
+    /// What became of it since you pressed it, and how much of showing that's left, 1 to 0.
+    pub answer: Option<(Answer, f32)>,
+    /// Whether you're casting or channelling it.
+    pub casting: bool,
     /// For an item, how many you carry.
     pub carried: Option<i64>,
 }
@@ -881,6 +889,8 @@ pub fn slot_views(
                 queued: !id.is_empty() && *id == scene.queued,
                 attacking: (id == crate::bars::ATTACK && scene.attacking != 0)
                     .then(|| ((now * MARCH_PX_S) % (2.0 * DASH_PX as f64)) as f32),
+                answer: scene.answer_to(id),
+                casting: scene.casting_now(id),
                 carried: None,
             });
         }
@@ -937,8 +947,16 @@ pub fn carried(painter: &Painter, at: Pos2, letters: &str) {
 pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, String)> {
     let mut out = Vec::new();
     for v in slots {
-        let tile = slot_rect(view, v.bar, v.slot);
+        let place = slot_rect(view, v.bar, v.slot);
+        // A slot just pressed sits in a little.
+        let tile = match v.answer {
+            Some((Answer::Pressed, _)) => place.shrink(2.0),
+            _ => place,
+        };
         painter.rect_filled(tile, CornerRadius::same(4), SLOT_FILL);
+        if v.casting {
+            painter.rect_filled(tile, CornerRadius::same(4), CASTING.gamma_multiply(0.35));
+        }
         painter.text(
             tile.center(),
             Align2::CENTER_CENTER,
@@ -959,6 +977,16 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
         }
         if v.to_go > 0.0 {
             sweep(painter, tile, 1.0 - v.to_go, 1.0);
+            edge(painter, tile, 1.0 - v.to_go);
+        }
+        // A flash as it goes off, or a red one as it's refused, over whatever else it shows.
+        let flash = match v.answer {
+            Some((Answer::Went, left)) => Some((WENT, left)),
+            Some((Answer::Refused, left)) => Some((REFUSED, left)),
+            _ => None,
+        };
+        if let Some((color, left)) = flash {
+            painter.rect_filled(tile, CornerRadius::same(4), color.gamma_multiply(left * 0.75));
         }
         if !v.count.is_empty() {
             painter.text(
@@ -991,7 +1019,9 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
                 },
             );
         }
-        let edge = if v.glow {
+        let edge = if let Some((color, _)) = flash {
+            Stroke::new(2.0, color)
+        } else if v.glow {
             // A soft gold light round it, and a gold edge.
             for (grow, alpha) in [(5.0, 40), (3.0, 80), (1.5, 140)] {
                 painter.rect_stroke(
@@ -1002,6 +1032,8 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
                 );
             }
             Stroke::new(2.0, GLOW_EDGE)
+        } else if v.casting {
+            Stroke::new(2.0, CASTING)
         } else if v.locked {
             Stroke::new(2.0, LOCKED_EDGE)
         } else {
@@ -1020,7 +1052,7 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
             );
         }
         if !v.ability.is_empty() {
-            out.push((tile, v.ability.clone()));
+            out.push((place, v.ability.clone()));
         }
     }
     out

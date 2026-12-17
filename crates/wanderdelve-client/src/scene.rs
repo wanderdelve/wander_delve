@@ -18,6 +18,25 @@ pub struct Cast {
     pub channel: bool,
 }
 
+/// What became of an ability you pressed, as its slot shows: pressed and not answered yet, gone
+/// off, or refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    Pressed,
+    Went,
+    Refused,
+}
+
+impl Answer {
+    /// How long a slot shows it, in seconds.
+    fn lasts(self) -> f64 {
+        match self {
+            Answer::Pressed => 0.25,
+            Answer::Went | Answer::Refused => 0.45,
+        }
+    }
+}
+
 /// You and everyone near you.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Scene {
@@ -69,6 +88,8 @@ pub struct Scene {
     pub queued: String,
     /// Who you're auto-attacking, or 0 for no one.
     pub attacking: i64,
+    /// What last became of each ability you pressed, and when, for its slot to show.
+    answers: HashMap<String, (Answer, f64)>,
     /// The time now, in seconds on the caller's clock (`advance`), for what runs out.
     now: f64,
     /// When each unit's status was last heard of, by unit, status and who put it on, for how long
@@ -119,6 +140,23 @@ impl Scene {
             .copied()
             .unwrap_or(self.now);
         Some((s.lasts - (self.now - heard)).max(0.0))
+    }
+
+    /// Notes what became of `ability` just now, for its slot to show.
+    pub fn answered(&mut self, ability: &str, answer: Answer) {
+        self.answers.insert(ability.to_string(), (answer, self.now));
+    }
+
+    /// What became of `ability`, while its slot shows it, and how much of that's left, 1 to 0.
+    pub fn answer_to(&self, ability: &str) -> Option<(Answer, f32)> {
+        let &(answer, at) = self.answers.get(ability)?;
+        let left = 1.0 - (self.now - at) / answer.lasts();
+        (left > 0.0).then_some((answer, left.min(1.0) as f32))
+    }
+
+    /// Whether you're casting or channelling `ability`.
+    pub fn casting_now(&self, ability: &str) -> bool {
+        self.cast_share().is_some() && self.casting.as_ref().is_some_and(|c| c.ability == ability)
     }
 
     /// How far through your cast or channel you are, 0 to 1, as its bar fills or drains, while
@@ -331,7 +369,15 @@ impl Scene {
                 }
             }
             ServerMessage::Queued(m) => self.queued = m.ability.clone(),
-            ServerMessage::Attacking(m) => self.attacking = m.target,
+            ServerMessage::Attacking(m) => {
+                if m.target != 0 && self.attacking != m.target {
+                    self.answered(crate::bars::ATTACK, Answer::Went);
+                }
+                self.attacking = m.target;
+            }
+            ServerMessage::Refused(m) if !m.ability.is_empty() => {
+                self.answered(&m.ability, Answer::Refused);
+            }
             ServerMessage::Cooldown(m) => {
                 if m.seconds > 0.0 {
                     self.cooldowns
@@ -345,6 +391,7 @@ impl Scene {
                     .insert(m.school.clone(), (self.now, self.now + m.seconds));
             }
             ServerMessage::Used(m) if Some(m.id) == self.you_id() => {
+                self.answered(&m.ability, Answer::Went);
                 if m.gcd > 0.0 {
                     self.gcd = (self.now, self.now + m.gcd);
                 }

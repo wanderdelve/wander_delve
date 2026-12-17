@@ -445,6 +445,11 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                 slots[k].off = off;
             }
             slots[1].glow = true;
+            // One just gone off, one refused, one just pressed and one being cast.
+            slots[0].answer = Some((crate::scene::Answer::Went, 0.8));
+            slots[5].answer = Some((crate::scene::Answer::Refused, 0.8));
+            slots[7].answer = Some((crate::scene::Answer::Pressed, 0.8));
+            slots[8].casting = true;
             slots[2].queued = true;
             // Potions on the bar, and oat cakes you've run out of.
             if let [.., cakes, potions] = &mut slots[..12] {

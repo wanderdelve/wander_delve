@@ -11,7 +11,7 @@ use wanderdelve_render::sky::Sky;
 
 use crate::camera_rig::Drag;
 use crate::keys::KeyBindings;
-use crate::scene::Scene;
+use crate::scene::{Answer, Scene};
 use crate::walking::{Walking, held_in};
 use crate::{Shared, WorldView, death, hud, targeting, theme};
 
@@ -294,10 +294,14 @@ impl Session {
     fn use_abilities(&mut self, uses: Vec<String>) {
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
         for ability in uses {
+            self.scene.answered(&ability, Answer::Pressed);
             if ability == crate::bars::ATTACK {
                 match crate::bars::attack_toggle(self.scene.attacking, target) {
                     Ok(target) => self.conn.send(ClientMessage::Attack(AttackFromClient { target })),
-                    Err(why) => self.log.add(why, "error", ""),
+                    Err(why) => {
+                        self.scene.answered(&ability, Answer::Refused);
+                        self.log.add(why, "error", "");
+                    }
                 }
                 continue;
             }
@@ -310,7 +314,10 @@ impl Session {
                             target,
                         },
                     )),
-                    None => self.log.add("You have none left.", "error", ""),
+                    None => {
+                        self.scene.answered(&ability, Answer::Refused);
+                        self.log.add("You have none left.", "error", "");
+                    }
                 }
                 continue;
             }

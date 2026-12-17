@@ -360,3 +360,53 @@ fn you_let_go_of_a_target_far_from_where_you_are_now_not_where_you_came_in() {
     assert!(scene.lets_go(-9), "gone");
     assert!(!scene.lets_go(0), "no target");
 }
+
+#[test]
+fn an_ability_you_pressed_says_whether_it_went_off_for_a_moment() {
+    use crate::scene::Answer;
+    use wanderdelve_protocol::messages::{RefusedFromServer, UsedFromServer};
+    let mut scene = welcomed();
+    scene.advance(10.0);
+    let used = |id, cast_time| {
+        ServerMessage::Used(UsedFromServer {
+            id,
+            ability: "smite".into(),
+            cast_time,
+            ..Default::default()
+        })
+    };
+    assert_eq!(scene.answer_to("smite"), None);
+    scene.answered("smite", Answer::Pressed);
+    assert_eq!(scene.answer_to("smite"), Some((Answer::Pressed, 1.0)));
+    scene.hear(&used(2, 0.0));
+    assert_eq!(
+        scene.answer_to("smite").unwrap().0,
+        Answer::Pressed,
+        "someone else's"
+    );
+    // It goes off, though it starts no global cooldown.
+    scene.hear(&used(1, 2.0));
+    assert_eq!(scene.answer_to("smite"), Some((Answer::Went, 1.0)));
+    assert!(scene.casting_now("smite") && !scene.casting_now("heal"));
+    scene.advance(11.0);
+    assert_eq!(scene.answer_to("smite"), None, "only for a moment");
+    assert!(scene.casting_now("smite"), "and lit while it's cast");
+    scene.advance(12.5);
+    assert!(!scene.casting_now("smite"));
+    let refused = |ability: &str| {
+        ServerMessage::Refused(RefusedFromServer {
+            ability: ability.into(),
+            why: "out of range".into(),
+        })
+    };
+    scene.hear(&refused("smite"));
+    assert_eq!(scene.answer_to("smite").unwrap().0, Answer::Refused);
+    scene.hear(&refused(""));
+    assert_eq!(scene.answer_to(""), None);
+    // Attack says as much as it starts, and nothing as it stops.
+    scene.hear(&ServerMessage::Attacking(AttackingFromServer { target: -4 }));
+    assert_eq!(scene.answer_to(crate::bars::ATTACK).unwrap().0, Answer::Went);
+    scene.advance(14.0);
+    scene.hear(&ServerMessage::Attacking(AttackingFromServer::default()));
+    assert_eq!(scene.answer_to(crate::bars::ATTACK), None);
+}

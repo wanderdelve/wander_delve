@@ -212,6 +212,7 @@ fn slots_show_what_you_know_with_their_keys_and_waits() {
         ("smite", "HS", "12")
     );
     assert!(!smite.locked && smite.to_go == 0.0);
+    assert!(smite.answer.is_none() && !smite.casting);
     let heal = &slots[2];
     assert_eq!(
         (heal.letters.as_str(), heal.count.as_str(), heal.to_go),
@@ -223,6 +224,9 @@ fn slots_show_what_you_know_with_their_keys_and_waits() {
     ));
     let slots = slot_views(&scene, &book, false, |b, s| format!("{}{}", b + 1, s + 1));
     assert!(slots[0].attacking.is_some(), "Attack marches while you attack");
+    let went = |k: usize| slots[k].answer.map(|(a, _)| a);
+    assert_eq!(went(0), Some(crate::scene::Answer::Went));
+    assert_eq!(went(1), None);
 }
 
 #[test]
@@ -271,6 +275,8 @@ fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
         glow: false,
         queued: false,
         attacking: None,
+        answer: None,
+        casting: false,
         carried: None,
     };
     let potions = |at: &str, count| ShownItem {
