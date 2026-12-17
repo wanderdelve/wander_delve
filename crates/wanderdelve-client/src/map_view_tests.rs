@@ -6,7 +6,7 @@ use wanderdelve_protocol::messages::{
     DiscoveredFromServer, GatherNode, ServerMessage, ShownProfession, ZoneFromServer,
 };
 
-use crate::map_view::{BANNER_S, Maps, Marks, banner_opacity};
+use crate::map_view::{BANNER_S, Maps, Marks, ROAD, banner_opacity};
 
 #[test]
 fn it_keeps_what_youve_found_and_the_zone_youre_in() {
@@ -109,6 +109,65 @@ fn the_map_opens_with_its_fits() {
     h.get_by_label("Close window").click();
     h.run();
     assert!(!h.state().0.open);
+}
+
+#[test]
+fn the_fog_covers_a_roads_undiscovered_end() {
+    use crate::map::{PLATTER_FT, Road, fog, fog_pictures};
+    use wanderdelve_world::zones::{Location, Zone};
+    let square = |x0: f64, side: f64| {
+        let (x1, z1) = (x0 + side, side);
+        vec![[x0, 0.0], [x1, 0.0], [x1, z1], [x0, z1]]
+    };
+    let half = PLATTER_FT / 2.0;
+    let zone = Zone {
+        id: "all".into(),
+        points: square(0.0, PLATTER_FT),
+        ..Default::default()
+    };
+    let part = |id: &str, x0: f64| Location {
+        id: id.into(),
+        region: square(x0, half),
+        ..Default::default()
+    };
+    let parts = [part("farm", 0.0), part("wood", half)];
+    let fogged = fog(&[zone], &parts, &["farm".to_string()].into(), 64.0).unwrap();
+    // The road runs from the farm, clear, into the wood, wholly fogged.
+    assert_eq!(
+        (fogged.at(400.0, 200.0), fogged.at(half + 400.0, 200.0)),
+        (0.0, 1.0)
+    );
+    let mut maps = Maps::default();
+    maps.open = true;
+    maps.roads = vec![Road {
+        kind: "road".into(),
+        points: vec![[400.0, 200.0, 14.0], [half + 400.0, 200.0, 14.0]],
+    }];
+    let mut h = harness(maps);
+    let ctx = h.ctx.clone();
+    h.state_mut().0.cover(&ctx, fog_pictures(&fogged));
+    h.run();
+    // Wherever roads are drawn, on the map and the minimap, the fog's drawn after them.
+    let (mut roads, mut fogs) = (Vec::new(), Vec::new());
+    for (n, s) in h.output().shapes.iter().enumerate() {
+        match &s.shape {
+            egui::Shape::LineSegment { stroke, .. } if stroke.color == ROAD => roads.push((n, s.clip_rect)),
+            egui::Shape::Path(p) if p.stroke.color == egui::epaint::ColorMode::Solid(ROAD) => {
+                roads.push((n, s.clip_rect));
+            }
+            shape if shape.texture_id() != egui::TextureId::default() => fogs.push((n, s.clip_rect)),
+            _ => {}
+        }
+    }
+    assert!(!roads.is_empty() && !fogs.is_empty(), "{roads:?} {fogs:?}");
+    for (n, clip) in &roads {
+        let over = fogs.iter().any(|(f, c)| c == clip && f > n);
+        assert!(over, "a road shows over the fog");
+    }
+    for (f, clip) in &fogs {
+        let over = roads.iter().any(|(n, c)| c == clip && n > f);
+        assert!(!over, "a road shows over the fog");
+    }
 }
 
 #[test]

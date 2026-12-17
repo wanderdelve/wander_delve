@@ -30,7 +30,7 @@ const SOLID: Color32 = Color32::from_rgb(0xa8, 0x99, 0x8a);
 const YOU: Color32 = Color32::from_rgb(0xff, 0xd3, 0x4d);
 const PARTY: Color32 = Color32::from_rgb(0x50, 0xb0, 0xff);
 const PIN: Color32 = Color32::from_rgb(0xb8, 0x32, 0x2a);
-const ROAD: Color32 = Color32::from_rgb(0x9a, 0x6a, 0x3a);
+pub(crate) const ROAD: Color32 = Color32::from_rgb(0x9a, 0x6a, 0x3a);
 
 /// What a thread made of a continent: its zones and pictures.
 struct Made {
@@ -138,14 +138,7 @@ impl Maps {
             self.spawns = made.spawns;
             self.shapes = made.shapes;
             self.bounds = made.bounds;
-            self.pictures = made
-                .pictures
-                .into_iter()
-                .map(|(at, image)| {
-                    let name = format!("map {} {}", at.0, at.1);
-                    (at, ctx.load_texture(name, image, egui::TextureOptions::LINEAR))
-                })
-                .collect();
+            self.cover(ctx, made.pictures);
         }
         let want = (continent.to_string(), self.found.clone());
         if self.making.is_some() || self.made_for.as_ref() == Some(&want) {
@@ -171,12 +164,7 @@ impl Maps {
                 Vec::new()
             });
             let fog = map::fog(&zones, &locations, &found, FOG_FT);
-            let pictures = fog.as_ref().map_or_else(Vec::new, |fog| {
-                platters
-                    .iter()
-                    .map(|(at, p)| (*at, map::platter_picture(*at, p, fog)))
-                    .collect()
-            });
+            let pictures = fog.as_ref().map_or_else(Vec::new, map::fog_pictures);
             // The ground's reached from where you are, where characters start and your home.
             let mut seeds = vec![at];
             seeds.extend(&spawns);
@@ -201,6 +189,17 @@ impl Maps {
             });
             ctx.request_repaint();
         });
+    }
+
+    /// Takes in the fog's pictures, by platter.
+    pub(crate) fn cover(&mut self, ctx: &egui::Context, pictures: Vec<((i64, i64), ColorImage)>) {
+        self.pictures = pictures
+            .into_iter()
+            .map(|(at, image)| {
+                let name = format!("map {} {}", at.0, at.1);
+                (at, ctx.load_texture(name, image, egui::TextureOptions::LINEAR))
+            })
+            .collect();
     }
 
     /// Draws the zone's name large across the upper middle of `screen` as you come into it.
@@ -258,21 +257,6 @@ impl Maps {
         }
         painter.add(fill_shape(&s.solid, SOLID, rect, view));
         painter.add(fill_shape(&s.thin, SOLID, rect, view));
-        for ((px, pz), texture) in &self.pictures {
-            let (x, z) = (*px as f64 * PLATTER_FT, *pz as f64 * PLATTER_FT);
-            let at = Rect::from_two_pos(
-                view.to_screen(rect, x, z),
-                view.to_screen(rect, x + PLATTER_FT, z + PLATTER_FT),
-            );
-            if at.intersects(rect) {
-                painter.image(
-                    texture.id(),
-                    at,
-                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                    Color32::WHITE,
-                );
-            }
-        }
         // Roads draw as wide as they are, but never thinner than a line; footpaths dashed.
         for road in &self.roads {
             let least = if road.kind == "road" { 2.5 } else { 1.5 };
@@ -287,6 +271,22 @@ impl Maps {
                 painter.extend(Shape::dashed_line(&points, stroke, 4.0, 3.0));
             } else {
                 painter.add(Shape::line(points, stroke));
+            }
+        }
+        // The fog hides the roads with the ground, till you've found the place.
+        for ((px, pz), texture) in &self.pictures {
+            let (x, z) = (*px as f64 * PLATTER_FT, *pz as f64 * PLATTER_FT);
+            let at = Rect::from_two_pos(
+                view.to_screen(rect, x, z),
+                view.to_screen(rect, x + PLATTER_FT, z + PLATTER_FT),
+            );
+            if at.intersects(rect) {
+                painter.image(
+                    texture.id(),
+                    at,
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
             }
         }
         quest_marks(painter, rect, view, &you.quests);

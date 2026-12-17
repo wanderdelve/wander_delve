@@ -3,10 +3,9 @@
 use std::collections::BTreeSet;
 
 use egui::{Color32, Pos2, Rect, vec2};
-use wanderdelve_ground::platter::{PARTS, Platter, RENDITION_CORNERS, Rendition};
 use wanderdelve_world::zones::{Location, Zone};
 
-use crate::map::{FOG_FT, View, bounds, fog, platter_picture};
+use crate::map::{FOG_FT, PART_FT, PLATTER_FT, View, bounds, fog, fog_pictures};
 
 fn square(x0: f64, z0: f64, side: f64) -> Vec<[f64; 2]> {
     vec![[x0, z0], [x0 + side, z0], [x0 + side, z0 + side], [x0, z0 + side]]
@@ -64,38 +63,34 @@ fn no_zones_no_fog() {
 }
 
 #[test]
-fn the_fogs_picture_is_parchment_over_land_and_inks_water_in() {
-    let corners = vec![0.0; RENDITION_CORNERS * RENDITION_CORNERS];
-    let mut water = vec![None; PARTS];
-    water[0] = Some(0.0);
-    let mut steep = vec![0u8; PARTS];
-    steep[1] = 63;
-    let tile = Rendition {
-        heights: corners,
-        peak: None,
-        water: Some(water),
-        steep: Some(steep),
+fn the_fogs_pictures_are_parchment_over_everything_not_found() {
+    let zones = [zone("all", square(0.0, 0.0, 4000.0))];
+    let locations = [
+        location("farm", square(0.0, 0.0, 2000.0)),
+        location("wood", square(2000.0, 2000.0, 2000.0)),
+    ];
+    let found = BTreeSet::from(["farm".to_string()]);
+    let fogged = fog(&zones, &locations, &found, FOG_FT).unwrap();
+    let pictures = fog_pictures(&fogged);
+    let at = |x: f64, z: f64| {
+        let of = |v: f64| (v / PLATTER_FT).floor() as i64;
+        let (_, image) = pictures.iter().find(|(p, _)| *p == (of(x), of(z)))?;
+        let pixel = |v: f64| (v.rem_euclid(PLATTER_FT) / PART_FT) as usize;
+        Some(image[(pixel(x), pixel(z))])
     };
-    let platter = Platter {
-        tiles: [(0, tile)].into(),
-        ..Default::default()
-    };
-    let zones = [zone("all", square(-1000.0, -1000.0, 4000.0))];
-    let fogged = fog(&zones, &[], &BTreeSet::new(), FOG_FT).unwrap();
-    let image = platter_picture((0, 0), &platter, &fogged);
-    assert_eq!(
-        image[(2, 0)],
-        Color32::from_rgb(228, 214, 181),
-        "parchment over land"
+    assert_eq!(at(3500.0, 3500.0), Some(Color32::from_rgb(228, 214, 181)));
+    assert!(
+        at(500.0, 500.0).is_none_or(|c| c == Color32::TRANSPARENT),
+        "found"
     );
-    assert_eq!(image[(0, 0)], Color32::from_rgb(178, 182, 168), "water inked in");
-    assert_eq!(image[(8, 0)], Color32::TRANSPARENT, "no tile");
-    let clear = fog(&zones, &[], &BTreeSet::new(), FOG_FT).map(|mut f| {
+    let clear = fog(&zones, &locations, &found, FOG_FT).map(|mut f| {
         f.alpha.fill(0);
         f
     });
-    let image = platter_picture((0, 0), &platter, &clear.unwrap());
-    assert_eq!(image[(2, 0)], Color32::TRANSPARENT, "clear");
+    assert!(
+        fog_pictures(&clear.unwrap()).is_empty(),
+        "no fog, nothing to draw"
+    );
 }
 
 #[test]

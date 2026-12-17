@@ -1,16 +1,17 @@
 //! The map's fog, roads and pins, ports of the old client's `map.js` and `mapFog.js`; the ground
 //! itself is drawn from its shapes (map_shapes.rs).
 //!
-//! Walking into a location discovers it, and the map then shows its region. In a zone everything else is fogged: land in no region takes the fog of
-//! the nearest region in its zone, and a zone with no regions is fogged whole. Outside every zone
-//! there's no fog. The fog is worked out on a grid, then blurred so its edges are soft, and painted
-//! a platter's picture at a time as parchment that lets only the water show through.
+//! Walking into a location discovers it, and the map then shows its region. In a zone everything
+//! else is fogged: land in no region takes the fog of the nearest region in its zone, and a zone
+//! with no regions is fogged whole. Outside every zone there's no fog. The fog is worked out on a
+//! grid, then blurred so its edges are soft, and painted a platter's picture at a time as parchment
+//! that hides the land, water and roads under it.
 
 use std::collections::BTreeSet;
 
 use egui::{Color32, ColorImage, Pos2, Rect, Vec2};
 use wanderdelve_ground::plate::TILE_FT;
-use wanderdelve_ground::platter::{PLATTER_TILES, Platter};
+use wanderdelve_ground::platter::PLATTER_TILES;
 use wanderdelve_world::zones::{Location, Zone};
 
 /// A tile's parts a side, and the feet a part, a pixel of the picture.
@@ -28,8 +29,6 @@ const FEATHER_FT: f64 = 160.0;
 const BLUR_PASSES: usize = 3;
 
 const PARCHMENT: [u8; 3] = [228, 214, 181];
-/// Water under the fog, faintly inked in.
-const WATER_INK: [u8; 3] = [178, 182, 168];
 
 /// The fog on a grid round the zones: each cell's fog, 0 clear to 255 fogged, row by row.
 #[derive(Debug, Clone, PartialEq)]
@@ -206,30 +205,33 @@ fn box_blur(src: &[f32], w: usize, h: usize, radius: usize) -> Vec<f32> {
     out
 }
 
-/// The fog over platter (px, pz), a pixel a part: parchment over its land and water faintly
-/// inked in, as fogged as each part is, and see-through where it's clear or has no tile.
-pub fn platter_picture(at: (i64, i64), platter: &Platter, fog: &Fog) -> ColorImage {
-    let mut image = ColorImage::filled([PLATTER_PX, PLATTER_PX], Color32::TRANSPARENT);
-    let (ox, oz) = (at.0 as f64 * PLATTER_FT, at.1 as f64 * PLATTER_FT);
-    for (&index, tile) in &platter.tiles {
-        let (ti, tj) = (index % PLATTER_TILES as usize, index / PLATTER_TILES as usize);
-        for part in 0..TILE_PARTS * TILE_PARTS {
-            let (pi, pj) = (
-                ti * TILE_PARTS + part % TILE_PARTS,
-                tj * TILE_PARTS + part / TILE_PARTS,
-            );
-            let x = ox + (pi as f64 + 0.5) * PART_FT;
-            let z = oz + (pj as f64 + 0.5) * PART_FT;
-            let f = fog.at(x, z);
-            if f <= 0.0 {
-                continue;
+/// The fog's pictures, one for each platter it lies over, by platter: parchment as thick as the
+/// fog is, hiding land and water alike, and see-through where it's clear.
+pub fn fog_pictures(fog: &Fog) -> Vec<((i64, i64), ColorImage)> {
+    let platter = |v: f64| (v / PLATTER_FT).floor() as i64;
+    let (x1, z1) = (fog.x0 + fog.w as f64 * fog.ft, fog.z0 + fog.h as f64 * fog.ft);
+    let mut out = Vec::new();
+    for pz in platter(fog.z0)..=platter(z1) {
+        for px in platter(fog.x0)..=platter(x1) {
+            let (ox, oz) = (px as f64 * PLATTER_FT, pz as f64 * PLATTER_FT);
+            let mut image = ColorImage::filled([PLATTER_PX, PLATTER_PX], Color32::TRANSPARENT);
+            let mut any = false;
+            for j in 0..PLATTER_PX {
+                for i in 0..PLATTER_PX {
+                    let f = fog.at(ox + (i as f64 + 0.5) * PART_FT, oz + (j as f64 + 0.5) * PART_FT);
+                    if f > 0.0 {
+                        let [r, g, b] = PARCHMENT;
+                        image[(i, j)] = Color32::from_rgba_unmultiplied(r, g, b, (f * 255.0).round() as u8);
+                        any = true;
+                    }
+                }
             }
-            let wet = tile.water.as_ref().is_some_and(|w| w[part].is_some());
-            let [r, g, b] = if wet { WATER_INK } else { PARCHMENT };
-            image[(pi, pj)] = Color32::from_rgba_unmultiplied(r, g, b, (f * 255.0).round() as u8);
+            if any {
+                out.push(((px, pz), image));
+            }
         }
     }
-    image
+    out
 }
 
 /// Where the map looks and how near: the spot at its middle, in feet, and pixels a foot.
