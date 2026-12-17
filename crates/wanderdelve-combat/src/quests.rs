@@ -305,10 +305,13 @@ impl<S: CombatState> Combat<S> {
             if w.quests.get(&first.id).is_some_and(|q| q.repeatable || q.daily) && mark != ACTIVE {
                 mark = if mark == OFFER { "repeat" } else { "repeatReady" }.into();
             }
+            let body = &self.units[&m].body;
             marks.push(QuestMark {
                 npc: m,
                 mark,
                 quests: at,
+                continent: body.continent.clone(),
+                at: [body.at[0], body.at[2]],
             });
         }
         self.send(id, &ServerMessage::QuestMarks(QuestMarksFromServer { marks }));

@@ -473,6 +473,18 @@ pub fn moments(ctx: &egui::Context, view: egui::Rect, quests: &mut Quests, now: 
     ctx.request_repaint_after(std::time::Duration::from_millis(250));
 }
 
+/// Marks over NPCs' heads show out to this far from the camera, further than their nameplates.
+const MARKS_FT: f32 = 600.0;
+/// And past the nameplates they shrink, to this share of their size at the last.
+const MARK_SMALLEST: f32 = 0.5;
+
+/// How big a mark draws over a head `feet` from the camera, as a share of full size, or None out
+/// of its reach.
+pub fn mark_scale(feet: f32) -> Option<f32> {
+    let past = ((feet - crate::hud::PLATE_FT) / (MARKS_FT - crate::hud::PLATE_FT)).max(0.0);
+    (past <= 1.0).then_some(1.0 - past * (1.0 - MARK_SMALLEST))
+}
+
 /// The marks over NPCs' heads, over their nameplates.
 pub fn marks(
     painter: &egui::Painter,
@@ -487,9 +499,10 @@ pub fn marks(
             continue;
         };
         let feet = crate::hud::feet_of(scene, c);
-        if feet.distance(camera.at) > crate::hud::PLATE_FT {
+        let Some(scale) = mark_scale(feet.distance(camera.at)) else {
             continue;
-        }
+        };
+        let size = size * scale;
         let over = feet + glam::Vec3::Y * crate::hud::PLATE_OVER_FT;
         let Some(at) = crate::hud::on_view(camera, view, over) else {
             continue;

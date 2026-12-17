@@ -185,6 +185,7 @@ fn with_one_offer_and_no_quests_it_does_that_at_once() {
                     name: "A Potion".into(),
                     state: "offer".into(),
                 }],
+                ..Default::default()
             }],
         }),
         0.0,

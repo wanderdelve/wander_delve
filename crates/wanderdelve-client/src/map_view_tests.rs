@@ -261,7 +261,7 @@ fn the_map_marks_your_party_your_body_and_the_quest_givers_near_you() {
         };
         quests.marks.insert(npc, mark);
     }
-    let marks = Marks::of(&scene, "main", [0.0, 0.0], 1.5, &quests, None);
+    let marks = Marks::of(&scene, "main", [0.0, 0.0], 1.5, &quests, None, None);
     assert_eq!((marks.at, marks.yaw), ([0.0, 0.0], 1.5));
     assert_eq!(
         marks.party,
@@ -271,8 +271,37 @@ fn the_map_marks_your_party_your_body_and_the_quest_givers_near_you() {
     assert_eq!(marks.pins, vec![("Your body".to_string(), [5.0, 6.0])]);
     let givers: Vec<_> = marks.givers.iter().map(|(glyph, _, at)| (*glyph, *at)).collect();
     assert_eq!(givers, vec![("!", [50.0, 0.0])], "only those in reach");
+    // Those in your zone with a quest to offer show from any distance, but not one that takes a
+    // quest, one past the zone's edge, or one on another continent.
+    let mut far = |npc: i64, mark: &str, continent: &str, at: [f64; 2]| {
+        let mark = QuestMark {
+            npc,
+            mark: mark.into(),
+            continent: continent.into(),
+            at,
+            ..Default::default()
+        };
+        quests.marks.insert(npc, mark);
+    };
+    far(3, "offer", "main", [60.0, 0.0]);
+    far(5, "offer", "main", [900.0, 5.0]);
+    far(6, "ready", "main", [900.0, 6.0]);
+    far(7, "offer", "main", [2000.0, 5.0]);
+    far(8, "offer", "elsewhere", [900.0, 5.0]);
+    let zone = wanderdelve_world::zones::Zone {
+        id: "west0001".into(),
+        points: vec![[-50.0, -50.0], [1000.0, -50.0], [1000.0, 50.0], [-50.0, 50.0]],
+        ..Default::default()
+    };
+    let marks = Marks::of(&scene, "main", [0.0, 0.0], 1.5, &quests, None, Some(&zone));
+    let givers: Vec<_> = marks.givers.iter().map(|(glyph, _, at)| (*glyph, *at)).collect();
+    assert_eq!(
+        givers,
+        vec![("!", [50.0, 0.0]), ("!", [900.0, 5.0])],
+        "the near one where it stands now"
+    );
     scene.death = ghost("elsewhere");
-    let marks = Marks::of(&scene, "main", [0.0, 0.0], 1.5, &quests, None);
+    let marks = Marks::of(&scene, "main", [0.0, 0.0], 1.5, &quests, None, None);
     assert!(marks.pins.is_empty(), "your body's on another continent");
 }
 
@@ -310,4 +339,29 @@ fn a_zones_name_shows_large_as_you_come_into_it_then_fades() {
         "the new one takes its place"
     );
     h.get_by_label("Eastmarch");
+}
+
+#[test]
+fn the_minimap_points_to_the_nearest_quest_while_none_is_in_view() {
+    let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(200.0, 200.0));
+    let view = crate::map::View {
+        center: [0.0, 0.0],
+        scale: 1.0,
+    };
+    let yellow = egui::Color32::YELLOW;
+    let arrow = |givers: Vec<(&'static str, egui::Color32, [f64; 2])>| {
+        let marks = Marks {
+            givers,
+            ..Default::default()
+        };
+        crate::map_view::nearest_offer(rect, &view, &marks)
+    };
+    let ((at, angle), color) = arrow(vec![("!", yellow, [0.0, 900.0]), ("!", yellow, [500.0, 0.0])]).unwrap();
+    assert_eq!((at.y, angle, color), (100.0, 0.0, yellow), "east, to the nearer");
+    assert!(at.x > 150.0 && at.x < 200.0, "{at}");
+    assert!(arrow(vec![("!", yellow, [50.0, 0.0]), ("!", yellow, [500.0, 0.0])]).is_none());
+    assert!(
+        arrow(vec![("?", yellow, [500.0, 0.0])]).is_none(),
+        "only new quests"
+    );
 }

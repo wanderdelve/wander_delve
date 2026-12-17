@@ -6,7 +6,7 @@
 //! you track. The pictures are made on a thread of their own as you arrive on a continent and as
 //! you discover places, so play never waits on them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -236,8 +236,8 @@ impl Maps {
         self.bounds.is_some()
     }
 
-    /// The zone you're in, of the continent's.
-    fn your_zone(&self) -> Option<&Zone> {
+    /// The zone you're in, of the continent's; None till they're read.
+    pub fn your_zone(&self) -> Option<&Zone> {
         self.zones.iter().find(|z| z.id == self.zone)
     }
 
@@ -417,6 +417,9 @@ impl Maps {
                 };
                 let painter = ui.painter_at(rect);
                 self.paint(&painter, rect, &view, you);
+                if let Some((at, color)) = nearest_offer(rect, &view, you) {
+                    pointer_to(&painter, at, color);
+                }
                 let shown: Vec<(&GatherNode, Pos2)> = nodes
                     .iter()
                     .filter(|n| {
@@ -499,7 +502,8 @@ pub struct Marks {
     pub party: Vec<(String, [f64; 2])>,
     /// Pins of your own, as for your body while you're a ghost.
     pub pins: Vec<(String, [f64; 2])>,
-    /// The NPCs near you with a quest to offer or hand in: their mark, its colour, and where.
+    /// The NPCs near you with a quest to offer or hand in, and those in your zone with one to
+    /// offer: their mark, its colour, and where.
     pub givers: Vec<(&'static str, Color32, [f64; 2])>,
     /// The quests the map shows.
     pub quests: Vec<crate::quest_map::Shown>,
@@ -507,8 +511,8 @@ pub struct Marks {
 
 impl Marks {
     /// The marks for you standing at `at` on `continent`, facing `yaw`: your party near you, your
-    /// body while you're a ghost on this continent, the NPCs near you with quests for you, and the
-    /// quests tracked or `picked`.
+    /// body while you're a ghost on this continent, the NPCs near you with quests for you and those
+    /// in `zone`, the one you're in, with one to offer, and the quests tracked or `picked`.
     pub fn of(
         scene: &crate::scene::Scene,
         continent: &str,
@@ -516,6 +520,7 @@ impl Marks {
         yaw: f64,
         quests: &crate::quests::Quests,
         picked: Option<&str>,
+        zone: Option<&Zone>,
     ) -> Marks {
         let party = scene.party.as_ref().map_or_else(Vec::new, |p| {
             p.members
@@ -535,15 +540,24 @@ impl Marks {
             .and_then(|(d, _)| d.corpse.as_ref())
             .filter(|c| c.continent == continent)
             .map(|c| ("Your body".to_string(), [c.at[0], c.at[2]]));
-        let givers = scene
+        let near: BTreeMap<i64, _> = scene
             .near
             .values()
             .filter(|c| !c.dead && (c.at[0] - at[0]).hypot(c.at[2] - at[1]) <= GIVERS_FT)
             .filter_map(|c| {
                 let (glyph, color) = map_mark(&quests.marks.get(&c.id)?.mark)?;
-                Some((glyph, color, [c.at[0], c.at[2]]))
+                Some((c.id, (glyph, color, [c.at[0], c.at[2]])))
             })
             .collect();
+        let further = quests
+            .marks
+            .values()
+            .filter(|m| m.continent == continent && !near.contains_key(&m.npc))
+            .filter_map(|m| {
+                let (glyph, color) = map_mark(&m.mark).filter(|(glyph, _)| *glyph == "!")?;
+                zone?.holds(m.at[0], m.at[1]).then_some((glyph, color, m.at))
+            });
+        let givers = near.values().copied().chain(further).collect();
         Marks {
             at,
             yaw,
@@ -561,7 +575,8 @@ const MARK: Color32 = Color32::from_rgb(0xf2, 0xc4, 0x18);
 const MARK_EDGE: Color32 = Color32::from_rgb(0x3a, 0x2a, 0x00);
 const ACTIVE_MARK: Color32 = Color32::from_rgb(0xa8, 0xa8, 0xa8);
 const ACTIVE_EDGE: Color32 = Color32::from_rgb(0x20, 0x20, 0x20);
-const ARROW_PX: f32 = 9.0;
+/// How long an arrow's head is, in points.
+const ARROW_PX: f32 = 14.0;
 
 /// Draws quests on the map in `rect`: every quest's areas first, so none hides another's marks,
 /// then the marks, then arrows at the edge for what's off it.
@@ -597,17 +612,8 @@ fn quest_marks(painter: &egui::Painter, rect: Rect, view: &View, quests: &[crate
         }
     }
     for ((at, angle), kind) in arrows {
-        let (f, s) = (vec2(angle.cos(), angle.sin()), vec2(-angle.sin(), angle.cos()));
-        painter.add(Shape::convex_polygon(
-            vec![
-                at + f * (ARROW_PX + 8.0),
-                at + f * 8.0 + s * ARROW_PX * 0.8,
-                at + f * 8.0 - s * ARROW_PX * 0.8,
-            ],
-            MARK,
-            Stroke::new(2.0, MARK_EDGE),
-        ));
-        let icon = at - f * 6.0;
+        arrow_head(painter, at, angle, MARK);
+        let icon = at - vec2(angle.cos(), angle.sin()) * 6.0;
         match kind {
             Some(ready) => hand_in(painter, icon + vec2(0.0, 8.0), ready),
             None => {
@@ -620,6 +626,52 @@ fn quest_marks(painter: &egui::Painter, rect: Rect, view: &View, quests: &[crate
             }
         }
     }
+}
+
+/// Where an arrow at the edge of the map in `rect` points to the nearest NPC with a quest for you,
+/// and its mark's colour; None while one's in view, or there's none.
+pub fn nearest_offer(rect: Rect, view: &View, you: &Marks) -> Option<((Pos2, f32), Color32)> {
+    let far = |at: &[f64; 2]| (at[0] - you.at[0]).hypot(at[1] - you.at[1]);
+    let (_, color, at) = you
+        .givers
+        .iter()
+        .filter(|(glyph, _, _)| *glyph == "!")
+        .min_by(|a, b| far(&a.2).total_cmp(&far(&b.2)))?;
+    let arrow = crate::quest_map::edge_arrow(rect, view.to_screen(rect, at[0], at[1]))?;
+    Some((arrow, *color))
+}
+
+/// Draws the head of an arrow at the map's edge, from `at` the way `angle` points.
+fn arrow_head(painter: &egui::Painter, at: Pos2, angle: f32, color: Color32) {
+    let (f, s) = (vec2(angle.cos(), angle.sin()), vec2(-angle.sin(), angle.cos()));
+    painter.add(Shape::convex_polygon(
+        vec![
+            at + f * (ARROW_PX + 6.0),
+            at + f * 6.0 + s * ARROW_PX * 0.45,
+            at + f * 6.0 - s * ARROW_PX * 0.45,
+        ],
+        color,
+        Stroke::new(2.0, MARK_EDGE),
+    ));
+}
+
+/// Draws an arrow at the map's edge with a `!` behind it, for a quest off the map.
+fn pointer_to(painter: &egui::Painter, (at, angle): (Pos2, f32), color: Color32) {
+    arrow_head(painter, at, angle, color);
+    let (icon, font) = (
+        at - vec2(angle.cos(), angle.sin()) * 4.0,
+        egui::FontId::proportional(20.0),
+    );
+    for d in [vec2(-1.5, 0.0), vec2(1.5, 0.0), vec2(0.0, -1.5), vec2(0.0, 1.5)] {
+        painter.text(
+            icon + d,
+            egui::Align2::CENTER_CENTER,
+            "!",
+            font.clone(),
+            MARK_EDGE,
+        );
+    }
+    painter.text(icon, egui::Align2::CENTER_CENTER, "!", font, color);
 }
 
 /// A fill of the ground's shapes, in `color`, on the map in `rect` seen through `view`.

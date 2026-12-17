@@ -515,7 +515,8 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                 yaw: 0.0,
                 party: vec![],
                 pins: vec![],
-                givers: vec![],
+                // Off the minimap, so an arrow points to it.
+                givers: vec![("!", egui::Color32::from_rgb(0xff, 0xd3, 0x4d), [-900.0, 400.0])],
                 quests: vec![],
             };
             let minimap = maps.minimap(ui.ctx(), rect, &here, &[], &[]);

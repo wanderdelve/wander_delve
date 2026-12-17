@@ -67,6 +67,7 @@ fn the_talk_shows_its_quests_and_asks_about_one() {
                     name: "A Potion".into(),
                     state: "offer".into(),
                 }],
+                ..Default::default()
             }],
         }),
         0.0,
@@ -315,4 +316,14 @@ fn the_logs_rewards_only_show() {
     h.run();
     h.get_by_label("You'll choose one:");
     h.get_by_label("Shield");
+}
+
+#[test]
+fn marks_over_heads_show_past_nameplates_shrinking() {
+    use crate::quest_view::mark_scale;
+    assert_eq!(mark_scale(50.0), Some(1.0));
+    assert_eq!(mark_scale(crate::hud::PLATE_FT), Some(1.0));
+    let far = mark_scale(400.0).unwrap();
+    assert!(far < 1.0 && far > 0.5, "{far}");
+    assert_eq!(mark_scale(700.0), None);
 }

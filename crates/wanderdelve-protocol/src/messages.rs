@@ -2386,6 +2386,11 @@ pub struct QuestMark {
     /// your choices
     #[serde(default, skip_serializing_if = "is_default")]
     pub quests: Vec<NpcQuest>,
+    /// where it stands, for the maps: the continent, and at, x and z in feet
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub continent: String,
+    #[serde(default)]
+    pub at: [f64; 2],
 }
 
 /// `client.questOpen`: You ask NPC `id`, who you're talking to, about quest `quest`

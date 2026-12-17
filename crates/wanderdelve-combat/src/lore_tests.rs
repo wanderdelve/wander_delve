@@ -215,6 +215,18 @@ fn an_npc_offers_only_the_quests_you_can_take() {
         marked(&mut f, p, HOLS),
         [("kill0001".to_string(), "offer".to_string())]
     );
+    // And where it stands, for the maps.
+    let body = f.cm.units[&HOLS].body.clone();
+    f.cm.send_quest_marks(p);
+    let marks = f.heard(p, &["questMarks"]);
+    let hols = marks[0]["marks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|k| k["npc"] == HOLS);
+    let hols = hols.unwrap();
+    assert_eq!(hols["continent"], json!(body.continent));
+    assert_eq!(hols["at"], json!([body.at[0], body.at[2]]));
 }
 
 #[test]

@@ -5410,6 +5410,18 @@
             "$ref": "#/$defs/npcQuest"
           },
           "description": "what it has for you, ready first, then new, then those under way, by name: what its talk shows above your choices"
+        },
+        "continent": {
+          "type": "string",
+          "description": "where it stands, for the maps: the continent, and at, x and z in feet"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
         }
       },
       "required": [

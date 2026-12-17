@@ -195,6 +195,7 @@ impl Session {
             walking.walker.yaw,
             &self.quests,
             self.quest_windows.picked(),
+            self.maps.your_zone(),
         );
         let screen = ctx.content_rect();
         let minimap = self
