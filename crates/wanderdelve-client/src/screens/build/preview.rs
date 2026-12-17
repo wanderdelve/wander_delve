@@ -28,8 +28,6 @@ use wanderdelve_render::{
     sky::Sky,
 };
 
-/// How tall the person beside an object is, feet.
-const PERSON_FT: f64 = 6.;
 /// How wide the view is, top to bottom, turning round something and walking in it, degrees.
 const FOV: f32 = 40.;
 const WALK_FOV: f32 = 70.;
@@ -424,12 +422,9 @@ impl Preview {
             return;
         }
         let kit = c.set().map(crate::packages::kit).unwrap_or_default();
-        let mut look = crate::look::BodyBase::of(&Default::default()).plain();
-        look.insert("height".into(), json!(PERSON_FT));
-        let look = Value::Object(look);
         let unit = Unit {
             id: 1,
-            look: &look,
+            look: wanderdelve_edit::picture::person(),
             npc: true,
             variants: 0,
             at: [-f64::from(self.person_off()), 0., 0.],

@@ -37,6 +37,15 @@ To look the screens over without a window, `cargo test -p wanderdelve-client -- 
 
 Tests that draw on the GPU are ignored, since CI has none: run `cargo test -p wanderdelve-render -- --include-ignored` after changing the renderer. Tests that reach outside this machine, the real mDNS round trip and the OS keychain, are ignored too: run `cargo test -p wanderdelve-client -- --ignored lan_tests keychain` after changing them.
 
+To see how one object, building, template, creature or NPC looks, draw it with `delvedit picture`, straight from the package's source, so a changed definition shows with no compacting. `$W` is the source's folder, and `$P` the folder of installed packages:
+
+```sh
+delvedit picture $W object:barrel creature:wolf --person --out row.png --packages $P
+delvedit picture $W template:camp --angles 4 --night --out camp.png --packages $P
+```
+
+They stand in a row on Build's lawn at true scale, and it prints how big each is in feet. An id from another package is `object:<slug>:<id>`, and `character:<file>` is a player character from a JSON look. `--angles N` puts N sides on one sheet, `--person` stands someone 6 ft tall by them, `--far` draws objects as from afar, `--pose` has units idle, walk, run or lie dead, and `--ref <image>` puts a picture beside the render to compare with. The package has to need stock-models for its creatures to have bodies.
+
 To see what the renderer draws, give it a views file, the same JSON list the old repo's `bin/delvedit render` takes (`at`, `above`, `heading`, `tilt`, `fov`, `name`, in feet and degrees):
 
 ```sh

@@ -71,6 +71,8 @@ delvedit template save $W --name "Cottage, furnished" --structure ID --pick 812,
 
 `structure inside --id ID` lists objects poking into its walls. Keep beds, benches and crates out of doorways and off stairs.
 
+Look it over from every side before you place it: `delvedit picture $W structure:ID --angles 4 --person --out ID.png --packages $P`, or `template:ID` with its furniture.
+
 A template needs tags to be found by: `template-plan change --id ID --fields '{"tags": ["house", "village"]}'`.
 
 ## Change one that's placed

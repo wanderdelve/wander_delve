@@ -152,6 +152,7 @@ pub mod packages;
 pub mod painting;
 #[cfg(test)]
 mod painting_tests;
+pub mod picture;
 pub mod placing;
 #[cfg(test)]
 mod placing_tests;

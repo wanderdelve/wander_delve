@@ -351,6 +351,104 @@ pub(super) fn render(
     Printed::json(&json!(written))
 }
 
+/// How `picture` takes its picture.
+#[derive(clap::Args, Debug)]
+pub struct PictureArgs {
+    /// How far round from the front it's seen, degrees.
+    #[arg(long, default_value_t = 25.0, allow_hyphen_values = true)]
+    angle: f32,
+    /// How far over level it's seen from, degrees.
+    #[arg(long, default_value_t = 20.0, allow_hyphen_values = true, value_parser = tilt)]
+    tilt: f32,
+    /// How many times nearer than shows all of it.
+    #[arg(long, default_value_t = 1.0, value_parser = zoom)]
+    zoom: f32,
+    /// Puts this many sides on one sheet, spread evenly all the way round from --angle.
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=36))]
+    angles: u32,
+    /// Each side's picture, WIDTHxHEIGHT.
+    #[arg(long, default_value = "960x720", value_parser = super::size)]
+    size: (u32, u32),
+    /// Draws it at midnight, not midday.
+    #[arg(long)]
+    night: bool,
+    /// Stands someone 6 ft tall on the left, for scale.
+    #[arg(long)]
+    person: bool,
+    /// Draws objects as they are from afar.
+    #[arg(long)]
+    far: bool,
+    /// What creatures, NPCs and characters are doing.
+    #[arg(long, value_enum, default_value_t)]
+    pose: crate::picture::Pose,
+    /// Puts this picture on the right of the sheet, at its height, to compare with.
+    #[arg(long = "ref", value_name = "IMAGE")]
+    reference: Option<std::path::PathBuf>,
+}
+
+fn tilt(text: &str) -> Result<f32, String> {
+    let deg: f32 = text.parse().map_err(|_| "give degrees")?;
+    (-89.0..=89.0)
+        .contains(&deg)
+        .then_some(deg)
+        .ok_or_else(|| "give -89 to 89 degrees".into())
+}
+
+fn zoom(text: &str) -> Result<f32, String> {
+    let times: f32 = text.parse().map_err(|_| "give a number")?;
+    (0.05..=50.0)
+        .contains(&times)
+        .then_some(times)
+        .ok_or_else(|| "give 0.05 to 50".into())
+}
+
+pub(super) fn picture(
+    path: &std::path::Path,
+    subjects: &[crate::picture::Subject],
+    args: &PictureArgs,
+    out: &std::path::Path,
+    packages: &std::path::Path,
+) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    open(path)?;
+    let mut c = crate::catalog::Catalog::open(path).map_err(msg)?;
+    c.read_among(&[packages.to_owned()]).map_err(msg)?;
+    let how = crate::picture::How {
+        size: args.size,
+        angle: args.angle,
+        tilt: args.tilt,
+        zoom: args.zoom,
+        angles: args.angles,
+        night: args.night,
+        person: args.person,
+        far: args.far,
+        pose: args.pose,
+    };
+    let read = |file: &std::path::PathBuf| {
+        let picture = image::open(file).with_context(|| format!("couldn't read {}", file.display()))?;
+        anyhow::Ok(picture.to_rgba8())
+    };
+    let reference = args.reference.as_ref().map(read).transpose()?;
+    let scene = crate::picture::stand(&mut c, subjects, &how).map_err(msg)?;
+    let feet = scene.feet.clone();
+    let gpu = wanderdelve_render::Gpu::headless()?;
+    let picture = crate::picture::draw(&gpu, scene, &how, reference.as_ref()).map_err(msg)?;
+    if let Some(folder) = out.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    picture
+        .save_with_format(out, image::ImageFormat::Png)
+        .with_context(|| format!("couldn't write {}", out.display()))?;
+    let each = subjects.iter().zip(feet);
+    Printed::json(&json!({
+        "file": out,
+        "size": [picture.width(), picture.height()],
+        "subjects": each
+            .map(|(s, feet)| json!({ "subject": s.to_string(), "feet": feet }))
+            .collect::<Vec<_>>(),
+    }))
+}
+
 pub(super) fn validate(path: &std::path::Path, packages: &std::path::Path) -> Result<Printed> {
     open(path)?;
     let problems = wanderdelve_server::compact::compact(path, packages).problems;

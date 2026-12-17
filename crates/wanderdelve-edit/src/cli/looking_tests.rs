@@ -165,6 +165,78 @@ fn render_draws_each_view_of_the_land_into_a_picture() {
 }
 
 #[test]
+fn picture_refuses_what_it_cant_draw() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let out = dir.path().join("out.png");
+    let out = out.to_str().unwrap();
+    let nope = delvedit(&["picture", at, "object:nope", "--out", out]).unwrap_err();
+    assert!(nope.to_string().contains("nope"), "{nope}");
+    for (args, why) in [
+        (&["barrel"][..], "isn't object:"),
+        (&["object:a", "--tilt", "90"], "-89 to 89"),
+        (&["object:a", "--zoom", "0"], "0.05 to 50"),
+        (&["object:a", "--angles", "0"], "1..=36"),
+        (&["object:a", "--ref", "none.png"], "none.png"),
+    ] {
+        let said = delvedit(&[&["picture", at], args, &["--out", out]].concat()).unwrap_err();
+        assert!(said.to_string().contains(why), "{said}");
+    }
+    assert!(!std::path::Path::new(out).exists());
+}
+
+#[test]
+#[cfg(unix)]
+#[ignore = "needs a GPU"]
+fn picture_draws_whats_asked_for_beside_a_reference() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let mut c = crate::catalog::Catalog::open(dir.path()).unwrap();
+    let fields = json!({"palette": [{"color": "#ff0000"}], "pieces": [
+        {"type": "box", "at": [0, 1, 0], "turn": [0, 0, 0], "size": [2, 2, 2], "color": 0}]});
+    let made = c
+        .add_definition(
+            crate::catalog_definitions::Definition::Object,
+            "Block",
+            fields.as_object().unwrap(),
+        )
+        .unwrap();
+    c.save().unwrap();
+    let block = format!("object:{}", made["id"].as_str().unwrap());
+    let reference = dir.path().join("ref.png");
+    image::RgbaImage::from_pixel(10, 10, image::Rgba([0, 0, 255, 255]))
+        .save(&reference)
+        .unwrap();
+    let out = dir.path().join("pictures/block.png");
+    let said = delvedit(&[
+        "picture",
+        at,
+        &block,
+        "--out",
+        out.to_str().unwrap(),
+        "--size",
+        "64x48",
+        "--angles",
+        "2",
+        "--ref",
+        reference.to_str().unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(
+        said["subjects"],
+        json!([{ "subject": block, "feet": [2.0, 2.0, 2.0] }])
+    );
+    let picture = image::open(&out).unwrap().to_rgba8();
+    assert_eq!(json!([picture.width(), picture.height()]), said["size"]);
+    assert_eq!(picture.dimensions(), (64 * 2 + 4 * 2 + 48, 48));
+    let at = |x| picture.get_pixel(x, 24).0;
+    for x in [32, 100] {
+        assert!(at(x)[0] > at(x)[1] + 60, "the block at {x}: {:?}", at(x));
+    }
+    assert_eq!(at(160), [0, 0, 255, 255]);
+}
+
+#[test]
 fn map_draws_an_area_of_the_land_and_says_its_heights() {
     let dir = tempfile::tempdir().unwrap();
     let mut package = Package::new(Manifest::new("hills", "Hills"));

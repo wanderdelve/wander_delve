@@ -18,7 +18,8 @@ path = "src/main.rs"
 ab_glyph = "0.2.32"
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
-image = { version = "0.25.10", default-features = false, features = ["png"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+glam = "0.30.10"
 serde = { version = "1.0.229", features = ["derive"] }
 solidmesh-clipper = "0.2"
 serde_json = { version = "1.0.157", features = ["preserve_order"] }

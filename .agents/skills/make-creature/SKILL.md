@@ -91,5 +91,5 @@ Fight in one of these styles, or have a reason not to:
 ## Check it
 
 1. `delvedit creature check $W --packages $P` lists what's wrong with every one.
-2. Place it on a scratch copy of a World and render it from 10 ft, front and side: `unit place --creature ID --at X,Z`. Look at it beside a 6 ft character for size.
+2. Draw it from each side, beside someone 6 ft tall for size: `delvedit picture $W creature:ID --angles 4 --person --out ID.png --packages $P`. Draw it with `--pose walk`, `run` and `dead` too.
 3. Say what you made: its levels, style, abilities, and anything you picked yourself.

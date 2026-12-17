@@ -39,7 +39,7 @@ use layout::{
     AreaCommand, LocationCommand, PinCommand, RegionCommand, RoadCommand, RouteCommand, WornCommand,
     ZoneCommand, area, location, pin, region, road, route, worn, zone,
 };
-use looking::{Check, check, details, get, lights, map, render, skilling, validate};
+use looking::{Check, check, details, get, lights, map, picture, render, skilling, validate};
 use placing::{
     ArrivalCommand, GraveyardCommand, LootCommand, ObjectCommand, SlabCommand, SpawnAreaCommand,
     StructureCommand, TemplateCommand, UnitCommand, arrival, graveyard, loot, object, slab, spawn_area,
@@ -135,6 +135,26 @@ pub enum Command {
         /// Draws the views at midnight, not midday.
         #[arg(long)]
         night: bool,
+        /// The installed packages it's drawn among: the newest of each it depends on.
+        #[arg(long, default_value = "packages")]
+        packages: PathBuf,
+    },
+    /// Draws objects, structures, templates, creatures, NPCs and player characters into a PNG,
+    /// standing in a row on a lawn at true scale, as the source has them now. Prints the file, its
+    /// size in pixels, and how wide, tall and deep each subject is in feet.
+    Picture {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// What to draw, left to right: `object:`, `structure:`, `template:`, `creature:` or `npc:`
+        /// and an id, such as `object:barrel` or `object:stock-objects:barrel`, or `character:` and
+        /// a JSON file of a player character's look.
+        #[arg(required = true)]
+        subjects: Vec<crate::picture::Subject>,
+        #[command(flatten)]
+        how: looking::PictureArgs,
+        /// Where the picture goes.
+        #[arg(long)]
+        out: PathBuf,
         /// The installed packages it's drawn among: the newest of each it depends on.
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
@@ -780,6 +800,13 @@ pub fn run(cli: Cli) -> Result<Printed> {
             };
             render(&folder, &views, &out, land.as_deref(), how, &packages)
         }
+        Command::Picture {
+            folder,
+            subjects,
+            how,
+            out,
+            packages,
+        } => picture(&folder, &subjects, &how, &out, &packages),
         Command::Map {
             folder,
             from,

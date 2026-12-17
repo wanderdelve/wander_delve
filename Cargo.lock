@@ -5640,6 +5640,7 @@ dependencies = [
  "ab_glyph",
  "anyhow",
  "clap",
+ "glam 0.30.10",
  "image",
  "serde",
  "serde_json",

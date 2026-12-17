@@ -49,6 +49,7 @@ delvedit map $W --plan --zone vale --out plan.png                     # hubs, ca
 delvedit map $W --from 0,0 --to 8000,8000 --ft-per-px 16 --flow --out flow.png
 delvedit details $W --at 800,800 --radius 200 --packages $P           # everything there
 delvedit render $W views.json --out renders --packages $P
+delvedit picture $W object:ID creature:ID --person --out row.png --packages $P   # by themselves, on a lawn
 ```
 
 `--flow` draws the streams that would run, the basins they drain and the pits water can't leave. The map's JSON lists the names that didn't fit.
