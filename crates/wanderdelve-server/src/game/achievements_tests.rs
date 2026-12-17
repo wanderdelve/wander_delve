@@ -181,3 +181,22 @@ fn a_character_with_an_old_version_catches_up_quietly_and_gets_its_items_by_mail
     game.catch_up_achievements();
     assert!(a.heard().is_empty(), "it's checked once");
 }
+
+#[test]
+fn one_earned_that_the_world_no_longer_has_is_let_be() {
+    let (mut game, mut a) = achieving(vec![rats()], character(1, "Ada"));
+    let gone = AchievementProgress {
+        id: "stock/chain/fox00001".into(),
+        earned_at: Some("2026-12-16T20:00:00Z".into()),
+        ..AchievementProgress::default()
+    };
+    game.start_achievements(1, &[gone], "old");
+    game.catch_up_achievements();
+    for view in ["character", "account", "recent"] {
+        game.ask_achievements(1, view);
+        let heard = a.heard();
+        let shown = of_type(&heard, "achievements")[0]["achievements"].to_string();
+        assert!(!shown.contains("stock/chain"), "{view}: {shown}");
+        assert!(of_type(&heard, "error").is_empty());
+    }
+}

@@ -24,6 +24,7 @@ Messages the native client uses that the Go server doesn't have:
 - A patroller keeps to the floor it's placed on, in a cave, on a bridge or in a building. Go put every patroller on the ground.
 - Every character has Stealth, beside Homeward, and using it again ends it. In Go only a class or origin gave stealth.
 - A tree or object placed in a tile stands on the lowest ground round its footprint that's there. Go counted ground past the world's edge as 0, which sank one on the edge to 0.
+- A run of quests that name each other as `next` gets no stock achievement. Go made one for every run. An author writes one for a storyline that deserves it.
 - The achievements version is a hash of the achievements as this server reads them, not Go's. Characters brought over catch up once, on first entering.
 - Readables, secrets and achievements are kept in memory and saved as rows, as are a character's kept statuses.
 - Ground near players is made ahead of them on a thread of its own, and mobs wait for it rather than holding up the game. Go made it when it was first asked for, which held up the game for seconds.

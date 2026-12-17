@@ -442,7 +442,6 @@ fn achievement_items(w: &World, a: &Achievement) -> Vec<QuestItem> {
 pub struct StockFacts {
     pub level_cap: i64,
     pub continents: Vec<StockContinent>,
-    pub chains: Vec<StockChain>,
     pub professions: Vec<StockCraft>,
     pub classes: Vec<StockClass>,
     pub origins: Vec<StockClass>,
@@ -467,14 +466,6 @@ pub struct StockZone {
     pub locations: i64,
     pub quests: i64,
     pub rares: Vec<String>,
-}
-
-/// A run of quests each the next of the one before, and its last quest's name.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct StockChain {
-    pub quests: Vec<String>,
-    pub name: String,
 }
 
 /// A profession as the stock achievements see it: each of its ranks' highest skill, how many
@@ -540,7 +531,6 @@ pub fn stock_facts(w: &World) -> StockFacts {
         }
         f.continents.push(sc);
     }
-    f.chains = quest_chains(w);
     for p in w.professions.values() {
         let gathers = p.gathers.as_ref().is_some_and(|g| g.from == "node");
         f.professions.push(StockCraft {
@@ -574,34 +564,6 @@ pub fn stock_facts(w: &World) -> StockFacts {
         });
     }
     f
-}
-
-/// Every run of two or more quests, each the next of the one before, in order of the first's id.
-/// A quest that more than one quest names as its next is where the runs into it stop, and starts
-/// a run of its own, so each quest is in one chain at most.
-fn quest_chains(w: &World) -> Vec<StockChain> {
-    let quests = &w.quests.by_id;
-    let joins = |id: &str| quests.get(id).is_some_and(|q| q.led_by.len() != 1);
-    let mut out = Vec::new();
-    for (id, q) in quests {
-        if !joins(id) || !quests.contains_key(&q.next) {
-            continue;
-        }
-        let mut chain = StockChain::default();
-        let mut at = quests.get(id);
-        while let Some(q) = at.filter(|q| !chain.quests.contains(&q.id)) {
-            chain.quests.push(q.id.clone());
-            chain.name = q.name.clone();
-            if !quests.contains_key(&q.next) || joins(&q.next) {
-                break;
-            }
-            at = quests.get(&q.next);
-        }
-        if chain.quests.len() > 1 {
-            out.push(chain);
-        }
-    }
-    out
 }
 
 /// The stock achievements for copper earned: 1, 10, 100 and 1000 gold.
@@ -720,25 +682,6 @@ pub fn stock_achievements(f: &StockFacts) -> Vec<Achievement> {
                 )
             },
         );
-    }
-    for chain in &f.chains {
-        out.push(Achievement {
-            quests_done: Some(QuestSet {
-                quests: chain.quests.clone(),
-                ..QuestSet::default()
-            }),
-            ..made(
-                format!("stock/chain/{}", chain.quests[0]),
-                chain.name.clone(),
-                format!(
-                    "Finish the {} quests that end with {}.",
-                    chain.quests.len(),
-                    chain.name
-                ),
-                "tied-scroll",
-                "Quests",
-            )
-        });
     }
     for c in &f.continents {
         let name = continent_name(c);
