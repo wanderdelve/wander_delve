@@ -2,7 +2,8 @@
 //! `create/reviewProblems.js`): what each check finds wrong in it, each thing with what to do
 //! about it.
 //!
-//! - Hubs: those with no levels, or whose quests give too little of their goal's experience.
+//! - Hubs: those with no levels, or whose quests give too little of their goal's experience, and
+//!   quests that open one from someone else without saying who.
 //! - Mobs: those too high for the zone, and packs too spread out to fight together.
 //! - Paths: its roads in trouble, and its caves someone can be stuck in.
 //! - Water: its falls and the edges of its rivers and lakes that hang in the air (`hanging.rs`).
@@ -31,6 +32,8 @@ use crate::zones::Zone;
 
 /// How many levels over its zone's highest a mob can be: players fight a level or two up.
 pub const MOB_OVER: i64 = 2;
+/// A word of an NPC's name shorter than this doesn't name it.
+const NAME_LETTERS: usize = 3;
 /// A hub whose quests give less than this share of its goal is short of it.
 const SHORT_SHARE: f64 = 0.75;
 /// How many more quests a hub wants than would just reach its goal, for players who skip fights.
@@ -192,6 +195,41 @@ fn hub_problems(hubs: &[HubReview]) -> Vec<Found> {
             Some(found(h, "short", say, fixes))
         })
         .collect()
+}
+
+/// The quests that have to be done before `q`.
+fn after_of(q: &Map<String, Value>) -> Vec<&str> {
+    let after = q.get("after").and_then(Value::as_array);
+    after.into_iter().flatten().filter_map(Value::as_str).collect()
+}
+
+/// Whether quest `id` can only be done once `first` has been, by way of any between them.
+fn comes_after(quests: &BTreeMap<String, Map<String, Value>>, id: &str, first: &str) -> bool {
+    let (mut seen, mut left) = (BTreeSet::new(), vec![id]);
+    while let Some(q) = left.pop().and_then(|id| quests.get(id)) {
+        for before in after_of(q) {
+            if before == first {
+                return true;
+            }
+            if seen.insert(before) {
+                left.push(before);
+            }
+        }
+    }
+    false
+}
+
+/// Whether `words` name the NPC called `name`: any of its words but the shortest will do, as
+/// "Aubin" does for Keeper Aubin.
+fn names(words: &str, name: &str) -> bool {
+    let each = |t: &str| -> Vec<String> {
+        t.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| w.chars().count() >= NAME_LETTERS)
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let said: BTreeSet<String> = each(words).into_iter().collect();
+    each(name).iter().any(|w| w != "the" && said.contains(w))
 }
 
 /// The mobs more than MOB_OVER over a zone of `levels`, one for each creature at each levels, or
@@ -378,14 +416,67 @@ impl Editing {
         let mut paths = self.roads_not_ready()?;
         paths.extend(self.caves_not_ready());
         paths.retain(|f| here(f) || f.lines.iter().flatten().any(|&at| inside(&zone.points, at)));
+        let mut hubs = hub_problems(&self.zone_hubs(id, catalog)?);
+        hubs.extend(self.sending_nobody_on(id));
         Ok(Review {
-            hubs: hub_problems(&self.zone_hubs(id, catalog)?),
+            hubs,
             mobs,
             paths,
             water: self.hanging_water(&zone.points),
             rewards: reward_problems(&self.rewarded(id, catalog), levels),
             secrets: self.secrets_wrong(id)?,
         })
+    }
+
+    /// Zone `id`'s quests that open one from someone else, and whose handing-in words don't name
+    /// them: whoever hands it in wouldn't know there's more.
+    fn sending_nobody_on(&mut self, id: &str) -> Vec<Found> {
+        let quests: BTreeMap<String, Map<String, Value>> = self
+            .land_rows(QUESTS)
+            .map(|(id, q)| (id.to_string(), q.clone()))
+            .collect();
+        let text = |q: &Map<String, Value>, key: &str| -> String {
+            q.get(key).and_then(Value::as_str).unwrap_or("").to_string()
+        };
+        let mut out = Vec::new();
+        for (next, then) in &quests {
+            let giver = text(then, "giver");
+            let Some(unit) = self.unit(&giver).filter(Unit::is_npc) else {
+                continue;
+            };
+            let name = self.unit_name(&unit);
+            let after = after_of(then);
+            for &first in &after {
+                // One of the others can only be done after it, so it's never the last.
+                if after.iter().any(|&other| comes_after(&quests, other, first)) {
+                    continue;
+                }
+                let Some(q) = quests.get(first).filter(|q| text(q, "zone") == id) else {
+                    continue;
+                };
+                let turn_in = [text(q, "turnIn"), text(q, "giver")];
+                let taker = turn_in.iter().find(|t| !t.is_empty());
+                let done = q.get("text").and_then(|t| t.get("done"));
+                let done = done.and_then(Value::as_str).unwrap_or("");
+                if taker == Some(&giver) || names(done, &name) {
+                    continue;
+                }
+                out.push(Found {
+                    kind: "quest",
+                    id: first.to_string(),
+                    name: text(q, "name"),
+                    why: "sends".into(),
+                    say: format!(
+                        "it opens {} ({next}) from {name}, but its `done` words don't name them",
+                        text(then, "name")
+                    ),
+                    fixes: vec![format!("have whoever takes it send you to {name}, and say where")],
+                    at: Some([unit.at.0, unit.at.2]),
+                    ..Found::default()
+                });
+            }
+        }
+        out
     }
 
     /// Zone `id`'s hubs, each with its quests against its goal, and nothing yet of what's in its

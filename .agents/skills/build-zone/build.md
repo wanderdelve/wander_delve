@@ -51,7 +51,7 @@ An objective is one of these:
 {"id": "nests", "act": [{"item": "ITEM", "pool": "nests"}], "count": 5, "text": "Nests burned"}
 ```
 
-**Text.** An `offer` of 2 to 4 sentences in the giver's voice, a one-sentence `summary` that says what to do, and a line each for `waiting` and `done`.
+**Text.** An `offer` of 2 to 4 sentences in the giver's voice, a one-sentence `summary` that says what to do, and a line each for `waiting` and `done`. Where a quest opens one from someone else, its `done` sends you to them, by name and place: "Aubin wants a word. He's down at the jetty." `review` lists the ones that don't.
 
 **Rewards.** `review` lists the gear slots and types no quest in the zone gives. Fill those, at the quest's level. The end of a line and about every third quest give gear.
 

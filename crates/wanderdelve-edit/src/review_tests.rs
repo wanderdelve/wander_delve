@@ -223,3 +223,54 @@ fn secrets_that_break_their_rules_and_roads_in_trouble_are_the_zones_own() {
     assert_eq!(found.paths.len(), 1);
     assert!(e.review("nowhere", &mut c).is_err());
 }
+
+#[test]
+fn a_quest_that_opens_anothers_says_who_to_see() {
+    let npc =
+        |id: &str, name: &str, x: f64| json!({"id": id, "npc": "miller", "name": name, "at": [x, null, 500]});
+    let units = [
+        npc("bran", "Brannick", 700.0),
+        npc("aubin", "Keeper Aubin of the Abbey", 900.0),
+    ];
+    let quest = |id: &str, giver: &str, after: &[&str], done: &str| {
+        json!({"id": id, "name": id, "level": 4, "zone": "vale", "giver": giver, "after": after,
+            "text": {"offer": "Go.", "done": done}})
+    };
+    let found = |done: &str, next: &str, turn_in: &str| {
+        let mut first = quest("foxes", "bran", &[], done);
+        if !turn_in.is_empty() {
+            first["turnIn"] = json!(turn_in);
+        }
+        let (_dir, mut e, mut c) = open(&units, &[first, quest("wisps", next, &["foxes"], "")]);
+        let mut found = e.review("vale", &mut c).unwrap().hubs;
+        found.retain(|f| f.kind == "quest");
+        found
+    };
+    let said = found("Six. You'll do, of course.", "aubin", "");
+    assert_eq!(whys(&said), [("foxes", "sends")]);
+    assert_eq!(
+        said[0].say,
+        "it opens wisps (wisps) from Keeper Aubin of the Abbey, but its `done` words don't name them"
+    );
+    assert_eq!(said[0].at, Some([900.0, 500.0]), "where they are");
+    assert_eq!(found("Aubin wants a word, at the jetty.", "aubin", ""), []);
+    assert_eq!(found("See the Keeper.", "aubin", ""), [], "a title will do");
+    assert_eq!(found("Six.", "bran", ""), [], "they offer it themselves");
+    assert_eq!(found("Six.", "aubin", "aubin"), [], "as does who takes it");
+    assert_eq!(
+        found("Six.", "nobody", ""),
+        [],
+        "a giver that isn't there is another check's"
+    );
+
+    // Only the last of those that open it has to: here "roots", which comes after "foxes".
+    let quests = [
+        quest("foxes", "bran", &[], "Six."),
+        quest("roots", "bran", &["foxes"], "Five."),
+        quest("wisps", "aubin", &["foxes", "roots"], ""),
+    ];
+    let (_dir, mut e, mut c) = open(&units, &quests);
+    let mut found = e.review("vale", &mut c).unwrap().hubs;
+    found.retain(|f| f.kind == "quest");
+    assert_eq!(whys(&found), [("roots", "sends")]);
+}
