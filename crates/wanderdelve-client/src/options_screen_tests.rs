@@ -176,3 +176,15 @@ fn a_volume_mutes_and_keeps_its_level() {
     assert!(audio.music_muted && !audio.master_muted);
     assert_eq!(audio.music, 60, "it keeps its level");
 }
+
+#[test]
+fn picking_phone_quality_turns_off_what_a_phone_cant_draw_and_each_can_be_turned_back_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    click(&mut harness, "Phone");
+    assert_eq!(saved(&dir).graphics.detail, Settings::PHONE);
+    click(&mut harness, "Lamp and fire light");
+    let detail = saved(&dir).graphics.detail;
+    assert!(detail.placed_lights);
+    assert!(detail.flat_ground, "the rest stay as they were");
+}

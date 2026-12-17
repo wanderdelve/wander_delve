@@ -216,7 +216,7 @@ mod tests {
         harness.run();
         harness.get_by_label("Stop");
         assert_eq!(harness.state().step().unwrap().name, "high");
-        for _ in 0..200 {
+        while harness.state().step().is_some() {
             now += std::time::Duration::from_secs(1);
             harness.state_mut().frame(Some((vec!["sky"], false)), now);
         }

@@ -92,6 +92,8 @@ struct Open {
     painter: egui_wgpu::Renderer,
     /// When egui asked to be drawn again, if it did.
     repaint_at: Option<Instant>,
+    /// When the last frame began, to keep to the frame rate cap.
+    last_frame: Option<Instant>,
     /// How long frames take, for the log.
     times: FrameTimes,
     /// How long the world's passes take on the GPU, while `WANDERDELVE_GPU_TIMES` asks.
@@ -231,6 +233,7 @@ impl Open {
             input,
             painter,
             repaint_at: None,
+            last_frame: None,
             times: FrameTimes::new(Instant::now()),
             pass_times: PassTimes::default(),
             placed_for: graphics,
@@ -269,6 +272,12 @@ impl Open {
             return;
         }
         let start = Instant::now();
+        let cap = app.shared().options.graphics.frame_cap.least_gap();
+        if let Some(at) = held_till(self.last_frame, start, cap) {
+            self.repaint_at = Some(self.repaint_at.map_or(at, |was| was.min(at)));
+            return;
+        }
+        self.last_frame = Some(start);
         let mut parts = Parts::default();
         let mut input = self.input.take_egui_input(&self.window);
         back_is_escape(&mut input.events);
@@ -443,7 +452,6 @@ impl Open {
         world.renderer.ground_left_out = step.ground;
         world.renderer.placed_lights = step.placed_lights;
         world.renderer.object_reach_ft = step.object_reach_ft;
-        world.renderer.set_samples(&gpu.render, step.samples);
         world.renderer.sky = view.sky;
         world.renderer.fogged = view.fogged;
         let same = match (&world.renderer.ground, &view.ground) {
@@ -684,8 +692,34 @@ impl Gpu {
     }
 }
 
+/// When a frame asked for at `now` may be drawn, if not yet: the frame rate `cap`'s gap after the
+/// last one began. A little early is let by, so a frame waiting on the display isn't put off a
+/// whole refresh.
+fn held_till(last: Option<Instant>, now: Instant, cap: Option<Duration>) -> Option<Instant> {
+    let next = last? + cap?;
+    (now + CAP_SLACK < next).then_some(next)
+}
+
+/// How early a capped frame may start.
+const CAP_SLACK: Duration = Duration::from_millis(3);
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_frame_rate_cap_holds_frames_till_their_gap_is_up() {
+        use super::held_till;
+        let gap = Duration::from_millis(33);
+        let last = Instant::now();
+        assert_eq!(held_till(None, last, Some(gap)), None);
+        assert_eq!(held_till(Some(last), last, None), None);
+        let soon = last + Duration::from_millis(17);
+        assert_eq!(held_till(Some(last), soon, Some(gap)), Some(last + gap));
+        assert_eq!(
+            held_till(Some(last), last + Duration::from_millis(31), Some(gap)),
+            None
+        );
+    }
+
     use super::*;
 
     #[test]

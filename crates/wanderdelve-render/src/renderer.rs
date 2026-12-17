@@ -10,7 +10,7 @@ use crate::lighting::halos::Halos;
 use crate::passes::caves::CavePass;
 use crate::passes::characters::CharacterPass;
 use crate::passes::clutter::ClutterPass;
-use crate::passes::ground::GroundPass;
+use crate::passes::ground::{self, GroundPass};
 use crate::passes::ground_paint::PaintTextures;
 use crate::passes::moving::MovingPass;
 use crate::passes::objects::ObjectPass;
@@ -185,8 +185,9 @@ impl Renderer {
     }
 
     /// Draws with `samples` a pixel from now on: 1 draws no smooth edges. Every pass is made
-    /// again, so what they'd loaded is loaded again.
-    pub fn set_samples(&mut self, gpu: &Gpu, samples: u32) {
+    /// again, so what they'd loaded is loaded again. The settings' `smooth_edges` sets it as each
+    /// frame's drawn.
+    fn set_samples(&mut self, gpu: &Gpu, samples: u32) {
         if samples == self.samples {
             return;
         }
@@ -292,8 +293,17 @@ impl Renderer {
             gpu,
             camera,
             settings: &self.settings,
-            ground_left_out: self.ground_left_out,
-            object_reach_ft: self.object_reach_ft,
+            ground_left_out: self.ground_left_out
+                | if self.settings.flat_ground {
+                    ground::FLAT
+                } else {
+                    0
+                },
+            object_reach_ft: if self.settings.objects_past_fog {
+                self.object_reach_ft
+            } else {
+                self.object_reach_ft.min(self.settings.sight_ft)
+            },
             fogged: self.fogged,
             within: self.within,
             ground: self.ground.as_ref(),
@@ -326,13 +336,19 @@ impl Renderer {
 
     /// Draws what `camera` sees into `target`, `size` pixels, of `COLOR_FORMAT`.
     pub fn draw(&mut self, gpu: &Gpu, camera: &Camera, target: &wgpu::TextureView, size: (u32, u32)) {
+        self.set_samples(gpu, if self.settings.smooth_edges { SAMPLES } else { 1 });
         self.prepare(gpu, camera, false);
         let seconds = self.seconds();
         let uniforms = FrameUniforms::new(camera, self.within, self.fog(), &self.sky, seconds);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
-        self.lights
-            .write(gpu, seconds, self.sky.darkness, camera.at, self.placed_lights);
+        self.lights.write(
+            gpu,
+            seconds,
+            self.sky.darkness,
+            camera.at,
+            self.placed_lights && self.settings.placed_lights,
+        );
         let drawn = self.settings.drawn(size);
         self.halos.prepare(
             &gpu.device,
@@ -369,7 +385,9 @@ impl Renderer {
         };
         let parts = timed.len() + 1;
         let shown = |each: &dyn Pass| {
-            (self.within != Within::Rock || each.in_rock()) && !self.left_out.contains(&each.name())
+            let name = each.name();
+            let cut = !self.settings.clutter && name == "clutter";
+            (self.within != Within::Rock || each.in_rock()) && !self.left_out.contains(&name) && !cut
         };
         for part in 0..parts {
             let first = part == 0;

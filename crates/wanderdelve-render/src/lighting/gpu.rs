@@ -108,6 +108,10 @@ struct Worker {
     done: Receiver<(usize, Shown)>,
 }
 
+/// With no placed lights, how much light reaches everything as night falls and in caves, where
+/// they'd light the way, as a stored light's amount.
+pub const LEAST_LIGHT: f32 = 0.12;
+
 impl Worker {
     fn new(source: Shared) -> Worker {
         let (ask, asked) = channel::<Ask>();
@@ -449,15 +453,15 @@ impl Lights {
 
     /// Sets the palette as it is `seconds` into the frame's clock, `darkness` 0 by day to 1 at
     /// night, with the camera at `focus`.
-    /// `on` false leaves every placed light out: an area grid of none, which the shaders find
-    /// nothing in.
+    /// `on` false leaves every placed light out: an area grid of none, which the shaders take for
+    /// a little light everywhere instead (`LEAST_LIGHT`).
     pub fn write(&self, gpu: &Gpu, seconds: f32, darkness: f32, focus: glam::Vec3, on: bool) {
         let dark = f64::from(darkness);
         let uniforms = LightUniforms {
             grid: [
                 (self.grid_at.0 as f64 * AREA_FT) as f32,
                 (self.grid_at.1 as f64 * AREA_FT) as f32,
-                AREA_FT as f32,
+                if on { AREA_FT as f32 } else { LEAST_LIGHT },
                 if on { GRID_AREAS as f32 } else { 0.0 },
             ],
             window: [

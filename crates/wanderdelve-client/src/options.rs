@@ -36,14 +36,12 @@ pub struct Graphics {
 }
 
 impl Graphics {
-    /// What a phone starts with: the least there is, which its GPU needs.
+    /// What a phone starts with: what it can draw at a steady 30 frames a second.
     pub fn for_a_phone() -> Graphics {
         Graphics {
-            quality: Quality::Low,
-            detail: Settings {
-                render_scale: 0.5,
-                ..Settings::LOW
-            },
+            quality: Quality::Phone,
+            detail: Settings::PHONE,
+            frame_cap: FrameCap::Fps30,
             ..Graphics::default()
         }
     }
@@ -53,6 +51,8 @@ impl Graphics {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Quality {
+    /// What a phone can draw smoothly: much left out.
+    Phone,
     Low,
     Medium,
     #[default]
@@ -61,11 +61,18 @@ pub enum Quality {
 }
 
 impl Quality {
-    pub const ALL: [Quality; 4] = [Quality::Low, Quality::Medium, Quality::High, Quality::Ultra];
+    pub const ALL: [Quality; 5] = [
+        Quality::Phone,
+        Quality::Low,
+        Quality::Medium,
+        Quality::High,
+        Quality::Ultra,
+    ];
 
     /// What the renderer draws at this quality, before any change.
     pub fn settings(self) -> Settings {
         match self {
+            Quality::Phone => Settings::PHONE,
             Quality::Low => Settings::LOW,
             Quality::Medium => Settings::MEDIUM,
             Quality::High => Settings::HIGH,
@@ -75,6 +82,7 @@ impl Quality {
 
     pub fn label(self) -> &'static str {
         match self {
+            Quality::Phone => "Phone",
             Quality::Low => "Low",
             Quality::Medium => "Medium",
             Quality::High => "High",
@@ -172,6 +180,18 @@ pub enum FrameCap {
 }
 
 impl FrameCap {
+    /// The least time between frames, or None to draw as often as the display shows or faster.
+    pub fn least_gap(self) -> Option<std::time::Duration> {
+        let fps = match self {
+            FrameCap::Display | FrameCap::Unlimited => return None,
+            FrameCap::Fps30 => 30,
+            FrameCap::Fps60 => 60,
+            FrameCap::Fps120 => 120,
+            FrameCap::Fps144 => 144,
+        };
+        Some(std::time::Duration::from_secs(1) / fps)
+    }
+
     pub const ALL: [FrameCap; 6] = [
         FrameCap::Display,
         FrameCap::Fps30,

@@ -93,9 +93,20 @@ fn a_muted_volume_is_heard_as_silence_and_keeps_its_level() {
 }
 
 #[test]
-fn a_phone_starts_with_the_least_there_is() {
+fn a_phone_starts_with_its_own_quality_at_30_frames_a_second() {
     let phone = Graphics::for_a_phone();
-    assert_eq!(phone.quality, Quality::Low);
-    assert_eq!(phone.detail.sight_ft, Quality::Low.settings().sight_ft);
-    assert_eq!(phone.detail.render_scale, 0.5);
+    assert_eq!(phone.quality, Quality::Phone);
+    assert_eq!(phone.detail, Quality::Phone.settings());
+    assert!(phone.detail.flat_ground && !phone.detail.placed_lights);
+    assert_eq!(phone.frame_cap, FrameCap::Fps30);
+}
+
+#[test]
+fn a_cap_keeps_frames_apart() {
+    assert_eq!(FrameCap::Display.least_gap(), None);
+    assert_eq!(FrameCap::Unlimited.least_gap(), None);
+    assert_eq!(
+        FrameCap::Fps30.least_gap(),
+        Some(std::time::Duration::from_secs(1) / 30)
+    );
 }

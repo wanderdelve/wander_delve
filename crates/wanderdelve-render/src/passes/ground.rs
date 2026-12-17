@@ -54,10 +54,13 @@ struct GroundUniforms {
     holes: [f32; 4],
 }
 
+/// The bit that draws the ground near as far ground is drawn.
+pub const FLAT: u32 = 1;
+
 /// Parts of the ground's shading that can be left out, for finding what each costs, and the bit
 /// that leaves each out, as the shader reads them.
 pub const SHADING: [(&str, u32); 6] = [
-    ("close-up detail", 1),
+    ("close-up detail", FLAT),
     ("paint", 2),
     ("grain", 4),
     ("roads and worn ground", 8),

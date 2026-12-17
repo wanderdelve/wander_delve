@@ -16,32 +16,76 @@ pub struct Settings {
     pub detail: f32,
     /// The share of the window's pixels drawn, stretched to fill it: less is quicker and softer.
     pub render_scale: f32,
+    /// The ground near you drawn as far ground is, a colour a cell, with no textures.
+    pub flat_ground: bool,
+    /// Grass and the small things scattered over the ground.
+    pub clutter: bool,
+    /// Lamps, fires and the rest lighting what's near them. Without them, night and caves are
+    /// lit a little everywhere instead.
+    pub placed_lights: bool,
+    /// Several samples a pixel, for smooth edges.
+    pub smooth_edges: bool,
+    /// Objects drawn past the fog's end, where they show faintly through it.
+    pub objects_past_fog: bool,
 }
 
 impl Settings {
+    /// What a phone's GPU can draw at 30 frames a second, by measurement on the oldest phones we
+    /// aim for.
+    pub const PHONE: Settings = Settings {
+        sight_ft: 750.0,
+        shadow_px: 1024,
+        detail: 0.5,
+        render_scale: 0.35,
+        flat_ground: true,
+        clutter: false,
+        placed_lights: false,
+        smooth_edges: false,
+        objects_past_fog: false,
+    };
     pub const LOW: Settings = Settings {
         sight_ft: 750.0,
         shadow_px: 1024,
         detail: 0.5,
         render_scale: 0.75,
+        flat_ground: false,
+        clutter: true,
+        placed_lights: true,
+        smooth_edges: true,
+        objects_past_fog: true,
     };
     pub const MEDIUM: Settings = Settings {
         sight_ft: 1000.0,
         shadow_px: 2048,
         detail: 0.75,
         render_scale: 1.0,
+        flat_ground: false,
+        clutter: true,
+        placed_lights: true,
+        smooth_edges: true,
+        objects_past_fog: true,
     };
     pub const HIGH: Settings = Settings {
         sight_ft: 1500.0,
         shadow_px: 2048,
         detail: 1.0,
         render_scale: 1.0,
+        flat_ground: false,
+        clutter: true,
+        placed_lights: true,
+        smooth_edges: true,
+        objects_past_fog: true,
     };
     pub const ULTRA: Settings = Settings {
         sight_ft: 2500.0,
         shadow_px: 4096,
         detail: 1.5,
         render_scale: 1.0,
+        flat_ground: false,
+        clutter: true,
+        placed_lights: true,
+        smooth_edges: true,
+        objects_past_fog: true,
     };
 
     /// The sight distances on offer, in feet.
@@ -49,7 +93,7 @@ impl Settings {
     /// The shadow sizes on offer.
     pub const SHADOWS: [u32; 3] = [1024, 2048, 4096];
     /// The render scales on offer.
-    pub const SCALES: [f32; 3] = [0.5, 0.75, 1.0];
+    pub const SCALES: [f32; 4] = [0.35, 0.5, 0.75, 1.0];
     /// The least and most detail.
     pub const DETAIL: (f32, f32) = (0.5, 2.0);
 

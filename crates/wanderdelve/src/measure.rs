@@ -34,8 +34,6 @@ pub struct Step {
     pub placed_lights: bool,
     /// The farthest objects are drawn, in feet.
     pub object_reach_ft: f32,
-    /// Samples a pixel: 1 for no smooth edges.
-    pub samples: u32,
     /// Whether the world's drawn, and the interface over it.
     pub world: bool,
     pub interface: bool,
@@ -53,7 +51,6 @@ impl Step {
             ground: 0,
             placed_lights: true,
             object_reach_ft: f32::INFINITY,
-            samples: wanderdelve_render::renderer::SAMPLES,
             world: true,
             interface: true,
             compared: false,
@@ -74,24 +71,8 @@ impl Step {
     }
 }
 
-/// What looks likely to suit a phone, from earlier measurements: the ground flat and cut out of
-/// nothing, no clutter or placed lights, and nothing past the fog.
-fn for_a_phone(name: &str, flat: u32, cut_outs: u32) -> Step {
-    Step {
-        name: name.into(),
-        without: vec!["clutter"],
-        ground: flat | cut_outs,
-        placed_lights: false,
-        object_reach_ft: LEAST_SETTINGS.sight_ft,
-        compared: false,
-        ..Step::least(name)
-    }
-}
-
 /// Every way it's drawn, for a renderer with `parts` and the ground's `shading`.
 fn steps(parts: &[&'static str], shading: &[(&str, u32)]) -> Vec<Step> {
-    let bit = |name: &str| shading.iter().find(|(n, _)| *n == name).map_or(0, |(_, b)| *b);
-    let (flat, cut_outs) = (bit("close-up detail"), bit("cut-out pixels"));
     let quarter = Settings {
         render_scale: 0.25,
         ..LEAST_SETTINGS
@@ -140,17 +121,40 @@ fn steps(parts: &[&'static str], shading: &[(&str, u32)]) -> Vec<Step> {
             without: parts.to_vec(),
             ..Step::least("nothing drawn")
         },
-        for_a_phone("for a phone", flat, cut_outs),
+        Step::at("phone", Settings::PHONE),
+        Step::at(
+            "phone, half the pixels",
+            Settings {
+                render_scale: 0.5,
+                ..Settings::PHONE
+            },
+        ),
+        Step::at(
+            "phone, with placed lights",
+            Settings {
+                placed_lights: true,
+                ..Settings::PHONE
+            },
+        ),
+        Step::at(
+            "phone, with clutter",
+            Settings {
+                clutter: true,
+                ..Settings::PHONE
+            },
+        ),
+        Step::at(
+            "phone, with smooth edges",
+            Settings {
+                smooth_edges: true,
+                ..Settings::PHONE
+            },
+        ),
         Step {
-            settings: quarter,
-            ..for_a_phone("for a phone, a quarter of the pixels", flat, cut_outs)
-        },
-        Step {
-            samples: 1,
-            ..for_a_phone("for a phone, no smooth edges", flat, cut_outs)
-        },
-        Step {
-            samples: 1,
+            settings: Settings {
+                smooth_edges: false,
+                ..LEAST_SETTINGS
+            },
             ..Step::least("no smooth edges")
         },
         // Again, to show whether the machine slowed as it warmed up.
@@ -290,24 +294,27 @@ mod tests {
             lines.contains(&"least, nothing drawn: 10.0 ms (100 fps), saves 90.0"),
             "{results}"
         );
-        assert!(lines.contains(&"for a phone: 100.0 ms (10 fps)"), "{results}");
+        assert!(lines.contains(&"phone: 100.0 ms (10 fps)"), "{results}");
         assert_eq!(lines.last(), Some(&"least, again: 100.0 ms (10 fps)"));
         assert_eq!(measure.step(), None);
         assert_eq!(measure.frame(false, now), None, "it tells once");
     }
 
     #[test]
-    fn a_phones_guess_leaves_out_what_looked_slowest() {
-        let steps = steps(
-            &["clutter", "ground"],
-            &[("close-up detail", 1), ("cut-out pixels", 16)],
+    fn it_tries_the_phones_settings_and_each_thing_they_turn_off() {
+        let steps = steps(&["clutter", "ground"], &[("close-up detail", 1)]);
+        let phone = steps.iter().find(|s| s.name == "phone").unwrap();
+        assert_eq!(phone.settings, Settings::PHONE);
+        assert!(
+            steps
+                .iter()
+                .any(|s| s.settings.placed_lights && s.settings.flat_ground)
         );
-        let phone = steps.iter().find(|s| s.name == "for a phone").unwrap();
-        assert_eq!(phone.without, ["clutter"]);
-        assert_eq!(phone.ground, 17);
-        assert!(!phone.placed_lights);
-        assert_eq!(phone.object_reach_ft, LEAST_SETTINGS.sight_ft);
-        assert!(steps.iter().any(|s| s.samples == 1));
+        assert!(
+            steps
+                .iter()
+                .any(|s| !s.settings.smooth_edges && !s.settings.flat_ground)
+        );
         assert!(steps.iter().any(|s| !s.world) && steps.iter().any(|s| !s.interface));
     }
 

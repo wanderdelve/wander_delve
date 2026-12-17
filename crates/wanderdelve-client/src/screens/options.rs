@@ -166,6 +166,18 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
         let scales = Settings::SCALES.map(|scale| (scale, format!("{:.0}%", scale * 100.0)));
         theme::choice(ui, label, &mut detail.render_scale, scales);
     });
+    let switches: [(&str, &mut bool); 5] = [
+        ("Flat ground", &mut detail.flat_ground),
+        ("Grass and clutter", &mut detail.clutter),
+        ("Lamp and fire light", &mut detail.placed_lights),
+        ("Smooth edges", &mut detail.smooth_edges),
+        ("Objects past the fog", &mut detail.objects_past_fog),
+    ];
+    for (name, on) in switches {
+        row(ui, name, |ui, label| {
+            ui.checkbox(on, "").labelled_by(label);
+        });
+    }
     row(ui, "Window", |ui, label| {
         let modes = WindowMode::ALL.map(|mode| (mode, mode.label().to_owned()));
         theme::choice(ui, label, &mut graphics.window, modes);

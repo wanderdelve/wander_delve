@@ -66,6 +66,9 @@ fn light_entry(k: u32, dim: f32) -> vec3<f32> {
 // The light at `at` from its eight channels' amounts, by its area's channels and the palette,
 // with the day's dimming `dim` (1 for none). Linear.
 fn placed_light(a: vec4<f32>, b: vec4<f32>, at: vec3<f32>, dim: f32) -> vec3<f32> {
+    if lights.grid.w < 0.5 {
+        return least_light(dim);
+    }
     let area = vec2<i32>(floor((at.xz - lights.grid.xy) / lights.grid.z));
     let side = i32(lights.grid.w);
     if any(area < vec2<i32>(0)) || any(area >= vec2<i32>(side)) {
@@ -80,6 +83,14 @@ fn placed_light(a: vec4<f32>, b: vec4<f32>, at: vec3<f32>, dim: f32) -> vec3<f32
     return near * STORED_SCALE * sum;
 }
 
+// With no placed lights (lighting/gpu.rs's LEAST_LIGHT, in the grid's z), a cool light everywhere,
+// as much as night's fallen, or all of it in a cave, `dim` 1. `dim` is the day's dimming of lights,
+// a quarter by day (lighting/palette.rs's dim).
+fn least_light(dim: f32) -> vec3<f32> {
+    let night = clamp((dim - 0.25) / 0.75, 0.0, 1.0);
+    return STORED_SCALE * lights.grid.z * night * vec3<f32>(0.85, 0.9, 1.0);
+}
+
 // Where `xz` is on the ground window, 0 to 1 across it.
 fn window_uv(xz: vec2<f32>) -> vec2<f32> {
     return ((xz - lights.window.xy) / lights.window.z + 0.5) / lights.window.w;
@@ -87,6 +98,9 @@ fn window_uv(xz: vec2<f32>) -> vec2<f32> {
 
 // The placed lights' light on the ground at `at`, on the surface. Linear.
 fn ground_placed_light(at: vec3<f32>) -> vec3<f32> {
+    if lights.grid.w < 0.5 {
+        return least_light(lights.focus.w);
+    }
     let uv = window_uv(at.xz);
     if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
         return vec3<f32>(0.0);
@@ -98,6 +112,9 @@ fn ground_placed_light(at: vec3<f32>) -> vec3<f32> {
 
 // The placed lights' light at `at` on slab face `key`, at `spot` on its grid of spots. Linear.
 fn face_placed_light(key: u32, spot: vec2<f32>, at: vec3<f32>) -> vec3<f32> {
+    if lights.grid.w < 0.5 {
+        return least_light(lights.focus.w);
+    }
     if key == 0u {
         return vec3<f32>(0.0);
     }
@@ -137,6 +154,10 @@ fn air_level(uv: vec2<f32>, k: i32) -> array<vec4<f32>, 3> {
 // ground either side of its height over its foot. Linear.
 fn air_placed_light(at: vec3<f32>, foot: vec3<f32>) -> AirLight {
     var out: AirLight;
+    if lights.grid.w < 0.5 {
+        out.light = least_light(lights.focus.w);
+        return out;
+    }
     let uv = window_uv(foot.xz);
     if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
         return out;
