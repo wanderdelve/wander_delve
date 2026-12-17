@@ -212,7 +212,7 @@ impl CharacterPass {
                             step_mode: wgpu::VertexStepMode::Vertex,
                             attributes: &wgpu::vertex_attr_array![
                                 0 => Float32x3, 1 => Float32x3, 2 => Uint16x4, 3 => Float32x4,
-                                4 => Float32, 5 => Float32x3
+                                4 => Float32, 5 => Float32x3, 13 => Float32
                             ],
                         }),
                         Some(wgpu::VertexBufferLayout {

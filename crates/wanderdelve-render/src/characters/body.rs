@@ -118,7 +118,8 @@ pub struct Bone {
 /// A body's mesh: one entry per corner of each triangle, so each face keeps its own flat color.
 /// `skin_index` and `skin_weight` give each corner four bones (indices into `bones`) and how much
 /// each carries; `mail` is 1 on chain mail. `scale` is how big the body is against a 6ft one, for
-/// moving its clips; `glow` is whether it shines, unlit (never, for these).
+/// moving its clips; `glow` is whether it shines by itself, its colors the
+/// same in any light (never, for these).
 #[derive(Debug, Clone, PartialEq)]
 pub struct BodyMesh {
     pub bones: Vec<Bone>,

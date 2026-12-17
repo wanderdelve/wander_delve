@@ -1757,16 +1757,24 @@ fn figure_lit(
     time: f64,
     name: &str,
 ) -> [i32; 4] {
-    figure_drawn(gpu, ground, at, time, false, name)
+    figure_drawn(gpu, ground, at, time, Shown::Plain, name)
 }
 
-/// figure_lit, `stealthed` or not.
+/// How figure_drawn's figure shows.
+#[derive(Clone, Copy, PartialEq)]
+enum Shown {
+    Plain,
+    Stealthed,
+    Glowing,
+}
+
+/// figure_lit, its figure showing as `shown` says.
 fn figure_drawn(
     gpu: &Gpu,
     ground: crate::ground::loader::Shared,
     at: [f32; 3],
     time: f64,
-    stealthed: bool,
+    shown: Shown,
     name: &str,
 ) -> [i32; 4] {
     use crate::characters::figures::{Figure, FigureMesh};
@@ -1774,10 +1782,12 @@ fn figure_drawn(
     use crate::day_night::sky_at;
     use crate::sky::Sky;
     let look = Look::from_value(&serde_json::json!({"height": 6.0}));
-    let mesh = std::sync::Arc::new(FigureMesh::of(&body_mesh(&look, &Bodies::new())));
+    let mut body = body_mesh(&look, &Bodies::new());
+    body.glow = shown == Shown::Glowing;
+    let mesh = std::sync::Arc::new(FigureMesh::of(&body));
     let rig = crate::characters::clips::Rig::new(&skeleton(&look), &look);
     let figure = Figure {
-        stealthed,
+        stealthed: shown == Shown::Stealthed,
         ..Figure::placed(mesh, &rig.pose(None, 0.0), at, std::f32::consts::PI)
     };
     let camera = Camera {
@@ -1803,15 +1813,32 @@ fn figure_drawn(
 
 #[test]
 #[ignore = "needs a GPU"]
+fn a_glowing_body_is_as_bright_by_night_as_by_day() {
+    use crate::day_night::{MIDDAY, MIDNIGHT};
+    let gpu = Gpu::headless().unwrap();
+    let chest = |time: f64, shown: Shown, name: &str| {
+        let lawn = std::sync::Arc::new(Lawn);
+        let [r, g, b, _] = figure_drawn(&gpu, lawn, [100.0, 0.0, 100.0], time, shown, name);
+        r + g + b
+    };
+    let day = chest(MIDDAY, Shown::Glowing, "glow-day");
+    let night = chest(MIDNIGHT, Shown::Glowing, "glow-night");
+    let plain = chest(MIDNIGHT, Shown::Plain, "plain-night");
+    assert!((day - night).abs() < 60, "{day} by day, {night} by night");
+    assert!(night > plain * 2, "{night} glowing, {plain} not");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
 fn someone_stealthed_lets_whats_behind_them_show_through() {
     use crate::day_night::MIDDAY;
     let gpu = Gpu::headless().unwrap();
-    let chest = |at: [f32; 3], stealthed: bool, name: &str| {
-        figure_drawn(&gpu, std::sync::Arc::new(Lawn), at, MIDDAY, stealthed, name)
+    let chest = |at: [f32; 3], shown: Shown, name: &str| {
+        figure_drawn(&gpu, std::sync::Arc::new(Lawn), at, MIDDAY, shown, name)
     };
     let at = [100.0, 0.0, 100.0];
-    let solid = chest(at, false, "figure-solid");
-    let through = chest(at, true, "figure-stealthed");
+    let solid = chest(at, Shown::Plain, "figure-solid");
+    let through = chest(at, Shown::Stealthed, "figure-stealthed");
     let far = |a: [i32; 4], b: [i32; 4]| (0..3).map(|k| (a[k] - b[k]).abs()).sum::<i32>();
     assert!(far(solid, through) > 15, "{through:?} vs {solid:?}");
     assert_eq!(through[3], solid[3], "the picture itself stays as solid");

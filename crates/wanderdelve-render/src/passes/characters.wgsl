@@ -4,7 +4,8 @@
 // from the camera catching a soft rim light that the dark dims and that fades out up close, and
 // fogged. Each is lit as a whole
 // by the placed lights at its middle, the side facing them brighter, and inside a structure the
-// sun and sky reach it only as far as the day does (lighting/characters.js).
+// sun and sky reach it only as far as the day does (lighting/characters.js). One that glows, as a
+// wisp does, shines in its own colors whatever the light.
 
 @group(1) @binding(0) var<storage, read> bones: array<mat4x4<f32>>;
 
@@ -29,6 +30,8 @@ struct FigureIn {
     @location(3) weights: vec4<f32>,
     @location(4) mail: f32,
     @location(5) normal: vec3<f32>,
+    // 1 where it shines by itself.
+    @location(13) glow: f32,
     // The figure's first bone among all this frame's.
     @location(6) first: u32,
     // How much of the day reaches it, its middle and its foot.
@@ -52,6 +55,7 @@ struct FigureOut {
     @location(5) placed: vec3<f32>,
     @location(6) way: vec3<f32>,
     @location(7) day: f32,
+    @location(8) glow: f32,
 }
 
 @vertex
@@ -65,6 +69,7 @@ fn vs(in: FigureIn) -> FigureOut {
     out.at = at;
     out.color = in.color;
     out.mail = in.mail;
+    out.glow = in.glow;
     out.rest = in.at;
     out.smooth_normal = (skin * vec4<f32>(in.normal, 0.0)).xyz;
     out.day = in.day;
@@ -120,6 +125,10 @@ fn drawn(in: FigureOut) -> vec4<f32> {
     let to_eye = normalize(frame.camera.xyz - in.at);
     if dot(normal, to_eye) < 0.0 {
         normal = -normal;
+    }
+    if in.glow > 0.5 {
+        // Its own light, whatever falls on it, a little less on its underside so it keeps its shape.
+        return vec4<f32>(fogged(to_srgb(color * (0.8 + 0.2 * normal.y)), in.at), 1.0);
     }
     var shaded = lit_inside(color, normal, in.day, INDOOR_SKY)
         + color * in.placed * air_facing(in.way, normal);

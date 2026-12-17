@@ -23,6 +23,8 @@ pub struct FigureVertex {
     pub weights: [f32; 4],
     pub mail: f32,
     pub normal: [f32; 3],
+    /// 1 where it shines by itself, its color the same in any light.
+    pub glow: f32,
 }
 
 /// A body's mesh, made once for every figure of its look, and an id the renderer keeps it by.
@@ -51,6 +53,7 @@ impl FigureMesh {
                 weights: [0, 1, 2, 3].map(|k| body.skin_weight[i * 4 + k]),
                 mail: body.mail[i],
                 normal: normals[i],
+                glow: f32::from(u8::from(body.glow)),
             })
             .collect();
         let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
@@ -102,6 +105,7 @@ impl FigureMesh {
                     weights: [1.0, 0.0, 0.0, 0.0],
                     mail: 0.0,
                     normal: normals[i],
+                    glow: 0.0,
                 }));
         }
         mesh
