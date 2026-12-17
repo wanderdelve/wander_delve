@@ -14,6 +14,7 @@ pub mod lofi;
 pub mod pictures;
 pub mod primitives;
 pub mod recipe;
+pub mod seen;
 pub mod tiled;
 pub mod tubes;
 

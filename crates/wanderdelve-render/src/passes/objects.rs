@@ -1,6 +1,6 @@
 //! Placed objects (`objects/`, `objects.wgsl`): the tiles within reach read on a thread of their
 //! own, each kind's mesh built the first time a tile has one, and drawn once for each of its copies
-//! in every tile drawn, gathered into one list a kind as tiles come and go. Small objects are drawn to SMALL_FT from the camera and those 10 ft or taller, as
+//! the camera sees (`objects/seen.rs`), picked each frame from the tiles drawn. Small objects are drawn to SMALL_FT from the camera and those 10 ft or taller, as
 //! placed, to LARGE_FT, as the old client draws them (`render/sight.js`). A large one marked lofi
 //! is drawn whole to LOFI_FT and as its lo-fi rendition past it: the rendition grows in over the
 //! FADE_FT before it and the whole one shrinks away over the FADE_FT after, so one or the other is
@@ -18,6 +18,7 @@ use wanderdelve_ground::Looks;
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
+use crate::ground::cdlod::Frustum;
 use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::lighting::caves::{CaveAir, CaveLit};
@@ -27,6 +28,7 @@ use crate::objects::decals::{DecalSet, decal_sets, sign_sets};
 use crate::objects::lofi::lofi_recipe;
 use crate::objects::pictures::{Picture, PictureSet, bare_where_missing, picture_sets};
 use crate::objects::recipe::Recipe;
+use crate::objects::seen::{Extent, shows};
 use crate::objects::tiled::{TiledSet, tiled_sets};
 use crate::passes::moving::{Moving, MovingPart, SharedMoving, moving_parts};
 use crate::passes::{Context, Pass, Prepare, halved, shader};
@@ -507,7 +509,7 @@ impl Worker {
 /// A tile's copies of one kind.
 type KindCopies = (String, Vec<Copy>);
 
-/// A kind's copies in every tile drawn: the kind, their buffer, and how many.
+/// A kind's copies in every tile drawn, for the moving pass: the kind, their buffer, and how many.
 pub(crate) type Batch = (String, wgpu::Buffer, u32);
 
 /// A part of a kind on the GPU: what it wears, its mesh and how many corners.
@@ -526,24 +528,33 @@ pub struct ObjectPass {
     /// For overlays: their pixels crisp, as the old client draws them.
     crisp: wgpu::Sampler,
     worker: Option<Worker>,
-    /// Each kind's parts.
-    kinds: HashMap<String, Vec<GpuPart>>,
+    kinds: HashMap<String, GpuKind>,
     /// Each picture decoded, ready to wear.
     pictures: HashMap<String, wgpu::BindGroup>,
     asked: HashSet<(i64, i64)>,
     /// Each tile made: its copies of each kind.
     tiles: HashMap<(i64, i64), Vec<KindCopies>>,
     drawn: Vec<(i64, i64)>,
-    batches: Vec<Batch>,
-    /// The ghosts' copies of each kind, on the GPU, apart from the tiles' so they're quick to make
-    /// again as they move.
-    ghosts: Vec<Batch>,
+    /// Each kind's copies in every tile drawn.
+    placed: Vec<KindCopies>,
+    /// The ghosts' copies of each kind, apart from the tiles' so they're quick to make again as
+    /// they move.
+    ghosts: Vec<KindCopies>,
+    /// The copies this frame shows, a kind's together, and where each kind's are among them.
+    shown: wgpu::Buffer,
+    shown_kinds: Vec<(String, std::ops::Range<u32>)>,
     /// The ghosts are being made again.
     ghosts_asked: bool,
     /// The key of the light through the caves the batches hold.
     caves_key: u64,
     /// What the moving pass draws of the same objects.
     moving: SharedMoving,
+}
+
+/// A kind on the GPU: its parts, and how far they go from a copy's foot.
+struct GpuKind {
+    parts: Vec<GpuPart>,
+    extent: Extent,
 }
 
 /// The objects' pipeline: with `layouts` the frame's, a picture's where it wears one, and the
@@ -727,8 +738,10 @@ impl ObjectPass {
             asked: HashSet::new(),
             tiles: HashMap::new(),
             drawn: Vec::new(),
-            batches: Vec::new(),
+            placed: Vec::new(),
             ghosts: Vec::new(),
+            shown: shown_buffer(device, 1024),
+            shown_kinds: Vec::new(),
             ghosts_asked: false,
             caves_key: 0,
             moving: SharedMoving::default(),
@@ -809,8 +822,9 @@ impl ObjectPass {
     fn draw_layer(&self, pipeline: &wgpu::RenderPipeline, layer: usize, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(pipeline);
         pass.set_bind_group(2, &self.ranges_group, &[]);
-        for (kind, buffer, count) in self.batches.iter().chain(&self.ghosts) {
-            for (wears, mesh, corners) in self.kinds.get(kind).into_iter().flatten() {
+        pass.set_vertex_buffer(1, self.shown.slice(..));
+        for (kind, copies) in &self.shown_kinds {
+            for (wears, mesh, corners) in &self.kinds[kind].parts {
                 if wears.layer() != layer {
                     continue;
                 }
@@ -821,14 +835,13 @@ impl ObjectPass {
                     pass.set_bind_group(1, group, &[]);
                 }
                 pass.set_vertex_buffer(0, mesh.slice(..));
-                pass.set_vertex_buffer(1, buffer.slice(..));
-                pass.draw(0..*corners, 0..*count);
+                pass.draw(0..*corners, copies.clone());
             }
         }
     }
 
-    /// Each kind's copies in every tile drawn, on the GPU, those in caves lit by `caves`.
-    fn batch(&mut self, device: &wgpu::Device, caves: &[CaveShine]) {
+    /// Gathers each kind's copies in every tile drawn, those in caves lit by `caves`.
+    fn gather(&mut self, caves: &[CaveShine]) {
         let mut all: std::collections::BTreeMap<&str, Vec<Copy>> = Default::default();
         for tile in &self.drawn {
             for (kind, copies) in self.tiles.get(tile).into_iter().flatten() {
@@ -837,17 +850,58 @@ impl ObjectPass {
                     .extend(copies.iter().map(|&copy| cave_lit(copy, caves)));
             }
         }
-        self.batches = batches(device, all);
+        self.placed = all
+            .into_iter()
+            .map(|(kind, copies)| (kind.to_string(), copies))
+            .collect();
+    }
+
+    /// Puts the copies `camera` sees on the GPU. Most placed within reach are behind it, or are a
+    /// whole tree or a lo-fi one where the other's drawn, and every one sent costs its corners.
+    fn show(&mut self, gpu: &crate::Gpu, camera: &crate::Camera) {
+        let frustum = Frustum::of(camera.view_projection());
+        let mut shown: Vec<Copy> = Vec::new();
+        self.shown_kinds.clear();
+        for (kind, copies) in self.placed.iter().chain(&self.ghosts) {
+            let Some(GpuKind { extent, .. }) = self.kinds.get(kind) else {
+                continue;
+            };
+            let start = shown.len() as u32;
+            shown.extend(
+                copies
+                    .iter()
+                    .filter(|copy| shows(copy, extent, camera.at, &frustum)),
+            );
+            let end = shown.len() as u32;
+            if end > start {
+                self.shown_kinds.push((kind.clone(), start..end));
+            }
+        }
+        let bytes: &[u8] = bytemuck::cast_slice(&shown);
+        if bytes.len() as u64 > self.shown.size() {
+            self.shown = shown_buffer(&gpu.device, shown.len().next_power_of_two());
+        }
+        gpu.queue.write_buffer(&self.shown, 0, bytes);
     }
 }
 
+/// A buffer with room for `copies` copies to show.
+fn shown_buffer(device: &wgpu::Device, copies: usize) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("objects shown"),
+        size: (copies * std::mem::size_of::<Copy>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
 /// Each kind's copies on the GPU.
-fn batches<'a>(device: &wgpu::Device, all: impl IntoIterator<Item = (&'a str, Vec<Copy>)>) -> Vec<Batch> {
+fn batches<'a>(device: &wgpu::Device, all: impl IntoIterator<Item = &'a KindCopies>) -> Vec<Batch> {
     all.into_iter()
         .map(|(kind, copies)| {
             let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("object copies"),
-                contents: bytemuck::cast_slice(&copies),
+                contents: bytemuck::cast_slice(copies),
                 usage: wgpu::BufferUsages::VERTEX,
             });
             (kind.to_string(), buffer, copies.len() as u32)
@@ -883,8 +937,9 @@ impl Pass for ObjectPass {
         let Some(source) = prepare.ground else {
             self.worker = None;
             self.drawn.clear();
-            self.batches.clear();
+            self.placed.clear();
             self.ghosts.clear();
+            self.shown_kinds.clear();
             self.moving
                 .lock()
                 .expect("the moving pieces' lock")
@@ -903,7 +958,7 @@ impl Pass for ObjectPass {
             self.pictures.clear();
             self.asked.clear();
             self.tiles.clear();
-            self.batches.clear();
+            self.placed.clear();
             self.ghosts.clear();
         }
         let worker = self.worker.as_ref().expect("just made");
@@ -929,6 +984,7 @@ impl Pass for ObjectPass {
                 self.pictures.insert(picture.key.clone(), group);
             }
             for (kind, parts) in made.meshes {
+                let extent = Extent::of(parts.iter().flat_map(|part| &part.corners).map(|c| c.at));
                 let parts = parts
                     .into_iter()
                     .map(|mut part| {
@@ -946,12 +1002,12 @@ impl Pass for ObjectPass {
                         (part.wears, buffer, part.corners.len() as u32)
                     })
                     .collect();
-                self.kinds.insert(kind, parts);
+                self.kinds.insert(kind, GpuKind { parts, extent });
             }
             if made.tile == GHOSTS {
                 self.ghosts_asked = false;
                 ghosts_changed = true;
-                self.ghosts = batches(device, made.copies.iter().map(|(k, c)| (k.as_str(), c.clone())));
+                self.ghosts = made.copies;
                 continue;
             }
             changed |= self.drawn.contains(&made.tile);
@@ -997,12 +1053,13 @@ impl Pass for ObjectPass {
             });
         }
         if changed {
-            self.batch(device, caves);
+            self.gather(caves);
         }
         if changed || ghosts_changed {
             self.moving.lock().expect("the moving pieces' lock").batches =
-                self.batches.iter().chain(&self.ghosts).cloned().collect();
+                batches(device, self.placed.iter().chain(&self.ghosts));
         }
+        self.show(prepare.gpu, prepare.camera);
     }
 
     fn busy(&self) -> bool {
