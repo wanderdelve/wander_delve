@@ -1,7 +1,8 @@
 //! A character's own keys in play. A character plays with your keys from Options, the same for
 //! every character, unless it keeps its own, which the server keeps with it, so they follow it to
 //! another machine. The Key settings window turns that on, the first time from a copy of your keys,
-//! or off, which keeps its own for when it's on again, and changes them.
+//! or off, which keeps its own for when it's on again, and changes the keys it plays with: its own,
+//! or yours, as Options does.
 
 use std::sync::Arc;
 
@@ -15,6 +16,10 @@ use crate::net::{self, Login};
 use crate::pins::Pins;
 use crate::solo::Host;
 use crate::theme;
+
+/// What the Key settings window says of whose keys it changes.
+const YOURS: &str = "These are your keys, for every character that doesn't keep its own.";
+const ITS_OWN: &str = "These are this character's keys, for it alone.";
 
 /// Where a character's keys are kept.
 #[derive(Clone)]
@@ -114,21 +119,23 @@ impl Keys {
         }
     }
 
-    /// The Key settings window, while it's open: whether the character keeps its own keys, and
-    /// those keys to change.
-    pub fn window(&mut self, ctx: &egui::Context, yours: &KeyBindings, host: Option<&Host>) {
+    /// The Key settings window, while it's open: whether the character keeps its own keys, and the
+    /// keys it plays with, its own or `yours`, to change. Gives whether yours changed, to save.
+    pub fn window(&mut self, ctx: &egui::Context, yours: &mut KeyBindings, host: Option<&Host>) -> bool {
         if !self.open {
-            return;
+            return false;
         }
+        let yours_before = yours.clone();
         let mut open = true;
         let mut changed = false;
         let mut again = false;
         egui::Window::new("Key settings")
             .open(&mut open)
-            .default_size([560.0, 480.0])
+            .default_size([560.0, 600.0])
             .show(ctx, |ui| {
                 if self.store.is_none() {
-                    ui.label(theme::muted("This character plays with your keys from Options."));
+                    ui.label(theme::muted(YOURS));
+                    self.editor.ui(ui, yours);
                     return;
                 }
                 let keeps = egui::Checkbox::new(&mut self.plays_own, "This character keeps its own keys");
@@ -145,14 +152,18 @@ impl Keys {
                 }
                 match self.own.as_mut().filter(|_| self.plays_own) {
                     Some(own) => {
+                        ui.label(theme::muted(ITS_OWN));
                         let before = own.clone();
                         self.editor.ui(ui, own);
                         changed |= *own != before;
                     }
+                    // Which keys it plays with isn't known till they're read.
+                    None if !self.read && self.problem.is_none() => {
+                        ui.label(theme::muted("Reading its keys…"));
+                    }
                     None => {
-                        ui.label(theme::muted(
-                            "It plays with your keys from Options. Keep its own to change them for it alone.",
-                        ));
+                        ui.label(theme::muted(YOURS));
+                        self.editor.ui(ui, yours);
                     }
                 }
             });
@@ -170,6 +181,7 @@ impl Keys {
             self.problem = None;
             self.read(ctx, host);
         }
+        *yours != yours_before
     }
 
     /// Asks for the character's keys, keeping `set` first if given.

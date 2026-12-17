@@ -79,7 +79,7 @@ impl Screen for OptionsScreen {
             ui.vertical(|ui| {
                 ui.set_max_width(760.0);
                 ui.label(theme::muted(
-                    "For this machine. Each character can change its own keys in play.",
+                    "For this machine. Each character can keep its own keys instead, in play.",
                 ));
                 ui.add_space(8.0);
                 match self.section {

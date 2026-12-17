@@ -132,8 +132,12 @@ impl Session {
             self.meter.open = shared.options.interface.meter_open;
         }
         self.keys.poll();
-        self.keys
-            .window(ui.ctx(), &shared.options.keys, self.host.as_ref());
+        let yours = &mut shared.options.keys;
+        if self.keys.window(ui.ctx(), yours, self.host.as_ref())
+            && let Err(e) = shared.save_options()
+        {
+            self.log.add(format!("Couldn't keep your keys: {e}"), "error", "");
+        }
         self.show_windows(ui.ctx(), shared);
         let (rect, response) = ui.allocate_exact_size(
             ui.available_size().max(Vec2::splat(1.0)),

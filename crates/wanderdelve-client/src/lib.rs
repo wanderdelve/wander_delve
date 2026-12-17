@@ -119,6 +119,8 @@ mod camera_rig_tests;
 #[cfg(test)]
 mod cast_tests;
 #[cfg(test)]
+mod character_keys_tests;
+#[cfg(test)]
 mod combat_text_tests;
 #[cfg(test)]
 mod cursors_tests;

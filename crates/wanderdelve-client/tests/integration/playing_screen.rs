@@ -459,20 +459,33 @@ fn alone_a_character_keeps_its_own_keys_and_has_them_next_time() {
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
 
-    // K opens Key settings, where it plays with your keys till it keeps its own.
+    // K opens Key settings, where it plays with your keys till it keeps its own. Yours change
+    // there as in Options, and are saved.
     harness.key_press(egui::Key::K);
     run_until(&mut harness, "opened Key settings", |h| {
         h.query_by_label("This character keeps its own keys").is_some()
     });
-    assert!(harness.query_by_label("Space").is_none());
-    tap(&mut harness, "This character keeps its own keys");
+    run_until(&mut harness, "read its keys", |h| {
+        h.query_by_label("Space").is_some()
+    });
+    harness.get_by_label("These are your keys, for every character that doesn't keep its own.");
     tap(&mut harness, "Space");
+    harness.key_press(egui::Key::G);
+    run_until(&mut harness, "bound G", |h| {
+        h.state().shared().options.keys.key_of("jump") == "KeyG"
+    });
+    let saved =
+        wanderdelve_client::options::Options::load(&harness.state().shared().folders.options()).options;
+    assert_eq!(saved.keys.key_of("jump"), "KeyG");
+    tap(&mut harness, "This character keeps its own keys");
+    harness.get_by_label("These are this character's keys, for it alone.");
+    tap(&mut harness, "G");
     harness.key_press(egui::Key::F);
     run_until(&mut harness, "bound F", |h| h.query_by_label("F").is_some());
     leave(&mut harness);
 
-    // Yours are as they were; the character's are kept with it.
-    assert_eq!(harness.state().shared().options.keys.key_of("jump"), "Space");
+    // Yours are as you left them; the character's are kept with it.
+    assert_eq!(harness.state().shared().options.keys.key_of("jump"), "KeyG");
     let saves = Saves::open(worlds.saves(FIXTURE).unwrap()).unwrap();
     let kept = saves.character_keys(1).unwrap();
     assert!(kept.own);
