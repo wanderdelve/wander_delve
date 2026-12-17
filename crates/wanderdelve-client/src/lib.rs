@@ -57,6 +57,7 @@ pub mod music_shelf;
 pub mod net;
 #[cfg(test)]
 mod net_tests;
+pub mod node_lights;
 pub mod objects;
 pub mod objects_view;
 pub mod options;
@@ -190,6 +191,8 @@ mod music_places_tests;
 mod music_tests;
 #[cfg(test)]
 mod new_character_tests;
+#[cfg(test)]
+mod node_lights_tests;
 #[cfg(test)]
 mod objects_tests;
 #[cfg(test)]

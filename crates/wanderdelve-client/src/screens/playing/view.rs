@@ -182,11 +182,21 @@ impl Session {
         self.sounds(shared, walking, &camera, dt, cycles);
         let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
         let glows = crate::glows::glows(&standing, &camera, walking.walker.at, self.scene.now());
+        let motes = crate::node_lights::motes(&standing, &camera, self.scene.now());
+        let ground = &walking.ground;
+        let columns = walking.columns.shapes(&self.crafts.nodes, &camera, |x, z| {
+            ground.height_at(x, z).ok().flatten()
+        });
         let bobber = self.crafts.fishing.as_ref().and_then(|f| Some((f.at?, f.bite)));
         let bobber =
             bobber.map(|(at, bite)| crate::bobber::shapes(at, bite, walking.walker.at, self.scene.now()));
         let ring = crate::target_ring::target_ring(&self.scene, &*walking.ground);
-        let shapes = glows.into_iter().chain(bobber.into_iter().flatten()).chain(ring);
+        let shapes = glows
+            .into_iter()
+            .chain(motes)
+            .chain(columns)
+            .chain(bobber.into_iter().flatten())
+            .chain(ring);
         self.stage.shapes.lock().expect("shapes").extend(shapes);
         self.picture(shared, walking, dt, size, camera, sky);
         match shared.view_texture {

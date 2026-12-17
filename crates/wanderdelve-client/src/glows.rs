@@ -52,6 +52,12 @@ fn glow(s: &Standing, camera: &Camera, opacity: f32) -> Shape {
     let across = ACROSS_FT
         .max(s.height as f32 * ACROSS_TALL)
         .max(view_ft * LEAST_SHARE);
+    facing_disc(at, across, COLOR, opacity, camera)
+}
+
+/// A disc of light `across` feet wide at `at`, facing `camera`, soft at its rim.
+pub fn facing_disc(at: Vec3, across: f32, color: [f32; 3], opacity: f32, camera: &Camera) -> Shape {
+    let back = (camera.at - at).normalize_or(Vec3::Y);
     let right = Vec3::Y.cross(back).normalize_or(Vec3::X);
     let up = back.cross(right);
     let half = across / 2.0;
@@ -61,7 +67,7 @@ fn glow(s: &Standing, camera: &Camera, opacity: f32) -> Shape {
         (-up * half).extend(0.0),
         Vec4::from((at, 1.0)),
     );
-    let [r, g, b] = COLOR;
+    let [r, g, b] = color;
     Shape {
         geometry: Geometry::Mesh(DISC.clone()),
         look: ShapeLook {

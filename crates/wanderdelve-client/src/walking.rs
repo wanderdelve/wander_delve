@@ -66,6 +66,8 @@ pub struct Walking {
     pub yours: Arc<wanderdelve_render::objects::yours::Yours>,
     /// Where what you can right-click stands.
     pub seats: crate::clickables::Seats,
+    /// The columns of light over nodes a status reveals.
+    pub columns: crate::node_lights::Columns,
     pub walker: Walker,
     pub rig: Rig,
     pub others: Others,
@@ -97,6 +99,7 @@ impl Walking {
             yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),
             ground,
             seats: Default::default(),
+            columns: Default::default(),
             drawn: None,
             walker,
             rig: Rig::default(),
