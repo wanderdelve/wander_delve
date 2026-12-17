@@ -147,6 +147,28 @@ impl Scene {
         self.focus = if target == self.focus { 0 } else { target };
     }
 
+    /// You're standing at `at`: you walk yourself, and the server tells only others.
+    pub fn stand_at(&mut self, at: [f64; 3]) {
+        if let Some(you) = self.you.as_mut() {
+            you.at = at;
+        }
+    }
+
+    /// Whether you let go of your `target`, as it's gone too far from you and isn't in your party.
+    pub fn lets_go(&self, target: i64) -> bool {
+        let Some(you) = self.you.as_ref().filter(|_| target != 0) else {
+            return false;
+        };
+        let gap = self
+            .unit(target)
+            .map(|c| crate::usable::distance(c.at, you.at));
+        let in_party = self
+            .party
+            .as_ref()
+            .is_some_and(|p| p.members.iter().any(|m| m.id == target));
+        crate::targeting::drops_target(gap, in_party)
+    }
+
     /// The unit with id `id`, you or another.
     pub fn unit(&self, id: i64) -> Option<&Character> {
         if self.you_id() == Some(id) {

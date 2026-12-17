@@ -32,6 +32,7 @@ impl Session {
         let now = Instant::now();
         let dt = self.last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
         self.last_frame = Some(now);
+        self.scene.stand_at(walking.walker.at);
         crate::log_view::open_on_keys(ui.ctx(), &mut self.log);
         // A drag that starts on a slot picks its ability up, rather than swinging the camera.
         if self.carry.is_none()
@@ -59,7 +60,7 @@ impl Session {
         self.toggle_windows(&pressed);
         let shown = self.seen(walking, rect);
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
-        let mut pick = self.drops_target(target).then_some(0);
+        let mut pick = self.scene.lets_go(target).then_some(0);
         // Abilities to use: those whose slots' keys were pressed, or whose slot was clicked.
         let mut uses: Vec<String> = Vec::new();
         for action in &pressed {
@@ -204,27 +205,6 @@ impl Session {
             ),
             _ => Vec::new(),
         }
-    }
-
-    /// Whether you let go of your `target`, as it's gone too far from you and isn't in your party.
-    fn drops_target(&self, target: i64) -> bool {
-        let scene = &self.scene;
-        if target == 0 {
-            return false;
-        }
-        let Some(you) = scene.you.as_ref() else {
-            return false;
-        };
-        let gap = scene.unit(target).map(|c| {
-            (c.at[0] - you.at[0])
-                .hypot(c.at[2] - you.at[2])
-                .hypot(c.at[1] - you.at[1])
-        });
-        let in_party = scene
-            .party
-            .as_ref()
-            .is_some_and(|p| p.members.iter().any(|m| m.id == target));
-        targeting::drops_target(gap, in_party)
     }
 
     /// A click at `pos` on the view `rect`. While you're picking a spot for your pet, it sends

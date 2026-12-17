@@ -345,3 +345,18 @@ fn the_scene_keeps_what_waits_to_fire_and_who_you_auto_attack() {
     scene.hear(&ServerMessage::Attacking(AttackingFromServer::default()));
     assert_eq!((scene.queued.as_str(), scene.attacking), ("", 0));
 }
+
+#[test]
+fn you_let_go_of_a_target_far_from_where_you_are_now_not_where_you_came_in() {
+    let mut scene = welcomed();
+    let mut fox = named(-2, "Fox");
+    fox.at = [1000.0, 0.0, 0.0];
+    scene.hear(&ServerMessage::Appear(AppearFromServer { character: fox }));
+    assert!(scene.lets_go(-2), "a thousand feet off");
+    scene.stand_at([990.0, 0.0, 0.0]);
+    assert!(!scene.lets_go(-2), "beside it");
+    scene.stand_at([700.0, 0.0, 0.0]);
+    assert!(scene.lets_go(-2), "walked off");
+    assert!(scene.lets_go(-9), "gone");
+    assert!(!scene.lets_go(0), "no target");
+}
