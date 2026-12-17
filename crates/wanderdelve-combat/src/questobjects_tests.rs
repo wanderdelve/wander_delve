@@ -3,6 +3,7 @@
 //! and acts at creatures.
 
 use serde_json::json;
+use wanderdelve_world::areas::Area;
 use wanderdelve_world::quests::{Quest, QuestObject, Quests, pool_objects};
 
 use crate::lore_tests::{HOLS, MEAN, give, quest, quester_in, quests, stand_by, talk_to, world};
@@ -27,7 +28,15 @@ fn more_quests() -> Vec<Quest> {
          "objectives": [{"id": "a", "bring": "pelt0001", "count": 3}]},
         {"id": "zapp0001", "name": "Shock It", "giver": "hols",
          "objectives": [{"id": "a", "count": 1, "text": "Zap a goblin",
-                         "act": [{"ability": "zap", "creature": "gobl0001"}]}]}
+                         "act": [{"ability": "zap", "creature": "gobl0001"}]}]},
+        {"id": "camp0001", "name": "The Goblin Camp", "giver": "hols",
+         "objectives": [{"id": "a", "kill": "gobl0001", "area": "camp0001"},
+                        {"id": "b", "bring": "pelt0001", "count": 1,
+                         "drops": [{"creature": "gobl0001", "area": "camp0001", "chance": 1}]}]},
+        {"id": "hill0002", "name": "The Goblins on the Hill", "giver": "hols",
+         "objectives": [{"id": "a", "kill": "gobl0001", "area": "hill0001"},
+                        {"id": "b", "bring": "pelt0001", "count": 1,
+                         "drops": [{"creature": "gobl0001", "area": "hill0001", "chance": 1}]}]}
     ]);
     serde_json::from_value::<Vec<Quest>>(list)
         .unwrap()
@@ -61,6 +70,11 @@ fn objects_quester() -> (crate::harness::Fight, i64) {
     }
     w.quests = Quests::new(all);
     w.objects = [("main".to_string(), objects)].into();
+    // Round where the goblin's placed, and not the hill.
+    w.areas.get_mut("main").unwrap().push(Area {
+        id: "camp0001".into(),
+        points: vec![[780.0, 750.0], [820.0, 750.0], [820.0, 850.0], [780.0, 850.0]],
+    });
     quester_in(w)
 }
 
@@ -146,6 +160,26 @@ fn a_creature_drops_a_quest_item_only_for_one_on_the_quest() {
     assert_eq!(drops[0].item, "pelt0001");
     give(&mut f, p, "pelt0001", 1);
     assert!(f.cm.quest_drops(MEAN, p).is_empty(), "not once it has enough");
+}
+
+#[test]
+fn a_creature_from_a_quests_area_counts_wherever_its_led_and_one_from_elsewhere_doesnt() {
+    let (mut f, p) = objects_quester();
+    take(&mut f, p, "camp0001");
+    // Led off to the hill, it's still from the camp.
+    f.cm.get_mut(MEAN).unwrap().body.at = [550.0, 0.0, 550.0];
+    let drops = f.cm.quest_drops(MEAN, p);
+    assert_eq!(drops.len(), 1, "what it drops");
+    assert_eq!(drops[0].item, "pelt0001");
+    f.cm.credit_quest_kill(MEAN, &[p]);
+    assert_eq!(done(&f, p, "camp0001"), 1, "its kill");
+
+    let (mut f, p) = objects_quester();
+    take(&mut f, p, "hill0002");
+    f.cm.get_mut(MEAN).unwrap().body.at = [550.0, 0.0, 550.0];
+    assert!(f.cm.quest_drops(MEAN, p).is_empty(), "not from the hill");
+    f.cm.credit_quest_kill(MEAN, &[p]);
+    assert_eq!(done(&f, p, "hill0002"), 0, "not from the hill");
 }
 
 #[test]

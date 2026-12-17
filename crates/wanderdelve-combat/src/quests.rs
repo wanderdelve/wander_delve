@@ -659,7 +659,7 @@ impl<S: CombatState> Combat<S> {
     pub(crate) fn came_from(&self, m: i64, r: &str) -> bool {
         let Some(u) = self.units.get(&m) else { return false };
         let at = match u.mob.as_ref() {
-            Some(d) if !d.placing.id.is_empty() => [d.placing.at.0[0], 0.0, d.placing.at.0[1]],
+            Some(d) if !d.placing.id.is_empty() => d.placing.at.0,
             _ => u.body.at,
         };
         self.in_area(&u.body.continent, r, at)
