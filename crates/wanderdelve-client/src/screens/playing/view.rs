@@ -410,7 +410,7 @@ impl Session {
         crate::packages::hear_from(&mut shared.audio, &packages, world);
         let kit = crate::packages::kit(&packages);
         let figures = {
-            let units = crate::cast::units(&self.scene, walking);
+            let units = crate::cast::units(&self.scene, walking, &self.stage);
             let mut cast = std::mem::take(&mut walking.cast);
             let figures = cast.frame(&kit, &units, dt);
             walking.cast = cast;

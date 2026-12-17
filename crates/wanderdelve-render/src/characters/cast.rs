@@ -10,7 +10,7 @@ use wanderdelve_source::PackageSet;
 
 use super::bodies::{Bodies, BodyDef};
 use super::body::{body_mesh, skeleton};
-use super::clips::{Baked, Clip, Rig, role_clips, stride_rate};
+use super::clips::{Baked, Clip, Rig, Stood, above_waist, role_clips, stride_rate};
 use super::figures::{Figure, FigureMesh};
 use super::frames::{self, Roles, role};
 use super::gltf::Model;
@@ -108,8 +108,27 @@ pub enum Way {
     Right,
 }
 
+/// What a unit's doing besides moving, as it attacks or casts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Act {
+    /// Which go this is: the same one carries on, and another starts over.
+    pub go: u64,
+    /// What it's doing: one of clips.rs's ROLES, or `channel` to hold a spell.
+    pub role: &'static str,
+    /// How many seconds into its clip it is.
+    pub since: f64,
+    /// Whether the clip plays over and over, or once.
+    pub looped: bool,
+}
+
+/// How long a body takes to go into an attack's or a cast's clip, short so a quick swing isn't
+/// mostly that, and to come out of it, in seconds.
+const INTO_ACT_S: f64 = 0.08;
+const OUT_OF_ACT_S: f64 = 0.2;
+
 /// A unit to draw this frame: its id, its look as the server gives it, whether it's an NPC, how
-/// many looks its creature comes in, where it stands and faces, and how it's moving.
+/// many looks its creature comes in, where it stands and faces, how it's moving and what it's
+/// doing.
 pub struct Unit<'a> {
     pub id: i64,
     pub look: &'a Value,
@@ -118,6 +137,7 @@ pub struct Unit<'a> {
     pub at: [f64; 3],
     pub yaw: f64,
     pub stance: Stance,
+    pub act: Option<Act>,
     /// Kept and posed, but not drawn, as your own body is while the camera sees from your eyes.
     pub hidden: bool,
     /// Drawn see-through.
@@ -137,6 +157,26 @@ struct Drawn {
     playing: String,
     time: f64,
     once: bool,
+    acting: Option<Acting>,
+    /// How its bones stood when last drawn.
+    stood: Option<Stood>,
+    fading: Option<Fading>,
+}
+
+/// An act as a body shows it: which go, and whether with all of it or only above the waist.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Acting {
+    go: u64,
+    whole: bool,
+}
+
+/// A body going from how it stood into what it's doing now: for how long it has been, how long
+/// it takes, and whether its legs do too, or carry on as they are.
+struct Fading {
+    from: Stood,
+    gone: f64,
+    length: f64,
+    legs: bool,
 }
 
 /// Everyone drawn, by id.
@@ -163,7 +203,7 @@ impl Cast {
                 };
             }
             let drawn = self.drawn.get_mut(&unit.id).expect("just made");
-            let pose = drawn.play(kit, &unit.stance, dt);
+            let pose = drawn.play(kit, &unit.stance, unit.act, dt);
             if unit.hidden {
                 continue;
             }
@@ -214,6 +254,9 @@ fn made(kit: &Kit, unit: &Unit<'_>) -> Option<Drawn> {
         playing: String::new(),
         time: 0.0,
         once: false,
+        acting: None,
+        stood: None,
+        fading: None,
     })
 }
 
@@ -248,7 +291,45 @@ fn creature_clip(roles: &Roles, stance: &Stance) -> (&'static str, bool) {
     (clip.unwrap_or(idle), false)
 }
 
+/// What a body does for a role it has no clip of its own for: the nearest it might have, nearest
+/// first.
+fn nearest(role: &str) -> &'static [&'static str] {
+    match role {
+        "bigAttack" => &["attack"],
+        "released" => &["bigAttack", "attack"],
+        "shoot" | "pray" | "breath" => &["cast", "battleCry", "attack"],
+        "cast" => &["battleCry", "attack"],
+        "battleCry" | "channel" => &["cast"],
+        _ => &[],
+    }
+}
+
 impl Drawn {
+    /// The clip its body has for a role, if any: what a person holds a spell or draws back a
+    /// swing with goes by name.
+    fn role_clip(&self, what: &str) -> Option<&'static str> {
+        match &self.roles {
+            Some(roles) => role(roles, what),
+            None if what == "channel" => Some("Spell_Simple_Idle_Loop"),
+            None => role_clips(&self.look)
+                .get(what)
+                .copied()
+                .or((what == "windup").then_some("Sword_Idle")),
+        }
+    }
+
+    /// The clip it plays for `act`, or None once that's over, or for one its body has nothing
+    /// like.
+    fn act_clip(&mut self, kit: &Kit, act: Act) -> Option<&'static str> {
+        let names: Vec<&str> = std::iter::once(&act.role)
+            .chain(nearest(act.role))
+            .filter_map(|role| self.role_clip(role))
+            .collect();
+        let name = names.into_iter().find(|name| self.clip(kit, name).is_some())?;
+        let clip = self.clip(kit, name)?;
+        (act.looped || act.since < clip.duration).then_some(name)
+    }
+
     /// Its clip `name`, made the first time it's asked for.
     fn clip(&mut self, kit: &Kit, name: &str) -> Option<&Clip> {
         if !self.clips.contains_key(name) {
@@ -262,9 +343,54 @@ impl Drawn {
         self.clips[name].as_ref()
     }
 
-    /// Plays the clip for `stance` on `dt` seconds, as others.js's animate does, and gives its
-    /// bones' pose.
-    fn play(&mut self, kit: &Kit, stance: &Stance, dt: f64) -> Vec<[f32; 16]> {
+    /// Plays on `dt` seconds and gives its bones' pose: how it moves, with `act` over it. A
+    /// person on the move acts above the waist and their legs carry on. One swimming just swims,
+    /// as no clip's made for lying in the water.
+    fn play(&mut self, kit: &Kit, stance: &Stance, act: Option<Act>, dt: f64) -> Vec<[f32; 16]> {
+        let mut stood = self.moved(kit, stance, dt);
+        let act = act
+            .filter(|_| !stance.dead && (!stance.swimming || self.roles.is_some()))
+            .and_then(|act| Some((act, self.act_clip(kit, act)?)));
+        let busy = stance.speed > 0.0 || stance.airborne;
+        let whole = self.roles.is_some() || !busy;
+        let acting = act.map(|(act, _)| Acting { go: act.go, whole });
+        if acting != self.acting {
+            let was = self.acting;
+            self.fading = self.stood.take().map(|from| Fading {
+                from,
+                gone: 0.0,
+                length: if acting.is_some() {
+                    INTO_ACT_S
+                } else {
+                    OUT_OF_ACT_S
+                },
+                legs: [was, acting].iter().flatten().any(|a| a.whole),
+            });
+            self.acting = acting;
+        }
+        let arms: Vec<bool> = self.rig.bones.iter().map(|b| above_waist(&b.name)).collect();
+        if let Some((act, name)) = act
+            && let Some(clip) = self.clips.get(name).and_then(Option::as_ref)
+        {
+            let doing = self.rig.stood(Some(clip), act.since.max(0.0));
+            stood.toward(&doing, |i| f64::from(u8::from(whole || arms[i])));
+        }
+        if let Some(fading) = &mut self.fading {
+            fading.gone += dt;
+            let left = 1.0 - fading.gone / fading.length;
+            stood.toward(&fading.from, |i| if fading.legs || arms[i] { left } else { 0.0 });
+            if left <= 0.0 {
+                self.fading = None;
+            }
+        }
+        let pose = self.rig.skin(&stood);
+        self.stood = Some(stood);
+        pose
+    }
+
+    /// Plays the clip for `stance` on `dt` seconds, as others.js's animate does, and gives how its
+    /// bones stand.
+    fn moved(&mut self, kit: &Kit, stance: &Stance, dt: f64) -> Stood {
         let idle = self
             .roles
             .as_ref()
@@ -318,13 +444,13 @@ impl Drawn {
         }
         let rig = &self.rig;
         let Some(clip) = self.clips.get(name).and_then(Option::as_ref) else {
-            return rig.pose(None, 0.0);
+            return rig.stood(None, 0.0);
         };
         self.time += dt * stride_rate(clip, rig, stance.speed);
         if self.once {
             // Played once, it holds its last frame.
             self.time = self.time.min(clip.duration - 1e-6);
         }
-        rig.pose(Some(clip), self.time)
+        rig.stood(Some(clip), self.time)
     }
 }

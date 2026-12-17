@@ -359,6 +359,7 @@ impl Preview {
             at: [0.; 3],
             yaw: std::f64::consts::PI + self.angle as f64,
             stance: Stance::default(),
+            act: None,
             hidden: false,
             stealthed: false,
         };
@@ -430,6 +431,7 @@ impl Preview {
             at: [-f64::from(self.person_off()), 0., 0.],
             yaw: 0.,
             stance: Stance::default(),
+            act: None,
             hidden: false,
             stealthed: false,
         };

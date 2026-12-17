@@ -197,6 +197,40 @@ pub struct Rig {
     folded: bool,
 }
 
+/// How a rig's bones stand against their parents: each one's turn, place and stretch.
+#[derive(Debug, Clone)]
+pub struct Stood {
+    turns: Vec<DQuat>,
+    places: Vec<DVec3>,
+    stretches: Vec<DVec3>,
+}
+
+impl Stood {
+    /// Moves each bone `share` of it, 0 to 1, of the way to how it stands in `to`.
+    pub fn toward(&mut self, to: &Stood, share: impl Fn(usize) -> f64) {
+        for i in 0..self.turns.len() {
+            let s = share(i);
+            if s <= 0.0 {
+                continue;
+            }
+            let [x, y, z, w] = slerp(self.turns[i].to_array(), to.turns[i].to_array(), s);
+            self.turns[i] = DQuat::from_xyzw(x, y, z, w);
+            self.places[i] = self.places[i].lerp(to.places[i], s);
+            self.stretches[i] = self.stretches[i].lerp(to.stretches[i], s);
+        }
+    }
+}
+
+/// Whether a person's bone moves with the arms, rather than the legs, when they do different
+/// things.
+pub fn above_waist(bone: &str) -> bool {
+    [
+        "spine", "neck", "head", "clavicle", "upperarm", "lowerarm", "hand",
+    ]
+    .iter()
+    .any(|part| bone.starts_with(part))
+}
+
 impl Rig {
     /// The rig of a body's bones.
     pub fn new(bones: &[Bone], look: &Look) -> Rig {
@@ -348,6 +382,11 @@ impl Rig {
     /// Each bone's skinning matrix, column by column, with `clip` played to `t` seconds, looping:
     /// where it is in the world of the body times where it rests, undone.
     pub fn pose(&self, clip: Option<&Clip>, t: f64) -> Vec<[f32; 16]> {
+        self.skin(&self.stood(clip, t))
+    }
+
+    /// How its bones stand with `clip` played to `t` seconds, looping.
+    pub fn stood(&self, clip: Option<&Clip>, t: f64) -> Stood {
         let mut turns = vec![DQuat::IDENTITY; self.bones.len()];
         let mut places = self.offsets.clone();
         let mut stretches = vec![DVec3::ONE; self.bones.len()];
@@ -388,6 +427,20 @@ impl Rig {
                 }
             }
         }
+        Stood {
+            turns,
+            places,
+            stretches,
+        }
+    }
+
+    /// Each bone's skinning matrix, column by column, with its bones standing as `stood`.
+    pub fn skin(&self, stood: &Stood) -> Vec<[f32; 16]> {
+        let Stood {
+            turns,
+            places,
+            stretches,
+        } = stood;
         let mut world: Vec<DMat4> = Vec::with_capacity(self.bones.len());
         for i in 0..self.bones.len() {
             let local = DMat4::from_scale_rotation_translation(stretches[i], turns[i], places[i]);

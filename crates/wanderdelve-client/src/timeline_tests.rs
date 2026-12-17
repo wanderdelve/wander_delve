@@ -22,6 +22,7 @@ fn a_cast_throws_its_bolt_and_lands_its_visuals_as_it_arrives() {
     let seen: Vec<(f64, String)> = line
         .events
         .iter()
+        .filter(|e| !matches!(e.event, Event::Clip { .. }))
         .map(|e| match &e.event {
             Event::Visual { on, visual, .. } => (e.at, format!("{} on {on:?}", visual.effect)),
             Event::Projectile {
@@ -74,7 +75,12 @@ fn a_channel_lands_its_impacts_on_each_tick() {
         "target": "enemy", "range": 60, "channel": {"duration": 3, "ticks": 3},
         "visuals": [{"effect": "sparks", "when": "impact"}]
     }));
-    let ats: Vec<f64> = timeline(&drain, 30.0).events.iter().map(|e| e.at).collect();
+    let ats: Vec<f64> = timeline(&drain, 30.0)
+        .events
+        .iter()
+        .filter(|e| matches!(e.event, Event::Visual { .. }))
+        .map(|e| e.at)
+        .collect();
     assert_eq!(ats, [1.0, 2.0, 3.0]);
 }
 
@@ -265,5 +271,75 @@ fn mobs_and_items_abilities_look_as_the_world_says() {
         looks
             .ability("items/stock-items:copper-bomb", "item:stock-items:copper-bomb")
             .is_some()
+    );
+}
+
+/// What the body does through `v`: when, as what, and till when for what it holds.
+fn acts(v: serde_json::Value) -> Vec<(f64, &'static str, Option<f64>)> {
+    let line = timeline(&look(v), 5.0);
+    let clips = line.events.iter().filter_map(|e| match e.event {
+        Event::Clip { role, until, .. } => Some((e.at, role, until)),
+        _ => None,
+    });
+    clips.collect()
+}
+
+#[test]
+fn a_body_does_what_each_ability_looks_like() {
+    let instant = |v| {
+        let acts = acts(v);
+        assert!(acts.len() < 2 && acts.iter().all(|a| a.0 == 0.0 && a.2.is_none()));
+        acts.first().map(|a| a.1)
+    };
+    for (animation, role) in [
+        ("kick", "attack"),
+        ("groundSlam", "bigAttack"),
+        ("throw", "shoot"),
+        ("castBig", "cast"),
+        ("pray", "pray"),
+        ("shout", "battleCry"),
+        ("breath", "breath"),
+    ] {
+        assert_eq!(
+            instant(json!({"range": 30, "animation": animation})),
+            Some(role),
+            "{animation}"
+        );
+    }
+    assert_eq!(instant(json!({"range": "melee", "animation": "none"})), None);
+    // Left out, it goes by the range and school.
+    assert_eq!(instant(json!({"range": "melee"})), Some("attack"));
+    assert_eq!(
+        instant(json!({"range": 90, "speed": 90, "school": "physical"})),
+        Some("shoot")
+    );
+    assert_eq!(
+        instant(json!({"range": 90, "speed": 90, "school": "fire"})),
+        Some("cast")
+    );
+}
+
+#[test]
+fn a_cast_or_channel_is_held_till_it_ends_then_let_go() {
+    assert_eq!(
+        acts(json!({"range": 90, "castTime": 2})),
+        [(0.0, "channel", Some(2.0)), (2.0, "cast", None)]
+    );
+    assert_eq!(
+        acts(json!({"range": "melee", "castTime": 2, "animation": "bigAttack"})),
+        [(0.0, "windup", Some(2.0)), (2.0, "released", None)]
+    );
+    assert_eq!(
+        acts(json!({"range": 90, "channel": {"duration": 3}})),
+        [(0.0, "channel", Some(3.0))]
+    );
+    // A channelled flurry keeps punching, and a channelled breath breathing.
+    assert_eq!(
+        acts(json!({"range": "melee", "animation": "punch", "channel": {"duration": 3}})),
+        [(0.0, "attack", Some(3.0))]
+    );
+    assert_eq!(
+        acts(json!({"range": 30, "animation": "breath", "channel": {"duration": 3}})),
+        [(0.0, "breath", Some(3.0))]
     );
 }

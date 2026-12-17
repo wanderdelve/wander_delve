@@ -75,6 +75,8 @@ pub struct AbilityLook {
     pub cast_time: f64,
     pub channel: Option<ChannelLook>,
     pub animation: String,
+    /// How fast its attack's or cast's clip plays.
+    pub clip_speed: Option<f64>,
     pub shake: Option<f64>,
     pub visuals: Vec<Visual>,
     pub effects: Vec<EffectLook>,

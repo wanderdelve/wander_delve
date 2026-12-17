@@ -256,6 +256,7 @@ impl Posed {
             at: [east, 0.0, 0.0],
             yaw: 0.0,
             stance: self.stance.clone(),
+            act: None,
             hidden: false,
             stealthed: false,
         };

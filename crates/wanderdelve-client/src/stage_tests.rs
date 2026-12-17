@@ -52,7 +52,9 @@ fn looks() -> Looks {
              "visuals": [
                 {"effect": "motes", "when": "cast", "duration": "cast"},
                 {"effect": "glow", "when": "cast", "duration": "cast"}
-             ]}
+             ]},
+            {"id": "jab", "target": "enemy", "range": "melee", "animation": "bigAttack", "clipSpeed": 1.5},
+            {"id": "tap", "target": "enemy", "range": "melee"}
         ]
     })])
 }
@@ -446,4 +448,64 @@ fn a_plain_swing_whooshes_and_leaves_a_trail() {
     assert_eq!(whoosh.at, [30.0, 0.0, 0.0]);
     assert!(!whoosh.mine);
     assert!(stage.busy());
+}
+
+/// What you're doing `t` seconds in: as what, how far into its clip, and which go.
+fn doing(stage: &mut Stage, scene: &mut Scene, t: f64) -> Option<(&'static str, f64, u64)> {
+    scene.advance(t);
+    stage.frame(scene);
+    stage
+        .act(1, t)
+        .map(|a| (a.role, (a.since * 1000.0).round() / 1000.0, a.go))
+}
+
+#[test]
+fn a_cast_is_held_then_let_go_and_drops_if_cut_short() {
+    let (mut scene, looks) = (scene(), looks());
+    let mut stage = Stage::default();
+    stage.used(&used("bolt", 2.0), &looks, &scene);
+    let held = doing(&mut stage, &mut scene, 1.5).unwrap();
+    assert_eq!((held.0, held.1), ("channel", 1.5));
+    // Something quick used meanwhile doesn't break it.
+    stage.used(&used("tap", 0.0), &looks, &scene);
+    assert_eq!(doing(&mut stage, &mut scene, 1.6), Some(("channel", 1.6, held.2)));
+    let let_go = doing(&mut stage, &mut scene, 2.1).unwrap();
+    assert_eq!((let_go.0, let_go.1), ("cast", 0.1));
+    // Once let go it isn't cut short, but a cast still held is.
+    stage.stopped(1, 2.1);
+    assert_eq!(doing(&mut stage, &mut scene, 2.2).unwrap().0, "cast");
+    stage.used(&used("bolt", 2.0), &looks, &scene);
+    assert_eq!(doing(&mut stage, &mut scene, 2.3).unwrap().0, "channel");
+    stage.stopped(1, 2.3);
+    assert_eq!(doing(&mut stage, &mut scene, 2.4), None);
+    // The server says how it looks, where a talent changes it.
+    let shouted = UsedFromServer {
+        animation: "shout".into(),
+        ..used("bolt", 0.0)
+    };
+    stage.used(&shouted, &looks, &scene);
+    assert_eq!(doing(&mut stage, &mut scene, 2.5).unwrap().0, "battleCry");
+}
+
+#[test]
+fn a_swing_starts_over_each_time_and_waits_for_an_abilitys_to_land() {
+    let (mut scene, looks) = (scene(), looks());
+    let mut stage = Stage::default();
+    stage.swung(1, 2, &scene, "whoosh");
+    let first = doing(&mut stage, &mut scene, 0.1).unwrap();
+    assert_eq!((first.0, first.1), ("attack", 0.1));
+    stage.swung(1, 2, &scene, "whoosh");
+    let second = doing(&mut stage, &mut scene, 0.2).unwrap();
+    assert_eq!((second.0, second.1), ("attack", 0.1));
+    assert_ne!(first.2, second.2);
+    // An ability's goes at once. Played faster, it starts later, and lands 0.3 s in all the same.
+    stage.used(&used("jab", 0.0), &looks, &scene);
+    assert_eq!(doing(&mut stage, &mut scene, 0.25).unwrap().1, 0.0);
+    stage.swung(1, 2, &scene, "whoosh");
+    let jab = doing(&mut stage, &mut scene, 0.5).unwrap();
+    assert_eq!((jab.0, jab.1), ("bigAttack", 0.3));
+    stage.swung(1, 2, &scene, "whoosh");
+    assert_eq!(doing(&mut stage, &mut scene, 0.6).unwrap().0, "attack");
+    // Long over, it's forgotten.
+    assert_eq!(doing(&mut stage, &mut scene, 30.0), None);
 }

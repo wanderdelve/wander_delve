@@ -3,11 +3,13 @@
 //! units as they're drawn, and a `Stopped` cuts it short. Particle visuals let particles go into
 //! the renderer's field; shapes, projectiles' bolts, areas and auras come as they're drawn.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use egui::Color32;
 use glam::Vec3;
 use wanderdelve_protocol::messages::UsedFromServer;
+use wanderdelve_render::characters::cast::Act;
 use wanderdelve_render::particles::{Emitted, ParticleSpec, Particles, SharedParticles};
 use wanderdelve_render::shapes::{
     AREA_OPACITY, AREA_S, DECALS, Mesh, ShapeSpec, SharedShapes, area, disc, fade_at,
@@ -15,7 +17,7 @@ use wanderdelve_render::shapes::{
 
 use crate::looks::{AbilityLook, ChannelLook, Looks, SoundLook, Visual};
 use crate::scene::Scene;
-use crate::timeline::{Event, MELEE_FT, On, Timeline, timeline};
+use crate::timeline::{Event, MELEE_FT, MELEE_STRIKE_S, On, Timeline, timeline};
 
 /// How high a unit's chest is over its feet, in feet, till bodies are drawn.
 pub const CHEST_FT: f32 = 3.5;
@@ -26,6 +28,8 @@ const AURA_IN_S: f64 = 0.25;
 const AURA_OUT_S: f64 = 0.3;
 /// How many lets-go a lasting effect keeps, to fade them out.
 const MOST_EMITTED: usize = 64;
+/// How long an attack's or cast's clip is remembered, in seconds: longer than any plays.
+const LONGEST_CLIP_S: f64 = 10.0;
 
 /// An ability being played.
 struct Run {
@@ -37,10 +41,25 @@ struct Run {
     next: usize,
     /// Each run's own, for what it holds.
     id: u64,
+    /// Whether it's a plain swing, not an ability.
+    plain: bool,
+}
+
+/// What someone's body is doing, as the last ability they used has it.
+struct Acting {
+    act: Act,
+    /// The run it's from.
+    run: u64,
+    /// When its clip started, and how fast it plays.
+    began: f64,
+    speed: f64,
+    /// Till when it carries on over what else they do: a hold till it ends, and an ability's
+    /// attack till it lands.
+    keeps: f64,
 }
 
 /// Who and what an event that's fired belongs to: its run's caster, target and spot, when the
-/// run began and when the event's due, and the run's id.
+/// run began and when the event's due, the run's id, and whether it's a plain swing.
 #[derive(Debug, Clone, Copy)]
 struct Fired {
     caster: i64,
@@ -51,6 +70,7 @@ struct Fired {
     id: u64,
     /// When the run's cast or channel ends, for what it holds.
     cast_ends: f64,
+    plain: bool,
 }
 
 /// An ability's own sounds play at this share of their volume.
@@ -165,6 +185,8 @@ pub struct Stage {
     pub hushed: Vec<u64>,
     /// The runs holding sounds, and when their casts end.
     holding: Vec<(u64, f64)>,
+    /// What everyone's bodies are doing, by unit.
+    acting: HashMap<i64, Acting>,
 }
 
 impl Default for Stage {
@@ -181,6 +203,7 @@ impl Default for Stage {
             heard: Vec::new(),
             hushed: Vec::new(),
             holding: Vec::new(),
+            acting: HashMap::new(),
         }
     }
 }
@@ -215,6 +238,9 @@ impl Stage {
         };
         let mut look = look.clone();
         look.cast_time = m.cast_time;
+        if !m.animation.is_empty() {
+            look.animation = m.animation.clone();
+        }
         if let Some(c) = &m.channel {
             look.channel = Some(ChannelLook {
                 duration: c.duration,
@@ -246,7 +272,7 @@ impl Stage {
             },
         };
         look.sounds = crate::sound_conditions::sounds_heard(&look.sounds, &facts);
-        self.run(m.id, target, m.spot.map(vec), &look, scene);
+        self.run(m.id, target, m.spot.map(vec), &look, scene, false);
     }
 
     /// Starts playing a plain swing, one that isn't an ability, as the server says someone swung
@@ -275,7 +301,7 @@ impl Stage {
             }],
             ..AbilityLook::default()
         };
-        self.run(caster, (target != 0).then_some(target), None, &look, scene);
+        self.run(caster, (target != 0).then_some(target), None, &look, scene, true);
     }
 
     /// Starts `look`'s timeline from `caster` now, at `target` or `spot`.
@@ -286,6 +312,7 @@ impl Stage {
         spot: Option<Vec3>,
         look: &AbilityLook,
         scene: &Scene,
+        plain: bool,
     ) {
         let from = feet(scene, caster);
         let to = target.and_then(|t| feet(scene, t)).or(spot);
@@ -302,7 +329,17 @@ impl Stage {
             line: timeline(look, distance),
             next: 0,
             id: self.next_id,
+            plain,
         });
+    }
+
+    /// What someone's body is doing at `now`, as the abilities and swings they've used have it.
+    pub fn act(&self, id: i64, now: f64) -> Option<Act> {
+        let a = self.acting.get(&id)?;
+        (!a.act.looped || now < a.keeps).then(|| Act {
+            since: ((now - a.began) * a.speed).max(0.0),
+            ..a.act
+        })
     }
 
     /// Cuts short what `caster`'s casting or channelling: what it holds fades, and what it's let go
@@ -315,6 +352,7 @@ impl Stage {
             .map(|r| r.id)
             .collect();
         self.runs.retain(|r| !cut.contains(&r.id));
+        self.acting.retain(|_, a| !cut.contains(&a.run));
         self.holding.retain(|(id, _)| {
             let held = cut.contains(id);
             if held {
@@ -354,12 +392,15 @@ impl Stage {
                     at: run.began + e.at,
                     id: run.id,
                     cast_ends: run.began + run.line.cast_ends,
+                    plain: run.plain,
                 };
                 fired.push((fired_by, e.event.clone()));
                 run.next += 1;
             }
         }
         self.runs.retain(|r| now - r.began < r.line.duration);
+        self.acting
+            .retain(|_, a| now < a.keeps || (!a.act.looped && now - a.began < LONGEST_CLIP_S));
         // What a cast or channel holds fades as it ends.
         let hushed = &mut self.hushed;
         self.holding.retain(|(id, ends)| {
@@ -528,6 +569,7 @@ impl Stage {
             at: scene.now(),
             id: 0,
             cast_ends: scene.now(),
+            plain: false,
         };
         let on = aura
             .on
@@ -565,6 +607,7 @@ impl Stage {
             at,
             id,
             cast_ends,
+            plain,
         } = by;
         let unit_of = |on: On| {
             if on == On::Caster {
@@ -576,6 +619,42 @@ impl Stage {
         let yaw = scene.unit(caster).map_or(0.0, |c| c.yaw as f32);
         let ahead = Vec3::new(yaw.sin(), 0.0, yaw.cos());
         match event {
+            Event::Clip {
+                role,
+                speed,
+                strikes,
+                until,
+            } => {
+                let holds = until.is_some();
+                // What else they do doesn't break a cast, nor a plain swing an ability's attack
+                // before it lands.
+                if let Some(a) = self.acting.get(&caster)
+                    && a.run != id
+                    && at < a.keeps
+                    && if a.act.looped { !holds } else { plain }
+                {
+                    return;
+                }
+                // However fast it plays, its blow lands when the hit does.
+                let starts = strikes.map_or(at, |s| at + s - MELEE_STRIKE_S / speed);
+                let lands = if plain { at } else { at + strikes.unwrap_or(0.0) };
+                self.next_id += 1;
+                self.acting.insert(
+                    caster,
+                    Acting {
+                        act: Act {
+                            go: self.next_id,
+                            role,
+                            since: 0.0,
+                            looped: holds,
+                        },
+                        run: id,
+                        began: starts,
+                        speed,
+                        keeps: until.map_or(lands, |u| began + u),
+                    },
+                );
+            }
             Event::Visual {
                 on,
                 colors,

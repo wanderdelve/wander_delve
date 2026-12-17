@@ -322,6 +322,7 @@ impl LookStep {
             at: [0.0; 3],
             yaw: self.yaw,
             stance: Stance::default(),
+            act: None,
             hidden: false,
             stealthed: false,
         };

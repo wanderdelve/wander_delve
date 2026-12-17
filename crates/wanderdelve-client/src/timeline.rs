@@ -1,7 +1,7 @@
 //! What's seen when an ability's used, in order, a port of the old client's
 //! `abilities/timeline.js`: a pure list of events worked out from how the ability looks and how
 //! far off its target is. The server decides what an ability does; this is only how it looks.
-//! Clips, lunges and pauses wait for bodies to be drawn, and sounds for audio.
+//! Lunges and pauses aren't in it yet.
 
 use egui::Color32;
 
@@ -9,7 +9,7 @@ use crate::looks::{AbilityLook, Visual, school_colors};
 
 /// How far into its swing a melee hit lands, how far off a melee target stands, and how long the
 /// scene carries on after the last thing happens.
-const MELEE_STRIKE_S: f64 = 0.3;
+pub const MELEE_STRIKE_S: f64 = 0.3;
 pub const MELEE_FT: f64 = 5.0;
 const AFTER_S: f64 = 1.2;
 
@@ -59,6 +59,15 @@ pub enum Event {
         around: String,
         colors: [Color32; 2],
     },
+    /// What the caster's body does: `role`, one of clips.rs's ROLES, or `channel` to hold a spell.
+    /// It holds one with `until` over and over till then, and plays any other once, `speed` as
+    /// fast, its blow landing `strikes` seconds after the event.
+    Clip {
+        role: &'static str,
+        speed: f64,
+        strikes: Option<f64>,
+        until: Option<f64>,
+    },
     /// The camera of whoever used it shaking, by `strength` feet.
     Shake { strength: f64 },
     /// A stock sound from someone or the ground, `delay` seconds on. One that loops plays over
@@ -86,17 +95,72 @@ pub struct Timeline {
     pub cast_ends: f64,
 }
 
-/// The nearest swing a body has for an ability's `animation`: an attack, a big attack, or none
-/// that swings.
+/// What a body does as an ability's let go, the nearest there is to its `animation`, or None for
+/// one that does nothing. Left out, a melee one's an attack, a physical one that throws
+/// something's a shot, and any other's a spell.
+fn role_of(a: &AbilityLook) -> Option<&'static str> {
+    Some(match a.animation.as_str() {
+        "none" => return None,
+        "attack" | "offhandAttack" | "dualAttack" | "stab" | "kick" | "spinningKick" | "punch" => "attack",
+        "bigAttack" | "spinningAttack" | "shieldBash" | "groundSlam" => "bigAttack",
+        "shoot" | "aimedShot" | "rapidShot" | "throw" => "shoot",
+        "pray" => "pray",
+        "shout" => "battleCry",
+        "breath" => "breath",
+        "" if a.melee() => "attack",
+        "" if a.speed > 0.0 && school_of(a) == "physical" => "shoot",
+        _ => "cast",
+    })
+}
+
+/// The attack an ability is, if it's one.
 fn swing_of(a: &AbilityLook) -> Option<&'static str> {
-    match a.animation.as_str() {
-        "attack" | "offhandAttack" | "dualAttack" | "stab" | "kick" | "spinningKick" | "punch" => {
-            Some("attack")
-        }
-        "bigAttack" | "spinningAttack" | "shieldBash" | "groundSlam" => Some("bigAttack"),
-        "" if a.melee() => Some("attack"),
-        _ => None,
+    role_of(a).filter(|role| matches!(*role, "attack" | "bigAttack"))
+}
+
+/// The school an ability's of, or its first of several, or empty.
+fn school_of(a: &AbilityLook) -> &str {
+    if a.school.is_empty() {
+        a.schools.first().map_or("", String::as_str)
+    } else {
+        a.school.as_str()
     }
+}
+
+/// What the caster's body does, and when: a melee cast holds its weapon back and any other holds
+/// a spell, then lets go, and a channel goes on with what it does till it ends.
+fn clips(a: &AbilityLook, launch: f64, channel_ends: Option<f64>) -> Vec<Timed> {
+    let Some(role) = role_of(a) else {
+        return Vec::new();
+    };
+    let hold = |at: f64, role, until| Timed {
+        at,
+        event: Event::Clip {
+            role,
+            speed: 1.0,
+            strikes: None,
+            until: Some(until),
+        },
+    };
+    let mut out = Vec::new();
+    if launch > 0.0 {
+        out.push(hold(0.0, if a.melee() { "windup" } else { "channel" }, launch));
+    }
+    let swings = a.melee() && matches!(role, "attack" | "bigAttack");
+    if let Some(ends) = channel_ends {
+        out.push(hold(launch, if role == "cast" { "channel" } else { role }, ends));
+    } else {
+        out.push(Timed {
+            at: launch,
+            event: Event::Clip {
+                role: if launch > 0.0 && swings { "released" } else { role },
+                speed: a.clip_speed.filter(|s| *s > 0.0).unwrap_or(1.0),
+                strikes: swings.then_some(MELEE_STRIKE_S),
+                until: None,
+            },
+        });
+    }
+    out
 }
 
 /// Where a visual goes if it doesn't say: impacts on the target, the rest on the caster.
@@ -117,12 +181,7 @@ fn targets_one(a: &AbilityLook) -> bool {
 
 /// What's seen as `a` is used on a target `distance` feet off.
 pub fn timeline(a: &AbilityLook, distance: f64) -> Timeline {
-    let school = if a.school.is_empty() {
-        a.schools.first().map_or("", String::as_str)
-    } else {
-        a.school.as_str()
-    };
-    let school = school_colors(school);
+    let school = school_colors(school_of(a));
     let colors_of = |v: &Visual| match v.colors.as_slice() {
         [main, trim] => [crate::looks::color(main), crate::looks::color(trim)],
         _ => school,
@@ -282,6 +341,7 @@ pub fn timeline(a: &AbilityLook, distance: f64) -> Timeline {
             });
         }
     }
+    events.extend(clips(a, launch, channel.map(|_| end)));
     events.sort_by(|x, y| x.at.total_cmp(&y.at));
     let last = events
         .iter()

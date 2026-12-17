@@ -7,6 +7,7 @@ use wanderdelve_render::characters::cast::{Stance, Unit, Way};
 
 use crate::footsteps::Body;
 use crate::scene::Scene;
+use crate::stage::Stage;
 use crate::walker::{Gait, Walker};
 use crate::walking::Walking;
 
@@ -57,8 +58,8 @@ fn stealthed(c: &Character) -> bool {
     c.stealth == "seen"
 }
 
-/// You and everyone near you, as drawn now.
-pub fn units<'a>(scene: &'a Scene, walking: &Walking) -> Vec<Unit<'a>> {
+/// You and everyone near you, as drawn now, doing what `stage` has them doing.
+pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit<'a>> {
     let w = &walking.walker;
     let you = scene.you.as_ref().map(|you| Unit {
         id: you.id,
@@ -68,6 +69,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking) -> Vec<Unit<'a>> {
         at: w.at,
         yaw: w.yaw,
         stance: your_stance(w),
+        act: stage.act(you.id, scene.now()),
         // Seeing from your eyes, you don't see your own body.
         hidden: walking.rig.first_person(),
         stealthed: stealthed(you),
@@ -82,6 +84,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking) -> Vec<Unit<'a>> {
             at: d.shown,
             yaw: d.shown_yaw,
             stance: their_stance(&d.mv, d.vy != 0.0 || d.trip.is_some(), c.dead),
+            act: stage.act(*id, scene.now()),
             hidden: false,
             stealthed: stealthed(c),
         })

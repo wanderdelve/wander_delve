@@ -1909,6 +1909,7 @@ fn creatures_stand_and_walk_on_their_own_frames() {
                 at: [76.0 + 16.0 * (i % 4) as f64, 0.0, 100.0 + 18.0 * (i / 4) as f64],
                 yaw: std::f64::consts::PI,
                 stance: stance.clone(),
+                act: None,
                 hidden: false,
                 stealthed: false,
             })
@@ -1945,6 +1946,99 @@ fn creatures_stand_and_walk_on_their_own_frames() {
         .filter(|(p, q)| p.0 != q.0)
         .count();
     assert!(moved > 500, "{moved} pixels moved");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn people_and_creatures_fight_standing_and_on_the_move() {
+    use crate::characters::cast::{Act, Cast, Kit, Stance, Unit};
+    use crate::characters::clips::Baked;
+    use crate::day_night::{MIDDAY, sky_at};
+    use crate::sky::Sky;
+    use serde_json::json;
+    let gpu = Gpu::headless().unwrap();
+    let testdata = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/characters");
+    let mut kit = Kit::default();
+    let wolf = std::fs::read_to_string(testdata.join("creatures/wolf.body.json")).unwrap();
+    kit.bodies
+        .insert("wolf", crate::characters::bodies::BodyDef::parse(&wolf).unwrap());
+    kit.baked = Some(Baked::parse(&std::fs::read_to_string(testdata.join("clips.json")).unwrap()).unwrap());
+    let running = || Stance {
+        speed: 21.0,
+        ..Stance::default()
+    };
+    let rows = [
+        (json!({"weapon": "sword"}), Stance::default(), "attack"),
+        (json!({"weapon": "sword"}), running(), "attack"),
+        (json!({"weapon": "greatsword"}), running(), "bigAttack"),
+        (json!({"weapon": "staff"}), Stance::default(), "cast"),
+        (json!({"body": "wolf"}), Stance::default(), "attack"),
+    ];
+    // Each row someone else, each column a moment later, seen from a little off the front.
+    let (wide, moments) = (200, 8);
+    let mut sheet = image::RgbaImage::new(wide * moments, wide * rows.len() as u32);
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Lawn));
+    renderer.sky = Sky::at(&sky_at(MIDDAY));
+    let camera = Camera {
+        at: Vec3::new(100.0, 5.0, 88.0),
+        heading: 0.0,
+        tilt: -8.0,
+        fov: 45.0,
+        aspect: 1.0,
+    };
+    for (row, (look, stance, role)) in rows.iter().enumerate() {
+        let mut cast = Cast::default();
+        for column in 0..moments {
+            let mut figures = Vec::new();
+            // Drawn every 30th of a second, the swing starting after the first picture.
+            for frame in 0..3 {
+                let at = f64::from(column * 3 + frame) / 30.0;
+                let unit = Unit {
+                    id: 1,
+                    look,
+                    npc: true,
+                    variants: 0,
+                    at: [100.0, 0.0, 100.0],
+                    yaw: std::f64::consts::PI * 0.8,
+                    stance: stance.clone(),
+                    act: (column > 0).then_some(Act {
+                        go: 1,
+                        role,
+                        since: at - 0.1,
+                        looped: false,
+                    }),
+                    hidden: false,
+                    stealthed: false,
+                };
+                figures = cast.frame(&kit, &[unit], 1.0 / 30.0);
+            }
+            renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(figures)));
+            renderer.settle(&gpu, &camera);
+            let picture = Offscreen::new(&gpu, wide, wide);
+            renderer.draw(&gpu, &camera, &picture.view(), (wide, wide));
+            let image = picture.read(&gpu);
+            image::imageops::replace(
+                &mut sheet,
+                &image,
+                i64::from(column * wide),
+                row as i64 * i64::from(wide),
+            );
+        }
+        let cell = |column: u32| {
+            image::imageops::crop_imm(&sheet, column * wide, row as u32 * wide, wide, wide).to_image()
+        };
+        let (before, striking) = (cell(0), cell(4));
+        let moved = before
+            .pixels()
+            .zip(striking.pixels())
+            .filter(|(p, q)| p != q)
+            .count();
+        assert!(moved > 200, "{role}: {moved} pixels moved");
+    }
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        sheet.save(format!("{dir}/fighting.png")).unwrap();
+    }
 }
 
 #[test]

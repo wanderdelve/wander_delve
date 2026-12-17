@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::cast::{Cast, Kit, Stance, Unit, Way, look_seed};
+use super::cast::{Act, Cast, Kit, Stance, Unit, Way, look_seed};
 
 /// A package holding the test bodies' orc, a slime, a body on a skeleton no frame builds, and the
 /// sample clips, read as a kit.
@@ -71,6 +71,7 @@ fn unit(id: i64, look: &Value, stance: Stance) -> Unit<'_> {
         at: [10.0, 0.0, 20.0],
         yaw: 0.0,
         stance,
+        act: None,
         hidden: false,
         stealthed: false,
     }
@@ -216,4 +217,115 @@ fn a_creature_is_put_together_from_its_model_where_the_kit_has_one() {
         .map(|(a, b)| (a - b).abs())
         .fold(0.0, f32::max);
     assert!(off < 1e-3, "posed {off} apart");
+}
+
+/// How far apart two figures' bones named `which` are, at most.
+fn apart(a: &super::figures::Figure, b: &super::figures::Figure, which: impl Fn(&str) -> bool) -> f32 {
+    let bones = super::body::skeleton(&super::look::Look::from_value(&json!({})));
+    bones
+        .iter()
+        .enumerate()
+        .filter(|(_, bone)| which(&bone.name))
+        .flat_map(|(i, _)| a.matrices[i].iter().zip(&b.matrices[i]))
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max)
+}
+
+#[test]
+fn people_attack_with_all_of_them_standing_and_above_the_waist_on_the_move() {
+    let (_dir, kit) = kit();
+    let look = json!({"weapon": "sword"});
+    let running = Stance {
+        speed: 21.0,
+        ..Stance::default()
+    };
+    let attack = |go, since| Act {
+        go,
+        role: "attack",
+        since,
+        looped: false,
+    };
+    // Each frame a tenth on, with what it does at each, and the last one drawn.
+    let drawn = |stance: &Stance, acts: &[Option<Act>]| {
+        let mut cast = Cast::default();
+        let mut last = None;
+        for act in acts {
+            let unit = Unit {
+                act: *act,
+                ..unit(1, &look, stance.clone())
+            };
+            last = cast.frame(&kit, &[unit], 0.1).pop();
+        }
+        last.unwrap()
+    };
+    let swinging = [None, Some(attack(1, 0.2)), Some(attack(1, 0.3))];
+    let legs = |bone: &str| {
+        ["pelvis", "thigh", "calf", "foot"]
+            .iter()
+            .any(|p| bone.starts_with(p))
+    };
+    let hand = |bone: &str| bone == "hand_r";
+
+    let (still, stood) = (
+        drawn(&Stance::default(), &[None; 3]),
+        drawn(&Stance::default(), &swinging),
+    );
+    assert!(apart(&still, &stood, hand) > 0.5);
+    assert!(apart(&still, &stood, legs) > 0.05);
+    let (run, ran) = (drawn(&running, &[None; 3]), drawn(&running, &swinging));
+    assert!(apart(&run, &ran, hand) > 0.5);
+    assert_eq!(apart(&run, &ran, legs), 0.0, "the legs run on");
+
+    // It eases out of the swing once its clip's over, and is back as it was soon after.
+    let mut acts = vec![Some(attack(1, 1.0)); 3];
+    acts.push(Some(attack(1, 9.0)));
+    let easing = drawn(&Stance::default(), &acts);
+    let idle = drawn(&Stance::default(), &[None; 4]);
+    assert!(apart(&easing, &idle, hand) > 0.01);
+    acts.extend([Some(attack(1, 9.0)); 2]);
+    let back = drawn(&Stance::default(), &acts);
+    assert!(apart(&back, &drawn(&Stance::default(), &[None; 6]), |_| true) < 1e-6);
+
+    // The dead don't, nor those swimming.
+    let dead = Stance {
+        dead: true,
+        ..Stance::default()
+    };
+    let swimming = Stance {
+        swimming: true,
+        ..Stance::default()
+    };
+    for stance in [dead, swimming] {
+        assert_eq!(
+            drawn(&stance, &swinging).matrices,
+            drawn(&stance, &[None; 3]).matrices
+        );
+    }
+}
+
+#[test]
+fn creatures_attack_and_do_the_nearest_they_have_to_the_rest() {
+    let (_dir, kit) = kit();
+    let slime = json!({"body": "slime"});
+    let drawn = |role: Option<&'static str>, looped| {
+        let unit = Unit {
+            act: role.map(|role| Act {
+                go: 1,
+                role,
+                since: 0.3,
+                looped,
+            }),
+            ..unit(-9, &slime, Stance::default())
+        };
+        Cast::default().frame(&kit, &[unit], 0.1).pop().unwrap().matrices
+    };
+    let idle = drawn(None, false);
+    for role in ["attack", "bigAttack", "battleCry"] {
+        assert_ne!(drawn(Some(role), false), idle, "{role}");
+    }
+    // It has no spell or shot of its own, and nothing to hold one with.
+    assert_eq!(drawn(Some("cast"), false), drawn(Some("battleCry"), false));
+    assert_eq!(drawn(Some("shoot"), false), drawn(Some("battleCry"), false));
+    assert_eq!(drawn(Some("released"), false), drawn(Some("bigAttack"), false));
+    assert_eq!(drawn(Some("channel"), true), idle);
 }
