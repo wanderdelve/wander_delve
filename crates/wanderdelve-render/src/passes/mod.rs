@@ -71,6 +71,14 @@ pub trait Pass {
         false
     }
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
+    /// The parts it's timed in, by name, in the order they draw: itself whole, unless it splits.
+    fn parts(&self) -> Vec<&'static str> {
+        vec![self.name()]
+    }
+    /// Draws part `part` of `parts`. Drawing each in turn draws the pass.
+    fn draw_part(&self, _part: usize, pass: &mut wgpu::RenderPass<'_>) {
+        self.draw(pass);
+    }
 }
 
 /// The frame's shared shader code, then a pass's own.

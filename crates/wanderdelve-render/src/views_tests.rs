@@ -30,3 +30,14 @@ fn bad_views_say_whats_wrong() {
     );
     assert!(views::read(r#"[{"at": [1, 2], "heading": "north"}]"#).is_err());
 }
+
+#[test]
+fn a_views_times_are_each_parts_middle_frame() {
+    let frames = [
+        vec![("sky", 1.0), ("objects", 9.0)],
+        vec![("sky", 30.0), ("objects", 7.0)],
+        vec![("sky", 2.0), ("objects", 8.0)],
+    ];
+    assert_eq!(views::middle(&frames), [("sky", 2.0), ("objects", 8.0)]);
+    assert!(views::middle(&[]).is_empty());
+}

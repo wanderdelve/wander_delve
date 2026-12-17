@@ -110,6 +110,44 @@ pub fn with_objects(
     }))
 }
 
+/// A world's continent made ready to look at, and the picture it's drawn into.
+struct Scene {
+    ground: std::sync::Arc<wanderdelve_ground::Ground>,
+    renderer: crate::Renderer,
+    picture: crate::Offscreen,
+}
+
+impl Scene {
+    fn new(
+        gpu: &crate::Gpu,
+        world: &wanderdelve_world::World,
+        continent: &str,
+        how: Drawing,
+    ) -> anyhow::Result<Scene> {
+        let ground = std::sync::Arc::new(wanderdelve_ground::Ground::of(world.source.clone(), continent));
+        let mut renderer = crate::Renderer::new(gpu);
+        renderer.fogged = how.fogged;
+        if how.night {
+            use crate::day_night::{MIDNIGHT, sky_at};
+            renderer.sky = crate::sky::Sky::at(&sky_at(MIDNIGHT));
+        }
+        renderer.ground = Some(with_objects(world, ground.clone())?);
+        Ok(Scene {
+            ground,
+            renderer,
+            picture: crate::Offscreen::new(gpu, how.size.0, how.size.1),
+        })
+    }
+
+    /// The camera for `view`, once everything it sees is ready to draw.
+    fn look(&mut self, gpu: &crate::Gpu, view: &View, (w, h): (u32, u32)) -> Camera {
+        let height = |x: f64, z: f64| self.ground.height_at(x, z).ok().flatten().unwrap_or(EMPTY_FT);
+        let camera = view.camera(w as f32 / h as f32, height);
+        self.renderer.settle(gpu, &camera);
+        camera
+    }
+}
+
 /// Draws each view of `world`'s continent `continent`, with its objects, into a PNG in `out`,
 /// on `gpu`: the files written, in the views' order.
 pub fn draw(
@@ -120,28 +158,67 @@ pub fn draw(
     out: &std::path::Path,
     how: Drawing,
 ) -> anyhow::Result<Vec<std::path::PathBuf>> {
-    use std::sync::Arc;
-
-    let ground = Arc::new(wanderdelve_ground::Ground::of(world.source.clone(), continent));
-    let height = |x: f64, z: f64| ground.height_at(x, z).ok().flatten().unwrap_or(EMPTY_FT);
     std::fs::create_dir_all(out)?;
-    let mut renderer = crate::Renderer::new(gpu);
-    renderer.fogged = how.fogged;
-    if how.night {
-        use crate::day_night::{MIDNIGHT, sky_at};
-        renderer.sky = crate::sky::Sky::at(&sky_at(MIDNIGHT));
-    }
-    renderer.ground = Some(with_objects(world, ground.clone())?);
-    let (w, h) = how.size;
-    let picture = crate::Offscreen::new(gpu, w, h);
+    let mut scene = Scene::new(gpu, world, continent, how)?;
     let mut written = Vec::new();
     for (n, view) in list.iter().enumerate() {
-        let camera = view.camera(w as f32 / h as f32, height);
-        renderer.settle(gpu, &camera);
-        renderer.draw(gpu, &camera, &picture.view(), how.size);
+        let camera = scene.look(gpu, view, how.size);
+        scene.renderer.draw(gpu, &camera, &scene.picture.view(), how.size);
         let file = out.join(view.file_name(n));
-        picture.read(gpu).save(&file)?;
+        scene.picture.read(gpu).save(&file)?;
         written.push(file);
     }
     Ok(written)
+}
+
+/// How many frames a view's times are the middle of.
+const TIMED_FRAMES: usize = 60;
+
+/// How long a frame takes on the GPU at each view of `world`'s continent `continent`, whole as play
+/// draws it, then each part of it as a render pass of its own, which costs a little more: in
+/// milliseconds by name, the middle of TIMED_FRAMES frames' times. None where the GPU takes no
+/// timestamps.
+pub fn time(
+    gpu: &crate::Gpu,
+    world: &wanderdelve_world::World,
+    continent: &str,
+    list: &[View],
+    how: Drawing,
+) -> anyhow::Result<Option<Vec<Times>>> {
+    let mut scene = Scene::new(gpu, world, continent, how)?;
+    let mut all = Vec::new();
+    for view in list {
+        let camera = scene.look(gpu, view, how.size);
+        let mut times = Times::new();
+        for start in [crate::Renderer::time_frames, crate::Renderer::time_passes] {
+            if !start(&mut scene.renderer, gpu) {
+                return Ok(None);
+            }
+            let mut frames = Vec::new();
+            while frames.len() < TIMED_FRAMES {
+                scene.renderer.draw(gpu, &camera, &scene.picture.view(), how.size);
+                gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
+                frames.extend(scene.renderer.pass_times());
+            }
+            times.extend(middle(&frames));
+        }
+        all.push(times);
+    }
+    Ok(Some(all))
+}
+
+/// How long a frame and its parts took, in milliseconds, by name.
+pub type Times = Vec<(&'static str, f64)>;
+
+/// Each part's middle time over `frames`, which all time the same parts.
+pub(crate) fn middle(frames: &[Times]) -> Times {
+    let names = frames.first().into_iter().flatten().map(|(name, _)| *name);
+    names
+        .enumerate()
+        .map(|(n, name)| {
+            let mut times: Vec<f64> = frames.iter().map(|frame| frame[n].1).collect();
+            times.sort_by(f64::total_cmp);
+            (name, times[times.len() / 2])
+        })
+        .collect()
 }

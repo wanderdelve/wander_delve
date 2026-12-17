@@ -52,6 +52,8 @@ To see what the renderer draws, give it a views file, the same JSON list the old
 cargo run -p wanderdelve-render -- views <World package> views.json --packages <folder> --out target/views [--size 1280x720] [--no-fog]
 ```
 
+`--times` also says how long each view takes on the GPU: the whole frame as play draws it, then each part of it. Build with `--release` and give your screen's full size. In play, `WANDERDELVE_GPU_TIMES=1` logs the parts' times.
+
 `--packages <folder>` (or `DELVE_PACKAGES`) draws the objects the world places from the packages in that folder, such as the cluster's `packages/`, which holds stock-objects and stock-trees. Play reads them from the same variable, or else the data folder's `packages/`, the newest release of each package there that the others accept. As it starts, the app copies into `packages/` the releases bundled beside it in `bundled/` (or `Resources/bundled/` in a macOS app, or the folder `DELVE_BUNDLED` names) that it hasn't got. A World no Game is made from yet gets a first Game in `games/`. A release of the same version as one a Game pins, as dev bundles make, takes its place in the Game. A newer version is only installed, and Play points to Manage to upgrade to it. Join downloads a Game server's packages you lack into `packages/` too.
 
 `--beside <old repo>` (or `DELVE_RAILS_REPO`) draws the same views with the old client's `bin/delvedit render` too, in a headless browser, and saves each pair as `<name>.beside.png`, ours on the left. That's how the renderer's look is checked against the old client's.

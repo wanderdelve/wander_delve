@@ -1,7 +1,9 @@
 //! How long each pass takes on the GPU, for finding what's slow. Apple's GPUs only take the time at
-//! a render pass's start and end, so while it's timing the renderer draws each of its passes as a
-//! render pass of its own, which costs a little more than drawing them as one. The times come back
-//! a frame or two later, read from a few buffers taken in turn.
+//! a render pass's start and end, so while it's timing parts the renderer draws each as a render
+//! pass of its own, which costs a little more than drawing them as one. They may also copy times
+//! out before the last pass has written its end, so a frame's are only copied once it's drawn.
+//! The times come back a few frames later, read from a few sets taken in turn; a frame begun with
+//! none free isn't timed.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -9,36 +11,78 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use crate::Gpu;
 
 /// How many frames' times can be on their way back at once.
-const READS: usize = 3;
+const SETS: usize = 4;
 const FREE: u8 = 0;
+/// Its frame is being drawn, or its times copied.
 const WAITING: u8 = 1;
-const MAPPED: u8 = 2;
+/// Its frame's drawn, so its times can be copied.
+const DRAWN: u8 = 2;
+const MAPPED: u8 = 3;
 
 /// Each pass's time on the GPU, in milliseconds, from the ticks at each one's start and end
-/// (`ticks`, two a pass) and the nanoseconds a tick is.
+/// (`ticks`, two a pass) and the nanoseconds a tick is. A pass starts on its corners while the one
+/// before is still filling pixels, so it counts from when those before it ended: the times add up
+/// to the frame's, and a pass with nothing to draw takes next to nothing.
 pub fn durations(ticks: &[u64], period_ns: f32) -> Vec<f64> {
+    let mut done = 0;
     ticks
         .as_chunks::<2>()
         .0
         .iter()
-        .map(|[start, end]| end.saturating_sub(*start) as f64 * f64::from(period_ns) / 1e6)
+        .map(|&[start, end]| {
+            let took = end.saturating_sub(start.max(done));
+            done = done.max(end);
+            took as f64 * f64::from(period_ns) / 1e6
+        })
         .collect()
 }
 
-struct Read {
-    buffer: wgpu::Buffer,
+/// One frame's times: two timestamps a pass, and the buffers they're copied to and read from.
+struct Set {
+    queries: wgpu::QuerySet,
+    resolve: wgpu::Buffer,
+    read: wgpu::Buffer,
     state: Arc<AtomicU8>,
 }
 
-/// The passes' timers: a query set with two timestamps a pass, and the buffers they're read from.
+impl Set {
+    fn is(&self, state: u8) -> bool {
+        self.state.load(Ordering::Acquire) == state
+    }
+
+    /// Copies its times out and asks for them back.
+    fn fetch(&self, gpu: &Gpu) {
+        self.state.store(WAITING, Ordering::Release);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        encoder.resolve_query_set(&self.queries, 0..self.queries.count(), &self.resolve, 0);
+        encoder.copy_buffer_to_buffer(&self.resolve, 0, &self.read, 0, self.read.size());
+        gpu.queue.submit([encoder.finish()]);
+        let state = self.state.clone();
+        self.read.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+            state.store(if result.is_ok() { MAPPED } else { FREE }, Ordering::Release);
+        });
+    }
+
+    /// Its ticks, once they're back, leaving it free.
+    fn take(&self) -> Vec<u64> {
+        let ticks = {
+            let mapped = self.read.slice(..).get_mapped_range().expect("mapped");
+            let each = mapped.as_chunks::<8>().0.iter();
+            each.map(|b| u64::from_le_bytes(*b)).collect()
+        };
+        self.read.unmap();
+        self.state.store(FREE, Ordering::Release);
+        ticks
+    }
+}
+
+/// The passes' timers, a few frames' sets of them.
 pub struct GpuTimes {
     names: Vec<&'static str>,
-    queries: wgpu::QuerySet,
-    resolve: wgpu::Buffer,
-    reads: Vec<Read>,
+    sets: Vec<Set>,
     period_ns: f32,
-    /// The read the frame being drawn copies its times into, if one was free.
-    copying: Option<usize>,
+    /// The set the frame being drawn writes its times into, if one was free.
+    writing: Option<usize>,
     latest: Option<Vec<(&'static str, f64)>>,
 }
 
@@ -49,93 +93,71 @@ impl GpuTimes {
             return None;
         }
         let count = 2 * names.len() as u32;
-        let size = u64::from(count) * wgpu::QUERY_SIZE as u64;
-        let queries = gpu.device.create_query_set(&wgpu::QuerySetDescriptor {
-            label: Some("pass times"),
-            ty: wgpu::QueryType::Timestamp,
-            count,
-        });
-        let resolve = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("pass times"),
-            size,
-            usage: wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        let reads = (0..READS)
-            .map(|_| Read {
-                buffer: gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("pass times read"),
-                    size,
-                    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-                    mapped_at_creation: false,
+        let buffer = |usage| {
+            gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("pass times"),
+                size: u64::from(count) * wgpu::QUERY_SIZE as u64,
+                usage,
+                mapped_at_creation: false,
+            })
+        };
+        let sets = (0..SETS)
+            .map(|_| Set {
+                queries: gpu.device.create_query_set(&wgpu::QuerySetDescriptor {
+                    label: Some("pass times"),
+                    ty: wgpu::QueryType::Timestamp,
+                    count,
                 }),
+                resolve: buffer(wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC),
+                read: buffer(wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ),
                 state: Arc::new(AtomicU8::new(FREE)),
             })
             .collect();
         Some(GpuTimes {
             names,
-            queries,
-            resolve,
-            reads,
+            sets,
             period_ns: gpu.queue.get_timestamp_period(),
-            copying: None,
+            writing: None,
             latest: None,
         })
     }
 
-    /// Where pass `n` writes its times.
-    pub fn writes(&self, n: usize) -> wgpu::RenderPassTimestampWrites<'_> {
-        wgpu::RenderPassTimestampWrites {
-            query_set: &self.queries,
+    /// How many passes it times.
+    pub fn count(&self) -> usize {
+        self.names.len()
+    }
+
+    /// Begins a frame, to be timed if a set is free.
+    pub fn begin(&mut self) {
+        self.writing = self.sets.iter().position(|set| set.is(FREE));
+    }
+
+    /// Where pass `n` writes its times, if the frame's timed.
+    pub fn writes(&self, n: usize) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
+        Some(wgpu::RenderPassTimestampWrites {
+            query_set: &self.sets[self.writing?].queries,
             beginning_of_pass_write_index: Some(2 * n as u32),
             end_of_pass_write_index: Some(2 * n as u32 + 1),
-        }
+        })
     }
 
-    /// Copies the frame's times out after its passes, into a read that's free, if one is.
-    pub fn resolve(&mut self, encoder: &mut wgpu::CommandEncoder) {
-        let count = 2 * self.names.len() as u32;
-        encoder.resolve_query_set(&self.queries, 0..count, &self.resolve, 0);
-        self.copying = self
-            .reads
-            .iter()
-            .position(|read| read.state.load(Ordering::Acquire) == FREE);
-        if let Some(n) = self.copying {
-            let read = &self.reads[n];
-            encoder.copy_buffer_to_buffer(&self.resolve, 0, &read.buffer, 0, read.buffer.size());
-        }
-    }
-
-    /// Once the frame's submitted, asks for its times back, and takes in any that have come.
+    /// Once the frame's submitted: copies out the times of frames drawn by now, and takes in any
+    /// that have come back.
     pub fn submitted(&mut self, gpu: &Gpu) {
-        if let Some(n) = self.copying.take() {
-            let state = self.reads[n].state.clone();
+        if let Some(n) = self.writing.take() {
+            let state = self.sets[n].state.clone();
             state.store(WAITING, Ordering::Release);
-            self.reads[n]
-                .buffer
-                .slice(..)
-                .map_async(wgpu::MapMode::Read, move |result| {
-                    state.store(if result.is_ok() { MAPPED } else { FREE }, Ordering::Release);
-                });
+            gpu.queue
+                .on_submitted_work_done(move || state.store(DRAWN, Ordering::Release));
         }
         let _ = gpu.device.poll(wgpu::PollType::Poll);
-        for read in &self.reads {
-            if read.state.load(Ordering::Acquire) != MAPPED {
-                continue;
+        for set in &self.sets {
+            if set.is(DRAWN) {
+                set.fetch(gpu);
+            } else if set.is(MAPPED) {
+                let ms = durations(&set.take(), self.period_ns);
+                self.latest = Some(self.names.iter().copied().zip(ms).collect());
             }
-            let ticks: Vec<u64> = {
-                let mapped = read.buffer.slice(..).get_mapped_range().expect("mapped");
-                mapped
-                    .as_chunks::<8>()
-                    .0
-                    .iter()
-                    .map(|b| u64::from_le_bytes(*b))
-                    .collect()
-            };
-            read.buffer.unmap();
-            read.state.store(FREE, Ordering::Release);
-            let ms = durations(&ticks, self.period_ns);
-            self.latest = Some(self.names.iter().copied().zip(ms).collect());
         }
     }
 
@@ -155,6 +177,10 @@ mod tests {
             (ms[0] - 1.0).abs() < 0.01 && (ms[1] - 50.0).abs() < 0.01,
             "{ms:?}"
         );
+        // A pass begun while the last was drawing counts from the last's end, and one done before
+        // it counts as nothing.
+        let ms = super::durations(&[0, 2_000_000, 500_000, 3_000_000, 600_000, 2_500_000], 1.0);
+        assert_eq!(ms, vec![2.0, 1.0, 0.0]);
         // A clock that went backwards counts as nothing.
         assert_eq!(super::durations(&[10, 5], 1.0), vec![0.0]);
     }

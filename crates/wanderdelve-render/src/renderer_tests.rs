@@ -1982,13 +1982,26 @@ fn timing_the_passes_draws_the_same_picture_and_gives_each_its_time() {
     }
     let times = times.expect("the passes' times");
     let names: Vec<_> = times.iter().map(|(name, _)| *name).collect();
-    let mut want = timed.passes();
-    want.push("halos");
-    assert_eq!(names, want);
+    assert_eq!(names, timed.timed());
+    assert_eq!(
+        names.len(),
+        timed.passes().len() + 3,
+        "objects in three, and the halos"
+    );
     assert!(
         times.iter().all(|(_, ms)| *ms >= 0.0 && *ms < 1000.0),
         "{times:?}"
     );
+    // Whole, it's one time, the frame's as it's drawn untimed.
+    assert!(timed.time_frames(&gpu));
+    let mut whole = None;
+    for _ in 0..10 {
+        draw(&mut timed);
+        whole = whole.or(timed.pass_times());
+    }
+    let whole = whole.expect("the frame's time");
+    assert_eq!(whole.len(), 1);
+    assert!(whole[0].0 == "frame" && whole[0].1 > 0.0, "{whole:?}");
 }
 
 /// A lawn with a row of boxes whose colour each picks from a blue range, and a red box beside them

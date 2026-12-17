@@ -796,6 +796,28 @@ fn ranges_group(
 }
 
 impl ObjectPass {
+    /// Draws every copy's parts of layer `layer` with `pipeline`.
+    fn draw_layer(&self, pipeline: &wgpu::RenderPipeline, layer: usize, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(2, &self.ranges_group, &[]);
+        for (kind, buffer, count) in self.batches.iter().chain(&self.ghosts) {
+            for (wears, mesh, corners) in self.kinds.get(kind).into_iter().flatten() {
+                if wears.layer() != layer {
+                    continue;
+                }
+                if let Wears::Picture(key) | Wears::Overlay(key) = wears {
+                    let Some(group) = self.pictures.get(key) else {
+                        continue;
+                    };
+                    pass.set_bind_group(1, group, &[]);
+                }
+                pass.set_vertex_buffer(0, mesh.slice(..));
+                pass.set_vertex_buffer(1, buffer.slice(..));
+                pass.draw(0..*corners, 0..*count);
+            }
+        }
+    }
+
     /// Each kind's copies in every tile drawn, on the GPU, those in caves lit by `caves`.
     fn batch(&mut self, device: &wgpu::Device, caves: &[CaveShine]) {
         let mut all: std::collections::BTreeMap<&str, Vec<Copy>> = Default::default();
@@ -981,28 +1003,16 @@ impl Pass for ObjectPass {
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         // The plain parts first, then those wearing pictures, then the see-through overlays over
         // them, so each pipeline is set once.
-        for (layer, pipeline) in [&self.pipeline, &self.pictured, &self.overlaid]
-            .into_iter()
-            .enumerate()
-        {
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(2, &self.ranges_group, &[]);
-            for (kind, buffer, count) in self.batches.iter().chain(&self.ghosts) {
-                for (wears, mesh, corners) in self.kinds.get(kind).into_iter().flatten() {
-                    if wears.layer() != layer {
-                        continue;
-                    }
-                    if let Wears::Picture(key) | Wears::Overlay(key) = wears {
-                        let Some(group) = self.pictures.get(key) else {
-                            continue;
-                        };
-                        pass.set_bind_group(1, group, &[]);
-                    }
-                    pass.set_vertex_buffer(0, mesh.slice(..));
-                    pass.set_vertex_buffer(1, buffer.slice(..));
-                    pass.draw(0..*corners, 0..*count);
-                }
-            }
+        for part in 0..self.parts().len() {
+            self.draw_part(part, pass);
         }
+    }
+
+    fn parts(&self) -> Vec<&'static str> {
+        vec!["plain objects", "pictured objects", "object overlays"]
+    }
+
+    fn draw_part(&self, part: usize, pass: &mut wgpu::RenderPass<'_>) {
+        self.draw_layer([&self.pipeline, &self.pictured, &self.overlaid][part], part, pass);
     }
 }

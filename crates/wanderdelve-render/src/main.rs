@@ -38,6 +38,9 @@ enum Command {
         /// Draws the views at midnight, not midday.
         #[arg(long)]
         night: bool,
+        /// Says how long each part of a frame takes on the GPU at each view, in milliseconds.
+        #[arg(long)]
+        times: bool,
         /// Draws the views with the old client too, from its repo here, and puts each beside
         /// ours as `<name>.beside.png`: ours on the left.
         #[arg(long, env = "DELVE_RAILS_REPO", value_name = "OLD_REPO")]
@@ -64,6 +67,13 @@ fn size(text: &str) -> Result<(u32, u32), String> {
         parse(w).ok_or("a width in pixels")?,
         parse(h).ok_or("a height in pixels")?,
     ))
+}
+
+/// A view's times as a line, those too short to show left out.
+fn times_line(view: &str, times: &[(&str, f64)]) -> String {
+    let shown = times.iter().filter(|(_, ms)| *ms >= 0.005);
+    let each: Vec<String> = shown.map(|(name, ms)| format!("{name} {ms:.2}")).collect();
+    format!("{view}, in ms: {}", each.join(", "))
 }
 
 fn main() -> anyhow::Result<()> {
@@ -94,6 +104,7 @@ fn main() -> anyhow::Result<()> {
             continent,
             no_fog,
             night,
+            times,
             beside,
             packages,
         } => {
@@ -122,6 +133,16 @@ fn main() -> anyhow::Result<()> {
             };
             for file in views::draw(&gpu, &world, &continent, &list, &out, how)? {
                 println!("{}", file.display());
+            }
+            if times {
+                match views::time(&gpu, &world, &continent, &list, how)? {
+                    Some(all) => {
+                        for (n, (view, parts)) in list.iter().zip(all).enumerate() {
+                            println!("{}", times_line(&view.file_name(n), &parts));
+                        }
+                    }
+                    None => println!("this GPU takes no timestamps"),
+                }
             }
             if let Some(repo) = beside {
                 let old = Old {
@@ -209,4 +230,15 @@ fn side_by_side(left: &image::RgbaImage, right: &image::RgbaImage) -> image::Rgb
     image::imageops::replace(&mut both, left, 0, 0);
     image::imageops::replace(&mut both, right, i64::from(left.width() + GAP), 0);
     both
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_views_times_leave_out_what_takes_next_to_nothing() {
+        assert_eq!(
+            super::times_line("ford.png", &[("frame", 7.126), ("sky", 2.5), ("moving", 0.001)]),
+            "ford.png, in ms: frame 7.13, sky 2.50"
+        );
+    }
 }

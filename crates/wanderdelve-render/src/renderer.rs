@@ -174,18 +174,30 @@ impl Renderer {
         }
     }
 
-    /// Times each pass on the GPU from now on, drawing each as a render pass of its own. Gives
+    /// Times each pass's parts on the GPU from now on, drawing each as a render pass of its own. Gives
     /// whether it can: not where the GPU takes no timestamps.
     pub fn time_passes(&mut self, gpu: &Gpu) -> bool {
-        let mut names = self.passes();
-        names.push("halos");
+        let names = self.timed();
         self.times = crate::gpu_times::GpuTimes::new(gpu, names);
+        self.times.is_some()
+    }
+
+    /// Times each frame whole on the GPU from now on, drawn as one render pass as it is untimed.
+    /// Gives whether it can.
+    pub fn time_frames(&mut self, gpu: &Gpu) -> bool {
+        self.times = crate::gpu_times::GpuTimes::new(gpu, vec!["frame"]);
         self.times.is_some()
     }
 
     /// The last passes' times on the GPU to come back, in milliseconds, while it's timing them.
     pub fn pass_times(&mut self) -> Option<Vec<(&'static str, f64)>> {
         self.times.as_mut().and_then(|times| times.take())
+    }
+
+    /// The names of what's timed, in the order it's drawn: each pass's parts, then the halos.
+    pub fn timed(&self) -> Vec<&'static str> {
+        let parts = self.passes.iter().flat_map(|pass| pass.parts());
+        parts.chain(["halos"]).collect()
     }
 
     /// The passes' names, in the order they draw.
@@ -277,13 +289,20 @@ impl Renderer {
         let targets = self.targets.as_ref().expect("just made");
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         let resolve = targets.smaller.as_ref().unwrap_or(target);
-        // One render pass for them all, or while timing, one each, the first clearing and the
-        // last resolving the samples into the picture.
-        let parts = if self.times.is_some() {
-            self.passes.len() + 1
+        // One render pass for them all, or while timing the parts, one for each, the first clearing
+        // and the last resolving the samples into the picture.
+        if let Some(times) = self.times.as_mut() {
+            times.begin();
+        }
+        let split = self.times.as_ref().is_some_and(|times| times.count() > 1);
+        let timed: Vec<(&dyn Pass, usize)> = if split {
+            let each = self.passes.iter().map(|each| each.as_ref());
+            each.flat_map(|each| (0..each.parts().len()).map(move |n| (each, n)))
+                .collect()
         } else {
-            1
+            Vec::new()
         };
+        let parts = timed.len() + 1;
         let shown = |each: &dyn Pass| self.within != Within::Rock || each.in_rock();
         for part in 0..parts {
             let first = part == 0;
@@ -323,7 +342,7 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: self.times.as_ref().map(|times| times.writes(part)),
+                timestamp_writes: self.times.as_ref().and_then(|times| times.writes(part)),
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.frame, &[]);
@@ -331,16 +350,13 @@ impl Renderer {
                 for each in self.passes.iter().filter(|each| shown(each.as_ref())) {
                     each.draw(&mut pass);
                 }
-            } else if let Some(each) = self.passes.get(part).filter(|each| shown(each.as_ref())) {
-                each.draw(&mut pass);
+            } else if let Some(&(each, n)) = timed.get(part).filter(|(each, _)| shown(*each)) {
+                each.draw_part(n, &mut pass);
             }
             if last && self.within != Within::Rock {
                 // Last, added over everything.
                 self.halos.draw(&mut pass);
             }
-        }
-        if let Some(times) = self.times.as_mut() {
-            times.resolve(&mut encoder);
         }
         if let Some(smaller) = &targets.smaller {
             self.stretch.draw(&gpu.device, &mut encoder, smaller, target);
