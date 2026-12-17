@@ -73,7 +73,7 @@ On a server without the app, such as a VPS reached over SSH, the `game` command 
 
 ```sh
 wanderdelve-server game list                              # each Game, running or stopped, its World, missing packages
-wanderdelve-server game new "Our world" --world <slug or release zip>
+wanderdelve-server game new "Our world" --world <slug or release zip>   # refused, saying which, if the packages don't fit together
 wanderdelve-server game show <game>                       # a Game's pinned packages, installed or missing
 wanderdelve-server game supply <game> <release zip>       # installs one of its missing packages
 wanderdelve-server game export <game> <zip>               # the Game and every package it uses, as one zip

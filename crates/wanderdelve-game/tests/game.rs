@@ -103,6 +103,48 @@ fn a_game_refuses_packages_that_arent_the_ones_it_was_made_with() {
 }
 
 #[test]
+fn a_game_of_packages_that_dont_fit_together_is_refused_saying_which() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    let needs = |slug: &str, version: &str, hash: Option<String>| Dependency {
+        slug: slug.into(),
+        version: Some(version.parse().unwrap()),
+        hash,
+    };
+    let bits = |version: &str| {
+        let mut m = Manifest::new("stock-bits", "Bits");
+        m.version = version.parse().unwrap();
+        let zip = release(dir.path(), Package::new(m));
+        wanderdelve_source::release::hash_of_bytes(&std::fs::read(zip).unwrap())
+    };
+    let (old, new) = (bits("0.1.0"), bits("0.1.1"));
+    let mut land = Manifest::new("hills", "Hills");
+    land.dependencies.push(needs("stock-bits", "0.1.1", None));
+    release(dir.path(), Package::new(land));
+    // Two Worlds of the Land, one pinned to the bits it needs and one to older ones.
+    let world = |slug: &str, version: &str, hash: String| {
+        let mut m = Manifest::new(slug, slug);
+        m.dependencies.push(needs("hills", "0.1.0", None));
+        m.dependencies.push(needs("stock-bits", version, Some(hash)));
+        let mut p = Package::new(m);
+        let settings = json!({"name": slug}).as_object().unwrap().clone();
+        p.records.insert("world", "settings", settings).unwrap();
+        release(dir.path(), p)
+    };
+    let folder = dir.path().join("games/mine");
+    let err = Game::of_world(&folder, "Mine", &world("behind", "0.1.0", old), &packages).unwrap_err();
+    assert!(matches!(err, Error::Unfit(_)));
+    assert_eq!(
+        err.to_string(),
+        "these packages don't fit together: hills 0.1.0 needs stock-bits 0.1.1 or a later 0.1.x, \
+         and the others need 0.1.0"
+    );
+    assert!(!folder.exists());
+    let game = Game::of_world(&folder, "Mine", &world("level", "0.1.1", new), &packages).unwrap();
+    assert!(game.load(&packages).is_ok());
+}
+
+#[test]
 fn a_game_file_must_name_its_world_among_its_packages() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join(GAME_FILE), "name = \"X\"\nworld = \"nowhere\"\n").unwrap();

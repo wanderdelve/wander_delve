@@ -16,7 +16,7 @@ pub mod installed;
 pub mod testing;
 
 use serde::{Deserialize, Serialize};
-use wanderdelve_source::manifest::{Manifest, Version};
+use wanderdelve_source::manifest::{Dependency, Manifest, Version};
 use wanderdelve_source::release::hash_of;
 use wanderdelve_source::{PackageSet, files::Folder};
 use wanderdelve_world::World;
@@ -42,6 +42,8 @@ pub enum Error {
     Missing(String, String),
     #[error("{0} isn't the package the Game was made with: its hash is {1}")]
     Changed(String, String),
+    #[error("these packages don't fit together: {0}")]
+    Unfit(String),
     #[error("{0}")]
     Invalid(String),
     #[error("the Game {0} is running")]
@@ -201,9 +203,10 @@ impl Game {
             )));
         };
         let path = packages.install(bytes, Some(&pin.hash))?;
-        let needs = Manifest::read(&Folder::open(&path)?)?.dependencies;
+        let supplied = Manifest::read(&Folder::open(&path)?)?;
         let before = self.file.packages.len();
-        pin_needs(&mut self.file.packages, needs, packages)?;
+        // What doesn't fit is told when the Game's loaded: it's made already.
+        pin_needs(&mut self.file.packages, &supplied, packages)?;
         if self.file.packages.len() != before {
             self.write()?;
         }
@@ -218,7 +221,8 @@ impl Game {
     }
 
     /// A new Game named `name` in folder `folder`, of the World in release zip `world`: pinned to
-    /// it and to the newest release in `packages` of each package it needs. Nothing's written.
+    /// it and to the newest release in `packages` of each package it needs. Refused when those
+    /// don't fit together, since it wouldn't load. Nothing's written.
     pub fn of_world(folder: &Path, name: &str, world: &Path, packages: &Path) -> Result<Game> {
         let manifest = Manifest::read(&Folder::open(world)?)?;
         if !manifest.holds_world() {
@@ -226,7 +230,10 @@ impl Game {
         }
         let mut pins = vec![pin_of(&manifest, world)?];
         let installed = installed::Packages::new(packages);
-        pin_needs(&mut pins, manifest.dependencies.clone(), &installed)?;
+        let unfit = pin_needs(&mut pins, &manifest, &installed)?;
+        if !unfit.is_empty() {
+            return Err(Error::Unfit(unfit.join("; ")));
+        }
         Ok(Game {
             folder: folder.to_path_buf(),
             file: GameFile {
@@ -285,21 +292,32 @@ pub fn delete(games: &Path, folder: &Path) -> Result<()> {
     std::fs::remove_dir_all(&going).map_err(|e| io(&going, e))
 }
 
-/// Pins in `pins` what `todo` needs, and what that needs in turn: the newest installed release
+/// Pins in `pins` what `of` needs, and what that needs in turn: the newest installed release
 /// that fits each. One pinned by its hash and version that isn't installed is pinned as it is,
-/// missing till it's supplied, and what it needs is pinned then.
-fn pin_needs(
-    pins: &mut Vec<Pin>,
-    mut todo: Vec<wanderdelve_source::manifest::Dependency>,
-    installed: &installed::Packages,
-) -> Result<()> {
-    while let Some(need) = todo.pop() {
-        if pins.iter().any(|p| p.slug == need.slug) {
+/// missing till it's supplied, and what it needs is pinned then. Gives a line for each package
+/// that needs another in a version its pin doesn't meet.
+fn pin_needs(pins: &mut Vec<Pin>, of: &Manifest, installed: &installed::Packages) -> Result<Vec<String>> {
+    let needs_of = |m: &Manifest| -> Vec<(String, Dependency)> {
+        let who = format!("{} {}", m.slug, m.version);
+        m.dependencies.iter().map(|d| (who.clone(), d.clone())).collect()
+    };
+    let mut unfit = Vec::new();
+    let mut todo = needs_of(of);
+    while let Some((who, need)) = todo.pop() {
+        if let Some(pin) = pins.iter().find(|p| p.slug == need.slug) {
+            if let Some(least) = need.version.filter(|least| !pin.version.meets(*least)) {
+                unfit.push(format!(
+                    "{who} needs {} {least} or a later {}, and the others need {}",
+                    need.slug,
+                    least.series(),
+                    pin.version
+                ));
+            }
             continue;
         }
         match (installed.newest_fitting(&need)?, need.hash, need.version) {
             (Some((found, hash)), _, _) => {
-                todo.extend(found.manifest.dependencies.iter().cloned());
+                todo.extend(needs_of(&found.manifest));
                 pins.push(Pin {
                     slug: found.manifest.slug,
                     version: found.manifest.version,
@@ -317,7 +335,7 @@ fn pin_needs(
         }
     }
     pins.sort_by(|a, b| a.slug.cmp(&b.slug));
-    Ok(())
+    Ok(unfit)
 }
 
 fn pin_of(manifest: &Manifest, path: &Path) -> Result<Pin> {
