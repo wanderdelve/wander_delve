@@ -98,13 +98,28 @@ fn the_keys_walk_turn_and_fly_you_with_the_camera_over_your_shoulder() {
 #[test]
 fn you_go_up_onto_slabs_and_into_caves_but_not_through_rock() {
     let (_dir, mut h) = window(Harness::builder());
-    // At the foot of the cliff, its floor 2 ft over the ground, with a slab for a doorstep.
+    // Into the cliff, its foot eased so the way up to the mouth can be walked, with a slab on the
+    // way there.
+    let terrain = h.state().0.editing.as_ref().unwrap().terrain().clone();
+    let raise = |to: i32| {
+        terrain.edit(|g| {
+            let corners = (98..=100).flat_map(|gx| (94..=106).map(move |gz| (gx, gz)));
+            let corners: Vec<_> = corners.collect();
+            for &(gx, gz) in &corners {
+                g.set_height(gx, gz, to);
+                g.set_height(101, gz, 80);
+            }
+            let eased = (94..=106).map(|gz| (101, gz));
+            corners.into_iter().chain(eased).collect()
+        });
+    };
+    raise(48);
     press(&mut h, "Caves");
     press(&mut h, "Cave entrance");
-    click_at(&mut h, [800.2, 10.75, 800.0]);
+    click_at(&mut h, [800.2, 12.75, 800.0]);
     assert_eq!(h.state().0.drawn_caves().len(), 1, "{}", h.state().0.caves.says);
     let step = serde_json::from_value(json!({
-        "at": [790, 12, 800], "outline": [[-10, -20], [10.5, -20], [10.5, 20], [-10, 20]],
+        "at": [750, 12, 800], "outline": [[-10, -20], [10, -20], [10, 20], [-10, 20]],
         "thickness": 2, "surface": {"color": "#808080"}, "turn": [0, 0, 0]
     }))
     .unwrap();
@@ -117,7 +132,7 @@ fn you_go_up_onto_slabs_and_into_caves_but_not_through_rock() {
     for _ in 0..300 {
         h.step();
         let [x, y, _] = feet(&h);
-        if x < 798.0 {
+        if x < 762.0 {
             highest = highest.max(y);
         }
     }
@@ -125,7 +140,6 @@ fn you_go_up_onto_slabs_and_into_caves_but_not_through_rock() {
     h.run_ok();
     let at = feet(&h);
     assert!((highest - 12.0).abs() < 0.1, "over the slab: {highest}");
-    let terrain = h.state().0.editing.as_ref().unwrap().terrain().clone();
     let ground = terrain.height_at(830.0, 800.0);
     assert!(at[0] > 825.0, "in the cave: {at:?}");
     assert!(at[1] < ground.unwrap(), "under the hill: {at:?}");

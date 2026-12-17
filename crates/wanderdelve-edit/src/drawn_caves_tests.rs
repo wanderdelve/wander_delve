@@ -171,3 +171,38 @@ fn a_cave_s_blocks_face_its_air() {
         assert!(air(at(1.)) && !air(at(-1.)), "{a:?} {c:?} faces {n:?}");
     }
 }
+
+#[test]
+fn things_stand_on_the_ground_drawn_at_a_caves_mouth() {
+    let (_dir, mut e) = hill();
+    let t = e.terrain().clone();
+    let spots = (0..60).flat_map(|i| (0..60).map(move |k| (f64::from(i) + 760.5, f64::from(k) + 770.25)));
+    for (x, z) in spots.clone() {
+        assert_eq!(t.standing_face(x, z), t.face_at(x, z));
+    }
+    dig(&mut e, entrance("den", "e1", 800.));
+    let tile = t.drawn_tile(1, 1, Arc::new(Biomes::default())).unwrap();
+    let drawn = tile.mouth.expect("its mouth").corners;
+    let (mut met, mut moved) = (0, 0);
+    for piece in drawn.as_chunks::<3>().0 {
+        let middle = [0, 1, 2].map(|k| piece.iter().map(|c| f64::from(c[k])).sum::<f64>() / 3.);
+        // In its tile, at 512 ft each way.
+        let (x, z) = (middle[0] + 512., middle[2] + 512.);
+        let stood = t.standing_height(x, z).unwrap();
+        assert!(
+            (stood - middle[1]).abs() < 1e-3,
+            "at {x}, {z}: {stood}, drawn at {middle:?}"
+        );
+        met += 1;
+        moved += usize::from((stood - t.height_at(x, z).unwrap()).abs() > 1.);
+    }
+    assert!(
+        met > 0 && moved > 0,
+        "{met} pieces, {moved} off the ground's shape"
+    );
+    e.undo();
+    for (x, z) in spots {
+        assert_eq!(t.standing_face(x, z), t.face_at(x, z));
+    }
+    assert_eq!(t.standing_height(-1e9, 0.), None);
+}

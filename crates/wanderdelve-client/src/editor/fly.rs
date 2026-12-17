@@ -29,7 +29,7 @@ fn in_air(p: Vec3, terrain: &Terrain) -> bool {
 
 /// How far `p` is over the ground, where there's any.
 fn above(p: Vec3, terrain: &Terrain) -> Option<f64> {
-    let ground = terrain.height_at(f64::from(p.x), f64::from(p.z))?;
+    let ground = terrain.standing_height(f64::from(p.x), f64::from(p.z))?;
     Some(f64::from(p.y) - ground)
 }
 

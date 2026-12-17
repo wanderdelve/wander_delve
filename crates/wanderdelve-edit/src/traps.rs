@@ -306,7 +306,7 @@ impl TrapCheck {
             let (i, j) = grid.coords(k);
             let (x, z) = (i as f64 * STEP, j as f64 * STEP);
             let start = g.spots.len();
-            heights[k] = self.terrain.height_at(x, z).unwrap_or(f64::NAN);
+            heights[k] = self.terrain.standing_height(x, z).unwrap_or(f64::NAN);
             near[k] = if let Some(zone) = &zone {
                 inside(&zone.points, [x, z]) || on_outline(&zone.points, [x, z]).off <= MARGIN
             } else {

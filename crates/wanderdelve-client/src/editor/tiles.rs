@@ -267,7 +267,7 @@ impl TileSource for Tiles {
     }
 
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
-        self.terrain.height_at(x, z)
+        self.terrain.standing_height(x, z)
     }
 
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {

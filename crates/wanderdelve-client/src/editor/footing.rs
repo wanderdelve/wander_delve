@@ -39,7 +39,7 @@ pub fn things_in(
     (tx, tz): (i64, i64),
     near: impl Fn(f64, f64) -> bool,
 ) -> Vec<Thing> {
-    let ground = |x: f64, z: f64| Ok(terrain.height_at(x, z));
+    let ground = |x: f64, z: f64| Ok(terrain.standing_height(x, z));
     let stand = |p: &Placement, in_cave: bool| {
         let (of, id) = wanderdelve_source::names::split(slug, &p.kind);
         let kind = objects.entry(&format!("{of}:{id}"))?;
@@ -188,7 +188,11 @@ impl Footing {
 
     /// Whether (x, y, z) is in some cave's rock: under the ground and in no cave's air.
     fn in_rock(&self, [x, y, z]: [f64; 3]) -> bool {
-        if self.terrain.height_at(x, z).is_none_or(|ground| y >= ground) {
+        if self
+            .terrain
+            .standing_height(x, z)
+            .is_none_or(|ground| y >= ground)
+        {
             return false;
         }
         let (mut near, mut air) = (false, false);
@@ -209,13 +213,13 @@ impl Footing {
 
 impl BuildGround for Footing {
     fn buried(&self, at: [f64; 3]) -> bool {
-        let ground = self.terrain.height_at(at[0], at[2]);
+        let ground = self.terrain.standing_height(at[0], at[2]);
         ground.is_some_and(|ground| at[1] < ground) && self.air_at(at).is_none()
     }
 
     /// Where the cave's air opens over the ground, at its mouth, there's no roof.
     fn roof(&self, at: [f64; 3]) -> Option<f64> {
-        let ground = self.terrain.height_at(at[0], at[2])?;
+        let ground = self.terrain.standing_height(at[0], at[2])?;
         let [_, roof] = self.air_at(at).filter(|_| at[1] < ground)?;
         (roof <= ground).then_some(roof)
     }
@@ -223,7 +227,7 @@ impl BuildGround for Footing {
 
 impl WalkGround for Footing {
     fn sample(&self, x: f64, z: f64) -> Option<Sample> {
-        let (ground, steep) = self.terrain.face_at(x, z)?;
+        let (ground, steep) = self.terrain.standing_face(x, z)?;
         let mut s = Sample {
             ground,
             steep,

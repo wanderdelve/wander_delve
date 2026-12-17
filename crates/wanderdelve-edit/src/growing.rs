@@ -165,11 +165,11 @@ impl Objects {
         let foot = match p.y() {
             Some(y) => y,
             None => {
-                let middle = terrain.height_at(p.x(), p.z())?;
+                let middle = terrain.standing_height(p.x(), p.z())?;
                 let round = known
                     .as_ref()
                     .map_or(0.0, |(footprint, _)| footprint.seat_reach());
-                let ground = |x: f64, z: f64| Ok(terrain.height_at(x, z));
+                let ground = |x: f64, z: f64| Ok(terrain.standing_height(x, z));
                 let low = wanderdelve_ground::lowest_round(p.x(), p.z(), round, &ground);
                 low.ok().flatten().unwrap_or(middle) + p.lift
             }

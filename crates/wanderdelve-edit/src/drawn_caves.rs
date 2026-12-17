@@ -1,15 +1,15 @@
 //! A Land's caves as whatever draws its ground reads them: each network's air, rock, objects and
 //! entrances, and the mouths they open in the ground, kept up with as they're carved.
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use serde_json::{Map, Value};
 use wanderdelve_ground::baking::{Network, bake};
 use wanderdelve_ground::cave_themes::{self, CaveTheme};
-use wanderdelve_ground::entrance_mouths::mouth_tiles;
-use wanderdelve_ground::mouths::{self, Mouth, PIECE_FT, half_at, triangle_middle};
-use wanderdelve_ground::{CELL_CORNERS, CaveBake, CaveEntrance, MouthPieces, TILE_CELLS, TILE_FT};
+use wanderdelve_ground::entrance_mouths::{mouth_cells, mouth_tiles};
+use wanderdelve_ground::mouths::{self, Mouth, PIECE_FT, half_at, piece_face, triangle_middle};
+use wanderdelve_ground::{CELL_CORNERS, CELL_FT, CaveBake, CaveEntrance, MouthPieces, TILE_CELLS, TILE_FT};
 use wanderdelve_source::caves::Cave;
 use wanderdelve_source::placements::Placement;
 
@@ -157,10 +157,32 @@ impl DrawnCave {
     }
 }
 
+/// The ground at the caves' mouths, drawn and stood on in 4 ft pieces that meet their edges.
+#[derive(Default)]
+struct Edges {
+    /// The 8 ft cells in pieces.
+    cells: HashSet<(i64, i64)>,
+    /// The heights of the mouths' 4 ft points, feet.
+    heights: HashMap<(i64, i64), f64>,
+}
+
+impl Edges {
+    fn of(caves: &[Arc<DrawnCave>]) -> Edges {
+        let mut out = Edges::default();
+        for m in caves.iter().flat_map(|c| &c.mouths) {
+            out.cells.extend(mouth_cells(m));
+            let points = m.points.iter().map(|&[si, sj]| (si, sj));
+            out.heights.extend(points.zip(m.heights.iter().copied()));
+        }
+        out
+    }
+}
+
 /// The caves, and a number that changes as any of them does.
 #[derive(Default)]
 pub(crate) struct DrawnCaves {
     all: std::sync::RwLock<Arc<Vec<Arc<DrawnCave>>>>,
+    edges: std::sync::RwLock<Edges>,
     version: AtomicU64,
 }
 
@@ -212,6 +234,7 @@ impl Terrain {
             &mut *self.drawn_caves.all.write().expect("the editor's caves"),
             Arc::new(now.clone()),
         );
+        *self.drawn_caves.edges.write().expect("the mouths' edges") = Edges::of(&now);
         let kept = |c: &Arc<DrawnCave>, among: &[Arc<DrawnCave>]| among.iter().any(|o| Arc::ptr_eq(o, c));
         let gone = was.iter().filter(|c| !kept(c, &now));
         let come = now.iter().filter(|c| !kept(c, &was));
@@ -222,6 +245,30 @@ impl Terrain {
         self.drawn_caves.next();
         let tiles: BTreeSet<_> = changed.iter().flat_map(|c| c.tiles()).collect();
         self.mark(tiles.into_iter().collect());
+    }
+
+    /// The height things stand at on the ground at (x, z), and how steep it is there, rise over run,
+    /// as play has it: by a cave's mouth, on the pieces drawn there, which meet its edge. None off
+    /// the ground. `face_at` is the ground as it's shaped, whatever opens in it.
+    pub fn standing_face(&self, x: f64, z: f64) -> Option<(f64, f64)> {
+        let shaped = self.face_at(x, z)?;
+        let edges = self.drawn_caves.edges.read().expect("the mouths' edges");
+        let cell = |v: f64| (v / CELL_FT).floor() as i64;
+        if !edges.cells.contains(&(cell(x), cell(z))) {
+            return Some(shaped);
+        }
+        let corner = |si: i64, sj: i64| match edges.heights.get(&(si, sj)) {
+            Some(&height) => height,
+            None => self
+                .height_at(si as f64 * PIECE_FT, sj as f64 * PIECE_FT)
+                .unwrap_or(shaped.0),
+        };
+        Some(piece_face(x, z, corner))
+    }
+
+    /// The height things stand at on the ground at (x, z), feet, as `standing_face` has it.
+    pub fn standing_height(&self, x: f64, z: f64) -> Option<f64> {
+        self.standing_face(x, z).map(|(height, _)| height)
     }
 
     /// The caves' air over (x, z), each span's floor and ceiling, feet.
