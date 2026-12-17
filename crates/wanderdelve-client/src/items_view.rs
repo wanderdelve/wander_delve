@@ -277,6 +277,11 @@ impl ItemsWindows {
     }
 }
 
+/// An item shown only to look at, as an offered quest's rewards are: its tooltip, and no click.
+pub fn shown_cell(ui: &mut egui::Ui, item: &ShownItem, level: i64) -> egui::Response {
+    cell(ui, "", Some(item), false, level, Sense::hover())
+}
+
 /// A slot showing `item`, or the empty place: the item's initials and how many, in a box edged
 /// in its quality's color, its tooltip on hover, labelled with its name or the place's.
 pub fn slot_cell(
@@ -286,14 +291,30 @@ pub fn slot_cell(
     picked: bool,
     level: i64,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(SLOT), Sense::click_and_drag());
+    cell(ui, place, item, picked, level, Sense::click_and_drag())
+}
+
+fn cell(
+    ui: &mut egui::Ui,
+    place: &str,
+    item: Option<&ShownItem>,
+    picked: bool,
+    level: i64,
+    sense: Sense,
+) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(SLOT), sense);
     let label = match item {
         Some(item) => item.name.clone(),
         None => empty_label(place),
     };
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+    let role = if sense.senses_click() {
+        egui::Role::Button
+    } else {
+        egui::Role::Image
+    };
+    response.widget_info(|| egui::WidgetInfo::labeled(role, true, &label));
     let painter = ui.painter_at(rect);
-    let fill = if response.hovered() {
+    let fill = if response.hovered() && sense.senses_click() {
         theme::PANEL_HOVER
     } else {
         theme::PANEL

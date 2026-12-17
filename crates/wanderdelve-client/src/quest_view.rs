@@ -10,7 +10,7 @@ use wanderdelve_protocol::messages::{
     QuestHandInFromClient, QuestObjective, QuestOpenFromClient, ShownItem,
 };
 
-use crate::items_view::slot_cell;
+use crate::items_view::{shown_cell, slot_cell};
 use crate::quests::{self, Quests};
 use crate::scene::Scene;
 use crate::talk::{self, Talking};
@@ -132,6 +132,11 @@ impl QuestWindows {
     /// giving what to send. `level` is yours, for tooltips.
     pub fn show(&mut self, ctx: &egui::Context, quests: &mut Quests, level: i64) -> Vec<ClientMessage> {
         let mut send = Vec::new();
+        // A pick lasts only while you look at handing that quest in.
+        let handing_in = quests.open.as_ref().filter(|q| hands_in(&q.state));
+        if self.choice.as_ref().map(|(id, _)| id) != handing_in.map(|q| &q.id) {
+            self.choice = None;
+        }
         if let Some(q) = quests.open.clone() {
             let mut open = true;
             let mut done = false;
@@ -184,7 +189,15 @@ impl QuestWindows {
             .as_ref()
             .filter(|(id, _)| *id == q.id)
             .map(|(_, k)| *k);
-        let chose = rewards(ui, q.xp, q.money, &q.items, &q.choice, picked, level);
+        let chose = rewards(
+            ui,
+            q.xp,
+            q.money,
+            &q.items,
+            &q.choice,
+            Choosing::of(&q.state, picked),
+            level,
+        );
         if let Some(k) = chose {
             self.choice = Some((q.id.clone(), k));
         }
@@ -297,7 +310,7 @@ impl QuestWindows {
         egui::CollapsingHeader::new("Description")
             .id_salt(("quest text", q.id.as_str()))
             .show(ui, |ui| ui.label(&q.text));
-        rewards(ui, q.xp, q.money, &q.items, &q.choice, None, level);
+        rewards(ui, q.xp, q.money, &q.items, &q.choice, Choosing::Later, level);
         ui.add_space(6.0);
         if self.abandoning {
             ui.label(format!("Give up {}?", q.name));
@@ -332,15 +345,37 @@ fn objectives(ui: &mut egui::Ui, objectives: &[QuestObjective]) {
     }
 }
 
+/// Whether a quest in this state can be handed in, its reward chosen.
+fn hands_in(state: &str) -> bool {
+    matches!(state, "ready" | "repeatReady")
+}
+
+/// Whether you choose among a quest's rewards now, and which you've picked, or only see them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Choosing {
+    Later,
+    Now(Option<usize>),
+}
+
+impl Choosing {
+    fn of(state: &str, picked: Option<usize>) -> Choosing {
+        if hands_in(state) {
+            Choosing::Now(picked)
+        } else {
+            Choosing::Later
+        }
+    }
+}
+
 /// A quest's rewards: experience, copper, the items it gives and those to choose one of, giving
-/// the choice clicked. `picked` is the one chosen so far.
+/// the choice clicked, when you can choose now.
 fn rewards(
     ui: &mut egui::Ui,
     xp: i64,
     money: i64,
     items: &[ShownItem],
     choice: &[ShownItem],
-    picked: Option<usize>,
+    choosing: Choosing,
     level: i64,
 ) -> Option<usize> {
     if xp == 0 && money == 0 && items.is_empty() && choice.is_empty() {
@@ -361,17 +396,27 @@ fn rewards(
     if !items.is_empty() {
         ui.horizontal_wrapped(|ui| {
             for item in items {
-                slot_cell(ui, &item.at, Some(item), false, level);
+                shown_cell(ui, item, level);
             }
         });
     }
     let mut chose = None;
     if !choice.is_empty() {
-        ui.label(theme::muted("Choose one:"));
+        ui.label(theme::muted(match choosing {
+            Choosing::Later => "You'll choose one:",
+            Choosing::Now(_) => "Choose one:",
+        }));
         ui.horizontal_wrapped(|ui| {
             for (k, item) in choice.iter().enumerate() {
-                if slot_cell(ui, &item.at, Some(item), picked == Some(k), level).clicked() {
-                    chose = Some(k);
+                match choosing {
+                    Choosing::Later => {
+                        shown_cell(ui, item, level);
+                    }
+                    Choosing::Now(picked) => {
+                        if slot_cell(ui, &item.at, Some(item), picked == Some(k), level).clicked() {
+                            chose = Some(k);
+                        }
+                    }
                 }
             }
         });

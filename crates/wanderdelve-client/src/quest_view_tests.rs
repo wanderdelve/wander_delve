@@ -269,3 +269,50 @@ fn the_talk_has_one_way_to_say_goodbye() {
         Some(&ClientMessage::Talk(TalkFromClient::default()))
     );
 }
+
+#[test]
+fn an_offered_quests_rewards_only_show_till_its_handed_in() {
+    let mut quests = Quests::default();
+    quests.hear(&quest("offer", sword()), 0.0);
+    let mut h = harness(None, quests);
+    h.get_by_label("You'll choose one:");
+    h.get_by_label("Shield").click();
+    h.run();
+    // Ready with the window still open, nothing's picked.
+    h.state_mut().2.hear(&quest("ready", sword()), 0.0);
+    h.run();
+    h.get_by_label("Choose one:");
+    assert!(h.get_by_label("Complete").accesskit_node().is_disabled());
+    h.get_by_label("Shield").click();
+    h.run();
+    assert!(!h.get_by_label("Complete").accesskit_node().is_disabled());
+    // Looked at again later, it's yours to pick again.
+    h.state_mut().2.open = None;
+    h.run();
+    h.state_mut().2.hear(&quest("ready", sword()), 0.0);
+    h.run();
+    assert!(h.get_by_label("Complete").accesskit_node().is_disabled());
+}
+
+#[test]
+fn the_logs_rewards_only_show() {
+    let mut quests = Quests::default();
+    quests.hear(
+        &ServerMessage::QuestLog(QuestLogFromServer {
+            quests: vec![QuestEntry {
+                id: "potn0001".into(),
+                name: "A Potion".into(),
+                ready: true,
+                choice: sword(),
+                ..Default::default()
+            }],
+            finished: vec![],
+        }),
+        0.0,
+    );
+    let mut h = harness(None, quests);
+    h.state_mut().0.log_open = true;
+    h.run();
+    h.get_by_label("You'll choose one:");
+    h.get_by_label("Shield");
+}
