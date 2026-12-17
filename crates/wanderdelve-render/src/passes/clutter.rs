@@ -2,8 +2,8 @@
 //! client's `render/clutterMeshes.js` draws it: each tile's clutter worked out on a thread of its
 //! own, each shape's pieces from every tile near gathered into one list as the camera moves
 //! GATHER_FT, leaving out those gone in the fade, and each drawn at once. From FADE_FROM of the
-//! radius out it gets sparser, each piece going at its own distance, and those left fainter and
-//! smaller; fainter is fewer of a piece's pixels drawn, dithered, so nothing needs sorting. Its
+//! radius out it gets sparser, each piece fading at its own distance, and those left
+//! smaller; fading is fewer of a pixel's samples drawn (`fades.wgsl`), so nothing needs sorting. Its
 //! kinds are objects from the packages (`TileSource::object_recipe`), each built once as the
 //! objects pass builds it, a mesh for its plain pieces and one for each picture it wears.
 
@@ -25,6 +25,9 @@ use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, TILE_CELLS, TILE_FT};
 
 use crate::clutter::covers::{covered_cells, covers_over};
+
+/// The clutter's shader.
+pub(crate) const SHADER: &str = concat!(include_str!("fades.wgsl"), "\n", include_str!("clutter.wgsl"));
 
 /// How far from the camera clutter's drawn.
 pub const RADIUS_FT: f32 = 240.0;
@@ -349,7 +352,7 @@ fn ranges_group(
 impl ClutterPass {
     pub fn new(context: &Context<'_>) -> ClutterPass {
         let device = context.device;
-        let module = shader(context, "clutter", include_str!("clutter.wgsl"));
+        let module = shader(context, "clutter", SHADER);
         let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("clutter picture"),
             entries: &[

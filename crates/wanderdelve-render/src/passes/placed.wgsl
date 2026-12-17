@@ -1,5 +1,5 @@
 // What placed copies' shaders share (objects.wgsl, flowing.wgsl, clouds.wgsl): how a copy's turned, and how it
-// shrinks away over the end of its reach and grows in over the FADE_FT before its start.
+// fades away over the end of its reach and fades in over the FADE_FT before its start.
 
 const FADE_FT: f32 = 40.0;
 
@@ -10,13 +10,20 @@ fn turned(p: vec3<f32>, yaw: f32) -> vec3<f32> {
     return vec3<f32>(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
 }
 
-// How much of its size a copy standing at `foot` has, 0 to 1, its reach from where it's drawn (if
-// more than 0), and from where to where it shrinks away.
-fn grown(foot: vec3<f32>, reach: vec3<f32>) -> f32 {
+// How much a copy standing at `foot` shows, 0 to 1: how much is left of it as it goes at the end
+// of its reach, then how much of it's still held back before its start, where its reach from where
+// it's drawn is more than 0. Its whole rendition goes just as its lo-fi one stops being held back.
+fn fades(foot: vec3<f32>, reach: vec3<f32>) -> vec2<f32> {
     let gone = distance(foot.xz, frame.camera.xz);
-    var share = 1.0 - smoothstep(reach.y, reach.z, gone);
-    if reach.x > 0.0 {
-        share *= smoothstep(reach.x - FADE_FT, reach.x, gone);
+    let left = 1.0 - smoothstep(reach.y, reach.z, gone);
+    if reach.x <= 0.0 {
+        return vec2<f32>(left, 0.0);
     }
-    return share;
+    return vec2<f32>(left, 1.0 - smoothstep(reach.x - FADE_FT, reach.x, gone));
+}
+
+// The same as one share, for what's see-through anyway.
+fn fade(foot: vec3<f32>, reach: vec3<f32>) -> f32 {
+    let f = fades(foot, reach);
+    return f.x * (1.0 - f.y);
 }

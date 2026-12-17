@@ -563,11 +563,12 @@ fn a_large_lofi_copy_is_drawn_whole_near_and_lofi_far() {
             [0.0, SMALL_FT - FADE_FT, SMALL_FT],
             [0.0, LOFI_FT, LOFI_FT + FADE_FT]
         ],
-        "the small one isn't lo-fi; the large one shrinks away past LOFI_FT"
+        "the small one isn't lo-fi; the large one fades away past LOFI_FT"
     );
     assert_eq!(
         reaches("bfarm001#lofi"),
-        [[LOFI_FT, LARGE_FT - FADE_FT, LARGE_FT]]
+        [[LOFI_FT + FADE_FT, LARGE_FT - FADE_FT, LARGE_FT]],
+        "in as the whole one goes"
     );
 }
 

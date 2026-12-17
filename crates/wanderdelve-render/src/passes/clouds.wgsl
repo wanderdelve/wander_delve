@@ -62,7 +62,8 @@ fn vs(@builtin(vertex_index) index: u32, in: PuffIn) -> PuffOut {
     let life = fract(frame.drift.z / look.puffs.z + in.sway_a.w);
     let angle = TURN * (in.sway_b.w * life + in.sway_a.w);
     let p = mix(in.start_at, in.end_at, life) + in.sway_a.xyz * cos(angle) + in.sway_b.xyz * sin(angle);
-    let size = in.scale * grown(in.foot, in.reach);
+    let shown = fade(in.foot, in.reach);
+    let size = in.scale * select(0.0, 1.0, shown > 0.0);
     let middle = in.foot + turned(p * size, in.yaw);
     // Square to the camera, whose right and up are the first rows of its matrix.
     let m = frame.view_projection;
@@ -76,7 +77,7 @@ fn vs(@builtin(vertex_index) index: u32, in: PuffIn) -> PuffOut {
     out.color = look.color.rgb * in.tint;
     out.corner = corner;
     out.placed = thing_light(in.cave_a, in.cave_b, in.cave_way, middle, in.foot).light;
-    out.fade = smoothstep(0.0, FADE_IN, life) * (1.0 - smoothstep(1.0 - FADE_OUT, 1.0, life));
+    out.fade = shown * smoothstep(0.0, FADE_IN, life) * (1.0 - smoothstep(1.0 - FADE_OUT, 1.0, life));
     out.look = in.look;
     return out;
 }

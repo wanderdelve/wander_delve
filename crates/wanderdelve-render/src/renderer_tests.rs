@@ -2844,3 +2844,102 @@ fn settling_waits_for_objects_that_changed_to_be_made_again() {
     renderer.settle(&gpu, &camera);
     assert!(source.read.load(Relaxed));
 }
+
+/// A red block 40 ft across and 60 tall on the lawn, with a lo-fi rendition or not.
+struct Block {
+    lofi: bool,
+}
+
+impl crate::ground::TileSource for Block {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        if (tx, tz) != (0, 0) {
+            return Vec::new();
+        }
+        vec![crate::ground::tiles::PlacedObject {
+            kind: "block".into(),
+            at: [100.0, 0.0, 100.0],
+            yaw: 0.0,
+            scale: 1.0,
+            height: 60.0,
+            looks: None,
+            night: None,
+        }]
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        if kind != "block" {
+            return None;
+        }
+        let recipe = format!(
+            r##"{{"lofi": {}, "palette": [{{"color": "#c02020"}}], "pieces": [{{"type": "box", "size": [40, 60, 40], "at": [0, 30, 0]}}]}}"##,
+            self.lofi
+        );
+        Some(std::sync::Arc::new(
+            crate::objects::recipe::Recipe::parse(recipe.as_bytes()).unwrap(),
+        ))
+    }
+}
+
+/// How red each pixel of the block's middle is, at most and at least, and how many pixels across
+/// it is there, from `off` ft off.
+fn block_from(gpu: &Gpu, renderer: &mut Renderer, off: f32) -> (i32, i32, usize) {
+    let camera = Camera {
+        at: Vec3::new(100.0, 30.0, 80.0 - off),
+        heading: 0.0,
+        tilt: 0.0,
+        // As big from anywhere.
+        fov: (2.0 * (40.0 / off).atan()).to_degrees(),
+        aspect: 1.0,
+    };
+    renderer.settle(gpu, &camera);
+    let picture = Offscreen::new(gpu, 256, 256);
+    renderer.draw(gpu, &camera, &picture.view(), (256, 256));
+    let image = picture.read(gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/block-{off}.png")).unwrap();
+    }
+    let red = |x: u32, y: u32| {
+        let p = image.get_pixel(x, y).0;
+        i32::from(p[0]) - i32::from(p[1])
+    };
+    let middle = || (90..166).flat_map(|x| (90..166).map(move |y| (x, y)));
+    let reds = || middle().map(|(x, y)| red(x, y));
+    let across = (0..256).filter(|&x| red(x, 128) > 30).count();
+    (reds().min().unwrap(), reds().max().unwrap(), across)
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_thing_changes_to_its_lofi_rendition_whole_and_its_own_size_and_fades_at_its_end() {
+    let gpu = Gpu::headless().unwrap();
+    let block = |lofi| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(Block { lofi }));
+        renderer.fogged = false;
+        renderer
+    };
+    let mut lofi = block(true);
+    // The block's middle is 20 ft past its face.
+    let (least, _, across) = block_from(&gpu, &mut lofi, 400.0);
+    assert!(least > 30, "{least}");
+    for off in [485.0, 492.0, 500.0, 508.0, 516.0, 600.0] {
+        let (now, _, wide) = block_from(&gpu, &mut lofi, off);
+        assert!((now - least).abs() <= 12, "no holes at {off}: {now} of {least}");
+        assert!(wide.abs_diff(across) <= 3, "{wide} of {across} across at {off}");
+    }
+    // Where its reach ends it goes see-through in steps, with no pixel all block or all lawn.
+    let mut plain = block(false);
+    let (solid, _, _) = block_from(&gpu, &mut plain, 1500.0);
+    let (low, high, _) = block_from(&gpu, &mut plain, 1560.0);
+    assert!(
+        solid > 30 && low > 0 && high < solid,
+        "{low} to {high} of {solid}"
+    );
+    let (_, gone, _) = block_from(&gpu, &mut plain, 1590.0);
+    assert!(gone < 20, "{gone}");
+}

@@ -2,9 +2,10 @@
 //! own, each kind's mesh built the first time a tile has one, and drawn once for each of its copies
 //! the camera sees (`objects/seen.rs`), picked each frame from the tiles drawn. Small objects are drawn to SMALL_FT from the camera and those 10 ft or taller, as
 //! placed, to LARGE_FT, as the old client draws them (`render/sight.js`). A large one marked lofi
-//! is drawn whole to LOFI_FT and as its lo-fi rendition past it: the rendition grows in over the
-//! FADE_FT before it and the whole one shrinks away over the FADE_FT after, so one or the other is
-//! always whole.
+//! is drawn whole to LOFI_FT and as its lo-fi rendition past it, over FADE_FT: each stays its full
+//! size, and the rendition takes just the samples of each pixel the whole one gives up
+//! (`fades.wgsl`). The copies fading are drawn by pipelines of their own, so the rest, which are
+//! nearly all of them, stay as cheap as they can be.
 //!
 //! Barked tubes and leaf cards are drawn apart, a mesh a picture (`objects/pictures.rs`), with a
 //! pipeline of their own that wears the picture, its see-through parts cut away.
@@ -28,7 +29,7 @@ use crate::objects::decals::{DecalSet, decal_sets, sign_sets};
 use crate::objects::lofi::lofi_recipe;
 use crate::objects::pictures::{Picture, PictureSet, bare_where_missing, picture_sets};
 use crate::objects::recipe::Recipe;
-use crate::objects::seen::{Extent, shows};
+use crate::objects::seen::{Extent, Showing, shows};
 use crate::objects::tiled::{TiledSet, tiled_sets};
 use crate::passes::moving::{Moving, MovingPart, SharedMoving, moving_parts};
 use crate::passes::{Context, Pass, Prepare, halved, shader};
@@ -40,7 +41,7 @@ pub const SMALL_FT: f32 = 500.0;
 pub const LARGE_FT: f32 = 1600.0;
 /// Where lo-fi renditions take over.
 pub const LOFI_FT: f32 = 500.0;
-/// How far a copy takes to shrink away or grow in, as the shader has it.
+/// How far a copy takes to fade away or in, as the shader has it.
 pub const FADE_FT: f32 = 40.0;
 /// What's added to a kind for its lo-fi rendition's mesh.
 const LOFI: &str = "#lofi";
@@ -112,8 +113,8 @@ pub struct Copy {
     pub yaw: f32,
     pub tint: [f32; 3],
     pub scale: f32,
-    /// How far from the camera it's drawn: it grows in over the FADE_FT before `from`, where
-    /// that's more than 0, and shrinks away from `out_from` to `out_to`.
+    /// How far from the camera it's drawn: it fades in over the FADE_FT before `from`, where
+    /// that's more than 0, and away from `out_from` to `out_to`.
     pub from: f32,
     pub out_from: f32,
     pub out_to: f32,
@@ -134,7 +135,13 @@ impl Copy {
 }
 
 /// The objects' shader.
-pub(crate) const SHADER: &str = concat!(include_str!("placed.wgsl"), "\n", include_str!("objects.wgsl"));
+pub(crate) const SHADER: &str = concat!(
+    include_str!("fades.wgsl"),
+    "\n",
+    include_str!("placed.wgsl"),
+    "\n",
+    include_str!("objects.wgsl")
+);
 
 /// What a copy's own number is picked with, apart from its size and tint.
 const OWN_SALT: u32 = 0x1f83d9ab;
@@ -457,7 +464,7 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
         let reach = if large { LARGE_FT } else { SMALL_FT };
         if lofi {
             by_kind.entry(format!("{kind}{LOFI}")).or_default().push(Copy {
-                from: LOFI_FT,
+                from: LOFI_FT + FADE_FT,
                 out_from: LARGE_FT - FADE_FT,
                 out_to: LARGE_FT,
                 ..copy
@@ -516,9 +523,8 @@ pub(crate) type Batch = (String, wgpu::Buffer, u32);
 type GpuPart = (Wears, wgpu::Buffer, u32);
 
 pub struct ObjectPass {
-    pipeline: wgpu::RenderPipeline,
-    pictured: wgpu::RenderPipeline,
-    overlaid: wgpu::RenderPipeline,
+    /// What draws each layer (`Wears::layer`): the copies that are steady, and those fading.
+    layers: [[wgpu::RenderPipeline; 2]; 3],
     picture_layout: wgpu::BindGroupLayout,
     ranges_layout: wgpu::BindGroupLayout,
     /// The colour ranges of every kind on the GPU, in one table, and the table bound.
@@ -540,9 +546,10 @@ pub struct ObjectPass {
     /// The ghosts' copies of each kind, apart from the tiles' so they're quick to make again as
     /// they move.
     ghosts: Vec<KindCopies>,
-    /// The copies this frame shows, a kind's together, and where each kind's are among them.
+    /// The copies this frame shows, a kind's together, and where each kind's are among them, the
+    /// steady ones and those fading.
     shown: wgpu::Buffer,
-    shown_kinds: Vec<(String, std::ops::Range<u32>)>,
+    shown_kinds: Vec<(String, [std::ops::Range<u32>; 2])>,
     /// How many tiles, the ghosts among them, are asked for and not yet made.
     coming: usize,
     /// The key of the light through the caves the batches hold.
@@ -688,39 +695,20 @@ impl ObjectPass {
             anisotropy_clamp: 8,
             ..Default::default()
         });
+        let plain = [Some(context.frame_layout), None, Some(&ranges_layout)];
+        let pictured = [
+            Some(context.frame_layout),
+            Some(&picture_layout),
+            Some(&ranges_layout),
+        ];
         ObjectPass {
-            pipeline: pipeline(
-                context,
-                &module,
-                &[Some(context.frame_layout), None, Some(&ranges_layout)],
-                "fs",
-                false,
-                None,
-            ),
-            pictured: pipeline(
-                context,
-                &module,
-                &[
-                    Some(context.frame_layout),
-                    Some(&picture_layout),
-                    Some(&ranges_layout),
-                ],
-                "fs_pictured",
-                false,
-                Some(wgpu::Face::Back),
-            ),
-            overlaid: pipeline(
-                context,
-                &module,
-                &[
-                    Some(context.frame_layout),
-                    Some(&picture_layout),
-                    Some(&ranges_layout),
-                ],
-                "fs_overlay",
-                true,
-                None,
-            ),
+            layers: [
+                ["fs", "fs_fading"].map(|fs| pipeline(context, &module, &plain, fs, false, None)),
+                ["fs_pictured", "fs_pictured_fading"]
+                    .map(|fs| pipeline(context, &module, &pictured, fs, false, Some(wgpu::Face::Back))),
+                ["fs_overlay", "fs_overlay_fading"]
+                    .map(|fs| pipeline(context, &module, &pictured, fs, true, None)),
+            ],
             ranges_group: ranges_group(device, &ranges_layout, &[]),
             ranges: Vec::new(),
             ranges_layout,
@@ -818,12 +806,17 @@ fn ranges_group(
 }
 
 impl ObjectPass {
-    /// Draws every copy's parts of layer `layer` with `pipeline`.
-    fn draw_layer(&self, pipeline: &wgpu::RenderPipeline, layer: usize, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(pipeline);
+    /// Draws the parts of layer `layer` of every copy that's steady, or with `fading` 1, that's
+    /// fading.
+    fn draw_layer(&self, layer: usize, fading: usize, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(&self.layers[layer][fading]);
         pass.set_bind_group(2, &self.ranges_group, &[]);
         pass.set_vertex_buffer(1, self.shown.slice(..));
         for (kind, copies) in &self.shown_kinds {
+            let copies = &copies[fading];
+            if copies.is_empty() {
+                continue;
+            }
             for (wears, mesh, corners) in &self.kinds[kind].parts {
                 if wears.layer() != layer {
                     continue;
@@ -867,14 +860,20 @@ impl ObjectPass {
                 continue;
             };
             let start = shown.len() as u32;
-            shown.extend(
-                copies
-                    .iter()
-                    .filter(|copy| shows(copy, extent, camera.at, &frustum)),
-            );
+            let mut going = Vec::new();
+            for copy in copies {
+                match shows(copy, extent, camera.at, &frustum) {
+                    Some(Showing::Steady) => shown.push(*copy),
+                    Some(Showing::Fading) => going.push(*copy),
+                    None => {}
+                }
+            }
+            let steady = shown.len() as u32;
+            shown.append(&mut going);
             let end = shown.len() as u32;
             if end > start {
-                self.shown_kinds.push((kind.clone(), start..end));
+                self.shown_kinds
+                    .push((kind.clone(), [start..steady, steady..end]));
             }
         }
         let bytes: &[u8] = bytemuck::cast_slice(&shown);
@@ -1081,6 +1080,8 @@ impl Pass for ObjectPass {
     }
 
     fn draw_part(&self, part: usize, pass: &mut wgpu::RenderPass<'_>) {
-        self.draw_layer([&self.pipeline, &self.pictured, &self.overlaid][part], part, pass);
+        for fading in 0..2 {
+            self.draw_layer(part, fading, pass);
+        }
     }
 }

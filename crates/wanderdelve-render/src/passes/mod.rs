@@ -101,7 +101,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("objects", source(objects::SHADER)),
         ("flowing", source(moving::FLOWING)),
         ("clouds", source(moving::CLOUDS)),
-        ("clutter", source(include_str!("clutter.wgsl"))),
+        ("clutter", source(clutter::SHADER)),
         ("water", source(include_str!("water.wgsl"))),
         ("particles", source(include_str!("particles.wgsl"))),
         ("shapes", source(include_str!("shapes.wgsl"))),

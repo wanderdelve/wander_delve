@@ -30,19 +30,28 @@ impl Extent {
     }
 }
 
-/// Whether `copy`, of a kind reaching `extent`, shows to a camera at `at` seeing `frustum`. Out of
-/// its reach, the shaders would shrink it to nothing (`grown`, placed.wgsl).
-pub fn shows(copy: &Copy, extent: &Extent, at: Vec3, frustum: &Frustum) -> bool {
+/// How a copy shows: all of it, or fading in or away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Showing {
+    Steady,
+    Fading,
+}
+
+/// How `copy`, of a kind reaching `extent`, shows to a camera at `at` seeing `frustum`, or None
+/// where it doesn't. Out of its reach, the shaders would fade it to nothing (`fades`, placed.wgsl).
+pub fn shows(copy: &Copy, extent: &Extent, at: Vec3, frustum: &Frustum) -> Option<Showing> {
     let foot = Vec3::from_array(copy.foot);
     let gone = (foot.x - at.x).hypot(foot.z - at.z);
     if gone >= copy.out_to || (copy.from > 0.0 && gone <= copy.from - FADE_FT) {
-        return false;
+        return None;
     }
     let out = extent.out * copy.scale;
-    frustum.sees(
+    let seen = frustum.sees(
         foot + Vec3::new(-out, extent.low * copy.scale, -out),
         foot + Vec3::new(out, extent.high * copy.scale, out),
-    )
+    );
+    let fading = gone > copy.out_from || gone < copy.from;
+    seen.then_some(if fading { Showing::Fading } else { Showing::Steady })
 }
 
 #[cfg(test)]
@@ -52,7 +61,7 @@ mod tests {
 
     /// Whether a copy 10 ft wide and 20 tall, doubled, its foot at (x, 0, z), shows from the
     /// origin looking toward +z, drawn from `from` to 500 ft.
-    fn shown(x: f32, z: f32, from: f32) -> bool {
+    fn shown(x: f32, z: f32, from: f32) -> Option<Showing> {
         let extent = Extent::of([[3.0, 0.0, 4.0], [-1.0, 20.0, 0.0]]);
         let copy = Copy {
             foot: [x, 0.0, z],
@@ -74,20 +83,26 @@ mod tests {
 
     #[test]
     fn a_copy_shows_within_its_reach_alone() {
-        assert!(shown(0.0, 100.0, 0.0));
-        assert!(shown(0.0, 499.0, 0.0), "shrinking away");
-        assert!(!shown(0.0, 500.0, 0.0), "gone");
-        assert!(!shown(0.0, 300.0 - FADE_FT, 300.0), "not begun to grow in");
-        assert!(shown(0.0, 301.0 - FADE_FT, 300.0), "growing in");
+        let (steady, fading) = (Some(Showing::Steady), Some(Showing::Fading));
+        assert_eq!(shown(0.0, 100.0, 0.0), steady);
+        assert_eq!(shown(0.0, 459.0, 0.0), steady);
+        assert_eq!(shown(0.0, 499.0, 0.0), fading, "fading away");
+        assert_eq!(shown(0.0, 500.0, 0.0), None, "gone");
+        assert_eq!(shown(0.0, 300.0 - FADE_FT, 300.0), None, "not begun to fade in");
+        assert_eq!(shown(0.0, 301.0 - FADE_FT, 300.0), fading, "fading in");
+        assert_eq!(shown(0.0, 301.0, 300.0), steady, "all there");
     }
 
     #[test]
     fn a_copy_shows_while_any_of_it_may_be_in_view() {
-        assert!(!shown(0.0, -100.0, 0.0), "behind");
-        assert!(shown(0.0, -9.0, 0.0), "its foot behind, some of it ahead");
+        assert!(shown(0.0, -100.0, 0.0).is_none(), "behind");
+        assert!(
+            shown(0.0, -9.0, 0.0).is_some(),
+            "its foot behind, some of it ahead"
+        );
         // The view's edge is at 45 degrees, and it reaches 10 ft from its foot.
-        assert!(shown(108.0, 100.0, 0.0), "over the edge");
-        assert!(!shown(125.0, 100.0, 0.0), "past it");
+        assert!(shown(108.0, 100.0, 0.0).is_some(), "over the edge");
+        assert!(shown(125.0, 100.0, 0.0).is_none(), "past it");
     }
 
     #[test]

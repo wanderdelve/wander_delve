@@ -63,6 +63,8 @@ struct FlowOut {
     @location(6) placed: vec3<f32>,
     @location(7) way: vec3<f32>,
     @location(8) @interpolate(flat) look: u32,
+    // How much of its copy shows.
+    @location(9) @interpolate(flat) shown: f32,
 }
 
 // How a ribbon or tube bends now, `along` the way along it: each way by two speeds out of step, its
@@ -89,7 +91,8 @@ fn vs(in: FlowIn) -> FlowOut {
     p += in.normal * look.motion.x
         * sin((in.slide.y - in.slide.z * frame.drift.z) * 0.45 + across * 0.3)
         * (0.6 + 0.4 * sin(across * 0.17 + in.slide.y * 0.11));
-    let at = in.foot + turned(p * in.scale * grown(in.foot, in.reach), in.yaw);
+    let shown = fade(in.foot, in.reach);
+    let at = in.foot + turned(p * in.scale * select(0.0, 1.0, shown > 0.0), in.yaw);
     var out: FlowOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
@@ -102,6 +105,7 @@ fn vs(in: FlowIn) -> FlowOut {
     out.placed = light.light;
     out.way = light.way;
     out.look = in.own.y;
+    out.shown = shown;
     return out;
 }
 
@@ -157,5 +161,5 @@ fn fs(in: FlowOut) -> @location(0) vec4<f32> {
     // What glows shines by itself, and takes that much less light.
     let matte = color * (1.0 - glow);
     let light = lit(matte, normal) + matte * in.placed * air_facing(in.way, normal) + color * glow;
-    return vec4<f32>(fogged(to_srgb(light), in.at), alpha);
+    return vec4<f32>(fogged(to_srgb(light), in.at), alpha * in.shown);
 }

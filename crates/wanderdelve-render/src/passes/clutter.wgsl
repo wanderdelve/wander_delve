@@ -2,18 +2,16 @@
 // turned and stood where it grows, in its colour, lit as the ground is, with the placed lights'
 // light on the ground where it grows, and fogged. From FADE_FROM
 // of the radius out each piece goes at its own distance, fading in over FADE_IN_FT nearer than
-// that; those left get fainter and a little smaller further off, fainter drawn as fewer of a
-// piece's pixels by a fixed noise over the screen. Each tile's pieces fade in the same way over
-// APPEAR_S where the tile's first drawn. A mesh wearing a picture is cut out where it's clear.
+// that (fades.wgsl), solid till then; those left get a little smaller further off. Each tile's
+// pieces fade in the same way over APPEAR_S where the tile's first drawn. A mesh wearing a picture is cut out where it's clear.
 // A corner whose colour is picked from ranges (`ranges`) gets it from its piece's own pick and
 // its palette colour, as placed objects' do.
 
 const RADIUS_FT: f32 = 240.0;
 const FADE_FROM: f32 = 0.55;
 const FADE_IN_FT: f32 = 20.0;
-// How much smaller a piece is at the radius, and how much fainter.
+// How much smaller a piece is at the radius.
 const SHRINK: f32 = 0.3;
-const FAINTER: f32 = 0.5;
 const APPEAR_S: f32 = 0.6;
 
 @group(1) @binding(0) var picture: texture_2d<f32>;
@@ -55,6 +53,12 @@ struct ClutterOut {
     @location(4) shown: f32,
     // The placed lights' light on the ground where it grows.
     @location(5) placed: vec3<f32>,
+    @location(6) @interpolate(flat) own: u32,
+}
+
+struct ClutterSeen {
+    @location(0) color: vec4<f32>,
+    @builtin(sample_mask) samples: u32,
 }
 
 // A well-mixed hash of a number (PCG's).
@@ -115,16 +119,15 @@ fn vs(in: ClutterIn) -> ClutterOut {
     out.normal = turned(in.turn, in.normal);
     out.uv = in.uv;
     let appeared = clamp((frame.drift.z - in.born) / APPEAR_S, 0.0, 1.0);
-    out.shown = appeared * fade_in * (1.0 - FAINTER * out_by);
+    out.shown = appeared * fade_in;
     out.placed = ground_placed_light(in.foot);
+    out.own = in.pick;
     return out;
 }
 
 @fragment
-fn fs(in: ClutterOut) -> @location(0) vec4<f32> {
-    if in.shown < 1.0 && fract(52.9829189 * fract(dot(in.clip.xy, vec2<f32>(0.06711056, 0.00583715)))) > in.shown {
-        discard;
-    }
+fn fs(in: ClutterOut) -> ClutterSeen {
+    let samples = samples_of(in.shown, in.clip.xy, in.own);
     var color = in.color;
     // Sampled everywhere, so its mip level's worked out the same across a piece.
     let leaf = textureSample(picture, picture_sampler, in.uv);
@@ -140,5 +143,5 @@ fn fs(in: ClutterOut) -> @location(0) vec4<f32> {
         normal = -normal;
     }
     let shaded = to_srgb(lit(color, normal) + color * in.placed);
-    return vec4<f32>(fogged(shaded, in.at), 1.0);
+    return ClutterSeen(vec4<f32>(fogged(shaded, in.at), 1.0), samples);
 }

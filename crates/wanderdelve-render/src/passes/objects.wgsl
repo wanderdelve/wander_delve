@@ -1,8 +1,10 @@
 // Placed objects (objects/, passes/objects.rs): each kind's mesh drawn once for each copy, turned
 // about up, scaled and stood where it's placed, its colours times its tint, each flat face painted
 // as a board or block would be, a dark line round its edge and a lighter band inside it, lit as
-// the ground is and fogged. A copy shrinks away over the end of its reach from the camera, so it
-// doesn't pop, and a lo-fi rendition grows in over the FADE_FT before its start. Barked tubes and
+// the ground is and fogged. A copy fades away over the end of its reach from the camera, so it
+// doesn't pop, and a lo-fi rendition fades in over the FADE_FT before its start: those are drawn
+// by entry points of their own (`fs_fading` and the like), which leave out some of each pixel's
+// samples (fades.wgsl), so the rest, nearly all of them, cost nothing more. Barked tubes and
 // leaf cards wear their picture, times their colours, its see-through parts cut away. The placed
 // lights' light in the air (frame.wgsl's air_placed_light) is taken at each corner; in a cave,
 // the light through its air, never dimmed by the day. A corner whose colour is picked from ranges
@@ -36,7 +38,7 @@ struct ObjectIn {
     // Its palette colour, and where its ranges start in `ranges` and how many, 0 for none.
     @location(14) swatch: vec3<u32>,
     // Each copy's: where its foot stands, its turn about up, its tint, its scale, and how far
-    // from the camera it's drawn: from where (if more than 0), and where it shrinks away.
+    // from the camera it's drawn: from where (if more than 0), and where it fades away.
     @location(3) foot: vec3<f32>,
     @location(4) yaw: f32,
     @location(5) tint: vec3<f32>,
@@ -62,6 +64,9 @@ struct ObjectOut {
     // The placed lights' light at the corner, and the way it comes from.
     @location(6) placed: vec3<f32>,
     @location(7) way: vec3<f32>,
+    // How much is left of its copy, and how much is held back, and the copy's own number.
+    @location(8) @interpolate(flat) fades: vec2<f32>,
+    @location(9) @interpolate(flat) own: u32,
 }
 
 // A well-mixed hash of a number (PCG's).
@@ -99,7 +104,7 @@ fn picked(swatch: vec3<u32>, own: u32) -> vec3<f32> {
 
 @vertex
 fn vs(in: ObjectIn) -> ObjectOut {
-    let at = in.foot + turned(in.at * in.scale * grown(in.foot, in.reach), in.yaw);
+    let at = in.foot + turned(in.at * in.scale, in.yaw);
     var out: ObjectOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
@@ -115,6 +120,8 @@ fn vs(in: ObjectIn) -> ObjectOut {
     let light = thing_light(in.cave_a, in.cave_b, in.cave_way, at, in.foot);
     out.placed = light.light;
     out.way = light.way;
+    out.fades = fades(in.foot, in.reach);
+    out.own = in.own;
     return out;
 }
 
@@ -123,8 +130,7 @@ fn lit_object(in: ObjectOut, color: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     return to_srgb(lit(color, normal) + color * in.placed * air_facing(in.way, normal));
 }
 
-@fragment
-fn fs(in: ObjectOut) -> @location(0) vec4<f32> {
+fn drawn(in: ObjectOut) -> vec4<f32> {
     var color = in.color;
     if in.edge_on > 0.0 {
         let e = in.edge_dist;
@@ -144,8 +150,7 @@ fn fs(in: ObjectOut) -> @location(0) vec4<f32> {
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }
 
-@fragment
-fn fs_pictured(in: ObjectOut) -> @location(0) vec4<f32> {
+fn drawn_pictured(in: ObjectOut) -> vec4<f32> {
     let seen = textureSample(picture, picture_sampler, in.uv);
     if seen.a < CUTOFF {
         discard;
@@ -158,8 +163,7 @@ fn fs_pictured(in: ObjectOut) -> @location(0) vec4<f32> {
 // An overlay's image, tiled over a piece: its uvs count copies of it, v up as the old client has
 // them, and each copy is a little lighter or darker by its jitter, carried in `edge_on`. Where the
 // image is clear, a faint white or black film lightens or darkens what's under it.
-@fragment
-fn fs_overlay(in: ObjectOut) -> @location(0) vec4<f32> {
+fn drawn_overlay(in: ObjectOut) -> vec4<f32> {
     var seen = textureSample(picture, picture_sampler, vec2<f32>(in.uv.x, -in.uv.y));
     let shade = in.edge_on * (fract(sin(dot(floor(in.uv), vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5);
     var rgb = seen.rgb * (1.0 + shade);
@@ -172,4 +176,46 @@ fn fs_overlay(in: ObjectOut) -> @location(0) vec4<f32> {
     let normal = normalize(in.normal);
     let shaded = lit_object(in, rgb * in.color, normal);
     return vec4<f32>(fogged(shaded, in.at), alpha);
+}
+
+@fragment
+fn fs(in: ObjectOut) -> @location(0) vec4<f32> {
+    return drawn(in);
+}
+
+@fragment
+fn fs_pictured(in: ObjectOut) -> @location(0) vec4<f32> {
+    return drawn_pictured(in);
+}
+
+@fragment
+fn fs_overlay(in: ObjectOut) -> @location(0) vec4<f32> {
+    return drawn_overlay(in);
+}
+
+struct Faded {
+    @location(0) color: vec4<f32>,
+    @builtin(sample_mask) samples: u32,
+}
+
+// The samples a fading copy has: as many as are left of it, less those held back, which are just
+// the ones its other rendition has.
+fn faded(in: ObjectOut, color: vec4<f32>) -> Faded {
+    let left = samples_of(in.fades.x, in.clip.xy, in.own);
+    return Faded(color, left & ~samples_of(in.fades.y, in.clip.xy, in.own));
+}
+
+@fragment
+fn fs_fading(in: ObjectOut) -> Faded {
+    return faded(in, drawn(in));
+}
+
+@fragment
+fn fs_pictured_fading(in: ObjectOut) -> Faded {
+    return faded(in, drawn_pictured(in));
+}
+
+@fragment
+fn fs_overlay_fading(in: ObjectOut) -> Faded {
+    return faded(in, drawn_overlay(in));
 }
