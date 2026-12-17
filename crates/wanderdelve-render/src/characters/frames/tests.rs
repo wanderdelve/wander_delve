@@ -149,6 +149,10 @@ pub(in super::super) fn check(skeletons: &[&str]) {
         let bone_names: Vec<&str> = mesh.bones.iter().map(|b| b.name.as_str()).collect();
         for pose in case["poses"].as_array().unwrap() {
             let clip_name = pose["clip"].as_str().unwrap();
+            // The old client's wisp died to nothing. Ours leaves an ember to loot.
+            if (name, clip_name) == ("wisp", "Death") {
+                continue;
+            }
             let t = num(&pose["t"]);
             let made = clip(&look, &bodies, &rig, clip_name).unwrap();
             let got = rig.pose(Some(&made), t);
@@ -202,4 +206,43 @@ pub(in super::super) fn check(skeletons: &[&str]) {
         failures.len(),
         failures.join("\n")
     );
+}
+
+#[test]
+fn every_creature_leaves_a_body_when_it_dies() {
+    let bodies = creature_bodies();
+    let frames = fixture("character-frames.json");
+    let mut small = Vec::new();
+    for case in frames["cases"].as_array().unwrap() {
+        let look = Look::from_value(&case["look"]);
+        let mesh = mesh(&look, &bodies).unwrap();
+        let rig = rig_of(&mesh);
+        let death = roles(&look, &bodies)
+            .into_iter()
+            .find_map(|(role, clip)| clip.filter(|_| role == "death"));
+        let death = clip(&look, &bodies, &rig, death.unwrap()).unwrap();
+        // As it ends, where a clip looped would start over.
+        let bones = rig.pose(Some(&death), death.duration - 1e-3);
+        // Its longest side, standing as it's made and lying dead.
+        let (mut stood, mut dead) = ([[f32::MAX, f32::MIN]; 3], [[f32::MAX, f32::MIN]; 3]);
+        for (c, at) in mesh.positions.chunks(3).enumerate() {
+            for k in 0..3 {
+                let moved: f32 = (c * 4..c * 4 + 4)
+                    .map(|w| {
+                        let m = &bones[mesh.skin_index[w] as usize];
+                        mesh.skin_weight[w] * (m[k] * at[0] + m[4 + k] * at[1] + m[8 + k] * at[2] + m[12 + k])
+                    })
+                    .sum();
+                for (side, v) in [(&mut stood[k], at[k]), (&mut dead[k], moved)] {
+                    *side = [side[0].min(v), side[1].max(v)];
+                }
+            }
+        }
+        let longest = |sides: [[f32; 2]; 3]| sides.map(|[a, b]| b - a).into_iter().fold(0.0, f32::max);
+        let left = longest(dead) / longest(stood);
+        if left < 0.4 {
+            small.push(format!("{} {left:.2}", case["name"]));
+        }
+    }
+    assert!(small.is_empty(), "hardly anything's left of {small:?}");
 }

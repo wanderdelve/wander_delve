@@ -336,15 +336,17 @@ fn wisp_poses() -> Vec<Posed> {
                 .lift([0.0, 0.0, -0.2 * q0]);
             q
         }),
-        // Guttering, sinking, gone.
+        // Guttering and sinking to an ember on the ground, its motes settled round it, so there's a
+        // body to loot.
         Posed::new("Death", 2.0, 0.0, move |t| {
             let u = t / 2.0;
             let fade = ease(u / 0.9);
             let flicker = 1.0 + 0.2 * (TAU * u * 9.0).sin() * (1.0 - fade);
+            let [wide, tall] = [1.0 - 0.3 * fade, 1.0 - 0.7 * fade].map(|k| k * flicker);
             let mut q = drift(u, 0.0, 0.5, 0.0);
-            q.stretch("body", even(((1.0 - fade) * flicker).max(0.01)))
-                .stretch("orbit", even((1.0 - fade).max(0.01)))
-                .lift([0.0, -0.4 * fade, 0.0]);
+            q.stretch("body", [wide, tall, wide])
+                .stretch("orbit", [1.0 + 0.3 * fade, 1.0 - 0.7 * fade, 1.0 + 0.3 * fade])
+                .lift([0.0, -0.45 * fade, 0.0]);
             q
         }),
     ]
