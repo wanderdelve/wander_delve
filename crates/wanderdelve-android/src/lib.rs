@@ -14,6 +14,7 @@ use wanderdelve::crashes::{Crashed, Crashes};
 use wanderdelve::installing::Installing;
 use wanderdelve::readout::Readout;
 use wanderdelve::shell::{self, Extras};
+use wanderdelve_client::options::Graphics;
 use wanderdelve_client::screens::start::Start;
 use wanderdelve_client::{App, Folders};
 use winit::event_loop::EventLoop;
@@ -48,7 +49,12 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
     crashes.write_down_panics();
     let _log = wanderdelve::keep_in(&folders)?;
 
-    let mut app = App::new(Start::default(), wanderdelve::shared(folders.clone()));
+    let fresh = !folders.options().exists();
+    let mut shared = wanderdelve::shared(folders.clone());
+    if fresh {
+        shared.options.graphics = Graphics::for_a_phone();
+    }
+    let mut app = App::new(Start::default(), shared);
     if let Some(last) = last {
         let android = android.clone();
         app.open(Crashed::new(

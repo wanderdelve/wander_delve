@@ -1,4 +1,4 @@
-use crate::options::{FrameCap, Options, Quality, Resolution, WindowMode};
+use crate::options::{FrameCap, Graphics, Options, Quality, Resolution, WindowMode};
 
 #[test]
 fn options_save_and_read_back() {
@@ -90,4 +90,12 @@ fn a_muted_volume_is_heard_as_silence_and_keeps_its_level() {
     audio.master = 40;
     assert_eq!(audio.heard(), [40, 0, 100, 80]);
     assert_eq!(audio.music, 60);
+}
+
+#[test]
+fn a_phone_starts_with_the_least_there_is() {
+    let phone = Graphics::for_a_phone();
+    assert_eq!(phone.quality, Quality::Low);
+    assert_eq!(phone.detail.sight_ft, Quality::Low.settings().sight_ft);
+    assert_eq!(phone.detail.render_scale, 0.5);
 }

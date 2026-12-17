@@ -35,6 +35,20 @@ pub struct Graphics {
     pub detail: Settings,
 }
 
+impl Graphics {
+    /// What a phone starts with: the least there is, which its GPU needs.
+    pub fn for_a_phone() -> Graphics {
+        Graphics {
+            quality: Quality::Low,
+            detail: Settings {
+                render_scale: 0.5,
+                ..Settings::LOW
+            },
+            ..Graphics::default()
+        }
+    }
+}
+
 /// How much detail the game draws, traded for speed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
