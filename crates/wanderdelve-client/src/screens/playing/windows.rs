@@ -119,6 +119,7 @@ impl Session {
             ctx,
             screen,
             self.scene.now(),
+            shared.options.interface.phone_mode(),
             |action| crate::keys::label_of(bindings.key_of(action)),
             more,
         ) {
@@ -179,7 +180,8 @@ impl Session {
     }
 
     /// The map and minimap, once you're in the world, keeping the ground round you.
-    /// On a `phone` there's no minimap, and the quest tracker goes left of the registers.
+    /// On a `phone` there's no minimap, and the quest tracker shows in the middle only while the
+    /// menu button's held.
     fn show_maps(&mut self, ctx: &egui::Context, phone: bool) {
         let Some(walking) = self.walking.as_ref() else {
             return;
@@ -201,24 +203,25 @@ impl Session {
         );
         let screen = ctx.content_rect();
         let corner = if phone {
-            let layout = crate::touch::Layout::in_window(ctx);
-            // Under the chat button.
-            let top = layout.corner.y + 46.0 * layout.scale;
-            egui::pos2(layout.registers_left() - 12.0 * layout.scale, top)
+            let half = crate::quest_view::TRACKER_PX / 2.0;
+            self.menu
+                .tracker
+                .then(|| egui::pos2(screen.center().x + half, screen.top() + 48.0))
         } else {
             let minimap =
                 self.maps
                     .minimap(ctx, screen, &marks, &self.crafts.nodes, &self.crafts.professions);
             // Under the minimap, beside any bars down the right.
             let bars = crate::hud::right_bars(screen, &self.slot_views);
-            egui::pos2(minimap.right().min(bars - 8.0), minimap.bottom() + 8.0)
+            Some(egui::pos2(
+                minimap.right().min(bars - 8.0),
+                minimap.bottom() + 8.0,
+            ))
         };
-        crate::quest_view::tracker(
-            ctx,
-            corner,
-            crate::hud::bottom_bars(screen, &self.slot_views).1,
-            &self.quests,
-        );
+        if let Some(corner) = corner {
+            let bottom = crate::hud::bottom_bars(screen, &self.slot_views).1;
+            crate::quest_view::tracker(ctx, corner, bottom, &self.quests);
+        }
         crate::quest_view::moments(ctx, screen, &mut self.quests, self.scene.now());
         self.maps
             .show(ctx, &marks, &self.crafts.nodes, &self.crafts.professions, phone);

@@ -41,16 +41,21 @@ fn logging_off_counts_down_till_its_stopped_or_done() {
 type Shown = (Menu, Vec<ClientMessage>);
 
 fn harness(menu: Menu) -> Harness<'static, Shown> {
+    harness_on(menu, false)
+}
+
+fn harness_on(menu: Menu, phone: bool) -> Harness<'static, Shown> {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1000.0, 800.0))
         .build_ui_state(
-            |ui, (menu, sent): &mut Shown| {
+            move |ui, (menu, sent): &mut Shown| {
                 crate::theme::install(ui.ctx());
                 let screen = ui.ctx().content_rect();
                 sent.extend(menu.show(
                     ui.ctx(),
                     screen,
                     100.0,
+                    phone,
                     |action| {
                         if action == "quests" {
                             "L".into()
@@ -145,6 +150,7 @@ fn open_in(size: [f32; 2]) -> Harness<'static> {
                 ui.ctx(),
                 screen,
                 0.0,
+                false,
                 |_| "Shift+K".into(),
                 |ui| {
                     for k in 0..12 {
@@ -194,6 +200,7 @@ fn pictures_of_the_play_menu() {
                     ui.ctx(),
                     screen,
                     0.0,
+                    false,
                     |_| "K".into(),
                     |ui| {
                         let _ = ui.button("Walk to a click: on");
@@ -226,4 +233,47 @@ fn the_menu_stays_put_once_it_shows() {
         first,
         "or a click lands on another entry"
     );
+}
+
+#[test]
+fn a_phone_s_menu_opens_from_its_corner_as_a_grid_a_tap_outside_shutting_it() {
+    let mut h = harness_on(Menu::default(), true);
+    let button = h.get_by_label("menu").rect();
+    assert_eq!((button.left(), button.bottom()), (4.0, 796.0));
+    h.get_by_label("menu").click();
+    h.run();
+    h.get_by_label("Quests").click();
+    h.run();
+    assert_eq!(h.state_mut().0.take_picked(), vec!["quests"]);
+    assert!(!h.state().0.open, "an entry shuts it");
+    h.get_by_label("menu").click();
+    h.run();
+    h.get_by_label("Play's own");
+    assert!(
+        h.query_by_label("Bags").is_none(),
+        "bags are on the utility register"
+    );
+    // A tap outside, on the dimmed world, shuts it.
+    h.get_by_label("menu").click();
+    h.run();
+    h.get_by_label("menu").click();
+    h.run();
+    assert!(h.state().0.open);
+    let at = egui::pos2(500.0, 20.0);
+    h.event(egui::Event::PointerMoved(at));
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        });
+        h.run();
+    }
+    assert!(!h.state().0.open);
+    h.get_by_label("menu").click();
+    h.run();
+    h.get_by_label("Log off").click();
+    h.run();
+    assert!(matches!(h.state().1.last(), Some(ClientMessage::LogOff(_))));
 }

@@ -19,7 +19,7 @@ use crate::theme;
 /// The most quests the tracker shows.
 pub const TRACKED: usize = 5;
 /// How wide the tracker is, and about how tall a line of it.
-const TRACKER_PX: f32 = 230.0;
+pub const TRACKER_PX: f32 = 230.0;
 const LINE_PX: f32 = 20.0;
 
 /// The windows' state between frames.
