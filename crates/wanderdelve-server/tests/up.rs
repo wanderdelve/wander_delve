@@ -753,8 +753,9 @@ async fn admin_request(
         "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: {auth}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         bytes.len()
     );
-    conn.write_all(head.as_bytes()).await.unwrap();
-    conn.write_all(bytes).await.unwrap();
+    // In one write, so a small body's there with its head. One that came after a refusal, which
+    // doesn't wait for it, would reset the connection before the answer's read.
+    conn.write_all(&[head.as_bytes(), bytes].concat()).await.unwrap();
     let mut reply = String::new();
     conn.read_to_string(&mut reply).await.unwrap();
     let code = reply[9..12].parse().unwrap();
