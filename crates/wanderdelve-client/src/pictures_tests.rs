@@ -993,7 +993,7 @@ fn pictures_of_the_phone_controls() {
                 touch(2, TouchPhase::Start, layout.shift),
                 touch(3, TouchPhase::Start, layout.stick + vec2(10.0, -40.0)),
             ];
-            fingers.feed(&events, &layout, true, false, 0.0);
+            fingers.feed(&events, &layout, true, false, 0.0, |_| false);
             let names = ["Target ahead", "Talk ahead", "Use ahead", "Quick map"];
             fingers.draw(
                 ui.painter(),

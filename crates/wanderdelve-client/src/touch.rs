@@ -258,11 +258,21 @@ pub struct Touch {
 
 impl Touch {
     /// Takes in a frame's `events`, at `now` in egui's seconds: touches, or with `mouse` the
-    /// mouse's left button as a finger.
-    pub fn feed(&mut self, events: &[egui::Event], layout: &Layout, swimming: bool, mouse: bool, now: f64) {
+    /// mouse's left button as a finger. A finger that starts where `covered` says a window is
+    /// is left to the window.
+    pub fn feed(
+        &mut self,
+        events: &[egui::Event],
+        layout: &Layout,
+        swimming: bool,
+        mouse: bool,
+        now: f64,
+        covered: impl Fn(Pos2) -> bool,
+    ) {
         for event in events {
             match *event {
                 egui::Event::Touch { id, phase, pos, .. } if !mouse => match phase {
+                    egui::TouchPhase::Start if covered(pos) => self.left_to_window(id.0, pos, now),
                     egui::TouchPhase::Start => self.down(id.0, pos, layout, swimming, now),
                     egui::TouchPhase::Move => self.moved(id.0, pos, layout),
                     egui::TouchPhase::End => {
@@ -277,7 +287,9 @@ impl Touch {
                     pressed,
                     ..
                 } if mouse => {
-                    if pressed {
+                    if pressed && covered(pos) {
+                        self.left_to_window(MOUSE, pos, now);
+                    } else if pressed {
                         self.down(MOUSE, pos, layout, swimming, now);
                     } else {
                         self.moved(MOUSE, pos, layout);
@@ -288,6 +300,17 @@ impl Touch {
                 _ => {}
             }
         }
+    }
+
+    /// A finger on a window, which does nothing here till it's lifted.
+    fn left_to_window(&mut self, id: u64, at: Pos2, now: f64) {
+        let finger = Finger {
+            role: Role::Idle,
+            at,
+            since: now,
+            left: false,
+        };
+        self.fingers.insert(id, finger);
     }
 
     fn down(&mut self, id: u64, at: Pos2, layout: &Layout, swimming: bool, now: f64) {

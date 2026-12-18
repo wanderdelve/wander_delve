@@ -318,81 +318,92 @@ impl Maps {
         arrow(painter, view.to_screen(rect, you.at[0], you.at[1]), you.yaw, YOU);
     }
 
-    /// Draws the map while it's open, with those of `nodes` a status reveals to you.
+    /// Draws the map while it's open, with those of `nodes` a status reveals to you. On a
+    /// `phone` it fills the screen, and two fingers pinch it.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
         you: &Marks,
         nodes: &[GatherNode],
         professions: &[ShownProfession],
+        phone: bool,
     ) {
         if !self.open {
             return;
         }
         let size = ctx.content_rect().size() * vec2(0.8, 0.75);
         let mut open = true;
-        egui::Window::new("Map")
-            .open(&mut open)
-            .default_size(size)
-            .show(ctx, |ui| {
-                let mut fit = None;
-                ui.horizontal(|ui| {
-                    if !self.zone_name.is_empty() {
-                        ui.strong(&self.zone_name);
-                    }
-                    if ui.button("Fit to zone").clicked() {
-                        fit = Some(true);
-                    }
-                    if ui.button("Whole continent").clicked() {
-                        fit = Some(false);
-                    }
-                });
-                let (response, painter) =
-                    ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
-                let rect = response.rect;
-                let zone_fit = || {
-                    self.your_zone()
-                        .and_then(|z| map::bounds(&z.points))
-                        .map(|(lo, hi)| View::fit(lo, hi, rect.size()))
-                };
-                let whole = || {
-                    self.continent_bounds()
-                        .map(|(lo, hi)| View::fit(lo, hi, rect.size()))
-                };
-                let mut view = match fit {
-                    Some(true) => zone_fit(),
-                    Some(false) => whole(),
-                    None => self.view,
+        let mut window = egui::Window::new("Map").open(&mut open).default_size(size);
+        if phone {
+            window = window
+                .fixed_rect(ctx.content_rect().shrink(6.0))
+                .collapsible(false);
+        }
+        window.show(ctx, |ui| {
+            let mut fit = None;
+            ui.horizontal(|ui| {
+                if !self.zone_name.is_empty() {
+                    ui.strong(&self.zone_name);
                 }
-                .or_else(zone_fit)
-                .unwrap_or(View {
-                    center: you.at,
-                    scale: 0.125,
-                });
-                if response.dragged() {
-                    view.pan(response.drag_delta());
+                if ui.button("Fit to zone").clicked() {
+                    fit = Some(true);
                 }
-                if let Some(p) = response.hover_pos() {
-                    let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-                    if scroll != 0.0 {
-                        view.zoom_at(rect, p, WHEEL_ZOOM.powf(scroll));
-                    }
-                }
-                self.view = Some(view);
-                self.paint(&painter, rect, &view, you);
-                let shown: Vec<(&GatherNode, Pos2)> = nodes
-                    .iter()
-                    .filter(|n| n.revealed)
-                    .map(|n| (n, view.to_screen(rect, n.at[0], n.at[1])))
-                    .filter(|(_, p)| rect.contains(*p))
-                    .collect();
-                draw_nodes(&painter, &shown);
-                if let Some(words) = node_under(&response, &shown, professions) {
-                    response.on_hover_text(words);
-                } else {
-                    name_quests(response, rect, &view, &you.quests);
+                if ui.button("Whole continent").clicked() {
+                    fit = Some(false);
                 }
             });
+            let (response, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+            let rect = response.rect;
+            let zone_fit = || {
+                self.your_zone()
+                    .and_then(|z| map::bounds(&z.points))
+                    .map(|(lo, hi)| View::fit(lo, hi, rect.size()))
+            };
+            let whole = || {
+                self.continent_bounds()
+                    .map(|(lo, hi)| View::fit(lo, hi, rect.size()))
+            };
+            let mut view = match fit {
+                Some(true) => zone_fit(),
+                Some(false) => whole(),
+                None => self.view,
+            }
+            .or_else(zone_fit)
+            .unwrap_or(View {
+                center: you.at,
+                scale: 0.125,
+            });
+            if response.dragged() {
+                view.pan(response.drag_delta());
+            }
+            if let Some(p) = response.hover_pos() {
+                let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+                if scroll != 0.0 {
+                    view.zoom_at(rect, p, WHEEL_ZOOM.powf(scroll));
+                }
+            }
+            // Two fingers pinch it, round the point between them.
+            if let Some(touch) = ui.input(|i| i.multi_touch())
+                && touch.zoom_delta != 1.0
+                && rect.contains(touch.center_pos)
+            {
+                view.zoom_at(rect, touch.center_pos, touch.zoom_delta);
+            }
+            self.view = Some(view);
+            self.paint(&painter, rect, &view, you);
+            let shown: Vec<(&GatherNode, Pos2)> = nodes
+                .iter()
+                .filter(|n| n.revealed)
+                .map(|n| (n, view.to_screen(rect, n.at[0], n.at[1])))
+                .filter(|(_, p)| rect.contains(*p))
+                .collect();
+            draw_nodes(&painter, &shown);
+            if let Some(words) = node_under(&response, &shown, professions) {
+                response.on_hover_text(words);
+            } else {
+                name_quests(response, rect, &view, &you.quests);
+            }
+        });
         if !open {
             self.open = false;
             self.view = None;

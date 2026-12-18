@@ -97,7 +97,16 @@ impl Session {
         self.touch.binding = self.spellbook.open;
         let mut fingers = phone.then(|| {
             let mouse = !cfg!(target_os = "android");
-            ui.input(|i| self.touch.feed(&i.events, &layout, swimming, mouse, i.time));
+            let ctx = ui.ctx().clone();
+            // A window, or a button over the view, has its own fingers.
+            let covered = |at| {
+                ctx.layer_id_at(at)
+                    .is_some_and(|l| l.order != egui::Order::Background)
+            };
+            ui.input(|i| {
+                self.touch
+                    .feed(&i.events, &layout, swimming, mouse, i.time, covered)
+            });
             self.touch.take(&layout, swimming)
         });
         // Slots tapped while you arrange the bars take what's chosen, or move.
@@ -173,19 +182,29 @@ impl Session {
             pick = Some(picked);
         }
         self.targets(&pressed, &shown, &mut pick);
-        if response.clicked()
+        // On a phone a tap on something you can use uses it, as a right-click does.
+        let tapped_thing = response
+            .interact_pointer_pos()
+            .filter(|pos| phone && response.clicked() && !layout.covers(*pos, swimming))
+            .and_then(|pos| self.thing_at(pos, rect, &shown, &standing, walking));
+        if let Some(thing) = tapped_thing {
+            let near = thing.near(walking.walker.at);
+            self.use_thing(shared, &thing.clickable.does, near);
+        } else if response.clicked()
             && let Some(pos) = response.interact_pointer_pos()
             && !(phone && layout.covers(pos, swimming))
             && let Some(picked) = self.click(shared, rect, pos, walking, &shown, &mut uses)
         {
             pick = Some(picked);
         }
-        // A right-click, or a two-finger tap, on something you can use uses it, and on someone
-        // deals with them as a click does, and on a mob you can fight, attacks it.
+        // A right-click, a two-finger tap, or on a phone a held touch, on something you can use
+        // uses it, and on someone deals with them as a click does, and on a mob you can fight,
+        // attacks it.
         let mut attack = None;
+        let held = phone && response.long_touched();
         let right = response
             .interact_pointer_pos()
-            .filter(|_| response.secondary_clicked());
+            .filter(|pos| response.secondary_clicked() || (held && !layout.covers(*pos, swimming)));
         if let Some(thing) = right.and_then(|pos| self.thing_at(pos, rect, &shown, &standing, walking)) {
             let near = thing.near(walking.walker.at);
             self.use_thing(shared, &thing.clickable.does, near);

@@ -16,7 +16,7 @@ fn touch(id: u64, phase: TouchPhase, pos: Pos2) -> Event {
 
 fn fed(touch: &mut Touch, events: &[Event]) -> Moves {
     let layout = Layout::on(SCREEN, 1.0);
-    touch.feed(events, &layout, false, false, 0.0);
+    touch.feed(events, &layout, false, false, 0.0, |_| false);
     touch.take(&layout, false)
 }
 
@@ -98,6 +98,7 @@ fn jump_is_held_while_touched_and_down_only_while_swimming() {
         true,
         false,
         0.0,
+        |_| false,
     );
     assert_eq!(fingers.take(&layout, true).held, ["sit"].into_iter().collect());
     assert!(
@@ -120,7 +121,7 @@ fn in_phone_mode_on_a_desktop_the_mouse_is_a_finger() {
         Event::PointerMoved(layout.stick + vec2(50.0, 0.0)),
         touch(7, TouchPhase::Start, pos2(600.0, 200.0)),
     ];
-    fingers.feed(&events, &layout, false, true, 0.0);
+    fingers.feed(&events, &layout, false, true, 0.0, |_| false);
     let moves = fingers.take(&layout, false);
     assert_eq!(moves.held, ["strafeRight"].into_iter().collect());
     assert!(!moves.turning, "touches are left to the mouse");
@@ -137,6 +138,7 @@ fn the_controls_keep_their_size_however_small_the_interface() {
         false,
         false,
         0.0,
+        |_| false,
     );
     assert!(
         fingers.take(&half, false).held.contains("strafeRight"),
@@ -155,7 +157,7 @@ fn a_swipe_up_goes_far_and_more_up_than_across() {
 
 fn fed_at(touch: &mut Touch, events: &[Event], now: f64) -> Moves {
     let layout = Layout::on(SCREEN, 1.0);
-    touch.feed(events, &layout, false, false, now);
+    touch.feed(events, &layout, false, false, now, |_| false);
     touch.take(&layout, false)
 }
 
@@ -283,4 +285,18 @@ fn while_you_arrange_the_bars_slots_and_registers_are_tapped_not_flicked() {
     assert_eq!(fingers.firing(), 0);
     let moves = fed_at(&mut fingers, &[touch(3, TouchPhase::Start, at)], 0.2);
     assert_eq!(moves.tapped, [(crate::bars::PHONE_EXTRA, 9)]);
+}
+
+#[test]
+fn a_finger_that_starts_on_a_window_is_left_to_it() {
+    let layout = Layout::on(SCREEN, 1.0);
+    let mut fingers = Touch::default();
+    let on_window = pos2(500.0, 200.0);
+    let events = [
+        touch(1, TouchPhase::Start, on_window),
+        touch(1, TouchPhase::Move, on_window + vec2(50.0, 0.0)),
+    ];
+    fingers.feed(&events, &layout, false, false, 0.0, |at| at.x > 400.0);
+    let moves = fingers.take(&layout, false);
+    assert_eq!((moves.turn, moves.turning), (None, false));
 }

@@ -69,7 +69,7 @@ fn harness(maps: Maps) -> Harness<'static, Shown> {
                 };
                 let screen = ui.ctx().content_rect();
                 maps.minimap(ui.ctx(), screen, &marks, nodes, professions);
-                maps.show(ui.ctx(), &marks, nodes, professions);
+                maps.show(ui.ctx(), &marks, nodes, professions, false);
                 maps.banner(ui.ctx(), screen);
             },
             (maps, nodes, professions),
