@@ -33,6 +33,12 @@ pub trait Screen {
         false
     }
 
+    /// Whether it's laid out to fit a phone's screen at full size, a point to the phone's own.
+    /// One that isn't shrinks to fit.
+    fn fits_a_phone(&self) -> bool {
+        true
+    }
+
     /// How big this screen's drawn: the app's usual size, but play's scales with the window.
     fn ui_share(&self, _shared: &Shared) -> crate::ui_scale::Size {
         crate::ui_scale::Size::Usual

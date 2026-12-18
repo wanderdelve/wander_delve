@@ -1,7 +1,7 @@
 //! How big play's interface is drawn: it scales with the window's height, from its sizes at 1080
 //! points, times a share you pick in Options; on a phone it's drawn at its own size, a point to the
-//! phone's own, as its controls are placed. Other screens keep the app's usual size, unless the
-//! window's too short for them, as a phone's is.
+//! phone's own, as its controls are placed, and so are the other screens laid out for one. The rest
+//! keep the app's usual size, unless the window's too short for them.
 
 /// The window height play's sizes are made for, in points.
 pub const HEIGHT: f32 = 1080.0;
@@ -36,7 +36,7 @@ pub enum Size {
     Usual,
     /// Play's, scaling with the window, times the share picked.
     Play(f32),
-    /// Play on a phone: a point to the screen's own, unzoomed.
+    /// Play on a phone, or a screen laid out for one: a point to the screen's own, unzoomed.
     Phone,
 }
 

@@ -21,8 +21,6 @@ pub struct Start {
 /// How tall the picture at the top is, as a share of the window.
 const PICTURE_SHARE: f32 = 0.48;
 const ITEM_SIZE: Vec2 = Vec2::new(340.0, 50.0);
-/// A phone has no editors, and its apps are left rather than quit.
-const ON_A_PHONE: bool = cfg!(target_os = "android");
 
 impl Screen for Start {
     fn title(&self) -> &str {
@@ -42,7 +40,10 @@ impl Screen for Start {
 
         let window = ui.ctx().content_rect();
         // The menu always fits below the picture: its items, the gaps between, and room under.
-        let items = if ON_A_PHONE { 4.0 } else { 6.0 };
+        // A phone has no editors, and its apps are left rather than quit, so its four items go two
+        // by two, as its screen's short.
+        let phone = shared.phone;
+        let items = if phone { 2.0 } else { 6.0 };
         let menu = items * ITEM_SIZE.y + (items - 1.0) * 12.0 + 24.0 + 48.0;
         let tall = (window.height() * PICTURE_SHARE)
             .min(window.height() - menu)
@@ -71,8 +72,24 @@ impl Screen for Start {
 
         ui.add_space((picture.bottom() - ui.cursor().top()).max(0.0) + 24.0);
         let mut nav = Nav::Stay;
-        ui.vertical_centered(|ui| {
-            ui.spacing_mut().item_spacing.y = 12.0;
+        let gap = 12.0;
+        let wide = if phone {
+            2.0 * ITEM_SIZE.x + gap
+        } else {
+            ui.available_width()
+        };
+        let layout = if phone {
+            egui::Layout::left_to_right(egui::Align::Min).with_main_wrap(true)
+        } else {
+            egui::Layout::top_down(egui::Align::Center)
+        };
+        let left = (ui.available_width() - wide) / 2.0;
+        let place = Rect::from_min_size(
+            ui.cursor().min + Vec2::new(left, 0.0),
+            Vec2::new(wide + 1.0, ui.available_height()),
+        );
+        ui.scope_builder(egui::UiBuilder::new().max_rect(place).layout(layout), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(gap);
             if playable {
                 if item(ui, "Play", true, true).clicked() {
                     nav = Nav::open(PlayScreen::default());
@@ -95,7 +112,7 @@ impl Screen for Start {
             {
                 nav = Nav::open(ManageScreen::default());
             }
-            if !ON_A_PHONE
+            if !phone
                 && item(ui, "Build", true, false)
                     .on_hover_text("Make packages: Lands, creatures, items, objects and the rest.")
                     .clicked()
@@ -105,7 +122,7 @@ impl Screen for Start {
             if item(ui, "Options", true, false).clicked() {
                 nav = Nav::open(OptionsScreen::default());
             }
-            if !ON_A_PHONE && item(ui, "Quit", true, false).clicked() {
+            if !phone && item(ui, "Quit", true, false).clicked() {
                 nav = Nav::Quit;
             }
         });

@@ -301,8 +301,8 @@ impl LookStep {
 
     /// The character as the renderer draws it, standing on nothing under the sky, turned by
     /// dragging it. The window draws it after this frame, so it shows from the next.
-    fn preview(&mut self, ui: &mut egui::Ui, shared: &mut Shared, height: f32) {
-        let (rect, response) = ui.allocate_exact_size(Vec2::new(PREVIEW.x, height), egui::Sense::drag());
+    fn preview(&mut self, ui: &mut egui::Ui, shared: &mut Shared, size: Vec2) {
+        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::drag());
         let response = response.on_hover_cursor(egui::CursorIcon::Grab);
         self.yaw += f64::from(response.drag_delta().x) * TURN_PER_POINT;
         ui.painter().rect_filled(rect, 8.0, theme::PANEL);
@@ -357,7 +357,9 @@ impl LookStep {
         &self.look
     }
 
-    fn controls(&mut self, ui: &mut egui::Ui) {
+    fn controls(&mut self, ui: &mut egui::Ui, phone: bool) {
+        // Big enough for a finger on a phone.
+        let swatch_px = if phone { 34.0 } else { 24.0 };
         let body = self
             .draft
             .origin
@@ -450,7 +452,7 @@ impl LookStep {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     for swatch in row {
-                        if swatch_button(ui, swatch, swatch.eq_ignore_ascii_case(&current))
+                        if swatch_button(ui, swatch, swatch_px, swatch.eq_ignore_ascii_case(&current))
                             .on_hover_text(format!("{label} {swatch}"))
                             .clicked()
                             && let Some(colors) = self.look.get_mut("colors").and_then(Value::as_object_mut)
@@ -485,12 +487,17 @@ impl Screen for LookStep {
         };
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
-                ui.set_width(360.0);
-                ui.label(theme::heading(&summary, 26.0));
-                ui.add_space(8.0);
+                let wide = if shared.phone { 300.0 } else { PREVIEW.x };
+                ui.set_width(wide);
+                ui.label(theme::heading(&summary, if shared.phone { 20.0 } else { 26.0 }));
+                ui.add_space(if shared.phone { 0.0 } else { 8.0 });
                 // On a short screen, as a phone's, it's shorter, so the buttons under it show.
                 let room = ui.available_height() - UNDER_PREVIEW;
-                self.preview(ui, shared, PREVIEW.y.min(room).max(LEAST_PREVIEW));
+                self.preview(
+                    ui,
+                    shared,
+                    Vec2::new(wide, PREVIEW.y.min(room).max(LEAST_PREVIEW)),
+                );
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
                     if ui.button("Randomize").clicked() {
@@ -513,7 +520,7 @@ impl Screen for LookStep {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    ui.vertical(|ui| self.controls(ui));
+                    ui.vertical(|ui| self.controls(ui, shared.phone));
                 });
         });
         self.look = self.base.within(&self.look);
@@ -522,8 +529,8 @@ impl Screen for LookStep {
 }
 
 /// A color swatch to click, outlined when it's the one picked.
-fn swatch_button(ui: &mut egui::Ui, hex: &str, picked: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(24.0), egui::Sense::click());
+fn swatch_button(ui: &mut egui::Ui, hex: &str, px: f32, picked: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(px), egui::Sense::click());
     let painter = ui.painter();
     painter.rect_filled(rect, 4.0, color_of(hex));
     let stroke = if picked {

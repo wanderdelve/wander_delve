@@ -87,7 +87,7 @@ impl Screen for PlayScreen {
         let mut get = Nav::Stay;
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
-                ui.set_width(340.0);
+                ui.set_width(if shared.phone { 230.0 } else { 340.0 });
                 get = self.world_list(ui, shared);
             });
             ui.separator();
@@ -168,13 +168,17 @@ impl PlayScreen {
         ui.horizontal(|ui| {
             ui.label(theme::section("Worlds"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add_enabled(self.looking.is_none(), egui::Button::new("Look again").small())
-                    .clicked()
+                // A phone's Worlds only come by the app itself, so there's nothing to look for.
+                if !shared.phone
+                    && ui
+                        .add_enabled(self.looking.is_none(), egui::Button::new("Look again").small())
+                        .clicked()
                 {
                     self.look(ui.ctx(), shared);
                 }
-                if ui.add(egui::Button::new("Get a World…").small()).clicked() {
+                let get = egui::Button::new("Get a World…");
+                let get = if shared.phone { get } else { get.small() };
+                if ui.add(get).clicked() {
                     nav = Nav::open(crate::screens::get_worlds::GetWorlds::default());
                 }
             });
@@ -222,9 +226,17 @@ impl PlayScreen {
     fn world_pane(&mut self, ui: &mut egui::Ui, shared: &mut Shared, world: &WorldEntry) -> Nav {
         let mut nav = Nav::Stay;
         ui.horizontal(|ui| {
-            self.cover(ui, world);
+            let cover = if shared.phone {
+                Vec2::new(160.0, 90.0)
+            } else {
+                Vec2::new(320.0, 180.0)
+            };
+            self.cover(ui, world, cover);
             ui.vertical(|ui| {
-                ui.label(theme::heading(&world.name, 30.0));
+                ui.label(theme::heading(
+                    &world.name,
+                    if shared.phone { 22.0 } else { 30.0 },
+                ));
                 if let Some(problem) = &world.problem {
                     ui.label(theme::muted(format!("It can't be played: {problem}.")));
                     return;
@@ -248,7 +260,7 @@ impl PlayScreen {
                 let field = ui
                     .add(
                         egui::TextEdit::singleline(&mut self.name)
-                            .desired_width(280.0)
+                            .desired_width(ui.available_width().min(280.0))
                             .hint_text("Your name"),
                     )
                     .labelled_by(label.id);
@@ -267,9 +279,14 @@ impl PlayScreen {
             return nav;
         }
 
-        ui.add_space(16.0);
+        ui.add_space(if shared.phone { 4.0 } else { 16.0 });
         ui.label(theme::section("Your characters"));
-        self.character_list(ui);
+        // They scroll over the buttons under them.
+        let room = ui.available_height() - 48.0 - 2.0 * ui.spacing().item_spacing.y;
+        egui::ScrollArea::vertical()
+            .id_salt("characters")
+            .max_height(room.max(44.0))
+            .show(ui, |ui| self.character_list(ui));
 
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
             ui.horizontal(|ui| {
@@ -342,8 +359,7 @@ impl PlayScreen {
         characters::pick(ui, characters, &details, &mut self.character);
     }
 
-    fn cover(&mut self, ui: &mut egui::Ui, world: &WorldEntry) {
-        let size = Vec2::new(320.0, 180.0);
+    fn cover(&mut self, ui: &mut egui::Ui, world: &WorldEntry, size: Vec2) {
         let texture = self
             .covers
             .entry(world.id.clone())
@@ -372,7 +388,7 @@ impl PlayScreen {
                     rect.center(),
                     egui::Align2::CENTER_CENTER,
                     &world.name,
-                    egui::FontId::new(22.0, egui::FontFamily::Name(theme::HEADING_FAMILY.into())),
+                    egui::FontId::new(size.y / 8.0, egui::FontFamily::Name(theme::HEADING_FAMILY.into())),
                     theme::MUTED,
                 );
             }

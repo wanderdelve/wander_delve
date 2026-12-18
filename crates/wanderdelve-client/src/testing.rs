@@ -41,6 +41,23 @@ pub fn fresh() -> (tempfile::TempDir, Shared) {
     (dir, shared)
 }
 
+/// An app showing `screen` on a phone held sideways, the Pixel 4a 5G's size.
+pub fn on_a_phone(
+    builder: HarnessBuilder<App>,
+    screen: impl crate::Screen + 'static,
+    mut shared: Shared,
+) -> Harness<'static, App> {
+    shared.phone = true;
+    shared.options.interface.phone = true;
+    builder.with_size(egui::vec2(851.0, 393.0)).build_ui_state(
+        |ui, app: &mut App| {
+            crate::theme::install(ui.ctx());
+            app.ui(ui);
+        },
+        App::new(screen, shared),
+    )
+}
+
 /// What the screens share, for tests that never touch a file.
 pub fn fileless() -> Shared {
     let mut shared = Shared::new(Folders::at("unused"), Options::default());

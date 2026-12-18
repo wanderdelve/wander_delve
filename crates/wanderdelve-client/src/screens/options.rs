@@ -53,6 +53,9 @@ impl Section {
 }
 
 const LABEL_WIDTH: f32 = 180.0;
+/// How wide the sections' list is, and on a phone.
+const SECTIONS_WIDTH: f32 = 200.0;
+const PHONE_SECTIONS_WIDTH: f32 = 130.0;
 
 impl Screen for OptionsScreen {
     fn title(&self) -> &str {
@@ -63,8 +66,14 @@ impl Screen for OptionsScreen {
         let before = shared.options.clone();
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
-                ui.set_width(200.0);
-                for section in Section::ALL {
+                ui.set_width(if shared.phone {
+                    PHONE_SECTIONS_WIDTH
+                } else {
+                    SECTIONS_WIDTH
+                });
+                // A phone has no keys to bind.
+                let has = |section: &Section| !shared.phone || *section != Section::Keys;
+                for section in Section::ALL.into_iter().filter(has) {
                     if ui
                         .selectable_label(self.section == section, section.label())
                         .clicked()
@@ -78,10 +87,12 @@ impl Screen for OptionsScreen {
             ui.separator();
             ui.vertical(|ui| {
                 ui.set_max_width(760.0);
-                ui.label(theme::muted(
-                    "For this machine. Each character can keep its own keys instead, in play.",
-                ));
-                ui.add_space(8.0);
+                if !shared.phone {
+                    ui.label(theme::muted(
+                        "For this machine. Each character can keep its own keys instead, in play.",
+                    ));
+                    ui.add_space(8.0);
+                }
                 // A section taller than the window, as on a phone, scrolls.
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, true])
@@ -135,6 +146,7 @@ fn row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui, egui::Id)
 }
 
 fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
+    let phone = shared.phone;
     let graphics = &mut shared.options.graphics;
     row(ui, "Quality", |ui, _| {
         for quality in Quality::ALL {
@@ -182,7 +194,7 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
         });
     }
     // A phone's app always fills its screen.
-    if ON_A_PHONE {
+    if phone {
         return frame_cap(ui, graphics);
     }
     row(ui, "Window", |ui, label| {
@@ -208,8 +220,6 @@ fn frame_cap(ui: &mut egui::Ui, graphics: &mut Graphics) {
     });
 }
 
-const ON_A_PHONE: bool = cfg!(target_os = "android");
-
 fn audio(ui: &mut egui::Ui, shared: &mut Shared) {
     for (label, volume, muted) in shared.options.audio.each() {
         row(ui, label, |ui, label| {
@@ -219,9 +229,10 @@ fn audio(ui: &mut egui::Ui, shared: &mut Shared) {
 }
 
 fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
+    let phone = shared.phone;
     let interface = &mut shared.options.interface;
     // A phone draws play at its own size.
-    if !ON_A_PHONE {
+    if !phone {
         row(ui, "Interface size", |ui, label| {
             let [least, most] = crate::ui_scale::SHARES;
             ui.add(
@@ -261,7 +272,7 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
         (
             "Auto-loot",
             &mut interface.auto_loot,
-            "Clicking a body takes all it holds",
+            "Looting a body takes all it holds",
         ),
         (
             "Chat filter",
@@ -269,11 +280,15 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             "Bad words others say show as asterisks",
         ),
     ] {
+        // A phone's bars are its registers, which a drag never moves.
+        if phone && label == "Lock bars" {
+            continue;
+        }
         row(ui, label, |ui, label| {
             ui.checkbox(on, what).labelled_by(label);
         });
     }
-    if ON_A_PHONE || interface.phone {
+    if phone || interface.phone {
         row(ui, "Flick to cast", |ui, label| {
             ui.checkbox(
                 &mut interface.grid_flicks,
@@ -285,7 +300,7 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             drag_speed(ui, &mut interface.drag_speed).labelled_by(label);
         });
     }
-    if !ON_A_PHONE {
+    if !phone {
         row(ui, "Phone mode", |ui, label| {
             ui.checkbox(&mut interface.phone, "A phone's controls, the mouse as a finger")
                 .labelled_by(label);

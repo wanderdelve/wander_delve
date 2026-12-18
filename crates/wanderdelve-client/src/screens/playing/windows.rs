@@ -94,7 +94,7 @@ impl Session {
         let (lan, lan_password, lan_problem) = (&mut self.lan, &mut self.lan_password, &mut self.lan_problem);
         let (audio, interface_changed) = (&mut shared.options.audio, &mut self.interface_changed);
         let interface = &mut shared.options.interface;
-        let phone_options = interface.phone_mode();
+        let (phone_options, on_a_phone) = (interface.phone_mode(), shared.phone);
         let more = |ui: &mut egui::Ui| {
             // A phone's options in play, as Options has them.
             if phone_options {
@@ -131,7 +131,8 @@ impl Session {
                     ui.label(crate::theme::muted(why.as_str()));
                 }
             }
-            if let Some(host) = host {
+            // A phone's Games are never open to others.
+            if let Some(host) = host.filter(|_| !on_a_phone) {
                 ui.add_space(4.0);
                 super::open_to_lan(ui, host, who, lan, lan_password, lan_problem, shared.lan_port);
             }

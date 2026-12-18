@@ -131,6 +131,10 @@ impl Screen for ManageScreen {
         "Manage"
     }
 
+    fn fits_a_phone(&self) -> bool {
+        false
+    }
+
     fn returned(&mut self, _shared: &mut Shared) {
         self.games = None;
         self.remotes.forget();

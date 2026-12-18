@@ -197,14 +197,22 @@ impl Screen for ServerScreen {
             self.details = Some(details);
         }
 
-        ui.label(theme::heading(&self.joined.server, 30.0));
+        // A phone's header has its name, and no room to say it twice.
+        if !shared.phone {
+            ui.label(theme::heading(&self.joined.server, 30.0));
+        }
         ui.label(theme::muted(format!(
             "{} · playing as {}",
             self.joined.world, self.joined.player
         )));
-        ui.add_space(16.0);
+        ui.add_space(if shared.phone { 4.0 } else { 16.0 });
         ui.label(theme::section("Your characters"));
-        self.character_list(ui);
+        // They scroll over the buttons under them.
+        let room = ui.available_height() - 48.0 - 2.0 * ui.spacing().item_spacing.y;
+        egui::ScrollArea::vertical()
+            .id_salt("characters")
+            .max_height(room.max(44.0))
+            .show(ui, |ui| self.character_list(ui));
 
         let mut nav = Nav::Stay;
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {

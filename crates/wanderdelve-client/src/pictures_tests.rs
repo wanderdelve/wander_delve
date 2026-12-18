@@ -39,11 +39,29 @@ pub fn picture(
     image.save(dir.join(format!("{name}.png"))).unwrap();
 }
 
+/// As `picture`, on a phone, saved as `phone-<name>.png`.
+fn phone_screen(
+    name: &str,
+    screen: impl Screen + 'static,
+    shared: Shared,
+    steps: impl FnOnce(&mut Harness<'_, App>),
+) {
+    let mut harness = crate::testing::on_a_phone(Harness::builder().wgpu(), screen, shared);
+    still(&mut harness);
+    steps(&mut harness);
+    still(&mut harness);
+    let image = harness.render().expect("the GPU draws the screen");
+    let dir = crate::testing::pictures_dir();
+    image.save(dir.join(format!("phone-{name}.png"))).unwrap();
+}
+
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_the_start_screen() {
     let (_dir, shared) = fresh();
     picture("start", Start::default(), shared, |_| {});
+    let (_dir, shared) = fresh();
+    phone_screen("start", Start::default(), shared, |_| {});
 }
 
 #[test]
@@ -53,6 +71,14 @@ fn pictures_of_the_options_screen() {
     picture("options-graphics", Start::default(), shared, |h| {
         click(h, "Options")
     });
+    for section in ["Graphics", "Interface"] {
+        let (_dir, shared) = fresh();
+        let name = format!("options-{}", section.to_lowercase());
+        phone_screen(&name, Start::default(), shared, |h| {
+            click(h, "Options");
+            click(h, section);
+        });
+    }
     let (_dir, shared) = fresh();
     picture("options-audio", Start::default(), shared, |h| {
         click(h, "Options");
@@ -89,13 +115,18 @@ fn pictures_of_the_play_screen() {
 
     let (_dir, mut shared) = fresh();
     shared.worlds = Arc::new(worlds);
-    picture("play", PlayScreen::default(), shared, |h| {
+    let steps = |h: &mut Harness<'_, App>| {
         crate::testing::wait_for(h, "Emberwake");
         click(h, "Emberwake");
         std::thread::sleep(std::time::Duration::from_millis(50));
         h.run();
         click(h, "Knight · Praesidium · level 24");
-    });
+    };
+    let worlds = shared.worlds.clone();
+    picture("play", PlayScreen::default(), shared, steps);
+    let (_dir, mut shared) = fresh();
+    shared.worlds = worlds;
+    phone_screen("play", PlayScreen::default(), shared, steps);
     let (_dir, shared) = fresh();
     picture("play-empty", PlayScreen::default(), shared, |_| {});
 }
@@ -164,32 +195,49 @@ fn pictures_of_making_a_character() {
     shot("new-origin", &[]);
     shot("new-class", &["Elf"]);
     shot("new-look", &["Elf", "Cleric"]);
+    let (_dir, shared) = fresh();
+    let draft = Draft::new("ember", "Emberwake", "Nev", details.clone());
+    phone_screen("new-look", OriginStep::new(draft), shared, |h| {
+        for step in ["Elf", "Cleric"] {
+            h.get_by_role_and_label(egui::accesskit::Role::Button, step)
+                .click();
+            h.run();
+        }
+    });
 }
 
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_the_join_screen() {
     let server = crate::testing::Server::at_sea();
-    let (_dir, shared) = fresh();
-    crate::servers::save(
-        &shared.folders.servers(),
-        &[
-            crate::servers::Saved {
-                name: "The club".into(),
-                address: server.addr.clone(),
-            },
-            crate::servers::Saved {
-                name: "Sam's old box".into(),
-                address: "127.0.0.1:1".into(),
-            },
-        ],
-    )
-    .unwrap();
-    picture("join", crate::screens::join::JoinScreen::default(), shared, |h| {
-        crate::testing::wait_until_shows(h, " / 40 playing");
-        h.get_by_label("The club").click();
-        h.run_steps(3);
-    });
+    for phone in [false, true] {
+        let (_dir, shared) = fresh();
+        crate::servers::save(
+            &shared.folders.servers(),
+            &[
+                crate::servers::Saved {
+                    name: "The club".into(),
+                    address: server.addr.clone(),
+                },
+                crate::servers::Saved {
+                    name: "Sam's old box".into(),
+                    address: "127.0.0.1:1".into(),
+                },
+            ],
+        )
+        .unwrap();
+        let steps = |h: &mut Harness<'_, App>| {
+            crate::testing::wait_until_shows(h, " / 40 playing");
+            h.get_by_label("The club").click();
+            h.run_steps(3);
+        };
+        let screen = crate::screens::join::JoinScreen::default();
+        if phone {
+            phone_screen("join", screen, shared, steps);
+        } else {
+            picture("join", screen, shared, steps);
+        }
+    }
 }
 
 #[test]

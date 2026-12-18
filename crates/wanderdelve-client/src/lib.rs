@@ -220,6 +220,8 @@ mod packages_tests;
 #[cfg(test)]
 mod pets_tests;
 #[cfg(test)]
+mod phone_screens_tests;
+#[cfg(test)]
 mod pictures_tests;
 #[cfg(test)]
 mod play_screen_tests;
@@ -338,6 +340,9 @@ pub struct Shared {
     /// Set to have the window read back the next world's view it draws into `screenshot`.
     pub screenshot_wanted: bool,
     pub screenshot: Option<image::RgbaImage>,
+    /// Whether this is a phone, whose screens are laid out short and for fingers, with no editors
+    /// and nothing opened to the network.
+    pub phone: bool,
     /// The parts of a phone's screen its camera takes, in the screen's pixels as left, top,
     /// right and bottom, as the window last found them.
     pub cutouts: Vec<[f32; 4]>,
@@ -395,6 +400,7 @@ impl Shared {
             view_texture: None,
             screenshot_wanted: false,
             screenshot: None,
+            phone: cfg!(target_os = "android"),
             cutouts: Vec::new(),
             written: BTreeSet::new(),
             thumbnails: thumbnails::Thumbnails::default(),

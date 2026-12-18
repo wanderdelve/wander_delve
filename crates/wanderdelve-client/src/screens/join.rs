@@ -95,6 +95,10 @@ struct Download {
     ended: Option<Result<String, String>>,
 }
 
+/// How wide a phone's list of servers is, and the room under what you're typing for its keyboard.
+const PHONE_LIST: f32 = 300.0;
+const KEYBOARD_ROOM: f32 = 220.0;
+
 /// The Join screen.
 #[derive(Default)]
 pub struct JoinScreen {
@@ -153,19 +157,36 @@ impl Screen for JoinScreen {
         ui.add_space(8.0);
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
-                ui.set_width((ui.available_width() - 380.0).max(400.0));
-                self.list(ui, &rows);
+                ui.set_width(if shared.phone {
+                    PHONE_LIST
+                } else {
+                    (ui.available_width() - 380.0).max(400.0)
+                });
+                self.list(ui, &rows, shared.phone);
             });
             ui.separator();
-            ui.vertical(
-                |ui| match rows.iter().find(|r| Some(&r.address) == self.picked.as_ref()) {
-                    Some(row) => nav = self.pane(ui, shared, &row.clone()),
-                    None => {
-                        ui.add_space(40.0);
-                        ui.label(theme::muted("Pick a server."));
-                    }
-                },
-            );
+            let row = rows.iter().find(|r| Some(&r.address) == self.picked.as_ref());
+            let mut pane = |ui: &mut egui::Ui| match row {
+                Some(row) => nav = self.pane(ui, shared, row),
+                None => {
+                    ui.add_space(40.0);
+                    ui.label(theme::muted("Pick a server."));
+                }
+            };
+            if shared.phone {
+                egui::ScrollArea::vertical()
+                    .id_salt("server pane")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.vertical(&mut pane);
+                        // Room to scroll the field you're typing in over the keyboard.
+                        if ui.ctx().egui_wants_keyboard_input() {
+                            ui.add_space(KEYBOARD_ROOM);
+                        }
+                    });
+            } else {
+                ui.vertical(pane);
+            }
         });
         nav
     }
@@ -270,7 +291,7 @@ impl JoinScreen {
         let mut cancel = false;
         egui::Frame::group(ui.style()).show(ui, |ui| match form {
             Form::Add { name, address } => {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let label = ui.label("Server name");
                     ui.add(egui::TextEdit::singleline(name).desired_width(200.0))
                         .labelled_by(label.id);
@@ -292,7 +313,7 @@ impl JoinScreen {
                 });
             }
             Form::Connect { address } => {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let label = ui.label("Address or invite");
                     ui.add(
                         egui::TextEdit::singleline(address)
@@ -468,7 +489,7 @@ impl JoinScreen {
             .map(|e| format!("Couldn't save the servers: {e}"));
     }
 
-    fn list(&mut self, ui: &mut egui::Ui, rows: &[Row]) {
+    fn list(&mut self, ui: &mut egui::Ui, rows: &[Row], phone: bool) {
         egui::ScrollArea::vertical()
             .id_salt("servers")
             .auto_shrink([false, false])
@@ -495,13 +516,14 @@ impl JoinScreen {
                         }));
                     }
                     for row in of_kind {
-                        self.row(ui, row);
+                        self.row(ui, row, phone);
                     }
                 }
             });
     }
 
-    fn row(&mut self, ui: &mut egui::Ui, row: &Row) {
+    /// A server's button, and how it is beside it, or on a `phone` under it.
+    fn row(&mut self, ui: &mut egui::Ui, row: &Row, phone: bool) {
         let picked = self.picked.as_ref() == Some(&row.address);
         let last = self.probes.get(&row.address).and_then(|p| p.last.clone());
         let line = match &last {
@@ -546,12 +568,17 @@ impl JoinScreen {
                 .fill(theme::SELECTED)
                 .stroke(egui::Stroke::new(1.0, theme::ACCENT));
         }
-        ui.horizontal(|ui| {
+        let both = |ui: &mut egui::Ui| {
             if ui.add(button).clicked() {
                 self.picked = Some(row.address.clone());
             }
             ui.label(theme::muted(line));
-        });
+        };
+        if phone {
+            ui.vertical(both);
+        } else {
+            ui.horizontal(both);
+        }
     }
 
     /// The picked server: what it runs, who to join as, and Join.
@@ -571,14 +598,19 @@ impl JoinScreen {
             ))),
             None => ui.label(theme::muted("Not met yet: the app will trust it the first time.")),
         };
+        // A phone's buttons are never too small for a finger.
+        let small = |text: &str| {
+            let button = egui::Button::new(text);
+            if shared.phone { button } else { button.small() }
+        };
         ui.horizontal(|ui| match row.kind {
             Kind::Saved => {
-                if ui.small_button("Forget").clicked() {
+                if ui.add(small("Forget")).clicked() {
                     self.forget(shared, &row.address);
                 }
             }
             _ => {
-                if ui.small_button("Save").clicked() {
+                if ui.add(small("Save")).clicked() {
                     self.save(
                         shared,
                         Saved {
@@ -635,12 +667,14 @@ impl JoinScreen {
 
         ui.add_space(12.0);
         let label = ui.label(theme::muted("Name"));
-        ui.add(
-            egui::TextEdit::singleline(&mut self.name)
-                .id_salt("join name")
-                .desired_width(280.0),
-        )
-        .labelled_by(label.id);
+        let named = ui
+            .add(
+                egui::TextEdit::singleline(&mut self.name)
+                    .id_salt("join name")
+                    .desired_width(280.0),
+            )
+            .labelled_by(label.id);
+        over_the_keyboard(shared, &named);
         let mode = probed.status.login;
         {
             let label = ui.label(theme::muted(match mode {
@@ -648,27 +682,38 @@ impl JoinScreen {
                 Mode::Trusted => "Password, if you've set one, or to keep your name yours",
                 Mode::Open => "Password",
             }));
-            ui.add(
-                egui::TextEdit::singleline(&mut self.password)
-                    .id_salt("join password")
-                    .password(true)
-                    .desired_width(280.0),
-            )
-            .labelled_by(label.id);
+            let field = ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.password)
+                        .id_salt("join password")
+                        .password(true)
+                        .desired_width(280.0),
+                )
+                .labelled_by(label.id);
+            over_the_keyboard(shared, &field);
         }
         if mode == Mode::Open {
             let label = ui.label(theme::muted("The server's password, the first time"));
-            ui.add(
-                egui::TextEdit::singleline(&mut self.shared_password)
-                    .id_salt("join shared password")
-                    .password(true)
-                    .desired_width(280.0),
-            )
-            .labelled_by(label.id);
+            let field = ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.shared_password)
+                        .id_salt("join shared password")
+                        .password(true)
+                        .desired_width(280.0),
+                )
+                .labelled_by(label.id);
+            over_the_keyboard(shared, &field);
         }
         let logs_in = mode != Mode::Trusted || !self.password.is_empty();
         if logs_in {
-            ui.checkbox(&mut self.remember, "Remember me on this computer");
+            ui.checkbox(
+                &mut self.remember,
+                if shared.phone {
+                    "Remember me on this phone"
+                } else {
+                    "Remember me on this computer"
+                },
+            );
         }
         ui.add_space(12.0);
         let stopped = format!("Its Game is {}, so no one can join.", probed.status.state.word());
@@ -708,5 +753,12 @@ impl JoinScreen {
             }),
             player,
         }))
+    }
+}
+
+/// On a phone, scrolls a `field` you start typing in to the top, over the keyboard.
+fn over_the_keyboard(shared: &Shared, field: &egui::Response) {
+    if shared.phone && field.has_focus() {
+        field.scroll_to_me(Some(egui::Align::Min));
     }
 }
