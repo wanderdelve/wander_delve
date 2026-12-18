@@ -103,10 +103,10 @@ impl Session {
                 ctx.layer_id_at(at)
                     .is_some_and(|l| l.order != egui::Order::Background)
             };
-            ui.input(|i| {
-                self.touch
-                    .feed(&i.events, &layout, swimming, mouse, i.time, covered)
-            });
+            // Read out of the input first: asking what's under a finger takes egui's lock again,
+            // which freezes for good if another thread is waiting on it meanwhile.
+            let (events, time) = ui.input(|i| (i.events.clone(), i.time));
+            self.touch.feed(&events, &layout, swimming, mouse, time, covered);
             let mut moves = self.touch.take(&layout, swimming);
             let speed = shared.options.interface.drag_speed;
             moves.turn = moves.turn.map(|by| by * speed);
