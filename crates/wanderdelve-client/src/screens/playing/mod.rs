@@ -94,6 +94,10 @@ impl Screen for PlayingScreen {
         !matches!(self.stage, Stage::Playing(_))
     }
 
+    fn fills_window(&self) -> bool {
+        matches!(self.stage, Stage::Playing(_))
+    }
+
     fn ui_share(&self, shared: &Shared) -> crate::ui_scale::Size {
         use crate::ui_scale::Size;
         match &self.stage {

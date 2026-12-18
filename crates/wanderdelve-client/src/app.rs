@@ -61,14 +61,17 @@ impl App {
                     });
                 });
         }
-        egui::CentralPanel::default()
-            .frame(theme::body_frame())
-            .show(ui, |ui| {
-                let asked = screen.ui(ui, &mut self.shared);
-                if !matches!(asked, Nav::Stay) {
-                    nav = asked;
-                }
-            });
+        let frame = if screen.fills_window() {
+            egui::Frame::new().fill(theme::BACKGROUND)
+        } else {
+            theme::body_frame()
+        };
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            let asked = screen.ui(ui, &mut self.shared);
+            if !matches!(asked, Nav::Stay) {
+                nav = asked;
+            }
+        });
         if can_go_back
             && matches!(nav, Nav::Stay)
             && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape))

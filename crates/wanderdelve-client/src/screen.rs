@@ -21,6 +21,12 @@ pub trait Screen {
         true
     }
 
+    /// Whether this screen fills the window to its edges, as the world view does, with no margin
+    /// round it.
+    fn fills_window(&self) -> bool {
+        false
+    }
+
     /// Whether what's typed in a field is kept when a click, Escape or saving ends the typing,
     /// before any of them is acted on, as in the editors.
     fn keeps_typing(&self) -> bool {

@@ -62,3 +62,45 @@ fn quit_on_the_start_screen_closes_the_app() {
     harness.run();
     assert!(harness.state().wants_quit());
 }
+
+/// A screen that fills the window, keeping where it was given to draw.
+struct Filling(std::rc::Rc<std::cell::Cell<Option<egui::Rect>>>);
+
+impl Screen for Filling {
+    fn title(&self) -> &str {
+        "filling"
+    }
+
+    fn has_header(&self) -> bool {
+        false
+    }
+
+    fn fills_window(&self) -> bool {
+        true
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _shared: &mut Shared) -> Nav {
+        self.0.set(Some(ui.max_rect()));
+        Nav::Stay
+    }
+}
+
+#[test]
+fn a_screen_that_fills_the_window_has_no_margin() {
+    let drawn = std::rc::Rc::new(std::cell::Cell::new(None));
+    let mut app = App::new(Filling(drawn.clone()), fileless());
+    let ctx = egui::Context::default();
+    crate::theme::install(&ctx);
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(800.0, 400.0),
+        )),
+        ..Default::default()
+    };
+    let mut out = ctx.run_ui(input, |ui| {
+        app.ui(ui);
+    });
+    out.textures_delta.clear();
+    assert_eq!(drawn.get(), Some(ctx.content_rect()));
+}
