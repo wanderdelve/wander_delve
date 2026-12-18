@@ -1,6 +1,7 @@
 //! The game app's screens: the start screen, Play, Options and the rest, drawn with egui. The
 //! `wanderdelve` binary puts them in a window.
 
+pub mod ahead;
 pub mod app;
 pub mod arrange;
 pub mod audio;
@@ -93,6 +94,7 @@ pub mod sounds;
 pub mod spellbook;
 pub mod stage;
 pub mod synth;
+pub mod system_actions;
 pub mod talk;
 pub mod target_ring;
 #[cfg(test)]

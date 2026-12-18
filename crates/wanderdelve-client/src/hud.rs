@@ -78,11 +78,14 @@ impl Book {
         self.classes.iter().find(|c| c.id == id).map(|c| c.as_ref())
     }
 
-    /// An ability's name and its schools, by its class and id; its id and none, for one it
-    /// hasn't got.
+    /// An ability's name and its schools, by its class and id; a system action's name; or its
+    /// id and none, for one it hasn't got.
     pub fn ability(&self, class: &str, id: &str) -> (String, Vec<String>) {
         if id == crate::bars::ATTACK {
             return ("Attack".into(), Vec::new());
+        }
+        if let Some(name) = crate::system_actions::name_of(id) {
+            return (name.into(), Vec::new());
         }
         match self.class(class).and_then(|c| c.ability(id)) {
             Some(a) => {

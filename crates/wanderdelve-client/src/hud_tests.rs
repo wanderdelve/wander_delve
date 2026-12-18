@@ -319,3 +319,8 @@ fn the_right_bars_start_below_the_minimap() {
     let last = crate::hud::slot_rect(view, crate::bars::BOTTOM_BARS + 1, crate::keys::BAR_SLOTS - 1);
     assert!(last.bottom() < view.bottom());
 }
+
+#[test]
+fn a_system_action_on_a_slot_shows_its_name() {
+    assert_eq!(book().ability("mage", "sys:bags").0, "Bags");
+}

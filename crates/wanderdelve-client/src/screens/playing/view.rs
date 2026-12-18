@@ -129,15 +129,7 @@ impl Session {
         if let Some(picked) = self.escape(ui, target) {
             pick = Some(picked);
         }
-        if pressed.contains(&"target") {
-            pick = Some(targeting::next_target(&shown, target).unwrap_or(0));
-        }
-        if pressed.contains(&"focus") {
-            self.scene.toggle_focus();
-        }
-        if pressed.contains(&"targetFocus") && self.scene.focus != 0 {
-            pick = Some(self.scene.focus);
-        }
+        self.targets(&pressed, &shown, &mut pick);
         if response.clicked()
             && let Some(pos) = response.interact_pointer_pos()
             && !(phone && layout.covers(pos, swimming))
@@ -194,6 +186,20 @@ impl Session {
             })
         {
             ui.ctx().set_cursor_image(Some(crate::cursors::image(cursor)));
+        }
+        // System actions on slots run as their keys do.
+        let system: Vec<&'static str> = uses
+            .iter()
+            .filter_map(|id| crate::system_actions::action_of(id))
+            .collect();
+        uses.retain(|id| !crate::system_actions::is_system(id));
+        if !system.is_empty() {
+            self.toggle_windows(&system);
+            for action in &system {
+                walking.pressed(action);
+            }
+            self.targets(&system, &shown, &mut pick);
+            self.ahead(shared, &system, walking, &standing, &mut pick);
         }
         if let Some(picked) = pick
             && picked != target
@@ -280,6 +286,86 @@ impl Session {
         }
         // The world moves on every frame.
         ui.ctx().request_repaint();
+    }
+
+    /// The targets `pressed` picks, as Tab, focusing and targeting your focus do.
+    fn targets(&mut self, pressed: &[&str], shown: &[targeting::Seen], pick: &mut Option<i64>) {
+        let target = self.scene.you.as_ref().map_or(0, |you| you.target);
+        if pressed.contains(&"target") {
+            *pick = Some(targeting::next_target(shown, target).unwrap_or(0));
+        }
+        if pressed.contains(&"focus") {
+            self.scene.toggle_focus();
+        }
+        if pressed.contains(&"targetFocus") && self.scene.focus != 0 {
+            *pick = Some(self.scene.focus);
+        }
+    }
+
+    /// Does what `pressed` asks of what's ahead of you: targets the enemy there, talks to who's
+    /// there, or uses what is; and opens chat.
+    fn ahead(
+        &mut self,
+        shared: &Shared,
+        pressed: &[&str],
+        walking: &Walking,
+        standing: &[Standing],
+        pick: &mut Option<i64>,
+    ) {
+        let (at, yaw) = (walking.walker.at, walking.walker.yaw);
+        if pressed.contains(&"chat") && self.log.typing.is_none() {
+            self.log.typing = Some(String::new());
+        }
+        if pressed.contains(&"targetAhead")
+            && let Some(found) = crate::ahead::enemy(self.scene.near.values(), at, yaw)
+        {
+            *pick = Some(found);
+        }
+        if pressed.contains(&"talkAhead") {
+            match crate::ahead::friend(self.scene.near.values(), at, yaw) {
+                Some(id) => {
+                    *pick = Some(id);
+                    self.interact(shared, id, walking);
+                }
+                None => self.log.add("There's no one ahead to talk to.", "error", ""),
+            }
+        }
+        if pressed.contains(&"useAhead") {
+            self.use_ahead(shared, walking, standing, pick);
+        }
+    }
+
+    /// Uses what's nearest ahead of you and near: reels in your line while you fish, or opens a
+    /// body, skins it, or uses something there, as a right-click on it does.
+    fn use_ahead(
+        &mut self,
+        shared: &Shared,
+        walking: &Walking,
+        standing: &[Standing],
+        pick: &mut Option<i64>,
+    ) {
+        if let Some(reel) = standing.iter().find(|s| s.clickable.does == Does::Reel) {
+            return self.use_thing(shared, &reel.clickable.does, true);
+        }
+        let (at, yaw) = (walking.walker.at, walking.walker.yaw);
+        let bodies = self
+            .scene
+            .near
+            .values()
+            .filter(|c| self.loot.bodies.contains(&c.id) || self.crafts.skinnable.contains(&c.id))
+            .map(|c| (Err(c.id), [c.at[0], c.at[2]]));
+        let things = standing
+            .iter()
+            .filter(|s| s.near(at))
+            .map(|s| (Ok(&s.clickable.does), [s.middle[0], s.middle[2]]));
+        match crate::ahead::nearest(bodies.chain(things), at, yaw, crate::ahead::NEAR_FT) {
+            Some(Ok(does)) => self.use_thing(shared, &does.clone(), true),
+            Some(Err(body)) => {
+                *pick = Some(body);
+                self.interact(shared, body, walking);
+            }
+            None => self.log.add("There's nothing ahead to use.", "error", ""),
+        }
     }
 
     /// Who shows where in the view `rect`, for picking a target.
