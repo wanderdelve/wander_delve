@@ -451,8 +451,10 @@ impl Open {
     /// picture as, drawn as a measurement's `step` says if there's one.
     fn draw_world(&mut self, view: WorldView, graphics: &Graphics, step: Option<&Step>) -> egui::TextureId {
         let gpu = &self.gpu;
+        let usual = Step::usual(graphics.detail);
+        let step = step.unwrap_or(&usual);
         let world = self.world.get_or_insert_with(|| {
-            let mut renderer = Renderer::new(&gpu.render);
+            let mut renderer = Renderer::drawing(&gpu.render, step.settings);
             if std::env::var_os("WANDERDELVE_GPU_TIMES").is_some() {
                 let timing = renderer.time_passes(&gpu.render);
                 tracing::info!(
@@ -466,8 +468,6 @@ impl Open {
                 id: None,
             }
         });
-        let usual = Step::usual(graphics.detail);
-        let step = step.unwrap_or(&usual);
         world.renderer.settings = step.settings;
         world.renderer.left_out.clone_from(&step.without);
         world.renderer.ground_left_out = step.ground;

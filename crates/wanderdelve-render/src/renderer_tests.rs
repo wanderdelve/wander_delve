@@ -3313,3 +3313,11 @@ fn it_draws_the_same_sky_without_smooth_edges() {
         assert!(a.abs_diff(b) <= 2, "{smooth:?} vs {single:?}");
     }
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_renderer_is_built_for_its_settings_smooth_edges_or_not() {
+    let gpu = Gpu::headless().unwrap();
+    assert_eq!(Renderer::drawing(&gpu, Settings::PHONE).samples(), 1);
+    assert_eq!(Renderer::new(&gpu).samples(), crate::renderer::SAMPLES);
+}

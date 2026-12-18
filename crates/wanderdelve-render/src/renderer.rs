@@ -96,8 +96,14 @@ struct Targets {
 impl Renderer {
     /// A renderer with every pass's pipeline built.
     pub fn new(gpu: &Gpu) -> Renderer {
+        Renderer::drawing(gpu, Settings::default())
+    }
+
+    /// A renderer drawing as `settings` say, with every pass's pipeline built for them, so none
+    /// is built twice as the first frame sets them.
+    pub fn drawing(gpu: &Gpu, settings: Settings) -> Renderer {
         let sky = Sky::day();
-        let settings = Settings::default();
+        let samples = if settings.smooth_edges { SAMPLES } else { 1 };
         let fog = settings.fog();
         let camera = Camera {
             at: glam::Vec3::ZERO,
@@ -147,7 +153,7 @@ impl Renderer {
             device: &gpu.device,
             queue: &gpu.queue,
             frame_layout: &frame_layout,
-            samples: SAMPLES,
+            samples,
         };
         let (passes, halos) = Renderer::passes_for(&context);
         Renderer {
@@ -166,7 +172,7 @@ impl Renderer {
             object_reach_ft: f32::INFINITY,
             uniforms,
             frame_layout,
-            samples: SAMPLES,
+            samples,
             frame,
             passes,
             lights,
