@@ -188,6 +188,7 @@ impl PlayingScreen {
                 if session.scene.you.is_some() {
                     self.reconnecting = None;
                 }
+                let _timed = wanderdelve_render::timing::part("hearing the server");
                 for heard in session.conn.heard() {
                     match heard {
                         Heard::Message(message) => session.hear(&message),

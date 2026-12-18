@@ -102,6 +102,7 @@ impl Renderer {
     /// A renderer drawing as `settings` say, with every pass's pipeline built for them, so none
     /// is built twice as the first frame sets them.
     pub fn drawing(gpu: &Gpu, settings: Settings) -> Renderer {
+        let _timed = crate::timing::part("building the passes");
         let sky = Sky::day();
         let samples = if settings.smooth_edges { SAMPLES } else { 1 };
         let fog = settings.fog();
@@ -322,6 +323,7 @@ impl Renderer {
             budget: &mut self.budget,
         };
         for each in &mut self.passes {
+            let _timed = crate::timing::part(each.name());
             each.prepare(&mut prepare);
         }
     }
@@ -455,7 +457,10 @@ impl Renderer {
         if let Some(smaller) = &targets.smaller {
             self.stretch.draw(&gpu.device, &mut encoder, smaller, target);
         }
-        gpu.queue.submit([encoder.finish()]);
+        {
+            let _timed = crate::timing::part("submitting the world");
+            gpu.queue.submit([encoder.finish()]);
+        }
         if let Some(times) = self.times.as_mut() {
             times.submitted(gpu);
         }

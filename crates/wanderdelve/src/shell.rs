@@ -406,7 +406,9 @@ impl Open {
                 transform_after_tessellation: egui::emath::TSTransform::IDENTITY,
             }];
         }
+        let timed = wanderdelve_render::timing::part("laying out the interface");
         let shapes = egui.tessellate(shapes, output.pixels_per_point);
+        drop(timed);
         let screen = egui_wgpu::ScreenDescriptor {
             size_in_pixels: [self.gpu.config.width, self.gpu.config.height],
             pixels_per_point: output.pixels_per_point,
@@ -423,7 +425,7 @@ impl Open {
             }
         }
         let passes = summary.as_ref().and_then(|_| self.pass_times.take_line());
-        frame_times::log(&parts, summary);
+        frame_times::log(&parts, summary, &wanderdelve_render::timing::take());
         if let Some(passes) = passes {
             tracing::info!(gpu_ms = passes, "passes");
         }
@@ -597,11 +599,13 @@ impl Open {
         let Some(surface) = surface else {
             return Duration::ZERO;
         };
+        let timed = wanderdelve_render::timing::part("uploading the interface's textures");
         for (id, deltas) in &textures.set {
             for delta in deltas {
                 self.painter.update_texture(device, queue, *id, delta);
             }
         }
+        drop(timed);
 
         let acquiring = Instant::now();
         let acquired = surface.get_current_texture();

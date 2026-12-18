@@ -660,6 +660,7 @@ impl Pass for GroundPass {
                             weights: &self.weights,
                             cliff_cells: &self.cliff_cells,
                         };
+                        let _timed = crate::timing::part("uploading ground tiles");
                         upload(prepare.gpu, &arrays, slot, &ready);
                         self.cliffs[slot as usize] =
                             ready.cliffs.as_ref().map(|faces| {

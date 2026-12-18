@@ -104,8 +104,22 @@ impl FrameTimes {
     }
 }
 
-/// Writes a frame's times to the log if it was slow, and the summary when there is one.
-pub fn log(parts: &Parts, summary: Option<Summary>) {
+/// A part marked shorter than this is left out of a slow frame's warning.
+const MARKED_LEAST: Duration = Duration::from_millis(5);
+
+/// The marked parts of a slow frame worth naming, as `bodies 1903, sounds 470` in milliseconds.
+fn marked_parts(marked: &[(&str, Duration)]) -> String {
+    marked
+        .iter()
+        .filter(|(_, took)| *took >= MARKED_LEAST)
+        .map(|(name, took)| format!("{name} {:.0}", ms(*took)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Writes a frame's times to the log if it was slow, with the `marked` parts that took a while,
+/// and the summary when there is one.
+pub fn log(parts: &Parts, summary: Option<Summary>, marked: &[(&str, Duration)]) {
     if parts.total() >= SLOW {
         tracing::warn!(
             total_ms = ms(parts.total()),
@@ -113,6 +127,7 @@ pub fn log(parts: &Parts, summary: Option<Summary>) {
             world_ms = ms(parts.world),
             acquire_ms = ms(parts.acquire),
             present_ms = ms(parts.present),
+            marked = marked_parts(marked),
             "slow frame"
         );
     }
@@ -176,6 +191,16 @@ impl PassTimes {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_slow_frame_names_its_marked_parts_that_took_a_while() {
+        let marked = [
+            ("bodies", Duration::from_millis(1903)),
+            ("sounds", Duration::from_millis(470)),
+            ("sky", Duration::from_millis(2)),
+        ];
+        assert_eq!(super::marked_parts(&marked), "bodies 1903, sounds 470");
+    }
+
     use super::*;
 
     fn parts(ms: u64) -> Parts {

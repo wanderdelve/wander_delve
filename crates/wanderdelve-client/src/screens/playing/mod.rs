@@ -147,7 +147,9 @@ impl Session {
         {
             self.log.add(format!("Couldn't keep your keys: {e}"), "error", "");
         }
+        let timed = wanderdelve_render::timing::part("windows");
         self.show_windows(ui.ctx(), shared);
+        drop(timed);
         let (rect, response) = ui.allocate_exact_size(
             ui.available_size().max(Vec2::splat(1.0)),
             egui::Sense::click_and_drag(),

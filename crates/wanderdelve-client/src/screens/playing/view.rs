@@ -169,7 +169,9 @@ impl Session {
         // What's picked from the menu runs as its key does.
         pressed.extend(self.menu.take_picked());
         self.toggle_windows(&pressed);
+        let timed = wanderdelve_render::timing::part("seeing what's near");
         let shown = self.seen(walking, rect);
+        drop(timed);
         let around = crate::clickables::clickables(&self.objects, &self.crafts, &self.loot, &self.mail);
         let standing = walking.seats.stand(around, &walking.ground, walking.walker.at);
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
@@ -325,7 +327,9 @@ impl Session {
             .day
             .as_ref()
             .map(|(clock, said)| clock.cycles(now.duration_since(*said).as_secs_f64()));
+        let timed = wanderdelve_render::timing::part("sounds");
         self.sounds(shared, walking, &camera, dt, cycles);
+        drop(timed);
         let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
         let motes = crate::node_lights::motes(&standing, &camera, self.scene.now());
         let off_bodies =
@@ -350,11 +354,15 @@ impl Session {
                 ui.painter().rect_filled(rect, 8.0, theme::PANEL);
             }
         }
+        let timed = wanderdelve_render::timing::part("the HUD");
         let shown_slots = self.hud(ui, shared, rect, response, walking);
+        drop(timed);
         let (bars_left, bars_top) = hud::bottom_bars(rect, &shown_slots);
         let phone_mode = shared.options.interface.phone_mode();
         self.pet_bar(ui.ctx(), rect, bars_left, &shown_slots, phone_mode);
+        let timed = wanderdelve_render::timing::part("chat");
         self.log_area(ui.ctx(), shared, rect, bars_left, bars_top);
+        drop(timed);
         // The log's look and the meter's state are kept once you let go of them.
         if self.interface_changed && !ui.input(|i| i.pointer.any_down()) {
             self.interface_changed = false;
@@ -758,9 +766,12 @@ impl Session {
             &crate::packages::folder(&shared.folders.packages()),
         );
         let world = self.source.as_deref().map(|s| s.slug.as_str());
+        let timed = wanderdelve_render::timing::part("reading sounds");
         crate::packages::hear_from(&mut shared.audio, &packages, world);
+        drop(timed);
         let kit = crate::packages::kit(&packages);
         let figures = {
+            let _timed = wanderdelve_render::timing::part("bodies");
             let units = crate::cast::units(&self.scene, walking, &self.stage);
             let mut cast = std::mem::take(&mut walking.cast);
             let figures = cast.frame(&kit, &units, dt);
@@ -771,6 +782,7 @@ impl Session {
         walking
             .yours
             .set(self.objects.shown(&self.crafts.nodes), self.objects.out());
+        let timed = wanderdelve_render::timing::part("the world's objects and ground");
         let drawn = walking.drawn.get_or_insert_with(|| {
             Arc::new(wanderdelve_render::objects::WithObjects {
                 inner: walking.ground.clone(),
@@ -782,6 +794,7 @@ impl Session {
                 yours: Some(walking.yours.clone()),
             })
         });
+        drop(timed);
         shared.view = Some(WorldView {
             size,
             camera,
