@@ -42,6 +42,8 @@ pub(super) struct Session {
     pub(super) notice: crate::phone_hud::Notice,
     /// On a phone, what others say, near the top for a moment while chat's hidden.
     pub(super) announce: crate::phone_hud::Announce,
+    /// On a phone, the menu a held touch on a frame opened, while it's open.
+    pub(super) unit_menu: Option<crate::unit_menu::UnitMenu>,
     /// The log's lines, in their tabs.
     pub(super) log: crate::log::Log,
     /// How your last few fights went, when the server says.
@@ -173,6 +175,7 @@ impl Session {
             party_frames: hud::Shown::default(),
             notice: Default::default(),
             announce: Default::default(),
+            unit_menu: None,
             log: crate::log::Log::default(),
             meter: crate::meter::Meter::default(),
             floats: crate::combat_text::Floats::default(),

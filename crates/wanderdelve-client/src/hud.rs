@@ -727,8 +727,13 @@ pub fn frames(
         out.statuses.extend(tiles.into_iter().zip(view.statuses));
         rect
     };
+    let target = scene.unit(you.target).filter(|_| you.target != 0).map(|t| t.id);
     for (k, view) in shown.into_iter().enumerate() {
         let rect = draw(at, view, &mut out);
+        // Your target's frame, for a held touch on it.
+        if let (1, Some(id)) = (k, target) {
+            out.targets.push((rect, id));
+        }
         if k == 0 {
             below = rect.bottom() + GAP;
             beside = rect.right() + GAP;

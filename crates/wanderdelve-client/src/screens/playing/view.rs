@@ -220,7 +220,15 @@ impl Session {
         let right = response
             .interact_pointer_pos()
             .filter(|pos| response.secondary_clicked() || (held && !layout.covers(*pos, swimming)));
-        if let Some(thing) = right.and_then(|pos| self.thing_at(pos, rect, &shown, &standing, walking)) {
+        // On a phone a held touch on a frame opens its unit's menu.
+        let framed = right.filter(|_| held).and_then(|pos| {
+            let (_, id) = self.party_frames.targets.iter().find(|(r, _)| r.contains(pos))?;
+            Some((*id, pos))
+        });
+        if let Some((id, at)) = framed {
+            self.open_unit_menu(id, at);
+        } else if let Some(thing) = right.and_then(|pos| self.thing_at(pos, rect, &shown, &standing, walking))
+        {
             let near = thing.near(walking.walker.at);
             self.use_thing(shared, &thing.clickable.does, near);
         } else if let Some(picked) = right.and_then(|pos| self.unit_at(pos, &shown)) {
@@ -509,6 +517,21 @@ impl Session {
             }
         }
         pick
+    }
+
+    /// Opens the menu for unit `id`, from its frame held at `at`, named as it shows or as your
+    /// party has it.
+    fn open_unit_menu(&mut self, id: i64, at: egui::Pos2) {
+        let party = self.scene.party.iter().flat_map(|p| &p.members);
+        let name = match self.scene.unit(id) {
+            Some(unit) => unit.name.clone(),
+            None => party
+                .into_iter()
+                .find(|m| m.id == id)
+                .map(|m| m.name.clone())
+                .unwrap_or_default(),
+        };
+        self.unit_menu = Some(crate::unit_menu::UnitMenu { id, name, at });
     }
 
     /// The unit under `pos`: a party frame's member, or the one in reach nearest it.

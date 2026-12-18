@@ -25,6 +25,7 @@ impl Session {
         if let Some(answer) = crate::social_view::invite_prompt(ctx, &mut self.social, self.scene.now()) {
             self.conn.send(answer);
         }
+        self.show_unit_menu(ctx);
         let phone = shared.options.interface.phone_mode().then_some(&self.inventory);
         self.spellbook.show(ctx, &self.scene, &self.book, phone);
         self.report_problems(ctx, shared);
@@ -176,6 +177,33 @@ impl Session {
         }
         for message in crate::loot_view::show(ctx, &mut self.loot, self.scene.now(), wearer.level) {
             self.conn.send(message);
+        }
+    }
+
+    /// The menu a held frame opened, doing what's picked from it: asking the server of a player,
+    /// or setting or letting go of your focus.
+    fn show_unit_menu(&mut self, ctx: &egui::Context) {
+        let Some(menu) = self.unit_menu.take() else {
+            return;
+        };
+        // Players have ids above 0; mobs and pets below.
+        let focused = self.scene.focus == menu.id;
+        let entries = crate::unit_menu::entries(menu.id > 0, focused);
+        let (picked, open) = menu.show(ctx, &entries);
+        match picked {
+            Some(crate::unit_menu::Pick::Ask(ask)) => {
+                let now = self.scene.now();
+                if let Some(message) = crate::log_view::line_ask(&mut self.log, ask, &menu.name, now) {
+                    self.conn.send(message);
+                }
+            }
+            Some(crate::unit_menu::Pick::Focus) => {
+                self.scene.focus = if focused { 0 } else { menu.id };
+            }
+            None => {}
+        }
+        if open {
+            self.unit_menu = Some(menu);
         }
     }
 

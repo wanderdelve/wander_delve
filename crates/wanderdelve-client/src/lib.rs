@@ -274,6 +274,7 @@ mod timeline_tests;
 mod tips_tests;
 #[cfg(test)]
 mod ui_scale_tests;
+pub mod unit_menu;
 #[cfg(test)]
 mod usable_tests;
 #[cfg(test)]
