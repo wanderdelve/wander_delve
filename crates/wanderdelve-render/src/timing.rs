@@ -39,7 +39,7 @@ impl Drop for Timed {
 /// The parts timed on this thread since this was last asked, longest first, and forgets them.
 pub fn take() -> Vec<(&'static str, Duration)> {
     let mut parts = PARTS.with_borrow_mut(std::mem::take);
-    parts.sort_by(|a, b| b.1.cmp(&a.1));
+    parts.sort_by_key(|part| std::cmp::Reverse(part.1));
     parts
 }
 
