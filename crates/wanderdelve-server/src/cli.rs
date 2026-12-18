@@ -39,6 +39,9 @@ pub enum Command {
     /// Unpacks a release zip into a package source folder, which building again gives the same
     /// release.
     Unpack(Unpack),
+    /// Lays release zips out to be published for the app to download: a folder to put on a web
+    /// server, with the index of them.
+    Publish(Publish),
     /// Lists, makes and fixes the Games in a data folder, as the app's Manage does. A Game's
     /// changed only while it's stopped.
     Game(GameArgs),
@@ -246,6 +249,14 @@ pub struct Compact {
     /// The installed packages it's checked among: the newest of each it depends on.
     #[arg(long, default_value = "packages")]
     pub packages: PathBuf,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Publish {
+    /// The folder of release zips: the Worlds to offer, and the packages they need.
+    pub releases: PathBuf,
+    /// The folder to lay them out in, each at `<package>/<version>.zip` beside `index.json`.
+    pub out: PathBuf,
 }
 
 #[derive(Debug, clap::Args)]

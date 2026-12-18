@@ -31,6 +31,10 @@ struct Args {
     #[arg(long, env = "WANDERDELVE_SHARED_PASSWORD", hide_env_values = true)]
     shared_password: Option<String>,
 
+    /// Where the index of packages to download is, in place of the usual one.
+    #[arg(long, env = "DELVE_PUBLISHED", value_name = "URL")]
+    published: Option<String>,
+
     /// Opens the editor on the package source in this folder, at its only Land or the one
     /// `--land` names.
     #[arg(long, value_name = "FOLDER")]
@@ -63,6 +67,9 @@ fn main() -> anyhow::Result<()> {
     let mut shared = wanderdelve::shared(folders);
     wanderdelve::hear_packages(&mut shared);
     shared.server = args.server;
+    if let Some(address) = args.published {
+        shared.published = address;
+    }
     shared.password = args.password.unwrap_or_default();
     shared.shared_password = args.shared_password.unwrap_or_default();
     let mut app = App::new(Start::default(), shared);

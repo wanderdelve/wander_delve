@@ -24,6 +24,7 @@ pub mod footsteps;
 pub mod form;
 #[cfg(test)]
 mod form_tests;
+pub mod get_worlds;
 pub mod glows;
 pub mod grid;
 pub mod grid_spots;
@@ -149,6 +150,8 @@ mod edit_screen_tests;
 mod folders_tests;
 #[cfg(test)]
 mod footsteps_tests;
+#[cfg(test)]
+mod get_worlds_tests;
 #[cfg(test)]
 mod grid_spots_tests;
 #[cfg(test)]
@@ -341,6 +344,9 @@ pub struct Shared {
     pub thumbnails: thumbnails::Thumbnails,
     /// The game's sound: the device's in the app, silent in tests.
     pub audio: audio::Audio,
+    /// Where the index of the packages published for anyone is, and the World being got from there.
+    pub published: String,
+    pub getting: Option<get_worlds::Getting>,
 }
 
 /// The world's view a screen wants drawn: what the camera sees, in a picture `size` pixels, which
@@ -392,6 +398,8 @@ impl Shared {
             written: BTreeSet::new(),
             thumbnails: thumbnails::Thumbnails::default(),
             audio: audio::Audio::silent(),
+            published: get_worlds::PUBLISHED.to_owned(),
+            getting: None,
         }
     }
 

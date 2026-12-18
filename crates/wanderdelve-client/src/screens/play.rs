@@ -84,10 +84,11 @@ impl Screen for PlayScreen {
         }
 
         let mut nav = Nav::Stay;
+        let mut get = Nav::Stay;
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(340.0);
-                self.world_list(ui, shared);
+                get = self.world_list(ui, shared);
             });
             ui.separator();
             ui.vertical(|ui| match self.picked_world().cloned() {
@@ -98,7 +99,7 @@ impl Screen for PlayScreen {
                 }
             });
         });
-        nav
+        if matches!(get, Nav::Stay) { nav } else { get }
     }
 }
 
@@ -161,7 +162,9 @@ impl PlayScreen {
         }
     }
 
-    fn world_list(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+    /// The worlds to pick from, and getting more.
+    fn world_list(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
+        let mut nav = Nav::Stay;
         ui.horizontal(|ui| {
             ui.label(theme::section("Worlds"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -171,6 +174,9 @@ impl PlayScreen {
                 {
                     self.look(ui.ctx(), shared);
                 }
+                if ui.add(egui::Button::new("Get a World…").small()).clicked() {
+                    nav = Nav::open(crate::screens::get_worlds::GetWorlds::default());
+                }
             });
         });
         let Some(worlds) = self.worlds.clone() else {
@@ -179,13 +185,13 @@ impl PlayScreen {
                 ui.spinner();
                 ui.label(theme::muted("Looking for worlds…"));
             });
-            return;
+            return nav;
         };
         if worlds.is_empty() {
             ui.add_space(12.0);
             ui.label("No worlds yet.");
             ui.add(egui::Label::new(theme::muted(shared.worlds.where_they_go())).selectable(true));
-            return;
+            return nav;
         }
         egui::ScrollArea::vertical()
             .id_salt("worlds")
@@ -210,6 +216,7 @@ impl PlayScreen {
                     }
                 }
             });
+        nav
     }
 
     fn world_pane(&mut self, ui: &mut egui::Ui, shared: &mut Shared, world: &WorldEntry) -> Nav {

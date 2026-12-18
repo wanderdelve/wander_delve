@@ -54,7 +54,9 @@ cargo run -p wanderdelve-render -- views <World package> views.json --packages <
 
 `--times` also says how long each view takes on the GPU: the whole frame as play draws it, then each part of it. Build with `--release` and give your screen's full size. In play, `WANDERDELVE_GPU_TIMES=1` logs the parts' times.
 
-`--packages <folder>` (or `DELVE_PACKAGES`) draws the objects the world places from the packages in that folder, such as the cluster's `packages/`, which holds stock-objects and stock-trees. Play reads them from the same variable, or else the data folder's `packages/`, the newest release of each package there that the others accept. As it starts, the app copies into `packages/` the releases bundled beside it in `bundled/` (or `Resources/bundled/` in a macOS app, or the folder `DELVE_BUNDLED` names) that it hasn't got. A World no Game is made from yet gets a first Game in `games/`. A release of the same version as one a Game pins, as dev bundles make, takes its place in the Game. A newer version is only installed, and Play points to Manage to upgrade to it. Join downloads a Game server's packages you lack into `packages/` too.
+`--packages <folder>` (or `DELVE_PACKAGES`) draws the objects the world places from the packages in that folder, such as the cluster's `packages/`, which holds stock-objects and stock-trees. Play reads them from the same variable, or else the data folder's `packages/`, the newest release of each package there that the others accept. As it starts, the app copies into `packages/` the releases bundled beside it in `bundled/` (or `Resources/bundled/` in a macOS app, or the folder `DELVE_BUNDLED` names) that it hasn't got. A World no Game is made from yet gets a first Game in `games/`. A release of the same version as one a Game pins, as dev bundles make, takes its place in the Game. A newer version is only installed, and Play points to Manage to upgrade to it. Join downloads a Game server's packages you lack into `packages/` too, and Get a World downloads a published World with what it needs.
+
+The app finds published Worlds in an index at `https://wanderdelve.net/packages/index.json` (`PUBLISHED` in `wanderdelve-client`'s `get_worlds.rs`), or wherever `--published <url>` (or `DELVE_PUBLISHED`) says. `cargo run --release -p wanderdelve-server -- publish <folder of release zips> <out folder>` lays out a folder to put there: each release at `<package>/<version>.zip`, and the index with each one's hash, size and address. The addresses go from the index's folder, but whole ones elsewhere work too. A version that's published never changes, so it refuses another build of one that's there.
 
 `--beside <old repo>` (or `DELVE_RAILS_REPO`) draws the same views with the old client's `bin/delvedit render` too, in a headless browser, and saves each pair as `<name>.beside.png`, ours on the left. That's how the renderer's look is checked against the old client's.
 
@@ -64,7 +66,7 @@ cargo run -p wanderdelve-render -- views <World package> views.json --packages <
 WD_BUNDLED=<folder of release zips> bin/android-apk <out.apk>
 ```
 
-It builds the app for 64-bit ARM phones with Android 11 or later, and signs it. It doesn't need a phone attached. The releases in `WD_BUNDLED` go in the APK, and the app installs them when it first opens, making a Game of each World.
+It builds the app for 64-bit ARM phones with Android 11 or later, and signs it. It doesn't need a phone attached. Without `WD_BUNDLED` the APK holds no packages, and the app offers to download a World when it has none. The releases in `WD_BUNDLED` go in the APK, and the app installs them when it first opens, making a Game of each World.
 
 It needs a JDK, Rust's target (`rustup target add aarch64-linux-android`), and the Android SDK in `ANDROID_HOME` (`~/Library/Android/sdk` by default) with a platform, build-tools and the NDK, from its `sdkmanager`.
 

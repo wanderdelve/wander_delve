@@ -24,6 +24,17 @@ async fn main() -> anyhow::Result<()> {
         Command::Password(password) => set_password(&password),
         Command::Compact(compact) => build_release(&compact),
         Command::Unpack(unpack) => unpack_release(&unpack),
+        Command::Publish(publish) => {
+            let index = wanderdelve_game::index::publish(&publish.releases, &publish.out)
+                .map_err(anyhow::Error::msg)?;
+            let worlds = index.worlds().len();
+            println!(
+                "{}: {} packages, {worlds} of them Worlds to get",
+                publish.out.display(),
+                index.packages.len()
+            );
+            Ok(())
+        }
         Command::Game(game) => {
             println!(
                 "{}",

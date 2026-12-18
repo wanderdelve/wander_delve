@@ -3,6 +3,7 @@
 pub mod build;
 pub mod characters;
 pub mod edit;
+pub mod get_worlds;
 pub mod join;
 pub mod manage;
 pub mod manage_parts;

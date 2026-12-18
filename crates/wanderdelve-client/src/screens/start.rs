@@ -3,6 +3,7 @@
 use egui::{Color32, Pos2, Rect, Vec2};
 
 use crate::screen::{Nav, Screen};
+use crate::screens::get_worlds::GetWorlds;
 use crate::screens::join::JoinScreen;
 use crate::screens::manage::ManageScreen;
 use crate::screens::options::OptionsScreen;
@@ -72,14 +73,15 @@ impl Screen for Start {
         let mut nav = Nav::Stay;
         ui.vertical_centered(|ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
-            let play = item(ui, "Play", playable, playable);
-            if !playable {
-                play.on_disabled_hover_text(format!(
-                    "Nothing to play yet. {}.",
-                    shared.worlds.where_they_go()
-                ));
-            } else if play.clicked() {
-                nav = Nav::open(PlayScreen::default());
+            if playable {
+                if item(ui, "Play", true, true).clicked() {
+                    nav = Nav::open(PlayScreen::default());
+                }
+            } else if item(ui, "Get a World", true, true)
+                .on_hover_text("There's nothing to play yet: download a World to play.")
+                .clicked()
+            {
+                nav = Nav::open(GetWorlds::default());
             }
             if item(ui, "Join", true, false)
                 .on_hover_text("Play on a server, downloading the packages it runs that you haven't got.")
