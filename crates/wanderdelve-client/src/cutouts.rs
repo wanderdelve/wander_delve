@@ -26,28 +26,25 @@ pub fn of(ctx: &Context) -> Vec<Rect> {
     ctx.data(|d| d.get_temp(id())).unwrap_or_default()
 }
 
-/// How far `rect` moves to be clear of `cutouts` on `screen`: away from the side of the screen
-/// each cutout it meets is at, across before up or down when it's in a corner.
+/// How far `rect` moves to be clear of `cutouts` on `screen`: always along the screen's long
+/// side, away from the end each cutout it meets is nearer.
 pub fn clearing(cutouts: &[Rect], screen: Rect, rect: Rect) -> Vec2 {
     let mut by = Vec2::ZERO;
+    let across = screen.width() >= screen.height();
     for cut in cutouts {
         let r = rect.translate(by);
         if !r.intersects(cut.expand(GAP)) {
             continue;
         }
-        let (left, right) = (cut.left() - screen.left(), screen.right() - cut.right());
-        let (top, bottom) = (cut.top() - screen.top(), screen.bottom() - cut.bottom());
-        // A point's slack, so a cutout in a corner, as near the top as the side, moves across.
-        if left.min(right) <= top.min(bottom) + 1.0 {
-            if left <= right {
-                by.x += cut.right() + GAP - r.left();
-            } else {
-                by.x -= r.right() - (cut.left() - GAP);
-            }
-        } else if top <= bottom {
-            by.y += cut.bottom() + GAP - r.top();
-        } else {
-            by.y -= r.bottom() - (cut.top() - GAP);
+        match (
+            across,
+            cut.center().x <= screen.center().x,
+            cut.center().y <= screen.center().y,
+        ) {
+            (true, true, _) => by.x += cut.right() + GAP - r.left(),
+            (true, false, _) => by.x -= r.right() - (cut.left() - GAP),
+            (false, _, true) => by.y += cut.bottom() + GAP - r.top(),
+            (false, _, false) => by.y -= r.bottom() - (cut.top() - GAP),
         }
     }
     by
@@ -74,12 +71,15 @@ mod tests {
         let right = Rect::from_min_max(pos2(848.0, 0.0), pos2(900.0, 55.0));
         let chat = Rect::from_min_size(pos2(820.0, 8.0), vec2(44.0, 22.0));
         assert_eq!(clearing(&[right], SCREEN, chat), vec2(-20.0, 0.0));
-        // Rounding leaves a corner's cutout a hair nearer the top than the side.
-        let rounded = Rect::from_min_max(pos2(848.0, 0.0), pos2(899.9999, 55.0));
-        assert_eq!(clearing(&[rounded], SCREEN, chat).y, 0.0);
+        // A notch in the top's middle still moves what it meets along, not down.
         let top = Rect::from_min_max(pos2(400.0, 0.0), pos2(460.0, 30.0));
         let under = Rect::from_min_size(pos2(410.0, 10.0), vec2(20.0, 20.0));
-        assert_eq!(clearing(&[top], SCREEN, under), vec2(0.0, 24.0));
+        assert_eq!(clearing(&[top], SCREEN, under), vec2(54.0, 0.0));
+        // Held upright, the long side runs down.
+        let tall = Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 900.0));
+        let notch = Rect::from_min_max(pos2(170.0, 0.0), pos2(230.0, 30.0));
+        let below = Rect::from_min_size(pos2(180.0, 10.0), vec2(20.0, 20.0));
+        assert_eq!(clearing(&[notch], tall, below), vec2(0.0, 24.0));
         let clear = Rect::from_min_size(pos2(400.0, 200.0), vec2(40.0, 40.0));
         assert_eq!(clearing(&[corner, right], SCREEN, clear), Vec2::ZERO);
     }
