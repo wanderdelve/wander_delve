@@ -12,3 +12,9 @@ fail-fast = false
 [[profile.default.overrides]]
 filter = "kind(test)"
 slow-timeout = { period = "60s", terminate-after = 5 }
+
+# Building a guide down a cave's mesh takes about 4 s alone, so a busy machine can push it past
+# the unit tests' 10 s.
+[[profile.default.overrides]]
+filter = "test(=pathguide::tests::a_guide_down_a_cave)"
+slow-timeout = { period = "15s", terminate-after = 4 }
