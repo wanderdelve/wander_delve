@@ -205,3 +205,14 @@ fn a_window_too_short_for_the_graphics_options_scrolls_to_the_last() {
     let screen = harness.ctx.content_rect();
     assert!(cap.bottom() <= screen.bottom(), "{before:?} {cap:?} {screen:?}");
 }
+
+#[test]
+fn phone_mode_can_be_turned_on_on_a_desktop() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    harness.get_by_label("Interface").click();
+    harness.run();
+    click(&mut harness, "Phone mode");
+    assert!(saved(&dir).interface.phone);
+    assert!(saved(&dir).interface.phone_mode());
+}

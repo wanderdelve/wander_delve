@@ -238,6 +238,15 @@ pub struct Interface {
     pub chat_filter: bool,
     /// How big play's interface is, as a share of its size for the window's height.
     pub size: f32,
+    /// Play's phone controls, with the mouse as a finger: always on a phone.
+    pub phone: bool,
+}
+
+impl Interface {
+    /// Whether play shows its phone controls.
+    pub fn phone_mode(&self) -> bool {
+        cfg!(target_os = "android") || self.phone
+    }
 }
 
 impl Default for Interface {
@@ -252,6 +261,7 @@ impl Default for Interface {
             meter_open: false,
             auto_loot: true,
             chat_filter: true,
+            phone: false,
             size: 1.0,
         }
     }

@@ -157,6 +157,12 @@ impl Walking {
         self.rig.zoom(-points * ZOOM_PER_POINT);
     }
 
+    /// Two fingers pinched from `from` points apart to `to`: spreading them brings the camera in
+    /// as far as they spread, and pinching sends it out.
+    pub fn pinch(&mut self, from: f64, to: f64) {
+        self.rig.pinch(from, to);
+    }
+
     /// Moves on `dt` seconds by what's held, and gives what to tell the server, if anything.
     pub fn step(&mut self, dt: f64) -> Option<ClientMessage> {
         self.reporter.waited(dt);

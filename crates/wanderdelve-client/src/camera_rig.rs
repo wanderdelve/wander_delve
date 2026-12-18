@@ -200,6 +200,15 @@ impl Rig {
         }
     }
 
+    /// Two fingers pinched from `from` points apart to `to`: it comes in as far as they spread,
+    /// and goes out as they close.
+    pub fn pinch(&mut self, from: f64, to: f64) {
+        if from > 0.0 && to > 0.0 {
+            // A wheel's points zoom it by e to their thousandth.
+            self.zoom((from / to).ln() * 1000.0);
+        }
+    }
+
     /// Starts `reach` feet from your head, rather than where it's zoomed to.
     pub fn start_at(&mut self, reach: f64) {
         self.reach = Some(reach);

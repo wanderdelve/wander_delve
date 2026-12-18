@@ -55,6 +55,8 @@ pub(super) struct Session {
     /// The label of what's under the pointer in the world to use, if anything.
     pub(super) hovered_thing: Option<String>,
     pub(super) carry: Option<crate::arrange::Carry>,
+    /// The fingers on the screen, in phone mode.
+    pub(super) touch: crate::touch::Touch,
     /// Whether the log's look or the meter changed since the options were last saved, and
     /// whether what's kept of them and what you typed has been read.
     pub(super) interface_changed: bool,
@@ -168,6 +170,7 @@ impl Session {
             slot_views: Vec::new(),
             hovered_thing: None,
             carry: None,
+            touch: Default::default(),
             interface_changed: false,
             kept_read: false,
             keys: crate::character_keys::Keys::none(),

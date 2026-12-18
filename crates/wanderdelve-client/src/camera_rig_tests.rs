@@ -105,6 +105,18 @@ fn drags_swing_it_or_turn_you_and_the_wheel_zooms() {
 }
 
 #[test]
+fn spreading_two_fingers_brings_it_in_as_far_as_they_spread() {
+    let mut rig = Rig::default();
+    rig.distance = 20.0;
+    rig.pinch(100.0, 200.0);
+    assert!((rig.distance - 10.0).abs() < 1e-9, "{}", rig.distance);
+    rig.pinch(200.0, 100.0);
+    assert!((rig.distance - 20.0).abs() < 1e-9, "{}", rig.distance);
+    rig.pinch(0.0, 100.0);
+    assert!((rig.distance - 20.0).abs() < 1e-9);
+}
+
+#[test]
 fn zoomed_out_in_the_open_it_goes_out_at_once() {
     let walker = Walker::new([0.0; 3], 0.0, &FLAT);
     let mut rig = Rig::default();

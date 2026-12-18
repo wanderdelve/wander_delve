@@ -270,6 +270,12 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             ui.checkbox(on, what).labelled_by(label);
         });
     }
+    if !ON_A_PHONE {
+        row(ui, "Phone mode", |ui, label| {
+            ui.checkbox(&mut interface.phone, "A phone's controls, the mouse as a finger")
+                .labelled_by(label);
+        });
+    }
 }
 
 impl OptionsScreen {

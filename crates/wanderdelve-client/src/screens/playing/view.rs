@@ -53,13 +53,29 @@ impl Session {
                 from: Some(from),
             });
         }
+        let phone = shared.options.interface.phone_mode();
+        let swimming = walking.walker.motion.swimming;
+        let layout = crate::touch::Layout::on(ui.ctx().content_rect());
+        let fingers = phone.then(|| {
+            let mouse = !cfg!(target_os = "android");
+            ui.input(|i| self.touch.feed(&i.events, &layout, swimming, mouse));
+            self.touch.take(&layout, swimming)
+        });
         let mut pressed = steer(
             ui,
             response,
             walking,
             self.keys.bindings(&shared.options.keys),
             self.carry.is_some(),
+            fingers,
         );
+        if phone {
+            let painter = ui.ctx().layer_painter(egui::LayerId::new(
+                egui::Order::Foreground,
+                egui::Id::unique("touch controls"),
+            ));
+            self.touch.draw(&painter, &layout, swimming);
+        }
         // What's picked from the menu runs as its key does.
         pressed.extend(self.menu.take_picked());
         self.toggle_windows(&pressed);
@@ -89,6 +105,7 @@ impl Session {
         }
         if response.clicked()
             && let Some(pos) = response.interact_pointer_pos()
+            && !(phone && layout.covers(pos, swimming))
             && let Some(picked) = self.click(shared, rect, pos, walking, &shown, &mut uses)
         {
             pick = Some(picked);
@@ -559,13 +576,15 @@ impl Session {
 /// Hands the keys and mouse to `walking`: moving keys held, toggles pressed, the view dragged
 /// with the left button to swing the camera, unless it drags what you carry, or the right to
 /// turn, and the wheel over it to zoom. Keys go to a text field instead while one has them.
-/// Gives the actions whose keys were pressed this frame.
+/// Gives the actions whose keys were pressed this frame. In phone mode, the `fingers` move you
+/// too, and turn you in place of dragging the view.
 fn steer(
     ui: &egui::Ui,
     view: &egui::Response,
     walking: &mut Walking,
     keys: &KeyBindings,
     carrying: bool,
+    fingers: Option<crate::touch::Moves>,
 ) -> Vec<&'static str> {
     let mut actions = Vec::new();
     // Tab moves egui's focus on to the next widget. Pressed with nothing focused, it's play's
@@ -606,15 +625,27 @@ fn steer(
             actions.push(action);
         }
     }
-    let drag = if view.dragged_by(PointerButton::Secondary) {
-        Some(Drag::Turn)
-    } else if view.dragged_by(PointerButton::Primary) && !carrying {
-        Some(Drag::Swing)
+    if let Some(fingers) = fingers {
+        walking.held.extend(fingers.held);
+        let turn = fingers.turn.unwrap_or_default();
+        let turning = fingers
+            .turning
+            .then_some((Drag::Turn, f64::from(turn.x), f64::from(turn.y)));
+        walking.drag(turning);
+        if let Some((from, to)) = fingers.pinch {
+            walking.pinch(from.into(), to.into());
+        }
     } else {
-        None
-    };
-    let delta = view.drag_delta();
-    walking.drag(drag.map(|d| (d, f64::from(delta.x), f64::from(delta.y))));
+        let drag = if view.dragged_by(PointerButton::Secondary) {
+            Some(Drag::Turn)
+        } else if view.dragged_by(PointerButton::Primary) && !carrying {
+            Some(Drag::Swing)
+        } else {
+            None
+        };
+        let delta = view.drag_delta();
+        walking.drag(drag.map(|d| (d, f64::from(delta.x), f64::from(delta.y))));
+    }
     if view.hovered() {
         let wheel = ui.input(|i| i.smooth_scroll_delta.y);
         if wheel != 0.0 {
