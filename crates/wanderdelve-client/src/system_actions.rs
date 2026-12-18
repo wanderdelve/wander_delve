@@ -21,7 +21,12 @@ pub const ACTIONS: [(&str, &str, &str, &str); 11] = [
         "Opens the whole map, to move round and zoom.",
         "map",
     ),
-    ("sys:map", "Quick map", "Shows the map close round you.", "map"),
+    (
+        "sys:map",
+        "Quick map",
+        "Shows the map round you over the whole screen, till you touch it.",
+        "quickMap",
+    ),
     (
         "sys:target",
         "Target ahead",
@@ -85,6 +90,10 @@ mod tests {
         assert_eq!(action_of("sys:talk"), Some("talkAhead"));
         assert_eq!(action_of("smite"), None);
         assert_eq!(name_of("sys:map"), Some("Quick map"));
+        assert_eq!(
+            (action_of("sys:map"), action_of("sys:fullmap")),
+            (Some("quickMap"), Some("map"))
+        );
         assert!(is_system("sys:use") && !is_system("attack"));
     }
 }

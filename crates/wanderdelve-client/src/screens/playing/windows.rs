@@ -297,6 +297,7 @@ impl Session {
         }
         self.maps
             .show(ctx, &marks, &self.crafts.nodes, &self.crafts.professions, phone);
+        self.maps.show_quick(ctx, &marks, &self.crafts.nodes);
         self.maps.banner(ctx, ctx.content_rect(), self.alerts.as_mut());
     }
 
@@ -319,6 +320,9 @@ impl Session {
         }
         if pressed.contains(&"map") {
             self.maps.open = !self.maps.open;
+        }
+        if pressed.contains(&"quickMap") {
+            self.maps.quick = !self.maps.quick;
         }
         if pressed.contains(&"achievements") {
             for message in self.record_windows.toggle_achievements() {

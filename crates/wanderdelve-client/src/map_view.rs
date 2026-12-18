@@ -3,7 +3,8 @@
 //! The map opens fitted to the zone you're in, drags to pan and zooms with the wheel, with buttons
 //! to fit it to your zone or the whole continent. The minimap stays in the top right corner round
 //! you, with your zone's name over it, and marks the gathering nodes near you of the professions
-//! you track. Both mark the nodes a status reveals to you. The pictures are made on a thread of their own as you arrive on a continent and as
+//! you track. A phone has no minimap but a quick map: the land round you over the whole screen at
+//! half the minimap's scale, which any touch shuts. Both mark the nodes a status reveals to you. The pictures are made on a thread of their own as you arrive on a continent and as
 //! you discover places, so play never waits on them.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,6 +21,9 @@ use crate::map::{self, FOG_FT, PLATTER_FT, Road, View};
 /// The minimap's side, in points, and how near it looks, in pixels a foot.
 pub const MINIMAP_PX: f32 = 180.0;
 pub const MINIMAP_SCALE: f32 = 0.25;
+/// The quick map's scale, half the minimap's, and how far in from the screen's edges it keeps.
+pub const QUICK_SCALE: f32 = MINIMAP_SCALE / 2.0;
+const QUICK_IN: f32 = 6.0;
 /// How much a wheel's notch zooms the map.
 const WHEEL_ZOOM: f32 = 1.0015;
 
@@ -47,6 +51,8 @@ struct Made {
 pub struct Maps {
     /// The map's open, and where it looks.
     pub open: bool,
+    /// The quick map's showing.
+    pub quick: bool,
     view: Option<View>,
     /// How near the minimap looks.
     minimap_scale: Option<f32>,
@@ -321,6 +327,63 @@ impl Maps {
             );
         }
         arrow(painter, view.to_screen(rect, you.at[0], you.at[1]), you.yaw, YOU);
+    }
+
+    /// Draws the quick map while it shows: the land round you over the whole screen, your zone's
+    /// name over it, with those of `nodes` a status reveals to you. Any touch shuts it.
+    pub fn show_quick(&mut self, ctx: &egui::Context, you: &Marks, nodes: &[GatherNode]) {
+        if !self.quick {
+            return;
+        }
+        let rect = ctx.content_rect().shrink(QUICK_IN);
+        egui::Area::new(egui::Id::unique("quick map"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(rect.min)
+            .show(ctx, |ui| {
+                let (rect, _) = ui.allocate_exact_size(rect.size(), egui::Sense::click());
+                let view = View {
+                    center: you.at,
+                    scale: QUICK_SCALE,
+                };
+                let painter = ui.painter_at(rect);
+                self.paint(&painter, rect, &view, you);
+                let shown: Vec<(&GatherNode, Pos2)> = nodes
+                    .iter()
+                    .filter(|n| n.revealed)
+                    .map(|n| (n, view.to_screen(rect, n.at[0], n.at[1])))
+                    .filter(|(_, p)| rect.contains(*p))
+                    .collect();
+                draw_nodes(&painter, &shown);
+                painter.rect_stroke(
+                    rect,
+                    4.0,
+                    Stroke::new(2.0, Color32::from_gray(20)),
+                    egui::StrokeKind::Inside,
+                );
+                if !self.zone_name.is_empty() {
+                    let at = rect.center_top() + vec2(0.0, 10.0);
+                    let font = egui::FontId::proportional(18.0);
+                    for d in [vec2(1.0, 1.0), vec2(-1.0, -1.0)] {
+                        painter.text(
+                            at + d,
+                            egui::Align2::CENTER_TOP,
+                            &self.zone_name,
+                            font.clone(),
+                            Color32::BLACK,
+                        );
+                    }
+                    painter.text(
+                        at,
+                        egui::Align2::CENTER_TOP,
+                        &self.zone_name,
+                        font,
+                        Color32::WHITE,
+                    );
+                }
+            });
+        if ctx.input(|i| i.pointer.any_pressed()) {
+            self.quick = false;
+        }
     }
 
     /// Draws the map while it's open, with those of `nodes` a status reveals to you. On a

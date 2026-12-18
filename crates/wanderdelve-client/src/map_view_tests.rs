@@ -388,3 +388,30 @@ fn the_minimap_points_to_the_nearest_quest_while_none_is_in_view() {
         "only new quests"
     );
 }
+
+#[test]
+fn the_quick_map_shows_round_you_till_any_touch() {
+    let mut maps = Maps::default();
+    maps.quick = true;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(851.0, 393.0))
+        .build_ui_state(
+            |ui, maps: &mut Maps| {
+                crate::theme::install(ui.ctx());
+                maps.show_quick(ui.ctx(), &Marks::default(), &[]);
+            },
+            maps,
+        );
+    h.run_steps(3);
+    assert!(h.state().quick, "it stays till touched");
+    let at = egui::pos2(400.0, 200.0);
+    h.event(egui::Event::PointerMoved(at));
+    h.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: Default::default(),
+    });
+    h.run();
+    assert!(!h.state().quick);
+}
