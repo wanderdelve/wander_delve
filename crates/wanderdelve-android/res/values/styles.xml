@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The game's window: full screen, and on a phone with a camera in its screen, reaching past
+     it to the edge on its short sides, as a game held sideways wants. -->
+<resources>
+  <style name="Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+  </style>
+</resources>
