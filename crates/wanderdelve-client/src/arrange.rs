@@ -65,3 +65,30 @@ pub fn dropped(
         (None, None) => None,
     }
 }
+
+/// What a tap on slot `at` does while you arrange a phone's bars, with `chosen` picked in the
+/// spellbook and `held` a slot tapped before: puts what's chosen there; or else holds the slot;
+/// or else moves the held slot's to it, swapping, or clears it, tapped twice. Gives the bars,
+/// when they change.
+pub fn tapped(
+    bars: &[Vec<String>],
+    chosen: &mut Option<String>,
+    held: &mut Option<(usize, usize)>,
+    at: (usize, usize),
+) -> Option<Vec<Vec<String>>> {
+    if let Some(id) = chosen.take() {
+        return Some(placed(bars, at, &id));
+    }
+    match held.take() {
+        Some(from) if from == at => Some(placed(bars, at, "")),
+        Some(from) => Some(swapped(bars, from, at)),
+        None => {
+            let filled = bars
+                .get(at.0)
+                .and_then(|b| b.get(at.1))
+                .is_some_and(|id| !id.is_empty());
+            *held = filled.then_some(at);
+            None
+        }
+    }
+}

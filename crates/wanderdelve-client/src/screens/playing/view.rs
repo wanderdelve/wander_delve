@@ -91,11 +91,30 @@ impl Session {
         }
         let swimming = walking.walker.motion.swimming;
         let layout = crate::touch::Layout::in_window(ui.ctx());
+        if !self.spellbook.open {
+            self.bind_held = None;
+        }
+        self.touch.binding = self.spellbook.open;
         let mut fingers = phone.then(|| {
             let mouse = !cfg!(target_os = "android");
             ui.input(|i| self.touch.feed(&i.events, &layout, swimming, mouse, i.time));
             self.touch.take(&layout, swimming)
         });
+        // Slots tapped while you arrange the bars take what's chosen, or move.
+        for at in fingers
+            .as_mut()
+            .map_or_else(Vec::new, |f| std::mem::take(&mut f.tapped))
+        {
+            let bars = hud::your_phone_bars(&self.scene, &self.book);
+            if let Some(bars) =
+                crate::arrange::tapped(&bars, &mut self.spellbook.chosen, &mut self.bind_held, at)
+            {
+                self.scene.phone_bars = Some(bars.clone());
+                self.conn.send(ClientMessage::Bars(
+                    wanderdelve_protocol::messages::BarsFromClient { bars, phone: true },
+                ));
+            }
+        }
         // What the registers fired, from a phone's bars.
         let fired: Vec<String> = fingers.as_mut().map_or_else(Vec::new, |f| {
             let bars = hud::your_phone_bars(&self.scene, &self.book);
@@ -120,14 +139,20 @@ impl Session {
             let bars = hud::your_phone_bars(&self.scene, &self.book);
             let class = self.scene.you.as_ref().map_or("", |you| you.class.as_str());
             let book = &self.book;
-            self.touch.draw(&painter, &layout, swimming, |b, s| {
-                let id = bars.get(b).and_then(|bar| bar.get(s)).map_or("", String::as_str);
-                if id.is_empty() {
-                    String::new()
-                } else {
-                    book.ability(class, id).0
-                }
-            });
+            self.touch.draw(
+                &painter,
+                &layout,
+                swimming,
+                |b, s| {
+                    let id = bars.get(b).and_then(|bar| bar.get(s)).map_or("", String::as_str);
+                    if id.is_empty() {
+                        String::new()
+                    } else {
+                        book.ability(class, id).0
+                    }
+                },
+                self.bind_held,
+            );
         }
         // What's picked from the menu runs as its key does.
         pressed.extend(self.menu.take_picked());

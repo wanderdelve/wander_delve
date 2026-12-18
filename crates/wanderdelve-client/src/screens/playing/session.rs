@@ -59,6 +59,8 @@ pub(super) struct Session {
     pub(super) touch: crate::touch::Touch,
     /// In phone mode, whether chat's pulled down, and where a finger on it went from and to.
     pub(super) chat_open: bool,
+    /// A phone's slot tapped to move, while you arrange its bars.
+    pub(super) bind_held: Option<(usize, usize)>,
     pub(super) chat_swipe: Option<(egui::Pos2, egui::Pos2)>,
     /// When where you and the camera are was last logged, in phone mode.
     pub(super) placed_told: Option<Instant>,
@@ -177,6 +179,7 @@ impl Session {
             carry: None,
             touch: Default::default(),
             chat_open: false,
+            bind_held: None,
             chat_swipe: None,
             placed_told: None,
             interface_changed: false,

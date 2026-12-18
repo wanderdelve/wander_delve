@@ -5,7 +5,8 @@
 //! buttons pick the pair, bars 1 and 2 or 3 and 4, and holding shift as the flick lifts fires the
 //! other pair. A fourth register, left of jump, flicks five ways, left round over the top to
 //! right, firing the sixth bar, its first five slots or with shift its next five. A flick that
-//! comes back inside the ring, or goes on past FAR, fires nothing. A quick tap that never leaves
+//! comes back inside the ring, or goes on past FAR, fires nothing, though past FAR it still
+//! shows what that way holds. A quick tap that never leaves
 //! the ring fires the register's tap instead, a slot on the fifth bar, with shift another.
 
 use egui::Vec2;
@@ -69,8 +70,13 @@ pub fn ways_of(register: usize) -> &'static [Way] {
 /// The way of `ways` a flick `by` points, in the screen's own points, y down: the nearest to it,
 /// or None while it's inside the ring or gone past FAR.
 pub fn flick_way(by: Vec2, ways: &[Way]) -> Option<Way> {
-    let reach = by.length();
-    if !(FLICK..=FAR).contains(&reach) {
+    pointed(by, ways).filter(|_| by.length() <= FAR)
+}
+
+/// The way of `ways` a finger `by` from a register points, once it's out of the ring, however
+/// far: past FAR it shows what's there but fires nothing.
+pub fn pointed(by: Vec2, ways: &[Way]) -> Option<Way> {
+    if by.length() < FLICK {
         return None;
     }
     let turn = by.x.atan2(-by.y) / std::f32::consts::FRAC_PI_4;

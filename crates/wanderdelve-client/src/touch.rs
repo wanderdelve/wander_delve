@@ -53,6 +53,12 @@ const RING_RADIUS: f32 = 45.0;
 const PICKED_OUT: f32 = 48.0;
 const PICKED_SIZE: f32 = 40.0;
 
+/// While you arrange the bars, a register's slots in a row to its left: how far from it, how
+/// big, and the gap between.
+const SLOTS_OFF: f32 = 10.0;
+const SLOT_SIZE: f32 = 40.0;
+const SLOT_GAP: f32 = 6.0;
+
 /// How far a swipe up goes, and how much more up than across, to count.
 const SWIPE_UP: f32 = 60.0;
 
@@ -142,6 +148,28 @@ impl Layout {
         self.registers[0].x - REGISTER_RADIUS * self.scale
     }
 
+    /// Where register `register`'s `k`th slot sits while you arrange the bars, in the order its
+    /// ways go.
+    pub fn slot(&self, register: usize, k: usize) -> Rect {
+        let n = registers::ways_of(register).len() as f32;
+        let s = self.scale;
+        let at = self.registers[register];
+        let right = at.x - (REGISTER_RADIUS + SLOTS_OFF) * s;
+        let left = right - (n * SLOT_SIZE + (n - 1.0) * SLOT_GAP) * s;
+        let x = left + k as f32 * (SLOT_SIZE + SLOT_GAP) * s;
+        Rect::from_min_size(pos2(x, at.y - SLOT_SIZE / 2.0 * s), Vec2::splat(SLOT_SIZE * s))
+    }
+
+    /// The register and way of the slot under `at` while you arrange the bars, if one is.
+    fn slot_under(&self, at: Pos2) -> Option<(usize, Way)> {
+        (0..REGISTERS).find_map(|r| {
+            let ways = registers::ways_of(r);
+            (0..ways.len())
+                .find(|k| self.slot(r, *k).contains(at))
+                .map(|k| (r, ways[k]))
+        })
+    }
+
     /// The control under `at`, if any, with down only while you swim.
     fn under(&self, at: Pos2, swimming: bool) -> Option<Role> {
         let near = |to: Pos2, radius: f32| at.distance(to) <= radius * self.scale;
@@ -208,6 +236,8 @@ pub struct Moves {
     pub turning: bool,
     /// The slots the registers fired, as bar and slot on a phone's bars.
     pub fired: Vec<(usize, usize)>,
+    /// The slots tapped while you arrange the bars.
+    pub tapped: Vec<(usize, usize)>,
 }
 
 /// The fingers on the screen, and what each does.
@@ -220,6 +250,10 @@ pub struct Touch {
     /// The pair of bars the registers fire, but for shift.
     pair: usize,
     fired: Vec<(usize, usize)>,
+    /// Whether you're arranging the bars, the spellbook open: the registers' slots show beside
+    /// them to tap, and they flick nothing.
+    pub binding: bool,
+    tapped: Vec<(usize, usize)>,
 }
 
 impl Touch {
@@ -258,6 +292,16 @@ impl Touch {
 
     fn down(&mut self, id: u64, at: Pos2, layout: &Layout, swimming: bool, now: f64) {
         let mut role = layout.under(at, swimming).unwrap_or(Role::Turn);
+        if self.binding {
+            let shifted = self.shifted();
+            if let Some((r, way)) = layout.slot_under(at) {
+                self.tapped.push(self.bound_at(r, way, shifted));
+                role = Role::Idle;
+            } else if let Role::Register(r) = role {
+                self.tapped.push(registers::tap_at(r, shifted));
+                role = Role::Idle;
+            }
+        }
         if let Role::Pair(b) = role {
             self.pair = b;
         }
@@ -317,6 +361,13 @@ impl Touch {
         }
     }
 
+    /// The slot register `register`'s way `way` shows while you arrange the bars: the picked
+    /// pair's, shift changing only the fourth's.
+    fn bound_at(&self, register: usize, way: Way, shifted: bool) -> (usize, usize) {
+        let shifted = shifted && register == registers::MORE;
+        registers::slot_at(register, way, self.pair, shifted)
+    }
+
     /// Whether a finger's holding shift.
     fn shifted(&self) -> bool {
         self.fingers.values().any(|f| f.role == Role::Shift)
@@ -332,7 +383,7 @@ impl Touch {
 
     /// The pair of bars the registers fire now, which shift changes.
     pub fn firing(&self) -> usize {
-        registers::shifted_pair(self.pair, self.shifted())
+        registers::shifted_pair(self.pair, self.shifted() && !self.binding)
     }
 
     /// How far apart the two fingers on the view are, if two are.
@@ -388,6 +439,7 @@ impl Touch {
             pinch,
             turning: self.turning(),
             fired: std::mem::take(&mut self.fired),
+            tapped: std::mem::take(&mut self.tapped),
         }
     }
 
@@ -397,13 +449,15 @@ impl Touch {
     }
 
     /// Draws the controls, the registers labelled by `named(bar, slot)`, the name of what a
-    /// phone's bar holds there, "" for nothing.
+    /// phone's bar holds there, "" for nothing. While you arrange the bars, `held` is the slot
+    /// you've tapped to move.
     pub fn draw(
         &self,
         painter: &egui::Painter,
         layout: &Layout,
         swimming: bool,
         named: impl Fn(usize, usize) -> String,
+        held: Option<(usize, usize)>,
     ) {
         let k = layout.scale;
         let rim = Stroke::new(2.0 * k, Color32::from_white_alpha(90));
@@ -444,13 +498,15 @@ impl Touch {
         let flicking = self.flicking();
         for (r, at) in layout.registers.iter().enumerate() {
             let on = flicking.is_some_and(|(f, _)| f == r);
+            let (bar, slot) = registers::tap_at(r, shifted);
             let (fill, edge) = match (on, r == registers::MORE) {
+                _ if self.binding && held == Some((bar, slot)) => (dark, Color32::WHITE),
+                _ if self.binding => (dark, Color32::from_rgba_unmultiplied(143, 183, 217, 220)),
                 (true, _) => (Color32::from_rgba_unmultiplied(224, 164, 58, 64), lit),
                 (false, true) => (dark, Color32::from_rgba_unmultiplied(224, 164, 58, 180)),
                 (false, false) => (dark, Color32::from_white_alpha(140)),
             };
             painter.circle(*at, REGISTER_RADIUS * k, fill, Stroke::new(2.0 * k, edge));
-            let (bar, slot) = registers::tap_at(r, shifted);
             let width = 2.0 * (REGISTER_RADIUS - 6.0) * k;
             small(
                 painter,
@@ -489,16 +545,23 @@ impl Touch {
                 text,
             );
         }
+        if self.binding {
+            self.draw_slots(painter, layout, &named, held);
+        }
         // The flick going on: its ring, and what it'd fire, out the way it points.
         if let Some((r, finger)) = flicking {
             let from = layout.registers[r];
             let ring = Stroke::new(2.0 * k, Color32::from_rgba_unmultiplied(224, 164, 58, 204));
             painter.circle_stroke(from, RING_RADIUS * k, ring);
-            if let Some(w) = way(layout, r, finger) {
+            // Past far it still shows what's that way, dimmed, as it fires nothing.
+            let by = (finger - from) / layout.scale;
+            if let Some(w) = registers::pointed(by, registers::ways_of(r)) {
                 let (bar, slot) = registers::slot_at(r, w, self.pair, shifted);
                 let text = named(bar, slot);
                 let middle = from + w.toward().normalized() * PICKED_OUT * k;
-                let edge = if text.is_empty() {
+                let edge = if by.length() > registers::FAR {
+                    Color32::from_white_alpha(60)
+                } else if text.is_empty() {
                     Color32::from_white_alpha(100)
                 } else {
                     lit
@@ -519,6 +582,49 @@ impl Touch {
                     9.0 * k,
                     Color32::WHITE,
                 );
+            }
+        }
+    }
+}
+
+impl Touch {
+    /// Each register's slots in a row beside it, to tap while you arrange the bars, `held`
+    /// ringed white, each with its way's arrow.
+    fn draw_slots(
+        &self,
+        painter: &egui::Painter,
+        layout: &Layout,
+        named: &impl Fn(usize, usize) -> String,
+        held: Option<(usize, usize)>,
+    ) {
+        let k = layout.scale;
+        let shifted = self.shifted();
+        let lit = Color32::from_rgb(224, 164, 58);
+        for r in 0..REGISTERS {
+            for (n, way) in registers::ways_of(r).iter().enumerate() {
+                let rect = layout.slot(r, n);
+                let at = self.bound_at(r, *way, shifted);
+                let edge = if held == Some(at) { Color32::WHITE } else { lit };
+                let fill = Color32::from_rgba_unmultiplied(20, 18, 24, 224);
+                painter.rect(
+                    rect,
+                    6.0 * k,
+                    fill,
+                    Stroke::new(2.0 * k, edge),
+                    egui::StrokeKind::Inside,
+                );
+                small(
+                    painter,
+                    rect.center(),
+                    named(at.0, at.1),
+                    rect.width() - 4.0 * k,
+                    8.0 * k,
+                    Color32::WHITE,
+                );
+                // Its way, as a little arrow in the corner.
+                let tip = rect.right_bottom() - vec2(7.0, 7.0) * k;
+                let toward = way.toward() * 4.0 * k;
+                painter.arrow(tip - toward, toward * 2.0, Stroke::new(1.5 * k, Color32::WHITE));
             }
         }
     }

@@ -1,4 +1,4 @@
-use crate::arrange::{Carry, can_pick_up, dropped, from_bags};
+use crate::arrange::{Carry, can_pick_up, dropped, from_bags, tapped};
 
 fn bars() -> Vec<Vec<String>> {
     vec![
@@ -74,4 +74,22 @@ fn a_usable_item_dragged_from_your_bags_carries_its_use() {
     );
     assert!(from_bags(&inv, "bag:1").is_none(), "nothing to use");
     assert!(from_bags(&inv, "bag:2").is_none(), "an empty slot");
+}
+
+#[test]
+fn on_a_phone_a_tapped_slot_takes_what_s_chosen_or_is_held_to_move_or_clear() {
+    let (mut chosen, mut held) = (Some("fade".to_string()), None);
+    let bars = tapped(&bars(), &mut chosen, &mut held, (0, 2)).unwrap();
+    assert_eq!(ids(&bars)[0], ["smite", "heal", "fade"]);
+    assert_eq!(chosen, None);
+    // An empty slot isn't held.
+    assert_eq!(tapped(&bars, &mut chosen, &mut held, (1, 0)), None);
+    assert_eq!(held, None);
+    assert_eq!(tapped(&bars, &mut chosen, &mut held, (0, 0)), None);
+    assert_eq!(held, Some((0, 0)));
+    let moved = tapped(&bars, &mut chosen, &mut held, (1, 0)).unwrap();
+    assert_eq!((ids(&moved)[0][0], ids(&moved)[1][0]), ("", "smite"));
+    tapped(&moved, &mut chosen, &mut held, (1, 1));
+    let cleared = tapped(&moved, &mut chosen, &mut held, (1, 1)).unwrap();
+    assert_eq!(ids(&cleared)[1][1], "");
 }

@@ -257,3 +257,30 @@ fn the_registers_sit_down_the_right_clear_of_jump_and_count_as_controls() {
         layout.registers_left() < layout.registers[0].x && layout.top_left() < layout.pairs[0].left() + 1.0
     );
 }
+
+#[test]
+fn while_you_arrange_the_bars_slots_and_registers_are_tapped_not_flicked() {
+    let layout = Layout::on(SCREEN, 1.0);
+    let mut fingers = Touch {
+        binding: true,
+        ..Default::default()
+    };
+    // The first register's row: up first, at its left end, right ending 10 left of the register.
+    assert_eq!(layout.slot(0, 7).right(), layout.registers[0].x - 38.0);
+    let up = layout.slot(0, 0).center();
+    let at = layout.registers[1];
+    let events = [
+        touch(1, TouchPhase::Start, up),
+        touch(1, TouchPhase::End, up),
+        touch(2, TouchPhase::Start, at),
+        touch(2, TouchPhase::End, at + vec2(0.0, -60.0)),
+    ];
+    let moves = fed_at(&mut fingers, &events, 0.0);
+    assert_eq!(moves.tapped, [(0, 0), (crate::bars::PHONE_EXTRA, 5)]);
+    assert!(moves.fired.is_empty(), "nothing fires");
+    // Shift shows the picked pair still, but the shifted taps.
+    fed_at(&mut fingers, &[touch(5, TouchPhase::Start, layout.shift)], 0.1);
+    assert_eq!(fingers.firing(), 0);
+    let moves = fed_at(&mut fingers, &[touch(3, TouchPhase::Start, at)], 0.2);
+    assert_eq!(moves.tapped, [(crate::bars::PHONE_EXTRA, 9)]);
+}

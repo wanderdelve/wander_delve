@@ -747,7 +747,7 @@ fn pictures_of_the_spellbook() {
         .wgpu()
         .build_ui(move |ui| {
             crate::theme::install(ui.ctx());
-            spellbook.show(ui.ctx(), &scene, &book);
+            spellbook.show(ui.ctx(), &scene, &book, None);
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the window");
@@ -995,14 +995,49 @@ fn pictures_of_the_phone_controls() {
             ];
             fingers.feed(&events, &layout, true, false, 0.0);
             let names = ["Target ahead", "Talk ahead", "Use ahead", "Quick map"];
-            fingers.draw(ui.painter(), &layout, true, |bar, slot| match bar {
-                crate::bars::PHONE_EXTRA => names.get(slot % 4).map_or("", |n| n).to_string(),
-                _ if slot % 3 == 0 => String::new(),
-                _ => format!("Holy Fire {bar}.{slot}"),
-            });
+            fingers.draw(
+                ui.painter(),
+                &layout,
+                true,
+                |bar, slot| match bar {
+                    crate::bars::PHONE_EXTRA => names.get(slot % 4).map_or("", |n| n).to_string(),
+                    _ if slot % 3 == 0 => String::new(),
+                    _ => format!("Holy Fire {bar}.{slot}"),
+                },
+                None,
+            );
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the controls");
     let dir = crate::testing::pictures_dir();
     image.save(dir.join("phone-controls.png")).unwrap();
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_arranging_a_phone_s_bars() {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(851.0, 393.0))
+        .wgpu()
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            let rect = ui.max_rect();
+            ui.painter()
+                .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
+            let layout = crate::touch::Layout::on(rect, 1.0);
+            let mut fingers = crate::touch::Touch::default();
+            fingers.binding = true;
+            let named = |bar: usize, slot: usize| match (bar, slot) {
+                (crate::bars::PHONE_EXTRA, s) => {
+                    ["Target ahead", "Talk ahead", "Use ahead", "Quick map"][s % 4].to_string()
+                }
+                (_, s) if s % 3 == 0 => String::new(),
+                _ => format!("Holy Fire {bar}.{slot}"),
+            };
+            fingers.draw(ui.painter(), &layout, false, named, Some((1, 4)));
+        });
+    harness.run();
+    let image = harness.render().expect("the GPU draws the controls");
+    let dir = crate::testing::pictures_dir();
+    image.save(dir.join("phone-arranging.png")).unwrap();
 }

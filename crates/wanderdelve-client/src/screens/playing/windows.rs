@@ -25,7 +25,8 @@ impl Session {
         if let Some(answer) = crate::social_view::invite_prompt(ctx, &mut self.social, self.scene.now()) {
             self.conn.send(answer);
         }
-        self.spellbook.show(ctx, &self.scene, &self.book);
+        let phone = shared.options.interface.phone_mode().then_some(&self.inventory);
+        self.spellbook.show(ctx, &self.scene, &self.book, phone);
         self.report_problems(ctx, shared);
         if let Some(ask) = self.spots_window.show(ctx, &mut self.scene, &self.book) {
             self.conn.send(ask);

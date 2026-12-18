@@ -1,5 +1,7 @@
 //! The spellbook: a window of every ability you know, Attack first, each a tile like a slot's with
-//! its name and level beside it, for reading their tooltips and dragging them onto your bars.
+//! its name and level beside it, for reading their tooltips and dragging them onto your bars. On
+//! a phone you tap one to choose it, then a slot beside a register, and it lists the system
+//! actions and what you carry that you can use too.
 
 use egui::{Align2, Color32, CornerRadius, FontId, Sense, Stroke, StrokeKind, vec2};
 
@@ -44,7 +46,36 @@ pub fn entries(scene: &Scene, book: &Book) -> Vec<Entry> {
         .collect()
 }
 
+/// What else a phone's spellbook lists, to put on its registers: the system actions, then each
+/// thing you carry that has a use, once.
+pub fn phone_extras(inventory: &crate::items::Inventory) -> Vec<Entry> {
+    let system = crate::system_actions::ACTIONS
+        .iter()
+        .map(|(id, name, _, _)| Entry {
+            id: id.to_string(),
+            name: name.to_string(),
+            letters: initials(name),
+            level: 0,
+        });
+    let mut seen = std::collections::BTreeSet::new();
+    let carried = inventory
+        .items
+        .iter()
+        .filter(|(at, item)| at.starts_with("bag:") && !item.r#use.is_empty())
+        .filter(|(_, item)| seen.insert(item.r#use.clone()))
+        .map(|(_, item)| Entry {
+            id: item.r#use.clone(),
+            name: item.name.clone(),
+            letters: initials(&item.name),
+            level: 0,
+        })
+        .collect::<Vec<_>>();
+    system.chain(carried).collect()
+}
+
 const TILE_PX: f32 = 40.0;
+/// What's chosen to put on a slot is ringed in this.
+const CHOSEN: Color32 = Color32::from_rgb(224, 164, 58);
 
 /// The spellbook window, and the ability under the pointer in it, for its tooltip.
 #[derive(Debug, Clone, Default)]
@@ -53,25 +84,46 @@ pub struct Spellbook {
     pub hovered: Option<String>,
     /// The ability you started dragging out of it this frame, to put on a slot.
     pub picked: Option<String>,
+    /// On a phone, what you've tapped to put on the next slot you tap.
+    pub chosen: Option<String>,
 }
 
 impl Spellbook {
     pub fn toggle(&mut self) {
         self.open = !self.open;
+        self.chosen = None;
     }
 
-    /// Shows it, if it's open.
-    pub fn show(&mut self, ctx: &egui::Context, scene: &Scene, book: &Book) {
+    /// Shows it, if it's open. On a phone, with what you carry in `phone`, it lists that and the
+    /// system actions too, and a tap chooses one.
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        scene: &Scene,
+        book: &Book,
+        phone: Option<&crate::items::Inventory>,
+    ) {
         self.hovered = None;
         if !self.open {
+            self.chosen = None;
             return;
         }
-        let list = entries(scene, book);
+        let mut list = entries(scene, book);
+        list.extend(phone.map(phone_extras).unwrap_or_default());
         let mut open = true;
-        egui::Window::new("Spellbook")
+        let mut window = egui::Window::new("Spellbook")
             .open(&mut open)
-            .default_size([420.0, 360.0])
-            .show(ctx, |ui| {
+            .default_size([420.0, 360.0]);
+        // On a phone it keeps left, clear of the registers' slots.
+        if phone.is_some() {
+            window = window.default_pos(ctx.content_rect().left_top() + vec2(24.0, 24.0));
+        }
+        window.show(ctx, |ui| {
+                if phone.is_some() {
+                    ui.label(crate::theme::muted(
+                        "Tap one, then a slot by a register. Tap a slot, then another to move it, or the same one again to clear it. A register's own button takes its tap.",
+                    ));
+                }
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     egui::Grid::new("spellbook")
                         .num_columns(2)
@@ -84,6 +136,9 @@ impl Spellbook {
                                 }
                                 if tile.drag_started() {
                                     self.picked = Some(e.id.clone());
+                                }
+                                if phone.is_some() && tile.clicked() {
+                                    self.chosen = (self.chosen.as_ref() != Some(&e.id)).then(|| e.id.clone());
                                 }
                                 if k % 2 == 1 {
                                     ui.end_row();
@@ -98,7 +153,11 @@ impl Spellbook {
     /// One ability's tile and name, dragged to put it on a slot.
     fn tile(&mut self, ui: &mut egui::Ui, e: &Entry) -> egui::Response {
         ui.horizontal(|ui| {
-            let (rect, response) = ui.allocate_exact_size(vec2(TILE_PX, TILE_PX), Sense::drag());
+            let (rect, response) = ui.allocate_exact_size(vec2(TILE_PX, TILE_PX), Sense::click_and_drag());
+            let chosen = self.chosen.as_ref() == Some(&e.id);
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Tile for {}", e.name))
+            });
             let painter = ui.painter();
             painter.rect_filled(
                 rect,
@@ -115,7 +174,11 @@ impl Spellbook {
             painter.rect_stroke(
                 rect,
                 CornerRadius::same(4),
-                Stroke::new(1.0, Color32::from_gray(89)),
+                if chosen {
+                    Stroke::new(2.0, CHOSEN)
+                } else {
+                    Stroke::new(1.0, Color32::from_gray(89))
+                },
                 StrokeKind::Inside,
             );
             ui.vertical(|ui| {

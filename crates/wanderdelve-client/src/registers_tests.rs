@@ -1,7 +1,7 @@
 use egui::vec2;
 
 use super::Way::*;
-use super::{FAR, MORE, MORE_WAYS, flick_way, is_tap, slot_at, tap_at, ways_of};
+use super::{FAR, MORE, MORE_WAYS, flick_way, is_tap, pointed, slot_at, tap_at, ways_of};
 use crate::bars::{PHONE_EXTRA, PHONE_MORE};
 
 #[test]
@@ -12,6 +12,11 @@ fn a_flick_picks_the_nearest_way_once_it_leaves_the_ring_and_none_past_far() {
     assert_eq!(flick_way(vec2(-60.0, 5.0), all), Some(Left));
     assert_eq!(flick_way(vec2(10.0, -10.0), all), None);
     assert_eq!(flick_way(vec2(0.0, -FAR - 1.0), all), None);
+    assert_eq!(
+        pointed(vec2(0.0, -FAR - 100.0), all),
+        Some(Up),
+        "past far it still shows"
+    );
     // The fourth register can't flick down: down-left is nearest left.
     assert_eq!(flick_way(vec2(-40.0, 40.0), &MORE_WAYS), Some(Left));
 }
