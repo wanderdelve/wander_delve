@@ -3,6 +3,7 @@
 //! footsteps go by the same bodies.
 
 use wanderdelve_protocol::messages::{Character, Move};
+use wanderdelve_render::Camera;
 use wanderdelve_render::characters::cast::{Stance, Unit, Way};
 
 use crate::footsteps::Body;
@@ -90,6 +91,25 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
         })
     });
     you.into_iter().chain(others).collect()
+}
+
+/// How far past the screen's sides someone still counts as in view, in degrees, so those about
+/// to come into it are built first too.
+const VIEW_MARGIN_DEG: f32 = 15.0;
+
+/// `units` in the order their bodies are needed: yours first, then those in `camera`'s view,
+/// then the rest, each nearest first.
+pub fn by_need(units: &mut [Unit<'_>], yours: Option<i64>, camera: &Camera) {
+    let half = ((camera.fov.to_radians() / 2.0).tan() * camera.aspect).atan() + VIEW_MARGIN_DEG.to_radians();
+    let ahead = camera.forward();
+    let ahead = glam::Vec2::new(ahead.x, ahead.z).normalize_or_zero();
+    let eye = glam::Vec2::new(camera.at.x, camera.at.z);
+    let need = |unit: &Unit<'_>| {
+        let to = glam::Vec2::new(unit.at[0] as f32, unit.at[2] as f32) - eye;
+        let seen = to.normalize_or_zero().dot(ahead) >= half.min(std::f32::consts::PI).cos();
+        (Some(unit.id) != yours, !seen, to.length())
+    };
+    units.sort_by(|a, b| need(a).partial_cmp(&need(b)).unwrap_or(std::cmp::Ordering::Equal));
 }
 
 /// You and everyone near you, as drawn now, for their footsteps.

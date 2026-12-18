@@ -101,7 +101,7 @@ impl Walking {
             walker,
             rig: Rig::default(),
             others: Others::default(),
-            cast: Default::default(),
+            cast: wanderdelve_render::characters::cast::Cast::behind(),
             figures: Default::default(),
             reporter: Reporter::default(),
             held: Held::new(),

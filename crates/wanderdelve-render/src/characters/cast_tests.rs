@@ -329,3 +329,42 @@ fn creatures_attack_and_do_the_nearest_they_have_to_the_rest() {
     assert_eq!(drawn(Some("released"), false), drawn(Some("bigAttack"), false));
     assert_eq!(drawn(Some("channel"), true), idle);
 }
+
+/// The figures of `units` from `cast` once every body asked for is made.
+fn once_made(cast: &mut Cast, kit: &std::sync::Arc<Kit>, units: &[Unit<'_>]) -> Vec<super::figures::Figure> {
+    let began = std::time::Instant::now();
+    cast.frame_shared(kit, units, 0.1);
+    while !cast.settled() {
+        assert!(began.elapsed().as_secs() < 30, "made in time");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    cast.frame_shared(kit, units, 0.1)
+}
+
+#[test]
+fn bodies_built_behind_are_drawn_once_made_and_a_new_look_once_its_made_too() {
+    let (_dir, kit) = kit();
+    let kit = std::sync::Arc::new(kit);
+    let mut cast = Cast::behind();
+    let person = json!({"hair": "long"});
+    let orc = json!({"body": "orc"});
+    let units = [
+        unit(1, &person, Stance::default()),
+        unit(-7, &orc, Stance::default()),
+    ];
+    let figures = once_made(&mut cast, &kit, &units);
+    assert_eq!(figures.len(), 2, "both, in the order given");
+    assert_eq!(
+        figures[1].matrices.len(),
+        Cast::default().frame(&kit, &units, 0.1)[1].matrices.len()
+    );
+    let bald = json!({"hair": "bald"});
+    let changed = [unit(1, &bald, Stance::default())];
+    let meanwhile = cast.frame_shared(&kit, &changed, 0.1);
+    let later = once_made(&mut cast, &kit, &changed);
+    assert!(
+        meanwhile[0].mesh.id == figures[0].mesh.id || meanwhile[0].mesh.id == later[0].mesh.id,
+        "the old body till the new one's made"
+    );
+    assert_ne!(later[0].mesh.id, figures[0].mesh.id);
+}

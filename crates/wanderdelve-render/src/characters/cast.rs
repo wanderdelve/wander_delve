@@ -183,26 +183,170 @@ struct Fading {
 #[derive(Default)]
 pub struct Cast {
     drawn: HashMap<i64, Drawn>,
+    /// Where bodies are built on a thread of their own, if they are.
+    behind: Option<Behind>,
+    /// Those whose look made no body, by that look, so it's not tried again.
+    failed: HashMap<i64, Value>,
+}
+
+/// A body to build: whose, from what look, with what.
+struct Wanted {
+    id: i64,
+    look: Value,
+    npc: bool,
+    variants: i64,
+    kit: Arc<Kit>,
+}
+
+/// The bodies wanted, most needed first, and the one being built.
+#[derive(Default)]
+struct Queue {
+    wanted: Vec<Wanted>,
+    building: Option<(i64, Value)>,
+    closed: bool,
+}
+
+/// A thread building bodies one at a time, the most needed first.
+struct Behind {
+    queue: Arc<(std::sync::Mutex<Queue>, std::sync::Condvar)>,
+    made: std::sync::mpsc::Receiver<(i64, Value, Option<Drawn>)>,
+}
+
+impl Behind {
+    fn start() -> Behind {
+        let queue: Arc<(std::sync::Mutex<Queue>, std::sync::Condvar)> = Arc::default();
+        let (tell, done) = std::sync::mpsc::channel();
+        let theirs = queue.clone();
+        std::thread::Builder::new()
+            .name("bodies".into())
+            .spawn(move || {
+                let (lock, wake) = &*theirs;
+                loop {
+                    let wanted = {
+                        let mut queue = lock.lock().expect("the bodies' lock");
+                        while queue.wanted.is_empty() && !queue.closed {
+                            queue = wake.wait(queue).expect("the bodies' lock");
+                        }
+                        if queue.closed {
+                            return;
+                        }
+                        let wanted = queue.wanted.remove(0);
+                        queue.building = Some((wanted.id, wanted.look.clone()));
+                        wanted
+                    };
+                    let drawn = made(&wanted.kit, wanted.id, &wanted.look, wanted.npc, wanted.variants);
+                    if tell.send((wanted.id, wanted.look, drawn)).is_err() {
+                        return;
+                    }
+                    lock.lock().expect("the bodies' lock").building = None;
+                }
+            })
+            .expect("the bodies' thread");
+        Behind { queue, made: done }
+    }
+}
+
+impl Drop for Behind {
+    fn drop(&mut self) {
+        let (lock, wake) = &*self.queue;
+        lock.lock().expect("the bodies' lock").closed = true;
+        wake.notify_all();
+    }
 }
 
 impl Cast {
+    /// A cast whose bodies are built on a thread of its own, so a frame never waits on one: each
+    /// is drawn from when its body's ready, in the order the units are given.
+    pub fn behind() -> Cast {
+        Cast {
+            behind: Some(Behind::start()),
+            ..Cast::default()
+        }
+    }
+
     /// The figures of `units`, each moved on `dt` seconds through its clip, with what `kit` holds.
-    /// A creature is drawn on its skeleton's frame.
+    /// A creature is drawn on its skeleton's frame. Their bodies are built here and now.
     pub fn frame(&mut self, kit: &Kit, units: &[Unit<'_>], dt: f64) -> Vec<Figure> {
+        self.frame_with(kit, None, units, dt)
+    }
+
+    /// As `frame`, but built behind where the cast is (`Cast::behind`): a unit is drawn only once
+    /// its body's made, and one whose look changes keeps the body it had till its new one is.
+    pub fn frame_shared(&mut self, kit: &Arc<Kit>, units: &[Unit<'_>], dt: f64) -> Vec<Figure> {
+        self.frame_with(kit, Some(kit), units, dt)
+    }
+
+    fn frame_with(
+        &mut self,
+        kit: &Kit,
+        shared: Option<&Arc<Kit>>,
+        units: &[Unit<'_>],
+        dt: f64,
+    ) -> Vec<Figure> {
         let ids: std::collections::HashSet<i64> = units.iter().map(|u| u.id).collect();
         self.drawn.retain(|id, _| ids.contains(id));
-        let mut out = Vec::new();
-        for unit in units {
-            if self.drawn.get(&unit.id).is_none_or(|d| &d.from != unit.look) {
-                match made(kit, unit) {
-                    Some(drawn) => self.drawn.insert(unit.id, drawn),
-                    None => {
-                        self.drawn.remove(&unit.id);
+        self.failed.retain(|id, _| ids.contains(id));
+        let needs = |drawn: &HashMap<i64, Drawn>, failed: &HashMap<i64, Value>, unit: &Unit<'_>| {
+            drawn.get(&unit.id).is_none_or(|d| &d.from != unit.look)
+                && failed.get(&unit.id) != Some(unit.look)
+        };
+        match self.behind.as_ref().zip(shared) {
+            None => {
+                for unit in units {
+                    if needs(&self.drawn, &self.failed, unit) {
+                        match made(kit, unit.id, unit.look, unit.npc, unit.variants) {
+                            Some(drawn) => {
+                                self.drawn.insert(unit.id, drawn);
+                            }
+                            None => {
+                                self.drawn.remove(&unit.id);
+                                self.failed.insert(unit.id, unit.look.clone());
+                            }
+                        }
+                    }
+                }
+            }
+            Some((behind, kit)) => {
+                let looks: HashMap<i64, &Value> = units.iter().map(|u| (u.id, u.look)).collect();
+                for (id, look, drawn) in behind.made.try_iter() {
+                    if looks.get(&id) != Some(&&look) {
                         continue;
                     }
-                };
+                    match drawn {
+                        Some(drawn) => {
+                            self.drawn.insert(id, drawn);
+                        }
+                        None => {
+                            self.drawn.remove(&id);
+                            self.failed.insert(id, look);
+                        }
+                    }
+                }
+                let (lock, wake) = &*behind.queue;
+                let mut queue = lock.lock().expect("the bodies' lock");
+                let building = queue.building.clone();
+                queue.wanted = units
+                    .iter()
+                    .filter(|unit| needs(&self.drawn, &self.failed, unit))
+                    .filter(|unit| building.as_ref() != Some(&(unit.id, unit.look.clone())))
+                    .map(|unit| Wanted {
+                        id: unit.id,
+                        look: unit.look.clone(),
+                        npc: unit.npc,
+                        variants: unit.variants,
+                        kit: kit.clone(),
+                    })
+                    .collect();
+                if !queue.wanted.is_empty() {
+                    wake.notify_one();
+                }
             }
-            let drawn = self.drawn.get_mut(&unit.id).expect("just made");
+        }
+        let mut out = Vec::new();
+        for unit in units {
+            let Some(drawn) = self.drawn.get_mut(&unit.id) else {
+                continue;
+            };
             let pose = drawn.play(kit, &unit.stance, unit.act, dt);
             if unit.hidden {
                 continue;
@@ -219,13 +363,21 @@ impl Cast {
         }
         out
     }
+
+    /// Whether every body asked for is made or can't be: for tests, and for waiting on them.
+    pub fn settled(&self) -> bool {
+        self.behind.as_ref().is_none_or(|behind| {
+            let queue = behind.queue.0.lock().expect("the bodies' lock");
+            queue.wanted.is_empty() && queue.building.is_none()
+        })
+    }
 }
 
-/// A unit's figure made from its look: a person's body, or a creature's on its frame, each from
+/// The figure of unit `id`'s look `from`: a person's body, or a creature's on its frame, each from
 /// the kit's models where it has them. None for a creature whose frame can't build it.
-fn made(kit: &Kit, unit: &Unit<'_>) -> Option<Drawn> {
-    let mut random = seeded(look_seed(unit.id, unit.npc, unit.variants));
-    let look = resolve_recipe(unit.look, &kit.bodies, &mut random);
+fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Drawn> {
+    let mut random = seeded(look_seed(id, npc, variants));
+    let look = resolve_recipe(from, &kit.bodies, &mut random);
     let (body, rig, roles, items) = if frames::frame_of_look(&look, &kit.bodies).is_some() {
         let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
         let body = match kit.models.get(name) {
@@ -245,7 +397,7 @@ fn made(kit: &Kit, unit: &Unit<'_>) -> Option<Drawn> {
         (body, Rig::new(&skeleton(&look), &look), None, items)
     };
     Some(Drawn {
-        from: unit.look.clone(),
+        from: from.clone(),
         mesh: Arc::new(FigureMesh::holding(&body, &items, !look.sheathed)),
         rig,
         look,
