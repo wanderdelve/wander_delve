@@ -5545,6 +5545,7 @@ dependencies = [
  "wgpu",
  "winit",
  "workspace-hack",
+ "zip",
 ]
 
 [[package]]

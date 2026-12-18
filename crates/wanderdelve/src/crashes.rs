@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 
 use wanderdelve_client::{Folders, Nav, Screen, Shared, theme};
 
-/// How much of the log's end goes with a crash that left no word, and with a shared log.
+/// How much of the log's end goes with a crash shown on screen.
 const TAIL: usize = 60_000;
+/// How many of the newest logs a shared zip holds.
+const LOGS_SHARED: usize = 3;
 
 /// Where crashes are written down, in the app's root folder.
 #[derive(Debug, Clone)]
@@ -73,6 +75,40 @@ impl Crashes {
                 self.log()
             )),
         }
+    }
+
+    /// A zip of the newest logs, whole, with `note` as a file of its own if there is one: what's
+    /// shared from a phone, which is too much to paste.
+    pub fn zipped(&self, note: Option<(&str, &str)>) -> Vec<u8> {
+        use zip::write::SimpleFileOptions;
+        let mut logs: Vec<PathBuf> = std::fs::read_dir(&self.logs)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file())
+            .collect();
+        logs.sort();
+        let newest = logs.iter().rev().take(LOGS_SHARED);
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let mut add = |name: &str, bytes: &[u8]| -> zip::result::ZipResult<()> {
+            zip.start_file(name, SimpleFileOptions::default())?;
+            zip.write_all(bytes)?;
+            Ok(())
+        };
+        let mut written = note.map_or(Ok(()), |(name, text)| add(name, text.as_bytes()));
+        for path in newest {
+            let name = path
+                .file_name()
+                .map_or_else(Default::default, |n| n.to_string_lossy());
+            if let Ok(bytes) = std::fs::read(path) {
+                written = written.and_then(|()| add(&name, &bytes));
+            }
+        }
+        if let Err(e) = written {
+            tracing::warn!("couldn't zip the logs: {e}");
+        }
+        zip.finish().map(|c| c.into_inner()).unwrap_or_default()
     }
 
     /// The end of the newest log.
@@ -182,6 +218,35 @@ mod tests {
         let told = crashes.take_last().unwrap();
         assert!(told.starts_with("the GPU went away"), "{told}");
         assert!(told.contains("today"));
+    }
+
+    #[test]
+    fn the_newest_logs_zip_whole_with_a_note() {
+        use std::io::Read as _;
+        let (dir, crashes) = crashes();
+        let logs = Folders::at(dir.path()).logs();
+        for day in 10..14 {
+            std::fs::write(logs.join(format!("wanderdelve.2026-12-{day}.log")), "older\n").unwrap();
+        }
+        let bytes = crashes.zipped(Some(("what-went-wrong.txt", "the GPU went away")));
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut names: Vec<_> = zip.file_names().map(|n| n.unwrap().into_owned()).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "wanderdelve.2026-12-13.log",
+                "wanderdelve.2026-12-16.log",
+                "wanderdelve.2026-12-17.log",
+                "what-went-wrong.txt"
+            ]
+        );
+        let mut today = String::new();
+        zip.by_name("wanderdelve.2026-12-17.log")
+            .unwrap()
+            .read_to_string(&mut today)
+            .unwrap();
+        assert_eq!(today, "today\n");
     }
 
     #[test]

@@ -56,10 +56,13 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
     }
     let mut app = App::new(Start::default(), shared);
     if let Some(last) = last {
-        let android = android.clone();
+        let (android, sent_crashes) = (android.clone(), crashes.clone());
         app.open(Crashed::new(
             last,
-            Box::new(move |text| share::text(&android, text)),
+            Box::new(move |text| {
+                let zip = sent_crashes.zipped(Some(("what-went-wrong.txt", text)));
+                share::file(&android, &zip_name("crash"), ZIP, &zip);
+            }),
         ));
     }
     let assets = android.asset_manager();
@@ -72,9 +75,10 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
     let (shared, measured, logs) = (android.clone(), android.clone(), crashes.clone());
     let extras = Extras {
         readout: Some(
-            Readout::tapped(move || share::text(&shared, &logs.log())).measured(move |results| {
-                share::text(&measured, &format!("{}\n{results}", wanderdelve::BUILD));
-            }),
+            Readout::tapped(move || share::file(&shared, &zip_name("log"), ZIP, &logs.zipped(None)))
+                .measured(move |results| {
+                    share::text(&measured, &format!("{}\n{results}", wanderdelve::BUILD));
+                }),
         ),
         in_front: Some(Box::new(move |front| crashes.in_front(front))),
     };
@@ -112,4 +116,14 @@ fn unpack(assets: &AssetManager, name: &str, to: &Path) -> anyhow::Result<()> {
         .context("it isn't in the app")?;
     std::io::copy(&mut asset, &mut std::fs::File::create(to)?)?;
     Ok(())
+}
+
+const ZIP: &str = "application/zip";
+
+/// A shared zip's name, `what` it holds and when, so each is kept in Downloads beside the last.
+fn zip_name(what: &str) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    format!("wanderdelve-{what}-{now}.zip")
 }
