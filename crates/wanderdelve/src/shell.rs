@@ -93,6 +93,25 @@ struct Shell {
     failed: Option<anyhow::Error>,
 }
 
+/// Builds the world's drawing for `graphics` on a thread of its own and lets it go, so the GPU's
+/// pipelines are built and kept while the app opens, and play builds its own from what's kept
+/// in a moment. Only where the pipelines are kept.
+fn warm_pipelines(gpu: &wanderdelve_render::Gpu, graphics: &Graphics) {
+    if gpu.pipeline_cache().is_none() {
+        return;
+    }
+    let (gpu, settings) = (gpu.clone(), Step::usual(graphics.detail).settings);
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        drop(Renderer::drawing(&gpu, settings));
+        gpu.save_pipelines();
+        tracing::info!(
+            ms = started.elapsed().as_millis() as u64,
+            "built the GPU's pipelines ahead"
+        );
+    });
+}
+
 /// How often the screen's cutouts are looked for again.
 const CUTOUTS_EVERY: Duration = Duration::from_secs(1);
 
@@ -247,6 +266,7 @@ impl Open {
         let mut gpu = pollster::block_on(Gpu::new(event_loop, window.clone()))?;
         if let Some(make) = pipelines {
             gpu.render.keep_pipelines_in(app.shared().folders.root(), make);
+            warm_pipelines(&gpu.render, &app.shared().options.graphics);
         }
         let input = egui_winit::State::new(
             egui.clone(),

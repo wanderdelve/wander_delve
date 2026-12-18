@@ -7,7 +7,8 @@ use anyhow::Context;
 /// Makes a pipeline cache on a device from what an earlier one saved, if anything.
 pub type MakeCache = fn(&wgpu::Device, Option<&[u8]>) -> wgpu::PipelineCache;
 
-/// A GPU's device and queue, and what it is.
+/// A GPU's device and queue, and what it is. A clone is the same GPU, for another thread.
+#[derive(Clone)]
 pub struct Gpu {
     pub adapter: wgpu::Adapter,
     pub device: wgpu::Device,
@@ -77,7 +78,10 @@ impl Gpu {
         let Some(data) = cache.get_data() else {
             return;
         };
-        let part = file.with_extension("part");
+        // Its own part file, as two threads may save at once.
+        static SAVES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = SAVES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let part = file.with_extension(format!("part{n}"));
         if let Err(e) = std::fs::write(&part, &data).and_then(|()| std::fs::rename(&part, file)) {
             tracing::warn!("couldn't keep the GPU's pipelines: {e}");
         }
