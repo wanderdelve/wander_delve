@@ -82,6 +82,7 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
                 }),
         ),
         in_front: Some(Box::new(move |front| crashes.in_front(front))),
+        pipelines: Some(pipeline_cache),
         cutouts: Some(Box::new({
             let android = android.clone();
             move || cutouts::of(&android)
@@ -92,6 +93,21 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
         .build()
         .context("couldn't start the window system")?;
     shell::run(app, events, extras)
+}
+
+/// A cache of the GPU's pipelines, started from what an earlier run kept, if anything.
+fn pipeline_cache(device: &wgpu::Device, kept: Option<&[u8]>) -> wgpu::PipelineCache {
+    // SAFETY: what's kept was saved from this cache's `get_data` by an earlier run, in a file
+    // named for the GPU and driver it came from; with `fallback`, a driver that won't use it
+    // starts afresh.
+    #[allow(unsafe_code)]
+    unsafe {
+        device.create_pipeline_cache(&wgpu::PipelineCacheDescriptor {
+            label: Some("pipelines"),
+            data: kept,
+            fallback: true,
+        })
+    }
 }
 
 /// Installs the releases that came with the app and aren't installed yet. They're read out of its

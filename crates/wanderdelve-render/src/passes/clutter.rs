@@ -441,7 +441,7 @@ impl ClutterPass {
                 ..Default::default()
             },
             multiview_mask: None,
-            cache: None,
+            cache: context.cache,
         });
         let ranges_group = ranges_group(device, &ranges_layout, &[]);
         ClutterPass {

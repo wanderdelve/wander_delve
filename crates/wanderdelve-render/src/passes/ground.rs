@@ -401,7 +401,7 @@ impl GroundPass {
                     ..Default::default()
                 },
                 multiview_mask: None,
-                cache: None,
+                cache: context.cache,
             })
         };
         let pipeline = make(
@@ -473,7 +473,7 @@ impl GroundPass {
                 ..Default::default()
             },
             multiview_mask: None,
-            cache: None,
+            cache: context.cache,
         });
         GroundPass {
             pipeline,

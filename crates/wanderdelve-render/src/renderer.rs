@@ -154,6 +154,7 @@ impl Renderer {
             queue: &gpu.queue,
             frame_layout: &frame_layout,
             samples,
+            cache: gpu.pipeline_cache(),
         };
         let (passes, halos) = Renderer::passes_for(&context);
         Renderer {
@@ -202,6 +203,7 @@ impl Renderer {
             queue: &gpu.queue,
             frame_layout: &self.frame_layout,
             samples,
+            cache: gpu.pipeline_cache(),
         };
         (self.passes, self.halos) = Renderer::passes_for(&context);
         self.samples = samples;

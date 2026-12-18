@@ -32,6 +32,9 @@ pub struct Extras {
     /// Finds the parts of the screen its camera takes, in its pixels as left, top, right and
     /// bottom, asked about once a second, since turning the screen round moves them.
     pub cutouts: Option<Box<dyn Fn() -> Vec<[f32; 4]>>>,
+    /// Makes a cache of the GPU's pipelines from the file an earlier run saved, to build them
+    /// faster: a phone's GPU takes seconds to build them afresh.
+    pub pipelines: Option<wanderdelve_render::gpu::MakeCache>,
 }
 
 impl Extras {
@@ -41,6 +44,7 @@ impl Extras {
             readout: std::env::var_os("WANDERDELVE_READOUT").map(|_| Readout::default()),
             in_front: None,
             cutouts: None,
+            pipelines: None,
         }
     }
 }
@@ -142,7 +146,8 @@ impl ApplicationHandler for Shell {
         }
         let opened = match &mut self.open {
             Some(open) => open.come_back(),
-            None => Open::new(event_loop, &self.egui, &mut self.app).map(|open| self.open = Some(open)),
+            None => Open::new(event_loop, &self.egui, &mut self.app, self.extras.pipelines)
+                .map(|open| self.open = Some(open)),
         };
         if let Err(err) = opened {
             self.failed = Some(err);
@@ -153,6 +158,7 @@ impl ApplicationHandler for Shell {
     /// Only phones do this: the window's picture goes, and has to be let go of before we return.
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         if let Some(open) = &mut self.open {
+            open.gpu.render.save_pipelines();
             open.gpu.surface = None;
             open.repaint_at = None;
         }
@@ -220,7 +226,12 @@ impl ApplicationHandler for Shell {
 }
 
 impl Open {
-    fn new(event_loop: &ActiveEventLoop, egui: &egui::Context, app: &mut App) -> anyhow::Result<Open> {
+    fn new(
+        event_loop: &ActiveEventLoop,
+        egui: &egui::Context,
+        app: &mut App,
+        pipelines: Option<wanderdelve_render::gpu::MakeCache>,
+    ) -> anyhow::Result<Open> {
         let attributes = Window::default_attributes()
             .with_title("WanderDelve")
             .with_inner_size(LogicalSize::new(1280.0, 800.0))
@@ -233,7 +244,10 @@ impl Open {
         let graphics = app.shared().options.graphics.clone();
         window.set_fullscreen(display::fullscreen_for(&window, &graphics));
         app.shared_mut().resolutions = display::resolutions(&window);
-        let gpu = pollster::block_on(Gpu::new(event_loop, window.clone()))?;
+        let mut gpu = pollster::block_on(Gpu::new(event_loop, window.clone()))?;
+        if let Some(make) = pipelines {
+            gpu.render.keep_pipelines_in(app.shared().folders.root(), make);
+        }
         let input = egui_winit::State::new(
             egui.clone(),
             egui::ViewportId::ROOT,
@@ -455,6 +469,8 @@ impl Open {
         let step = step.unwrap_or(&usual);
         let world = self.world.get_or_insert_with(|| {
             let mut renderer = Renderer::drawing(&gpu.render, step.settings);
+            // Every pass's pipelines are built now, to keep for next time.
+            gpu.render.save_pipelines();
             if std::env::var_os("WANDERDELVE_GPU_TIMES").is_some() {
                 let timing = renderer.time_passes(&gpu.render);
                 tracing::info!(
@@ -671,7 +687,7 @@ impl Gpu {
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("wanderdelve"),
                 required_limits: limits,
-                required_features: wanderdelve_render::gpu::timestamps(&adapter),
+                required_features: wanderdelve_render::gpu::features(&adapter),
                 ..Default::default()
             })
             .await
@@ -695,6 +711,7 @@ impl Gpu {
                 adapter,
                 device,
                 queue,
+                pipelines: None,
             },
             surface: Some(surface),
             config,

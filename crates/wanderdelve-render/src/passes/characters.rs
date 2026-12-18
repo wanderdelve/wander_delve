@@ -245,7 +245,7 @@ impl CharacterPass {
                     ..Default::default()
                 },
                 multiview_mask: None,
-                cache: None,
+                cache: context.cache,
             })
         };
         let see_through = if context.samples == 1 {

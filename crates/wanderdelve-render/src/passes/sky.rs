@@ -120,7 +120,7 @@ impl SkyPass {
                     ..Default::default()
                 },
                 multiview_mask: None,
-                cache: None,
+                cache: context.cache,
             });
         SkyPass { pipeline, clouds }
     }

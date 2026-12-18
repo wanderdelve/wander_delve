@@ -197,7 +197,7 @@ impl ShapePass {
                 ..Default::default()
             },
             multiview_mask: None,
-            cache: None,
+            cache: context.cache,
         });
         ShapePass {
             pipeline,

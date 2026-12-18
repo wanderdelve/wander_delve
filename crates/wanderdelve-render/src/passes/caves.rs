@@ -208,7 +208,7 @@ impl CavePass {
                     ..Default::default()
                 },
                 multiview_mask: None,
-                cache: None,
+                cache: context.cache,
             })
         };
         CavePass {

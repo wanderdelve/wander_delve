@@ -30,6 +30,8 @@ pub struct Context<'a> {
     pub frame_layout: &'a wgpu::BindGroupLayout,
     /// Samples a pixel, for smooth edges.
     pub samples: u32,
+    /// Where the pipelines built are kept, to build them faster next time.
+    pub cache: Option<&'a wgpu::PipelineCache>,
 }
 
 /// What a pass may look at as a frame's made, before it's drawn.

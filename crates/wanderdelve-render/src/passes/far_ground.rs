@@ -177,7 +177,7 @@ impl FarGround {
                 ..Default::default()
             },
             multiview_mask: None,
-            cache: None,
+            cache: context.cache,
         });
         FarGround {
             pipeline,
