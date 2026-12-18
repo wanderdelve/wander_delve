@@ -107,7 +107,10 @@ impl Session {
                 self.touch
                     .feed(&i.events, &layout, swimming, mouse, i.time, covered)
             });
-            self.touch.take(&layout, swimming)
+            let mut moves = self.touch.take(&layout, swimming);
+            let speed = shared.options.interface.drag_speed;
+            moves.turn = moves.turn.map(|by| by * speed);
+            moves
         });
         // Slots tapped while you arrange the bars take what's chosen, or move.
         for at in fingers

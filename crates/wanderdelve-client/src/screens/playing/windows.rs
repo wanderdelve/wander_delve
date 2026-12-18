@@ -87,7 +87,25 @@ impl Session {
         let who = self.scene.you.as_ref().map_or("Your", |you| you.name.as_str());
         let (lan, lan_password, lan_problem) = (&mut self.lan, &mut self.lan_password, &mut self.lan_problem);
         let (audio, interface_changed) = (&mut shared.options.audio, &mut self.interface_changed);
+        let interface = &mut shared.options.interface;
+        let phone_options = interface.phone_mode();
         let more = |ui: &mut egui::Ui| {
+            // A phone's options in play, as Options has them.
+            if phone_options {
+                if ui
+                    .checkbox(&mut interface.minimal_frames, "Minimal frames")
+                    .changed()
+                {
+                    *interface_changed = true;
+                }
+                ui.horizontal(|ui| {
+                    ui.label("Camera drag speed");
+                    let changed =
+                        crate::screens::options::drag_speed(ui, &mut interface.drag_speed).changed();
+                    *interface_changed |= changed;
+                });
+                ui.separator();
+            }
             if let Some(walking) = walking.as_mut() {
                 let label = if walking.walk_to.on {
                     "Walk to a click: on"
@@ -120,7 +138,7 @@ impl Session {
             ctx,
             screen,
             self.scene.now(),
-            shared.options.interface.phone_mode(),
+            phone_options,
             |action| crate::keys::label_of(bindings.key_of(action)),
             more,
         ) {

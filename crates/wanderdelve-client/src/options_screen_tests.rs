@@ -151,6 +151,20 @@ fn the_frames_and_party_grid_are_interface_options() {
 }
 
 #[test]
+fn camera_drag_speed_shows_in_phone_mode() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    click(&mut harness, "Interface");
+    assert!(harness.query_by_label("Camera drag speed").is_none());
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::CheckBox, "Phone mode")
+        .click();
+    harness.run();
+    assert!(harness.query_all_by_label("Camera drag speed").count() > 0);
+    assert_eq!(harness.state().shared().options.interface.drag_speed, 1.0);
+}
+
+#[test]
 fn storage_shows_the_derived_data_cache_and_clears_it() {
     let dir = tempfile::tempdir().unwrap();
     let cache = crate::manage::cache_in(dir.path());

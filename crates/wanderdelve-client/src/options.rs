@@ -240,7 +240,12 @@ pub struct Interface {
     pub size: f32,
     /// Play's phone controls, with the mouse as a finger: always on a phone.
     pub phone: bool,
+    /// How far a finger dragged on the view turns you and the camera, as a share of the usual.
+    pub drag_speed: f32,
 }
+
+/// The least and most drag speed you can pick.
+pub const DRAG_SPEEDS: [f32; 2] = [0.25, 3.0];
 
 impl Interface {
     /// Whether play shows its phone controls.
@@ -264,6 +269,7 @@ impl Default for Interface {
             chat_filter: true,
             phone: false,
             size: 1.0,
+            drag_speed: 1.0,
         }
     }
 }

@@ -273,12 +273,23 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             ui.checkbox(on, what).labelled_by(label);
         });
     }
+    if ON_A_PHONE || interface.phone {
+        row(ui, "Camera drag speed", |ui, label| {
+            drag_speed(ui, &mut interface.drag_speed).labelled_by(label);
+        });
+    }
     if !ON_A_PHONE {
         row(ui, "Phone mode", |ui, label| {
             ui.checkbox(&mut interface.phone, "A phone's controls, the mouse as a finger")
                 .labelled_by(label);
         });
     }
+}
+
+/// A slider for how far a finger dragged on the view turns you, as a share of the usual.
+pub fn drag_speed(ui: &mut egui::Ui, speed: &mut f32) -> egui::Response {
+    let [least, most] = crate::options::DRAG_SPEEDS;
+    ui.add(egui::Slider::new(speed, least..=most).custom_formatter(|v, _| format!("{v:.2}x")))
 }
 
 impl OptionsScreen {
