@@ -55,7 +55,7 @@ impl Session {
         }
         let phone = shared.options.interface.phone_mode();
         let swimming = walking.walker.motion.swimming;
-        let layout = crate::touch::Layout::on(ui.ctx().content_rect());
+        let layout = crate::touch::Layout::in_window(ui.ctx());
         let fingers = phone.then(|| {
             let mouse = !cfg!(target_os = "android");
             ui.input(|i| self.touch.feed(&i.events, &layout, swimming, mouse));

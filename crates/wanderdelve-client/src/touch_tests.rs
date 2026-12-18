@@ -15,15 +15,15 @@ fn touch(id: u64, phase: TouchPhase, pos: Pos2) -> Event {
 }
 
 fn fed(touch: &mut Touch, events: &[Event]) -> Moves {
-    let layout = Layout::on(SCREEN);
+    let layout = Layout::on(SCREEN, 1.0);
     touch.feed(events, &layout, false, false);
     touch.take(&layout, false)
 }
 
 #[test]
 fn the_stick_runs_and_strafes_past_a_little_push() {
-    let layout = Layout::on(SCREEN);
-    assert_eq!(layout.stick, pos2(88.0, 412.0));
+    let layout = Layout::on(SCREEN, 1.0);
+    assert_eq!(layout.stick, pos2(112.0, 388.0));
     let mut fingers = Touch::default();
     let at = layout.stick;
     let moves = fed(&mut fingers, &[touch(1, TouchPhase::Start, at + vec2(5.0, -5.0))]);
@@ -40,7 +40,7 @@ fn the_stick_runs_and_strafes_past_a_little_push() {
 
 #[test]
 fn a_finger_off_the_controls_turns_while_the_stick_runs() {
-    let layout = Layout::on(SCREEN);
+    let layout = Layout::on(SCREEN, 1.0);
     let mut fingers = Touch::default();
     let moves = fed(
         &mut fingers,
@@ -84,7 +84,7 @@ fn two_fingers_on_the_view_pinch_and_dont_turn() {
 
 #[test]
 fn jump_is_held_while_touched_and_down_only_while_swimming() {
-    let layout = Layout::on(SCREEN);
+    let layout = Layout::on(SCREEN, 1.0);
     let mut fingers = Touch::default();
     let moves = fed(&mut fingers, &[touch(1, TouchPhase::Start, layout.jump)]);
     assert_eq!(moves.held, ["jump"].into_iter().collect());
@@ -102,7 +102,7 @@ fn jump_is_held_while_touched_and_down_only_while_swimming() {
 
 #[test]
 fn in_phone_mode_on_a_desktop_the_mouse_is_a_finger() {
-    let layout = Layout::on(SCREEN);
+    let layout = Layout::on(SCREEN, 1.0);
     let mut fingers = Touch::default();
     let events = [
         Event::PointerButton {
@@ -118,4 +118,21 @@ fn in_phone_mode_on_a_desktop_the_mouse_is_a_finger() {
     let moves = fingers.take(&layout, false);
     assert_eq!(moves.held, ["strafeRight"].into_iter().collect());
     assert!(!moves.turning, "touches are left to the mouse");
+}
+
+#[test]
+fn the_controls_keep_their_size_however_small_the_interface() {
+    let half = Layout::on(SCREEN, 2.0);
+    assert_eq!(half.stick, pos2(224.0, 276.0));
+    let mut fingers = Touch::default();
+    fingers.feed(
+        &[touch(1, TouchPhase::Start, half.stick + vec2(110.0, 0.0))],
+        &half,
+        false,
+        false,
+    );
+    assert!(
+        fingers.take(&half, false).held.contains("strafeRight"),
+        "the stick reaches twice as far"
+    );
 }
