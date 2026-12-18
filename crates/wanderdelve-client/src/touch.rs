@@ -31,6 +31,15 @@ const JUMP_RADIUS: f32 = 28.0;
 const DOWN_FROM: Vec2 = vec2(EDGE + 170.0 + 26.0, EDGE + 86.0 + 26.0);
 const DOWN_RADIUS: f32 = 26.0;
 
+/// How far a swipe up goes, and how much more up than across, to count.
+const SWIPE_UP: f32 = 60.0;
+
+/// Whether a finger from `from` to `to` swiped up, rather than across or a little.
+pub fn swiped_up(from: Pos2, to: Pos2) -> bool {
+    let by = to - from;
+    by.y <= -SWIPE_UP && -by.y > 1.5 * by.x.abs()
+}
+
 /// The mouse's finger, in phone mode on a desktop.
 const MOUSE: u64 = u64::MAX;
 

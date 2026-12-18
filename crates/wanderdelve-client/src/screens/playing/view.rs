@@ -22,6 +22,37 @@ use super::session::Session;
 use super::windows::start_talk;
 
 const TOO_FAR: &str = "You're too far away.";
+/// How often a phone logs where you and the camera are.
+const PLACED_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Logs where you and the camera are, and what's drawn of you and everyone, to find out from a
+/// phone's log why something isn't seen.
+fn log_placed(walking: &Walking, you: Option<&wanderdelve_protocol::messages::Character>) {
+    let figures = walking.figures.lock().map_or(0, |f| f.len());
+    // The figure standing nearest you, and how far off: yours, if you're drawn.
+    let mine = walking.figures.lock().ok().and_then(|f| {
+        let at = walking.walker.at;
+        f.iter()
+            .map(|figure| {
+                let foot = figure.foot;
+                let off = (f64::from(foot[0]) - at[0]).hypot(f64::from(foot[2]) - at[2]);
+                (foot, off, figure.mesh.vertices.len(), figure.mesh.bones)
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    });
+    tracing::info!(
+        you = ?walking.walker.at,
+        ground = ?walking.ground.height_at(walking.walker.at[0], walking.walker.at[2]).ok().flatten(),
+        camera = ?walking.last_camera().map(|c| c.at),
+        zoomed = walking.rig.distance,
+        eyes = walking.rig.first_person(),
+        look = you.map_or(0, |y| y.look.to_string().len()),
+        stealth = you.map_or("", |y| y.stealth.as_str()),
+        figures,
+        nearest_figure = ?mine,
+        "placed"
+    );
+}
 
 impl Session {
     /// Plays a frame in the view `rect`, you `walking` in it: steering, targeting and using
@@ -54,6 +85,10 @@ impl Session {
             });
         }
         let phone = shared.options.interface.phone_mode();
+        if phone && self.placed_told.is_none_or(|at| now - at >= PLACED_EVERY) {
+            self.placed_told = Some(now);
+            log_placed(walking, self.scene.you.as_ref());
+        }
         let swimming = walking.walker.motion.swimming;
         let layout = crate::touch::Layout::in_window(ui.ctx());
         let fingers = phone.then(|| {

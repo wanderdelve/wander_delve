@@ -180,11 +180,37 @@ impl Session {
         bars_left: f32,
         bars_top: f32,
     ) {
-        let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
         self.log.drop_quiet_whispers(self.scene.now());
-        egui::Area::new(egui::Id::unique("log"))
-            .pivot(egui::Align2::LEFT_BOTTOM)
-            .fixed_pos(egui::pos2(left, bottom))
+        let phone = shared.options.interface.phone_mode();
+        // Starting to type pulls it down.
+        self.chat_open |= phone && self.log.typing.is_some();
+        if phone && !self.chat_button(ctx, rect) {
+            return;
+        }
+        let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
+        // On a phone, it's pulled down over the top of the view, as wide as it, with the size
+        // you've set it to on a desktop left as it is.
+        let pulled = crate::options::LogLook {
+            size: Some([rect.width() - 32.0, rect.height() * PULLED_DOWN]),
+            ..shared.options.interface.log.clone()
+        };
+        let (pivot, at, width) = if phone {
+            (
+                egui::Align2::LEFT_TOP,
+                rect.left_top() + Vec2::new(8.0, 8.0),
+                rect.width() - 32.0,
+            )
+        } else {
+            (egui::Align2::LEFT_BOTTOM, egui::pos2(left, bottom), width)
+        };
+        let shown = egui::Area::new(egui::Id::unique("log"))
+            .pivot(pivot)
+            .fixed_pos(at)
+            .order(if phone {
+                egui::Order::Foreground
+            } else {
+                egui::Order::Middle
+            })
             .show(ctx, |ui| {
                 egui::Frame::new()
                     .fill(egui::Color32::from_black_alpha(110))
@@ -200,14 +226,18 @@ impl Session {
                         let log = &mut self.log;
                         let typed = log.typed.latest().0;
                         let last_typed = log.typed.latest().1.map(str::to_owned);
-                        if let Some(ask) = crate::log_view::show(
-                            ui,
-                            log,
-                            &mut shared.options.interface.log,
-                            width,
-                            self.scene.now(),
-                        ) {
+                        let mut phone_look = pulled.clone();
+                        let look = if phone {
+                            &mut phone_look
+                        } else {
+                            &mut shared.options.interface.log
+                        };
+                        if let Some(ask) = crate::log_view::show(ui, log, look, width, self.scene.now()) {
                             self.conn.send(ask);
+                        }
+                        if phone {
+                            // Only its text's size is kept from a phone.
+                            shared.options.interface.log.text_px = phone_look.text_px;
                         }
                         self.interface_changed |= shared.options.interface.log != before;
                         if let Some(on) = log.filter_set.take() {
@@ -221,8 +251,54 @@ impl Session {
                         }
                     });
             });
+        if phone {
+            self.swipe_chat_shut(ctx, shown.response.rect);
+        }
+    }
+
+    /// In phone mode, the button that pulls chat down, or puts it away, by the minimap. Gives
+    /// whether chat's down.
+    fn chat_button(&mut self, ctx: &egui::Context, rect: egui::Rect) -> bool {
+        let at = rect.right_top() + Vec2::new(-crate::map_view::MINIMAP_PX - 20.0, 8.0);
+        egui::Area::new(egui::Id::unique("chat button"))
+            .pivot(egui::Align2::RIGHT_TOP)
+            .fixed_pos(at)
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                let unread = self.log.tabs.iter().any(|tab| tab.unread);
+                let label = if unread { "chat •" } else { "chat" };
+                if ui.selectable_label(self.chat_open, label).clicked() {
+                    self.chat_open = !self.chat_open;
+                }
+            });
+        self.chat_open
+    }
+
+    /// A finger swiped up on chat, pulled down over `rect`, puts it away.
+    fn swipe_chat_shut(&mut self, ctx: &egui::Context, rect: egui::Rect) {
+        let (down, origin, at) = ctx.input(|i| {
+            (
+                i.pointer.any_down(),
+                i.pointer.press_origin(),
+                i.pointer.latest_pos(),
+            )
+        });
+        if down {
+            if let (Some(origin), Some(at)) = (origin, at)
+                && rect.contains(origin)
+            {
+                self.chat_swipe = Some((origin, at));
+            }
+        } else if let Some((from, to)) = self.chat_swipe.take()
+            && crate::touch::swiped_up(from, to)
+        {
+            self.chat_open = false;
+        }
     }
 }
+
+/// How much of the view's height chat takes, pulled down on a phone.
+const PULLED_DOWN: f32 = 0.45;
 
 /// The death panel over the top of the view `view`, and what its buttons ask of the server.
 pub(super) fn death_panel(ui: &mut egui::Ui, view: egui::Rect, panel: &death::Panel) -> Vec<ClientMessage> {

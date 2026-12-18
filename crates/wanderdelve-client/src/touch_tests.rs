@@ -136,3 +136,12 @@ fn the_controls_keep_their_size_however_small_the_interface() {
         "the stick reaches twice as far"
     );
 }
+
+#[test]
+fn a_swipe_up_goes_far_and_more_up_than_across() {
+    let from = pos2(300.0, 200.0);
+    assert!(swiped_up(from, from + vec2(10.0, -80.0)));
+    assert!(!swiped_up(from, from + vec2(0.0, -30.0)), "too little");
+    assert!(!swiped_up(from, from + vec2(90.0, -80.0)), "more across");
+    assert!(!swiped_up(from, from + vec2(0.0, 80.0)), "down");
+}

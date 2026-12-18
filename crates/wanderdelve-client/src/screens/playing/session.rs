@@ -57,6 +57,11 @@ pub(super) struct Session {
     pub(super) carry: Option<crate::arrange::Carry>,
     /// The fingers on the screen, in phone mode.
     pub(super) touch: crate::touch::Touch,
+    /// In phone mode, whether chat's pulled down, and where a finger on it went from and to.
+    pub(super) chat_open: bool,
+    pub(super) chat_swipe: Option<(egui::Pos2, egui::Pos2)>,
+    /// When where you and the camera are was last logged, in phone mode.
+    pub(super) placed_told: Option<Instant>,
     /// Whether the log's look or the meter changed since the options were last saved, and
     /// whether what's kept of them and what you typed has been read.
     pub(super) interface_changed: bool,
@@ -171,6 +176,9 @@ impl Session {
             hovered_thing: None,
             carry: None,
             touch: Default::default(),
+            chat_open: false,
+            chat_swipe: None,
+            placed_told: None,
             interface_changed: false,
             kept_read: false,
             keys: crate::character_keys::Keys::none(),
