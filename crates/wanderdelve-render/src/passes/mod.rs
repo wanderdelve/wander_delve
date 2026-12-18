@@ -69,7 +69,7 @@ pub struct Prepare<'a> {
 /// One pass of a frame. It builds its pipelines when it's made, so drawing never waits on a
 /// shader. Each frame it prepares what it draws, then draws into the frame's main color and depth
 /// targets with the frame's uniforms bound as group 0.
-pub trait Pass {
+pub trait Pass: Send {
     fn name(&self) -> &'static str;
     fn prepare(&mut self, _prepare: &mut Prepare<'_>) {}
     /// Whether it's still making ready what it would draw.

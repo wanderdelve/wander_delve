@@ -1,17 +1,31 @@
-use std::cell::Cell;
-use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::budget::{Budget, Part};
 
+/// A clock the test moves, in seconds.
+#[derive(Default)]
+struct Cell(AtomicU64);
+
+impl Cell {
+    fn get(&self) -> f64 {
+        f64::from_bits(self.0.load(Ordering::Relaxed))
+    }
+
+    fn set(&self, t: f64) {
+        self.0.store(t.to_bits(), Ordering::Relaxed);
+    }
+}
+
 /// A budget on a clock the test moves.
-fn budget() -> (Budget, Rc<Cell<f64>>) {
-    let t = Rc::new(Cell::new(0.0));
+fn budget() -> (Budget, Arc<Cell>) {
+    let t = Arc::new(Cell::default());
     let clock = t.clone();
     (Budget::with_clock(move || clock.get()), t)
 }
 
 /// One turn of `part`'s, each piece taking `piece_ms`, at most `most` of them. Gives the ms it took.
-fn go(budget: &mut Budget, t: &Cell<f64>, part: Part, piece_ms: f64, most: usize) -> f64 {
+fn go(budget: &mut Budget, t: &Cell, part: Part, piece_ms: f64, most: usize) -> f64 {
     let from = t.get();
     let mut turn = budget.turn(part);
     let mut n = 0;

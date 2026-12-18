@@ -17,7 +17,7 @@ const SAVED_FRAMES: f64 = 2.0;
 
 /// The parts sharing frames, and the clock they're timed by.
 pub struct Budget {
-    clock: Box<dyn Fn() -> f64>,
+    clock: Box<dyn Fn() -> f64 + Send>,
     /// Whether a frame's begun: until one has, there's no limit.
     framed: bool,
     /// How many times their usual time frames get, more while play's loading.
@@ -54,7 +54,7 @@ impl Default for Budget {
 
 impl Budget {
     /// A budget timed by `clock`, in milliseconds.
-    pub fn with_clock(clock: impl Fn() -> f64 + 'static) -> Budget {
+    pub fn with_clock(clock: impl Fn() -> f64 + Send + 'static) -> Budget {
         Budget {
             clock: Box::new(clock),
             framed: false,

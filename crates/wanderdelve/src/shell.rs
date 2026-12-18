@@ -93,24 +93,27 @@ struct Shell {
     failed: Option<anyhow::Error>,
 }
 
-/// Builds the world's drawing for `graphics` on a thread of its own and lets it go, so the GPU's
-/// pipelines are built and kept while the app opens, and play builds its own from what's kept
-/// in a moment. Only where the pipelines are kept.
-fn warm_pipelines(gpu: &wanderdelve_render::Gpu, graphics: &Graphics) {
-    if gpu.pipeline_cache().is_none() {
-        return;
-    }
+/// Builds the world's drawing for `graphics` on a thread of its own while the app opens, its
+/// GPU pipelines kept for next time, and gives it, for the first screen to draw the world to
+/// take. Only where the pipelines are kept.
+fn warm_pipelines(gpu: &wanderdelve_render::Gpu, graphics: &Graphics) -> Option<Warmed> {
+    gpu.pipeline_cache()?;
     let (gpu, settings) = (gpu.clone(), Step::usual(graphics.detail).settings);
+    let (give, warmed) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let started = Instant::now();
-        drop(Renderer::drawing(&gpu, settings));
+        let _ = give.send(Renderer::drawing(&gpu, settings));
         gpu.save_pipelines();
         tracing::info!(
             ms = started.elapsed().as_millis() as u64,
             "built the GPU's pipelines ahead"
         );
     });
+    Some(warmed)
 }
+
+/// The world's drawing being built ahead (`warm_pipelines`).
+type Warmed = std::sync::mpsc::Receiver<Renderer>;
 
 /// How often the screen's cutouts are looked for again.
 const CUTOUTS_EVERY: Duration = Duration::from_secs(1);
@@ -134,6 +137,8 @@ struct Open {
     placed_for: Graphics,
     /// What draws the world's view, once a screen's asked for it.
     world: Option<WorldPicture>,
+    /// The world's drawing being built ahead, till it's taken or not ready when first wanted.
+    warmed: Option<Warmed>,
     /// What draws objects' thumbnails, once a screen's asked for one.
     thumbnailer: Option<wanderdelve_render::thumbnails::Thumbnailer>,
     /// What draws a scene turning, once a screen's asked for one.
@@ -264,9 +269,10 @@ impl Open {
         window.set_fullscreen(display::fullscreen_for(&window, &graphics));
         app.shared_mut().resolutions = display::resolutions(&window);
         let mut gpu = pollster::block_on(Gpu::new(event_loop, window.clone()))?;
+        let mut warmed = None;
         if let Some(make) = pipelines {
             gpu.render.keep_pipelines_in(app.shared().folders.root(), make);
-            warm_pipelines(&gpu.render, &app.shared().options.graphics);
+            warmed = warm_pipelines(&gpu.render, &app.shared().options.graphics);
         }
         let input = egui_winit::State::new(
             egui.clone(),
@@ -293,6 +299,7 @@ impl Open {
             pass_times: PassTimes::default(),
             placed_for: graphics,
             world: None,
+            warmed,
             thumbnailer: None,
             previewer: None,
         })
@@ -489,8 +496,18 @@ impl Open {
         let gpu = &self.gpu;
         let usual = Step::usual(graphics.detail);
         let step = step.unwrap_or(&usual);
+        let warmed = match self.world {
+            None => self.warmed.take().and_then(|warmed| warmed.try_recv().ok()),
+            Some(_) => None,
+        };
         let world = self.world.get_or_insert_with(|| {
-            let mut renderer = Renderer::drawing(&gpu.render, step.settings);
+            let mut renderer = match warmed {
+                Some(mut warmed) => {
+                    warmed.settings = step.settings;
+                    warmed
+                }
+                None => Renderer::drawing(&gpu.render, step.settings),
+            };
             // Every pass's pipelines are built now, to keep for next time.
             gpu.render.save_pipelines();
             if std::env::var_os("WANDERDELVE_GPU_TIMES").is_some() {
