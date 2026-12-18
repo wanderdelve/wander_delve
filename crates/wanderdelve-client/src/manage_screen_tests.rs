@@ -421,3 +421,54 @@ fn picture_of_deleting_a_game() {
     let path = testing::pictures_dir().join("delete-game.png");
     h.render().unwrap().save(path).unwrap();
 }
+
+#[test]
+fn an_exported_game_opens_as_a_copy_with_your_name_in_it() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    let folder = data.path().join("games/mine");
+    let saves = wanderdelve_saves::Saves::open(folder.join("save.sqlite")).unwrap();
+    saves
+        .create_character(&wanderdelve_protocol::create::NewCharacter {
+            player: "Ada".into(),
+            origin: "stock-system:human".into(),
+            class: "stock-system:knight".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    drop(saves);
+    let zip = data.path().join("mine.zip");
+    wanderdelve_server::export::write(&folder, &data.path().join("packages"), &zip).unwrap();
+
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    click(&mut harness, "Open an exported Game");
+    assert!(harness.query_by_label_contains("It's a copy.").is_some());
+    assert!(harness.query_by_label("Pick its zip…").is_some());
+
+    // On another machine, it's there with its packages, and you're who played it.
+    let (there, shared) = fresh();
+    let mut harness = testing::harness(App::new(ManageScreen::with_export(zip.clone()), shared));
+    testing::wait_until_shows(&mut harness, "World small 0.1.0");
+    assert!(harness.query_by_label("installed").is_some());
+    let you = std::fs::read_to_string(there.path().join("games/mine/you.toml")).unwrap();
+    assert!(you.contains("Ada"), "{you}");
+
+    // Opened again, it goes beside the first.
+    let mut harness = testing::harness(App::new(ManageScreen::with_export(zip), fresh_at(there.path())));
+    testing::wait_until_shows(&mut harness, "Mine (2) Stopped");
+    assert!(there.path().join("games/mine-2/save.sqlite").is_file());
+}
+
+#[test]
+fn a_zip_that_isnt_an_exported_game_says_so_and_adds_nothing() {
+    let (data, shared) = fresh();
+    let zip = data.path().join("junk.zip");
+    std::fs::write(&zip, b"junk").unwrap();
+    let mut harness = testing::harness(App::new(ManageScreen::with_export(zip), shared));
+    testing::wait_until_shows(&mut harness, "isn't a zip");
+    assert!(
+        harness.query_by_label("Pick its zip…").is_some(),
+        "to try another"
+    );
+    assert!(harness.query_by_label("No Games yet.").is_some());
+}

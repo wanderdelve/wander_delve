@@ -167,3 +167,38 @@ fn serve_runs_an_export_unpacking_it_only_the_first_time() {
         "run again, it keeps what changed since"
     );
 }
+
+#[test]
+fn an_export_opened_where_its_game_is_already_goes_beside_it_numbered() {
+    let here = tempfile::tempdir().unwrap();
+    game_in(here.path(), "mine", "Mine");
+    let folder = here.path().join("games/mine");
+    players_in(&folder, &[("Ada", "stock-system:knight")]);
+    let was = std::fs::read(folder.join("game.toml")).unwrap();
+    let out = here.path().join("mine.zip");
+    let packages = here.path().join("packages");
+    let name = |folder: &Path| wanderdelve_game::Game::read(folder).unwrap().file.name;
+
+    export::write(&folder, &packages, &out).unwrap();
+    let second = export::unpack_beside(here.path(), &out).unwrap();
+    assert_eq!(second, here.path().join("games/mine-2"));
+    assert_eq!(name(&second), "Mine (2)");
+    assert_eq!(manage::users(&second).unwrap().players[0].name, "Ada");
+    assert_eq!(
+        std::fs::read(folder.join("game.toml")).unwrap(),
+        was,
+        "the one there is left as it is"
+    );
+
+    // A copy of a copy is numbered on, not twice.
+    export::write(&second, &packages, &out).unwrap();
+    let third = export::unpack_beside(here.path(), &out).unwrap();
+    assert_eq!(third, here.path().join("games/mine-3"));
+    assert_eq!(name(&third), "Mine (3)");
+
+    // Where it's new, it keeps its folder and name.
+    let there = tempfile::tempdir().unwrap();
+    let moved = export::unpack_beside(there.path(), &out).unwrap();
+    assert_eq!(moved, there.path().join("games/mine-2"));
+    assert_eq!(name(&moved), "Mine (2)");
+}

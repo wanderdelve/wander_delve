@@ -13,7 +13,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use wanderdelve_game::installed::Packages;
-use wanderdelve_game::{GAME_FILE, Game, SAVE_FILE, games_dir, packages_dir};
+use wanderdelve_game::{GAME_FILE, Game, SAVE_FILE, free_folder, game_folders, games_dir, packages_dir};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
@@ -87,13 +87,28 @@ pub enum Unpacked {
 /// Unpacks the export at `zip` into data folder `root`: its Game into `games/`, and the releases
 /// it hasn't got into `packages/`. A Game folder of the same name is left as it is.
 pub fn unpack(root: &Path, zip: &Path) -> Result<Unpacked, String> {
+    unpack_at(root, zip, false)
+}
+
+/// Unpacks the export at `zip` into data folder `root` as `unpack` does, giving its Game's folder.
+/// Where a Game has its folder or its name already, it goes beside it, numbered: `mine-2`, called
+/// "Mine (2)".
+pub fn unpack_beside(root: &Path, zip: &Path) -> Result<PathBuf, String> {
+    match unpack_at(root, zip, true)? {
+        Unpacked::New(folder) | Unpacked::There(folder) => Ok(folder),
+    }
+}
+
+/// Unpacks the export at `zip` into data folder `root`. A Game there already is left as it is, and
+/// with `beside` the export's goes beside it.
+fn unpack_at(root: &Path, zip: &Path, beside: bool) -> Result<Unpacked, String> {
     let shown = zip.display().to_string();
     let file = File::open(zip).map_err(|e| format!("couldn't read {shown}: {e}"))?;
     let mut archive = ZipArchive::new(file).map_err(|e| format!("{shown} isn't a zip: {e}"))?;
     let entries = entries(&mut archive).map_err(|why| format!("{shown} isn't a Game's export: {why}"))?;
-    let folder = games_dir(root).join(&entries.game);
+    let mut folder = games_dir(root).join(&entries.game);
     let _turn = crate::manage::turn();
-    if folder.exists() {
+    if folder.exists() && !beside {
         return Ok(Unpacked::There(folder));
     }
     let making = games_dir(root).join(format!(".{}.unpacking", entries.game));
@@ -107,7 +122,17 @@ pub fn unpack(root: &Path, zip: &Path) -> Result<Unpacked, String> {
             MAX_GAME_FILE,
         )?;
         extract(&mut archive, entries.save, &making.join(SAVE_FILE), MAX_SAVE)?;
-        let game = Game::read(&making).map_err(|e| e.to_string())?;
+        let mut game = Game::read(&making).map_err(|e| e.to_string())?;
+        if beside {
+            let name = free_name(root, &game.file.name);
+            if folder.exists() {
+                folder = free_folder(&games_dir(root), unnumbered(&game.file.name));
+            }
+            if name != game.file.name {
+                game.file.name = name;
+                game.write().map_err(|e| e.to_string())?;
+            }
+        }
         wanderdelve_saves::Saves::open(game.save())
             .map_err(|e| format!("its save file doesn't read: {e}"))?;
         let packages = Packages::new(packages_dir(root));
@@ -127,12 +152,37 @@ pub fn unpack(root: &Path, zip: &Path) -> Result<Unpacked, String> {
                 .install(&bytes, Some(&hash))
                 .map_err(|e| format!("{name}: {e}"))?;
         }
-        std::fs::rename(&making, &folder).map_err(|e| format!("couldn't make {}: {e}", folder.display()))
+        std::fs::rename(&making, &folder).map_err(|e| format!("couldn't make {}: {e}", folder.display()))?;
+        Ok(folder)
     })();
     if made.is_err() {
         let _ = std::fs::remove_dir_all(&making);
     }
-    made.map(|()| Unpacked::New(folder))
+    made.map(Unpacked::New)
+}
+
+/// `name`, or where a Game in data folder `root` has it already, the first of "`name` (2)",
+/// "`name` (3)" and so on that none has.
+fn free_name(root: &Path, name: &str) -> String {
+    let taken: Vec<String> = game_folders(&games_dir(root))
+        .iter()
+        .filter_map(|folder| Some(Game::read(folder).ok()?.file.name))
+        .collect();
+    let mut free = name.to_string();
+    let mut n = 2;
+    while taken.contains(&free) {
+        free = format!("{} ({n})", unnumbered(name));
+        n += 1;
+    }
+    free
+}
+
+/// `name` without a number that `free_name` put after it.
+fn unnumbered(name: &str) -> &str {
+    name.strip_suffix(')')
+        .and_then(|rest| rest.rsplit_once(" ("))
+        .filter(|(base, n)| !base.is_empty() && n.parse::<u32>().is_ok())
+        .map_or(name, |(base, _)| base)
 }
 
 /// The folder of the Game in the export at `zip`, once it's in data folder `root`: unpacked the

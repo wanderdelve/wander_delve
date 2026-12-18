@@ -25,6 +25,8 @@ enum Pane {
     Remote(String),
     /// Making a new Game.
     New,
+    /// Opening an exported Game.
+    Open,
 }
 
 /// The picked Game's tabs.
@@ -37,6 +39,9 @@ enum Tab {
 
 /// What an upgrade would move, None for nothing, or why it can't be made.
 type Newest = Result<Option<wanderdelve_game::Upgrade>, String>;
+
+/// An exported Game being opened, giving its folder and who you are in it, if only one's played it.
+type Unpacking = Loading<Result<(std::path::PathBuf, Option<String>), String>>;
 
 /// An upgrade being made, giving what moved.
 type Upgrading = Loading<Result<Vec<wanderdelve_game::Moved>, String>>;
@@ -68,6 +73,9 @@ pub struct ManageScreen {
     /// An export being written, and where the last one went.
     exporting: Option<Loading<Result<std::path::PathBuf, String>>>,
     exported: Option<std::path::PathBuf>,
+    /// The exported Game picked to open, till it's begun, and it being opened.
+    export: Option<std::path::PathBuf>,
+    unpacking: Option<Unpacking>,
     /// What upgrading the picked Game would move, by its folder; the upgrade under way; and the
     /// Game last upgraded, with how many packages moved.
     upgrade: Option<(std::path::PathBuf, Fetched<Newest>)>,
@@ -104,6 +112,8 @@ impl Default for ManageScreen {
             remotes: RemoteGames::default(),
             exporting: None,
             exported: None,
+            export: None,
+            unpacking: None,
             upgrade: None,
             upgrading: None,
             upgraded: None,
@@ -131,6 +141,7 @@ impl Screen for ManageScreen {
             self.games = Some(manage::games(shared.folders.root()));
         }
         self.remotes.ask(ui.ctx(), shared);
+        self.unpacked(shared);
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(320.0);
@@ -145,6 +156,7 @@ impl Screen for ManageScreen {
                 Pane::Game(folder) => self.game_pane(ui, shared, &folder),
                 Pane::Remote(addr) => self.remote_pane(ui, shared, &addr),
                 Pane::New => self.new_pane(ui, shared),
+                Pane::Open => self.open_pane(ui, shared),
             });
         });
         Nav::Stay
@@ -156,6 +168,15 @@ impl ManageScreen {
     pub fn with_game(folder: std::path::PathBuf) -> ManageScreen {
         ManageScreen {
             pane: Pane::Game(folder),
+            ..ManageScreen::default()
+        }
+    }
+
+    /// Manage, opening the exported Game at `zip`.
+    pub fn with_export(zip: std::path::PathBuf) -> ManageScreen {
+        ManageScreen {
+            pane: Pane::Open,
+            export: Some(zip),
             ..ManageScreen::default()
         }
     }
@@ -208,6 +229,73 @@ impl ManageScreen {
             self.name.clear();
             self.worlds = manage::worlds(shared.folders.root());
             self.world = self.worlds.first().map(|w| w.path.clone());
+        }
+        ui.add_space(4.0);
+        let open = egui::Button::new("Open an exported Game").min_size(Vec2::new(ui.available_width(), 44.0));
+        if ui.add(open).clicked() {
+            self.pane = Pane::Open;
+            self.deleting = None;
+            self.problem = None;
+        }
+    }
+
+    /// Opening a Game that Export… wrote, here or on another machine, as one of yours.
+    fn open_pane(&mut self, ui: &mut egui::Ui, shared: &Shared) {
+        ui.label(theme::heading("Open an exported Game", 30.0));
+        ui.add_space(8.0);
+        ui.label("Adds a Game that Export… wrote to your Games, with its save and its packages.");
+        ui.label(theme::muted(
+            "It's a copy. Play it here and where it came from, and each goes its own way.",
+        ));
+        ui.add_space(12.0);
+        if self.unpacking.is_some() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(theme::muted("Opening…"));
+            });
+            return;
+        }
+        if theme::primary_button(ui, "Pick its zip…", true).clicked() {
+            self.export = crate::pick::file("The exported Game", ("Game export", &["zip"]));
+        }
+        if let Some(zip) = self.export.take() {
+            self.problem = None;
+            let root = shared.folders.root().to_path_buf();
+            self.unpacking = Some(Loading::start(ui.ctx(), move || {
+                let folder = wanderdelve_server::export::unpack_beside(&root, &zip)?;
+                let you = match manage::users(&folder)?.players.as_slice() {
+                    [only] => Some(only.name.clone()),
+                    _ => None,
+                };
+                Ok((folder, you))
+            }));
+        }
+        parts::problem(ui, &self.problem);
+    }
+
+    /// Takes in an exported Game once it's opened, showing it, with your name in it if it's clear
+    /// who you are.
+    fn unpacked(&mut self, shared: &Shared) {
+        let Some(done) = self.unpacking.as_ref().and_then(Loading::take) else {
+            return;
+        };
+        self.unpacking = None;
+        match done {
+            Ok((folder, you)) => {
+                if let (Some(you), Some(name)) = (you, folder.file_name().and_then(|n| n.to_str()))
+                    && let Err(why) = shared.worlds.set_player_name(&format!("games/{name}"), &you)
+                {
+                    tracing::warn!("couldn't save your name: {why}");
+                }
+                self.forget_users();
+                self.games = Some(manage::games(shared.folders.root()));
+                self.problem = None;
+                self.pane = Pane::Game(folder);
+            }
+            Err(why) => {
+                self.pane = Pane::Open;
+                self.problem = Some(why);
+            }
         }
     }
 
@@ -391,7 +479,7 @@ impl ManageScreen {
                 .add_enabled(ready, egui::Button::new("Export…"))
                 .on_disabled_hover_text("It's missing a package, so it can't be exported whole.");
             ui.label(theme::muted(
-                "One zip of the Game and its packages, for a server to run with serve --export.",
+                "One zip of the Game and its packages, for another machine to open, or a server to run with serve --export.",
             ));
             if !export.clicked() {
                 return;
