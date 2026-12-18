@@ -79,6 +79,7 @@ pub mod recent_log;
 pub mod reconnect;
 pub mod records;
 pub mod records_view;
+pub mod registers;
 pub mod remote_admin;
 pub mod reports;
 pub mod scene;

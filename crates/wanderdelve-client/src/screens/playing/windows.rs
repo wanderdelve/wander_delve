@@ -149,7 +149,7 @@ impl Session {
         }
         crate::records_view::toast(ctx, ctx.content_rect(), &mut self.records, self.scene.now());
         crate::records_view::restart_notice(ctx, ctx.content_rect(), &self.records, self.scene.now());
-        self.show_maps(ctx);
+        self.show_maps(ctx, shared.options.interface.phone_mode());
         for message in self.quest_windows.show(ctx, &mut self.quests, wearer.level) {
             self.conn.send(message);
         }
@@ -178,7 +178,8 @@ impl Session {
     }
 
     /// The map and minimap, once you're in the world, keeping the ground round you.
-    fn show_maps(&mut self, ctx: &egui::Context) {
+    /// On a `phone` there's no minimap, and the quest tracker goes left of the registers.
+    fn show_maps(&mut self, ctx: &egui::Context, phone: bool) {
         let Some(walking) = self.walking.as_ref() else {
             return;
         };
@@ -198,14 +199,21 @@ impl Session {
             self.maps.your_zone(),
         );
         let screen = ctx.content_rect();
-        let minimap = self
-            .maps
-            .minimap(ctx, screen, &marks, &self.crafts.nodes, &self.crafts.professions);
-        // Under the minimap, beside any bars down the right.
-        let bars = crate::hud::right_bars(screen, &self.slot_views);
+        let corner = if phone {
+            let layout = crate::touch::Layout::in_window(ctx);
+            let top = layout.pairs[0].bottom() + 8.0 * layout.scale;
+            egui::pos2(layout.registers_left() - 12.0 * layout.scale, top)
+        } else {
+            let minimap =
+                self.maps
+                    .minimap(ctx, screen, &marks, &self.crafts.nodes, &self.crafts.professions);
+            // Under the minimap, beside any bars down the right.
+            let bars = crate::hud::right_bars(screen, &self.slot_views);
+            egui::pos2(minimap.right().min(bars - 8.0), minimap.bottom() + 8.0)
+        };
         crate::quest_view::tracker(
             ctx,
-            egui::pos2(minimap.right().min(bars - 8.0), minimap.bottom() + 8.0),
+            corner,
             crate::hud::bottom_bars(screen, &self.slot_views).1,
             &self.quests,
         );

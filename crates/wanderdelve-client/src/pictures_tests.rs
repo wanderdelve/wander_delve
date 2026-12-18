@@ -963,3 +963,46 @@ fn pictures_of_the_editors_erosion_tools() {
         h.event(egui::Event::PointerMoved(middle + egui::vec2(-150.0, 120.0)));
     });
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_phone_controls() {
+    use egui::{Event, TouchDeviceId, TouchId, TouchPhase, vec2};
+    // A Pixel 4a 5G held sideways, in points: a register flicked up and right, shift held.
+    let mut harness = Harness::builder()
+        .with_size(vec2(851.0, 393.0))
+        .wgpu()
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            let rect = ui.max_rect();
+            ui.painter()
+                .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
+            let layout = crate::touch::Layout::on(rect, 1.0);
+            let touch = |id, phase, pos| Event::Touch {
+                device_id: TouchDeviceId(0),
+                id: TouchId(id),
+                phase,
+                pos,
+                force: None,
+            };
+            let mut fingers = crate::touch::Touch::default();
+            let from = layout.registers[1];
+            let events = [
+                touch(1, TouchPhase::Start, from),
+                touch(1, TouchPhase::Move, from + vec2(45.0, -45.0)),
+                touch(2, TouchPhase::Start, layout.shift),
+                touch(3, TouchPhase::Start, layout.stick + vec2(10.0, -40.0)),
+            ];
+            fingers.feed(&events, &layout, true, false, 0.0);
+            let names = ["Target ahead", "Talk ahead", "Use ahead", "Quick map"];
+            fingers.draw(ui.painter(), &layout, true, |bar, slot| match bar {
+                crate::bars::PHONE_EXTRA => names.get(slot % 4).map_or("", |n| n).to_string(),
+                _ if slot % 3 == 0 => String::new(),
+                _ => format!("Holy Fire {bar}.{slot}"),
+            });
+        });
+    harness.run();
+    let image = harness.render().expect("the GPU draws the controls");
+    let dir = crate::testing::pictures_dir();
+    image.save(dir.join("phone-controls.png")).unwrap();
+}

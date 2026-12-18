@@ -1,7 +1,9 @@
 //! Play's controls on a phone, held sideways: a thumbstick at the bottom left runs forward and
 //! back and strafes, and a jump button sits at the bottom right, with a down button right of the
 //! stick while you swim, which jump swims up from. A finger dragged anywhere else turns you and
-//! the camera together, and two pinch to zoom. Several fingers work at once.
+//! the camera together, and two pinch to zoom. The registers on the right fire your bars, as
+//! `registers` says, with shift at the bottom and the buttons picking their pair of bars at the
+//! top. Several fingers work at once.
 //!
 //! On a desktop in phone mode, the mouse is a finger, so the controls can be tried without a
 //! phone.
@@ -10,6 +12,7 @@ use std::collections::BTreeMap;
 
 use egui::{Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 
+use crate::registers::{self, PAIRS, REGISTERS, Way};
 use crate::walking::Held;
 
 // Sizes are the screen's own points, which the interface's size doesn't shrink.
@@ -31,6 +34,25 @@ const JUMP_RADIUS: f32 = 28.0;
 const DOWN_FROM: Vec2 = vec2(EDGE + 170.0 + 26.0, EDGE + 86.0 + 26.0);
 const DOWN_RADIUS: f32 = 26.0;
 
+/// The first three registers, from the screen's top right corner to the first's middle, and how
+/// far down each next one is.
+const REGISTERS_FROM: Vec2 = vec2(EDGE + 41.0 + 28.0, 68.0 + 28.0);
+const REGISTER_STEP: f32 = 70.0;
+/// The fourth register, from the bottom right corner, left of jump.
+const MORE_FROM: Vec2 = vec2(EDGE + 111.0 + 28.0, EDGE + 20.0 + 28.0);
+const REGISTER_RADIUS: f32 = 28.0;
+/// Shift, from the bottom left corner, right of the stick.
+const SHIFT_FROM: Vec2 = vec2(EDGE + 170.0 + 26.0, EDGE + 22.0 + 26.0);
+const SHIFT_RADIUS: f32 = 26.0;
+/// The buttons picking the pair of bars, from the top right corner, bars 1 and 2 rightmost.
+const PAIRS_FROM: Vec2 = vec2(16.0, 8.0);
+const PAIR_SIZE: Vec2 = vec2(44.0, 30.0);
+const PAIR_GAP: f32 = 6.0;
+/// The ring a flick has to leave, and how far out what it picks shows.
+const RING_RADIUS: f32 = 45.0;
+const PICKED_OUT: f32 = 48.0;
+const PICKED_SIZE: f32 = 40.0;
+
 /// How far a swipe up goes, and how much more up than across, to count.
 const SWIPE_UP: f32 = 60.0;
 
@@ -49,6 +71,10 @@ pub struct Layout {
     pub stick: Pos2,
     pub jump: Pos2,
     pub down: Pos2,
+    pub registers: [Pos2; REGISTERS],
+    pub shift: Pos2,
+    /// The buttons picking the pair of bars, by pair.
+    pub pairs: [Rect; PAIRS],
     /// The interface's points to one of the screen's own.
     pub scale: f32,
 }
@@ -70,6 +96,32 @@ impl Layout {
                 screen.left() + DOWN_FROM.x * scale,
                 screen.bottom() - DOWN_FROM.y * scale,
             ),
+            registers: std::array::from_fn(|r| {
+                if r == registers::MORE {
+                    pos2(
+                        screen.right() - MORE_FROM.x * scale,
+                        screen.bottom() - MORE_FROM.y * scale,
+                    )
+                } else {
+                    let y = REGISTERS_FROM.y + r as f32 * REGISTER_STEP;
+                    pos2(
+                        screen.right() - REGISTERS_FROM.x * scale,
+                        screen.top() + y * scale,
+                    )
+                }
+            }),
+            shift: pos2(
+                screen.left() + SHIFT_FROM.x * scale,
+                screen.bottom() - SHIFT_FROM.y * scale,
+            ),
+            pairs: std::array::from_fn(|b| {
+                let right = PAIRS_FROM.x + b as f32 * (PAIR_SIZE.x + PAIR_GAP);
+                let corner = pos2(
+                    screen.right() - right * scale,
+                    screen.top() + PAIRS_FROM.y * scale,
+                );
+                Rect::from_min_size(corner - vec2(PAIR_SIZE.x * scale, 0.0), PAIR_SIZE * scale)
+            }),
             scale,
         }
     }
@@ -80,10 +132,26 @@ impl Layout {
         Layout::on(ctx.content_rect(), 1.0 / ctx.zoom_factor())
     }
 
+    /// The left edge of the controls along the top, for what goes beside them.
+    pub fn top_left(&self) -> f32 {
+        self.pairs.iter().map(|r| r.left()).fold(f32::INFINITY, f32::min)
+    }
+
+    /// The left edge of the registers down the right, for what goes beside them.
+    pub fn registers_left(&self) -> f32 {
+        self.registers[0].x - REGISTER_RADIUS * self.scale
+    }
+
     /// The control under `at`, if any, with down only while you swim.
     fn under(&self, at: Pos2, swimming: bool) -> Option<Role> {
         let near = |to: Pos2, radius: f32| at.distance(to) <= radius * self.scale;
-        if near(self.stick, STICK_RADIUS) {
+        if let Some(r) = (0..REGISTERS).find(|r| near(self.registers[*r], REGISTER_RADIUS)) {
+            Some(Role::Register(r))
+        } else if let Some(b) = (0..PAIRS).find(|b| self.pairs[*b].contains(at)) {
+            Some(Role::Pair(b))
+        } else if near(self.shift, SHIFT_RADIUS) {
+            Some(Role::Shift)
+        } else if near(self.stick, STICK_RADIUS) {
             Some(Role::Stick)
         } else if near(self.jump, JUMP_RADIUS) {
             Some(Role::Jump)
@@ -106,14 +174,25 @@ enum Role {
     Stick,
     Jump,
     Down,
+    /// Flicking or tapping a register.
+    Register(usize),
+    Shift,
+    /// Picking a pair of bars.
+    Pair(usize),
     /// Dragging the view, which turns you.
     Turn,
+    /// Doing nothing till it's lifted.
+    Idle,
 }
 
 #[derive(Debug, Clone, Copy)]
 struct Finger {
     role: Role,
     at: Pos2,
+    /// When it touched, in egui's seconds.
+    since: f64,
+    /// Whether it's gone out of a register's ring, so it's no tap.
+    left: bool,
 }
 
 /// What the fingers did since it was last asked.
@@ -127,6 +206,8 @@ pub struct Moves {
     pub pinch: Option<(f32, f32)>,
     /// Whether a finger's on the view turning you, moving or not.
     pub turning: bool,
+    /// The slots the registers fired, as bar and slot on a phone's bars.
+    pub fired: Vec<(usize, usize)>,
 }
 
 /// The fingers on the screen, and what each does.
@@ -136,17 +217,25 @@ pub struct Touch {
     turned: Vec2,
     /// Two fingers' gap as it was and is, while they pinch.
     pinch: Option<(f32, f32)>,
+    /// The pair of bars the registers fire, but for shift.
+    pair: usize,
+    fired: Vec<(usize, usize)>,
 }
 
 impl Touch {
-    /// Takes in a frame's `events`: touches, or with `mouse` the mouse's left button as a finger.
-    pub fn feed(&mut self, events: &[egui::Event], layout: &Layout, swimming: bool, mouse: bool) {
+    /// Takes in a frame's `events`, at `now` in egui's seconds: touches, or with `mouse` the
+    /// mouse's left button as a finger.
+    pub fn feed(&mut self, events: &[egui::Event], layout: &Layout, swimming: bool, mouse: bool, now: f64) {
         for event in events {
             match *event {
                 egui::Event::Touch { id, phase, pos, .. } if !mouse => match phase {
-                    egui::TouchPhase::Start => self.down(id.0, pos, layout, swimming),
-                    egui::TouchPhase::Move => self.moved(id.0, pos),
-                    egui::TouchPhase::End | egui::TouchPhase::Cancel => self.up(id.0),
+                    egui::TouchPhase::Start => self.down(id.0, pos, layout, swimming, now),
+                    egui::TouchPhase::Move => self.moved(id.0, pos, layout),
+                    egui::TouchPhase::End => {
+                        self.moved(id.0, pos, layout);
+                        self.up(id.0, layout, true, now);
+                    }
+                    egui::TouchPhase::Cancel => self.up(id.0, layout, false, now),
                 },
                 egui::Event::PointerButton {
                     pos,
@@ -155,30 +244,49 @@ impl Touch {
                     ..
                 } if mouse => {
                     if pressed {
-                        self.down(MOUSE, pos, layout, swimming);
+                        self.down(MOUSE, pos, layout, swimming, now);
                     } else {
-                        self.up(MOUSE);
+                        self.moved(MOUSE, pos, layout);
+                        self.up(MOUSE, layout, true, now);
                     }
                 }
-                egui::Event::PointerMoved(pos) if mouse => self.moved(MOUSE, pos),
+                egui::Event::PointerMoved(pos) if mouse => self.moved(MOUSE, pos, layout),
                 _ => {}
             }
         }
     }
 
-    fn down(&mut self, id: u64, at: Pos2, layout: &Layout, swimming: bool) {
-        let role = layout.under(at, swimming).unwrap_or(Role::Turn);
-        self.fingers.insert(id, Finger { role, at });
+    fn down(&mut self, id: u64, at: Pos2, layout: &Layout, swimming: bool, now: f64) {
+        let mut role = layout.under(at, swimming).unwrap_or(Role::Turn);
+        if let Role::Pair(b) = role {
+            self.pair = b;
+        }
+        // One flick at a time: a second finger on a register does nothing.
+        if matches!(role, Role::Register(_)) && self.flicking().is_some() {
+            role = Role::Idle;
+        }
+        let finger = Finger {
+            role,
+            at,
+            since: now,
+            left: false,
+        };
+        self.fingers.insert(id, finger);
         // A second finger on the view pinches, and neither turns till one's lifted.
         self.pinch = self.gap().map(|gap| (gap, gap));
     }
 
-    fn moved(&mut self, id: u64, to: Pos2) {
+    fn moved(&mut self, id: u64, to: Pos2, layout: &Layout) {
         let Some(finger) = self.fingers.get_mut(&id) else {
             return;
         };
         let by = to - finger.at;
         finger.at = to;
+        if let Role::Register(r) = finger.role
+            && (to - layout.registers[r]).length() >= registers::FLICK * layout.scale
+        {
+            finger.left = true;
+        }
         if finger.role != Role::Turn {
             return;
         }
@@ -188,11 +296,43 @@ impl Touch {
         }
     }
 
-    fn up(&mut self, id: u64) {
-        self.fingers.remove(&id);
+    /// A finger's gone: `lifted`, or called off. A register it's on fires as it lifts, the way it
+    /// flicked, or its tap.
+    fn up(&mut self, id: u64, layout: &Layout, lifted: bool, now: f64) {
+        let Some(finger) = self.fingers.remove(&id) else {
+            return;
+        };
+        if let (Role::Register(r), true) = (finger.role, lifted) {
+            let shifted = self.shifted();
+            match way(layout, r, finger.at) {
+                Some(w) => self.fired.push(registers::slot_at(r, w, self.pair, shifted)),
+                None if registers::is_tap(finger.left, now - finger.since) => {
+                    self.fired.push(registers::tap_at(r, shifted));
+                }
+                None => {}
+            }
+        }
         if self.gap().is_none() {
             self.pinch = None;
         }
+    }
+
+    /// Whether a finger's holding shift.
+    fn shifted(&self) -> bool {
+        self.fingers.values().any(|f| f.role == Role::Shift)
+    }
+
+    /// The register being flicked, and where the finger is, if one is.
+    fn flicking(&self) -> Option<(usize, Pos2)> {
+        self.fingers.values().find_map(|f| match f.role {
+            Role::Register(r) => Some((r, f.at)),
+            _ => None,
+        })
+    }
+
+    /// The pair of bars the registers fire now, which shift changes.
+    pub fn firing(&self) -> usize {
+        registers::shifted_pair(self.pair, self.shifted())
     }
 
     /// How far apart the two fingers on the view are, if two are.
@@ -247,6 +387,7 @@ impl Touch {
             turn: (turned != Vec2::ZERO).then_some(turned),
             pinch,
             turning: self.turning(),
+            fired: std::mem::take(&mut self.fired),
         }
     }
 
@@ -255,8 +396,15 @@ impl Touch {
         self.pinch.is_none() && self.fingers.values().any(|f| f.role == Role::Turn)
     }
 
-    /// Draws the controls.
-    pub fn draw(&self, painter: &egui::Painter, layout: &Layout, swimming: bool) {
+    /// Draws the controls, the registers labelled by `named(bar, slot)`, the name of what a
+    /// phone's bar holds there, "" for nothing.
+    pub fn draw(
+        &self,
+        painter: &egui::Painter,
+        layout: &Layout,
+        swimming: bool,
+        named: impl Fn(usize, usize) -> String,
+    ) {
         let k = layout.scale;
         let rim = Stroke::new(2.0 * k, Color32::from_white_alpha(90));
         let dark = Color32::from_black_alpha(70);
@@ -277,7 +425,118 @@ impl Touch {
         if swimming {
             label(layout.down, DOWN_RADIUS, "down");
         }
+        let lit = Color32::from_rgb(224, 164, 58);
+        let shifted = self.shifted();
+        let shift_fill = if shifted {
+            Color32::from_rgba_unmultiplied(143, 183, 217, 115)
+        } else {
+            dark
+        };
+        let blue = Stroke::new(2.0 * k, Color32::from_rgba_unmultiplied(143, 183, 217, 180));
+        painter.circle(layout.shift, SHIFT_RADIUS * k, shift_fill, blue);
+        painter.text(
+            layout.shift,
+            egui::Align2::CENTER_CENTER,
+            "shift",
+            egui::FontId::proportional(12.0 * k),
+            Color32::from_gray(238),
+        );
+        let flicking = self.flicking();
+        for (r, at) in layout.registers.iter().enumerate() {
+            let on = flicking.is_some_and(|(f, _)| f == r);
+            let (fill, edge) = match (on, r == registers::MORE) {
+                (true, _) => (Color32::from_rgba_unmultiplied(224, 164, 58, 64), lit),
+                (false, true) => (dark, Color32::from_rgba_unmultiplied(224, 164, 58, 180)),
+                (false, false) => (dark, Color32::from_white_alpha(140)),
+            };
+            painter.circle(*at, REGISTER_RADIUS * k, fill, Stroke::new(2.0 * k, edge));
+            let (bar, slot) = registers::tap_at(r, shifted);
+            let width = 2.0 * (REGISTER_RADIUS - 6.0) * k;
+            small(
+                painter,
+                *at,
+                named(bar, slot),
+                width,
+                10.0 * k,
+                Color32::from_white_alpha(200),
+            );
+        }
+        let firing = self.firing();
+        for (b, rect) in layout.pairs.iter().enumerate() {
+            let on = b == firing;
+            let fill = if on {
+                lit
+            } else {
+                Color32::from_rgba_unmultiplied(20, 24, 22, 150)
+            };
+            painter.rect(
+                *rect,
+                8.0 * k,
+                fill,
+                Stroke::new(1.0 * k, Color32::from_white_alpha(128)),
+                egui::StrokeKind::Inside,
+            );
+            let text = if on {
+                Color32::from_rgb(29, 36, 32)
+            } else {
+                Color32::from_white_alpha(180)
+            };
+            painter.text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                format!("{}-{}", 2 * b + 1, 2 * b + 2),
+                egui::FontId::proportional(13.0 * k),
+                text,
+            );
+        }
+        // The flick going on: its ring, and what it'd fire, out the way it points.
+        if let Some((r, finger)) = flicking {
+            let from = layout.registers[r];
+            let ring = Stroke::new(2.0 * k, Color32::from_rgba_unmultiplied(224, 164, 58, 204));
+            painter.circle_stroke(from, RING_RADIUS * k, ring);
+            if let Some(w) = way(layout, r, finger) {
+                let (bar, slot) = registers::slot_at(r, w, self.pair, shifted);
+                let text = named(bar, slot);
+                let middle = from + w.toward().normalized() * PICKED_OUT * k;
+                let edge = if text.is_empty() {
+                    Color32::from_white_alpha(100)
+                } else {
+                    lit
+                };
+                let rect = Rect::from_center_size(middle, Vec2::splat(PICKED_SIZE * k));
+                painter.rect(
+                    rect,
+                    8.0 * k,
+                    Color32::from_rgb(20, 18, 24),
+                    Stroke::new(2.0 * k, edge),
+                    egui::StrokeKind::Inside,
+                );
+                small(
+                    painter,
+                    middle,
+                    text,
+                    (PICKED_SIZE - 6.0) * k,
+                    9.0 * k,
+                    Color32::WHITE,
+                );
+            }
+        }
     }
+}
+
+/// Writes `text` small round `middle`, wrapped to `width`.
+fn small(painter: &egui::Painter, middle: Pos2, text: String, width: f32, size: f32, color: Color32) {
+    let mut job = egui::text::LayoutJob::simple(text, egui::FontId::proportional(size), color, width);
+    job.halign = egui::Align::Center;
+    let galley = painter.layout_job(job);
+    painter.galley(middle - vec2(0.0, galley.size().y / 2.0), galley, color);
+}
+
+/// The way a finger at `at` has flicked register `register`, if it's out of the ring and not
+/// past far.
+fn way(layout: &Layout, register: usize, at: Pos2) -> Option<Way> {
+    let by = (at - layout.registers[register]) / layout.scale;
+    registers::flick_way(by, registers::ways_of(register))
 }
 
 #[cfg(test)]

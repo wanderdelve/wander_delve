@@ -50,6 +50,10 @@ impl Session {
         let mut shown_slots = hud::slot_views(scene, &self.book, self.carry.is_some(), |b, s| {
             crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
         });
+        // On a phone the registers fire the bars, so the bars never show.
+        if shared.options.interface.phone_mode() {
+            shown_slots.clear();
+        }
         hud::with_items(&mut shown_slots, &self.inventory);
         self.slots = hud::bars(&hud_painter, rect, &shown_slots);
         hud::cast_bar(&hud_painter, rect, scene, &self.book, &shown_slots);
@@ -259,7 +263,9 @@ impl Session {
     /// In phone mode, the button that pulls chat down, or puts it away, by the minimap. Gives
     /// whether chat's down.
     fn chat_button(&mut self, ctx: &egui::Context, rect: egui::Rect) -> bool {
-        let at = rect.right_top() + Vec2::new(-crate::map_view::MINIMAP_PX - 20.0, 8.0);
+        // Left of the buttons picking the registers' bars.
+        let layout = crate::touch::Layout::in_window(ctx);
+        let at = egui::pos2(layout.top_left() - 12.0 * layout.scale, rect.top() + 8.0);
         egui::Area::new(egui::Id::unique("chat button"))
             .pivot(egui::Align2::RIGHT_TOP)
             .fixed_pos(at)

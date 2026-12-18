@@ -91,10 +91,18 @@ impl Session {
         }
         let swimming = walking.walker.motion.swimming;
         let layout = crate::touch::Layout::in_window(ui.ctx());
-        let fingers = phone.then(|| {
+        let mut fingers = phone.then(|| {
             let mouse = !cfg!(target_os = "android");
-            ui.input(|i| self.touch.feed(&i.events, &layout, swimming, mouse));
+            ui.input(|i| self.touch.feed(&i.events, &layout, swimming, mouse, i.time));
             self.touch.take(&layout, swimming)
+        });
+        // What the registers fired, from a phone's bars.
+        let fired: Vec<String> = fingers.as_mut().map_or_else(Vec::new, |f| {
+            let bars = hud::your_phone_bars(&self.scene, &self.book);
+            std::mem::take(&mut f.fired)
+                .into_iter()
+                .filter_map(|(b, s)| bars.get(b)?.get(s).filter(|id| !id.is_empty()).cloned())
+                .collect()
         });
         let mut pressed = steer(
             ui,
@@ -109,7 +117,17 @@ impl Session {
                 egui::Order::Foreground,
                 egui::Id::unique("touch controls"),
             ));
-            self.touch.draw(&painter, &layout, swimming);
+            let bars = hud::your_phone_bars(&self.scene, &self.book);
+            let class = self.scene.you.as_ref().map_or("", |you| you.class.as_str());
+            let book = &self.book;
+            self.touch.draw(&painter, &layout, swimming, |b, s| {
+                let id = bars.get(b).and_then(|bar| bar.get(s)).map_or("", String::as_str);
+                if id.is_empty() {
+                    String::new()
+                } else {
+                    book.ability(class, id).0
+                }
+            });
         }
         // What's picked from the menu runs as its key does.
         pressed.extend(self.menu.take_picked());
@@ -120,7 +138,7 @@ impl Session {
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
         let mut pick = self.scene.lets_go(target).then_some(0);
         // Abilities to use: those whose slots' keys were pressed, or whose slot was clicked.
-        let mut uses: Vec<String> = Vec::new();
+        let mut uses: Vec<String> = fired;
         for action in &pressed {
             if let Some(id) = slot_of(action).and_then(|(b, s)| slot_at(&self.scene, &self.book, b, s)) {
                 uses.push(id);
