@@ -7,7 +7,14 @@
 // sun and sky reach it only as far as the day does (lighting/characters.js). One that glows, as a
 // wisp does, shines in its own colors whatever the light.
 
-@group(1) @binding(0) var<storage, read> bones: array<mat4x4<f32>>;
+// Every figure's bones, four columns to a bone. Read as columns, since some phones' GPUs read
+// a whole matrix out of a storage buffer as zeros.
+@group(1) @binding(0) var<storage, read> bones: array<vec4<f32>>;
+
+fn bone(k: u32) -> mat4x4<f32> {
+    let at = k * 4u;
+    return mat4x4<f32>(bones[at], bones[at + 1u], bones[at + 2u], bones[at + 3u]);
+}
 
 // The rim's color, strength and falloff, and how much of it the dark takes away.
 const RIM_COLOR = vec3<f32>(1.0, 0.95, 0.85);
@@ -63,8 +70,8 @@ struct FigureOut {
 @vertex
 fn vs(in: FigureIn) -> FigureOut {
     let w = in.weights;
-    let skin = bones[in.first + in.bone_ids.x] * w.x + bones[in.first + in.bone_ids.y] * w.y
-        + bones[in.first + in.bone_ids.z] * w.z + bones[in.first + in.bone_ids.w] * w.w;
+    let skin = bone(in.first + in.bone_ids.x) * w.x + bone(in.first + in.bone_ids.y) * w.y
+        + bone(in.first + in.bone_ids.z) * w.z + bone(in.first + in.bone_ids.w) * w.w;
     let at = (skin * vec4<f32>(in.at, 1.0)).xyz;
     var out: FigureOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
