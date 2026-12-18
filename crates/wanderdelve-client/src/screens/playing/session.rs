@@ -48,6 +48,9 @@ pub(super) struct Session {
     pub(super) pet_bar_top: Option<f32>,
     /// On a phone, where the next alert down the middle goes this frame.
     pub(super) alerts: Option<f32>,
+    /// On a phone, whether chat's box has opened since chat came down, so that Escape closing it
+    /// leaves chat to read till it's put away.
+    pub(super) chat_typed: bool,
     /// The log's lines, in their tabs.
     pub(super) log: crate::log::Log,
     /// How your last few fights went, when the server says.
@@ -182,6 +185,7 @@ impl Session {
             unit_menu: None,
             pet_bar_top: None,
             alerts: None,
+            chat_typed: false,
             log: crate::log::Log::default(),
             meter: crate::meter::Meter::default(),
             floats: crate::combat_text::Floats::default(),

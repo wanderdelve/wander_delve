@@ -124,6 +124,20 @@ pub fn show(
     fit: f32,
     now: f64,
 ) -> Option<ClientMessage> {
+    show_on(ui, log, look, fit, now, false)
+}
+
+/// The log as `show` draws it, or on a `phone`: the box you type in at its top, staying open as
+/// you send, over the open tab's name between arrows that step round the tabs, lit toward the
+/// nearest unread one, and no grip to size it.
+pub fn show_on(
+    ui: &mut egui::Ui,
+    log: &mut Log,
+    look: &mut crate::options::LogLook,
+    fit: f32,
+    now: f64,
+    phone: bool,
+) -> Option<ClientMessage> {
     let view = ui.ctx().content_rect();
     let (width, height, text_px) = sized(look, fit, view);
     ui.set_width(width);
@@ -144,33 +158,37 @@ pub fn show(
     // which stays put at the bottom left.
     let row = egui::vec2(width, 16.0);
     ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let (rect, grip) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::drag());
-        grip.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Resize log"));
-        let stroke = egui::Stroke::new(1.0, Color32::from_gray(if grip.hovered() { 230 } else { 160 }));
-        for k in [4.0, 8.0, 12.0] {
-            ui.painter().line_segment(
-                [
-                    rect.left_top() + egui::vec2(14.0 - k, 0.0),
-                    rect.left_top() + egui::vec2(14.0, k),
-                ],
-                stroke,
-            );
-        }
-        let grip = grip
-            .on_hover_text("Drag to resize")
-            .on_hover_cursor(egui::CursorIcon::ResizeNeSw);
-        if grip.dragged() {
-            let d = grip.drag_delta();
-            let size = [width + d.x, height - d.y];
-            let (w, h, _) = sized(
-                &crate::options::LogLook {
-                    size: Some(size),
-                    text_px: None,
-                },
-                fit,
-                view,
-            );
-            look.size = Some([w, h]);
+        if phone {
+            tab_ring(ui, log);
+        } else {
+            let (rect, grip) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::drag());
+            grip.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Resize log"));
+            let stroke = egui::Stroke::new(1.0, Color32::from_gray(if grip.hovered() { 230 } else { 160 }));
+            for k in [4.0, 8.0, 12.0] {
+                ui.painter().line_segment(
+                    [
+                        rect.left_top() + egui::vec2(14.0 - k, 0.0),
+                        rect.left_top() + egui::vec2(14.0, k),
+                    ],
+                    stroke,
+                );
+            }
+            let grip = grip
+                .on_hover_text("Drag to resize")
+                .on_hover_cursor(egui::CursorIcon::ResizeNeSw);
+            if grip.dragged() {
+                let d = grip.drag_delta();
+                let size = [width + d.x, height - d.y];
+                let (w, h, _) = sized(
+                    &crate::options::LogLook {
+                        size: Some(size),
+                        text_px: None,
+                    },
+                    fit,
+                    view,
+                );
+                look.size = Some([w, h]);
+            }
         }
         for (label, what, step) in [("A+", "Larger text", 1.0), ("A-", "Smaller text", -1.0)] {
             if ui.small_button(label).on_hover_text(what).clicked() {
@@ -178,7 +196,15 @@ pub fn show(
             }
         }
     });
+    let mut said = None;
+    if phone {
+        // On a phone the box is at the top, over the keyboard, and stays as you send.
+        said = typing(ui, log, now, true);
+    }
     ui.horizontal_wrapped(|ui| {
+        if phone {
+            return;
+        }
         for k in 0..log.tabs.len() {
             let tab = &log.tabs[k];
             let name = if tab.unread {
@@ -221,7 +247,33 @@ pub fn show(
     {
         return Some(message);
     }
-    typing(ui, log, now)
+    if phone {
+        return said;
+    }
+    typing(ui, log, now, false)
+}
+
+/// A phone's tabs: the open one's name, with an arrow each side stepping round the ring, lit
+/// toward the nearest unread tab.
+fn tab_ring(ui: &mut egui::Ui, log: &mut Log) {
+    let (back, ahead) = log.unread_toward();
+    let lit = |on: bool| {
+        if on {
+            Color32::from_rgb(0xff, 0xd0, 0x70)
+        } else {
+            Color32::from_gray(150)
+        }
+    };
+    let arrow = |glyph: &str, on: bool| {
+        egui::Button::new(RichText::new(glyph).size(18.0).color(lit(on))).min_size(egui::vec2(40.0, 26.0))
+    };
+    if ui.add(arrow("›", ahead)).clicked() {
+        log.step(1);
+    }
+    ui.label(RichText::new(&log.tab().name).strong());
+    if ui.add(arrow("‹", back)).clicked() {
+        log.step(-1);
+    }
 }
 
 /// Opens the box to type in on Enter, or on a slash with the slash in it, while nothing else
@@ -242,9 +294,10 @@ pub fn open_on_keys(ctx: &egui::Context, log: &mut Log) {
     });
 }
 
-/// The box you type in: Enter takes its line and closes it, Escape closes it, and up and down
-/// go back through what you've typed.
-fn typing(ui: &mut egui::Ui, log: &mut Log, now: f64) -> Option<ClientMessage> {
+/// The box you type in: Enter takes its line and closes it, or on a `phone` keeps it open for
+/// the next, Escape closes it, and up and down go back through what you've typed. On a phone it
+/// takes the keyboard as it opens, and again when tapped, keeping it after a line's said.
+fn typing(ui: &mut egui::Ui, log: &mut Log, now: f64, phone: bool) -> Option<ClientMessage> {
     let mut text = log.typing.take()?;
     let (up, down, escape) = ui.input_mut(|i| {
         (
@@ -269,9 +322,18 @@ fn typing(ui: &mut egui::Ui, log: &mut Log, now: f64) -> Option<ClientMessage> {
             .desired_width(f32::INFINITY),
     );
     if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-        return log.submit(&text, now);
+        let said = log.submit(&text, now);
+        if phone {
+            log.typing.get_or_insert_with(String::new);
+            log.focus_box = true;
+        }
+        return said;
     }
-    if !response.has_focus() && !response.lost_focus() {
+    if phone && (response.clicked() || log.focus_box) {
+        log.focus_box = false;
+        response.request_focus();
+    }
+    if !response.has_focus() && !response.lost_focus() && !phone {
         response.request_focus();
     }
     if (up || down)
@@ -283,7 +345,8 @@ fn typing(ui: &mut egui::Ui, log: &mut Log, now: f64) -> Option<ClientMessage> {
             .set_char_range(Some(egui::text::CCursorRange::one(end)));
         state.store(ui.ctx(), response.id);
     }
-    if response.lost_focus() {
+    // A phone's box stays till chat's put away, whatever else you tap.
+    if response.lost_focus() && !phone {
         return None;
     }
     log.typing = Some(text);

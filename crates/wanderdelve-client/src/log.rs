@@ -95,6 +95,8 @@ pub struct Log {
     pub report: Option<String>,
     /// The lines added since play last took them, for a phone to show as chat stays hidden.
     fresh: Vec<Line>,
+    /// The box to type in is to take the keyboard, as it does on a phone on opening.
+    pub focus_box: bool,
 }
 
 impl Default for Log {
@@ -123,6 +125,7 @@ impl Default for Log {
             filter_set: None,
             report: None,
             fresh: Vec::new(),
+            focus_box: false,
         }
     }
 }
@@ -342,6 +345,25 @@ impl Log {
     pub fn show(&mut self, at: usize) {
         self.open = at.min(self.tabs.len() - 1);
         self.tabs[self.open].unread = false;
+    }
+
+    /// Opens the tab `by` steps round from the open one, the tabs a ring.
+    pub fn step(&mut self, by: isize) {
+        let n = self.tabs.len() as isize;
+        self.show((self.open as isize + by).rem_euclid(n) as usize);
+    }
+
+    /// Which way round the ring the nearest unread tab is: back, ahead, or both when it's as far
+    /// either way; neither with none unread.
+    pub fn unread_toward(&self) -> (bool, bool) {
+        let n = self.tabs.len();
+        let unread = |k: usize| self.tabs[(self.open + k) % n].unread;
+        let ahead = (1..n).find(|k| unread(*k));
+        let back = (1..n).find(|k| unread(n - k));
+        match (back, ahead) {
+            (Some(b), Some(a)) => (b <= a, a <= b),
+            _ => (false, false),
+        }
     }
 
     /// The open tab.

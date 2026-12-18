@@ -324,3 +324,22 @@ fn bug_and_problem_ask_for_a_report_and_send_nothing() {
         "alone, it opens the window"
     );
 }
+
+#[test]
+fn the_tabs_are_a_ring_that_steps_toward_unread_ones() {
+    let mut log = Log::default();
+    let n = log.tabs.len();
+    log.step(-1);
+    assert_eq!(log.open, n - 1, "back from the first is the last");
+    log.step(1);
+    assert_eq!(log.open, 0);
+    assert_eq!(log.unread_toward(), (false, false));
+    log.add("Ann: lfg", "zone", "Ann");
+    assert_eq!(log.unread_toward(), (false, true), "zone's two ahead, three back");
+    log.show(4);
+    assert_eq!(
+        log.unread_toward(),
+        (true, false),
+        "two back, three ahead round the ring"
+    );
+}

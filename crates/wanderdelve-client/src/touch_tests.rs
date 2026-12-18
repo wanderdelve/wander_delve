@@ -155,6 +155,19 @@ fn a_swipe_up_goes_far_and_more_up_than_across() {
     assert!(!swiped_up(from, from + vec2(0.0, 80.0)), "down");
 }
 
+#[test]
+fn a_swipe_across_steps_one_way_or_the_other() {
+    let from = pos2(300.0, 100.0);
+    assert_eq!(swiped_across(from, from + vec2(-60.0, 10.0)), Some(1));
+    assert_eq!(swiped_across(from, from + vec2(60.0, -10.0)), Some(-1));
+    assert_eq!(swiped_across(from, from + vec2(-30.0, 0.0)), None, "too little");
+    assert_eq!(
+        swiped_across(from, from + vec2(-60.0, 50.0)),
+        None,
+        "too far down"
+    );
+}
+
 fn fed_at(touch: &mut Touch, events: &[Event], now: f64) -> Moves {
     let layout = Layout::on(SCREEN, 1.0);
     touch.feed(events, &layout, false, false, now, |_| false);

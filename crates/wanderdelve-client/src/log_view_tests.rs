@@ -184,3 +184,65 @@ fn the_logs_text_grows_and_its_grip_resizes_it() {
     harness.run();
     assert_eq!(harness.state().1.size, Some([340.0, 170.0]));
 }
+
+fn phone_harness() -> Harness<'static, Typed> {
+    Harness::new_ui_state(
+        |ui, (log, sent): &mut Typed| {
+            crate::theme::install(ui.ctx());
+            sent.extend(crate::log_view::show_on(
+                ui,
+                log,
+                &mut Default::default(),
+                600.0,
+                0.0,
+                true,
+            ));
+        },
+        (Log::default(), Vec::new()),
+    )
+}
+
+#[test]
+fn on_a_phone_the_box_stays_open_after_a_line_is_said() {
+    let mut harness = phone_harness();
+    harness.state_mut().0.typing = Some(String::new());
+    harness.state_mut().0.focus_box = true;
+    harness.run();
+    harness
+        .get_by_role(egui::accesskit::Role::TextInput)
+        .type_text("hello");
+    harness.run();
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    let (log, sent) = harness.state();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(log.typing.as_deref(), Some(""));
+    harness
+        .get_by_role(egui::accesskit::Role::TextInput)
+        .type_text("again");
+    harness.run();
+    assert_eq!(
+        harness.state().0.typing.as_deref(),
+        Some("again"),
+        "it kept the keyboard"
+    );
+}
+
+#[test]
+fn on_a_phone_arrows_step_round_the_tabs() {
+    let mut harness = phone_harness();
+    harness.run();
+    harness.get_by_label("Log");
+    assert!(
+        harness.query_by_label("Combat").is_none(),
+        "only the open tab's named"
+    );
+    harness.get_by_label("›").click();
+    harness.run();
+    assert_eq!(harness.state().0.open, 1);
+    harness.get_by_label("‹").click();
+    harness.run();
+    harness.get_by_label("‹").click();
+    harness.run();
+    assert_eq!(harness.state().0.open, harness.state().0.tabs.len() - 1);
+}

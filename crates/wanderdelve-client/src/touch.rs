@@ -63,6 +63,16 @@ pub fn swiped_up(from: Pos2, to: Pos2) -> bool {
     by.y <= -SWIPE_UP && -by.y > 1.5 * by.x.abs()
 }
 
+/// How far a swipe across goes, and how much more across than up or down, to count.
+const SWIPE_ACROSS: f32 = 40.0;
+
+/// Which way a finger from `from` to `to` swiped across: 1 for to the left, as to bring on what's
+/// next, -1 for to the right, or None for up, down or a little.
+pub fn swiped_across(from: Pos2, to: Pos2) -> Option<isize> {
+    let by = to - from;
+    (by.x.abs() >= SWIPE_ACROSS && by.x.abs() > 1.5 * by.y.abs()).then_some(if by.x < 0.0 { 1 } else { -1 })
+}
+
 /// The mouse's finger, in phone mode on a desktop.
 const MOUSE: u64 = u64::MAX;
 

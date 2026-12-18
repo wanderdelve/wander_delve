@@ -622,6 +622,45 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
 
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
+fn picture_of_chat_on_a_phone() {
+    let mut log = crate::log::Log::default();
+    log.add("Bob says: anyone seen the lurker?", "say", "Bob");
+    log.add("You hit Mire Lurker for 12.", "combat", "");
+    log.add("Cy: lfg the drowned hall", "zone", "Cy");
+    log.typing = Some("on my way".into());
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(851.0, 393.0))
+        .wgpu()
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            let rect = ui.ctx().content_rect();
+            ui.painter()
+                .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 80, 60));
+            let mut look = crate::options::LogLook {
+                size: Some([rect.width() - 32.0, rect.height() * 0.45]),
+                text_px: None,
+            };
+            egui::Area::new(egui::Id::unique("log"))
+                .fixed_pos(rect.left_top() + egui::vec2(8.0, 8.0))
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::new()
+                        .fill(egui::Color32::from_black_alpha(110))
+                        .corner_radius(4)
+                        .inner_margin(4)
+                        .show(ui, |ui| {
+                            crate::log_view::show_on(ui, &mut log, &mut look, rect.width() - 32.0, 0.0, true)
+                        });
+                });
+        });
+    harness.run();
+    let image = harness.render().expect("the GPU draws the frames");
+    image
+        .save(crate::testing::pictures_dir().join("chat-phone.png"))
+        .unwrap();
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_nameplates() {
     use wanderdelve_protocol::messages::{Character, ServerMessage, SnapshotFromServer, WelcomeFromServer};
     let mut scene = crate::scene::Scene::default();

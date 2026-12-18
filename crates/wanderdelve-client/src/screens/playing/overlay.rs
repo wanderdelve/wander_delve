@@ -230,10 +230,18 @@ impl Session {
     ) {
         self.log.drop_quiet_whispers(self.scene.now());
         let phone = shared.options.interface.phone_mode();
-        // Starting to type pulls it down.
+        // Starting to type pulls it down, and on a phone, pulled down it's to type in; put away,
+        // the keyboard goes too.
         self.chat_open |= phone && self.log.typing.is_some();
         if phone && !self.chat_button(ctx, rect) {
+            self.log.typing = None;
+            self.chat_typed = false;
             return;
+        }
+        if phone && !self.chat_typed {
+            self.log.typing.get_or_insert_with(String::new);
+            self.log.focus_box = true;
+            self.chat_typed = true;
         }
         let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
         // On a phone, it's pulled down over the top of the view, as wide as it, with the size
@@ -280,7 +288,8 @@ impl Session {
                         } else {
                             &mut shared.options.interface.log
                         };
-                        if let Some(ask) = crate::log_view::show(ui, log, look, width, self.scene.now()) {
+                        let now = self.scene.now();
+                        if let Some(ask) = crate::log_view::show_on(ui, log, look, width, now, phone) {
                             self.conn.send(ask);
                         }
                         if phone {
@@ -324,7 +333,8 @@ impl Session {
         self.chat_open
     }
 
-    /// A finger swiped up on chat, pulled down over `rect`, puts it away.
+    /// A finger swiped up on chat, pulled down over `rect`, puts it away, and one swiped across
+    /// steps round its tabs.
     fn swipe_chat_shut(&mut self, ctx: &egui::Context, rect: egui::Rect) {
         let (down, origin, at) = ctx.input(|i| {
             (
@@ -339,10 +349,12 @@ impl Session {
             {
                 self.chat_swipe = Some((origin, at));
             }
-        } else if let Some((from, to)) = self.chat_swipe.take()
-            && crate::touch::swiped_up(from, to)
-        {
-            self.chat_open = false;
+        } else if let Some((from, to)) = self.chat_swipe.take() {
+            if crate::touch::swiped_up(from, to) {
+                self.chat_open = false;
+            } else if let Some(by) = crate::touch::swiped_across(from, to) {
+                self.log.step(by);
+            }
         }
     }
 }
