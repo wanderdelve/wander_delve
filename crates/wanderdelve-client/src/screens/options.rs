@@ -274,6 +274,13 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
         });
     }
     if ON_A_PHONE || interface.phone {
+        row(ui, "Flick to cast", |ui, label| {
+            ui.checkbox(
+                &mut interface.grid_flicks,
+                "Flick a party grid cell to cast on them",
+            )
+            .labelled_by(label);
+        });
         row(ui, "Camera drag speed", |ui, label| {
             drag_speed(ui, &mut interface.drag_speed).labelled_by(label);
         });

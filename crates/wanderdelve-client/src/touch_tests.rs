@@ -404,3 +404,64 @@ fn only_what_sits_down_the_bottom_of_a_side_is_near_enough_to_start_a_back_swipe
         }
     }
 }
+
+#[test]
+fn a_party_grid_cell_flicked_casts_on_its_member_and_a_tap_or_a_hold_is_left_to_the_frame() {
+    let cell = Rect::from_min_size(pos2(120.0, 80.0), vec2(64.0, 44.0));
+    let mut fingers = Touch {
+        cells: vec![(cell, 7)],
+        ..Default::default()
+    };
+    // From a corner of it, as the way's measured from where the finger touched.
+    let at = cell.left_top() + vec2(4.0, 4.0);
+    let moves = fed_at(
+        &mut fingers,
+        &[
+            touch(1, TouchPhase::Start, at),
+            touch(1, TouchPhase::Move, at + vec2(60.0, 0.0)),
+        ],
+        0.0,
+    );
+    assert!(moves.cast.is_empty() && !moves.turning && moves.turn.is_none());
+    let moves = fed_at(
+        &mut fingers,
+        &[touch(1, TouchPhase::End, at + vec2(60.0, 0.0))],
+        0.1,
+    );
+    assert_eq!(moves.cast, [(7, (3, 3))], "bar 4's slot for right");
+    assert!(moves.fired.is_empty());
+
+    let tap = [touch(2, TouchPhase::Start, at), touch(2, TouchPhase::End, at)];
+    let moves = fed_at(&mut fingers, &tap, 1.0);
+    assert!(moves.cast.is_empty() && moves.fired.is_empty());
+
+    // Held, it opened the member's menu, so flicking on does nothing.
+    fed_at(&mut fingers, &[touch(3, TouchPhase::Start, at)], 2.0);
+    fingers.let_go();
+    let lifted = [touch(3, TouchPhase::End, at + vec2(60.0, 0.0))];
+    assert!(fed_at(&mut fingers, &lifted, 3.0).cast.is_empty());
+
+    // Without the option there are no cells, and it turns you.
+    fingers.cells.clear();
+    let drag = [
+        touch(4, TouchPhase::Start, at),
+        touch(4, TouchPhase::Move, at + vec2(60.0, 0.0)),
+    ];
+    assert!(fed_at(&mut fingers, &drag, 4.0).turning);
+}
+
+#[test]
+fn only_one_flick_goes_at_a_time_registers_and_cells_alike() {
+    let layout = Layout::on(SCREEN, 1.0);
+    let cell = Rect::from_min_size(pos2(120.0, 80.0), vec2(64.0, 44.0));
+    let mut fingers = Touch {
+        cells: vec![(cell, 7)],
+        ..Default::default()
+    };
+    let events = [
+        touch(1, TouchPhase::Start, layout.registers[0]),
+        touch(2, TouchPhase::Start, cell.center()),
+        touch(2, TouchPhase::End, cell.center() + vec2(0.0, -60.0)),
+    ];
+    assert!(fed_at(&mut fingers, &events, 0.1).cast.is_empty());
+}

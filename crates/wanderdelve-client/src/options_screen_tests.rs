@@ -165,6 +165,22 @@ fn camera_drag_speed_shows_in_phone_mode() {
 }
 
 #[test]
+fn flicking_the_party_grid_is_a_phone_option_off_till_you_pick_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    click(&mut harness, "Interface");
+    assert!(harness.query_by_label("Flick to cast").is_none());
+    for label in ["Phone mode", "Flick to cast"] {
+        assert!(!saved(&dir).interface.grid_flicks);
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::CheckBox, label)
+            .click();
+        harness.run();
+    }
+    assert!(saved(&dir).interface.grid_flicks);
+}
+
+#[test]
 fn storage_shows_the_derived_data_cache_and_clears_it() {
     let dir = tempfile::tempdir().unwrap();
     let cache = crate::manage::cache_in(dir.path());

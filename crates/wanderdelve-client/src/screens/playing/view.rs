@@ -95,6 +95,31 @@ impl Session {
             self.bind_held = None;
         }
         self.touch.binding = self.spellbook.open;
+        self.touch.cells = match self.party_frames.grid {
+            Some(grid) if phone && shared.options.interface.grid_flicks => {
+                let on_grid = |(r, _): &&(egui::Rect, i64)| grid.contains(r.center());
+                self.party_frames
+                    .targets
+                    .iter()
+                    .filter(on_grid)
+                    .copied()
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
+        self.touch.unhelpful = if self.touch.cells.is_empty() {
+            Vec::new()
+        } else {
+            let bars = hud::your_phone_bars(&self.scene, &self.book);
+            crate::registers::WAYS
+                .map(crate::registers::cell_slot)
+                .into_iter()
+                .filter(|(b, s)| {
+                    let id = bars.get(*b).and_then(|bar| bar.get(*s));
+                    !id.is_some_and(|id| self.helpful(id))
+                })
+                .collect()
+        };
         let mut fingers = phone.then(|| {
             let mouse = !cfg!(target_os = "android");
             let ctx = ui.ctx().clone();
@@ -135,6 +160,17 @@ impl Session {
                 .filter_map(|(b, s)| bars.get(b)?.get(s).filter(|id| !id.is_empty()).cloned())
                 .collect()
         });
+        // What the party grid's cells cast, each on its member.
+        for (member, (b, s)) in fingers
+            .as_mut()
+            .map_or_else(Vec::new, |f| std::mem::take(&mut f.cast))
+        {
+            let bars = hud::your_phone_bars(&self.scene, &self.book);
+            let id = bars.get(b).and_then(|bar| bar.get(s));
+            if let Some(id) = id.filter(|id| self.helpful(id)) {
+                self.use_abilities(vec![id.clone()], member);
+            }
+        }
         let swiped = fingers.as_ref().and_then(|f| f.swiped);
         let mut pressed = steer(
             ui,
@@ -234,6 +270,7 @@ impl Session {
         });
         if let Some((id, at)) = framed {
             self.open_unit_menu(id, at);
+            self.touch.let_go();
         } else if let Some(thing) = right.and_then(|pos| self.thing_at(pos, rect, &shown, &standing, walking))
         {
             let near = thing.near(walking.walker.at);
@@ -304,7 +341,8 @@ impl Session {
         if let Some(target) = attack {
             self.conn.send(ClientMessage::Attack(AttackFromClient { target }));
         }
-        self.use_abilities(uses);
+        let target = self.scene.you.as_ref().map_or(0, |you| you.target);
+        self.use_abilities(uses, target);
         if let Some(report) = walking.step(dt) {
             self.conn.send(report);
         }
@@ -652,10 +690,17 @@ impl Session {
         }
     }
 
-    /// Uses the abilities `uses` on your target: attacking, an item from your bags, or an
-    /// ability.
-    fn use_abilities(&mut self, uses: Vec<String>) {
-        let target = self.scene.you.as_ref().map_or(0, |you| you.target);
+    /// Whether `id` is an ability of yours for a friend, which a party grid cell can cast.
+    fn helpful(&self, id: &str) -> bool {
+        let class = self.scene.you.as_ref().map_or("", |you| you.class.as_str());
+        self.book
+            .class(class)
+            .and_then(|c| c.ability(id))
+            .is_some_and(|a| matches!(a.target.as_str(), "ally" | "any"))
+    }
+
+    /// Uses the abilities `uses` on `target`: attacking, an item from your bags, or an ability.
+    fn use_abilities(&mut self, uses: Vec<String>, target: i64) {
         for ability in uses {
             self.scene.answered(&ability, Answer::Pressed);
             if ability == crate::bars::ATTACK {

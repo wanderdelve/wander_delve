@@ -6,6 +6,9 @@
 //! inside the ring, or goes on past FAR, fires nothing, though past FAR it still shows what that
 //! way holds. A quick tap that never leaves the ring fires the tap.
 //!
+//! With its option on, each cell of the party grid flicks the same eight ways, casting on its
+//! member what the first register's shifted bar holds, without targeting them.
+//!
 //! The bars, in order: the three registers', their shifted ones, the utility register's and its
 //! shifted one, and two kept for a second utility register.
 
@@ -112,6 +115,11 @@ pub fn slot_at(register: usize, way: Way, shifted: bool) -> (usize, usize) {
 /// The bar and slot of register `register`'s tap, or its shifted tap: its bar's first.
 pub fn tap_at(register: usize, shifted: bool) -> (usize, usize) {
     (bar_of(register, shifted), 0)
+}
+
+/// The bar and slot a party grid cell's way `way` casts from: the first register's, shifted.
+pub fn cell_slot(way: Way) -> (usize, usize) {
+    slot_at(0, way, true)
 }
 
 #[cfg(test)]

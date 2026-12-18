@@ -225,6 +225,8 @@ pub struct Interface {
     pub hide_party_frames: bool,
     /// Lays the grid down a column, not along a row.
     pub grid_vertical: bool,
+    /// On a phone, flicking a cell of the party grid casts on its member.
+    pub grid_flicks: bool,
     /// Keeps the action bars' slots where they are, but while the spellbook's open, so a drag in
     /// a fight doesn't move one.
     pub lock_bars: bool,
@@ -262,6 +264,7 @@ impl Default for Interface {
             grid_frames: false,
             hide_party_frames: false,
             grid_vertical: false,
+            grid_flicks: false,
             lock_bars: false,
             log: LogLook::default(),
             meter_open: false,

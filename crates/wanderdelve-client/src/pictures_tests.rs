@@ -216,6 +216,15 @@ fn pictures_of_the_play_hud() {
         ..Interface::default()
     };
     play_hud_picture(phone, "play-hud-phone.png");
+    let flicks = Interface {
+        minimal_frames: true,
+        phone: true,
+        grid_frames: true,
+        grid_flicks: true,
+        hide_party_frames: true,
+        ..Interface::default()
+    };
+    play_hud_picture(flicks, "play-hud-phone-flicks.png");
 }
 
 fn play_hud_picture(interface: crate::options::Interface, name: &str) {
@@ -505,8 +514,27 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                 crate::hud::cast_bar_over(ui.painter(), cast, &scene, &book);
                 crate::phone_hud::progress(ui.painter(), rect, cast, &progress);
                 let layout = crate::touch::Layout::on(rect, 1.0);
-                let fingers = crate::touch::Touch::default();
-                fingers.draw(ui.painter(), &layout, false, |_, _| String::new(), None);
+                let mut fingers = crate::touch::Touch::default();
+                // A finger flicking the grid's first cell up and right, where it flicks.
+                if let Some(grid) = shown.grid.filter(|_| interface.grid_flicks) {
+                    let on_grid = |(r, _): &&(egui::Rect, i64)| grid.contains(r.center());
+                    fingers.cells = shown.targets.iter().filter(on_grid).copied().collect();
+                    let at = fingers.cells[0].0.center();
+                    let finger = |phase, pos| egui::Event::Touch {
+                        device_id: egui::TouchDeviceId(0),
+                        id: egui::TouchId(1),
+                        phase,
+                        pos,
+                        force: None,
+                    };
+                    let events = [
+                        finger(egui::TouchPhase::Start, at),
+                        finger(egui::TouchPhase::Move, at + egui::vec2(50.0, -50.0)),
+                    ];
+                    fingers.feed(&events, &layout, false, false, 0.0, |_| false);
+                }
+                let named = |_: usize, _: usize| String::from("Flash Heal");
+                fingers.draw(ui.painter(), &layout, false, named, None);
                 return;
             }
             // A tooltip over your target's first status.

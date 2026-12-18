@@ -825,6 +825,10 @@ pub fn frames(
     }
     if interface.grid_frames {
         let cells = crate::grid::cells(scene, book, looks);
+        // Room for the ring round a cell you flick, and what it'd cast.
+        if phone && interface.grid_flicks {
+            at += vec2(45.0, 28.0) / painter.ctx().zoom_factor();
+        }
         let drawn = crate::grid::draw(painter, at, &cells, interface.grid_vertical);
         out.grid = drawn.iter().map(|(r, _)| *r).reduce(|a, b| a.union(b));
         out.targets.extend(drawn);

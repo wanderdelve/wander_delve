@@ -260,6 +260,13 @@ enum Role {
     Down,
     /// Flicking or tapping a register.
     Register(usize),
+    /// Flicking the party grid's cell for member `id`, whose middle is `middle`, from where it
+    /// touched.
+    Cell {
+        id: i64,
+        middle: Pos2,
+        from: Pos2,
+    },
     Shift,
     /// Dragging the view, which turns you.
     Turn,
@@ -273,7 +280,7 @@ struct Finger {
     at: Pos2,
     /// When it touched, in egui's seconds.
     since: f64,
-    /// Whether it's gone out of a register's ring, so it's no tap.
+    /// Whether it's gone out of a register's or a cell's ring, so it's no tap.
     left: bool,
 }
 
@@ -292,6 +299,8 @@ pub struct Moves {
     pub swiped: Option<&'static str>,
     /// The slots the registers fired, as bar and slot on a phone's bars.
     pub fired: Vec<(usize, usize)>,
+    /// The members whose cells were flicked, each with the bar and slot to cast on them.
+    pub cast: Vec<(i64, (usize, usize))>,
     /// The slots tapped while you arrange the bars.
     pub tapped: Vec<(usize, usize)>,
 }
@@ -327,6 +336,11 @@ pub struct Touch {
     pair: Option<Pair>,
     swiped: Option<&'static str>,
     fired: Vec<(usize, usize)>,
+    /// The party grid's cells and their members, while they flick.
+    pub cells: Vec<(Rect, i64)>,
+    /// The slots a cell can't cast, what's in them not being for a friend.
+    pub unhelpful: Vec<(usize, usize)>,
+    cast: Vec<(i64, (usize, usize))>,
     /// Whether you're arranging the bars, the spellbook open: the registers' slots show beside
     /// them to tap, and they flick nothing.
     pub binding: bool,
@@ -409,7 +423,15 @@ impl Touch {
     }
 
     fn down(&mut self, id: u64, at: Pos2, layout: &Layout, swimming: bool, now: f64) {
-        let mut role = layout.under(at, swimming).unwrap_or(Role::Turn);
+        let cell = self.cells.iter().find(|(r, _)| !self.binding && r.contains(at));
+        let mut role = layout
+            .under(at, swimming)
+            .or(cell.map(|(r, id)| Role::Cell {
+                id: *id,
+                middle: r.center(),
+                from: at,
+            }))
+            .unwrap_or(Role::Turn);
         if self.binding {
             let shifted = self.shifted();
             if let Some((r, way)) = layout.slot_under(at) {
@@ -420,8 +442,8 @@ impl Touch {
                 role = Role::Idle;
             }
         }
-        // One flick at a time: a second finger on a register does nothing.
-        if matches!(role, Role::Register(_)) && self.flicking().is_some() {
+        // One flick at a time: a second finger on a register or a cell does nothing.
+        if matches!(role, Role::Register(_) | Role::Cell { .. }) && self.flicking().is_some() {
             role = Role::Idle;
         }
         let finger = Finger {
@@ -454,8 +476,8 @@ impl Touch {
         };
         let by = to - finger.at;
         finger.at = to;
-        if let Role::Register(r) = finger.role
-            && (to - layout.registers[r]).length() >= registers::FLICK * layout.scale
+        if let Some(from) = flicked_from(finger.role, layout)
+            && (to - from).length() >= registers::FLICK * layout.scale
         {
             finger.left = true;
         }
@@ -480,8 +502,22 @@ impl Touch {
                 None => {}
             }
         }
+        if let (Role::Cell { id, from, .. }, true) = (finger.role, lifted)
+            && let Some(w) = registers::flick_way((finger.at - from) / layout.scale, &registers::WAYS)
+        {
+            self.cast.push((id, registers::cell_slot(w)));
+        }
         if self.two().is_none() {
             self.pair = None;
+        }
+    }
+
+    /// Lets go of a cell being flicked, its finger having done something else by being held.
+    pub fn let_go(&mut self) {
+        for finger in self.fingers.values_mut() {
+            if matches!(finger.role, Role::Cell { .. }) {
+                finger.role = Role::Idle;
+            }
         }
     }
 
@@ -490,12 +526,12 @@ impl Touch {
         self.fingers.values().any(|f| f.role == Role::Shift)
     }
 
-    /// The register being flicked, and where the finger is, if one is.
-    fn flicking(&self) -> Option<(usize, Pos2)> {
-        self.fingers.values().find_map(|f| match f.role {
-            Role::Register(r) => Some((r, f.at)),
-            _ => None,
-        })
+    /// The register or cell being flicked, and where the finger is, if one is.
+    fn flicking(&self) -> Option<(Role, Pos2)> {
+        self.fingers
+            .values()
+            .find(|f| matches!(f.role, Role::Register(_) | Role::Cell { .. }))
+            .map(|f| (f.role, f.at))
     }
 
     /// Where the two fingers on the view are, if two are.
@@ -568,6 +604,7 @@ impl Touch {
             turning: self.turning(),
             swiped: self.swiped.take(),
             fired: std::mem::take(&mut self.fired),
+            cast: std::mem::take(&mut self.cast),
             tapped: std::mem::take(&mut self.tapped),
         }
     }
@@ -626,7 +663,7 @@ impl Touch {
         );
         let flicking = self.flicking();
         for (r, at) in layout.registers.iter().enumerate() {
-            let on = flicking.is_some_and(|(f, _)| f == r);
+            let on = flicking.is_some_and(|(f, _)| f == Role::Register(r));
             let (bar, slot) = registers::tap_at(r, shifted);
             let (fill, edge) = match (on, r == registers::MORE) {
                 _ if self.binding && held == Some((bar, slot)) => (dark, Color32::WHITE),
@@ -650,17 +687,29 @@ impl Touch {
             self.draw_slots(painter, layout, &named, held);
         }
         // The flick going on: its ring, and what it'd fire, out the way it points.
-        if let Some((r, finger)) = flicking {
-            let from = layout.registers[r];
+        if let Some((role, finger)) = flicking
+            && let Some(from) = flicked_from(role, layout)
+        {
+            // A cell's ring goes round the cell, wherever on it the finger touched.
+            let (round, ways) = match role {
+                Role::Cell { middle, .. } => (middle, &registers::WAYS[..]),
+                Role::Register(r) => (from, registers::ways_of(r)),
+                _ => return,
+            };
             let ring = Stroke::new(2.0 * k, Color32::from_rgba_unmultiplied(224, 164, 58, 204));
-            painter.circle_stroke(from, RING_RADIUS * k, ring);
+            painter.circle_stroke(round, RING_RADIUS * k, ring);
             // Past far it still shows what's that way, dimmed, as it fires nothing.
             let by = (finger - from) / layout.scale;
-            if let Some(w) = registers::pointed(by, registers::ways_of(r)) {
-                let (bar, slot) = registers::slot_at(r, w, shifted);
+            if let Some(w) = registers::pointed(by, ways) {
+                let (bar, slot) = match role {
+                    Role::Register(r) => registers::slot_at(r, w, shifted),
+                    _ => registers::cell_slot(w),
+                };
+                // A cell greys what isn't for a friend, as it casts nothing.
+                let grey = matches!(role, Role::Cell { .. }) && self.unhelpful.contains(&(bar, slot));
                 let text = named(bar, slot);
-                let middle = from + w.toward().normalized() * PICKED_OUT * k;
-                let edge = if by.length() > registers::FAR {
+                let middle = round + w.toward().normalized() * PICKED_OUT * k;
+                let edge = if by.length() > registers::FAR || grey {
                     Color32::from_white_alpha(60)
                 } else if text.is_empty() {
                     Color32::from_white_alpha(100)
@@ -681,7 +730,11 @@ impl Touch {
                     text,
                     (PICKED_SIZE - 6.0) * k,
                     9.0 * k,
-                    Color32::WHITE,
+                    if grey {
+                        Color32::from_gray(110)
+                    } else {
+                        Color32::WHITE
+                    },
                 );
             }
         }
@@ -737,6 +790,16 @@ fn small(painter: &egui::Painter, middle: Pos2, text: String, width: f32, size: 
     job.halign = egui::Align::Center;
     let galley = painter.layout_job(job);
     painter.galley(middle - vec2(0.0, galley.size().y / 2.0), galley, color);
+}
+
+/// Where a flick `role` is doing is measured from: the middle of a register, or where a finger
+/// touched a cell.
+fn flicked_from(role: Role, layout: &Layout) -> Option<Pos2> {
+    match role {
+        Role::Register(r) => Some(layout.registers[r]),
+        Role::Cell { from, .. } => Some(from),
+        _ => None,
+    }
 }
 
 /// The way a finger at `at` has flicked register `register`, if it's out of the ring and not

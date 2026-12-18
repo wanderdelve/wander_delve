@@ -104,6 +104,12 @@ impl Session {
                 {
                     *interface_changed = true;
                 }
+                for (on, label) in [
+                    (&mut interface.grid_frames, "Party grid"),
+                    (&mut interface.grid_flicks, "Flick a party grid cell to cast"),
+                ] {
+                    *interface_changed |= ui.checkbox(on, label).changed();
+                }
                 ui.horizontal(|ui| {
                     ui.label("Camera drag speed");
                     let changed =
