@@ -324,3 +324,82 @@ fn the_right_bars_start_below_the_minimap() {
 fn a_system_action_on_a_slot_shows_its_name() {
     assert_eq!(book().ability("mage", "sys:bags").0, "Bags");
 }
+
+#[test]
+fn on_a_phone_your_target_says_who_it_fights_and_your_focus_sits_beside_it() {
+    let mut scene = Scene::default();
+    let unit = |id: i64, name: &str, target: i64| Character {
+        id,
+        name: name.into(),
+        level: 4,
+        health: 50.0,
+        max_health: 100.0,
+        target,
+        ..Default::default()
+    };
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: unit(1, "Ada", 2),
+        ..Default::default()
+    }));
+    scene.near.insert(2, unit(2, "Boar", 3));
+    scene.near.insert(3, unit(3, "Cal", 2));
+    scene.focus = 3;
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(851.0, 393.0));
+    let shown_on = |phone: bool| {
+        let interface = crate::options::Interface {
+            minimal_frames: true,
+            phone,
+            ..Default::default()
+        };
+        let ctx = egui::Context::default();
+        let mut shown = None;
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let ctx = ui.ctx();
+            let painter = egui::Painter::new(ctx.clone(), egui::LayerId::background(), screen);
+            let looks = crate::looks::Looks::default();
+            shown = Some(crate::hud::frames(
+                &painter,
+                screen,
+                &scene,
+                &book(),
+                &looks,
+                &interface,
+            ));
+        });
+        out.textures_delta.clear();
+        let shown = shown.unwrap();
+        shown.targets.iter().find(|(_, id)| *id == 3).unwrap().0
+    };
+    // Your frame and your target's, 140 wide and 12 apart, then your focus's beside them.
+    let focus = shown_on(true);
+    assert_eq!((focus.left(), focus.top()), (12.0 + 2.0 * 152.0, 12.0));
+    // On a desktop your target's target has a frame there, and your focus goes under.
+    let focus = shown_on(false);
+    assert_eq!(focus.left(), 12.0 + 152.0);
+    assert!(focus.top() > 12.0);
+}
+
+#[test]
+fn a_frame_s_line_under_its_bar_makes_it_taller() {
+    let mut scene = Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: Character {
+            id: 1,
+            name: "Ada".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    let mut view = frame_view(&scene, &book(), scene.you.as_ref().unwrap(), 4);
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(Default::default(), |ui| {
+        let ctx = ui.ctx();
+        let painter = egui::Painter::new(ctx.clone(), egui::LayerId::background(), egui::Rect::EVERYTHING);
+        let look = crate::hud::FrameLook::MINIMAL;
+        let (plain, _) = crate::hud::draw_frame(&painter, egui::Pos2::ZERO, &view, &look);
+        view.under = "fighting Cal".into();
+        let (taller, _) = crate::hud::draw_frame(&painter, egui::Pos2::ZERO, &view, &look);
+        assert_eq!(taller.height() - plain.height(), 14.0);
+    });
+    out.textures_delta.clear();
+}

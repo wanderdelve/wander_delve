@@ -252,7 +252,8 @@ impl Interface {
 impl Default for Interface {
     fn default() -> Interface {
         Interface {
-            minimal_frames: false,
+            // A phone's small screen shows more of the world past minimal frames.
+            minimal_frames: cfg!(target_os = "android"),
             grid_frames: false,
             hide_party_frames: false,
             grid_vertical: false,

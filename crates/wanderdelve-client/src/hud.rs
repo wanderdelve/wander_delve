@@ -168,6 +168,8 @@ pub struct FrameView {
     pub absorb: f32,
     pub text: String,
     pub statuses: Vec<StatusView>,
+    /// A line under its bar, such as who it's fighting, "" for none.
+    pub under: String,
 }
 
 /// Unit `unit`'s frame, `your_level` yours, its statuses' names from `book`.
@@ -218,6 +220,7 @@ pub fn frame_view(scene: &Scene, book: &Book, unit: &Character, your_level: i64)
             String::new()
         },
         statuses,
+        under: String::new(),
     }
 }
 
@@ -293,8 +296,13 @@ impl FrameLook {
     }
 }
 
-/// How tall a frame is with `statuses` statuses, rowed to its width.
-fn frame_height(statuses: usize, look: &FrameLook) -> f32 {
+/// How far under a frame's bar the line under it sits, and its text's size.
+const UNDER_PX: f32 = 10.0;
+const UNDER_H: f32 = UNDER_PX + 4.0;
+
+/// How tall `view`'s frame is, its statuses rowed to its width.
+fn frame_height(view: &FrameView, look: &FrameLook) -> f32 {
+    let statuses = view.statuses.len();
     let per_row = ((look.width - 2.0 * look.pad + 3.0) / (STATUS_PX + 3.0))
         .floor()
         .max(1.0) as usize;
@@ -304,12 +312,13 @@ fn frame_height(statuses: usize, look: &FrameLook) -> f32 {
         + look.health_h
         + rows as f32 * (STATUS_PX + 3.0)
         + if rows > 0 { 1.0 } else { 0.0 }
+        + if view.under.is_empty() { 0.0 } else { UNDER_H }
 }
 
 /// Draws a frame with its top left at `at`, and gives the rect it covers and each of its
 /// statuses' tiles.
 pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView, look: &FrameLook) -> (Rect, Vec<Rect>) {
-    let rect = Rect::from_min_size(at, vec2(look.width, frame_height(view.statuses.len(), look)));
+    let rect = Rect::from_min_size(at, vec2(look.width, frame_height(view, look)));
     look.back(painter, rect, |c| c);
     let inner = rect.shrink(look.pad);
     look.text(
@@ -341,7 +350,14 @@ pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView, look: &FrameLoo
             Color32::WHITE,
         );
     }
-    let mut spot = pos2(inner.left(), bar.bottom() + 4.0);
+    let mut top = bar.bottom();
+    if !view.under.is_empty() {
+        let at = pos2(inner.left(), top + 2.0);
+        let grey = Color32::from_gray(0xc8);
+        look.text(painter, at, Align2::LEFT_TOP, &view.under, UNDER_PX, grey);
+        top += UNDER_H;
+    }
+    let mut spot = pos2(inner.left(), top + 4.0);
     let mut tiles = Vec::new();
     for s in &view.statuses {
         if spot.x + STATUS_PX > inner.right() + 0.5 {
@@ -663,9 +679,11 @@ fn draw_party(painter: &Painter, at: Pos2, view: &PartyView, look: &FrameLook) -
 
 /// The frames along the top left of the view `view`: yours, then your target's and its
 /// target's, each beside the last, your focus's under where your target's goes, and your
-/// party's under yours, then the party grid, as `interface` has them. Gives where each party
-/// frame, grid cell and your focus's is, with its unit's id, for a click to target them, and
-/// every status's tile.
+/// party's under yours, then the party grid, as `interface` has them. On a phone your target's
+/// target has no frame, your target's saying who it's fighting, and your focus's goes beside
+/// your target's where it fits, clear of the registers. Gives where each party frame, grid cell
+/// and your focus's is, with its unit's id, for a click to target them, and every status's
+/// tile.
 pub fn frames(
     painter: &Painter,
     view: Rect,
@@ -675,32 +693,34 @@ pub fn frames(
     interface: &crate::options::Interface,
 ) -> Shown {
     let look = &FrameLook::of(interface.minimal_frames);
+    let phone = interface.phone_mode();
     let mut out = Shown::default();
     let Some(you) = scene.you.as_ref() else {
         return out;
     };
     let mut at = view.left_top() + vec2(GAP, GAP);
-    let mut shown = vec![you];
+    let mut shown = vec![frame_view(scene, book, you, you.level)];
     if let Some(target) = scene.unit(you.target).filter(|_| you.target != 0) {
-        shown.push(target);
-        if target.target != 0
-            && let Some(tot) = scene.unit(target.target)
-        {
-            shown.push(tot);
+        let mut view = frame_view(scene, book, target, you.level);
+        let tot = scene.unit(target.target).filter(|_| target.target != 0);
+        match tot {
+            Some(tot) if phone => view.under = format!("fighting {}", tot.name),
+            Some(tot) => shown.push(frame_view(scene, book, tot, you.level)),
+            None => {}
         }
+        shown.insert(1, view);
     }
     let mut below = at.y;
     let mut row_bottom = at.y;
     let mut beside = at.x;
     // A frame drawn, its statuses' tiles kept for their tooltips.
-    let draw = |at: Pos2, unit: &Character, out: &mut Shown| {
-        let view = frame_view(scene, book, unit, you.level);
+    let draw = |at: Pos2, view: FrameView, out: &mut Shown| {
         let (rect, tiles) = draw_frame(painter, at, &view, look);
         out.statuses.extend(tiles.into_iter().zip(view.statuses));
         rect
     };
-    for (k, unit) in shown.into_iter().enumerate() {
-        let rect = draw(at, unit, &mut out);
+    for (k, view) in shown.into_iter().enumerate() {
+        let rect = draw(at, view, &mut out);
         if k == 0 {
             below = rect.bottom() + GAP;
             beside = rect.right() + GAP;
@@ -708,6 +728,8 @@ pub fn frames(
         row_bottom = row_bottom.max(rect.bottom());
         at.x = rect.right() + GAP;
     }
+    // Where a frame beside the first row goes, and how far right one can reach on a phone.
+    let (row_end, clear) = (at, view.right() - PHONE_CLEAR_RIGHT);
     let mut at = pos2(view.left() + GAP, below);
     // Your pet, under you, a click targeting it.
     if let Some(pet) = scene.pets.first() {
@@ -737,12 +759,16 @@ pub fn frames(
         out.grid = drawn.iter().map(|(r, _)| *r).reduce(|a, b| a.union(b));
         out.targets.extend(drawn);
     }
-    // Your focus's frame goes under your target's, and further down past any party frame or
-    // grid cell it would cover.
+    // Your focus's frame goes under your target's, or on a phone beside it where it fits, and
+    // further down past any party frame or grid cell it would cover.
     if let Some(focus) = scene.unit(scene.focus).filter(|_| scene.focus != 0) {
         let view = frame_view(scene, book, focus, you.level);
-        let size = vec2(look.width, frame_height(view.statuses.len(), look));
-        let mut spot = pos2(beside, row_bottom + GAP);
+        let size = vec2(look.width, frame_height(&view, look));
+        let mut spot = if phone && row_end.x + size.x <= clear {
+            row_end
+        } else {
+            pos2(beside, row_bottom + GAP)
+        };
         while let Some(under) = out
             .targets
             .iter()
@@ -751,11 +777,15 @@ pub fn frames(
         {
             spot.y = under.bottom() + GAP;
         }
-        let rect = draw(spot, focus, &mut out);
+        let rect = draw(spot, view, &mut out);
         out.targets.push((rect, focus.id));
     }
     out
 }
+
+/// How much of a phone's screen on the right the frames along the top keep clear, for the
+/// registers and what goes beside them.
+const PHONE_CLEAR_RIGHT: f32 = 290.0;
 
 /// An action slot's side, and the gap between slots, along the bottom and down the right.
 const SLOT_PX: f32 = 40.0;
