@@ -27,10 +27,9 @@ pub trait Screen {
         false
     }
 
-    /// The share of its size for the window's height this screen's drawn at, or `None` for the
-    /// app's usual size. Play's interface scales with the window.
-    fn ui_share(&self, _shared: &Shared) -> Option<f32> {
-        None
+    /// How big this screen's drawn: the app's usual size, but play's scales with the window.
+    fn ui_share(&self, _shared: &Shared) -> crate::ui_scale::Size {
+        crate::ui_scale::Size::Usual
     }
 }
 

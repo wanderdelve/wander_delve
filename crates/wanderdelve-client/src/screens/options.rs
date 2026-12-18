@@ -220,15 +220,18 @@ fn audio(ui: &mut egui::Ui, shared: &mut Shared) {
 
 fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
     let interface = &mut shared.options.interface;
-    row(ui, "Interface size", |ui, label| {
-        let [least, most] = crate::ui_scale::SHARES;
-        ui.add(
-            egui::Slider::new(&mut interface.size, least..=most)
-                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                .custom_parser(|text| text.trim_end_matches('%').parse::<f64>().ok().map(|v| v / 100.0)),
-        )
-        .labelled_by(label);
-    });
+    // A phone draws play at its own size.
+    if !ON_A_PHONE {
+        row(ui, "Interface size", |ui, label| {
+            let [least, most] = crate::ui_scale::SHARES;
+            ui.add(
+                egui::Slider::new(&mut interface.size, least..=most)
+                    .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                    .custom_parser(|text| text.trim_end_matches('%').parse::<f64>().ok().map(|v| v / 100.0)),
+            )
+            .labelled_by(label);
+        });
+    }
     for (label, on, what) in [
         (
             "Minimal frames",

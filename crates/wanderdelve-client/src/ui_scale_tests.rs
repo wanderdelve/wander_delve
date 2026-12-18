@@ -1,6 +1,6 @@
 //! Play's interface size.
 
-use crate::ui_scale::{SHARES, apply, scale_for, usual_for};
+use crate::ui_scale::{SHARES, Size, apply, scale_for, usual_for};
 
 #[test]
 fn plays_interface_scales_with_the_windows_height_times_your_share() {
@@ -13,7 +13,7 @@ fn plays_interface_scales_with_the_windows_height_times_your_share() {
 #[test]
 fn a_screen_without_a_share_keeps_the_usual_size() {
     let ctx = egui::Context::default();
-    let size = |ctx: &egui::Context, share: Option<f32>| {
+    let size = |ctx: &egui::Context, share: Size| {
         // The zoom takes from the next frame.
         for _ in 0..2 {
             let input = egui::RawInput {
@@ -29,9 +29,13 @@ fn a_screen_without_a_share_keeps_the_usual_size() {
         }
         ctx.zoom_factor()
     };
-    assert_eq!(size(&ctx, Some(1.0)), 0.6);
-    assert_eq!(size(&ctx, Some(1.0)), 0.6, "it's steady");
-    assert_eq!(size(&ctx, None), 1.0);
+    assert_eq!(size(&ctx, Size::Play(1.0)), 0.6);
+    assert_eq!(size(&ctx, Size::Play(1.0)), 0.6, "it's steady");
+    assert_eq!(size(&ctx, Size::Usual), 1.0);
+    // On a phone, play's drawn at its own size, however short the window.
+    assert_eq!(size(&ctx, Size::Phone), 1.0);
+    assert_eq!(size(&ctx, Size::Play(1.0)), 0.6);
+    assert_eq!(size(&ctx, Size::Phone), 1.0);
 }
 
 #[test]

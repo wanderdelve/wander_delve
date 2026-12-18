@@ -1,5 +1,6 @@
 //! How big play's interface is drawn: it scales with the window's height, from its sizes at 1080
-//! points, times a share you pick in Options. Other screens keep the app's usual size, unless the
+//! points, times a share you pick in Options; on a phone it's drawn at its own size, a point to the
+//! phone's own, as its controls are placed. Other screens keep the app's usual size, unless the
 //! window's too short for them, as a phone's is.
 
 /// The window height play's sizes are made for, in points.
@@ -28,12 +29,26 @@ pub fn usual_for(height: f32) -> f32 {
     }
 }
 
-/// Zooms the app for a screen drawn at `share`, or back to the usual size for `None`. The zoom
-/// takes from the next frame.
-pub fn apply(ctx: &egui::Context, share: Option<f32>) {
+/// How big a screen's drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Size {
+    /// The app's usual size, smaller in a window too short for it.
+    Usual,
+    /// Play's, scaling with the window, times the share picked.
+    Play(f32),
+    /// Play on a phone: a point to the screen's own, unzoomed.
+    Phone,
+}
+
+/// Zooms the app for a screen drawn at `size`. The zoom takes from the next frame.
+pub fn apply(ctx: &egui::Context, size: Size) {
     let now = ctx.zoom_factor();
     let height = ctx.content_rect().height() * now;
-    let want = share.map_or_else(|| usual_for(height), |s| scale_for(height, s).clamp(0.4, 3.0));
+    let want = match size {
+        Size::Usual => usual_for(height),
+        Size::Play(share) => scale_for(height, share).clamp(0.4, 3.0),
+        Size::Phone => 1.0,
+    };
     if (want - now).abs() > 0.005 {
         ctx.set_zoom_factor(want);
     }
