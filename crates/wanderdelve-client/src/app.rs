@@ -40,6 +40,7 @@ impl App {
         let screen = self.stack.last_mut().expect("the first screen stays");
         self.shared.audio.set_volumes(&self.shared.options.audio);
         crate::ui_scale::apply(ui.ctx(), screen.ui_share(&self.shared));
+        self.shared.audio.take_listed();
         crate::cutouts::set(ui.ctx(), &self.shared.cutouts);
 
         crate::typing::keep(ui.ctx(), screen.keeps_typing());

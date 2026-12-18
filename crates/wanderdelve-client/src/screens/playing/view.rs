@@ -327,9 +327,11 @@ impl Session {
             .day
             .as_ref()
             .map(|(clock, said)| clock.cycles(now.duration_since(*said).as_secs_f64()));
-        let timed = wanderdelve_render::timing::part("sounds");
-        self.sounds(shared, walking, &camera, dt, cycles);
-        drop(timed);
+        // Nothing's heard, nor the music begun, till the sounds are listed.
+        if self.heard(shared) {
+            let _timed = wanderdelve_render::timing::part("sounds");
+            self.sounds(shared, walking, &camera, dt, cycles);
+        }
         let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
         let motes = crate::node_lights::motes(&standing, &camera, self.scene.now());
         let off_bodies =
@@ -750,6 +752,16 @@ impl Session {
         }
     }
 
+    /// Whether the sounds and music this world plays are ready, listing them first if not.
+    fn heard(&self, shared: &mut Shared) -> bool {
+        let packages = crate::packages::of(
+            self.source.as_deref(),
+            &crate::packages::folder(&shared.folders.packages()),
+        );
+        let world = self.source.as_deref().map(|s| s.slug.as_str());
+        crate::packages::hear_from(&mut shared.audio, &packages, world)
+    }
+
     /// Hands the renderer the world's picture of `size` pixels: you and everyone near, posed as
     /// you move, and the ground with the packages' objects and the world's own on it.
     fn picture(
@@ -765,10 +777,6 @@ impl Session {
             self.source.as_deref(),
             &crate::packages::folder(&shared.folders.packages()),
         );
-        let world = self.source.as_deref().map(|s| s.slug.as_str());
-        let timed = wanderdelve_render::timing::part("reading sounds");
-        crate::packages::hear_from(&mut shared.audio, &packages, world);
-        drop(timed);
         let kit = crate::packages::kit(&packages);
         let figures = {
             let _timed = wanderdelve_render::timing::part("bodies");

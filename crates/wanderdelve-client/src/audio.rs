@@ -43,6 +43,12 @@ struct Out<B: Backend> {
     scored: TrackHandle,
 }
 
+/// Sounds and scores being listed for the set and World they're from (`packages::hear_from`).
+pub struct Listing {
+    pub from: (Vec<std::path::PathBuf>, Option<String>),
+    pub listed: std::sync::mpsc::Receiver<(Library, crate::music_shelf::Shelf)>,
+}
+
 /// The game's sound: on a device, or silent without one.
 pub struct Audio<B: Backend = DefaultBackend> {
     out: Option<Out<B>>,
@@ -55,6 +61,8 @@ pub struct Audio<B: Backend = DefaultBackend> {
     /// The package folders the sounds and scores are from, and the World whose they are
     /// (`packages::hear_from`).
     pub heard_from: (Vec<std::path::PathBuf>, Option<String>),
+    /// The sounds and scores of another set or World, being listed on a thread of their own.
+    pub listing: Option<Listing>,
     /// The sounds asked for lately and near enough to hear, the last last, played or not: for
     /// tests to hear.
     asked: std::collections::VecDeque<String>,
@@ -162,6 +170,28 @@ impl Audio {
 
 impl<B: Backend> Audio<B> {
     /// No sound at all.
+    /// Takes in the sounds and scores being listed, once they are. Whether they're in.
+    pub fn take_listed(&mut self) -> bool {
+        let Some(listing) = &self.listing else {
+            return false;
+        };
+        let listed = match listing.listed.try_recv() {
+            Ok(listed) => listed,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return false,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Default::default(),
+        };
+        let listing = self.listing.take().expect("being listed");
+        (self.library, self.scores) = listed;
+        tracing::info!(
+            sounds = self.library.len(),
+            scores = self.scores.len(),
+            packages = listing.from.0.len(),
+            "sounds and music"
+        );
+        self.heard_from = listing.from;
+        true
+    }
+
     pub fn silent() -> Audio<B> {
         Audio {
             out: None,
@@ -169,6 +199,7 @@ impl<B: Backend> Audio<B> {
             library: Library::default(),
             scores: Default::default(),
             heard_from: Default::default(),
+            listing: None,
             asked: Default::default(),
             ears: None,
             voices: Vec::new(),
@@ -202,6 +233,7 @@ impl<B: Backend> Audio<B> {
             library: Library::default(),
             scores: Default::default(),
             heard_from: Default::default(),
+            listing: None,
             asked: Default::default(),
             ears: None,
             voices: Vec::new(),

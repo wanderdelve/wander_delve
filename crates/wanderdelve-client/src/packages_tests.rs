@@ -55,16 +55,29 @@ fn a_package_worlds_play_draws_from_exactly_its_own_set() {
     );
 }
 
+/// Has `audio` hear from `set` and World `world`, waiting till they're listed.
+fn heard_from(audio: &mut crate::audio::Audio, set: &PackageSet, world: Option<&str>) {
+    let began = std::time::Instant::now();
+    while !crate::packages::hear_from(audio, set, world) {
+        assert!(began.elapsed().as_secs() < 30, "listed in time");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 #[test]
 fn sounds_and_music_are_read_again_only_for_another_set() {
     let mut audio = crate::audio::Audio::silent();
     let set = testing::fixture_set();
-    crate::packages::hear_from(&mut audio, &set, None);
+    assert!(
+        !crate::packages::hear_from(&mut audio, &set, None),
+        "listed on a thread"
+    );
+    heard_from(&mut audio, &set, None);
     assert_eq!(audio.heard_from.0.len(), set.len());
     audio.heard_from.0.push("marked".into());
-    crate::packages::hear_from(&mut audio, &wanderdelve_source::PackageSet::default(), None);
+    heard_from(&mut audio, &wanderdelve_source::PackageSet::default(), None);
     assert!(audio.heard_from.0.is_empty(), "another set, read again");
-    crate::packages::hear_from(&mut audio, &wanderdelve_source::PackageSet::default(), Some("w"));
+    heard_from(&mut audio, &wanderdelve_source::PackageSet::default(), Some("w"));
     assert_eq!(
         audio.heard_from.1.as_deref(),
         Some("w"),

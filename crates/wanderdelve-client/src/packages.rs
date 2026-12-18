@@ -144,22 +144,30 @@ pub fn kit(set: &PackageSet) -> Arc<Kit> {
     kept(&KEPT, set, "characters", Kit::read)
 }
 
-/// Has `audio` play sounds and music from set `set`, as World `world` names them, reading them
-/// again only when it's another set or World than the ones they're from.
-pub fn hear_from(audio: &mut crate::audio::Audio, set: &PackageSet, world: Option<&str>) {
+/// Has `audio` play sounds and music from set `set`, as World `world` names them, listing them
+/// again only when it's another set or World than the ones they're from. Whether they're ready:
+/// they're listed on a thread of their own, as a phone takes most of a second, and till then
+/// there's nothing to play.
+pub fn hear_from(audio: &mut crate::audio::Audio, set: &PackageSet, world: Option<&str>) -> bool {
     let key = (key(set), world.map(str::to_string));
     if audio.heard_from == key {
-        return;
+        return true;
     }
-    audio.library = crate::sounds::Library::of(set, world);
-    audio.scores = crate::music_shelf::Shelf::of(set);
-    tracing::info!(
-        sounds = audio.library.len(),
-        scores = audio.scores.len(),
-        packages = key.0.len(),
-        "sounds and music"
-    );
-    audio.heard_from = key;
+    match &audio.listing {
+        Some(listing) if listing.from == key => audio.take_listed(),
+        _ => {
+            let (tell, listed) = std::sync::mpsc::channel();
+            let (set, world) = (set.clone(), world.map(str::to_string));
+            std::thread::spawn(move || {
+                let library = crate::sounds::Library::of(&set, world.as_deref());
+                let _ = tell.send((library, crate::music_shelf::Shelf::of(&set)));
+            });
+            audio.listing = Some(crate::audio::Listing { from: key, listed });
+            audio.library = Default::default();
+            audio.scores = Default::default();
+            false
+        }
+    }
 }
 
 /// The World a server runs as a Game, read from its releases installed in `installed`: exactly
