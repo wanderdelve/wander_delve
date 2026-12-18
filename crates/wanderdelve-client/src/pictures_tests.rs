@@ -459,6 +459,30 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                     0.0,
                 );
                 notice.draw(ui.painter(), rect, 0.5);
+                let mut announce = crate::phone_hud::Announce::default();
+                for (text, kind, who) in [
+                    ("Bob says: anyone seen the lurker?", "say", "Bob"),
+                    ("Cy whispers: need a hand?", "whisper", "Cy"),
+                ] {
+                    let line = crate::log::Line {
+                        text: text.into(),
+                        kind,
+                        who: who.into(),
+                    };
+                    announce.hear(&line, 0.0);
+                }
+                announce.draw(ui.painter(), rect, 0.5);
+                let progress = [
+                    ("Mire Lurkers slain: 4/8", false),
+                    ("Lights on the Water is ready to hand in.", false),
+                    ("Quest failed: Lurkers in the Reeds", true),
+                ]
+                .map(|(text, failed)| crate::quests::Progress {
+                    text: text.into(),
+                    failed,
+                    until: 3.0,
+                });
+                crate::phone_hud::progress(ui.painter(), rect, &progress);
                 let layout = crate::touch::Layout::on(rect, 1.0);
                 let fingers = crate::touch::Touch::default();
                 fingers.draw(ui.painter(), &layout, false, |_, _| String::new(), None);

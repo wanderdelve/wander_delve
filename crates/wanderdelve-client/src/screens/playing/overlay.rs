@@ -51,12 +51,26 @@ impl Session {
             crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
         });
         // On a phone the registers fire the bars, so the bars never show, and the cooldowns run
-        // along the bottom.
+        // along the bottom. With chat hidden, what's said shows near the top, refusals under
+        // it, and quest progress lower down.
+        let now = scene.now();
+        let fresh = self.log.take_fresh();
         if shared.options.interface.phone_mode() {
             shown_slots.clear();
             crate::phone_hud::cooldowns(&hud_painter, rect, scene, &self.book);
             crate::phone_hud::gcd(&hud_painter, rect, scene);
-            self.notice.draw(&tips_painter, rect, scene.now());
+            for line in &fresh {
+                if line.kind == "error" {
+                    self.notice.show(line.text.clone(), now);
+                } else {
+                    self.announce.hear(line, now);
+                }
+            }
+            if !self.chat_open {
+                self.announce.draw(&hud_painter, rect, now);
+            }
+            crate::phone_hud::progress(&hud_painter, rect, self.quests.progress_at(now));
+            self.notice.draw(&tips_painter, rect, now);
         }
         hud::with_items(&mut shown_slots, &self.inventory);
         self.slots = hud::bars(&hud_painter, rect, &shown_slots);

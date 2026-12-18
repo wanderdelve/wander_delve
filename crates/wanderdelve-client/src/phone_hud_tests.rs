@@ -40,3 +40,23 @@ fn a_notice_shows_for_two_seconds_the_last_in_place_of_the_one_before() {
     assert_eq!(notice.text(12.5), Some("Shield: absorbs."));
     assert_eq!(notice.text(13.0), None);
 }
+
+#[test]
+fn what_others_say_shows_two_lines_at_a_time_for_a_moment() {
+    let line = |text: &str, kind: &'static str, who: &str| crate::log::Line {
+        text: text.into(),
+        kind,
+        who: who.into(),
+    };
+    let mut announce = super::Announce::default();
+    announce.hear(&line("Bob says: hi", "say", "Bob"), 0.0);
+    // Your own lines, combat and the world's chat stay in the log.
+    announce.hear(&line("You say: hi", "say", ""), 0.1);
+    announce.hear(&line("Bob hits you", "combat", "Bob"), 0.2);
+    announce.hear(&line("Ann: lfg", "world", "Ann"), 0.3);
+    assert_eq!(announce.shown(0.5), ["Bob says: hi"]);
+    announce.hear(&line("Cy whispers: psst", "whisper", "Cy"), 1.0);
+    announce.hear(&line("Dee yells: RUN", "yell", "Dee"), 2.0);
+    assert_eq!(announce.shown(2.1), ["Cy whispers: psst", "Dee yells: RUN"]);
+    assert_eq!(announce.shown(4.0), ["Dee yells: RUN"]);
+}

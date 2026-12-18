@@ -222,7 +222,10 @@ impl Session {
             let bottom = crate::hud::bottom_bars(screen, &self.slot_views).1;
             crate::quest_view::tracker(ctx, corner, bottom, &self.quests);
         }
-        crate::quest_view::moments(ctx, screen, &mut self.quests, self.scene.now());
+        // A phone says objectives done in its lines of progress.
+        if !phone {
+            crate::quest_view::moments(ctx, screen, &mut self.quests, self.scene.now());
+        }
         self.maps
             .show(ctx, &marks, &self.crafts.nodes, &self.crafts.professions, phone);
         self.maps.banner(ctx, ctx.content_rect());

@@ -2,7 +2,9 @@
 //! statuses, as the old client's `cooldownRow.js` and `frameLayout.js` place them: your target's
 //! statuses along the top, right of the frames; your cooldowns, soonest ready first, in a row along
 //! the bottom between the stick's controls and the registers', over your statuses; and the global
-//! cooldown as a thin line on the bottom edge, shrinking to the middle.
+//! cooldown as a thin line on the bottom edge, shrinking to the middle. With chat hidden, what's
+//! said near you shows a moment near the top (`announce.js`), refusals and what a tapped status
+//! does a little below it, and quest progress lower down.
 
 use egui::{Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 
@@ -128,9 +130,84 @@ pub fn gcd(painter: &Painter, view: Rect, scene: &Scene) {
     painter.rect_filled(line, 0.0, GCD_COLOR);
 }
 
-/// How long a notice shows, in seconds, how far down the screen, and its colour.
+/// What's said that shows: the kinds, how long each line shows in seconds, how many at once, how
+/// far down they start, and their text's size.
+const ANNOUNCED: [&str; 5] = ["say", "yell", "zone", "party", "whisper"];
+const ANNOUNCE_SECS: f64 = 2.5;
+const ANNOUNCE_LINES: usize = 2;
+const ANNOUNCE_DOWN: f32 = 48.0;
+const ANNOUNCE_PX: f32 = 12.0;
+
+/// The lines said near you, or to you, showing a moment while chat's hidden.
+#[derive(Debug, Default)]
+pub struct Announce {
+    lines: Vec<(String, Color32, f64)>,
+}
+
+impl Announce {
+    /// Takes `line` from the log at `now` in seconds: what others say near you, in your zone or
+    /// party, or whisper you shows, the newest pushing out the oldest past two.
+    pub fn hear(&mut self, line: &crate::log::Line, now: f64) {
+        if line.who.is_empty() || !ANNOUNCED.contains(&line.kind) {
+            return;
+        }
+        let color = crate::log_view::color_of(line.kind);
+        self.lines.push((line.text.clone(), color, now + ANNOUNCE_SECS));
+        let over = self.lines.len().saturating_sub(ANNOUNCE_LINES);
+        self.lines.drain(..over);
+    }
+
+    /// What shows at `now`, oldest first.
+    pub fn shown(&mut self, now: f64) -> Vec<&str> {
+        self.lines.retain(|(_, _, until)| *until > now);
+        self.lines.iter().map(|(text, _, _)| text.as_str()).collect()
+    }
+
+    /// Draws them near the top of `view`, at `now`, each on a dark band.
+    pub fn draw(&mut self, painter: &Painter, view: Rect, now: f64) {
+        self.lines.retain(|(_, _, until)| *until > now);
+        let mut top = view.top() + ANNOUNCE_DOWN;
+        for (text, color, _) in &self.lines {
+            let font = FontId::proportional(ANNOUNCE_PX);
+            let galley = painter.layout(text.clone(), font, *color, view.width() - 24.0 - 12.0);
+            let band = Rect::from_center_size(
+                pos2(view.center().x, top + galley.size().y / 2.0 + 2.0),
+                galley.size() + vec2(12.0, 4.0),
+            );
+            painter.rect_filled(band, CornerRadius::same(4), Color32::from_black_alpha(115));
+            painter.galley(band.min + vec2(6.0, 2.0), galley, *color);
+            top = band.bottom() + 2.0;
+        }
+    }
+}
+
+/// Quest progress: its lines' bottom, as a share of the screen down, and their colours.
+const PROGRESS_DOWN: f32 = 0.78;
+const PROGRESS_COLOR: Color32 = Color32::from_rgb(0x7f, 0xe0, 0x7f);
+
+/// Draws the latest quest `progress` in the middle of `view`, its last line ending 78% down.
+pub fn progress(painter: &Painter, view: Rect, progress: &[crate::quests::Progress]) {
+    let mut bottom = view.top() + view.height() * PROGRESS_DOWN;
+    for p in progress.iter().rev() {
+        let color = if p.failed { NOTICE_COLOR } else { PROGRESS_COLOR };
+        let at = pos2(view.center().x, bottom);
+        let font = FontId::proportional(13.0);
+        painter.text(
+            at + vec2(1.0, 1.0),
+            Align2::CENTER_BOTTOM,
+            &p.text,
+            font.clone(),
+            Color32::BLACK,
+        );
+        let line = painter.text(at, Align2::CENTER_BOTTOM, &p.text, font, color);
+        bottom = line.top() - 2.0;
+    }
+}
+
+/// How long a notice shows, in seconds, how far down the screen, below two lines of what's said,
+/// and its colour.
 const NOTICE_SECS: f64 = 2.0;
-const NOTICE_DOWN: f32 = 0.22;
+const NOTICE_DOWN: f32 = 0.3;
 const NOTICE_COLOR: Color32 = Color32::from_rgb(0xff, 0x60, 0x50);
 
 /// A line in red a little below the top for a moment, such as what a status you tapped does.

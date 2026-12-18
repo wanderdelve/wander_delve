@@ -93,6 +93,8 @@ pub struct Log {
     pub filter_set: Option<bool>,
     /// A problem report /bug asked for, its note or empty to open the window, for play to take.
     pub report: Option<String>,
+    /// The lines added since play last took them, for a phone to show as chat stays hidden.
+    fresh: Vec<Line>,
 }
 
 impl Default for Log {
@@ -120,6 +122,7 @@ impl Default for Log {
             filter: true,
             filter_set: None,
             report: None,
+            fresh: Vec::new(),
         }
     }
 }
@@ -214,17 +217,24 @@ impl Log {
 
     fn add_to(&mut self, at: usize, text: String, kind: &'static str, flash: bool, who: &str) {
         let tab = &mut self.tabs[at];
-        tab.lines.push_back(Line {
+        let line = Line {
             text,
             kind,
             who: who.into(),
-        });
+        };
+        self.fresh.push(line.clone());
+        tab.lines.push_back(line);
         while tab.lines.len() > LINES {
             tab.lines.pop_front();
         }
         if at != self.open && flash {
             tab.unread = true;
         }
+    }
+
+    /// The lines added since last asked.
+    pub fn take_fresh(&mut self) -> Vec<Line> {
+        std::mem::take(&mut self.fresh)
     }
 
     /// The tab for whispers with a character, by name in any case, made if it's not there yet,

@@ -7,6 +7,18 @@ use wanderdelve_protocol::messages::{QuestEntry, QuestFromServer, QuestMark, Ser
 
 /// How long an objective's moment shows, in seconds.
 pub const MOMENT_S: f64 = 4.0;
+/// How long a line of progress shows, in seconds, and how many show at once.
+pub const PROGRESS_S: f64 = 3.0;
+const PROGRESS_LINES: usize = 4;
+
+/// A line of progress on a quest, for a phone with no tracker showing: an objective that rose,
+/// a quest ready to hand in, or one failed; and till when it shows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Progress {
+    pub text: String,
+    pub failed: bool,
+    pub until: f64,
+}
 
 /// A moment to show: the quest's name, what's done, and till when, in the scene's seconds.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,6 +37,8 @@ pub struct Quests {
     /// The quest you're looking at, as an NPC, an object or an item tells it.
     pub open: Option<QuestFromServer>,
     pub moments: Vec<Moment>,
+    /// The latest lines of progress, oldest first.
+    pub progress: Vec<Progress>,
 }
 
 impl Quests {
@@ -32,6 +46,15 @@ impl Quests {
     pub fn hear(&mut self, message: &ServerMessage, now: f64) {
         match message {
             ServerMessage::QuestLog(m) => {
+                for (text, failed) in progressed(&self.log, &m.quests) {
+                    self.progress.push(Progress {
+                        text,
+                        failed,
+                        until: now + PROGRESS_S,
+                    });
+                }
+                let over = self.progress.len().saturating_sub(PROGRESS_LINES);
+                self.progress.drain(..over);
                 self.log = m.quests.clone();
                 self.finished = m.finished.iter().cloned().collect();
             }
@@ -53,11 +76,47 @@ impl Quests {
         self.log.iter().any(|q| q.id == id)
     }
 
+    /// The lines of progress still showing at `now`.
+    pub fn progress_at(&mut self, now: f64) -> &[Progress] {
+        self.progress.retain(|p| p.until > now);
+        &self.progress
+    }
+
     /// The moments still showing at `now`.
     pub fn moments_at(&mut self, now: f64) -> &[Moment] {
         self.moments.retain(|m| m.until > now);
         &self.moments
     }
+}
+
+/// What's moved on between quest log `was` and `now`, each with whether it's a failure: each
+/// objective that rose, then a quest become ready to hand in, or failed. Quests new to the log
+/// say nothing.
+pub fn progressed(was: &[QuestEntry], now: &[QuestEntry]) -> Vec<(String, bool)> {
+    let mut out = Vec::new();
+    for q in now {
+        let Some(old) = was.iter().find(|o| o.id == q.id) else {
+            continue;
+        };
+        if q.failed && !old.failed {
+            out.push((format!("Quest failed: {}", q.name), true));
+            continue;
+        }
+        for o in &q.objectives {
+            let had = old
+                .objectives
+                .iter()
+                .find(|p| p.text == o.text)
+                .map_or(0, |p| p.have);
+            if o.have > had {
+                out.push((objective_line(&o.text, o.have, o.need), false));
+            }
+        }
+        if q.ready && !old.ready {
+            out.push((format!("{} is ready to hand in.", q.name), false));
+        }
+    }
+    out
 }
 
 /// An objective as the log and tracker say it: `Wolf pelts: 3/5`.
