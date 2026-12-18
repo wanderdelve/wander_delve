@@ -5,10 +5,12 @@
 
 mod cutouts;
 mod edges;
+mod multicast;
 mod share;
 
 use std::ffi::CString;
 use std::path::Path;
+use std::sync::Arc;
 
 use anyhow::{Context as _, anyhow};
 use ndk::asset::AssetManager;
@@ -56,6 +58,11 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
     if fresh {
         shared.options.graphics = Graphics::for_a_phone();
     }
+    let wifi = multicast::Multicast::new(android);
+    shared.ear = Some(Arc::new({
+        let wifi = wifi.clone();
+        move |wanted| wifi.want(wanted)
+    }));
     let mut app = App::new(Start::default(), shared);
     if let Some(last) = last {
         let (android, sent_crashes) = (android.clone(), crashes.clone());
@@ -82,7 +89,10 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
                     share::text(&measured, &format!("{}\n{results}", wanderdelve::BUILD));
                 }),
         ),
-        in_front: Some(Box::new(move |front| crashes.in_front(front))),
+        in_front: Some(Box::new(move |front| {
+            crashes.in_front(front);
+            wifi.in_front(front);
+        })),
         pipelines: Some(pipeline_cache),
         cutouts: Some(Box::new({
             let (android, edges) = (android.clone(), edges::Edges::default());

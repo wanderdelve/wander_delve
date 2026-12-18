@@ -35,6 +35,26 @@ struct Seen {
     by_mdns: BTreeMap<String, String>,
 }
 
+/// Told as the app starts (true) and stops (false) listening to the whole local network, for a
+/// phone, whose Wi-Fi passes over what isn't sent to it alone unless it's asked not to.
+pub type Ear = Arc<dyn Fn(bool) + Send + Sync>;
+
+/// The network being listened to, till it's dropped.
+pub struct Listening(Ear);
+
+impl Listening {
+    pub fn with(ear: Ear) -> Listening {
+        ear(true);
+        Listening(ear)
+    }
+}
+
+impl Drop for Listening {
+    fn drop(&mut self) {
+        (self.0)(false);
+    }
+}
+
 /// Looks for servers on the local network till it's dropped.
 pub struct Finder {
     seen: Arc<Mutex<Seen>>,

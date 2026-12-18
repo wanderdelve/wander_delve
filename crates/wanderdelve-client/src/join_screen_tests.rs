@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
@@ -83,4 +85,33 @@ fn an_invite_trusts_its_server_and_fills_in_its_code() {
             .is_some()
     );
     assert_eq!(pins.get("127.0.0.1:2"), Some("cd".repeat(32)));
+}
+
+#[test]
+fn a_phone_hears_the_whole_network_only_while_join_shows() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let server = testing::Server::at_sea();
+    let (_dir, mut shared) = testing::fresh();
+    shared.server = Some(server.addr.clone());
+    let hearing = Arc::new(AtomicBool::new(false));
+    shared.ear = Some(Arc::new({
+        let hearing = hearing.clone();
+        move |on| hearing.store(on, Ordering::Relaxed)
+    }));
+    let mut harness = testing::harness(App::new(crate::screens::start::Start::default(), shared));
+    harness.run();
+    assert!(!hearing.load(Ordering::Relaxed));
+    harness.get_by_label("Join").click();
+    testing::wait_until_shows(&mut harness, "1 package");
+    assert!(hearing.load(Ordering::Relaxed));
+    harness.get_by_label("1 package").click();
+    harness.run_steps(3);
+    assert!(!hearing.load(Ordering::Relaxed), "another screen's over it");
+    harness.get_by_label("‹ Back").click();
+    harness.run_steps(3);
+    assert!(hearing.load(Ordering::Relaxed));
+    harness.get_by_label("‹ Back").click();
+    harness.run_steps(3);
+    assert!(!hearing.load(Ordering::Relaxed));
 }

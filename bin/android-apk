@@ -42,7 +42,8 @@ if [ -n "${WD_BUNDLED:-}" ]; then
   cp "$WD_BUNDLED"/*.zip "$work/app/assets/bundled/"
 fi
 "$tools/aapt2" compile --dir crates/wanderdelve-android/res -o "$work/res.zip"
-# Each build counts up, so it installs over the last.
+# Each build counts up, so it installs over the last. Targeting 37 or later, the app has to ask for
+# ACCESS_LOCAL_NETWORK as it runs before Join can find or reach games on the phone's network.
 "$tools/aapt2" link -o "$work/app.apk" -I "$platform/android.jar" \
   --manifest crates/wanderdelve-android/AndroidManifest.xml "$work/res.zip" \
   --min-sdk-version "$api" --target-sdk-version 34 \

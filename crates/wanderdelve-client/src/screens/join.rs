@@ -11,7 +11,7 @@ use wanderdelve_protocol::PROTOCOL_VERSION;
 use wanderdelve_protocol::login::{Credentials, Mode};
 use wanderdelve_protocol::status::{GameState, Package, Status};
 
-use crate::lan::Finder;
+use crate::lan::{Finder, Listening};
 use crate::loading::Loading;
 use crate::net;
 use crate::screen::{Nav, Screen};
@@ -103,6 +103,8 @@ const KEYBOARD_ROOM: f32 = 220.0;
 #[derive(Default)]
 pub struct JoinScreen {
     finder: Option<Finder>,
+    /// Held while the screen shows, not while one's over it, since it costs a phone's battery.
+    listening: Option<Listening>,
     saved: Option<Vec<Saved>>,
     others: Vec<String>,
     probes: HashMap<String, Probe>,
@@ -130,6 +132,9 @@ impl Screen for JoinScreen {
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         if !std::mem::replace(&mut self.started, true) {
             self.start(shared);
+        }
+        if self.listening.is_none() {
+            self.listening = shared.ear.clone().map(Listening::with);
         }
         let rows = self.rows();
         self.ask(ui.ctx(), shared, &rows);
@@ -188,6 +193,9 @@ impl Screen for JoinScreen {
                 ui.vertical(pane);
             }
         });
+        if matches!(nav, Nav::Open(_)) {
+            self.listening = None;
+        }
         nav
     }
 }
