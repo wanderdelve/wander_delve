@@ -301,3 +301,77 @@ fn a_finger_that_starts_on_a_window_is_left_to_it() {
     let moves = fingers.take(&layout, false);
     assert_eq!((moves.turn, moves.turning), (None, false));
 }
+
+/// What two fingers, from 400 and 500 across and 250 down, do by moving `a` and `b`.
+fn two_moved(a: egui::Vec2, b: egui::Vec2) -> (Touch, Moves) {
+    let mut fingers = Touch::default();
+    let (from_a, from_b) = (pos2(400.0, 250.0), pos2(500.0, 250.0));
+    fed(
+        &mut fingers,
+        &[
+            touch(1, TouchPhase::Start, from_a),
+            touch(2, TouchPhase::Start, from_b),
+        ],
+    );
+    let moves = fed(
+        &mut fingers,
+        &[
+            touch(1, TouchPhase::Move, from_a + a),
+            touch(2, TouchPhase::Move, from_b + b),
+        ],
+    );
+    (fingers, moves)
+}
+
+#[test]
+fn two_fingers_swiping_together_open_something_by_their_way() {
+    for (by, action) in [
+        (vec2(5.0, 80.0), "chat"),
+        (vec2(5.0, -80.0), "quickMap"),
+        (vec2(80.0, 5.0), "spellbook"),
+        (vec2(-80.0, 5.0), "bags"),
+    ] {
+        let (mut fingers, moves) = two_moved(by, by + vec2(10.0, 0.0));
+        assert_eq!(moves.swiped, Some(action));
+        assert_eq!(
+            (moves.turn, moves.pinch),
+            (None, None),
+            "it turns and zooms nothing"
+        );
+        // Once, however much further they go.
+        let on = [touch(2, TouchPhase::Move, pos2(500.0, 250.0) + by * 2.0)];
+        let moves = fed(&mut fingers, &on);
+        assert_eq!((moves.swiped, moves.turn, moves.pinch), (None, None, None));
+    }
+}
+
+#[test]
+fn two_fingers_going_a_little_slantwise_or_apart_dont_swipe() {
+    let swiped = |a, b| two_moved(a, b).1.swiped;
+    let little = vec2(0.0, 60.0);
+    assert_eq!(swiped(little, little), None);
+    let slant = vec2(60.0, 80.0);
+    assert_eq!(swiped(slant, slant), None);
+    let (mut fingers, moves) = two_moved(vec2(0.0, 80.0), vec2(45.0, 80.0));
+    assert_eq!(moves.swiped, None, "they're pinching");
+    // Having pinched, they can't swipe by coming back together.
+    let back = [touch(2, TouchPhase::Move, pos2(500.0, 330.0))];
+    assert_eq!(fed(&mut fingers, &back).swiped, None);
+}
+
+#[test]
+fn a_swipe_from_the_screen_s_edge_or_with_a_finger_on_a_control_opens_nothing() {
+    let layout = Layout::on(SCREEN, 1.0);
+    for start in [pos2(400.0, 10.0), layout.jump] {
+        let mut fingers = Touch::default();
+        let other = pos2(500.0, 250.0);
+        let by = vec2(0.0, 90.0);
+        let events = [
+            touch(1, TouchPhase::Start, start),
+            touch(2, TouchPhase::Start, other),
+            touch(1, TouchPhase::Move, start + by),
+            touch(2, TouchPhase::Move, other + by),
+        ];
+        assert_eq!(fed(&mut fingers, &events).swiped, None);
+    }
+}

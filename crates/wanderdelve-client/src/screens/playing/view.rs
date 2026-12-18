@@ -135,6 +135,7 @@ impl Session {
                 .filter_map(|(b, s)| bars.get(b)?.get(s).filter(|id| !id.is_empty()).cloned())
                 .collect()
         });
+        let swiped = fingers.as_ref().and_then(|f| f.swiped);
         let mut pressed = steer(
             ui,
             response,
@@ -166,7 +167,8 @@ impl Session {
                 self.bind_held,
             );
         }
-        // What's picked from the menu runs as its key does.
+        // What's picked from the menu, or two fingers swiping open, runs as its key does.
+        pressed.extend(swiped);
         pressed.extend(self.menu.take_picked());
         self.toggle_windows(&pressed);
         let timed = wanderdelve_render::timing::part("seeing what's near");

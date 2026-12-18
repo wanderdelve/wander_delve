@@ -1,7 +1,7 @@
 //! Play's controls on a phone, held sideways: a thumbstick at the bottom left runs forward and
 //! back and strafes, and a jump button sits at the bottom right, with a down button right of the
 //! stick while you swim, which jump swims up from. A finger dragged anywhere else turns you and
-//! the camera together, and two pinch to zoom. The registers on the right fire your bars, as
+//! the camera together, and two pinch to zoom, or swipe together to open things. The registers on the right fire your bars, as
 //! `registers` says, with shift at the bottom firing their shifted bars. Several fingers work at once.
 //!
 //! On a desktop in phone mode, the mouse is a finger, so the controls can be tried without a
@@ -76,6 +76,25 @@ pub fn swiped_across(from: Pos2, to: Pos2) -> Option<isize> {
     (by.x.abs() >= SWIPE_ACROSS && by.x.abs() > 1.5 * by.y.abs()).then_some(if by.x < 0.0 { 1 } else { -1 })
 }
 
+/// How far two fingers' middle goes in a swipe, how much more that way than across it, and how much
+/// the gap between them can change, past which they're pinching.
+const SWIPE_TOGETHER: f32 = 70.0;
+const SWIPE_STRAIGHT: f32 = 2.0;
+const SWIPE_GAP: f32 = 40.0;
+
+/// The key action two fingers run by swiping together `by`, if it's far enough one way: down
+/// opens chat, up the quick map, right the spellbook, to arrange your bars, and left your bags.
+fn swiped_together(by: Vec2) -> Option<&'static str> {
+    let (x, y) = (by.x.abs(), by.y.abs());
+    if y >= SWIPE_TOGETHER && y > SWIPE_STRAIGHT * x {
+        Some(if by.y > 0.0 { "chat" } else { "quickMap" })
+    } else if x >= SWIPE_TOGETHER && x > SWIPE_STRAIGHT * y {
+        Some(if by.x > 0.0 { "spellbook" } else { "bags" })
+    } else {
+        None
+    }
+}
+
 /// The mouse's finger, in phone mode on a desktop.
 const MOUSE: u64 = u64::MAX;
 
@@ -89,6 +108,8 @@ pub struct Layout {
     pub shift: Pos2,
     /// The screen's top right corner.
     pub corner: Pos2,
+    /// The whole screen.
+    pub screen: Rect,
     /// The interface's points to one of the screen's own.
     pub scale: f32,
 }
@@ -129,6 +150,7 @@ impl Layout {
                 screen.bottom() - SHIFT_FROM.y * scale,
             ),
             corner: screen.right_top(),
+            screen,
             scale,
         }
     }
@@ -255,10 +277,34 @@ pub struct Moves {
     pub pinch: Option<(f32, f32)>,
     /// Whether a finger's on the view turning you, moving or not.
     pub turning: bool,
+    /// The key action two fingers swiping together run, if they just did.
+    pub swiped: Option<&'static str>,
     /// The slots the registers fired, as bar and slot on a phone's bars.
     pub fired: Vec<(usize, usize)>,
     /// The slots tapped while you arrange the bars.
     pub tapped: Vec<(usize, usize)>,
+}
+
+/// Two fingers on the view, since the second touched.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Pair {
+    /// Their middle and gap as the second touched.
+    middle: Pos2,
+    gap: f32,
+    /// The gap the camera's zoomed to.
+    zoomed: f32,
+    doing: PairDoing,
+}
+
+/// What two fingers on the view are doing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum PairDoing {
+    /// Pinching or swiping: it isn't clear yet.
+    Either,
+    /// Pinching, so they can't swipe any more.
+    Pinching,
+    /// They've swiped, and do nothing more till one's lifted.
+    Swiped,
 }
 
 /// The fingers on the screen, and what each does.
@@ -266,8 +312,9 @@ pub struct Moves {
 pub struct Touch {
     fingers: BTreeMap<u64, Finger>,
     turned: Vec2,
-    /// Two fingers' gap as it was and is, while they pinch.
-    pinch: Option<(f32, f32)>,
+    /// The two fingers on the view, while two are.
+    pair: Option<Pair>,
+    swiped: Option<&'static str>,
     fired: Vec<(usize, usize)>,
     /// Whether you're arranging the bars, the spellbook open: the registers' slots show beside
     /// them to tap, and they flick nothing.
@@ -319,6 +366,24 @@ impl Touch {
                 _ => {}
             }
         }
+        self.swipe(layout);
+    }
+
+    /// Tells a swipe from a pinch, once all a frame's moves are in, as each finger's come apart.
+    fn swipe(&mut self, layout: &Layout) {
+        let (Some(mut pair), Some((a, b))) = (self.pair, self.two()) else {
+            return;
+        };
+        if pair.doing != PairDoing::Either {
+            return;
+        }
+        if (a.distance(b) - pair.gap).abs() >= SWIPE_GAP * layout.scale {
+            pair.doing = PairDoing::Pinching;
+        } else if let Some(action) = swiped_together((a.lerp(b, 0.5) - pair.middle) / layout.scale) {
+            pair.doing = PairDoing::Swiped;
+            self.swiped = Some(action);
+        }
+        self.pair = Some(pair);
     }
 
     /// A finger on a window, which does nothing here till it's lifted.
@@ -355,8 +420,21 @@ impl Touch {
             left: false,
         };
         self.fingers.insert(id, finger);
-        // A second finger on the view pinches, and neither turns till one's lifted.
-        self.pinch = self.gap().map(|gap| (gap, gap));
+        // A second finger on the view pinches or swipes, and neither turns till one's lifted. A
+        // swipe from the screen's edge is the phone's own.
+        if role == Role::Turn {
+            let inside = layout.screen.shrink(EDGE * layout.scale);
+            self.pair = self.two().map(|(a, b)| Pair {
+                middle: a.lerp(b, 0.5),
+                gap: a.distance(b),
+                zoomed: a.distance(b),
+                doing: if inside.contains(a) && inside.contains(b) {
+                    PairDoing::Either
+                } else {
+                    PairDoing::Pinching
+                },
+            });
+        }
     }
 
     fn moved(&mut self, id: u64, to: Pos2, layout: &Layout) {
@@ -370,12 +448,8 @@ impl Touch {
         {
             finger.left = true;
         }
-        if finger.role != Role::Turn {
-            return;
-        }
-        match (self.pinch, self.gap()) {
-            (Some((from, _)), Some(gap)) => self.pinch = Some((from, gap)),
-            _ => self.turned += by,
+        if finger.role == Role::Turn && self.pair.is_none() {
+            self.turned += by;
         }
     }
 
@@ -395,8 +469,8 @@ impl Touch {
                 None => {}
             }
         }
-        if self.gap().is_none() {
-            self.pinch = None;
+        if self.two().is_none() {
+            self.pair = None;
         }
     }
 
@@ -413,11 +487,30 @@ impl Touch {
         })
     }
 
-    /// How far apart the two fingers on the view are, if two are.
-    fn gap(&self) -> Option<f32> {
+    /// Where the two fingers on the view are, if two are.
+    fn two(&self) -> Option<(Pos2, Pos2)> {
         let mut turning = self.fingers.values().filter(|f| f.role == Role::Turn);
-        let (a, b) = (turning.next()?, turning.next()?);
-        Some(a.at.distance(b.at))
+        Some((turning.next()?.at, turning.next()?.at))
+    }
+
+    /// How far the two fingers on the view have pinched since it was last asked: the gap then and
+    /// now. While they might be swiping, they pinch only once the gap's changed more than their
+    /// middle's moved.
+    fn pinched(&mut self) -> Option<(f32, f32)> {
+        let (a, b) = self.two()?;
+        let pair = self.pair.as_mut()?;
+        let gap = a.distance(b);
+        let pinching = match pair.doing {
+            PairDoing::Pinching => true,
+            PairDoing::Either => (gap - pair.gap).abs() > a.lerp(b, 0.5).distance(pair.middle),
+            PairDoing::Swiped => false,
+        };
+        let from = pair.zoomed;
+        if !pinching || gap == from {
+            return None;
+        }
+        pair.zoomed = gap;
+        Some((from, gap))
     }
 
     /// Where the stick's knob is pushed, from its middle, if a finger's on it.
@@ -456,15 +549,13 @@ impl Touch {
             };
         }
         let turned = std::mem::take(&mut self.turned);
-        let pinch = self.pinch.filter(|(from, to)| from != to);
-        if let Some((_, to)) = &mut self.pinch {
-            self.pinch = Some((*to, *to));
-        }
+        let pinch = self.pinched();
         Moves {
             held,
             turn: (turned != Vec2::ZERO).then_some(turned),
             pinch,
             turning: self.turning(),
+            swiped: self.swiped.take(),
             fired: std::mem::take(&mut self.fired),
             tapped: std::mem::take(&mut self.tapped),
         }
@@ -472,7 +563,7 @@ impl Touch {
 
     /// Whether a finger's turning you.
     pub fn turning(&self) -> bool {
-        self.pinch.is_none() && self.fingers.values().any(|f| f.role == Role::Turn)
+        self.pair.is_none() && self.fingers.values().any(|f| f.role == Role::Turn)
     }
 
     /// Draws the controls, the registers labelled by `named(bar, slot)`, the name of what a
