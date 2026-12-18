@@ -11,7 +11,6 @@ use wanderdelve_render::Camera;
 
 use crate::clickables::{Clickable, Does, Seats, Standing, Stands, clickables, under};
 use crate::cursors::Kind;
-use crate::glows::glows;
 use crate::loot::Loot;
 use crate::mail::Mail;
 use crate::objects::Objects;
@@ -181,23 +180,6 @@ fn the_pointer_picks_the_nearest_thing_in_its_size_on_screen() {
 }
 
 #[test]
-fn quest_objects_glow_fainter_out_of_reach_and_keep_a_least_size() {
-    let camera = camera();
-    let at = |ft: f32| (camera.at + camera.forward() * ft).as_dvec3().to_array();
-    let things = [
-        standing("near", at(12.0)),
-        standing("off", at(400.0)),
-        standing("plain", at(12.0)),
-    ];
-    let shapes = glows(&things, &camera, [0.0; 3], 0.0);
-    assert_eq!(shapes.len(), 2, "only those for your quests");
-    let across = |k: usize| glam::Vec4::from(shapes[k].look.model[0]).length() * 2.0;
-    assert!((across(0) - 5.0).abs() < 1e-4);
-    assert!(across(1) > 10.0, "{}", across(1));
-    assert!(shapes[0].look.color[3] > shapes[1].look.color[3]);
-}
-
-#[test]
 fn a_bobber_dips_and_ripples_at_a_bite() {
     let shapes = |bite| crate::bobber::shapes([10.0, 3.0, 0.0], bite, [0.0; 3], 0.2);
     assert_eq!((shapes(false).len(), shapes(true).len()), (3, 4));
@@ -207,7 +189,7 @@ fn a_bobber_dips_and_ripples_at_a_bite() {
 
 #[test]
 #[ignore = "needs a GPU"]
-fn a_glow_and_a_bobber_show_in_the_world() {
+fn a_bobber_shows_in_the_world() {
     use wanderdelve_render::{Gpu, Offscreen, Renderer};
     let gpu = Gpu::headless().unwrap();
     let camera = camera();
@@ -227,11 +209,6 @@ fn a_glow_and_a_bobber_show_in_the_world() {
         image
     };
     let middle = (camera.at + camera.forward() * 8.0).as_dvec3().to_array();
-    let sky = draw(Vec::new(), "no-glow").get_pixel(150, 150).0;
-    let things = [standing("q", middle)];
-    let glow = draw(glows(&things, &camera, middle, 0.6), "glow");
-    let lit = glow.get_pixel(150, 150).0;
-    assert!(lit[0] > sky[0].saturating_add(20), "{lit:?} over {sky:?}");
     let side = draw(crate::bobber::shapes(middle, true, middle, 0.2), "bobber");
     assert!(
         side.pixels().any(|p| p.0[0] > 150 && p.0[2] < 80),

@@ -301,7 +301,6 @@ impl Session {
             .map(|(clock, said)| clock.cycles(now.duration_since(*said).as_secs_f64()));
         self.sounds(shared, walking, &camera, dt, cycles);
         let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
-        let glows = crate::glows::glows(&standing, &camera, walking.walker.at, self.scene.now());
         let motes = crate::node_lights::motes(&standing, &camera, self.scene.now());
         let off_bodies =
             crate::motes::off_bodies(&self.loot.bodies, &self.scene.shown, &camera, self.scene.now());
@@ -309,9 +308,8 @@ impl Session {
         let bobber =
             bobber.map(|(at, bite)| crate::bobber::shapes(at, bite, walking.walker.at, self.scene.now()));
         let ring = crate::target_ring::target_ring(&self.scene, &*walking.ground);
-        let shapes = glows
+        let shapes = motes
             .into_iter()
-            .chain(motes)
             .chain(off_bodies)
             .chain(bobber.into_iter().flatten())
             .chain(ring);

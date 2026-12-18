@@ -39,6 +39,13 @@ fn camera() -> Camera {
 }
 
 #[test]
+fn motes_rise_off_quest_objects_too() {
+    let mut quest = standing([0.0; 3], Some(Kind::Use));
+    quest.clickable.glows = true;
+    assert_eq!(motes(&[quest], &camera(), 0.0).len(), 16);
+}
+
+#[test]
 fn motes_rise_only_off_nodes_you_can_gather_and_stay_by_them() {
     let foot = [10.0, 3.0, 20.0];
     let things = [
