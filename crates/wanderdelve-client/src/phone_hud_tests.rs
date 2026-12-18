@@ -66,3 +66,15 @@ fn what_others_say_shows_two_lines_at_a_time_for_a_moment() {
     assert_eq!(announce.shown(2.1), ["Cy whispers: psst", "Dee yells: RUN"]);
     assert_eq!(announce.shown(4.0), ["Dee yells: RUN"]);
 }
+
+#[test]
+fn a_phone_s_alerts_stack_each_under_the_last() {
+    let mut column = 100.0;
+    super::took(
+        Some(&mut column),
+        Rect::from_min_size(pos2(300.0, 100.0), vec2(220.0, 16.0)),
+    );
+    assert_eq!(column, 122.0);
+    super::took(None, Rect::from_min_size(pos2(0.0, 0.0), vec2(10.0, 900.0)));
+    assert_eq!(column, 122.0, "a desktop has no column");
+}

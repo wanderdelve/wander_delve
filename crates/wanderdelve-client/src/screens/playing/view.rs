@@ -364,7 +364,7 @@ impl Session {
             }
         }
         if let Some(panel) = death::panel(&self.scene, walking.walker.at) {
-            for ask in super::overlay::death_panel(ui, rect, &panel) {
+            for ask in super::overlay::death_panel(ui, rect, &panel, self.alerts.as_ref()) {
                 if matches!(ask, ClientMessage::AcceptResurrect(_)) {
                     self.scene.offer = None;
                 }

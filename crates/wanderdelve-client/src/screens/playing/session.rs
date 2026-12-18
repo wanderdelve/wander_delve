@@ -46,6 +46,8 @@ pub(super) struct Session {
     pub(super) unit_menu: Option<crate::unit_menu::UnitMenu>,
     /// Where the pet bar's top was last drawn, while it shows, for the cast bar to go over it.
     pub(super) pet_bar_top: Option<f32>,
+    /// On a phone, where the next alert down the middle goes this frame.
+    pub(super) alerts: Option<f32>,
     /// The log's lines, in their tabs.
     pub(super) log: crate::log::Log,
     /// How your last few fights went, when the server says.
@@ -179,6 +181,7 @@ impl Session {
             announce: Default::default(),
             unit_menu: None,
             pet_bar_top: None,
+            alerts: None,
             log: crate::log::Log::default(),
             meter: crate::meter::Meter::default(),
             floats: crate::combat_text::Floats::default(),

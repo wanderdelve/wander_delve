@@ -202,8 +202,9 @@ impl Maps {
             .collect();
     }
 
-    /// Draws the zone's name large across the upper middle of `screen` as you come into it.
-    pub fn banner(&mut self, ctx: &egui::Context, screen: Rect) {
+    /// Draws the zone's name large across the upper middle of `screen` as you come into it, or
+    /// smaller on a phone, next down its `column` of alerts.
+    pub fn banner(&mut self, ctx: &egui::Context, screen: Rect, column: Option<&mut f32>) {
         let Some((name, from)) = &self.banner else {
             return;
         };
@@ -213,17 +214,21 @@ impl Maps {
             return;
         }
         let alpha = banner_opacity(age);
-        egui::Area::new(egui::Id::unique("zone banner"))
-            .anchor(egui::Align2::CENTER_TOP, [0.0, screen.height() * 0.16])
+        let size = if column.is_some() { 26.0 } else { 40.0 };
+        let area = egui::Area::new(egui::Id::unique("zone banner"))
             .interactable(false)
-            .order(egui::Order::Background)
-            .show(ctx, |ui| {
-                ui.label(
-                    egui::RichText::new(name)
-                        .size(40.0)
-                        .color(crate::theme::ACCENT.gamma_multiply(alpha)),
-                );
-            });
+            .order(egui::Order::Background);
+        let shown = crate::phone_hud::placed(area, screen, column.as_deref(), |a| {
+            a.anchor(egui::Align2::CENTER_TOP, [0.0, screen.height() * 0.16])
+        })
+        .show(ctx, |ui| {
+            ui.label(
+                egui::RichText::new(name)
+                    .size(size)
+                    .color(crate::theme::ACCENT.gamma_multiply(alpha)),
+            );
+        });
+        crate::phone_hud::took(column, shown.response.rect);
         ctx.request_repaint();
     }
 

@@ -482,14 +482,15 @@ pub struct PartyView {
 }
 
 /// Draws your breath and fatigue bars near the top middle of the view, under the notices and
-/// the frames there,
-/// while either isn't full.
-pub fn breath_bars(painter: &Painter, view: Rect, scene: &Scene) {
+/// the frames there, or on a phone next down its `column` of alerts, while either isn't full.
+pub fn breath_bars(painter: &Painter, view: Rect, scene: &Scene, mut column: Option<&mut f32>) {
+    let top = column.as_deref().copied().unwrap_or(view.top() + 168.0);
     for (k, (kind, full)) in scene.breath_bars().into_iter().enumerate() {
-        let rect = Rect::from_center_size(
-            pos2(view.center().x, view.top() + 176.0 + k as f32 * 24.0),
+        let rect = Rect::from_min_size(
+            pos2(view.center().x - 110.0, top + k as f32 * 24.0),
             vec2(220.0, 16.0),
         );
+        crate::phone_hud::took(column.as_deref_mut(), rect);
         let (name, color) = match kind {
             "fatigue" => ("Fatigue", Color32::from_rgb(0xd8, 0x9a, 0x3a)),
             _ => ("Breath", Color32::from_rgb(0x4a, 0x9c, 0xe8)),

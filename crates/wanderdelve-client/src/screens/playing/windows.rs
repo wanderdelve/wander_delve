@@ -10,6 +10,9 @@ use super::session::Session;
 impl Session {
     /// Shows the windows round the view, each sending what you ask in it.
     pub(super) fn show_windows(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        // On a phone, alerts stack down the middle from under what's said.
+        let on_phone = shared.options.interface.phone_mode();
+        self.alerts = on_phone.then_some(ctx.content_rect().top() + crate::phone_hud::ALERTS_FROM);
         let you = self.scene.you.as_ref().map_or(0, |you| you.id);
         let asked = self
             .social_window
@@ -22,7 +25,10 @@ impl Session {
             self.log.show(at);
             self.log.typing.get_or_insert_with(String::new);
         }
-        if let Some(answer) = crate::social_view::invite_prompt(ctx, &mut self.social, self.scene.now()) {
+        let now = self.scene.now();
+        if let Some(answer) =
+            crate::social_view::invite_prompt(ctx, &mut self.social, now, self.alerts.as_mut())
+        {
             self.conn.send(answer);
         }
         self.show_unit_menu(ctx);
@@ -144,7 +150,11 @@ impl Session {
         ) {
             self.conn.send(message);
         }
-        crate::mail_view::unread_note(ctx, screen, self.mail.unread);
+        let under_chat = on_phone.then(|| {
+            let layout = crate::touch::Layout::in_window(ctx);
+            layout.top_left() - 12.0 * layout.scale
+        });
+        crate::mail_view::unread_note(ctx, screen, self.mail.unread, under_chat);
         if let Some(class) = crate::menu::pick_a_class(ctx, &self.scene.classes) {
             self.conn.send(ClientMessage::Pick(
                 wanderdelve_protocol::messages::PickFromClient { class },
@@ -168,8 +178,21 @@ impl Session {
         for message in self.record_windows.show(ctx, &self.records) {
             self.conn.send(message);
         }
-        crate::records_view::toast(ctx, ctx.content_rect(), &mut self.records, self.scene.now());
-        crate::records_view::restart_notice(ctx, ctx.content_rect(), &self.records, self.scene.now());
+        let now = self.scene.now();
+        crate::records_view::toast(
+            ctx,
+            ctx.content_rect(),
+            &mut self.records,
+            now,
+            self.alerts.as_mut(),
+        );
+        crate::records_view::restart_notice(
+            ctx,
+            ctx.content_rect(),
+            &self.records,
+            now,
+            self.alerts.as_mut(),
+        );
         self.show_maps(ctx, shared.options.interface.phone_mode());
         for message in self.quest_windows.show(ctx, &mut self.quests, wearer.level) {
             self.conn.send(message);
@@ -274,7 +297,7 @@ impl Session {
         }
         self.maps
             .show(ctx, &marks, &self.crafts.nodes, &self.crafts.professions, phone);
-        self.maps.banner(ctx, ctx.content_rect());
+        self.maps.banner(ctx, ctx.content_rect(), self.alerts.as_mut());
     }
 
     /// Opens or closes the windows whose keys were `pressed`, or that were picked from the menu.

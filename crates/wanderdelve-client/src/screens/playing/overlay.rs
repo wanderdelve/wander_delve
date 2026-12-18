@@ -73,7 +73,9 @@ impl Session {
             let cast = crate::phone_hud::cast_bar_at(rect, pet_top);
             hud::cast_bar_over(&hud_painter, cast, scene, &self.book);
             crate::phone_hud::progress(&hud_painter, rect, cast, self.quests.progress_at(now));
-            self.notice.draw(&tips_painter, rect, now);
+            if let Some(column) = self.alerts.as_mut() {
+                self.notice.draw(&tips_painter, rect, now, column);
+            }
         }
         let xp = if shared.options.interface.phone_mode() {
             crate::phone_hud::xp_rect(rect)
@@ -86,7 +88,7 @@ impl Session {
         if !shared.options.interface.phone_mode() {
             hud::cast_bar(&hud_painter, rect, scene, &self.book, &shown_slots);
         }
-        hud::breath_bars(&hud_painter, rect, scene);
+        hud::breath_bars(&hud_painter, rect, scene, self.alerts.as_mut());
         // What you carry follows the pointer, and goes where you let go of it.
         if let Some(c) = self.carry.as_ref() {
             let pointer = ui.input(|i| i.pointer.latest_pos());
@@ -348,44 +350,52 @@ impl Session {
 /// How much of the view's height chat takes, pulled down on a phone.
 const PULLED_DOWN: f32 = 0.45;
 
-/// The death panel over the top of the view `view`, and what its buttons ask of the server.
-pub(super) fn death_panel(ui: &mut egui::Ui, view: egui::Rect, panel: &death::Panel) -> Vec<ClientMessage> {
+/// The death panel over the top of the view `view`, or on a phone next down its `column` of
+/// alerts, and what its buttons ask of the server.
+pub(super) fn death_panel(
+    ui: &mut egui::Ui,
+    view: egui::Rect,
+    panel: &death::Panel,
+    column: Option<&f32>,
+) -> Vec<ClientMessage> {
     let mut asks = Vec::new();
-    egui::Area::new(egui::Id::unique("death"))
-        .fixed_pos(view.center_top() + Vec2::new(-170.0, 90.0))
-        .show(ui.ctx(), |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.set_width(340.0);
-                ui.vertical_centered(|ui| {
-                    ui.label(&panel.line);
-                    if panel.release && ui.button("Release spirit").clicked() {
-                        asks.push(ClientMessage::Release(ReleaseFromClient {}));
-                    }
-                    if panel.resurrect
-                        && ui
-                            .add_enabled(panel.can_resurrect, egui::Button::new("Resurrect"))
-                            .clicked()
-                    {
-                        asks.push(ClientMessage::Resurrect(ResurrectFromClient { healer: false }));
-                    }
-                    if panel.healer && ui.button("Resurrect here, weakened").clicked() {
-                        asks.push(ClientMessage::Resurrect(ResurrectFromClient { healer: true }));
-                    }
-                    if let Some(offer) = &panel.offer {
-                        ui.separator();
-                        ui.label(offer);
-                        ui.horizontal(|ui| {
-                            for (label, accept) in [("Accept", true), ("Decline", false)] {
-                                if ui.button(label).clicked() {
-                                    asks.push(ClientMessage::AcceptResurrect(AcceptResurrectFromClient {
-                                        accept,
-                                    }));
-                                }
+    let area = egui::Area::new(egui::Id::unique("death"));
+    crate::phone_hud::placed(area, view, column, |a| {
+        a.fixed_pos(view.center_top() + Vec2::new(-170.0, 90.0))
+    })
+    .show(ui.ctx(), |ui| {
+        egui::Frame::popup(ui.style()).show(ui, |ui| {
+            ui.set_width(340.0);
+            ui.vertical_centered(|ui| {
+                ui.label(&panel.line);
+                if panel.release && ui.button("Release spirit").clicked() {
+                    asks.push(ClientMessage::Release(ReleaseFromClient {}));
+                }
+                if panel.resurrect
+                    && ui
+                        .add_enabled(panel.can_resurrect, egui::Button::new("Resurrect"))
+                        .clicked()
+                {
+                    asks.push(ClientMessage::Resurrect(ResurrectFromClient { healer: false }));
+                }
+                if panel.healer && ui.button("Resurrect here, weakened").clicked() {
+                    asks.push(ClientMessage::Resurrect(ResurrectFromClient { healer: true }));
+                }
+                if let Some(offer) = &panel.offer {
+                    ui.separator();
+                    ui.label(offer);
+                    ui.horizontal(|ui| {
+                        for (label, accept) in [("Accept", true), ("Decline", false)] {
+                            if ui.button(label).clicked() {
+                                asks.push(ClientMessage::AcceptResurrect(AcceptResurrectFromClient {
+                                    accept,
+                                }));
                             }
-                        });
-                    }
-                });
+                        }
+                    });
+                }
             });
         });
+    });
     asks
 }

@@ -350,7 +350,7 @@ fn unread_letters_show_as_a_note_by_the_menu() {
         |ui, unread: &mut i64| {
             crate::theme::install(ui.ctx());
             let screen = ui.ctx().content_rect();
-            crate::mail_view::unread_note(ui.ctx(), screen, *unread);
+            crate::mail_view::unread_note(ui.ctx(), screen, *unread, None);
         },
         0,
     );

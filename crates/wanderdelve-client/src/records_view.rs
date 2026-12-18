@@ -266,47 +266,65 @@ fn secrets(ui: &mut egui::Ui, records: &Records) {
     });
 }
 
-/// The toast for the achievement just earned, near the top of `screen`.
-pub fn toast(ctx: &egui::Context, screen: egui::Rect, records: &mut Records, now: f64) {
+/// The toast for the achievement just earned, near the top of `screen`, or on a phone next down
+/// its `column` of alerts.
+pub fn toast(
+    ctx: &egui::Context,
+    screen: egui::Rect,
+    records: &mut Records,
+    now: f64,
+    column: Option<&mut f32>,
+) {
     let Some(t) = records.toast_at(now).cloned() else {
         return;
     };
-    egui::Area::new(egui::Id::unique("achievement toast"))
-        .fixed_pos(screen.center_top() + egui::vec2(-160.0, 70.0))
-        .interactable(false)
-        .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.set_width(320.0);
-                ui.vertical_centered(|ui| {
-                    ui.label(theme::muted("Achievement earned"));
-                    ui.label(RichText::new(&t.name).strong().color(theme::ACCENT).size(16.0));
-                    if !t.text.is_empty() {
-                        ui.label(&t.text);
-                    }
-                });
+    let area = egui::Area::new(egui::Id::unique("achievement toast")).interactable(false);
+    let shown = crate::phone_hud::placed(area, screen, column.as_deref(), |a| {
+        a.fixed_pos(screen.center_top() + egui::vec2(-160.0, 70.0))
+    })
+    .show(ctx, |ui| {
+        egui::Frame::popup(ui.style()).show(ui, |ui| {
+            ui.set_width(320.0);
+            ui.vertical_centered(|ui| {
+                ui.label(theme::muted("Achievement earned"));
+                ui.label(RichText::new(&t.name).strong().color(theme::ACCENT).size(16.0));
+                if !t.text.is_empty() {
+                    ui.label(&t.text);
+                }
             });
         });
+    });
+    crate::phone_hud::took(column, shown.response.rect);
     ctx.request_repaint_after(std::time::Duration::from_millis(250));
 }
 
-/// The notice that the server's about to restart, at the top of `screen`.
-pub fn restart_notice(ctx: &egui::Context, screen: egui::Rect, records: &Records, now: f64) {
+/// The notice that the server's about to restart, at the top of `screen`, or on a phone next
+/// down its `column` of alerts.
+pub fn restart_notice(
+    ctx: &egui::Context,
+    screen: egui::Rect,
+    records: &Records,
+    now: f64,
+    column: Option<&mut f32>,
+) {
     let Some(seconds) = records.restarts_in(now) else {
         return;
     };
-    egui::Area::new(egui::Id::unique("restart notice"))
-        .fixed_pos(screen.center_top() + egui::vec2(-160.0, 36.0))
-        .interactable(false)
-        .show(ctx, |ui| {
-            ui.set_width(320.0);
-            ui.vertical_centered(|ui| {
-                ui.label(
-                    RichText::new(records::restart_words(seconds))
-                        .strong()
-                        .color(Color32::from_rgb(0xff, 0x70, 0x50))
-                        .size(16.0),
-                );
-            });
+    let area = egui::Area::new(egui::Id::unique("restart notice")).interactable(false);
+    let shown = crate::phone_hud::placed(area, screen, column.as_deref(), |a| {
+        a.fixed_pos(screen.center_top() + egui::vec2(-160.0, 36.0))
+    })
+    .show(ctx, |ui| {
+        ui.set_width(320.0);
+        ui.vertical_centered(|ui| {
+            ui.label(
+                RichText::new(records::restart_words(seconds))
+                    .strong()
+                    .color(Color32::from_rgb(0xff, 0x70, 0x50))
+                    .size(16.0),
+            );
         });
+    });
+    crate::phone_hud::took(column, shown.response.rect);
     ctx.request_repaint_after(std::time::Duration::from_millis(250));
 }

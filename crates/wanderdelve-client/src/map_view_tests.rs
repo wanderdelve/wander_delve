@@ -70,7 +70,7 @@ fn harness(maps: Maps) -> Harness<'static, Shown> {
                 let screen = ui.ctx().content_rect();
                 maps.minimap(ui.ctx(), screen, &marks, nodes, professions);
                 maps.show(ui.ctx(), &marks, nodes, professions, false);
-                maps.banner(ui.ctx(), screen);
+                maps.banner(ui.ctx(), screen, None);
             },
             (maps, nodes, professions),
         );
@@ -348,7 +348,7 @@ fn a_zones_name_shows_large_as_you_come_into_it_then_fades() {
         .build_ui_state(
             |ui, maps: &mut Maps| {
                 crate::theme::install(ui.ctx());
-                maps.banner(ui.ctx(), ui.ctx().content_rect());
+                maps.banner(ui.ctx(), ui.ctx().content_rect(), None);
             },
             maps,
         );

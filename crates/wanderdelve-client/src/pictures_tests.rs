@@ -465,7 +465,10 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                     "Rend: Bleeds for a share of the attack's damage every 3 seconds.".into(),
                     0.0,
                 );
-                notice.draw(ui.painter(), rect, 0.5);
+                // Under you in water, then the notice, down the column of alerts.
+                let mut column = rect.top() + crate::phone_hud::ALERTS_FROM;
+                crate::hud::breath_bars(ui.painter(), rect, &scene, Some(&mut column));
+                notice.draw(ui.painter(), rect, 0.5, &mut column);
                 let mut announce = crate::phone_hud::Announce::default();
                 for (text, kind, who) in [
                     ("Bob says: anyone seen the lurker?", "say", "Bob"),
@@ -553,7 +556,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             let slot_rects = crate::hud::bars(ui.painter(), rect, &slots);
             crate::hud::xp_bar(ui.painter(), crate::hud::xp_rect(rect), &scene);
             crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
-            crate::hud::breath_bars(ui.painter(), rect, &scene);
+            crate::hud::breath_bars(ui.painter(), rect, &scene, None);
             // An ability's tooltip over its slot, with its numbers in.
             if let Some((tile, _)) = slot_rects.iter().find(|(_, id)| id == "holy fire") {
                 let ability: wanderdelve_rules::combat::Ability = serde_json::from_value(serde_json::json!({

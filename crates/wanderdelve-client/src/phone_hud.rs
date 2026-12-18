@@ -247,10 +247,36 @@ pub fn progress(painter: &Painter, view: Rect, cast: Pos2, progress: &[crate::qu
     }
 }
 
-/// How long a notice shows, in seconds, how far down the screen, below two lines of what's said,
-/// and its colour.
+/// Where a phone's alerts start down the middle, under two lines of what's said, and the gap
+/// between one and the next.
+pub const ALERTS_FROM: f32 = 100.0;
+const ALERT_GAP: f32 = 6.0;
+
+/// Where `area` goes: in the middle at the next spot down a phone's `column` of alerts, or
+/// where `desktop` puts it.
+pub fn placed(
+    area: egui::Area,
+    screen: Rect,
+    column: Option<&f32>,
+    desktop: impl FnOnce(egui::Area) -> egui::Area,
+) -> egui::Area {
+    match column {
+        Some(y) => area
+            .pivot(Align2::CENTER_TOP)
+            .fixed_pos(pos2(screen.center().x, *y)),
+        None => desktop(area),
+    }
+}
+
+/// Moves a phone's `column` of alerts on past one that took `rect`.
+pub fn took(column: Option<&mut f32>, rect: Rect) {
+    if let Some(y) = column {
+        *y = rect.bottom() + ALERT_GAP;
+    }
+}
+
+/// How long a notice shows, in seconds, and its colour.
 const NOTICE_SECS: f64 = 2.0;
-const NOTICE_DOWN: f32 = 0.3;
 const NOTICE_COLOR: Color32 = Color32::from_rgb(0xff, 0x60, 0x50);
 
 /// A line in red a little below the top for a moment, such as what a status you tapped does.
@@ -273,21 +299,23 @@ impl Notice {
             .map(|(text, _)| text.as_str())
     }
 
-    /// Draws it in the middle of `view` near the top, while it shows at `now`.
-    pub fn draw(&self, painter: &Painter, view: Rect, now: f64) {
+    /// Draws it in the middle of `view` at the next spot down the `column` of alerts, while it
+    /// shows at `now`.
+    pub fn draw(&self, painter: &Painter, view: Rect, now: f64, column: &mut f32) {
         let Some(text) = self.text(now) else {
             return;
         };
-        let at = pos2(view.center().x, view.top() + view.height() * NOTICE_DOWN);
         let font = FontId::proportional(14.0);
         let width = view.width() - 48.0;
         let mut job = egui::text::LayoutJob::simple(text.to_string(), font, NOTICE_COLOR, width);
         job.halign = egui::Align::Center;
         let galley = painter.layout_job(job);
         let shadow = Color32::from_black_alpha(200);
-        let top = at - vec2(0.0, galley.size().y / 2.0);
+        let top = pos2(view.center().x, *column);
+        let size = galley.size();
         painter.galley_with_override_text_color(top + vec2(1.0, 1.0), galley.clone(), shadow);
         painter.galley(top, galley, NOTICE_COLOR);
+        took(Some(column), Rect::from_min_size(top, size));
     }
 }
 

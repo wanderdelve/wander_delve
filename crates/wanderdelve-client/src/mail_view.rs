@@ -327,16 +327,24 @@ fn take(id: i64, what: &str) -> ClientMessage {
     })
 }
 
-/// A note over the menu's button in the bottom right of `screen` while `unread` letters wait.
-pub fn unread_note(ctx: &egui::Context, screen: egui::Rect, unread: i64) {
+/// A note over the menu's button in the bottom right of `screen` while `unread` letters wait, or
+/// on a phone under the chat button, its right edge at `phone_right`.
+pub fn unread_note(ctx: &egui::Context, screen: egui::Rect, unread: i64, phone_right: Option<f32>) {
     let text = match unread {
         ..=0 => return,
         1 => "1 unread letter".to_string(),
         n => format!("{n} unread letters"),
     };
+    let (pivot, at) = match phone_right {
+        Some(right) => (egui::Align2::RIGHT_TOP, egui::pos2(right, screen.top() + 40.0)),
+        None => (
+            egui::Align2::RIGHT_BOTTOM,
+            screen.right_bottom() + egui::vec2(-12.0, -48.0),
+        ),
+    };
     egui::Area::new(egui::Id::unique("unread mail"))
-        .pivot(egui::Align2::RIGHT_BOTTOM)
-        .fixed_pos(screen.right_bottom() + egui::vec2(-12.0, -48.0))
+        .pivot(pivot)
+        .fixed_pos(at)
         .interactable(false)
         .show(ctx, |ui| {
             ui.label(theme::muted(text));

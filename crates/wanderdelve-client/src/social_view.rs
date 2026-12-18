@@ -391,26 +391,36 @@ fn loot_choice(ui: &mut egui::Ui, party: &PartyFromServer, asked: &mut Asked) {
     }
 }
 
-/// The prompt for a party invite, at the top of the view: Accept or Decline, counting down till
-/// it runs out. `now` is the scene's time in seconds.
-pub fn invite_prompt(ctx: &egui::Context, social: &mut Social, now: f64) -> Option<ClientMessage> {
+/// The prompt for a party invite, at the top of the view, or on a phone next down its `column`
+/// of alerts: Accept or Decline, counting down till it runs out. `now` is the scene's time in
+/// seconds.
+pub fn invite_prompt(
+    ctx: &egui::Context,
+    social: &mut Social,
+    now: f64,
+    column: Option<&mut f32>,
+) -> Option<ClientMessage> {
     let invite = social.invite_at(now)?.clone();
     let mut answer = None;
-    egui::Area::new(egui::Id::unique("party invite"))
-        .anchor(egui::Align2::CENTER_TOP, [0.0, 80.0])
-        .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.label(social::invite_line(&invite.name, invite.until - now));
-                ui.horizontal(|ui| {
-                    if ui.button("Accept").clicked() {
-                        answer = Some("/accept");
-                    }
-                    if ui.button("Decline").clicked() {
-                        answer = Some("/decline");
-                    }
-                });
+    let area = egui::Area::new(egui::Id::unique("party invite"));
+    let screen = ctx.content_rect();
+    let shown = crate::phone_hud::placed(area, screen, column.as_deref(), |a| {
+        a.anchor(egui::Align2::CENTER_TOP, [0.0, 80.0])
+    })
+    .show(ctx, |ui| {
+        egui::Frame::popup(ui.style()).show(ui, |ui| {
+            ui.label(social::invite_line(&invite.name, invite.until - now));
+            ui.horizontal(|ui| {
+                if ui.button("Accept").clicked() {
+                    answer = Some("/accept");
+                }
+                if ui.button("Decline").clicked() {
+                    answer = Some("/decline");
+                }
             });
         });
+    });
+    crate::phone_hud::took(column, shown.response.rect);
     ctx.request_repaint_after(std::time::Duration::from_millis(250));
     let answer = answer?;
     social.invite = None;
