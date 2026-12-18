@@ -244,17 +244,19 @@ impl Session {
             self.chat_typed = true;
         }
         let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
-        // On a phone, it's pulled down over the top of the view, as wide as it, with the size
-        // you've set it to on a desktop left as it is.
+        // On a phone, it's pulled down over the top of the view, as wide as it but for what's the
+        // phone's own at its sides, with the size you've set it to on a desktop left as it is.
+        let tall = rect.height() * PULLED_DOWN;
+        let across = crate::cutouts::across(ctx, rect, rect.top(), rect.top() + tall);
         let pulled = crate::options::LogLook {
-            size: Some([rect.width() - 32.0, rect.height() * PULLED_DOWN]),
+            size: Some([across.span() - 8.0, tall]),
             ..shared.options.interface.log.clone()
         };
         let (pivot, at, width) = if phone {
             (
                 egui::Align2::LEFT_TOP,
-                rect.left_top() + Vec2::new(8.0, 8.0),
-                rect.width() - 32.0,
+                egui::pos2(across.min, rect.top() + 8.0),
+                across.span() - 8.0,
             )
         } else {
             (egui::Align2::LEFT_BOTTOM, egui::pos2(left, bottom), width)
@@ -316,9 +318,8 @@ impl Session {
     /// In phone mode, the button that pulls chat down, or puts it away, by the minimap. Gives
     /// whether chat's down.
     fn chat_button(&mut self, ctx: &egui::Context, rect: egui::Rect) -> bool {
-        // Left of the buttons picking the registers' bars.
         let layout = crate::touch::Layout::in_window(ctx);
-        let at = egui::pos2(layout.top_left() - 12.0 * layout.scale, rect.top() + 8.0);
+        let at = egui::pos2(layout.top_right(), rect.top() + 8.0);
         egui::Area::new(egui::Id::unique("chat button"))
             .pivot(egui::Align2::RIGHT_TOP)
             .fixed_pos(at)

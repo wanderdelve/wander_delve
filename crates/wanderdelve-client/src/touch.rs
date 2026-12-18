@@ -16,32 +16,38 @@ use crate::walking::Held;
 
 // Sizes are the screen's own points, which the interface's size doesn't shrink.
 
-/// How far in from the screen's sides and bottom the controls keep, clear of the phone's own
-/// swipes from its edges.
+/// How far in from the screen's sides a touch can start the phone's back swipe. What's touched
+/// keeps clear of it, but down the bottom `KEPT` of each side, which the app takes back from the
+/// phone, and where the stick, jump and the last register sit further out.
+pub const SIDE: f32 = 48.0;
+/// The most of each side, up from the bottom, a phone lets an app take back.
+pub const KEPT: f32 = 200.0;
+/// How far in from the screen's top and bottom the phone's own swipes start, which it never gives
+/// up.
 const EDGE: f32 = 24.0;
 /// The stick's round, from the screen's bottom left corner to its middle, and how wide.
-const STICK_FROM: Vec2 = vec2(EDGE + 28.0 + 60.0, EDGE + 28.0 + 60.0);
+const STICK_FROM: Vec2 = vec2(28.0 + 60.0, EDGE + 8.0 + 60.0);
 const STICK_RADIUS: f32 = 60.0;
 const KNOB_RADIUS: f32 = 26.0;
 /// How far the knob goes, and the share of that it goes before it moves you.
 const REACH: f32 = 50.0;
 const DEAD: f32 = 0.35;
 /// Jump, from the screen's bottom right corner to its middle.
-const JUMP_FROM: Vec2 = vec2(EDGE + 41.0 + 28.0, EDGE + 25.0 + 28.0);
+const JUMP_FROM: Vec2 = vec2(28.0 + 28.0, EDGE + 8.0 + 28.0);
 const JUMP_RADIUS: f32 = 28.0;
 /// Down, from the bottom left corner, while you swim.
-const DOWN_FROM: Vec2 = vec2(EDGE + 170.0 + 26.0, EDGE + 86.0 + 26.0);
+const DOWN_FROM: Vec2 = vec2(170.0 + 26.0, EDGE + 68.0 + 26.0);
 const DOWN_RADIUS: f32 = 26.0;
 
 /// The first three registers, from the screen's top right corner to the first's middle, and how
 /// far down each next one is.
-const REGISTERS_FROM: Vec2 = vec2(EDGE + 41.0 + 28.0, 68.0 + 28.0);
+const REGISTERS_FROM: Vec2 = vec2(SIDE + 17.0 + 28.0, 68.0 + 28.0);
 const REGISTER_STEP: f32 = 70.0;
 /// The fourth register, from the bottom right corner, left of jump.
-const MORE_FROM: Vec2 = vec2(EDGE + 111.0 + 28.0, EDGE + 20.0 + 28.0);
+const MORE_FROM: Vec2 = vec2(98.0 + 28.0, EDGE + 8.0 + 28.0);
 const REGISTER_RADIUS: f32 = 28.0;
 /// Shift, from the bottom left corner, right of the stick.
-const SHIFT_FROM: Vec2 = vec2(EDGE + 170.0 + 26.0, EDGE + 22.0 + 26.0);
+const SHIFT_FROM: Vec2 = vec2(170.0 + 26.0, EDGE + 4.0 + 26.0);
 const SHIFT_RADIUS: f32 = 26.0;
 /// The ring a flick has to leave, and how far out what it picks shows.
 const RING_RADIUS: f32 = 45.0;
@@ -65,7 +71,7 @@ pub fn swiped_up(from: Pos2, to: Pos2) -> bool {
 
 /// How far a swipe across goes, and how much more across than up or down, to count.
 const SWIPE_ACROSS: f32 = 40.0;
-/// About how big the chat button is, right of which the corner keeps clear of a cutout.
+/// About how big the chat button is, which the corner keeps clear of a cutout for.
 const CHAT_W: f32 = 56.0;
 const CHAT_H: f32 = 24.0;
 
@@ -179,15 +185,15 @@ impl Layout {
             clear(at, REGISTER_RADIUS);
         }
         let chat = Rect::from_min_max(
-            pos2(self.top_left() - (12.0 + CHAT_W) * s, self.corner.y + 8.0),
-            pos2(self.top_left() - 12.0 * s, self.corner.y + 8.0 + CHAT_H),
+            pos2(self.top_right() - CHAT_W * s, self.corner.y + 8.0),
+            pos2(self.top_right(), self.corner.y + 8.0 + CHAT_H),
         );
         self.corner.x += crate::cutouts::clearing(cutouts, screen, chat).x;
     }
 
-    /// How far right what goes along the top can reach, clear of the screen's edge.
-    pub fn top_left(&self) -> f32 {
-        self.corner.x - EDGE * self.scale
+    /// How far right what's touched along the top can reach, clear of the back swipe.
+    pub fn top_right(&self) -> f32 {
+        self.corner.x - SIDE * self.scale
     }
 
     /// The left edge of the registers down the right, for what goes beside them.
@@ -423,7 +429,7 @@ impl Touch {
         // A second finger on the view pinches or swipes, and neither turns till one's lifted. A
         // swipe from the screen's edge is the phone's own.
         if role == Role::Turn {
-            let inside = layout.screen.shrink(EDGE * layout.scale);
+            let inside = layout.screen.shrink2(vec2(SIDE, EDGE) * layout.scale);
             self.pair = self.two().map(|(a, b)| Pair {
                 middle: a.lerp(b, 0.5),
                 gap: a.distance(b),

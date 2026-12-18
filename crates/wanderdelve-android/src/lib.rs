@@ -4,6 +4,7 @@
 #![cfg(target_os = "android")]
 
 mod cutouts;
+mod edges;
 mod share;
 
 use std::ffi::CString;
@@ -84,8 +85,11 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
         in_front: Some(Box::new(move |front| crashes.in_front(front))),
         pipelines: Some(pipeline_cache),
         cutouts: Some(Box::new({
-            let android = android.clone();
-            move || cutouts::of(&android)
+            let (android, edges) = (android.clone(), edges::Edges::default());
+            move || {
+                edges.keep(&android);
+                cutouts::of(&android)
+            }
         })),
     };
     let events = EventLoop::builder()

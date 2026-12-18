@@ -749,7 +749,13 @@ pub fn frames(
     let Some(you) = scene.you.as_ref() else {
         return out;
     };
-    let mut at = view.left_top() + vec2(GAP, GAP);
+    // On a phone, clear of the swipe back from its side, and of its camera.
+    let left = if phone {
+        crate::cutouts::across(painter.ctx(), view, view.top(), view.center().y).min
+    } else {
+        view.left() + GAP
+    };
+    let mut at = pos2(left, view.top() + GAP);
     let mut shown = vec![frame_view(scene, book, you, you.level)];
     if let Some(target) = scene.unit(you.target).filter(|_| you.target != 0) {
         let mut view = frame_view(scene, book, target, you.level);
@@ -794,7 +800,7 @@ pub fn frames(
     // Where a frame beside the first row goes, and how far right one can reach on a phone.
     let (row_end, clear) = (at, view.right() - PHONE_CLEAR_RIGHT);
     let mut top_right = row_end.x - GAP;
-    let mut at = pos2(view.left() + GAP, below);
+    let mut at = pos2(left, below);
     // Your pet, under you, a click targeting it.
     if let Some(pet) = scene.pets.first() {
         let rect = draw_party(painter, at, &pet_view(scene, pet), look);

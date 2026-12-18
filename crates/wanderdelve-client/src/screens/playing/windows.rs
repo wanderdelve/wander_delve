@@ -150,10 +150,7 @@ impl Session {
         ) {
             self.conn.send(message);
         }
-        let under_chat = on_phone.then(|| {
-            let layout = crate::touch::Layout::in_window(ctx);
-            layout.top_left() - 12.0 * layout.scale
-        });
+        let under_chat = on_phone.then(|| crate::touch::Layout::in_window(ctx).top_right());
         crate::mail_view::unread_note(ctx, screen, self.mail.unread, under_chat);
         if let Some(class) = crate::menu::pick_a_class(ctx, &self.scene.classes) {
             self.conn.send(ClientMessage::Pick(

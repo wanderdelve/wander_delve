@@ -370,9 +370,10 @@ fn on_a_phone_your_target_says_who_it_fights_and_your_focus_sits_beside_it() {
         let shown = shown.unwrap();
         shown.targets.iter().find(|(_, id)| *id == 3).unwrap().0
     };
-    // Your frame and your target's, 140 wide and 12 apart, then your focus's beside them.
+    // Your frame and your target's, 140 wide and 12 apart from 48 in, then your focus's beside
+    // them.
     let focus = shown_on(true);
-    assert_eq!((focus.left(), focus.top()), (12.0 + 2.0 * 152.0, 12.0));
+    assert_eq!((focus.left(), focus.top()), (48.0 + 2.0 * 152.0, 12.0));
     // On a desktop your target's target has a frame there, and your focus goes under.
     let focus = shown_on(false);
     assert_eq!(focus.left(), 12.0 + 152.0);

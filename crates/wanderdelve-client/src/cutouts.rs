@@ -1,7 +1,7 @@
 //! The parts of a phone's screen its camera takes, which the controls keep clear of. The game
 //! still draws under them: only what you touch moves aside.
 
-use egui::{Context, Id, Rect, Vec2, pos2};
+use egui::{Context, Id, Rangef, Rect, Vec2, pos2};
 
 /// How far a control keeps from a cutout.
 const GAP: f32 = 4.0;
@@ -55,6 +55,29 @@ pub fn clear(ctx: &Context, rect: Rect) -> Vec2 {
     clearing(&of(ctx), ctx.content_rect(), rect)
 }
 
+/// How far across `screen`, a phone's, what's touched between `top` and `bottom` down it can
+/// reach: clear of the back swipe from each side, and of the cutouts there.
+pub fn across(ctx: &Context, screen: Rect, top: f32, bottom: f32) -> Rangef {
+    clear_across(&of(ctx), 1.0 / ctx.zoom_factor(), screen, top, bottom)
+}
+
+/// As `across`, of `cutouts`, with `scale` of `screen`'s points to one of the phone's own.
+fn clear_across(cutouts: &[Rect], scale: f32, screen: Rect, top: f32, bottom: f32) -> Rangef {
+    let side = crate::touch::SIDE * scale;
+    let mut clear = Rangef::new(screen.left() + side, screen.right() - side);
+    for cut in cutouts.iter().map(|cut| cut.expand(GAP)) {
+        if cut.bottom() < top || cut.top() > bottom {
+            continue;
+        }
+        if cut.center().x <= screen.center().x {
+            clear.min = clear.min.max(cut.right());
+        } else {
+            clear.max = clear.max.min(cut.left());
+        }
+    }
+    clear
+}
+
 #[cfg(test)]
 mod tests {
     use egui::{pos2, vec2};
@@ -82,6 +105,19 @@ mod tests {
         assert_eq!(clearing(&[notch], tall, below), vec2(0.0, 24.0));
         let clear = Rect::from_min_size(pos2(400.0, 200.0), vec2(40.0, 40.0));
         assert_eq!(clearing(&[corner, right], SCREEN, clear), Vec2::ZERO);
+    }
+
+    #[test]
+    fn whats_touched_along_the_top_reaches_between_the_back_swipes_and_the_cutouts() {
+        let corner = Rect::from_min_max(pos2(0.0, 0.0), pos2(60.0, 55.0));
+        let across = |cutouts: &[Rect], scale| clear_across(cutouts, scale, SCREEN, 8.0, 200.0);
+        assert_eq!(across(&[], 1.0), Rangef::new(48.0, 852.0));
+        assert_eq!(across(&[], 0.5), Rangef::new(24.0, 876.0));
+        assert_eq!(across(&[corner], 1.0), Rangef::new(64.0, 852.0));
+        let right = corner.translate(vec2(840.0, 0.0));
+        assert_eq!(across(&[right], 1.0), Rangef::new(48.0, 836.0));
+        let low = corner.translate(vec2(0.0, 345.0));
+        assert_eq!(across(&[low], 1.0), Rangef::new(48.0, 852.0), "it's further down");
     }
 
     #[test]

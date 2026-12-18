@@ -180,6 +180,8 @@ const ANNOUNCE_SECS: f64 = 2.5;
 const ANNOUNCE_LINES: usize = 2;
 const ANNOUNCE_DOWN: f32 = 48.0;
 const ANNOUNCE_PX: f32 = 12.0;
+/// How far in from each side what's written down the middle wraps, clear of a camera there.
+const CLEAR_SIDE: f32 = 72.0;
 
 /// The lines said near you, or to you, showing a moment while chat's hidden.
 #[derive(Debug, Default)]
@@ -212,7 +214,7 @@ impl Announce {
         let mut top = view.top() + ANNOUNCE_DOWN;
         for (text, color, _) in &self.lines {
             let font = FontId::proportional(ANNOUNCE_PX);
-            let galley = painter.layout(text.clone(), font, *color, view.width() - 24.0 - 12.0);
+            let galley = painter.layout(text.clone(), font, *color, view.width() - 2.0 * CLEAR_SIDE);
             let band = Rect::from_center_size(
                 pos2(view.center().x, top + galley.size().y / 2.0 + 2.0),
                 galley.size() + vec2(12.0, 4.0),
@@ -306,7 +308,7 @@ impl Notice {
             return;
         };
         let font = FontId::proportional(14.0);
-        let width = view.width() - 48.0;
+        let width = view.width() - 2.0 * CLEAR_SIDE;
         let mut job = egui::text::LayoutJob::simple(text.to_string(), font, NOTICE_COLOR, width);
         job.halign = egui::Align::Center;
         let galley = painter.layout_job(job);

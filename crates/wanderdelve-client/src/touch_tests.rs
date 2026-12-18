@@ -23,7 +23,7 @@ fn fed(touch: &mut Touch, events: &[Event]) -> Moves {
 #[test]
 fn the_stick_runs_and_strafes_past_a_little_push() {
     let layout = Layout::on(SCREEN, 1.0);
-    assert_eq!(layout.stick, pos2(112.0, 388.0));
+    assert_eq!(layout.stick, pos2(88.0, 408.0));
     let mut fingers = Touch::default();
     let at = layout.stick;
     let moves = fed(&mut fingers, &[touch(1, TouchPhase::Start, at + vec2(5.0, -5.0))]);
@@ -130,7 +130,7 @@ fn in_phone_mode_on_a_desktop_the_mouse_is_a_finger() {
 #[test]
 fn the_controls_keep_their_size_however_small_the_interface() {
     let half = Layout::on(SCREEN, 2.0);
-    assert_eq!(half.stick, pos2(224.0, 276.0));
+    assert_eq!(half.stick, pos2(176.0, 316.0));
     let mut fingers = Touch::default();
     fingers.feed(
         &[touch(1, TouchPhase::Start, half.stick + vec2(110.0, 0.0))],
@@ -255,7 +255,7 @@ fn the_registers_sit_down_the_right_clear_of_jump_and_count_as_controls() {
     let gap = layout.registers[crate::registers::MORE].distance(layout.jump);
     assert!(gap > 2.0 * 28.0, "the fourth register and jump don't touch");
     assert!(layout.covers(layout.shift, false));
-    assert!(layout.registers_left() < layout.registers[0].x && layout.top_left() == 976.0);
+    assert!(layout.registers_left() < layout.registers[0].x && layout.top_right() == 952.0);
 }
 
 #[test]
@@ -362,7 +362,7 @@ fn two_fingers_going_a_little_slantwise_or_apart_dont_swipe() {
 #[test]
 fn a_swipe_from_the_screen_s_edge_or_with_a_finger_on_a_control_opens_nothing() {
     let layout = Layout::on(SCREEN, 1.0);
-    for start in [pos2(400.0, 10.0), layout.jump] {
+    for start in [pos2(400.0, 10.0), pos2(30.0, 100.0), layout.jump] {
         let mut fingers = Touch::default();
         let other = pos2(500.0, 250.0);
         let by = vec2(0.0, 90.0);
@@ -373,5 +373,34 @@ fn a_swipe_from_the_screen_s_edge_or_with_a_finger_on_a_control_opens_nothing() 
             touch(2, TouchPhase::Move, other + by),
         ];
         assert_eq!(fed(&mut fingers, &events).swiped, None);
+    }
+}
+
+#[test]
+fn only_what_sits_down_the_bottom_of_a_side_is_near_enough_to_start_a_back_swipe() {
+    let layout = Layout::on(SCREEN, 1.0);
+    let round = |at: Pos2, radius: f32| Rect::from_center_size(at, egui::Vec2::splat(2.0 * radius));
+    let more = layout.registers[crate::registers::MORE];
+    let controls = [
+        round(layout.stick, STICK_RADIUS),
+        round(layout.jump, JUMP_RADIUS),
+        round(layout.down, DOWN_RADIUS),
+        round(layout.shift, SHIFT_RADIUS),
+        round(more, REGISTER_RADIUS),
+        round(layout.registers[0], REGISTER_RADIUS),
+        round(layout.registers[1], REGISTER_RADIUS),
+        round(layout.registers[2], REGISTER_RADIUS),
+    ];
+    for (k, at) in controls.iter().enumerate() {
+        let kept = at.top() >= SCREEN.bottom() - KEPT;
+        let clear = at.left() >= SIDE && at.right() <= SCREEN.right() - SIDE;
+        assert!(kept || clear, "control {k} at {at:?}");
+        assert!(at.bottom() <= SCREEN.bottom() - EDGE, "control {k} at {at:?}");
+        for other in &controls[k + 1..] {
+            assert!(
+                at.center().distance(other.center()) >= (at.width() + other.width()) / 2.0,
+                "{at:?} and {other:?} touch"
+            );
+        }
     }
 }
