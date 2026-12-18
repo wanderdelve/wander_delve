@@ -1929,20 +1929,20 @@ fn figure_drawn(
     shown: Shown,
     name: &str,
 ) -> [i32; 4] {
-    figure_picture(gpu, ground, at, time, shown, Settings::default(), name)
+    figure_picture(gpu, ground, at, time, shown, |_| {}, name)
         .get_pixel(64, 45)
         .0
         .map(i32::from)
 }
 
-/// figure_drawn's picture, drawn at `settings`.
+/// figure_drawn's picture, drawn by a renderer `set` up.
 fn figure_picture(
     gpu: &Gpu,
     ground: crate::ground::loader::Shared,
     at: [f32; 3],
     time: f64,
     shown: Shown,
-    settings: Settings,
+    set: impl FnOnce(&mut Renderer),
     name: &str,
 ) -> image::RgbaImage {
     use crate::characters::figures::{Figure, FigureMesh};
@@ -1969,7 +1969,7 @@ fn figure_picture(
     renderer.ground = Some(ground);
     renderer.sky = Sky::at(&sky_at(time));
     renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(vec![figure])));
-    renderer.settings = settings;
+    set(&mut renderer);
     renderer.settle(gpu, &camera);
     let picture = Offscreen::new(gpu, 128, 128);
     renderer.draw(gpu, &camera, &picture.view(), (128, 128));
@@ -2023,8 +2023,17 @@ fn someone_stealthed_still_shows_without_smooth_edges() {
         ..Settings::default()
     };
     let at = [100.0, 0.0, 100.0];
-    let picture =
-        |shown, name| figure_picture(&gpu, std::sync::Arc::new(Lawn), at, MIDDAY, shown, rough, name);
+    let picture = |shown, name| {
+        figure_picture(
+            &gpu,
+            std::sync::Arc::new(Lawn),
+            at,
+            MIDDAY,
+            shown,
+            |r| r.settings = rough,
+            name,
+        )
+    };
     let solid = picture(Shown::Plain, "rough-solid");
     let through = picture(Shown::Stealthed, "rough-stealthed");
     // Across the chest, half its pixels are the figure's and half what's behind.
@@ -2103,6 +2112,17 @@ fn a_character_indoors_takes_less_of_the_day() {
         "figure-open",
     );
     assert!(open[0] > roofed[0] + 20, "{open:?} vs {roofed:?}");
+    // Its mesh copied and the cottage's day worked out behind, it's drawn the same once ready.
+    let behind = figure_picture(
+        &gpu,
+        std::sync::Arc::new(Cottage(0.0)),
+        at,
+        MIDDAY,
+        Shown::Plain,
+        |r| r.behind = true,
+        "figure-indoors-behind",
+    );
+    assert_eq!(behind.get_pixel(64, 45).0.map(i32::from), roofed);
 }
 
 #[test]

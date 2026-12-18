@@ -339,6 +339,7 @@ impl LookStep {
             camera: camera_on(tall, rect.width() / rect.height()),
             sky: Sky::day(),
             fogged: true,
+            behind: false,
             within: Default::default(),
             ground: None,
             figures: Some(self.figures.clone()),

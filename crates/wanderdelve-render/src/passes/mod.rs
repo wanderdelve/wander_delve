@@ -45,6 +45,8 @@ pub struct Prepare<'a> {
     pub object_reach_ft: f32,
     /// Whether there's fog, hiding what's past sight.
     pub fogged: bool,
+    /// Whether work no frame should wait on is done on threads of its own (`Renderer::behind`).
+    pub behind: bool,
     /// What the camera's in.
     pub within: crate::Within,
     /// Where the ground comes from, or None for no ground.

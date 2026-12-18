@@ -513,6 +513,7 @@ impl Open {
         world.renderer.object_reach_ft = step.object_reach_ft;
         world.renderer.sky = view.sky;
         world.renderer.fogged = view.fogged;
+        world.renderer.behind = view.behind;
         let same = match (&world.renderer.ground, &view.ground) {
             (Some(drawn), Some(asked)) => Arc::ptr_eq(drawn, asked),
             (drawn, asked) => drawn.is_none() && asked.is_none(),

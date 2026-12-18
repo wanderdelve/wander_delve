@@ -41,6 +41,9 @@ pub struct Renderer {
     pub settings: Settings,
     /// Whether there's fog: without it, everything's drawn as clear as near.
     pub fogged: bool,
+    /// Whether work no frame should wait on is done on threads of its own, as in play, so a
+    /// figure's drawn from a frame or so later: else everything's ready the frame it's given.
+    pub behind: bool,
     /// What the camera's in.
     pub within: Within,
     pub sky: Sky,
@@ -161,6 +164,7 @@ impl Renderer {
         Renderer {
             settings,
             fogged: true,
+            behind: false,
             within: Within::Air,
             sky,
             ground: None,
@@ -314,6 +318,7 @@ impl Renderer {
                 self.object_reach_ft.min(self.settings.sight_ft)
             },
             fogged: self.fogged,
+            behind: self.behind,
             within: self.within,
             ground: self.ground.as_ref(),
             particles: self.particles.as_ref(),
