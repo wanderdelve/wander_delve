@@ -11,6 +11,7 @@ use wanderdelve_protocol::messages::{
 };
 
 use crate::items_view::{shown_cell, slot_cell};
+use crate::phone_windows::{self, OnPhone, Side};
 use crate::quests::{self, Quests};
 use crate::scene::Scene;
 use crate::talk::{self, Talking};
@@ -51,45 +52,25 @@ pub fn talk_window(
         .resizable(false)
         .default_pos([60.0, 140.0])
         .default_width(360.0)
+        .on_phone(ctx, Side::Middle)
         .show(ctx, |ui| {
-            ui.set_max_width(360.0);
-            ui.label(RichText::new(&t.name).strong());
-            if !t.text().is_empty() {
-                ui.label(t.text());
-            }
-            let offered = t.quests(quests).to_vec();
-            if !offered.is_empty() {
-                ui.add_space(6.0);
-                for q in &offered {
-                    let color = if q.state == "active" {
-                        theme::MUTED
-                    } else {
-                        theme::ACCENT
-                    };
-                    let words = format!("{} ({})", q.name, quests::state_words(&q.state));
-                    if ui.button(RichText::new(words).color(color)).clicked() {
-                        send.push(ClientMessage::QuestOpen(QuestOpenFromClient {
-                            id: t.npc,
-                            quest: q.id.clone(),
-                            ..Default::default()
-                        }));
+            let wide = if phone_windows::on(ctx) {
+                f32::INFINITY
+            } else {
+                360.0
+            };
+            ui.set_max_width(wide.min(ui.available_width()));
+            phone_windows::beside(
+                ui,
+                t,
+                |ui, t| {
+                    ui.label(RichText::new(&t.name).strong());
+                    if !t.text().is_empty() {
+                        ui.label(t.text());
                     }
-                }
-            }
-            ui.add_space(6.0);
-            let choices = t.choices(quests);
-            for choice in &choices {
-                if ui.button(&choice.text).clicked() {
-                    let (more, ended) = t.choose(&choice.act);
-                    send.extend(more);
-                    over |= ended;
-                }
-            }
-            // Its own goodbye, when nothing they'd have you say is one.
-            if !choices.iter().any(|c| t.closes(&c.act)) && ui.button("Goodbye.").clicked() {
-                send.push(talk::leave());
-                over = true;
-            }
+                },
+                |ui, t| over = answers(ui, t, quests, &mut send),
+            );
         });
     if !open {
         send.push(talk::leave());
@@ -99,6 +80,44 @@ pub fn talk_window(
         *talking = None;
     }
     send
+}
+
+/// The quests someone you talk to has for you, and what you can say. Gives whether the talk's over.
+fn answers(ui: &mut egui::Ui, t: &mut Talking, quests: &Quests, send: &mut Vec<ClientMessage>) -> bool {
+    let mut over = false;
+    let offered = t.quests(quests).to_vec();
+    for q in &offered {
+        let color = if q.state == "active" {
+            theme::MUTED
+        } else {
+            theme::ACCENT
+        };
+        let words = format!("{} ({})", q.name, quests::state_words(&q.state));
+        if ui.button(RichText::new(words).color(color)).clicked() {
+            send.push(ClientMessage::QuestOpen(QuestOpenFromClient {
+                id: t.npc,
+                quest: q.id.clone(),
+                ..Default::default()
+            }));
+        }
+    }
+    if !offered.is_empty() {
+        ui.add_space(6.0);
+    }
+    let choices = t.choices(quests);
+    for choice in &choices {
+        if ui.button(&choice.text).clicked() {
+            let (more, ended) = t.choose(&choice.act);
+            send.extend(more);
+            over |= ended;
+        }
+    }
+    // Its own goodbye, when nothing they'd have you say is one.
+    if !choices.iter().any(|c| t.closes(&c.act)) && ui.button("Goodbye.").clicked() {
+        send.push(talk::leave());
+        over = true;
+    }
+    over
 }
 
 impl QuestWindows {
@@ -124,9 +143,20 @@ impl QuestWindows {
                 .resizable(false)
                 .default_pos([440.0, 140.0])
                 .default_width(380.0)
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| {
-                    ui.set_max_width(380.0);
-                    done = self.quest(ui, &q, level, &mut send);
+                    let wide = if phone_windows::on(ctx) {
+                        f32::INFINITY
+                    } else {
+                        380.0
+                    };
+                    ui.set_max_width(wide.min(ui.available_width()));
+                    done = phone_windows::beside(
+                        ui,
+                        self,
+                        |ui, w| w.quest(ui, &q, level),
+                        |ui, w| w.quest_answer(ui, &q, &mut send),
+                    );
                 });
             if !open || done {
                 quests.open = None;
@@ -137,21 +167,15 @@ impl QuestWindows {
             egui::Window::new("Quest log")
                 .open(&mut open)
                 .default_size([520.0, 420.0])
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| self.log(ui, quests, level, &mut send));
             self.log_open = open;
         }
         send
     }
 
-    /// A quest an NPC, object or item tells, with Accept or Complete as its state allows. Gives
-    /// whether it's done with.
-    fn quest(
-        &mut self,
-        ui: &mut egui::Ui,
-        q: &QuestFromServer,
-        level: i64,
-        send: &mut Vec<ClientMessage>,
-    ) -> bool {
+    /// A quest an NPC, object or item tells.
+    fn quest(&mut self, ui: &mut egui::Ui, q: &QuestFromServer, level: i64) {
         ui.label(RichText::new(&q.name).strong().color(theme::ACCENT));
         if !q.text.is_empty() {
             ui.label(&q.text);
@@ -192,9 +216,17 @@ impl QuestWindows {
         for r in &q.reputation {
             ui.label(theme::muted(format!("{} {:+}", r.name, r.amount)));
         }
-        ui.add_space(6.0);
+    }
+
+    /// Accept or Complete, as a quest's state allows. Gives whether it's done with.
+    fn quest_answer(
+        &mut self,
+        ui: &mut egui::Ui,
+        q: &QuestFromServer,
+        send: &mut Vec<ClientMessage>,
+    ) -> bool {
         let mut done = false;
-        ui.horizontal(|ui| match q.state.as_str() {
+        ui.horizontal_wrapped(|ui| match q.state.as_str() {
             "offer" | "repeat" => {
                 if ui.button("Accept").clicked() {
                     send.push(ClientMessage::QuestAccept(QuestAcceptFromClient {

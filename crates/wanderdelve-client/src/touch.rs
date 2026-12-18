@@ -24,7 +24,7 @@ pub const SIDE: f32 = 48.0;
 pub const KEPT: f32 = 200.0;
 /// How far in from the screen's top and bottom the phone's own swipes start, which it never gives
 /// up.
-const EDGE: f32 = 24.0;
+pub const EDGE: f32 = 24.0;
 /// The stick's round, from the screen's bottom left corner to its middle, and how wide.
 const STICK_FROM: Vec2 = vec2(28.0 + 60.0, EDGE + 8.0 + 60.0);
 const STICK_RADIUS: f32 = 60.0;
@@ -194,6 +194,11 @@ impl Layout {
     /// How far right what's touched along the top can reach, clear of the back swipe.
     pub fn top_right(&self) -> f32 {
         self.corner.x - SIDE * self.scale
+    }
+
+    /// The right edge of the stick's round, for what goes beside it.
+    pub fn stick_right(&self) -> f32 {
+        self.stick.x + STICK_RADIUS * self.scale
     }
 
     /// The left edge of the registers down the right, for what goes beside them.

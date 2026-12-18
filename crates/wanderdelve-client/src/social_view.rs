@@ -8,6 +8,7 @@ use wanderdelve_protocol::messages::{
     AlliesFromClient, ClientMessage, CommandFromClient, FriendsFromClient, PartyFromServer,
 };
 
+use crate::phone_windows::{OnPhone, Side};
 use crate::social::{self, Social, Tab};
 use crate::theme;
 
@@ -71,6 +72,7 @@ impl SocialWindow {
         egui::Window::new("Social")
             .open(&mut open)
             .default_size([420.0, 420.0])
+            .on_phone(ctx, Side::Middle)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     for tab in Tab::ALL {

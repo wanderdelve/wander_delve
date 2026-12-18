@@ -6,6 +6,7 @@ use wanderdelve_protocol::messages::{ClientMessage, GridSpotsFromClient};
 
 use crate::grid_spots::{SPOTS, parse_color, spot_statuses, status_color, with_spot};
 use crate::hud::Book;
+use crate::phone_windows::{OnPhone, Side};
 use crate::scene::Scene;
 use crate::theme;
 
@@ -30,6 +31,7 @@ impl SpotsWindow {
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
+            .on_phone(ctx, Side::Middle)
             .show(ctx, |ui| {
                 if shown.is_empty() {
                     ui.label(

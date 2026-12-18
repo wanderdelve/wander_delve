@@ -10,6 +10,7 @@ use wanderdelve_protocol::messages::{
 
 use crate::items::Inventory;
 use crate::items_view::{SLOT, sell, slot_cell};
+use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
 
 /// The shop open, while one is, and how many to buy at a time.
@@ -59,12 +60,14 @@ impl Shop {
         let title = target
             .filter(|t| t.id == open.npc)
             .map_or("Shop".to_string(), |t| format!("{}'s shop", t.name));
+        let phone = crate::phone_windows::on(ctx);
         let mut shown = true;
         egui::Window::new("Shop")
             .title_bar(true)
             .open(&mut shown)
             .resizable(false)
             .default_pos([40.0, 160.0])
+            .on_phone(ctx, Side::Right)
             .show(ctx, |ui| {
                 ui.label(RichText::new(title).strong());
                 ui.horizontal(|ui| {
@@ -74,7 +77,7 @@ impl Shop {
                 });
                 egui::ScrollArea::vertical()
                     .id_salt("shop goods")
-                    .max_height(360.0)
+                    .max_height(if phone { f32::INFINITY } else { 360.0 })
                     .show(ui, |ui| {
                         for item in &open.items {
                             ui.horizontal(|ui| {
@@ -87,8 +90,13 @@ impl Shop {
                                     ui.label(theme::muted(crate::mail::coin_words(item.price)));
                                 });
                                 let afford = item.price * i64::from(self.count) <= inv.gold;
-                                let buy =
-                                    ui.add_enabled(afford, egui::Button::new(format!("Buy {}", item.name)));
+                                // Its name's beside it already, and a phone's short of room.
+                                let words = if phone {
+                                    "Buy".to_string()
+                                } else {
+                                    format!("Buy {}", item.name)
+                                };
+                                let buy = ui.add_enabled(afford, egui::Button::new(words));
                                 if bought || buy.clicked() {
                                     send.push(ClientMessage::Buy(BuyFromClient {
                                         id: open.npc,
@@ -124,7 +132,11 @@ impl Shop {
                         }
                     }
                 });
-                ui.label(theme::muted("Right-click what you carry to sell it."));
+                ui.label(theme::muted(if phone {
+                    "Tap something in your bags to sell it."
+                } else {
+                    "Right-click what you carry to sell it."
+                }));
                 ui.add_space(SLOT / 8.0);
             });
         if !shown {

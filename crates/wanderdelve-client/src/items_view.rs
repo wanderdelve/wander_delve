@@ -3,7 +3,8 @@
 //! then each bag's. Drag an item onto another place to move it there. A right-click wears it or
 //! takes it off, or sells it while a shop's open. Picking one with a click shows what you can do
 //! with it at the Bags window's foot: wear or take it off, use it, split a stack, sell it, or
-//! destroy it. The server checks every move and sends what's where after.
+//! destroy it. On a phone a finger scrolls the bags in place of dragging, so a picked item has a
+//! button to move it to the next place you tap. The server checks every move and sends what's where after.
 
 use egui::{Color32, RichText, Sense, Stroke, Vec2};
 use wanderdelve_protocol::messages::{
@@ -12,6 +13,7 @@ use wanderdelve_protocol::messages::{
 };
 
 use crate::items::{self, Inventory, Look};
+use crate::phone_windows::{self, OnPhone, Side};
 use crate::theme;
 
 /// How big a slot is, in points.
@@ -36,6 +38,10 @@ pub struct ItemsWindows {
     /// The place of the item picked, and whether you've asked to destroy it.
     picked: Option<String>,
     destroying: bool,
+    /// Whether the next place you tap is where it goes, on a phone.
+    moving: bool,
+    /// Whether one was picked just now, so what you can do with it scrolls into view.
+    just_picked: bool,
     /// A bag slot whose item you've asked to put on the letter you're writing.
     pub attach: Option<String>,
 }
@@ -61,12 +67,14 @@ impl ItemsWindows {
         if self.picked.as_ref().is_some_and(|p| inv.at(p).is_none()) {
             self.picked = None;
             self.destroying = false;
+            self.moving = false;
         }
         if self.character_open {
             let mut shown = true;
             egui::Window::new("Character")
                 .open(&mut shown)
                 .resizable(false)
+                .on_phone(ctx, if self.bags_open { Side::Right } else { Side::Middle })
                 .show(ctx, |ui| self.character(ui, inv, wearer, open, &mut send));
             self.character_open = shown;
         }
@@ -75,6 +83,7 @@ impl ItemsWindows {
             egui::Window::new("Bags")
                 .open(&mut shown)
                 .resizable(false)
+                .on_phone(ctx, Side::Left)
                 .show(ctx, |ui| self.bags(ui, inv, wearer, target, open, &mut send));
             self.bags_open = shown;
         }
@@ -133,10 +142,15 @@ impl ItemsWindows {
         });
         ui.add_space(4.0);
         let (_, slots) = inv.bags();
+        let row = if phone_windows::on(ui.ctx()) {
+            phone_row(phone_windows::part(ui.ctx(), Side::Left).width())
+        } else {
+            ROW
+        };
         egui::Grid::new("carried").spacing([2.0, 2.0]).show(ui, |ui| {
             for i in 0..slots {
                 self.cell(ui, inv, &format!("bag:{i}"), wearer.level, open, send);
-                if i % ROW == ROW - 1 {
+                if i % row == row - 1 {
                     ui.end_row();
                 }
             }
@@ -152,7 +166,10 @@ impl ItemsWindows {
             && let Some(item) = inv.at(&place)
         {
             ui.separator();
-            self.picked_actions(ui, inv, &place, item, target, open, send);
+            let shown = ui.scope(|ui| self.picked_actions(ui, inv, &place, item, target, open, send));
+            if std::mem::take(&mut self.just_picked) {
+                shown.response.scroll_to_me(None);
+            }
         }
     }
 
@@ -186,7 +203,17 @@ impl ItemsWindows {
             });
             return;
         }
+        if self.moving {
+            ui.label("Tap where it goes.");
+            if ui.button("Leave it there").clicked() {
+                self.moving = false;
+            }
+            return;
+        }
         ui.horizontal_wrapped(|ui| {
+            if phone_windows::on(ui.ctx()) && ui.button("Move to…").clicked() {
+                self.moving = true;
+            }
             if let Some(to) = inv.quick_move(place) {
                 let words = if items::is_equipment(place) {
                     "Take off"
@@ -260,11 +287,18 @@ impl ItemsWindows {
         {
             send.push(move_item(&from, place, 0));
         }
-        if response.clicked() && item.is_some() {
+        if response.clicked() && self.moving {
+            if let Some(from) = self.picked.take_if(|_| !picked) {
+                send.push(move_item(&from, place, 0));
+            }
+            self.moving = false;
+        } else if response.clicked() && item.is_some() {
             self.picked = (!picked).then(|| place.to_string());
+            self.just_picked = !picked;
             self.destroying = false;
         }
-        if response.secondary_clicked() && item.is_some() {
+        // A held finger counts as a right-click, but it only reads what's there.
+        if response.secondary_clicked() && !phone_windows::on(ui.ctx()) && item.is_some() {
             match open.shop {
                 Some(npc) if place.starts_with("bag:") => send.push(sell(npc, place)),
                 _ => {
@@ -291,7 +325,13 @@ pub fn slot_cell(
     picked: bool,
     level: i64,
 ) -> egui::Response {
-    cell(ui, place, item, picked, level, Sense::click_and_drag())
+    // On a phone a finger dragged across it scrolls what it's in.
+    let sense = if phone_windows::on(ui.ctx()) {
+        Sense::click()
+    } else {
+        Sense::click_and_drag()
+    };
+    cell(ui, place, item, picked, level, sense)
 }
 
 fn cell(
@@ -365,6 +405,11 @@ fn cell(
         Some(item) => response.on_hover_ui(|ui| tooltip(ui, item, level)),
         None => response,
     }
+}
+
+/// How many slots fit across a phone's Bags window, `width` wide with its edges.
+fn phone_row(width: f32) -> usize {
+    (((width - 40.0) / (SLOT + 2.0)) as usize).clamp(4, ROW)
 }
 
 /// What an empty place is called.

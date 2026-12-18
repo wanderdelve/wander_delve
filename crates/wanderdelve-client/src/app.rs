@@ -42,6 +42,7 @@ impl App {
         crate::ui_scale::apply(ui.ctx(), screen.ui_share(&self.shared));
         self.shared.audio.take_listed();
         crate::cutouts::set(ui.ctx(), &self.shared.cutouts);
+        crate::phone_windows::set(ui.ctx(), self.shared.options.interface.phone_mode());
 
         crate::typing::keep(ui.ctx(), screen.keeps_typing());
 

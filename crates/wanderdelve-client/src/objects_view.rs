@@ -6,6 +6,7 @@ use egui::RichText;
 use wanderdelve_protocol::messages::{ClientMessage, QuestAcceptFromClient, QuestOpenFromClient};
 
 use crate::objects::{Block, Objects, pages_of};
+use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
 
 /// Draws a page of a readable.
@@ -68,6 +69,7 @@ pub fn windows(ctx: &egui::Context, objects: &mut Objects) -> Vec<ClientMessage>
             .open(&mut open)
             .resizable(false)
             .default_width(320.0)
+            .on_phone(ctx, Side::Middle)
             .show(ctx, |ui| {
                 if o.quests.is_empty() {
                     ui.label(theme::muted("Nothing here for you now."));
@@ -104,6 +106,7 @@ pub fn windows(ctx: &egui::Context, objects: &mut Objects) -> Vec<ClientMessage>
             .open(&mut open)
             .resizable(false)
             .default_width(380.0)
+            .on_phone(ctx, Side::Middle)
             .show(ctx, |ui| {
                 ui.set_max_width(380.0);
                 blocks(ui, pages.get(page).map_or(&[], Vec::as_slice));

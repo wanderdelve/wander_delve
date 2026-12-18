@@ -125,7 +125,9 @@ impl Session {
         response: &egui::Response,
         painter: &egui::Painter,
     ) {
-        let pointer = ui.ctx().pointer_hover_pos();
+        // On a phone a held finger asks, and a tap only uses.
+        let asks = !crate::phone_windows::on(ui.ctx()) || crate::phone_windows::held(ui.ctx());
+        let pointer = ui.ctx().pointer_hover_pos().filter(|_| asks);
         let tip = pointer.filter(|_| self.carry.is_none()).and_then(|at| {
             if let Some(id) = self.spellbook.hovered.as_deref() {
                 return Some(id.to_string());

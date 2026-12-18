@@ -69,6 +69,7 @@ pub mod others;
 pub mod packages;
 pub mod pets;
 pub mod phone_hud;
+pub mod phone_windows;
 pub mod pick;
 pub mod pins;
 pub mod problem_reports;

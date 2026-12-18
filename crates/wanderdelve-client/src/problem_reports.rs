@@ -7,6 +7,7 @@ use wanderdelve_protocol::create::ProblemReport;
 
 use crate::Shared;
 use crate::loading::Loading;
+use crate::phone_windows::{OnPhone, Side};
 
 /// The kinds of problem, and how the window says them.
 pub const KINDS: [(&str, &str); 6] = [
@@ -95,6 +96,7 @@ impl Reports {
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
+            .on_phone(ctx, Side::Middle)
             .show(ctx, |ui| {
                 ui.set_width(340.0);
                 egui::ComboBox::from_id_salt("report kind")

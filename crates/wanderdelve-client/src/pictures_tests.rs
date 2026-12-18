@@ -1146,3 +1146,213 @@ fn pictures_of_arranging_a_phone_s_bars() {
     let dir = crate::testing::pictures_dir();
     image.save(dir.join("phone-arranging.png")).unwrap();
 }
+
+/// Draws `show` as a phone's screen, with the touch controls under it, and saves it as
+/// `phone-<name>.png`.
+fn phone_picture(name: &str, mut show: impl FnMut(&egui::Context) + 'static) {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(851.0, 393.0))
+        .wgpu()
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            crate::phone_windows::set(ui.ctx(), true);
+            let rect = ui.max_rect();
+            ui.painter()
+                .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
+            let layout = crate::touch::Layout::on(rect, 1.0);
+            let fingers = crate::touch::Touch::default();
+            fingers.draw(ui.painter(), &layout, false, |_, _| String::new(), None);
+            show(ui.ctx());
+        });
+    harness.run_steps(30);
+    let image = harness.render().expect("the GPU draws the window");
+    let dir = crate::testing::pictures_dir();
+    image.save(dir.join(format!("phone-{name}.png"))).unwrap();
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_windows_on_a_phone() {
+    use crate::items_view::{ItemsWindows, Open, Wearer};
+    use wanderdelve_protocol::messages::{
+        Character, InventoryFromServer, LootFromServer, MailFromServer, MailLetter, NpcTalk, QuestEntry,
+        QuestFromServer, QuestLogFromServer, QuestObjective, ServerMessage, ShownItem, VendorFromServer,
+    };
+    let item = |at: String, name: &str, quality: &str| ShownItem {
+        at,
+        name: name.into(),
+        quality: quality.into(),
+        sell_price: 12,
+        price: 45,
+        count: 1,
+        ..Default::default()
+    };
+    let names = ["Copper Ring", "Minor Healing Potion", "Linen Cloth", "Worn Boots"];
+    let carrying = move || {
+        let mut inv = crate::items::Inventory::default();
+        let mut items: Vec<_> = (0..14)
+            .map(|k| {
+                item(
+                    format!("bag:{k}"),
+                    names[k % 4],
+                    ["common", "uncommon", "poor"][k % 3],
+                )
+            })
+            .collect();
+        items.push(item("head".into(), "Old Hat", "common"));
+        inv.hear(&ServerMessage::Inventory(InventoryFromServer {
+            items,
+            gold: 10_203,
+        }));
+        inv
+    };
+    let wearer = || Wearer {
+        name: "Nev".into(),
+        level: 3,
+        class: "Knight".into(),
+    };
+    let bags = |character: bool| {
+        let mut windows = ItemsWindows::default();
+        windows.bags_open = true;
+        windows.character_open = character;
+        windows
+    };
+
+    let (inv, mut windows) = (carrying(), bags(true));
+    phone_picture("bags", move |ctx| {
+        windows.show(ctx, &inv, &wearer(), 0, Open::default());
+    });
+
+    let (inv, mut windows) = (carrying(), bags(false));
+    let mut shop = crate::vendor::Shop::default();
+    shop.hear(&ServerMessage::Vendor(VendorFromServer {
+        npc: 5,
+        items: (0..9)
+            .map(|k| item(format!("vendor:{k}"), names[k % 4], "common"))
+            .collect(),
+        repairs: true,
+    }));
+    phone_picture("shop", move |ctx| {
+        shop.show(ctx, &inv, None, 3);
+        let open = Open {
+            shop: Some(5),
+            mail: false,
+        };
+        windows.show(ctx, &inv, &wearer(), 0, open);
+    });
+
+    let letters = ServerMessage::Mail(MailFromServer {
+        open: true,
+        letters: vec![MailLetter {
+            id: 1,
+            from: "Ada".into(),
+            subject: "Spare cloth".into(),
+            body: "For your bags.".into(),
+            gold: 150,
+            ..Default::default()
+        }],
+        sent: false,
+    });
+    for (name, tab) in [("mail", None), ("mail-write", Some("Write"))] {
+        let (inv, mut windows) = (carrying(), bags(false));
+        let mut mail = crate::mail::Mail::default();
+        mail.hear(&letters);
+        let mut window = crate::mail_view::MailWindow::default();
+        if tab.is_some() {
+            window.write_one();
+        }
+        phone_picture(name, move |ctx| {
+            window.show(ctx, &mut mail, &inv, 0.0);
+            windows.show(ctx, &inv, &wearer(), 0, Open::default());
+        });
+    }
+
+    let mut loot = crate::loot::Loot::default();
+    loot.hear(
+        &ServerMessage::Loot(LootFromServer {
+            gold: 25,
+            items: (0..4)
+                .map(|k| item(format!("loot:{k}"), names[k], "common"))
+                .collect(),
+            ..Default::default()
+        }),
+        0.0,
+    );
+    phone_picture("loot", move |ctx| {
+        crate::loot_view::show(ctx, &mut loot, 0.0, 3);
+    });
+
+    let says = "The lurkers came up out of the reeds at dusk, and they haven't gone back. ".repeat(5);
+    let npc = Character {
+        id: 7,
+        name: "Captain Hollis".into(),
+        talk: Some(NpcTalk {
+            says: vec![says.clone()],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut quests = crate::quests::Quests::default();
+    let (t, _) = crate::talk::Talking::start(&npc, &Default::default(), &quests, |_| 0).unwrap();
+    let mut talking = Some(t);
+    let none = crate::quests::Quests::default();
+    phone_picture("talk", move |ctx| {
+        crate::quest_view::talk_window(ctx, &mut talking, &none);
+    });
+
+    quests.hear(
+        &ServerMessage::Quest(QuestFromServer {
+            npc: 7,
+            id: "lurk".into(),
+            name: "Lurkers in the Reeds".into(),
+            state: "ready".into(),
+            text: says.clone(),
+            money: 500,
+            xp: 120,
+            choice: vec![
+                item(String::new(), "Reed Cutter", "uncommon"),
+                item(String::new(), "Marsh Cloak", "uncommon"),
+            ],
+            ..Default::default()
+        }),
+        0.0,
+    );
+    let mut windows = crate::quest_view::QuestWindows::default();
+    phone_picture("quest", move |ctx| {
+        windows.show(ctx, &mut quests, 3);
+    });
+
+    let mut quests = crate::quests::Quests::default();
+    quests.hear(
+        &ServerMessage::QuestLog(QuestLogFromServer {
+            quests: [
+                "Lurkers in the Reeds",
+                "Lights on the Water",
+                "A Potion for Hollis",
+            ]
+            .iter()
+            .map(|name| QuestEntry {
+                id: (*name).into(),
+                name: (*name).into(),
+                level: 4,
+                summary: "Clear the reeds by the mill.".into(),
+                text: says.clone(),
+                objectives: vec![QuestObjective {
+                    text: "Mire Lurkers slain".into(),
+                    have: 3,
+                    need: 8,
+                }],
+                turn_in: "Captain Hollis".into(),
+                ..Default::default()
+            })
+            .collect(),
+            ..Default::default()
+        }),
+        0.0,
+    );
+    let mut windows = crate::quest_view::QuestWindows::default();
+    windows.log_open = true;
+    phone_picture("quest-log", move |ctx| {
+        windows.show(ctx, &mut quests, 3);
+    });
+}

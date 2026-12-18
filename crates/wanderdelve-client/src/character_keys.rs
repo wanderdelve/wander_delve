@@ -13,6 +13,7 @@ use crate::keys::KeyBindings;
 use crate::keys_editor::KeysEditor;
 use crate::loading::Loading;
 use crate::net::{self, Login};
+use crate::phone_windows::{OnPhone, Side};
 use crate::pins::Pins;
 use crate::solo::Host;
 use crate::theme;
@@ -132,6 +133,7 @@ impl Keys {
         egui::Window::new("Key settings")
             .open(&mut open)
             .default_size([560.0, 600.0])
+            .on_phone(ctx, Side::Middle)
             .show(ctx, |ui| {
                 if self.store.is_none() {
                     ui.label(theme::muted(YOURS));

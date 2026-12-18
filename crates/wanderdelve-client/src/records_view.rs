@@ -9,6 +9,7 @@ use wanderdelve_protocol::messages::{
     TitleFromClient,
 };
 
+use crate::phone_windows::{OnPhone, Side};
 use crate::records::{self, Records};
 use crate::theme;
 
@@ -52,6 +53,7 @@ impl RecordWindows {
             egui::Window::new("Achievements")
                 .open(&mut open)
                 .default_size([460.0, 480.0])
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| self.achievements(ui, records, &mut send));
             self.achievements_open = open;
         }
@@ -60,6 +62,7 @@ impl RecordWindows {
             egui::Window::new("Secrets found")
                 .open(&mut open)
                 .default_size([380.0, 400.0])
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| secrets(ui, records));
             self.secrets_open = open;
         }
@@ -68,6 +71,7 @@ impl RecordWindows {
             egui::Window::new("Reputation")
                 .open(&mut open)
                 .default_size([400.0, 440.0])
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| self.reputation(ui, &records.standings, &mut send));
             self.reputation_open = open;
         }

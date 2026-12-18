@@ -8,6 +8,7 @@ use crate::items::{EQUIPMENT_SLOTS, slot_name};
 use crate::items_view::slot_cell;
 use crate::library::{self, Library};
 use crate::objects::Objects;
+use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
 
 /// The windows' state between frames.
@@ -50,6 +51,7 @@ impl LibraryWindows {
             egui::Window::new("Library")
                 .open(&mut open)
                 .default_size([380.0, 420.0])
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| {
                     if ui.button("Secrets found").clicked() {
                         asked.secrets = true;
@@ -86,6 +88,7 @@ impl LibraryWindows {
                 .id(egui::Id::unique("inspect window"))
                 .open(&mut open)
                 .resizable(false)
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| {
                     ui.label(RichText::new(&i.name).strong().size(16.0));
                     ui.label(theme::muted(library::inspected_line(&i)));

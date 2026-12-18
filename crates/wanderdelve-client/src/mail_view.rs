@@ -14,6 +14,7 @@ use wanderdelve_protocol::messages::{
 
 use crate::items::Inventory;
 use crate::mail::{self, Mail};
+use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -66,6 +67,12 @@ impl MailWindow {
         self.tab = Tab::Send;
     }
 
+    /// Turns to writing a letter.
+    #[cfg(test)]
+    pub fn write_one(&mut self) {
+        self.tab = Tab::Send;
+    }
+
     /// Draws it while your mail's open, giving what to send the server. `now` is the time in
     /// seconds since 1970, and `inventory` what you carry, to put on a letter.
     pub fn show(
@@ -91,6 +98,7 @@ impl MailWindow {
         egui::Window::new("Mail")
             .open(&mut open)
             .default_size([460.0, 440.0])
+            .on_phone(ctx, Side::Right)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     for (tab, name) in [(Tab::Inbox, "Inbox"), (Tab::Send, "Write")] {
@@ -161,7 +169,7 @@ impl MailWindow {
             egui::TextEdit::multiline(&mut d.body)
                 .id_salt("mail body")
                 .desired_rows(5)
-                .desired_width(400.0),
+                .desired_width(ui.available_width().min(400.0)),
         )
         .labelled_by(label.id);
         // Asking copper on delivery needs items to pay for.
@@ -209,12 +217,16 @@ impl MailWindow {
     fn items(&mut self, ui: &mut egui::Ui, inventory: &Inventory) {
         let items = &mut self.draft.items;
         let hint = if items.is_empty() {
-            "Drag items here from your bags, or pick one there and Attach it."
+            if crate::phone_windows::on(ui.ctx()) {
+                "Tap an item in your bags, then Attach."
+            } else {
+                "Drag items here from your bags, or pick one there and Attach it."
+            }
         } else {
             "Click an item to take it off."
         };
         let frame = egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.set_min_width(400.0);
+            ui.set_min_width(ui.available_width().min(400.0));
             ui.label(theme::muted(format!("Items ({}/{MOST_ITEMS})", items.len())));
             ui.horizontal_wrapped(|ui| {
                 let mut off = None;

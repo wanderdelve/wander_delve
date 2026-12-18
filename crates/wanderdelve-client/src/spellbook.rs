@@ -6,6 +6,7 @@
 use egui::{Align2, Color32, CornerRadius, FontId, Sense, Stroke, StrokeKind, vec2};
 
 use crate::hud::{Book, initials};
+use crate::phone_windows::{OnPhone, Side};
 use crate::scene::Scene;
 
 /// An ability as the spellbook lists it.
@@ -114,10 +115,13 @@ impl Spellbook {
         let mut window = egui::Window::new("Spellbook")
             .open(&mut open)
             .default_size([420.0, 360.0]);
-        // On a phone it keeps left, clear of the registers' slots.
-        if phone.is_some() {
-            window = window.default_pos(ctx.content_rect().left_top() + vec2(24.0, 24.0));
-        }
+        // On a phone it keeps left, clear of the registers' slots, a tile to a row.
+        let columns = if phone.is_some() {
+            window = window.on_phone(ctx, Side::ByBars);
+            1
+        } else {
+            2
+        };
         window.show(ctx, |ui| {
                 if phone.is_some() {
                     ui.label(crate::theme::muted(
@@ -126,12 +130,12 @@ impl Spellbook {
                 }
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     egui::Grid::new("spellbook")
-                        .num_columns(2)
+                        .num_columns(columns)
                         .spacing([16.0, 6.0])
                         .show(ui, |ui| {
                             for (k, e) in list.iter().enumerate() {
                                 let tile = self.tile(ui, e);
-                                if tile.hovered() {
+                                if tile.hovered() && (phone.is_none() || crate::phone_windows::held(ctx)) {
                                     self.hovered = Some(e.id.clone());
                                 }
                                 if tile.drag_started() {
@@ -140,7 +144,7 @@ impl Spellbook {
                                 if phone.is_some() && tile.clicked() {
                                     self.chosen = (self.chosen.as_ref() != Some(&e.id)).then(|| e.id.clone());
                                 }
-                                if k % 2 == 1 {
+                                if k % columns == columns - 1 {
                                     ui.end_row();
                                 }
                             }
@@ -152,8 +156,14 @@ impl Spellbook {
 
     /// One ability's tile and name, dragged to put it on a slot.
     fn tile(&mut self, ui: &mut egui::Ui, e: &Entry) -> egui::Response {
+        // On a phone a finger dragged across one scrolls the list.
+        let sense = if crate::phone_windows::on(ui.ctx()) {
+            Sense::click()
+        } else {
+            Sense::click_and_drag()
+        };
         ui.horizontal(|ui| {
-            let (rect, response) = ui.allocate_exact_size(vec2(TILE_PX, TILE_PX), Sense::click_and_drag());
+            let (rect, response) = ui.allocate_exact_size(vec2(TILE_PX, TILE_PX), sense);
             let chosen = self.chosen.as_ref() == Some(&e.id);
             response.widget_info(|| {
                 egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Tile for {}", e.name))

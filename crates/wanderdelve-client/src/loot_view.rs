@@ -7,6 +7,7 @@ use wanderdelve_protocol::messages::{ClientMessage, LootRollFromClient};
 
 use crate::items_view::{SLOT, slot_cell};
 use crate::loot::Loot;
+use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
 
 /// Draws the Loot window while something's open, and the rolls waiting,
@@ -35,6 +36,7 @@ pub fn show(ctx: &egui::Context, loot: &mut Loot, now: f64, level: i64) -> Vec<C
             .open(&mut shown)
             .resizable(false)
             .default_pos([360.0, 200.0])
+            .on_phone(ctx, Side::Middle)
             .show(ctx, |ui| {
                 if open.gold > 0 {
                     row(ui, "gold", &mut |ui| {
@@ -71,11 +73,21 @@ pub fn show(ctx: &egui::Context, loot: &mut Loot, now: f64, level: i64) -> Vec<C
         }
     }
     let level_now = level;
+    // In from the bottom right corner, or on a phone, left of the registers.
+    let rolls_at = if crate::phone_windows::on(ctx) {
+        let right = crate::touch::Layout::in_window(ctx).registers_left() - 12.0;
+        egui::vec2(right - ctx.content_rect().right(), -110.0)
+    } else {
+        egui::vec2(-20.0, -200.0)
+    };
     let rolls: Vec<_> = loot.rolls_at(now).to_vec();
     for (k, roll) in rolls.iter().enumerate() {
         let mut answer = None;
         egui::Area::new(egui::Id::unique(("loot roll", roll.roll.roll)))
-            .anchor(egui::Align2::RIGHT_BOTTOM, [-20.0, -200.0 - 70.0 * k as f32])
+            .anchor(
+                egui::Align2::RIGHT_BOTTOM,
+                rolls_at + egui::vec2(0.0, -70.0 * k as f32),
+            )
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.horizontal(|ui| {

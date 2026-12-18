@@ -9,6 +9,7 @@ use wanderdelve_protocol::messages::{
 };
 
 use crate::mail::coin_words;
+use crate::phone_windows::{OnPhone, Side};
 use crate::professions::{self, Crafts};
 use crate::theme;
 
@@ -37,6 +38,7 @@ impl ProfessionWindows {
                 .open(&mut open)
                 .resizable(false)
                 .default_width(320.0)
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| self.professions(ui, crafts, &mut send));
             self.open = open;
         }
@@ -46,6 +48,7 @@ impl ProfessionWindows {
                 .id(egui::Id::unique("craft window"))
                 .open(&mut open)
                 .default_size([520.0, 420.0])
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| self.craft(ui, &c, &mut send));
             if !open {
                 crafts.crafting = None;
@@ -58,6 +61,7 @@ impl ProfessionWindows {
                 .open(&mut open)
                 .resizable(false)
                 .default_width(420.0)
+                .on_phone(ctx, Side::Middle)
                 .show(ctx, |ui| self.trainer(ui, &t, &mut send));
             if !open {
                 crafts.trainer = None;

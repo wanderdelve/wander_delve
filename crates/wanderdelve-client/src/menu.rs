@@ -18,6 +18,7 @@ use wanderdelve_protocol::messages::{
     CancelLogOffFromClient, ClientMessage, LogOffFromClient, ServerMessage,
 };
 
+use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
 
 /// The menu's entries: what each says, and the action it runs, as its key does.
@@ -362,6 +363,7 @@ pub fn pick_a_class(ctx: &egui::Context, classes: &[String]) -> Option<String> {
         .resizable(false)
         .collapsible(false)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        .on_phone(ctx, Side::Middle)
         .show(ctx, |ui| {
             for class in classes {
                 if ui.button(class).clicked() {

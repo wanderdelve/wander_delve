@@ -404,7 +404,7 @@ impl Maps {
         let mut window = egui::Window::new("Map").open(&mut open).default_size(size);
         if phone {
             window = window
-                .fixed_rect(ctx.content_rect().shrink(6.0))
+                .fixed_rect(crate::phone_windows::room(ctx))
                 .collapsible(false);
         }
         window.show(ctx, |ui| {
