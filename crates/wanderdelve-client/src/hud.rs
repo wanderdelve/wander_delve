@@ -513,6 +513,55 @@ pub fn breath_bars(painter: &Painter, view: Rect, scene: &Scene) {
     }
 }
 
+/// The experience bar's colours: what you've earned this level, and your rested experience past
+/// it.
+const XP_FILL: Color32 = Color32::from_rgb(0x9a, 0x5c, 0xe0);
+const RESTED_FILL: Color32 = Color32::from_rgb(0x4a, 0x7c, 0xd8);
+/// Its height under the bottom bars, and how far up from the view's bottom.
+const XP_H: f32 = 6.0;
+const XP_UP: f32 = 3.0;
+
+/// How far into your level `xp` is, and how far your rested experience reaches past it, as
+/// shares of the level, or None at the level cap.
+pub fn xp_shares(xp: &wanderdelve_protocol::messages::XpFromServer) -> Option<(f32, f32)> {
+    if xp.next <= 0 {
+        return None;
+    }
+    let share = |v: i64| (v as f32 / xp.next as f32).clamp(0.0, 1.0);
+    Some((share(xp.xp), share(xp.xp + xp.rested)))
+}
+
+/// Where the experience bar goes on a desktop: under the bottom bars, as wide.
+pub fn xp_rect(view: Rect) -> Rect {
+    let width = crate::keys::BAR_SLOTS as f32 * (SLOT_PX + SLOT_GAP) - SLOT_GAP;
+    let bottom = view.bottom() - XP_UP;
+    Rect::from_min_max(
+        pos2(view.center().x - width / 2.0, bottom - XP_H),
+        pos2(view.center().x + width / 2.0, bottom),
+    )
+}
+
+/// Draws your experience bar in `rect`, while you're short of the level cap.
+pub fn xp_bar(painter: &Painter, rect: Rect, scene: &Scene) {
+    let Some((earned, rested)) = scene.xp.as_ref().and_then(xp_shares) else {
+        return;
+    };
+    painter.rect_filled(rect, CornerRadius::same(2), Color32::from_black_alpha(170));
+    let upto = |share: f32| Rect::from_min_size(rect.min, vec2(rect.width() * share, rect.height()));
+    painter.rect_filled(
+        upto(rested),
+        CornerRadius::same(2),
+        RESTED_FILL.gamma_multiply(0.6),
+    );
+    painter.rect_filled(upto(earned), CornerRadius::same(2), XP_FILL);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(2),
+        Stroke::new(1.0, Color32::from_white_alpha(50)),
+        StrokeKind::Inside,
+    );
+}
+
 /// Where the pet bar's bottom goes: over the cast bar, which sits over the bottom bars.
 pub fn pet_bar_bottom(view: Rect, slots: &[SlotView]) -> f32 {
     let top = bottom_bars(view, slots).1.min(view.bottom() - 12.0);

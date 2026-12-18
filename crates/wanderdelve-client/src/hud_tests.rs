@@ -403,3 +403,20 @@ fn a_frame_s_line_under_its_bar_makes_it_taller() {
     });
     out.textures_delta.clear();
 }
+
+#[test]
+fn the_xp_bar_shows_how_far_into_your_level_you_are_and_your_rested_past_it() {
+    use wanderdelve_protocol::messages::XpFromServer;
+    let xp = |xp, next, rested| XpFromServer {
+        xp,
+        next,
+        rested,
+        ..Default::default()
+    };
+    assert_eq!(crate::hud::xp_shares(&xp(250, 1000, 250)), Some((0.25, 0.5)));
+    assert_eq!(crate::hud::xp_shares(&xp(900, 1000, 500)), Some((0.9, 1.0)));
+    assert_eq!(crate::hud::xp_shares(&xp(0, 0, 0)), None, "none at the level cap");
+    let mut scene = Scene::default();
+    scene.hear(&ServerMessage::Xp(xp(10, 100, 0)));
+    assert_eq!(scene.xp.as_ref().map(|x| x.xp), Some(10));
+}

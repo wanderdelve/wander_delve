@@ -61,6 +61,8 @@ pub struct Scene {
     /// Your breath under water and fatigue at sea while either isn't full, by kind: as the
     /// server last said, and when.
     pub breath: BTreeMap<String, (wanderdelve_protocol::messages::BreathFromServer, f64)>,
+    /// Your experience, as the server last said it.
+    pub xp: Option<wanderdelve_protocol::messages::XpFromServer>,
     /// Your build, the quest-taught abilities you know when the server's said, and your bars
     /// once it's said you've set them.
     pub build: wanderdelve_rules::combat::Build,
@@ -364,6 +366,7 @@ impl Scene {
             ServerMessage::Bars(m) => self.bars = Some(m.bars.clone()),
             ServerMessage::GridSpots(m) => self.grid_spots = m.spots.clone(),
             ServerMessage::Pets(m) => self.pets = m.pets.clone(),
+            ServerMessage::Xp(m) => self.xp = Some(m.clone()),
             ServerMessage::Breath(m) => {
                 if m.rate == 0.0 && m.left >= m.most {
                     self.breath.remove(&m.kind);

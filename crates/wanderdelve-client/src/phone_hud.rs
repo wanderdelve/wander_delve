@@ -1,8 +1,8 @@
 //! What a phone shows along the screen's edges in place of the desktop's bars and frames'
 //! statuses, as the old client's `cooldownRow.js` and `frameLayout.js` place them: your target's
 //! statuses along the top, right of the frames; your cooldowns, soonest ready first, in a row along
-//! the bottom between the stick's controls and the registers', over your statuses; and the global
-//! cooldown as a thin line on the bottom edge, shrinking to the middle. With chat hidden, what's
+//! the bottom between the stick's controls and the registers', over your statuses, over your
+//! experience; and the global cooldown as a thin line on the bottom edge, shrinking to the middle. With chat hidden, what's
 //! said near you shows a moment near the top (`announce.js`), refusals and what a tapped status
 //! does a little below it, and quest progress lower down.
 
@@ -15,9 +15,12 @@ use crate::scene::Scene;
 /// register, how far up each sits from the bottom, and how tall.
 const ROW_LEFT: f32 = 256.0;
 const ROW_RIGHT: f32 = 196.0;
-const COOLDOWNS_UP: f32 = 26.0;
-const STATUSES_UP: f32 = 3.0;
+const COOLDOWNS_UP: f32 = 31.0;
+const STATUSES_UP: f32 = 9.0;
 const ROW_H: f32 = 20.0;
+/// The experience bar, under your statuses: how far up, and how tall.
+const XP_UP: f32 = 3.0;
+const XP_H: f32 = 5.0;
 /// Your target's statuses: down from the top, and in from the left at least.
 const TARGET_DOWN: f32 = 14.0;
 const TARGET_LEFT: f32 = 452.0;
@@ -44,6 +47,15 @@ pub fn target_strip(view: Rect, frames_right: f32) -> (Pos2, f32) {
 pub fn your_strip(view: Rect) -> (Pos2, f32) {
     let top = view.bottom() - STATUSES_UP - ROW_H + 1.0;
     (pos2(view.left() + ROW_LEFT, top), view.right() - ROW_RIGHT)
+}
+
+/// Where your experience bar goes in `view`, under your statuses, as wide as their row.
+pub fn xp_rect(view: Rect) -> Rect {
+    let bottom = view.bottom() - XP_UP;
+    Rect::from_min_max(
+        pos2(view.left() + ROW_LEFT, bottom - XP_H),
+        pos2(view.right() - ROW_RIGHT, bottom),
+    )
 }
 
 /// Your abilities still cooling down at `now`, by id with the seconds left, soonest ready first,

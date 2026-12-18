@@ -24,7 +24,13 @@ fn cooldowns_show_soonest_ready_first_those_ending_together_as_one() {
 #[test]
 fn the_rows_keep_clear_of_the_controls_and_the_frames() {
     let view = Rect::from_min_size(pos2(0.0, 0.0), vec2(851.0, 393.0));
-    assert_eq!(your_strip(view), (pos2(256.0, 371.0), 655.0));
+    assert_eq!(your_strip(view), (pos2(256.0, 365.0), 655.0));
+    // Your experience under them, clear of their tiles, 18 tall from 366.
+    let xp = super::xp_rect(view);
+    assert_eq!(
+        (xp.left(), xp.right(), xp.top(), xp.bottom()),
+        (256.0, 655.0, 385.0, 390.0)
+    );
     // Your target's start past the frames, or 452 in, and stop short of the registers.
     assert_eq!(target_strip(view, 300.0), (pos2(452.0, 14.0), 561.0));
     assert_eq!(target_strip(view, 470.0).0.x, 482.0);

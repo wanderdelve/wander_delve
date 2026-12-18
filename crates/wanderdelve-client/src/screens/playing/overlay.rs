@@ -72,6 +72,12 @@ impl Session {
             crate::phone_hud::progress(&hud_painter, rect, self.quests.progress_at(now));
             self.notice.draw(&tips_painter, rect, now);
         }
+        let xp = if shared.options.interface.phone_mode() {
+            crate::phone_hud::xp_rect(rect)
+        } else {
+            hud::xp_rect(rect)
+        };
+        hud::xp_bar(&hud_painter, xp, scene);
         hud::with_items(&mut shown_slots, &self.inventory);
         self.slots = hud::bars(&hud_painter, rect, &shown_slots);
         hud::cast_bar(&hud_painter, rect, scene, &self.book, &shown_slots);

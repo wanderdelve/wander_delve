@@ -367,6 +367,12 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
         cast_time: 1.5,
         ..Default::default()
     }));
+    scene.hear(&ServerMessage::Xp(wanderdelve_protocol::messages::XpFromServer {
+        xp: 620,
+        next: 1400,
+        rested: 300,
+        ..Default::default()
+    }));
     // A wolf at your heel, and you under water.
     scene.hear(&ServerMessage::Pets(
         wanderdelve_protocol::messages::PetsFromServer {
@@ -453,6 +459,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             if interface.phone {
                 crate::phone_hud::cooldowns(ui.painter(), rect, &scene, &book);
                 crate::phone_hud::gcd(ui.painter(), rect, &scene);
+                crate::hud::xp_bar(ui.painter(), crate::phone_hud::xp_rect(rect), &scene);
                 let mut notice = crate::phone_hud::Notice::default();
                 notice.show(
                     "Rend: Bleeds for a share of the attack's damage every 3 seconds.".into(),
@@ -533,6 +540,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             ));
             crate::hud::with_items(&mut slots, &inventory);
             let slot_rects = crate::hud::bars(ui.painter(), rect, &slots);
+            crate::hud::xp_bar(ui.painter(), crate::hud::xp_rect(rect), &scene);
             crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
             crate::hud::breath_bars(ui.painter(), rect, &scene);
             // An ability's tooltip over its slot, with its numbers in.
