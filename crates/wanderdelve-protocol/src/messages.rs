@@ -401,7 +401,7 @@ pub struct TargetFromClient {
 }
 
 /// `client.bars`: You've set your action bars: up to 6 lists of up to 12 ability ids, `""` for an empty slot:
-/// four along the bottom, then two down the right. With `phone`, a phone's bars instead, up to 6
+/// four along the bottom, then two down the right. With `phone`, a phone's bars instead, up to 10
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct BarsFromClient {
     #[serde(default)]

@@ -964,6 +964,17 @@ fn pictures_of_the_editors_erosion_tools() {
     });
 }
 
+/// What a phone's bars hold in the pictures: the taps' system actions, and abilities on most
+/// flicks.
+fn named(bar: usize, slot: usize) -> String {
+    let taps = ["Target ahead", "Talk ahead", "Use ahead", "", "", "", "Quick map"];
+    match (bar, slot) {
+        (b, 0) => taps.get(b).map_or("", |n| n).to_string(),
+        (_, s) if s % 3 == 0 => String::new(),
+        _ => format!("Holy Fire {bar}.{slot}"),
+    }
+}
+
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_the_phone_controls() {
@@ -994,18 +1005,7 @@ fn pictures_of_the_phone_controls() {
                 touch(3, TouchPhase::Start, layout.stick + vec2(10.0, -40.0)),
             ];
             fingers.feed(&events, &layout, true, false, 0.0, |_| false);
-            let names = ["Target ahead", "Talk ahead", "Use ahead", "Quick map"];
-            fingers.draw(
-                ui.painter(),
-                &layout,
-                true,
-                |bar, slot| match bar {
-                    crate::bars::PHONE_EXTRA => names.get(slot % 4).map_or("", |n| n).to_string(),
-                    _ if slot % 3 == 0 => String::new(),
-                    _ => format!("Holy Fire {bar}.{slot}"),
-                },
-                None,
-            );
+            fingers.draw(ui.painter(), &layout, true, named, None);
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the controls");
@@ -1027,13 +1027,6 @@ fn pictures_of_arranging_a_phone_s_bars() {
             let layout = crate::touch::Layout::on(rect, 1.0);
             let mut fingers = crate::touch::Touch::default();
             fingers.binding = true;
-            let named = |bar: usize, slot: usize| match (bar, slot) {
-                (crate::bars::PHONE_EXTRA, s) => {
-                    ["Target ahead", "Talk ahead", "Use ahead", "Quick map"][s % 4].to_string()
-                }
-                (_, s) if s % 3 == 0 => String::new(),
-                _ => format!("Holy Fire {bar}.{slot}"),
-            };
             fingers.draw(ui.painter(), &layout, false, named, Some((1, 4)));
         });
     harness.run();

@@ -1,8 +1,7 @@
 use egui::vec2;
 
 use super::Way::*;
-use super::{FAR, MORE, MORE_WAYS, flick_way, is_tap, pointed, slot_at, tap_at, ways_of};
-use crate::bars::{PHONE_EXTRA, PHONE_MORE};
+use super::{BARS, FAR, MORE, MORE_WAYS, bar_len, flick_way, is_tap, pointed, slot_at, tap_at, ways_of};
 
 #[test]
 fn a_flick_picks_the_nearest_way_once_it_leaves_the_ring_and_none_past_far() {
@@ -17,29 +16,29 @@ fn a_flick_picks_the_nearest_way_once_it_leaves_the_ring_and_none_past_far() {
         Some(Up),
         "past far it still shows"
     );
-    // The fourth register can't flick down: down-left is nearest left.
+    // The utility register can't flick down: down-left is nearest left.
     assert_eq!(flick_way(vec2(-40.0, 40.0), &MORE_WAYS), Some(Left));
 }
 
 #[test]
-fn straight_flicks_fire_the_pairs_first_bar_and_diagonals_its_second() {
-    assert_eq!(slot_at(0, Up, 0, false), (0, 0));
-    assert_eq!(slot_at(0, Left, 0, false), (0, 3));
-    assert_eq!(slot_at(1, UpRight, 0, false), (1, 4));
-    assert_eq!(slot_at(2, UpLeft, 0, false), (1, 11));
-    assert_eq!(slot_at(2, Down, 1, false), (2, 10));
-    // Shift fires the other pair.
-    assert_eq!(slot_at(0, Right, 0, true), (2, 1));
-    assert_eq!(slot_at(0, Right, 1, true), (0, 1));
+fn each_register_fires_its_own_bar_its_tap_first_then_its_ways_clockwise() {
+    assert_eq!(tap_at(0, false), (0, 0));
+    assert_eq!(slot_at(0, Up, false), (0, 1));
+    assert_eq!(slot_at(1, UpLeft, false), (1, 8));
+    assert_eq!(slot_at(2, Down, false), (2, 5));
+    // Shift fires each one's second bar, after the three.
+    assert_eq!(tap_at(2, true), (5, 0));
+    assert_eq!(slot_at(0, Right, true), (3, 3));
 }
 
 #[test]
-fn the_fourth_register_fires_the_sixth_bar_and_taps_fire_the_fifth() {
-    assert_eq!(slot_at(MORE, Left, 1, false), (PHONE_MORE, 0));
-    assert_eq!(slot_at(MORE, Right, 0, true), (PHONE_MORE, 9));
-    assert_eq!(tap_at(0, false), (PHONE_EXTRA, 4));
-    assert_eq!(tap_at(MORE, false), (PHONE_EXTRA, 7));
-    assert_eq!(tap_at(2, true), (PHONE_EXTRA, 10));
+fn the_utility_register_fires_a_bar_of_six_after_them_and_two_more_are_kept() {
+    assert_eq!(tap_at(MORE, false), (6, 0));
+    assert_eq!(slot_at(MORE, Left, false), (6, 1));
+    assert_eq!(slot_at(MORE, Right, true), (7, 5));
+    assert_eq!(BARS, 10);
+    let lens: Vec<usize> = (0..BARS).map(bar_len).collect();
+    assert_eq!(lens, [9, 9, 9, 9, 9, 9, 6, 6, 6, 6]);
 }
 
 #[test]

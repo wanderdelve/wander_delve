@@ -431,7 +431,7 @@ fn shown_status(key: &StatusKey, held: &Held, now: wanderdelve_combat::Time) -> 
 /// How many action bars a character keeps, four along the bottom and two down the right, and a
 /// phone's; how many buttons a bar holds, and how long a button's id can be.
 pub const MAX_BARS: usize = 6;
-pub const MAX_PHONE_BARS: usize = 6;
+pub const MAX_PHONE_BARS: usize = 10;
 pub const MAX_BAR_SLOTS: usize = 12;
 pub const MAX_SLOT_LEN: usize = 64;
 

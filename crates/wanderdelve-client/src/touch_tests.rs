@@ -183,7 +183,7 @@ fn a_register_flicked_fires_its_way_as_it_lifts_and_tapped_fires_its_tap() {
         &[touch(1, TouchPhase::End, at + vec2(0.0, -60.0))],
         0.5,
     );
-    assert_eq!(moves.fired, [(0, 4)]);
+    assert_eq!(moves.fired, [(1, 1)]);
     let moves = fed_at(
         &mut fingers,
         &[
@@ -192,7 +192,7 @@ fn a_register_flicked_fires_its_way_as_it_lifts_and_tapped_fires_its_tap() {
         ],
         1.0,
     );
-    assert_eq!(moves.fired, [(crate::bars::PHONE_EXTRA, 5)]);
+    assert_eq!(moves.fired, [(1, 0)]);
     // Slow, it's no tap.
     fed_at(&mut fingers, &[touch(3, TouchPhase::Start, at)], 2.0);
     assert!(
@@ -219,32 +219,19 @@ fn a_flick_that_comes_back_inside_the_ring_or_goes_far_fires_nothing() {
 }
 
 #[test]
-fn shift_fires_the_other_pair_and_the_pair_buttons_pick_one() {
+fn shift_fires_each_register_s_second_bar() {
     let layout = Layout::on(SCREEN, 1.0);
     let at = layout.registers[0];
     let mut fingers = Touch::default();
-    fed_at(
-        &mut fingers,
-        &[
-            touch(9, TouchPhase::Start, layout.pairs[1].center()),
-            touch(9, TouchPhase::End, layout.pairs[1].center()),
-        ],
-        0.0,
-    );
-    assert_eq!(fingers.firing(), 1);
     let flick = [
         touch(1, TouchPhase::Start, at),
         touch(1, TouchPhase::End, at + vec2(60.0, 0.0)),
     ];
-    assert_eq!(fed_at(&mut fingers, &flick, 0.1).fired, [(2, 1)]);
+    assert_eq!(fed_at(&mut fingers, &flick, 0.1).fired, [(0, 3)]);
     fed_at(&mut fingers, &[touch(5, TouchPhase::Start, layout.shift)], 0.2);
-    assert_eq!(fingers.firing(), 0);
-    assert_eq!(fed_at(&mut fingers, &flick, 0.3).fired, [(0, 1)]);
+    assert_eq!(fed_at(&mut fingers, &flick, 0.3).fired, [(3, 3)]);
     let tapped = [touch(2, TouchPhase::Start, at), touch(2, TouchPhase::End, at)];
-    assert_eq!(
-        fed_at(&mut fingers, &tapped, 0.4).fired,
-        [(crate::bars::PHONE_EXTRA, 8)]
-    );
+    assert_eq!(fed_at(&mut fingers, &tapped, 0.4).fired, [(3, 0)]);
 }
 
 #[test]
@@ -254,10 +241,8 @@ fn the_registers_sit_down_the_right_clear_of_jump_and_count_as_controls() {
     assert_eq!(layout.registers[2].y, 236.0);
     let gap = layout.registers[crate::registers::MORE].distance(layout.jump);
     assert!(gap > 2.0 * 28.0, "the fourth register and jump don't touch");
-    assert!(layout.covers(layout.shift, false) && layout.covers(layout.pairs[0].center(), false));
-    assert!(
-        layout.registers_left() < layout.registers[0].x && layout.top_left() < layout.pairs[0].left() + 1.0
-    );
+    assert!(layout.covers(layout.shift, false));
+    assert!(layout.registers_left() < layout.registers[0].x && layout.top_left() == 976.0);
 }
 
 #[test]
@@ -278,13 +263,16 @@ fn while_you_arrange_the_bars_slots_and_registers_are_tapped_not_flicked() {
         touch(2, TouchPhase::End, at + vec2(0.0, -60.0)),
     ];
     let moves = fed_at(&mut fingers, &events, 0.0);
-    assert_eq!(moves.tapped, [(0, 0), (crate::bars::PHONE_EXTRA, 5)]);
+    assert_eq!(moves.tapped, [(0, 1), (1, 0)]);
     assert!(moves.fired.is_empty(), "nothing fires");
-    // Shift shows the picked pair still, but the shifted taps.
+    // Shift shows the shifted bars.
     fed_at(&mut fingers, &[touch(5, TouchPhase::Start, layout.shift)], 0.1);
-    assert_eq!(fingers.firing(), 0);
-    let moves = fed_at(&mut fingers, &[touch(3, TouchPhase::Start, at)], 0.2);
-    assert_eq!(moves.tapped, [(crate::bars::PHONE_EXTRA, 9)]);
+    let moves = fed_at(
+        &mut fingers,
+        &[touch(3, TouchPhase::Start, at), touch(4, TouchPhase::Start, up)],
+        0.2,
+    );
+    assert_eq!(moves.tapped, [(4, 0), (3, 1)]);
 }
 
 #[test]

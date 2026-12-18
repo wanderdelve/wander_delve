@@ -2,8 +2,7 @@
 //! back and strafes, and a jump button sits at the bottom right, with a down button right of the
 //! stick while you swim, which jump swims up from. A finger dragged anywhere else turns you and
 //! the camera together, and two pinch to zoom. The registers on the right fire your bars, as
-//! `registers` says, with shift at the bottom and the buttons picking their pair of bars at the
-//! top. Several fingers work at once.
+//! `registers` says, with shift at the bottom firing their shifted bars. Several fingers work at once.
 //!
 //! On a desktop in phone mode, the mouse is a finger, so the controls can be tried without a
 //! phone.
@@ -12,7 +11,7 @@ use std::collections::BTreeMap;
 
 use egui::{Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 
-use crate::registers::{self, PAIRS, REGISTERS, Way};
+use crate::registers::{self, REGISTERS, Way};
 use crate::walking::Held;
 
 // Sizes are the screen's own points, which the interface's size doesn't shrink.
@@ -44,10 +43,6 @@ const REGISTER_RADIUS: f32 = 28.0;
 /// Shift, from the bottom left corner, right of the stick.
 const SHIFT_FROM: Vec2 = vec2(EDGE + 170.0 + 26.0, EDGE + 22.0 + 26.0);
 const SHIFT_RADIUS: f32 = 26.0;
-/// The buttons picking the pair of bars, from the top right corner, bars 1 and 2 rightmost.
-const PAIRS_FROM: Vec2 = vec2(16.0, 8.0);
-const PAIR_SIZE: Vec2 = vec2(44.0, 30.0);
-const PAIR_GAP: f32 = 6.0;
 /// The ring a flick has to leave, and how far out what it picks shows.
 const RING_RADIUS: f32 = 45.0;
 const PICKED_OUT: f32 = 48.0;
@@ -79,8 +74,8 @@ pub struct Layout {
     pub down: Pos2,
     pub registers: [Pos2; REGISTERS],
     pub shift: Pos2,
-    /// The buttons picking the pair of bars, by pair.
-    pub pairs: [Rect; PAIRS],
+    /// The screen's top right corner.
+    pub corner: Pos2,
     /// The interface's points to one of the screen's own.
     pub scale: f32,
 }
@@ -120,14 +115,7 @@ impl Layout {
                 screen.left() + SHIFT_FROM.x * scale,
                 screen.bottom() - SHIFT_FROM.y * scale,
             ),
-            pairs: std::array::from_fn(|b| {
-                let right = PAIRS_FROM.x + b as f32 * (PAIR_SIZE.x + PAIR_GAP);
-                let corner = pos2(
-                    screen.right() - right * scale,
-                    screen.top() + PAIRS_FROM.y * scale,
-                );
-                Rect::from_min_size(corner - vec2(PAIR_SIZE.x * scale, 0.0), PAIR_SIZE * scale)
-            }),
+            corner: screen.right_top(),
             scale,
         }
     }
@@ -138,9 +126,9 @@ impl Layout {
         Layout::on(ctx.content_rect(), 1.0 / ctx.zoom_factor())
     }
 
-    /// The left edge of the controls along the top, for what goes beside them.
+    /// How far right what goes along the top can reach, clear of the screen's edge.
     pub fn top_left(&self) -> f32 {
-        self.pairs.iter().map(|r| r.left()).fold(f32::INFINITY, f32::min)
+        self.corner.x - EDGE * self.scale
     }
 
     /// The left edge of the registers down the right, for what goes beside them.
@@ -175,8 +163,6 @@ impl Layout {
         let near = |to: Pos2, radius: f32| at.distance(to) <= radius * self.scale;
         if let Some(r) = (0..REGISTERS).find(|r| near(self.registers[*r], REGISTER_RADIUS)) {
             Some(Role::Register(r))
-        } else if let Some(b) = (0..PAIRS).find(|b| self.pairs[*b].contains(at)) {
-            Some(Role::Pair(b))
         } else if near(self.shift, SHIFT_RADIUS) {
             Some(Role::Shift)
         } else if near(self.stick, STICK_RADIUS) {
@@ -205,8 +191,6 @@ enum Role {
     /// Flicking or tapping a register.
     Register(usize),
     Shift,
-    /// Picking a pair of bars.
-    Pair(usize),
     /// Dragging the view, which turns you.
     Turn,
     /// Doing nothing till it's lifted.
@@ -247,8 +231,6 @@ pub struct Touch {
     turned: Vec2,
     /// Two fingers' gap as it was and is, while they pinch.
     pinch: Option<(f32, f32)>,
-    /// The pair of bars the registers fire, but for shift.
-    pair: usize,
     fired: Vec<(usize, usize)>,
     /// Whether you're arranging the bars, the spellbook open: the registers' slots show beside
     /// them to tap, and they flick nothing.
@@ -318,15 +300,12 @@ impl Touch {
         if self.binding {
             let shifted = self.shifted();
             if let Some((r, way)) = layout.slot_under(at) {
-                self.tapped.push(self.bound_at(r, way, shifted));
+                self.tapped.push(registers::slot_at(r, way, shifted));
                 role = Role::Idle;
             } else if let Role::Register(r) = role {
                 self.tapped.push(registers::tap_at(r, shifted));
                 role = Role::Idle;
             }
-        }
-        if let Role::Pair(b) = role {
-            self.pair = b;
         }
         // One flick at a time: a second finger on a register does nothing.
         if matches!(role, Role::Register(_)) && self.flicking().is_some() {
@@ -372,7 +351,7 @@ impl Touch {
         if let (Role::Register(r), true) = (finger.role, lifted) {
             let shifted = self.shifted();
             match way(layout, r, finger.at) {
-                Some(w) => self.fired.push(registers::slot_at(r, w, self.pair, shifted)),
+                Some(w) => self.fired.push(registers::slot_at(r, w, shifted)),
                 None if registers::is_tap(finger.left, now - finger.since) => {
                     self.fired.push(registers::tap_at(r, shifted));
                 }
@@ -382,13 +361,6 @@ impl Touch {
         if self.gap().is_none() {
             self.pinch = None;
         }
-    }
-
-    /// The slot register `register`'s way `way` shows while you arrange the bars: the picked
-    /// pair's, shift changing only the fourth's.
-    fn bound_at(&self, register: usize, way: Way, shifted: bool) -> (usize, usize) {
-        let shifted = shifted && register == registers::MORE;
-        registers::slot_at(register, way, self.pair, shifted)
     }
 
     /// Whether a finger's holding shift.
@@ -402,11 +374,6 @@ impl Touch {
             Role::Register(r) => Some((r, f.at)),
             _ => None,
         })
-    }
-
-    /// The pair of bars the registers fire now, which shift changes.
-    pub fn firing(&self) -> usize {
-        registers::shifted_pair(self.pair, self.shifted() && !self.binding)
     }
 
     /// How far apart the two fingers on the view are, if two are.
@@ -540,34 +507,6 @@ impl Touch {
                 Color32::from_white_alpha(200),
             );
         }
-        let firing = self.firing();
-        for (b, rect) in layout.pairs.iter().enumerate() {
-            let on = b == firing;
-            let fill = if on {
-                lit
-            } else {
-                Color32::from_rgba_unmultiplied(20, 24, 22, 150)
-            };
-            painter.rect(
-                *rect,
-                8.0 * k,
-                fill,
-                Stroke::new(1.0 * k, Color32::from_white_alpha(128)),
-                egui::StrokeKind::Inside,
-            );
-            let text = if on {
-                Color32::from_rgb(29, 36, 32)
-            } else {
-                Color32::from_white_alpha(180)
-            };
-            painter.text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                format!("{}-{}", 2 * b + 1, 2 * b + 2),
-                egui::FontId::proportional(13.0 * k),
-                text,
-            );
-        }
         if self.binding {
             self.draw_slots(painter, layout, &named, held);
         }
@@ -579,7 +518,7 @@ impl Touch {
             // Past far it still shows what's that way, dimmed, as it fires nothing.
             let by = (finger - from) / layout.scale;
             if let Some(w) = registers::pointed(by, registers::ways_of(r)) {
-                let (bar, slot) = registers::slot_at(r, w, self.pair, shifted);
+                let (bar, slot) = registers::slot_at(r, w, shifted);
                 let text = named(bar, slot);
                 let middle = from + w.toward().normalized() * PICKED_OUT * k;
                 let edge = if by.length() > registers::FAR {
@@ -626,7 +565,7 @@ impl Touch {
         for r in 0..REGISTERS {
             for (n, way) in registers::ways_of(r).iter().enumerate() {
                 let rect = layout.slot(r, n);
-                let at = self.bound_at(r, *way, shifted);
+                let at = registers::slot_at(r, *way, shifted);
                 let edge = if held == Some(at) { Color32::WHITE } else { lit };
                 let fill = Color32::from_rgba_unmultiplied(20, 18, 24, 224);
                 painter.rect(

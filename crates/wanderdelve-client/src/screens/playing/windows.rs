@@ -202,7 +202,8 @@ impl Session {
         let screen = ctx.content_rect();
         let corner = if phone {
             let layout = crate::touch::Layout::in_window(ctx);
-            let top = layout.pairs[0].bottom() + 8.0 * layout.scale;
+            // Under the chat button.
+            let top = layout.corner.y + 46.0 * layout.scale;
             egui::pos2(layout.registers_left() - 12.0 * layout.scale, top)
         } else {
             let minimap =
