@@ -210,6 +210,12 @@ fn pictures_of_the_play_hud() {
         ..Interface::default()
     };
     play_hud_picture(both, "play-hud-grid.png");
+    let phone = Interface {
+        minimal_frames: true,
+        phone: true,
+        ..Interface::default()
+    };
+    play_hud_picture(phone, "play-hud-phone.png");
 }
 
 fn play_hud_picture(interface: crate::options::Interface, name: &str) {
@@ -348,10 +354,12 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
     scene.hear(&ServerMessage::Attacking(
         wanderdelve_protocol::messages::AttackingFromServer { target: -2 },
     ));
-    scene.hear(&ServerMessage::Cooldown(CooldownFromServer {
-        ability: "holy fire".into(),
-        seconds: 14.0,
-    }));
+    for (ability, seconds) in [("holy fire", 14.0), ("shield", 4.2), ("fade", 75.0)] {
+        scene.hear(&ServerMessage::Cooldown(CooldownFromServer {
+            ability: ability.into(),
+            seconds,
+        }));
+    }
     scene.hear(&ServerMessage::Used(UsedFromServer {
         id: 1,
         ability: "flash heal".into(),
@@ -429,7 +437,11 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
         0.0,
     );
     let mut harness = Harness::builder()
-        .with_size(egui::vec2(980.0, 640.0))
+        .with_size(if interface.phone {
+            egui::vec2(851.0, 393.0)
+        } else {
+            egui::vec2(980.0, 640.0)
+        })
         .wgpu()
         .build_ui(move |ui| {
             crate::theme::install(ui.ctx());
@@ -437,6 +449,21 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             ui.painter()
                 .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
             let shown = crate::hud::frames(ui.painter(), rect, &scene, &book, &looks, &interface);
+            // A phone's rows along the edges, its controls, and what a tapped status does.
+            if interface.phone {
+                crate::phone_hud::cooldowns(ui.painter(), rect, &scene, &book);
+                crate::phone_hud::gcd(ui.painter(), rect, &scene);
+                let mut notice = crate::phone_hud::Notice::default();
+                notice.show(
+                    "Rend: Bleeds for a share of the attack's damage every 3 seconds.".into(),
+                    0.0,
+                );
+                notice.draw(ui.painter(), rect, 0.5);
+                let layout = crate::touch::Layout::on(rect, 1.0);
+                let fingers = crate::touch::Touch::default();
+                fingers.draw(ui.painter(), &layout, false, |_, _| String::new(), None);
+                return;
+            }
             // A tooltip over your target's first status.
             if let Some((tile, s)) = shown.statuses.iter().find(|(_, s)| s.id == "rend") {
                 let lines =

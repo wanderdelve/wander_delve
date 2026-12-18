@@ -182,12 +182,27 @@ impl Session {
             pick = Some(picked);
         }
         self.targets(&pressed, &shown, &mut pick);
-        // On a phone a tap on something you can use uses it, as a right-click does.
-        let tapped_thing = response
+        // On a phone a tap on a status says what it does, and a tap on something you can use
+        // uses it, as a right-click does.
+        let tap = response
             .interact_pointer_pos()
-            .filter(|pos| phone && response.clicked() && !layout.covers(*pos, swimming))
+            .filter(|pos| phone && response.clicked() && !layout.covers(*pos, swimming));
+        let tapped_status = tap.and_then(|pos| hud::status_under(&self.party_frames, pos));
+        let tapped_thing = tap
+            .filter(|_| tapped_status.is_none())
             .and_then(|pos| self.thing_at(pos, rect, &shown, &standing, walking));
-        if let Some(thing) = tapped_thing {
+        if let Some(s) = tapped_status {
+            let description = self
+                .looks
+                .status(&s.class, &s.id)
+                .map_or("", |l| l.description.as_str());
+            let text = if description.is_empty() {
+                s.name.clone()
+            } else {
+                format!("{}: {}", s.name, description)
+            };
+            self.notice.show(text, self.scene.now());
+        } else if let Some(thing) = tapped_thing {
             let near = thing.near(walking.walker.at);
             self.use_thing(shared, &thing.clickable.does, near);
         } else if response.clicked()

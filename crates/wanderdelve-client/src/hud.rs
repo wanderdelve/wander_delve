@@ -681,7 +681,8 @@ fn draw_party(painter: &Painter, at: Pos2, view: &PartyView, look: &FrameLook) -
 /// target's, each beside the last, your focus's under where your target's goes, and your
 /// party's under yours, then the party grid, as `interface` has them. On a phone your target's
 /// target has no frame, your target's saying who it's fighting, and your focus's goes beside
-/// your target's where it fits, clear of the registers. Gives where each party frame, grid cell
+/// your target's where it fits, clear of the registers; your statuses run along the bottom and
+/// your target's along the top, as `phone_hud` places them. Gives where each party frame, grid cell
 /// and your focus's is, with its unit's id, for a click to target them, and every status's
 /// tile.
 pub fn frames(
@@ -710,6 +711,13 @@ pub fn frames(
         }
         shown.insert(1, view);
     }
+    // On a phone your statuses and your target's go in rows of their own.
+    let mut strips: [Vec<StatusView>; 2] = Default::default();
+    if phone {
+        for (strip, view) in strips.iter_mut().zip(shown.iter_mut()) {
+            *strip = std::mem::take(&mut view.statuses);
+        }
+    }
     let mut below = at.y;
     let mut row_bottom = at.y;
     let mut beside = at.x;
@@ -730,6 +738,7 @@ pub fn frames(
     }
     // Where a frame beside the first row goes, and how far right one can reach on a phone.
     let (row_end, clear) = (at, view.right() - PHONE_CLEAR_RIGHT);
+    let mut top_right = row_end.x - GAP;
     let mut at = pos2(view.left() + GAP, below);
     // Your pet, under you, a click targeting it.
     if let Some(pet) = scene.pets.first() {
@@ -779,13 +788,38 @@ pub fn frames(
         }
         let rect = draw(spot, view, &mut out);
         out.targets.push((rect, focus.id));
+        if rect.top() == row_end.y {
+            top_right = top_right.max(rect.right());
+        }
+    }
+    if phone {
+        let [yours, theirs] = strips;
+        let (from, right) = crate::phone_hud::target_strip(view, top_right);
+        status_strip(painter, from, right, theirs, &mut out);
+        let (from, right) = crate::phone_hud::your_strip(view);
+        status_strip(painter, from, right, yours, &mut out);
     }
     out
 }
 
+/// Draws `statuses` in a row from `from` as far right as `right`, cutting off what doesn't
+/// fit, their tiles kept in `out` for a tap or the pointer to read.
+fn status_strip(painter: &Painter, from: Pos2, right: f32, statuses: Vec<StatusView>, out: &mut Shown) {
+    let mut x = from.x;
+    for s in statuses {
+        if x + STATUS_PX > right {
+            break;
+        }
+        let tile = Rect::from_min_size(pos2(x, from.y), Vec2::splat(STATUS_PX));
+        draw_status(painter, tile, &s);
+        out.statuses.push((tile, s));
+        x += STATUS_PX + 3.0;
+    }
+}
+
 /// How much of a phone's screen on the right the frames along the top keep clear, for the
 /// registers and what goes beside them.
-const PHONE_CLEAR_RIGHT: f32 = 290.0;
+pub const PHONE_CLEAR_RIGHT: f32 = 290.0;
 
 /// An action slot's side, and the gap between slots, along the bottom and down the right.
 const SLOT_PX: f32 = 40.0;

@@ -38,6 +38,8 @@ pub(super) struct Session {
     /// Where the party frames were last drawn, by member, for a click to target them, and the
     /// action slots, by ability, for a click to use it.
     pub(super) party_frames: hud::Shown,
+    /// On a phone, a line a little below the top for a moment, such as what a tapped status does.
+    pub(super) notice: crate::phone_hud::Notice,
     /// The log's lines, in their tabs.
     pub(super) log: crate::log::Log,
     /// How your last few fights went, when the server says.
@@ -167,6 +169,7 @@ impl Session {
             lan_problem: None,
             began: Instant::now(),
             party_frames: hud::Shown::default(),
+            notice: Default::default(),
             log: crate::log::Log::default(),
             meter: crate::meter::Meter::default(),
             floats: crate::combat_text::Floats::default(),

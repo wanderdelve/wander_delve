@@ -50,9 +50,13 @@ impl Session {
         let mut shown_slots = hud::slot_views(scene, &self.book, self.carry.is_some(), |b, s| {
             crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
         });
-        // On a phone the registers fire the bars, so the bars never show.
+        // On a phone the registers fire the bars, so the bars never show, and the cooldowns run
+        // along the bottom.
         if shared.options.interface.phone_mode() {
             shown_slots.clear();
+            crate::phone_hud::cooldowns(&hud_painter, rect, scene, &self.book);
+            crate::phone_hud::gcd(&hud_painter, rect, scene);
+            self.notice.draw(&tips_painter, rect, scene.now());
         }
         hud::with_items(&mut shown_slots, &self.inventory);
         self.slots = hud::bars(&hud_painter, rect, &shown_slots);

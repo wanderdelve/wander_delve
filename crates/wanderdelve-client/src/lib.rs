@@ -66,6 +66,7 @@ pub mod options;
 pub mod others;
 pub mod packages;
 pub mod pets;
+pub mod phone_hud;
 pub mod pick;
 pub mod pins;
 pub mod problem_reports;
