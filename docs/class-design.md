@@ -80,7 +80,7 @@ Write every rule below so a player who optimizes at the cap still has real choic
 
 ## Stats
 
-- Haste speeds casts, ticks, the global cooldown and energy regen, but not mana regen. It may speed both a spec's actions and its resource. That's evened out by tuning, not by changing what haste does.
+- Haste speeds casts, ticks, the global cooldown and energy regen, but not mana regen. A resource's `hasteFactor` can say otherwise, such as 1 for points that refill like energy. It may speed both a spec's actions and its resource. That's evened out by tuning, not by changing what haste does.
 - In each spec, no secondary stat is worth more than about 1.5 times another. A class's specs don't all share the same top stat.
 - A mastery does something the spec plays around, such as working by guard, depth or resource, not just a flat share more.
 - An ability's level curve multiplies its whole amount, stat coefficients included, so at the cap a curve is the ability's rank. The tooltip shows the result.

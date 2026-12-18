@@ -915,12 +915,18 @@
         "max": {
           "type": "integer",
           "minimum": 1,
-          "description": "points only"
+          "description": "the most it holds, for points; the other kinds have their own, and resourceMax stats change any"
         },
         "regen": {
           "type": "number",
           "minimum": 0,
-          "description": "points a second, points only"
+          "description": "what comes back a second, for points; the other kinds have their own, and resourceRegen stats change any"
+        },
+        "hasteFactor": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "how much of the holder's haste speeds its regen, from 0 for none to 1 for all; left out, 1 for energy and 0 for the others"
         },
         "decay": {
           "type": "number",

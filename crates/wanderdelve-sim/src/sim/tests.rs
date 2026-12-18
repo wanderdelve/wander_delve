@@ -272,6 +272,31 @@ fn weights_price_each_stat_against_the_primary() {
 }
 
 #[test]
+fn haste_is_worth_more_to_a_class_whose_own_resource_it_speeds() {
+    // The boar's fighter, its energy made points that refill as fast.
+    let with = |factor: f64| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut world =
+            wanderdelve_source::Package::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/world"))
+                .unwrap();
+        let class = world.records.get_mut("classes", "adventur").unwrap();
+        class["resources"][0] = serde_json::json!({
+            "key": "energy", "name": "Energy", "kind": "points", "color": "#f0d040",
+            "max": 100, "regen": 10, "hasteFactor": factor,
+        });
+        world.write(dir.path()).unwrap();
+        let mut s = boar();
+        s.world = config::load_once(dir.path()).unwrap();
+        (s.level, s.creature_level) = (10, 10);
+        let w = weigh(&s, 60, 1, 0.0).expect("weights");
+        let haste = w.stats.iter().find(|x| x.stat == "hasteRating").unwrap();
+        haste.spent.get("energy").copied().unwrap_or(0.0)
+    };
+    let (none, all) = (with(0.0), with(1.0));
+    assert!(all > none, "haste spends {all} more with it, {none} without");
+}
+
+#[test]
 fn a_healers_weights_are_its_healing() {
     let mut s = boar();
     (s.level, s.creature_level) = (10, 10);

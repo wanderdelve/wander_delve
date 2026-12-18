@@ -270,6 +270,12 @@ pub(super) fn resource_fields(m: &Rc<Made>) -> Vec<Field> {
         color("color"),
         whole("max").min(1.0).show(points),
         number("regen").label("regen /s").min(0.0).show(points),
+        number("hasteFactor")
+            .label("haste speeds regen")
+            .min(0.0)
+            .max(1.0)
+            .hint("0 for not at all, 1 for fully; left out, fully for energy and not at all for others")
+            .show(|r| word(r, "kind") != "rage"),
         number("decay").label("decay /s").min(0.0).show(points),
         check("restsUp").label("keeps what's above its rest").show(points),
         multi("specializations", specs)

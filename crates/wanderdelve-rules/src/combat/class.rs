@@ -118,6 +118,9 @@ pub struct Resource {
     pub kind: String,
     pub max: i64,
     pub regen: f64,
+    /// How much of your haste speeds its regen, from 0 for none to 1 for all. Left out, all of it
+    /// does energy's and none of it the others'.
+    pub haste_factor: Option<f64>,
     pub decay: f64,
     /// Has it only climb to its rest out of combat, keeping what it has above it.
     pub rests_up: bool,

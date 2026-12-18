@@ -274,6 +274,12 @@ pub fn regen_of(r: &Resource, level: i64) -> f64 {
     }
 }
 
+/// How much of its holder's haste speeds a resource's regen, from 0 to 1.
+pub fn haste_factor_of(r: &Resource) -> f64 {
+    let usual = if r.kind == "energy" { 1.0 } else { 0.0 };
+    r.haste_factor.unwrap_or(usual).clamp(0.0, 1.0)
+}
+
 /// How much of a resource drains each second out of combat. Rage falls, and points do as their
 /// class says.
 pub fn decay_of(r: &Resource) -> f64 {

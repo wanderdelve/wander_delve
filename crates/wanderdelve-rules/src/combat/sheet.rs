@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::{
-    Ability, Resource, Stats, StatusEffect, decay_of, health_per_stamina, max_resource, rating_per_point,
-    regen_of,
+    Ability, Resource, Stats, StatusEffect, decay_of, haste_factor_of, health_per_stamina, max_resource,
+    rating_per_point, regen_of,
 };
 use crate::gomath;
 
@@ -459,9 +459,7 @@ pub fn pool_of(r: &Resource, s: &Stats, primary: &[String], mods: &[Mod]) -> Poo
     shares(mods, &pick, &mut out, primary, &|_: &Pool, name: &str| {
         s.named(name, primary)
     });
-    if r.kind == "energy" {
-        out.regen *= 1.0 + s.haste();
-    }
+    out.regen *= 1.0 + s.haste() * haste_factor_of(r);
     out.max = out.max.max(0.0);
     out.rest = out.rest.max(0.0);
     out.decay = out.decay.max(0.0);
@@ -686,6 +684,42 @@ mod tests {
             )],
         );
         assert_eq!(got.max, 120.0, "max from strength");
+    }
+
+    #[test]
+    fn haste_speeds_regen_by_the_resource_s_share() {
+        let hasted = |r: &str| {
+            let r: Resource = serde_json::from_str(r).unwrap();
+            let regen = |haste: f64| {
+                let mut s = Stats {
+                    level: 20,
+                    ..Stats::default()
+                };
+                s.others.insert("haste".into(), haste);
+                pool_of(&r, &s, &[], &[]).regen
+            };
+            regen(50.0) / regen(0.0)
+        };
+        for (r, want) in [
+            (r#"{"key": "energy", "kind": "energy"}"#, 1.5),
+            (r#"{"key": "energy", "kind": "energy", "hasteFactor": 0}"#, 1.0),
+            (r#"{"key": "mana", "kind": "mana"}"#, 1.0),
+            (r#"{"key": "mana", "kind": "mana", "hasteFactor": 0.5}"#, 1.25),
+            (
+                r#"{"key": "focus", "kind": "points", "max": 100, "regen": 4}"#,
+                1.0,
+            ),
+            (
+                r#"{"key": "focus", "kind": "points", "max": 100, "regen": 4, "hasteFactor": 1}"#,
+                1.5,
+            ),
+            (
+                r#"{"key": "focus", "kind": "points", "max": 100, "regen": 4, "hasteFactor": 0.5}"#,
+                1.25,
+            ),
+        ] {
+            assert!((hasted(r) - want).abs() < 1e-9, "{r}: {}", hasted(r));
+        }
     }
 
     #[test]
