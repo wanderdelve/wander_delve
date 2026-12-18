@@ -1239,14 +1239,16 @@ const CAST_FILL: Color32 = Color32::from_rgb(0xe0, 0xaa, 0x40);
 /// Your cast bar, over the bottom bars that show in `slots`: gold, filling as you cast and
 /// draining as you channel, with the ability's name on it.
 pub fn cast_bar(painter: &Painter, view: Rect, scene: &Scene, book: &Book, slots: &[SlotView]) {
+    let top = bottom_bars(view, slots).1.min(view.bottom() - 12.0);
+    cast_bar_over(painter, pos2(view.center().x, top - 16.0), scene, book);
+}
+
+/// Your cast bar, its bottom middle at `at`.
+pub fn cast_bar_over(painter: &Painter, at: Pos2, scene: &Scene, book: &Book) {
     let (Some(share), Some(cast)) = (scene.cast_share(), scene.casting.as_ref()) else {
         return;
     };
-    let top = bottom_bars(view, slots).1.min(view.bottom() - 12.0);
-    let rect = Rect::from_center_size(
-        pos2(view.center().x, top - 16.0 - CAST_H / 2.0),
-        vec2(CAST_W, CAST_H),
-    );
+    let rect = Rect::from_center_size(at - vec2(0.0, CAST_H / 2.0), vec2(CAST_W, CAST_H));
     painter.rect_filled(
         rect,
         CornerRadius::same(3),

@@ -125,7 +125,7 @@ pub fn bar(
     let Some(pet) = pets.first_mut() else {
         return asked;
     };
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(&pet.name).color(theme::MUTED).small());
         let mut buttons: Vec<(Button, String, String, bool)> = Vec::new();
         for (id, name, what) in ORDERS {
@@ -145,7 +145,7 @@ pub fn bar(
                     aimed,
                 },
                 name,
-                "Right-click to have your pet use it on its own, or stop.".into(),
+                "Right-click or hold to have your pet use it on its own, or stop.".into(),
                 false,
             ));
         }

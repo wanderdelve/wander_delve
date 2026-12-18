@@ -58,6 +58,37 @@ pub fn xp_rect(view: Rect) -> Rect {
     )
 }
 
+/// The pet bar's bottom, clear of shift and the utility register, and the most it's wide before
+/// it wraps; and the gap between it and the cast bar over it.
+const PET_UP: f32 = 80.0;
+pub const PET_W: f32 = 400.0;
+const OVER_GAP: f32 = 6.0;
+/// How far over the cast bar's top quest progress ends.
+const PROGRESS_GAP: f32 = 12.0;
+/// The cast bar's height, as hud draws it.
+const CAST_H: f32 = 18.0;
+
+/// Packs the pet bar's buttons close on a phone.
+pub fn compact(ui: &mut egui::Ui) {
+    ui.set_max_width(PET_W);
+    let spacing = ui.spacing_mut();
+    spacing.item_spacing = vec2(4.0, 4.0);
+    spacing.button_padding = vec2(6.0, 4.0);
+    spacing.interact_size.y = 26.0;
+}
+
+/// Where the pet bar's bottom middle goes in `view`.
+pub fn pet_bar_at(view: Rect) -> Pos2 {
+    pos2(view.center().x, view.bottom() - PET_UP)
+}
+
+/// Where the cast bar's bottom middle goes in `view`: where the pet bar goes, or over it while it
+/// shows, its top at `pet_top`.
+pub fn cast_bar_at(view: Rect, pet_top: Option<f32>) -> Pos2 {
+    let bottom = pet_top.map_or(view.bottom() - PET_UP, |top| top - OVER_GAP);
+    pos2(view.center().x, bottom)
+}
+
 /// Your abilities still cooling down at `now`, by id with the seconds left, soonest ready first,
 /// those ending within a tenth of a second of the one before left out as the same.
 pub fn cooling<'a>(
@@ -193,13 +224,13 @@ impl Announce {
     }
 }
 
-/// Quest progress: its lines' bottom, as a share of the screen down, and their colours.
-const PROGRESS_DOWN: f32 = 0.78;
+/// Quest progress lines' colour.
 const PROGRESS_COLOR: Color32 = Color32::from_rgb(0x7f, 0xe0, 0x7f);
 
-/// Draws the latest quest `progress` in the middle of `view`, its last line ending 78% down.
-pub fn progress(painter: &Painter, view: Rect, progress: &[crate::quests::Progress]) {
-    let mut bottom = view.top() + view.height() * PROGRESS_DOWN;
+/// Draws the latest quest `progress` in the middle of `view`, its last line ending over the cast
+/// bar, whose bottom is at `cast`.
+pub fn progress(painter: &Painter, view: Rect, cast: Pos2, progress: &[crate::quests::Progress]) {
+    let mut bottom = cast.y - CAST_H - PROGRESS_GAP;
     for p in progress.iter().rev() {
         let color = if p.failed { NOTICE_COLOR } else { PROGRESS_COLOR };
         let at = pos2(view.center().x, bottom);

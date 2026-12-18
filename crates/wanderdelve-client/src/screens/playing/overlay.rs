@@ -69,7 +69,10 @@ impl Session {
             if !self.chat_open {
                 self.announce.draw(&hud_painter, rect, now);
             }
-            crate::phone_hud::progress(&hud_painter, rect, self.quests.progress_at(now));
+            let pet_top = self.pet_bar_top.filter(|_| !self.scene.pets.is_empty());
+            let cast = crate::phone_hud::cast_bar_at(rect, pet_top);
+            hud::cast_bar_over(&hud_painter, cast, scene, &self.book);
+            crate::phone_hud::progress(&hud_painter, rect, cast, self.quests.progress_at(now));
             self.notice.draw(&tips_painter, rect, now);
         }
         let xp = if shared.options.interface.phone_mode() {
@@ -80,7 +83,9 @@ impl Session {
         hud::xp_bar(&hud_painter, xp, scene);
         hud::with_items(&mut shown_slots, &self.inventory);
         self.slots = hud::bars(&hud_painter, rect, &shown_slots);
-        hud::cast_bar(&hud_painter, rect, scene, &self.book, &shown_slots);
+        if !shared.options.interface.phone_mode() {
+            hud::cast_bar(&hud_painter, rect, scene, &self.book, &shown_slots);
+        }
         hud::breath_bars(&hud_painter, rect, scene);
         // What you carry follows the pointer, and goes where you let go of it.
         if let Some(c) = self.carry.as_ref() {
@@ -165,26 +170,38 @@ impl Session {
         }
     }
 
-    /// The pet bar, over the cast bar at the bottom bars' left, `bars_left`.
+    /// The pet bar, over the cast bar at the bottom bars' left, `bars_left`, or on a `phone`
+    /// centred over the bottom, under the cast bar, wrapping where it's too wide.
     pub(super) fn pet_bar(
         &mut self,
         ctx: &egui::Context,
         rect: egui::Rect,
         bars_left: f32,
         shown_slots: &[hud::SlotView],
+        phone: bool,
     ) {
         if self.scene.pets.is_empty() {
+            self.pet_bar_top = None;
             return;
         }
+        let (pivot, at) = if phone {
+            (egui::Align2::CENTER_BOTTOM, crate::phone_hud::pet_bar_at(rect))
+        } else {
+            let bottom = hud::pet_bar_bottom(rect, shown_slots);
+            (egui::Align2::LEFT_BOTTOM, egui::pos2(bars_left, bottom))
+        };
         let (target, class) = self
             .scene
             .you
             .as_ref()
             .map_or((0, String::new()), |y| (y.target, y.class.clone()));
-        egui::Area::new(egui::Id::unique("pet bar"))
-            .pivot(egui::Align2::LEFT_BOTTOM)
-            .fixed_pos(egui::pos2(bars_left, hud::pet_bar_bottom(rect, shown_slots)))
+        let shown = egui::Area::new(egui::Id::unique("pet bar"))
+            .pivot(pivot)
+            .fixed_pos(at)
             .show(ctx, |ui| {
+                if phone {
+                    crate::phone_hud::compact(ui);
+                }
                 for asked in crate::pets::bar(ui, &mut self.scene.pets, &self.book, &class, target) {
                     match asked {
                         crate::pets::Asked::Send(m) => self.conn.send(m),
@@ -196,6 +213,7 @@ impl Session {
                     }
                 }
             });
+        self.pet_bar_top = Some(shown.response.rect.top());
     }
 
     /// The log and the meter, at the view's bottom left beside the bars at `bars_left` and

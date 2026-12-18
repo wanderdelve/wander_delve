@@ -489,7 +489,18 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                     failed,
                     until: 3.0,
                 });
-                crate::phone_hud::progress(ui.painter(), rect, &progress);
+                // The pet bar centred over the bottom, and the cast bar over it.
+                let mut pets = scene.pets.clone();
+                let pet_bar = egui::Area::new(egui::Id::unique("pet bar"))
+                    .pivot(egui::Align2::CENTER_BOTTOM)
+                    .fixed_pos(crate::phone_hud::pet_bar_at(rect))
+                    .show(ui.ctx(), |ui| {
+                        crate::phone_hud::compact(ui);
+                        crate::pets::bar(ui, &mut pets, &book, "cleric", 0);
+                    });
+                let cast = crate::phone_hud::cast_bar_at(rect, Some(pet_bar.response.rect.top()));
+                crate::hud::cast_bar_over(ui.painter(), cast, &scene, &book);
+                crate::phone_hud::progress(ui.painter(), rect, cast, &progress);
                 let layout = crate::touch::Layout::on(rect, 1.0);
                 let fingers = crate::touch::Touch::default();
                 fingers.draw(ui.painter(), &layout, false, |_, _| String::new(), None);

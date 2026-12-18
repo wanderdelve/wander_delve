@@ -352,7 +352,8 @@ impl Session {
         }
         let shown_slots = self.hud(ui, shared, rect, response, walking);
         let (bars_left, bars_top) = hud::bottom_bars(rect, &shown_slots);
-        self.pet_bar(ui.ctx(), rect, bars_left, &shown_slots);
+        let phone_mode = shared.options.interface.phone_mode();
+        self.pet_bar(ui.ctx(), rect, bars_left, &shown_slots, phone_mode);
         self.log_area(ui.ctx(), shared, rect, bars_left, bars_top);
         // The log's look and the meter's state are kept once you let go of them.
         if self.interface_changed && !ui.input(|i| i.pointer.any_down()) {
