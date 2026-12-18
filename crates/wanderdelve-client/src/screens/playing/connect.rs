@@ -48,14 +48,20 @@ pub(super) struct Checked {
 impl PlayingScreen {
     fn start(&mut self, ctx: &egui::Context, shared: &Shared) {
         if let Some(start) = self.starter.take() {
-            self.stage = Stage::Starting(Loading::start(ctx, start));
+            self.stage = Stage::Starting(Loading::start(ctx, move || {
+                let host = start()?;
+                crate::packages::read_ahead(&host.world().source.set);
+                Ok(host)
+            }));
             return;
         }
         let Some(addr) = self.addr.clone() else {
             let files = shared.worlds.files(&self.world);
             self.stage = Stage::Starting(Loading::start(ctx, move || {
                 let (world, saves) = files.ok_or("this world can't be played alone")?;
-                Host::start(&world, &saves)
+                let host = Host::start(&world, &saves)?;
+                crate::packages::read_ahead(&host.world().source.set);
+                Ok(host)
             }));
             return;
         };
@@ -66,6 +72,9 @@ impl PlayingScreen {
             let (status, _ping) = net::status(&addr, &pins)?;
             let world = worlds.by_hash(&status.world.hash);
             let source = crate::packages::served(&status, &installed).map(Arc::new);
+            if let Some(source) = &source {
+                crate::packages::read_ahead(&source.set);
+            }
             Ok(Checked {
                 status,
                 world,

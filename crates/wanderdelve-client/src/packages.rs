@@ -129,6 +129,14 @@ pub fn ground_textures(set: &PackageSet) -> Arc<wanderdelve_render::ground::text
     )
 }
 
+/// Reads what the world view needs first from set `set`, and keeps it, so entering a world
+/// needn't wait while it's read: a phone takes seconds. For a thread of its own, before play.
+pub fn read_ahead(set: &PackageSet) {
+    catalogue(set);
+    ground_textures(set);
+    kit(set);
+}
+
 /// What characters are made from in set `set`, read once and kept; nothing, with a warning,
 /// where they can't be read.
 pub fn kit(set: &PackageSet) -> Arc<Kit> {

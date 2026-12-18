@@ -118,3 +118,16 @@ fn a_served_games_world_is_read_from_exactly_the_releases_it_runs() {
         "a World served from its folder isn't a Game's"
     );
 }
+
+#[test]
+fn reading_ahead_keeps_what_the_world_view_reads_first() {
+    let set = assets();
+    crate::packages::read_ahead(&set);
+    let kit = crate::packages::kit(&set);
+    assert!(Arc::ptr_eq(&kit, &crate::packages::kit(&set)), "kept");
+    let ground = crate::packages::ground_textures(&set);
+    assert!(
+        Arc::ptr_eq(&ground, &crate::packages::ground_textures(&set)),
+        "kept"
+    );
+}
