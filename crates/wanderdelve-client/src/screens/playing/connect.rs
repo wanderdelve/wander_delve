@@ -283,7 +283,8 @@ impl PlayingScreen {
         .inner
     }
 
-    /// The page once it's ended, saying why.
+    /// The page once it's ended, saying why, and offering to go back in: to the server, or
+    /// alone, starting your World again, as when a phone's let go of it while you were away.
     pub(super) fn ended_page(&mut self, ui: &mut egui::Ui) -> Nav {
         let Stage::Ended(why) = &self.stage else {
             return Nav::Stay;
@@ -293,7 +294,7 @@ impl PlayingScreen {
         ui.add_space(16.0);
         let mut nav = Nav::Stay;
         ui.horizontal(|ui| {
-            if self.addr.is_some() && ui.button("Try again").clicked() {
+            if ui.button("Reconnect").clicked() {
                 self.reconnecting = None;
                 self.stage = Stage::Waiting;
             }

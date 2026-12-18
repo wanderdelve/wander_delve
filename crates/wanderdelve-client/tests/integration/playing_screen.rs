@@ -973,7 +973,7 @@ fn what_you_say_shows_in_the_log_and_over_your_head() {
 }
 
 #[test]
-fn entering_somewhere_else_puts_you_out_here_with_try_again_not_a_retry() {
+fn entering_somewhere_else_puts_you_out_here_with_reconnect_not_a_retry() {
     let server = Server::of_world(&mut fixture());
     let enter = || {
         let (dir, mut shared) = fresh();
@@ -991,7 +991,7 @@ fn entering_somewhere_else_puts_you_out_here_with_try_again_not_a_retry() {
     run_until(&mut first, "was put out", |h| {
         h.query_by_label("You entered the game somewhere else.").is_some()
     });
-    assert!(first.query_by_label("Try again").is_some());
+    assert!(first.query_by_label("Reconnect").is_some());
     assert!(first.query_by_label("Reconnecting").is_none());
     assert!(entered(&second), "the second plays on");
 }
