@@ -23,6 +23,9 @@ use wanderdelve_render::sky::Sky;
 
 /// The character's picture, in points.
 const PREVIEW: Vec2 = Vec2::new(360.0, 380.0);
+/// The least the preview's height goes down to, and the room kept under it for its buttons.
+const LEAST_PREVIEW: f32 = 160.0;
+const UNDER_PREVIEW: f32 = 64.0;
 /// How far a point dragged across the picture turns the character, in radians.
 const TURN_PER_POINT: f64 = 0.01;
 /// The way a character faces to look at the camera.
@@ -298,8 +301,8 @@ impl LookStep {
 
     /// The character as the renderer draws it, standing on nothing under the sky, turned by
     /// dragging it. The window draws it after this frame, so it shows from the next.
-    fn preview(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
-        let (rect, response) = ui.allocate_exact_size(PREVIEW, egui::Sense::drag());
+    fn preview(&mut self, ui: &mut egui::Ui, shared: &mut Shared, height: f32) {
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(PREVIEW.x, height), egui::Sense::drag());
         let response = response.on_hover_cursor(egui::CursorIcon::Grab);
         self.yaw += f64::from(response.drag_delta().x) * TURN_PER_POINT;
         ui.painter().rect_filled(rect, 8.0, theme::PANEL);
@@ -484,7 +487,9 @@ impl Screen for LookStep {
                 ui.set_width(360.0);
                 ui.label(theme::heading(&summary, 26.0));
                 ui.add_space(8.0);
-                self.preview(ui, shared);
+                // On a short screen, as a phone's, it's shorter, so the buttons under it show.
+                let room = ui.available_height() - UNDER_PREVIEW;
+                self.preview(ui, shared, PREVIEW.y.min(room).max(LEAST_PREVIEW));
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
                     if ui.button("Randomize").clicked() {
