@@ -248,7 +248,11 @@ impl CharacterPass {
                 cache: None,
             })
         };
-        let see_through = pipeline("stealthed characters", "fs_stealthed");
+        let see_through = if context.samples == 1 {
+            pipeline("stealthed characters", "fs_stealthed_single")
+        } else {
+            pipeline("stealthed characters", "fs_stealthed")
+        };
         let pipeline = pipeline("characters", "fs");
         let capacity = 256;
         let (bones, bind) = bones_buffer(device, &layout, capacity);

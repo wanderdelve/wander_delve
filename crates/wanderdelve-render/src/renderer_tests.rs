@@ -1929,6 +1929,22 @@ fn figure_drawn(
     shown: Shown,
     name: &str,
 ) -> [i32; 4] {
+    figure_picture(gpu, ground, at, time, shown, Settings::default(), name)
+        .get_pixel(64, 45)
+        .0
+        .map(i32::from)
+}
+
+/// figure_drawn's picture, drawn at `settings`.
+fn figure_picture(
+    gpu: &Gpu,
+    ground: crate::ground::loader::Shared,
+    at: [f32; 3],
+    time: f64,
+    shown: Shown,
+    settings: Settings,
+    name: &str,
+) -> image::RgbaImage {
     use crate::characters::figures::{Figure, FigureMesh};
     use crate::characters::{Bodies, Look, body_mesh, skeleton};
     use crate::day_night::sky_at;
@@ -1953,6 +1969,7 @@ fn figure_drawn(
     renderer.ground = Some(ground);
     renderer.sky = Sky::at(&sky_at(time));
     renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(vec![figure])));
+    renderer.settings = settings;
     renderer.settle(gpu, &camera);
     let picture = Offscreen::new(gpu, 128, 128);
     renderer.draw(gpu, &camera, &picture.view(), (128, 128));
@@ -1960,7 +1977,7 @@ fn figure_drawn(
     if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
         image.save(format!("{dir}/{name}.png")).unwrap();
     }
-    image.get_pixel(64, 45).0.map(i32::from)
+    image
 }
 
 #[test]
@@ -1994,6 +2011,32 @@ fn someone_stealthed_lets_whats_behind_them_show_through() {
     let far = |a: [i32; 4], b: [i32; 4]| (0..3).map(|k| (a[k] - b[k]).abs()).sum::<i32>();
     assert!(far(solid, through) > 15, "{through:?} vs {solid:?}");
     assert_eq!(through[3], solid[3], "the picture itself stays as solid");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn someone_stealthed_still_shows_without_smooth_edges() {
+    use crate::day_night::MIDDAY;
+    let gpu = Gpu::headless().unwrap();
+    let rough = Settings {
+        smooth_edges: false,
+        ..Settings::default()
+    };
+    let at = [100.0, 0.0, 100.0];
+    let picture =
+        |shown, name| figure_picture(&gpu, std::sync::Arc::new(Lawn), at, MIDDAY, shown, rough, name);
+    let solid = picture(Shown::Plain, "rough-solid");
+    let through = picture(Shown::Stealthed, "rough-stealthed");
+    // Across the chest, half its pixels are the figure's and half what's behind.
+    let row: Vec<_> = (56..72)
+        .map(|x| (solid.get_pixel(x, 45).0, through.get_pixel(x, 45).0))
+        .collect();
+    let same = row.iter().filter(|(a, b)| a == b).count();
+    assert!(
+        (4..=12).contains(&same),
+        "{same} of {} pixels drawn: {row:?}",
+        row.len()
+    );
 }
 
 #[test]

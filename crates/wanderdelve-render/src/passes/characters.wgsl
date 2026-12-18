@@ -159,3 +159,12 @@ struct SeeThrough {
 fn fs_stealthed(in: FigureOut) -> SeeThrough {
     return SeeThrough(drawn(in), 0x6u);
 }
+
+// The same with one sample a pixel, which has no half to draw on: every other pixel instead.
+@fragment
+fn fs_stealthed_single(in: FigureOut) -> @location(0) vec4<f32> {
+    if ((u32(in.clip.x) + u32(in.clip.y)) & 1u) == 0u {
+        discard;
+    }
+    return drawn(in);
+}
