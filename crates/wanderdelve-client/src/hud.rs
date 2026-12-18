@@ -821,14 +821,23 @@ pub fn with_items(views: &mut [SlotView], inventory: &crate::items::Inventory) {
 
 /// Your bars as they are: as you've set them, or else what you know.
 pub fn your_bars(scene: &Scene, book: &Book) -> Vec<Vec<String>> {
+    crate::bars::bars_for(scene.bars.as_ref(), &your_known(scene, book))
+}
+
+/// Your phone's bars as they are: as it's set them, or else what you know.
+pub fn your_phone_bars(scene: &Scene, book: &Book) -> Vec<Vec<String>> {
+    crate::bars::phone_bars_for(scene.phone_bars.as_ref(), &your_known(scene, book))
+}
+
+/// What you know, Attack first, as the bars start filled with.
+fn your_known<'a>(scene: &Scene, book: &'a Book) -> Vec<&'a str> {
     let known = scene
         .you
         .as_ref()
         .and_then(|you| Some((you, book.class(&you.class)?)))
         .map(|(you, c)| crate::bars::known(c, you.level, &scene.build, scene.learned.as_ref()))
         .unwrap_or_default();
-    let known: Vec<&str> = std::iter::once(crate::bars::ATTACK).chain(known).collect();
-    crate::bars::bars_for(scene.bars.as_ref(), &known)
+    std::iter::once(crate::bars::ATTACK).chain(known).collect()
 }
 
 /// Your bars' slots as they show: bar 1's every slot, and the others' only those that hold

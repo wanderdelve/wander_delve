@@ -2,7 +2,10 @@ use std::collections::BTreeSet;
 
 use wanderdelve_rules::combat::{Ability, Build, Class};
 
-use crate::bars::{bars_for, cooldown_text, default_bars, known, later, to_go};
+use crate::bars::{
+    PHONE_BARS, PHONE_EXTRA, PHONE_MORE, bars_for, cooldown_text, default_bars, known, later, phone_bars_for,
+    to_go,
+};
 use crate::keys::{BAR_COUNT, BAR_SLOTS};
 
 fn ability(id: &str, level: i64, by_quest: bool) -> Ability {
@@ -76,4 +79,32 @@ fn attack_starts_on_your_target_and_stops_while_youre_attacking() {
     assert_eq!(attack_toggle(-4, -4), Ok(0));
     assert_eq!(attack_toggle(-4, 0), Ok(0));
     assert_eq!(attack_toggle(0, 0), Err("you need an enemy targeted"));
+}
+
+#[test]
+fn a_phone_starts_with_what_you_know_on_its_registers_and_system_actions_on_their_taps() {
+    let ids: Vec<String> = (0..60).map(|k| format!("a{k}")).collect();
+    let known: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let bars = phone_bars_for(None, &known);
+    assert_eq!(bars.len(), PHONE_BARS);
+    assert_eq!((bars[0][0].as_str(), bars[3][11].as_str()), ("a0", "a47"));
+    assert_eq!(
+        &bars[PHONE_EXTRA][4..8],
+        ["sys:target", "sys:talk", "sys:use", "sys:map"]
+    );
+    assert_eq!(
+        (bars[PHONE_MORE][2].as_str(), bars[PHONE_MORE][4].as_str()),
+        ("sys:autorun", "sys:bags")
+    );
+    let saved = vec![vec!["x".to_string()]];
+    let bars = phone_bars_for(Some(&saved), &known);
+    assert_eq!((bars[0][0].as_str(), bars[1][0].as_str()), ("x", ""));
+    assert_eq!(bars[PHONE_EXTRA][4], "sys:target");
+    let mut saved = vec![vec![]; PHONE_BARS];
+    saved[PHONE_MORE] = vec!["".to_string(), "".to_string(), "sys:chat".to_string()];
+    let bars = phone_bars_for(Some(&saved), &known);
+    assert_eq!(
+        (bars[PHONE_EXTRA][4].as_str(), bars[PHONE_MORE][2].as_str()),
+        ("", "sys:chat")
+    );
 }

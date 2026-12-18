@@ -1,5 +1,6 @@
 //! Your action bars, as the old client's `play/bars.js` keeps them: which ability sits in each
-//! slot, by id, "" for none. Four bars along the bottom and two down the right.
+//! slot, by id, "" for none. Four bars along the bottom and two down the right, and a phone's
+//! own set for its registers.
 
 use std::collections::BTreeSet;
 
@@ -33,6 +34,57 @@ pub fn default_bars(known: &[&str]) -> Vec<Vec<String>> {
     let mut bars = vec![vec![String::new(); BAR_SLOTS]; BAR_COUNT];
     for (k, id) in known.iter().take(BOTTOM_BARS * BAR_SLOTS).enumerate() {
         bars[k / BAR_SLOTS][k % BAR_SLOTS] = id.to_string();
+    }
+    bars
+}
+
+/// A phone's set: four bars its registers fire; a fifth, PHONE_EXTRA, holding each register's
+/// tap (4 to 7) and each one's tap with shift held (8 to 11); and a sixth, PHONE_MORE, holding the
+/// fourth register's flicks (0 to 4: left, up-left, up, up-right, right), then those with shift
+/// held (5 to 9).
+pub const PHONE_BARS: usize = 6;
+pub const PHONE_EXTRA: usize = 4;
+pub const PHONE_MORE: usize = 5;
+const PHONE_EXTRA_DEFAULT: [&str; BAR_SLOTS] = [
+    "",
+    "",
+    "",
+    "",
+    "sys:target",
+    "sys:talk",
+    "sys:use",
+    "sys:map",
+    "",
+    "",
+    "",
+    "",
+];
+const PHONE_MORE_DEFAULT: [&str; BAR_SLOTS] =
+    ["", "", "sys:autorun", "", "sys:bags", "", "", "", "", "", "", ""];
+
+/// A phone's bars to start with: what you know filling the registers' four, and the taps and
+/// the fourth register's system actions.
+pub fn default_phone_bars(known: &[&str]) -> Vec<Vec<String>> {
+    let mut bars = default_bars(known);
+    bars.truncate(PHONE_EXTRA);
+    for default in [PHONE_EXTRA_DEFAULT, PHONE_MORE_DEFAULT] {
+        bars.push(default.iter().map(|id| id.to_string()).collect());
+    }
+    bars
+}
+
+/// A phone's bars to use: those it's set, in full, or else the default. A set too short to
+/// reach the taps' bar or the fourth register's gets the default ones.
+pub fn phone_bars_for(saved: Option<&Vec<Vec<String>>>, known: &[&str]) -> Vec<Vec<String>> {
+    let Some(saved) = saved else {
+        return default_phone_bars(known);
+    };
+    let mut bars = bars_for(Some(saved), known);
+    let defaults = default_phone_bars(known);
+    for b in [PHONE_EXTRA, PHONE_MORE] {
+        if saved.len() <= b {
+            bars[b] = defaults[b].clone();
+        }
     }
     bars
 }

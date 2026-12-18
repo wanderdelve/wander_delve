@@ -225,7 +225,12 @@ fn your_bars_cooldowns_lockouts_and_global_cooldown_keep_up_with_the_server() {
         gcd: 9.0,
         ..Default::default()
     }));
+    scene.hear(&ServerMessage::Bars(BarsFromServer {
+        bars: vec![vec!["heal".into()]],
+        phone: true,
+    }));
     assert_eq!(scene.bars, Some(vec![vec!["smite".to_string()]]));
+    assert_eq!(scene.phone_bars, Some(vec![vec!["heal".to_string()]]));
     assert_eq!(scene.cooldowns["smite"], (10.0, 16.0));
     assert_eq!(scene.lockouts["holy"], (10.0, 14.0));
     assert_eq!(scene.gcd, (10.0, 11.5));

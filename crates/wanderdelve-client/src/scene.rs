@@ -66,6 +66,8 @@ pub struct Scene {
     pub build: wanderdelve_rules::combat::Build,
     pub learned: Option<BTreeSet<String>>,
     pub bars: Option<Vec<Vec<String>>>,
+    /// A phone's own bars, as its registers fire them, if it's set them.
+    pub phone_bars: Option<Vec<Vec<String>>>,
     /// Your abilities' cooldowns by id, your lockouts by school, and your global cooldown, each
     /// from when it began to when it ends.
     pub cooldowns: HashMap<String, crate::bars::Wait>,
@@ -358,6 +360,7 @@ impl Scene {
                 };
             }
             ServerMessage::Learned(m) => self.learned = Some(m.abilities.iter().cloned().collect()),
+            ServerMessage::Bars(m) if m.phone => self.phone_bars = Some(m.bars.clone()),
             ServerMessage::Bars(m) => self.bars = Some(m.bars.clone()),
             ServerMessage::GridSpots(m) => self.grid_spots = m.spots.clone(),
             ServerMessage::Pets(m) => self.pets = m.pets.clone(),
