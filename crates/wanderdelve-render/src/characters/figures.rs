@@ -19,7 +19,8 @@ use super::weapons::Item;
 pub struct FigureVertex {
     pub at: [f32; 3],
     pub color: [f32; 3],
-    pub bones: [u16; 4],
+    /// 32-bit, as 16-bit vertex integers read wrong on some phones' GPUs.
+    pub bones: [u32; 4],
     pub weights: [f32; 4],
     pub mail: f32,
     pub normal: [f32; 3],
@@ -49,7 +50,7 @@ impl FigureMesh {
             .map(|i| FigureVertex {
                 at: [0, 1, 2].map(|k| body.positions[i * 3 + k]),
                 color: [0, 1, 2].map(|k| linear(body.colors[i * 3 + k])),
-                bones: [0, 1, 2, 3].map(|k| body.skin_index[i * 4 + k]),
+                bones: [0, 1, 2, 3].map(|k| u32::from(body.skin_index[i * 4 + k])),
                 weights: [0, 1, 2, 3].map(|k| body.skin_weight[i * 4 + k]),
                 mail: body.mail[i],
                 normal: normals[i],
@@ -101,7 +102,7 @@ impl FigureMesh {
                 .extend((0..positions.len() / 3).map(|i| FigureVertex {
                     at: [0, 1, 2].map(|k| positions[i * 3 + k]),
                     color: [0, 1, 2].map(|k| linear(item.colors[i * 3 + k] as f32)),
-                    bones: [bone as u16, 0, 0, 0],
+                    bones: [bone as u32, 0, 0, 0],
                     weights: [1.0, 0.0, 0.0, 0.0],
                     mail: 0.0,
                     normal: normals[i],

@@ -270,7 +270,7 @@ fn posed_corners(figure: &Figure) -> Vec<[f64; 3]> {
     let corner = |v: &wanderdelve_render::characters::figures::FigureVertex| {
         let at = Vec3::from(v.at);
         let carried = v.bones.iter().zip(v.weights).filter(|(_, w)| *w > 0.0);
-        let there = carried.filter_map(|(b, w)| Some(bones.get(usize::from(*b))?.transform_point3(at) * w));
+        let there = carried.filter_map(|(b, w)| Some(bones.get(*b as usize)?.transform_point3(at) * w));
         there.sum::<Vec3>().to_array().map(f64::from)
     };
     figure.mesh.vertices.iter().map(corner).collect()
