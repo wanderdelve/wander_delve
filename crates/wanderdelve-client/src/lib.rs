@@ -16,6 +16,7 @@ pub mod chat_filter;
 pub mod clickables;
 pub mod combat_text;
 pub mod cursors;
+pub mod cutouts;
 pub mod death;
 pub mod editor;
 pub mod folders;
@@ -333,6 +334,9 @@ pub struct Shared {
     /// Set to have the window read back the next world's view it draws into `screenshot`.
     pub screenshot_wanted: bool,
     pub screenshot: Option<image::RgbaImage>,
+    /// The parts of a phone's screen its camera takes, in the screen's pixels as left, top,
+    /// right and bottom, as the window last found them.
+    pub cutouts: Vec<[f32; 4]>,
     /// Objects' thumbnails, which the window draws as they're asked for.
     pub thumbnails: thumbnails::Thumbnails,
     /// The game's sound: the device's in the app, silent in tests.
@@ -382,6 +386,7 @@ impl Shared {
             view_texture: None,
             screenshot_wanted: false,
             screenshot: None,
+            cutouts: Vec::new(),
             written: BTreeSet::new(),
             thumbnails: thumbnails::Thumbnails::default(),
             audio: audio::Audio::silent(),

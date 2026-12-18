@@ -38,7 +38,10 @@ enum Sent<'a, 'local> {
 }
 
 /// The app's activity.
-fn activity<'local>(env: &mut Env<'local>, android: &AndroidApp) -> jni::errors::Result<JObject<'local>> {
+pub(crate) fn activity<'local>(
+    env: &mut Env<'local>,
+    android: &AndroidApp,
+) -> jni::errors::Result<JObject<'local>> {
     let raw = android.activity_as_ptr() as jni::sys::jobject;
     // SAFETY: it's the activity's global reference, which lasts as long as `android` does, and
     // this only borrows it to make a local reference of its own.

@@ -238,7 +238,12 @@ impl Menu {
         send: &mut Vec<ClientMessage>,
         more: impl FnOnce(&mut egui::Ui),
     ) {
-        let corner = screen.left_bottom() + egui::vec2(PHONE_BUTTON_FROM, -PHONE_BUTTON_FROM);
+        let mut corner = screen.left_bottom() + egui::vec2(PHONE_BUTTON_FROM, -PHONE_BUTTON_FROM);
+        let button = egui::Rect::from_min_size(
+            corner - egui::vec2(0.0, PHONE_BUTTON_PX),
+            egui::Vec2::splat(PHONE_BUTTON_PX),
+        );
+        corner += crate::cutouts::clear(ctx, button);
         egui::Area::new(egui::Id::unique("phone menu button"))
             .fixed_pos(corner)
             .pivot(egui::Align2::LEFT_BOTTOM)

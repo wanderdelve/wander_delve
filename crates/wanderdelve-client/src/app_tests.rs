@@ -104,3 +104,38 @@ fn a_screen_that_fills_the_window_has_no_margin() {
     out.textures_delta.clear();
     assert_eq!(drawn.get(), Some(ctx.content_rect()));
 }
+
+/// A screen keeping where the touch controls' corner is.
+struct Corner(std::rc::Rc<std::cell::Cell<Option<egui::Pos2>>>);
+
+impl Screen for Corner {
+    fn title(&self) -> &str {
+        "corner"
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _shared: &mut Shared) -> Nav {
+        self.0.set(Some(crate::touch::Layout::in_window(ui.ctx()).corner));
+        Nav::Stay
+    }
+}
+
+#[test]
+fn the_controls_keep_clear_of_the_screen_s_cutouts() {
+    let corner = std::rc::Rc::new(std::cell::Cell::new(None));
+    let mut shared = fileless();
+    shared.cutouts = vec![[740.0, 0.0, 800.0, 60.0]];
+    let mut app = App::new(Corner(corner.clone()), shared);
+    let ctx = egui::Context::default();
+    crate::theme::install(&ctx);
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(800.0, 400.0),
+        )),
+        ..Default::default()
+    };
+    let mut out = ctx.run_ui(input, |ui| app.ui(ui));
+    out.textures_delta.clear();
+    let at = corner.get().expect("it drew");
+    assert!(at.x < 800.0, "the corner moved left of the cutout: {at:?}");
+}

@@ -29,6 +29,9 @@ pub struct Extras {
     pub readout: Option<Readout>,
     /// Told as the window comes to the front (true) and goes away (false).
     pub in_front: Option<Box<dyn Fn(bool)>>,
+    /// Finds the parts of the screen its camera takes, in its pixels as left, top, right and
+    /// bottom, asked about once a second, since turning the screen round moves them.
+    pub cutouts: Option<Box<dyn Fn() -> Vec<[f32; 4]>>>,
 }
 
 impl Extras {
@@ -37,6 +40,7 @@ impl Extras {
         Extras {
             readout: std::env::var_os("WANDERDELVE_READOUT").map(|_| Readout::default()),
             in_front: None,
+            cutouts: None,
         }
     }
 }
@@ -85,7 +89,12 @@ struct Shell {
     failed: Option<anyhow::Error>,
 }
 
+/// How often the screen's cutouts are looked for again.
+const CUTOUTS_EVERY: Duration = Duration::from_secs(1);
+
 struct Open {
+    /// When the screen's cutouts were last looked for.
+    cutouts_found: Option<Instant>,
     window: Arc<Window>,
     gpu: Gpu,
     input: egui_winit::State,
@@ -181,6 +190,17 @@ impl ApplicationHandler for Shell {
                 open.window.request_redraw();
             }
             WindowEvent::RedrawRequested => {
+                if let Some(find) = &self.extras.cutouts
+                    && open.cutouts_found.is_none_or(|at| at.elapsed() >= CUTOUTS_EVERY)
+                {
+                    open.cutouts_found = Some(Instant::now());
+                    let found = find();
+                    let shared = self.app.shared_mut();
+                    if found != shared.cutouts {
+                        tracing::info!(?found, "the screen's cutouts");
+                        shared.cutouts = found;
+                    }
+                }
                 open.frame(event_loop, &mut self.app, &self.egui, &mut self.extras.readout);
                 if self.app.wants_quit() {
                     event_loop.exit();
@@ -228,6 +248,7 @@ impl Open {
             egui_wgpu::RendererOptions::default(),
         );
         Ok(Open {
+            cutouts_found: None,
             window,
             gpu,
             input,

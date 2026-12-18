@@ -65,6 +65,9 @@ pub fn swiped_up(from: Pos2, to: Pos2) -> bool {
 
 /// How far a swipe across goes, and how much more across than up or down, to count.
 const SWIPE_ACROSS: f32 = 40.0;
+/// About how big the chat button is, right of which the corner keeps clear of a cutout.
+const CHAT_W: f32 = 56.0;
+const CHAT_H: f32 = 24.0;
 
 /// Which way a finger from `from` to `to` swiped across: 1 for to the left, as to bring on what's
 /// next, -1 for to the right, or None for up, down or a little.
@@ -133,7 +136,31 @@ impl Layout {
     /// The controls in `ctx`'s window, as big as the screen's own points say however big the
     /// interface is.
     pub fn in_window(ctx: &egui::Context) -> Layout {
-        Layout::on(ctx.content_rect(), 1.0 / ctx.zoom_factor())
+        let mut layout = Layout::on(ctx.content_rect(), 1.0 / ctx.zoom_factor());
+        layout.clear_of(&crate::cutouts::of(ctx), ctx.content_rect());
+        layout
+    }
+
+    /// Moves each control that meets one of `cutouts` on `screen` clear of it, and the corner,
+    /// which what goes along the top right is placed from, clear for the chat button.
+    pub fn clear_of(&mut self, cutouts: &[Rect], screen: Rect) {
+        let s = self.scale;
+        let clear = |at: &mut Pos2, radius: f32| {
+            let round = Rect::from_center_size(*at, Vec2::splat(2.0 * radius * s));
+            *at += crate::cutouts::clearing(cutouts, screen, round);
+        };
+        clear(&mut self.stick, STICK_RADIUS);
+        clear(&mut self.jump, JUMP_RADIUS);
+        clear(&mut self.down, DOWN_RADIUS);
+        clear(&mut self.shift, SHIFT_RADIUS);
+        for at in &mut self.registers {
+            clear(at, REGISTER_RADIUS);
+        }
+        let chat = Rect::from_min_max(
+            pos2(self.top_left() - (12.0 + CHAT_W) * s, self.corner.y + 8.0),
+            pos2(self.top_left() - 12.0 * s, self.corner.y + 8.0 + CHAT_H),
+        );
+        self.corner.x += crate::cutouts::clearing(cutouts, screen, chat).x;
     }
 
     /// How far right what goes along the top can reach, clear of the screen's edge.
