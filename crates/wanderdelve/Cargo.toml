@@ -10,6 +10,16 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = ["editor"]
+# Build: making and changing packages. A phone's app leaves it out.
+editor = ["wanderdelve-client/editor"]
+
+[[bin]]
+name = "wanderdelve"
+path = "src/main.rs"
+required-features = ["editor"]
+
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive", "env"] }
@@ -20,7 +30,7 @@ pollster = "1.0.3"
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-wanderdelve-client = { version = "0.1.0", path = "../wanderdelve-client" }
+wanderdelve-client = { version = "0.1.0", path = "../wanderdelve-client", default-features = false }
 wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
 wgpu = "30.0.2"

@@ -15,6 +15,8 @@ if ! cargo hakari generate --diff || ! cargo hakari manage-deps --dry-run; then
   exit 1
 fi
 cargo clippy --all-targets -- -D warnings
+# A phone's app, which has no editor.
+cargo clippy -p wanderdelve --lib --no-default-features -- -D warnings
 # Without the tests' features, which shipped code mustn't need.
 cargo check --workspace
 # Each test under a time limit (.config/nextest.toml).

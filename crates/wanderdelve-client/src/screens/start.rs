@@ -112,6 +112,7 @@ impl Screen for Start {
             {
                 nav = Nav::open(ManageScreen::default());
             }
+            #[cfg(feature = "editor")]
             if !phone
                 && item(ui, "Build", true, false)
                     .on_hover_text("Make packages: Lands, creatures, items, objects and the rest.")

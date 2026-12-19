@@ -18,9 +18,11 @@ pub mod combat_text;
 pub mod cursors;
 pub mod cutouts;
 pub mod death;
+#[cfg(feature = "editor")]
 pub mod editor;
 pub mod folders;
 pub mod footsteps;
+#[cfg(feature = "editor")]
 pub mod form;
 #[cfg(test)]
 mod form_tests;
@@ -75,6 +77,7 @@ pub mod pins;
 pub mod problem_reports;
 pub mod professions;
 pub mod professions_view;
+#[cfg(feature = "editor")]
 pub mod projects;
 pub mod quest_map;
 pub mod quest_view;

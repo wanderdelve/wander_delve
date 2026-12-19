@@ -1,7 +1,9 @@
 //! The app's screens, one module each.
 
+#[cfg(feature = "editor")]
 pub mod build;
 pub mod characters;
+#[cfg(feature = "editor")]
 pub mod edit;
 pub mod get_worlds;
 pub mod join;
@@ -16,7 +18,9 @@ pub mod options;
 pub mod packages;
 pub mod play;
 pub mod playing;
+#[cfg(feature = "editor")]
 pub mod records;
 pub mod server;
 pub mod start;
+#[cfg(feature = "editor")]
 mod widgets;

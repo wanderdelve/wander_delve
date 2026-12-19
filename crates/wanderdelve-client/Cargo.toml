@@ -34,7 +34,7 @@ tracing = "0.1.44"
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 
 wanderdelve-bots = { version = "0.1.0", path = "../wanderdelve-bots" }
-wanderdelve-edit = { version = "0.1.0", path = "../wanderdelve-edit" }
+wanderdelve-edit = { version = "0.1.0", path = "../wanderdelve-edit", optional = true }
 wanderdelve-game = { version = "0.1.0", path = "../wanderdelve-game" }
 wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
 wanderdelve-nav = { version = "0.1.0", path = "../wanderdelve-nav" }
@@ -51,6 +51,9 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 
 [features]
+default = ["editor"]
+# Build: making and changing packages. A phone's app leaves it out.
+editor = ["dep:wanderdelve-edit"]
 # Test helpers, public for the integration tests in tests/.
 testing = ["dep:egui_kittest", "dep:tempfile", "wanderdelve-source/testing", "wanderdelve-game/testing"]
 
