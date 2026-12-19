@@ -273,4 +273,51 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    #[ignore = "needs a GPU; run by hand to look the stones over"]
+    fn picture_of_a_stone_hung_from_a_ceiling() {
+        use wanderdelve_world::linkstones::LINKSTONES;
+        let gpu = wanderdelve_render::Gpu::headless().unwrap();
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let mut plan = package.records.get("structures", "cellar").unwrap().clone();
+        let mut upper = plan["floors"][0].clone();
+        (upper["id"], upper["y"]) = ("upper".into(), 14.into());
+        plan["floors"].as_array_mut().unwrap().push(upper);
+        package.records.insert("structures", "cellar", plan).unwrap();
+        let record =
+            serde_json::json!({"id": "a", "name": "a", "at": [110.0, 10.0, 110.0], "holder": "chains"});
+        let cellar = package.dungeons.values_mut().next().unwrap();
+        cellar
+            .records
+            .insert(LINKSTONES, "a", record.as_object().unwrap().clone())
+            .unwrap();
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let catalogue = crate::packages::catalogue(&set);
+        let source = Arc::new(Source::package(set, &package.manifest.slug).unwrap());
+        let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+        let dungeon = dungeons.values().next().unwrap();
+        let ground = wanderdelve_ground::Ground::of_dungeon(source.clone(), dungeon).unwrap();
+        let mut renderer = wanderdelve_render::Renderer::new(&gpu);
+        renderer.ground = Some(Arc::new(wanderdelve_render::objects::WithObjects {
+            inner: Arc::new(ground),
+            catalogue,
+            grounds: Arc::default(),
+            yours: None,
+        }));
+        let lit = shapes(&here(&source, "main", Some(dungeon)), 12.3);
+        renderer.shapes = Some(Arc::new(std::sync::Mutex::new(lit)));
+        let camera = wanderdelve_render::Camera {
+            at: Vec3::new(110.0, 16.0, 124.0),
+            heading: 180.0,
+            tilt: 8.0,
+            fov: 70.0,
+            aspect: 1.0,
+        };
+        renderer.settle(&gpu, &camera);
+        let picture = wanderdelve_render::Offscreen::new(&gpu, 900, 900);
+        renderer.draw(&gpu, &camera, &picture.view(), (900, 900));
+        let file = crate::testing::pictures_dir().join("linkstone-hung.png");
+        picture.read(&gpu).save(file).unwrap();
+    }
 }

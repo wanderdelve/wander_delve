@@ -13,6 +13,7 @@ use wanderdelve_world::linkstones::{Flow, Holder, LINKSTONES, USUAL_COLOR};
 
 use crate::Editing;
 use crate::building::new_id;
+use crate::ready::Found;
 
 /// The records Linkstones are.
 pub const KIND: &str = LINKSTONES;
@@ -386,5 +387,62 @@ impl Editing {
             other.links.retain(|l| *l != s.name);
         }
         self.put_rows(KIND, &left, std::slice::from_ref(&s))
+    }
+
+    /// The stones here that bring you in from somewhere else: those connected to one on another Land,
+    /// in another dungeon or in another package.
+    pub(crate) fn linkstones_in(&self) -> Vec<Linkstone> {
+        let all = self.package_linkstones();
+        let away = |s: &PackageStone| {
+            let other = |o: &PackageStone| !self.linkstone_here(o) && s.connected.contains(&o.stone.name);
+            s.stone.links.iter().any(|l| l.contains(':')) || all.iter().any(other)
+        };
+        let here = all.iter().filter(|s| self.linkstone_here(s) && away(s));
+        here.map(|s| s.stone.clone()).collect()
+    }
+
+    /// The stones here that go nowhere, name one that isn't there, or share a name.
+    pub(crate) fn linkstones_not_ready(&self) -> Vec<Found> {
+        let mut out = Vec::new();
+        let mut all = self.package_linkstones();
+        all.retain(|s| self.linkstone_here(s));
+        for s in all {
+            let [x, y, z] = s.stone.at;
+            let mut say = |why: &str, say: String, fix: &str| {
+                out.push(Found {
+                    kind: "linkstone",
+                    id: s.stone.id.clone(),
+                    name: format!("Linkstone {}", s.stone.name),
+                    why: why.into(),
+                    say,
+                    fixes: vec![fix.into()],
+                    at: Some([x, z]),
+                    spots: vec![[x, y, z]],
+                    ..Found::default()
+                });
+            };
+            for name in &s.missing {
+                say(
+                    "missing",
+                    format!("it's connected to {name}, and there's no Linkstone of that name"),
+                    "disconnect it, or add one with that name",
+                );
+            }
+            if s.connected.is_empty() && s.stone.links.is_empty() {
+                say(
+                    "unjoined",
+                    "it isn't connected to another".into(),
+                    "connect it to another Linkstone",
+                );
+            }
+            if s.same_name > 0 {
+                say(
+                    "crowded",
+                    "another Linkstone has its name".into(),
+                    "give each a name of its own",
+                );
+            }
+        }
+        out
     }
 }

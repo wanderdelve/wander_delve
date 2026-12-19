@@ -1,5 +1,5 @@
 //! What's wrong with a package's dungeons, for the compactor: settings no one could play, portals
-//! that aren't joined or come out nowhere, and structures and objects there aren't.
+//! that aren't joined or come out nowhere, Linkstones that go nowhere, and structures and objects there aren't.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,6 +7,7 @@ use wanderdelve_ground::Ground;
 use wanderdelve_source::{Dungeon, Package};
 use wanderdelve_world::World;
 use wanderdelve_world::dungeons::{Dungeon as Read, End, Place, PortalEnd, by_name, portal_ends};
+use wanderdelve_world::linkstones::{LINKSTONES, linkstones};
 
 /// What's wrong with `package`'s dungeons, as `world` reads them, each saying where. One that
 /// didn't read is left to the warning it gave.
@@ -19,7 +20,42 @@ pub(crate) fn problems(world: &World, package: &Package) -> Vec<String> {
         }
     }
     portals(world, package, &mut out);
+    stones(world, package, &mut out);
     out
+}
+
+/// Adds to `out` what's wrong with the Linkstones `package` holds.
+fn stones(world: &World, package: &Package, out: &mut Vec<String>) {
+    let all = linkstones(&world.source);
+    for s in all.iter().filter(|s| s.slug == package.manifest.slug) {
+        let file = match &s.place {
+            Place::Land(key) => format!("lands/{key}/records/{LINKSTONES}/{}.json", s.id),
+            Place::Dungeon(key) => format!("dungeons/{key}/records/{LINKSTONES}/{}.json", s.id),
+        };
+        if all.iter().filter(|o| o.name == s.name).count() > 1 {
+            out.push(format!("{file}: another Linkstone is named {}", s.name));
+        }
+        for name in s.links.iter().filter(|l| !all.iter().any(|o| o.name == **l)) {
+            out.push(format!(
+                "{file}: it's connected to {name}, and no Linkstone is named that"
+            ));
+        }
+        if s.links.is_empty() && !all.iter().any(|o| o.links.contains(&s.name)) {
+            out.push(format!(
+                "{file}: it isn't connected to another, so it goes nowhere"
+            ));
+        }
+    }
+}
+
+/// Whether a Linkstone brings you into dungeon `id` from somewhere else.
+fn linked(world: &World, id: &str) -> bool {
+    let all = linkstones(&world.source);
+    let inside = |place: &Place| matches!(place, Place::Dungeon(d) if d == id);
+    all.iter().filter(|s| inside(&s.place)).any(|s| {
+        let mut others = all.iter().filter(|o| !inside(&o.place));
+        others.any(|o| s.links.contains(&o.name) || o.links.contains(&s.name))
+    })
 }
 
 /// Adds to `out` what's wrong with the ends of portals `package` holds.
@@ -96,7 +132,7 @@ fn check(
     if dungeon.sight_ft.is_some_and(|ft| ft <= 0.0) {
         say(SETTINGS, "sight has to be over 0 ft".into());
     }
-    if dungeon.ways.is_empty() {
+    if dungeon.ways.is_empty() && !linked(world, &dungeon.id) {
         say(SETTINGS, "it has no way in".into());
     }
     for (id, placed) in world.source.dungeon_records(&dungeon.id, "placed-structures") {

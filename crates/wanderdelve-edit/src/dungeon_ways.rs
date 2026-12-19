@@ -1,4 +1,4 @@
-//! Whether a dungeon can be walked: from where its portals bring you in to each of its rooms, and to
+//! Whether a dungeon can be walked: from where its portals and Linkstones bring you in to each of its rooms, and to
 //! each mob and NPC in it.
 
 use std::sync::Arc;
@@ -7,7 +7,7 @@ use wanderdelve_ground::Ground;
 use wanderdelve_nav::find_path;
 use wanderdelve_source::PackageSet;
 use wanderdelve_source::records::Texts;
-use wanderdelve_world::dungeons::{Dungeon, Way, dungeons_in};
+use wanderdelve_world::dungeons::{Dungeon, End, Way, dungeons_in};
 use wanderdelve_world::source::Source;
 
 use crate::Editing;
@@ -48,22 +48,29 @@ impl Editing {
             return Ok(Vec::new());
         };
         let (dungeon, ground) = self.dungeon_as_edited(&id)?;
-        if dungeon.ways.is_empty() {
+        let portals = dungeon
+            .ways
+            .iter()
+            .map(|Way::Portal { inside, .. }| inside.clear());
+        // You come out in front of a Linkstone, as you do of a portal.
+        let stones = self.linkstones_in().into_iter();
+        let from: Vec<[f64; 3]> = portals
+            .chain(stones.map(|s| End::new(s.at, s.yaw).clear()))
+            .collect();
+        if from.is_empty() {
             return Ok(vec![Found {
                 kind: "dungeon",
                 name: self.place_name().to_string(),
                 id,
                 why: "no-way-in".into(),
                 say: "there's no way in".into(),
-                fixes: vec!["add a portal here, and its other end on a Land with the same name".into()],
+                fixes: vec![
+                    "add a portal here, and its other end on a Land with the same name".into(),
+                    "add a Linkstone here, and connect it to one somewhere else".into(),
+                ],
                 ..Found::default()
             }]);
         }
-        let from: Vec<[f64; 3]> = dungeon
-            .ways
-            .iter()
-            .map(|Way::Portal { inside, .. }| inside.clear())
-            .collect();
         let gets_to = |to: [f64; 3]| {
             from.iter()
                 .any(|&from| find_path(&ground, from, to, 0.0, FAR_FT).is_some())

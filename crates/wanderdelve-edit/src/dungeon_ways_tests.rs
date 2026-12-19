@@ -93,3 +93,51 @@ fn a_lands_portal_joined_to_nothing_isnt_ready() {
         .unwrap();
     assert_eq!(portals(&e), is(&[("portal", &well.id, "unjoined")]));
 }
+
+#[test]
+fn a_dungeon_reached_only_by_a_linkstone_is_ready_once_its_connected_to_one_elsewhere() {
+    use crate::linkstones::LinkstoneChange;
+    let (dir, mut e) = cellar(|package| {
+        let inside = package.dungeons.get_mut(DUNGEON).unwrap();
+        inside.records.remove("portals", "door");
+        let land = package.lands.get_mut("main").unwrap();
+        land.records.remove("portals", "door");
+        let town = serde_json::json!({"id": "town", "name": "town", "at": [40.0, 10.0, 40.0]});
+        land.records
+            .insert("linkstones", "town", town.as_object().unwrap().clone())
+            .unwrap();
+    });
+    let no_way_in = ("dungeon", DUNGEON, "no-way-in");
+    assert_eq!(whys(&e), is(&[no_way_in]));
+    let inside = LinkstoneChange {
+        y: Some(10.0),
+        ..Default::default()
+    };
+    let stone = e.add_linkstone("cellar", [112.0, 108.0], &inside).unwrap();
+    let alone = ("linkstone", &*stone.id, "unjoined");
+    assert_eq!(whys(&e), is(&[no_way_in, alone]));
+    let near = e.add_linkstone("near", [112.0, 124.0], &inside).unwrap();
+    e.connect_linkstone(&stone.id, "near").unwrap();
+    assert_eq!(whys(&e), is(&[no_way_in]), "both are in here");
+    e.remove_linkstone(&near.id).unwrap();
+    e.connect_linkstone(&stone.id, "town").unwrap();
+    assert_eq!(whys(&e), [], "every room and mob can be walked to from it");
+
+    e.save().unwrap();
+    let folder = e.folder().to_path_buf();
+    let mut e = Editing::open(&folder, None).unwrap();
+    e.read_biomes(&[testing::folder(), testing::stock_folder()])
+        .unwrap();
+    let stones = |e: &Editing| {
+        let mut all = whys(e);
+        all.retain(|f| f.0 == "linkstone");
+        all
+    };
+    assert_eq!(stones(&e), [], "it's joined from the other end");
+    e.remove_linkstone("town").unwrap();
+    e.save().unwrap();
+    let e = Editing::open_dungeon(&folder, DUNGEON).unwrap();
+    let found = e.linkstones_not_ready();
+    assert_eq!((found.len(), &*found[0].why), (1, "missing"));
+    drop(dir);
+}

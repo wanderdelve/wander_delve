@@ -557,7 +557,12 @@ fn dungeon_problems(
     for (records, ends) in [(&mut land.records, outside), (&mut cellar.records, inside)] {
         for end in ends.as_array().unwrap() {
             let id = end["id"].as_str().unwrap().to_string();
-            records.insert("portals", &id, map(end.clone())).unwrap();
+            // What has links is a Linkstone.
+            let kind = match end.get("links") {
+                Some(_) => "linkstones",
+                None => "portals",
+            };
+            records.insert(kind, &id, map(end.clone())).unwrap();
         }
     }
     for (id, of) in structures {
@@ -580,7 +585,11 @@ fn dungeon_problems(
             .unwrap();
     }
     let mut problems = compact(&path, &packages).problems;
-    problems.retain(|p| p.contains("cellar") || p.contains("portals"));
+    problems.retain(|p| {
+        ["cellar", "portals", "linkstones"]
+            .iter()
+            .any(|of| p.contains(of))
+    });
     problems
 }
 
@@ -668,4 +677,35 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
         &[],
     );
     assert_eq!(none, [format!("{at}: it has no way in")]);
+}
+
+#[test]
+fn a_dungeon_reached_by_a_linkstone_compacts_and_stones_that_go_nowhere_are_reported() {
+    use serde_json::json;
+    let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1});
+    let stone = |id: &str, name: &str, links: &[&str]| json!({"id": id, "name": name, "at": [110, 10, 110], "links": links});
+    let problems = |out: serde_json::Value, inside: serde_json::Value| {
+        dungeon_problems(settings.clone(), [out, inside], &[("cell1", "shed")], &[])
+    };
+    let none: Vec<String> = Vec::new();
+    assert_eq!(
+        problems(
+            json!([stone("a", "town", &["deep"])]),
+            json!([stone("b", "deep", &[])])
+        ),
+        none,
+        "either can say so"
+    );
+    let found = problems(
+        json!([stone("a", "town", &["gone"]), stone("b", "town", &["gone"])]),
+        json!([stone("c", "deep", &[])]),
+    );
+    for want in [
+        "dungeons/cellar/dungeon.json: it has no way in",
+        "dungeons/cellar/records/linkstones/c.json: it isn't connected to another, so it goes nowhere",
+        "lands/main/records/linkstones/a.json: another Linkstone is named town",
+        "lands/main/records/linkstones/b.json: it's connected to gone, and no Linkstone is named that",
+    ] {
+        assert!(found.iter().any(|p| p == want), "{want} in {found:#?}");
+    }
 }

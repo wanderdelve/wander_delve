@@ -30,7 +30,7 @@ pub enum Check {
     },
     /// Lists what on the Land isn't ready: roads in trouble, units that can't be or stand where they
     /// can't, caves with spots you can't get out of or to, zones with no locations, and portals
-    /// joined to nothing. In a dungeon, also having no way in, and the rooms, mobs and NPCs you
+    /// and Linkstones joined to nothing. In a dungeon, also having no way in, and the rooms, mobs and NPCs you
     /// can't walk to; give `--packages` there. And the
     /// package's lore that names entries there aren't or has changed since it was checked, and its
     /// origins that can't be played. Exits 1 for any.
