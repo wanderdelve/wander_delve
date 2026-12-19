@@ -1,10 +1,11 @@
 //! A package's source, as authors keep it in git (`.agents/package-source.md`), read and written whole
 //! (`package`): its manifest
-//! (`manifest`), its records (`records`), its assets (`assets`), its Lands (`land`), their ground's grid files (`grid`) their placements (`placements`) and their cave networks (`caves`), sets of packages played together (`set`), and the files they're kept in (`files`), read only inside
+//! (`manifest`), its records (`records`), its assets (`assets`), its dungeons (`dungeon`), its Lands (`land`), their ground's grid files (`grid`) their placements (`placements`) and their cave networks (`caves`), sets of packages played together (`set`), and the files they're kept in (`files`), read only inside
 //! the package's folder.
 
 pub mod assets;
 pub mod caves;
+pub mod dungeon;
 pub mod edit;
 pub mod files;
 pub mod grid;
@@ -23,6 +24,7 @@ pub mod written;
 pub mod zipped;
 
 pub use caves::{Cave, Caves, Span, Voxels};
+pub use dungeon::Dungeon;
 pub use land::{Chunk, Ground, Land};
 pub use manifest::{Dependency, Manifest, Version};
 pub use package::Package;

@@ -19,6 +19,9 @@ lands/<land>/ground/<cx>_<cz>.<layer>
 lands/<land>/placements/<cx>_<cz>.jsonl
 lands/<land>/caves/<network>.voxels
 lands/<land>/caves/<network>.objects.jsonl
+dungeons/<dungeon>/dungeon.json
+dungeons/<dungeon>/records/<kind>/<id>.json
+dungeons/<dungeon>/placements/<cx>_<cz>.jsonl
 assets/...
 ```
 
@@ -28,6 +31,7 @@ assets/...
 - A Land is a continent. A World is played on its own Lands and those of every package it needs. Its own Lands' continents are their keys, and another package's are `<slug>:<key>`, as in `isles:north`, wherever the World or the game names them. `land.json` holds its own settings. Its `records/` hold what's placed in it or drawn on it: quests, spawns, regions, roads, worn areas, zones, gathering, slabs, structures placed, cave networks, climate areas, graveyards (`{id, name, at}`, where a ghost goes and its spirit healer stands) and arrivals (`{id, name, at, yaw}`, where characters start, which each of the World's origins picks among by id in its `arrivals`; the yaw is in radians, as a character's is). `land.json`'s `score` plays over the whole Land where no place names one, a score of the Land's package by its name alone or another's as `<package>:<name>`.
 - `biomes.json` lists the biomes its cells keep, by name: `{"biomes": ["stock-biomes:plains", "stock-biomes:forest", null, ...]}`. A cell keeps a biome as its place in the list, so a name never moves once cells keep it; `null` marks a place no biome is at. A name is `<package>:<id>`, or a bare id for the World's own. A Land without one has no biomes.
 - `ground/` holds its grids, a file a chunk and layer. `placements/` holds its trees and objects. `caves/` holds each cave network's air.
+- A dungeon is a small space of its own, and not a Land: it's no continent, and nobody starts there. `dungeon.json` holds its settings, and it has to be there. Its `records/` hold what's placed in it, and its `placements/` its objects, each written as a Land's are.
 - `assets/` holds files read as they are, such as object definitions, baked meshes, music and icons, each with a JSON metadata file beside it. See Assets below.
 
 Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't start with `.`. Readers skip any other name, such as `.git`, and refuse paths out of the folder. A chunk's name is its coordinates, which may be negative.
