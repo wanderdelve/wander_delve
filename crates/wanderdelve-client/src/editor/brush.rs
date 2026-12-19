@@ -37,6 +37,7 @@ pub enum Tool {
     Graveyard,
     Arrival,
     Portal,
+    Linkstone,
     Gather,
     Zone,
     Location,
@@ -76,7 +77,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 58] = [
+    pub const ALL: [Tool; 59] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -105,6 +106,7 @@ impl Tool {
         Tool::Graveyard,
         Tool::Arrival,
         Tool::Portal,
+        Tool::Linkstone,
         Tool::Gather,
         Tool::Zone,
         Tool::Location,
@@ -212,6 +214,7 @@ impl Tool {
                 Tool::Graveyard,
                 Tool::Arrival,
                 Tool::Portal,
+                Tool::Linkstone,
             ],
         ),
         (
@@ -235,6 +238,7 @@ impl Tool {
                 | Tool::Slab
                 | Tool::Unit
                 | Tool::Portal
+                | Tool::Linkstone
                 | Tool::Measure
         )
     }
@@ -269,6 +273,7 @@ impl Tool {
             Tool::Graveyard => "Graveyards",
             Tool::Arrival => "Arrivals",
             Tool::Portal => "Portals",
+            Tool::Linkstone => "Linkstones",
             Tool::Gather => "Gathering",
             Tool::Zone => "Zones",
             Tool::Location => "Locations",
@@ -350,6 +355,9 @@ impl Tool {
             }
             Tool::Portal => {
                 "Click to add a portal's end, or one to pick it  ·  drag it to move, its handle to face  ·  you come out 4 ft in front of it  ·  Delete takes away"
+            }
+            Tool::Linkstone => {
+                "Click to add a Linkstone, or one to pick it  ·  drag it to move, its handle to face  ·  Delete takes away"
             }
             Tool::Gather => "Click the ground to place a gathering point, or a point to take it away",
             Tool::Zone => {
@@ -457,6 +465,7 @@ impl Tool {
                 | Tool::Graveyard
                 | Tool::Arrival
                 | Tool::Portal
+                | Tool::Linkstone
                 | Tool::Gather
                 | Tool::Zone
                 | Tool::Location
@@ -612,6 +621,7 @@ impl Brush {
             | Tool::Graveyard
             | Tool::Arrival
             | Tool::Portal
+            | Tool::Linkstone
             | Tool::Gather
             | Tool::Zone
             | Tool::Location

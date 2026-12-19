@@ -81,6 +81,7 @@ impl EditScreen {
             Tool::Slab => Takes::Tool,
             Tool::Graveyard | Tool::Arrival => thing(markers::under(&self.markers(), px, &view).is_some()),
             Tool::Portal => thing(markers::under(&self.portal_markers(), px, &view).is_some()),
+            Tool::Linkstone => thing(markers::under(&self.linkstone_markers(), px, &view).is_some()),
             Tool::Place => thing(markers::under(&self.place_markers(), px, &view).is_some()),
             Tool::Unit => thing(match &self.uniting.adding {
                 Some(Adding::Rest(polygon)) => polygon.grabs(&view, px),

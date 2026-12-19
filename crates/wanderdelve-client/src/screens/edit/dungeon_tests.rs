@@ -13,7 +13,7 @@ use crate::testing;
 /// The test World's cellar open, its floor at 10 ft, seen from over its east room.
 fn cellar(builder: HarnessBuilder<(EditScreen, Shared)>) -> (tempfile::TempDir, Window) {
     let mut package = wanderdelve_source::testing::dungeon_world();
-    let (dir, folder, _) = wanderdelve_source::testing::set_with(&mut package);
+    let (dir, folder, set) = wanderdelve_source::testing::set_with(&mut package);
     let mut editing = Editing::open_dungeon(&folder, wanderdelve_source::testing::DUNGEON).unwrap();
     let stock = [
         wanderdelve_source::testing::folder(),
@@ -27,6 +27,13 @@ fn cellar(builder: HarnessBuilder<(EditScreen, Shared)>) -> (tempfile::TempDir, 
         },
         (EditScreen::of(editing), testing::fileless()),
     );
+    let drawn = crate::editor::tiles::Drawn {
+        grounds: Default::default(),
+        catalogue: crate::packages::catalogue(&set),
+        objects: std::sync::Arc::new(wanderdelve_edit::growing::Objects::read(&set).unwrap()),
+        slug: package.manifest.slug.clone(),
+    };
+    h.state().0.tiles.as_ref().unwrap().set_objects(drawn);
     h.run_ok();
     let fly = h.state_mut().0.fly.as_mut().unwrap();
     (fly.at, fly.heading, fly.tilt) = (glam::Vec3::new(140.0, 60.0, 180.0), 180.0, -40.0);
@@ -107,6 +114,59 @@ fn a_portals_end_is_placed_joined_sized_colored_moved_and_removed() {
 }
 
 #[test]
+fn a_linkstone_is_placed_given_its_look_connected_moved_and_removed() {
+    use wanderdelve_edit::linkstones::PackageStone;
+    use wanderdelve_render::ground::tiles::TileSource;
+    let (_dir, mut h) = cellar(Harness::builder());
+    press(&mut h, "Linkstones");
+    let stones = |h: &Window| -> Vec<PackageStone> {
+        let screen = &h.state().0;
+        screen.editing.as_ref().unwrap().package_linkstones()
+    };
+    click_at(&mut h, [145.0, 10.0, 118.0]);
+    assert_eq!(h.state().0.problem, None);
+    let first = stones(&h).remove(0).stone;
+    assert_eq!(
+        (&*first.name, first.at[1], first.yaw),
+        ("linkstone-1", 10.0, 0.0),
+        "on the floor, facing you"
+    );
+    h.get_by_label("Connected to nothing");
+    let holder = |h: &Window| h.state().0.linkstone_holders().remove(0);
+    assert!(holder(&h).kind.ends_with("stone-plinth"));
+    h.get_by_label("Holder").click();
+    h.run_ok();
+    press(&mut h, "Iron claws");
+    assert!(holder(&h).kind.ends_with("iron-claws"));
+    h.get_by_label("Fog runs").click();
+    h.run_ok();
+    press(&mut h, "Down");
+    assert_eq!(stones(&h)[0].stone.flow.as_deref(), Some("down"));
+    let screen = &h.state().0;
+    assert_eq!(screen.linkstone_shapes(&h.ctx).len(), 1, "lit");
+    let shown = screen.tiles.as_ref().unwrap().ghost_objects();
+    assert_eq!(shown.len(), 1);
+    assert!(shown[0].kind.ends_with("iron-claws") && shown[0].height > 4.0);
+
+    click_at(&mut h, [152.0, 10.0, 110.0]);
+    assert_eq!(stones(&h).len(), 2);
+    h.get_by_label("Connect to").click();
+    h.run_ok();
+    press(&mut h, "linkstone-1 in cellar");
+    assert!(stones(&h).iter().all(|s| s.connected.len() == 1), "both ways");
+    press(&mut h, "Disconnect");
+    assert!(stones(&h).iter().all(|s| s.connected.is_empty()));
+    press(&mut h, "Undo (Ctrl+Z)");
+    assert!(
+        stones(&h).iter().all(|s| s.connected.len() == 1),
+        "one change each"
+    );
+    press(&mut h, "Remove");
+    let left = stones(&h);
+    assert_eq!((left.len(), left[0].connected.len()), (1, 0));
+}
+
+#[test]
 fn the_button_lists_a_portal_joined_to_nothing_and_goes_there() {
     let (_dir, mut h) = cellar(Harness::builder());
     ready(&mut h);
@@ -129,4 +189,10 @@ fn picture_of_a_dungeon() {
     press(&mut h, "Portals");
     click_at(&mut h, [145.0, 10.0, 112.0]);
     picture(&mut h, &gpu, "editor-dungeon-portals.png");
+    press(&mut h, "Linkstones");
+    click_at(&mut h, [150.0, 10.0, 106.0]);
+    click_at(&mut h, [138.0, 10.0, 106.0]);
+    let fly = h.state_mut().0.fly.as_mut().unwrap();
+    (fly.at, fly.tilt) = (glam::Vec3::new(144.0, 34.0, 132.0), -42.0);
+    picture(&mut h, &gpu, "editor-dungeon-linkstones.png");
 }

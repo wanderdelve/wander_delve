@@ -80,9 +80,15 @@ pub struct Tile {
 }
 
 impl Objects {
-    /// The objects in `set`'s packages.
+    /// The objects in `set`'s packages, and the sizes of the kinds built into the game, which no shelf
+    /// has.
     pub fn read(set: &PackageSet) -> Result<Objects, String> {
         let mut out = Objects::default();
+        for kind in wanderdelve_world::linkstones::built_in_kinds() {
+            let definition = wanderdelve_world::linkstones::built_in(kind).unwrap_or_default();
+            let entry = serde_json::from_str(definition).map_err(|e| format!("{kind}: {e}"))?;
+            out.entries.insert(kind.to_string(), entry);
+        }
         for member in set.members() {
             let slug = member.slug();
             let listed =

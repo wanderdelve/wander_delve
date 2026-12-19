@@ -26,8 +26,8 @@ pub(super) struct Portaling {
     changing: bool,
 }
 
-/// Pattern `name` as people read it: `ink-veins` as Ink veins.
-fn pattern_name(name: &str) -> String {
+/// A pattern's or holder's `name` as people read it: `ink-veins` as Ink veins.
+pub(super) fn words_of(name: &str) -> String {
     let words = name.replace('-', " ");
     let (first, rest) = words.split_at(1);
     first.to_uppercase() + rest
@@ -39,6 +39,31 @@ fn goes(end: &End) -> String {
         Some(other) => format!("{} · to {}", end.portal.name, other.place()),
         None => format!("{} · joined to nothing", end.portal.name),
     }
+}
+
+/// Marker `m` over the view at `at`: a ring with its name, and a handle the way it faces.
+pub(super) fn draw_mark(
+    painter: &egui::Painter,
+    view: &Seen<'_>,
+    m: &Marker,
+    at: egui::Pos2,
+    color: egui::Color32,
+) {
+    let y = m.height(view);
+    if let Some(end) = facing_end(m, y, view).and_then(|e| view.screen(e, y)) {
+        let end = egui::Pos2::from(end);
+        painter.line_segment([at, end], egui::Stroke::new(2.0, color));
+        painter.circle_filled(end, 5.0, color);
+    }
+    painter.circle_stroke(at, 8.0, egui::Stroke::new(2.0, color));
+    painter.circle_filled(at, 3.0, color);
+    painter.text(
+        at + egui::vec2(0.0, 12.0),
+        egui::Align2::CENTER_TOP,
+        &m.name,
+        egui::FontId::proportional(13.0),
+        color,
+    );
 }
 
 impl EditScreen {
@@ -158,11 +183,11 @@ impl EditScreen {
         next_row(ui);
         let named = |p: Pattern| Pattern::ALL.iter().find(|(q, _)| *q == p).map_or("", |(_, n)| n);
         egui::ComboBox::from_label("Pattern")
-            .selected_text(pattern_name(named(end.pattern)))
+            .selected_text(words_of(named(end.pattern)))
             .show_ui(ui, |ui| {
                 for (pattern, name) in Pattern::ALL {
                     let now = pattern == end.pattern;
-                    if ui.selectable_label(now, pattern_name(name)).clicked() && !now {
+                    if ui.selectable_label(now, words_of(name)).clicked() && !now {
                         change.pattern = Some(name.into());
                     }
                 }
@@ -317,20 +342,7 @@ impl EditScreen {
                 (false, Some(_)) => egui::Color32::from_rgb(220, 220, 255),
                 (false, None) => RED,
             };
-            if let Some(end) = facing_end(&m, y, &view).and_then(|e| view.screen(e, y)) {
-                let end = egui::Pos2::from(end);
-                painter.line_segment([at, end], egui::Stroke::new(2.0, color));
-                painter.circle_filled(end, 5.0, color);
-            }
-            painter.circle_stroke(at, 8.0, egui::Stroke::new(2.0, color));
-            painter.circle_filled(at, 3.0, color);
-            painter.text(
-                at + egui::vec2(0.0, 12.0),
-                egui::Align2::CENTER_TOP,
-                &m.name,
-                egui::FontId::proportional(13.0),
-                color,
-            );
+            draw_mark(painter, &view, &m, at, color);
         }
     }
 }
