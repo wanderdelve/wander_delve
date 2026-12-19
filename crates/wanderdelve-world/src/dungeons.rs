@@ -53,13 +53,72 @@ impl Way {
     }
 }
 
-/// An end of a portal: where it stands, `[x, y, z]` in feet, and the way you face coming out of
-/// it, in radians.
+/// An end of a portal, an upright opening: where the middle of its foot is, `[x, y, z]` in feet,
+/// the way you face coming out of it, in radians, and its size, in feet.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 pub struct End {
     pub at: [f64; 3],
     #[serde(default)]
     pub yaw: f64,
+    #[serde(default = "usual_width")]
+    pub width: f64,
+    #[serde(default = "usual_height")]
+    pub height: f64,
+}
+
+fn usual_width() -> f64 {
+    8.0
+}
+
+fn usual_height() -> f64 {
+    10.0
+}
+
+/// How far in front of a portal you come out of it, in feet: clear of it, so you don't go
+/// straight back.
+pub const CLEAR_FT: f64 = 4.0;
+
+/// How near a portal your middle comes as you go into it, in feet.
+const INTO_FT: f64 = 1.0;
+
+/// How far under a portal's foot or over its top you can be and still go through it, in feet, as
+/// where the ground slopes or you jump.
+const OVER_FT: f64 = 3.0;
+
+impl End {
+    /// An end at `at` facing `yaw`, of the usual size.
+    pub fn new(at: [f64; 3], yaw: f64) -> End {
+        End {
+            at,
+            yaw,
+            width: usual_width(),
+            height: usual_height(),
+        }
+    }
+
+    /// Where you stand as you come out of it.
+    pub fn clear(&self) -> [f64; 3] {
+        let [x, y, z] = self.at;
+        [x + CLEAR_FT * self.yaw.sin(), y, z + CLEAR_FT * self.yaw.cos()]
+    }
+
+    /// Whether a step from `from` to `to`, the feet's places, goes into it, from its front.
+    pub fn goes_in(&self, from: [f64; 3], to: [f64; 3]) -> bool {
+        let (sin, cos) = self.yaw.sin_cos();
+        // How far in front of it, and how far to its side.
+        let place = |p: [f64; 3]| {
+            let (x, z) = (p[0] - self.at[0], p[2] - self.at[2]);
+            (x * sin + z * cos - INTO_FT, x * cos - z * sin)
+        };
+        let ((was, side), (is, to_side)) = (place(from), place(to));
+        if was <= 0.0 || is > 0.0 {
+            return false;
+        }
+        let along = was / (was - is);
+        let side = side + (to_side - side) * along;
+        let up = from[1] + (to[1] - from[1]) * along - self.at[1];
+        side.abs() <= self.width / 2.0 && (-OVER_FT..=self.height + OVER_FT).contains(&up)
+    }
 }
 
 /// A portal's end in the world, on a continent: the dungeon's own Land where it names none.

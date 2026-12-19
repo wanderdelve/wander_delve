@@ -18,7 +18,7 @@ fn map(v: Value) -> Map<String, Value> {
 
 const CELLAR: &str = r#"{"name": "The Cellar", "land": "main", "replaces": ["inn1"], "levels": [12, 10],
     "players": 1, "sight": 300, "ways": [{"id": "door", "kind": "portal",
-    "inside": {"at": [10, 4, 20], "yaw": 1.5}, "world": {"at": [10, 4, 26]}}]}"#;
+    "inside": {"at": [10, 4, 20], "yaw": 1.5, "width": 6}, "world": {"at": [10, 4, 26]}}]}"#;
 
 #[test]
 fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
@@ -45,15 +45,12 @@ fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
         [Way::Portal {
             id: "door".into(),
             inside: End {
-                at: [10.0, 4.0, 20.0],
-                yaw: 1.5
+                width: 6.0,
+                ..End::new([10.0, 4.0, 20.0], 1.5)
             },
             world: WorldEnd {
                 land: "main".into(),
-                end: End {
-                    at: [10.0, 4.0, 26.0],
-                    yaw: 0.0
-                }
+                end: End::new([10.0, 4.0, 26.0], 0.0)
             },
         }]
     );
@@ -106,4 +103,42 @@ fn another_packages_dungeon_names_things_as_the_world_does() {
     assert_eq!(cellar.placed[0].creature, "isles:gobl0001");
     assert_eq!(cellar.placed[0].continent, "isles:cellar");
     assert!(source.dungeon_records("isles:nope", "spawns").is_empty());
+}
+
+#[test]
+fn a_portal_is_gone_into_from_its_front_between_its_sides() {
+    let end = End::new([100.0, 10.0, 50.0], 0.0);
+    let goes = |from: [f64; 3], to: [f64; 3]| end.goes_in(from, to);
+    assert!(goes([100.0, 10.0, 52.0], [100.0, 10.0, 50.5]), "into it");
+    assert!(
+        goes([103.0, 12.0, 52.0], [103.0, 12.0, 48.0]),
+        "at its side, in the air"
+    );
+    assert!(!goes([100.0, 10.0, 48.0], [100.0, 10.0, 52.0]), "from behind");
+    assert!(
+        !goes([100.0, 10.0, 50.5], [100.0, 10.0, 49.0]),
+        "already past its front"
+    );
+    assert!(!goes([100.0, 10.0, 54.0], [100.0, 10.0, 52.0]), "short of it");
+    assert!(!goes([105.0, 10.0, 52.0], [105.0, 10.0, 48.0]), "beside it");
+    assert!(
+        goes([106.0, 10.0, 53.0], [102.0, 10.0, 49.0]),
+        "slanting in at its edge"
+    );
+    assert!(
+        !goes([107.0, 10.0, 53.0], [103.0, 10.0, 49.0]),
+        "slanting past its edge"
+    );
+    assert!(!goes([100.0, 30.0, 52.0], [100.0, 30.0, 48.0]), "over it");
+    assert!(!goes([100.0, 0.0, 52.0], [100.0, 0.0, 48.0]), "under it");
+    // Turned, its front faces another way; you come out that way, clear of it.
+    let turned = End::new([100.0, 10.0, 50.0], std::f64::consts::FRAC_PI_2);
+    assert!(turned.goes_in([103.0, 10.0, 50.0], [100.0, 10.0, 50.0]));
+    assert!(!turned.goes_in([97.0, 10.0, 50.0], [103.0, 10.0, 50.0]));
+    let out = turned.clear();
+    assert!(
+        (out[0] - 104.0).abs() < 1e-9 && (out[2] - 50.0).abs() < 1e-9,
+        "{out:?}"
+    );
+    assert!(!turned.goes_in(out, [102.0, 10.0, 50.0]));
 }

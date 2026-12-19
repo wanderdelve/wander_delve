@@ -134,7 +134,7 @@ pub fn dungeon_world() -> Package {
     dungeon.settings = map(
         json!({"name": "The Cellar", "land": "main", "levels": [1, 3], "players": 1,
         "sight": 300, "ways": [{"id": "door", "kind": "portal",
-            "inside": {"at": [116, 10, 126], "yaw": 0}, "world": {"at": [116, 10, 140], "yaw": 0}}]}),
+            "inside": {"at": [116, 10, 130], "yaw": std::f64::consts::PI}, "world": {"at": [116, 10, 136], "yaw": 0}}]}),
     );
     let placed = json!({"id": "rooms", "structure": "cellar", "at": [100, 10, 100], "turn": 0});
     dungeon

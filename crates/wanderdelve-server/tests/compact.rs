@@ -595,7 +595,12 @@ fn a_dungeon_with_nothing_wrong_compacts() {
 #[test]
 fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
     let portal = |id: &str, land: &str, x: f64| {
-        serde_json::json!({"id": id, "kind": "portal", "inside": {"at": [110, 10, 110]},
+        // One's inside is at a wall, and the other's has no width.
+        let inside = match id {
+            "c" => serde_json::json!({"at": [110, 10, 110], "width": 0}),
+            _ => serde_json::json!({"at": [110, 10, 122]}),
+        };
+        serde_json::json!({"id": id, "kind": "portal", "inside": inside,
             "world": {"land": land, "at": [x, 10, 130]}})
     };
     let problems = dungeon_problems(
@@ -610,6 +615,8 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
         format!("{at}: levels start at 1"),
         format!("{at}: sight has to be over 0 ft"),
         format!("{at}: two of its ways are a"),
+        format!("{at}: portal c's end inside has to have a width and a height over 0 ft"),
+        format!("{at}: portal a's end inside comes out into the dungeon's edge"),
         format!("{at}: portal a goes to Land nowhere, which isn't there"),
         format!("{at}: portal c goes to [90000, 130] in main, which has no ground there"),
         format!("{at}: replaces names placed structure gone, which isn't in main"),

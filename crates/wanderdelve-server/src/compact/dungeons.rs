@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use wanderdelve_ground::Ground;
 use wanderdelve_source::{Dungeon, Package};
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::{Dungeon as Read, Way};
+use wanderdelve_world::dungeons::{Dungeon as Read, End, Way};
 
 /// What's wrong with `package`'s dungeons, as `world` reads them, each saying where. One that
 /// didn't read is left to the warning it gave.
@@ -71,6 +71,8 @@ fn check(
                     end.land
                 ),
             );
+        } else if let Some(why) = no_room(&ground, &end.end) {
+            say(SETTINGS, format!("portal {id}'s end in {} {why}", end.land));
         }
     }
     let lands: BTreeSet<String> = world
@@ -107,6 +109,11 @@ fn check(
     let Some(ground) = Ground::of_dungeon(world.source.clone(), dungeon) else {
         return;
     };
+    for Way::Portal { id, inside, .. } in &dungeon.ways {
+        if let Some(why) = no_room(&ground, inside) {
+            say(SETTINGS, format!("portal {id}'s end inside {why}"));
+        }
+    }
     let mut missing = BTreeSet::new();
     for p in kept.placements.all() {
         let key = world.source.object_key_from(&package.manifest.slug, &p.kind);
@@ -122,5 +129,21 @@ fn check(
                 format!("the {} at {:?} is off its Land's ground", p.kind, p.at),
             );
         }
+    }
+}
+
+/// Why no one can come out of an end of a portal, or None when they can.
+fn no_room(ground: &Ground, end: &End) -> Option<String> {
+    if end.width <= 0.0 || end.height <= 0.0 {
+        return Some("has to have a width and a height over 0 ft".into());
+    }
+    let out = end.clear();
+    if !matches!(ground.height_at(out[0], out[2]), Ok(Some(_))) {
+        return Some("comes out where there's no ground".into());
+    }
+    match ground.enters(end.at, out) {
+        Ok(Some(what)) => Some(format!("comes out into {what}")),
+        Ok(None) => None,
+        Err(e) => Some(format!("comes out where the ground doesn't read: {e}")),
     }
 }

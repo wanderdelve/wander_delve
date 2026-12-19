@@ -63,6 +63,9 @@ pub mod meter;
 mod mobs;
 mod parties;
 mod path_asks;
+mod portals;
+#[cfg(test)]
+mod portals_tests;
 pub mod restart;
 #[cfg(test)]
 mod restart_tests;
@@ -147,6 +150,8 @@ pub struct Player {
     pub mv: Move,
     /// Its movement checks.
     pub motion: Motion,
+    /// Where it's just come out of a portal, till it reports from there (portals.rs).
+    came_out: Option<portals::CameOut>,
     /// Where it was last saved.
     saved: Position,
     out: Outbox,
@@ -754,6 +759,7 @@ impl Game {
             yaw,
             mv,
             motion: Motion::new(self.seconds()),
+            came_out: None,
             out,
             path_asks: PathAsks::default(),
             shades: HashMap::new(),
@@ -981,6 +987,9 @@ impl Game {
             return;
         }
         let now = self.seconds();
+        if self.still_going_through(id, r.at, now) {
+            return;
+        }
         let (verdict, why) = {
             let Some(mut p) = self.player_mut(id) else {
                 return;
@@ -1024,6 +1033,9 @@ impl Game {
             if let Some(back) = back {
                 self.send(id, &ServerMessage::Correct(back));
             }
+            return;
+        }
+        if self.walk_through(id, r.at) {
             return;
         }
         let before = self.near(id);

@@ -244,7 +244,6 @@ impl Game {
 
     /// Brings a player into its copy of a dungeon by one of its ways, making the copy if there's
     /// none, or says why it can't come in.
-    #[cfg_attr(not(test), expect(dead_code, reason = "portals (#488) bring players in"))]
     pub(super) fn enter_dungeon(&mut self, id: i64, dungeon: &str, way: &str) -> Result<(), String> {
         const NO_WAY: &str = "That doesn't lead anywhere.";
         let world = self.world.clone();
@@ -283,7 +282,7 @@ impl Game {
         if let Some(saver) = self.saver() {
             saver.save_came_in(id, came_in);
         }
-        self.put(id, &key, inside.at, inside.yaw);
+        self.come_out(id, &key, inside);
         // Older copies it's been in are done with once everyone who was in them has moved on.
         let mut done = Vec::new();
         for (other, copy) in &mut self.copies.list {
@@ -454,7 +453,7 @@ impl Game {
         let Way::Portal { world: out, .. } = dungeon.ways.iter().find(|w| w.id() == came_in.way)?;
         self.world.has_continent(&out.land).then(|| Position {
             continent: out.land.clone(),
-            at: out.end.at,
+            at: out.end.clear(),
             yaw: out.end.yaw,
         })
     }
