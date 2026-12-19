@@ -43,7 +43,7 @@ use layout::{
     ZoneCommand, area, location, pin, region, road, route, worn, zone,
 };
 use looking::{Check, check, details, get, lights, map, picture, render, skilling, validate};
-use packages::{LandCommand, land, new};
+use packages::{DependCommand, LandCommand, depend, land, new};
 use placing::{
     ArrivalCommand, GraveyardCommand, LootCommand, ObjectCommand, PortalCommand, SlabCommand,
     SpawnAreaCommand, StructureCommand, TemplateCommand, UnitCommand, arrival, graveyard, loot, object,
@@ -105,6 +105,9 @@ pub enum Command {
         #[arg(long)]
         slug: Option<String>,
     },
+    /// Adds and removes the packages this one builds on. `get` with kind `package` lists them.
+    #[command(subcommand)]
+    Depend(DependCommand),
     /// Gives the package a new Land.
     #[command(subcommand)]
     Land(LandCommand),
@@ -812,6 +815,7 @@ impl Printed {
 pub fn run(cli: Cli) -> Result<Printed> {
     match cli.command {
         Command::New { dir, name, slug } => new(&dir, &name, slug.as_deref()),
+        Command::Depend(command) => depend(command),
         Command::Land(command) => land(command),
         Command::Get {
             folder,

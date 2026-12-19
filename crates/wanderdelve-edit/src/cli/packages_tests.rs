@@ -1,7 +1,7 @@
 //! Tests of the commands on packages as a whole.
 
 use crate::cli_tests::{delvedit, heights_at};
-use crate::packages::SQUARE_FT;
+use crate::packages::{SQUARE_FT, change_manifest, new_package};
 use serde_json::json;
 
 #[test]
@@ -68,4 +68,66 @@ fn land_add_gives_the_package_flat_ground_of_the_size_asked() {
         delvedit(&["get", at]).unwrap()["lands"],
         json!({"north-isle": []})
     );
+}
+
+#[test]
+fn depend_add_takes_the_newest_installed_or_the_version_or_release_asked_for() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    std::fs::create_dir(&packages).unwrap();
+    for version in ["0.9.0", "0.10.0"] {
+        let source = tempfile::tempdir().unwrap();
+        let at = new_package(source.path(), "props", "Props").unwrap();
+        change_manifest(&at, |m| m.version = version.parse().unwrap()).unwrap();
+        wanderdelve_source::release::build(&at)
+            .unwrap()
+            .write_to(&packages)
+            .unwrap();
+    }
+    new_package(&packages, "inns", "Inns").unwrap();
+    let keep = new_package(dir.path(), "keep", "Keep").unwrap();
+    let (at, packages) = (keep.to_str().unwrap(), packages.to_str().unwrap());
+    let add = |rest: &[&str]| {
+        let mut args = vec!["depend", "add", at, "--packages", packages];
+        args.extend(rest);
+        delvedit(&args)
+    };
+
+    assert_eq!(
+        add(&["props"]).unwrap(),
+        json!({"dependencies": [{"slug": "props", "version": "0.10.0"}]})
+    );
+    let pinned = add(&["props", "--version", "0.9.0", "--exact"]).unwrap();
+    assert_eq!(pinned["dependencies"].as_array().unwrap().len(), 1);
+    assert_eq!(pinned["dependencies"][0]["version"], "0.9.0");
+    assert_eq!(pinned["dependencies"][0]["hash"].as_str().unwrap().len(), 64);
+    assert_eq!(
+        delvedit(&["get", at, "package"]).unwrap()["dependencies"],
+        pinned["dependencies"]
+    );
+
+    for (args, why) in [
+        (&["barns"][..], "barns isn't installed in"),
+        (
+            &["props", "--version", "0.11.0"],
+            "props 0.11.0 isn't installed in",
+        ),
+        (&["inns", "--exact"], "inns isn't installed as a release"),
+        (&["props", "--version", "new"], "three numbers"),
+    ] {
+        let refused = add(args).unwrap_err();
+        assert!(refused.to_string().contains(why), "{refused}");
+    }
+    assert_eq!(
+        delvedit(&["get", at, "package"]).unwrap()["dependencies"],
+        pinned["dependencies"]
+    );
+
+    add(&["inns"]).unwrap();
+    assert_eq!(
+        delvedit(&["depend", "remove", at, "props"]).unwrap(),
+        json!({"dependencies": [{"slug": "inns", "version": "0.1.0"}]})
+    );
+    let gone = delvedit(&["depend", "remove", at, "props"]).unwrap_err();
+    assert!(gone.to_string().contains("doesn't build on props"), "{gone}");
 }
