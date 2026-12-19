@@ -28,6 +28,8 @@ pub(super) fn cellar() -> Cellar {
 
 pub(super) fn cellar_with(clock: Option<Clock>) -> Cellar {
     let mut package = testing::dungeon_world();
+    let cellar = package.dungeons.get_mut(DUNGEON).unwrap();
+    cellar.settings.insert("levels".into(), serde_json::json!([2, 3]));
     put_records(
         &mut package,
         &[

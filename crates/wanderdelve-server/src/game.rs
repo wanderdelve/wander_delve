@@ -157,6 +157,8 @@ pub struct Player {
     pub motion: Motion,
     /// Where it's just come out of a portal, till it reports from there (portals.rs).
     came_out: Option<portals::CameOut>,
+    /// When it last walked into a portal that won't have it, in seconds.
+    stopped_at_portal: f64,
     /// Where it was last saved.
     saved: Position,
     out: Outbox,
@@ -800,6 +802,7 @@ impl Game {
             mv,
             motion: Motion::new(self.seconds()),
             came_out: None,
+            stopped_at_portal: 0.0,
             out,
             path_asks: PathAsks::default(),
             shades: HashMap::new(),

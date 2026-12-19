@@ -249,6 +249,25 @@ impl Game {
         ))
     }
 
+    /// Why a player can't go into a dungeon now, or None when it can.
+    pub(super) fn kept_from(&self, id: i64, dungeon: &str) -> Option<String> {
+        let read = self.world.dungeons.get(dungeon)?;
+        let lowest = read.levels[0];
+        // One without a class has no level yet, which counts as the first.
+        if self.player(id)?.level.max(1) < lowest {
+            return Some(format!("You need to be level {lowest} to enter {}.", read.name));
+        }
+        let Some(key) = self.copy_of(id, dungeon) else {
+            return self.too_many_copies(id);
+        };
+        let full = self.no_room(&key, id)?;
+        match self.copies.list.get(&key)?.owner {
+            Owner::Party(_) => Some(full),
+            // With no party to leave, it'd have a copy of its own.
+            Owner::People(_) => self.too_many_copies(id),
+        }
+    }
+
     /// Brings a player into its copy of a dungeon by one of its ways, making the copy if there's
     /// none, or says why it can't come in.
     pub(super) fn enter_dungeon(&mut self, id: i64, dungeon: &str, way: &str) -> Result<(), String> {
@@ -258,6 +277,9 @@ impl Game {
         let Way::Portal { inside, .. } = read.ways.iter().find(|w| w.id() == way).ok_or(NO_WAY)?;
         if self.player(id).is_none() {
             return Ok(());
+        }
+        if let Some(why) = self.kept_from(id, dungeon) {
+            return Err(why);
         }
         let mut mine = self.copy_of(id, dungeon);
         // With no party to leave, one that can't fit in a copy shared since a party ended has its own.
@@ -272,15 +294,12 @@ impl Game {
         let key = match mine {
             Some(key) => key,
             None => {
-                self.count_copy(id)?;
+                self.count_copy(id);
                 let party = self.combat.state.parties.of.get(&id).copied();
                 let owner = party.map_or_else(|| Owner::People([id].into()), Owner::Party);
                 self.make_copy(dungeon, owner).ok_or(NO_WAY)?
             }
         };
-        if let Some(why) = self.no_room(&key, id) {
-            return Err(why);
-        }
         let came_in = CameIn {
             dungeon: dungeon.into(),
             way: way.into(),
@@ -449,27 +468,36 @@ impl Game {
         }
     }
 
-    /// Counts a copy a player's about to make, or says how long until it can make another.
-    fn count_copy(&mut self, id: i64) -> Result<(), String> {
-        let now = self.seconds();
-        let account = self.social.people.get(&id).map_or(0, |p| p.user_id);
-        // One with no account counts for itself, apart from every account.
-        let made = self
-            .copies
-            .made
-            .entry(if account == 0 { -id } else { account })
-            .or_default();
-        made.retain(|at| now - at < HOUR);
-        if made.len() < COPIES_AN_HOUR {
-            made.push(now);
-            return Ok(());
+    /// Whose copies a player's count with: its account's, or its own with no account.
+    fn counts_with(&self, id: i64) -> i64 {
+        match self.social.people.get(&id).map_or(0, |p| p.user_id) {
+            0 => -id,
+            account => account,
         }
-        let minutes = ((made[0] + HOUR - now) / 60.0).ceil() as i64;
-        let minutes = match minutes {
+    }
+
+    /// Counts a copy a player's about to make.
+    fn count_copy(&mut self, id: i64) {
+        let now = self.seconds();
+        let made = self.copies.made.entry(self.counts_with(id)).or_default();
+        made.retain(|at| now - at < HOUR);
+        made.push(now);
+    }
+
+    /// How long until a player can make another copy, as it's told, or None when it can now.
+    fn too_many_copies(&self, id: i64) -> Option<String> {
+        let now = self.seconds();
+        let made = self.copies.made.get(&self.counts_with(id))?;
+        let mut recent = made.iter().filter(|at| now - **at < HOUR);
+        let first = recent.next()?;
+        if 1 + recent.count() < COPIES_AN_HOUR {
+            return None;
+        }
+        let minutes = match ((first + HOUR - now) / 60.0).ceil() as i64 {
             1 => "a minute".to_string(),
             n => format!("{n} minutes"),
         };
-        Err(format!(
+        Some(format!(
             "You've started {COPIES_AN_HOUR} new dungeons in the last hour. You can start another in {minutes}."
         ))
     }

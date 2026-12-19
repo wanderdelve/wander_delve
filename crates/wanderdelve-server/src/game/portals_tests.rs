@@ -131,7 +131,7 @@ fn walking_into_a_portal_brings_you_out_at_its_other_end_and_back() {
 }
 
 #[test]
-fn a_portal_that_wont_have_you_puts_you_back_in_front_and_says_why_once() {
+fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_says_why_once_a_try() {
     let mut walks = Walks::new();
     let (ada, mut bo) = (walks.play(1, "Ada"), walks.play(2, "Bo"));
     join(&mut walks.cellar.game, 1, 2);
@@ -144,12 +144,46 @@ fn a_portal_that_wont_have_you_puts_you_back_in_front_and_says_why_once() {
     walks.step(&bo, 136.0);
     walks.late(&bo, 135.0);
     walks.late(&bo, 134.0);
-    assert_eq!(walks.at(&bo), ("main".into(), OUT));
-    let why = errors(&bo.conn.heard());
+    assert_eq!(walks.at(&bo), ("main".into(), [116.0, 10.0, 138.0]));
+    let heard = bo.conn.heard();
+    assert!(
+        heard
+            .iter()
+            .any(|m| m["type"] == "correct" && m["at"][2] == 138.0),
+        "its app is told: {heard:?}"
+    );
+    let why = errors(&heard);
     assert!(
         why.len() == 1 && why[0].contains("Ada is in your party's copy"),
         "{why:?}"
     );
+    // Told again as it tries again later.
+    walks.step(&bo, 139.0);
+    *walks.clock.lock().unwrap() += 3.0;
+    walks.step(&bo, 136.0);
+    assert_eq!(errors(&bo.conn.heard()).len(), 1);
+}
+
+#[test]
+fn you_have_to_be_the_dungeons_lowest_level_to_go_in() {
+    let mut walks = Walks::new();
+    let mut ada = walks.play(1, "Ada");
+    walks.cellar.game.player_mut(1).unwrap().level = 1;
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    assert_eq!(walks.at(&ada), ("main".into(), [116.0, 10.0, 138.0]));
+    let why = errors(&ada.conn.heard());
+    assert!(
+        why.len() == 1 && why[0].contains("You need to be level 2 to enter The Cellar."),
+        "{why:?}"
+    );
+    assert!(walks.cellar.game.copies.list.is_empty(), "no copy's made for it");
+    walks.cellar.game.player_mut(1).unwrap().level = 2;
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    assert_eq!(walks.at(&ada), (DUNGEON.into(), IN));
 }
 
 /// Has a player fall dead where it stands and let go of its body.
@@ -204,7 +238,7 @@ fn dying_inside_you_run_back_from_the_graveyard_nearest_the_door_as_a_ghost() {
     for z in [140.0, 138.0, 136.0] {
         walks.step(&bo, z);
     }
-    assert_eq!(walks.at(&bo), ("main".into(), OUT));
+    assert_eq!(walks.at(&bo).0, "main");
     let game = &mut walks.cellar.game;
     game.put(1, "main", OUT, 0.0);
     game.settle();

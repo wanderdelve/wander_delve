@@ -1,7 +1,8 @@
 //! Portals: a step into one end brings a player out at the other. The server goes by the steps it
-//! accepts, so no one asks to go through; a portal that won't have a player puts it back in front,
+//! accepts, so no one asks to go through; a portal that won't have a player stops it at its surface,
 //! saying why.
 
+use wanderdelve_protocol::messages::{CorrectFromServer, ServerMessage};
 use wanderdelve_world::dungeons::{End, Way, place_of};
 
 use super::Game;
@@ -12,6 +13,10 @@ const ARRIVED_FT: f64 = 2.5;
 
 /// How long reports from before a player heard it went through are let go by, in seconds.
 const HEARS_WITHIN: f64 = 2.0;
+
+/// How long a player leaves off walking into a portal that won't have it before it's told why again,
+/// in seconds.
+const TRIES_AGAIN: f64 = 2.0;
 
 /// Where a player has just come out of a portal, and till when reports from elsewhere are ones it
 /// sent before it heard.
@@ -25,8 +30,6 @@ pub(super) struct CameOut {
 struct Into {
     dungeon: String,
     way: String,
-    /// The end walked into.
-    end: End,
     /// The Land's end, for one walked out of the dungeon by.
     out: Option<(String, End)>,
 }
@@ -49,8 +52,8 @@ impl Game {
         true
     }
 
-    /// Takes a player whose next step, to `to`, goes into a portal through it, or puts it back in
-    /// front and says why it can't go. False for a step into none.
+    /// Takes a player whose next step, to `to`, goes into a portal through it, or stops it there and
+    /// says why it can't go. False for a step into none.
     pub(super) fn walk_through(&mut self, id: i64, to: [f64; 3]) -> bool {
         let Some((key, from)) = self.player(id).map(|p| (p.continent.clone(), p.at)) else {
             return false;
@@ -67,10 +70,25 @@ impl Game {
             None => self.enter_dungeon(id, &into.dungeon, &into.way).err(),
         };
         if let Some(why) = refused {
-            self.come_out(id, &key, &into.end);
-            self.answer(id, "error", &why);
+            self.stop_at_portal(id, &why);
         }
         true
+    }
+
+    /// Keeps a player where it stands, in front of a portal that won't have it, and tells it why,
+    /// once for as long as it goes on walking into it.
+    fn stop_at_portal(&mut self, id: i64, why: &str) {
+        let now = self.seconds();
+        let Some((back, last)) = self.player_mut(id).map(|mut p| {
+            let last = std::mem::replace(&mut p.stopped_at_portal, now);
+            (CorrectFromServer { at: p.at, yaw: p.yaw }, last)
+        }) else {
+            return;
+        };
+        self.send(id, &ServerMessage::Correct(back));
+        if now - last >= TRIES_AGAIN {
+            self.answer(id, "error", why);
+        }
     }
 
     /// The portal a step in the place `key` goes into, if any.
@@ -89,7 +107,6 @@ impl Game {
                     return Some(Into {
                         dungeon: d.id.clone(),
                         way: id.clone(),
-                        end: *end,
                         out: within.then(|| (world.land.clone(), world.end)),
                     });
                 }
