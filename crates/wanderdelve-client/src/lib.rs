@@ -36,6 +36,7 @@ pub mod import;
 pub mod interface_sounds;
 pub mod items;
 pub mod items_view;
+pub mod keyboard;
 pub mod keychain;
 pub mod keys;
 pub mod keys_editor;
@@ -356,6 +357,8 @@ pub struct Shared {
     /// The parts of a phone's screen its camera takes, in the screen's pixels as left, top,
     /// right and bottom, as the window last found them.
     pub cutouts: Vec<[f32; 4]>,
+    /// How far down a phone's screen its keyboard starts, in the screen's pixels, while it shows.
+    pub keyboard_top: Option<f32>,
     /// Objects' thumbnails, which the window draws as they're asked for.
     pub thumbnails: thumbnails::Thumbnails,
     /// The game's sound: the device's in the app, silent in tests.
@@ -414,6 +417,7 @@ impl Shared {
             screenshot: None,
             phone: cfg!(target_os = "android"),
             cutouts: Vec::new(),
+            keyboard_top: None,
             written: BTreeSet::new(),
             thumbnails: thumbnails::Thumbnails::default(),
             audio: audio::Audio::silent(),

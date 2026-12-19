@@ -32,6 +32,8 @@ pub struct Extras {
     /// Finds the parts of the screen its camera takes, in its pixels as left, top, right and
     /// bottom, asked about once a second, since turning the screen round moves them.
     pub cutouts: Option<Box<dyn Fn() -> Vec<[f32; 4]>>>,
+    /// Says how far down the screen a phone's keyboard starts, in its pixels, while it shows.
+    pub keyboard: Option<Box<dyn Fn() -> Option<f32>>>,
     /// Makes a cache of the GPU's pipelines from the file an earlier run saved, to build them
     /// faster: a phone's GPU takes seconds to build them afresh.
     pub pipelines: Option<wanderdelve_render::gpu::MakeCache>,
@@ -44,6 +46,7 @@ impl Extras {
             readout: std::env::var_os("WANDERDELVE_READOUT").map(|_| Readout::default()),
             in_front: None,
             cutouts: None,
+            keyboard: None,
             pipelines: None,
         }
     }
@@ -230,6 +233,9 @@ impl ApplicationHandler for Shell {
                         tracing::info!(?found, "the screen's cutouts");
                         shared.cutouts = found;
                     }
+                }
+                if let Some(top) = &self.extras.keyboard {
+                    self.app.shared_mut().keyboard_top = top();
                 }
                 open.frame(event_loop, &mut self.app, &self.egui, &mut self.extras.readout);
                 if self.app.wants_quit() {

@@ -96,6 +96,10 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
             wifi.in_front(front);
         })),
         pipelines: Some(pipeline_cache),
+        keyboard: Some(Box::new({
+            let android = android.clone();
+            move || keyboard_top(&android)
+        })),
         cutouts: Some(Box::new({
             let (android, edges) = (android.clone(), edges::Edges::default());
             move || {
@@ -163,4 +167,12 @@ fn zip_name(what: &str) -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     format!("wanderdelve-{what}-{now}.zip")
+}
+
+/// How far down the screen the keyboard starts, in pixels, while it shows. The OS says only what
+/// part of the window is left clear, which a bar along the bottom takes a little of too.
+fn keyboard_top(android: &AndroidApp) -> Option<f32> {
+    let height = android.native_window()?.height();
+    let clear = android.content_rect().bottom;
+    (clear > 0 && height - clear > height / 5).then_some(clear as f32)
 }

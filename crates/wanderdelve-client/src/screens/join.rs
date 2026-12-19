@@ -95,9 +95,8 @@ struct Download {
     ended: Option<Result<String, String>>,
 }
 
-/// How wide a phone's list of servers is, and the room under what you're typing for its keyboard.
+/// How wide a phone's list of servers is.
 const PHONE_LIST: f32 = 300.0;
-const KEYBOARD_ROOM: f32 = 220.0;
 
 /// The Join screen.
 #[derive(Default)]
@@ -182,13 +181,7 @@ impl Screen for JoinScreen {
                 egui::ScrollArea::vertical()
                     .id_salt("server pane")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.vertical(&mut pane);
-                        // Room to scroll the field you're typing in over the keyboard.
-                        if ui.ctx().egui_wants_keyboard_input() {
-                            ui.add_space(KEYBOARD_ROOM);
-                        }
-                    });
+                    .show(ui, |ui| ui.vertical(&mut pane));
             } else {
                 ui.vertical(pane);
             }
@@ -685,7 +678,7 @@ impl JoinScreen {
                     .desired_width(280.0),
             )
             .labelled_by(label.id);
-        over_the_keyboard(shared, &named);
+        into_sight(&named);
         let mode = probed.status.login;
         {
             let label = ui.label(theme::muted(match mode {
@@ -701,7 +694,7 @@ impl JoinScreen {
                         .desired_width(280.0),
                 )
                 .labelled_by(label.id);
-            over_the_keyboard(shared, &field);
+            into_sight(&field);
         }
         if mode == Mode::Open {
             let label = ui.label(theme::muted("The server's password, the first time"));
@@ -713,7 +706,7 @@ impl JoinScreen {
                         .desired_width(280.0),
                 )
                 .labelled_by(label.id);
-            over_the_keyboard(shared, &field);
+            into_sight(&field);
         }
         let logs_in = mode != Mode::Trusted || !self.password.is_empty();
         if logs_in {
@@ -767,9 +760,9 @@ impl JoinScreen {
     }
 }
 
-/// On a phone, scrolls a `field` you start typing in to the top, over the keyboard.
-fn over_the_keyboard(shared: &Shared, field: &egui::Response) {
-    if shared.phone && field.has_focus() {
-        field.scroll_to_me(Some(egui::Align::Min));
+/// Scrolls to a `field` as you start typing in it, as Tab can go to one that's out of sight.
+fn into_sight(field: &egui::Response) {
+    if field.gained_focus() {
+        field.scroll_to_me(None);
     }
 }

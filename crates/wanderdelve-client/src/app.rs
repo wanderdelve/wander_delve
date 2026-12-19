@@ -100,6 +100,9 @@ impl App {
         {
             nav = Nav::Back;
         }
+        if phone {
+            crate::keyboard::clear(ui.ctx(), ui.layer_id(), self.shared.keyboard_top);
+        }
         self.sound(ui.ctx());
         self.go(nav, ui.ctx());
     }

@@ -112,7 +112,7 @@ fn play_fits_a_phone_with_enter_in_reach() {
 }
 
 #[test]
-fn join_keeps_what_you_type_over_the_keyboard() {
+fn what_you_type_in_slides_over_the_keyboard_and_back() {
     let server = Server::at_sea();
     let (_dir, mut shared) = fresh();
     shared.server = Some(server.addr.clone());
@@ -120,19 +120,35 @@ fn join_keeps_what_you_type_over_the_keyboard() {
     touchable(&harness, "Add server");
     touchable(&harness, "Connect to address");
     wait_until_shows(&mut harness, "Password");
-    let field = |h: &Harness<'_, App>| {
-        h.get_all_by_role(Role::TextInput)
-            .next()
-            .expect("there's a field for your name")
-            .rect()
-    };
     harness
         .get_all_by_role(Role::TextInput)
         .next()
         .expect("there's a field for your name")
         .focus();
     // It asks the server how it is for as long as it shows, so it's never still.
-    harness.run_steps(60);
-    let half = harness.ctx.content_rect().height() / 2.0;
-    assert!(field(&harness).bottom() < half, "it's at {:?}", field(&harness));
+    harness.run_steps(10);
+    let shown = |h: &Harness<'_, App>| {
+        let id = h.ctx.memory(|m| m.focused()).expect("it's being typed in");
+        let field = h.ctx.read_response(id).unwrap();
+        let moved = h
+            .ctx
+            .layer_transform_to_global(field.layer_id)
+            .unwrap_or_default();
+        (field.rect, moved * field.rect)
+    };
+    let (at, seen) = shown(&harness);
+    assert_eq!(at, seen, "with no keyboard nothing moves");
+
+    // As much as a keyboard leaves of a small phone held sideways.
+    let top = harness.ctx.content_rect().height() * 0.28;
+    assert!(at.bottom() > top, "it's where the keyboard goes");
+    harness.state_mut().shared_mut().keyboard_top = Some(top * harness.ctx.pixels_per_point());
+    harness.run_steps(10);
+    let (_, seen) = shown(&harness);
+    assert!(seen.top() >= 0.0 && seen.bottom() <= top, "it's at {seen:?}");
+
+    harness.state_mut().shared_mut().keyboard_top = None;
+    harness.run_steps(10);
+    let (at, seen) = shown(&harness);
+    assert_eq!(at, seen, "it's back");
 }
