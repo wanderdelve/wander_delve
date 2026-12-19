@@ -291,11 +291,18 @@ impl<S: CombatState> Combat<S> {
 
     /// Lets a dead player go of its body: it's a ghost at the graveyard nearest it, or where it is
     /// when its continent has none (Layer.release), or where the server sends it from a dungeon.
+    /// One that came into a dungeon by a Linkstone comes back to life by it.
     pub fn release_body(&mut self, id: i64, now: Time) {
+        let back = self.state.revives_at(id);
         let Some(u) = self.units.get_mut(&id) else {
             return;
         };
         if u.death.state != Life::Dead {
+            return;
+        }
+        if let Some((continent, at, yaw)) = back {
+            u.body.yaw = yaw;
+            self.resurrect(id, &continent, at, RESURRECT_SHARE, false, now);
             return;
         }
         u.death.state = Life::Ghost;

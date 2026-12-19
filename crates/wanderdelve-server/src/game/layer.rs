@@ -18,6 +18,7 @@ use wanderdelve_nav::NavGround;
 use wanderdelve_protocol::messages::{AppearFromServer, Character as Shown};
 use wanderdelve_protocol::messages::{Move, MovedFromServer, ServerMessage, VanishFromServer};
 use wanderdelve_protocol::rails::{self, LootedObject, Position};
+use wanderdelve_world::dungeons::place_of;
 use wanderdelve_world::{Lootable, World};
 
 use super::achievements::Deed;
@@ -583,11 +584,22 @@ impl CombatState for Layer {
         self.graveyards_on(&continent, spawn)
     }
 
+    /// By the Linkstone a player came into the dungeon it's in by, if it came by one.
+    fn revives_at(&self, id: i64) -> Option<(String, [f64; 3], f64)> {
+        let key = self.player(id)?.continent.clone();
+        let came_in = self.came_in.get(&id)?;
+        if !came_in.stone || came_in.dungeon == key || came_in.dungeon != place_of(&key) {
+            return None;
+        }
+        let there = self.way_in(came_in, &key)?;
+        Some((there.continent, there.at, there.yaw))
+    }
+
     /// The graveyard a ghost from a dungeon goes to: the one nearest the door it came in by, or
     /// the door itself where its Land has none.
     fn releases_to(&self, id: i64) -> Option<(String, Graveyard)> {
         let (key, spawn) = self.player(id).map(|p| (p.continent.clone(), p.spawn.clone()))?;
-        if wanderdelve_world::dungeons::place_of(&key) == key {
+        if place_of(&key) == key {
             return None;
         }
         let door = self.door_of(id)?;

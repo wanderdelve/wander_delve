@@ -248,3 +248,75 @@ fn a_dungeon_that_wont_have_you_says_why_in_the_list_and_keeps_you_out() {
     assert_eq!(s.at().0, BY_TOWN);
     assert!(s.game.combat.state.return_stones.is_empty());
 }
+
+#[test]
+fn dying_in_a_dungeon_you_came_into_by_a_stone_you_come_back_alive_by_it() {
+    let [a, b] = deep(&["town"]);
+    let mut s = stones(&[town(&[]), a, b], BY_TOWN, PI);
+    assert_eq!(s.goes("town", "deep"), "");
+    let copy = s.game.player(1).unwrap().continent.clone();
+    assert_eq!(s.goes("deep", "far"), "");
+    let dead = wanderdelve_protocol::rails::Kept {
+        death: Some(wanderdelve_protocol::rails::Death {
+            state: "dead".into(),
+            died_at: "2027-01-15T08:00:00Z".into(),
+            corpse: None,
+        }),
+        ..Default::default()
+    };
+    s.game.restore(1, "", 0, 0.0, false, &dead);
+    s.says(json!({"type": "release"}));
+    let p = s.game.player(1).unwrap();
+    assert!(!p.dead && !p.ghost && p.corpse.is_none());
+    assert_eq!(p.continent, copy);
+    drop(p);
+    assert_eq!(s.at(), ([116.0, 10.0, 108.0], 0.0), "by the one she came in by");
+}
+
+#[test]
+fn coming_back_once_your_copys_gone_you_begin_a_new_one_where_you_came_in() {
+    let [a, b] = deep(&["town"]);
+    let mut s = stones(&[town(&[]), a, b], BY_TOWN, PI);
+    let mut back = character(2, "Bo");
+    back.class = Some("frst0001".into());
+    back.level = 1;
+    let came_in = wanderdelve_saves::CameIn {
+        dungeon: DUNGEON.into(),
+        way: "deep".into(),
+        stone: true,
+    };
+    let state = &mut s.game.combat.state;
+    state.came_in.insert(2, came_in);
+    state.return_stones.insert(2, "town".into());
+    back.position = Some(Position {
+        continent: format!("{DUNGEON}{}1", wanderdelve_world::dungeons::COPY_MARK),
+        at: [108.0, 10.0, 108.0],
+        yaw: 0.0,
+    });
+    let began = s.game.left_at(&back).unwrap();
+    assert_eq!(began.at, [116.0, 10.0, 108.0]);
+    let (entered, _bo) = enter(&mut s.game, back.clone());
+    entered.unwrap();
+    assert_eq!(
+        s.game.player(2).unwrap().continent,
+        began.continent,
+        "one new copy"
+    );
+    assert!(began.continent != back.position.as_ref().unwrap().continent);
+
+    back.id = 3;
+    back.level = 0;
+    let state = &mut s.game.combat.state;
+    let came_in = state.came_in[&2].clone();
+    state.came_in.insert(3, came_in);
+    state.return_stones.insert(3, "town".into());
+    let mut world = (*s.game.world).clone();
+    world.dungeons.get_mut(DUNGEON).unwrap().levels = [5, 6];
+    s.game.world = Arc::new(world);
+    let outside = s.game.left_at(&back).unwrap();
+    assert_eq!(
+        (&*outside.continent, outside.at),
+        ("main", [40.0, 10.0, 44.0]),
+        "by its return stone"
+    );
+}

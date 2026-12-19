@@ -140,6 +140,11 @@ pub trait CombatState {
     fn graveyards(&self, _id: i64) -> Vec<Graveyard> {
         Vec::new()
     }
+    /// Where one lying dead comes back to life when it lets go of its body, and the way it faces, as by
+    /// the Linkstone it came into a dungeon by: it's never a ghost. None for one that is.
+    fn revives_at(&self, _id: i64) -> Option<(String, [f64; 3], f64)> {
+        None
+    }
     /// The continent and graveyard a ghost goes to when it isn't one where the player died, as
     /// from a dungeon.
     fn releases_to(&self, _id: i64) -> Option<(String, Graveyard)> {

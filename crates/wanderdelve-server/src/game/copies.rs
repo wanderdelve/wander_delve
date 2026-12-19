@@ -18,7 +18,8 @@ use wanderdelve_protocol::rails::{Character, Kept, Position};
 use wanderdelve_rules::combat::HOMEWARD_ID;
 use wanderdelve_saves::CameIn;
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::{COPY_MARK as MARK, Way, place_of, test_copy};
+use wanderdelve_world::dungeons::{COPY_MARK as MARK, Place as In, Way, place_of, test_copy};
+use wanderdelve_world::linkstones::Linkstone;
 
 use super::Game;
 
@@ -163,6 +164,34 @@ impl super::layer::Layer {
     }
 }
 
+impl super::layer::Layer {
+    /// Where one who comes into a dungeon by `came_in` begins, in its copy `key`. None for a way that's
+    /// gone.
+    pub(super) fn way_in(&self, came_in: &CameIn, key: &str) -> Option<Position> {
+        if came_in.stone {
+            let inside = |s: &&Linkstone| matches!(&s.place, In::Dungeon(d) if *d == came_in.dungeon);
+            let mut stones = self.linkstones.iter().filter(inside);
+            let s = stones.find(|s| s.name == came_in.way)?;
+            return Some(self.beside(s, key));
+        }
+        let dungeon = self.world.dungeons.get(&came_in.dungeon)?;
+        let Way::Portal { inside, .. } = dungeon.ways.iter().find(|w| w.id() == came_in.way)?;
+        Some(Position {
+            continent: key.into(),
+            at: inside.clear(),
+            yaw: inside.yaw,
+        })
+    }
+}
+
+/// Whom the copies a character makes count with: its account, or itself with no account.
+fn counts_with(id: i64, account: i64) -> i64 {
+    match account {
+        0 => -id,
+        account => account,
+    }
+}
+
 impl Game {
     /// Takes in the way each character most recently came into a dungeon, and its return stone, from
     /// the save file.
@@ -276,20 +305,26 @@ impl Game {
 
     /// Why a player can't go into a dungeon now, or None when it can.
     pub(super) fn kept_from(&self, id: i64, dungeon: &str) -> Option<String> {
+        let level = self.player(id)?.level;
+        self.kept_out(id, level, self.copies_count_with(id), dungeon)
+    }
+
+    /// The same for a character at `level` whose copies count with `account`, in the game or not.
+    fn kept_out(&self, id: i64, level: i64, account: i64, dungeon: &str) -> Option<String> {
         let read = self.world.dungeons.get(dungeon)?;
         let lowest = read.levels[0];
         // One without a class has no level yet, which counts as the first.
-        if self.player(id)?.level.max(1) < lowest {
+        if level.max(1) < lowest {
             return Some(format!("You need to be level {lowest} to enter {}.", read.name));
         }
         let Some(key) = self.copy_of(id, dungeon) else {
-            return self.too_many_copies(id);
+            return self.too_many_copies(account);
         };
         let full = self.no_room(&key, id)?;
         match self.copies.list.get(&key)?.owner {
             Owner::Party(_) => Some(full),
             // With no party to leave, it'd have a copy of its own.
-            Owner::People(_) => self.too_many_copies(id),
+            Owner::People(_) => self.too_many_copies(account),
         }
     }
 
@@ -321,6 +356,20 @@ impl Game {
         if let Some(why) = self.kept_from(id, dungeon) {
             return Err(why);
         }
+        let key = self
+            .copy_for(id, self.copies_count_with(id), dungeon)
+            .ok_or(NO_WAY)?;
+        self.combat.state.came_in.insert(id, came_in.clone());
+        if let Some(saver) = self.saver() {
+            saver.save_came_in(id, came_in);
+        }
+        arrive(self, &key);
+        self.moved_on(id, &key, dungeon);
+        Ok(())
+    }
+
+    /// The key of the copy of a dungeon a character goes into, made if there's none.
+    fn copy_for(&mut self, id: i64, account: i64, dungeon: &str) -> Option<String> {
         let mut mine = self.copy_of(id, dungeon);
         // With no party to leave, one that can't fit in a copy shared since a party ended has its own.
         if let Some(key) = &mine
@@ -331,27 +380,27 @@ impl Game {
             people.remove(&id);
             mine = None;
         }
-        let key = match mine {
+        Some(match mine {
             Some(key) => key,
             None => {
-                self.count_copy(id);
+                self.count_copy(account);
                 let party = self.combat.state.parties.of.get(&id).copied();
                 let owner = party.map_or_else(|| Owner::People([id].into()), Owner::Party);
-                self.make_copy(dungeon, owner).ok_or(NO_WAY)?
+                self.make_copy(dungeon, owner)?
             }
-        };
-        self.combat.state.came_in.insert(id, came_in.clone());
-        if let Some(saver) = self.saver() {
-            saver.save_came_in(id, came_in);
-        }
-        arrive(self, &key);
+        })
+    }
+
+    /// Notes that a character's in copy `key` of a dungeon, and clears older ones that were only waiting
+    /// for it.
+    fn moved_on(&mut self, id: i64, key: &str, dungeon: &str) {
         // Older copies it's been in are done with once everyone who was in them has moved on.
         let mut done = Vec::new();
         for (other, copy) in &mut self.copies.list {
-            if *other == key {
+            if other == key {
                 copy.been.insert(id);
                 copy.empty_since = None;
-            } else if copy.dungeon == *dungeon && copy.been.remove(&id) && copy.been.is_empty() {
+            } else if copy.dungeon == dungeon && copy.been.remove(&id) && copy.been.is_empty() {
                 done.push(other.clone());
             }
         }
@@ -360,7 +409,6 @@ impl Game {
                 self.clear_copy(&old);
             }
         }
-        Ok(())
     }
 
     /// Clears the copies that have been empty too long, and sends home those who've stayed too long
@@ -504,26 +552,23 @@ impl Game {
         }
     }
 
-    /// Whose copies a player's count with: its account's, or its own with no account.
-    fn counts_with(&self, id: i64) -> i64 {
-        match self.social.people.get(&id).map_or(0, |p| p.user_id) {
-            0 => -id,
-            account => account,
-        }
+    /// Whom a player's copies count with.
+    fn copies_count_with(&self, id: i64) -> i64 {
+        counts_with(id, self.social.people.get(&id).map_or(0, |p| p.user_id))
     }
 
-    /// Counts a copy a player's about to make.
-    fn count_copy(&mut self, id: i64) {
+    /// Counts a copy about to be made with `account`.
+    fn count_copy(&mut self, account: i64) {
         let now = self.seconds();
-        let made = self.copies.made.entry(self.counts_with(id)).or_default();
+        let made = self.copies.made.entry(account).or_default();
         made.retain(|at| now - at < HOUR);
         made.push(now);
     }
 
-    /// How long until a player can make another copy, as it's told, or None when it can now.
-    fn too_many_copies(&self, id: i64) -> Option<String> {
+    /// How long until `account` can make another copy, as its player's told, or None when it can now.
+    fn too_many_copies(&self, account: i64) -> Option<String> {
         let now = self.seconds();
-        let made = self.copies.made.get(&self.counts_with(id))?;
+        let made = self.copies.made.get(&account)?;
         let mut recent = made.iter().filter(|at| now - **at < HOUR);
         let first = recent.next()?;
         if 1 + recent.count() < COPIES_AN_HOUR {
@@ -543,10 +588,10 @@ impl Game {
         self.combat.state.door_of(id)
     }
 
-    /// Where a character entering the game was: where it left, or outside the door it came in by
-    /// when that was a copy that's gone, isn't its any more or has no room. None for a place the
-    /// World no longer has.
-    pub(super) fn left_at(&self, c: &Character) -> Option<Position> {
+    /// Where a character entering the game was: where it left, or the beginning of a new copy when that
+    /// was one that's gone or isn't its any more, or outside the way it came in by when it can't have
+    /// one. None for a place the World no longer has.
+    pub(super) fn left_at(&mut self, c: &Character) -> Option<Position> {
         let left = c.position.as_ref()?;
         if self.world.has_continent(&left.continent) {
             return Some(left.clone());
@@ -560,7 +605,26 @@ impl Game {
         if place_of(&left.continent) == left.continent {
             return None;
         }
-        self.door_of(c.id)
+        self.begin_again(c).or_else(|| self.door_of(c.id))
+    }
+
+    /// The beginning of a copy for a character that left the game in one that's not there for it now,
+    /// where it came in. None when it can't have one, or is still in the game.
+    fn begin_again(&mut self, c: &Character) -> Option<Position> {
+        let left = c.position.as_ref()?;
+        let came_in = self.combat.state.came_in.get(&c.id)?.clone();
+        let dungeon = &came_in.dungeon;
+        let account = counts_with(c.id, c.user_id);
+        if place_of(&left.continent) != dungeon
+            || self.player(c.id).is_some()
+            || self.combat.state.way_in(&came_in, dungeon).is_none()
+            || self.kept_out(c.id, c.level, account, dungeon).is_some()
+        {
+            return None;
+        }
+        let key = self.copy_for(c.id, account, dungeon)?;
+        self.moved_on(c.id, &key, dungeon);
+        self.combat.state.way_in(&came_in, &key)
     }
 
     /// Puts a player in a place, facing `yaw`.

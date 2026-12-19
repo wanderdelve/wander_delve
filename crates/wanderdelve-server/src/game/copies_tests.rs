@@ -219,7 +219,7 @@ fn a_party_has_one_copy_and_one_alone_has_its_own_with_room_for_as_many_as_it_ho
 }
 
 #[test]
-fn coming_back_you_are_where_you_left_or_at_the_door_when_there_is_no_copy_for_you() {
+fn coming_back_you_are_where_you_left_or_begin_again_or_at_the_door_when_you_cant_go_in() {
     let mut cellar = cellar();
     let game = &mut cellar.game;
     let (_ada, _bo) = (play(game, 1, "Ada"), play(game, 2, "Bo"));
@@ -236,20 +236,33 @@ fn coming_back_you_are_where_you_left_or_at_the_door_when_there_is_no_copy_for_y
     back.position = left(&key);
     game.remove(1);
     assert_eq!(game.left_at(&back), back.position);
+    let begun = |key: &str| {
+        Some(Position {
+            continent: key.into(),
+            at: [116.0, 10.0, 126.0],
+            yaw: std::f64::consts::PI,
+        })
+    };
+    for other in ["cellar~1", "cellar~2"] {
+        back.position = left(other);
+        assert_eq!(game.left_at(&back), begun(&key), "its own, for one that's gone");
+    }
+    // Someone else's copy, or a place there never was.
+    go_in(game, 2).unwrap();
+    let bos = place(game, 2);
+    game.remove(2);
+    let mut bo = back.clone();
+    (bo.id, bo.position) = (2, left(&key));
+    assert_eq!(game.left_at(&bo), begun(&bos));
+    // It's for higher levels now.
+    let mut world = (*game.world).clone();
+    world.dungeons.get_mut("cellar").unwrap().levels = [5, 6];
+    game.world = std::sync::Arc::new(world);
     let door = Position {
         continent: "main".into(),
         at: OUTSIDE,
         yaw: 0.0,
     };
-    for other in ["cellar~1", "cellar~2"] {
-        back.position = left(other);
-        assert_eq!(game.left_at(&back), Some(door.clone()), "a copy that's gone");
-    }
-    // Someone else's copy, or a place there never was.
-    go_in(game, 2).unwrap();
-    game.remove(2);
-    let mut bo = back.clone();
-    (bo.id, bo.position) = (2, left(&key));
     assert_eq!(game.left_at(&bo), Some(door));
     bo.position = left("nowhere");
     assert_eq!(game.left_at(&bo), None);
