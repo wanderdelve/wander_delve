@@ -199,6 +199,68 @@ fn roads_and_worn_ground_are_drawn_near_and_far() {
     }
 }
 
+#[test]
+#[ignore = "needs a GPU"]
+fn baked_ground_looks_as_it_does_in_full_and_catches_up_as_you_move() {
+    let gpu = Gpu::headless().unwrap();
+    let usual = Settings {
+        detail: 0.5,
+        smooth_edges: false,
+        ..Settings::HIGH
+    };
+    let mut renderer = Renderer::drawing(&gpu, usual);
+    renderer.ground = Some(std::sync::Arc::new(Roads));
+    let mut draw = |settings: Settings, z: f32, frames: Option<usize>| {
+        renderer.settings = settings;
+        let camera = Camera {
+            at: Vec3::new(220.0, 30.0, z),
+            heading: 180.0,
+            tilt: -35.0,
+            fov: 60.0,
+            aspect: 1.0,
+        };
+        let picture = Offscreen::new(&gpu, 256, 256);
+        renderer.behind = frames.is_some();
+        match frames {
+            None => renderer.settle(&gpu, &camera),
+            // As play does, which draws a few blocks a frame.
+            Some(most) => {
+                for _ in 0..most {
+                    renderer.draw(&gpu, &camera, &picture.view(), (256, 256));
+                }
+                assert!(!renderer.busy(), "it's not caught up in {most} frames");
+            }
+        }
+        renderer.draw(&gpu, &camera, &picture.view(), (256, 256));
+        picture.read(&gpu)
+    };
+    // How far apart two pictures are, a pixel's colour on average.
+    let apart = |a: &image::RgbaImage, b: &image::RgbaImage| {
+        let sum: u32 = a
+            .iter()
+            .zip(b.iter())
+            .map(|(a, b)| u32::from(a.abs_diff(*b)))
+            .sum();
+        f64::from(sum) / a.len() as f64
+    };
+    let baked = Settings {
+        baked_ground: true,
+        baked_light: true,
+        ..usual
+    };
+    let flat = Settings {
+        flat_ground: true,
+        ..usual
+    };
+    let (there, on) = (draw(usual, 300.0, None), draw(usual, 260.0, None));
+    let least = apart(&there, &draw(flat, 300.0, None));
+    let settled = apart(&there, &draw(baked, 300.0, None));
+    assert!(settled < least / 4.0, "baked {settled}, flat {least}");
+    // 40 ft on is three rows of the finest blocks, two of the next and at most one of the rest.
+    let moved = apart(&on, &draw(baked, 260.0, Some(40)));
+    assert!(moved < least / 4.0, "moved on {moved}, flat {least}");
+}
+
 /// Green hills 400 ft high all over 16 plates each way, for drawing from afar.
 struct Downs;
 

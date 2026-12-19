@@ -392,6 +392,9 @@ impl Renderer {
         }
         let targets = self.targets.as_ref().expect("just made");
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        for each in &self.passes {
+            each.draw_ahead(&mut encoder, &self.frame);
+        }
         let resolve = targets.smaller.as_ref().unwrap_or(target);
         let single = self.samples == 1;
         // One render pass for them all, or while timing the parts, one for each, the first clearing

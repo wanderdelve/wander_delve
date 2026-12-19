@@ -181,8 +181,10 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
         let scales = Settings::SCALES.map(|scale| (scale, format!("{:.0}%", scale * 100.0)));
         theme::choice(ui, label, &mut detail.render_scale, scales);
     });
-    let switches: [(&str, &mut bool); 5] = [
+    let switches: [(&str, &mut bool); 7] = [
         ("Flat ground", &mut detail.flat_ground),
+        ("Baked ground", &mut detail.baked_ground),
+        ("Baked ground light", &mut detail.baked_light),
         ("Grass and clutter", &mut detail.clutter),
         ("Lamp and fire light", &mut detail.placed_lights),
         ("Smooth edges", &mut detail.smooth_edges),

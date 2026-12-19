@@ -18,6 +18,12 @@ pub struct Settings {
     pub render_scale: f32,
     /// The ground near you drawn as far ground is, a colour a cell, with no textures.
     pub flat_ground: bool,
+    /// The ground near you in detail, read from images of it drawn as you come to it, not worked out
+    /// each frame: quicker, and softer on steep ground. Flat ground has no detail to draw.
+    pub baked_ground: bool,
+    /// Lamps' and fires' light on flat or baked ground worked out for each of its corners, not each
+    /// pixel.
+    pub baked_light: bool,
     /// Grass and the small things scattered over the ground.
     pub clutter: bool,
     /// Lamps, fires and the rest lighting what's near them. Without them, night and caves are
@@ -38,6 +44,8 @@ impl Settings {
         detail: 0.5,
         render_scale: 0.35,
         flat_ground: true,
+        baked_ground: false,
+        baked_light: false,
         clutter: false,
         placed_lights: false,
         smooth_edges: false,
@@ -49,6 +57,8 @@ impl Settings {
         detail: 0.5,
         render_scale: 0.75,
         flat_ground: false,
+        baked_ground: false,
+        baked_light: false,
         clutter: true,
         placed_lights: true,
         smooth_edges: true,
@@ -60,6 +70,8 @@ impl Settings {
         detail: 0.75,
         render_scale: 1.0,
         flat_ground: false,
+        baked_ground: false,
+        baked_light: false,
         clutter: true,
         placed_lights: true,
         smooth_edges: true,
@@ -71,6 +83,8 @@ impl Settings {
         detail: 1.0,
         render_scale: 1.0,
         flat_ground: false,
+        baked_ground: false,
+        baked_light: false,
         clutter: true,
         placed_lights: true,
         smooth_edges: true,
@@ -82,6 +96,8 @@ impl Settings {
         detail: 1.5,
         render_scale: 1.0,
         flat_ground: false,
+        baked_ground: false,
+        baked_light: false,
         clutter: true,
         placed_lights: true,
         smooth_edges: true,

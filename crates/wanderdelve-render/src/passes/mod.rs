@@ -9,6 +9,7 @@ pub mod characters;
 pub mod clutter;
 pub mod far_ground;
 pub mod ground;
+pub mod ground_bake;
 pub mod ground_paint;
 pub mod ground_ways;
 pub mod moving;
@@ -72,6 +73,9 @@ pub struct Prepare<'a> {
 pub trait Pass: Send {
     fn name(&self) -> &'static str;
     fn prepare(&mut self, _prepare: &mut Prepare<'_>) {}
+    /// Draws what it needs of its own before the frame's picture, with `frame` the frame's group 0, as
+    /// it is for the frame.
+    fn draw_ahead(&self, _encoder: &mut wgpu::CommandEncoder, _frame: &wgpu::BindGroup) {}
     /// Whether it's still making ready what it would draw.
     fn busy(&self) -> bool {
         false

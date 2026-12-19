@@ -601,75 +601,263 @@ fn left_out_shading(bit: u32) -> bool {
     return (u32(ground.holes.w + 0.5) & bit) != 0u;
 }
 
-@fragment
-fn fs(in: Out) -> @location(0) vec4<f32> {
-    let p = in.covered + frame.camera.xyz;
-    let cutting = !left_out_shading(16u);
-    if cutting && ground.holes.z > 0.0 {
+// Whether the ground at p is cut away: under a structure, or where broken cliff faces draw it.
+fn cut_away(in: Out, p: vec3<f32>) -> bool {
+    if left_out_shading(16u) {
+        return false;
+    }
+    if ground.holes.z > 0.0 {
         let uv = (p.xz - ground.holes.xy) / ground.holes.z;
         if all(uv >= vec2<f32>(0.0)) && all(uv < vec2<f32>(1.0)) {
             let size = vec2<f32>(textureDimensions(holes_mask));
             if textureLoad(holes_mask, vec2<i32>(floor(uv * size)), 0).r > 0.5 {
-                discard;
+                return true;
             }
         }
     }
-    // Far, each face's own slope, so each triangle shades as the flat face it is; near, smoothly,
-    // as the old client shades ground drawn in full.
-    var flat = normalize(cross(dpdy(in.from_camera), dpdx(in.from_camera)));
-    flat = select(flat, -flat, flat.y < 0.0);
-    let near = select(1.0 - smoothstep(ground.near.x * 0.85, ground.near.x, length(in.covered)), 0.0, left_out_shading(1u));
-    let normal = normalize(mix(flat, normalize(in.normal), near));
-    let at = Laid(sideways(normal), dpdx(in.from_camera), dpdy(in.from_camera));
-    let cell = vec2<u32>(clamp(floor(in.local / CELL_FT), vec2<f32>(0.0), vec2<f32>(63.0)));
     // Cells broken cliff faces draw are theirs, but for a hair along an edge whose other side is
     // the ground's, so rounding where a pixel falls never leaves the edge uncovered.
-    if cutting && in.cliff == 0u && left_out(vec2<i32>(cell), in.layer, p.xz - in.local) {
-        let within = in.local / CELL_FT - vec2<f32>(cell);
-        let c = vec2<i32>(cell);
-        let origin = p.xz - in.local;
-        let hair = 0.05;
-        var keep = false;
-        if within.x < hair && grounds_edge(c, c - vec2<i32>(1, 0), in.layer, origin) {
-            keep = true;
-        }
-        if within.x > 1.0 - hair && grounds_edge(c, c + vec2<i32>(1, 0), in.layer, origin) {
-            keep = true;
-        }
-        if within.y < hair && grounds_edge(c, c - vec2<i32>(0, 1), in.layer, origin) {
-            keep = true;
-        }
-        if within.y > 1.0 - hair && grounds_edge(c, c + vec2<i32>(0, 1), in.layer, origin) {
-            keep = true;
-        }
-        if !keep {
-            discard;
-        }
+    let origin = p.xz - in.local;
+    let c = vec2<i32>(cell_at(in.local));
+    if in.cliff != 0u || !left_out(c, in.layer, origin) {
+        return false;
     }
-    let far = to_linear(textureLoad(colors, cell, in.layer, 0).rgb);
+    let within = in.local / CELL_FT - vec2<f32>(c);
+    let hair = 0.05;
+    if within.x < hair && grounds_edge(c, c - vec2<i32>(1, 0), in.layer, origin) {
+        return false;
+    }
+    if within.x > 1.0 - hair && grounds_edge(c, c + vec2<i32>(1, 0), in.layer, origin) {
+        return false;
+    }
+    if within.y < hair && grounds_edge(c, c - vec2<i32>(0, 1), in.layer, origin) {
+        return false;
+    }
+    if within.y > 1.0 - hair && grounds_edge(c, c + vec2<i32>(0, 1), in.layer, origin) {
+        return false;
+    }
+    return true;
+}
+
+// The cell of the tile at local.
+fn cell_at(local: vec2<f32>) -> vec2<u32> {
+    return vec2<u32>(clamp(floor(local / CELL_FT), vec2<f32>(0.0), vec2<f32>(63.0)));
+}
+
+// How much the ground at in shows its detail, 1 near to 0 far, its slopes by dx and dy; and its
+// normal: far, each face's own, so each triangle shades as the flat face it is; near, smooth, as the
+// old client shades ground drawn in full.
+fn facing(in: Out, dx: vec3<f32>, dy: vec3<f32>) -> vec4<f32> {
+    var flat = normalize(cross(dy, dx));
+    flat = select(flat, -flat, flat.y < 0.0);
+    let near = select(1.0 - smoothstep(ground.near.x * 0.85, ground.near.x, length(in.covered)), 0.0, left_out_shading(1u));
+    return vec4<f32>(normalize(mix(flat, normalize(in.normal), near)), near);
+}
+
+// The ground's colour in detail at p, linear: its paint, or far, its cell's colour, where it has
+// none; its grain; and its roads and worn ground.
+fn detailed(far: vec3<f32>, p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec3<f32> {
+    var paint = vec4<f32>(0.0, 0.0, 0.0, -1.0);
+    if !left_out_shading(2u) {
+        paint = painted(p, local, layer, at);
+    }
+    var grain = vec3<f32>(0.5);
+    if !left_out_shading(4u) {
+        grain = vec3<f32>(laid(p, at, 1.0 / GRAIN_FT.x, 0.0).r, laid(p, at, 1.0 / GRAIN_FT.y, 0.31).g, laid(p, at, 1.0 / GRAIN_FT.z, 0.67).g);
+    }
+    var detail = far;
+    if paint.w >= 0.0 {
+        detail = paint.rgb;
+        grain = mix(vec3<f32>(0.5), grain, PAINT_GRAIN);
+    }
+    detail *= 0.6 + 0.3 * grain.x + 0.35 * grain.y + 0.25 * grain.z;
+    if !left_out_shading(8u) {
+        detail = ways_over(detail, p.xz, local, layer, at);
+    }
+    return detail;
+}
+
+@fragment
+fn fs(in: Out) -> @location(0) vec4<f32> {
+    let p = in.covered + frame.camera.xyz;
+    let dx = dpdx(in.from_camera);
+    let dy = dpdy(in.from_camera);
+    if cut_away(in, p) {
+        discard;
+    }
+    let face = facing(in, dx, dy);
+    let normal = face.xyz;
+    let near = face.w;
+    let at = Laid(sideways(normal), dx, dy);
+    let far = to_linear(textureLoad(colors, cell_at(in.local), in.layer, 0).rgb);
     var albedo = far;
     if near > 0.0 {
-        var paint = vec4<f32>(0.0, 0.0, 0.0, -1.0);
-        if !left_out_shading(2u) {
-            paint = painted(p, in.local, in.layer, at);
-        }
-        var grain = vec3<f32>(0.5);
-        if !left_out_shading(4u) {
-            grain = vec3<f32>(laid(p, at, 1.0 / GRAIN_FT.x, 0.0).r, laid(p, at, 1.0 / GRAIN_FT.y, 0.31).g, laid(p, at, 1.0 / GRAIN_FT.z, 0.67).g);
-        }
-        var detail = far;
-        if paint.w >= 0.0 {
-            detail = paint.rgb;
-            grain = mix(vec3<f32>(0.5), grain, PAINT_GRAIN);
-        }
-        detail *= 0.6 + 0.3 * grain.x + 0.35 * grain.y + 0.25 * grain.z;
-        if !left_out_shading(8u) {
-            detail = ways_over(detail, p.xz, in.local, in.layer, at);
-        }
-        albedo = mix(far, detail, near);
+        albedo = mix(far, detailed(far, p, in.local, in.layer, at), near);
     }
     var placed = vec3<f32>(0.0);
     if !left_out_shading(32u) {
+        placed = ground_placed_light(p);
+    }
+    let color = to_srgb(lit(albedo, normal) + albedo * placed);
+    return vec4<f32>(fogged(color, p), 1.0);
+}
+
+// Baked ground (passes/ground_bake.rs): the ground's colour in detail, drawn from above into images
+// round the camera, each twice as wide as the last and half as fine, and wrapping round, so moving on
+// only draws the blocks come into it.
+
+const BAKED_LEVELS: u32 = 5u;
+// The finest image's blocks' size, and how many of them an image has across.
+const BAKED_BLOCK_FT: f32 = 16.0;
+const BAKED_BLOCKS: f32 = 8.0;
+// How far from the camera the finest image always reaches.
+const BAKED_REACH_FT: f32 = 55.75;
+
+struct Baked {
+    // Which blocks each image has, a bit each by its place in it, 32 a number.
+    has: array<vec4<u32>, 5>,
+    // Whether the colour's baked, and the placed light.
+    on: vec4<f32>,
+}
+@group(2) @binding(3) var baked_ground: texture_2d_array<f32>;
+@group(2) @binding(4) var baked_light: texture_2d<f32>;
+@group(2) @binding(5) var baked_wrapped: sampler;
+@group(2) @binding(6) var<uniform> baked: Baked;
+
+struct BlockIn {
+    @builtin(vertex_index) corner: u32,
+    // Where it goes in the image, 0 to 1, and how far across it is there.
+    @location(0) place: vec3<f32>,
+    // Its tile's corner in the world, its own in the tile, and its size, in feet.
+    @location(1) origin: vec2<f32>,
+    @location(2) local: vec2<f32>,
+    @location(3) size: f32,
+    @location(4) layer: u32,
+}
+
+struct BlockOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) local: vec2<f32>,
+    @location(1) @interpolate(flat) origin: vec2<f32>,
+    @location(2) @interpolate(flat) layer: u32,
+}
+
+@vertex
+fn vs_block(in: BlockIn) -> BlockOut {
+    let across = vec2<f32>(f32(in.corner & 1u), f32(in.corner >> 1u));
+    let uv = in.place.xy + across * in.place.z;
+    var out: BlockOut;
+    out.clip = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
+    out.local = in.local + across * in.size;
+    out.origin = in.origin;
+    out.layer = in.layer;
+    return out;
+}
+
+@fragment
+fn fs_block(in: BlockOut) -> @location(0) vec4<f32> {
+    let fine = in.local / CELL_FT;
+    let corner = clamp(floor(fine), vec2<f32>(0.0), vec2<f32>(63.0));
+    let t = fine - corner;
+    let east = corner + vec2<f32>(1.0, 0.0);
+    let south = corner + vec2<f32>(0.0, 1.0);
+    let both = corner + vec2<f32>(1.0, 1.0);
+    let h = mix(mix(height(corner, in.layer), height(east, in.layer), t.x), mix(height(south, in.layer), height(both, in.layer), t.x), t.y);
+    let normal = normalize(mix(
+        mix(corner_normal(corner, in.layer), corner_normal(east, in.layer), t.x),
+        mix(corner_normal(south, in.layer), corner_normal(both, in.layer), t.x),
+        t.y,
+    ));
+    let flat_at = in.origin + in.local;
+    let p = vec3<f32>(flat_at.x, h, flat_at.y);
+    // Its slopes a texel each way, as the block's laid out: worked out, since p's far from the
+    // world's middle and its height bends at each cell.
+    let texel = length(vec2<f32>(dpdx(in.local.x), dpdy(in.local.x)));
+    let dx = vec3<f32>(texel, -normal.x / normal.y * texel, 0.0);
+    let dy = vec3<f32>(0.0, -normal.z / normal.y * texel, texel);
+    let far = to_linear(textureLoad(colors, cell_at(in.local), in.layer, 0).rgb);
+    return vec4<f32>(detailed(far, p, in.local, in.layer, Laid(sideways(normal), dx, dy)), 1.0);
+}
+
+struct Flat {
+    @builtin(position) clip: vec4<f32>,
+}
+
+// One triangle over the whole image.
+@vertex
+fn vs_light(@builtin(vertex_index) corner: u32) -> Flat {
+    let uv = vec2<f32>(f32((corner << 1u) & 2u), f32(corner & 2u));
+    return Flat(vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0));
+}
+
+// The placed lights' light on the ground at each of its window's corners, at the camera's height.
+@fragment
+fn fs_light(in: Flat) -> @location(0) vec4<f32> {
+    let xz = lights.window.xy + floor(in.clip.xy) * lights.window.z;
+    return vec4<f32>(ground_placed_light(vec3<f32>(xz.x, lights.focus.y, xz.y)), 1.0);
+}
+
+// Whether image `level` has the block p is in.
+fn has_baked(level: u32, p: vec2<f32>) -> bool {
+    let block = vec2<i32>(floor(p / (BAKED_BLOCK_FT * f32(1u << level))));
+    let n = u32((block.x & 7) + (block.y & 7) * 8);
+    return (baked.has[level][n / 32u] & (1u << (n % 32u))) != 0u;
+}
+
+fn baked_level(level: u32, p: vec2<f32>) -> vec3<f32> {
+    let uv = fract(p / (BAKED_BLOCK_FT * BAKED_BLOCKS * f32(1u << level)));
+    return textureSampleLevel(baked_ground, baked_wrapped, uv, level, 0.0).rgb;
+}
+
+// The baked colour at p, linear, a pixel spanning dx and dy there; or far where there's none yet.
+fn baked_color(far: vec3<f32>, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec3<f32> {
+    // The finest image whose texels are no finer than a pixel and which reaches there, blending into
+    // the next. Seen edge on, a pixel's far longer than it's wide: between the two.
+    let long = max(dot(dx, dx), dot(dy, dy));
+    let wide = min(dot(dx, dx), dot(dy, dy));
+    let pixel = sqrt(sqrt(max(long * wide, long * long / 256.0)));
+    let off = abs(p - frame.camera.xz);
+    let reach = log2(max(max(off.x, off.y), 1.0) / BAKED_REACH_FT) + 1.0;
+    let most = f32(BAKED_LEVELS - 1u);
+    let level = clamp(max(log2(max(pixel, 1e-4) * 8.0), reach), 0.0, most);
+    // Till a finer one's drawn, a coarser one.
+    var low = u32(level);
+    while low < BAKED_LEVELS && !has_baked(low, p) {
+        low++;
+    }
+    if low >= BAKED_LEVELS {
+        return far;
+    }
+    let color = baked_level(low, p);
+    let t = level - f32(low);
+    if t <= 0.0 || !has_baked(min(low + 1u, BAKED_LEVELS - 1u), p) {
+        return color;
+    }
+    return mix(color, baked_level(min(low + 1u, BAKED_LEVELS - 1u), p), t);
+}
+
+@fragment
+fn fs_baked(in: Out) -> @location(0) vec4<f32> {
+    let p = in.covered + frame.camera.xyz;
+    let dx = dpdx(in.from_camera);
+    let dy = dpdy(in.from_camera);
+    if cut_away(in, p) {
+        discard;
+    }
+    let face = facing(in, dx, dy);
+    let normal = face.xyz;
+    let far = to_linear(textureLoad(colors, cell_at(in.local), in.layer, 0).rgb);
+    var albedo = far;
+    if face.w > 0.0 && baked.on.x > 0.5 {
+        albedo = mix(far, baked_color(far, p.xz, dx.xz, dy.xz), face.w);
+    }
+    var placed = vec3<f32>(0.0);
+    if baked.on.y > 0.5 {
+        let uv = window_uv(p.xz);
+        if all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) {
+            placed = textureSampleLevel(baked_light, light_sampler, uv, 0.0).rgb;
+        }
+    } else if !left_out_shading(32u) {
         placed = ground_placed_light(p);
     }
     let color = to_srgb(lit(albedo, normal) + albedo * placed);

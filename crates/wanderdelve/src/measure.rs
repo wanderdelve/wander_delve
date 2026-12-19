@@ -21,6 +21,13 @@ pub const LEAST_SETTINGS: Settings = Settings {
     ..Settings::LOW
 };
 
+/// What a phone draws, with its ground in detail, from images of it.
+const BAKED: Settings = Settings {
+    flat_ground: false,
+    baked_ground: true,
+    ..Settings::PHONE
+};
+
 /// One way of drawing the view.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
@@ -133,6 +140,34 @@ fn steps(parts: &[&'static str], shading: &[(&str, u32)]) -> Vec<Step> {
             "phone, with placed lights",
             Settings {
                 placed_lights: true,
+                ..Settings::PHONE
+            },
+        ),
+        Step::at(
+            "phone, with placed lights, the ground's baked",
+            Settings {
+                placed_lights: true,
+                baked_light: true,
+                ..Settings::PHONE
+            },
+        ),
+        Step::at("phone, baked ground", BAKED),
+        Step {
+            ground: wanderdelve_render::passes::ground::FULL_CLIFFS,
+            ..Step::at("phone, baked ground, cliffs in full", BAKED)
+        },
+        Step::at(
+            "phone, baked ground and light",
+            Settings {
+                placed_lights: true,
+                baked_light: true,
+                ..BAKED
+            },
+        ),
+        Step::at(
+            "phone, ground in full",
+            Settings {
+                flat_ground: false,
                 ..Settings::PHONE
             },
         ),
