@@ -149,7 +149,7 @@ pub use hits::{AVOID_WEAR_CHANCE, RECENT_DAMAGE_LASTS, SMOOTH_MOST, WEAR_CHANCE,
 pub use minds::{
     AGGRO_FT, AGGRO_MOST_FT, DETOUR_SLACK_FT, DETOUR_SPEEDUP, GROUP_FT, HOME_SPEEDUP, LEASH_FT,
     PATH_SEARCHES_PER_TICK, REPATH_EVERY, REPATH_FT, SAY_MOVES_EVERY, SEE_FT, WANDER_EVERY, WANDER_FT,
-    aggro_radius, creature_aggro, eyes, nearby,
+    aggro_radius, creature_aggro, nearby,
 };
 pub use mobs::RESPAWN_SECONDS;
 pub use moves::{BEHIND_FT, LEAST_ARC, MOVE_STOP_FT, MoveKind, move_kind};

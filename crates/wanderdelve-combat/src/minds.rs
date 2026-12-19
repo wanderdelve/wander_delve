@@ -232,11 +232,6 @@ pub fn nearby(a: [f64; 3], b: [f64; 3]) -> bool {
     (ta.0 - tb.0).abs() <= near && (ta.1 - tb.1).abs() <= near
 }
 
-/// Where someone at `at` looks from.
-pub fn eyes(at: [f64; 3]) -> [f64; 3] {
-    [at[0], at[1] + 5.0, at[2]]
-}
-
 /// How fast a mob runs, against a player.
 pub(crate) fn speed_of(c: &Creature) -> f64 {
     if c.speed > 0.0 { c.speed } else { 1.0 }
@@ -451,9 +446,7 @@ impl<S: CombatState> Combat<S> {
             if stealthed(v) && self.shade(m, u, false, now) != SHADE_SEEN {
                 continue;
             }
-            if found.is_none_or(|(_, g)| gap < g)
-                && self.sees(&mu.body.continent, eyes(mu.body.at), eyes(v.body.at))
-            {
+            if found.is_none_or(|(_, g)| gap < g) && self.sees(&mu.body.continent, mu.body.at, v.body.at) {
                 found = Some((u, gap));
             }
         }
@@ -506,9 +499,7 @@ impl<S: CombatState> Combat<S> {
             {
                 continue;
             }
-            if found.is_none_or(|(_, g)| gap < g)
-                && self.sees(&mu.body.continent, eyes(mu.body.at), eyes(ou.body.at))
-            {
+            if found.is_none_or(|(_, g)| gap < g) && self.sees(&mu.body.continent, mu.body.at, ou.body.at) {
                 found = Some((o, gap));
             }
         }

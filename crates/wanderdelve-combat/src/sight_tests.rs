@@ -155,3 +155,28 @@ fn being_hurt_starts_you_attacking_if_you_werent() {
     let attacking = f.cm.get(p).unwrap().fighter.as_ref().unwrap().attacking;
     assert_eq!(attacking, -1, "turned from the dummy");
 }
+
+/// Open ground with a wall 6.5 ft high across every line of sight, which takes feet as the ground's does.
+struct LowWalled;
+
+impl NavGround for LowWalled {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        Walled.at(x, z)
+    }
+    fn enters(&self, _: [f64; 3], _: [f64; 3]) -> Result<Option<String>> {
+        Ok(None)
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        use wanderdelve_ground::{SIGHT_CHEST_FT, SIGHT_EYE_FT};
+        Ok((from[1] + SIGHT_EYE_FT + to[1] + SIGHT_CHEST_FT) / 2.0 > 6.5)
+    }
+}
+
+#[test]
+fn a_mob_notices_no_one_over_a_wall_higher_than_its_eyes() {
+    let (mut f, p) = Fight::goblins(0.99); // the hostile one's -2
+    f.cm.state.grounds.insert("main".into(), Arc::new(LowWalled));
+    assert_eq!(f.cm.noticed(-2), None);
+    f.cm.state.grounds.clear();
+    assert_eq!(f.cm.noticed(-2), Some(p), "with the wall gone");
+}

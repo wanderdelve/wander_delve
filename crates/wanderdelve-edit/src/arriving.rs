@@ -5,7 +5,7 @@ use std::f64::consts::TAU;
 use std::sync::Arc;
 
 use serde_json::Value;
-use wanderdelve_combat::{AGGRO_MOST_FT, WANDER_FT, creature_aggro, eyes};
+use wanderdelve_combat::{AGGRO_MOST_FT, WANDER_FT, creature_aggro};
 use wanderdelve_ground::Ground;
 use wanderdelve_nav::{distance, horizontal, reaches, standing_on, walk_line};
 use wanderdelve_server::game::LINKSTONE_REACH_FT;
@@ -166,7 +166,7 @@ impl Editing {
             let haunts = haunts(&ground, &u, home);
             let attacked = |at: &[f64; 3]| {
                 let sees = |from: &&[f64; 3]| {
-                    distance(**from, *at) <= radius && ground.sees(eyes(**from), eyes(*at)).unwrap_or(true)
+                    distance(**from, *at) <= radius && ground.sees(**from, *at).unwrap_or(true)
                 };
                 haunts.iter().find(sees).copied()
             };
