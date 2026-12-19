@@ -83,7 +83,7 @@ async fn connect(addr: std::net::SocketAddr, name: &str) -> Ws {
 
 async fn next(ws: &mut Ws) -> serde_json::Value {
     loop {
-        match tokio::time::timeout(std::time::Duration::from_secs(5), ws.next())
+        match tokio::time::timeout(std::time::Duration::from_secs(60), ws.next())
             .await
             .unwrap()
         {
@@ -292,7 +292,7 @@ async fn a_client_in_memory_plays_the_same() {
     }
 
     drop(ada.tx);
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(60);
     while state.playing.count() != 0 {
         assert!(tokio::time::Instant::now() < deadline, "Ada is still playing");
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;

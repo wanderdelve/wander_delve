@@ -72,10 +72,7 @@ fn drawing_makes_its_tiles_ready() {
     let began = std::time::Instant::now();
     let mut loaded = Vec::new();
     while loaded.len() < 2 {
-        assert!(
-            began.elapsed() < std::time::Duration::from_secs(5),
-            "the tiles are read"
-        );
+        assert!(began.elapsed() < crate::testing::WAIT, "the tiles are read");
         loaded.extend(std::iter::from_fn(|| loader.next()));
         std::thread::sleep(std::time::Duration::from_millis(1));
     }

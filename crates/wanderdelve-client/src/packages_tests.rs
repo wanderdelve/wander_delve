@@ -59,7 +59,7 @@ fn a_package_worlds_play_draws_from_exactly_its_own_set() {
 fn heard_from(audio: &mut crate::audio::Audio, set: &PackageSet, world: Option<&str>) {
     let began = std::time::Instant::now();
     while !crate::packages::hear_from(audio, set, world) {
-        assert!(began.elapsed().as_secs() < 30, "listed in time");
+        assert!(began.elapsed() < crate::testing::WAIT, "listed in time");
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }

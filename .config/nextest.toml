@@ -3,8 +3,11 @@
 # each crate's tests/. A test running past its limit is stopped and fails, so no test can hang a
 # check.
 [profile.default]
-# Unit tests: reported slow past 5 s, stopped at 10 s.
-slow-timeout = { period = "5s", terminate-after = 2 }
+# Unit tests: reported slow past 5 s, which means one to speed up, and stopped at two minutes. That's
+# far longer than any takes, since a busy machine can make a test ten times slower or more, and it's
+# only there for tests that hang. Tests that wait on another thread or a server give up after a
+# minute, sooner than this, so they get to say what they waited for.
+slow-timeout = { period = "5s", terminate-after = 24 }
 # Every test runs, so one check reports every failure.
 fail-fast = false
 
@@ -12,9 +15,3 @@ fail-fast = false
 [[profile.default.overrides]]
 filter = "kind(test)"
 slow-timeout = { period = "60s", terminate-after = 5 }
-
-# Building a guide down a cave's mesh takes about 4 s alone, so a busy machine can push it past
-# the unit tests' 10 s.
-[[profile.default.overrides]]
-filter = "test(=pathguide::tests::a_guide_down_a_cave)"
-slow-timeout = { period = "15s", terminate-after = 4 }

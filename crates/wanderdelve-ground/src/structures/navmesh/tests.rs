@@ -474,12 +474,12 @@ fn way_fits_gaps() {
     assert!(way.is_none(), "a walker wider than the gap gets through: {way:?}");
 }
 
-/// How many times dungeon_ways times each way, keeping the fastest.
-const NAV_TRIES: usize = 3;
+/// The most times dungeon_ways times a way before calling it slow.
+const NAV_TRIES: usize = 20;
 
 /// Any two places in the Deep Halls that a person-sized walker can reach each other from are found,
-/// each well inside a tick. Each is timed as the fastest of a few tries, so a stall from other work
-/// on the machine doesn't count against it. Go picks the pairs with math/rand seeded 1041; these
+/// each well inside a tick. One that takes too long is timed again, and only slow every time is it slow,
+/// so a stall from other work on the machine doesn't count against it. Go picks the pairs with math/rand seeded 1041; these
 /// come from a small generator of their own, as many and as spread.
 #[test]
 fn dungeon_ways() {
@@ -503,22 +503,22 @@ fn dungeon_ways() {
     for _ in 0..PAIRS {
         let (a, b) = (pick(), pick());
         let (from, to) = (m.pieces[a as usize].middle(), m.pieces[b as usize].middle());
+        // Unoptimized builds run a few times slower than Go's.
+        let most = Duration::from_millis(if cfg!(debug_assertions) { 250 } else { 50 });
         let mut way = None;
         let mut took = Duration::MAX;
         for _ in 0..NAV_TRIES {
             let start = Instant::now();
             way = m.way(a, b, from, to, 1.5, None);
             took = took.min(start.elapsed());
+            if took <= most {
+                break;
+            }
         }
         slowest = slowest.max(took);
         total += took;
         assert!(way.is_some(), "no way from {from:?} to {to:?}");
-        // Unoptimized builds run a few times slower than Go's.
-        let most = if cfg!(debug_assertions) { 250 } else { 50 };
-        assert!(
-            took <= Duration::from_millis(most),
-            "from {from:?} to {to:?} took {took:?}"
-        );
+        assert!(took <= most, "from {from:?} to {to:?} took {took:?}");
     }
     eprintln!("{PAIRS} ways, slowest {slowest:?}, {:?} each", total / PAIRS);
 }

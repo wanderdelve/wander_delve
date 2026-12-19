@@ -110,13 +110,13 @@ fn the_builder_runs_until_its_stopped() {
         g: g.clone(),
         at: [80.0, 50.0, 0.0],
     }]); // a second while the first's waiting
-    let end = Instant::now() + Duration::from_secs(5);
+    let end = Instant::now() + Duration::from_secs(60);
     while !a.missing().is_empty() {
         assert!(Instant::now() < end, "{} chunks still unbuilt", a.missing().len());
         std::thread::sleep(Duration::from_millis(10));
     }
     a.stop();
-    let end = Instant::now() + Duration::from_secs(1);
+    let end = Instant::now() + Duration::from_secs(60);
     while !runner.is_finished() {
         assert!(Instant::now() < end, "still running");
         std::thread::sleep(Duration::from_millis(10));

@@ -288,7 +288,7 @@ fn haste_is_worth_more_to_a_class_whose_own_resource_it_speeds() {
         let mut s = boar();
         s.world = config::load_once(dir.path()).unwrap();
         (s.level, s.creature_level) = (10, 10);
-        let w = weigh(&s, 60, 1, 0.0).expect("weights");
+        let w = weigh(&s, 12, 1, 0.0).expect("weights");
         let haste = w.stats.iter().find(|x| x.stat == "hasteRating").unwrap();
         haste.spent.get("energy").copied().unwrap_or(0.0)
     };

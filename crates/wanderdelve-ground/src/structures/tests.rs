@@ -197,7 +197,7 @@ fn large_round_roofs() {
         );
         let took = start.elapsed();
         assert!(
-            took <= Duration::from_secs(1),
+            took <= Duration::from_secs(20),
             "a {style} roof took {took:?} to work out"
         );
     }

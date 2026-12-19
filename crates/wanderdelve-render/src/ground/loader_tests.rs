@@ -6,6 +6,9 @@ use wanderdelve_ground::{CELL_CORNERS, DrawnTile, TILE_CELLS};
 use crate::ground::TileSource;
 use crate::ground::loader::{Loaded, Loader};
 
+/// How long to wait for the loader, which only a hang takes, however busy the machine.
+const WAIT: Duration = Duration::from_secs(60);
+
 /// Flat ground east of x = 0, read slowly, noting each tile read.
 struct East {
     read: Mutex<Vec<(i64, i64)>>,
@@ -34,7 +37,7 @@ fn drain(loader: &Loader) -> Vec<Loaded> {
     let began = Instant::now();
     let mut out = Vec::new();
     while loader.busy() || out.is_empty() {
-        assert!(began.elapsed() < Duration::from_secs(5), "the loader finishes");
+        assert!(began.elapsed() < WAIT, "the loader finishes");
         while let Some(loaded) = loader.next() {
             out.push(loaded);
         }
@@ -186,7 +189,7 @@ fn a_tile_read_and_not_taken_yet_isnt_read_again() {
     loader.want(&[(4, 0)]);
     let began = Instant::now();
     while source.read.lock().unwrap().len() < 9 {
-        assert!(began.elapsed() < Duration::from_secs(5));
+        assert!(began.elapsed() < WAIT);
         std::thread::sleep(Duration::from_millis(1));
     }
     std::thread::sleep(Duration::from_millis(30));

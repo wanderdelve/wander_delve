@@ -9,7 +9,7 @@ use crate::lan::{Finder, Found};
 
 /// Waits till `finder` finds what `done` wants, giving what it found then.
 fn find_until(finder: &Finder, done: impl Fn(&[Found]) -> bool) -> Vec<Found> {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + crate::testing::WAIT;
     loop {
         let found = finder.found();
         if done(&found) {

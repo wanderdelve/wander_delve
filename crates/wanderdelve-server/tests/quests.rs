@@ -16,7 +16,7 @@ type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<T
 async fn until(ws: &mut Ws, t: &str) -> Vec<Value> {
     let mut got = Vec::new();
     loop {
-        let m = tokio::time::timeout(std::time::Duration::from_secs(5), ws.next())
+        let m = tokio::time::timeout(std::time::Duration::from_secs(60), ws.next())
             .await
             .unwrap_or_else(|_| panic!("no {t} came: heard {got:?}"));
         let Some(Ok(Message::Text(text))) = m else {

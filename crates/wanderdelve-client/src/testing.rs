@@ -109,7 +109,7 @@ pub fn disabled(harness: &Harness<'_, App>, label: &str) -> bool {
 /// The longest a test waits on a server or another thread. A whole `bin/check` loads the machine
 /// enough that a server just started can take seconds to answer; a wait ends as soon as what
 /// it waits for happens, so only a failing test waits this long.
-pub const WAIT: Duration = Duration::from_secs(15);
+pub const WAIT: Duration = Duration::from_secs(60);
 
 /// Runs frames until `label` shows, as work on other threads finishes.
 pub fn wait_for(harness: &mut Harness<'_, App>, label: &str) {

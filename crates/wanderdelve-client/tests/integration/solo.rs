@@ -38,7 +38,7 @@ fn the_app_runs_a_world_and_stopping_it_saves() {
     assert_eq!(host.world().name, "Fixture");
     let mut ada = host.connect(&Login::Named("Ada".into()), || {});
     let mut scene = Scene::default();
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + wanderdelve_client::testing::WAIT;
     while scene.you.is_none() {
         assert!(Instant::now() < deadline, "never welcomed");
         for heard in ada.heard() {
@@ -103,7 +103,7 @@ fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
 
     // Closing stops listening; the game goes on.
     drop(lan);
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + wanderdelve_client::testing::WAIT;
     while wanderdelve_client::net::status(&addr, &pins).is_ok() {
         assert!(Instant::now() < deadline, "still listening");
         std::thread::sleep(Duration::from_millis(20));

@@ -63,7 +63,7 @@ fn a_button_clicks() {
     harness.run();
     assert!(harness.state().shared().audio.asked().is_empty());
     testing::click(&mut harness, "Options");
-    let until = Instant::now() + Duration::from_secs(2);
+    let until = Instant::now() + testing::WAIT;
     while !harness.state().shared().audio.asked().contains(&"ui-click") && Instant::now() < until {
         std::thread::sleep(TOGETHER / 3);
         harness.step();
