@@ -134,6 +134,36 @@ impl Ground {
         )
     }
 
+    /// How high the rock, slab or structure over `from` is, when there's one within `most` ft.
+    pub fn ceiling_over(&self, from: [f64; 3], most: f64) -> Result<Option<f64>> {
+        let [x, y, z] = from;
+        let plates = self.plates_near(x, z, crate::slabs::SLAB_REACH_FT)?;
+        let slabs: Vec<&Slab> = plates
+            .iter()
+            .flat_map(|p| &p.slabs)
+            .filter(|s| s.near(x, z, 0.0))
+            .collect();
+        let structures = self.structures_near(x, z, 0.0)?;
+        let rock = |x, y, z| self.rock_at(x, y, z);
+        let open = |up: f64| -> Result<bool> {
+            let to = [x, y + up, z];
+            // The rock at the very top too, which a line of sight takes no notice of.
+            Ok(!self.rock_at(x, y + up, z)? && sight_clear(from, to, &rock, &[], &slabs, &structures)?)
+        };
+        if open(most)? {
+            return Ok(None);
+        }
+        let (mut low, mut high) = (0.0, most);
+        while high - low > 0.02 {
+            let middle = (low + high) / 2.0;
+            match open(middle)? {
+                true => low = middle,
+                false => high = middle,
+            }
+        }
+        Ok(Some(y + low))
+    }
+
     /// Whether (x, y, z) is under the ground and in none of the bakes' air.
     fn rock_at(&self, x: f64, y: f64, z: f64) -> Result<bool> {
         match self.height_at(x, z)? {

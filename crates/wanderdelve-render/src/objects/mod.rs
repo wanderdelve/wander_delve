@@ -72,9 +72,10 @@ impl Catalogue {
     /// kinds of asset.
     pub fn read(set: &PackageSet) -> anyhow::Result<Catalogue> {
         let mut out = Catalogue::default();
-        for (holder, _) in wanderdelve_world::linkstones::Holder::ALL {
-            let recipe = Recipe::parse(holder.definition().as_bytes())?;
-            out.recipes.insert(holder.kind().to_string(), Arc::new(recipe));
+        use wanderdelve_world::linkstones::{built_in, built_in_kinds};
+        for kind in built_in_kinds() {
+            let recipe = Recipe::parse(built_in(kind).unwrap_or_default().as_bytes())?;
+            out.recipes.insert(kind.to_string(), Arc::new(recipe));
         }
         for member in set.members() {
             let package = Package {

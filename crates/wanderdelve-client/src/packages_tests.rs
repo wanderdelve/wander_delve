@@ -11,8 +11,8 @@ fn assets() -> PackageSet {
 
 /// How many recipes the test package set's packages other than its Worlds have: each object by its package.
 const RECIPES: usize = 186;
-/// How many the game has itself: Linkstones' holders.
-const HOLDERS: usize = wanderdelve_world::linkstones::Holder::ALL.len();
+/// How many the game has itself: Linkstones' holders and their chain.
+const HOLDERS: usize = wanderdelve_world::linkstones::Holder::ALL.len() + 1;
 
 #[test]
 fn the_packages_object_definitions_are_read_once_and_kept() {

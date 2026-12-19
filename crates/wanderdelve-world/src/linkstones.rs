@@ -74,6 +74,26 @@ impl Holder {
     }
 }
 
+/// A length of the chain that runs from the top of a `Holder::Chains` up to the ceiling, an object kind
+/// built into the game as the holders are, and how long it is and how far over the stone's foot it
+/// starts, in feet.
+pub const CHAIN: &str = "linkstone holder:chain";
+pub const CHAIN_FT: f64 = 1.4;
+pub const CHAIN_FROM_FT: f64 = 8.5;
+
+/// The object kinds built into the game: the holders, and their chain.
+pub fn built_in_kinds() -> impl Iterator<Item = &'static str> {
+    Holder::ALL.into_iter().map(|(h, _)| h.kind()).chain([CHAIN])
+}
+
+/// The object definition of kind `kind`, if it's built into the game.
+pub fn built_in(kind: &str) -> Option<&'static str> {
+    match kind {
+        CHAIN => Some(include_str!("holders/chain.json")),
+        _ => Holder::of_kind(kind).map(Holder::definition),
+    }
+}
+
 /// Which way the fog runs over a stone.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -209,6 +229,8 @@ mod tests {
             let slug = wanderdelve_source::names::package_of(holder.kind()).unwrap();
             assert!(!wanderdelve_source::manifest::is_slug(slug), "{slug}");
         }
+        assert!(built_in_kinds().all(|k| built_in(k).is_some()));
+        assert_eq!(built_in("stock-objects:barrel"), None);
         assert_eq!(Holder::of_kind("stock-objects:barrel"), None);
     }
 }

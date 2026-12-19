@@ -486,7 +486,7 @@ impl Source {
     /// As `object_key`, for kind `kind` as package `from` names it, a bare id being `from`'s own.
     /// A Linkstone's holder is the game's own, and known by its kind.
     pub fn object_key_from(&self, from: &str, kind: &str) -> Option<String> {
-        if crate::linkstones::Holder::of_kind(kind).is_some() {
+        if crate::linkstones::built_in(kind).is_some() {
             return Some(kind.to_string());
         }
         let world = self;

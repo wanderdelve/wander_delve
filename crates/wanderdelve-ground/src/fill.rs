@@ -16,6 +16,10 @@ use crate::{EMPTY_FT, Ground, Result, SIGHT_EYE_FT, STEP_FT, TILE_FT, max_climb}
 /// How tall a walker is, for what's in their way.
 pub const HEAD_FT: f64 = 6.0;
 
+/// The longest chain a Linkstone hangs by, in feet: with a ceiling further up than this it has only its
+/// own.
+const LONGEST_CHAIN_FT: f64 = 60.0;
+
 /// A World's object: its size and solid, as its definition keeps them, and its tags.
 pub(crate) type PackageObject = (Arc<KindEntry>, Arc<Vec<String>>);
 
@@ -44,9 +48,9 @@ impl Ground {
             return Ok(None);
         };
         self.objects.get(&key, || {
-            if let Some(holder) = wanderdelve_world::linkstones::Holder::of_kind(&key) {
-                let entry: KindEntry = serde_json::from_str(holder.definition())
-                    .map_err(|e| crate::Error::new(format!("{key}: {e}")))?;
+            if let Some(definition) = wanderdelve_world::linkstones::built_in(&key) {
+                let entry: KindEntry =
+                    serde_json::from_str(definition).map_err(|e| crate::Error::new(format!("{key}: {e}")))?;
                 return Ok(Some((Arc::new(entry), Arc::default())));
             }
             let Some(slug) = wanderdelve_source::names::package_of(&key) else {
@@ -143,7 +147,7 @@ impl Ground {
         let placed = self.with_tile(tx, tz, |t| t.placed.clone())?;
         let stones = self
             .linkstones
-            .get(&(), || Ok(Arc::new(self.read_linkstones())))?;
+            .get(&(), || Ok(Arc::new(self.read_linkstones()?)))?;
         let tile = |v: f64| (v / TILE_FT).floor() as i64;
         let mut here = stones
             .iter()
@@ -157,27 +161,42 @@ impl Ground {
         Ok(Some(out))
     }
 
-    /// The holders of the Linkstones here, as placements.
-    fn read_linkstones(&self) -> Vec<Placement> {
+    /// The holders of the Linkstones here, as placements, and the chains of those hung from a ceiling.
+    fn read_linkstones(&self) -> Result<Vec<Placement>> {
         use wanderdelve_world::dungeons::Place;
+        use wanderdelve_world::linkstones::{CHAIN, CHAIN_FROM_FT, CHAIN_FT, Holder};
         let here = match &self.dungeon {
             Some(dungeon) => Place::Dungeon(dungeon.id.clone()),
             None => Place::Land(self.continent.clone()),
         };
         let all = wanderdelve_world::linkstones::linkstones(&self.source);
         let stones = all.into_iter().filter(|s| s.place == here);
-        stones
-            .map(|s| Placement {
-                kind: s.holder.kind().into(),
-                x: s.at[0],
-                y: s.at[1],
-                z: s.at[2],
+        let mut out = Vec::new();
+        for s in stones {
+            let [x, y, z] = s.at;
+            let at = |kind: &str, y: f64| Placement {
+                kind: kind.into(),
+                x,
+                y,
+                z,
                 yaw: s.yaw,
                 scale: 1.0,
                 absolute: true,
                 ..Default::default()
-            })
-            .collect()
+            };
+            out.push(at(s.holder.kind(), y));
+            let from = y + CHAIN_FROM_FT;
+            let ceiling = match s.holder {
+                Holder::Chains => self.ceiling_over([x, from, z], LONGEST_CHAIN_FT)?,
+                _ => None,
+            };
+            if let Some(top) = ceiling {
+                // Down from the ceiling, so the last length, not the first, is the one that overlaps.
+                let lengths = ((top - from) / CHAIN_FT).ceil().max(0.0) as usize;
+                out.extend((1..=lengths).map(|n| at(CHAIN, (top - CHAIN_FT * n as f64).max(from))));
+            }
+        }
+        Ok(out)
     }
 
     /// What fill finds in a tile the first time it's asked: the trees and objects placed in it, and

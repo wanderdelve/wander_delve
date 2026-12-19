@@ -198,4 +198,54 @@ mod tests {
             assert!(ground.placed_at(other[0], other[1]).unwrap().is_none());
         }
     }
+
+    /// A stone hung in chains hangs from the ceiling over it, and from nothing out of doors.
+    #[test]
+    fn a_hung_linkstones_chain_reaches_the_ceiling() {
+        use wanderdelve_world::linkstones::{CHAIN, CHAIN_FROM_FT, CHAIN_FT, LINKSTONES};
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        // A floor over the cellar, for a ceiling.
+        let mut plan = package.records.get("structures", "cellar").unwrap().clone();
+        let mut upper = plan["floors"][0].clone();
+        (upper["id"], upper["y"]) = ("upper".into(), 14.into());
+        plan["floors"].as_array_mut().unwrap().push(upper);
+        package.records.insert("structures", "cellar", plan).unwrap();
+        let stone = |at: [f64; 3]| {
+            let record = serde_json::json!({"id": "a", "name": "a", "at": at, "holder": "chains"});
+            record.as_object().unwrap().clone()
+        };
+        let land = package.lands.get_mut("main").unwrap();
+        land.records
+            .insert(LINKSTONES, "a", stone([30.0, 10.0, 40.0]))
+            .unwrap();
+        let cellar = package.dungeons.values_mut().next().unwrap();
+        cellar
+            .records
+            .insert(LINKSTONES, "a", stone([110.0, 10.0, 110.0]))
+            .unwrap();
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = wanderdelve_world::source::Source::package(set, &package.manifest.slug).unwrap();
+        let source = Arc::new(source);
+        let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+        let outside = crate::Ground::of(source.clone(), "main");
+        let cellar = crate::Ground::of_dungeon(source, dungeons.values().next().unwrap()).unwrap();
+        let lengths = |ground: &crate::Ground| {
+            let things = ground.things_in_tile(0, 0).unwrap().into_iter();
+            let mut at: Vec<f64> = things.filter(|t| t.kind == CHAIN).map(|t| t.bottom).collect();
+            at.sort_by(f64::total_cmp);
+            at
+        };
+        assert!(lengths(&outside).is_empty(), "there's only sky over it");
+        let ring = 10.0 + CHAIN_FROM_FT;
+        let ceiling = cellar.ceiling_over([110.0, ring, 110.0], 60.0).unwrap().unwrap();
+        assert!((20.0..30.0).contains(&ceiling), "{ceiling}");
+        let chain = lengths(&cellar);
+        assert!((chain[0] - ring).abs() < 0.01, "from the ring: {chain:?}");
+        let top = chain.last().unwrap() + CHAIN_FT;
+        assert!((top - ceiling).abs() < 0.01, "to the ceiling: {top}");
+        assert!(
+            chain.windows(2).all(|w| w[1] - w[0] <= CHAIN_FT + 0.01),
+            "with no gaps"
+        );
+    }
 }
