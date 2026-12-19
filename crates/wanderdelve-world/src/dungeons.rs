@@ -42,7 +42,73 @@ pub enum Way {
         inside: End,
         /// Its end in the world.
         world: WorldEnd,
+        /// The pattern its light moves in.
+        #[serde(default)]
+        pattern: Pattern,
+        /// Its light's color, or None for its dungeon's usual one.
+        #[serde(default)]
+        color: Option<Color>,
     },
+}
+
+/// The pattern a portal's light moves in, by its name in kebab case.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Pattern {
+    WellingFog,
+    OpeningClouds,
+    PoolRings,
+    SlowBreath,
+    DrawnThreads,
+    #[default]
+    DeepWell,
+    RisingMotes,
+    InkVeins,
+}
+
+impl Pattern {
+    /// Every pattern and its name.
+    pub const ALL: [(Pattern, &str); 8] = [
+        (Pattern::WellingFog, "welling-fog"),
+        (Pattern::OpeningClouds, "opening-clouds"),
+        (Pattern::PoolRings, "pool-rings"),
+        (Pattern::SlowBreath, "slow-breath"),
+        (Pattern::DrawnThreads, "drawn-threads"),
+        (Pattern::DeepWell, "deep-well"),
+        (Pattern::RisingMotes, "rising-motes"),
+        (Pattern::InkVeins, "ink-veins"),
+    ];
+}
+
+/// A color, red, green and blue, written `#rrggbb`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "String")]
+pub struct Color(pub [u8; 3]);
+
+impl TryFrom<String> for Color {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Color, String> {
+        let digits = text
+            .strip_prefix('#')
+            .filter(|d| d.len() == 6 && d.bytes().all(|b| b.is_ascii_hexdigit()));
+        let number = digits.and_then(|d| u32::from_str_radix(d, 16).ok());
+        let [_, r, g, b] = number
+            .ok_or_else(|| format!("{text} isn't a color such as #1aada8"))?
+            .to_be_bytes();
+        Ok(Color([r, g, b]))
+    }
+}
+
+impl Dungeon {
+    /// The usual color of its portals: teal for one player, blue for up to 5 and red for more.
+    pub fn color(&self) -> Color {
+        Color(match self.players {
+            ..=1 => [26, 173, 168],
+            2..=5 => [84, 125, 255],
+            _ => [235, 41, 36],
+        })
+    }
 }
 
 impl Way {

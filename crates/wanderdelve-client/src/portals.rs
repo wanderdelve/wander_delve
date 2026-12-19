@@ -54,7 +54,10 @@ pub fn here(
 ) -> Vec<Portal> {
     let mut out = Vec::new();
     if let Some(dungeon) = inside {
-        for Way::Portal { id, inside, world } in &dungeon.ways {
+        for Way::Portal {
+            id, inside, world, ..
+        } in &dungeon.ways
+        {
             let name = source
                 .land(&world.land)
                 .and_then(|l| l.settings.get("name")?.as_str());

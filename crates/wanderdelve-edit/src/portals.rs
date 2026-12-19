@@ -7,6 +7,7 @@ use wanderdelve_source::Dungeon;
 use wanderdelve_source::dungeon::DUNGEONS;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::records::is_word;
+use wanderdelve_world::dungeons::{Color, Pattern};
 
 /// What to set of an end of a portal: each part given.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -17,6 +18,15 @@ pub struct EndChange {
     pub yaw: Option<f64>,
     /// How wide and how high it is, ft.
     pub size: Option<[f64; 2]>,
+}
+
+/// What to set of how a portal looks: each part given. An empty one goes back to the usual.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LookChange {
+    /// The pattern its light moves in, by name.
+    pub pattern: Option<String>,
+    /// Its light's color, `#rrggbb`.
+    pub color: Option<String>,
 }
 
 /// A portal, as its dungeon holds it.
@@ -80,6 +90,7 @@ pub fn set_portal(
     inside: &EndChange,
     world: &EndChange,
     land: Option<&str>,
+    look: &LookChange,
 ) -> Result<Portal, String> {
     let settings = settings(folder, dungeon)?;
     let mut ways = ways(&settings);
@@ -105,6 +116,7 @@ pub fn set_portal(
         }
         way["world"]["land"] = land.into();
     }
+    set_look(&mut way, look)?;
     match at {
         Some(n) => ways[n] = way.clone(),
         None => ways.push(way.clone()),
@@ -114,6 +126,31 @@ pub fn set_portal(
         dungeon: dungeon.into(),
         way,
     })
+}
+
+fn set_look(way: &mut Value, look: &LookChange) -> Result<(), String> {
+    if let Some(pattern) = look.pattern.as_deref().filter(|p| !p.is_empty()) {
+        let names = Pattern::ALL.map(|(_, name)| name);
+        if !names.contains(&pattern) {
+            return Err(format!(
+                "there's no pattern {pattern}: they're {}",
+                names.join(", ")
+            ));
+        }
+    }
+    if let Some(color) = look.color.clone().filter(|c| !c.is_empty()) {
+        Color::try_from(color)?;
+    }
+    for (key, value) in [("pattern", &look.pattern), ("color", &look.color)] {
+        match value.as_deref() {
+            None => {}
+            Some("") => {
+                way.as_object_mut().map(|w| w.remove(key));
+            }
+            Some(value) => way[key] = value.into(),
+        }
+    }
+    Ok(())
 }
 
 fn set_end(end: &mut Value, change: &EndChange) -> Result<(), String> {

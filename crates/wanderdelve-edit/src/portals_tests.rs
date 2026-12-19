@@ -74,3 +74,25 @@ fn a_portal_that_cant_be_is_refused() {
         Value::Array(Vec::new())
     );
 }
+
+#[test]
+fn a_portals_pattern_and_color_are_set_and_taken_away() {
+    let dir = with_cellar();
+    let f = dir.path().to_str().unwrap();
+    let set = |more: &[&str]| {
+        let mut args = vec!["portal", "set", f, "--dungeon", "cellar", "--id", "door"];
+        args.extend(more);
+        delvedit(&args)
+    };
+    set(&["--inside", "1,2,3", "--world", "4,5,6"]).unwrap();
+    let way = set(&["--pattern", "ink-veins", "--color", "#ff8000"]).unwrap();
+    assert_eq!(
+        (&way["pattern"], &way["color"]),
+        (&json!("ink-veins"), &json!("#ff8000"))
+    );
+    let way = set(&["--color", ""]).unwrap();
+    assert_eq!((&way["pattern"], way.get("color")), (&json!("ink-veins"), None));
+    let why = set(&["--pattern", "plaid"]).unwrap_err().to_string();
+    assert!(why.contains("pool-rings"), "it lists them: {why}");
+    assert!(set(&["--color", "red"]).is_err());
+}

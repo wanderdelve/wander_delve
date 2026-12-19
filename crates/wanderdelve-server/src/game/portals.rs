@@ -154,7 +154,10 @@ impl Game {
             .values()
             .filter(|d| !within || d.id == dungeon)
         {
-            for Way::Portal { id, inside, world } in &d.ways {
+            for Way::Portal {
+                id, inside, world, ..
+            } in &d.ways
+            {
                 let end = if within { inside } else { &world.end };
                 if (within || world.land == key) && end.goes_in(from, to) {
                     return Some(Into {

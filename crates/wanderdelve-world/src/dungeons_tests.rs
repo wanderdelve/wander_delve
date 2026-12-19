@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value, json};
 use wanderdelve_source::{Dungeon, Manifest, Package, PackageSet};
 
-use crate::dungeons::{End, Way, WorldEnd, read_dungeons};
+use crate::dungeons::{Color, End, Pattern, Way, WorldEnd, read_dungeons};
 use crate::source::Source;
 use crate::testworld::TestWorld;
 
@@ -52,6 +52,8 @@ fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
                 land: "main".into(),
                 end: End::new([10.0, 4.0, 26.0], 0.0)
             },
+            pattern: Pattern::DeepWell,
+            color: None,
         }]
     );
     assert_eq!(cellar.ways[0].id(), "door");
@@ -159,4 +161,37 @@ fn a_step_into_a_shut_portal_stops_at_its_surface_and_slides_along_it() {
         None,
         "from behind"
     );
+}
+
+#[test]
+fn a_portal_has_a_pattern_and_a_color_or_its_dungeons_usual_ones() {
+    let read = |look: &str| {
+        let way = format!(
+            r#"{{"id": "a", "kind": "portal", "inside": {{"at": [0, 0, 0]}}, "world": {{"at": [0, 0, 0]}}{look}}}"#
+        );
+        serde_json::from_str::<Way>(&way)
+    };
+    let Way::Portal { pattern, color, .. } =
+        read(r##", "pattern": "ink-veins", "color": "#ff8000""##).unwrap();
+    assert_eq!((pattern, color), (Pattern::InkVeins, Some(Color([255, 128, 0]))));
+    for (pattern, name) in Pattern::ALL {
+        let read: Pattern = serde_json::from_value(name.into()).unwrap();
+        assert_eq!(read, pattern);
+    }
+    for bad in [
+        r#", "pattern": "plaid""#,
+        r#", "color": "red""#,
+        r##", "color": "#+12345""##,
+    ] {
+        assert!(read(bad).is_err(), "{bad}");
+    }
+    let w = TestWorld::new("{}", &["main"]).dungeon("cellar", CELLAR).open();
+    let mut cellar = w.dungeons["cellar"].clone();
+    let mut usual = |players| {
+        cellar.players = players;
+        cellar.color().0
+    };
+    let (solo, party, raid) = (usual(1), usual(5), usual(6));
+    assert_eq!(usual(2), party);
+    assert!(solo[1] > solo[0] && party[2] > party[1] && raid[0] > raid[2]);
 }

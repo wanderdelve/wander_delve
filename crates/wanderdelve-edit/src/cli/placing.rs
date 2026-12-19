@@ -526,6 +526,8 @@ pub enum ArrivalCommand {
 }
 
 /// What `portal` does. A portal is picked by its dungeon and its id.
+// There's one, made as the command's read.
+#[allow(clippy::large_enum_variant)]
 #[derive(Subcommand, Debug)]
 pub enum PortalCommand {
     /// Lists the package's portals, or one dungeon's. Changes nothing.
@@ -566,6 +568,14 @@ pub enum PortalCommand {
         /// The Land its end in the world is on, when it isn't the one the dungeon stands in.
         #[arg(long)]
         land: Option<String>,
+        /// The pattern its light moves in: welling-fog, opening-clouds, pool-rings, slow-breath,
+        /// drawn-threads, deep-well, rising-motes or ink-veins. Empty for the usual, deep-well.
+        #[arg(long)]
+        pattern: Option<String>,
+        /// Its light's color, #rrggbb. Empty for the usual: teal for a dungeon for one, blue for up
+        /// to 5 and red for more.
+        #[arg(long)]
+        color: Option<String>,
     },
     /// Takes a portal away, and saves its dungeon.
     Remove {
@@ -969,7 +979,7 @@ pub(super) fn arrival(command: ArrivalCommand) -> Result<Printed> {
 
 /// Runs a `portal` command.
 pub(super) fn portal(command: PortalCommand) -> Result<Printed> {
-    use crate::portals::{EndChange, portals, remove_portal, set_portal};
+    use crate::portals::{EndChange, LookChange, portals, remove_portal, set_portal};
     let msg = anyhow::Error::msg;
     match command {
         PortalCommand::List { folder, dungeon } => {
@@ -987,6 +997,8 @@ pub(super) fn portal(command: PortalCommand) -> Result<Printed> {
             world_yaw,
             world_size,
             land,
+            pattern,
+            color,
         } => {
             let inside = EndChange {
                 at: inside,
@@ -998,8 +1010,10 @@ pub(super) fn portal(command: PortalCommand) -> Result<Printed> {
                 yaw: world_yaw,
                 size: world_size,
             };
+            let look = LookChange { pattern, color };
             let folder = open(&folder)?;
-            let set = set_portal(&folder, &dungeon, &id, &inside, &world, land.as_deref()).map_err(msg)?;
+            let set =
+                set_portal(&folder, &dungeon, &id, &inside, &world, land.as_deref(), &look).map_err(msg)?;
             Printed::json(&serde_json::to_value(set)?)
         }
         PortalCommand::Remove { folder, dungeon, id } => {
