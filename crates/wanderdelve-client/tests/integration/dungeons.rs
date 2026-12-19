@@ -96,6 +96,74 @@ fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_an_alert_says_why() 
 }
 
 #[test]
+fn right_clicking_a_linkstone_lists_where_it_goes_and_picking_the_dungeon_takes_you_in() {
+    let (data, shared) = testing::fresh();
+    let mut package = wanderdelve_source::testing::dungeon_world();
+    let stone = |id: &str, at: [f64; 3], links: &[&str]| {
+        let record = serde_json::json!({"id": id, "name": id, "at": at, "links": links});
+        record.as_object().unwrap().clone()
+    };
+    let land = package.lands.get_mut("main").unwrap();
+    let town = stone("town", [40.0, 10.0, 40.0], &["deep"]);
+    land.records.insert("linkstones", "town", town).unwrap();
+    let cellar = package.dungeons.get_mut(wanderdelve_source::testing::DUNGEON);
+    let deep = stone("deep", [116.0, 10.0, 112.0], &[]);
+    let inside = &mut cellar.unwrap().records;
+    inside.insert("linkstones", "deep", deep).unwrap();
+    let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+    let world = World::read_package(set, &package.manifest.slug).unwrap();
+    let start = Box::new(move || Host::play_test(world, "main", [40.0, 10.0, 32.0]));
+    let mut app = App::new(Start::default(), shared);
+    app.open(PlayingScreen::hosted("Bare", Host::tester(), start));
+    let mut harness = testing::harness(app);
+    let began = Instant::now();
+    while harness.query_by_label("Levels 1 to 3, solo").is_none() {
+        assert!(began.elapsed() < testing::WAIT, "the list never opened");
+        harness.step();
+        std::thread::sleep(Duration::from_millis(5));
+        let Some(view) = harness.state().shared().view.as_ref() else {
+            continue;
+        };
+        // On the middle of the stone, as the camera has it.
+        let Some(at) = view.camera.to_screen(glam::Vec3::new(40.0, 13.9, 40.0)) else {
+            continue;
+        };
+        let rect = harness.get_by_label("World view").rect();
+        let share = egui::vec2((at.x + 1.0) / 2.0, (1.0 - at.y) / 2.0);
+        let pos = rect.left_top() + rect.size() * share;
+        harness.event(egui::Event::PointerMoved(pos));
+        harness.step();
+        for pressed in [true, false] {
+            harness.event(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+            harness.step();
+        }
+    }
+    harness.get_by_label("The Cellar").click();
+    let began = Instant::now();
+    while harness
+        .state()
+        .shared()
+        .view
+        .as_ref()
+        .is_none_or(|v| v.sight_ft != Some(300.0))
+    {
+        assert!(began.elapsed() < testing::WAIT, "never came into the cellar");
+        harness.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        harness.query_by_label("Levels 1 to 3, solo").is_none(),
+        "the list's closed"
+    );
+    drop(data);
+}
+
+#[test]
 fn play_testing_a_dungeon_starts_you_in_a_copy_of_it_that_you_can_walk_out_of_and_back_into() {
     let (data, shared) = testing::fresh();
     let mut package = wanderdelve_source::testing::dungeon_world();

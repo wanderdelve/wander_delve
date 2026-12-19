@@ -182,6 +182,12 @@ impl Session {
                 wanderdelve_protocol::messages::FoundSecretsFromClient {},
             ));
         }
+        if let Some(walking) = &self.walking {
+            self.travel.keep_by(&walking.linkstones, walking.walker.at);
+        }
+        if let Some(message) = self.travel.show(ctx) {
+            self.conn.send(message);
+        }
         for message in crate::objects_view::windows(ctx, &mut self.objects) {
             self.conn.send(message);
         }
@@ -452,6 +458,7 @@ impl Session {
             self.items_windows.character_open.shut(close),
             self.social_window.open.shut(close),
             self.mail.open.shut(close),
+            self.travel.open.shut(close),
             self.spellbook.open.shut(close),
             self.spots_window.open.shut(close),
             self.keys.open.shut(close),

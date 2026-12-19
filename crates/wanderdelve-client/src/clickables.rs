@@ -1,5 +1,5 @@
 //! What in the world a right-click uses: the objects for your quests, readables, lootable
-//! objects, gathering nodes, mailboxes and your bobber, as the old client's `play/questObjects.js` and those
+//! objects, gathering nodes, mailboxes, Linkstones and your bobber, as the old client's `play/questObjects.js` and those
 //! beside it have them. The pointer over one says what a right-click does and whether you're near
 //! enough, with its label by it.
 
@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use wanderdelve_ground::{Ground, ObjectPlacement};
 use wanderdelve_render::Camera;
+use wanderdelve_world::linkstones::{Linkstone, MIDDLE_FT, RADIUS_FT};
 
 use crate::cursors::Kind;
 use crate::loot::{LOOT_REACH_FT, Loot};
@@ -27,7 +28,7 @@ const PLAIN_FT: f64 = 3.0;
 /// What a right-click on one does.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Does {
-    /// Uses, reads or gathers it, or opens its quests or your mail, by its key.
+    /// Uses, reads or gathers it, or opens its quests, your mail or where it goes, by its key.
     Use(String),
     /// Opens what it holds, by its key.
     Loot(String),
@@ -71,8 +72,14 @@ pub struct Clickable {
     pub glows: bool,
 }
 
-/// Everything there is to right-click. Where two are the same object, the first is clicked.
-pub fn clickables(objects: &Objects, crafts: &Crafts, loot: &Loot, mail: &Mail) -> Vec<Clickable> {
+/// Everything there is to right-click, `stones` the Linkstones where you are. Where two are the same object, the first is clicked.
+pub fn clickables(
+    objects: &Objects,
+    crafts: &Crafts,
+    loot: &Loot,
+    mail: &Mail,
+    stones: &[Linkstone],
+) -> Vec<Clickable> {
     let one = |does: Does, pointer: Kind, words: String, at: [f64; 2], reach: f64| Clickable {
         does,
         pointer: Some(pointer),
@@ -128,6 +135,14 @@ pub fn clickables(objects: &Objects, crafts: &Crafts, loot: &Loot, mail: &Mail) 
         let does = Does::Use(b.key.clone());
         one(does, Kind::Use, letters.clone(), b.at, MAILBOX_REACH_FT)
     });
+    let stones = stones.iter().map(|s| {
+        let [x, y, z] = s.at;
+        let does = Does::Use(crate::travel::key_of(s));
+        Clickable {
+            stands: Stands::Other(y, MIDDLE_FT + RADIUS_FT),
+            ..one(does, Kind::Use, "Travel".into(), [x, z], crate::travel::REACH_FT)
+        }
+    });
     let bobber = crafts.fishing.iter().filter_map(|f| {
         let [x, y, z] = f.at?;
         let words = if f.bite { "Reel in: a bite!" } else { "Reel in" };
@@ -142,6 +157,7 @@ pub fn clickables(objects: &Objects, crafts: &Crafts, loot: &Loot, mail: &Mail) 
         .chain(quest)
         .chain(nodes)
         .chain(mailboxes)
+        .chain(stones)
         .collect()
 }
 

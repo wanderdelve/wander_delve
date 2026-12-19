@@ -227,7 +227,13 @@ impl Session {
         let shown = self.seen(walking, rect);
         drop(timed);
         let timed = wanderdelve_render::timing::part("standing things to click");
-        let around = crate::clickables::clickables(&self.objects, &self.crafts, &self.loot, &self.mail);
+        let around = crate::clickables::clickables(
+            &self.objects,
+            &self.crafts,
+            &self.loot,
+            &self.mail,
+            &walking.linkstones,
+        );
         let standing = walking.seats.stand(around, &walking.ground, walking.walker.at);
         drop(timed);
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);

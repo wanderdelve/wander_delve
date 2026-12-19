@@ -71,7 +71,7 @@ fn each_says_what_a_right_click_does_and_only_your_quests_glow() {
         unread: 2,
         ..Default::default()
     };
-    let all = clickables(&objects, &crafts, &loot, &mail);
+    let all = clickables(&objects, &crafts, &loot, &mail, &[]);
     let said: Vec<(Does, Option<Kind>, &str, bool)> = all
         .iter()
         .map(|c| (c.does.clone(), c.pointer, &*c.words, c.glows))
@@ -121,7 +121,13 @@ fn each_stands_where_its_object_does() {
         }],
         ..Default::default()
     };
-    let all = clickables(&objects, &Crafts::default(), &Loot::default(), &Mail::default());
+    let all = clickables(
+        &objects,
+        &Crafts::default(),
+        &Loot::default(),
+        &Mail::default(),
+        &[],
+    );
     let you = [placed.x, placed.bottom, placed.z];
     let mut seats = Seats::default();
     let standing = seats.stand(all.clone(), &ground, you);

@@ -184,6 +184,8 @@ pub(super) struct Session {
     /// Your Library, the player you inspected, and their windows.
     pub(super) library: crate::library::Library,
     pub(super) library_windows: crate::library_view::LibraryWindows,
+    /// Where the Linkstone you're using goes.
+    pub(super) travel: crate::travel::Travel,
     /// The play menu, and logging off.
     pub(super) menu: crate::menu::Menu,
     /// The Report a problem window, and a report on its way.
@@ -285,6 +287,7 @@ impl Session {
             objects: crate::objects::Objects::default(),
             library: crate::library::Library::default(),
             library_windows: crate::library_view::LibraryWindows::default(),
+            travel: crate::travel::Travel::default(),
             menu: crate::menu::Menu::default(),
             reports: crate::problem_reports::Reports::default(),
             bubbles: crate::bubbles::Bubbles::default(),
@@ -337,6 +340,7 @@ impl Session {
         self.records.hear(message, self.scene.now());
         self.objects.hear(message);
         self.library.hear(message);
+        self.travel.hear(message);
         self.menu.hear(message, self.scene.now());
         if let ServerMessage::DialogueEnd(m) = message
             && self.talking.as_ref().is_some_and(|t| t.npc == m.npc)
