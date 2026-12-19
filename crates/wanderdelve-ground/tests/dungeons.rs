@@ -46,7 +46,7 @@ fn grounds() -> (TempDir, Ground, Ground) {
     chest.by_hand = true;
     land.placements.add(chest).unwrap();
     let mut dungeon = Dungeon::new("cellar").unwrap();
-    dungeon.settings = map(json!({"name": "Cellar", "levels": [10, 12], "players": 1, "ways": []}));
+    dungeon.settings = map(json!({"name": "Cellar", "levels": [10, 12], "players": 1}));
     dungeon
         .records
         .insert("placed-structures", "cell0001", cottage_at("cell0001", 100))

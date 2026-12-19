@@ -1,7 +1,7 @@
 //! The commands for what's placed on a Land by hand: objects, structures, templates, slabs, units,
 //! spawn areas, graveyards, arrivals and dungeons' portals.
 
-use super::{Among, OnLand, Printed, editing, open, opened_among, picked, place, saved, spot};
+use super::{Among, OnLand, Printed, editing, opened_among, picked, place, saved};
 use anyhow::{Context as _, Result, anyhow};
 use clap::Subcommand;
 use serde_json::{Value, json};
@@ -525,64 +525,85 @@ pub enum ArrivalCommand {
     },
 }
 
-/// What `portal` does. A portal is picked by its dungeon and its id.
-// There's one, made as the command's read.
-#[allow(clippy::large_enum_variant)]
+/// What to set of a portal's end.
+#[derive(clap::Args, Debug)]
+pub struct PortalSettings {
+    /// Its foot's height in feet. Left out, it stands on the ground; in a dungeon it has to be given.
+    #[arg(long, allow_hyphen_values = true)]
+    y: Option<f64>,
+    /// The way you face coming out of it, radians; 0 faces +z.
+    #[arg(long, allow_hyphen_values = true)]
+    yaw: Option<f64>,
+    /// How wide and high it is, WIDTH,HEIGHT in feet: 8,10 if it isn't said.
+    #[arg(long, value_parser = place)]
+    size: Option<[f64; 2]>,
+    /// The pattern its light moves in: welling-fog, opening-clouds, pool-rings, slow-breath,
+    /// drawn-threads, deep-well, rising-motes or ink-veins. Left out or empty, it has its other
+    /// end's, or the usual, deep-well.
+    #[arg(long)]
+    pattern: Option<String>,
+    /// Its light's color, #rrggbb. Left out or empty, it has its other end's, or the usual: teal for
+    /// a dungeon for one, blue for up to 5 and red for more.
+    #[arg(long)]
+    color: Option<String>,
+}
+
+impl PortalSettings {
+    fn change(self, name: Option<String>, at: Option<[f64; 2]>) -> crate::portals::PortalChange {
+        crate::portals::PortalChange {
+            name,
+            at,
+            y: self.y,
+            yaw: self.yaw,
+            size: self.size,
+            pattern: self.pattern,
+            color: self.color,
+        }
+    }
+}
+
+/// What `portal` does. A portal is two ends of the same name, one on a Land and one in a dungeon,
+/// each picked by its id where it stands.
 #[derive(Subcommand, Debug)]
 pub enum PortalCommand {
-    /// Lists the package's portals, or one dungeon's. Changes nothing.
+    /// Lists every end in the package, where it stands and how many others have its name. Changes
+    /// nothing.
     List {
         /// The package's source folder.
         folder: std::path::PathBuf,
-        #[arg(long)]
-        dungeon: Option<String>,
     },
-    /// Places a portal, or changes what's given of the one with that id, and saves its dungeon.
-    /// Prints it. You walk into an end from its front and come out 4 ft in front of the other, so
-    /// leave room there.
-    Set {
-        /// The package's source folder.
-        folder: std::path::PathBuf,
+    /// Places an end, and saves the Land or dungeon. Prints it. You walk into it from its front and
+    /// come out 4 ft in front of the other end, so leave room there.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        /// The name it shares with its other end.
         #[arg(long)]
-        dungeon: String,
+        name: String,
+        /// The middle of its foot, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        #[command(flatten)]
+        settings: PortalSettings,
+    },
+    /// Changes what's given of an end, and saves the Land or dungeon. Prints it as changed.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
         #[arg(long)]
         id: String,
-        /// The middle of its foot in the dungeon, X,Y,Z in feet.
-        #[arg(long, value_parser = spot, allow_hyphen_values = true)]
-        inside: Option<[f64; 3]>,
-        /// The way you face coming out of it into the dungeon, radians; 0 faces +z.
-        #[arg(long, allow_hyphen_values = true)]
-        inside_yaw: Option<f64>,
-        /// How wide and high it is in the dungeon, WIDTH,HEIGHT in feet: 8,10 if it isn't said.
-        #[arg(long, value_parser = place)]
-        inside_size: Option<[f64; 2]>,
-        /// The middle of its foot in the world, X,Y,Z in feet.
-        #[arg(long, value_parser = spot, allow_hyphen_values = true)]
-        world: Option<[f64; 3]>,
-        /// The way you face coming out of it into the world, radians; 0 faces +z.
-        #[arg(long, allow_hyphen_values = true)]
-        world_yaw: Option<f64>,
-        /// How wide and high it is in the world, WIDTH,HEIGHT in feet.
-        #[arg(long, value_parser = place)]
-        world_size: Option<[f64; 2]>,
-        /// The Land its end in the world is on.
         #[arg(long)]
-        land: Option<String>,
-        /// The pattern its light moves in: welling-fog, opening-clouds, pool-rings, slow-breath,
-        /// drawn-threads, deep-well, rising-motes or ink-veins. Empty for the usual, deep-well.
-        #[arg(long)]
-        pattern: Option<String>,
-        /// Its light's color, #rrggbb. Empty for the usual: teal for a dungeon for one, blue for up
-        /// to 5 and red for more.
-        #[arg(long)]
-        color: Option<String>,
+        name: Option<String>,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: Option<[f64; 2]>,
+        #[command(flatten)]
+        settings: PortalSettings,
     },
-    /// Takes a portal away, and saves its dungeon.
+    /// Takes an end away, leaving its other end, and saves the Land or dungeon.
     Remove {
-        /// The package's source folder.
-        folder: std::path::PathBuf,
-        #[arg(long)]
-        dungeon: String,
+        #[command(flatten)]
+        land: OnLand,
         #[arg(long)]
         id: String,
     },
@@ -979,46 +1000,41 @@ pub(super) fn arrival(command: ArrivalCommand) -> Result<Printed> {
 
 /// Runs a `portal` command.
 pub(super) fn portal(command: PortalCommand) -> Result<Printed> {
-    use crate::portals::{EndChange, LookChange, portals, remove_portal, set_portal};
     let msg = anyhow::Error::msg;
     match command {
-        PortalCommand::List { folder, dungeon } => {
-            let all = portals(&open(&folder)?, dungeon.as_deref()).map_err(msg)?;
-            Printed::json(&serde_json::to_value(all)?)
+        PortalCommand::List { folder } => {
+            let package = wanderdelve_source::Package::read(&folder)?;
+            Printed::json(&serde_json::to_value(crate::portals::package_ends(&package))?)
         }
-        PortalCommand::Set {
-            folder,
-            dungeon,
-            id,
-            inside,
-            inside_yaw,
-            inside_size,
-            world,
-            world_yaw,
-            world_size,
+        PortalCommand::Add {
             land,
-            pattern,
-            color,
+            name,
+            at,
+            settings,
         } => {
-            let inside = EndChange {
-                at: inside,
-                yaw: inside_yaw,
-                size: inside_size,
-            };
-            let world = EndChange {
-                at: world,
-                yaw: world_yaw,
-                size: world_size,
-            };
-            let look = LookChange { pattern, color };
-            let folder = open(&folder)?;
-            let set =
-                set_portal(&folder, &dungeon, &id, &inside, &world, land.as_deref(), &look).map_err(msg)?;
-            Printed::json(&serde_json::to_value(set)?)
+            let mut editing = editing(&land)?;
+            let p = editing
+                .add_portal(&name, at, &settings.change(None, None))
+                .map_err(msg)?;
+            saved(editing, serde_json::to_value(p)?)
         }
-        PortalCommand::Remove { folder, dungeon, id } => {
-            remove_portal(&open(&folder)?, &dungeon, &id).map_err(msg)?;
-            Printed::json(&json!({ "removed": id }))
+        PortalCommand::Change {
+            land,
+            id,
+            name,
+            at,
+            settings,
+        } => {
+            let mut editing = editing(&land)?;
+            let p = editing
+                .change_portal(&id, &settings.change(name, at))
+                .map_err(msg)?;
+            saved(editing, serde_json::to_value(p)?)
+        }
+        PortalCommand::Remove { land, id } => {
+            let mut editing = editing(&land)?;
+            editing.remove_portal(&id).map_err(msg)?;
+            saved(editing, json!({ "removed": id }))
         }
     }
 }

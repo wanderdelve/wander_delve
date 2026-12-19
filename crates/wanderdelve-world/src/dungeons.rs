@@ -27,21 +27,19 @@ pub struct Dungeon {
 }
 
 /// A way into a dungeon and out of it.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Way {
     /// Walked through, each end bringing you out at the other.
     Portal {
+        /// The name its two ends share.
         id: String,
         /// Its end in the dungeon.
         inside: End,
         /// Its end in the world.
         world: WorldEnd,
         /// The pattern its light moves in.
-        #[serde(default)]
         pattern: Pattern,
         /// Its light's color, or None for its dungeon's usual one.
-        #[serde(default)]
         color: Option<Color>,
     },
 }
@@ -197,10 +195,9 @@ impl End {
 }
 
 /// A portal's end in the world, on a continent.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WorldEnd {
     pub land: String,
-    #[serde(flatten)]
     pub end: End,
 }
 
@@ -212,7 +209,104 @@ struct Kept {
     levels: [i64; 2],
     players: i64,
     sight: Option<f64>,
-    ways: Vec<Way>,
+}
+
+/// The kind of records a Land's and a dungeon's portals are, each one end.
+pub const PORTALS: &str = "portals";
+
+/// Where an end of a portal stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Place {
+    /// On a continent.
+    Land(String),
+    /// In a dungeon, by its id in the World.
+    Dungeon(String),
+}
+
+/// An end of a portal, as it's kept where it stands.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PortalEnd {
+    pub place: Place,
+    /// The package that holds it.
+    pub slug: String,
+    pub id: String,
+    /// The name it shares with the end it's joined to, as the World names things.
+    pub name: String,
+    pub end: End,
+    pub pattern: Option<Pattern>,
+    pub color: Option<Color>,
+}
+
+/// A `portals` record.
+#[derive(Deserialize)]
+struct KeptEnd {
+    name: String,
+    #[serde(flatten)]
+    end: End,
+    pattern: Option<Pattern>,
+    color: Option<Color>,
+}
+
+/// Every end of a portal in the World, on its Lands and then in its dungeons. One that doesn't read
+/// is left out, with a warning.
+pub fn portal_ends(source: &Source) -> Vec<PortalEnd> {
+    let lands = source.lands.iter().map(|l| {
+        let place = Place::Land(l.continent.clone());
+        (place, &l.slug, source.land_records(&l.continent, PORTALS))
+    });
+    let dungeons = source.dungeons.iter().map(|d| {
+        let place = Place::Dungeon(d.id.clone());
+        (place, &d.slug, source.dungeon_records(&d.id, PORTALS))
+    });
+    let mut out = Vec::new();
+    for (place, slug, records) in lands.chain(dungeons) {
+        for (id, record) in records {
+            match serde_json::from_value::<KeptEnd>(record) {
+                Ok(kept) => out.push(PortalEnd {
+                    place: place.clone(),
+                    slug: slug.clone(),
+                    id,
+                    name: source.as_seen(slug, &kept.name),
+                    end: kept.end,
+                    pattern: kept.pattern,
+                    color: kept.color,
+                }),
+                Err(e) => tracing::warn!("worlds: skipping portal {id} in {place:?}: {e}"),
+            }
+        }
+    }
+    out
+}
+
+/// The ends in `ends` by the name they share.
+pub fn by_name(ends: &[PortalEnd]) -> BTreeMap<&str, Vec<&PortalEnd>> {
+    let mut out: BTreeMap<&str, Vec<&PortalEnd>> = BTreeMap::new();
+    for end in ends {
+        out.entry(&end.name).or_default().push(end);
+    }
+    out
+}
+
+/// The portal two ends make, and the dungeon it goes into: one end has to be on a Land and the other
+/// in a dungeon. An end without a pattern or color of its own takes the other's.
+fn joined(ends: &[&PortalEnd]) -> Option<(String, Way)> {
+    let [a, b] = ends else { return None };
+    let (out, land, inside, dungeon) = match (&a.place, &b.place) {
+        (Place::Land(land), Place::Dungeon(dungeon)) => (a, land, b, dungeon),
+        (Place::Dungeon(dungeon), Place::Land(land)) => (b, land, a, dungeon),
+        _ => return None,
+    };
+    let way = Way::Portal {
+        id: out.name.clone(),
+        inside: inside.end,
+        world: WorldEnd {
+            land: land.clone(),
+            end: out.end,
+        },
+        pattern: out.pattern.or(inside.pattern).unwrap_or_default(),
+        color: out.color.or(inside.color),
+    };
+    Some((dungeon.clone(), way))
 }
 
 /// Between a dungeon's id and its copy's number in the key of a copy of it, which the game gives
@@ -230,7 +324,7 @@ pub fn ground_name(id: &str) -> String {
 }
 
 /// The World's dungeons, by id, without who stands in them. One that doesn't read is left out, with
-/// a warning.
+/// a warning. Its ways are the portals joined to it.
 pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
     let mut out = BTreeMap::new();
     for of in &source.dungeons {
@@ -241,10 +335,6 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 continue;
             }
         };
-        let mut ways = kept.ways;
-        for Way::Portal { world, .. } in &mut ways {
-            world.land = source.as_seen(&of.slug, &world.land);
-        }
         out.insert(
             of.id.clone(),
             Dungeon {
@@ -256,10 +346,15 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 ],
                 players: kept.players,
                 sight_ft: kept.sight,
-                ways,
+                ways: Vec::new(),
                 placed: Vec::new(),
             },
         );
+    }
+    for (id, way) in by_name(&portal_ends(source)).values().filter_map(|e| joined(e)) {
+        if let Some(dungeon) = out.get_mut(&id) {
+            dungeon.ways.push(way);
+        }
     }
     out
 }

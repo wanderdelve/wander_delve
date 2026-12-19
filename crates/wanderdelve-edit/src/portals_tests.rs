@@ -1,104 +1,119 @@
-use serde_json::{Value, json};
-use wanderdelve_source::{Dungeon, Package};
+use serde_json::json;
 
 use crate::cli_tests::{delvedit, hills};
+use crate::dungeons::{DungeonChange, new_dungeon};
+use crate::portals::PortalChange;
+use crate::testing::open;
 
-/// The hills with a dungeon of one link and an object in it.
-fn with_cellar() -> tempfile::TempDir {
+/// The hills with a dungeon, and what `portal` prints there.
+fn with_cellar() -> (
+    tempfile::TempDir,
+    impl Fn(&[&str]) -> anyhow::Result<serde_json::Value>,
+) {
     let dir = hills();
-    let mut package = Package::read(dir.path()).unwrap();
-    let mut cellar = Dungeon::new("cellar").unwrap();
-    let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1,
-        "ways": [{"id": "stone", "kind": "link"}]});
-    cellar.settings = settings.as_object().unwrap().clone();
-    let barrel = wanderdelve_source::Placement::new("stock-objects:barrel", 10.0, 20.0);
-    cellar.placements.add(barrel).unwrap();
-    package.dungeons.insert("cellar".into(), cellar);
-    package.write(dir.path()).unwrap();
-    dir
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let f = dir.path().to_str().unwrap().to_string();
+    let portal = move |args: &[&str]| delvedit(&[&["portal", args[0], &*f], &args[1..]].concat());
+    (dir, portal)
 }
 
-#[test]
-fn a_portal_is_placed_changed_listed_and_removed() {
-    let dir = with_cellar();
-    let f = dir.path().to_str().unwrap();
-    let before = Package::read(dir.path()).unwrap().dungeons["cellar"].clone();
-    let set = |more: &[&str]| {
-        let mut args = vec!["portal", "set", f, "--dungeon", "cellar", "--id", "door"];
-        args.extend(more);
-        delvedit(&args)
-    };
-    assert!(set(&["--inside", "1,2,3"]).is_err(), "a new one needs both ends");
-    let ends = ["--inside", "1,2,-3", "--inside-yaw", "3", "--world", "4,5,6"];
-    let why = set(&ends).unwrap_err().to_string();
-    assert!(why.contains("which Land"), "{why}");
-    let placed = set(&[&ends[..], &["--land", "main"]].concat()).unwrap();
-    assert_eq!(
-        placed,
-        json!({"dungeon": "cellar", "id": "door", "kind": "portal",
-            "inside": {"at": [1.0, 2.0, -3.0], "yaw": 3.0}, "world": {"land": "main", "at": [4.0, 5.0, 6.0]}})
-    );
-    let changed = set(&["--world-size", "6,9"]).unwrap();
-    assert_eq!(
-        changed["world"],
-        json!({"at": [4.0, 5.0, 6.0], "width": 6.0, "height": 9.0, "land": "main"})
-    );
-    assert_eq!(changed["inside"], placed["inside"], "left as it was");
-    assert_eq!(delvedit(&["portal", "list", f]).unwrap(), json!([changed]));
+const IN: [&str; 2] = ["--dungeon", "cellar"];
 
-    delvedit(&["portal", "remove", f, "--dungeon", "cellar", "--id", "door"]).unwrap();
+#[test]
+fn a_portals_ends_are_placed_changed_listed_and_removed() {
+    let (_dir, portal) = with_cellar();
+    let add = |more: &[&str]| portal(&[&["add", "--name", "door"], more].concat());
+    let out = add(&["--at", "4,6"]).unwrap();
+    let id = out["id"].as_str().unwrap().to_string();
     assert_eq!(
-        delvedit(&["portal", "list", f, "--dungeon", "cellar"]).unwrap(),
-        json!([])
+        out,
+        json!({"id": id, "name": "door", "at": [4.0, 10.0, 6.0], "yaw": 0.0, "width": 8.0, "height": 10.0}),
+        "on the ground"
     );
-    let after = Package::read(dir.path()).unwrap().dungeons["cellar"].clone();
-    assert_eq!(after, before, "the rest of it is as it was");
+    let why = add(&[&IN[..], &["--at", "1,2"]].concat())
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("give a height"), "{why}");
+    let inside = add(&[&IN[..], &["--at", "1,-3", "--y", "2", "--yaw", "3"]].concat()).unwrap();
+    assert_eq!(
+        (&inside["at"], &inside["yaw"]),
+        (&json!([1.0, 2.0, -3.0]), &json!(3.0))
+    );
+
+    let all = portal(&["list"]).unwrap();
+    let ends: Vec<_> = all.as_array().unwrap().iter().collect();
+    assert_eq!(
+        (&ends[0]["land"], &ends[0]["others"]),
+        (&json!("main"), &json!(1))
+    );
+    assert_eq!(
+        (&ends[1]["dungeon"], &ends[1]["others"]),
+        (&json!("cellar"), &json!(1))
+    );
+
+    let change = |more: &[&str]| portal(&[&["change", "--id", &*id], more].concat()).unwrap();
+    let changed = change(&["--at", "8,6", "--y", "11", "--size", "6,9"]);
+    assert_eq!(changed["at"], json!([8.0, 11.0, 6.0]));
+    assert_eq!(
+        (&changed["width"], &changed["height"]),
+        (&json!(6.0), &json!(9.0))
+    );
+    assert_eq!(change(&["--yaw", "1"])["at"], changed["at"], "left where it was");
+    assert_eq!(
+        change(&["--at", "9,6"])["at"][1],
+        json!(10.0),
+        "back on the ground"
+    );
+    change(&["--name", "well"]);
+    let alone = portal(&["list"]).unwrap();
+    assert_eq!((&alone[0]["others"], &alone[1]["others"]), (&json!(0), &json!(0)));
+
+    portal(&["remove", "--id", &id]).unwrap();
+    let left = portal(&["list"]).unwrap();
+    assert_eq!(left.as_array().unwrap().len(), 1, "the other end stays");
+    assert!(portal(&["remove", "--id", &id]).is_err());
 }
 
 #[test]
 fn a_portal_that_cant_be_is_refused() {
-    let dir = with_cellar();
-    let f = dir.path().to_str().unwrap();
-    let set = |dungeon: &str, id: &str, more: &[&str]| {
-        let mut args = vec!["portal", "set", f, "--dungeon", dungeon, "--id", id];
-        args.extend(["--inside", "1,2,3", "--world", "4,5,6"]);
-        if !more.contains(&"--land") {
-            args.extend(["--land", "main"]);
-        }
-        args.extend(more);
-        delvedit(&args)
-    };
-    assert!(set("attic", "door", &[]).is_err(), "no such dungeon");
-    assert!(set("cellar", "a door", &[]).is_err(), "no id");
-    assert!(set("cellar", "stone", &[]).is_err(), "a link");
-    assert!(set("cellar", "door", &["--land", "nowhere"]).is_err());
-    assert!(set("cellar", "door", &["--world-size", "0,9"]).is_err());
-    let remove = |id: &str| delvedit(&["portal", "remove", f, "--dungeon", "cellar", "--id", id]);
-    assert!(remove("door").is_err() && remove("stone").is_err());
-    assert_eq!(
-        delvedit(&["portal", "list", f]).unwrap(),
-        Value::Array(Vec::new())
+    let (_dir, portal) = with_cellar();
+    let add = |more: &[&str]| portal(&[&["add", "--name", "door"], more].concat());
+    assert!(add(&["--at", "90000,0"]).is_err(), "off the ground");
+    assert!(
+        add(&["--at", "4,6", "--dungeon", "attic"]).is_err(),
+        "no such dungeon"
     );
+    for bad in [["--size", "0,9"], ["--yaw", "nan"], ["--color", "red"]] {
+        assert!(add(&[&["--at", "4,6"], &bad[..]].concat()).is_err(), "{bad:?}");
+    }
+    let why = add(&["--at", "4,6", "--pattern", "plaid"])
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("pool-rings"), "it lists them: {why}");
+    assert!(portal(&["add", "--name", " ", "--at", "4,6"]).is_err(), "no name");
+    assert_eq!(portal(&["list"]).unwrap(), json!([]));
 }
 
 #[test]
-fn a_portals_pattern_and_color_are_set_and_taken_away() {
-    let dir = with_cellar();
-    let f = dir.path().to_str().unwrap();
-    let set = |more: &[&str]| {
-        let mut args = vec!["portal", "set", f, "--dungeon", "cellar", "--id", "door"];
-        args.extend(more);
-        delvedit(&args)
+fn a_portals_pattern_and_color_are_set_taken_away_and_undone() {
+    let (_dir, mut e) = open();
+    let look = |pattern: &str, color: &str| PortalChange {
+        pattern: Some(pattern.into()),
+        color: Some(color.into()),
+        ..Default::default()
     };
-    set(&["--inside", "1,2,3", "--world", "4,5,6", "--land", "main"]).unwrap();
-    let way = set(&["--pattern", "ink-veins", "--color", "#ff8000"]).unwrap();
-    assert_eq!(
-        (&way["pattern"], &way["color"]),
-        (&json!("ink-veins"), &json!("#ff8000"))
-    );
-    let way = set(&["--color", ""]).unwrap();
-    assert_eq!((&way["pattern"], way.get("color")), (&json!("ink-veins"), None));
-    let why = set(&["--pattern", "plaid"]).unwrap_err().to_string();
-    assert!(why.contains("pool-rings"), "it lists them: {why}");
-    assert!(set(&["--color", "red"]).is_err());
+    let p = e
+        .add_portal("door", [4.0, 6.0], &look("ink-veins", "#ff8000"))
+        .unwrap();
+    assert_eq!(p.pattern.as_deref(), Some("ink-veins"));
+    assert_eq!(p.color.as_deref(), Some("#ff8000"));
+    e.end_stroke();
+    let p = e.change_portal(&p.id, &look("", "")).unwrap();
+    assert_eq!((&p.pattern, &p.color), (&None, &None));
+    e.end_stroke();
+    e.undo();
+    let p = e.portal(&p.id).unwrap();
+    assert_eq!(p.color.as_deref(), Some("#ff8000"));
+    e.undo();
+    assert!(e.portals().is_empty() && e.package_portals().is_empty());
 }

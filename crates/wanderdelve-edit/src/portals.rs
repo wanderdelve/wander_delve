@@ -1,189 +1,242 @@
-//! A dungeon's portals, its ways in and out, kept in its `dungeon.json`. Each has two ends, one in
-//! the world and one in the dungeon, and walking into one brings you out at the other.
+//! Portals' ends, each kept where it stands: a Land's and a dungeon's portals records, `{id, name,
+//! at, yaw, width, height, pattern, color}`. Two of the same name are joined, and walking into one
+//! brings you out at the other. Placing, moving, turning, sizing and removing one is each a change
+//! in the stroke. Its yaw is in radians, as a character's is: 0 faces +z.
 
-use serde::Serialize;
-use serde_json::{Map, Value, json};
-use wanderdelve_source::Dungeon;
-use wanderdelve_source::dungeon::DUNGEONS;
-use wanderdelve_source::files::Folder;
-use wanderdelve_source::records::is_word;
-use wanderdelve_world::dungeons::{Color, Pattern};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use wanderdelve_source::Package;
+use wanderdelve_source::names::qualify;
+use wanderdelve_source::records::Records;
+use wanderdelve_world::dungeons::{Color, Pattern, ground_name};
 
-/// What to set of an end of a portal: each part given.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct EndChange {
+use crate::Editing;
+use crate::building::new_id;
+
+/// The records portals' ends are.
+pub const KIND: &str = wanderdelve_world::dungeons::PORTALS;
+
+/// How wide and high an end is when nothing's said, ft.
+pub const USUAL_SIZE: [f64; 2] = [8.0, 10.0];
+
+/// An end of a portal, as its record holds it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Portal {
+    pub id: String,
+    /// The name it shares with the end it's joined to, another package's as `<package>:<name>`.
+    #[serde(default)]
+    pub name: String,
     /// The middle of its foot, [x, y, z] ft.
-    pub at: Option<[f64; 3]>,
+    pub at: [f64; 3],
     /// The way you face coming out of it, radians.
-    pub yaw: Option<f64>,
-    /// How wide and how high it is, ft.
-    pub size: Option<[f64; 2]>,
+    #[serde(default)]
+    pub yaw: f64,
+    #[serde(default = "usual_width")]
+    pub width: f64,
+    #[serde(default = "usual_height")]
+    pub height: f64,
+    /// The pattern its light moves in, by name; none for the other end's, or the usual.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<String>,
+    /// Its light's color, `#rrggbb`; none for the other end's, or its dungeon's usual.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Its notes and anything else, as they are.
+    #[serde(flatten)]
+    pub rest: Map<String, Value>,
 }
 
-/// What to set of how a portal looks: each part given. An empty one goes back to the usual.
+fn usual_width() -> f64 {
+    USUAL_SIZE[0]
+}
+
+fn usual_height() -> f64 {
+    USUAL_SIZE[1]
+}
+
+/// What to set of an end: each part given. An empty pattern or color goes back to the usual.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct LookChange {
-    /// The pattern its light moves in, by name.
+pub struct PortalChange {
+    pub name: Option<String>,
+    /// Where the middle of its foot goes, ft.
+    pub at: Option<[f64; 2]>,
+    /// Its foot's height, ft. An end moved without one stands on the ground, or stays at its height
+    /// in a dungeon.
+    pub y: Option<f64>,
+    pub yaw: Option<f64>,
+    pub size: Option<[f64; 2]>,
     pub pattern: Option<String>,
-    /// Its light's color, `#rrggbb`.
     pub color: Option<String>,
 }
 
-/// A portal, as its dungeon holds it.
+/// An end among all a package's, and where it stands.
 #[derive(Clone, Debug, Serialize, PartialEq)]
-pub struct Portal {
-    pub dungeon: String,
+pub struct PackageEnd {
+    /// The Land it's on, when it's on one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub land: Option<String>,
+    /// The dungeon it's in, when it's in one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dungeon: Option<String>,
+    /// How many of the package's other ends have its name: one, when it's joined.
+    pub others: usize,
     #[serde(flatten)]
-    pub way: Value,
+    pub portal: Portal,
 }
 
-fn settings(folder: &Folder, dungeon: &str) -> Result<Map<String, Value>, String> {
-    let dungeons = folder.folders(DUNGEONS).map_err(|e| e.to_string())?;
-    if !dungeons.iter().any(|d| d == dungeon) {
-        return Err(format!("the package has no dungeon {dungeon}"));
-    }
-    Dungeon::settings(folder, dungeon).map_err(|e| e.to_string())
-}
-
-fn ways(settings: &Map<String, Value>) -> Vec<Value> {
-    let ways = settings.get("ways").and_then(Value::as_array);
-    ways.cloned().unwrap_or_default()
-}
-
-fn save(
-    folder: &Folder,
-    dungeon: &str,
-    mut settings: Map<String, Value>,
-    ways: Vec<Value>,
-) -> Result<(), String> {
-    settings.insert("ways".into(), ways.into());
-    let path = format!("{DUNGEONS}/{dungeon}/dungeon.json");
-    folder
-        .write(&path, &wanderdelve_source::pretty(&Value::Object(settings)))
-        .map_err(|e| e.to_string())
-}
-
-/// The portals of the package in `folder`, or of `dungeon` alone.
-pub fn portals(folder: &Folder, dungeon: Option<&str>) -> Result<Vec<Portal>, String> {
-    let dungeons = match dungeon {
-        Some(id) => vec![id.to_string()],
-        None => folder.folders(DUNGEONS).map_err(|e| e.to_string())?,
-    };
+/// Every end in `package`, on its Lands and then in its dungeons.
+pub fn package_ends(package: &Package) -> Vec<PackageEnd> {
     let mut out = Vec::new();
-    for dungeon in dungeons {
-        for way in ways(&settings(folder, &dungeon)?) {
-            if way["kind"] == "portal" {
-                let dungeon = dungeon.clone();
-                out.push(Portal { dungeon, way });
+    let mut read = |land: Option<&str>, dungeon: Option<&str>, records: &Records| {
+        for (_, r) in records.of(KIND) {
+            if let Ok(portal) = serde_json::from_value(Value::Object(r.clone())) {
+                out.push(PackageEnd {
+                    land: land.map(String::from),
+                    dungeon: dungeon.map(String::from),
+                    others: 0,
+                    portal,
+                });
             }
         }
-    }
-    Ok(out)
-}
-
-/// Sets portal `id` of `dungeon`, its end in the dungeon and its end in the world, on Land `land`
-/// when that's given, adding it when there's none of that id. Gives it as set.
-pub fn set_portal(
-    folder: &Folder,
-    dungeon: &str,
-    id: &str,
-    inside: &EndChange,
-    world: &EndChange,
-    land: Option<&str>,
-    look: &LookChange,
-) -> Result<Portal, String> {
-    let settings = settings(folder, dungeon)?;
-    let mut ways = ways(&settings);
-    let at = ways.iter().position(|w| w["id"] == id);
-    let mut way = match at {
-        Some(n) if ways[n]["kind"] != "portal" => return Err(format!("{id} isn't a portal")),
-        Some(n) => ways[n].clone(),
-        None if !is_word(id) => return Err(format!("{id} can't be an id")),
-        None if inside.at.is_none() || world.at.is_none() => {
-            return Err(format!(
-                "there's no portal {id}: to add it, say where both its ends are"
-            ));
-        }
-        None => json!({"id": id, "kind": "portal", "inside": {}, "world": {}}),
     };
-    set_end(&mut way["inside"], inside)?;
-    set_end(&mut way["world"], world)?;
-    if let Some(land) = land {
-        // One of another package's is checked as the package is compacted.
-        let lands = folder.folders("lands").map_err(|e| e.to_string())?;
-        if !land.contains(':') && !lands.iter().any(|l| l == land) {
-            return Err(format!("the package has no Land {land}"));
+    for (key, land) in &package.lands {
+        // The editor holds an open dungeon among the Lands.
+        match key.strip_prefix(&ground_name("")) {
+            Some(id) => read(None, Some(id), &land.records),
+            None => read(Some(key), None, &land.records),
         }
-        way["world"]["land"] = land.into();
     }
-    if !way["world"]["land"].is_string() {
-        return Err(format!("say which Land portal {id}'s end in the world is on"));
+    for (id, dungeon) in &package.dungeons {
+        read(None, Some(id), &dungeon.records);
     }
-    set_look(&mut way, look)?;
-    match at {
-        Some(n) => ways[n] = way.clone(),
-        None => ways.push(way.clone()),
+    let slug = &package.manifest.slug;
+    let seen = |name: &str| match name.contains(':') {
+        true => name.to_string(),
+        false => qualify(slug, name),
+    };
+    let names: Vec<String> = out.iter().map(|e| seen(&e.portal.name)).collect();
+    for (end, name) in out.iter_mut().zip(&names) {
+        end.others = names.iter().filter(|n| *n == name).count() - 1;
     }
-    save(folder, dungeon, settings, ways)?;
-    Ok(Portal {
-        dungeon: dungeon.into(),
-        way,
-    })
+    out
 }
 
-fn set_look(way: &mut Value, look: &LookChange) -> Result<(), String> {
-    if let Some(pattern) = look.pattern.as_deref().filter(|p| !p.is_empty()) {
-        let names = Pattern::ALL.map(|(_, name)| name);
-        if !names.contains(&pattern) {
-            return Err(format!(
-                "there's no pattern {pattern}: they're {}",
-                names.join(", ")
-            ));
+impl Editing {
+    /// The portals' ends in the Land or dungeon that's open, in id order.
+    pub fn portals(&self) -> Vec<Portal> {
+        self.rows(KIND)
+    }
+
+    /// The end with id `id`.
+    pub fn portal(&self, id: &str) -> Result<Portal, String> {
+        self.row(KIND, id)
+            .ok_or_else(|| format!("there's no portal {id}"))
+    }
+
+    /// Every end in the package, as it stands with what's been changed.
+    pub fn package_portals(&self) -> Vec<PackageEnd> {
+        package_ends(&self.package)
+    }
+
+    /// Why end `p` can't be, if it can't.
+    fn portal_refusal(&self, p: &Portal) -> Option<String> {
+        if p.name.trim().is_empty() {
+            return Some("A portal's end needs a name, the same as the end it's joined to.".into());
         }
-    }
-    if let Some(color) = look.color.clone().filter(|c| !c.is_empty()) {
-        Color::try_from(color)?;
-    }
-    for (key, value) in [("pattern", &look.pattern), ("color", &look.color)] {
-        match value.as_deref() {
-            None => {}
-            Some("") => {
-                way.as_object_mut().map(|w| w.remove(key));
+        if !(p.width.is_finite() && p.height.is_finite() && p.width > 0.0 && p.height > 0.0) {
+            return Some("A portal is over 0 ft wide and high.".into());
+        }
+        if !p.yaw.is_finite() {
+            return Some("a yaw is a number of radians".into());
+        }
+        if let Some(pattern) = &p.pattern {
+            let names = Pattern::ALL.map(|(_, name)| name);
+            if !names.contains(&pattern.as_str()) {
+                return Some(format!(
+                    "there's no pattern {pattern}: they're {}",
+                    names.join(", ")
+                ));
             }
-            Some(value) => way[key] = value.into(),
         }
+        if let Some(color) = &p.color
+            && let Err(why) = Color::try_from(color.clone())
+        {
+            return Some(why);
+        }
+        let [x, y, z] = p.at;
+        self.stands_at([x, z], Some(y)).err()
     }
-    Ok(())
-}
 
-fn set_end(end: &mut Value, change: &EndChange) -> Result<(), String> {
-    if let Some(at) = change.at {
-        end["at"] = json!(at);
-    }
-    if let Some(yaw) = change.yaw {
-        if !yaw.is_finite() {
-            return Err("a yaw is a number of radians".into());
+    /// `p` with `change` made to it.
+    fn portal_with(&self, mut p: Portal, change: &PortalChange) -> Result<Portal, String> {
+        if let Some(name) = &change.name {
+            p.name = name.trim().to_string();
         }
-        end["yaw"] = json!(yaw.rem_euclid(std::f64::consts::TAU));
-    }
-    if let Some([width, height]) = change.size {
-        if width <= 0.0 || height <= 0.0 {
-            return Err("a portal is over 0 ft wide and high".into());
+        let [x, z] = change.at.unwrap_or([p.at[0], p.at[2]]);
+        let y = match change.y {
+            Some(y) => y,
+            None if change.at.is_none() || self.dungeon().is_some() => p.at[1],
+            None => self
+                .terrain
+                .height_at(x, z)
+                .ok_or_else(|| format!("there's no ground at {x},{z}"))?,
+        };
+        p.at = [x, y, z];
+        if let Some(yaw) = change.yaw {
+            p.yaw = yaw.rem_euclid(std::f64::consts::TAU);
         }
-        end["width"] = json!(width);
-        end["height"] = json!(height);
+        if let Some([width, height]) = change.size {
+            (p.width, p.height) = (width, height);
+        }
+        for (own, new) in [(&mut p.pattern, &change.pattern), (&mut p.color, &change.color)] {
+            if let Some(new) = new {
+                *own = Some(new.clone()).filter(|v| !v.is_empty());
+            }
+        }
+        match self.portal_refusal(&p) {
+            Some(why) => Err(why),
+            None => Ok(p),
+        }
     }
-    Ok(())
-}
 
-/// Takes portal `id` away from `dungeon`.
-pub fn remove_portal(folder: &Folder, dungeon: &str, id: &str) -> Result<(), String> {
-    let settings = settings(folder, dungeon)?;
-    let mut ways = ways(&settings);
-    let before = ways.len();
-    ways.retain(|w| w["id"] != id || w["kind"] != "portal");
-    if ways.len() == before {
-        return Err(format!("there's no portal {id}"));
+    /// Places an end of portal `name` at `at`, [x, z], standing on the ground unless `set` gives its
+    /// height, which it has to in a dungeon, with the rest of `set`. Gives it as placed.
+    pub fn add_portal(&mut self, name: &str, at: [f64; 2], set: &PortalChange) -> Result<Portal, String> {
+        if set.y.is_none() {
+            self.stands_at(at, None)?;
+        }
+        let mut taken = self.taken(KIND);
+        let p = Portal {
+            id: new_id("portal", [at[0], set.y.unwrap_or(0.0), at[1]], &mut taken),
+            name: String::new(),
+            at: [at[0], 0.0, at[1]],
+            yaw: 0.0,
+            width: USUAL_SIZE[0],
+            height: USUAL_SIZE[1],
+            pattern: None,
+            color: None,
+            rest: Map::new(),
+        };
+        let set = PortalChange {
+            name: Some(name.into()),
+            at: Some(at),
+            ..set.clone()
+        };
+        let p = self.portal_with(p, &set)?;
+        self.put_rows(KIND, std::slice::from_ref(&p), &[])?;
+        Ok(p)
     }
-    save(folder, dungeon, settings, ways)
+
+    /// Sets what `change` gives of end `id`. Gives it as changed.
+    pub fn change_portal(&mut self, id: &str, change: &PortalChange) -> Result<Portal, String> {
+        let p = self.portal_with(self.portal(id)?, change)?;
+        self.put_rows(KIND, std::slice::from_ref(&p), &[])?;
+        Ok(p)
+    }
+
+    /// Takes end `id` away, leaving the one it was joined to.
+    pub fn remove_portal(&mut self, id: &str) -> Result<(), String> {
+        let p = self.portal(id)?;
+        self.put_rows(KIND, &[], std::slice::from_ref(&p))
+    }
 }

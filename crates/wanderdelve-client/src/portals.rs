@@ -279,7 +279,8 @@ mod tests {
             .dungeons
             .get_mut(wanderdelve_source::testing::DUNGEON)
             .unwrap();
-        cellar.settings["ways"][0]["pattern"] = "ink-veins".into();
+        let door = cellar.records.get_mut("portals", "door").unwrap();
+        door.insert("pattern".into(), "ink-veins".into());
         let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
         let source = Source::package(set, &package.manifest.slug).unwrap();
         let mut dungeons = wanderdelve_world::dungeons::dungeons_in(&source);

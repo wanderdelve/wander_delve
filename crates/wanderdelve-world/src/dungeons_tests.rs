@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value, json};
 use wanderdelve_source::{Dungeon, Manifest, Package, PackageSet};
 
-use crate::dungeons::{Color, End, Pattern, Way, WorldEnd, read_dungeons};
+use crate::dungeons::{Color, End, Pattern, Way, WorldEnd, portal_ends, read_dungeons};
 use crate::source::Source;
 use crate::testworld::TestWorld;
 
@@ -17,14 +17,24 @@ fn map(v: Value) -> Map<String, Value> {
 }
 
 const CELLAR: &str = r#"{"name": "The Cellar", "levels": [12, 10],
-    "players": 1, "sight": 300, "ways": [{"id": "door", "kind": "portal",
-    "inside": {"at": [10, 4, 20], "yaw": 1.5, "width": 6}, "world": {"land": "main", "at": [10, 4, 26]}}]}"#;
+    "players": 1, "sight": 300}"#;
+
+/// The cellar's end of its door, and the one out in the world.
+const INSIDE: &str = r#"[{"id": "p1", "name": "door", "at": [10, 4, 20], "yaw": 1.5, "width": 6}]"#;
+const OUTSIDE: &str = r#"[{"id": "p1", "name": "door", "at": [10, 4, 26]}]"#;
+
+/// A World of one Land and the cellar, their portals `outside` and `inside`.
+fn with_portals(outside: &str, inside: &str) -> TestWorld {
+    TestWorld::new("{}", &["main"])
+        .dungeon("cellar", CELLAR)
+        .land("main", "portals", outside)
+        .dungeon_records("cellar", "portals", inside)
+}
 
 #[test]
 fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
-    let w = TestWorld::new("{}", &["main"])
+    let w = with_portals(OUTSIDE, INSIDE)
         .record("creatures", "gobl0001", r#"{"id": "gobl0001", "name": "Goblin"}"#)
-        .dungeon("cellar", CELLAR)
         .dungeon_records(
             "cellar",
             "spawns",
@@ -64,15 +74,8 @@ fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
 fn a_dungeon_that_doesnt_read_is_left_out() {
     let w = TestWorld::new("{}", &["main"])
         .dungeon("cellar", CELLAR)
-        .dungeon(
-            "nowhere",
-            r#"{"levels": [1, 2], "players": 1, "ways": [{"id": "a", "kind": "portal",
-            "inside": {"at": [0, 0, 0]}, "world": {"at": [0, 0, 0]}}]}"#,
-        )
-        .dungeon(
-            "odd",
-            r#"{"levels": [1, 2], "players": 1, "ways": [{"id": "a", "kind": "chute"}]}"#,
-        )
+        .dungeon("nowhere", r#"{"levels": [1], "players": 1}"#)
+        .dungeon("odd", r#"{"levels": [1, 2]}"#)
         .open();
     assert_eq!(w.dungeons.keys().collect::<Vec<_>>(), ["cellar"]);
 }
@@ -85,7 +88,16 @@ fn another_packages_dungeon_names_things_as_the_world_does() {
     cellar.settings = serde_json::from_str(CELLAR).unwrap();
     let spawn = json!({"id": "m1", "creature": "gobl0001", "at": [1, 2, 3]});
     cellar.records.insert("spawns", "m1", map(spawn)).unwrap();
+    let portal = |json: &str| {
+        serde_json::from_str::<Vec<Map<String, Value>>>(json)
+            .unwrap()
+            .remove(0)
+    };
+    cellar.records.insert("portals", "p1", portal(INSIDE)).unwrap();
     isles.dungeons.insert("cellar".into(), cellar);
+    let mut main = wanderdelve_source::Land::new("main").unwrap();
+    main.records.insert("portals", "p1", portal(OUTSIDE)).unwrap();
+    isles.lands.insert("main".into(), main);
     isles.write(&dir.path().join("isles")).unwrap();
     let mut manifest = Manifest::new("small", "Small");
     manifest.dependencies.push(wanderdelve_source::Dependency {
@@ -99,8 +111,8 @@ fn another_packages_dungeon_names_things_as_the_world_does() {
     assert!(source.dungeon("cellar").is_none());
     let dungeons = read_dungeons(&source, &|id| id == "isles:gobl0001", &|_| false);
     let cellar = &dungeons["isles:cellar"];
-    let Way::Portal { world, .. } = &cellar.ways[0];
-    assert_eq!(world.land, "isles:main");
+    let Way::Portal { id, world, .. } = &cellar.ways[0];
+    assert_eq!((&**id, &*world.land), ("isles:door", "isles:main"));
     assert_eq!(cellar.placed[0].creature, "isles:gobl0001");
     assert_eq!(cellar.placed[0].continent, "isles:cellar");
     assert!(source.dungeon_records("isles:nope", "spawns").is_empty());
@@ -163,16 +175,46 @@ fn a_step_into_a_shut_portal_stops_at_its_surface_and_slides_along_it() {
 }
 
 #[test]
-fn a_portal_has_a_pattern_and_a_color_or_its_dungeons_usual_ones() {
-    let read = |look: &str| {
-        let way = format!(
-            r#"{{"id": "a", "kind": "portal", "inside": {{"at": [0, 0, 0]}}, "world": {{"land": "main", "at": [0, 0, 0]}}{look}}}"#
-        );
-        serde_json::from_str::<Way>(&way)
+fn ends_are_joined_in_pairs_one_on_a_land_and_one_in_a_dungeon() {
+    let named = |names: &[&str]| {
+        let ends: Vec<Value> = names
+            .iter()
+            .enumerate()
+            .map(|(n, name)| json!({"id": format!("p{n}"), "name": name, "at": [n, 0, 0]}))
+            .collect();
+        Value::Array(ends).to_string()
     };
-    let Way::Portal { pattern, color, .. } =
-        read(r##", "pattern": "ink-veins", "color": "#ff8000""##).unwrap();
-    assert_eq!((pattern, color), (Pattern::InkVeins, Some(Color([255, 128, 0]))));
+    let outside = named(&["door", "alone", "thrice", "thrice", "twins", "twins"]);
+    let w = with_portals(&outside, &named(&["thrice", "door", "well"])).open();
+    let ways: Vec<&str> = w.dungeons["cellar"].ways.iter().map(Way::id).collect();
+    assert_eq!(ways, ["door"]);
+    assert_eq!(
+        portal_ends(&w.source).len(),
+        9,
+        "those not joined are there to be found"
+    );
+}
+
+#[test]
+fn a_portal_has_a_pattern_and_a_color_or_the_other_ends_or_its_dungeons_usual_ones() {
+    let look = |outside: &str, inside: &str| {
+        let end = |look: &str| format!(r#"[{{"id": "a", "name": "a", "at": [0, 0, 0]{look}}}]"#);
+        let w = with_portals(&end(outside), &end(inside)).open();
+        w.dungeons["cellar"].ways.first().map(|way| {
+            let Way::Portal { pattern, color, .. } = way;
+            (*pattern, *color)
+        })
+    };
+    let orange = r##", "pattern": "ink-veins", "color": "#ff8000""##;
+    let want = Some((Pattern::InkVeins, Some(Color([255, 128, 0]))));
+    assert_eq!(look(orange, ""), want);
+    assert_eq!(look("", orange), want, "the other end's");
+    assert_eq!(
+        look(orange, r#", "pattern": "pool-rings""#),
+        want,
+        "its own first"
+    );
+    assert_eq!(look("", ""), Some((Pattern::DeepWell, None)));
     for (pattern, name) in Pattern::ALL {
         let read: Pattern = serde_json::from_value(name.into()).unwrap();
         assert_eq!(read, pattern);
@@ -182,9 +224,9 @@ fn a_portal_has_a_pattern_and_a_color_or_its_dungeons_usual_ones() {
         r#", "color": "red""#,
         r##", "color": "#+12345""##,
     ] {
-        assert!(read(bad).is_err(), "{bad}");
+        assert_eq!(look(bad, ""), None, "{bad}");
     }
-    let w = TestWorld::new("{}", &["main"]).dungeon("cellar", CELLAR).open();
+    let w = with_portals("[]", "[]").open();
     let mut cellar = w.dungeons["cellar"].clone();
     let mut usual = |players| {
         cellar.players = players;

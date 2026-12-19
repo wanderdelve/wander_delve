@@ -37,6 +37,7 @@ identified!(
     crate::gathering::GatherTarget,
     crate::graveyards::Graveyard,
     crate::locations::Location,
+    crate::portals::Portal,
     crate::roads::Road,
     crate::sketch::Pin,
     crate::sketch::Route,

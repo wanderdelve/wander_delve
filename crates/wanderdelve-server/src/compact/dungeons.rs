@@ -1,12 +1,12 @@
-//! What's wrong with a package's dungeons, for the compactor: settings no one could play, ways to
-//! places that aren't there, and structures and objects there aren't.
+//! What's wrong with a package's dungeons, for the compactor: settings no one could play, portals
+//! that aren't joined or come out nowhere, and structures and objects there aren't.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use wanderdelve_ground::Ground;
 use wanderdelve_source::{Dungeon, Package};
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::{Dungeon as Read, End, Way};
+use wanderdelve_world::dungeons::{Dungeon as Read, End, Place, PortalEnd, by_name, portal_ends};
 
 /// What's wrong with `package`'s dungeons, as `world` reads them, each saying where. One that
 /// didn't read is left to the warning it gave.
@@ -18,7 +18,65 @@ pub(crate) fn problems(world: &World, package: &Package) -> Vec<String> {
             check(world, package, kept, dungeon, &mut say);
         }
     }
+    portals(world, package, &mut out);
     out
+}
+
+/// Adds to `out` what's wrong with the ends of portals `package` holds.
+fn portals(world: &World, package: &Package, out: &mut Vec<String>) {
+    let ends = portal_ends(&world.source);
+    let shared = by_name(&ends);
+    let mut grounds: BTreeMap<String, Option<Ground>> = BTreeMap::new();
+    for end in ends.iter().filter(|e| e.slug == package.manifest.slug) {
+        let (Place::Land(key) | Place::Dungeon(key)) = &end.place;
+        let on_land = matches!(end.place, Place::Land(_));
+        let file = match on_land {
+            true => format!("lands/{key}/records/portals/{}.json", end.id),
+            false => format!("dungeons/{key}/records/portals/{}.json", end.id),
+        };
+        if let Some(why) = not_joined(end, &shared[end.name.as_str()]) {
+            out.push(format!("{file}: {why}"));
+        }
+        let ground = grounds
+            .entry(file_folder(&file))
+            .or_insert_with(|| match on_land {
+                true => Some(Ground::of(world.source.clone(), key)),
+                false => Ground::of_dungeon(world.source.clone(), world.dungeons.get(key)?),
+            });
+        let Some(ground) = ground else { continue };
+        let stands = match on_land {
+            true => no_ground(ground, &end.end),
+            false => no_floor(ground, &end.end),
+        };
+        if let Some(why) = stands.or_else(|| no_room(ground, &end.end)) {
+            out.push(format!("{file}: it {why}"));
+        }
+    }
+}
+
+/// The Land's or dungeon's folder `file` is in.
+fn file_folder(file: &str) -> String {
+    file.splitn(3, '/').take(2).collect::<Vec<_>>().join("/")
+}
+
+/// Why `end`, among those of its name, `shared`, makes no portal, if it doesn't.
+fn not_joined(end: &PortalEnd, shared: &[&PortalEnd]) -> Option<String> {
+    let name = &end.name;
+    let lands = shared
+        .iter()
+        .filter(|e| matches!(e.place, Place::Land(_)))
+        .count();
+    match (shared.len(), lands) {
+        (1, _) => Some(format!("no other end is named {name}, so it goes nowhere")),
+        (2, 1) => None,
+        (2, 2) => Some(format!(
+            "both ends named {name} are on Lands, and a portal goes between a Land and a dungeon"
+        )),
+        (2, _) => Some(format!(
+            "both ends named {name} are in dungeons, and a portal goes between a Land and a dungeon"
+        )),
+        (many, _) => Some(format!("{many} ends are named {name}, and a portal has two")),
+    }
 }
 
 fn check(
@@ -41,47 +99,11 @@ fn check(
     if dungeon.ways.is_empty() {
         say(SETTINGS, "it has no way in".into());
     }
-    let mut ids = BTreeSet::new();
-    for way in &dungeon.ways {
-        if !ids.insert(way.id()) {
-            say(SETTINGS, format!("two of its ways are {}", way.id()));
-        }
-    }
-    for Way::Portal { id, world: end, .. } in &dungeon.ways {
-        if world.source.land(&end.land).is_none() {
-            say(
-                SETTINGS,
-                format!("portal {id} goes to Land {}, which isn't there", end.land),
-            );
-            continue;
-        }
-        let [x, _, z] = end.end.at;
-        let ground = Ground::of(world.source.clone(), &end.land);
-        if !matches!(ground.height_at(x, z), Ok(Some(_))) {
-            say(
-                SETTINGS,
-                format!(
-                    "portal {id} goes to [{x}, {z}] in {}, which has no ground there",
-                    end.land
-                ),
-            );
-        } else if let Some(why) = no_ground(&ground, &end.end).or_else(|| no_room(&ground, &end.end)) {
-            say(SETTINGS, format!("portal {id}'s end in {} {why}", end.land));
-        }
-    }
     for (id, placed) in world.source.dungeon_records(&dungeon.id, "placed-structures") {
         let file = format!("records/placed-structures/{id}.json");
         let plan = placed["structure"].as_str().unwrap_or_default();
         if world.source.record("structures", plan).is_none() {
             say(&file, format!("structure names {plan}, which isn't there"));
-        }
-    }
-    let Some(ground) = Ground::of_dungeon(world.source.clone(), dungeon) else {
-        return;
-    };
-    for Way::Portal { id, inside, .. } in &dungeon.ways {
-        if let Some(why) = no_floor(&ground, inside).or_else(|| no_room(&ground, inside)) {
-            say(SETTINGS, format!("portal {id}'s end inside {why}"));
         }
     }
     let mut missing = BTreeSet::new();

@@ -468,8 +468,8 @@ pub enum Command {
     /// objects, structures, slabs and units place them in one with --dungeon.
     #[command(subcommand)]
     Dungeon(DungeonCommand),
-    /// Places dungeons' portals, each with an end in the world and one in its dungeon, and changes
-    /// and removes them.
+    /// Places portals' ends, each on a Land or in a dungeon and joined to the one of its name, and
+    /// lists, changes and removes them.
     #[command(subcommand)]
     Portal(PortalCommand),
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
@@ -718,18 +718,6 @@ fn place(text: &str) -> Result<[f64; 2], String> {
     let (x, z) = text.split_once(',').ok_or("give a place as X,Z")?;
     let parse = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
     Ok([parse(x).ok_or("x in feet")?, parse(z).ok_or("z in feet")?])
-}
-
-/// A place given as X,Y,Z, in feet.
-fn spot(text: &str) -> Result<[f64; 3], String> {
-    let parts: Vec<f64> = text
-        .split(',')
-        .map(|v| v.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
-        .collect::<Option<_>>()
-        .ok_or("give a place as X,Y,Z, in feet")?;
-    parts
-        .try_into()
-        .map_err(|_| "give a place as X,Y,Z, in feet".to_string())
 }
 
 /// Levels given as LOW,HIGH, each a whole number.

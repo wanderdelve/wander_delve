@@ -132,8 +132,16 @@ pub fn dungeon_world() -> Package {
     land.ground.insert(0, 0, Chunk::flat(40));
     let mut dungeon = Dungeon::new(DUNGEON).expect("its dungeon");
     dungeon.settings = map(json!({"name": "The Cellar", "levels": [1, 3], "players": 1,
-        "sight": 300, "ways": [{"id": "door", "kind": "portal",
-            "inside": {"at": [116, 10, 130], "yaw": std::f64::consts::PI}, "world": {"land": "main", "at": [116, 10, 136], "yaw": 0}}]}));
+        "sight": 300}));
+    let end =
+        |z: f64, yaw: f64| map(json!({"id": "door", "name": "door", "at": [116.0, 10.0, z], "yaw": yaw}));
+    land.records
+        .insert("portals", "door", end(136.0, 0.0))
+        .expect("its way in");
+    dungeon
+        .records
+        .insert("portals", "door", end(130.0, std::f64::consts::PI))
+        .expect("its way out");
     let placed = json!({"id": "rooms", "structure": "cellar", "at": [100, 10, 100], "turn": 0});
     dungeon
         .records

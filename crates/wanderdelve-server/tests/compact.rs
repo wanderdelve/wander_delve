@@ -535,6 +535,7 @@ fn a_package_that_isnt_a_world_or_a_land_has_everything_it_names_checked() {
 /// among the stock packages: its problems.
 fn dungeon_problems(
     settings: serde_json::Value,
+    [outside, inside]: [serde_json::Value; 2],
     structures: &[(&str, &str)],
     objects: &[&str],
 ) -> Vec<String> {
@@ -553,6 +554,12 @@ fn dungeon_problems(
         .unwrap();
     let mut cellar = Dungeon::new("cellar").unwrap();
     cellar.settings = map(settings);
+    for (records, ends) in [(&mut land.records, outside), (&mut cellar.records, inside)] {
+        for end in ends.as_array().unwrap() {
+            let id = end["id"].as_str().unwrap().to_string();
+            records.insert("portals", &id, map(end.clone())).unwrap();
+        }
+    }
     for (id, of) in structures {
         cellar
             .records
@@ -573,7 +580,7 @@ fn dungeon_problems(
             .unwrap();
     }
     let mut problems = compact(&path, &packages).problems;
-    problems.retain(|p| p.contains("cellar"));
+    problems.retain(|p| p.contains("cellar") || p.contains("portals"));
     problems
 }
 
@@ -587,42 +594,60 @@ fn shed() -> serde_json::Value {
 #[test]
 fn a_dungeon_with_nothing_wrong_compacts() {
     let settings = serde_json::json!({"name": "Cellar", "levels": [1, 2],
-        "players": 1, "sight": 300, "ways": [{"id": "door", "kind": "portal",
-        "inside": {"at": [110, 10, 110]}, "world": {"land": "main", "at": [110, 10, 130]}}]});
+        "players": 1, "sight": 300});
+    let end = |z: f64| serde_json::json!([{"id": "a", "name": "door", "at": [110, 10, z]}]);
+    let ends = [end(130.0), end(110.0)];
     let none: Vec<String> = Vec::new();
-    assert_eq!(dungeon_problems(settings, &[("cell1", "shed")], &[]), none);
+    assert_eq!(dungeon_problems(settings, ends, &[("cell1", "shed")], &[]), none);
 }
 
 #[test]
 fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
-    let portal = |id: &str, land: &str, x: f64| {
-        // One's inside is at a wall, one's has no width, and one's is out in the dark.
-        let inside = match id {
-            "c" => serde_json::json!({"at": [110, 10, 110], "width": 0}),
-            "d" => serde_json::json!({"at": [500, 10, 500]}),
-            _ => serde_json::json!({"at": [110, 10, 122]}),
-        };
-        serde_json::json!({"id": id, "kind": "portal", "inside": inside,
-            "world": {"land": land, "at": [x, 10, 130]}})
-    };
+    let end = |id: &str, name: &str, at: [f64; 3]| serde_json::json!({"id": id, "name": name, "at": at});
+    let mut flat = end("flat", "flat", [110.0, 10.0, 110.0]);
+    flat["width"] = 0.into();
+    let (out, inside) = ([110.0, 10.0, 130.0], [110.0, 10.0, 110.0]);
     let problems = dungeon_problems(
-        serde_json::json!({"levels": [0, 2], "players": 0, "sight": 0,
-            "ways": [portal("a", "main", 110.0), portal("a", "nowhere", 110.0), portal("c", "main", 90000.0),
-                portal("d", "main", 110.0)]}),
+        serde_json::json!({"levels": [0, 2], "players": 0, "sight": 0}),
+        [
+            serde_json::json!([
+                end("alone", "alone", out),
+                end("far", "far", [90000.0, 10.0, 130.0]),
+                end("flat", "flat", out),
+                end("t1", "twins", out),
+                end("t2", "twins", out)
+            ]),
+            serde_json::json!([
+                flat,
+                end("far", "far", [500.0, 10.0, 500.0]),
+                end("c1", "crowd", inside),
+                end("c2", "crowd", inside),
+                end("c3", "crowd", inside),
+                end("d1", "pair", inside),
+                end("d2", "pair", inside)
+            ]),
+        ],
         &[("cell0", "shed"), ("cell1", "nothing")],
         &["no-such-thing", "no-such-thing"],
     );
     let at = "dungeons/cellar/dungeon.json";
+    let inner = "dungeons/cellar/records/portals";
     for want in [
         format!("{at}: players has to be 1 or more"),
         format!("{at}: levels start at 1"),
         format!("{at}: sight has to be over 0 ft"),
-        format!("{at}: two of its ways are a"),
-        format!("{at}: portal c's end inside has to have a width and a height over 0 ft"),
-        format!("{at}: portal a's end inside comes out where there's no floor"),
-        format!("{at}: portal d's end inside comes out where there's no floor"),
-        format!("{at}: portal a goes to Land nowhere, which isn't there"),
-        format!("{at}: portal c goes to [90000, 130] in main, which has no ground there"),
+        "lands/main/records/portals/alone.json: no other end is named alone, so it goes nowhere".into(),
+        "lands/main/records/portals/far.json: it comes out where there's no ground".into(),
+        "lands/main/records/portals/t1.json: both ends named twins are on Lands, and a portal goes \
+            between a Land and a dungeon"
+            .into(),
+        format!("{inner}/flat.json: it has to have a width and a height over 0 ft"),
+        format!("{inner}/far.json: it comes out where there's no floor"),
+        format!("{inner}/c3.json: 3 ends are named crowd, and a portal has two"),
+        format!(
+            "{inner}/d1.json: both ends named pair are in dungeons, and a portal goes between a Land and \
+            a dungeon"
+        ),
         "dungeons/cellar/records/placed-structures/cell1.json: structure names nothing, which isn't there"
             .to_string(),
     ] {
@@ -637,7 +662,8 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
     assert_eq!(placed("names no object here"), 1, "each kind once: {problems:#?}");
     assert_eq!(placed("needs a height"), 2, "{problems:#?}");
     let none = dungeon_problems(
-        serde_json::json!({"levels": [1, 2], "players": 1, "ways": []}),
+        serde_json::json!({"levels": [1, 2], "players": 1}),
+        [serde_json::json!([]), serde_json::json!([])],
         &[],
         &[],
     );

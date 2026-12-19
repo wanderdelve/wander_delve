@@ -15,7 +15,12 @@ use crate::Editing;
 use crate::packages::slug_for;
 
 /// The kinds of records a dungeon keeps.
-const KINDS: [&str; 3] = [crate::building::KIND, crate::templates::SLABS, crate::units::KIND];
+const KINDS: [&str; 4] = [
+    crate::building::KIND,
+    crate::templates::SLABS,
+    crate::units::KIND,
+    crate::portals::KIND,
+];
 
 /// A dungeon's settings, and its id.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -129,7 +134,6 @@ pub fn new_dungeon(folder: &Path, name: &str, change: &DungeonChange) -> Result<
     };
     usual.set(&mut dungeon.settings)?;
     change.set(&mut dungeon.settings)?;
-    dungeon.settings.insert("ways".into(), json!([]));
     dungeon.write(&at).map_err(|e| e.to_string())?;
     Ok(row(&id, &dungeon.settings))
 }
