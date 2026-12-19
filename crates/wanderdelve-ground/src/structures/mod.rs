@@ -17,8 +17,8 @@ mod slopes;
 
 pub use edges::PlanEdge;
 pub use foundations::{
-    PLINTH_EDGE_FT, PlinthStep, StiltPosts, footprint_areas, footprint_holes, ground_top, outline_points,
-    plinth_parts, stands_on_ground, stilt_posts,
+    LowerWay, PLINTH_EDGE_FT, PlinthStep, StiltPosts, footprint_areas, footprint_holes, ground_top,
+    lower_ways, outline_points, plinth_parts, stands_on_ground, stilt_posts,
 };
 pub use hulls::{HullSize, StructureHull, hull_facets, hull_keel, hull_thickness};
 pub use looks::StructureLooks;

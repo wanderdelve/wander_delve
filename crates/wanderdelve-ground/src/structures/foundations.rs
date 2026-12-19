@@ -218,13 +218,58 @@ pub fn plinth_parts(s: &Structure) -> Option<(f64, Vec<PlinthStep>)> {
     Some((out, steps))
 }
 
+/// A way out of a floor under a structure's ground floors, such as a cellar's doorway: its outline,
+/// through its wall and `reach` past it to each side, and its bottom and top.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LowerWay {
+    pub outline: Vec<[f64; 2]>,
+    pub low: f64,
+    pub high: f64,
+}
+
+/// The ways out of the floors under a structure's ground floors, through their straight walls.
+pub fn lower_ways(s: &Structure, reach: f64) -> Vec<LowerWay> {
+    let top = ground_top(s);
+    let mut out = Vec::new();
+    for f in s.floors.iter().filter(|f| f.y < top) {
+        for w in &f.walls {
+            let length = (w.to[0] - w.from[0]).hypot(w.to[1] - w.from[1]);
+            if w.arc != 0.0 || length < 1e-6 {
+                continue;
+            }
+            let way = [(w.to[0] - w.from[0]) / length, (w.to[1] - w.from[1]) / length];
+            let side = s.wall_thickness(w) / 2.0 + reach;
+            let at = |a: f64, d: f64| {
+                [
+                    w.from[0] + way[0] * a - way[1] * d,
+                    w.from[1] + way[1] * a + way[0] * d,
+                ]
+            };
+            let ways = ["doorway", "archway", "gap"];
+            for o in w.openings.iter().filter(|o| ways.contains(&o.kind.as_str())) {
+                let (a, b) = (o.along, o.along + o.width);
+                let low = f.y + o.sill;
+                out.push(LowerWay {
+                    outline: vec![at(a, -side), at(b, -side), at(b, side), at(a, side)],
+                    low,
+                    high: low + o.height,
+                });
+            }
+        }
+    }
+    out
+}
+
 /// A structure's plinth for walking: a band round each ground floor from PLINTH_EDGE_FT in from its
-/// edge to its reach past it, level with its top, and its steps, all reaching down past the ground.
+/// edge to its reach past it, level with its top, and its steps, all reaching down past the ground,
+/// or only to the top of the ways out of the floors under it, so it doesn't stand in them.
 pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
     let Some((out, steps)) = plinth_parts(s) else {
         return Vec::new();
     };
     let top = ground_top(s);
+    let ways = lower_ways(s, 0.0);
+    let clear = ways.iter().map(|w| w.high).fold(f64::NEG_INFINITY, f64::max);
     let mut slabs = Vec::new();
     for f in s.floors.iter().filter(|f| f.y == top && !f.areas.is_empty()) {
         for area in &f.areas {
@@ -232,7 +277,7 @@ pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
             let hole: Vec<Vec<f64>> = inner.iter().map(|p| vec![p[0], p[1]]).collect();
             slabs.push(PlanSlab {
                 top: f.y,
-                bottom: f.y - PLINTH_DEEP,
+                bottom: (f.y - PLINTH_DEEP).max(clear).min(f.y),
                 out,
                 edges: PlanRing::new(area),
                 holes: vec![PlanRing::new(&hole)],
@@ -243,7 +288,7 @@ pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
         let outline: Vec<Vec<f64>> = step.outline.iter().map(|p| vec![p[0], p[1]]).collect();
         slabs.push(PlanSlab {
             top: step.top,
-            bottom: step.top - PLINTH_DEEP,
+            bottom: (step.top - PLINTH_DEEP).max(clear).min(step.top),
             out: 0.0,
             edges: PlanRing::new(&outline),
             holes: Vec::new(),

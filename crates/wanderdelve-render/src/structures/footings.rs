@@ -6,13 +6,13 @@
 
 use serde_json::Value;
 use wanderdelve_ground::{
-    PLINTH_EDGE_FT, Structure, ground_top, grown_points, outline_points, plinth_parts, stands_on_ground,
-    stilt_posts,
+    LowerWay, PLINTH_EDGE_FT, Structure, ground_top, grown_points, lower_ways, outline_points, plinth_parts,
+    stands_on_ground, stilt_posts,
 };
 
 use crate::structures::edges::rail_surface;
 use crate::structures::faces::Faces;
-use crate::structures::shapes::{difference, prism};
+use crate::structures::shapes::{Polygon, difference, intersection, prism, rings};
 use crate::structures::themes::theme_in;
 
 /// How far either side of its floor's edge a foundation reaches.
@@ -60,6 +60,44 @@ fn touches(ring: &[[f64; 2]], outline: &[[f64; 2]]) -> bool {
     })
 }
 
+/// What's under a structure's ground floors, which its foundation keeps out of: its lower floors'
+/// outlines, such as a cellar's, and their heights, and the ways out of them.
+struct Under {
+    floors: Vec<(Vec<[f64; 2]>, f64)>,
+    ways: Vec<LowerWay>,
+}
+
+impl Under {
+    /// Draws `band` from `top` down to `bottom`, but for what's in the lower floors or their ways
+    /// out.
+    fn prism(&self, faces: &mut Faces, surface: &Value, band: &[Polygon], top: f64, bottom: f64) {
+        let floors = self.floors.iter().filter(|f| f.1 < top).map(|f| f.0.clone());
+        let ways: Vec<&LowerWay> = self
+            .ways
+            .iter()
+            .filter(|w| w.low < top && bottom < w.high)
+            .collect();
+        let floors: Vec<_> = floors.collect();
+        let mut cuts = floors.clone();
+        cuts.extend(ways.iter().map(|w| w.outline.clone()));
+        if cuts.is_empty() {
+            return prism(faces, surface, band, top, top - bottom);
+        }
+        let solid = difference(&rings(band), &cuts);
+        prism(faces, surface, &solid, top, top - bottom);
+        // Over and under each way out.
+        let outside = rings(&difference(&rings(band), &floors));
+        for way in ways {
+            let here = intersection(&outside, std::slice::from_ref(&way.outline));
+            for (high, low) in [(top, way.high), (way.low, bottom)] {
+                if high - low > 0.01 {
+                    prism(faces, surface, &here, high, high - low);
+                }
+            }
+        }
+    }
+}
+
 /// What structure `s` stands on, in its own feet, `height_at(x, z)` the ground's height under a
 /// point of it over its anchor, or None for none.
 pub fn footing_faces(faces: &mut Faces, s: &Structure, height_at: &dyn Fn(f64, f64) -> Option<f64>) {
@@ -85,6 +123,16 @@ pub fn footing_faces(faces: &mut Faces, s: &Structure, height_at: &dyn Fn(f64, f
     let surface = &outside.foundation;
     let top_y = ground_top(s);
     let plinth = plinth_parts(s);
+    let past = plinth.as_ref().map_or(0.0, |(out, _)| *out) + FOUNDATION_HALF_FT;
+    let under = Under {
+        floors: s
+            .floors
+            .iter()
+            .filter(|f| f.y < top_y)
+            .flat_map(|f| f.areas.iter().map(|a| (outline_points(a), f.y)))
+            .collect(),
+        ways: lower_ways(s, past),
+    };
     for floor in s.floors.iter().filter(|f| f.y == top_y && !f.areas.is_empty()) {
         let top = floor.y - s.floor_thickness(floor);
         for area in &floor.areas {
@@ -103,7 +151,7 @@ pub fn footing_faces(faces: &mut Faces, s: &Structure, height_at: &dyn Fn(f64, f
                     std::slice::from_ref(&outer),
                     &[grown_points(&ring, -FOUNDATION_HALF_FT)],
                 );
-                prism(faces, surface, &band, top, top - bottom);
+                under.prism(faces, surface, &band, top, bottom);
             }
             kerb_faces(faces, surface, &ring, floor.y, top, height_at);
             if let Some((out, steps)) = &plinth {
@@ -111,7 +159,7 @@ pub fn footing_faces(faces: &mut Faces, s: &Structure, height_at: &dyn Fn(f64, f
                     &[grown_points(&ring, *out)],
                     &[grown_points(&ring, -PLINTH_EDGE_FT)],
                 );
-                prism(faces, surface, &band, floor.y, floor.y - bottom);
+                under.prism(faces, surface, &band, floor.y, bottom);
                 for step in steps {
                     if step.top <= lowest || !touches(&ring, &step.outline) {
                         continue;

@@ -328,6 +328,34 @@ fn a_plinth_steps_down_from_each_doorway() {
 }
 
 #[test]
+fn a_foundation_keeps_out_of_a_cellar_and_its_doorway() {
+    for plinth in [false, true] {
+        let square = json!([[[0, 0], [24, 0], [24, 24], [0, 24]]]);
+        let door = json!([{"kind": "doorway", "along": 12, "width": 6, "height": 8}]);
+        let mut house: Structure = serde_json::from_value(json!({
+            "id": "house", "version": 1, "name": "House", "foundation": "solid", "floors": [
+            {"id": "cellar", "y": -12, "height": 11, "areas": square,
+                "walls": [{"from": [24, 0], "to": [24, 24], "openings": door}]},
+            {"id": "ground", "y": 0, "height": 10, "areas": square, "walls": []}]}))
+        .unwrap();
+        house.plinth = plinth.then(Default::default);
+        // Falling a foot in two to the east, the foundation reaches under the cellar's floor.
+        let faces = footings_over(&house, |x, _| -x / 2.0);
+        // Two faces each for the foundation and the plinth.
+        let both = if plinth { 4 } else { 2 };
+        let across = |y: f64, z: f64| hits(&faces, [20.0, y, z], [28.0, y, z]).len();
+        assert_eq!(across(-8.0, 15.3), 0, "through the doorway");
+        assert_eq!(across(-8.0, 6.3), both, "beside it");
+        assert_eq!(across(-3.0, 15.3), both, "over it");
+        assert_eq!(across(-14.0, 15.3), both, "under it");
+        assert!(
+            hits(&faces, [20.0, -8.0, 6.3], [23.9, -8.0, 6.3]).is_empty(),
+            "in the cellar"
+        );
+    }
+}
+
+#[test]
 fn a_structure_on_stilts_stands_on_posts_into_the_ground() {
     let stilted = plan("stilted");
     let faces = footings_over(&stilted, |_, _| 0.0);

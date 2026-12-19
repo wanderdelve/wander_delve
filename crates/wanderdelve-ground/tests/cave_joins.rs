@@ -77,7 +77,7 @@ fn land(joins: &[Value]) -> (TempDir, Ground) {
         ])
     };
     let door = json!([{"kind": "doorway", "along": 12, "width": 6, "height": 8}]);
-    let house = json!({"id": "house", "version": 1, "name": "House", "foundation": "solid", "floors": [
+    let house = json!({"id": "house", "version": 1, "name": "House", "foundation": "solid", "plinth": {}, "floors": [
         {"id": "cellar", "y": -12, "height": 11, "areas": square, "walls": round(door)},
         {"id": "ground", "y": 0, "height": 10, "areas": square, "walls": round(json!([]))}]});
     p.records.insert("structures", "house", map(house)).unwrap();
