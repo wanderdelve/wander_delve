@@ -324,7 +324,9 @@ impl Ground {
             ..Default::default()
         };
         let mut face = self.face_at(x, z)?;
-        // Inside a structure's footprint the ground isn't there to stand on: its floors are.
+        let surface = face;
+        // Inside a structure's footprint the ground isn't there to stand on: its floors are, and the
+        // floors of caves under it.
         let under = self.structures_near(x, z, 0.0)?;
         if under.iter().any(|st| st.in_footprint(x, z)) {
             face = None;
@@ -341,7 +343,7 @@ impl Ground {
             s.biome = name;
             s.biome_tags = tags;
         }
-        if let Some((h, _)) = face {
+        if let Some((h, _)) = surface {
             (s.floors, s.floor_slopes, s.open) = self.cave_floors(x, z, h)?;
         }
         // Every face a mob stands on, split by whether a character does.
