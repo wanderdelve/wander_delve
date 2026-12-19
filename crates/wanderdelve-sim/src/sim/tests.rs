@@ -255,8 +255,8 @@ fn a_config_reads_its_world_beside_it() {
 fn weights_price_each_stat_against_the_primary() {
     let mut s = boar();
     (s.level, s.creature_level) = (10, 10);
-    let w = weigh(&s, 60, 1, 0.0).expect("weights");
-    assert!(w.measure == "dps" && w.base > 0.0 && w.runs == 60, "{w:?}");
+    let w = weigh(&s, 30, 1, 0.0).expect("weights");
+    assert!(w.measure == "dps" && w.base > 0.0 && w.runs == 30, "{w:?}");
     assert_eq!(w.stats.len(), WEIGHTED_STATS.len());
     for x in &w.stats {
         assert!(x.added > 0.0 && x.error > 0.0 && !x.per_point.is_nan(), "{x:?}");

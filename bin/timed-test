@@ -1,0 +1,46 @@
+#!/bin/bash
+# Runs one test for nextest on a Mac (.config/nextest.toml):
+#   bin/timed-test <seconds to report> <most seconds of work> <test binary> <args>
+# A test's work is the instructions it ran, which a busy machine barely changes, where its time and
+# even its processor time grow several times over. They're counted as seconds, at the pace a quiet
+# machine ran our tests when this was written. A passing test that does more than the most work
+# fails. That one, and one that takes longer than <seconds to report>, get a line saying why, with
+# the machine's load, in the test's output and in the file $SLOW_TESTS names, which bin/check prints
+# at its end.
+PACE=13000000000
+limit=$1 most=$2
+shift 2
+
+report() { # why, seconds taken, seconds of work
+  local why=$1 load cores line
+  load=$(uptime | sed -E 's/.*load averages?: *([0-9.]+).*/\1/')
+  cores=$(getconf _NPROCESSORS_ONLN)
+  # On a busy machine, one that did little may have been waiting for its turn.
+  if [ "$why" = waiting ] && [ "${load%.*}" -ge "$cores" ]; then why=slowed; fi
+  line=$(printf '%-7s %6.1f s, %s s of work (at most %s), load %.0f on %d cores: %s' \
+    "$why" "$2" "$3" "$most" "$load" "$cores" "$NEXTEST_BINARY_ID $NEXTEST_TEST_NAME")
+  echo "$line" >&2
+  [ -z "$SLOW_TESTS" ] || echo "$line" >>"$SLOW_TESTS"
+}
+
+counts=$(mktemp) || exit 1
+trap 'rm -f "$counts"' EXIT
+# Nextest ends a test past its time limit with this signal, sent to the test as well.
+trap 'report stopped "$SECONDS" "?"; exit 143' TERM
+
+/usr/bin/time -l -o "$counts" "$@"
+status=$?
+# Its time, its work, and what to say of it, if anything.
+read -r took work why < <(LC_ALL=C awk -v pace="$PACE" -v limit="$limit" -v most="$most" '
+  / real / { took = $1; cpu = $3 + $5 }
+  /instructions retired/ { work = $1 / pace }
+  END {
+    why = work > most ? "SLOW" : took <= limit ? "" : cpu < took / 10 && work < 1 ? "waiting" : "slowed"
+    printf "%.1f %.1f %s\n", took, work, why
+  }' "$counts")
+[ -z "$why" ] || report "$why" "$took" "$work"
+if [ "$why" = SLOW ] && [ "$status" = 0 ]; then
+  echo "The test passed, but does too much work: make it do less." >&2
+  exit 1
+fi
+exit "$status"

@@ -2,6 +2,8 @@
 # tests, those that run a server, the whole app or every one of the stock packages' things, live in
 # each crate's tests/. A test running past its limit is stopped and fails, so no test can hang a
 # check.
+experimental = ["wrapper-scripts"]
+
 [profile.default]
 # Unit tests: reported slow past 5 s, which means one to speed up, and stopped at two minutes. That's
 # far longer than any takes, since a busy machine can make a test ten times slower or more, and it's
@@ -15,3 +17,22 @@ fail-fast = false
 [[profile.default.overrides]]
 filter = "kind(test)"
 slow-timeout = { period = "60s", terminate-after = 5 }
+
+# On a Mac, bin/timed-test runs each test. It says of a long one whether it's slow or a busy machine
+# slowed it, and fails one that does too much work however fast it went: more than 6 s of it for a
+# unit test, 20 s for an integration test. Make a test that fails so do less, rather than raise these.
+[scripts.wrapper.timed-unit]
+command = { command-line = "bin/timed-test 5 6", relative-to = "workspace-root" }
+
+[scripts.wrapper.timed-integration]
+command = { command-line = "bin/timed-test 60 20", relative-to = "workspace-root" }
+
+[[profile.default.scripts]]
+platform = 'cfg(target_os = "macos")'
+filter = "not kind(test)"
+run-wrapper = "timed-unit"
+
+[[profile.default.scripts]]
+platform = 'cfg(target_os = "macos")'
+filter = "kind(test)"
+run-wrapper = "timed-integration"

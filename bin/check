@@ -19,9 +19,21 @@ cargo clippy --all-targets -- -D warnings
 cargo clippy -p wanderdelve --lib --no-default-features -- -D warnings
 # Without the tests' features, which shipped code mustn't need.
 cargo check --workspace
-# Each test under a time limit (.config/nextest.toml).
+# Each test under a time limit (.config/nextest.toml). Those that ran long are listed at the end,
+# pass or fail, by bin/timed-test.
+SLOW_TESTS=$(mktemp)
+export SLOW_TESTS
+tests=0
 if [ "$1" = "--unit" ]; then
-  cargo nextest run --all-targets -E 'not kind(test)'
+  cargo nextest run --all-targets -E 'not kind(test)' || tests=$?
 else
-  cargo nextest run --all-targets
+  cargo nextest run --all-targets || tests=$?
 fi
+if [ -s "$SLOW_TESTS" ]; then
+  echo
+  echo "Tests that ran long. SLOW ones do too much work, and fail: make them do less. The machine was"
+  echo "too busy for slowed ones, waiting ones did little but wait, and stopped ones ran out of time."
+  sort "$SLOW_TESTS"
+fi
+rm -f "$SLOW_TESTS"
+exit "$tests"
