@@ -125,10 +125,10 @@ pub use structures::{
     Cover as StructureCover, OVERLAP_SQFT, cover as structure_cover, overlap as structure_overlap,
 };
 pub use structures::{
-    Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure,
-    StructureConnection, StructureFloor, StructureHull, StructureLight, StructureMark, StructureObject,
-    StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, Through, WallPaint, convex_hull,
-    place, prepare,
+    Doorway, Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts,
+    Structure, StructureConnection, StructureFloor, StructureHull, StructureLight, StructureMark,
+    StructureObject, StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, Through,
+    WallPaint, convex_hull, place, prepare,
 };
 pub use things::{Blocking, Footprint as ObjectFootprint};
 

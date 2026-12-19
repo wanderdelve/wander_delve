@@ -85,6 +85,7 @@ pub struct CaveBox {
 }
 
 /// A network's bake: its sections by [sx, sz], from its network's origin, in continent feet.
+#[derive(Clone)]
 pub struct CaveBake {
     origin: [i64; 3],
     pub(crate) sections: HashMap<(i64, i64), BakeSection>,
@@ -137,6 +138,17 @@ impl CaveBake {
         }
     }
 
+    /// What hangs in front of the openings of `pieces`, seen from behind (`Piece::backs`).
+    pub fn backs(&self, pieces: &[Arc<Piece>]) -> (Vec<f64>, Vec<u32>) {
+        let mut out = (Vec::new(), Vec::new());
+        for piece in pieces {
+            for s in self.sections.values() {
+                piece.backs(&s.positions, &s.indices, &mut out);
+            }
+        }
+        out
+    }
+
     /// Section (sx, sz)'s corners and triangles.
     pub fn section(&self, sx: i64, sz: i64) -> Option<(&[f64], &[u32])> {
         self.sections
@@ -155,6 +167,7 @@ impl CaveBake {
 
 /// A section's mesh, in continent feet: three numbers a corner, and three corners a triangle,
 /// wound to face the air, and its triangles by bin, by their first index.
+#[derive(Clone)]
 pub(crate) struct BakeSection {
     pub(crate) positions: Vec<f64>,
     pub(crate) indices: Vec<u32>,
@@ -623,6 +636,23 @@ impl Ground {
         Ok(self.land_caves()?.joins.clone())
     }
 
+    /// The piece joining caves that's drawn under `name`, and what it's drawn in, or None for none.
+    pub fn cave_join_drawn(&self, name: &str) -> Result<Option<(Arc<Piece>, crate::cave_themes::CaveTheme)>> {
+        let all = self.cave_joins()?;
+        let Some(piece) = all.into_iter().find(|p| p.join.drawn_name() == name) else {
+            return Ok(None);
+        };
+        let theme = piece.join.theme_in(&self.source().set, &self.at.slug);
+        Ok(Some((piece, theme)))
+    }
+
+    /// The pieces joining network `slug` to others and to buildings.
+    pub fn joins_of(&self, slug: &str) -> Result<Vec<Arc<Piece>>> {
+        let mut its = self.cave_joins()?;
+        its.retain(|p| p.join.nets().any(|n| n == slug));
+        Ok(its)
+    }
+
     /// Network `slug`'s bake with the blocks of its joins cut out: what's drawn, and what paths go
     /// over. None where it has no bake.
     pub fn cave_cut_of(&self, slug: &str) -> Result<Option<Arc<CaveBake>>> {
@@ -630,9 +660,7 @@ impl Ground {
             let Some(bake) = self.cave_bake_of(slug)? else {
                 return Ok(None);
             };
-            let caves = self.land_caves()?;
-            let its = caves.joins.iter().filter(|p| p.join.nets().any(|n| n == slug));
-            let its: Vec<_> = its.cloned().collect();
+            let its = self.joins_of(slug)?;
             Ok(Some(match its.is_empty() {
                 true => bake,
                 false => Arc::new(bake.cut(&its)),
@@ -779,40 +807,12 @@ impl Ground {
     /// (client/src/create/caves.js's standingOn).
     pub(crate) fn cave_floors(&self, x: f64, z: f64, ground: f64) -> Result<(Vec<f64>, Vec<f64>, bool)> {
         let mut found: Vec<(f64, f64)> = Vec::new();
-        let caves = self.land_caves()?;
-        let blocks: Vec<_> = caves
-            .joins
-            .iter()
-            .filter(|p| p.block_at(x, z).is_some())
-            .collect();
         for (_, bake) in self.bakes_near(x, z)? {
-            for f in bake.floors_at(x, z) {
-                let blocked = |p: &&Arc<Piece>| {
-                    p.block_at(x, z)
-                        .is_some_and(|[low, high]| low <= f.height && f.height < high)
-                };
-                if !blocks.iter().any(blocked) {
-                    found.push((f.height, f.slope));
-                }
-            }
+            found.extend(bake.floors_at(x, z).iter().map(|f| (f.height, f.slope)));
         }
-        if !blocks.is_empty() {
-            let (air, tops) = self.joined_air(x, z)?;
-            for p in &blocks {
-                let inside = p.air_at(x, z).map(|s| s.span.floor);
-                let stood = |h: &f64| air.iter().any(|s| s.span.floor == *h);
-                let top = p
-                    .block_at(x, z)
-                    .map(|[_, high]| high)
-                    .filter(|h| tops.contains(h));
-                found.extend(
-                    inside
-                        .into_iter()
-                        .chain(top)
-                        .filter(stood)
-                        .map(|h| (h, p.slope())),
-                );
-            }
+        let caves = self.land_caves()?;
+        if caves.joins.iter().any(|p| p.block_at(x, z).is_some()) {
+            found = joins::floors(found, &self.joined_air(x, z)?, &caves.joins, x, z);
         }
         found.retain(|f| f.0 <= ground + BAKED_OVER_FT);
         if found.is_empty() {

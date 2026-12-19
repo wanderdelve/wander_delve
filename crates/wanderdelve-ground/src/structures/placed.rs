@@ -31,6 +31,18 @@ pub struct PlacedStructure {
     s: f64,
 }
 
+/// A stretch of a doorway: its right and left ends, the way out, and the height of its floor.
+type Stretch = ([f64; 2], [f64; 2], [f64; 2], f64);
+
+/// A doorway out of a placed structure: the middle of its floor at the structure's edge, in continent
+/// feet, the way out, a unit long, and how wide it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Doorway {
+    pub at: [f64; 3],
+    pub out: [f64; 2],
+    pub width: f64,
+}
+
 /// Stands a prepared structure where a placement says.
 pub fn place(p: Arc<PreparedStructure>, at: [f64; 3], turn_deg: f64) -> PlacedStructure {
     let r = radians(turn_deg);
@@ -82,6 +94,42 @@ impl PlacedStructure {
     /// The structure it stands, in its own feet.
     pub fn prepared(&self) -> &Arc<PreparedStructure> {
         &self.prepared
+    }
+
+    /// Its doorways out, each once however many pieces of floor it's off.
+    pub fn doorways(&self) -> Vec<Doorway> {
+        let m = self.prepared.mesh();
+        let same = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]) < 0.05;
+        let mut all: Vec<Stretch> = Vec::new();
+        for d in &m.doors {
+            let mid = [0, 1].map(|k| (d.right[k] + d.left[k]) / 2.0);
+            let floor = m.pieces[d.piece as usize].floor.at(mid[0], mid[1]);
+            let (mut right, mut left) = (d.right, d.left);
+            while let Some(k) = all.iter().position(|o| {
+                same(o.2, d.out) && (o.3 - floor).abs() < 0.1 && (same(o.0, left) || same(o.1, right))
+            }) {
+                let o = all.swap_remove(k);
+                (right, left) = if same(o.0, left) {
+                    (right, o.1)
+                } else {
+                    (o.0, left)
+                };
+            }
+            all.push((right, left, d.out, floor));
+        }
+        all.into_iter()
+            .map(|(right, left, out, floor)| {
+                let (x, z) = self.world((right[0] + left[0]) / 2.0, (right[1] + left[1]) / 2.0);
+                Doorway {
+                    at: [x, floor + self.at[1], z],
+                    out: [
+                        out[0] * self.c - out[1] * self.s,
+                        out[0] * self.s + out[1] * self.c,
+                    ],
+                    width: (right[0] - left[0]).hypot(right[1] - left[1]),
+                }
+            })
+            .collect()
     }
 
     /// Where it stands, in continent feet.

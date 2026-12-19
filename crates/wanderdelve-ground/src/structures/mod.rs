@@ -23,7 +23,7 @@ pub use foundations::{
 pub use hulls::{HullSize, StructureHull, hull_facets, hull_keel, hull_thickness};
 pub use looks::StructureLooks;
 pub use overlap::{Cover, OVERLAP_SQFT, cover, overlap};
-pub use placed::{PlacedStructure, Placement, place};
+pub use placed::{Doorway, PlacedStructure, Placement, place};
 pub use plan::{
     Footprint, OpeningDoor, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureLight,
     StructureMark, StructureObject, StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing,

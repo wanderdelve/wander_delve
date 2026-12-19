@@ -54,6 +54,22 @@ fn the_way_through_has_a_floor_and_a_roof_and_each_half_is_its_ends_networks() {
 }
 
 #[test]
+fn an_end_in_a_doorway_is_drawn_from_the_middle_of_its_wall() {
+    let west = |p: &Piece| {
+        let (corners, _) = p.drawn();
+        corners.chunks(3).map(|c| c[0]).fold(f64::INFINITY, f64::min)
+    };
+    for style in STYLES {
+        let mut j = join(style, 4.0);
+        assert_eq!(west(&Piece::of(j.clone()).unwrap()), 100.0);
+        j.ends[0].into = Into::Structure("house".into());
+        let p = Piece::of(j).unwrap();
+        assert_eq!(west(&p), 100.0 + INTO_DOOR_FT);
+        assert!(p.air_at(100.2, 50.0).is_some(), "there's floor in the doorway");
+    }
+}
+
+#[test]
 fn its_faces_close_round_the_block() {
     // Each of a closed surface's edges is on as many faces one way as the other, and what's inside
     // is the sum of its faces' volumes: less than nothing where they face the air round the rock.
@@ -138,4 +154,27 @@ fn ends_in_one_place_make_no_piece() {
     let mut j = join(Style::Arch, 0.0);
     j.ends[1].at = j.ends[0].at;
     assert!(Piece::of(j).is_none());
+}
+
+#[test]
+fn rock_hanging_over_an_opening_is_seen_from_behind() {
+    let p = Piece::of(join(Style::Arch, 0.0)).unwrap();
+    let wall = |x: f64, low: f64| {
+        // A wall across the way, facing -x, from `low` up.
+        [[x, low, 44.0], [x, low, 56.0], [x, 20.0, 50.0]].concat()
+    };
+    let backs = |corners: Vec<f64>, t: [u32; 3]| {
+        let mut out = (Vec::new(), Vec::new());
+        p.backs(&corners, &t, &mut out);
+        out.1.len() / 3
+    };
+    assert_eq!(backs(wall(96.0, 10.0), [0, 1, 2]), 1);
+    assert_eq!(
+        backs(wall(96.0, 10.0), [0, 2, 1]),
+        0,
+        "its front's to the opening"
+    );
+    assert_eq!(backs(wall(96.0, 15.0), [0, 1, 2]), 0, "over it");
+    assert_eq!(backs(wall(80.0, 10.0), [0, 1, 2]), 0, "too far off");
+    assert_eq!(backs(wall(136.0, 10.0), [0, 2, 1]), 1, "at the other end");
 }

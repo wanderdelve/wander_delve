@@ -8,6 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::cave_themes::{self, CaveTheme};
 use crate::caves::{BakeSpan, NetSpan};
 
 /// The kind of record a join is kept as.
@@ -19,8 +20,15 @@ pub const OVER_FT: f64 = 2.0;
 const RING_FT: f64 = 6.0;
 /// How far a timbered way's posts and beams stand out from its boards, and how thick they are.
 const POST_FT: f64 = 0.5;
+/// The room a walker needs over its feet, with a little to spare.
+const HEAD_FT: f64 = 5.5;
+/// How far in front of an end rock may hang over its opening.
+const FRONT_FT: f64 = 12.0;
 /// How near two heights are to be one.
 const SAME_FT: f64 = 1e-6;
+/// How far into a doorway a join that meets one starts, feet, so there's floor all the way. It's
+/// drawn from the middle of the doorway's wall on.
+pub const INTO_DOOR_FT: f64 = 0.5;
 
 /// What an end opens into.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,7 +74,38 @@ pub struct Join {
     pub theme: Option<String>,
 }
 
+impl Style {
+    /// What a join of the style looks like where it names no theme.
+    pub fn look(self) -> CaveTheme {
+        let (rock, floor, grain, textures) = match self {
+            Style::Crack => ([98, 94, 90], [120, 112, 102], "jagged", ["cliff-plates", "stony"]),
+            Style::Arch => ([142, 136, 126], [128, 122, 112], "carved", ["cobble", "cobble"]),
+            Style::Timbered => ([122, 88, 56], [112, 86, 60], "smooth", ["strata", "soil"]),
+        };
+        let [rock_texture, floor_texture] = textures.map(|t| Some(t.to_string()));
+        CaveTheme {
+            rock,
+            floor,
+            grain: grain.into(),
+            rock_texture,
+            floor_texture,
+        }
+    }
+}
+
 impl Join {
+    /// What it's drawn in: the theme it names, as package `own` names it among `set`, or its
+    /// style's look where it names none or one that isn't there.
+    pub fn theme_in(&self, set: &wanderdelve_source::PackageSet, own: &str) -> CaveTheme {
+        let named = self.theme.as_ref().and_then(|name| {
+            cave_themes::find(set, own, name).unwrap_or_else(|e| {
+                tracing::warn!("cave join {}: {e}", self.id);
+                None
+            })
+        });
+        named.unwrap_or_else(|| self.style.look())
+    }
+
     /// The networks it opens into.
     pub fn nets(&self) -> impl Iterator<Item = &str> {
         self.ends.iter().filter_map(|e| match &e.into {
@@ -92,6 +131,17 @@ impl Join {
     pub fn drawn_name(&self) -> String {
         format!("join:{}", self.id)
     }
+}
+
+/// A face's three corners, continent feet.
+type Face = [[f64; 3]; 3];
+
+/// Faces as a mesh, each by itself: three numbers a corner, and three corners a triangle.
+fn as_mesh(inner: &[Face], outer: &[Face]) -> (Vec<f64>, Vec<u32>) {
+    let faces = inner.iter().chain(outer);
+    let corners: Vec<f64> = faces.flatten().flatten().copied().collect();
+    let count = (corners.len() / 3) as u32;
+    (corners, (0..count).collect())
 }
 
 /// A join as the ground has it: where its block is, and its faces.
@@ -125,7 +175,7 @@ impl Piece {
             outer: Vec::new(),
             join,
         };
-        piece.build();
+        (piece.inner, piece.outer) = piece.build([0.0, length]);
         Some(piece)
     }
 
@@ -186,6 +236,29 @@ impl Piece {
         b
     }
 
+    /// The outline of its block: its two ends, and the four edges between them.
+    pub fn lines(&self) -> Vec<Vec<[f64; 3]>> {
+        let side = self.join.width / 2.0 + SIDE_FT;
+        let (low, high) = (-OVER_FT, self.join.height + OVER_FT);
+        let corners = [[-side, low], [side, low], [side, high], [-side, high]];
+        let end = |along: f64| corners.map(|[s, up]| self.point(along, s, up));
+        let (near, far) = (end(0.0), end(self.length));
+        let ring = |end: [[f64; 3]; 4]| end.into_iter().chain([end[0]]).collect();
+        let edges = near.into_iter().zip(far).map(|(a, b)| vec![a, b]);
+        [ring(near), ring(far)].into_iter().chain(edges).collect()
+    }
+
+    /// Points all over its block's top, from edge to edge, at most `step` feet apart.
+    pub fn top(&self, step: f64) -> Vec<[f64; 3]> {
+        let side = self.join.width / 2.0 + SIDE_FT;
+        let (long, wide) = ((self.length / step).ceil(), (side * 2.0 / step).ceil());
+        let up = self.join.height + OVER_FT;
+        (0..=long as usize)
+            .flat_map(|i| (0..=wide as usize).map(move |j| (i as f64 / long, j as f64 / wide)))
+            .map(|(i, j)| self.point(self.length * i, side * (2.0 * j - 1.0), up))
+            .collect()
+    }
+
     /// The bottom and top of its block over (x, z), or None off it.
     pub fn block_at(&self, x: f64, z: f64) -> Option<[f64; 2]> {
         let (along, side) = self.frame(x, z);
@@ -219,16 +292,18 @@ impl Piece {
     /// Its faces as a mesh, each by itself, wound to face the air: three numbers a corner, and three
     /// corners a triangle.
     pub fn mesh(&self) -> (Vec<f64>, Vec<u32>) {
-        let corners: Vec<f64> = self
-            .inner
-            .iter()
-            .chain(&self.outer)
-            .flatten()
-            .flatten()
-            .copied()
-            .collect();
-        let count = (corners.len() / 3) as u32;
-        (corners, (0..count).collect())
+        as_mesh(&self.inner, &self.outer)
+    }
+
+    /// Its faces to draw, as `mesh` gives them: an end in a doorway starts in the middle of the wall,
+    /// so nothing of it shows on the wall's face.
+    pub fn drawn(&self) -> (Vec<f64>, Vec<u32>) {
+        let [a, b] = [0, 1].map(|k| match self.join.ends[k].into {
+            Into::Structure(_) => INTO_DOOR_FT.min(self.length / 4.0),
+            Into::Net(_) => 0.0,
+        });
+        let (inner, outer) = self.build([a, self.length - b]);
+        as_mesh(&inner, &outer)
     }
 
     /// The outline of its way through at ring `n` of `rings`, from the foot of one side round over
@@ -281,17 +356,17 @@ impl Piece {
         }
     }
 
-    /// Where its rings are along it, and how far in from its way's sides each is.
-    fn rings(&self) -> Vec<(f64, f64)> {
-        let runs = (self.length / RING_FT).ceil().max(1.0);
-        let at = |n: f64| self.length * n / runs;
+    /// Where its rings are along it between two places, and how far in from its way's sides each is.
+    fn rings(&self, [from, to]: [f64; 2]) -> Vec<(f64, f64)> {
+        let runs = ((to - from) / RING_FT).ceil().max(1.0);
+        let at = |n: f64| from + (to - from) * n / runs;
         if self.join.style != Style::Timbered {
             return (0..=runs as usize).map(|n| (at(n as f64), 0.0)).collect();
         }
         // A post at each end and between, its near and far faces, with boards between posts.
         let mut out = Vec::new();
         for n in 0..=runs as usize {
-            let middle = at(n as f64).clamp(POST_FT, self.length - POST_FT);
+            let middle = at(n as f64).clamp(from + POST_FT, to - POST_FT);
             let (near, far) = (middle - POST_FT, middle + POST_FT);
             if n > 0 {
                 out.push((near, 0.0));
@@ -305,8 +380,9 @@ impl Piece {
         out
     }
 
-    fn build(&mut self) {
-        let rings = self.rings();
+    /// The faces of its way through, and its block's outside, from one place along it to another.
+    fn build(&self, [start, l]: [f64; 2]) -> (Vec<Face>, Vec<Face>) {
+        let rings = self.rings([start, l]);
         let outlines: Vec<Vec<[f64; 2]>> = rings
             .iter()
             .enumerate()
@@ -329,23 +405,27 @@ impl Piece {
                 quad(&mut inner, [a, d, c, b]);
             }
         }
-        // One floor, as wide as it's ever going to be, so nothing on it catches a foot.
+        // A flat floor under all of it, so nothing on it catches a foot, in three strips: the middle
+        // one has head room all over it, so paths go along it.
         let half = self.join.width / 2.0;
         let corner = |along: f64, side: f64, up: f64| self.point(along, side, up);
-        let l = self.length;
-        quad(
-            &mut inner,
-            [
-                corner(0.0, -half, 0.0),
-                corner(0.0, half, 0.0),
-                corner(l, half, 0.0),
-                corner(l, -half, 0.0),
-            ],
-        );
+        let room = outlines.iter().map(|o| head_room(o)).fold(half, f64::min);
+        for strip in [-half, -room, room, half].windows(2) {
+            let (from, to) = (strip[0], strip[1]);
+            quad(
+                &mut inner,
+                [
+                    corner(start, from, 0.0),
+                    corner(start, to, 0.0),
+                    corner(l, to, 0.0),
+                    corner(l, from, 0.0),
+                ],
+            );
+        }
         // The block's ends, round the way through, and its sides, top and bottom.
         let (side, low, high) = (half + SIDE_FT, -OVER_FT, self.join.height + OVER_FT);
         let last = outlines.len() - 1;
-        for (along, shape, flip) in [(0.0, &outlines[0], false), (l, &outlines[last], true)] {
+        for (along, shape, flip) in [(start, &outlines[0], false), (l, &outlines[last], true)] {
             let mut push = |q: [[f64; 2]; 4]| {
                 let mut q = q.map(|p| corner(along, p[0], p[1]));
                 if flip {
@@ -369,8 +449,8 @@ impl Piece {
         quad(
             &mut outer,
             [
-                at(0.0, -side, high),
-                at(0.0, side, high),
+                at(start, -side, high),
+                at(start, side, high),
                 at(l, side, high),
                 at(l, -side, high),
             ],
@@ -378,17 +458,17 @@ impl Piece {
         quad(
             &mut outer,
             [
-                at(0.0, -side, low),
+                at(start, -side, low),
                 at(l, -side, low),
                 at(l, side, low),
-                at(0.0, side, low),
+                at(start, side, low),
             ],
         );
         quad(
             &mut outer,
             [
-                at(0.0, -side, low),
-                at(0.0, -side, high),
+                at(start, -side, low),
+                at(start, -side, high),
                 at(l, -side, high),
                 at(l, -side, low),
             ],
@@ -396,13 +476,13 @@ impl Piece {
         quad(
             &mut outer,
             [
-                at(0.0, side, low),
+                at(start, side, low),
                 at(l, side, low),
                 at(l, side, high),
-                at(0.0, side, high),
+                at(start, side, high),
             ],
         );
-        (self.inner, self.outer) = (inner, outer);
+        (inner, outer)
     }
 
     /// The block's six faces, as planes: a point is in it where every one is 0 or less.
@@ -423,6 +503,42 @@ impl Piece {
             less(up, self.join.height + OVER_FT),
             less(turned(up), OVER_FT),
         ]
+    }
+
+    /// The triangles of a cave's mesh that hang in front of an end's opening, turned round, each by
+    /// itself: a bake rounds its rock's corners, so some may hang there, and from in the way through
+    /// its back is seen.
+    pub fn backs(&self, positions: &[f64], indices: &[u32], out: &mut (Vec<f64>, Vec<u32>)) {
+        for t in indices.as_chunks::<3>().0 {
+            let tri = t.map(|i| {
+                let v = i as usize * 3;
+                [positions[v], positions[v + 1], positions[v + 2]]
+            });
+            let n = cross(&tri);
+            let seen = [(-FRONT_FT, 0.0, -1.0), (self.length, self.length + FRONT_FT, 1.0)]
+                .into_iter()
+                .any(|(from, to, way)| {
+                    let at = tri.map(|p| {
+                        let (along, side) = self.frame(p[0], p[2]);
+                        [along, side, p[1] - self.floor(along.clamp(0.0, self.length))]
+                    });
+                    let within = |k: usize, lo: f64, hi: f64| {
+                        at.iter().any(|p| p[k] > lo) && at.iter().any(|p| p[k] < hi)
+                    };
+                    let half = self.join.width / 2.0;
+                    // Its back's to the opening, or it's a roof seen from over it.
+                    let turned = (n[0] * self.way[0] + n[2] * self.way[1]) * way > 0.0 || n[1] < 0.0;
+                    turned
+                        && within(0, from, to)
+                        && within(1, -half, half)
+                        && within(2, 1.0, self.join.height + OVER_FT)
+                });
+            if seen {
+                let first = (out.0.len() / 3) as u32;
+                out.0.extend([tri[0], tri[2], tri[1]].iter().flatten());
+                out.1.extend([first, first + 1, first + 2]);
+            }
+        }
     }
 
     /// A mesh, three numbers a corner and three corners a triangle, with what of it is in the block
@@ -471,6 +587,18 @@ impl Piece {
         }
         changed.then_some((corners, triangles))
     }
+}
+
+/// How far to each side of the middle there's head room under `outline`.
+fn head_room(outline: &[[f64; 2]]) -> f64 {
+    let mut room = f64::INFINITY;
+    for pair in outline.windows(2) {
+        let ([a, low], [b, high]) = (pair[0], pair[1]);
+        if (low < HEAD_FT) != (high < HEAD_FT) {
+            room = room.min((a + (b - a) * (HEAD_FT - low) / (high - low)).abs());
+        }
+    }
+    if room.is_finite() { room } else { 0.0 }
 }
 
 /// Polygon `poly`'s parts over and under `plane`.
@@ -575,6 +703,40 @@ pub fn joined(
         spans = left;
     }
     (spans, tops)
+}
+
+/// The floors of the caves over (x, z), each with how steep it is: those `found` in the networks'
+/// rock but in the pieces' blocks, and the pieces' own, where `air` and `tops`, as `joined` has them,
+/// are over them.
+pub fn floors(
+    mut found: Vec<(f64, f64)>,
+    (air, tops): &(Vec<NetSpan>, Vec<f64>),
+    pieces: &[std::sync::Arc<Piece>],
+    x: f64,
+    z: f64,
+) -> Vec<(f64, f64)> {
+    for piece in pieces {
+        let Some([low, high]) = piece.block_at(x, z) else {
+            continue;
+        };
+        found.retain(|f| f.0 < low || f.0 >= high);
+    }
+    for piece in pieces {
+        let Some([_, high]) = piece.block_at(x, z) else {
+            continue;
+        };
+        let inside = piece.air_at(x, z).map(|s| s.span.floor);
+        let top = Some(high).filter(|h| tops.contains(h));
+        let stood = |h: &f64| air.iter().any(|s| s.span.floor == *h);
+        found.extend(
+            inside
+                .into_iter()
+                .chain(top)
+                .filter(stood)
+                .map(|h| (h, piece.slope())),
+        );
+    }
+    found
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ use wanderdelve_ground::{
 };
 
 use wanderdelve_ground::cave_themes::CaveTheme;
+use wanderdelve_ground::joins::Piece;
 
 use crate::ground::caves::{CaveGround, CaveVertex, cave_mesh};
 use crate::ground::colors;
@@ -260,6 +261,17 @@ pub struct CaveNetwork {
     pub version: u64,
 }
 
+impl CaveNetwork {
+    /// The piece joining caves `piece`, which is drawn as a network of its own.
+    pub fn of_join(piece: &Piece, version: u64) -> CaveNetwork {
+        CaveNetwork {
+            slug: piece.join.drawn_name(),
+            bounds: piece.bounds().map(|v| v as f32),
+            version,
+        }
+    }
+}
+
 /// Each tile's cells' colours, by tile, None where there's no tile.
 type TileColors = HashMap<(i64, i64), Option<Vec<[u8; 3]>>>;
 
@@ -310,6 +322,13 @@ pub fn mesh_on<'a>(
         colors: RefCell::new(HashMap::new()),
     };
     cave_mesh(sections, theme, &round)
+}
+
+/// The piece joining caves `piece`, drawn in `theme`, on `ground`.
+pub fn join_mesh(ground: &dyn TileSource, piece: &Piece, theme: &CaveTheme) -> Vec<CaveVertex> {
+    let (corners, triangles) = piece.drawn();
+    let whole = std::iter::once((&corners[..], &triangles[..]));
+    mesh_on(ground, &|_, _| false, whole, theme)
 }
 
 impl TileSource for Ground {
@@ -363,6 +382,12 @@ impl TileSource for Ground {
                     version: 0,
                 })
             })
+            .chain(
+                self.cave_joins()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|p| CaveNetwork::of_join(p, 0)),
+            )
             .collect()
     }
 
@@ -416,12 +441,22 @@ impl TileSource for Ground {
     }
 
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
-        let bake = self.cave_bake_of(slug).unwrap_or_else(|e| {
+        let in_mouth = |x, z| self.in_mouth(x, z).unwrap_or(false);
+        if let Some((piece, theme)) = self.cave_join_drawn(slug).ok().flatten() {
+            return Some(join_mesh(self, &piece, &theme));
+        }
+        let bake = self.cave_cut_of(slug).unwrap_or_else(|e| {
             eprintln!("couldn't read cave {slug}'s bake: {e}");
             None
         })?;
-        let in_mouth = |x, z| self.in_mouth(x, z).unwrap_or(false);
-        Some(mesh_on(self, &in_mouth, bake.meshes(), &self.cave_theme(slug)))
+        let backs = bake.backs(&self.joins_of(slug).unwrap_or_default());
+        let backs = std::iter::once((&backs.0[..], &backs.1[..]));
+        Some(mesh_on(
+            self,
+            &in_mouth,
+            bake.meshes().chain(backs),
+            &self.cave_theme(slug),
+        ))
     }
 }
 
