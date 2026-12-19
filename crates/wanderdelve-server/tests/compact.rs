@@ -530,3 +530,111 @@ fn a_package_that_isnt_a_world_or_a_land_has_everything_it_names_checked() {
         "its own pebble is there"
     );
 }
+
+/// A small World with a dungeon, its settings `settings` and `records` placed in it, compacted
+/// among the stock packages: its problems.
+fn dungeon_problems(
+    settings: serde_json::Value,
+    structures: &[(&str, &str)],
+    objects: &[(&str, f64)],
+) -> Vec<String> {
+    use serde_json::json;
+    use wanderdelve_source::{Chunk, Dungeon, Placement, testing};
+    let map = |v: serde_json::Value| v.as_object().unwrap().clone();
+    let dir = tempfile::tempdir().unwrap();
+    let mut world = testing::bare();
+    world.records.insert("structures", "shed", map(shed())).unwrap();
+    let land = world.lands.get_mut("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    let placed =
+        |id: &str, of: &str| map(json!({"id": id, "structure": of, "at": [100, 10, 100], "turn": 0}));
+    land.records
+        .insert("placed-structures", "inn1", placed("inn1", "shed"))
+        .unwrap();
+    let mut cellar = Dungeon::new("cellar").unwrap();
+    cellar.settings = map(settings);
+    for (id, of) in structures {
+        cellar
+            .records
+            .insert("placed-structures", id, placed(id, of))
+            .unwrap();
+    }
+    for (kind, x) in objects {
+        cellar.placements.add(Placement::new(kind, *x, 100.0)).unwrap();
+    }
+    world.dungeons.insert("cellar".into(), cellar);
+    let (_kept, path, _) = testing::set_with(&mut world);
+    let packages = dir.path().join("packages");
+    for stock in testing::others() {
+        wanderdelve_source::release::build(&stock)
+            .unwrap()
+            .write_to(&packages)
+            .unwrap();
+    }
+    let mut problems = compact(&path, &packages).problems;
+    problems.retain(|p| p.contains("cellar"));
+    problems
+}
+
+/// A structure with a floor and no walls.
+fn shed() -> serde_json::Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/structures.json");
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    file["structures"]["cottage"].clone()
+}
+
+#[test]
+fn a_dungeon_with_nothing_wrong_compacts() {
+    let settings = serde_json::json!({"name": "Cellar", "land": "main", "replaces": ["inn1"], "levels": [1, 2],
+        "players": 1, "sight": 300, "ways": [{"id": "door", "kind": "portal",
+        "inside": {"at": [110, 10, 110]}, "world": {"at": [110, 10, 130]}}]});
+    let none: Vec<String> = Vec::new();
+    assert_eq!(dungeon_problems(settings, &[("cell1", "shed")], &[]), none);
+}
+
+#[test]
+fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
+    let portal = |id: &str, land: &str, x: f64| {
+        serde_json::json!({"id": id, "kind": "portal", "inside": {"at": [110, 10, 110]},
+            "world": {"land": land, "at": [x, 10, 130]}})
+    };
+    let problems = dungeon_problems(
+        serde_json::json!({"land": "main", "replaces": ["gone"], "levels": [0, 2], "players": 0, "sight": 0,
+            "ways": [portal("a", "", 110.0), portal("a", "nowhere", 110.0), portal("c", "main", 90000.0)]}),
+        &[("inn1", "shed"), ("cell1", "nothing")],
+        &[("no-such-thing", 100.0), ("no-such-thing", 90000.0)],
+    );
+    let at = "dungeons/cellar/dungeon.json";
+    for want in [
+        format!("{at}: players has to be 1 or more"),
+        format!("{at}: levels start at 1"),
+        format!("{at}: sight has to be over 0 ft"),
+        format!("{at}: two of its ways are a"),
+        format!("{at}: portal a goes to Land nowhere, which isn't there"),
+        format!("{at}: portal c goes to [90000, 130] in main, which has no ground there"),
+        format!("{at}: replaces names placed structure gone, which isn't in main"),
+        "dungeons/cellar/records/placed-structures/inn1.json: main has a placed structure of that id, which it doesn't replace".to_string(),
+        "dungeons/cellar/records/placed-structures/cell1.json: structure names nothing, which isn't there".to_string(),
+    ] {
+        assert!(problems.contains(&want), "{want} in {problems:#?}");
+    }
+    let placed = |says: &str| {
+        problems
+            .iter()
+            .filter(|p| p.starts_with("dungeons/cellar/placements: ") && p.contains(says))
+            .count()
+    };
+    assert_eq!(placed("names no object here"), 1, "each kind once: {problems:#?}");
+    assert_eq!(placed("is off its Land's ground"), 1, "{problems:#?}");
+    let none = dungeon_problems(
+        serde_json::json!({"land": "nowhere", "levels": [1, 2], "players": 1, "ways": []}),
+        &[],
+        &[],
+    );
+    for want in [
+        format!("{at}: it has no way in"),
+        format!("{at}: land names nowhere, which isn't there"),
+    ] {
+        assert!(none.contains(&want), "{want} in {none:#?}");
+    }
+}

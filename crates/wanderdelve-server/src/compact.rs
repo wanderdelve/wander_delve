@@ -3,10 +3,12 @@
 //!
 //! It reads the source strictly (`Package::read`), builds the release, then loads the package as
 //! the game would, among the newest installed packages it depends on: a World's every record kind,
-//! and every Land's ground, plate by plate. What the game's loaders skip as they read, they warn of
+//! every Land's ground, plate by plate, and its dungeons (`dungeons.rs`). What the game's loaders skip as they read, they warn of
 //! (`tracing::warn!`), naming the file; the compactor gathers those warnings as its problems. Then
 //! it checks that what each record names is there, by the schemas' `x-refers` marks
 //! (`wanderdelve_world::references`): a quest's giver, a loot table's items, a spawn's creature.
+
+mod dungeons;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -73,6 +75,7 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
                 problems.extend(playable(&world));
             }
             problems.extend(references(&world, package, checks));
+            problems.extend(dungeons::problems(&world, package));
             Ok(world.source)
         }
         Err(e) => Err(e.to_string()),
@@ -214,9 +217,14 @@ fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
             }
         }
     });
-    for (key, land) in &package.lands {
+    let lands = package.lands.iter().map(|(key, l)| ("lands", key, &l.placements));
+    let dungeons = package
+        .dungeons
+        .iter()
+        .map(|(id, d)| ("dungeons", id, &d.placements));
+    for (of, key, placements) in lands.chain(dungeons) {
         let mut first: std::collections::BTreeMap<&str, usize> = Default::default();
-        for p in land.placements.all() {
+        for p in placements.all() {
             if let Some(other) = wanderdelve_source::names::package_of(&p.kind)
                 && !known(other)
             {
@@ -225,7 +233,7 @@ fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
         }
         for (other, count) in first {
             out.push(format!(
-                "lands/{key}/placements: {count} name objects from {other}, which {slug} doesn't depend on"
+                "{of}/{key}/placements: {count} name objects from {other}, which {slug} doesn't depend on"
             ));
         }
     }
@@ -270,15 +278,19 @@ fn references(world: &wanderdelve_world::World, package: &Package, checks: Check
     out
 }
 
-/// Runs `each` on every record of the package, its own then each Land's, with its file, the
-/// Land it's in, its kind and the record.
+/// Runs `each` on every record of the package, its own then each Land's and each dungeon's, with
+/// its file, the Land it's in, its kind and the record.
 fn each_record(package: &Package, mut each: impl FnMut(&str, Option<&str>, &str, &serde_json::Value)) {
     let lands = package
         .lands
         .iter()
-        .map(|(key, land)| (Some(key.as_str()), &land.records));
-    for (land, records) in std::iter::once((None, &package.records)).chain(lands) {
-        let dir = land.map_or("records".to_string(), |key| format!("lands/{key}/records"));
+        .map(|(key, land)| (format!("lands/{key}/records"), Some(key.as_str()), &land.records));
+    let dungeons = package
+        .dungeons
+        .iter()
+        .map(|(id, dungeon)| (format!("dungeons/{id}/records"), None, &dungeon.records));
+    let own = std::iter::once(("records".to_string(), None, &package.records));
+    for (dir, land, records) in own.chain(lands).chain(dungeons) {
         for kind in records.kinds() {
             for (id, record) in records.of(kind) {
                 let record = serde_json::Value::Object(record.clone());
