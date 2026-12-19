@@ -309,6 +309,24 @@ fn over_dungeon(editing: &Editing) -> Fly {
     fly
 }
 
+/// Where you come into the place that's open by its first portal, or with none, its first Linkstone.
+fn first_way_in(editing: &Editing) -> Option<[f64; 3]> {
+    let portal = editing.portals_seen().into_iter().next().map(|e| End {
+        at: e.portal.at,
+        yaw: e.portal.yaw,
+        width: e.portal.width,
+        height: e.portal.height,
+    });
+    let stone = || {
+        editing
+            .linkstones()
+            .into_iter()
+            .next()
+            .map(|s| End::new(s.at, s.yaw))
+    };
+    Some(portal.or_else(stone)?.clear())
+}
+
 impl EditScreen {
     /// Opens Land `land` of the package in source folder `folder`, or its only Land, off the
     /// window's thread once it shows.
@@ -626,7 +644,7 @@ impl EditScreen {
 
     /// Saves the Land, then plays it in the app among the packages in `packages`, standing where you
     /// are, or under there. Flying over a dungeon, with no ground to come down to, it starts inside
-    /// the first portal.
+    /// the first portal, or with none, in front of the first Linkstone.
     fn play_test(&mut self, packages: &Path) -> Nav {
         self.save();
         let (Some(editing), Some([x, _, z]), None) = (&self.editing, self.here(), &self.problem) else {
@@ -634,16 +652,7 @@ impl EditScreen {
         };
         let folder = editing.folder().to_path_buf();
         let land = editing.land().to_string();
-        let door = editing.portals_seen().into_iter().next().map(|e| {
-            let [x, y, z] = e.portal.at;
-            End {
-                at: [x, y, z],
-                yaw: e.portal.yaw,
-                width: e.portal.width,
-                height: e.portal.height,
-            }
-            .clear()
-        });
+        let door = first_way_in(editing);
         let at = match (self.standing(), self.indoors()) {
             (Some([_, y, _]), _) => [x, y, z],
             (None, true) => door.unwrap_or([x, self.level, z]),

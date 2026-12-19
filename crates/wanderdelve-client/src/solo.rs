@@ -14,7 +14,7 @@ use wanderdelve_server::lan::{self, Announcer, Targets};
 use wanderdelve_server::status::About;
 use wanderdelve_server::{AppState, auth, tls};
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::{ground_name, test_copy};
+use wanderdelve_world::dungeons::{Dungeon, Place, ground_name, test_copy};
 
 use crate::net::{Connection, Far, Heard, Login};
 
@@ -67,6 +67,22 @@ impl Drop for Lan {
     }
 }
 
+/// The way into `dungeon` a play-test takes: its first portal, or with none, its first Linkstone.
+fn way_into(world: &World, dungeon: &Dungeon) -> Option<wanderdelve_saves::CameIn> {
+    let portal = dungeon.ways.first().map(|w| (w.id().to_string(), false));
+    let stone = || {
+        let all = wanderdelve_world::linkstones::linkstones(&world.source).into_iter();
+        let mut inside = all.filter(|s| matches!(&s.place, Place::Dungeon(id) if *id == dungeon.id));
+        inside.next().map(|s| (s.name, true))
+    };
+    let (way, stone) = portal.or_else(stone)?;
+    Some(wanderdelve_saves::CameIn {
+        dungeon: dungeon.id.clone(),
+        way,
+        stone,
+    })
+}
+
 impl Host {
     /// Runs the Game in folder `game` on the save file at `saves`, which it makes if there's none.
     /// Its World is loaded from exactly the releases it pins, in the `packages/` beside its
@@ -109,7 +125,7 @@ impl Host {
     /// character, the player `TESTER`'s, stands at `at` (feet) on `place`, of the World's first
     /// origin and the first class that origin can take. `place` is a continent, or a dungeon by its
     /// `ground_name`: it's in a copy of that, at the lowest level that's let in, having come by its
-    /// first portal. Log in as `Host::tester`.
+    /// first portal, or with none, its first Linkstone. Log in as `Host::tester`.
     pub fn play_test(world: World, place: &str, at: [f64; 3]) -> Result<Host, String> {
         let dungeon = world.dungeons.values().find(|d| ground_name(&d.id) == place);
         let saves =
@@ -148,12 +164,7 @@ impl Host {
                 ..Default::default()
             };
             let mut kept = saves.save_progress(id, &progress).map(drop);
-            if let (Ok(()), Some(way)) = (&kept, dungeon.ways.first()) {
-                let came_in = wanderdelve_saves::CameIn {
-                    dungeon: dungeon.id.clone(),
-                    way: way.id().into(),
-                    stone: false,
-                };
+            if let (Ok(()), Some(came_in)) = (&kept, way_into(&world, dungeon)) {
                 kept = saves.save_came_in(id, &came_in);
             }
             kept.map_err(|e| format!("couldn't put the character in the dungeon: {e}"))?;
@@ -340,5 +351,47 @@ impl Drop for Host {
             runtime.block_on(self.state.game.stop());
             runtime.shutdown_timeout(Duration::from_secs(1));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_play_test_comes_into_a_dungeon_by_its_portal_or_with_none_its_linkstone() {
+        let id = wanderdelve_source::testing::DUNGEON;
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let way = |package: &mut wanderdelve_source::Package| {
+            let (_dir, _, set) = wanderdelve_source::testing::set_with(package);
+            let world = World::read_package(set, &package.manifest.slug).unwrap();
+            way_into(&world, &world.dungeons[id]).map(|c| (c.way, c.stone))
+        };
+        let deep = serde_json::json!({"id": "deep", "name": "deep", "at": [116, 10, 112]});
+        let inside = &mut package.dungeons.get_mut(id).unwrap().records;
+        inside
+            .insert("linkstones", "deep", deep.as_object().unwrap().clone())
+            .unwrap();
+        assert_eq!(way(&mut package), Some(("door".into(), false)));
+        package
+            .dungeons
+            .get_mut(id)
+            .unwrap()
+            .records
+            .remove("portals", "door");
+        package
+            .lands
+            .get_mut("main")
+            .unwrap()
+            .records
+            .remove("portals", "door");
+        assert_eq!(way(&mut package), Some(("deep".into(), true)));
+        package
+            .dungeons
+            .get_mut(id)
+            .unwrap()
+            .records
+            .remove("linkstones", "deep");
+        assert_eq!(way(&mut package), None);
     }
 }

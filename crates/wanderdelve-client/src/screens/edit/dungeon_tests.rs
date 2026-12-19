@@ -208,3 +208,23 @@ fn picture_of_a_dungeon() {
     (fly.at, fly.tilt) = (glam::Vec3::new(144.0, 34.0, 132.0), -42.0);
     picture(&mut h, &gpu, "editor-dungeon-linkstones.png");
 }
+
+#[test]
+fn a_play_test_flown_to_starts_at_the_portal_or_with_none_the_linkstone() {
+    let (_dir, mut h) = cellar(Harness::builder());
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    let inside = wanderdelve_edit::linkstones::LinkstoneChange {
+        y: Some(10.0),
+        ..Default::default()
+    };
+    let stone = editing.add_linkstone("deep", [112.0, 108.0], &inside).unwrap();
+    let near = |at: Option<[f64; 3]>, x: f64, z: f64| {
+        let [ax, _, az] = at.unwrap();
+        (ax - x).hypot(az - z) < 5.0
+    };
+    assert!(near(first_way_in(editing), 116.0, 130.0));
+    editing.remove_portal("door").unwrap();
+    assert!(near(first_way_in(editing), 112.0, 108.0));
+    editing.remove_linkstone(&stone.id).unwrap();
+    assert_eq!(first_way_in(editing), None);
+}
