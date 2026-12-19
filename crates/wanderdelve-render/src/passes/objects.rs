@@ -487,14 +487,124 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
 }
 
 /// The thread making tiles' objects, for one source.
+/// What puts a tile's objects on the GPU, on the thread that makes them, so no frame waits on it.
+struct Uploader {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    crisp: wgpu::Sampler,
+    /// How many colour ranges the kinds so far have, as the pass's table holds them.
+    ranges: u32,
+}
+
+/// A tile's objects, as `Made` has them, on the GPU: each kind's, with the ranges they add to the
+/// table, and each picture's.
+struct Uploaded {
+    tile: (i64, i64),
+    kinds: Vec<(String, GpuKind)>,
+    ranges: Vec<GpuRange>,
+    moving: Vec<(String, Vec<MovingPart>)>,
+    pictures: Vec<(String, wgpu::BindGroup)>,
+    copies: Vec<KindCopies>,
+}
+
+impl Uploader {
+    fn upload(&mut self, made: Made) -> Uploaded {
+        let pictures = made
+            .pictures
+            .iter()
+            .map(|picture| (picture.key.clone(), self.picture(picture)))
+            .collect();
+        let mut ranges = Vec::new();
+        let kinds = made
+            .meshes
+            .into_iter()
+            .map(|(kind, parts)| (kind, self.kind(parts, &mut ranges)))
+            .collect();
+        Uploaded {
+            tile: made.tile,
+            kinds,
+            ranges,
+            moving: made.moving,
+            pictures,
+            copies: made.copies,
+        }
+    }
+
+    /// A kind made of `parts`, their ranges added to `ranges`, its corners counting from where
+    /// they start in the pass's table.
+    fn kind(&mut self, parts: Vec<Part>, ranges: &mut Vec<GpuRange>) -> GpuKind {
+        let extent = Extent::of(parts.iter().flat_map(|part| &part.corners).map(|c| c.at));
+        let parts = parts
+            .into_iter()
+            .map(|mut part| {
+                for c in part.corners.iter_mut().filter(|c| c.swatch[2] > 0) {
+                    c.swatch[1] += self.ranges;
+                }
+                self.ranges += part.ranges.len() as u32;
+                ranges.append(&mut part.ranges);
+                let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("object"),
+                    contents: bytemuck::cast_slice(&part.corners),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
+                (part.wears, buffer, part.corners.len() as u32)
+            })
+            .collect();
+        GpuKind { parts, extent }
+    }
+
+    /// A decoded picture on the GPU, ready to wear.
+    fn picture(&self, picture: &Decoded) -> wgpu::BindGroup {
+        let texture = self.device.create_texture_with_data(
+            &self.queue,
+            &wgpu::TextureDescriptor {
+                label: Some("object picture"),
+                size: wgpu::Extent3d {
+                    width: picture.size[0],
+                    height: picture.size[1],
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: picture.levels.len() as u32,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::MipMajor,
+            &picture.levels.concat(),
+        );
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("object picture"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&texture.create_view(&Default::default())),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(if picture.crisp {
+                        &self.crisp
+                    } else {
+                        &self.sampler
+                    }),
+                },
+            ],
+        })
+    }
+}
+
 struct Worker {
     source: Shared,
     ask: Sender<(i64, i64)>,
-    done: Receiver<Made>,
+    done: Receiver<Uploaded>,
 }
 
 impl Worker {
-    fn new(source: Shared) -> Worker {
+    fn new(source: Shared, mut uploader: Uploader) -> Worker {
         let (ask, asked) = channel::<(i64, i64)>();
         let (send, done) = channel();
         let theirs = source.clone();
@@ -503,7 +613,10 @@ impl Worker {
             .spawn(move || {
                 let mut kept = Kept::default();
                 for tile in asked {
-                    if send.send(make(&theirs, tile, &mut kept)).is_err() {
+                    if send
+                        .send(uploader.upload(make(&theirs, tile, &mut kept)))
+                        .is_err()
+                    {
                         return;
                     }
                 }
@@ -740,47 +853,6 @@ impl ObjectPass {
     pub fn moving(&self) -> SharedMoving {
         self.moving.clone()
     }
-
-    /// A decoded picture on the GPU, ready to wear.
-    fn upload(&self, gpu: &crate::Gpu, picture: &Decoded) -> wgpu::BindGroup {
-        let texture = gpu.device.create_texture_with_data(
-            &gpu.queue,
-            &wgpu::TextureDescriptor {
-                label: Some("object picture"),
-                size: wgpu::Extent3d {
-                    width: picture.size[0],
-                    height: picture.size[1],
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: picture.levels.len() as u32,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            },
-            wgpu::util::TextureDataOrder::MipMajor,
-            &picture.levels.concat(),
-        );
-        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("object picture"),
-            layout: &self.picture_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&texture.create_view(&Default::default())),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(if picture.crisp {
-                        &self.crisp
-                    } else {
-                        &self.sampler
-                    }),
-                },
-            ],
-        })
-    }
 }
 
 /// The colour ranges `ranges` on the GPU, bound as the shader reads them.
@@ -952,10 +1024,18 @@ impl Pass for ObjectPass {
             .as_ref()
             .is_some_and(|w| std::sync::Arc::ptr_eq(&w.source, source));
         if fresh {
-            self.worker = Some(Worker::new(source.clone()));
+            self.ranges.clear();
+            let uploader = Uploader {
+                device: prepare.gpu.device.clone(),
+                queue: prepare.gpu.queue.clone(),
+                layout: self.picture_layout.clone(),
+                sampler: self.sampler.clone(),
+                crisp: self.crisp.clone(),
+                ranges: 0,
+            };
+            self.worker = Some(Worker::new(source.clone(), uploader));
             self.coming = 0;
             self.kinds.clear();
-            self.ranges.clear();
             self.pictures.clear();
             self.asked.clear();
             self.tiles.clear();
@@ -966,7 +1046,7 @@ impl Pass for ObjectPass {
         let device = &prepare.gpu.device;
         let mut changed = false;
         let mut ghosts_changed = fresh;
-        let made: Vec<Made> = worker.done.try_iter().collect();
+        let made: Vec<Uploaded> = worker.done.try_iter().collect();
         if fresh {
             *self.moving.lock().expect("the moving pieces' lock") = Moving {
                 fresh: true,
@@ -975,37 +1055,16 @@ impl Pass for ObjectPass {
         }
         let had_ranges = self.ranges.len();
         self.coming -= made.len();
+        let timed = crate::timing::part("taking objects in");
         for mut made in made {
             self.moving
                 .lock()
                 .expect("the moving pieces' lock")
                 .made
                 .append(&mut made.moving);
-            for picture in &made.pictures {
-                let group = self.upload(prepare.gpu, picture);
-                self.pictures.insert(picture.key.clone(), group);
-            }
-            for (kind, parts) in made.meshes {
-                let extent = Extent::of(parts.iter().flat_map(|part| &part.corners).map(|c| c.at));
-                let parts = parts
-                    .into_iter()
-                    .map(|mut part| {
-                        // Its ranges join the table, its corners counting from where they start.
-                        let base = self.ranges.len() as u32;
-                        self.ranges.append(&mut part.ranges);
-                        for c in part.corners.iter_mut().filter(|c| c.swatch[2] > 0) {
-                            c.swatch[1] += base;
-                        }
-                        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label: Some("object"),
-                            contents: bytemuck::cast_slice(&part.corners),
-                            usage: wgpu::BufferUsages::VERTEX,
-                        });
-                        (part.wears, buffer, part.corners.len() as u32)
-                    })
-                    .collect();
-                self.kinds.insert(kind, GpuKind { parts, extent });
-            }
+            self.pictures.extend(made.pictures);
+            self.ranges.append(&mut made.ranges);
+            self.kinds.extend(made.kinds);
             if made.tile == GHOSTS {
                 ghosts_changed = true;
                 self.ghosts = made.copies;
@@ -1017,6 +1076,7 @@ impl Pass for ObjectPass {
         if self.ranges.len() != had_ranges {
             self.ranges_group = ranges_group(device, &self.ranges_layout, &self.ranges);
         }
+        drop(timed);
         let at = prepare.camera.at;
         self.tiles
             .retain(|&t, _| gap(t, at.x, at.z) <= LARGE_FT + KEEP_FT);
@@ -1053,6 +1113,7 @@ impl Pass for ObjectPass {
                     .any(|(_, copies)| copies.iter().any(|c| c.cave.way[3] > 0.0))
             });
         }
+        let timed = crate::timing::part("gathering objects");
         if changed {
             self.gather(caves);
         }
@@ -1060,6 +1121,8 @@ impl Pass for ObjectPass {
             self.moving.lock().expect("the moving pieces' lock").batches =
                 batches(device, self.placed.iter().chain(&self.ghosts));
         }
+        drop(timed);
+        let _timed = crate::timing::part("choosing objects");
         self.show(prepare.gpu, prepare.camera, prepare.object_reach_ft);
     }
 
