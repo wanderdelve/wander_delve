@@ -96,16 +96,38 @@ struct Shell {
     failed: Option<anyhow::Error>,
 }
 
-/// Builds the world's drawing for `graphics` on a thread of its own while the app opens, its
+/// A picture of `size` pixels to draw the world in, for egui to show.
+fn world_texture(device: &wgpu::Device, (width, height): (u32, u32)) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("world's view"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wanderdelve_render::renderer::COLOR_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    })
+}
+
+/// Builds the world's drawing for `graphics`, and a picture of `size` to draw it in, on a thread of its own while the app opens, its
 /// GPU pipelines kept for next time, and gives it, for the first screen to draw the world to
 /// take. Only where the pipelines are kept.
-fn warm_pipelines(gpu: &wanderdelve_render::Gpu, graphics: &Graphics) -> Option<Warmed> {
+fn warm_pipelines(gpu: &wanderdelve_render::Gpu, graphics: &Graphics, size: (u32, u32)) -> Option<Warmed> {
     gpu.pipeline_cache()?;
     let (gpu, settings) = (gpu.clone(), Step::usual(graphics.detail).settings);
     let (give, warmed) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let started = Instant::now();
-        let _ = give.send(Renderer::drawing(&gpu, settings));
+        let renderer = Renderer::drawing(&gpu, settings);
+        let picture = world_texture(&gpu.device, size);
+        let _ = give.send((renderer, (picture, size)));
         gpu.save_pipelines();
         tracing::info!(
             ms = started.elapsed().as_millis() as u64,
@@ -115,8 +137,9 @@ fn warm_pipelines(gpu: &wanderdelve_render::Gpu, graphics: &Graphics) -> Option<
     Some(warmed)
 }
 
-/// The world's drawing being built ahead (`warm_pipelines`).
-type Warmed = std::sync::mpsc::Receiver<Renderer>;
+/// The world's drawing being built ahead (`warm_pipelines`), and the picture it's drawn in with
+/// its size: a window's whole, as play fills it.
+type Warmed = std::sync::mpsc::Receiver<(Renderer, (wgpu::Texture, (u32, u32)))>;
 
 /// How often the screen's cutouts are looked for again.
 const CUTOUTS_EVERY: Duration = Duration::from_secs(1);
@@ -278,7 +301,11 @@ impl Open {
         let mut warmed = None;
         if let Some(make) = pipelines {
             gpu.render.keep_pipelines_in(app.shared().folders.root(), make);
-            warmed = warm_pipelines(&gpu.render, &app.shared().options.graphics);
+            warmed = warm_pipelines(
+                &gpu.render,
+                &app.shared().options.graphics,
+                (gpu.config.width.max(1), gpu.config.height.max(1)),
+            );
         }
         let input = egui_winit::State::new(
             egui.clone(),
@@ -506,6 +533,8 @@ impl Open {
             None => self.warmed.take().and_then(|warmed| warmed.try_recv().ok()),
             Some(_) => None,
         };
+        let (warmed, warmed_picture) = warmed.unzip();
+        let timed = wanderdelve_render::timing::part("starting the world's drawing");
         let world = self.world.get_or_insert_with(|| {
             let mut renderer = match warmed {
                 Some(mut warmed) => {
@@ -529,6 +558,7 @@ impl Open {
                 id: None,
             }
         });
+        drop(timed);
         world.renderer.settings = step.settings;
         world.renderer.left_out.clone_from(&step.without);
         world.renderer.ground_left_out = step.ground;
@@ -549,22 +579,11 @@ impl Open {
         world.renderer.shapes = view.shapes;
         world.renderer.figures = view.figures;
         if world.picture.as_ref().is_none_or(|(_, size)| *size != view.size) {
-            let texture = gpu.render.device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("world's view"),
-                size: wgpu::Extent3d {
-                    width: view.size.0,
-                    height: view.size.1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wanderdelve_render::renderer::COLOR_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::COPY_SRC,
-                view_formats: &[],
-            });
+            let _timed = wanderdelve_render::timing::part("the world's view");
+            let texture = match warmed_picture {
+                Some((texture, size)) if size == view.size => texture,
+                _ => world_texture(&gpu.render.device, view.size),
+            };
             let shown = texture.create_view(&Default::default());
             match world.id {
                 Some(id) => self.painter.update_egui_texture_from_wgpu_texture(
