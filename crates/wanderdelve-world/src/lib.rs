@@ -14,6 +14,9 @@ pub mod bodybase;
 pub mod classes;
 pub mod creatures;
 pub mod dialogues;
+pub mod dungeons;
+#[cfg(test)]
+mod dungeons_tests;
 pub mod factions;
 pub mod gathering;
 pub mod items;
@@ -94,6 +97,8 @@ pub struct World {
     pub npcs: Vec<Arc<Creature>>,
     /// The mobs and NPCs placed by hand, continent by continent in the settings' order.
     pub placed: Vec<Placed>,
+    /// Its dungeons, its own and the other packages', by id, each with what's placed in it.
+    pub dungeons: BTreeMap<String, dungeons::Dungeon>,
     /// Where ghosts go, each with a spirit healer, in the settings' order.
     pub graveyards: Vec<Graveyard>,
     /// Its items and templates, its own collections and its professions' before the stock ones.
@@ -544,6 +549,9 @@ impl World {
             creatures::read_placed_mobs(&source, &keys, &|id| find(&creatures, id).is_some(), &|id| {
                 find(&npcs, id).is_some()
             });
+        let dungeons = dungeons::read_dungeons(&source, &|id| find(&creatures, id).is_some(), &|id| {
+            find(&npcs, id).is_some()
+        });
         let station_tags = professions
             .values()
             .flat_map(|p| p.recipes.iter().map(|r| r.station.clone()))
@@ -587,6 +595,7 @@ impl World {
             creatures,
             npcs,
             placed,
+            dungeons,
             graveyards: land_graveyards(&source),
             items: Arc::new(library),
             loot_tables,

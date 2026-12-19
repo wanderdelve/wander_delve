@@ -79,6 +79,28 @@ impl TestWorld {
         self
     }
 
+    /// Gives it dungeon `id`, its settings the JSON object `json`.
+    pub(crate) fn dungeon(mut self, id: &str, json: &str) -> Self {
+        let mut dungeon = wanderdelve_source::Dungeon::new(id).unwrap();
+        dungeon.settings = object(json);
+        self.0.dungeons.insert(id.to_string(), dungeon);
+        self
+    }
+
+    /// Gives dungeon `dungeon` each record in `json`, a JSON list, of kind `kind`, by its id.
+    pub(crate) fn dungeon_records(mut self, dungeon: &str, kind: &str, json: &str) -> Self {
+        let records = &mut self
+            .0
+            .dungeons
+            .get_mut(dungeon)
+            .expect("a dungeon it has")
+            .records;
+        for record in list(json) {
+            records.insert(kind, &id(&record), record).unwrap();
+        }
+        self
+    }
+
     /// Its content, the temp dir it's written in going when the first is dropped.
     pub(crate) fn source(mut self) -> (TempDir, Source) {
         let (dir, _, set) = testing::set_with(&mut self.0);

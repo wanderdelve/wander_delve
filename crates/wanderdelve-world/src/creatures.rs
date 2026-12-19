@@ -648,33 +648,45 @@ pub(crate) fn read_placed_mobs(
     creatures: &dyn Fn(&str) -> bool,
     npcs: &dyn Fn(&str) -> bool,
 ) -> Vec<Placed> {
+    continents
+        .iter()
+        .flat_map(|c| read_placed(c, source.land_records(c, "spawns"), creatures, npcs))
+        .collect()
+}
+
+/// The mobs and NPCs `spawns` places on `continent`, a continent or a dungeon. One that doesn't
+/// read, or that's of a kind there isn't, is left out, with a warning.
+pub(crate) fn read_placed(
+    continent: &str,
+    spawns: Vec<(String, serde_json::Value)>,
+    creatures: &dyn Fn(&str) -> bool,
+    npcs: &dyn Fn(&str) -> bool,
+) -> Vec<Placed> {
     let mut out = Vec::new();
-    for continent in continents {
-        let path = format!("{continent}'s spawns");
-        for (i, raw) in source.land_records(continent, "spawns") {
-            let mut p: Placed = match serde_json::from_value(raw) {
-                Ok(p) => p,
-                Err(e) => {
-                    tracing::warn!("worlds: {path}: skipping placed {i}: {e}");
-                    continue;
-                }
-            };
-            if !p.creature.is_empty() && !creatures(&p.creature) {
-                tracing::warn!(
-                    "worlds: {path}: {} places a creature there isn't: {}",
-                    p.id,
-                    p.creature
-                );
+    let path = format!("{continent}'s spawns");
+    for (i, raw) in spawns {
+        let mut p: Placed = match serde_json::from_value(raw) {
+            Ok(p) => p,
+            Err(e) => {
+                tracing::warn!("worlds: {path}: skipping placed {i}: {e}");
                 continue;
             }
-            if p.creature.is_empty() && !npcs(&p.npc) {
-                tracing::warn!("worlds: {path}: {} places an NPC there isn't: {:?}", p.id, p.npc);
-                continue;
-            }
-            p.continent = continent.clone();
-            p.levels.0 = [p.levels.0[0].max(1), p.levels.0[1].max(1)];
-            out.push(p);
+        };
+        if !p.creature.is_empty() && !creatures(&p.creature) {
+            tracing::warn!(
+                "worlds: {path}: {} places a creature there isn't: {}",
+                p.id,
+                p.creature
+            );
+            continue;
         }
+        if p.creature.is_empty() && !npcs(&p.npc) {
+            tracing::warn!("worlds: {path}: {} places an NPC there isn't: {:?}", p.id, p.npc);
+            continue;
+        }
+        p.continent = continent.to_string();
+        p.levels.0 = [p.levels.0[0].max(1), p.levels.0[1].max(1)];
+        out.push(p);
     }
     out
 }
