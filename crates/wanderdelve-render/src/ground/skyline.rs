@@ -8,7 +8,8 @@
 //!
 //! What of it shows from the eye is split into bands by how far off it is, the nearest starting
 //! where the ground stops being drawn. Each band keeps, for each of `BINS` directions round, only the
-//! highest its land rises as seen from the eye, and how far off that is: its outline. What's under
+//! highest its land rises as seen from the eye, and how far off that is: its outline. The land runs
+//! straight from each point to the next, so an outline follows its slopes. What's under
 //! an outline is hidden by it, so each band is drawn as a ribbon from its outline down to the sea's
 //! level, the furthest first, so nearer ones cover what they're in front of.
 
@@ -34,8 +35,6 @@ pub const BANDS: usize = 5;
 /// Directions round in each band's outline.
 pub const BINS: usize = 2048;
 const PER_RAD: f64 = BINS as f64 / std::f64::consts::TAU;
-/// How far each way a point's outline reaches, as a share of its grid's step.
-const SPREAD: f64 = std::f64::consts::FRAC_1_SQRT_2;
 /// How far each way the near grid reaches, in tiles, about 2 miles.
 pub const NEAR_TILES: i64 = 20;
 /// How far the eye goes, in tiles, before the near grid's made again round it.
@@ -49,11 +48,11 @@ pub fn bands_ft(start_ft: f64) -> [f64; BANDS] {
     std::array::from_fn(|k| start_ft * (1 << k) as f64)
 }
 
-/// A grid's points, each at the middle of its square, and how far apart they are.
+/// A grid's points, each at the middle of its square, and which are side by side, each pair once.
 #[derive(Clone, Debug, Default)]
 pub struct Grid {
     pub positions: Vec<[f32; 3]>,
-    pub step: f64,
+    pub edges: Vec<[u32; 2]>,
 }
 
 /// A rendition's part's highest point: its peak's, or for one read before parts kept them, its
@@ -105,21 +104,29 @@ fn grid_of(land: &Heights, step: f64, keep: impl Fn(i64, i64) -> bool) -> Grid {
             }
         }
     }
-    let mut placed = HashSet::new();
-    let mut positions = Vec::new();
+    let mut placed = HashMap::new();
+    let mut joined = HashSet::new();
+    let mut grid = Grid::default();
     for (i, j) in squares {
-        for point in [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)] {
-            if placed.insert(point) {
+        let corners = [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)];
+        let at = corners.map(|point| {
+            *placed.entry(point).or_insert_with(|| {
                 let h = land.at.get(&point).copied().unwrap_or(SEA_LEVEL_FT);
-                positions.push([
+                grid.positions.push([
                     ((point.0 as f64 + 0.5) * step) as f32,
                     h.max(SEA_LEVEL_FT) as f32,
                     ((point.1 as f64 + 0.5) * step) as f32,
                 ]);
+                grid.positions.len() as u32 - 1
+            })
+        });
+        for edge in [[at[0], at[1]], [at[2], at[3]], [at[0], at[2]], [at[1], at[3]]] {
+            if joined.insert(edge) {
+                grid.edges.push(edge);
             }
         }
     }
-    Grid { positions, step }
+    grid
 }
 
 /// The far grid from `platters`, a point a tile, leaving out the squares `near(tx, tz)` says the
@@ -198,6 +205,13 @@ pub struct Profiles {
     pub far: Vec<f32>,
 }
 
+/// Each direction's sine and cosine, at its middle.
+fn ways() -> Vec<(f64, f64)> {
+    (0..BINS)
+        .map(|b| ((b as f64 + 0.5) / PER_RAD).sin_cos())
+        .collect()
+}
+
 /// The outlines of `grids` from `eye`, for the bands `wanted`, `bands` where each starts.
 pub fn horizon_profiles(
     grids: &[&Grid],
@@ -207,26 +221,43 @@ pub fn horizon_profiles(
 ) -> Profiles {
     let mut slope = vec![f32::NEG_INFINITY; BANDS * BINS];
     let mut far = vec![0f32; BANDS * BINS];
+    let ways = ways();
     for grid in grids {
-        for p in &grid.positions {
-            let (dx, dz) = (p[0] as f64 - eye[0], p[2] as f64 - eye[2]);
-            let d = dx.hypot(dz);
-            if d < bands[0] {
+        // Each point from the eye: how far east, up and south, how far off, and which way, in
+        // directions round.
+        let seen: Vec<[f64; 5]> = grid
+            .positions
+            .iter()
+            .map(|p| {
+                let [x, y, z] = std::array::from_fn(|k| p[k] as f64 - eye[k]);
+                [x, y, z, x.hypot(z), x.atan2(z) * PER_RAD]
+            })
+            .collect();
+        for &[a, b] in &grid.edges {
+            let (a, b) = (seen[a as usize], seen[b as usize]);
+            if a[3].max(b[3]) < bands[0] {
                 continue;
             }
-            let mut band = BANDS - 1;
-            while bands[band] > d {
-                band -= 1;
-            }
-            if !wanted[band] {
-                continue;
-            }
-            let rise = ((p[1] as f64 - eye[1]) / d) as f32;
-            let middle = dx.atan2(dz) * PER_RAD;
-            let reach = grid.step * SPREAD / d * PER_RAD;
-            for b in (middle - reach).floor() as i64..=(middle + reach).floor() as i64 {
-                let at = band * BINS + b.rem_euclid(BINS as i64) as usize;
-                if rise > slope[at] {
+            // The directions it crosses, the short way round.
+            let turn = (b[4] - a[4] + BINS as f64 / 2.0).rem_euclid(BINS as f64) - BINS as f64 / 2.0;
+            let (from, to) = (a[4].min(a[4] + turn), a[4].max(a[4] + turn));
+            let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
+            for bin in (from - 0.5).ceil() as i64..=(to - 0.5).floor() as i64 {
+                let bin = bin.rem_euclid(BINS as i64) as usize;
+                let (sin, cos) = ways[bin];
+                // How far along it that direction crosses it.
+                let across = dx * cos - dz * sin;
+                if across == 0.0 {
+                    continue;
+                }
+                let t = ((a[2] * sin - a[0] * cos) / across).clamp(0.0, 1.0);
+                let d = (a[0] + dx * t) * sin + (a[2] + dz * t) * cos;
+                let Some(band) = bands.iter().rposition(|&start| start <= d) else {
+                    continue;
+                };
+                let at = band * BINS + bin;
+                let rise = ((a[1] + (b[1] - a[1]) * t) / d) as f32;
+                if wanted[band] && rise > slope[at] {
                     slope[at] = rise;
                     far[at] = d as f32;
                 }
