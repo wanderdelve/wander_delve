@@ -18,7 +18,7 @@ use wanderdelve_protocol::rails::{Character, Kept, Position};
 use wanderdelve_rules::combat::HOMEWARD_ID;
 use wanderdelve_saves::CameIn;
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::{COPY_MARK as MARK, Way, place_of};
+use wanderdelve_world::dungeons::{COPY_MARK as MARK, Way, place_of, test_copy};
 
 use super::Game;
 
@@ -165,13 +165,27 @@ impl Game {
 
     /// Makes a copy of a dungeon for `owner`, giving its key; None for one the World hasn't got.
     pub(super) fn make_copy(&mut self, dungeon: &str, owner: Owner) -> Option<String> {
-        let world = self.world.clone();
-        let read = world.dungeons.get(dungeon)?;
-        let place = self.copies.places.get(dungeon)?;
         // Numbered by the clock, so no key comes round again, even after the server restarts, and
         // a character saved in one copy never comes back in another.
         self.copies.last = (self.copies.last + 1).max((self.seconds() * 1000.0) as u64);
         let key = format!("{dungeon}{MARK}{}", self.copies.last);
+        self.make_copy_at(key, dungeon, owner)
+    }
+
+    /// Makes the copy a character tries a dungeon out in, when that's where it is and there's none.
+    pub(super) fn make_test_copy(&mut self, c: &Character) {
+        let Some(left) = &c.position else { return };
+        let dungeon = place_of(&left.continent).to_string();
+        if left.continent == test_copy(&dungeon) && !self.copies.list.contains_key(&left.continent) {
+            self.make_copy_at(left.continent.clone(), &dungeon, Owner::People([c.id].into()));
+        }
+    }
+
+    /// Makes a copy of a dungeon for `owner`, under `key`, as `make_copy` does.
+    fn make_copy_at(&mut self, key: String, dungeon: &str, owner: Owner) -> Option<String> {
+        let world = self.world.clone();
+        let read = world.dungeons.get(dungeon)?;
+        let place = self.copies.places.get(dungeon)?;
         let state = &mut self.combat.state;
         state.grounds.insert(key.clone(), place.ground.clone());
         if !place.readables.is_empty() {

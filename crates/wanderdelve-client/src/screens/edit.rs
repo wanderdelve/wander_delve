@@ -54,6 +54,7 @@ use wanderdelve_render::Within;
 use wanderdelve_render::camera::Camera;
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_world::World;
+use wanderdelve_world::dungeons::End;
 
 /// A Land opened, with why its biomes couldn't be read if they couldn't, or why it couldn't open.
 /// The Land opened, a problem reading its biomes, and what draws its trees and objects.
@@ -605,11 +606,7 @@ impl EditScreen {
             } else {
                 "Play-test"
             };
-            if ui
-                .add_enabled(!busy && !self.indoors(), egui::Button::new(label))
-                .on_disabled_hover_text("A dungeon can't be play-tested from here yet")
-                .clicked()
-            {
+            if ui.add_enabled(!busy, egui::Button::new(label)).clicked() {
                 nav = self.play_test(packages);
             }
             if ui
@@ -624,7 +621,8 @@ impl EditScreen {
     }
 
     /// Saves the Land, then plays it in the app among the packages in `packages`, standing where you
-    /// are, or under there.
+    /// are, or under there. Flying over a dungeon, with no ground to come down to, it starts inside
+    /// the first portal.
     fn play_test(&mut self, packages: &Path) -> Nav {
         self.save();
         let (Some(editing), Some([x, _, z]), None) = (&self.editing, self.here(), &self.problem) else {
@@ -632,15 +630,26 @@ impl EditScreen {
         };
         let folder = editing.folder().to_path_buf();
         let land = editing.land().to_string();
-        let y = match self.standing() {
-            Some([_, y, _]) => y,
-            None => editing.terrain().height_at(x, z).unwrap_or(0.0),
+        let door = editing.portals_seen().into_iter().next().map(|e| {
+            let [x, y, z] = e.portal.at;
+            End {
+                at: [x, y, z],
+                yaw: e.portal.yaw,
+                width: e.portal.width,
+                height: e.portal.height,
+            }
+            .clear()
+        });
+        let at = match (self.standing(), self.indoors()) {
+            (Some([_, y, _]), _) => [x, y, z],
+            (None, true) => door.unwrap_or([x, self.level, z]),
+            (None, false) => [x, editing.terrain().height_at(x, z).unwrap_or(0.0), z],
         };
         let packages = packages.to_path_buf();
         let start: Starter = Box::new(move || {
-            let world =
-                World::open_among(&folder, &packages).map_err(|e| format!("couldn't read the Land: {e}"))?;
-            Host::play_test(world, &land, [x, y, z])
+            let world = World::open_among(&folder, &packages)
+                .map_err(|e| format!("couldn't read the package: {e}"))?;
+            Host::play_test(world, &land, at)
         });
         Nav::open(PlayingScreen::hosted(&self.title, Host::tester(), start))
     }

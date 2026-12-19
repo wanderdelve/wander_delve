@@ -6,7 +6,7 @@ use std::sync::Arc;
 use wanderdelve_protocol::rails::Position;
 use wanderdelve_source::testing::{self, DUNGEON};
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::place_of;
+use wanderdelve_world::dungeons::{place_of, test_copy};
 
 use super::copies::{KEPT_EMPTY, Owner, RESPAWN, in_any_copy};
 use super::tests::{Conn, FROST, character, enter, put_records};
@@ -559,4 +559,26 @@ fn a_copys_dead_stay_dead_for_hours_and_a_new_copys_chests_are_full() {
     game.put(1, "main", OUTSIDE, 0.0);
     game.clear_copy(&key);
     assert!(!looted(game, &key, "chest"));
+}
+
+#[test]
+fn one_left_in_the_test_copy_has_it_made_for_it_and_it_alone() {
+    let mut cellar = cellar();
+    let game = &mut cellar.game;
+    let key = test_copy(DUNGEON);
+    let at = [150.0, 10.0, 110.0];
+    let mut c = character(1, "Tester");
+    c.class = Some("frst0001".into());
+    c.position = Some(Position {
+        continent: key.clone(),
+        at,
+        yaw: 1.0,
+    });
+    let (entered, _conn) = enter(game, c);
+    entered.unwrap();
+    let here = game.player(1).map(|p| (p.continent.clone(), p.at));
+    assert_eq!(here, Some((key.clone(), at)));
+    assert_eq!(mobs(game, &key).len(), 3);
+    assert_eq!(game.copy_of(1, DUNGEON), Some(key));
+    assert_eq!(game.copy_of(2, DUNGEON), None);
 }

@@ -38,13 +38,7 @@ fn cellar(builder: HarnessBuilder<(EditScreen, Shared)>) -> (tempfile::TempDir, 
 fn a_dungeons_tools_place_things_on_the_floor_pointed_at_or_at_the_level() {
     let (_dir, mut h) = cellar(Harness::builder());
     assert_eq!(h.state().0.brush.tool, Tool::Structure);
-    for gone in [
-        "Raise",
-        "Zones",
-        "Graveyards",
-        "Play-test",
-        "Show too steep to walk",
-    ] {
+    for gone in ["Raise", "Zones", "Graveyards", "Show too steep to walk"] {
         let there = h.query_by_label(gone);
         assert!(there.is_none_or(|n| n.accesskit_node().is_disabled()), "{gone}");
     }

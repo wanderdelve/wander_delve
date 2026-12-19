@@ -698,6 +698,7 @@ impl Game {
         if self.world.class(&class_id).is_some() && !self.world.allows(&origin, &class_id) {
             return Err("this world no longer lets your character's origin take its class".into());
         }
+        self.make_test_copy(&c);
         let (mut continent, mut at, mut yaw) = match (self.left_at(&c), &spawn) {
             (Some(p), _) => (p.continent, p.at, p.yaw),
             (_, Some(s)) => {

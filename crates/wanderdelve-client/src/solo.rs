@@ -14,6 +14,7 @@ use wanderdelve_server::lan::{self, Announcer, Targets};
 use wanderdelve_server::status::About;
 use wanderdelve_server::{AppState, auth, tls};
 use wanderdelve_world::World;
+use wanderdelve_world::dungeons::{ground_name, test_copy};
 
 use crate::net::{Connection, Far, Heard, Login};
 
@@ -105,9 +106,12 @@ impl Host {
     }
 
     /// Plays `world` to try it out, as the editor does: on a save file in memory, where the one
-    /// character, the player `TESTER`'s, stands at `at` (feet) on `continent`, of the World's first
-    /// origin and the first class that origin can take. Log in as `Host::tester`.
-    pub fn play_test(world: World, continent: &str, at: [f64; 3]) -> Result<Host, String> {
+    /// character, the player `TESTER`'s, stands at `at` (feet) on `place`, of the World's first
+    /// origin and the first class that origin can take. `place` is a continent, or a dungeon by its
+    /// `ground_name`: it's in a copy of that, at the lowest level that's let in, having come by its
+    /// first portal. Log in as `Host::tester`.
+    pub fn play_test(world: World, place: &str, at: [f64; 3]) -> Result<Host, String> {
+        let dungeon = world.dungeons.values().find(|d| ground_name(&d.id) == place);
         let saves =
             wanderdelve_saves::Saves::in_memory().map_err(|e| format!("couldn't make a save file: {e}"))?;
         let origin = world
@@ -131,13 +135,28 @@ impl Host {
             .create_character(&new)
             .map_err(|e| format!("couldn't make a character: {e}"))?;
         let at = wanderdelve_protocol::rails::Position {
-            continent: continent.to_string(),
+            continent: dungeon.map_or(place.to_string(), |d| test_copy(&d.id)),
             at,
             yaw: 0.0,
         };
         saves
             .save_position(id, &at)
             .map_err(|e| format!("couldn't place the character: {e}"))?;
+        if let Some(dungeon) = dungeon {
+            let progress = wanderdelve_saves::Progress {
+                level: dungeon.levels[0],
+                ..Default::default()
+            };
+            let mut kept = saves.save_progress(id, &progress).map(drop);
+            if let (Ok(()), Some(way)) = (&kept, dungeon.ways.first()) {
+                let came_in = wanderdelve_saves::CameIn {
+                    dungeon: dungeon.id.clone(),
+                    way: way.id().into(),
+                };
+                kept = saves.save_came_in(id, &came_in);
+            }
+            kept.map_err(|e| format!("couldn't put the character in the dungeon: {e}"))?;
+        }
         if id != TESTER_ID {
             return Err(format!("the play-test's character is {id}, not {TESTER_ID}"));
         }

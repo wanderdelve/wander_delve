@@ -323,6 +323,11 @@ pub fn place_of(key: &str) -> &str {
     key.split_once(COPY_MARK).map_or(key, |(dungeon, _)| dungeon)
 }
 
+/// The key of dungeon `id`'s copy for trying it out. The game's own copies are numbered from 1.
+pub fn test_copy(id: &str) -> String {
+    format!("{id}{COPY_MARK}0")
+}
+
 /// What dungeon `id`'s ground goes by where a continent's goes by its Land. No Land's can have a `/`.
 pub fn ground_name(id: &str) -> String {
     format!("dungeons/{id}")
