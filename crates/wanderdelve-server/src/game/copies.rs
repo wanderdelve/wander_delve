@@ -15,6 +15,7 @@ use wanderdelve_ground::Ground;
 use wanderdelve_ground::lootables::{Readable, Secret, read_lootables, read_texts};
 use wanderdelve_ground::stations::{read_pools, read_stations};
 use wanderdelve_protocol::rails::{Character, Kept, Position};
+use wanderdelve_rules::combat::HOMEWARD_ID;
 use wanderdelve_saves::CameIn;
 use wanderdelve_world::World;
 use wanderdelve_world::dungeons::Way;
@@ -27,6 +28,9 @@ pub const KEPT_EMPTY: f64 = 30.0 * 60.0;
 /// How many copies a player can make in any hour.
 pub const COPIES_AN_HOUR: usize = 5;
 const HOUR: f64 = 3600.0;
+
+/// How long someone in a copy that isn't theirs any more has to get out, in seconds.
+pub const GET_OUT_WITHIN: f64 = 60.0;
 
 /// Between a dungeon's id and its copy's number in the copy's key. No id has one.
 const MARK: char = '~';
@@ -54,6 +58,8 @@ pub(crate) struct Copies {
     came_in: BTreeMap<i64, CameIn>,
     /// When each player made its copies in the last hour, by the clock, by account.
     made: BTreeMap<i64, Vec<f64>>,
+    /// Those in a copy that isn't theirs any more, and when they're sent home, by the clock.
+    leaving: BTreeMap<i64, f64>,
     /// The last copy's number.
     last: u64,
 }
@@ -267,11 +273,13 @@ impl Game {
         Ok(())
     }
 
-    /// Clears the copies that have been empty too long.
+    /// Clears the copies that have been empty too long, and sends home those who've stayed too long
+    /// in one that isn't theirs.
     pub(super) fn tend_copies(&mut self, now: f64) {
         if self.copies.list.is_empty() {
             return;
         }
+        self.see_out(now);
         let mut query = self.combat.state.ecs.query::<&super::Player>();
         let inside: BTreeSet<String> = query.iter().map(|p| p.continent.clone()).collect();
         drop(query);
@@ -285,6 +293,60 @@ impl Game {
         }
         for key in over {
             self.clear_copy(&key);
+        }
+    }
+
+    /// Gives those in a copy that isn't theirs, as when they've left its party, GET_OUT_WITHIN to
+    /// get out, and then sends them home.
+    fn see_out(&mut self, now: f64) {
+        let mut query = self.combat.state.ecs.query::<&super::Player>();
+        let inside: BTreeMap<i64, bool> = query
+            .iter()
+            .filter_map(|p| Some((p.id, self.has_copy(p.id, self.copies.list.get(&p.continent)?))))
+            .collect();
+        drop(query);
+        let was = std::mem::take(&mut self.copies.leaving);
+        for (id, theirs) in inside {
+            match (theirs, was.get(&id)) {
+                (true, None) => {}
+                (true, Some(_)) => self.answer(id, "status", "You can stay in the dungeon after all."),
+                (false, Some(at)) if now >= *at => self.send_home(id),
+                (false, Some(at)) => {
+                    self.copies.leaving.insert(id, *at);
+                }
+                (false, None) => {
+                    self.copies.leaving.insert(id, now + GET_OUT_WITHIN);
+                    let text = format!(
+                        "This dungeon isn't yours any more. Get out within {GET_OUT_WITHIN} seconds, or Homeward will take you."
+                    );
+                    self.answer(id, "status", &text);
+                }
+            }
+        }
+    }
+
+    /// Casts Homeward for a player, whatever it's doing and whether or not it's ready, and starts
+    /// its cooldown over. One that's dead or a ghost stays so, and its body goes with it. With
+    /// nowhere to call home, it's put outside.
+    fn send_home(&mut self, id: i64) {
+        self.combat.start_cooldown(id, HOMEWARD_ID);
+        let Some(key) = self.player(id).map(|p| p.continent.clone()) else {
+            return;
+        };
+        if self.home_or_spawn(id).is_some() {
+            self.go_home(id);
+        } else if let Some(door) = self.door_of(id) {
+            self.put(id, &door.continent, door.at, door.yaw);
+        }
+        let body = self.player(id).and_then(|p| {
+            let left = p.corpse.as_ref().is_some_and(|c| c.continent == key);
+            (left && p.continent != key).then(|| Corpse {
+                continent: p.continent.clone(),
+                at: p.at,
+            })
+        });
+        if let Some(to) = body {
+            self.combat.move_corpse(id, to);
         }
     }
 

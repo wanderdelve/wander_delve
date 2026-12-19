@@ -403,3 +403,113 @@ fn a_player_makes_at_most_five_copies_an_hour_and_is_told_how_long_till_the_next
     pass(game, &clock, 60);
     go_in(game, 1).unwrap();
 }
+
+/// The seconds each cooldown Homeward was said to have, and what the log said.
+fn told(conn: &mut Conn) -> (Vec<f64>, Vec<String>) {
+    let heard = conn.heard();
+    let of = |t: &str| {
+        heard
+            .iter()
+            .filter(|m| m["type"] == t)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let cooldowns = of("cooldown");
+    let homewards = cooldowns.iter().filter(|m| m["ability"] == "homeward");
+    let seconds = homewards.map(|m| m["seconds"].as_f64().unwrap()).collect();
+    let said = of("log")
+        .iter()
+        .map(|m| m["text"].as_str().unwrap().to_string())
+        .collect();
+    (seconds, said)
+}
+
+const WARNED: &str =
+    "This dungeon isn't yours any more. Get out within 60 seconds, or Homeward will take you.";
+
+#[test]
+fn leaving_the_party_inside_gives_you_a_minute_then_homeward_on_cooldown_or_not() {
+    let (mut cellar, clock) = timed();
+    let game = &mut cellar.game;
+    let (mut ada, _bo) = (play(game, 1, "Ada"), play(game, 2, "Bo"));
+    join(game, 1, 2);
+    go_in(game, 1).unwrap();
+    pass(game, &clock, 1);
+    game.combat.start_cooldown(1, "homeward");
+    pass(game, &clock, 600);
+    ada.heard();
+    game.leave_party(1, &[]).unwrap();
+    pass(game, &clock, 1);
+    let key = place(game, 1);
+    assert!(told(&mut ada).1.contains(&WARNED.to_string()));
+    pass(game, &clock, 59);
+    assert_eq!(place(game, 1), key);
+    let (cooldowns, said) = told(&mut ada);
+    assert!(cooldowns.is_empty() && said.is_empty(), "warned once: {said:?}");
+    pass(game, &clock, 1);
+    assert_eq!(place(game, 1), "main");
+    let (cooldowns, said) = told(&mut ada);
+    assert_eq!(cooldowns, [1200.0], "started over");
+    assert_eq!(said, ["You're back at where you first came into the world."]);
+    pass(game, &clock, 120);
+    assert!(told(&mut ada).1.is_empty());
+}
+
+#[test]
+fn getting_out_or_back_into_the_party_in_time_calls_it_off() {
+    let (mut cellar, clock) = timed();
+    let game = &mut cellar.game;
+    let (mut ada, _bo, _cy) = (play(game, 1, "Ada"), play(game, 2, "Bo"), play(game, 3, "Cy"));
+    join(game, 2, 1);
+    join(game, 2, 3);
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    game.kick(2, &["Ada"]).unwrap();
+    pass(game, &clock, 30);
+    join(game, 2, 1);
+    ada.heard();
+    pass(game, &clock, 20);
+    assert_eq!(told(&mut ada).1, ["You can stay in the dungeon after all."]);
+    pass(game, &clock, 120);
+    assert_eq!(place(game, 1), key);
+    // A new minute each time, and none once it's out.
+    game.leave_party(1, &[]).unwrap();
+    pass(game, &clock, 59);
+    game.put(1, "main", OUTSIDE, 0.0);
+    ada.heard();
+    pass(game, &clock, 120);
+    assert_eq!(game.player(1).unwrap().at, OUTSIDE);
+    assert_eq!(told(&mut ada), (vec![], vec![]));
+}
+
+#[test]
+fn joining_anothers_party_inside_your_own_copy_sends_you_out_of_it_dead_or_not() {
+    let (mut cellar, clock) = timed();
+    let game = &mut cellar.game;
+    let (_ada, _bo) = (play(game, 1, "Ada"), play(game, 2, "Bo"));
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    let kept = wanderdelve_protocol::rails::Kept {
+        death: Some(wanderdelve_protocol::rails::Death {
+            state: "ghost".into(),
+            died_at: "2027-01-15T08:00:00Z".into(),
+            corpse: Some(wanderdelve_protocol::rails::Corpse {
+                continent: key.clone(),
+                at: INSIDE,
+            }),
+        }),
+        ..Default::default()
+    };
+    game.restore(1, "", 0, 0.0, false, &kept);
+    join(game, 2, 1);
+    pass(game, &clock, 1);
+    assert_eq!(place(game, 1), key);
+    pass(game, &clock, 60);
+    let p = game.player(1).unwrap();
+    let body = p.corpse.clone().unwrap();
+    assert!(p.ghost, "still a ghost");
+    assert_eq!(
+        (p.continent.as_str(), body.continent.as_str(), body.at),
+        ("main", "main", p.at)
+    );
+}

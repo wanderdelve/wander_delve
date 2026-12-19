@@ -782,6 +782,20 @@ impl<S: CombatState> Combat<S> {
         self.after(strike, None, Run::Spend { u: me, used });
     }
 
+    /// Starts an ability's cooldown for a player, or starts it over, as if it had just been used.
+    pub fn start_cooldown(&mut self, u: i64, ability: &str) {
+        let now = self.now();
+        let Some(f) = self.units.get_mut(&u).and_then(|v| v.fighter.as_mut()) else {
+            return;
+        };
+        let Some(a) = f.class.as_ref().and_then(|c| c.ability(ability)).cloned() else {
+            return;
+        };
+        f.cooldowns
+            .insert(cooldown_key(&a), vec![now.add(seconds(a.cooldown))]);
+        self.tell_cooldown(u, &a, now);
+    }
+
     /// Lands an ability's effects, other than those flying if `leave_flying` says so.
     pub(crate) fn land_all(&mut self, u: i64, cast: u64, now: Time, leave_flying: bool) {
         self.land_which(u, cast, now, &|a, e| !leave_flying || !arrives(a, e));
