@@ -1,7 +1,7 @@
 //! Ability effects' shapes (`shapes.rs`), drawn after the ground and before the particles,
 //! testing depth but not writing it, both sides. Each mesh is made once and drawn once a frame
 //! for every shape that uses it. The repeating textures are the layers of a texture array. Portals'
-//! light has a shader of its own, with no texture.
+//! and Linkstones' light have shaders of their own, with no texture.
 
 use std::collections::HashMap;
 
@@ -13,6 +13,14 @@ use crate::shapes::{REPEATING_PNGS, ShapeLook, ShapeVertex};
 
 /// The shader portals' light is drawn with, less the frame's shared code.
 pub const PORTALS: &str = concat!(include_str!("shapes.wgsl"), "\n", include_str!("portals.wgsl"));
+/// The one Linkstones' is, which uses the portals' noise.
+pub const LINKSTONES: &str = concat!(
+    include_str!("shapes.wgsl"),
+    "\n",
+    include_str!("portals.wgsl"),
+    "\n",
+    include_str!("linkstones.wgsl")
+);
 
 /// A mesh on the GPU: its corners, its triangles and how many indices.
 struct Mesh {
@@ -24,12 +32,31 @@ struct Mesh {
 pub struct ShapePass {
     pipeline: wgpu::RenderPipeline,
     portals: wgpu::RenderPipeline,
+    linkstones: wgpu::RenderPipeline,
     bind: wgpu::BindGroup,
     meshes: HashMap<[u32; 4], Mesh>,
     looks: wgpu::Buffer,
     capacity: usize,
-    /// This frame's draws: a mesh, whether it's a portal's light, and the range of looks drawn with it.
-    draws: Vec<([u32; 4], bool, std::ops::Range<u32>)>,
+    /// This frame's draws: a mesh, what it's drawn as, and the range of looks drawn with it.
+    draws: Vec<([u32; 4], As, std::ops::Range<u32>)>,
+}
+
+/// What a shape's drawn as (`ShapeLook::misc`).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum As {
+    Effect,
+    Portal,
+    Linkstone,
+}
+
+impl As {
+    fn of(look: &ShapeLook) -> As {
+        match look.misc[3] as u8 {
+            0 => As::Effect,
+            1 => As::Portal,
+            _ => As::Linkstone,
+        }
+    }
 }
 
 /// The repeating textures, each with its smaller copies, one channel, layer by layer, and their
@@ -73,6 +100,7 @@ impl ShapePass {
         let device = context.device;
         let module = shader(context, "shapes", include_str!("shapes.wgsl"));
         let portals = shader(context, "portals", PORTALS);
+        let linkstones = shader(context, "linkstones", LINKSTONES);
         let (side, levels, texels) = repeating_layers();
         let texture = device.create_texture_with_data(
             context.queue,
@@ -210,6 +238,7 @@ impl ShapePass {
         ShapePass {
             pipeline: pipeline(&module, "fs"),
             portals: pipeline(&portals, "fs_portal"),
+            linkstones: pipeline(&linkstones, "fs_linkstone"),
             bind,
             meshes: HashMap::new(),
             looks: looks_buffer(device, 64),
@@ -249,8 +278,7 @@ impl Pass for ShapePass {
         let device = &prepare.gpu.device;
         let mut sorted: Vec<_> = shapes.iter().collect();
         // What hides what's behind it goes first, so light that only adds shows over it.
-        let portal = |look: &ShapeLook| look.misc[3] > 0.0;
-        sorted.sort_by_key(|s| (s.look.hot[3] == 0.0, portal(&s.look), s.geometry.key()));
+        sorted.sort_by_key(|s| (s.look.hot[3] == 0.0, As::of(&s.look), s.geometry.key()));
         let mut looks = Vec::with_capacity(sorted.len());
         for shape in sorted {
             let key = shape.geometry.key();
@@ -272,8 +300,10 @@ impl Pass for ShapePass {
             });
             let n = looks.len() as u32;
             match self.draws.last_mut() {
-                Some((last, lit, range)) if *last == key && *lit == portal(&shape.look) => range.end = n + 1,
-                _ => self.draws.push((key, portal(&shape.look), n..n + 1)),
+                Some((last, drawn, range)) if *last == key && *drawn == As::of(&shape.look) => {
+                    range.end = n + 1
+                }
+                _ => self.draws.push((key, As::of(&shape.look), n..n + 1)),
             }
             looks.push(shape.look);
         }
@@ -300,8 +330,12 @@ impl Pass for ShapePass {
         }
         pass.set_bind_group(1, &self.bind, &[]);
         pass.set_vertex_buffer(1, self.looks.slice(..));
-        for (key, portal, range) in &self.draws {
-            pass.set_pipeline(if *portal { &self.portals } else { &self.pipeline });
+        for (key, drawn, range) in &self.draws {
+            pass.set_pipeline(match drawn {
+                As::Effect => &self.pipeline,
+                As::Portal => &self.portals,
+                As::Linkstone => &self.linkstones,
+            });
             let mesh = &self.meshes[key];
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
             pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);

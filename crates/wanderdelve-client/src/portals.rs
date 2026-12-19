@@ -144,8 +144,8 @@ static SHEET: LazyLock<Arc<Mesh>> = LazyLock::new(|| {
     })
 });
 
-/// A pattern's number in `passes/portals.wgsl`.
-fn pattern_number(pattern: Pattern) -> f32 {
+/// A pattern's number in `passes/portals.wgsl` and `passes/linkstones.wgsl`.
+pub(crate) fn pattern_number(pattern: Pattern) -> f32 {
     let n = Pattern::ALL.iter().position(|(p, _)| *p == pattern);
     n.expect("every pattern's listed") as f32
 }

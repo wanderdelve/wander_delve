@@ -44,6 +44,7 @@ pub mod keys_editor;
 pub mod lan;
 pub mod library;
 pub mod library_view;
+pub mod linkstones;
 pub mod loading;
 pub mod log;
 pub mod log_view;

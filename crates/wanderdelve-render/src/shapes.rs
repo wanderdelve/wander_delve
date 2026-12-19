@@ -248,7 +248,8 @@ pub struct ShapeLook {
     /// away, and 1 to fade toward its start.
     pub play: [f32; 4],
     /// 1 to lay the texture flat, the texture's layer, 1 for none, all one colour, and 1 to draw it
-    /// as a portal's light (`passes/portals.wgsl`), which says what the rest mean for it.
+    /// as a portal's light (`passes/portals.wgsl`) or 2 as a Linkstone's (`passes/linkstones.wgsl`),
+    /// which say what the rest mean for them.
     pub misc: [f32; 4],
 }
 
