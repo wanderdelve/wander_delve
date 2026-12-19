@@ -611,7 +611,7 @@ impl Pass for GroundPass {
             self.fresh_from.clear();
         }
         let mut paint = self.paint.lock().unwrap();
-        self.paint_group = Some(paint.take(prepare.gpu, source.ground_textures()));
+        self.paint_group = paint.take(prepare.gpu, source.ground_textures(), prepare.behind);
         drop(paint);
         let loader = self.loader.as_ref().expect("just made");
         let changed = source.changed();
@@ -809,6 +809,7 @@ impl Pass for GroundPass {
 
     fn busy(&self) -> bool {
         self.held.is_some()
+            || (self.loader.is_some() && self.paint_group.is_none())
             || self.far.busy()
             || self.loader.as_ref().is_some_and(Loader::busy)
             || self.holes.as_ref().is_some_and(HolesWorker::busy)
@@ -816,7 +817,7 @@ impl Pass for GroundPass {
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         self.far.draw(pass);
-        if self.drawn == 0 {
+        if self.drawn == 0 || self.paint_group.is_none() {
             return;
         }
         pass.set_pipeline(&self.pipeline);

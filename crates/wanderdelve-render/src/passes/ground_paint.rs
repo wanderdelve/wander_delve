@@ -3,7 +3,7 @@
 //! two texels: its layer, how many times it repeats a foot and whether it has a texture, then its
 //! tint and its texture's together. With no textures, every look is drawn in its colour.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 
 use wgpu::util::DeviceExt;
 
@@ -15,15 +15,17 @@ pub type SharedPaint = Arc<Mutex<PaintTextures>>;
 
 pub struct PaintTextures {
     pub layout: wgpu::BindGroupLayout,
-    group: wgpu::BindGroup,
+    /// What's drawn with, once there is any, and what's being made to draw with next.
+    group: Option<wgpu::BindGroup>,
+    making: Option<mpsc::Receiver<wgpu::BindGroup>>,
     sampler: wgpu::Sampler,
     /// What it was made from, so it's made again only when that changes.
     from: Option<Arc<GroundTextures>>,
 }
 
 impl PaintTextures {
-    /// With no textures.
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> PaintTextures {
+    /// With nothing to draw with yet.
+    pub fn new(device: &wgpu::Device) -> PaintTextures {
         let entry = |binding, filterable| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -61,30 +63,46 @@ impl PaintTextures {
             anisotropy_clamp: 8,
             ..Default::default()
         });
-        let group = group(device, queue, &layout, &sampler, None);
         PaintTextures {
             layout,
-            group,
+            group: None,
+            making: None,
             sampler,
             from: None,
         }
     }
 
     /// The group to draw with `textures`, made again if they're others than it was made from.
-    pub fn take(&mut self, gpu: &Gpu, textures: Option<Arc<GroundTextures>>) -> wgpu::BindGroup {
+    /// With `behind` they're copied to the GPU on a thread of their own, a phone taking a sixth of
+    /// a second: till then it's what was drawn with before, or None the first time.
+    pub fn take(
+        &mut self,
+        gpu: &Gpu,
+        textures: Option<Arc<GroundTextures>>,
+        behind: bool,
+    ) -> Option<wgpu::BindGroup> {
         let same = match (&self.from, &textures) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             (a, b) => a.is_none() && b.is_none(),
         };
-        if !same {
-            self.group = group(
-                &gpu.device,
-                &gpu.queue,
-                &self.layout,
-                &self.sampler,
-                textures.as_deref(),
-            );
+        if !same || (self.group.is_none() && self.making.is_none()) {
+            let _timed = crate::timing::part("ground paint's textures");
+            let (gpu, layout, sampler) = (gpu.clone(), self.layout.clone(), self.sampler.clone());
+            let theirs = textures.clone();
+            let make = move || group(&gpu.device, &gpu.queue, &layout, &sampler, theirs.as_deref());
+            if behind {
+                let (tell, made) = mpsc::channel();
+                std::thread::spawn(move || tell.send(make()));
+                self.making = Some(made);
+            } else {
+                self.group = Some(make());
+                self.making = None;
+            }
             self.from = textures;
+        }
+        if let Some(made) = self.making.as_ref().and_then(|making| making.try_recv().ok()) {
+            self.group = Some(made);
+            self.making = None;
         }
         self.group.clone()
     }
@@ -238,5 +256,26 @@ mod tests {
         );
         let mud = usize::from(LOOKS.id("mud").unwrap());
         assert_eq!(rows[mud * 4 + 2], 0.0, "mud has no texture here");
+    }
+
+    #[test]
+    #[ignore = "needs a GPU"]
+    fn made_behind_theres_nothing_to_draw_with_till_its_ready_and_then_it_stays() {
+        let gpu = Gpu::headless().unwrap();
+        let mut paint = PaintTextures::new(&gpu.device);
+        let textures = Some(Arc::new(GroundTextures::default()));
+        let first = paint.take(&gpu, textures.clone(), true);
+        assert!(first.is_none() || paint.making.is_none());
+        let made = std::iter::repeat_with(|| {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            paint.take(&gpu, textures.clone(), true)
+        })
+        .take(1000)
+        .flatten()
+        .next();
+        assert!(made.is_some() && paint.making.is_none());
+        assert_eq!(paint.take(&gpu, textures, true), made);
+        // Waited for, it's there at once, with no textures too.
+        assert!(PaintTextures::new(&gpu.device).take(&gpu, None, false).is_some());
     }
 }

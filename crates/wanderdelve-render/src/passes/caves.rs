@@ -240,7 +240,7 @@ impl Pass for CavePass {
             return;
         };
         let mut paint = self.paint.lock().unwrap();
-        self.paint_group = Some(paint.take(prepare.gpu, source.ground_textures()));
+        self.paint_group = paint.take(prepare.gpu, source.ground_textures(), prepare.behind);
         drop(paint);
         if !self
             .worker
@@ -256,6 +256,7 @@ impl Pass for CavePass {
         let version = source.caves_version();
         if worker.version != version {
             worker.version = version;
+            let _timed = crate::timing::part("listing the caves");
             worker.networks = source.caves();
             let there: HashSet<&String> = worker.networks.iter().map(|n| &n.slug).collect();
             self.asked.retain(|slug, _| there.contains(slug));
@@ -364,6 +365,9 @@ impl Pass for CavePass {
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if self.paint_group.is_none() {
+            return;
+        }
         pass.set_pipeline(if self.in_rock {
             &self.outline
         } else {

@@ -219,7 +219,7 @@ impl Renderer {
     fn passes_for(context: &Context<'_>) -> (Vec<Box<dyn Pass>>, Halos) {
         let objects = ObjectPass::new(context);
         let moving = objects.moving();
-        let paint = PaintTextures::new(context.device, context.queue);
+        let paint = PaintTextures::new(context.device);
         let paint = std::sync::Arc::new(std::sync::Mutex::new(paint));
         let passes: Vec<Box<dyn Pass>> = vec![
             Box::new(SkyPass::new(context)),
