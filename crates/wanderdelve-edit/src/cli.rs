@@ -43,7 +43,7 @@ use layout::{
     ZoneCommand, area, location, pin, region, road, route, worn, zone,
 };
 use looking::{Check, check, details, get, lights, map, picture, render, skilling, validate};
-use packages::{DependCommand, LandCommand, WorldCommand, depend, land, new, world};
+use packages::{DependCommand, DungeonCommand, LandCommand, WorldCommand, depend, dungeon, land, new, world};
 use placing::{
     ArrivalCommand, GraveyardCommand, LootCommand, ObjectCommand, PortalCommand, SlabCommand,
     SpawnAreaCommand, StructureCommand, TemplateCommand, UnitCommand, arrival, graveyard, loot, object,
@@ -464,6 +464,10 @@ pub enum Command {
     /// Places arrivals, where characters start, and renames, moves, turns and removes them.
     #[command(subcommand)]
     Arrival(ArrivalCommand),
+    /// Makes dungeons, changes their settings, lists them and takes them away. The commands that place
+    /// objects, structures, slabs and units place them in one with --dungeon.
+    #[command(subcommand)]
+    Dungeon(DungeonCommand),
     /// Places dungeons' portals, each with an end in the world and one in its dungeon, and changes
     /// and removes them.
     #[command(subcommand)]
@@ -692,6 +696,10 @@ pub struct OnLand {
     /// The Land, by its key, when the package has more than one.
     #[arg(long = "land", value_name = "KEY")]
     key: Option<String>,
+    /// A dungeon, by its id, in place of a Land. It has no ground, so what's placed in it needs a
+    /// height, and it has no water, biomes, roads, caves, zones or quests.
+    #[arg(long, value_name = "ID", conflicts_with = "key")]
+    dungeon: Option<String>,
 }
 
 /// A round brush's place and size.
@@ -1077,6 +1085,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Location(c) => location(c),
         Command::Region(c) => region(c),
         Command::Arrival(c) => arrival(c),
+        Command::Dungeon(c) => dungeon(c),
         Command::Portal(c) => portal(c),
         Command::Loot(c) => loot(c),
         Command::SpawnArea(c) => spawn_area(c),
@@ -1214,8 +1223,11 @@ fn json_object(text: &str, what: &str) -> Result<Map<String, Value>> {
     }
 }
 
-/// Opens the Land to edit.
+/// Opens the Land or dungeon to edit.
 fn editing(land: &OnLand) -> Result<crate::Editing> {
+    if let Some(id) = &land.dungeon {
+        return crate::Editing::open_dungeon(&land.folder, id).map_err(anyhow::Error::msg);
+    }
     let key = land_key(&open(&land.folder)?, land.key.as_deref())?;
     crate::Editing::open(&land.folder, Some(&key)).map_err(anyhow::Error::msg)
 }

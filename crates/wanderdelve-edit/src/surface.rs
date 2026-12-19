@@ -68,9 +68,13 @@ impl Editing {
             }
             None => Vec::new(),
         };
-        let key = self.land.clone();
-        kept::pick_missing(&mut self.land_mut().settings, &key, &assets);
-        let unlisted = list.is_empty();
+        // A dungeon has no ground for them to grow on.
+        let grows = self.dungeon().is_none();
+        if grows {
+            let key = self.land.clone();
+            kept::pick_missing(&mut self.land_mut().settings, &key, &assets);
+        }
+        let unlisted = grows && list.is_empty();
         self.surface = Some(Surface {
             list,
             assets,

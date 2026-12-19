@@ -90,6 +90,9 @@ mod draft_tests;
 pub mod drawn_caves;
 #[cfg(test)]
 mod drawn_caves_tests;
+pub mod dungeons;
+#[cfg(test)]
+mod dungeons_tests;
 pub mod erosion;
 #[cfg(test)]
 mod erosion_tests;
@@ -275,12 +278,19 @@ use wanderdelve_source::records::Records;
 
 use terrain::Terrain;
 
-/// A package's Land open to edit: the package as its source folder has it, the Land's ground
+fn read_package(folder: &Path) -> Result<Package, String> {
+    Package::read(folder).map_err(|e| format!("{}: {e}", folder.display()))
+}
+
+/// A package's Land or dungeon open to edit: the package as its source folder has it, the Land's ground
 /// shared with drawing (`Terrain`), and what's been done to it.
 pub struct Editing {
     folder: PathBuf,
     package: Package,
+    /// The key of the open Land among the package's, or what stands for the open dungeon there.
     land: String,
+    /// The dungeon that's open, by id, when it isn't a Land.
+    dungeon: Option<String>,
     terrain: Arc<Terrain>,
     history: History,
     /// The stroke a tool is making, kept in the history when it ends.
@@ -299,7 +309,7 @@ impl Editing {
     /// Opens Land `land` of the package in source folder `folder`, or its only Land where `land`
     /// is None.
     pub fn open(folder: &Path, land: Option<&str>) -> Result<Editing, String> {
-        let mut package = Package::read(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        let package = read_package(folder)?;
         let land = match land {
             Some(key) => key.to_string(),
             None => {
@@ -311,6 +321,17 @@ impl Editing {
                 }
             }
         };
+        Editing::of(folder, package, land, None)
+    }
+
+    /// Opens what `package`, in source folder `folder`, has at `land` among its Lands, which is
+    /// `dungeon` when that's given.
+    fn of(
+        folder: &Path,
+        mut package: Package,
+        land: String,
+        dungeon: Option<String>,
+    ) -> Result<Editing, String> {
         let kept = package
             .lands
             .get_mut(&land)
@@ -321,6 +342,7 @@ impl Editing {
             folder: folder.to_path_buf(),
             package,
             land,
+            dungeon,
             terrain: Arc::new(Terrain::with(ground, placed)),
             history: History::default(),
             stroke: None,
@@ -369,6 +391,7 @@ impl Editing {
     /// and cells of water it changed. One that would break a cave or move a locked mouth's ground is
     /// refused, but erosion leaves that ground as it was.
     pub fn apply(&mut self, op: &ops::Op) -> Result<usize, String> {
+        self.needs_land("ground")?;
         let op = self.with_water_kind(op);
         let op = &*op;
         let mut changes = self.terrain.read(|ground| op.changes(ground))?;
@@ -625,10 +648,13 @@ impl Editing {
         self.terrain.with_ground(|ground, placed| {
             std::mem::swap(&mut land.ground, ground);
             std::mem::swap(&mut land.placements, placed);
-            let written = land.write(&folder);
+            let written = match &self.dungeon {
+                Some(id) => dungeons::write(&folder, id, land),
+                None => land.write(&folder).map_err(|e| e.to_string()),
+            };
             std::mem::swap(&mut land.ground, ground);
             std::mem::swap(&mut land.placements, placed);
-            written.map_err(|e| e.to_string())
+            written
         })?;
         self.save_biomes(&folder)?;
         self.rows_changed = false;

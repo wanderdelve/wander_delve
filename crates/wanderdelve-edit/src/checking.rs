@@ -41,6 +41,7 @@ impl Editing {
                 folder: self.folder.clone(),
                 package,
                 land: self.land.clone(),
+                dungeon: self.dungeon.clone(),
                 terrain: self.terrain.clone(),
                 history: Default::default(),
                 stroke: None,

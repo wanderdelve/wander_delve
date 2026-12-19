@@ -90,6 +90,7 @@ impl Editing {
         now: &[T],
         gone: &[T],
     ) -> Result<(), String> {
+        self.keeps(kind)?;
         let rows: Vec<(String, Option<Map<String, Value>>)> = gone
             .iter()
             .map(|p| (p.id().to_string(), None))
@@ -130,6 +131,7 @@ impl Editing {
         id: &str,
         row: Option<Map<String, Value>>,
     ) -> Result<(), String> {
+        self.keeps(kind)?;
         let land = self.package.lands.get_mut(&self.land);
         let records = &mut land.expect("the Land being edited").records;
         self.stroke

@@ -288,9 +288,7 @@ impl Editing {
             [x, y, z] => (*x, Some(*y), *z),
             _ => return Err("at is [x, z] or [x, y, z]".into()),
         };
-        if self.terrain.height_at(x, z).is_none() {
-            return Err(format!("there's no ground at {x},{z}"));
-        }
+        self.stands_at([x, z], y)?;
         let (creature, npc, kind) = match who {
             Who::Creature(c) => (c.clone(), String::new(), self.unit_kind(false, c)),
             Who::Npc(n) => (String::new(), n.clone(), self.unit_kind(true, n)),
@@ -473,7 +471,7 @@ impl Editing {
                     serde_json::to_value(points).expect("points are JSON"),
                 );
             }
-            if self.terrain.height_at(x, z).is_none() {
+            if self.dungeon().is_none() && self.terrain.height_at(x, z).is_none() {
                 return Err(format!("{} would be off the ground at {x},{z}", u.id));
             }
             moved.push(u);
@@ -520,7 +518,11 @@ impl Editing {
 
     /// The legs of unit `u`'s patrol too steep or off the ground for a mob to walk, by the place
     /// of the point each starts from. A looped patrol's last leg runs back to its first point.
+    /// A dungeon has no ground to tell by.
     pub fn blocked_legs(&self, u: &Unit) -> Vec<usize> {
+        if self.dungeon().is_some() {
+            return Vec::new();
+        }
         let points = u.patrol_points();
         let looped = u
             .settings

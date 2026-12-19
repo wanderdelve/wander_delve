@@ -96,6 +96,7 @@ Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air
 | Buildings and objects | `structure`, `template`, `object`, `slab`. [make-scene](../make-scene/SKILL.md) puts them together |
 | Creatures and NPCs, placed | `unit`, `spawn-area`, `npc-plan place` |
 | Where characters start, and ghosts go | `arrival`, `graveyard` |
+| Dungeons | `dungeon add`, `change`, `list` and `remove`. Place things in one with `--dungeon <id>` in place of `--land`, each with its `--y` |
 | Ways into a dungeon | `portal set` with both its ends, `portal list`, `portal remove` |
 | Outlines that quests and inns name | `area`, below |
 | Squares, yards and camp floors | `worn`, below |

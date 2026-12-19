@@ -1,6 +1,8 @@
-//! The commands on packages as a whole: starting one, saying what it builds on, and giving it a Land.
+//! The commands on packages as a whole: starting one, saying what it builds on, and giving it
+//! Lands and dungeons.
 
-use super::{OnPackage, Printed, catalog, catalog_saved, json_object};
+use super::{OnPackage, Printed, catalog, catalog_saved, json_object, levels_of};
+use crate::dungeons::{DungeonChange, change_dungeon, dungeons, new_dungeon, remove_dungeon};
 use crate::packages::{SQUARE_FT, change_manifest, depend_on, installed, new_land, new_package, slug_for};
 use anyhow::{Result, anyhow, bail};
 use clap::Subcommand;
@@ -175,4 +177,93 @@ pub(super) fn new(dir: &std::path::Path, name: &str, slug: Option<&str>) -> Resu
     }
     let folder = new_package(dir, &slug, name).map_err(|e| anyhow!(e))?;
     Printed::json(&json!({"slug": slug, "name": name, "folder": folder}))
+}
+
+/// What a dungeon's settings are set to.
+#[derive(clap::Args, Debug)]
+pub struct DungeonSettings {
+    /// The levels it's for, LOW,HIGH: the lowest is the least you can be to go in.
+    #[arg(long, value_parser = levels_of)]
+    levels: Option<[u32; 2]>,
+    /// The most characters in one copy of it.
+    #[arg(long)]
+    players: Option<i64>,
+    /// How far you see in it, feet, where it's less than your own setting. 0 for as far as that.
+    #[arg(long)]
+    sight: Option<f64>,
+}
+
+impl DungeonSettings {
+    fn change(self, name: Option<String>) -> DungeonChange {
+        DungeonChange {
+            name,
+            levels: self.levels.map(|l| l.map(i64::from)),
+            players: self.players,
+            sight: self.sight.map(|ft| (ft != 0.0).then_some(ft)),
+        }
+    }
+}
+
+/// What `dungeon` does.
+#[derive(Subcommand, Debug)]
+pub enum DungeonCommand {
+    /// Lists the package's dungeons. Changes nothing.
+    List {
+        /// The package's source folder.
+        folder: PathBuf,
+    },
+    /// Makes a dungeon with nothing in it, for one player of level 1 unless it's said, its id from
+    /// its name. Prints it.
+    Add {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// What players see, such as "The Old Cellar".
+        #[arg(long)]
+        name: String,
+        #[command(flatten)]
+        settings: DungeonSettings,
+    },
+    /// Changes what's given of a dungeon. Prints it as changed.
+    Change {
+        /// The package's source folder.
+        folder: PathBuf,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: Option<String>,
+        #[command(flatten)]
+        settings: DungeonSettings,
+    },
+    /// Takes a dungeon away, with all that's in it.
+    Remove {
+        /// The package's source folder.
+        folder: PathBuf,
+        #[arg(long)]
+        id: String,
+    },
+}
+
+pub(super) fn dungeon(command: DungeonCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    let row = match command {
+        DungeonCommand::List { folder } => {
+            return Printed::json(&serde_json::to_value(dungeons(&folder).map_err(msg)?)?);
+        }
+        DungeonCommand::Add {
+            folder,
+            name,
+            settings,
+        } => new_dungeon(&folder, &name, &settings.change(None)).map_err(msg)?,
+        DungeonCommand::Change {
+            folder,
+            id,
+            name,
+            settings,
+        } => change_dungeon(&folder, &id, &settings.change(name)).map_err(msg)?,
+        DungeonCommand::Remove { folder, id } => {
+            remove_dungeon(&folder, &id).map_err(msg)?;
+            return Printed::json(&json!({ "removed": id }));
+        }
+    };
+    Printed::json(&serde_json::to_value(row)?)
 }
