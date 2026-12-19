@@ -1,20 +1,32 @@
 //! Asking for a file or folder with the OS's own window. A phone's is another app's, over this
 //! one, so it's asked through `Files`, and what's picked comes later.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::Shared;
 use crate::loading::Loading;
 
-/// Picks files with a window that can't be waited on.
+/// Picks files with a window that can't be waited on, and gives them to other apps.
 pub trait Files: Send + Sync {
     /// Shows the window, and gives copies of what's picked once it closes: none if nothing was.
     /// `many` lets more than one be picked. It waits, so it's called on a thread of its own.
     fn pick(&self, many: bool) -> Result<Vec<PathBuf>, String>;
+
+    /// Keeps a copy of the zip at `path` where the phone's owner can get at it, called as it is
+    /// there, and offers to send it on. It copies, so it's called on a thread of its own.
+    fn give(&self, path: &Path) -> Result<(), String>;
 }
 
 /// Files being picked.
 pub type Picking = Loading<Result<Vec<PathBuf>, String>>;
+
+/// Asks for a file there is, of `kind`.
+pub fn one(ctx: &egui::Context, shared: &Shared, title: &str, kind: Kind) -> Picking {
+    if let Some(files) = shared.files.clone() {
+        return Loading::start(ctx, move || files.pick(false));
+    }
+    Loading::done(Ok(file(title, kind).into_iter().collect()))
+}
 
 /// Asks for files there are, of `kind`.
 pub fn files(ctx: &egui::Context, shared: &Shared, title: &str, kind: Kind) -> Picking {

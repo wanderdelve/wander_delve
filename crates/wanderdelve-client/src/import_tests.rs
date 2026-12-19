@@ -139,6 +139,10 @@ impl crate::pick::Files for Picked {
         assert!(many);
         self.0.clone()
     }
+
+    fn give(&self, _: &Path) -> Result<(), String> {
+        unreachable!("importing gives nothing away")
+    }
 }
 
 fn get_worlds(mut shared: Shared, picked: Result<Vec<PathBuf>, String>) -> Harness<'static, App> {

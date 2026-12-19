@@ -1060,6 +1060,16 @@ fn pictures_of_manage() {
             h.get_by_label_contains("First ").click();
         },
     );
+    for (name, picked) in [("manage", "First "), ("manage-new", "+ New Game")] {
+        let (dir, shared) = fresh();
+        crate::worlds_tests::game_in(dir.path(), "first", "First");
+        crate::worlds_tests::newer_small(dir.path());
+        let screen = crate::screens::manage::ManageScreen::default();
+        phone_screen(name, screen, shared, |h| {
+            h.get_by_label_contains(picked).click();
+            h.run_steps(3);
+        });
+    }
     let (dir, shared) = fresh();
     crate::worlds_tests::game_in(dir.path(), "first", "First");
     picture(

@@ -2,11 +2,14 @@ package com.wanderdelve.game;
 
 import android.app.NativeActivity;
 import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,7 +20,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 /**
  * The OS's native activity, which loads the app's library, with what only an activity is told:
- * which files were picked. The app calls it from the library (src/files.rs).
+ * which files were picked, and giving files to other apps. The app calls it from the library (src/files.rs).
  */
 public class GameActivity extends NativeActivity {
     private static final int PICK = 1;
@@ -65,6 +68,44 @@ public class GameActivity extends NativeActivity {
             paths.append(copy.getPath()).append('\n');
         }
         return paths.toString();
+    }
+
+    /**
+     * Copies the zip at `path` into the phone's Downloads, where it's kept, and opens the share
+     * sheet with it. It copies a piece at a time, since a Game's export can be bigger than the
+     * memory there is. Never on the interface's thread.
+     */
+    public void give(String path) throws IOException {
+        File file = new File(path);
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, file.getName());
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+        // Out of other apps' sight till it's whole.
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri saved =
+                getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (saved == null) {
+            throw new IOException("Downloads didn't take the file");
+        }
+        try (InputStream in = new FileInputStream(file);
+                OutputStream out = getContentResolver().openOutputStream(saved)) {
+            if (out == null) {
+                throw new IOException("Downloads didn't open the file");
+            }
+            in.transferTo(out);
+        } catch (IOException e) {
+            getContentResolver().delete(saved, null, null);
+            throw e;
+        }
+        values.clear();
+        values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+        getContentResolver().update(saved, values, null, null);
+
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("application/zip");
+        send.putExtra(Intent.EXTRA_STREAM, saved);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(Intent.createChooser(send, null));
     }
 
     /** A picked file's name, with nothing in it that could lead out of a folder. */

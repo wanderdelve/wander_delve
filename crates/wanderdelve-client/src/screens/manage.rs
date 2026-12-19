@@ -37,6 +37,15 @@ enum Tab {
     Reports,
 }
 
+/// What a zip's picked for.
+#[derive(Debug, Clone)]
+enum PickedFor {
+    /// Opening it, an exported Game.
+    Opening,
+    /// A package the Game in this folder is missing.
+    Supplying(std::path::PathBuf),
+}
+
 /// What an upgrade would move, None for nothing, or why it can't be made.
 type Newest = Result<Option<wanderdelve_game::Upgrade>, String>;
 
@@ -71,8 +80,10 @@ pub struct ManageScreen {
     problem: Option<String>,
     remotes: RemoteGames,
     /// An export being written, and where the last one went.
-    exporting: Option<Loading<Result<std::path::PathBuf, String>>>,
-    exported: Option<std::path::PathBuf>,
+    exporting: Option<Loading<Result<String, String>>>,
+    exported: Option<String>,
+    /// A zip being picked, and what for.
+    picking: Option<(PickedFor, crate::pick::Picking)>,
     /// The exported Game picked to open, till it's begun, and it being opened.
     export: Option<std::path::PathBuf>,
     unpacking: Option<Unpacking>,
@@ -112,6 +123,7 @@ impl Default for ManageScreen {
             remotes: RemoteGames::default(),
             exporting: None,
             exported: None,
+            picking: None,
             export: None,
             unpacking: None,
             upgrade: None,
@@ -131,12 +143,12 @@ impl Screen for ManageScreen {
         "Manage"
     }
 
-    fn fits_a_phone(&self) -> bool {
-        false
-    }
-
-    fn returned(&mut self, _shared: &mut Shared) {
+    fn returned(&mut self, shared: &mut Shared) {
         self.games = None;
+        // One may have been got meanwhile.
+        if self.pane == Pane::New {
+            self.read_worlds(shared);
+        }
         self.remotes.forget();
     }
 
@@ -144,30 +156,96 @@ impl Screen for ManageScreen {
         if self.games.is_none() {
             self.games = Some(manage::games(shared.folders.root()));
         }
-        self.remotes.ask(ui.ctx(), shared);
+        // A phone manages only its own Games, which are never open to others.
+        if !shared.phone {
+            self.remotes.ask(ui.ctx(), shared);
+        }
+        self.picked(shared);
         self.unpacked(shared);
+        let mut nav = Nav::Stay;
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
-                ui.set_width(320.0);
-                self.list(ui, shared);
+                if shared.phone {
+                    ui.set_width(PHONE_LIST);
+                    scrolling(ui, "games", |ui| self.list(ui, shared));
+                } else {
+                    ui.set_width(320.0);
+                    self.list(ui, shared);
+                }
             });
             ui.separator();
-            ui.vertical(|ui| match self.pane.clone() {
-                Pane::Nothing => {
-                    ui.add_space(40.0);
-                    ui.label(theme::muted("Pick a Game, or make a new one."));
+            ui.vertical(|ui| {
+                if shared.phone {
+                    scrolling(ui, "pane", |ui| nav = self.pane(ui, shared));
+                } else {
+                    nav = self.pane(ui, shared);
                 }
-                Pane::Game(folder) => self.game_pane(ui, shared, &folder),
-                Pane::Remote(addr) => self.remote_pane(ui, shared, &addr),
-                Pane::New => self.new_pane(ui, shared),
-                Pane::Open => self.open_pane(ui, shared),
             });
         });
-        Nav::Stay
+        nav
     }
 }
 
+/// How wide the Games' list is on a phone.
+const PHONE_LIST: f32 = 270.0;
+
+/// The picked thing's name, over its pane.
+fn title(ui: &mut egui::Ui, shared: &Shared, name: &str) {
+    ui.label(theme::heading(name, if shared.phone { 22.0 } else { 30.0 }));
+}
+
+/// Draws `show` in a part of the screen that scrolls, as there's little room on a phone.
+fn scrolling(ui: &mut egui::Ui, id: &str, show: impl FnOnce(&mut egui::Ui)) {
+    egui::ScrollArea::vertical()
+        .id_salt(id)
+        .auto_shrink([false, false])
+        .show(ui, |ui| ui.vertical(show));
+}
+
 impl ManageScreen {
+    /// What's picked in the list.
+    fn pane(&mut self, ui: &mut egui::Ui, shared: &Shared) -> Nav {
+        match self.pane.clone() {
+            Pane::Nothing => {
+                ui.add_space(40.0);
+                ui.label(theme::muted("Pick a Game, or make a new one."));
+            }
+            Pane::Game(folder) => self.game_pane(ui, shared, &folder),
+            Pane::Remote(addr) => self.remote_pane(ui, shared, &addr),
+            Pane::New => return self.new_pane(ui, shared),
+            Pane::Open => self.open_pane(ui, shared),
+        }
+        Nav::Stay
+    }
+
+    /// Takes in a zip once it's picked, for what it was picked for.
+    fn picked(&mut self, shared: &Shared) {
+        let Some((what_for, zips)) = self
+            .picking
+            .as_ref()
+            .and_then(|(what_for, picking)| Some((what_for.clone(), picking.take()?)))
+        else {
+            return;
+        };
+        self.picking = None;
+        let zip = match zips {
+            Ok(zips) => zips.into_iter().next(),
+            Err(why) => {
+                self.problem = Some(format!("Couldn't pick a file: {why}"));
+                return;
+            }
+        };
+        let Some(zip) = zip else { return };
+        match what_for {
+            PickedFor::Opening => self.export = Some(zip),
+            PickedFor::Supplying(folder) => {
+                self.problem = manage::supply(shared.folders.root(), &folder, &zip).err();
+                self.upgrade = None;
+                self.games = Some(manage::games(shared.folders.root()));
+            }
+        }
+    }
+
     /// Manage, open on the Game in `folder`.
     pub fn with_game(folder: std::path::PathBuf) -> ManageScreen {
         ManageScreen {
@@ -186,7 +264,11 @@ impl ManageScreen {
     }
 
     fn list(&mut self, ui: &mut egui::Ui, shared: &Shared) {
-        ui.label(theme::section("On this machine"));
+        ui.label(theme::section(if shared.phone {
+            "Your Games"
+        } else {
+            "On this machine"
+        }));
         let games = self.games.clone().unwrap_or_default();
         if games.is_empty() {
             ui.add_space(8.0);
@@ -231,8 +313,7 @@ impl ManageScreen {
             self.deleting = None;
             self.problem = None;
             self.name.clear();
-            self.worlds = manage::worlds(shared.folders.root());
-            self.world = self.worlds.first().map(|w| w.path.clone());
+            self.read_worlds(shared);
         }
         ui.add_space(4.0);
         let open = egui::Button::new("Open an exported Game").min_size(Vec2::new(ui.available_width(), 44.0));
@@ -243,9 +324,15 @@ impl ManageScreen {
         }
     }
 
+    /// Finds the Worlds to make a new Game of, picking the first.
+    fn read_worlds(&mut self, shared: &Shared) {
+        self.worlds = manage::worlds(shared.folders.root());
+        self.world = self.worlds.first().map(|w| w.path.clone());
+    }
+
     /// Opening a Game that Export… wrote, here or on another machine, as one of yours.
     fn open_pane(&mut self, ui: &mut egui::Ui, shared: &Shared) {
-        ui.label(theme::heading("Open an exported Game", 30.0));
+        title(ui, shared, "Open an exported Game");
         ui.add_space(8.0);
         ui.label("Adds a Game that Export… wrote to your Games, with its save and its packages.");
         ui.label(theme::muted(
@@ -259,8 +346,11 @@ impl ManageScreen {
             });
             return;
         }
-        if theme::primary_button(ui, "Pick its zip…", true).clicked() {
-            self.export = crate::pick::file("The exported Game", ("Game export", &["zip"]));
+        let idle = self.picking.is_none();
+        if theme::primary_button(ui, "Pick its zip…", idle).clicked() {
+            let kind = ("Game export", &["zip"][..]);
+            let picking = crate::pick::one(ui.ctx(), shared, "The exported Game", kind);
+            self.picking = Some((PickedFor::Opening, picking));
         }
         if let Some(zip) = self.export.take() {
             self.problem = None;
@@ -313,7 +403,7 @@ impl ManageScreen {
             self.pane = Pane::Nothing;
             return;
         };
-        ui.label(theme::heading(&row.name, 30.0));
+        title(ui, shared, &row.name);
         ui.label(theme::muted(row.summary()));
         ui.add_space(12.0);
         if let Err(why) = &row.game {
@@ -333,15 +423,17 @@ impl ManageScreen {
         self.export_row(ui, shared, &row);
         self.delete_row(ui, shared, &row);
         ui.add_space(8.0);
-        self.tabs(ui);
-        let target = Target::Local(folder.to_path_buf());
-        if self.tab == Tab::Users {
-            self.users_tab(ui, &target);
-            return;
-        }
-        if self.tab == Tab::Reports {
-            self.reports.ui(ui, &target);
-            return;
+        if !shared.phone {
+            self.tabs(ui);
+            let target = Target::Local(folder.to_path_buf());
+            if self.tab == Tab::Users {
+                self.users_tab(ui, &target);
+                return;
+            }
+            if self.tab == Tab::Reports {
+                self.reports.ui(ui, &target);
+                return;
+            }
         }
         ui.label(theme::section("Packages"));
         self.upgrade_row(ui, shared, &row);
@@ -354,17 +446,13 @@ impl ManageScreen {
                     ui.label(theme::muted("installed"));
                 } else {
                     ui.label(theme::muted("missing"));
-                    if ui.button("Supply zip…").clicked() {
+                    let supply = egui::Button::new("Supply zip…");
+                    if ui.add_enabled(self.picking.is_none(), supply).clicked() {
                         self.problem = None;
-                        if let Some(zip) = crate::pick::file(
-                            &format!("The zip of {} {}", pin.slug, pin.version),
-                            ("Package release", &["zip"]),
-                        ) && let Err(why) = manage::supply(shared.folders.root(), folder, &zip)
-                        {
-                            self.problem = Some(why);
-                        }
-                        self.upgrade = None;
-                        self.games = None;
+                        let title = format!("The zip of {} {}", pin.slug, pin.version);
+                        let kind = ("Package release", &["zip"][..]);
+                        let picking = crate::pick::one(ui.ctx(), shared, &title, kind);
+                        self.picking = Some((PickedFor::Supplying(folder.to_path_buf()), picking));
                     }
                 }
             });
@@ -468,11 +556,12 @@ impl ManageScreen {
         if let Some(done) = self.exporting.as_ref().and_then(Loading::take) {
             self.exporting = None;
             match done {
-                Ok(out) => self.exported = Some(out),
+                Ok(said) => self.exported = Some(said),
                 Err(why) => self.problem = Some(why),
             }
         }
-        ui.horizontal(|ui| {
+        // What it's for goes under it where there's no room beside.
+        ui.horizontal_wrapped(|ui| {
             if self.exporting.is_some() {
                 ui.spinner();
                 ui.label(theme::muted("Exporting…"));
@@ -482,13 +571,32 @@ impl ManageScreen {
             let export = ui
                 .add_enabled(ready, egui::Button::new("Export…"))
                 .on_disabled_hover_text("It's missing a package, so it can't be exported whole.");
-            ui.label(theme::muted(
-                "One zip of the Game and its packages, for another machine to open, or a server to run with serve --export.",
-            ));
+            ui.label(theme::muted(if shared.phone {
+                "One zip of the Game and its packages, for another machine to open."
+            } else {
+                "One zip of the Game and its packages, for another machine to open, or a server to run with serve --export."
+            }));
             if !export.clicked() {
                 return;
             }
             let file = row.folder.file_name().map(|n| n.to_string_lossy().into_owned());
+            let (folder, packages) = (row.folder.clone(), shared.folders.packages());
+            if let Some(files) = shared.files.clone() {
+                let kept = shared.folders.root().join("exporting");
+                let out = kept.join(format!("{}.zip", file.unwrap_or_default()));
+                self.problem = None;
+                self.exported = None;
+                self.exporting = Some(Loading::start(ui.ctx(), move || {
+                    let _ = std::fs::remove_dir_all(&kept);
+                    std::fs::create_dir_all(&kept)
+                        .map_err(|e| format!("couldn't make {}: {e}", kept.display()))?;
+                    let given = wanderdelve_server::export::write(&folder, &packages, &out)
+                        .and_then(|()| files.give(&out));
+                    let _ = std::fs::remove_dir_all(&kept);
+                    given.map(|()| "Exported to your Downloads.".into())
+                }));
+                return;
+            }
             let Some(out) = crate::pick::place_for(
                 &format!("Export {}", row.name),
                 ("Game export", &["zip"]),
@@ -498,13 +606,13 @@ impl ManageScreen {
             };
             self.problem = None;
             self.exported = None;
-            let (folder, packages) = (row.folder.clone(), shared.folders.packages());
             self.exporting = Some(Loading::start(ui.ctx(), move || {
-                wanderdelve_server::export::write(&folder, &packages, &out).map(|()| out)
+                wanderdelve_server::export::write(&folder, &packages, &out)
+                    .map(|()| format!("Exported to {}.", out.display()))
             }));
         });
-        if let Some(out) = &self.exported {
-            ui.label(theme::muted(format!("Exported to {}.", out.display())));
+        if let Some(said) = &self.exported {
+            ui.label(theme::muted(said));
         }
     }
 
@@ -621,15 +729,16 @@ impl ManageScreen {
         }
     }
 
-    fn new_pane(&mut self, ui: &mut egui::Ui, shared: &Shared) {
-        ui.label(theme::heading("New Game", 30.0));
+    fn new_pane(&mut self, ui: &mut egui::Ui, shared: &Shared) -> Nav {
+        title(ui, shared, "New Game");
         ui.add_space(8.0);
         if self.worlds.is_empty() {
-            ui.label(theme::muted(format!(
-                "There are no Worlds installed. Put one's zip in {}.",
-                shared.folders.packages().display()
-            )));
-            return;
+            ui.label(theme::muted("There are no Worlds installed."));
+            ui.add_space(8.0);
+            if ui.button("Get a World…").clicked() {
+                return Nav::open(super::get_worlds::GetWorlds::default());
+            }
+            return Nav::Stay;
         }
         let label = ui.label(theme::muted("Its name"));
         ui.add(
@@ -662,6 +771,7 @@ impl ManageScreen {
             }
         }
         parts::problem(ui, &self.problem);
+        Nav::Stay
     }
 
     fn forget_users(&mut self) {

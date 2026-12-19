@@ -472,3 +472,101 @@ fn a_zip_that_isnt_an_exported_game_says_so_and_adds_nothing() {
     );
     assert!(harness.query_by_label("No Games yet.").is_some());
 }
+
+/// A phone's files: it picks the zip it's told to, and keeps the names and bytes of what it's
+/// given.
+#[derive(Default)]
+struct PhoneFiles {
+    picks: std::sync::Mutex<Vec<std::path::PathBuf>>,
+    given: std::sync::Mutex<Vec<(String, Vec<u8>)>>,
+}
+
+impl crate::pick::Files for PhoneFiles {
+    fn pick(&self, many: bool) -> Result<Vec<std::path::PathBuf>, String> {
+        assert!(!many);
+        Ok(self.picks.lock().unwrap().clone())
+    }
+
+    fn give(&self, path: &std::path::Path) -> Result<(), String> {
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        self.given.lock().unwrap().push((name, bytes));
+        Ok(())
+    }
+}
+
+fn on_a_phone(
+    mut shared: crate::Shared,
+    files: &std::sync::Arc<PhoneFiles>,
+) -> egui_kittest::Harness<'static, App> {
+    shared.files = Some(files.clone());
+    testing::on_a_phone(egui_kittest::Harness::builder(), ManageScreen::default(), shared)
+}
+
+#[test]
+fn a_phone_exports_a_game_deletes_it_and_opens_it_again() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    let files = std::sync::Arc::new(PhoneFiles::default());
+    let mut harness = on_a_phone(shared, &files);
+    harness.get_by_label_contains("Mine ").click();
+    testing::settle(&mut harness);
+    for label in ["Users and characters", "Problem reports"] {
+        assert!(
+            harness.query_by_label(label).is_none(),
+            "a phone's Games are its own"
+        );
+    }
+    click(&mut harness, "Export…");
+    testing::wait_for(&mut harness, "Exported to your Downloads.");
+    assert!(
+        !data.path().join("exporting").exists(),
+        "nothing's left in the app's own folder"
+    );
+    let (name, bytes) = files.given.lock().unwrap().pop().unwrap();
+    assert_eq!(name, "mine.zip");
+    let zip = data.path().join(name);
+    std::fs::write(&zip, bytes).unwrap();
+
+    click(&mut harness, "Delete…");
+    click(&mut harness, "Delete Mine for good");
+    assert!(!data.path().join("games/mine").exists());
+
+    files.picks.lock().unwrap().push(zip);
+    click(&mut harness, "Open an exported Game");
+    click(&mut harness, "Pick its zip…");
+    testing::wait_for_enabled(&mut harness, "Export…");
+    assert!(data.path().join("games/mine/game.toml").is_file());
+}
+
+#[test]
+fn a_phone_supplies_a_missing_package_from_a_picked_zip() {
+    let (data, shared) = fresh();
+    let world = game_in(data.path(), "mine", "Mine");
+    let zip = data.path().join("small.zip");
+    std::fs::write(&zip, wanderdelve_game::testing::take_away(&world)).unwrap();
+    let files = std::sync::Arc::new(PhoneFiles::default());
+    let mut harness = on_a_phone(shared, &files);
+    harness.get_by_label_contains("Mine ").click();
+    testing::settle(&mut harness);
+    // Closing the picker with nothing picked changes nothing.
+    click(&mut harness, "Supply zip…");
+    testing::wait_for_enabled(&mut harness, "Supply zip…");
+    files.picks.lock().unwrap().push(zip);
+    click(&mut harness, "Supply zip…");
+    testing::wait_for(&mut harness, "installed");
+    assert!(world.is_file());
+}
+
+#[test]
+fn with_no_world_to_make_a_game_of_it_goes_to_get_one() {
+    let (data, mut shared) = fresh();
+    shared.published = "http://127.0.0.1:1/index.json".into();
+    let mut harness = on_a_phone(shared, &Default::default());
+    click(&mut harness, "+ New Game");
+    click(&mut harness, "Get a World…");
+    assert_eq!(harness.state().titles(), ["Manage", "Get a World"]);
+    newer_small(data.path());
+    click(&mut harness, "‹ Back");
+    assert!(harness.query_by_label_contains("Small 0.2.0").is_some());
+}

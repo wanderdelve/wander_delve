@@ -43,12 +43,30 @@ fn start_shows_what_a_phone_can_do_at_full_size() {
     assert!(harness.query_by_label("Quit").is_none());
 }
 
+/// A screen that isn't laid out for a phone.
+struct Roomy;
+
+impl Screen for Roomy {
+    fn title(&self) -> &str {
+        "Roomy"
+    }
+
+    fn fits_a_phone(&self) -> bool {
+        false
+    }
+
+    fn ui(&mut self, _: &mut egui::Ui, _: &mut crate::Shared) -> crate::Nav {
+        crate::Nav::Stay
+    }
+}
+
 #[test]
 fn a_screen_not_laid_out_for_a_phone_shrinks_to_fit() {
     let (_dir, shared) = fresh();
     let mut harness = phone(Start::default(), shared);
     harness.run();
-    click(&mut harness, "Manage");
+    harness.state_mut().open(Roomy);
+    harness.run();
     assert!(harness.ctx.zoom_factor() < 0.7);
     click(&mut harness, "‹ Back");
     assert_eq!(harness.ctx.zoom_factor(), 1.0);

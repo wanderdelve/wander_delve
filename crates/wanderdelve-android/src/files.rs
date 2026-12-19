@@ -1,7 +1,7 @@
-//! Picking files with the OS's own picker, which the app's activity shows
+//! Picking files with the OS's own picker, and giving them to other apps, as the app's activity does
 //! (`java/com/wanderdelve/game/GameActivity.java`).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use jni::objects::{JString, JValue};
 use jni::{JavaVM, jni_sig, jni_str};
@@ -36,5 +36,28 @@ impl Files for Picker {
                 Err(e.to_string())
             }
         }
+    }
+
+    fn give(&self, path: &Path) -> Result<(), String> {
+        // SAFETY: the glue keeps the Java machine's pointer good for as long as the app runs.
+        #[allow(unsafe_code)]
+        let vm = unsafe { JavaVM::from_raw(self.0.vm_as_ptr().cast()) };
+        let given = vm.attach_current_thread(|env| {
+            env.with_local_frame(16, |env| -> jni::errors::Result<()> {
+                let activity = crate::share::activity(env, &self.0)?;
+                let path = env.new_string(path.to_string_lossy())?;
+                env.call_method(
+                    &activity,
+                    jni_str!("give"),
+                    jni_sig!("(Ljava/lang/String;)V"),
+                    &[JValue::Object(&path)],
+                )?;
+                Ok(())
+            })
+        });
+        given.map_err(|e| {
+            tracing::warn!("couldn't give a file away: {e}");
+            e.to_string()
+        })
     }
 }
