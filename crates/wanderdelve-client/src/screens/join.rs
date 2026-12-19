@@ -102,7 +102,7 @@ const KEYBOARD_ROOM: f32 = 220.0;
 /// The Join screen.
 #[derive(Default)]
 pub struct JoinScreen {
-    finder: Option<Finder>,
+    pub(crate) finder: Option<Finder>,
     /// Held while the screen shows, not while one's over it, since it costs a phone's battery.
     listening: Option<Listening>,
     saved: Option<Vec<Saved>>,
@@ -237,18 +237,18 @@ impl JoinScreen {
                 rows.push(row);
             }
         };
-        for found in self.finder.iter().flat_map(Finder::found) {
-            add(Row {
-                name: found.name,
-                address: found.addr,
-                kind: Kind::Lan,
-            });
-        }
         for saved in self.saved.iter().flatten() {
             add(Row {
                 name: saved.name.clone(),
                 address: saved.address.clone(),
                 kind: Kind::Saved,
+            });
+        }
+        for found in self.finder.iter().flat_map(Finder::found) {
+            add(Row {
+                name: found.name,
+                address: found.addr,
+                kind: Kind::Lan,
             });
         }
         for address in &self.others {
@@ -516,6 +516,9 @@ impl JoinScreen {
                     if of_kind.is_empty() {
                         ui.label(theme::muted(match kind {
                             Kind::Lan if self.finder.is_none() => "Not looking on this network.",
+                            Kind::Lan if self.finder.iter().any(|f| !f.found().is_empty()) => {
+                                "All those found are saved."
+                            }
                             Kind::Lan => {
                                 "None found yet. A firewall, or a guest network that keeps \
                                  devices apart, can hide them: ask the host for their address."

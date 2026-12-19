@@ -89,13 +89,13 @@ impl Finder {
         Finder { seen, stop, mdns }
     }
 
-    /// The servers found, by name, leaving out those whose beacons have stopped.
     /// Takes what mDNS said, as browsing does.
     #[cfg(test)]
     pub(crate) fn hear(&self, event: ServiceEvent) {
         heard(&mut self.seen.lock().unwrap(), event);
     }
 
+    /// The servers found, by name, leaving out those whose beacons have stopped.
     pub fn found(&self) -> Vec<Found> {
         let mut seen = self.seen.lock().unwrap();
         seen.servers

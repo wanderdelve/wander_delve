@@ -43,6 +43,38 @@ fn add_server_saves_it() {
 }
 
 #[test]
+fn a_server_found_on_the_network_is_listed_as_saved_once_it_is() {
+    let (_dir, shared) = fresh();
+    let path = shared.folders.servers();
+    let finder = crate::lan::Finder::listening(0, false);
+    let beacon = wanderdelve_protocol::lan::Beacon {
+        name: "Nev's server".into(),
+        hash: "abc".into(),
+        port: 1,
+        protocol: wanderdelve_protocol::PROTOCOL_VERSION,
+        ..Default::default()
+    };
+    let record = wanderdelve_server::lan::record(&beacon, "nevs-mac.local.", "127.0.0.1").unwrap();
+    finder.hear(mdns_sd::ServiceEvent::ServiceResolved(Box::new(
+        record.as_resolved_service(),
+    )));
+    let mut screen = JoinScreen::default();
+    screen.finder = Some(finder);
+    let mut harness = testing::harness(App::new(screen, shared));
+    harness.run_steps(2);
+    assert!(harness.query_by_label("None yet.").is_some());
+    harness.get_by_label("Nev's server").click();
+    harness.run_steps(2);
+    harness.get_by_label("Save").click();
+    harness.run_steps(2);
+    assert_eq!(servers::load(&path).len(), 1);
+    for label in ["Forget", "All those found are saved."] {
+        assert!(harness.query_by_label(label).is_some(), "there's no {label:?}");
+    }
+    assert!(harness.query_by_label("None yet.").is_none());
+}
+
+#[test]
 fn an_invite_trusts_its_server_and_fills_in_its_code() {
     let (_dir, shared) = fresh();
     let pins = shared.pins.clone();
