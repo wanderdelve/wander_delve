@@ -571,7 +571,8 @@ impl Pass for ClutterPass {
     }
 
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
-        let Some(source) = prepare.ground else {
+        // Left out by the settings, none's worked out either.
+        let Some(source) = prepare.ground.filter(|_| prepare.settings.clutter) else {
             self.worker = None;
             self.drawn.clear();
             self.near.clear();
