@@ -9,6 +9,7 @@
   <!-- What's slow to make stays out of the OS's backups: the Worlds come with the app. -->
   <application
       android:label="WanderDelve"
+      android:icon="@mipmap/icon"
       android:allowBackup="false"
       android:extractNativeLibs="true"
       android:theme="@style/Game">

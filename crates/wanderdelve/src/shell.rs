@@ -294,6 +294,7 @@ impl Open {
                 .create_window(attributes)
                 .context("couldn't open a window")?,
         );
+        crate::icon::show(&window);
         let graphics = app.shared().options.graphics.clone();
         window.set_fullscreen(display::fullscreen_for(&window, &graphics));
         app.shared_mut().resolutions = display::resolutions(&window);
