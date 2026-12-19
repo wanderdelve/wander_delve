@@ -560,7 +560,7 @@ impl Open {
             }
         });
         drop(timed);
-        world.renderer.settings = step.settings;
+        world.renderer.settings = step.settings.seeing(view.sight_ft);
         world.renderer.left_out.clone_from(&step.without);
         world.renderer.ground_left_out = step.ground;
         world.renderer.placed_lights = step.placed_lights;

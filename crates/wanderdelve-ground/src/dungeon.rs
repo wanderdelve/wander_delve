@@ -3,13 +3,13 @@
 //! their openings to the outside let sight through and stop walkers, as glass does, and no move
 //! goes from inside them to outside.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use wanderdelve_source::dungeon::DUNGEONS;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::placements::Placements;
-use wanderdelve_world::dungeons::Dungeon;
+use wanderdelve_world::dungeons::{Dungeon, place_of};
 use wanderdelve_world::source::Source;
 
 use crate::structures::{PlacedStructure, Placement, PreparedStructure, place};
@@ -77,6 +77,15 @@ impl Ground {
     pub fn of_dungeon(source: Arc<Source>, dungeon: &Dungeon) -> Option<Ground> {
         let at = DungeonAt::of(&source, dungeon)?;
         Some(Ground::made(source, &dungeon.land, Some(at)))
+    }
+
+    /// The ground of the place `key`, as the game names where a character is: a copy of one of
+    /// `dungeons`, the World's, or a continent.
+    pub fn of_place(source: Arc<Source>, dungeons: &BTreeMap<String, Dungeon>, key: &str) -> Ground {
+        dungeons
+            .get(place_of(key))
+            .and_then(|dungeon| Ground::of_dungeon(source.clone(), dungeon))
+            .unwrap_or_else(|| Ground::of(source, key))
     }
 
     /// The structure placement `pl` stands: a dungeon's own with its openings to the outside shut

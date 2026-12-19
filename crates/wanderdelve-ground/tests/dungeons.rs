@@ -111,3 +111,20 @@ fn nobody_walks_out_of_a_dungeons_structures_but_they_see_out() {
         None
     );
 }
+
+#[test]
+fn a_copys_key_gives_its_dungeons_ground_and_a_continents_its_own() {
+    let (_dir, land, _) = grounds();
+    let source = land.source().clone();
+    let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+    let ids = |key: &str| -> Vec<String> {
+        let ground = Ground::of_place(source.clone(), &dungeons, key);
+        let placed = ground.plate_structures(0, 0).unwrap();
+        placed.into_iter().map(|(p, _)| p.id).collect()
+    };
+    let inside = Ground::of_dungeon(source.clone(), &dungeons["cellar"]).unwrap();
+    let placed = inside.plate_structures(0, 0).unwrap();
+    let own: Vec<String> = placed.into_iter().map(|(p, _)| p.id).collect();
+    assert_eq!(ids("cellar~1800000000000"), own);
+    assert_ne!(ids("main"), own);
+}

@@ -346,12 +346,12 @@ async fn play(
     let played = tokio::task::spawn_blocking(move || {
         let mut runner = Runner::new(Box::new(Roam::new(i, &name)?));
         let grounds: Mutex<HashMap<String, Arc<dyn NavGround>>> = Mutex::new(HashMap::new());
-        let source = world.source.clone();
+        let (source, dungeons) = (world.source.clone(), world.dungeons.clone());
         runner.ground = Box::new(move |continent| {
             let mut grounds = grounds.lock().unwrap_or_else(|e| e.into_inner());
             let ground = grounds
                 .entry(continent.to_string())
-                .or_insert_with(|| Arc::new(Ground::of(source.clone(), continent)));
+                .or_insert_with(|| Arc::new(Ground::of_place(source.clone(), &dungeons, continent)));
             Some(ground.clone())
         });
         let classes = world.classes.clone();

@@ -24,7 +24,11 @@ pub(super) struct Readings {
     book: hud::Book,
     looks: crate::looks::Looks,
     origins: wanderdelve_world::Origins,
+    dungeons: Dungeons,
 }
+
+/// The World's dungeons, by id.
+type Dungeons = Arc<std::collections::BTreeMap<String, wanderdelve_world::dungeons::Dungeon>>;
 
 impl Readings {
     /// What `source` says, or the stock where there's none.
@@ -39,6 +43,7 @@ impl Readings {
                 book: Default::default(),
                 looks: Default::default(),
                 origins: Default::default(),
+                dungeons: Default::default(),
             };
         };
         // The classes, and what creatures and items cast with, as the server names them.
@@ -50,6 +55,7 @@ impl Readings {
             book: hud::Book::of(&World::classes_in(from)),
             looks: crate::looks::Looks::of(&casters).with_origins(&World::origin_jsons_in(from)),
             origins: World::origins_in(from),
+            dungeons: Arc::new(wanderdelve_world::dungeons::dungeons_in(from)),
             source,
         }
     }
@@ -90,6 +96,8 @@ pub(super) struct Session {
     pub(super) book: hud::Book,
     /// The world's origins, for what yours gives you.
     origins: wanderdelve_world::Origins,
+    /// Its dungeons.
+    pub(super) dungeons: Dungeons,
     /// Where the party frames were last drawn, by member, for a click to target them, and the
     /// action slots, by ability, for a click to use it.
     pub(super) party_frames: hud::Shown,
@@ -205,6 +213,7 @@ impl Session {
             book,
             looks,
             origins,
+            dungeons,
         } = readings;
         let mut session = Session {
             conn,
@@ -219,6 +228,7 @@ impl Session {
             lan_password: wanderdelve_server::auth::passphrase().unwrap_or_default(),
             lan_problem: None,
             began: Instant::now(),
+            dungeons,
             party_frames: hud::Shown::default(),
             notice: Default::default(),
             announce: Default::default(),
@@ -396,9 +406,10 @@ impl Session {
         };
         let Some(reading) = &arriving.ground else {
             let (source, continent) = (source.clone(), arriving.continent.clone());
+            let dungeons = self.dungeons.clone();
             let [x, _, z] = arriving.you.at;
             arriving.ground = Some(Loading::start(ctx, move || {
-                let ground = Ground::of(source, &continent);
+                let ground = Ground::of_place(source, &dungeons, &continent);
                 ground_ahead::read_round(&ground, x, z, ground_ahead::FIRST_TILES);
                 Arc::new(ground)
             }));
@@ -419,6 +430,8 @@ impl Session {
         }));
         let arrived = self.arriving.take().expect("arriving");
         let mut walking = Walking::new(ground, &arrived.you, &arrived.continent);
+        let place = wanderdelve_world::dungeons::place_of(&arrived.continent);
+        walking.dungeon = self.dungeons.get(place).cloned();
         for message in &arrived.heard {
             walking.hear(message);
         }

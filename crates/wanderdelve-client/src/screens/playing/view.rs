@@ -803,7 +803,7 @@ impl Session {
         drop(timed);
         let here = self.source.as_ref().map(|source| crate::music_places::Here {
             source,
-            continent: &walking.continent,
+            continent: walking.land(),
             zone: &self.maps.zone,
             location: &self.maps.location,
             cave: cave.as_deref(),
@@ -875,6 +875,7 @@ impl Session {
             camera,
             sky,
             fogged: true,
+            sight_ft: walking.dungeon.as_ref().and_then(|d| d.sight_ft),
             behind: true,
             within: Default::default(),
             ground: Some(drawn.clone()),

@@ -44,7 +44,10 @@ impl Texts {
 
 /// The key a placed object's reading or finding is kept by, the same in every copy of a dungeon.
 pub fn object_key(continent: &str, object: &str) -> String {
-    format!("object:{}:{object}", super::copies::place_of(continent))
+    format!(
+        "object:{}:{object}",
+        wanderdelve_world::dungeons::place_of(continent)
+    )
 }
 
 impl Layer {

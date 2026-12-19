@@ -18,7 +18,7 @@ use wanderdelve_protocol::rails::{Character, Kept, Position};
 use wanderdelve_rules::combat::HOMEWARD_ID;
 use wanderdelve_saves::CameIn;
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::Way;
+use wanderdelve_world::dungeons::{COPY_MARK as MARK, Way, place_of};
 
 use super::Game;
 
@@ -34,15 +34,6 @@ pub const GET_OUT_WITHIN: f64 = 60.0;
 
 /// How long a dungeon's mob stays dead when its placing doesn't say, in seconds.
 pub const RESPAWN: f64 = 2.0 * 3600.0;
-
-/// Between a dungeon's id and its copy's number in the copy's key. No id has one.
-const MARK: char = '~';
-
-/// The place a key means: a copy's dungeon, or the continent itself. What a character keeps of a
-/// place, such as a secret it's found, is kept by this.
-pub fn place_of(key: &str) -> &str {
-    key.split_once(MARK).map_or(key, |(dungeon, _)| dungeon)
-}
 
 /// A lootable object's looted key in any copy of its dungeon.
 pub fn in_any_copy(looted: &str) -> String {

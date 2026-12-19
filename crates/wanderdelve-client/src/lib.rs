@@ -378,6 +378,8 @@ pub struct WorldView {
     pub sky: wanderdelve_render::sky::Sky,
     /// Whether far things fade into fog, as they do in play.
     pub fogged: bool,
+    /// How far you see there, in feet, where it's less than the options say.
+    pub sight_ft: Option<f64>,
     /// Whether work no frame should wait on is done behind, as in play (`Renderer::behind`).
     pub behind: bool,
     /// What the camera's in.

@@ -628,7 +628,7 @@ impl CombatState for Layer {
     /// Keeps when the player opened a lootable object, full for it (fill).
     fn opened(&mut self, id: i64, continent: &str, lootable: &Lootable, now: Time) {
         let mut key = wanderdelve_combat::lootables::looted_key(continent, &lootable.id);
-        if super::copies::place_of(continent) != continent {
+        if wanderdelve_world::dungeons::place_of(continent) != continent {
             if !lootable.secret {
                 let copy = self.looted_in_copies.entry(continent.to_string()).or_default();
                 copy.insert((id, key), now);

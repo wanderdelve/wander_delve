@@ -6,8 +6,9 @@ use std::sync::Arc;
 use wanderdelve_protocol::rails::Position;
 use wanderdelve_source::testing::{self, DUNGEON};
 use wanderdelve_world::World;
+use wanderdelve_world::dungeons::place_of;
 
-use super::copies::{KEPT_EMPTY, Owner, RESPAWN, in_any_copy, place_of};
+use super::copies::{KEPT_EMPTY, Owner, RESPAWN, in_any_copy};
 use super::tests::{Conn, FROST, character, enter, put_records};
 use super::{Clock, Game};
 

@@ -97,6 +97,14 @@ impl Settings {
     /// The least and most detail.
     pub const DETAIL: (f32, f32) = (0.5, 2.0);
 
+    /// The same, seeing no farther than `most` feet, where a place says how far you see in it.
+    pub fn seeing(mut self, most: Option<f64>) -> Settings {
+        if let Some(most) = most {
+            self.sight_ft = self.sight_ft.min(most as f32);
+        }
+        self
+    }
+
     /// The fog for this sight: starting a quarter of the way out, as play's does.
     pub fn fog(&self) -> Fog {
         Fog {

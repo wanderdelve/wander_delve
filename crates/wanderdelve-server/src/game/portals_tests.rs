@@ -6,8 +6,8 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use wanderdelve_protocol::rails::Position;
 use wanderdelve_source::testing::DUNGEON;
+use wanderdelve_world::dungeons::place_of;
 
-use super::copies::place_of;
 use super::copies_tests::{Cellar, cellar_with, join, place};
 use super::tests::{Conn, character, client, enter};
 use super::{Clock, Event};

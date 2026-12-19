@@ -144,12 +144,18 @@ struct Kept {
     ways: Vec<Way>,
 }
 
-/// The World's dungeons, by id. One that doesn't read is left out, with a warning.
-pub(crate) fn read_dungeons(
-    source: &Source,
-    creatures: &dyn Fn(&str) -> bool,
-    npcs: &dyn Fn(&str) -> bool,
-) -> BTreeMap<String, Dungeon> {
+/// Between a dungeon's id and its copy's number in the key of a copy of it, which the game gives
+/// where it gives a continent's. No id has one.
+pub const COPY_MARK: char = '~';
+
+/// The place a key means: a copy's dungeon, or the continent itself.
+pub fn place_of(key: &str) -> &str {
+    key.split_once(COPY_MARK).map_or(key, |(dungeon, _)| dungeon)
+}
+
+/// The World's dungeons, by id, without who stands in them. One that doesn't read is left out, with
+/// a warning.
+pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
     let mut out = BTreeMap::new();
     for of in &source.dungeons {
         let kept: Kept = match serde_json::from_value(of.settings.clone().into()) {
@@ -167,7 +173,6 @@ pub(crate) fn read_dungeons(
                 false => source.as_seen(&of.slug, &world.land),
             };
         }
-        let placed = read_placed(&of.id, source.dungeon_records(&of.id, "spawns"), creatures, npcs);
         out.insert(
             of.id.clone(),
             Dungeon {
@@ -182,9 +187,22 @@ pub(crate) fn read_dungeons(
                 players: kept.players,
                 sight_ft: kept.sight,
                 ways,
-                placed,
+                placed: Vec::new(),
             },
         );
+    }
+    out
+}
+
+/// The World's dungeons, by id, with the mobs and NPCs in them.
+pub(crate) fn read_dungeons(
+    source: &Source,
+    creatures: &dyn Fn(&str) -> bool,
+    npcs: &dyn Fn(&str) -> bool,
+) -> BTreeMap<String, Dungeon> {
+    let mut out = dungeons_in(source);
+    for (id, dungeon) in &mut out {
+        dungeon.placed = read_placed(id, source.dungeon_records(id, "spawns"), creatures, npcs);
     }
     out
 }

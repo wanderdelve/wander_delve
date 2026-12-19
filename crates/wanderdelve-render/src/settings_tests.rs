@@ -30,3 +30,11 @@ fn settings_missing_from_a_file_take_their_high_values() {
         }
     );
 }
+
+#[test]
+fn a_place_draws_the_fog_closer_but_never_farther() {
+    assert_eq!(Settings::HIGH.seeing(None), Settings::HIGH);
+    let near = Settings::HIGH.seeing(Some(300.0));
+    assert_eq!((near.sight_ft, near.fog().end_ft), (300.0, 300.0));
+    assert_eq!(Settings::LOW.seeing(Some(2000.0)), Settings::LOW);
+}

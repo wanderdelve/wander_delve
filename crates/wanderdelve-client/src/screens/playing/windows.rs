@@ -261,13 +261,13 @@ impl Session {
         };
         self.maps.keep(
             ctx,
-            &walking.continent,
+            walking.land(),
             &walking.ground,
             [walking.walker.at[0], walking.walker.at[2]],
         );
         let marks = crate::map_view::Marks::of(
             &self.scene,
-            &walking.continent,
+            walking.land(),
             [walking.walker.at[0], walking.walker.at[2]],
             walking.walker.yaw,
             &self.quests,

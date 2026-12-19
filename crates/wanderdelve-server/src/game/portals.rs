@@ -2,10 +2,9 @@
 //! accepts, so no one asks to go through; a portal that won't have a player puts it back in front,
 //! saying why.
 
-use wanderdelve_world::dungeons::{End, Way};
+use wanderdelve_world::dungeons::{End, Way, place_of};
 
 use super::Game;
-use super::copies::place_of;
 
 /// How near where it came out a player's first report from there is, in feet. It's less than how
 /// far that is from the portal, so one walking into it isn't taken for one who's come out.

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use wanderdelve_ground::Ground;
 use wanderdelve_protocol::messages::{Character, ClientMessage, ServerMessage};
 use wanderdelve_render::Camera;
+use wanderdelve_world::dungeons::Dungeon;
 
 use crate::camera_rig::{Drag, Rig, eye_of};
 use crate::keys::{KeyBindings, code_of};
@@ -57,8 +58,10 @@ pub fn controls_of(held: &Held, swim_pitch: f64) -> Controls {
 
 /// You in the world.
 pub struct Walking {
-    /// The continent you're on, and its ground.
+    /// The continent you're on, or the copy you're in, and its ground.
     pub continent: String,
+    /// The dungeon you're in, if you're in one.
+    pub dungeon: Option<Dungeon>,
     pub ground: Arc<Ground>,
     /// What reads the ground ahead of you.
     ahead: crate::ground_ahead::Ahead,
@@ -96,6 +99,7 @@ impl Walking {
         let height = you.look.get("height").and_then(|h| h.as_f64()).unwrap_or(BODY_FT);
         Walking {
             continent: continent.into(),
+            dungeon: None,
             ahead: crate::ground_ahead::Ahead::of(ground.clone()),
             yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),
             ground,
@@ -116,6 +120,11 @@ impl Walking {
             // Never 0, which reports take as no time at all.
             clock: 1.0,
         }
+    }
+
+    /// The Land round you: the one you're on, or the one the dungeon you're in stands in.
+    pub fn land(&self) -> &str {
+        self.dungeon.as_ref().map_or(&self.continent, |d| &d.land)
     }
 
     /// Takes in what the server said.
