@@ -183,7 +183,8 @@ impl PlayingScreen {
                 }
             }
             Stage::Playing(session) => {
-                session.scene.advance(session.began.elapsed().as_secs_f64());
+                let now = session.moment().duration_since(session.began);
+                session.scene.advance(now.as_secs_f64());
                 session.log.filter = shared.options.interface.chat_filter;
                 if session.scene.you.is_some() {
                     self.reconnecting = None;

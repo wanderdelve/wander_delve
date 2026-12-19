@@ -8,6 +8,7 @@
 //! or Escape calls it off. Leave now goes at once, and a server keeps your character in the world a
 //! while. Escape closes the windows that are open, or with none, lets go of your target, or with no
 //! target either, opens the menu. A text field that has the keys takes Escape itself.
+//! Playing alone, the world's paused while the menu or the full map is open, and leaving the window opens it.
 //!
 //! On a phone the button is small, in the bottom left corner, and the menu a grid of big entries
 //! in the middle over the dimmed world, closed by a tap outside it. Holding the button shows the

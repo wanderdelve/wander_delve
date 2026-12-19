@@ -230,6 +230,8 @@ pub struct Interface {
     /// Keeps the action bars' slots where they are, but while the spellbook's open, so a drag in
     /// a fight doesn't move one.
     pub lock_bars: bool,
+    /// Leaving the window, playing alone, opens the menu, which pauses the world.
+    pub pause_on_leaving: bool,
     pub log: LogLook,
     /// Whether the combat meter's list is open.
     pub meter_open: bool,
@@ -266,6 +268,7 @@ impl Default for Interface {
             grid_vertical: false,
             grid_flicks: false,
             lock_bars: false,
+            pause_on_leaving: true,
             log: LogLook::default(),
             meter_open: false,
             auto_loot: true,

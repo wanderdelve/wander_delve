@@ -270,6 +270,11 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             "Move slots only with the spellbook open",
         ),
         (
+            "Pause on leaving the window",
+            &mut interface.pause_on_leaving,
+            "Playing alone, the menu opens and the world stops",
+        ),
+        (
             "Auto-loot",
             &mut interface.auto_loot,
             "Looting a body takes all it holds",

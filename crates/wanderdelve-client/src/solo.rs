@@ -44,6 +44,20 @@ pub struct Lan {
     _announcer: Announcer,
 }
 
+#[cfg(test)]
+impl Lan {
+    /// One nobody can reach.
+    pub fn unheard() -> Lan {
+        Lan {
+            addresses: Vec::new(),
+            password: String::new(),
+            fingerprint: String::new(),
+            stop: None,
+            _announcer: Announcer::start("Unheard", "", 1, Targets::Only(Vec::new())),
+        }
+    }
+}
+
 impl Drop for Lan {
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
@@ -217,6 +231,16 @@ impl Host {
             return Err("the server has stopped".into());
         };
         runtime.block_on(wanderdelve_server::create::create(&self.state, new))
+    }
+
+    /// Saves everyone, and stops the world and its clock till `resume`.
+    pub fn pause(&self) {
+        self.state.game.pause();
+    }
+
+    /// Goes on from where `pause` stopped.
+    pub fn resume(&self) {
+        self.state.game.resume();
     }
 
     /// A player's character's own keys, after keeping `set` if given.

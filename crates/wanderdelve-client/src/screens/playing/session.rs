@@ -92,6 +92,10 @@ pub(super) struct Session {
     pub(super) lan_problem: Option<String>,
     /// When the session began, the scene's clock's start.
     pub(super) began: Instant,
+    /// Since when the app's own server's been paused, the menu or the full map being open.
+    pub(super) paused: Option<Instant>,
+    /// Whether the window's the one you're using.
+    pub(super) in_front: bool,
     /// The names of the world's abilities and statuses, for the HUD.
     pub(super) book: hud::Book,
     /// The world's origins, for what yours gives you.
@@ -229,6 +233,8 @@ impl Session {
             lan_problem: None,
             began: Instant::now(),
             dungeons,
+            paused: None,
+            in_front: true,
             party_frames: hud::Shown::default(),
             notice: Default::default(),
             announce: Default::default(),
@@ -399,6 +405,51 @@ impl Session {
         }
     }
 
+    /// Opens the menu as you leave the window, if you've `chosen` so, where that pauses the world.
+    /// Logging off goes on instead, since the menu would hold it up.
+    pub(super) fn left_window(&mut self, chosen: bool) {
+        self.in_front = false;
+        if chosen && self.can_pause() && self.menu.logging_off.is_none() {
+            self.menu.open = true;
+            self.pause_if_open();
+        }
+    }
+
+    /// Whether the world's yours alone to stop: the app's own, and not open to the network.
+    pub(super) fn can_pause(&self) -> bool {
+        self.host.is_some() && self.lan.is_none()
+    }
+
+    /// Pauses the app's own game as the menu or the full map opens, and goes on as they close, or as
+    /// it's opened to the network or you log off, with the clocks here as far behind as its own.
+    pub(super) fn pause_if_open(&mut self) {
+        let open = self.menu.open || self.maps.open;
+        let pause = open && self.can_pause() && self.menu.logging_off.is_none();
+        let Some(host) = &self.host else { return };
+        match self.paused {
+            None if pause => {
+                host.pause();
+                self.paused = Some(Instant::now());
+            }
+            Some(since) if !pause => {
+                let held = since.elapsed();
+                self.began += held;
+                if let Some((_, said)) = &mut self.day {
+                    *said += held;
+                }
+                self.last_frame = None;
+                self.paused = None;
+                host.resume();
+            }
+            _ => {}
+        }
+    }
+
+    /// Now, or when the world paused.
+    pub(super) fn moment(&self) -> Instant {
+        self.paused.unwrap_or_else(Instant::now)
+    }
+
     /// Reads the ground you're arriving on, if you are, and stands you on it once it's read.
     pub(super) fn arrive(&mut self, ctx: &egui::Context) {
         let (Some(arriving), Some(source)) = (&mut self.arriving, &self.source) else {
@@ -442,3 +493,7 @@ impl Session {
         self.walking = Some(walking);
     }
 }
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod tests;

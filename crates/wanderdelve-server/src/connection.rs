@@ -223,6 +223,9 @@ pub fn other_version(theirs: u32) -> String {
 }
 
 async fn connection(mut sink: FrameSink, mut stream: FrameStream, login: Login, gate: Gate, state: AppState) {
+    // The app's own client may say nothing for as long as its game's paused. It can't be lost, since
+    // its end closes as the app lets go of it.
+    let patience = (!matches!(gate, Gate::Inside)).then_some(READ_WAIT);
     let login = match vouch(&state, gate, login).await {
         Ok(login) => login,
         Err(why) => return refuse(&mut sink, &why).await,
@@ -259,7 +262,7 @@ async fn connection(mut sink: FrameSink, mut stream: FrameStream, login: Login, 
     let mut character = character;
     let classes = classes_to_pick(&state.world, &character);
     if !classes.is_empty() {
-        match pick_class(&mut sink, &mut stream, &state, &character, classes).await {
+        match pick_class(&mut sink, &mut stream, &state, &character, classes, patience).await {
             Ok(Some(class)) => character.class = Some(class),
             Ok(None) => return, // it left without choosing
             Err(why) => return refuse(&mut sink, &why).await,
@@ -285,10 +288,10 @@ async fn connection(mut sink: FrameSink, mut stream: FrameStream, login: Login, 
 
     let writer = tokio::spawn(write(sink, rx));
     loop {
-        let raw = match timeout(READ_WAIT, stream.next()).await {
-            Ok(Some(Frame::Text(t))) => t,
-            Ok(None) | Err(_) => break,
-            Ok(Some(Frame::Ping)) => continue,
+        let raw = match hear(&mut stream, patience).await {
+            Some(Frame::Text(t)) => t,
+            None => break,
+            Some(Frame::Ping) => continue,
         };
         match serde_json::from_str::<ClientMessage>(&raw) {
             Ok(message) => {
@@ -312,6 +315,14 @@ async fn connection(mut sink: FrameSink, mut stream: FrameStream, login: Login, 
     // The game lets go of the player's outbox as it leaves, which ends the writer.
     let _ = timeout(WRITE_WAIT, writer).await;
     tracing::info!(character = id, "left");
+}
+
+/// The next frame a client sends, or none once it's gone, or silent for longer than `patience`.
+async fn hear(stream: &mut FrameStream, patience: Option<Duration>) -> Option<Frame> {
+    match patience {
+        Some(patience) => timeout(patience, stream.next()).await.ok().flatten(),
+        None => stream.next().await,
+    }
 }
 
 /// Writes what the game sends, and pings, till the game's done with the player or the client can't
@@ -372,6 +383,7 @@ async fn pick_class(
     state: &AppState,
     c: &Character,
     classes: Vec<String>,
+    patience: Option<Duration>,
 ) -> Result<Option<String>, String> {
     let ask = ServerMessage::PickClass(PickClassFromServer { classes });
     let text = serde_json::to_string(&ask).map_err(|e| e.to_string())?;
@@ -382,10 +394,10 @@ async fn pick_class(
         return Ok(None);
     }
     loop {
-        let raw = match timeout(READ_WAIT, stream.next()).await {
-            Ok(Some(Frame::Text(t))) => t,
-            Ok(None) | Err(_) => return Ok(None),
-            Ok(Some(Frame::Ping)) => continue,
+        let raw = match hear(stream, patience).await {
+            Some(Frame::Text(t)) => t,
+            None => return Ok(None),
+            Some(Frame::Ping) => continue,
         };
         let Ok(ClientMessage::Pick(m)) = serde_json::from_str::<ClientMessage>(&raw) else {
             continue;
@@ -407,4 +419,20 @@ async fn refuse(sink: &mut FrameSink, why: &str) {
         let _ = timeout(WRITE_WAIT, sink.send(Frame::Text(text))).await;
     }
     let _ = timeout(WRITE_WAIT, sink.close()).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_silent_client_is_given_up_on_unless_its_the_apps_own() {
+        let silent = || -> FrameStream { Box::pin(futures_util::stream::pending()) };
+        let briefly = Duration::from_millis(5);
+        assert!(hear(&mut silent(), Some(briefly)).await.is_none());
+        let own = timeout(briefly * 10, hear(&mut silent(), None)).await;
+        assert!(own.is_err(), "it's still waiting");
+        let mut gone: FrameStream = Box::pin(futures_util::stream::empty());
+        assert!(hear(&mut gone, None).await.is_none());
+    }
 }

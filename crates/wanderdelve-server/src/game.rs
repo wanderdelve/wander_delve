@@ -63,6 +63,7 @@ pub mod meter;
 mod mobs;
 mod parties;
 mod path_asks;
+mod pausing;
 mod portals;
 #[cfg(test)]
 mod portals_tests;
@@ -132,6 +133,10 @@ pub enum Event {
     Stop(oneshot::Sender<()>),
     /// The server restarts in this many seconds: warn everyone, answering how many are playing.
     Restarting(i64, oneshot::Sender<usize>),
+    /// Save everyone, stop the game and its clock, and answer once they're on disk.
+    Pause(oneshot::Sender<()>),
+    /// Go on from where it paused.
+    Resume,
 }
 
 /// A player in the game.
@@ -231,6 +236,16 @@ impl GameHandle {
         rx.await.unwrap_or(0)
     }
 
+    /// Pauses the game, saving everyone first, without waiting for it.
+    pub fn pause(&self) {
+        self.send(Event::Pause(oneshot::channel().0));
+    }
+
+    /// Goes on from where `pause` stopped.
+    pub fn resume(&self) {
+        self.send(Event::Resume);
+    }
+
     /// Stops the game, saving everyone first.
     pub async fn stop(&self) {
         let (reply, rx) = oneshot::channel();
@@ -250,7 +265,10 @@ pub struct Game {
     /// Combat, on the layer that holds the players.
     combat: Combat<Layer>,
     next_session: u64,
+    /// The game's clock, which stops while it's paused, and the one it's on, which doesn't.
     now: Clock,
+    unpaused: Clock,
+    pause: pausing::Pause,
     /// When positions were last saved, by the clock.
     saved_at: f64,
     /// How many ways players have asked for this tick.
@@ -293,12 +311,16 @@ impl Game {
         );
         combat.set_items(world.items.clone());
         combat.set_profession_drops(world.profession_drops.clone());
+        let unpaused: Clock = Arc::new(SystemTime::now);
+        let pause = pausing::Pause::default();
         let mut game = Game {
             copies: copies::Copies::of(&world),
             world,
             combat,
             next_session: 0,
-            now: Arc::new(SystemTime::now),
+            now: pause.on(unpaused.clone()),
+            unpaused,
+            pause,
             saved_at: 0.0,
             player_searches: 0,
             placed: false,
@@ -327,7 +349,8 @@ impl Game {
 
     /// Uses another clock, for tests.
     pub fn with_clock(mut self, now: Clock) -> Game {
-        self.now = now;
+        self.now = self.pause.on(now.clone());
+        self.unpaused = now;
         self.saved_at = self.seconds();
         self.hook_clock();
         self
@@ -364,7 +387,13 @@ impl Game {
             if let Some(wake) = self.next_wake() {
                 wait = wait.min(wake);
             }
-            match rx.recv_timeout(wait) {
+            // Paused, it only answers what it's sent.
+            let sent = if self.pause.paused() {
+                rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected)
+            } else {
+                rx.recv_timeout(wait)
+            };
+            match sent {
                 Ok(Event::Stop(reply)) => {
                     self.stop();
                     let _ = reply.send(());
@@ -551,6 +580,11 @@ impl Game {
         if let Some(ahead) = self.ahead.take() {
             ahead.stop();
         }
+        self.save_now();
+    }
+
+    /// Saves everyone, and waits till it's on disk.
+    fn save_now(&mut self) {
         self.save_all();
         if let Some(saver) = self.saver() {
             saver.flush_blocking();
@@ -584,6 +618,12 @@ impl Game {
                 self.stop();
                 let _ = reply.send(());
             }
+            Event::Pause(reply) => {
+                self.save_now();
+                self.pause.stop((self.unpaused)());
+                let _ = reply.send(());
+            }
+            Event::Resume => self.pause.go_on((self.unpaused)()),
         }
         self.settle();
     }
@@ -1987,6 +2027,55 @@ pub(crate) mod tests {
         walk(&mut game, &clock, session, 4098.0);
         game.stop();
         assert_eq!(saved_at(&dir, &saver)[0], 4098.0, "on stopping");
+    }
+
+    #[test]
+    fn paused_it_saves_and_its_clock_stops_till_it_goes_on() {
+        let (mut game, clock, dir, saver) = saving();
+        let (session, _conn) = enter(
+            &mut game,
+            Character {
+                position: at("main", 100.0, 100.0),
+                ..character(1, "Ada")
+            },
+        );
+        walk(&mut game, &clock, session.unwrap(), 101.0);
+        let before = game.seconds();
+        for _ in 0..2 {
+            let (reply, mut paused) = oneshot::channel();
+            game.handle(Event::Pause(reply));
+            assert!(paused.try_recv().is_ok(), "it answers");
+            *clock.lock().unwrap() += 1800.0;
+            assert!((game.seconds() - before).abs() < 1e-3, "it stands still");
+        }
+        assert_eq!(saved_at(&dir, &saver)[0], 101.0);
+        game.handle(Event::Resume);
+        assert!((game.seconds() - before).abs() < 1e-3, "it goes on from there");
+        *clock.lock().unwrap() += 2.0;
+        assert!((game.seconds() - before - 2.0).abs() < 1e-3);
+        game.handle(Event::Resume);
+        assert!((game.seconds() - before - 2.0).abs() < 1e-3, "it wasn't paused");
+    }
+
+    #[tokio::test]
+    async fn paused_it_still_answers_and_stops_when_asked() {
+        let handle = Game::new(test_world(), None).without_ground().start();
+        let (out, mut rx) = tmpsc::channel(SEND_QUEUE);
+        let session = handle.enter(character(1, "Ada"), out).await.unwrap();
+        handle.pause();
+        handle.send(Event::Message {
+            id: 1,
+            session,
+            message: ClientMessage::Ping(Default::default()),
+        });
+        loop {
+            match rx.recv().await {
+                Some(Out::Text(t)) if t.contains("pong") => break,
+                Some(Out::Text(_)) => {}
+                _ => panic!("it closed"),
+            }
+        }
+        handle.stop().await;
     }
 
     #[test]

@@ -15,6 +15,9 @@ pub trait Screen {
     /// again at what may have changed.
     fn returned(&mut self, _shared: &mut Shared) {}
 
+    /// Called as you leave the app's window, for another or by minimizing it.
+    fn left_window(&mut self, _shared: &Shared) {}
+
     /// Whether the app draws a header with Back and the title over this screen. The first
     /// screen draws its own.
     fn has_header(&self) -> bool {

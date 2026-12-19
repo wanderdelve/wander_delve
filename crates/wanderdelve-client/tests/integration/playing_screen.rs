@@ -862,6 +862,13 @@ fn m_opens_the_map() {
     run_until(&mut harness, "closed the map", |h| {
         h.query_by_label("Whole continent").is_none()
     });
+    // Its own key closes it too, though the world's paused behind it.
+    for (what, open) in [("opened it again", true), ("closed it by its key", false)] {
+        harness.key_press(egui::Key::M);
+        run_until(&mut harness, what, |h| {
+            h.query_by_label("Whole continent").is_some() == open
+        });
+    }
     leave(&mut harness);
 }
 
@@ -955,6 +962,31 @@ fn escape_opens_the_menu_closes_windows_and_logging_off_can_be_called_off() {
     run_until(&mut harness, "stayed", |h| {
         h.query_by_label_contains("Logging off in").is_none()
     });
+    leave(&mut harness);
+}
+
+#[test]
+fn alone_leaving_the_window_pauses_till_you_close_the_menu() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let paused = |h: &Harness<'static, App>| {
+        h.query_by_label("The world's paused while this is open.")
+            .is_some()
+    };
+    let place = |h: &Harness<'static, App>| h.get_by_label("World view").accesskit_node().value();
+    harness.input_mut().focused = false;
+    run_until(&mut harness, "paused", paused);
+    harness.input_mut().focused = true;
+    let from = place(&harness);
+    harness.key_down(egui::Key::W);
+    for _ in 0..20 {
+        harness.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(paused(&harness), "coming back, the menu's still open");
+    assert_eq!(place(&harness), from, "you stand still");
+    harness.key_press(egui::Key::Escape);
+    run_until(&mut harness, "walked on", |h| !paused(h) && place(h) != from);
+    harness.key_up(egui::Key::W);
     leave(&mut harness);
 }
 

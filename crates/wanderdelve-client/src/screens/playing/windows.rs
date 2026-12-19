@@ -88,6 +88,8 @@ impl Session {
         crate::professions_view::using_bar(ctx, &self.crafts, self.scene.now());
         let bindings = self.keys.bindings(&shared.options.keys);
         let screen = ctx.content_rect();
+        // Said from the menu's first frame, so nothing in it moves.
+        let pauses = self.can_pause();
         let walking = &mut self.walking;
         let host = self.host.as_ref();
         let who = self.scene.you.as_ref().map_or("Your", |you| you.name.as_str());
@@ -96,6 +98,10 @@ impl Session {
         let interface = &mut shared.options.interface;
         let (phone_options, on_a_phone) = (interface.phone_mode(), shared.phone);
         let more = |ui: &mut egui::Ui| {
+            if pauses {
+                ui.label(crate::theme::muted("The world's paused while this is open."));
+                ui.add_space(4.0);
+            }
             // A phone's options in play, as Options has them.
             if phone_options {
                 if ui

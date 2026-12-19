@@ -241,6 +241,8 @@ impl ApplicationHandler for Shell {
         }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
+            // Not left to the next frame, since a minimized window may draw none.
+            WindowEvent::Focused(false) => self.app.left_window(),
             WindowEvent::Resized(size) => {
                 open.gpu.resize(size.width, size.height);
                 open.window.request_redraw();

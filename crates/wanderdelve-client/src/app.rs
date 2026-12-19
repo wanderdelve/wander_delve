@@ -33,6 +33,13 @@ impl App {
         self.stack.push(Box::new(screen));
     }
 
+    /// Tells every screen you've left the window.
+    pub fn left_window(&mut self) {
+        for screen in &mut self.stack {
+            screen.left_window(&self.shared);
+        }
+    }
+
     /// Draws the top screen, and goes where it says. Escape is Back on every screen but the first.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         // A screen asks for the world's view afresh each frame it shows it.

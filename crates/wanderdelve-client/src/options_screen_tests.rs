@@ -138,6 +138,7 @@ fn the_frames_and_party_grid_are_interface_options() {
         "Grid in a column",
         "Hide party frames",
         "Lock bars",
+        "Pause on leaving the window",
     ] {
         harness
             .get_by_role_and_label(egui::accesskit::Role::CheckBox, label)
@@ -147,7 +148,7 @@ fn the_frames_and_party_grid_are_interface_options() {
     let interface = saved(&dir).interface;
     assert!(interface.minimal_frames && interface.grid_frames);
     assert!(interface.grid_vertical && interface.hide_party_frames);
-    assert!(interface.lock_bars);
+    assert!(interface.lock_bars && !interface.pause_on_leaving);
 }
 
 #[test]

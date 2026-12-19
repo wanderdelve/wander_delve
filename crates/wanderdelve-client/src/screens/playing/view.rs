@@ -66,7 +66,10 @@ impl Session {
         walking: &mut Walking,
     ) {
         let now = Instant::now();
-        let dt = self.last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
+        let since = self.last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
+        // Paused, the world stands still, though the music plays on.
+        let paused = self.paused.is_some();
+        let dt = if paused { 0.0 } else { since };
         self.last_frame = Some(now);
         self.scene.stand_at(walking.walker.at);
         crate::log_view::open_on_keys(ui.ctx(), &mut self.log);
@@ -213,6 +216,10 @@ impl Session {
         pressed.extend(swiped);
         pressed.extend(self.menu.take_picked());
         self.toggle_windows(&pressed);
+        // Paused, keys only open and close windows.
+        if paused {
+            pressed.clear();
+        }
         let timed = wanderdelve_render::timing::part("seeing what's near");
         let shown = self.seen(walking, rect);
         drop(timed);
@@ -346,13 +353,13 @@ impl Session {
             self.conn
                 .send(ClientMessage::Target(TargetFromClient { target: picked }));
         }
-        if let Some(target) = attack {
+        if let Some(target) = attack.filter(|_| !paused) {
             self.conn.send(ClientMessage::Attack(AttackFromClient { target }));
         }
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
         self.use_abilities(uses, target);
         let timed = wanderdelve_render::timing::part("walking");
-        let report = walking.step(dt);
+        let report = if paused { None } else { walking.step(dt) };
         drop(timed);
         if let Some(report) = report {
             self.conn.send(report);
@@ -379,11 +386,11 @@ impl Session {
         let cycles = self
             .day
             .as_ref()
-            .map(|(clock, said)| clock.cycles(now.duration_since(*said).as_secs_f64()));
+            .map(|(clock, said)| clock.cycles(self.moment().duration_since(*said).as_secs_f64()));
         // Nothing's heard, nor the music begun, till the sounds are listed.
         if self.heard(shared) {
             let _timed = wanderdelve_render::timing::part("sounds");
-            self.sounds(shared, walking, &camera, dt, cycles);
+            self.sounds(shared, walking, &camera, (dt, since), cycles);
         }
         let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
         let motes = crate::node_lights::motes(&standing, &camera, self.scene.now());
@@ -718,6 +725,9 @@ impl Session {
 
     /// Uses the abilities `uses` on `target`: attacking, an item from your bags, or an ability.
     fn use_abilities(&mut self, uses: Vec<String>, target: i64) {
+        if self.paused.is_some() {
+            return;
+        }
         for ability in uses {
             self.scene.answered(&ability, Answer::Pressed);
             if ability == crate::bars::ATTACK {
@@ -762,7 +772,7 @@ impl Session {
         shared: &mut Shared,
         walking: &Walking,
         camera: &Camera,
-        dt: f64,
+        (dt, music_dt): (f64, f64),
         cycles: Option<f64>,
     ) {
         shared
@@ -812,7 +822,7 @@ impl Session {
             at: [x, z],
             night: cycles.is_some_and(|c| wanderdelve_render::day_night::darkness(c) > 0.5),
         });
-        self.music.frame(dt, here, &mut shared.audio);
+        self.music.frame(music_dt, here, &mut shared.audio);
         for kind in std::mem::take(&mut self.stingers) {
             self.music.sting(kind, &mut shared.audio);
         }

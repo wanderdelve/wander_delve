@@ -98,6 +98,12 @@ impl Screen for PlayingScreen {
         matches!(self.stage, Stage::Playing(_))
     }
 
+    fn left_window(&mut self, shared: &Shared) {
+        if let Stage::Playing(session) = &mut self.stage {
+            session.left_window(shared.options.interface.pause_on_leaving);
+        }
+    }
+
     fn ui_share(&self, shared: &Shared) -> crate::ui_scale::Size {
         use crate::ui_scale::Size;
         match &self.stage {
@@ -148,6 +154,13 @@ impl Session {
         {
             self.log.add(format!("Couldn't keep your keys: {e}"), "error", "");
         }
+        // Opened while you're elsewhere, play starts as if you'd just left.
+        let in_front = ui.input(|i| i.focused);
+        if !in_front && self.in_front {
+            self.left_window(shared.options.interface.pause_on_leaving);
+        }
+        self.in_front = in_front;
+        self.pause_if_open();
         let timed = wanderdelve_render::timing::part("windows");
         self.show_windows(ui.ctx(), shared);
         drop(timed);
