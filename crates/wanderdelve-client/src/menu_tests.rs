@@ -277,3 +277,36 @@ fn a_phone_s_menu_opens_from_its_corner_as_a_grid_a_tap_outside_shutting_it() {
     h.run();
     assert!(matches!(h.state().1.last(), Some(ClientMessage::LogOff(_))));
 }
+
+#[test]
+fn a_phone_s_menu_stays_on_its_screen_and_scrolls() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(851.0, 393.0))
+        .build_ui_state(
+            |ui, (menu, sent): &mut Shown| {
+                crate::theme::install(ui.ctx());
+                crate::phone_windows::set(ui.ctx(), true);
+                let screen = ui.ctx().content_rect();
+                let more = |ui: &mut egui::Ui| {
+                    for k in 0..12 {
+                        ui.add(egui::Button::new(format!("Setting {k}")).min_size(egui::vec2(200.0, 40.0)));
+                    }
+                };
+                sent.extend(menu.show(ui.ctx(), screen, 100.0, true, |_| String::new(), more));
+            },
+            (Menu::default(), Vec::new()),
+        );
+    h.run();
+    h.get_by_label("menu").click();
+    h.run();
+    let screen = h.ctx.content_rect();
+    for (label, _) in crate::menu::PHONE_ENTRIES {
+        let rect = h.get_by_label(label).rect();
+        assert!(screen.contains_rect(rect), "{label} is at {rect:?}");
+    }
+    let last = |h: &Harness<'_, Shown>| h.get_by_label("Setting 11").rect();
+    assert!(!screen.contains_rect(last(&h)), "there's more to scroll to");
+    h.get_by_label("Setting 11").scroll_to_me();
+    h.run();
+    assert!(screen.contains_rect(last(&h)), "it's at {:?}", last(&h));
+}

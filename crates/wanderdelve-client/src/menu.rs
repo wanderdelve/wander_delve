@@ -295,8 +295,10 @@ impl Menu {
                     self.open = false;
                 }
             });
+        let room = crate::phone_windows::room(ctx);
         egui::Area::new(egui::Id::unique("phone menu"))
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .pivot(egui::Align2::CENTER_CENTER)
+            .fixed_pos(room.center())
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 ui.spacing_mut().item_spacing = egui::Vec2::splat(PHONE_GAP);
@@ -305,25 +307,33 @@ impl Menu {
                     ui.add(egui::Button::new(text).min_size(PHONE_ENTRY).corner_radius(8.0))
                         .clicked()
                 };
-                egui::Grid::new("phone menu entries")
-                    .spacing(egui::Vec2::splat(PHONE_GAP))
+                // The entries fit, with the top of play's own under them to show there's more.
+                egui::ScrollArea::vertical()
+                    .max_height(room.height())
+                    .min_scrolled_height(room.height())
                     .show(ui, |ui| {
-                        let last = [("Log off", ""), ("Leave now", "")];
-                        for (k, (label, action)) in PHONE_ENTRIES.iter().chain(&last).enumerate() {
-                            if entry(ui, label) {
-                                match *label {
-                                    "Log off" => send.push(ClientMessage::LogOff(LogOffFromClient {})),
-                                    "Leave now" => self.leave = true,
-                                    _ => self.picked.push(action),
+                        egui::Grid::new("phone menu entries")
+                            .spacing(egui::Vec2::splat(PHONE_GAP))
+                            .show(ui, |ui| {
+                                let last = [("Log off", ""), ("Leave now", "")];
+                                for (k, (label, action)) in PHONE_ENTRIES.iter().chain(&last).enumerate() {
+                                    if entry(ui, label) {
+                                        match *label {
+                                            "Log off" => {
+                                                send.push(ClientMessage::LogOff(LogOffFromClient {}))
+                                            }
+                                            "Leave now" => self.leave = true,
+                                            _ => self.picked.push(action),
+                                        }
+                                        self.open = false;
+                                    }
+                                    if k % PHONE_COLUMNS == PHONE_COLUMNS - 1 {
+                                        ui.end_row();
+                                    }
                                 }
-                                self.open = false;
-                            }
-                            if k % PHONE_COLUMNS == PHONE_COLUMNS - 1 {
-                                ui.end_row();
-                            }
-                        }
+                            });
+                        egui::Frame::popup(ui.style()).show(ui, more);
                     });
-                egui::Frame::popup(ui.style()).show(ui, more);
             });
     }
 
