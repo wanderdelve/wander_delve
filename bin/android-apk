@@ -45,6 +45,11 @@ built=$target/aarch64-linux-android/android/libwanderdelve_android.so
 if [ -n "${WD_BUNDLED:-}" ]; then
   cp "$WD_BUNDLED"/*.zip "$work/app/assets/bundled/"
 fi
+# The app's activity, the only Java in it.
+javac -Xlint:-options -source 11 -target 11 -classpath "$platform/android.jar" -d "$work/classes" \
+  crates/wanderdelve-android/java/com/wanderdelve/game/*.java
+(cd "$work/classes" && find . -name '*.class' -exec "$tools/d8" --release --min-api "$api" \
+  --lib "$platform/android.jar" --output "$work/app" {} +)
 "$tools/aapt2" compile --dir crates/wanderdelve-android/res -o "$work/res.zip"
 # Each build counts up, so it installs over the last. Targeting 37 or later, the app has to ask for
 # ACCESS_LOCAL_NETWORK as it runs before Join can find or reach games on the phone's network.
@@ -55,7 +60,7 @@ fi
   --version-name "$(git describe --always --dirty)"
 # The library's squeezed, which more than halves the download, and the OS unpacks it as it installs.
 # The releases are zips already.
-(cd "$work/app" && zip -qr9 -n .zip "$work/app.apk" lib assets)
+(cd "$work/app" && zip -qr9 -n .zip "$work/app.apk" classes.dex lib assets)
 "$tools/zipalign" -P 16 4 "$work/app.apk" "$work/aligned.apk"
 
 keystore=${WD_KEYSTORE:-$HOME/.config/wanderdelve/android-trial.jks}

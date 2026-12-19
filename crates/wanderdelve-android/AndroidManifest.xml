@@ -9,14 +9,13 @@
   <!-- What's slow to make stays out of the OS's backups: the Worlds come with the app. -->
   <application
       android:label="WanderDelve"
-      android:hasCode="false"
       android:allowBackup="false"
       android:extractNativeLibs="true"
       android:theme="@style/Game">
-    <!-- The OS's own activity, which loads the library. Nothing that changes as it runs, such as
+    <!-- The OS's own activity with a little added, which loads the library. Nothing that changes as it runs, such as
          a keyboard coming, starts it again. -->
     <activity
-        android:name="android.app.NativeActivity"
+        android:name=".GameActivity"
         android:exported="true"
         android:launchMode="singleTask"
         android:screenOrientation="userLandscape"

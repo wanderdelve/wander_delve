@@ -1,10 +1,11 @@
-//! The game app on Android. The OS's own activity loads this library and runs `android_main`, so
-//! there's no Java in the app. `bin/android-apk` builds it and packs it up. On anything else it's
-//! empty.
+//! The game app on Android. The OS's native activity loads this library and runs `android_main`.
+//! The only Java is `GameActivity`, over that one, which hears what only an activity's told, such
+//! as the files picked. `bin/android-apk` builds it and packs it up. On anything else it's empty.
 #![cfg(target_os = "android")]
 
 mod cutouts;
 mod edges;
+mod files;
 mod multicast;
 mod share;
 
@@ -58,6 +59,7 @@ fn run(android: &AndroidApp) -> anyhow::Result<()> {
     if fresh {
         shared.options.graphics = Graphics::for_a_phone();
     }
+    shared.files = Some(Arc::new(files::Picker(android.clone())));
     let wifi = multicast::Multicast::new(android);
     shared.ear = Some(Arc::new({
         let wifi = wifi.clone();
