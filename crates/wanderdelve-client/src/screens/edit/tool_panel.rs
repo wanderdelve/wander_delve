@@ -158,6 +158,7 @@ impl EditScreen {
             Tool::Template => self.template_tools(ui),
             Tool::Slab => self.slab_tools(ui),
             Tool::Graveyard | Tool::Arrival => self.marker_tools(ui),
+            Tool::Portal => self.portal_tools(ui),
             Tool::Gather => self.gather_tools(ui),
             Tool::Zone => self.zone_tools(ui),
             Tool::Location => self.location_tools(ui),

@@ -117,3 +117,46 @@ fn a_portals_pattern_and_color_are_set_taken_away_and_undone() {
     e.undo();
     assert!(e.portals().is_empty() && e.package_portals().is_empty());
 }
+
+#[test]
+fn an_end_looks_as_its_other_end_says_or_as_its_dungeons_usually_do() {
+    use crate::Editing;
+    use wanderdelve_world::dungeons::{Color, Pattern, usual_color};
+    let (dir, _) = with_cellar();
+    let settings = DungeonChange {
+        players: Some(6),
+        ..Default::default()
+    };
+    crate::dungeons::change_dungeon(dir.path(), "cellar", &settings).unwrap();
+    let mut e = Editing::open(dir.path(), None).unwrap();
+    e.add_portal("door", [4.0, 6.0], &PortalChange::default())
+        .unwrap();
+    let alone = e.portals_seen().remove(0);
+    assert_eq!((alone.color, alone.joined), (usual_color(1), None));
+    assert!(e.joinable_portals().is_empty(), "its own Land's aren't");
+    e.save().unwrap();
+
+    let mut e = Editing::open_dungeon(dir.path(), "cellar").unwrap();
+    let found = e.joinable_portals();
+    assert_eq!((found[0].place(), &*found[0].portal.name), ("main", "door"));
+    let inside = PortalChange {
+        y: Some(0.0),
+        pattern: Some("ink-veins".into()),
+        ..Default::default()
+    };
+    let p = e.add_portal("door", [1.0, 2.0], &inside).unwrap();
+    assert_eq!(e.portals_seen()[0].color, usual_color(6), "its dungeon's own");
+    assert!(e.joinable_portals().is_empty(), "it's joined now");
+    let orange = PortalChange {
+        color: Some("#ff8000".into()),
+        ..Default::default()
+    };
+    e.change_portal(&p.id, &orange).unwrap();
+    e.save().unwrap();
+    let seen = Editing::open(dir.path(), None).unwrap().portals_seen().remove(0);
+    assert_eq!(
+        (seen.pattern, seen.color),
+        (Pattern::InkVeins, Color([255, 128, 0]))
+    );
+    assert_eq!(seen.joined.unwrap().place(), "cellar");
+}

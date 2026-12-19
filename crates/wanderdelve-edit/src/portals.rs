@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use wanderdelve_source::Package;
 use wanderdelve_source::names::qualify;
 use wanderdelve_source::records::Records;
-use wanderdelve_world::dungeons::{Color, Pattern, ground_name};
+use wanderdelve_world::dungeons::{Color, Pattern, ground_name, usual_color};
 
 use crate::Editing;
 use crate::building::new_id;
@@ -121,7 +121,72 @@ pub fn package_ends(package: &Package) -> Vec<PackageEnd> {
     out
 }
 
+/// An end of a portal as it looks in play.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Seen {
+    pub portal: Portal,
+    pub pattern: Pattern,
+    pub color: Color,
+    /// Whether one other end has its name, and where it is: in a dungeon for one on a Land, and on a
+    /// Land for one in a dungeon.
+    pub joined: Option<PackageEnd>,
+}
+
+impl PackageEnd {
+    /// The name of its place's key: its Land's or its dungeon's.
+    pub fn place(&self) -> &str {
+        let place = self.land.as_deref().or(self.dungeon.as_deref());
+        place.unwrap_or_default()
+    }
+}
+
 impl Editing {
+    /// The ends in the Land or dungeon that's open, as they look in play.
+    pub fn portals_seen(&self) -> Vec<Seen> {
+        let all = self.package_portals();
+        let mine = |e: &&PackageEnd| match self.dungeon() {
+            Some(id) => e.dungeon.as_deref() == Some(id),
+            None => e.land.as_deref() == Some(self.land()),
+        };
+        let seen = |e: &PackageEnd| {
+            let other = all
+                .iter()
+                .find(|o| o.portal.name == e.portal.name && o.dungeon.is_some() != e.dungeon.is_some());
+            let joined = other.filter(|_| e.others == 1);
+            let dungeon = e.dungeon.as_deref().or(joined.and_then(|o| o.dungeon.as_deref()));
+            let own = |of: fn(&Portal) -> &Option<String>| {
+                of(&e.portal).clone().or_else(|| of(&joined?.portal).clone())
+            };
+            let pattern =
+                own(|p| &p.pattern).and_then(|name| Pattern::ALL.into_iter().find(|(_, n)| *n == name));
+            let color = own(|p| &p.color).and_then(|c| Color::try_from(c).ok());
+            Seen {
+                portal: e.portal.clone(),
+                pattern: pattern.map(|(p, _)| p).unwrap_or_default(),
+                color: color.unwrap_or_else(|| usual_color(self.players_of(dungeon))),
+                joined: joined.cloned(),
+            }
+        };
+        all.iter().filter(mine).map(seen).collect()
+    }
+
+    /// The ends with no other of their name that one in the Land or dungeon that's open can join:
+    /// those in dungeons from a Land, and those on Lands from a dungeon.
+    pub fn joinable_portals(&self) -> Vec<PackageEnd> {
+        let mut all = self.package_portals();
+        all.retain(|e| e.others == 0 && e.dungeon.is_some() != self.dungeon().is_some());
+        all
+    }
+
+    /// The most characters in a copy of dungeon `id`, or 1 for none.
+    fn players_of(&self, id: Option<&str>) -> i64 {
+        let settings = id.and_then(|id| match self.dungeon() == Some(id) {
+            true => Some(&self.package.lands[&self.land].settings),
+            false => self.package.dungeons.get(id).map(|d| &d.settings),
+        });
+        settings.and_then(|s| s.get("players")?.as_i64()).unwrap_or(1)
+    }
+
     /// The portals' ends in the Land or dungeon that's open, in id order.
     pub fn portals(&self) -> Vec<Portal> {
         self.rows(KIND)

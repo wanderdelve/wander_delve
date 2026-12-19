@@ -176,6 +176,7 @@ pub struct EditScreen {
     slab_snap: Option<[f64; 3]>,
     /// The Graveyards and Arrivals tools' state, and a picked one's name as it's typed.
     marking: crate::editor::markers::Markers,
+    portaling: portals::Portaling,
     marker_name: Option<String>,
     /// The Gathering tool's state.
     gathering: gathering::Gathering,
@@ -269,6 +270,7 @@ mod overlay;
 mod pick;
 mod places;
 mod planning;
+mod portals;
 mod quests;
 mod ready;
 #[cfg(test)]
@@ -387,6 +389,7 @@ impl EditScreen {
             ghost_slabs: Vec::new(),
             slab_snap: None,
             marking: Default::default(),
+            portaling: Default::default(),
             marker_name: None,
             gathering: Default::default(),
             zoning: Default::default(),
@@ -667,6 +670,7 @@ impl EditScreen {
             Tool::Template => self.template_keys(ui),
             Tool::Pick => self.pick_keys(ui),
             Tool::Graveyard | Tool::Arrival => self.marker_keys(ui),
+            Tool::Portal => self.portal_keys(ui),
             Tool::Zone => self.zone_keys(ui),
             Tool::Location => self.location_keys(ui),
             Tool::Road => self.road_keys(ui),
@@ -697,6 +701,7 @@ impl EditScreen {
             Tool::Grow => self.grow.over == Over::Area && self.grow.area.take_last(),
             Tool::Slab => self.slab.escape(),
             Tool::Graveyard | Tool::Arrival => self.marking.picked.take().is_some(),
+            Tool::Portal => self.portaling.markers.picked.take().is_some(),
             Tool::Zone => self.zoning.escape(),
             Tool::SpawnArea => self.spawn_escape(),
             Tool::Area | Tool::Worn => self.outlined_escape(),
@@ -871,6 +876,7 @@ impl EditScreen {
         self.pick_input(camera, rect, input);
         self.slab_input(ui, camera, rect, input);
         self.marker_input(camera, rect, input);
+        self.portal_input(camera, rect, input);
         self.gather_input(input);
         self.zone_input(camera, rect, input);
         self.location_input(camera, rect, input);
@@ -912,6 +918,7 @@ impl EditScreen {
         self.draw_pick_box(ui.painter());
         self.draw_slab_lines(ui.painter(), camera, rect);
         self.draw_markers(ui.painter(), camera, rect);
+        self.draw_ends(ui.painter(), camera, rect);
         self.draw_gathering(ui.painter(), camera, rect);
         self.draw_zones(ui.painter(), camera, rect, pointer);
         self.draw_locations(ui.painter(), camera, rect, pointer);

@@ -205,6 +205,7 @@ impl EditScreen {
             shapes.extend(self.flow_overlay(ui.ctx(), terrain, around));
         }
         shapes.extend(self.way_shapes(ui.ctx()));
+        shapes.extend(self.portal_shapes(ui.ctx()));
         let ring = |center: Vec3, radius: f32, color: [f32; 3]| {
             let inner = (1.0 - RING_PX * ft_per_point / radius).clamp(0.5, 0.98);
             let mesh = disc(radius, inner, 0.0, std::f32::consts::TAU, center, 0.0, &height);

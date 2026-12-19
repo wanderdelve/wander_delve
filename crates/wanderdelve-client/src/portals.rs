@@ -155,6 +155,22 @@ pub fn shapes(portals: &[Portal]) -> Vec<Shape> {
     portals.iter().map(light).collect()
 }
 
+/// The light of `end` as it moves out, `clock` seconds in, or into it with `inward`.
+pub fn end_light(end: End, (pattern, color): (Pattern, Color), inward: bool, clock: f64) -> Shape {
+    light(&Portal {
+        id: String::new(),
+        end,
+        place: String::new(),
+        to: String::new(),
+        pattern,
+        color,
+        inward,
+        clock: if inward { -clock } else { clock },
+        still: 0.0,
+        shut: None,
+    })
+}
+
 fn light(p: &Portal) -> Shape {
     let at = glam::DVec3::from(p.end.at).as_vec3();
     let size = Vec3::new(p.end.width as f32, p.end.height as f32, 1.0);

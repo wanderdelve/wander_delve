@@ -96,12 +96,17 @@ impl TryFrom<String> for Color {
 impl Dungeon {
     /// The usual color of its portals: teal for one player, blue for up to 5 and red for more.
     pub fn color(&self) -> Color {
-        Color(match self.players {
-            ..=1 => [26, 173, 168],
-            2..=5 => [84, 125, 255],
-            _ => [235, 41, 36],
-        })
+        usual_color(self.players)
     }
+}
+
+/// The usual color of the portals of a dungeon for `players`.
+pub fn usual_color(players: i64) -> Color {
+    Color(match players {
+        ..=1 => [26, 173, 168],
+        2..=5 => [84, 125, 255],
+        _ => [235, 41, 36],
+    })
 }
 
 impl Way {

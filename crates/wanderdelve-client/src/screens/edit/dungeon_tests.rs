@@ -71,9 +71,53 @@ fn a_dungeons_tools_place_things_on_the_floor_pointed_at_or_at_the_level() {
 }
 
 #[test]
+fn a_portals_end_is_placed_joined_sized_colored_moved_and_removed() {
+    let (_dir, mut h) = cellar(Harness::builder());
+    press(&mut h, "Portals");
+    let ends = |h: &Window| h.state().0.editing.as_ref().unwrap().portals_seen();
+    let door = ends(&h).remove(0);
+    assert_eq!(door.joined.as_ref().map(|o| o.place()), Some("main"));
+    click_at(&mut h, [145.0, 10.0, 118.0]);
+    assert_eq!(h.state().0.problem, None);
+    let new = |h: &Window| ends(h).into_iter().find(|e| e.portal.id != "door");
+    let end = new(&h).expect("another");
+    assert_eq!(
+        (&*end.portal.name, end.portal.at[1]),
+        ("portal-1", 10.0),
+        "on the floor"
+    );
+    assert_eq!(end.portal.yaw, 0.0, "facing you");
+    h.get_by_label("Joined to nothing");
+
+    h.get_by_label("Pattern").click();
+    h.run_ok();
+    press(&mut h, "Ink veins");
+    assert_eq!(new(&h).unwrap().portal.pattern.as_deref(), Some("ink-veins"));
+    press(&mut h, "Usual look");
+    assert_eq!(new(&h).unwrap().portal.pattern, None);
+
+    let name = h.get_by_label("Name");
+    name.click();
+    h.run_ok();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.get_by_label("Name").type_text("well");
+    h.run_ok();
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    assert_eq!(new(&h).unwrap().portal.name, "well");
+    press(&mut h, "Undo (Ctrl+Z)");
+    assert_eq!(new(&h).unwrap().portal.name, "portal-1", "one change each");
+    press(&mut h, "Remove");
+    assert!(new(&h).is_none() && ends(&h).len() == 1);
+}
+
+#[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn picture_of_a_dungeon() {
     let gpu = wanderdelve_render::Gpu::headless().unwrap();
     let (_dir, mut h) = cellar(Harness::builder().wgpu());
     picture(&mut h, &gpu, "editor-dungeon.png");
+    press(&mut h, "Portals");
+    click_at(&mut h, [145.0, 10.0, 112.0]);
+    picture(&mut h, &gpu, "editor-dungeon-portals.png");
 }
