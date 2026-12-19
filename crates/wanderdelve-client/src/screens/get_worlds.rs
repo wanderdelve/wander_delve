@@ -1,4 +1,5 @@
-//! Get a World: the Worlds published for anyone, each downloaded with the packages it needs.
+//! Get a World: the Worlds published for anyone, each downloaded with the packages it needs, and
+//! importing packages from zips you have.
 
 use std::time::Duration;
 
@@ -7,7 +8,8 @@ use wanderdelve_game::index::{Index, Published};
 use wanderdelve_game::installed::{Packages, read_games};
 
 use crate::get_worlds::{Getting, index, missing};
-use crate::loading::Fetched;
+use crate::import::{self, Imported, Offer as Todo};
+use crate::loading::{Fetched, Loading};
 use crate::manage::megabytes;
 use crate::screen::{Nav, Screen};
 use crate::screens::play::PlayScreen;
@@ -30,6 +32,13 @@ pub struct GetWorlds {
     index: Fetched<Result<Index, String>>,
     /// The Worlds offered, worked out from the index and what's installed.
     offers: Option<Vec<Offer>>,
+    /// Zips being picked, then being imported, and what came of the last.
+    picking: Option<crate::pick::Picking>,
+    importing: Option<Loading<Imported>>,
+    imported: Option<Imported>,
+    /// One of the things it offers being done, and how those done went.
+    doing: Option<Loading<Result<String, String>>>,
+    done: Vec<Result<String, String>>,
 }
 
 impl Screen for GetWorlds {
@@ -42,6 +51,15 @@ impl Screen for GetWorlds {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| self.all(ui, shared))
+            .inner
+    }
+}
+
+impl GetWorlds {
+    fn all(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         if shared.getting.as_mut().is_some_and(Getting::take) {
             self.offers = None;
         }
@@ -72,12 +90,115 @@ impl Screen for GetWorlds {
             }
             ui.add_space(16.0);
         }
+        if self.import(ui, shared) {
+            nav = Nav::open(PlayScreen::default());
+        }
+        ui.add_space(12.0);
         self.offered(ui, shared);
         nav
     }
-}
 
-impl GetWorlds {
+    /// Importing zips you have, what came of it and what there is to do with them: whether to go
+    /// and play.
+    fn import(&mut self, ui: &mut egui::Ui, shared: &Shared) -> bool {
+        let root = shared.folders.root().to_path_buf();
+        match self.picking.as_ref().and_then(Loading::take) {
+            Some(Ok(zips)) => {
+                self.picking = None;
+                if !zips.is_empty() {
+                    self.imported = None;
+                    self.done.clear();
+                    let root = root.clone();
+                    self.importing = Some(Loading::start(ui.ctx(), move || import::import(&root, &zips)));
+                }
+            }
+            Some(Err(why)) => {
+                self.picking = None;
+                self.done = vec![Err(format!("Couldn't pick a file: {why}"))];
+            }
+            None => {}
+        }
+        if let Some(imported) = self.importing.as_ref().and_then(Loading::take) {
+            self.importing = None;
+            self.imported = Some(imported);
+            self.offers = None;
+        }
+        if let Some(done) = self.doing.as_ref().and_then(Loading::take) {
+            self.doing = None;
+            self.done.push(done);
+            self.offers = None;
+        }
+        let busy = self.picking.is_some() || self.importing.is_some() || self.doing.is_some();
+        ui.horizontal(|ui| {
+            let import = egui::Button::new("Import packages…");
+            if ui
+                .add_enabled(!busy, import)
+                .on_hover_text("Install package zips you have, such as a World you made.")
+                .clicked()
+            {
+                let kind = ("Package release", &["zip"][..]);
+                self.picking = Some(crate::pick::files(ui.ctx(), shared, "Packages to import", kind));
+            }
+            if self.importing.is_some() || self.doing.is_some() {
+                ui.spinner();
+                ui.label(theme::muted(if self.doing.is_some() {
+                    "Making it ready… It reads the whole world first, to check it."
+                } else {
+                    "Importing…"
+                }));
+            }
+        });
+        let Some(imported) = &mut self.imported else {
+            for done in &self.done {
+                if let Err(why) = done {
+                    ui.label(theme::muted(why));
+                }
+            }
+            return false;
+        };
+        if !imported.installed.is_empty() {
+            ui.label(format!("Installed {}.", imported.installed.join(", ")));
+        }
+        for problem in &imported.problems {
+            ui.label(theme::muted(problem));
+        }
+        let mut taken = None;
+        for (i, offer) in imported.offers.iter().enumerate() {
+            let (label, about) = match offer {
+                Todo::Make { name, .. } => (format!("Make a Game of {name}"), String::new()),
+                Todo::Upgrade { name, moved, .. } => (
+                    format!("Upgrade {name}"),
+                    format!("{}. Its save and characters stay.", moved.join(", ")),
+                ),
+            };
+            ui.horizontal_wrapped(|ui| {
+                if ui.add_enabled(!busy, egui::Button::new(label)).clicked() {
+                    taken = Some(i);
+                }
+                ui.label(theme::muted(about));
+            });
+        }
+        if let Some(i) = taken {
+            let offer = imported.offers.remove(i);
+            self.doing = Some(Loading::start(ui.ctx(), move || import::take_up(&root, &offer)));
+        }
+        let mut play = false;
+        for done in &self.done {
+            match done {
+                Ok(said) => {
+                    ui.label(said);
+                }
+                Err(why) => {
+                    ui.label(theme::muted(why));
+                }
+            }
+        }
+        if self.done.iter().any(Result::is_ok) {
+            play = theme::primary_button(ui, "Play", true).clicked();
+        }
+        play
+    }
+
     /// The Worlds there are to get.
     fn offered(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
         let address = shared.published.clone();
@@ -107,7 +228,7 @@ impl GetWorlds {
         }
         let busy = shared.getting.as_ref().is_some_and(|g| g.ended.is_none());
         let mut pick = None;
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        ui.vertical(|ui| {
             for offer in offers.iter() {
                 let manifest = &offer.world.manifest;
                 egui::Frame::group(ui.style()).show(ui, |ui| {

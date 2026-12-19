@@ -212,6 +212,14 @@ struct Entries {
     releases: Vec<usize>,
 }
 
+/// Whether the zip at `zip` is laid out as an export is.
+pub fn is_one(zip: &Path) -> bool {
+    File::open(zip)
+        .ok()
+        .and_then(|file| ZipArchive::new(file).ok())
+        .is_some_and(|mut archive| entries(&mut archive).is_ok())
+}
+
 /// Checks every entry in an export, giving where each part is.
 fn entries(archive: &mut ZipArchive<File>) -> Result<Entries, String> {
     let (mut game, mut game_file, mut save, mut releases) = (None::<String>, None, None, Vec::new());

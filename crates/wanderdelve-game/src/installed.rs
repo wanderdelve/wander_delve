@@ -190,6 +190,30 @@ impl Packages {
         list.into_iter().filter(|p| chosen.contains(&p.path)).collect()
     }
 
+    /// What the package `manifest` needs, and what that needs in turn, that no installed release
+    /// meets: each by its slug, with the version it has to meet.
+    pub fn lacking(&self, manifest: &Manifest) -> Result<Vec<String>> {
+        let list = self.list();
+        let mut todo = manifest.dependencies.clone();
+        let mut seen = std::collections::BTreeSet::new();
+        let mut lacking = std::collections::BTreeSet::new();
+        while let Some(need) = todo.pop() {
+            if !seen.insert((need.slug.clone(), need.version, need.hash.clone())) {
+                continue;
+            }
+            match (newest_fitting(&list, &need)?, need.version) {
+                (Some((found, _)), _) => todo.extend(found.manifest.dependencies),
+                (None, Some(version)) => {
+                    lacking.insert(format!("{} {version}", need.slug));
+                }
+                (None, None) => {
+                    lacking.insert(need.slug);
+                }
+            }
+        }
+        Ok(lacking.into_iter().collect())
+    }
+
     /// Deletes an installed release, unless it's a World a Game in folder `games` is made from.
     pub fn delete(&self, path: &Path, games: &Path) -> Result<()> {
         let hash = hash_of(path)?;

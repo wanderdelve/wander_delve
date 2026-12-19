@@ -32,6 +32,7 @@ pub mod grid;
 pub mod grid_spots;
 pub mod grid_spots_view;
 pub mod hud;
+pub mod import;
 pub mod interface_sounds;
 pub mod items;
 pub mod items_view;
@@ -164,6 +165,8 @@ mod grid_spots_view_tests;
 mod grid_tests;
 #[cfg(test)]
 mod hud_tests;
+#[cfg(test)]
+mod import_tests;
 #[cfg(test)]
 mod interface_sounds_tests;
 #[cfg(test)]
@@ -331,6 +334,8 @@ pub struct Shared {
     pub keychain: Arc<dyn keychain::Keychain>,
     /// Whether Join looks for servers on the local network. Tests don't.
     pub find_lan: bool,
+    /// What picks files where the OS's own window can't be waited on, as a phone's.
+    pub files: Option<Arc<dyn pick::Files>>,
     /// What lets a phone hear the whole local network, held while Join shows.
     pub ear: Option<lan::Ear>,
     /// The port a game opened to the network listens on, if it's free. Tests take any.
@@ -398,6 +403,7 @@ impl Shared {
             server: None,
             keychain: Arc::new(keychain::InMemory::default()),
             find_lan: true,
+            files: None,
             ear: None,
             lan_port: LAN_PORT,
             password: String::new(),
