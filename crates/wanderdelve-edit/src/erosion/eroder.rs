@@ -232,7 +232,10 @@ impl Eroder {
                 cells: Vec::new(),
             },
             batches: Vec::new(),
-            workers: std::thread::available_parallelism().map_or(1, |n| n.get()),
+            workers: std::thread::available_parallelism()
+                .map_or(1, |n| n.get())
+                .min(n.div_ceil(WORKER_CELLS))
+                .max(1),
         }
     }
 
@@ -506,6 +509,10 @@ pub(crate) fn wetted(hold: f64, rain: f64) -> f64 {
     let less = (WET_SLIDE_DEG * t).to_radians().tan();
     ((hold - less) / (1.0 + hold * less)).max(0.05)
 }
+
+/// The fewest cells worth a thread of their own: threads start anew each step, which takes longer
+/// than the work on fewer.
+const WORKER_CELLS: usize = 4096;
 
 /// The basins shared out among `workers`, biggest first, each to the one with least so far.
 fn batches(basins: &Basins, workers: usize) -> Vec<Vec<u32>> {
