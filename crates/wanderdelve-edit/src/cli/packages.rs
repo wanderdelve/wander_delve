@@ -1,12 +1,55 @@
 //! The commands on packages as a whole: starting one, saying what it builds on, and giving it a Land.
 
-use super::Printed;
+use super::{OnPackage, Printed, catalog, catalog_saved, json_object};
 use crate::packages::{SQUARE_FT, change_manifest, depend_on, installed, new_land, new_package, slug_for};
 use anyhow::{Result, anyhow, bail};
 use clap::Subcommand;
 use serde_json::json;
 use std::path::PathBuf;
 use wanderdelve_source::manifest::Version;
+
+/// What `world` does.
+#[derive(Subcommand, Debug)]
+pub enum WorldCommand {
+    /// Makes the package a World, called what the package is, and saves it. Prints its settings.
+    Make {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Prints the World's settings. Changes nothing.
+    Show {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Changes the World's name, levelCap, dailyReset, notes, classes, score or sounds, given as
+    /// JSON, null taking one away, and saves the package. `classes` are other packages', each
+    /// <package>:<id>. `origin offer` and `profession` set its origins and professions.
+    Change {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        fields: String,
+    },
+}
+
+pub(super) fn world(command: WorldCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        WorldCommand::Make { on } => {
+            let name = wanderdelve_source::Manifest::read(&super::open(&on.folder)?)?.name;
+            let mut c = catalog(&on)?;
+            let out = json!(c.make_world(&name).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        WorldCommand::Show { on } => Printed::json(&json!(catalog(&on)?.world_settings().map_err(msg)?)),
+        WorldCommand::Change { on, fields } => {
+            let fields = json_object(&fields, "fields")?;
+            let mut c = catalog(&on)?;
+            let out = json!(c.change_world_settings(&fields).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+    }
+}
 
 /// What `depend` does.
 #[derive(Subcommand, Debug)]

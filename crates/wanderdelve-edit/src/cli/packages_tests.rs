@@ -131,3 +131,62 @@ fn depend_add_takes_the_newest_installed_or_the_version_or_release_asked_for() {
     let gone = delvedit(&["depend", "remove", at, "props"]).unwrap_err();
     assert!(gone.to_string().contains("doesn't build on props"), "{gone}");
 }
+
+#[test]
+fn world_make_turns_a_package_into_a_world_whose_settings_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let keep = new_package(dir.path(), "keep", "The Keep").unwrap();
+    let at = keep.to_str().unwrap();
+    let none = delvedit(&["world", "show", at]).unwrap_err();
+    assert!(none.to_string().contains("isn't a World"), "{none}");
+    let change = |fields: &str| delvedit(&["world", "change", at, "--fields", fields]);
+    assert!(change(r#"{"levelCap": 10}"#).is_err(), "it isn't one yet");
+
+    assert_eq!(delvedit(&["world", "make", at]).unwrap()["name"], "The Keep");
+    let again = delvedit(&["world", "make", at]).unwrap_err();
+    assert!(again.to_string().contains("already"), "{again}");
+
+    change(r#"{"levelCap": 10, "dailyReset": 4, "notes": "A hub.", "classes": ["props:guard"]}"#).unwrap();
+    let before = change(r#"{"notes": null}"#).unwrap();
+    assert_eq!(before["levelCap"], 10);
+    assert_eq!(before["classes"], json!(["props:guard"]));
+    assert!(before.get("notes").is_none());
+    for (fields, why) in [
+        (r#"{"name": " "}"#, "needs a name"),
+        (r#"{"name": null}"#, "needs a name"),
+        (r#"{"levelCap": 61}"#, "from 1 to 60"),
+        (r#"{"dailyReset": 24}"#, "from 0 to 23"),
+        (r#"{"notes": 3}"#, "notes are text"),
+        (r#"{"classes": "props:guard"}"#, "list of ids"),
+        (r#"{"classes": ["guard"]}"#, "isn't another package's class"),
+        (r#"{"origins": []}"#, "origin offer"),
+        (r#"{"professions": {}}"#, "`profession`"),
+        (r#"{"continents": []}"#, "isn't set here"),
+        (r#"{"levelCap": 20, "dailyReset": 99}"#, "from 0 to 23"),
+    ] {
+        let refused = change(fields).unwrap_err();
+        assert!(refused.to_string().contains(why), "{fields}: {refused}");
+    }
+    assert_eq!(delvedit(&["world", "show", at]).unwrap(), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_worlds_classes_have_to_be_there_among_the_installed_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = crate::cli_tests::test_packages(dir.path());
+    let packages = packages.to_str().unwrap();
+    let keep = new_package(dir.path(), "keep", "Keep").unwrap();
+    let at = keep.to_str().unwrap();
+    delvedit(&["depend", "add", at, "stock-system", "--packages", packages]).unwrap();
+    delvedit(&["world", "make", at]).unwrap();
+    let change =
+        |fields: &str| delvedit(&["world", "change", at, "--packages", packages, "--fields", fields]);
+    let made = change(r#"{"classes": ["stock-system:knight"]}"#).unwrap();
+    assert_eq!(made["classes"], json!(["stock-system:knight"]));
+    let none = change(r#"{"classes": ["stock-system:nobody"]}"#).unwrap_err();
+    assert!(
+        none.to_string().contains("no class stock-system:nobody"),
+        "{none}"
+    );
+}
