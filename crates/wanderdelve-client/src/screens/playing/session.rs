@@ -4,15 +4,67 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use wanderdelve_ground::Ground;
-use wanderdelve_protocol::messages::ServerMessage;
+use wanderdelve_protocol::messages::{Character, ServerMessage};
 use wanderdelve_render::day_night::DayClock;
 use wanderdelve_world::source::Source;
 
-use crate::hud;
+use crate::loading::Loading;
 use crate::net::Connection;
 use crate::scene::Scene;
 use crate::solo::{Host, Lan};
 use crate::walking::Walking;
+use crate::{ground_ahead, hud};
+
+/// What play needs of the World's content, read on the loading thread: a phone takes a fifth of a
+/// second.
+pub(super) struct Readings {
+    source: Option<Arc<Source>>,
+    sounds: crate::world_sounds::WorldSounds,
+    dialogues: std::collections::BTreeMap<String, wanderdelve_world::dialogues::Dialogue>,
+    book: hud::Book,
+    looks: crate::looks::Looks,
+    origins: wanderdelve_world::Origins,
+}
+
+impl Readings {
+    /// What `source` says, or the stock where there's none.
+    pub(super) fn of(source: Option<Arc<Source>>) -> Readings {
+        use wanderdelve_world::World;
+        let sounds = crate::world_sounds::WorldSounds::of(source.as_deref());
+        let Some(from) = &source else {
+            return Readings {
+                source,
+                sounds,
+                dialogues: Default::default(),
+                book: Default::default(),
+                looks: Default::default(),
+                origins: Default::default(),
+            };
+        };
+        // The classes, and what creatures and items cast with, as the server names them.
+        let mut casters = World::class_jsons_in(from);
+        casters.extend(World::caster_jsons_in(from));
+        Readings {
+            sounds,
+            dialogues: World::dialogues_in(from),
+            book: hud::Book::of(&World::classes_in(from)),
+            looks: crate::looks::Looks::of(&casters).with_origins(&World::origin_jsons_in(from)),
+            origins: World::origins_in(from),
+            source,
+        }
+    }
+}
+
+/// Going into a continent: its ground read on a thread before you stand on it.
+pub(super) struct Arriving {
+    continent: String,
+    /// You, as the server put you there.
+    you: Character,
+    /// The ground, once it's being read.
+    ground: Option<Loading<Arc<Ground>>>,
+    /// What the server's said since, for once you're there.
+    heard: Vec<ServerMessage>,
+}
 
 /// Being in the game.
 pub(super) struct Session {
@@ -22,6 +74,7 @@ pub(super) struct Session {
     pub(super) source: Option<Arc<Source>>,
     /// You in the world, once the server's welcomed you, and when the last frame was.
     pub(super) walking: Option<Walking>,
+    pub(super) arriving: Option<Arriving>,
     pub(super) last_frame: Option<Instant>,
     /// The time of day, as the server last said it, and when it said it.
     pub(super) day: Option<(DayClock, Instant)>,
@@ -35,6 +88,8 @@ pub(super) struct Session {
     pub(super) began: Instant,
     /// The names of the world's abilities and statuses, for the HUD.
     pub(super) book: hud::Book,
+    /// The world's origins, for what yours gives you.
+    origins: wanderdelve_world::Origins,
     /// Where the party frames were last drawn, by member, for a click to target them, and the
     /// action slots, by ability, for a click to use it.
     pub(super) party_frames: hud::Shown,
@@ -142,35 +197,21 @@ pub(super) struct Session {
 
 impl Session {
     /// A session on `conn`, the server's own `message` the log's first line.
-    pub(super) fn new(
-        message: String,
-        conn: Connection,
-        source: Option<Arc<Source>>,
-        host: Option<Host>,
-    ) -> Session {
-        let sounds = crate::world_sounds::WorldSounds::of(source.as_deref());
-        let dialogues = source
-            .as_ref()
-            .map(|s| wanderdelve_world::World::dialogues_in(s))
-            .unwrap_or_default();
-        let book = source
-            .as_ref()
-            .map(|f| hud::Book::of(&wanderdelve_world::World::classes_in(f)))
-            .unwrap_or_default();
-        let looks = source
-            .as_ref()
-            .map(|f| {
-                // The classes, and what creatures and items cast with, as the server names them.
-                let mut casters = wanderdelve_world::World::class_jsons_in(f);
-                casters.extend(wanderdelve_world::World::caster_jsons_in(f));
-                crate::looks::Looks::of(&casters).with_origins(&wanderdelve_world::World::origin_jsons_in(f))
-            })
-            .unwrap_or_default();
+    pub(super) fn new(message: String, conn: Connection, readings: Readings, host: Option<Host>) -> Session {
+        let Readings {
+            source,
+            sounds,
+            dialogues,
+            book,
+            looks,
+            origins,
+        } = readings;
         let mut session = Session {
             conn,
             scene: Scene::default(),
             source,
             walking: None,
+            arriving: None,
             last_frame: None,
             day: None,
             host,
@@ -237,6 +278,7 @@ impl Session {
             stingers: Vec::new(),
             record_windows: crate::records_view::RecordWindows::default(),
             book,
+            origins,
         };
         if !message.is_empty() {
             session.log.add(message, "system", "");
@@ -306,11 +348,8 @@ impl Session {
         }
         if let ServerMessage::Welcome(m) = message {
             // Your class as you play it, with what your origin gives you.
-            if let Some(source) = &self.source {
-                let origins = wanderdelve_world::World::origins_in(source);
-                self.book
-                    .play_as(&m.you.class, origins.made_as(&m.you.origin).as_ref());
-            }
+            let origin = self.origins.made_as(&m.you.origin);
+            self.book.play_as(&m.you.class, origin.as_ref());
             let clock = DayClock {
                 at: m.day.at,
                 length: m.day.length as f64,
@@ -323,29 +362,66 @@ impl Session {
             ServerMessage::Teleport(m) => Some(&m.continent),
             _ => None,
         };
-        let here = self.walking.as_ref().map(|w| w.continent.clone());
-        if let (Some(continent), Some(source), Some(you)) = (continent, &self.source, &self.scene.you)
-            && here.as_ref() != Some(continent)
+        let here = match (&self.arriving, &self.walking) {
+            (Some(arriving), _) => Some(&arriving.continent),
+            (None, walking) => walking.as_ref().map(|w| &w.continent),
+        };
+        if let (Some(continent), Some(_), Some(you)) = (continent, &self.source, &self.scene.you)
+            && here != Some(continent)
         {
-            let ground = Arc::new(Ground::of(source.clone(), continent));
             let mut you = you.clone();
             if let ServerMessage::Teleport(m) = message {
                 (you.at, you.yaw) = (m.at, m.yaw);
             }
-            // What abilities lay over the ground follows it.
-            let heights = ground.clone();
-            self.stage.height = Some(Box::new(move |x, z| {
-                heights
-                    .height_at(f64::from(x), f64::from(z))
-                    .ok()
-                    .flatten()
-                    .map(|h| h as f32)
-            }));
-            self.walking = Some(Walking::new(ground, &you, continent));
+            self.walking = None;
+            self.arriving = Some(Arriving {
+                continent: continent.clone(),
+                you,
+                ground: None,
+                heard: Vec::new(),
+            });
             return;
         }
-        if let Some(walking) = &mut self.walking {
+        if let Some(arriving) = &mut self.arriving {
+            arriving.heard.push(message.clone());
+        } else if let Some(walking) = &mut self.walking {
             walking.hear(message);
         }
+    }
+
+    /// Reads the ground you're arriving on, if you are, and stands you on it once it's read.
+    pub(super) fn arrive(&mut self, ctx: &egui::Context) {
+        let (Some(arriving), Some(source)) = (&mut self.arriving, &self.source) else {
+            return;
+        };
+        let Some(reading) = &arriving.ground else {
+            let (source, continent) = (source.clone(), arriving.continent.clone());
+            let [x, _, z] = arriving.you.at;
+            arriving.ground = Some(Loading::start(ctx, move || {
+                let ground = Ground::of(source, &continent);
+                ground_ahead::read_round(&ground, x, z, ground_ahead::FIRST_TILES);
+                Arc::new(ground)
+            }));
+            return;
+        };
+        let Some(ground) = reading.take() else {
+            return;
+        };
+        let _timed = wanderdelve_render::timing::part("standing on the ground");
+        // What abilities lay over the ground follows it.
+        let heights = ground.clone();
+        self.stage.height = Some(Box::new(move |x, z| {
+            heights
+                .height_at(f64::from(x), f64::from(z))
+                .ok()
+                .flatten()
+                .map(|h| h as f32)
+        }));
+        let arrived = self.arriving.take().expect("arriving");
+        let mut walking = Walking::new(ground, &arrived.you, &arrived.continent);
+        for message in &arrived.heard {
+            walking.hear(message);
+        }
+        self.walking = Some(walking);
     }
 }

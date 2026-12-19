@@ -115,6 +115,7 @@ impl Screen for PlayingScreen {
             Stage::Waiting | Stage::Checking(_) | Stage::Starting(_) => self.loading_page(ui),
             Stage::Retrying { .. } => self.retrying_page(ui),
             Stage::Ended(_) => self.ended_page(ui),
+            Stage::Playing(session) if session.arriving.is_some() => self.loading_page(ui),
             Stage::Playing(_) => self.playing(ui, shared),
         }
     }

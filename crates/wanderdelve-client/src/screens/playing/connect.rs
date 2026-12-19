@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use wanderdelve_protocol::status::Status;
-use wanderdelve_world::source::Source;
 
 use crate::loading::Loading;
 use crate::net::{self, Heard};
@@ -15,7 +14,7 @@ use crate::solo::Host;
 use crate::{Shared, theme};
 
 use super::PlayingScreen;
-use super::session::Session;
+use super::session::{Readings, Session};
 
 /// How far the screen's got with getting into the game.
 pub(super) enum Stage {
@@ -24,7 +23,7 @@ pub(super) enum Stage {
     /// Asking the server what it runs.
     Checking(Loading<Result<Checked, String>>),
     /// Starting the app's own server.
-    Starting(Loading<Result<Host, String>>),
+    Starting(Loading<Result<(Host, Readings), String>>),
     Playing(Box<Session>),
     /// The connection dropped, why, and when to enter again.
     Retrying {
@@ -39,29 +38,30 @@ pub(super) enum Stage {
 pub(super) struct Checked {
     status: Status,
     world: Option<String>,
-    /// That world's content, here.
-    source: Option<Arc<Source>>,
+    /// What play needs of that world's content, here.
+    readings: Readings,
     /// The servers the app knows, to connect with.
     pins: Arc<Pins>,
+}
+
+/// `host`, with what play needs of its World, read off the window's thread.
+fn read(host: Host) -> (Host, Readings) {
+    let source = host.world().source.clone();
+    crate::packages::read_ahead(&source.set);
+    (host, Readings::of(Some(source)))
 }
 
 impl PlayingScreen {
     fn start(&mut self, ctx: &egui::Context, shared: &Shared) {
         if let Some(start) = self.starter.take() {
-            self.stage = Stage::Starting(Loading::start(ctx, move || {
-                let host = start()?;
-                crate::packages::read_ahead(&host.world().source.set);
-                Ok(host)
-            }));
+            self.stage = Stage::Starting(Loading::start(ctx, move || Ok(read(start()?))));
             return;
         }
         let Some(addr) = self.addr.clone() else {
             let files = shared.worlds.files(&self.world);
             self.stage = Stage::Starting(Loading::start(ctx, move || {
                 let (world, saves) = files.ok_or("this world can't be played alone")?;
-                let host = Host::start(&world, &saves)?;
-                crate::packages::read_ahead(&host.world().source.set);
-                Ok(host)
+                Ok(read(Host::start(&world, &saves)?))
             }));
             return;
         };
@@ -78,7 +78,7 @@ impl PlayingScreen {
             Ok(Checked {
                 status,
                 world,
-                source,
+                readings: Readings::of(source),
                 pins,
             })
         }));
@@ -105,15 +105,15 @@ impl PlayingScreen {
     }
 
     /// Plays on the app's own server, once it's started.
-    fn started(&self, ctx: &egui::Context, host: Result<Host, String>) -> Stage {
-        let host = match host {
+    fn started(&self, ctx: &egui::Context, host: Result<(Host, Readings), String>) -> Stage {
+        let (host, readings) = match host {
             Ok(host) => host,
             Err(why) => return Stage::Ended(why),
         };
         let repaint = ctx.clone();
         let conn = host.connect(&self.login, move || repaint.request_repaint());
-        let source = Some(host.world().source.clone());
-        let mut session = Session::new(String::new(), conn, source, Some(host));
+        let _timed = wanderdelve_render::timing::part("starting the session");
+        let mut session = Session::new(String::new(), conn, readings, Some(host));
         session.keys = crate::character_keys::Keys::new(crate::character_keys::Store::Alone, &self.login);
         session.keys.read(ctx, session.host.as_ref());
         Stage::Playing(Box::new(session))
@@ -127,7 +127,7 @@ impl PlayingScreen {
         let Checked {
             status,
             world,
-            source,
+            readings,
             pins,
         } = match checked {
             Ok(checked) => checked,
@@ -149,7 +149,7 @@ impl PlayingScreen {
                 let conn = net::connect(addr, &pins, &self.login, self.logs_in.as_ref(), move || {
                     repaint.request_repaint()
                 });
-                let mut session = Session::new(status.message, conn, source, None);
+                let mut session = Session::new(status.message, conn, readings, None);
                 let store = crate::character_keys::Store::Server {
                     addr: addr.clone(),
                     pins,
@@ -215,6 +215,9 @@ impl PlayingScreen {
                         }
                     }
                 }
+                if let Stage::Playing(session) = &mut self.stage {
+                    session.arrive(ctx);
+                }
             }
             Stage::Retrying { at, .. } => {
                 let wait = at.saturating_duration_since(std::time::Instant::now());
@@ -233,6 +236,7 @@ impl PlayingScreen {
     /// one, and a spinner.
     pub(super) fn loading_page(&mut self, ui: &mut egui::Ui) -> Nav {
         let doing = match &self.addr {
+            _ if matches!(self.stage, Stage::Playing(_)) => "Arriving…".into(),
             Some(addr) => format!("Reaching {addr}…"),
             None => "Starting the world…".into(),
         };

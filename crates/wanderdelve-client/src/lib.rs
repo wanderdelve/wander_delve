@@ -31,6 +31,7 @@ pub mod glows;
 pub mod grid;
 pub mod grid_spots;
 pub mod grid_spots_view;
+pub mod ground_ahead;
 pub mod hud;
 pub mod import;
 pub mod interface_sounds;

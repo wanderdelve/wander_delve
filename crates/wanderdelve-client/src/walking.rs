@@ -60,6 +60,8 @@ pub struct Walking {
     /// The continent you're on, and its ground.
     pub continent: String,
     pub ground: Arc<Ground>,
+    /// What reads the ground ahead of you.
+    ahead: crate::ground_ahead::Ahead,
     /// The ground as drawn, with the packages' objects, where play has given it them.
     pub drawn: Option<wanderdelve_render::ground::loader::Shared>,
     /// What's drawn on it that only you see.
@@ -94,6 +96,7 @@ impl Walking {
         let height = you.look.get("height").and_then(|h| h.as_f64()).unwrap_or(BODY_FT);
         Walking {
             continent: continent.into(),
+            ahead: crate::ground_ahead::Ahead::of(ground.clone()),
             yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),
             ground,
             seats: Default::default(),
@@ -185,6 +188,7 @@ impl Walking {
             self.reporter.report_soon();
         }
         self.walker.step(dt, &controls, &*self.ground);
+        self.ahead.follow(self.walker.at[0], self.walker.at[2]);
         self.rig.follow(dt, self.walker.motion.speed > 0.0);
         self.others.frame(dt, &*self.ground, &self.walker);
         self.reporter.next(&self.walker, &controls, self.clock * 1000.0)

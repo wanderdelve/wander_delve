@@ -216,8 +216,10 @@ impl Session {
         let timed = wanderdelve_render::timing::part("seeing what's near");
         let shown = self.seen(walking, rect);
         drop(timed);
+        let timed = wanderdelve_render::timing::part("standing things to click");
         let around = crate::clickables::clickables(&self.objects, &self.crafts, &self.loot, &self.mail);
         let standing = walking.seats.stand(around, &walking.ground, walking.walker.at);
+        drop(timed);
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
         let mut pick = self.scene.lets_go(target).then_some(0);
         // Abilities to use: those whose slots' keys were pressed, or whose slot was clicked.
@@ -349,7 +351,10 @@ impl Session {
         }
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
         self.use_abilities(uses, target);
-        if let Some(report) = walking.step(dt) {
+        let timed = wanderdelve_render::timing::part("walking");
+        let report = walking.step(dt);
+        drop(timed);
+        if let Some(report) = report {
             self.conn.send(report);
         }
         let pixels = ui.ctx().pixels_per_point();
@@ -357,7 +362,9 @@ impl Session {
             (rect.width() * pixels).round().max(1.0) as u32,
             (rect.height() * pixels).round().max(1.0) as u32,
         );
+        let timed = wanderdelve_render::timing::part("placing the camera");
         let camera = walking.camera(dt, rect.width() / rect.height().max(1.0));
+        drop(timed);
         // Where everyone's drawn this frame, for what's placed over them.
         self.scene.shown = walking
             .others
@@ -385,7 +392,9 @@ impl Session {
         let bobber = self.crafts.fishing.as_ref().and_then(|f| Some((f.at?, f.bite)));
         let bobber =
             bobber.map(|(at, bite)| crate::bobber::shapes(at, bite, walking.walker.at, self.scene.now()));
+        let timed = wanderdelve_render::timing::part("the target ring");
         let ring = crate::target_ring::target_ring(&self.scene, &*walking.ground);
+        drop(timed);
         let shapes = motes
             .into_iter()
             .chain(off_bodies)
@@ -789,7 +798,9 @@ impl Session {
             shared.audio.hush(run);
         }
         let [x, y, z] = walking.walker.at;
+        let timed = wanderdelve_render::timing::part("the cave you are in");
         let cave = walking.ground.cave_net(x, y, z).ok().flatten();
+        drop(timed);
         let here = self.source.as_ref().map(|source| crate::music_places::Here {
             source,
             continent: &walking.continent,
@@ -842,6 +853,7 @@ impl Session {
             figures
         };
         *walking.figures.lock().expect("the figures' lock") = figures;
+        let _timed = wanderdelve_render::timing::part("your own objects");
         walking
             .yours
             .set(self.objects.shown(&self.crafts.nodes), self.objects.out());
