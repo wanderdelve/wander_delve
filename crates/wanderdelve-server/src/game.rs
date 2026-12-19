@@ -602,11 +602,6 @@ impl Game {
         self.combat.state.arrival(continent, at, within)
     }
 
-    /// Whether there's a continent or a dungeon's copy of this key.
-    fn has_place(&self, key: &str) -> bool {
-        self.world.has_continent(key) || self.copies.list.contains_key(key)
-    }
-
     fn session_of(&self, id: i64) -> Option<u64> {
         self.player(id).map(|p| p.session)
     }
@@ -654,8 +649,8 @@ impl Game {
         if self.world.class(&class_id).is_some() && !self.world.allows(&origin, &class_id) {
             return Err("this world no longer lets your character's origin take its class".into());
         }
-        let (mut continent, mut at, mut yaw) = match (&c.position, &spawn) {
-            (Some(p), _) if self.has_place(&p.continent) => (p.continent.clone(), p.at, p.yaw),
+        let (mut continent, mut at, mut yaw) = match (self.left_at(&c), &spawn) {
+            (Some(p), _) => (p.continent, p.at, p.yaw),
             (_, Some(s)) => {
                 let (on, x, z, yaw) = (s.continent.clone(), s.at[0], s.at[1], s.yaw);
                 let at = self.arriving(&on, x, z, SPAWN_SPREAD_FT);

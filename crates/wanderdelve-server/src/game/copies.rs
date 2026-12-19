@@ -2,15 +2,21 @@
 //! and bodies. A copy is kept as a continent is, under a key of its own, its dungeon's id and a
 //! number, so whatever tells continents apart tells copies apart. The copies of a dungeon share its
 //! ground and what's read from it.
+//!
+//! A party has one copy of a dungeon between them, and a character in no party one of its own. Only
+//! those a copy belongs to get into it, and only as many at once as the dungeon allows.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use wanderdelve_combat::PlaceObjects;
 use wanderdelve_ground::Ground;
 use wanderdelve_ground::lootables::{Readable, Secret, read_lootables, read_texts};
 use wanderdelve_ground::stations::{read_pools, read_stations};
+use wanderdelve_protocol::rails::{Character, Position};
+use wanderdelve_saves::CameIn;
 use wanderdelve_world::World;
+use wanderdelve_world::dungeons::Way;
 
 use super::Game;
 
@@ -36,13 +42,25 @@ pub(crate) struct Place {
 pub(crate) struct Copies {
     pub(crate) places: BTreeMap<String, Place>,
     pub(crate) list: BTreeMap<String, Copy>,
+    /// The way each character most recently came into a dungeon.
+    came_in: BTreeMap<i64, CameIn>,
     /// The last copy's number.
     last: u64,
 }
 
 /// One copy.
 pub(crate) struct Copy {
+    pub(crate) owner: Owner,
     pub(crate) dungeon: String,
+}
+
+/// Whom a copy belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Owner {
+    /// A party, by number: whoever's in it.
+    Party(i64),
+    /// These characters.
+    People(BTreeSet<i64>),
 }
 
 impl Copies {
@@ -71,9 +89,14 @@ impl Copies {
 }
 
 impl Game {
-    /// Makes a copy of a dungeon, giving its key; None for one the World hasn't got.
-    #[cfg_attr(not(test), expect(dead_code, reason = "portals (#488) bring players in"))]
-    pub(super) fn make_copy(&mut self, dungeon: &str) -> Option<String> {
+    /// Takes in the way each character most recently came into a dungeon, from the save file.
+    pub fn with_ways_in(mut self, all: Vec<(i64, CameIn)>) -> Game {
+        self.copies.came_in = all.into_iter().collect();
+        self
+    }
+
+    /// Makes a copy of a dungeon for `owner`, giving its key; None for one the World hasn't got.
+    pub(super) fn make_copy(&mut self, dungeon: &str, owner: Owner) -> Option<String> {
         let world = self.world.clone();
         let read = world.dungeons.get(dungeon)?;
         let place = self.copies.places.get(dungeon)?;
@@ -104,13 +127,120 @@ impl Game {
         }
         let copy = Copy {
             dungeon: dungeon.into(),
+            owner,
         };
         self.copies.list.insert(key.clone(), copy);
         Some(key)
     }
 
-    /// Puts a player in a place, facing `yaw`.
+    /// Whether a copy belongs to a character.
+    fn has_copy(&self, id: i64, copy: &Copy) -> bool {
+        match &copy.owner {
+            Owner::Party(n) => self.combat.state.parties.of.get(&id) == Some(n),
+            Owner::People(people) => people.contains(&id),
+        }
+    }
+
+    /// The key of a character's copy of a dungeon, its party's or its own.
+    fn copy_of(&self, id: i64, dungeon: &str) -> Option<String> {
+        let mine = |(_, c): &(&String, &Copy)| c.dungeon == dungeon && self.has_copy(id, c);
+        self.copies.list.iter().find(mine).map(|(key, _)| key.clone())
+    }
+
+    /// Everyone in a copy but `id`, by name.
+    fn others_in(&self, key: &str, id: i64) -> Vec<String> {
+        let mut query = self.combat.state.ecs.query::<&super::Player>();
+        let others = query.iter().filter(|p| p.continent == key && p.id != id);
+        let mut names: Vec<String> = others.map(|p| p.name.clone()).collect();
+        names.sort();
+        names
+    }
+
+    /// Why a copy has no room for a character, or None when it has.
+    fn no_room(&self, key: &str, id: i64) -> Option<String> {
+        let dungeon = self.world.dungeons.get(&self.copies.list.get(key)?.dungeon)?;
+        let others = self.others_in(key, id);
+        if (others.len() as i64) < dungeon.players {
+            return None;
+        }
+        let who = match &others[..] {
+            [one] => format!("{one} is"),
+            [most @ .., last] => format!("{} and {last} are", most.join(", ")),
+            [] => "No one is".into(),
+        };
+        let (name, most) = (&dungeon.name, dungeon.players);
+        Some(format!(
+            "{who} in your party's copy of {name}, which holds {most}. Leave the party to have a copy of your own."
+        ))
+    }
+
+    /// Brings a player into its copy of a dungeon by one of its ways, making the copy if there's
+    /// none, or says why it can't come in.
     #[cfg_attr(not(test), expect(dead_code, reason = "portals (#488) bring players in"))]
+    pub(super) fn enter_dungeon(&mut self, id: i64, dungeon: &str, way: &str) -> Result<(), String> {
+        const NO_WAY: &str = "That doesn't lead anywhere.";
+        let world = self.world.clone();
+        let read = world.dungeons.get(dungeon).ok_or(NO_WAY)?;
+        let Way::Portal { inside, .. } = read.ways.iter().find(|w| w.id() == way).ok_or(NO_WAY)?;
+        if self.player(id).is_none() {
+            return Ok(());
+        }
+        let key = match self.copy_of(id, dungeon) {
+            Some(key) => key,
+            None => {
+                let party = self.combat.state.parties.of.get(&id).copied();
+                let owner = party.map_or_else(|| Owner::People([id].into()), Owner::Party);
+                self.make_copy(dungeon, owner).ok_or(NO_WAY)?
+            }
+        };
+        if let Some(why) = self.no_room(&key, id) {
+            return Err(why);
+        }
+        let came_in = CameIn {
+            dungeon: dungeon.into(),
+            way: way.into(),
+        };
+        self.copies.came_in.insert(id, came_in.clone());
+        if let Some(saver) = self.saver() {
+            saver.save_came_in(id, came_in);
+        }
+        self.put(id, &key, inside.at, inside.yaw);
+        Ok(())
+    }
+
+    /// Outside the way into a dungeon a character came by: its portal's end in the world.
+    fn door_of(&self, id: i64) -> Option<Position> {
+        let came_in = self.copies.came_in.get(&id)?;
+        let dungeon = self.world.dungeons.get(&came_in.dungeon)?;
+        let Way::Portal { world: out, .. } = dungeon.ways.iter().find(|w| w.id() == came_in.way)?;
+        self.world.has_continent(&out.land).then(|| Position {
+            continent: out.land.clone(),
+            at: out.end.at,
+            yaw: out.end.yaw,
+        })
+    }
+
+    /// Where a character entering the game was: where it left, or outside the door it came in by
+    /// when that was a copy that's gone, isn't its any more or has no room. None for a place the
+    /// World no longer has.
+    pub(super) fn left_at(&self, c: &Character) -> Option<Position> {
+        let left = c.position.as_ref()?;
+        if self.world.has_continent(&left.continent) {
+            return Some(left.clone());
+        }
+        let copy = self.copies.list.get(&left.continent);
+        if copy.is_some_and(|copy| self.has_copy(c.id, copy)) && self.no_room(&left.continent, c.id).is_none()
+        {
+            return Some(left.clone());
+        }
+        // Only a place in a dungeon has a door: a Land that's gone has an arrival.
+        if place_of(&left.continent) == left.continent {
+            return None;
+        }
+        self.door_of(c.id)
+    }
+
+    /// Puts a player in a place, facing `yaw`.
     pub(super) fn put(&mut self, id: i64, key: &str, at: [f64; 3], yaw: f64) {
         if let Some(u) = self.combat.get_mut(id) {
             u.body.yaw = yaw;

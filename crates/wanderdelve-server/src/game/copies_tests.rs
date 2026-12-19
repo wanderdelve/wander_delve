@@ -3,10 +3,11 @@
 
 use std::sync::Arc;
 
+use wanderdelve_protocol::rails::Position;
 use wanderdelve_source::testing::{self, DUNGEON};
 use wanderdelve_world::World;
 
-use super::copies::place_of;
+use super::copies::{Owner, place_of};
 use super::tests::{Conn, FROST, character, enter, put_records};
 use super::{Clock, Game};
 
@@ -68,6 +69,29 @@ fn mobs(game: &Game, key: &str) -> Vec<i64> {
     ids
 }
 
+fn alone(id: i64) -> Owner {
+    Owner::People([id].into())
+}
+
+/// Puts `other` in `leader`'s party.
+pub(super) fn join(game: &mut Game, leader: i64, other: i64) {
+    let name = game.player(other).unwrap().name.clone();
+    game.invite(leader, &[&name]).unwrap();
+    game.answer_invite(other, true).unwrap();
+}
+
+/// Where a player is: the place's key.
+pub(super) fn place(game: &Game, id: i64) -> String {
+    game.player(id).unwrap().continent.clone()
+}
+
+/// Brings a player in by the cellar's door, settled.
+pub(super) fn go_in(game: &mut Game, id: i64) -> Result<(), String> {
+    let done = game.enter_dungeon(id, DUNGEON, "door");
+    game.settle();
+    done
+}
+
 fn appeared(heard: &[serde_json::Value]) -> Vec<i64> {
     heard
         .iter()
@@ -81,8 +105,8 @@ fn each_copy_has_its_own_mobs_and_those_in_one_see_nothing_of_another() {
     let mut cellar = cellar();
     let game = &mut cellar.game;
     let (mut ada, mut bo) = (play(game, 1, "Ada"), play(game, 2, "Bo"));
-    let one = game.make_copy(DUNGEON).unwrap();
-    let two = game.make_copy(DUNGEON).unwrap();
+    let one = game.make_copy(DUNGEON, alone(1)).unwrap();
+    let two = game.make_copy(DUNGEON, alone(2)).unwrap();
     assert_ne!(one, two);
     assert_eq!((place_of(&one), place_of("main")), (DUNGEON, "main"));
     assert_eq!((mobs(game, &one).len(), mobs(game, &two).len()), (3, 3));
@@ -132,9 +156,81 @@ fn each_copy_has_its_own_mobs_and_those_in_one_see_nothing_of_another() {
 #[test]
 fn a_copy_s_walls_keep_those_in_it_in() {
     let mut cellar = cellar();
-    let key = cellar.game.make_copy(DUNGEON).unwrap();
+    let key = cellar.game.make_copy(DUNGEON, alone(1)).unwrap();
     let enters = |key: &str| cellar.game.grounds()[key].enters(INSIDE, OUTSIDE).unwrap();
     assert!(enters(&key).is_some());
     assert!(enters("main").is_none());
-    assert!(cellar.game.make_copy("nothing").is_none());
+    assert!(cellar.game.make_copy("nothing", alone(1)).is_none());
+}
+
+#[test]
+fn a_party_has_one_copy_and_one_alone_has_its_own_with_room_for_as_many_as_it_holds() {
+    let mut cellar = cellar();
+    let game = &mut cellar.game;
+    let _conns = [play(game, 1, "Ada"), play(game, 2, "Bo"), play(game, 3, "Cy")];
+    join(game, 1, 2);
+    go_in(game, 1).unwrap();
+    go_in(game, 3).unwrap();
+    assert_ne!(place(game, 1), place(game, 3));
+    let p = game.player(1).unwrap();
+    assert_eq!((p.at, p.zone.as_str()), (INSIDE, DUNGEON));
+    drop(p);
+
+    // It holds one, so the other in the party stays outside, till that one's out.
+    let why = go_in(game, 2).unwrap_err();
+    assert_eq!(
+        why,
+        "Ada is in your party's copy of The Cellar, which holds 1. Leave the party to have a copy of your own."
+    );
+    assert_eq!(place(game, 2), "main");
+    let theirs = place(game, 1);
+    game.put(1, "main", OUTSIDE, 0.0);
+    go_in(game, 2).unwrap();
+    assert_eq!(place(game, 2), theirs, "the same copy");
+    assert_eq!(game.copies.list.len(), 2);
+
+    // Out of the party, the first has a copy of its own.
+    assert!(go_in(game, 1).is_err());
+    game.leave_party(1, &[]).unwrap();
+    go_in(game, 1).unwrap();
+    assert!(place(game, 1) != theirs && game.copies.list.len() == 3);
+    assert!(game.enter_dungeon(1, DUNGEON, "window").is_err());
+    assert!(game.enter_dungeon(1, "nothing", "door").is_err());
+}
+
+#[test]
+fn coming_back_you_are_where_you_left_or_at_the_door_when_there_is_no_copy_for_you() {
+    let mut cellar = cellar();
+    let game = &mut cellar.game;
+    let (_ada, _bo) = (play(game, 1, "Ada"), play(game, 2, "Bo"));
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    let mut back = character(1, "Ada");
+    let left = |key: &str| {
+        Some(Position {
+            continent: key.into(),
+            at: [150.0, 10.0, 110.0],
+            yaw: 2.0,
+        })
+    };
+    back.position = left(&key);
+    game.remove(1);
+    assert_eq!(game.left_at(&back), back.position);
+    let door = Position {
+        continent: "main".into(),
+        at: OUTSIDE,
+        yaw: 0.0,
+    };
+    for other in ["cellar~1", "cellar~2"] {
+        back.position = left(other);
+        assert_eq!(game.left_at(&back), Some(door.clone()), "a copy that's gone");
+    }
+    // Someone else's copy, or a place there never was.
+    go_in(game, 2).unwrap();
+    game.remove(2);
+    let mut bo = back.clone();
+    (bo.id, bo.position) = (2, left(&key));
+    assert_eq!(game.left_at(&bo), Some(door));
+    bo.position = left("nowhere");
+    assert_eq!(game.left_at(&bo), None);
 }

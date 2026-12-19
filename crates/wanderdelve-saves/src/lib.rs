@@ -411,7 +411,17 @@ const MIGRATIONS: &[&str] = &[
     // some, and own_keys that it plays with them.
     "ALTER TABLE characters ADD COLUMN has_keys INTEGER NOT NULL DEFAULT 0;
     UPDATE characters SET has_keys = own_keys;",
+    // The way a character most recently came into a dungeon.
+    "ALTER TABLE characters ADD COLUMN came_in_dungeon TEXT;
+    ALTER TABLE characters ADD COLUMN came_in_way TEXT;",
 ];
+
+/// A way into a dungeon, by its id there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CameIn {
+    pub dungeon: String,
+    pub way: String,
+}
 
 /// A character's level and experience, as the game keeps them.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -865,6 +875,28 @@ impl Saves {
         let home = (!home.is_empty()).then_some(home);
         self.conn
             .execute("UPDATE characters SET home = ?2 WHERE id = ?1", params![id, home])?;
+        Ok(())
+    }
+
+    /// The way each character that's been in a dungeon most recently came into one.
+    pub fn ways_in(&self) -> Result<Vec<(i64, CameIn)>> {
+        let mut q = self.conn.prepare(
+            "SELECT id, came_in_dungeon, came_in_way FROM characters
+             WHERE came_in_dungeon IS NOT NULL AND came_in_way IS NOT NULL ORDER BY id",
+        )?;
+        let rows = q.query_map([], |r| {
+            let (dungeon, way) = (r.get(1)?, r.get(2)?);
+            Ok((r.get(0)?, CameIn { dungeon, way }))
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Keeps the way a character most recently came into a dungeon.
+    pub fn save_came_in(&self, id: i64, w: &CameIn) -> Result<()> {
+        self.conn.execute(
+            "UPDATE characters SET came_in_dungeon = ?2, came_in_way = ?3 WHERE id = ?1",
+            params![id, w.dungeon, w.way],
+        )?;
         Ok(())
     }
 
@@ -1434,7 +1466,9 @@ mod tests {
         saves
             .conn
             .execute_batch(
-                "ALTER TABLE characters DROP COLUMN has_keys;
+                "ALTER TABLE characters DROP COLUMN came_in_dungeon;
+                 ALTER TABLE characters DROP COLUMN came_in_way;
+                 ALTER TABLE characters DROP COLUMN has_keys;
                  ALTER TABLE players DROP COLUMN admin;
                  ALTER TABLE characters ADD COLUMN system_admin INTEGER NOT NULL DEFAULT 0;",
             )
@@ -1473,7 +1507,9 @@ mod tests {
             saves
                 .conn
                 .execute_batch(
-                    "ALTER TABLE characters DROP COLUMN has_keys;
+                    "ALTER TABLE characters DROP COLUMN came_in_dungeon;
+                     ALTER TABLE characters DROP COLUMN came_in_way;
+                     ALTER TABLE characters DROP COLUMN has_keys;
                      ALTER TABLE characters ADD COLUMN system_admin INTEGER NOT NULL DEFAULT 0;",
                 )
                 .unwrap();
@@ -1604,7 +1640,6 @@ mod tests {
             .conn
             .execute_batch("DROP TABLE invites; DROP TABLE settings; DROP TABLE players;")
             .unwrap();
-        rewind_to(&saves, "CREATE TABLE players");
         saves
             .import_character(&Character {
                 user_id: 3,
@@ -1612,6 +1647,7 @@ mod tests {
                 ..ada()
             })
             .unwrap();
+        rewind_to(&saves, "CREATE TABLE players");
         drop(saves);
         let saves = Saves::open(&path).unwrap();
         assert_eq!(saves.player_name(3).unwrap().as_deref(), Some("Nev"));
@@ -1688,6 +1724,20 @@ mod tests {
         assert!(saves.save_build(7, "", &Default::default()).unwrap());
         assert_eq!(saves.character(7).unwrap().unwrap().specialization, None);
         assert!(!saves.save_build(99, "", &Default::default()).unwrap());
+    }
+
+    #[test]
+    fn keeps_the_way_a_character_last_came_into_a_dungeon() {
+        let saves = Saves::in_memory().unwrap();
+        saves.import_character(&ada()).unwrap();
+        assert_eq!(saves.ways_in().unwrap(), []);
+        let by = |way: &str| CameIn {
+            dungeon: "cellar".into(),
+            way: way.into(),
+        };
+        saves.save_came_in(7, &by("door")).unwrap();
+        saves.save_came_in(7, &by("window")).unwrap();
+        assert_eq!(saves.ways_in().unwrap(), [(7, by("window"))]);
     }
 
     #[test]

@@ -11,7 +11,7 @@ use wanderdelve_protocol::rails::{
     AchievementProgress, Ally, Character, Death, FoundSecret, Gear, Ignored, Kept, KnownProfession,
     LootedObject, Position, QuestProgress, ReadText, Standing, Summon,
 };
-use wanderdelve_saves::{KeptLetter, Progress, Report, Saves, Seen};
+use wanderdelve_saves::{CameIn, KeptLetter, Progress, Report, Saves, Seen};
 
 enum Ask {
     ByName(String, oneshot::Sender<Result<Option<Character>, String>>),
@@ -38,6 +38,7 @@ enum Ask {
     SaveSummons(i64, Vec<Summon>),
     SaveKept(i64, Box<Kept>),
     SaveHome(i64, String),
+    SaveCameIn(i64, CameIn),
     SaveClass(i64, String),
     SaveGear(i64, Box<Gear>),
     SaveLooted(i64, LootedObject),
@@ -187,6 +188,11 @@ impl Saver {
 
     pub fn save_home(&self, id: i64, home: String) {
         let _ = self.tx.send(Ask::SaveHome(id, home));
+    }
+
+    /// Keeps the way a character most recently came into a dungeon.
+    pub fn save_came_in(&self, id: i64, w: CameIn) {
+        let _ = self.tx.send(Ask::SaveCameIn(id, w));
     }
 
     pub fn save_summons(&self, id: i64, summons: Vec<Summon>) {
@@ -385,6 +391,7 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
             Ask::SaveDeath(id, d) => report(id, "death", saves.save_death(id, d.as_ref())),
             Ask::SaveKept(id, k) => report(id, "health and statuses", saves.save_kept(id, &k).map(|_| true)),
             Ask::SaveHome(id, h) => report(id, "home", saves.save_home(id, &h).map(|_| true)),
+            Ask::SaveCameIn(id, w) => report(id, "way in", saves.save_came_in(id, &w).map(|_| true)),
             Ask::SaveClass(id, c) => report(id, "class", saves.save_class(id, &c).map(|_| true)),
             Ask::SaveSummons(id, list) => report(id, "summons", saves.save_summons(id, &list)),
             Ask::SaveGear(id, gear) => report(id, "what it wears and carries", saves.save_gear(id, &gear)),
