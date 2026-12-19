@@ -80,8 +80,9 @@ pub struct ManageScreen {
     problem: Option<String>,
     remotes: RemoteGames,
     /// An export being written, and where the last one went.
-    exporting: Option<Loading<Result<String, String>>>,
-    exported: Option<String>,
+    exporting: Option<Loading<Result<(std::path::PathBuf, String), String>>>,
+    /// The Game last exported, and what there is to say of it.
+    exported: Option<(std::path::PathBuf, String)>,
     /// A zip being picked, and what for.
     picking: Option<(PickedFor, crate::pick::Picking)>,
     /// The exported Game picked to open, till it's begun, and it being opened.
@@ -384,6 +385,7 @@ impl ManageScreen {
                 self.forget_users();
                 self.games = Some(manage::games(shared.folders.root()));
                 self.problem = None;
+                self.exported = None;
                 self.pane = Pane::Game(folder);
             }
             Err(why) => {
@@ -556,7 +558,7 @@ impl ManageScreen {
         if let Some(done) = self.exporting.as_ref().and_then(Loading::take) {
             self.exporting = None;
             match done {
-                Ok(said) => self.exported = Some(said),
+                Ok(done) => self.exported = Some(done),
                 Err(why) => self.problem = Some(why),
             }
         }
@@ -593,7 +595,7 @@ impl ManageScreen {
                     let given = wanderdelve_server::export::write(&folder, &packages, &out)
                         .and_then(|()| files.give(&out));
                     let _ = std::fs::remove_dir_all(&kept);
-                    given.map(|()| "Exported to your Downloads.".into())
+                    given.map(|()| (folder, "Exported to your Downloads.".into()))
                 }));
                 return;
             }
@@ -608,10 +610,12 @@ impl ManageScreen {
             self.exported = None;
             self.exporting = Some(Loading::start(ui.ctx(), move || {
                 wanderdelve_server::export::write(&folder, &packages, &out)
-                    .map(|()| format!("Exported to {}.", out.display()))
+                    .map(|()| (folder, format!("Exported to {}.", out.display())))
             }));
         });
-        if let Some(said) = &self.exported {
+        if let Some((folder, said)) = &self.exported
+            && *folder == row.folder
+        {
             ui.label(theme::muted(said));
         }
     }

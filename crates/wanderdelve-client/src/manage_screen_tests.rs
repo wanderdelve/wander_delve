@@ -507,9 +507,10 @@ fn on_a_phone(
 fn a_phone_exports_a_game_deletes_it_and_opens_it_again() {
     let (data, shared) = fresh();
     game_in(data.path(), "mine", "Mine");
+    game_in(data.path(), "other", "Other");
     let files = std::sync::Arc::new(PhoneFiles::default());
     let mut harness = on_a_phone(shared, &files);
-    harness.get_by_label_contains("Mine ").click();
+    harness.get_by_label_contains("Mine\n").click();
     testing::settle(&mut harness);
     for label in ["Users and characters", "Problem reports"] {
         assert!(
@@ -519,6 +520,14 @@ fn a_phone_exports_a_game_deletes_it_and_opens_it_again() {
     }
     click(&mut harness, "Export…");
     testing::wait_for(&mut harness, "Exported to your Downloads.");
+    harness.get_by_label_contains("Other\n").click();
+    testing::settle(&mut harness);
+    assert!(
+        harness.query_by_label("Exported to your Downloads.").is_none(),
+        "it's said only of the Game that was"
+    );
+    harness.get_by_label_contains("Mine\n").click();
+    testing::settle(&mut harness);
     assert!(
         !data.path().join("exporting").exists(),
         "nothing's left in the app's own folder"
@@ -537,6 +546,10 @@ fn a_phone_exports_a_game_deletes_it_and_opens_it_again() {
     click(&mut harness, "Pick its zip…");
     testing::wait_for_enabled(&mut harness, "Export…");
     assert!(data.path().join("games/mine/game.toml").is_file());
+    assert!(
+        harness.query_by_label("Exported to your Downloads.").is_none(),
+        "the Game it was said of is gone"
+    );
 }
 
 #[test]
@@ -547,7 +560,7 @@ fn a_phone_supplies_a_missing_package_from_a_picked_zip() {
     std::fs::write(&zip, wanderdelve_game::testing::take_away(&world)).unwrap();
     let files = std::sync::Arc::new(PhoneFiles::default());
     let mut harness = on_a_phone(shared, &files);
-    harness.get_by_label_contains("Mine ").click();
+    harness.get_by_label_contains("Mine\n").click();
     testing::settle(&mut harness);
     // Closing the picker with nothing picked changes nothing.
     click(&mut harness, "Supply zip…");

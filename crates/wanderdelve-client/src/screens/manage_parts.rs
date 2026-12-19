@@ -12,15 +12,32 @@ pub fn problem(ui: &mut egui::Ui, problem: &Option<String>) {
     }
 }
 
-/// A Game in Manage's list: its name, and how it stands at the right, marked while it's picked.
+/// How wide Manage's list has to be for how a Game stands to fit beside its name.
+const BESIDE: f32 = 300.0;
+
+/// A Game in Manage's list: its name, with how it stands at the right, or under it in a narrow
+/// list, marked while it's picked.
 pub fn game_button(ui: &mut egui::Ui, name: &str, summary: String, picked: bool) -> egui::Response {
     let mut text = RichText::new(name).size(16.0);
     if picked {
         text = text.color(theme::ACCENT);
     }
-    let mut button = egui::Button::new(text)
-        .right_text(theme::muted(summary))
-        .min_size(Vec2::new(ui.available_width(), 48.0));
+    let width = ui.available_width();
+    let mut button = if width < BESIDE {
+        let mut both = egui::text::LayoutJob::default();
+        for part in [text, theme::muted(format!("\n{summary}"))] {
+            part.append_to(
+                &mut both,
+                ui.style(),
+                egui::FontSelection::Default,
+                egui::Align::Center,
+            );
+        }
+        egui::Button::new(both)
+    } else {
+        egui::Button::new(text).right_text(theme::muted(summary))
+    }
+    .min_size(Vec2::new(width, 48.0));
     if picked {
         button = button
             .fill(theme::SELECTED)
