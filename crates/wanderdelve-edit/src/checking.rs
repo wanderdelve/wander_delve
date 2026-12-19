@@ -5,6 +5,7 @@ use wanderdelve_source::Dungeon;
 use wanderdelve_source::land::Land;
 use wanderdelve_source::records::Records;
 use wanderdelve_world::dungeons::PORTALS;
+use wanderdelve_world::linkstones::LINKSTONES;
 
 use crate::Editing;
 use crate::catalog::Catalog;
@@ -41,24 +42,26 @@ impl Editing {
         package.records = self.package.records.clone();
         let land = self.package.lands[&self.land].clone();
         package.lands.insert(self.land.clone(), land);
-        // Elsewhere, only the portals, which may be joined to its own.
-        let portals = |records: &Records| {
+        // Elsewhere, only the portals and Linkstones, which may be joined to its own.
+        let joins = |records: &Records| {
             let mut out = Records::default();
-            for (id, r) in records.of(PORTALS) {
-                let _ = out.insert(PORTALS, id, r.clone());
+            for kind in [PORTALS, LINKSTONES] {
+                for (id, r) in records.of(kind) {
+                    let _ = out.insert(kind, id, r.clone());
+                }
             }
             out
         };
         for (key, other) in &self.package.lands {
             if let (true, Ok(mut land)) = (*key != self.land, Land::new(key)) {
-                land.records = portals(&other.records);
+                land.records = joins(&other.records);
                 package.lands.insert(key.clone(), land);
             }
         }
         for (id, other) in &self.package.dungeons {
             if let Ok(mut dungeon) = Dungeon::new(id) {
                 dungeon.settings = other.settings.clone();
-                dungeon.records = portals(&other.records);
+                dungeon.records = joins(&other.records);
                 package.dungeons.insert(id.clone(), dungeon);
             }
         }

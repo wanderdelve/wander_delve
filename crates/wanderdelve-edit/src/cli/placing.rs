@@ -1,5 +1,5 @@
 //! The commands for what's placed on a Land by hand: objects, structures, templates, slabs, units,
-//! spawn areas, graveyards, arrivals and dungeons' portals.
+//! spawn areas, graveyards, arrivals, dungeons' portals and Linkstones.
 
 use super::{Among, OnLand, Printed, editing, opened_among, picked, place, saved};
 use anyhow::{Context as _, Result, anyhow};
@@ -525,6 +525,114 @@ pub enum ArrivalCommand {
     },
 }
 
+/// What to set of a Linkstone.
+#[derive(clap::Args, Debug)]
+pub struct LinkstoneSettings {
+    /// Its foot's height in feet. Left out, it stands on the ground; in a dungeon it has to be given.
+    #[arg(long, allow_hyphen_values = true)]
+    y: Option<f64>,
+    /// The way it faces, radians; 0 faces +z.
+    #[arg(long, allow_hyphen_values = true)]
+    yaw: Option<f64>,
+    /// What it's held in: stone-plinth, iron-claws, grasping-roots, brass-rings, standing-stone or
+    /// chains, which hang from the ceiling. Left out or empty, it's stone-plinth.
+    #[arg(long)]
+    holder: Option<String>,
+    /// The pattern its fog moves in: welling-fog, opening-clouds, pool-rings, slow-breath,
+    /// drawn-threads, deep-well, rising-motes or ink-veins. Left out or empty, it's deep-well.
+    #[arg(long)]
+    pattern: Option<String>,
+    /// Its light's color, #rrggbb. Left out or empty, it's violet.
+    #[arg(long)]
+    color: Option<String>,
+    /// Which way its fog runs, up or down. Left out or empty, it's up.
+    #[arg(long)]
+    flow: Option<String>,
+}
+
+impl LinkstoneSettings {
+    fn change(self, name: Option<String>, at: Option<[f64; 2]>) -> crate::linkstones::LinkstoneChange {
+        crate::linkstones::LinkstoneChange {
+            name,
+            at,
+            y: self.y,
+            yaw: self.yaw,
+            holder: self.holder,
+            pattern: self.pattern,
+            color: self.color,
+            flow: self.flow,
+        }
+    }
+}
+
+/// What `linkstone` does. Each is picked by its id where it stands, and connected to by its name, one
+/// no other in the package has.
+#[derive(Subcommand, Debug)]
+pub enum LinkstoneCommand {
+    /// Lists every Linkstone in the package, where it stands and what it's connected to. Changes
+    /// nothing.
+    List {
+        /// The package's source folder.
+        folder: std::path::PathBuf,
+    },
+    /// Places a Linkstone, and saves the Land or dungeon. Prints it.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        /// What others connect to it by.
+        #[arg(long)]
+        name: String,
+        /// The middle of its foot, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        #[command(flatten)]
+        settings: LinkstoneSettings,
+    },
+    /// Changes what's given of a Linkstone, and saves the Land or dungeon. Prints it as changed. Those
+    /// on the same Land or in the same dungeon go by its new name; connect any elsewhere again.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: Option<String>,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: Option<[f64; 2]>,
+        #[command(flatten)]
+        settings: LinkstoneSettings,
+    },
+    /// Connects a Linkstone to another, on any Land or in any dungeon, and saves the Land or dungeon.
+    /// You can go either way. Prints it as changed.
+    Connect {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        /// The other's name.
+        #[arg(long)]
+        to: String,
+    },
+    /// Takes a connection away, and saves the Land or dungeon. Prints it as changed.
+    Disconnect {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        /// The other's name.
+        #[arg(long)]
+        from: String,
+    },
+    /// Takes a Linkstone away, and saves the Land or dungeon.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+    },
+}
+
 /// What to set of a portal's end.
 #[derive(clap::Args, Debug)]
 pub struct PortalSettings {
@@ -993,6 +1101,59 @@ pub(super) fn arrival(command: ArrivalCommand) -> Result<Printed> {
         ArrivalCommand::Remove { land, id } => {
             let mut editing = editing(&land)?;
             editing.remove_arrival(&id).map_err(msg)?;
+            saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs a `linkstone` command.
+pub(super) fn linkstone(command: LinkstoneCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        LinkstoneCommand::List { folder } => {
+            let package = wanderdelve_source::Package::read(&folder)?;
+            Printed::json(&serde_json::to_value(crate::linkstones::package_stones(
+                &package,
+            ))?)
+        }
+        LinkstoneCommand::Add {
+            land,
+            name,
+            at,
+            settings,
+        } => {
+            let mut editing = editing(&land)?;
+            let s = editing
+                .add_linkstone(&name, at, &settings.change(None, None))
+                .map_err(msg)?;
+            saved(editing, serde_json::to_value(s)?)
+        }
+        LinkstoneCommand::Change {
+            land,
+            id,
+            name,
+            at,
+            settings,
+        } => {
+            let mut editing = editing(&land)?;
+            let s = editing
+                .change_linkstone(&id, &settings.change(name, at))
+                .map_err(msg)?;
+            saved(editing, serde_json::to_value(s)?)
+        }
+        LinkstoneCommand::Connect { land, id, to } => {
+            let mut editing = editing(&land)?;
+            let s = editing.connect_linkstone(&id, &to).map_err(msg)?;
+            saved(editing, serde_json::to_value(s)?)
+        }
+        LinkstoneCommand::Disconnect { land, id, from } => {
+            let mut editing = editing(&land)?;
+            let s = editing.disconnect_linkstone(&id, &from).map_err(msg)?;
+            saved(editing, serde_json::to_value(s)?)
+        }
+        LinkstoneCommand::Remove { land, id } => {
+            let mut editing = editing(&land)?;
+            editing.remove_linkstone(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
         }
     }

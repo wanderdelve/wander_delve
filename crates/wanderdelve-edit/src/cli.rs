@@ -45,9 +45,9 @@ use layout::{
 use looking::{Check, check, details, get, lights, map, picture, render, skilling, validate};
 use packages::{DependCommand, DungeonCommand, LandCommand, WorldCommand, depend, dungeon, land, new, world};
 use placing::{
-    ArrivalCommand, GraveyardCommand, LootCommand, ObjectCommand, PortalCommand, SlabCommand,
-    SpawnAreaCommand, StructureCommand, TemplateCommand, UnitCommand, arrival, graveyard, loot, object,
-    portal, slab, spawn_area, structure, template, unit,
+    ArrivalCommand, GraveyardCommand, LinkstoneCommand, LootCommand, ObjectCommand, PortalCommand,
+    SlabCommand, SpawnAreaCommand, StructureCommand, TemplateCommand, UnitCommand, arrival, graveyard,
+    linkstone, loot, object, portal, slab, spawn_area, structure, template, unit,
 };
 use records::{
     ClassCommand, DialogueCommand, FactionCommand, ItemCommand, LootTableCommand, OriginCommand,
@@ -472,6 +472,10 @@ pub enum Command {
     /// lists, changes and removes them.
     #[command(subcommand)]
     Portal(PortalCommand),
+    /// Places Linkstones, the glowing spheres you travel between, on a Land or in a dungeon, connects
+    /// them to each other, and lists, changes and removes them.
+    #[command(subcommand)]
+    Linkstone(LinkstoneCommand),
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
@@ -1075,6 +1079,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Arrival(c) => arrival(c),
         Command::Dungeon(c) => dungeon(c),
         Command::Portal(c) => portal(c),
+        Command::Linkstone(c) => linkstone(c),
         Command::Loot(c) => loot(c),
         Command::SpawnArea(c) => spawn_area(c),
         Command::Biome(c) => biome(c),

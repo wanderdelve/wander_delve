@@ -36,6 +36,7 @@ identified!(
     crate::gathering::GatherPoint,
     crate::gathering::GatherTarget,
     crate::graveyards::Graveyard,
+    crate::linkstones::Linkstone,
     crate::locations::Location,
     crate::portals::Portal,
     crate::roads::Road,

@@ -103,6 +103,11 @@ pub enum Flow {
     Down,
 }
 
+impl Flow {
+    /// Each way and its name.
+    pub const ALL: [(Flow, &str); 2] = [(Flow::Up, "up"), (Flow::Down, "down")];
+}
+
 /// A Linkstone, as it's kept where it stands.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Linkstone {
