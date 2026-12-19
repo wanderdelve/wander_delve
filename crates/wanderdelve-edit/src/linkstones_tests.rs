@@ -65,6 +65,17 @@ fn linkstones_are_placed_changed_connected_listed_and_removed() {
     assert_eq!(stone(&["list"]).unwrap()[1]["connected"], json!([]));
     assert!(stone(&["disconnect", "--id", &id, "--from", "cellar"]).is_err());
 
+    let set =
+        |title: &str, arrive: &str| stone(&["change", "--id", &id, "--title", title, "--arrive", arrive]);
+    let titled = set("The Town", "1.5").unwrap();
+    assert_eq!(
+        (&titled["title"], &titled["arrive"]),
+        (&json!("The Town"), &json!(1.5))
+    );
+    let usual = set("", "as-before").unwrap();
+    assert!(usual.get("title").is_none() && usual.get("arrive").is_none());
+    assert!(set("", "north").is_err() && set("", "NaN").is_err());
+
     let moved = stone(&["change", "--id", &id, "--at", "8,6", "--color", "#ff8000"]).unwrap();
     assert_eq!(
         (&moved["at"], &moved["color"]),

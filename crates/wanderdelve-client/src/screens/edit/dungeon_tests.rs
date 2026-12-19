@@ -138,6 +138,18 @@ fn a_linkstone_is_placed_given_its_look_connected_moved_and_removed() {
     h.run_ok();
     press(&mut h, "Iron claws");
     assert!(holder(&h).kind.ends_with("iron-claws"));
+    press(&mut h, "Turns those who arrive");
+    assert_eq!(stones(&h)[0].stone.arrive, Some(0.0));
+    h.get_by_label("to face");
+    press(&mut h, "Turns those who arrive");
+    assert_eq!(stones(&h)[0].stone.arrive, None);
+    h.get_by_label("Title").click();
+    h.run_ok();
+    h.get_by_label("Title").type_text("The Deeps");
+    h.run_ok();
+    h.key_press(egui::Key::Enter);
+    h.run_ok();
+    assert_eq!(stones(&h)[0].stone.title.as_deref(), Some("The Deeps"));
     h.get_by_label("Fog runs").click();
     h.run_ok();
     press(&mut h, "Down");

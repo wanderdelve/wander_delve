@@ -22,6 +22,8 @@ pub(super) struct Linking {
     pub markers: Markers,
     /// The name being typed for the one picked.
     naming: Option<String>,
+    /// The title being typed for it.
+    titling: Option<String>,
     /// A field's being dragged, so what it changes is one change to undo once it's let go.
     changing: bool,
 }
@@ -149,6 +151,21 @@ impl EditScreen {
             self.linking.naming = Some(name);
         }
         next_row(ui);
+        let label = ui
+            .label("Title")
+            .on_hover_text("What players choosing where to go see it called");
+        let own = s.title.clone().unwrap_or_default();
+        let mut title = self.linking.titling.take().unwrap_or_else(|| own.clone());
+        let field = egui::TextEdit::singleline(&mut title)
+            .desired_width(180.0)
+            .hint_text("its place's name");
+        let field = ui.add(field).labelled_by(label.id);
+        if field.lost_focus() && title != own {
+            change.title = Some(title);
+        } else if field.has_focus() {
+            self.linking.titling = Some(title);
+        }
+        next_row(ui);
         change.holder = choice(ui, "Holder", &Holder::ALL, holder);
         next_row(ui);
         let label = ui.label("Foot's height");
@@ -162,6 +179,21 @@ impl EditScreen {
         let drag = egui::DragValue::new(&mut deg).max_decimals(0).suffix("°");
         if ui.add(drag).labelled_by(label.id).changed() {
             change.yaw = Some(deg.to_radians());
+        }
+        next_row(ui);
+        let mut turns = s.arrive.is_some();
+        let check = ui.checkbox(&mut turns, "Turns those who arrive");
+        let check = check.on_hover_text("Otherwise they face the way they did before");
+        if check.changed() {
+            change.arrive = Some(turns.then_some(s.yaw));
+        }
+        if let Some(arrive) = s.arrive {
+            let label = ui.label("to face").on_hover_text("0 is south");
+            let mut deg = arrive.to_degrees();
+            let drag = egui::DragValue::new(&mut deg).max_decimals(0).suffix("°");
+            if ui.add(drag).labelled_by(label.id).changed() {
+                change.arrive = Some(Some(deg.to_radians()));
+            }
         }
         next_row(ui);
         change.pattern = choice(ui, "Pattern", &Pattern::ALL, pattern);

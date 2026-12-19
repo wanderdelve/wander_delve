@@ -98,7 +98,7 @@ Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air
 | Where characters start, and ghosts go | `arrival`, `graveyard` |
 | Dungeons | `dungeon add`, `change`, `list` and `remove`. Place things in one with `--dungeon <id>` in place of `--land`, each with its `--y` |
 | Ways into a dungeon | `portal add` once on a Land and once with `--dungeon`, both with the same `--name`; `portal list`, `change` and `remove` |
-| Linkstones, the glowing spheres you travel between | `linkstone add --name`, on a Land or with `--dungeon`, then `linkstone connect --id --to NAME`; `linkstone list`, `change`, `disconnect` and `remove` |
+| Linkstones, the glowing spheres you travel between | `linkstone add --name`, on a Land or with `--dungeon`, then `linkstone connect --id --to NAME`; `--title` is what players see it called, and `--arrive` the way they face there; `linkstone list`, `change`, `disconnect` and `remove` |
 | Outlines that quests and inns name | `area`, below |
 | Squares, yards and camp floors | `worn`, below |
 | Gathering points | `gather` |

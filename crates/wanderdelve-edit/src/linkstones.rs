@@ -1,5 +1,5 @@
 //! Linkstones, each kept where it stands: a Land's and a dungeon's linkstones records, `{id, name, at,
-//! yaw, holder, pattern, color, flow, links}`. `links` are the names of stones it's connected to, on
+//! yaw, title, arrive, holder, pattern, color, flow, links}`. `links` are the names of stones it's connected to, on
 //! any Land or in any dungeon, and either of two naming the other connects both. Each change is one in
 //! the stroke. Its yaw is in radians, as a character's is: 0 faces +z.
 
@@ -30,6 +30,12 @@ pub struct Linkstone {
     /// The way it faces, radians.
     #[serde(default)]
     pub yaw: f64,
+    /// What players choosing where to go see it called. Without one, they see its place's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The way those who arrive at it face, radians. Without one, they face the way they did before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrive: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub holder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -70,8 +76,8 @@ fn named<T: Copy>(all: &[(T, &str)], name: Option<&str>) -> Option<T> {
     all.iter().find(|(_, n)| *n == name).map(|(t, _)| *t)
 }
 
-/// What to set of a stone: each part given. An empty holder, pattern, color or flow goes back to the
-/// usual.
+/// What to set of a stone: each part given. An empty title, holder, pattern, color or flow goes back
+/// to the usual.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LinkstoneChange {
     pub name: Option<String>,
@@ -81,6 +87,9 @@ pub struct LinkstoneChange {
     /// in a dungeon.
     pub y: Option<f64>,
     pub yaw: Option<f64>,
+    pub title: Option<String>,
+    /// The way those who arrive at it face, or `Some(None)` for the way they did before.
+    pub arrive: Option<Option<f64>>,
     pub holder: Option<String>,
     pub pattern: Option<String>,
     pub color: Option<String>,
@@ -217,7 +226,7 @@ impl Editing {
                 other.place()
             ));
         }
-        if !s.yaw.is_finite() {
+        if !s.yaw.is_finite() || s.arrive.is_some_and(|a| !a.is_finite()) {
             return Some("a yaw is a number of radians".into());
         }
         let known = [
@@ -259,6 +268,12 @@ impl Editing {
         if let Some(yaw) = change.yaw {
             s.yaw = yaw.rem_euclid(std::f64::consts::TAU);
         }
+        if let Some(arrive) = change.arrive {
+            s.arrive = arrive.map(|a| a.rem_euclid(std::f64::consts::TAU));
+        }
+        if let Some(title) = &change.title {
+            s.title = Some(title.trim().to_string()).filter(|t| !t.is_empty());
+        }
         for (own, new) in [
             (&mut s.holder, &change.holder),
             (&mut s.pattern, &change.pattern),
@@ -292,6 +307,8 @@ impl Editing {
             name: String::new(),
             at: [at[0], 0.0, at[1]],
             yaw: 0.0,
+            title: None,
+            arrive: None,
             holder: None,
             pattern: None,
             color: None,

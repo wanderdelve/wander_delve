@@ -534,6 +534,14 @@ pub struct LinkstoneSettings {
     /// The way it faces, radians; 0 faces +z.
     #[arg(long, allow_hyphen_values = true)]
     yaw: Option<f64>,
+    /// What players choosing where to go see it called. Left out or empty, they see the name of the
+    /// Land or dungeon it's in.
+    #[arg(long)]
+    title: Option<String>,
+    /// The way those who arrive at it face, radians; 0 faces +z. Left out or `as-before`, they face
+    /// the way they did before.
+    #[arg(long, value_parser = arrive, allow_hyphen_values = true)]
+    arrive: Option<Arrive>,
     /// What it's held in: stone-plinth, iron-claws, grasping-roots, brass-rings, standing-stone or
     /// chains, which hang from the ceiling. Left out or empty, it's stone-plinth.
     #[arg(long)]
@@ -557,11 +565,28 @@ impl LinkstoneSettings {
             at,
             y: self.y,
             yaw: self.yaw,
+            title: self.title,
+            arrive: self.arrive.map(|a| a.0),
             holder: self.holder,
             pattern: self.pattern,
             color: self.color,
             flow: self.flow,
         }
+    }
+}
+
+/// The way those who arrive face, or None for the way they did before.
+#[derive(Clone, Copy, Debug)]
+pub struct Arrive(Option<f64>);
+
+/// `--arrive`'s value.
+fn arrive(value: &str) -> Result<Arrive, String> {
+    match value {
+        "as-before" => Ok(Arrive(None)),
+        _ => value
+            .parse()
+            .map(|yaw| Arrive(Some(yaw)))
+            .map_err(|_| "give a number of radians, or as-before".into()),
     }
 }
 

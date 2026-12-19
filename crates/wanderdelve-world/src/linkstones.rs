@@ -117,9 +117,13 @@ pub struct Linkstone {
     pub id: String,
     /// What other stones connect to it by, as the World names things.
     pub name: String,
+    /// What those choosing where to go see it called, or None for its place's name.
+    pub title: Option<String>,
     /// Where its foot is, `[x, y, z]` in feet, and which way it faces, in radians.
     pub at: [f64; 3],
     pub yaw: f64,
+    /// The way those who arrive at it face, in radians, or None for the way they did before.
+    pub arrive: Option<f64>,
     pub holder: Holder,
     pub pattern: Pattern,
     pub color: Color,
@@ -132,9 +136,11 @@ pub struct Linkstone {
 #[derive(Deserialize)]
 struct Kept {
     name: String,
+    title: Option<String>,
     at: [f64; 3],
     #[serde(default)]
     yaw: f64,
+    arrive: Option<f64>,
     #[serde(default)]
     holder: Holder,
     #[serde(default)]
@@ -158,6 +164,8 @@ pub fn linkstones(source: &Source) -> Vec<Linkstone> {
         id,
         at: kept.at,
         yaw: kept.yaw,
+        title: kept.title.filter(|t| !t.trim().is_empty()),
+        arrive: kept.arrive,
         holder: kept.holder,
         pattern: kept.pattern,
         color: kept.color.unwrap_or(USUAL_COLOR),
@@ -198,6 +206,7 @@ mod tests {
             false,
             "c",
             serde_json::json!({"id": "c", "name": "cellar", "at": [110.0, 10.0, 110.0], "yaw": 1.5,
+                "title": "The Deeps", "arrive": 0.5,
                 "holder": "iron-claws", "pattern": "ink-veins", "color": "#102030", "flow": "down",
                 "links": ["town"]}),
         );
@@ -214,6 +223,11 @@ mod tests {
         assert_eq!((town.color, town.flow), (USUAL_COLOR, Flow::Up));
         assert_eq!(town.middle(), [10.0, 13.9, 20.0]);
         assert!(town.links.is_empty());
+        assert_eq!((&town.title, town.arrive), (&None, None));
+        assert_eq!(
+            (cellar.title.as_deref(), cellar.arrive),
+            (Some("The Deeps"), Some(0.5))
+        );
         assert!(matches!(cellar.place, Place::Dungeon(_)));
         assert_eq!(
             (cellar.holder, cellar.pattern),
