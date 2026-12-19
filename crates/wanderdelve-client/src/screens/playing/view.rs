@@ -181,10 +181,16 @@ impl Session {
             fingers,
         );
         if phone {
-            let painter = ui.ctx().layer_painter(egui::LayerId::new(
-                egui::Order::Foreground,
-                egui::Id::unique("touch controls"),
-            ));
+            // Under the windows, which have the fingers that touch them, but over the quick map,
+            // which lets them through.
+            let order = if self.maps.quick {
+                egui::Order::Foreground
+            } else {
+                egui::Order::Background
+            };
+            let painter = ui
+                .ctx()
+                .layer_painter(egui::LayerId::new(order, egui::Id::unique("touch controls")));
             let bars = hud::your_phone_bars(&self.scene, &self.book);
             let class = self.scene.you.as_ref().map_or("", |you| you.class.as_str());
             let book = &self.book;

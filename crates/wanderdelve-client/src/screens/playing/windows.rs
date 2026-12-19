@@ -381,11 +381,16 @@ impl Session {
             return None;
         }
         let open = windows > 0 || self.picking_pet_spot;
-        let taken = ui.ctx().egui_wants_keyboard_input();
+        // A phone's back puts its keyboard away first, so the next one is to close chat.
+        let taken = ui.ctx().egui_wants_keyboard_input() && !self.chat_open;
         match crate::menu::escape(taken, self.menu.logging_off.is_some(), open, target != 0) {
             crate::menu::Escape::Nothing => {}
             crate::menu::Escape::Stay => self.conn.send(crate::menu::stay()),
             crate::menu::Escape::Close => {
+                if self.chat_open {
+                    // Typing is what pulls chat down.
+                    self.log.typing = None;
+                }
                 self.windows(true);
                 self.picking_pet_spot = false;
             }
@@ -426,6 +431,8 @@ impl Session {
             self.quest_windows.log_open.shut(close),
             self.profession_windows.open.shut(close),
             self.maps.open.shut(close),
+            self.maps.quick.shut(close),
+            self.chat_open.shut(close),
             self.record_windows.achievements_open.shut(close),
             self.record_windows.reputation_open.shut(close),
             self.record_windows.secrets_open.shut(close),
