@@ -92,8 +92,8 @@ fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_an_alert_says_why() 
 }
 
 #[test]
-#[ignore = "needs a GPU; run by hand to look the portal over"]
-fn pictures_of_a_portal() {
+#[ignore = "needs a GPU; run by hand to look the portals over"]
+fn pictures_of_a_portal_in_every_pattern() {
     let gpu = wanderdelve_render::Gpu::headless().unwrap();
     let mut renderer = wanderdelve_render::Renderer::new(&gpu);
     let mut package = wanderdelve_source::testing::dungeon_world();
@@ -107,10 +107,8 @@ fn pictures_of_a_portal() {
     ] {
         let ground = wanderdelve_ground::Ground::of_place(source.clone(), &dungeons, key);
         renderer.ground = Some(std::sync::Arc::new(ground));
-        let portals = wanderdelve_client::portals::here(&source, &dungeons, "main", inside);
-        renderer.shapes = Some(std::sync::Arc::new(std::sync::Mutex::new(
-            wanderdelve_client::portals::shapes(&portals, 12.3),
-        )));
+        let mut portals = wanderdelve_client::portals::here(&source, &dungeons, "main", inside);
+        wanderdelve_client::portals::pass(&mut portals, 12.3);
         let camera = wanderdelve_render::Camera {
             at: at.into(),
             heading,
@@ -119,9 +117,15 @@ fn pictures_of_a_portal() {
             aspect: 1.5,
         };
         renderer.settle(&gpu, &camera);
-        let picture = wanderdelve_render::Offscreen::new(&gpu, 960, 640);
-        renderer.draw(&gpu, &camera, &picture.view(), (960, 640));
-        let file = testing::pictures_dir().join(format!("portal-{name}.png"));
-        picture.read(&gpu).save(file).unwrap();
+        for (pattern, called) in wanderdelve_world::dungeons::Pattern::ALL {
+            portals[0].pattern = pattern;
+            renderer.shapes = Some(std::sync::Arc::new(std::sync::Mutex::new(
+                wanderdelve_client::portals::shapes(&portals),
+            )));
+            let picture = wanderdelve_render::Offscreen::new(&gpu, 960, 640);
+            renderer.draw(&gpu, &camera, &picture.view(), (960, 640));
+            let file = testing::pictures_dir().join(format!("portal-{name}-{called}.png"));
+            picture.read(&gpu).save(file).unwrap();
+        }
     }
 }

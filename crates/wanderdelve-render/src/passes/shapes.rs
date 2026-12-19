@@ -1,6 +1,7 @@
 //! Ability effects' shapes (`shapes.rs`), drawn after the ground and before the particles,
 //! testing depth but not writing it, both sides. Each mesh is made once and drawn once a frame
-//! for every shape that uses it. The repeating textures are the layers of a texture array.
+//! for every shape that uses it. The repeating textures are the layers of a texture array. Portals'
+//! light has a shader of its own, with no texture.
 
 use std::collections::HashMap;
 
@@ -9,6 +10,9 @@ use wgpu::util::DeviceExt;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use crate::shapes::{REPEATING_PNGS, ShapeLook, ShapeVertex};
+
+/// The shader portals' light is drawn with, less the frame's shared code.
+pub const PORTALS: &str = concat!(include_str!("shapes.wgsl"), "\n", include_str!("portals.wgsl"));
 
 /// A mesh on the GPU: its corners, its triangles and how many indices.
 struct Mesh {
@@ -19,12 +23,13 @@ struct Mesh {
 
 pub struct ShapePass {
     pipeline: wgpu::RenderPipeline,
+    portals: wgpu::RenderPipeline,
     bind: wgpu::BindGroup,
     meshes: HashMap<[u32; 4], Mesh>,
     looks: wgpu::Buffer,
     capacity: usize,
-    /// This frame's draws: a mesh and the range of looks drawn with it.
-    draws: Vec<([u32; 4], std::ops::Range<u32>)>,
+    /// This frame's draws: a mesh, whether it's a portal's light, and the range of looks drawn with it.
+    draws: Vec<([u32; 4], bool, std::ops::Range<u32>)>,
 }
 
 /// The repeating textures, each with its smaller copies, one channel, layer by layer, and their
@@ -67,6 +72,7 @@ impl ShapePass {
     pub fn new(context: &Context<'_>) -> ShapePass {
         let device = context.device;
         let module = shader(context, "shapes", include_str!("shapes.wgsl"));
+        let portals = shader(context, "portals", PORTALS);
         let (side, levels, texels) = repeating_layers();
         let texture = device.create_texture_with_data(
             context.queue,
@@ -151,56 +157,59 @@ impl ShapePass {
             dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
             operation: wgpu::BlendOperation::Add,
         };
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("shapes"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<ShapeVertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &corner,
-                    }),
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<ShapeLook>() as u64,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &look,
-                    }),
-                ],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: COLOR_FORMAT,
-                    blend: Some(wgpu::BlendState {
-                        color: blend,
-                        alpha: blend,
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: Default::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: context.samples,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: context.cache,
-        });
+        let pipeline = |module: &wgpu::ShaderModule, entry| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(entry),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[
+                        Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<ShapeVertex>() as u64,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: &corner,
+                        }),
+                        Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<ShapeLook>() as u64,
+                            step_mode: wgpu::VertexStepMode::Instance,
+                            attributes: &look,
+                        }),
+                    ],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: COLOR_FORMAT,
+                        blend: Some(wgpu::BlendState {
+                            color: blend,
+                            alpha: blend,
+                        }),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: Default::default(),
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: context.samples,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: context.cache,
+            })
+        };
         ShapePass {
-            pipeline,
+            pipeline: pipeline(&module, "fs"),
+            portals: pipeline(&portals, "fs_portal"),
             bind,
             meshes: HashMap::new(),
             looks: looks_buffer(device, 64),
@@ -240,7 +249,8 @@ impl Pass for ShapePass {
         let device = &prepare.gpu.device;
         let mut sorted: Vec<_> = shapes.iter().collect();
         // What hides what's behind it goes first, so light that only adds shows over it.
-        sorted.sort_by_key(|s| (s.look.hot[3] == 0.0, s.geometry.key()));
+        let portal = |look: &ShapeLook| look.misc[3] > 0.0;
+        sorted.sort_by_key(|s| (s.look.hot[3] == 0.0, portal(&s.look), s.geometry.key()));
         let mut looks = Vec::with_capacity(sorted.len());
         for shape in sorted {
             let key = shape.geometry.key();
@@ -262,8 +272,8 @@ impl Pass for ShapePass {
             });
             let n = looks.len() as u32;
             match self.draws.last_mut() {
-                Some((last, range)) if *last == key => range.end = n + 1,
-                _ => self.draws.push((key, n..n + 1)),
+                Some((last, lit, range)) if *last == key && *lit == portal(&shape.look) => range.end = n + 1,
+                _ => self.draws.push((key, portal(&shape.look), n..n + 1)),
             }
             looks.push(shape.look);
         }
@@ -276,7 +286,7 @@ impl Pass for ShapePass {
             .queue
             .write_buffer(&self.looks, 0, bytemuck::cast_slice(&looks));
         // A mesh of a shape's own goes once it isn't drawn.
-        let drawn: std::collections::HashSet<[u32; 4]> = self.draws.iter().map(|(key, _)| *key).collect();
+        let drawn: std::collections::HashSet<[u32; 4]> = self.draws.iter().map(|(key, ..)| *key).collect();
         self.meshes.retain(|key, _| key[0] != 5 || drawn.contains(key));
     }
 
@@ -288,10 +298,10 @@ impl Pass for ShapePass {
         if self.draws.is_empty() {
             return;
         }
-        pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.bind, &[]);
         pass.set_vertex_buffer(1, self.looks.slice(..));
-        for (key, range) in &self.draws {
+        for (key, portal, range) in &self.draws {
+            pass.set_pipeline(if *portal { &self.portals } else { &self.pipeline });
             let mesh = &self.meshes[key];
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
             pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);

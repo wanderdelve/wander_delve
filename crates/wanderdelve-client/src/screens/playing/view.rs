@@ -415,7 +415,7 @@ impl Session {
             .chain(off_bodies)
             .chain(bobber.into_iter().flatten())
             .chain(ring)
-            .chain(crate::portals::shapes(&walking.portals, self.scene.now()));
+            .chain(crate::portals::shapes(&walking.portals));
         self.stage.shapes.lock().expect("shapes").extend(shapes);
         self.picture(shared, walking, dt, size, camera, sky);
         match shared.view_texture {

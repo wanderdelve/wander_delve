@@ -217,6 +217,7 @@ impl Walking {
         let from = self.walker.at;
         self.walker.step(dt, &controls, &*self.ground);
         self.stop_at_shut(from);
+        crate::portals::pass(&mut self.portals, dt);
         self.ahead.follow(self.walker.at[0], self.walker.at[2]);
         self.rig.follow(dt, self.walker.motion.speed > 0.0);
         self.others.frame(dt, &*self.ground, &self.walker);
