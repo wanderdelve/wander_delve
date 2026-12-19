@@ -391,7 +391,14 @@ impl Game {
             .zones
             .get(&continent)
             .and_then(|z| zone_at(z, at[0], at[2]));
-        let (zid, name) = zone.map_or((String::new(), String::new()), |z| (z.id.clone(), z.name.clone()));
+        let (zid, name) = match self.copies.list.get(&continent) {
+            // A dungeon is a zone of its own.
+            Some(copy) => {
+                let name = self.world.dungeons.get(&copy.dungeon).map(|d| d.name.clone());
+                (copy.dungeon.clone(), name.unwrap_or_default())
+            }
+            None => zone.map_or((String::new(), String::new()), |z| (z.id.clone(), z.name.clone())),
+        };
         let (place, place_name) = self
             .world
             .locations

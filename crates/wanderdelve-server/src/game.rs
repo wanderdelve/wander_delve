@@ -39,6 +39,9 @@ mod admin;
 #[cfg(test)]
 mod admin_tests;
 mod commands;
+mod copies;
+#[cfg(test)]
+mod copies_tests;
 mod death;
 mod fight;
 #[cfg(test)]
@@ -267,6 +270,8 @@ pub struct Game {
     restart_warnings: Vec<(Time, i64)>,
     /// Chat, ignores, allies, friends and zones.
     social: social::Social,
+    /// The World's dungeons and the copies there are of them.
+    copies: copies::Copies,
 }
 
 impl Game {
@@ -284,6 +289,7 @@ impl Game {
         combat.set_items(world.items.clone());
         combat.set_profession_drops(world.profession_drops.clone());
         let mut game = Game {
+            copies: copies::Copies::of(&world),
             world,
             combat,
             next_session: 0,
@@ -488,6 +494,9 @@ impl Game {
                     self.show(o, r.id);
                 }
                 self.show_mobs(r.id, &r.was_continent, r.was_at);
+                if self.player(r.id).is_some_and(|p| p.continent != r.was_continent) {
+                    self.greet_place(r.id);
+                }
             }
             for id in behind {
                 tracing::warn!(character = id, "dropped: couldn't keep up with what it was sent");
@@ -593,6 +602,11 @@ impl Game {
         self.combat.state.arrival(continent, at, within)
     }
 
+    /// Whether there's a continent or a dungeon's copy of this key.
+    fn has_place(&self, key: &str) -> bool {
+        self.world.has_continent(key) || self.copies.list.contains_key(key)
+    }
+
     fn session_of(&self, id: i64) -> Option<u64> {
         self.player(id).map(|p| p.session)
     }
@@ -641,7 +655,7 @@ impl Game {
             return Err("this world no longer lets your character's origin take its class".into());
         }
         let (mut continent, mut at, mut yaw) = match (&c.position, &spawn) {
-            (Some(p), _) if self.world.has_continent(&p.continent) => (p.continent.clone(), p.at, p.yaw),
+            (Some(p), _) if self.has_place(&p.continent) => (p.continent.clone(), p.at, p.yaw),
             (_, Some(s)) => {
                 let (on, x, z, yaw) = (s.continent.clone(), s.at[0], s.at[1], s.yaw);
                 let at = self.arriving(&on, x, z, SPAWN_SPREAD_FT);

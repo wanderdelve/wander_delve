@@ -45,6 +45,7 @@ mod numbers;
 mod numbers_tests;
 mod patrol;
 mod placed;
+mod places;
 pub mod professions;
 pub mod questobjects;
 pub mod quests;
@@ -160,6 +161,7 @@ pub use placed::{
     group_of, leaning, mob_base, mob_fighter, mob_gear, on_ground, placed_at, radius_of, reaction_of,
     stride_of,
 };
+pub use places::PlaceObjects;
 pub use queue::{QUEUE_LASTS, QUEUE_WINDOW};
 pub use state::{CombatState, Seen};
 pub use stealth::{SHADE_HIDDEN, SHADE_SEEN, effect_of};

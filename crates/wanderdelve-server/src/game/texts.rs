@@ -42,9 +42,9 @@ impl Texts {
     }
 }
 
-/// The key a placed object's reading or finding is kept by.
+/// The key a placed object's reading or finding is kept by, the same in every copy of a dungeon.
 pub fn object_key(continent: &str, object: &str) -> String {
-    format!("object:{continent}:{object}")
+    format!("object:{}:{object}", super::copies::place_of(continent))
 }
 
 impl Layer {

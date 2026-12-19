@@ -52,6 +52,11 @@ impl Game {
                 self.send(o, &m);
             }
         }
+        self.greet_graveyards(id);
+    }
+
+    /// Tells a player where the graveyards on its continent are, in a world that has any.
+    pub(super) fn greet_graveyards(&mut self, id: i64) {
         if !self.world.graveyards.is_empty() {
             let m = self.combat.graveyards_for(id);
             self.send(id, &m);
