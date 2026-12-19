@@ -41,9 +41,9 @@ use layout::{
 };
 use looking::{Check, check, details, get, lights, map, picture, render, skilling, validate};
 use placing::{
-    ArrivalCommand, GraveyardCommand, LootCommand, ObjectCommand, SlabCommand, SpawnAreaCommand,
-    StructureCommand, TemplateCommand, UnitCommand, arrival, graveyard, loot, object, slab, spawn_area,
-    structure, template, unit,
+    ArrivalCommand, GraveyardCommand, LootCommand, ObjectCommand, PortalCommand, SlabCommand,
+    SpawnAreaCommand, StructureCommand, TemplateCommand, UnitCommand, arrival, graveyard, loot, object,
+    portal, slab, spawn_area, structure, template, unit,
 };
 use records::{
     ClassCommand, DialogueCommand, FactionCommand, ItemCommand, LootTableCommand, OriginCommand,
@@ -439,6 +439,10 @@ pub enum Command {
     /// Places arrivals, where characters start, and renames, moves, turns and removes them.
     #[command(subcommand)]
     Arrival(ArrivalCommand),
+    /// Places dungeons' portals, each with an end in the world and one in its dungeon, and changes
+    /// and removes them.
+    #[command(subcommand)]
+    Portal(PortalCommand),
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
@@ -681,6 +685,18 @@ fn place(text: &str) -> Result<[f64; 2], String> {
     let (x, z) = text.split_once(',').ok_or("give a place as X,Z")?;
     let parse = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
     Ok([parse(x).ok_or("x in feet")?, parse(z).ok_or("z in feet")?])
+}
+
+/// A place given as X,Y,Z, in feet.
+fn spot(text: &str) -> Result<[f64; 3], String> {
+    let parts: Vec<f64> = text
+        .split(',')
+        .map(|v| v.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
+        .collect::<Option<_>>()
+        .ok_or("give a place as X,Y,Z, in feet")?;
+    parts
+        .try_into()
+        .map_err(|_| "give a place as X,Y,Z, in feet".to_string())
 }
 
 /// Levels given as LOW,HIGH, each a whole number.
@@ -1032,6 +1048,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Location(c) => location(c),
         Command::Region(c) => region(c),
         Command::Arrival(c) => arrival(c),
+        Command::Portal(c) => portal(c),
         Command::Loot(c) => loot(c),
         Command::SpawnArea(c) => spawn_area(c),
         Command::Biome(c) => biome(c),

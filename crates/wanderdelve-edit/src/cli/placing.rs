@@ -1,7 +1,7 @@
 //! The commands for what's placed on a Land by hand: objects, structures, templates, slabs, units,
-//! spawn areas, graveyards and arrivals.
+//! spawn areas, graveyards, arrivals and dungeons' portals.
 
-use super::{Among, OnLand, Printed, editing, opened_among, picked, place, saved};
+use super::{Among, OnLand, Printed, editing, open, opened_among, picked, place, saved, spot};
 use anyhow::{Context as _, Result, anyhow};
 use clap::Subcommand;
 use serde_json::{Value, json};
@@ -525,6 +525,59 @@ pub enum ArrivalCommand {
     },
 }
 
+/// What `portal` does. A portal is picked by its dungeon and its id.
+#[derive(Subcommand, Debug)]
+pub enum PortalCommand {
+    /// Lists the package's portals, or one dungeon's. Changes nothing.
+    List {
+        /// The package's source folder.
+        folder: std::path::PathBuf,
+        #[arg(long)]
+        dungeon: Option<String>,
+    },
+    /// Places a portal, or changes what's given of the one with that id, and saves its dungeon.
+    /// Prints it. You walk into an end from its front and come out 4 ft in front of the other, so
+    /// leave room there.
+    Set {
+        /// The package's source folder.
+        folder: std::path::PathBuf,
+        #[arg(long)]
+        dungeon: String,
+        #[arg(long)]
+        id: String,
+        /// The middle of its foot in the dungeon, X,Y,Z in feet.
+        #[arg(long, value_parser = spot, allow_hyphen_values = true)]
+        inside: Option<[f64; 3]>,
+        /// The way you face coming out of it into the dungeon, radians; 0 faces +z.
+        #[arg(long, allow_hyphen_values = true)]
+        inside_yaw: Option<f64>,
+        /// How wide and high it is in the dungeon, WIDTH,HEIGHT in feet: 8,10 if it isn't said.
+        #[arg(long, value_parser = place)]
+        inside_size: Option<[f64; 2]>,
+        /// The middle of its foot in the world, X,Y,Z in feet.
+        #[arg(long, value_parser = spot, allow_hyphen_values = true)]
+        world: Option<[f64; 3]>,
+        /// The way you face coming out of it into the world, radians; 0 faces +z.
+        #[arg(long, allow_hyphen_values = true)]
+        world_yaw: Option<f64>,
+        /// How wide and high it is in the world, WIDTH,HEIGHT in feet.
+        #[arg(long, value_parser = place)]
+        world_size: Option<[f64; 2]>,
+        /// The Land its end in the world is on, when it isn't the one the dungeon stands in.
+        #[arg(long)]
+        land: Option<String>,
+    },
+    /// Takes a portal away, and saves its dungeon.
+    Remove {
+        /// The package's source folder.
+        folder: std::path::PathBuf,
+        #[arg(long)]
+        dungeon: String,
+        #[arg(long)]
+        id: String,
+    },
+}
+
 /// What `graveyard` does. A graveyard is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum GraveyardCommand {
@@ -910,6 +963,48 @@ pub(super) fn arrival(command: ArrivalCommand) -> Result<Printed> {
             let mut editing = editing(&land)?;
             editing.remove_arrival(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs a `portal` command.
+pub(super) fn portal(command: PortalCommand) -> Result<Printed> {
+    use crate::portals::{EndChange, portals, remove_portal, set_portal};
+    let msg = anyhow::Error::msg;
+    match command {
+        PortalCommand::List { folder, dungeon } => {
+            let all = portals(&open(&folder)?, dungeon.as_deref()).map_err(msg)?;
+            Printed::json(&serde_json::to_value(all)?)
+        }
+        PortalCommand::Set {
+            folder,
+            dungeon,
+            id,
+            inside,
+            inside_yaw,
+            inside_size,
+            world,
+            world_yaw,
+            world_size,
+            land,
+        } => {
+            let inside = EndChange {
+                at: inside,
+                yaw: inside_yaw,
+                size: inside_size,
+            };
+            let world = EndChange {
+                at: world,
+                yaw: world_yaw,
+                size: world_size,
+            };
+            let folder = open(&folder)?;
+            let set = set_portal(&folder, &dungeon, &id, &inside, &world, land.as_deref()).map_err(msg)?;
+            Printed::json(&serde_json::to_value(set)?)
+        }
+        PortalCommand::Remove { folder, dungeon, id } => {
+            remove_portal(&open(&folder)?, &dungeon, &id).map_err(msg)?;
+            Printed::json(&json!({ "removed": id }))
         }
     }
 }

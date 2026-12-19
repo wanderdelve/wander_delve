@@ -24,6 +24,7 @@
 - **Zone:** a named part of a Land, with its own outline. **Location:** a named place in a zone, with a **region** grown round it.
 - **Area:** an outline that quests, inns and spawns name by id. Areas can overlap.
 - **Hub:** a place where quests are offered: a town, front, outpost or dwelling. **Camp:** an enemy place of interest.
+- **Portal:** a way into a dungeon you walk through, with an end in the world and an end inside.
 - **Pin:** a hub, camp or dungeon as marked on the plan.
 - **Force:** something at work in a zone that causes its trouble. Not a faction.
 - **Faction:** a group players earn standing with. Players never take a side.
