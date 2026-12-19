@@ -490,6 +490,7 @@ impl Session {
         if let Some(source) = &self.source {
             let inside = walking.dungeon.as_ref();
             walking.portals = crate::portals::here(source, &self.dungeons, &walking.continent, inside);
+            walking.linkstones = crate::linkstones::here(source, &walking.continent, inside);
         }
         for message in &arrived.heard {
             walking.hear(message);

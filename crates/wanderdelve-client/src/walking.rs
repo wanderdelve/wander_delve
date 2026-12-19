@@ -67,6 +67,8 @@ pub struct Walking {
     pub dungeon: Option<Dungeon>,
     /// The portals here.
     pub portals: Vec<crate::portals::Portal>,
+    /// The Linkstones here.
+    pub linkstones: Vec<wanderdelve_world::linkstones::Linkstone>,
     /// When you last walked into one that's shut, by the clock, and why it won't have you, till it's
     /// been said.
     stopped: (f64, Option<String>),
@@ -109,6 +111,7 @@ impl Walking {
             continent: continent.into(),
             dungeon: None,
             portals: Vec::new(),
+            linkstones: Vec::new(),
             stopped: (f64::NEG_INFINITY, None),
             ahead: crate::ground_ahead::Ahead::of(ground.clone()),
             yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),

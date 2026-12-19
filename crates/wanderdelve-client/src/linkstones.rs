@@ -5,8 +5,9 @@ use std::sync::{Arc, LazyLock};
 
 use glam::{Mat4, Vec3};
 use wanderdelve_render::shapes::{Geometry, Mesh, Shape, ShapeLook, ShapeVertex};
-use wanderdelve_world::dungeons::{Color, Pattern};
-use wanderdelve_world::linkstones::RADIUS_FT;
+use wanderdelve_world::dungeons::{Color, Dungeon, Pattern, Place};
+use wanderdelve_world::linkstones::{Flow, Linkstone, RADIUS_FT};
+use wanderdelve_world::source::Source;
 
 use crate::portals::pattern_number;
 
@@ -74,9 +75,52 @@ pub fn light(middle: [f64; 3], (pattern, color): (Pattern, Color), down: bool, c
     }
 }
 
+/// The Linkstones on continent `land`, or in `inside` for one in a dungeon.
+pub fn here(source: &Source, land: &str, inside: Option<&Dungeon>) -> Vec<Linkstone> {
+    let place = match inside {
+        Some(dungeon) => Place::Dungeon(dungeon.id.clone()),
+        None => Place::Land(land.into()),
+    };
+    let mut all = wanderdelve_world::linkstones::linkstones(source);
+    all.retain(|s| s.place == place);
+    all
+}
+
+/// The light in each of `stones`, `clock` seconds in.
+pub fn shapes(stones: &[Linkstone], clock: f64) -> Vec<Shape> {
+    let lit = |s: &Linkstone| light(s.middle(), (s.pattern, s.color), s.flow == Flow::Down, clock);
+    stones.iter().map(lit).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_stones_where_you_are_are_lit_as_theyre_set() {
+        use wanderdelve_world::linkstones::LINKSTONES;
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let record = |x: f64, flow: &str| {
+            let record = serde_json::json!({"id": "a", "name": "a", "at": [x, 10.0, 110.0], "flow": flow});
+            record.as_object().unwrap().clone()
+        };
+        let land = package.lands.get_mut("main").unwrap();
+        land.records.insert(LINKSTONES, "a", record(30.0, "up")).unwrap();
+        let cellar = package.dungeons.values_mut().next().unwrap();
+        cellar
+            .records
+            .insert(LINKSTONES, "a", record(110.0, "down"))
+            .unwrap();
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = Source::package(set, &package.manifest.slug).unwrap();
+        let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+        for (inside, x, down) in [(None, 30.0, 0.0), (dungeons.values().next(), 110.0, 1.0)] {
+            let lit = shapes(&here(&source, "main", inside), 2.0);
+            assert_eq!(lit.len(), 1);
+            assert_eq!(lit[0].look.model[3][..3], [x, 13.9, 110.0]);
+            assert_eq!((lit[0].look.repeat_scroll[2], lit[0].look.play[0]), (down, 2.0));
+        }
+    }
     use wanderdelve_world::linkstones::{Holder, MIDDLE_FT};
 
     #[test]

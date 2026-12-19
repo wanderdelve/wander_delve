@@ -199,6 +199,8 @@ pub struct Ground {
     looks: std::sync::OnceLock<&'static StructureLooks>,
     /// What stands in each tile (fill.rs), by tile.
     filled: Cache<(i64, i64), Arc<ThingBins>>,
+    /// The holders of its Linkstones, as placements (fill.rs).
+    linkstones: Cache<(), Arc<Vec<placements::Placement>>>,
     /// The cave layout's networks with files (caves.rs).
     cave_index: Cache<(), Arc<Vec<caves::CaveBox>>>,
     cave_entrances: Cache<(), Arc<Vec<caves::CaveEntrance>>>,
@@ -285,6 +287,7 @@ impl Ground {
             objects: Cache::default(),
             looks: std::sync::OnceLock::new(),
             filled: Cache::default(),
+            linkstones: Cache::default(),
             cave_index: Cache::default(),
             cave_entrances: Cache::default(),
             land_caves: Cache::default(),

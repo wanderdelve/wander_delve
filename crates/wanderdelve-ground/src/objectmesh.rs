@@ -37,7 +37,7 @@ impl Ground {
         let mut faces = Vec::new();
         for tz in pz * PLATE_TILES..(pz + 1) * PLATE_TILES {
             for tx in px * PLATE_TILES..(px + 1) * PLATE_TILES {
-                let Some(placed) = self.with_tile(tx, tz, |t| t.placed.clone())? else {
+                let Some(placed) = self.placed_in_tile(tx, tz)? else {
                     continue;
                 };
                 let caved = self.cave_objects_in(tx, tz)?;

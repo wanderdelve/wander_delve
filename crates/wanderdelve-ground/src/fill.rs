@@ -124,7 +124,7 @@ impl Ground {
     /// (client/src/model/givingWay.js).
     pub(crate) fn fill(&self, tx: i64, tz: i64) -> Result<Arc<ThingBins>> {
         self.filled.get(&(tx, tz), || {
-            let Some(placed) = self.with_tile(tx, tz, |t| t.placed.clone())? else {
+            let Some(placed) = self.placed_in_tile(tx, tz)? else {
                 return Ok(Arc::default());
             };
             let caved = self.cave_objects_in(tx, tz)?;
@@ -135,6 +135,49 @@ impl Ground {
     /// The trees and objects standing in tile (tx, tz), each seated at its bottom.
     pub fn things_in_tile(&self, tx: i64, tz: i64) -> Result<Vec<Thing>> {
         Ok(self.fill(tx, tz)?.things.clone())
+    }
+
+    /// What's placed in tile (tx, tz): its trees and objects, and the holders of its Linkstones with
+    /// the stones in them, each at its height. None for no tile with nothing in it.
+    pub(crate) fn placed_in_tile(&self, tx: i64, tz: i64) -> Result<Option<Vec<Placement>>> {
+        let placed = self.with_tile(tx, tz, |t| t.placed.clone())?;
+        let stones = self
+            .linkstones
+            .get(&(), || Ok(Arc::new(self.read_linkstones())))?;
+        let tile = |v: f64| (v / TILE_FT).floor() as i64;
+        let mut here = stones
+            .iter()
+            .filter(|p| (tile(p.x), tile(p.z)) == (tx, tz))
+            .peekable();
+        if placed.is_none() && here.peek().is_none() {
+            return Ok(None);
+        }
+        let mut out = placed.unwrap_or_default();
+        out.extend(here.cloned());
+        Ok(Some(out))
+    }
+
+    /// The holders of the Linkstones here, as placements.
+    fn read_linkstones(&self) -> Vec<Placement> {
+        use wanderdelve_world::dungeons::Place;
+        let here = match &self.dungeon {
+            Some(dungeon) => Place::Dungeon(dungeon.id.clone()),
+            None => Place::Land(self.continent.clone()),
+        };
+        let all = wanderdelve_world::linkstones::linkstones(&self.source);
+        let stones = all.into_iter().filter(|s| s.place == here);
+        stones
+            .map(|s| Placement {
+                kind: s.holder.kind().into(),
+                x: s.at[0],
+                y: s.at[1],
+                z: s.at[2],
+                yaw: s.yaw,
+                scale: 1.0,
+                absolute: true,
+                ..Default::default()
+            })
+            .collect()
     }
 
     /// What fill finds in a tile the first time it's asked: the trees and objects placed in it, and

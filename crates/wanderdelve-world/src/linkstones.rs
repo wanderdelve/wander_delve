@@ -1,11 +1,24 @@
-//! Linkstones: glowing spheres you travel between, each in a holder.
+//! Linkstones: glowing spheres you travel between, each in a holder. They're kept as records of their
+//! own on the Land or in the dungeon they stand in.
+
+use serde::Deserialize;
+
+use crate::dungeons::{Color, Pattern, Place, records_everywhere};
+use crate::source::Source;
+
+/// The kind of records a Land's and a dungeon's Linkstones are.
+pub const LINKSTONES: &str = "linkstones";
+
+/// The color of a stone that doesn't say: violet, which no portal has unless it says.
+pub const USUAL_COLOR: Color = Color([150, 84, 255]);
 
 /// How far over a stone's foot its middle is, and how big it is, in feet.
 pub const MIDDLE_FT: f64 = 3.9;
 pub const RADIUS_FT: f64 = 1.25;
 
 /// What a Linkstone stands or hangs in.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Holder {
     #[default]
     StonePlinth,
@@ -61,9 +74,132 @@ impl Holder {
     }
 }
 
+/// Which way the fog runs over a stone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Flow {
+    #[default]
+    Up,
+    Down,
+}
+
+/// A Linkstone, as it's kept where it stands.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Linkstone {
+    pub place: Place,
+    /// The package that holds it.
+    pub slug: String,
+    pub id: String,
+    /// What other stones connect to it by, as the World names things.
+    pub name: String,
+    /// Where its foot is, `[x, y, z]` in feet, and which way it faces, in radians.
+    pub at: [f64; 3],
+    pub yaw: f64,
+    pub holder: Holder,
+    pub pattern: Pattern,
+    pub color: Color,
+    pub flow: Flow,
+    /// The names of the stones it says it's connected to. Either of two saying so joins both.
+    pub links: Vec<String>,
+}
+
+/// A `linkstones` record.
+#[derive(Deserialize)]
+struct Kept {
+    name: String,
+    at: [f64; 3],
+    #[serde(default)]
+    yaw: f64,
+    #[serde(default)]
+    holder: Holder,
+    #[serde(default)]
+    pattern: Pattern,
+    color: Option<Color>,
+    #[serde(default)]
+    flow: Flow,
+    #[serde(default)]
+    links: Vec<String>,
+}
+
+/// Every Linkstone in the World, on its Lands and then in its dungeons. One that doesn't read is left
+/// out, with a warning.
+pub fn linkstones(source: &Source) -> Vec<Linkstone> {
+    let kept = records_everywhere::<Kept>(source, LINKSTONES).into_iter();
+    kept.map(|(place, slug, id, kept)| Linkstone {
+        name: source.as_seen(&slug, &kept.name),
+        links: kept.links.iter().map(|n| source.as_seen(&slug, n)).collect(),
+        place,
+        slug,
+        id,
+        at: kept.at,
+        yaw: kept.yaw,
+        holder: kept.holder,
+        pattern: kept.pattern,
+        color: kept.color.unwrap_or(USUAL_COLOR),
+        flow: kept.flow,
+    })
+    .collect()
+}
+
+impl Linkstone {
+    /// Where the middle of its sphere is.
+    pub fn middle(&self) -> [f64; 3] {
+        [self.at[0], self.at[1] + MIDDLE_FT, self.at[2]]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linkstones_are_read_from_lands_and_dungeons_with_what_they_leave_out_filled_in() {
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let mut put = |land: bool, id: &str, record: serde_json::Value| {
+            let records = match land {
+                true => &mut package.lands.get_mut("main").unwrap().records,
+                false => &mut package.dungeons.values_mut().next().unwrap().records,
+            };
+            let record = record.as_object().unwrap().clone();
+            records.insert(LINKSTONES, id, record).unwrap();
+        };
+        put(
+            true,
+            "a",
+            serde_json::json!({"id": "a", "name": "town", "at": [10.0, 10.0, 20.0]}),
+        );
+        put(true, "b", serde_json::json!({"id": "b", "name": "nowhere"}));
+        put(
+            false,
+            "c",
+            serde_json::json!({"id": "c", "name": "cellar", "at": [110.0, 10.0, 110.0], "yaw": 1.5,
+                "holder": "iron-claws", "pattern": "ink-veins", "color": "#102030", "flow": "down",
+                "links": ["town"]}),
+        );
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = Source::package(set, &package.manifest.slug).unwrap();
+        let found = linkstones(&source);
+        assert_eq!(found.len(), 2, "the one with no place is left out");
+        let (town, cellar) = (&found[0], &found[1]);
+        assert_eq!(town.place, Place::Land("main".into()));
+        assert_eq!(
+            (town.holder, town.pattern),
+            (Holder::StonePlinth, Pattern::DeepWell)
+        );
+        assert_eq!((town.color, town.flow), (USUAL_COLOR, Flow::Up));
+        assert_eq!(town.middle(), [10.0, 13.9, 20.0]);
+        assert!(town.links.is_empty());
+        assert!(matches!(cellar.place, Place::Dungeon(_)));
+        assert_eq!(
+            (cellar.holder, cellar.pattern),
+            (Holder::IronClaws, Pattern::InkVeins)
+        );
+        assert_eq!((cellar.color, cellar.flow), (Color([16, 32, 48]), Flow::Down));
+        assert_eq!(
+            (cellar.yaw, cellar.links.as_slice()),
+            (1.5, &["town".to_string()][..])
+        );
+    }
 
     #[test]
     fn each_holder_is_a_kind_of_its_own_that_no_package_can_have() {

@@ -163,4 +163,39 @@ mod tests {
             assert!(!stops(25.0, 22.0), "{name} doesn't reach 2 ft in front");
         }
     }
+
+    /// A Linkstone stands where its record says, on a Land or in a dungeon, and nowhere else.
+    #[test]
+    fn linkstones_stand_where_they_re_kept() {
+        use wanderdelve_world::linkstones::{Holder, LINKSTONES};
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let stone = |at: [f64; 3]| {
+            let record = serde_json::json!({"id": "a", "name": "a", "at": at, "holder": "iron-claws"});
+            record.as_object().unwrap().clone()
+        };
+        let land = package.lands.get_mut("main").unwrap();
+        land.records
+            .insert(LINKSTONES, "a", stone([30.0, 12.0, 40.0]))
+            .unwrap();
+        let cellar = package.dungeons.values_mut().next().unwrap();
+        cellar
+            .records
+            .insert(LINKSTONES, "a", stone([110.0, 10.0, 110.0]))
+            .unwrap();
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = wanderdelve_world::source::Source::package(set, &package.manifest.slug).unwrap();
+        let source = Arc::new(source);
+        let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+        let land = crate::Ground::of(source.clone(), "main");
+        let cellar = crate::Ground::of_dungeon(source, dungeons.values().next().unwrap()).unwrap();
+        let claws = Holder::IronClaws.kind();
+        for (ground, at, other) in [
+            (&land, [30.0, 12.0, 40.0], [110.0, 110.0]),
+            (&cellar, [110.0, 10.0, 110.0], [30.0, 40.0]),
+        ] {
+            let thing = ground.placed_at(at[0], at[2]).unwrap().unwrap();
+            assert_eq!((thing.kind.as_str(), thing.bottom), (claws, at[1]));
+            assert!(ground.placed_at(other[0], other[1]).unwrap().is_none());
+        }
+    }
 }

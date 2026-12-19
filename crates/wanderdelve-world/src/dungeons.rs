@@ -255,28 +255,39 @@ struct KeptEnd {
 /// Every end of a portal in the World, on its Lands and then in its dungeons. One that doesn't read
 /// is left out, with a warning.
 pub fn portal_ends(source: &Source) -> Vec<PortalEnd> {
+    let ends = records_everywhere::<KeptEnd>(source, PORTALS).into_iter();
+    ends.map(|(place, slug, id, kept)| PortalEnd {
+        name: source.as_seen(&slug, &kept.name),
+        place,
+        slug,
+        id,
+        end: kept.end,
+        pattern: kept.pattern,
+        color: kept.color,
+    })
+    .collect()
+}
+
+/// The records of kind `kind` on the World's Lands and then in its dungeons, each with where it is,
+/// the package that holds it and its id. One that doesn't read is left out, with a warning.
+pub(crate) fn records_everywhere<T: serde::de::DeserializeOwned>(
+    source: &Source,
+    kind: &str,
+) -> Vec<(Place, String, String, T)> {
     let lands = source.lands.iter().map(|l| {
         let place = Place::Land(l.continent.clone());
-        (place, &l.slug, source.land_records(&l.continent, PORTALS))
+        (place, &l.slug, source.land_records(&l.continent, kind))
     });
     let dungeons = source.dungeons.iter().map(|d| {
         let place = Place::Dungeon(d.id.clone());
-        (place, &d.slug, source.dungeon_records(&d.id, PORTALS))
+        (place, &d.slug, source.dungeon_records(&d.id, kind))
     });
     let mut out = Vec::new();
     for (place, slug, records) in lands.chain(dungeons) {
         for (id, record) in records {
-            match serde_json::from_value::<KeptEnd>(record) {
-                Ok(kept) => out.push(PortalEnd {
-                    place: place.clone(),
-                    slug: slug.clone(),
-                    id,
-                    name: source.as_seen(slug, &kept.name),
-                    end: kept.end,
-                    pattern: kept.pattern,
-                    color: kept.color,
-                }),
-                Err(e) => tracing::warn!("worlds: skipping portal {id} in {place:?}: {e}"),
+            match serde_json::from_value(record) {
+                Ok(kept) => out.push((place.clone(), slug.clone(), id, kept)),
+                Err(e) => tracing::warn!("worlds: skipping {kind} {id} in {place:?}: {e}"),
             }
         }
     }
