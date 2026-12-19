@@ -214,6 +214,7 @@ impl EditScreen {
             tool if tool.drafts_caves() => self.draft_panel(ui),
             tool if tool.works_rock() => self.hands_panel(ui),
             Tool::Entrance => self.entrance_details(ui),
+            Tool::Join => self.join_details(ui),
             _ => self.caves_panel(ui, &caves),
         }
         if !self.caves.says.is_empty() {
@@ -255,7 +256,20 @@ impl EditScreen {
     /// How many entrances `cave` has, and the buttons that take you in and out of it.
     fn ways_in(&mut self, ui: &mut egui::Ui, cave: &DrawnCave) {
         let count = cave.laid.len();
-        ui.label(widgets::count(count, "entrance"));
+        let joins = self
+            .editing
+            .as_ref()
+            .map(|e| e.terrain().cave_joins())
+            .unwrap_or_default();
+        let joined = joins
+            .iter()
+            .filter(|j| j.piece.join.nets().any(|n| n == cave.slug))
+            .count();
+        ui.label(format!(
+            "{}, {}",
+            widgets::count(count, "entrance"),
+            widgets::count(joined, "join")
+        ));
         ui.horizontal(|ui| {
             if ui.button("Go inside").clicked()
                 && let (Some((at, heading)), Some(fly)) = (cave.spot(), &mut self.fly)
@@ -323,8 +337,15 @@ impl EditScreen {
                     .clicked()
                     && let Some(done) = self.do_cave(&json!({"op": "caveMove", "net": net, "by": by}))
                 {
-                    let warnings = said(&done["warnings"]);
-                    self.caves.say(warnings);
+                    let mut says = said(&done["warnings"]);
+                    for j in done["unjoined"].as_array().into_iter().flatten() {
+                        let (id, why) = (
+                            j["id"].as_str().unwrap_or_default(),
+                            j["why"].as_str().unwrap_or_default(),
+                        );
+                        says.push_str(&format!(" Join {id} is gone, as {why}."));
+                    }
+                    self.caves.say(says.trim());
                 }
             }
         });
@@ -355,6 +376,12 @@ impl EditScreen {
             _ => self.caves.turn += by,
         }
         if delete
+            && self.brush.tool == Tool::Join
+            && let Some(id) = self.caves.join.clone()
+        {
+            return self.delete_join(&id);
+        }
+        if delete
             && let Some(id) = self.caves.picked.clone()
             && !self.delete_drafted(&id)
         {
@@ -364,7 +391,10 @@ impl EditScreen {
 
     /// Escape lets go of what's picked. False when nothing was.
     pub(super) fn cave_escape(&mut self) -> bool {
-        self.hands_escape() || self.caves.draft.linking.take().is_some() || self.caves.picked.take().is_some()
+        self.hands_escape()
+            || self.caves.join.take().is_some()
+            || self.caves.draft.linking.take().is_some()
+            || self.caves.picked.take().is_some()
     }
 
     /// The tool's presses over the view: one on a dot picks it, and with Cave entrance one on the
@@ -373,6 +403,9 @@ impl EditScreen {
         self.caves.hover = None;
         self.caves.aimed = None;
         let tool = self.brush.tool;
+        if tool != Tool::Join {
+            self.caves.join_hover = None;
+        }
         if let Some(tiles) = &self.tiles {
             tiles.show_blocks(tool.works_rock() && self.caves.hands.as_blocks);
         }
@@ -394,6 +427,9 @@ impl EditScreen {
         }
         if tool.drafts_caves() {
             return self.draft_input(camera, rect, pointer);
+        }
+        if tool == Tool::Join {
+            return self.join_input(camera, rect, pointer);
         }
         let Some(at) = pointer.at.filter(|_| pointer.hovered) else {
             return;
@@ -484,6 +520,7 @@ impl EditScreen {
                 dot(painter, &view, e.mouth, colour);
             }
         }
+        self.draw_joins(painter, &view, pointer);
         // The draft shows with every cave tool, so it isn't lost sight of.
         self.draw_draft(painter, &view, pointer);
         if let Some((e, problem)) = &self.caves.hover {

@@ -64,6 +64,7 @@ pub enum Tool {
     NpcPlans,
     Caves,
     Entrance,
+    Join,
     Cavern,
     Passage,
     Blocks,
@@ -75,7 +76,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 57] = [
+    pub const ALL: [Tool; 58] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -125,6 +126,7 @@ impl Tool {
         Tool::SpawnArea,
         Tool::Caves,
         Tool::Entrance,
+        Tool::Join,
         Tool::Cavern,
         Tool::Passage,
         Tool::Blocks,
@@ -178,6 +180,7 @@ impl Tool {
             &[
                 Tool::Caves,
                 Tool::Entrance,
+                Tool::Join,
                 Tool::Cavern,
                 Tool::Passage,
                 Tool::Blocks,
@@ -287,6 +290,7 @@ impl Tool {
             Tool::Worn => "Worn ground",
             Tool::Caves => "Pick entrances",
             Tool::Entrance => "Cave entrance",
+            Tool::Join => "Join caves",
             Tool::Cavern => "Cavern",
             Tool::Passage => "Passage",
             Tool::Blocks => "Blocks",
@@ -404,6 +408,9 @@ impl Tool {
             Tool::Entrance => {
                 "Click a hillside to open an entrance into it, the way you're looking  ·  C and V turn it  ·  red where it can't go"
             }
+            Tool::Join => {
+                "From inside a cave, click its rock to join it to the cave straight on behind it  ·  or click a cellar doorway's dot  ·  click a join's dot to pick it  ·  Delete takes away"
+            }
             Tool::Cavern => {
                 "Click over where a cavern goes, then drag its dot to move it  ·  C and V turn it  ·  red where its roof's too near the ground  ·  Carve digs the draft"
             }
@@ -482,7 +489,7 @@ impl Tool {
 
     /// Whether it works on caves.
     pub fn caves(self) -> bool {
-        matches!(self, Tool::Caves | Tool::Entrance) || self.drafts_caves() || self.works_rock()
+        matches!(self, Tool::Caves | Tool::Entrance | Tool::Join) || self.drafts_caves() || self.works_rock()
     }
 
     /// Whether it works a cave's rock by hand, from inside it.
@@ -626,6 +633,7 @@ impl Brush {
             | Tool::Worn
             | Tool::Caves
             | Tool::Entrance
+            | Tool::Join
             | Tool::Cavern
             | Tool::Passage
             | Tool::Blocks

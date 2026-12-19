@@ -13,7 +13,9 @@ use wanderdelve_ground::{Biomes, CaveEntrance, DrawnTile, Placement, Structure, 
 use wanderdelve_render::ground::TileSource;
 use wanderdelve_render::ground::caves::CaveVertex;
 use wanderdelve_render::ground::textures::GroundTextures;
-use wanderdelve_render::ground::tiles::{CaveNetwork, GhostSlab, GhostStructure, PlacedObject, mesh_on};
+use wanderdelve_render::ground::tiles::{
+    CaveNetwork, GhostSlab, GhostStructure, PlacedObject, join_mesh, mesh_on,
+};
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_render::objects::images::Image;
 use wanderdelve_render::objects::pictures::Picture;
@@ -223,7 +225,11 @@ impl TileSource for Tiles {
             bounds: c.air.bounds.map(|v| v as f32),
             version: self.as_drawn(c.version()),
         };
-        caves.iter().map(network).collect()
+        let joins = self.terrain.cave_joins();
+        let joins = joins
+            .iter()
+            .map(|j| CaveNetwork::of_join(&j.piece, self.as_drawn(j.version)));
+        caves.iter().map(network).chain(joins).collect()
     }
 
     fn caves_version(&self) -> u64 {
@@ -231,15 +237,22 @@ impl TileSource for Tiles {
     }
 
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
+        let joins = self.terrain.cave_joins();
+        if let Some(j) = joins.iter().find(|j| j.piece.join.drawn_name() == slug) {
+            return Some(join_mesh(self, &j.piece, &j.theme));
+        }
         let caves = self.terrain.caves();
         let cave = caves.iter().find(|c| c.slug == slug)?;
         let in_mouth = |x, z| self.terrain.in_mouth(x, z);
         if self.blocks.load(Ordering::Relaxed) {
-            let (corners, triangles) = cave.blocks(&self.terrain);
+            let (corners, triangles) = cave.cut(cave.blocks(&self.terrain));
             let blocks = std::iter::once((&corners[..], &triangles[..]));
             return Some(mesh_on(self, &in_mouth, blocks, &cave.theme));
         }
-        Some(mesh_on(self, &in_mouth, cave.bake().meshes(), &cave.theme))
+        let bake = cave.cut_bake();
+        let backs = cave.backs(&bake);
+        let backs = std::iter::once((&backs.0[..], &backs.1[..]));
+        Some(mesh_on(self, &in_mouth, bake.meshes().chain(backs), &cave.theme))
     }
 
     fn cave_entrances(&self) -> Arc<Vec<CaveEntrance>> {

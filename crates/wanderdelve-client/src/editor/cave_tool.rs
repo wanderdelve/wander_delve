@@ -1,8 +1,13 @@
 //! The cave tools' settings and what's picked with them: an entrance's details, the cave being
 //! worked on, and the dots and lines entrances are picked by and drawn with.
 
+use std::sync::Arc;
+
+use wanderdelve_edit::cave_joins::Make;
 use wanderdelve_edit::cave_ops::Entrance;
-use wanderdelve_edit::drawn_caves::DrawnCave;
+use wanderdelve_edit::drawn_caves::{DrawnCave, DrawnJoin};
+use wanderdelve_ground::Doorway;
+use wanderdelve_ground::joins::{Join, Piece};
 
 use super::view::{View, distance};
 
@@ -46,6 +51,19 @@ impl From<&Entrance> for Details {
     }
 }
 
+/// Doorways, with their buildings' ids.
+pub type Doors = Arc<Vec<(String, Doorway)>>;
+
+/// The join the pointer would place.
+#[derive(Clone, Debug)]
+pub struct JoinHover {
+    /// The operation that places it, and the edit it was worked out at.
+    pub op: serde_json::Value,
+    pub edits: u64,
+    /// The join, with why it can't go there, or why there's none.
+    pub shown: Result<(Join, Option<String>), String>,
+}
+
 #[derive(Default)]
 pub struct CaveTool {
     /// The entrance picked, by its id.
@@ -65,6 +83,13 @@ pub struct CaveTool {
     /// The tools that work rock by hand, and the rock they're aimed at.
     pub hands: super::cave_hands::Hands,
     pub aimed: Option<wanderdelve_edit::drawn_caves::CaveHit>,
+    /// The join picked, by its id, what the next is like, and the one the pointer would place: the
+    /// operation, where it'd go, and why it can't.
+    pub join: Option<String>,
+    pub join_make: Make,
+    pub join_hover: Option<JoinHover>,
+    /// The doorways that open into the ground, with their buildings' ids, as of an edit.
+    pub doors: Option<(u64, Doors)>,
     /// What the last thing done said, and whether it was refused.
     pub says: String,
     pub refused: bool,
@@ -107,9 +132,29 @@ pub fn dot_at(view: &impl View, dots: &[(String, Place)], pointer: [f32; 2]) -> 
 }
 
 /// The entrances' dots, at their mouths.
-pub fn entrance_dots(caves: &[std::sync::Arc<DrawnCave>]) -> Vec<(String, Place)> {
+pub fn entrance_dots(caves: &[Arc<DrawnCave>]) -> Vec<(String, Place)> {
     let laid = caves.iter().flat_map(|c| &c.laid);
     laid.map(|l| (l.id.clone(), l.entrance.mouth)).collect()
+}
+
+/// The joins' dots, in the middles of their ways through, over the floor.
+pub fn join_dots(joins: &[DrawnJoin]) -> Vec<(String, Place)> {
+    joins
+        .iter()
+        .map(|j| (j.piece.join.id.clone(), join_middle(&j.piece.join)))
+        .collect()
+}
+
+/// The middle of `join`'s way through.
+pub fn join_middle(join: &Join) -> Place {
+    let [a, b] = [join.ends[0].at, join.ends[1].at];
+    let up = [0.0, join.height / 2.0, 0.0];
+    std::array::from_fn(|k| (a[k] + b[k]) / 2.0 + up[k])
+}
+
+/// A join's lines: the outline of its block.
+pub fn join_lines(join: &Join) -> Vec<Vec<Place>> {
+    Piece::of(join.clone()).map(|p| p.lines()).unwrap_or_default()
 }
 
 /// An entrance's lines: the ring round its mouth, and its tube's top and sides.

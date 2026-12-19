@@ -5,10 +5,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use wanderdelve_edit::drawn_caves::DrawnCave;
 use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::terrain::Terrain;
+use wanderdelve_ground::joins;
 use wanderdelve_ground::{
-    CaveBake, PlacedStructure, PreparedStructure, SLAB_REACH_FT, Sample, Slab, Standing, Structure, TILE_FT,
+    NetSpan, PlacedStructure, PreparedStructure, SLAB_REACH_FT, Sample, Slab, Standing, Structure, TILE_FT,
     Thing, max_climb, place, prepare,
 };
 use wanderdelve_source::placements::Placement;
@@ -97,21 +99,27 @@ impl Footing {
         same && Arc::ptr_eq(&self.terrain, terrain)
     }
 
+    /// The caves' air over (x, z), through their joins, and the heights of the joins' blocks there.
+    fn caves_air(&self, x: f64, z: f64) -> (Vec<NetSpan>, Vec<f64>) {
+        self.terrain.joined_air(x, z, |cave| {
+            if !beside(cave, x, z) {
+                return Vec::new();
+            }
+            match cave.baked() {
+                Some(bake) => bake.column(x, z).iter().map(|s| [s.floor, s.ceiling]).collect(),
+                None => {
+                    let dug = cave.air.spans_at(x, z);
+                    dug.iter().map(|s| [s.floor as f64, s.ceiling as f64]).collect()
+                }
+            }
+        })
+    }
+
     /// The air of the cave (x, y, z) is in, its floor and roof.
     fn air_at(&self, [x, y, z]: [f64; 3]) -> Option<[f64; 2]> {
-        let mut found = None;
-        self.each_cave(x, z, |cave, baked| {
-            let holds = |floor: f64, roof: f64| (floor <= y && y < roof).then_some([floor, roof]);
-            found = found.or_else(|| match baked {
-                Some(bake) => bake.column(x, z).iter().find_map(|s| holds(s.floor, s.ceiling)),
-                None => cave
-                    .air
-                    .spans_at(x, z)
-                    .iter()
-                    .find_map(|s| holds(s.floor as f64, s.ceiling as f64)),
-            });
-        });
-        found
+        let (air, _) = self.caves_air(x, z);
+        let spans = air.iter().map(|s| [s.span.floor, s.span.ceiling]);
+        spans.into_iter().find(|[floor, roof]| *floor <= y && y < *roof)
     }
 
     /// Looks round (x, z) again if you've gone far enough, or the Land's changed.
@@ -170,22 +178,6 @@ impl Footing {
         out
     }
 
-    /// Runs `f` on each cave whose rock may reach (x, z), with its rock where that's been baked.
-    fn each_cave(
-        &self,
-        x: f64,
-        z: f64,
-        mut f: impl FnMut(&wanderdelve_edit::drawn_caves::DrawnCave, Option<&CaveBake>),
-    ) {
-        for cave in self.terrain.caves().iter() {
-            let b = cave.air.bounds.map(|v| v as f64);
-            let beside = |v: f64, lo: f64, hi: f64| (lo - PAST_FT..=hi + PAST_FT).contains(&v);
-            if beside(x, b[0], b[3]) && beside(z, b[2], b[5]) {
-                f(cave, cave.baked());
-            }
-        }
-    }
-
     /// Whether (x, y, z) is in some cave's rock: under the ground and in no cave's air.
     fn in_rock(&self, [x, y, z]: [f64; 3]) -> bool {
         if self
@@ -195,20 +187,24 @@ impl Footing {
         {
             return false;
         }
-        let (mut near, mut air) = (false, false);
-        self.each_cave(x, z, |cave, baked| {
-            near = true;
-            air |= match baked {
-                Some(bake) => bake.column(x, z).iter().any(|s| s.floor <= y && y < s.ceiling),
-                None => cave
-                    .air
-                    .spans_at(x, z)
-                    .iter()
-                    .any(|s| s.floor as f64 <= y && y < s.ceiling as f64),
-            };
-        });
-        near && !air
+        let near = self.terrain.caves().iter().any(|c| beside(c, x, z))
+            || self
+                .terrain
+                .cave_joins()
+                .iter()
+                .any(|j| j.piece.block_at(x, z).is_some());
+        // Inside a structure, such as in its cellar, there's no ground.
+        let inside =
+            |st: &PlacedStructure| st.in_footprint(x, z) && y >= st.prepared().bounds()[1] + st.at()[1];
+        near && self.air_at([x, y, z]).is_none() && !self.structures.iter().any(inside)
     }
+}
+
+/// Whether `cave`'s rock may reach (x, z).
+fn beside(cave: &DrawnCave, x: f64, z: f64) -> bool {
+    let b = cave.air.bounds.map(|v| v as f64);
+    let beside = |v: f64, lo: f64, hi: f64| (lo - PAST_FT..=hi + PAST_FT).contains(&v);
+    beside(x, b[0], b[3]) && beside(z, b[2], b[5])
 }
 
 impl BuildGround for Footing {
@@ -240,10 +236,17 @@ impl WalkGround for Footing {
             ..Sample::default()
         };
         let mut floors: Vec<(f64, f64)> = Vec::new();
-        self.each_cave(x, z, |cave, baked| match baked {
-            Some(bake) => floors.extend(bake.floors_at(x, z).iter().map(|f| (f.height, f.slope))),
-            None => floors.extend(cave.air.spans_at(x, z).iter().map(|s| (s.floor as f64, 0.0))),
-        });
+        for cave in self.terrain.caves().iter().filter(|c| beside(c, x, z)) {
+            match cave.baked() {
+                Some(bake) => floors.extend(bake.floors_at(x, z).iter().map(|f| (f.height, f.slope))),
+                None => floors.extend(cave.air.spans_at(x, z).iter().map(|s| (s.floor as f64, 0.0))),
+            }
+        }
+        let joins = self.terrain.cave_joins();
+        let pieces: Vec<_> = joins.iter().map(|j| j.piece.clone()).collect();
+        if pieces.iter().any(|p| p.block_at(x, z).is_some()) {
+            floors = joins::floors(floors, &self.caves_air(x, z), &pieces, x, z);
+        }
         floors.retain(|f| f.0 <= ground + OVER_FT);
         floors.sort_by(|a, b| a.0.total_cmp(&b.0));
         s.open = !floors.is_empty() && self.terrain.in_mouth(x, z);
@@ -255,10 +258,11 @@ impl WalkGround for Footing {
         for st in &self.structures {
             s.footholds.extend(st.footholds(x, z, climb));
             s.hulls.extend(st.hull_floor(x, z));
-            // Inside a structure the ground isn't there to stand on: its floors are.
+            // Inside a structure the ground isn't there to stand on: its floors are, and the floors
+            // of caves under it.
             if st.in_footprint(x, z) {
                 s.ground = wanderdelve_ground::EMPTY_FT;
-                (s.floors, s.floor_slopes, s.open) = Default::default();
+                s.open = false;
             }
         }
         Some(s)

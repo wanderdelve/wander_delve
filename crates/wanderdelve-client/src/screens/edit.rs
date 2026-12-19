@@ -251,6 +251,7 @@ pub struct EditScreen {
 mod biomes;
 mod cave_draft;
 mod cave_hands;
+mod cave_joins;
 mod caves;
 #[cfg(test)]
 mod dungeon_tests;
