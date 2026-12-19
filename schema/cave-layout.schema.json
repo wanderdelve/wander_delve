@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cave-layout.schema.json",
   "title": "caves/layout.json",
-  "description": "A Land's cave networks and their entrances: a package keeps each as a record of kind cave-networks or cave-entrances.",
+  "description": "A Land's cave networks, their entrances and the joins between them: a package keeps each as a record of kind cave-networks, cave-entrances or cave-joins.",
   "type": "object",
   "required": ["version", "networks", "entrances"],
   "properties": {
@@ -43,6 +43,29 @@
         "slope": { "enum": ["level", "down"], "description": "down drops 1 ft for every 5 in" },
         "width": { "type": "number", "minimum": 16, "maximum": 24, "description": "its tube's width and height, feet" },
         "style": { "enum": ["natural", "mine"] }
+      }
+    },
+    "joinEnd": {
+      "type": "object",
+      "required": ["at"],
+      "properties": {
+        "net": { "$ref": "#/$defs/slug", "description": "the network it opens into" },
+        "structure": { "type": "string", "description": "or the placed structure, by its placement's id, whose doorway it stands at" },
+        "at": { "$ref": "#/$defs/xyz", "description": "the middle of its floor" }
+      },
+      "oneOf": [{ "required": ["net"] }, { "required": ["structure"] }]
+    },
+    "join": {
+      "type": "object",
+      "description": "A piece you walk through from one network into another, or from a building into one.",
+      "required": ["id", "ends", "width", "height", "style"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^j\\d+$" },
+        "ends": { "type": "array", "items": { "$ref": "#/$defs/joinEnd" }, "minItems": 2, "maxItems": 2 },
+        "width": { "type": "number", "minimum": 6, "maximum": 32, "description": "its way through's, feet" },
+        "height": { "type": "number", "minimum": 8, "maximum": 32 },
+        "style": { "enum": ["crack", "arch", "timbered"], "description": "the shape of its way through, and its look where it names no theme" },
+        "theme": { "type": "string", "x-refers": "asset:cave-themes", "description": "the cave theme it's drawn in" }
       }
     }
   }

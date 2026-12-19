@@ -1,4 +1,13 @@
 {
+  "cave-joins": {
+    "root": {
+      "props": {
+        "theme": {
+          "refers": "asset:cave-themes"
+        }
+      }
+    }
+  },
   "cave-networks": {
     "root": {
       "props": {

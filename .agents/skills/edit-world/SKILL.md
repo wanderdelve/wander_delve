@@ -168,7 +168,7 @@ delvedit worn add $W --point 820,600 --point 900,600 --point 900,680 --point 820
 | Command | What it finds |
 |---|---|
 | `validate $W --packages $P` | Anything that would stop the package being built |
-| `check ready $W --packages $P` | What can't work as it is: roads, units, caves you can't leave, portals joined to nothing, a dungeon's rooms and mobs you can't walk to (`--dungeon ID`), broken lore links, origins that can't be played |
+| `check ready $W --packages $P` | What can't work as it is: roads, units, caves you can't leave, joins you can't walk through, portals joined to nothing, a dungeon's rooms and mobs you can't walk to (`--dungeon ID`), broken lore links, origins that can't be played |
 | `review $W --zone ID --packages $P` | What's wrong in a zone, each with what to do about it. With `--show` it lists its hubs and mobs as they're judged, and with `--professions` whether each profession can level there |
 | `zone check $W --id ID` | A zone's size, hubs and camps against [zone sizes](../../../docs/zones.md), and its neighbours |
 | `check hubs $W --zone ID` | Hubs that can see each other over the ground |

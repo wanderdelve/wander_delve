@@ -75,6 +75,21 @@ The result gives where the entrance's tube ends, how each passage went, and warn
 - `{"op": "caveBrush", "net": "den", "work": "smooth", "shape": "sphere", "at": [8600, 20, 3180], "radius": 12}` touches up by hand. `work` is carve, fill, smooth or flatten, which takes a `level`. `shape` is sphere, cylinder, box or block.
 - `{"op": "caveHewn", "net": "den", "hewn": true}` and `{"op": "caveTheme", "net": "den", "theme": "stock-grounds:jagged"}` set its rock. `caveScore` sets its music.
 
+## Join it to another
+
+A join is a piece you walk through from one network into another, or from a building's cellar into one. It has its own look and isn't meant to match either side, so each network keeps its own rock and music. Two networks can have any number of joins, at any heights.
+
+```json
+{"op": "caveJoin", "net": "den", "at": [8600, 16, 3180], "to": [8720, 12, 3180], "style": "crack", "width": 10, "height": 12}
+```
+
+- `at` is near the floor of the cave it starts in. Give `to`, a point in the other cave, or `yaw`, the way to go till it meets one. It finds both walls, and clears the rock in front of each end.
+- For a cellar, give `structure`, the placed structure's id, in place of `net`. The cellar needs a doorway in its outside wall, under the ground. It goes straight out of the doorway. With more than one such doorway, give `at` too.
+- Styles: `crack` narrows upward, `arch` is dressed stone, `timbered` is a mine's. `theme` names a cave theme to draw it in instead.
+- It's 6 to 32 ft wide, 8 to 32 tall, and goes through 96 ft of rock at most, no steeper than 50°. Run a passage nearer first for a longer way. It needs 3 ft of ground over its way through, so one out of a 12 ft cellar can be 9 ft tall.
+- `caveJoinSet` changes its `width`, `height`, `style` or `theme`, in `fields`. `caveRemove` takes its `id`.
+- A network with no mouth is fine when it's joined to one that has one.
+
 ## Dress and fill it
 
 - `caveDress` puts stones or timbers round a mouth that suit its style and slope. Run it last, since moving the entrance means dressing it again.
@@ -85,14 +100,16 @@ The result gives where the entrance's tube ends, how each passage went, and warn
 
 - `caveSet` changes an entrance's `fields`, such as `width`, `yaw` or `mouth`, and carves it again.
 - `caveMove` moves a whole network `by` [x, y, z], a multiple of 8 ft across and 4 up or down. It lifts the ground to cover it, and warns where it can't.
-- `caveRename` takes `net` and `to`. `caveRemove` takes an entrance's `id`, or a `net` to take it all.
+- `caveRename` takes `net` and `to`. `caveRemove` takes an entrance's or a join's `id`, or a `net` to take it all.
+- A network's joins go with it as it's renamed. Moving it lays them again, and `unjoined` says which no longer reach and are gone. Removing it removes them.
+- Moving a building leaves its join where it was. `check ready` says so: take the join away and place it again.
 - `{"op": "caveLock", "id": "denmouth", "locked": true}` keeps the ground at a mouth as it is.
-- A change to the ground that would open a cave's roof or bury its mouth is refused. Networks keep 12 ft of rock between them.
+- A change to the ground that would open a cave's roof or bury its mouth is refused. Networks keep 12 ft of rock between them, and from other networks' joins.
 
 ## Check it
 
 1. `delvedit check traps $W --at 8600,3200 --radius 400 --packages $P` finds floors you can't get back from.
-2. `delvedit check ready $W --packages $P` finds parts cut off from a mouth.
+2. `delvedit check ready $W --packages $P` finds parts cut off from a mouth, and joins whose ends open onto rock or aren't at a doorway.
 3. Render it: the mouth from where players come, each cavern from where they enter it, and its far end looking back. Give each camera a height of its own, about 6 ft over the floor and clear of the walls, or it looks out from inside the rock.
 4. Read the renders as a player would. Is the way on clear? Does each room look unlike the last?
 

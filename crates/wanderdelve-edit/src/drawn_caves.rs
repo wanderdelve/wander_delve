@@ -8,8 +8,11 @@ use serde_json::{Map, Value};
 use wanderdelve_ground::baking::{Network, bake};
 use wanderdelve_ground::cave_themes::{self, CaveTheme};
 use wanderdelve_ground::entrance_mouths::{mouth_cells, mouth_tiles};
+use wanderdelve_ground::joins::{Join, Piece, joined};
 use wanderdelve_ground::mouths::{self, Mouth, PIECE_FT, half_at, piece_face, triangle_middle};
-use wanderdelve_ground::{CELL_CORNERS, CELL_FT, CaveBake, CaveEntrance, MouthPieces, TILE_CELLS, TILE_FT};
+use wanderdelve_ground::{
+    BakeSpan, CELL_CORNERS, CELL_FT, CaveBake, CaveEntrance, MouthPieces, NetSpan, TILE_CELLS, TILE_FT,
+};
 use wanderdelve_source::caves::Cave;
 use wanderdelve_source::placements::Placement;
 
@@ -45,7 +48,18 @@ pub struct DrawnCave {
     cave: Cave,
     ends: Vec<(String, Map<String, Value>)>,
     bake: Arc<OnceLock<CaveBake>>,
+    /// The pieces that join it to others, cut out of its rock where it's drawn.
+    joins: Vec<Arc<Piece>>,
     version: AtomicU64,
+}
+
+/// A piece joining caves, as it's drawn.
+#[derive(Clone)]
+pub struct DrawnJoin {
+    pub piece: Arc<Piece>,
+    pub theme: CaveTheme,
+    /// A number that changes when it has to be drawn again.
+    pub version: u64,
 }
 
 impl DrawnCave {
@@ -58,6 +72,29 @@ impl DrawnCave {
     /// Its rock if it's been baked, without waiting for it.
     pub fn baked(&self) -> Option<&CaveBake> {
         self.bake.get()
+    }
+
+    /// A mesh of its rock with its joins' blocks cut out.
+    pub fn cut(&self, (mut corners, mut triangles): (Vec<f64>, Vec<u32>)) -> (Vec<f64>, Vec<u32>) {
+        for piece in &self.joins {
+            if let Some(left) = piece.cut(&corners, &triangles) {
+                (corners, triangles) = left;
+            }
+        }
+        (corners, triangles)
+    }
+
+    /// Its rock, baked, with its joins' blocks cut out.
+    pub fn cut_bake(&self) -> std::borrow::Cow<'_, CaveBake> {
+        match self.joins.is_empty() {
+            true => std::borrow::Cow::Borrowed(self.bake()),
+            false => std::borrow::Cow::Owned(self.bake().cut(&self.joins)),
+        }
+    }
+
+    /// What of its rock, `bake`, hangs in front of its joins' openings, seen from behind.
+    pub fn backs(&self, bake: &CaveBake) -> (Vec<f64>, Vec<u32>) {
+        bake.backs(&self.joins)
     }
 
     /// A number that changes when its rock has to be drawn again.
@@ -157,6 +194,13 @@ impl DrawnCave {
     }
 }
 
+/// Whether `piece`'s block reaches tile (tx, tz).
+fn reaches(piece: &Piece, (tx, tz): (i64, i64)) -> bool {
+    let b = piece.bounds();
+    let side = |n: i64| n as f64 * TILE_FT;
+    b[0] < side(tx + 1) && b[3] > side(tx) && b[2] < side(tz + 1) && b[5] > side(tz)
+}
+
 /// The ground at the caves' mouths, drawn and stood on in 4 ft pieces that meet their edges.
 #[derive(Default)]
 struct Edges {
@@ -183,6 +227,7 @@ impl Edges {
 pub(crate) struct DrawnCaves {
     all: std::sync::RwLock<Arc<Vec<Arc<DrawnCave>>>>,
     edges: std::sync::RwLock<Edges>,
+    joins: std::sync::RwLock<Arc<Vec<DrawnJoin>>>,
     version: AtomicU64,
 }
 
@@ -196,6 +241,15 @@ impl DrawnCaves {
         let all = self.all.read().expect("the editor's caves");
         for cave in all.iter().filter(|c| tiles.iter().any(|&t| c.reaches(t))) {
             cave.version.store(self.next(), Ordering::Relaxed);
+        }
+        let mut joins = self.joins.write().expect("the editor's joins");
+        let near = |j: &DrawnJoin| tiles.iter().any(|&t| reaches(&j.piece, t));
+        if joins.iter().any(near) {
+            let next = joins.iter().map(|j| DrawnJoin {
+                version: if near(j) { self.next() } else { j.version },
+                ..j.clone()
+            });
+            *joins = Arc::new(next.collect());
         }
     }
 }
@@ -220,6 +274,62 @@ impl Terrain {
     /// The cave networks there are.
     pub fn caves(&self) -> Arc<Vec<Arc<DrawnCave>>> {
         self.drawn_caves.all.read().expect("the editor's caves").clone()
+    }
+
+    /// The pieces joining them.
+    pub fn cave_joins(&self) -> Arc<Vec<DrawnJoin>> {
+        self.drawn_caves.joins.read().expect("the editor's joins").clone()
+    }
+
+    /// Has joins `now` drawn in place of those there were, those that haven't changed as they were.
+    fn set_joins(&self, now: Vec<(Join, CaveTheme)>) {
+        let mut joins = self.drawn_caves.joins.write().expect("the editor's joins");
+        let same = |j: &DrawnJoin, to: &(Join, CaveTheme)| j.piece.join == to.0 && j.theme == to.1;
+        if joins.len() == now.len() && joins.iter().zip(&now).all(|(j, to)| same(j, to)) {
+            return;
+        }
+        let laid = now
+            .into_iter()
+            .filter_map(|to| match joins.iter().find(|j| same(j, &to)) {
+                Some(was) => Some(was.clone()),
+                None => Some(DrawnJoin {
+                    piece: Arc::new(Piece::of(to.0)?),
+                    theme: to.1,
+                    version: self.drawn_caves.next(),
+                }),
+            });
+        *joins = Arc::new(laid.collect());
+        self.drawn_caves.next();
+    }
+
+    /// The caves' air over (x, z), each network's `of` it, through their joins and round their
+    /// blocks, and the heights of the blocks' tops there.
+    pub fn joined_air(
+        &self,
+        x: f64,
+        z: f64,
+        of: impl Fn(&DrawnCave) -> Vec<[f64; 2]>,
+    ) -> (Vec<NetSpan>, Vec<f64>) {
+        let caves = self.caves();
+        let spans = caves.iter().flat_map(|c| {
+            let net = |[floor, ceiling]: [f64; 2]| NetSpan {
+                net: c.slug.clone(),
+                span: BakeSpan { floor, ceiling },
+            };
+            of(c).into_iter().map(net).collect::<Vec<_>>()
+        });
+        let joins = self.cave_joins();
+        let pieces: Vec<_> = joins.iter().map(|j| j.piece.clone()).collect();
+        joined(spans.collect(), &pieces, x, z)
+    }
+
+    /// The caves' air over (x, z) as it's dug, in blocks, through their joins.
+    fn dug_air(&self, x: f64, z: f64) -> Vec<NetSpan> {
+        let spans = |c: &DrawnCave| {
+            let spans = c.air.spans_at(x, z);
+            spans.iter().map(|s| [s.floor as f64, s.ceiling as f64]).collect()
+        };
+        self.joined_air(x, z, spans).0
     }
 
     /// A number that changes as the caves, or the ground over them, do.
@@ -273,9 +383,8 @@ impl Terrain {
 
     /// The caves' air over (x, z), each span's floor and ceiling, feet.
     pub fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
-        let caves = self.caves();
-        let spans = caves.iter().flat_map(|c| c.air.spans_at(x, z));
-        spans.map(|s| [s.floor as f64, s.ceiling as f64]).collect()
+        let spans = self.dug_air(x, z);
+        spans.iter().map(|s| [s.span.floor, s.span.ceiling]).collect()
     }
 
     /// Whether a cave reaches the tile at (x, z) or one beside it.
@@ -286,6 +395,10 @@ impl Terrain {
             .flat_map(|dx| (-1..=1).map(move |dz| round((dx, dz))))
             .collect();
         self.caves().iter().any(|c| beside.iter().any(|&t| c.reaches(t)))
+            || self
+                .cave_joins()
+                .iter()
+                .any(|j| beside.iter().any(|&t| reaches(&j.piece, t)))
     }
 
     /// The network whose air (x, y, z) is in, under the ground; None in the open or in rock.
@@ -293,7 +406,8 @@ impl Terrain {
         if self.height_at(x, z)? <= y {
             return None;
         }
-        self.net_at([x, y, z])
+        let within = |s: &NetSpan| s.span.floor <= y && y < s.span.ceiling;
+        self.dug_air(x, z).into_iter().find(within).map(|s| s.net)
     }
 
     fn net_at(&self, [x, y, z]: [f64; 3]) -> Option<String> {
@@ -405,6 +519,15 @@ impl Editing {
         let land = &self.package.lands[&self.land];
         let was = self.terrain.caves();
         let set = self.surface.as_ref().and_then(|s| s.set.as_ref());
+        let laid = crate::cave_joins::joins(land).into_iter().map(|j| {
+            let theme = match set {
+                Some(set) => j.theme_in(set, &self.package.manifest.slug),
+                None => j.style.look(),
+            };
+            (j, theme)
+        });
+        self.terrain.set_joins(laid.collect());
+        let pieces = self.terrain.cave_joins();
         let now = land.caves.nets().map(|net| {
             let cave = land.caves.get(net).expect("a listed network");
             let record = land.records.get(NET, net);
@@ -431,8 +554,17 @@ impl Editing {
                 })
                 .collect();
             let kept = record.cloned().unwrap_or_default();
+            let joins: Vec<_> = pieces
+                .iter()
+                .map(|j| j.piece.clone())
+                .filter(|p| p.join.nets().any(|n| n == net))
+                .collect();
+            let alike = |a: &[Arc<Piece>]| {
+                a.len() == joins.len() && a.iter().zip(&joins).all(|(a, b)| a.join == b.join)
+            };
             let same = |c: &&Arc<DrawnCave>| {
                 c.points == points
+                    && alike(&c.joins)
                     && c.theme == theme
                     && c.ends == ends
                     && c.record == kept
@@ -445,7 +577,7 @@ impl Editing {
             let rock = old.filter(|c| c.cave.voxels == cave.voxels);
             let air = rock.map_or_else(|| Arc::new(Network::of(&cave.voxels)), |c| c.air.clone());
             let mouths = cave_ground::mouths(land, net, &cave.voxels);
-            let looks = rock.filter(|c| c.theme == theme && c.mouths == mouths);
+            let looks = rock.filter(|c| c.theme == theme && c.mouths == mouths && alike(&c.joins));
             let version = looks.map_or_else(|| self.terrain.drawn_caves.next(), |c| c.version());
             let laid = |(id, r): &(String, Map<String, Value>)| {
                 Some(LaidEntrance {
@@ -481,6 +613,7 @@ impl Editing {
                 cave: cave.clone(),
                 ends,
                 bake: rock.map_or_else(Default::default, |c| c.bake.clone()),
+                joins,
                 version: AtomicU64::new(version),
             })
         });

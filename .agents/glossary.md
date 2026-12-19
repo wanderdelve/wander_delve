@@ -36,6 +36,7 @@
 - **Network:** a named set of connected caves.
 - **Entrance:** a tube into a hillside. **Mouth:** where it opens through the ground.
 - **Cavern:** a big room. **Passage:** what joins two.
+- **Join:** a piece you walk through from one network into another, or from a building into one.
 
 ## Playing
 

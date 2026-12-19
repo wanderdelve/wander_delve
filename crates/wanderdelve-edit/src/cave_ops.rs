@@ -6,7 +6,7 @@ use crate::{
     Editing,
     cave_air::{Air, Cuts, SIDES, fill, insert, open, pack, slivers, snap, strays, unpack},
     cave_brush::{Brush, less, voxels},
-    cave_ground,
+    cave_ground, cave_joins,
     cave_rough::{Description, Planned, Rough, SQUEEZE_MOST_FT},
     cave_route::Style,
     cave_shapes::{Piece, Shape},
@@ -297,12 +297,17 @@ fn network(land: &Land, op: &Value) -> Result<String, String> {
 }
 
 /// A Land's caves and their records, changed as part of a stroke.
-struct Dig<'a> {
-    land: &'a mut Land,
+pub(crate) struct Dig<'a> {
+    pub(crate) land: &'a mut Land,
     stroke: &'a mut Stroke,
 }
 impl Dig<'_> {
-    fn row(&mut self, kind: &str, id: &str, now: Option<Map<String, Value>>) -> Result<(), String> {
+    pub(crate) fn row(
+        &mut self,
+        kind: &str,
+        id: &str,
+        now: Option<Map<String, Value>>,
+    ) -> Result<(), String> {
         self.stroke
             .set_row(&mut self.land.records, kind, id, now)
             .map_err(|e| e.to_string())
@@ -329,7 +334,7 @@ impl Dig<'_> {
         network(self.land, op)
     }
     /// Puts network `net`'s air as `cols`, and its box in its record.
-    fn air(&mut self, net: &str, cols: Cuts) -> Result<(), String> {
+    pub(crate) fn air(&mut self, net: &str, cols: Cuts) -> Result<(), String> {
         let old = self.land.caves.get(net);
         let voxels = pack(cols, old.map_or([0; 3], |c| c.voxels.origin))?;
         self.voxels(net, voxels)
@@ -355,25 +360,40 @@ impl Dig<'_> {
     }
 }
 
-/// Refuses air at `cuts` within 12 ft of another network's than `net`'s.
+/// Refuses air at `cuts` within 12 ft of another network's than `net`'s, or of a join that isn't one
+/// of its own.
 pub(crate) fn apart(land: &Land, net: &str, cuts: &Cuts) -> Result<(), String> {
-    for other in land.caves.nets().filter(|&n| n != net) {
+    for piece in cave_joins::pieces(land) {
+        if !piece.join.nets().any(|n| n == net) && near_by(&cave_joins::block(&piece), cuts) {
+            return Err(format!("too close to join {}", piece.join.id));
+        }
+    }
+    clear_of(land, &[net], cuts)
+}
+
+/// Refuses air or a block at `cuts` within 12 ft of the air of a network not among `nets`.
+pub(crate) fn clear_of(land: &Land, nets: &[&str], cuts: &Cuts) -> Result<(), String> {
+    for other in land.caves.nets().filter(|n| !nets.contains(n)) {
         let other_air = unpack(&land.caves.get(other).unwrap().voxels);
-        for (&(x, z), col) in cuts {
-            for dx in -3..=3 {
-                for dz in -3..=3 {
-                    if let Some(near) = other_air.get(&(x + dx * 4, z + dz * 4))
-                        && near
-                            .iter()
-                            .any(|a| col.iter().any(|b| a.lo < b.hi + 12 && b.lo < a.hi + 12))
-                    {
-                        return Err(format!("too close to cave {other}"));
-                    }
-                }
-            }
+        if near_by(&other_air, cuts) {
+            return Err(format!("too close to cave {other}"));
         }
     }
     Ok(())
+}
+
+/// Whether any of `cuts` is within 12 ft of any of `air`.
+pub(crate) fn near_by(air: &Cuts, cuts: &Cuts) -> bool {
+    cuts.iter().any(|(&(x, z), col)| {
+        (-3..=3).any(|dx| {
+            (-3..=3).any(|dz| {
+                air.get(&(x + dx * 4, z + dz * 4)).is_some_and(|near| {
+                    near.iter()
+                        .any(|a| col.iter().any(|b| a.lo < b.hi + 12 && b.lo < a.hi + 12))
+                })
+            })
+        })
+    })
 }
 
 /// What `pieces` fill or open.
@@ -411,7 +431,7 @@ fn slug(net: &str) -> Result<(), String> {
         Err("a network's name is lowercase words and digits joined by hyphens".into())
     }
 }
-fn coord(v: &Value) -> Result<Point, String> {
+pub(crate) fn coord(v: &Value) -> Result<Point, String> {
     serde_json::from_value(v.clone()).map_err(|_| "give a point id or [x,y,z]".into())
 }
 fn endpoint(land: &Land, id: &str) -> Result<(String, Point), String> {
@@ -439,12 +459,12 @@ fn fresh(land: &Land, prefix: &str) -> String {
         .find(|id| land.records.get(ENTRY, id).is_none() && land.records.get(POINT, id).is_none())
         .unwrap()
 }
-fn number(op: &Value, key: &str, default: f64) -> Result<f64, String> {
+pub(crate) fn number(op: &Value, key: &str, default: f64) -> Result<f64, String> {
     op.get(key).map_or(Ok(default), |v| {
         v.as_f64().ok_or_else(|| format!("give a number for {key}"))
     })
 }
-fn named(op: &Value, key: &str, default: &str) -> Result<String, String> {
+pub(crate) fn named(op: &Value, key: &str, default: &str) -> Result<String, String> {
     let v = op
         .get(key)
         .map_or(Some(default), Value::as_str)
@@ -487,7 +507,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 15] = [
+pub const OPS: [&str; 17] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -503,6 +523,8 @@ pub const OPS: [&str; 15] = [
     "caveLock",
     "caveDress",
     "caveNetworks",
+    "caveJoin",
+    "caveJoinSet",
 ];
 
 impl Editing {
@@ -528,6 +550,7 @@ impl Editing {
                 r.insert("slug".into(), json!(net));
                 r.insert("entrances".into(), json!(of(ENTRY, net)));
                 r.insert("points".into(), json!(of(POINT, net)));
+                r.insert("joins".into(), json!(cave_joins::of_net(land, net)));
                 r.insert(
                     "objects".into(),
                     json!(land.caves.get(net).map_or(0, |c| c.objects.len())),
@@ -674,7 +697,10 @@ impl Dig<'_> {
             "caveEntrance" => self.entrance(t, op),
             "caveSet" => self.set(t, op),
             "caveRemove" if op.get("net").is_some() => self.remove_network(op),
+            "caveRemove" if cave_joins::named(self.land, op).is_some() => self.remove_join(op),
             "caveRemove" => self.remove_entrance(t, op),
+            "caveJoin" => self.join(t, op),
+            "caveJoinSet" => self.set_join(t, op),
             "cavePassage" => self.passage(t, op),
             "caveRename" => self.rename(op),
             "caveScore" => self.look(op, "score"),
@@ -741,7 +767,8 @@ impl Dig<'_> {
             }
             self.row(kind, &id, Some(r))?;
         }
-        Ok(json!({"renamed": net, "net": to}))
+        let joins = self.rename_in_joins(&net, to)?;
+        Ok(json!({"renamed": net, "net": to, "joins": joins}))
     }
 
     fn remove_network(&mut self, op: &Value) -> Result<Value, String> {
@@ -752,10 +779,11 @@ impl Dig<'_> {
         for (kind, id, _) in &ends {
             self.row(kind, id, None)?;
         }
+        let joins = self.remove_joins_to(&net)?;
         self.cave(&net, None)?;
         self.row(NET, &net, None)?;
         let gone: Vec<_> = ends.iter().map(|(_, id, _)| id).collect();
-        Ok(json!({"removed": net, "ends": gone, "objects": objects}))
+        Ok(json!({"removed": net, "ends": gone, "joins": joins, "objects": objects}))
     }
 
     fn remove_entrance(&mut self, t: &Terrain, op: &Value) -> Result<Value, String> {
@@ -998,7 +1026,9 @@ impl Dig<'_> {
             None => return Err(format!("{net} has no air to move")),
         };
         if by == [0; 3] {
-            return Ok(json!({"moved":net,"by":by,"groundMoved":0,"unlocked":[],"warnings":[]}));
+            return Ok(
+                json!({"moved":net,"by":by,"groundMoved":0,"unlocked":[],"warnings":[],"joins":[],"unjoined":[]}),
+            );
         }
         // its mouths go with it as they are
         let mut mouths = cave_ground::mouths(self.land, &net, &was);
@@ -1042,6 +1072,7 @@ impl Dig<'_> {
             }
             self.row(kind, &id, Some(r))?;
         }
+        let (joins, unjoined) = self.move_joins(t, &net, by.map(f64::from))?;
         let stroke = &mut *self.stroke;
         t.edit(|ground| {
             let heights = met.heights.iter();
@@ -1051,7 +1082,8 @@ impl Dig<'_> {
                 .collect()
         });
         Ok(json!({
-            "moved":net,"by":by,"groundMoved":met.heights.len(),"unlocked":unlocked,"warnings":met.warnings
+            "moved":net,"by":by,"groundMoved":met.heights.len(),"unlocked":unlocked,"warnings":met.warnings,
+            "joins":joins,"unjoined":unjoined
         }))
     }
 

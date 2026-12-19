@@ -12,7 +12,7 @@ use wanderdelve_rules::schemarefs::{self, Map};
 use crate::World;
 
 /// Each record kind whose records name things: its schema, and the part of it one record is.
-pub const KINDS: [(&str, &str, &str); 21] = [
+pub const KINDS: [(&str, &str, &str); 22] = [
     ("quests", "quests.schema.json", "/$defs/quest"),
     ("spawns", "spawns.schema.json", "/properties/placed/items"),
     (
@@ -29,6 +29,7 @@ pub const KINDS: [(&str, &str, &str); 21] = [
     ("gathering-targets", "gathering.schema.json", "/$defs/target"),
     ("structures", "structure.schema.json", ""),
     ("cave-networks", "cave-layout.schema.json", "/$defs/network"),
+    ("cave-joins", "cave-layout.schema.json", "/$defs/join"),
     ("dialogues", "dialogue.schema.json", ""),
     ("factions", "factions.schema.json", "/$defs/faction"),
     ("placed-structures", "placed-structure.schema.json", ""),

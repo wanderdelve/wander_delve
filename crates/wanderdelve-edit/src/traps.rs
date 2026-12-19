@@ -203,6 +203,7 @@ impl Grid {
 pub struct TrapCheck {
     terrain: Arc<crate::Terrain>,
     caves: wanderdelve_source::caves::Caves,
+    joins: Vec<Arc<wanderdelve_ground::joins::Piece>>,
     slabs: Vec<crate::slab_shapes::SlabShape>,
     zone: Option<crate::zones::Zone>,
     area: Option<([f64; 2], f64)>,
@@ -220,6 +221,7 @@ impl Editing {
             terrain: self.terrain.clone(),
             slabs: self.slabs(),
             caves: self.package.lands[&self.land].caves.clone(),
+            joins: crate::cave_joins::pieces(&self.package.lands[&self.land]),
         })
     }
 }
@@ -376,6 +378,9 @@ impl TrapCheck {
         grid.connect(&mut g, climb);
         let caves = &self.caves;
         let names: Vec<_> = caves.nets().collect();
+        let blocks: Vec<_> = self.joins.iter().map(|p| crate::cave_joins::block(p)).collect();
+        // Where to stand in front of each join's ends, by its place among them and which end it is.
+        let mut fronts = std::collections::HashMap::<(usize, usize), usize>::new();
         for (net, name) in names.iter().enumerate() {
             let v = &caves.get(name).expect("listed cave").voxels;
             let (width, _) = v.size();
@@ -392,6 +397,15 @@ impl TrapCheck {
                     let y = y0 + f64::from(span.floor) * 4.;
                     let ceiling = y + f64::from(span.height) * 4.;
                     if ceiling - y < 6. {
+                        continue;
+                    }
+                    let corner = ((x - 2.) as i32, (z - 2.) as i32);
+                    if blocks
+                        .iter()
+                        .filter_map(|b| b.get(&corner))
+                        .flatten()
+                        .any(|b| y < f64::from(b.hi) && f64::from(b.lo) < ceiling)
+                    {
                         continue;
                     }
                     let u = g.add([x, y, z], None, Some(net), selected([x, z]));
@@ -434,6 +448,34 @@ impl TrapCheck {
                     }
                     columns.entry(k).or_default().push((u, y, ceiling));
                 }
+            }
+            for (j, join) in self.joins.iter().map(|p| &p.join).enumerate() {
+                for (n, end) in join.ends.iter().enumerate() {
+                    if end.into != wanderdelve_ground::joins::Into::Net(name.to_string()) {
+                        continue;
+                    }
+                    let [x, y, z] = crate::cave_joins::front(join, n);
+                    let (i, j2) = ((x - x0) / 4., (z - z0) / 4.);
+                    if i < 0. || j2 < 0. || i >= width as f64 {
+                        continue;
+                    }
+                    let here = columns.get(&(j2 as usize * width + i as usize));
+                    let at = here.into_iter().flatten().find(|(_, f, _)| (f - y).abs() <= 4.);
+                    if let Some(&(u, ..)) = at {
+                        fronts.insert((j, n), u);
+                    }
+                }
+            }
+        }
+        for (j, piece) in self.joins.iter().enumerate() {
+            match [0, 1].map(|n| fronts.get(&(j, n)).copied()) {
+                [Some(a), Some(b)] => {
+                    g.link(a, b);
+                    g.link(b, a);
+                }
+                // A building's doorway leads on out through the building.
+                [Some(one), None] | [None, Some(one)] if piece.join.nets().count() == 1 => g.edges.push(one),
+                _ => {}
             }
         }
         drop(grid);
