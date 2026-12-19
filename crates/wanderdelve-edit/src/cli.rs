@@ -847,6 +847,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 size,
                 fogged: !no_fog,
                 night,
+                settings: Default::default(),
             };
             render(&folder, &views, &out, land.as_deref(), how, &packages)
         }

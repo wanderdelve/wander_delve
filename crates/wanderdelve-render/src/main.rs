@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand};
-use wanderdelve_render::{Gpu, views};
+use wanderdelve_render::{Gpu, Settings, views};
 use wanderdelve_world::World;
 
 #[derive(Parser)]
@@ -38,6 +38,10 @@ enum Command {
         /// Draws the views at midnight, not midday.
         #[arg(long)]
         night: bool,
+        /// The graphics settings that aren't the High quality's, as JSON, such as
+        /// '{"flat_ground": true, "render_scale": 0.35}'.
+        #[arg(long, value_parser = settings)]
+        settings: Option<Settings>,
         /// Says how long each part of a frame takes on the GPU at each view, in milliseconds.
         #[arg(long)]
         times: bool,
@@ -58,6 +62,10 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+}
+
+fn settings(text: &str) -> Result<Settings, String> {
+    serde_json::from_str(text).map_err(|e| e.to_string())
 }
 
 fn size(text: &str) -> Result<(u32, u32), String> {
@@ -104,6 +112,7 @@ fn main() -> anyhow::Result<()> {
             continent,
             no_fog,
             night,
+            settings,
             times,
             beside,
             packages,
@@ -130,6 +139,7 @@ fn main() -> anyhow::Result<()> {
                 size,
                 fogged: !no_fog,
                 night,
+                settings: settings.unwrap_or_default(),
             };
             for file in views::draw(&gpu, &world, &continent, &list, &out, how)? {
                 println!("{}", file.display());

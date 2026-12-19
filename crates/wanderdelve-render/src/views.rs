@@ -93,6 +93,7 @@ pub struct Drawing {
     pub size: (u32, u32),
     pub fogged: bool,
     pub night: bool,
+    pub settings: crate::Settings,
 }
 
 /// `ground`, a Land's of `world`, with the world's packages' objects and paint.
@@ -126,7 +127,7 @@ impl Scene {
         how: Drawing,
     ) -> anyhow::Result<Scene> {
         let ground = std::sync::Arc::new(wanderdelve_ground::Ground::of(world.source.clone(), continent));
-        let mut renderer = crate::Renderer::new(gpu);
+        let mut renderer = crate::Renderer::drawing(gpu, how.settings);
         renderer.fogged = how.fogged;
         if how.night {
             use crate::day_night::{MIDNIGHT, sky_at};
