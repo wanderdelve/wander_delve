@@ -590,8 +590,7 @@ pub struct Marks {
 }
 
 impl Marks {
-    /// The marks for you standing at `at` on `continent`, facing `yaw`: your party near you, your
-    /// body while you're a ghost on this continent, the NPCs near you with quests for you and those
+    /// The marks for you standing at `at` on `continent`, facing `yaw`: your party near you, the NPCs near you with quests for you and those
     /// in `zone`, the one you're in, with one to offer, and the quests tracked or `picked`.
     pub fn of(
         scene: &crate::scene::Scene,
@@ -613,13 +612,6 @@ impl Marks {
                 })
                 .collect()
         });
-        let body = scene
-            .death
-            .as_ref()
-            .filter(|(d, _)| d.state == "ghost")
-            .and_then(|(d, _)| d.corpse.as_ref())
-            .filter(|c| c.continent == continent)
-            .map(|c| ("Your body".to_string(), [c.at[0], c.at[2]]));
         let near: BTreeMap<i64, _> = scene
             .near
             .values()
@@ -642,10 +634,22 @@ impl Marks {
             at,
             yaw,
             party,
-            pins: body.into_iter().collect(),
+            pins: Vec::new(),
             givers,
             quests: crate::quest_map::on_map(&quests.log, crate::quest_view::TRACKED, picked, continent),
         }
+    }
+
+    /// The same with your `body` marked, or the portal to where it is.
+    pub fn with_body(mut self, body: Option<&crate::death::Body>) -> Marks {
+        use crate::death::Body;
+        let (name, at) = match body {
+            Some(Body::Here(at)) => ("Your body".to_string(), at),
+            Some(Body::Through { door, name }) => (format!("To your body, in {name}"), door),
+            Some(Body::Away) | None => return self,
+        };
+        self.pins.push((name, [at[0], at[2]]));
+        self
     }
 }
 

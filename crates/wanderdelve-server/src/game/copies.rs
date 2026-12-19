@@ -61,8 +61,6 @@ pub(crate) struct Place {
 pub(crate) struct Copies {
     pub(crate) places: BTreeMap<String, Place>,
     pub(crate) list: BTreeMap<String, Copy>,
-    /// The way each character most recently came into a dungeon.
-    came_in: BTreeMap<i64, CameIn>,
     /// When each player made its copies in the last hour, by the clock, by account.
     made: BTreeMap<i64, Vec<f64>>,
     /// Those in a copy that isn't theirs any more, and when they're sent home, by the clock.
@@ -142,10 +140,24 @@ impl Copies {
     }
 }
 
+impl super::layer::Layer {
+    /// Outside the way into a dungeon a character came by: its portal's end in the world.
+    pub(super) fn door_of(&self, id: i64) -> Option<Position> {
+        let came_in = self.came_in.get(&id)?;
+        let dungeon = self.world.dungeons.get(&came_in.dungeon)?;
+        let Way::Portal { world: out, .. } = dungeon.ways.iter().find(|w| w.id() == came_in.way)?;
+        self.world.has_continent(&out.land).then(|| Position {
+            continent: out.land.clone(),
+            at: out.end.clear(),
+            yaw: out.end.yaw,
+        })
+    }
+}
+
 impl Game {
     /// Takes in the way each character most recently came into a dungeon, from the save file.
     pub fn with_ways_in(mut self, all: Vec<(i64, CameIn)>) -> Game {
-        self.copies.came_in = all.into_iter().collect();
+        self.combat.state.came_in = all.into_iter().collect();
         self
     }
 
@@ -206,10 +218,14 @@ impl Game {
         self.copies.list.iter().find(mine).map(|(key, _)| key.clone())
     }
 
-    /// Everyone in a copy but `id`, by name.
+    /// Everyone in a copy but `id`, by name. A ghost whose body's in it keeps its place while it
+    /// runs back.
     fn others_in(&self, key: &str, id: i64) -> Vec<String> {
         let mut query = self.combat.state.ecs.query::<&super::Player>();
-        let others = query.iter().filter(|p| p.continent == key && p.id != id);
+        let body = |p: &super::Player| p.corpse.as_ref().is_some_and(|c| c.continent == key);
+        let others = query
+            .iter()
+            .filter(|p| (p.continent == key || body(p)) && p.id != id);
         let mut names: Vec<String> = others.map(|p| p.name.clone()).collect();
         names.sort();
         names
@@ -269,7 +285,7 @@ impl Game {
             dungeon: dungeon.into(),
             way: way.into(),
         };
-        self.copies.came_in.insert(id, came_in.clone());
+        self.combat.state.came_in.insert(id, came_in.clone());
         if let Some(saver) = self.saver() {
             saver.save_came_in(id, came_in);
         }
@@ -299,6 +315,7 @@ impl Game {
             return;
         }
         self.see_out(now);
+        self.bring_out_bodies();
         let mut query = self.combat.state.ecs.query::<&super::Player>();
         let inside: BTreeSet<String> = query.iter().map(|p| p.continent.clone()).collect();
         drop(query);
@@ -376,27 +393,47 @@ impl Game {
         self.combat.remove_place(key);
         let mut query = self.combat.state.ecs.query::<&super::Player>();
         let left = |p: &&super::Player| p.corpse.as_ref().is_some_and(|c| c.continent == key);
-        let bodies: Vec<_> = query
-            .iter()
-            .filter(left)
-            .map(|p| (p.id, p.continent.clone(), p.at))
-            .collect();
+        let bodies: Vec<i64> = query.iter().filter(left).map(|p| p.id).collect();
         drop(query);
-        for (id, continent, at) in bodies {
-            let to = match self.door_of(id) {
-                Some(door) => Corpse {
-                    continent: door.continent,
-                    at: door.at,
-                },
-                None => Corpse { continent, at },
-            };
-            self.combat.move_corpse(id, to);
+        for id in bodies {
+            self.bring_out_body(id);
         }
         let state = &mut self.combat.state;
         state.grounds.remove(key);
         state.looted_in_copies.remove(key);
         state.texts.readables.remove(key);
         state.texts.secrets.remove(key);
+    }
+
+    /// Brings out the bodies of ghosts outside a copy that isn't theirs any more, as when they've left
+    /// its party: they can't go back in for them.
+    fn bring_out_bodies(&mut self) {
+        let mut query = self.combat.state.ecs.query::<&super::Player>();
+        let cut_off = |p: &&super::Player| {
+            p.corpse.as_ref().is_some_and(|c| {
+                let copy = self.copies.list.get(&c.continent);
+                c.continent != p.continent && copy.is_some_and(|copy| !self.has_copy(p.id, copy))
+            })
+        };
+        let bodies: Vec<i64> = query.iter().filter(cut_off).map(|p| p.id).collect();
+        drop(query);
+        for id in bodies {
+            self.bring_out_body(id);
+            self.answer(
+                id,
+                "status",
+                "Your body has been brought out of the dungeon, to its door.",
+            );
+        }
+    }
+
+    /// Puts a ghost's body at the door it came in by, or by the ghost when there's none.
+    fn bring_out_body(&mut self, id: i64) {
+        let Some(here) = self.player(id).map(|p| (p.continent.clone(), p.at)) else {
+            return;
+        };
+        let (continent, at) = self.door_of(id).map_or(here, |door| (door.continent, door.at));
+        self.combat.move_corpse(id, Corpse { continent, at });
     }
 
     /// Finds the body of a character entering as a ghost, when it was in a copy that's gone: it's at
@@ -437,16 +474,9 @@ impl Game {
         ))
     }
 
-    /// Outside the way into a dungeon a character came by: its portal's end in the world.
+    /// Outside the portal a character most recently came into a dungeon by.
     fn door_of(&self, id: i64) -> Option<Position> {
-        let came_in = self.copies.came_in.get(&id)?;
-        let dungeon = self.world.dungeons.get(&came_in.dungeon)?;
-        let Way::Portal { world: out, .. } = dungeon.ways.iter().find(|w| w.id() == came_in.way)?;
-        self.world.has_continent(&out.land).then(|| Position {
-            continent: out.land.clone(),
-            at: out.end.clear(),
-            yaw: out.end.yaw,
-        })
+        self.combat.state.door_of(id)
     }
 
     /// Where a character entering the game was: where it left, or outside the door it came in by

@@ -3,8 +3,14 @@ use wanderdelve_protocol::messages::{
     ServerMessage, WelcomeFromServer,
 };
 
-use crate::death::{clock, panel};
+use crate::death::{Body, Panel, body, clock};
+use crate::portals::Portal;
 use crate::scene::Scene;
+
+/// The panel for you standing at `at` on the continent your body's on.
+fn panel(scene: &Scene, at: [f64; 3]) -> Option<Panel> {
+    crate::death::panel(scene, at, body(scene, "", &[], at).as_ref())
+}
 
 fn dying(state: &str, corpse: Option<[f64; 3]>) -> Scene {
     let mut scene = Scene::default();
@@ -86,4 +92,41 @@ fn an_offer_to_bring_you_back_shows_until_it_runs_out_or_you_live() {
         ..Default::default()
     }));
     assert!(scene.offer.is_none());
+}
+
+#[test]
+fn a_ghost_outside_is_shown_the_portal_to_its_body() {
+    let mut scene = dying("ghost", Some([100.0, 0.0, 0.0]));
+    if let Some((death, _)) = &mut scene.death {
+        death.corpse.as_mut().unwrap().continent = "cellar~18".into();
+    }
+    let portal = |x: f64, place: &str, to: &str| Portal {
+        end: wanderdelve_world::dungeons::End::new([x, 0.0, 0.0], 0.0),
+        place: place.into(),
+        to: to.into(),
+    };
+    let portals = [
+        portal(110.0, "attic", "The Attic"),
+        portal(900.0, "cellar", "The Cellar"),
+        portal(400.0, "cellar", "The Cellar"),
+    ];
+    let at = [100.0, 0.0, 0.0];
+    let shown = |key: &str, portals: &[Portal]| {
+        let body = body(&scene, key, portals, at);
+        (crate::death::panel(&scene, at, body.as_ref()).unwrap(), body)
+    };
+    let (outside, found) = shown("main", &portals);
+    assert_eq!(
+        outside.line,
+        "Your body is in The Cellar. Its portal is 300 ft away."
+    );
+    assert!(
+        !outside.can_resurrect,
+        "though it lies at the same place in there"
+    );
+    assert!(matches!(found, Some(Body::Through { door, .. }) if door[0] == 400.0));
+    let (inside, _) = shown("cellar~18", &[]);
+    assert!(inside.can_resurrect);
+    let (another, _) = shown("cellar~19", &[]);
+    assert_eq!(another.line, "Your body is far away.");
 }

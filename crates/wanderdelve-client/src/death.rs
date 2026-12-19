@@ -2,6 +2,9 @@
 //! your body, then a ghost who finds its way back to it or asks a graveyard's spirit healer. The
 //! server decides all of it; this shows it and asks.
 
+use wanderdelve_world::dungeons::place_of;
+
+use crate::portals::Portal;
 use crate::scene::Scene;
 
 /// Nearer than the server's limits, so asking from here works.
@@ -12,6 +15,40 @@ pub const HEALER_REACH_FT: f64 = 25.0;
 pub fn clock(seconds: f64) -> String {
     let s = seconds.max(0.0).ceil() as i64;
     format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// Where a ghost finds its body.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Body {
+    /// Here, at this place.
+    Here([f64; 3]),
+    /// Through a portal, its end here at `door`, in the place named `name`.
+    Through { door: [f64; 3], name: String },
+    /// Somewhere no portal here goes.
+    Away,
+}
+
+/// Where your body is while you're a ghost, with you at `at` in the place `key`, whose portals are
+/// `portals`.
+pub fn body(scene: &Scene, key: &str, portals: &[Portal], at: [f64; 3]) -> Option<Body> {
+    let (death, _) = scene.death.as_ref().filter(|(d, _)| d.state == "ghost")?;
+    let corpse = death.corpse.as_ref()?;
+    if corpse.continent == key {
+        return Some(Body::Here(corpse.at));
+    }
+    let away = |p: &Portal| flat(p.end.at, at);
+    let door = portals
+        .iter()
+        .filter(|p| p.place == place_of(&corpse.continent))
+        .min_by(|a, b| away(a).total_cmp(&away(b)));
+    Some(door.map_or(Body::Away, |p| Body::Through {
+        door: p.end.at,
+        name: p.to.clone(),
+    }))
+}
+
+fn flat(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (a[0] - b[0]).hypot(a[2] - b[2])
 }
 
 /// What the death panel shows: its line, and which buttons show and work.
@@ -26,13 +63,12 @@ pub struct Panel {
     pub offer: Option<String>,
 }
 
-/// The death panel for you standing at `at`, or None while you're alive.
-pub fn panel(scene: &Scene, at: [f64; 3]) -> Option<Panel> {
+/// The death panel for you standing at `at`, your body being at `body`, or None while you're alive.
+pub fn panel(scene: &Scene, at: [f64; 3], body: Option<&Body>) -> Option<Panel> {
     let (death, _) = scene.death.as_ref()?;
     if death.state == "alive" {
         return None;
     }
-    let flat = |p: [f64; 3]| (p[0] - at[0]).hypot(p[2] - at[2]);
     let mut out = Panel {
         release: death.state == "dead",
         resurrect: death.state == "ghost",
@@ -54,15 +90,20 @@ pub fn panel(scene: &Scene, at: [f64; 3]) -> Option<Panel> {
             clock(scene.release_in().unwrap_or(0.0))
         );
     } else if death.state == "ghost" {
-        let away = death.corpse.as_ref().map_or(f64::INFINITY, |c| flat(c.at));
-        out.can_resurrect = away <= CORPSE_REACH_FT;
-        out.healer = scene.graveyards.iter().any(|g| flat(g.at) <= HEALER_REACH_FT);
+        out.can_resurrect = matches!(body, Some(Body::Here(b)) if flat(*b, at) <= CORPSE_REACH_FT);
+        out.healer = scene.graveyards.iter().any(|g| flat(g.at, at) <= HEALER_REACH_FT);
         out.line = if out.can_resurrect {
             "You're near your body: you can come back to life here.".into()
-        } else if away.is_finite() {
-            format!("Your body is {} ft away.", away.round())
         } else {
-            "You're a ghost.".into()
+            match body {
+                Some(Body::Here(b)) => format!("Your body is {} ft away.", flat(*b, at).round()),
+                Some(Body::Through { door, name }) => format!(
+                    "Your body is in {name}. Its portal is {} ft away.",
+                    flat(*door, at).round()
+                ),
+                Some(Body::Away) => "Your body is far away.".into(),
+                None => "You're a ghost.".into(),
+            }
         };
     }
     Some(out)

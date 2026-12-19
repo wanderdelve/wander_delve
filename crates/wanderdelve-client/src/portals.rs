@@ -31,10 +31,12 @@ const FACE: f32 = 0.88;
 /// How many corners go round a sheet.
 const ROUND: u32 = 96;
 
-/// An end of a portal where you are, and the name of where it goes.
+/// An end of a portal where you are, the place it goes, a dungeon or a continent, and that place's
+/// name.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Portal {
     pub end: End,
+    pub place: String,
     pub to: String,
 }
 
@@ -53,6 +55,7 @@ pub fn here(
                 .and_then(|l| l.settings.get("name")?.as_str());
             out.push(Portal {
                 end: *inside,
+                place: world.land.clone(),
                 to: name.unwrap_or_default().to_string(),
             });
         }
@@ -63,6 +66,7 @@ pub fn here(
             if world.land == land {
                 out.push(Portal {
                     end: world.end,
+                    place: dungeon.id.clone(),
                     to: dungeon.name.clone(),
                 });
             }
@@ -219,6 +223,7 @@ mod tests {
         end.width = 6.0;
         let portal = Portal {
             end,
+            place: String::new(),
             to: String::new(),
         };
         let light = shapes(&[portal], 3.0);

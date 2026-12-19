@@ -72,6 +72,8 @@ pub struct Layer {
     pub(crate) texts: super::texts::Texts,
     /// Where each character stands with the achievements, and what's waiting to be counted.
     pub(crate) achievers: super::achievements::Achievers,
+    /// The way each character most recently came into a dungeon.
+    pub(crate) came_in: std::collections::BTreeMap<i64, wanderdelve_saves::CameIn>,
     /// When each lootable object in each dungeon's copy was last looted, by the copy's key, then
     /// the player and the object's looted key. It goes with the copy, so a new one's are full.
     pub(crate) looted_in_copies: HashMap<String, HashMap<(i64, String), Time>>,
@@ -106,6 +108,7 @@ impl Layer {
             mail: super::mail::Mail::default(),
             texts: super::texts::Texts::default(),
             achievers: super::achievements::Achievers::default(),
+            came_in: Default::default(),
             looted_in_copies: HashMap::new(),
             homes: Homes::default(),
             logging: None,
@@ -571,29 +574,28 @@ impl CombatState for Layer {
         let Some((continent, spawn)) = self.player(id).map(|p| (p.continent.clone(), p.spawn.clone())) else {
             return Vec::new();
         };
-        let at = |x: f64, z: f64| self.standing(&continent, x, z).unwrap_or([x, 0.0, z]);
-        let mut out: Vec<Graveyard> = self
-            .world
-            .graveyards
-            .iter()
-            .filter(|g| g.continent == continent)
-            .map(|g| Graveyard {
-                id: g.id.clone(),
-                name: g.name.clone(),
-                at: at(g.at[0], g.at[1]),
-            })
-            .collect();
-        if out.is_empty()
-            && let Some((on, spot)) = spawn
-            && on == continent
-        {
-            out.push(Graveyard {
-                id: Graveyard::SPAWN.into(),
-                name: String::new(),
-                at: at(spot[0], spot[1]),
-            });
+        self.graveyards_on(&continent, spawn)
+    }
+
+    /// The graveyard a ghost from a dungeon goes to: the one nearest the door it came in by, or
+    /// the door itself where its Land has none.
+    fn releases_to(&self, id: i64) -> Option<(String, Graveyard)> {
+        let (key, spawn) = self.player(id).map(|p| (p.continent.clone(), p.spawn.clone()))?;
+        if wanderdelve_world::dungeons::place_of(&key) == key {
+            return None;
         }
-        out
+        let door = self.door_of(id)?;
+        let from = |g: &Graveyard| (g.at[0] - door.at[0]).hypot(g.at[2] - door.at[2]);
+        let nearest = self
+            .graveyards_on(&door.continent, spawn)
+            .into_iter()
+            .min_by(|a, b| from(a).total_cmp(&from(b)))
+            .unwrap_or(Graveyard {
+                id: String::new(),
+                name: String::new(),
+                at: door.at,
+            });
+        Some((door.continent, nearest))
     }
 
     /// Those near the player see it afresh, once combat's done (Layer.reshow).
@@ -790,5 +792,35 @@ fn saved_profession(id: &str, k: &Known) -> rails::KnownProfession {
         recipes: k.recipes.iter().cloned().collect(),
         inspiration: k.inspiration,
         inspiration_at: k.inspiration_at.map(stamp),
+    }
+}
+
+impl Layer {
+    /// The world's graveyards on a continent, or else `spawn` when that's there, each standing on
+    /// the ground.
+    fn graveyards_on(&self, continent: &str, spawn: Option<(String, [f64; 2])>) -> Vec<Graveyard> {
+        let at = |x: f64, z: f64| self.standing(continent, x, z).unwrap_or([x, 0.0, z]);
+        let mut out: Vec<Graveyard> = self
+            .world
+            .graveyards
+            .iter()
+            .filter(|g| g.continent == continent)
+            .map(|g| Graveyard {
+                id: g.id.clone(),
+                name: g.name.clone(),
+                at: at(g.at[0], g.at[1]),
+            })
+            .collect();
+        if out.is_empty()
+            && let Some((on, spot)) = spawn
+            && on == continent
+        {
+            out.push(Graveyard {
+                id: Graveyard::SPAWN.into(),
+                name: String::new(),
+                at: at(spot[0], spot[1]),
+            });
+        }
+        out
     }
 }

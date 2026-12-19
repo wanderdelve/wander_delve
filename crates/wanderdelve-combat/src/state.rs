@@ -140,6 +140,11 @@ pub trait CombatState {
     fn graveyards(&self, _id: i64) -> Vec<Graveyard> {
         Vec::new()
     }
+    /// The continent and graveyard a ghost goes to when it isn't one where the player died, as
+    /// from a dungeon.
+    fn releases_to(&self, _id: i64) -> Option<(String, Graveyard)> {
+        None
+    }
     /// Where a player arriving at `at` on a continent lands: somewhere within `within` feet of it
     /// that it can stand, so those arriving together don't stand in each other, or `at` itself.
     fn arrival(&mut self, _continent: &str, at: [f64; 3], _within: f64) -> [f64; 3] {

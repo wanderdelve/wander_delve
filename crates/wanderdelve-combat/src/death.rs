@@ -290,7 +290,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// Lets a dead player go of its body: it's a ghost at the graveyard nearest it, or where it is
-    /// when its continent has none (Layer.release).
+    /// when its continent has none (Layer.release), or where the server sends it from a dungeon.
     pub fn release_body(&mut self, id: i64, now: Time) {
         let Some(u) = self.units.get_mut(&id) else {
             return;
@@ -307,11 +307,15 @@ impl<S: CombatState> Combat<S> {
         let at = u.body.at;
         self.changed_death(id);
         self.put_on(id, GHOST_ID, 0, now);
-        let at = match self.nearest_graveyard(id) {
-            Some(g) => self.state.arrival(&corpse.continent, g.at, g.spread()),
-            None => at,
+        let there = || Some((corpse.continent.clone(), self.nearest_graveyard(id)?));
+        let (continent, at) = match self.state.releases_to(id).or_else(there) {
+            Some((continent, g)) => {
+                let at = self.state.arrival(&continent, g.at, g.spread());
+                (continent, at)
+            }
+            None => (corpse.continent.clone(), at),
         };
-        self.teleport(id, &corpse.continent, at);
+        self.teleport(id, &continent, at);
         self.state.reshow(id);
         self.state.show_body(id, &corpse, false);
         self.send_death(id, now);

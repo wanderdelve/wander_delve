@@ -429,7 +429,8 @@ impl Session {
                     .add(format!("Couldn't keep the log's look: {e}"), "error", "");
             }
         }
-        if let Some(panel) = death::panel(&self.scene, walking.walker.at) {
+        if let Some(panel) = death::panel(&self.scene, walking.walker.at, walking.body(&self.scene).as_ref())
+        {
             for ask in super::overlay::death_panel(ui, rect, &panel, self.alerts.as_ref()) {
                 if matches!(ask, ClientMessage::AcceptResurrect(_)) {
                     self.scene.offer = None;

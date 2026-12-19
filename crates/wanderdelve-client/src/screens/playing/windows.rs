@@ -273,7 +273,8 @@ impl Session {
             &self.quests,
             self.quest_windows.picked(),
             self.maps.your_zone(),
-        );
+        )
+        .with_body(walking.body(&self.scene).as_ref());
         let screen = ctx.content_rect();
         let corner = if phone {
             let half = crate::quest_view::TRACKER_PX / 2.0;

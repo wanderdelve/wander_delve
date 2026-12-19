@@ -151,3 +151,96 @@ fn a_portal_that_wont_have_you_puts_you_back_in_front_and_says_why_once() {
         "{why:?}"
     );
 }
+
+/// Has a player fall dead where it stands and let go of its body.
+fn die(walks: &mut Walks, w: &Walker) {
+    let game = &mut walks.cellar.game;
+    let dead = wanderdelve_protocol::rails::Kept {
+        death: Some(wanderdelve_protocol::rails::Death {
+            state: "dead".into(),
+            died_at: "2027-01-15T08:00:00Z".into(),
+            corpse: None,
+        }),
+        ..Default::default()
+    };
+    game.restore(w.id, "", 0, 0.0, false, &dead);
+    game.release_for(w.id);
+    game.settle();
+}
+
+fn body(walks: &Walks, w: &Walker) -> (String, [f64; 3]) {
+    let p = walks.cellar.game.player(w.id).unwrap();
+    let c = p.corpse.clone().expect("a body");
+    (place_of(&c.continent).to_string(), c.at)
+}
+
+#[test]
+fn dying_inside_you_run_back_from_the_graveyard_nearest_the_door_as_a_ghost() {
+    let mut walks = Walks::new();
+    let (mut ada, bo) = (walks.play(1, "Ada"), walks.play(2, "Bo"));
+    join(&mut walks.cellar.game, 1, 2);
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    walks.step(&ada, 126.0);
+    walks.step(&ada, 125.0);
+    ada.conn.heard();
+    die(&mut walks, &ada);
+    let (land, at) = walks.at(&ada);
+    let from = (at[0] - 200.0).hypot(at[2] - 200.0);
+    assert!(land == "main" && from < 20.0, "at the Glen: {land} {at:?}");
+    assert_eq!(body(&walks, &ada), (DUNGEON.into(), [116.0, 10.0, 125.0]));
+    let heard = ada.conn.heard();
+    let death = heard.iter().rfind(|m| m["type"] == "death").unwrap();
+    assert!(
+        death["state"] == "ghost" && death["corpse"]["continent"] != "main",
+        "{death}"
+    );
+    assert!(
+        heard.iter().any(|m| m["type"] == "graveyards"),
+        "it's told the Land's"
+    );
+    // Its place is kept while it runs back.
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&bo, z);
+    }
+    assert_eq!(walks.at(&bo), ("main".into(), OUT));
+    let game = &mut walks.cellar.game;
+    game.put(1, "main", OUT, 0.0);
+    game.settle();
+    *walks.clock.lock().unwrap() += 5.0;
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    assert_eq!(walks.at(&ada), (DUNGEON.into(), IN), "a ghost goes in too");
+    walks.cellar.game.combat.resurrect_for(1, false);
+    walks.cellar.game.settle();
+    assert!(!walks.cellar.game.combat.fallen(1), "back at its body");
+    assert_eq!(walks.at(&ada).0, DUNGEON);
+}
+
+#[test]
+fn a_ghosts_body_is_brought_to_the_door_when_the_copy_isnt_its_any_more() {
+    let mut walks = Walks::new();
+    let (mut ada, _bo, _cy) = (walks.play(1, "Ada"), walks.play(2, "Bo"), walks.play(3, "Cy"));
+    join(&mut walks.cellar.game, 2, 1);
+    join(&mut walks.cellar.game, 2, 3);
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    die(&mut walks, &ada);
+    walks.cellar.game.tick();
+    assert_eq!(body(&walks, &ada).0, DUNGEON);
+    ada.conn.heard();
+    walks.cellar.game.leave_party(1, &[]).unwrap();
+    *walks.clock.lock().unwrap() += 1.0;
+    walks.cellar.game.tick();
+    assert_eq!(body(&walks, &ada), ("main".into(), OUT));
+    let heard = ada.conn.heard();
+    assert!(
+        heard
+            .iter()
+            .any(|m| m.to_string().contains("brought out of the dungeon")),
+        "{heard:?}"
+    );
+}

@@ -242,9 +242,7 @@ fn the_map_marks_npcs_with_a_quest_to_offer_or_hand_in() {
 
 #[test]
 fn the_map_marks_your_party_your_body_and_the_quest_givers_near_you() {
-    use wanderdelve_protocol::messages::{
-        Character, Corpse, DeathFromServer, PartyFromServer, PartyMember, QuestMark,
-    };
+    use wanderdelve_protocol::messages::{Character, PartyFromServer, PartyMember, QuestMark};
     let character = |id: i64, at: [f64; 3]| Character {
         id,
         at,
@@ -263,18 +261,6 @@ fn the_map_marks_your_party_your_body_and_the_quest_givers_near_you() {
         members: vec![member(2, "Ada"), member(9, "Far")],
         ..Default::default()
     });
-    let ghost = |continent: &str| {
-        let death = DeathFromServer {
-            state: "ghost".into(),
-            corpse: Some(Corpse {
-                continent: continent.into(),
-                at: [5.0, 0.0, 6.0],
-            }),
-            ..Default::default()
-        };
-        Some((death, 0.0))
-    };
-    scene.death = ghost("main");
     let mut quests = crate::quests::Quests::default();
     for npc in [3, 4] {
         let mark = QuestMark {
@@ -291,7 +277,7 @@ fn the_map_marks_your_party_your_body_and_the_quest_givers_near_you() {
         vec![("Ada".to_string(), [10.0, 20.0])],
         "only those near"
     );
-    assert_eq!(marks.pins, vec![("Your body".to_string(), [5.0, 6.0])]);
+    assert!(marks.pins.is_empty());
     let givers: Vec<_> = marks.givers.iter().map(|(glyph, _, at)| (*glyph, *at)).collect();
     assert_eq!(givers, vec![("!", [50.0, 0.0])], "only those in reach");
     // Those in your zone with a quest to offer show from any distance, but not one that takes a
@@ -323,9 +309,27 @@ fn the_map_marks_your_party_your_body_and_the_quest_givers_near_you() {
         vec![("!", [50.0, 0.0]), ("!", [900.0, 5.0])],
         "the near one where it stands now"
     );
-    scene.death = ghost("elsewhere");
-    let marks = Marks::of(&scene, "main", [0.0, 0.0], 1.5, &quests, None, None);
-    assert!(marks.pins.is_empty(), "your body's on another continent");
+}
+
+#[test]
+fn the_map_marks_your_body_or_the_portal_to_it() {
+    use crate::death::Body;
+    let pins = |body: Option<Body>| Marks::default().with_body(body.as_ref()).pins;
+    assert!(pins(None).is_empty());
+    assert!(pins(Some(Body::Away)).is_empty());
+    let at = [5.0, 1.0, 6.0];
+    assert_eq!(
+        pins(Some(Body::Here(at))),
+        [("Your body".to_string(), [5.0, 6.0])]
+    );
+    let through = Body::Through {
+        door: at,
+        name: "The Cellar".into(),
+    };
+    assert_eq!(
+        pins(Some(through)),
+        [("To your body, in The Cellar".to_string(), [5.0, 6.0])]
+    );
 }
 
 #[test]

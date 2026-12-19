@@ -130,6 +130,11 @@ impl Walking {
         self.dungeon.as_ref().map_or(&self.continent, |d| &d.land)
     }
 
+    /// Where your body is, while you're a ghost.
+    pub fn body(&self, scene: &crate::scene::Scene) -> Option<crate::death::Body> {
+        crate::death::body(scene, &self.continent, &self.portals, self.walker.at)
+    }
+
     /// Takes in what the server said.
     pub fn hear(&mut self, message: &ServerMessage) {
         self.reporter.hear(message, self.you, &mut self.walker);
