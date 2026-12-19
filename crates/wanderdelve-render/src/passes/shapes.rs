@@ -239,7 +239,8 @@ impl Pass for ShapePass {
         }
         let device = &prepare.gpu.device;
         let mut sorted: Vec<_> = shapes.iter().collect();
-        sorted.sort_by_key(|s| s.geometry.key());
+        // What hides what's behind it goes first, so light that only adds shows over it.
+        sorted.sort_by_key(|s| (s.look.hot[3] == 0.0, s.geometry.key()));
         let mut looks = Vec::with_capacity(sorted.len());
         for shape in sorted {
             let key = shape.geometry.key();

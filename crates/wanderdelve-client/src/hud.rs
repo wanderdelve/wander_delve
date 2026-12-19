@@ -1367,24 +1367,23 @@ pub fn plates(painter: &Painter, view: Rect, scene: &Scene, camera: &wanderdelve
         } else {
             Color32::WHITE
         };
-        let font = FontId::proportional(size);
-        for d in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
-            painter.text(
-                name_at + d,
-                Align2::CENTER_BOTTOM,
-                &c.name,
-                font.clone(),
-                Color32::from_black_alpha((217.0 * alpha) as u8),
-            );
-        }
+        name_over(painter, name_at, &c.name, size, color, alpha);
+    }
+}
+
+/// Draws a name `size` points high over the world, its foot at `at`, outlined to show on anything.
+pub(crate) fn name_over(painter: &Painter, at: Pos2, name: &str, size: f32, color: Color32, alpha: f32) {
+    let font = FontId::proportional(size);
+    for d in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
         painter.text(
-            name_at,
+            at + d,
             Align2::CENTER_BOTTOM,
-            &c.name,
-            font,
-            color.gamma_multiply(alpha),
+            name,
+            font.clone(),
+            Color32::from_black_alpha((217.0 * alpha) as u8),
         );
     }
+    painter.text(at, Align2::CENTER_BOTTOM, name, font, color.gamma_multiply(alpha));
 }
 
 /// The left edge of the action bars down the right side that show in `slots`, in the view `view`:

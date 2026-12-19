@@ -62,6 +62,8 @@ pub struct Walking {
     pub continent: String,
     /// The dungeon you're in, if you're in one.
     pub dungeon: Option<Dungeon>,
+    /// The portals here.
+    pub portals: Vec<crate::portals::Portal>,
     pub ground: Arc<Ground>,
     /// What reads the ground ahead of you.
     ahead: crate::ground_ahead::Ahead,
@@ -100,6 +102,7 @@ impl Walking {
         Walking {
             continent: continent.into(),
             dungeon: None,
+            portals: Vec::new(),
             ahead: crate::ground_ahead::Ahead::of(ground.clone()),
             yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),
             ground,

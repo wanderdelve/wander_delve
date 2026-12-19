@@ -32,6 +32,7 @@ impl Session {
             .with_clip_rect(rect);
         let scene = &self.scene;
         if let Some(camera) = walking.last_camera() {
+            crate::portals::names(&hud_painter, rect, &walking.portals, walking.walker.at, camera);
             hud::plates(&hud_painter, rect, scene, camera);
             crate::quest_view::marks(&hud_painter, rect, scene, &self.quests, camera);
             crate::bubbles::draw(&hud_painter, rect, scene, camera, &mut self.bubbles, scene.now());

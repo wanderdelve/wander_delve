@@ -432,6 +432,10 @@ impl Session {
         let mut walking = Walking::new(ground, &arrived.you, &arrived.continent);
         let place = wanderdelve_world::dungeons::place_of(&arrived.continent);
         walking.dungeon = self.dungeons.get(place).cloned();
+        if let Some(source) = &self.source {
+            let inside = walking.dungeon.as_ref();
+            walking.portals = crate::portals::here(source, &self.dungeons, &walking.continent, inside);
+        }
         for message in &arrived.heard {
             walking.hear(message);
         }

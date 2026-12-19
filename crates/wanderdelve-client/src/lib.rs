@@ -77,6 +77,7 @@ pub mod phone_hud;
 pub mod phone_windows;
 pub mod pick;
 pub mod pins;
+pub mod portals;
 pub mod problem_reports;
 pub mod professions;
 pub mod professions_view;

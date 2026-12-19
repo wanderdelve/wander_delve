@@ -53,3 +53,38 @@ fn walking_into_a_portal_shows_the_dungeon_with_its_own_sight_and_back_out_the_l
     walk_till_seeing(&mut harness, egui::Key::S, None);
     drop(data);
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the portal over"]
+fn pictures_of_a_portal() {
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let mut renderer = wanderdelve_render::Renderer::new(&gpu);
+    let mut package = wanderdelve_source::testing::dungeon_world();
+    let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+    let source = std::sync::Arc::new(wanderdelve_world::source::Source::package(set, "bare").unwrap());
+    let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+    let cellar = &dungeons[wanderdelve_source::testing::DUNGEON];
+    for (name, key, inside, at, heading) in [
+        ("outside", "main", None, [121.0, 16.0, 156.0], 195.0),
+        ("inside", "cellar~1", Some(cellar), [112.0, 16.0, 108.0], 10.0),
+    ] {
+        let ground = wanderdelve_ground::Ground::of_place(source.clone(), &dungeons, key);
+        renderer.ground = Some(std::sync::Arc::new(ground));
+        let portals = wanderdelve_client::portals::here(&source, &dungeons, "main", inside);
+        renderer.shapes = Some(std::sync::Arc::new(std::sync::Mutex::new(
+            wanderdelve_client::portals::shapes(&portals, 12.3),
+        )));
+        let camera = wanderdelve_render::Camera {
+            at: at.into(),
+            heading,
+            tilt: -3.0,
+            fov: 60.0,
+            aspect: 1.5,
+        };
+        renderer.settle(&gpu, &camera);
+        let picture = wanderdelve_render::Offscreen::new(&gpu, 960, 640);
+        renderer.draw(&gpu, &camera, &picture.view(), (960, 640));
+        let file = testing::pictures_dir().join(format!("portal-{name}.png"));
+        picture.read(&gpu).save(file).unwrap();
+    }
+}
