@@ -24,6 +24,10 @@ use super::Game;
 /// How long a copy is kept with no one in it, in seconds.
 pub const KEPT_EMPTY: f64 = 30.0 * 60.0;
 
+/// How many copies a player can make in any hour.
+pub const COPIES_AN_HOUR: usize = 5;
+const HOUR: f64 = 3600.0;
+
 /// Between a dungeon's id and its copy's number in the copy's key. No id has one.
 const MARK: char = '~';
 
@@ -48,6 +52,8 @@ pub(crate) struct Copies {
     pub(crate) list: BTreeMap<String, Copy>,
     /// The way each character most recently came into a dungeon.
     came_in: BTreeMap<i64, CameIn>,
+    /// When each player made its copies in the last hour, by the clock, by account.
+    made: BTreeMap<i64, Vec<f64>>,
     /// The last copy's number.
     last: u64,
 }
@@ -225,6 +231,7 @@ impl Game {
         let key = match self.copy_of(id, dungeon) {
             Some(key) => key,
             None => {
+                self.count_copy(id)?;
                 let party = self.combat.state.parties.of.get(&id).copied();
                 let owner = party.map_or_else(|| Owner::People([id].into()), Owner::Party);
                 self.make_copy(dungeon, owner).ok_or(NO_WAY)?
@@ -321,6 +328,31 @@ impl Game {
         {
             (corpse.continent, corpse.at) = (door.continent, door.at);
         }
+    }
+
+    /// Counts a copy a player's about to make, or says how long until it can make another.
+    fn count_copy(&mut self, id: i64) -> Result<(), String> {
+        let now = self.seconds();
+        let account = self.social.people.get(&id).map_or(0, |p| p.user_id);
+        // One with no account counts for itself, apart from every account.
+        let made = self
+            .copies
+            .made
+            .entry(if account == 0 { -id } else { account })
+            .or_default();
+        made.retain(|at| now - at < HOUR);
+        if made.len() < COPIES_AN_HOUR {
+            made.push(now);
+            return Ok(());
+        }
+        let minutes = ((made[0] + HOUR - now) / 60.0).ceil() as i64;
+        let minutes = match minutes {
+            1 => "a minute".to_string(),
+            n => format!("{n} minutes"),
+        };
+        Err(format!(
+            "You've started {COPIES_AN_HOUR} new dungeons in the last hour. You can start another in {minutes}."
+        ))
     }
 
     /// Outside the way into a dungeon a character came by: its portal's end in the world.
