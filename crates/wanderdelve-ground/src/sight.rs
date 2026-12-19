@@ -2,7 +2,7 @@
 //! against the same cases (game-server/internal/worlds/testdata/sight.json). Clutter doesn't block
 //! sight.
 
-use crate::structures::PlacedStructure;
+use crate::structures::{PlacedStructure, Through};
 use crate::things::Thing;
 use crate::{Ground, Result, SIGHT_EYE_FT, Slab};
 
@@ -63,7 +63,7 @@ pub fn sight_clear(
     slabs: &[&Slab],
     structures: &[PlacedStructure],
 ) -> Result<bool> {
-    if slabs.iter().any(|s| s.enters(a, b)) || structures.iter().any(|s| s.enters(a, b, true)) {
+    if slabs.iter().any(|s| s.enters(a, b)) || structures.iter().any(|s| s.enters(a, b, Through::Sight)) {
         return Ok(false);
     }
     let length = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();

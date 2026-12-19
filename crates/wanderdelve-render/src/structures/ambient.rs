@@ -354,6 +354,65 @@ pub struct Spill {
     pub strength: f64,
 }
 
+/// How bright a window shining by itself lights its rooms, and how far, past its width more.
+const SHINE_STRENGTH: f64 = 1.0;
+const SHINE_REACH_FT: f64 = 18.0;
+
+/// A window's own light, in the structure's feet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Shine {
+    pub point: [f64; 3],
+    pub radius: f64,
+    pub strength: f64,
+    pub color: String,
+}
+
+/// The light of the translucent windows that shine by themselves, a foot in front of them on each
+/// side there's a floor.
+pub fn shines(structure: &Structure) -> Vec<Shine> {
+    let mut out = Vec::new();
+    for floor in &structure.floors {
+        let beside: Vec<Vec<[f64; 2]>> = structure
+            .floors
+            .iter()
+            .filter(|g| (g.y - floor.y).abs() <= 1.5)
+            .flat_map(|g| g.areas.iter().map(|a| outline_points(a)))
+            .collect();
+        for wall in &floor.walls {
+            let e = PlanEdge::new(wall.from, wall.to, wall.arc);
+            for o in wall.openings.iter().filter(|o| o.translucent) {
+                let Some(color) = &o.shines else { continue };
+                let low = super::openings::opening_low(structure, floor, o);
+                for p in opening_sides(&e, o) {
+                    if beside.iter().any(|ring| in_polygon(ring, p)) {
+                        out.push(Shine {
+                            point: [p[0], low + o.height / 2.0, p[1]],
+                            radius: SHINE_REACH_FT + o.width,
+                            strength: SHINE_STRENGTH,
+                            color: color.clone(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The spots SPILL_IN_FT either side of the middle of opening `o` in a wall along `e`.
+fn opening_sides(e: &PlanEdge, o: &wanderdelve_ground::StructureOpening) -> [[f64; 2]; 2] {
+    let t = (o.along + o.width / 2.0) / e.length;
+    let (a, m, b) = (
+        e.point_at((t - 0.01).max(0.0)),
+        e.point_at(t),
+        e.point_at((t + 0.01).min(1.0)),
+    );
+    let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+    let l = if l == 0.0 { 1.0 } else { l };
+    let n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+    [1.0, -1.0].map(|s| [m[0] + n[0] * s * SPILL_IN_FT, m[1] + n[1] * s * SPILL_IN_FT])
+}
+
 /// The light spilling from brighter spaces into darker ones: through doorways, archways, gaps and
 /// windows between rooms or floors beside each other, and down or up through holes and stairwells
 /// between floors, a foot into the darker side, as strong as the shares differ.
@@ -393,17 +452,7 @@ pub fn spills(structure: &Structure) -> Vec<Spill> {
                 if !SPILL_KINDS.contains(&o.kind.as_str()) {
                     continue;
                 }
-                let t = (o.along + o.width / 2.0) / e.length;
-                let (a, m, b) = (
-                    e.point_at((t - 0.01).max(0.0)),
-                    e.point_at(t),
-                    e.point_at((t + 0.01).min(1.0)),
-                );
-                let l = (b[0] - a[0]).hypot(b[1] - a[1]);
-                let l = if l == 0.0 { 1.0 } else { l };
-                let n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
-                let sides =
-                    [1.0, -1.0].map(|s| [m[0] + n[0] * s * SPILL_IN_FT, m[1] + n[1] * s * SPILL_IN_FT]);
+                let sides = opening_sides(&e, o);
                 let (Some(sa), Some(sb)) = (side_share(floor, sides[0]), side_share(floor, sides[1])) else {
                     continue;
                 };

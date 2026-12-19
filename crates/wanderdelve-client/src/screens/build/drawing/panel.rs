@@ -494,7 +494,9 @@ impl Drawing {
             // Styles are for doors or for windows, and a door is only a doorway's.
             fields.remove("style");
             fields.remove("door");
-            fields.remove("glass");
+            for glass in ["glass", "translucent", "shines"] {
+                fields.remove(glass);
+            }
             if sill > 0. {
                 fields.insert("sill".into(), number(sill));
             } else {
@@ -521,6 +523,12 @@ impl Drawing {
             let mut glass = o["glass"] == true;
             if ui.checkbox(&mut glass, "Glass").changed() {
                 o["glass"] = json!(glass);
+                if !glass {
+                    unset(&mut o, &["translucent", "shines"]);
+                }
+            }
+            if glass {
+                glass_fields(ui, &mut o);
             }
         }
         if kind != "gap" {
@@ -536,5 +544,56 @@ impl Drawing {
         {
             wall["openings"][k] = o;
         }
+    }
+}
+
+/// The color a window shines as it's first made to: candlelight.
+const SHINES: &str = "#ffd9a0";
+
+/// Takes `fields` off opening `o`.
+fn unset(o: &mut Value, fields: &[&str]) {
+    if let Some(o) = o.as_object_mut() {
+        for field in fields {
+            o.remove(*field);
+        }
+    }
+}
+
+/// What a glazed opening's glass lets through, and the light it shines by itself.
+fn glass_fields(ui: &mut egui::Ui, o: &mut Value) {
+    let mut translucent = o["translucent"] == true;
+    let hint = "It lets light through, but nobody sees through it";
+    if ui
+        .checkbox(&mut translucent, "Translucent")
+        .on_hover_text(hint)
+        .changed()
+    {
+        match translucent {
+            true => o["translucent"] = json!(true),
+            false => unset(o, &["translucent", "shines"]),
+        }
+    }
+    if !translucent {
+        return;
+    }
+    let mut shines = o.get("shines").is_some();
+    let hint = "It gives off light of its own, day and night";
+    if ui.checkbox(&mut shines, "Shines").on_hover_text(hint).changed() {
+        match shines {
+            true => o["shines"] = json!(SHINES),
+            false => unset(o, &["shines"]),
+        }
+    }
+    if let Some(mut color) = o["shines"].as_str().map(crate::look::color_of) {
+        ui.horizontal(|ui| {
+            let label = ui.label("Its light");
+            if ui
+                .color_edit_button_srgba(&mut color)
+                .labelled_by(label.id)
+                .changed()
+            {
+                o["shines"] = json!(crate::look::hex_of(color));
+            }
+        });
     }
 }

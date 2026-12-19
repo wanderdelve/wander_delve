@@ -89,6 +89,18 @@ struct PlanOpening {
     low: f64,
     high: f64,
     glass: bool,
+    /// Its glass lets no sight through.
+    translucent: bool,
+}
+
+impl PlanOpening {
+    fn lets(&self, through: Through) -> bool {
+        match through {
+            Through::Walking => !self.glass,
+            Through::Sight => !self.translucent,
+            Through::Light => true,
+        }
+    }
 }
 
 /// A wall, a rail or a stilt: half its thickness either side of its edge, from bottom to top.
@@ -124,15 +136,24 @@ impl PlanWall {
     }
 
     /// The opening that leaves the part of the wall from low to high up at along open, if one does.
-    fn opening(&self, along: f64, low: f64, high: f64, sight: bool) -> Option<&PlanOpening> {
+    fn opening(&self, along: f64, low: f64, high: f64, through: Through) -> Option<&PlanOpening> {
         self.openings.iter().find(|o| {
             along >= o.from
                 && along <= o.to
                 && low >= o.low - STRUCTURE_EPS
                 && high <= o.high + STRUCTURE_EPS
-                && (!o.glass || sight)
+                && o.lets(through)
         })
     }
+}
+
+/// What goes through a structure's openings: someone walking only through those with no glass, sight
+/// through clear glass too, and light through any.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Through {
+    Walking,
+    Sight,
+    Light,
 }
 
 /// A face of a sloped roof, from its underside up its thickness.
@@ -415,6 +436,7 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
                     low: e.bottom,
                     high: e.top,
                     glass: true,
+                    translucent: false,
                 }];
             }
             roof_walls.push(w);
@@ -435,6 +457,7 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
                     low: e.bottom,
                     high: e.top,
                     glass: true,
+                    translucent: false,
                 }],
                 profile: None,
             });
@@ -459,6 +482,7 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
                     low: f.y,
                     high: f.y + height,
                     glass: true,
+                    translucent: false,
                 }];
                 p.walls.push(wall);
                 continue;
@@ -475,7 +499,8 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
                     to: o.along + o.width,
                     low: base + o.sill,
                     high: base + o.sill + o.height,
-                    glass: o.glass,
+                    glass: o.glass || o.translucent,
+                    translucent: o.translucent,
                 });
             }
             p.walls.push(wall);
@@ -707,7 +732,7 @@ impl PreparedStructure {
             if gap <= w.half
                 && along > 0.0
                 && along < w.edge.length
-                && w.opening(along, w.top, w.top, false).is_none()
+                && w.opening(along, w.top, w.top, Through::Walking).is_none()
             {
                 found.push((w.top, 0.0));
             }
@@ -752,8 +777,8 @@ impl PreparedStructure {
     }
 
     /// How near the solids come to the upright line at (x, z) from ground to top, in feet across: 0
-    /// inside one. sight lets glass through.
-    fn gap_up(&self, x: f64, z: f64, ground: f64, top: f64, reach: f64, sight: bool) -> f64 {
+    /// inside one, to what's going `through`.
+    fn gap_up(&self, x: f64, z: f64, ground: f64, top: f64, reach: f64, through: Through) -> f64 {
         let mut best = f64::INFINITY;
         let by = self.near(x, z, reach);
         for s in by.slabs.iter().map(|&k| &self.slabs[k]) {
@@ -807,7 +832,7 @@ impl PreparedStructure {
             }
             if along > 0.0
                 && along < w.edge.length
-                && let Some(o) = w.opening(along, low, high, sight)
+                && let Some(o) = w.opening(along, low, high, through)
             {
                 let jamb = (along - o.from).min(o.to - along);
                 best = best.min(0f64.max(gap - w.half).hypot(jamb));
@@ -821,11 +846,11 @@ impl PreparedStructure {
     /// Whether the structure runs into an upright cylinder at (x, z), radius round, from ground to
     /// top.
     pub fn hits_trunk(&self, x: f64, z: f64, radius: f64, ground: f64, top: f64) -> bool {
-        self.gap_up(x, z, ground, top, radius, false) < radius
+        self.gap_up(x, z, ground, top, radius, Through::Walking) < radius
     }
 
-    /// Whether a point is inside one of the structure's solids. sight lets glass through.
-    pub fn solid_at(&self, pt: [f64; 3], sight: bool) -> bool {
+    /// Whether a point is inside one of the structure's solids, to what's going `through`.
+    pub fn solid_at(&self, pt: [f64; 3], through: Through) -> bool {
         let [x, y, z] = pt;
         let here = self.near(x, z, 0.0);
         for s in here.slabs.iter().map(|&k| &self.slabs[k]) {
@@ -860,7 +885,7 @@ impl PreparedStructure {
                 continue;
             }
             let (gap, along) = w.edge.near(x, z);
-            if gap <= w.half && y <= w.top_at(along) && w.opening(along, y, y, sight).is_none() {
+            if gap <= w.half && y <= w.top_at(along) && w.opening(along, y, y, through).is_none() {
                 return true;
             }
         }
@@ -889,14 +914,14 @@ impl PreparedStructure {
     }
 
     /// Whether the straight line from a to b goes into the structure: into a solid past its start
-    /// that the start isn't already in. Glass windows let sight through when sight is set.
-    pub fn enters(&self, a: [f64; 3], b: [f64; 3], sight: bool) -> bool {
+    /// that the start isn't already in, to what's going `through`.
+    pub fn enters(&self, a: [f64; 3], b: [f64; 3], through: Through) -> bool {
         let Some((from, to)) = self.clipped(a, b) else {
             return false;
         };
         let length = (b[0] - a[0]).hypot(b[1] - a[1]).hypot(b[2] - a[2]);
         let step = STRUCTURE_SIGHT_STEP_FT.min(self.thinnest / 2.0) / length.max(STRUCTURE_EPS);
-        let mut free = !self.solid_at(a, sight);
+        let mut free = !self.solid_at(a, through);
         let mut t = from.max(step);
         while t <= to + step / 2.0 {
             let u = t.min(1.0);
@@ -906,7 +931,7 @@ impl PreparedStructure {
                     a[1] + (b[1] - a[1]) * u,
                     a[2] + (b[2] - a[2]) * u,
                 ],
-                sight,
+                through,
             );
             if inside && free {
                 return true;

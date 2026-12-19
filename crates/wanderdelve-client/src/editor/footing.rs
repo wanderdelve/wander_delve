@@ -264,7 +264,10 @@ impl WalkGround for Footing {
             let [from, to] = [a, b].map(|p| [p[0], p[1] + up, p[2]]);
             !self.in_rock(from) && self.in_rock(to)
                 || self.slabs.iter().any(|s| s.enters(from, to))
-                || self.structures.iter().any(|s| s.enters(from, to, false))
+                || self
+                    .structures
+                    .iter()
+                    .any(|s| s.enters(from, to, wanderdelve_ground::Through::Walking))
         });
         walls || self.things.stops(a, b).is_some()
     }

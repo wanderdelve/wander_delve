@@ -1343,7 +1343,13 @@ mod tests {
             enters: Box::new(move |a, b| {
                 [2.0, 3.5, 5.0]
                     .iter()
-                    .any(|up| walls.enters([a[0], a[1] + up, a[2]], [b[0], b[1] + up, b[2]], false))
+                    .any(|up| {
+                        walls.enters(
+                            [a[0], a[1] + up, a[2]],
+                            [b[0], b[1] + up, b[2]],
+                            wanderdelve_ground::Through::Walking,
+                        )
+                    })
                     .then(|| "a structure".to_string())
             }),
         }

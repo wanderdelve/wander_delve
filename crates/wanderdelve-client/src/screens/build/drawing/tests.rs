@@ -194,6 +194,21 @@ fn openings_are_cut_slid_and_set() {
     let o = held(&h);
     assert_eq!((&o["kind"], &o["width"]), (&json!("window"), &json!(4)));
     assert_eq!((&o["sill"], &o["glass"]), (&json!(4), &json!(true)));
+    // Its glass lets only light through, shining by itself or not, till it has none.
+    press(&mut h, "Translucent");
+    press(&mut h, "Shines");
+    let o = held(&h);
+    assert_eq!(
+        (&o["translucent"], &o["shines"]),
+        (&json!(true), &json!("#ffd9a0"))
+    );
+    press(&mut h, "Shines");
+    assert!(held(&h).get("shines").is_none());
+    press(&mut h, "Shines");
+    press(&mut h, "Glass");
+    let o = held(&h);
+    assert!(o.get("translucent").is_none() && o.get("shines").is_none(), "{o}");
+    press(&mut h, "Glass");
     let along = o["along"].as_f64().unwrap();
     press(&mut h, "Select");
     drag(&mut h, [10., -10.], [10., -14.]);

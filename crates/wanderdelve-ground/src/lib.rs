@@ -126,8 +126,8 @@ pub use structures::{
 pub use structures::{
     Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure,
     StructureConnection, StructureFloor, StructureHull, StructureLight, StructureMark, StructureObject,
-    StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, WallPaint, convex_hull, place,
-    prepare,
+    StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, Through, WallPaint, convex_hull,
+    place, prepare,
 };
 pub use things::{Blocking, Footprint as ObjectFootprint};
 
@@ -796,7 +796,7 @@ impl Ground {
         for st in self.structures_near((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0, reach / 2.0)? {
             if BODY_HEIGHTS
                 .iter()
-                .any(|up| st.enters([a[0], a[1] + up, a[2]], [b[0], b[1] + up, b[2]], false))
+                .any(|up| st.enters([a[0], a[1] + up, a[2]], [b[0], b[1] + up, b[2]], Through::Walking))
             {
                 return Ok(Some("a structure".into()));
             }

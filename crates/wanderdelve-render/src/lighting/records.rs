@@ -313,10 +313,10 @@ impl Blocker for wanderdelve_ground::PlacedStructure {
         wanderdelve_ground::PlacedStructure::sphere(self).map_or(([0.0; 3], 0.0), |(c, r)| (c, r + 2.0))
     }
     fn enters(&self, a: [f64; 3], b: [f64; 3]) -> bool {
-        wanderdelve_ground::PlacedStructure::enters(self, a, b, false)
+        wanderdelve_ground::PlacedStructure::enters(self, a, b, wanderdelve_ground::Through::Walking)
     }
     fn holds(&self, p: [f64; 3]) -> bool {
-        self.solid_at(p, false)
+        self.solid_at(p, wanderdelve_ground::Through::Walking)
     }
     fn faces_near(&self, _at: [f64; 3], _r: f64) -> Vec<Face> {
         Vec::new()

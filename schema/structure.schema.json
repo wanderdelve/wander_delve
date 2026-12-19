@@ -654,6 +654,15 @@
           "type": "boolean",
           "description": "a window's: glazed, so nothing passes but light and sight"
         },
+        "translucent": {
+          "type": "boolean",
+          "description": "a glazed window's: its glass lets light through but not sight"
+        },
+        "shines": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$",
+          "description": "a translucent window's: the color its glass shines by itself, by day and night"
+        },
         "floor": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]{0,15}$",

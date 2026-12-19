@@ -3,7 +3,7 @@
 //! finding a structure under it, by looking for something solid along the ray.
 
 use glam::Vec3;
-use wanderdelve_ground::PlacedStructure;
+use wanderdelve_ground::{PlacedStructure, Through};
 
 /// How far a ray looks for the ground, feet.
 pub const FARTHEST_FT: f32 = 30000.0;
@@ -58,7 +58,7 @@ pub fn placed_hit(placed: &PlacedStructure, from: [f64; 3], way: [f64; 3], withi
     let end = (t + half).min(within);
     let mut d = (t - half).max(0.0);
     while d <= end {
-        if placed.solid_at(point(d), false) {
+        if placed.solid_at(point(d), Through::Walking) {
             return Some(d);
         }
         d += STRUCTURE_STEP_FT;

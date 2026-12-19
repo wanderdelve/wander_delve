@@ -84,10 +84,23 @@ fn structure_cases() {
             let got = p.in_footprint(f.at[0], f.at[1]);
             assert_eq!(Some(got), c.want.as_bool(), "{name}: in footprint");
         } else if let Some(e) = c.enters {
-            let got = p.enters(e.from, e.to, true);
+            let got = p.enters(e.from, e.to, Through::Sight);
             assert_eq!(Some(got), c.want.as_bool(), "{name}: enters");
         }
     }
+}
+
+/// Translucent glass stops sight as well, and only light goes through it.
+#[test]
+fn translucent_glass_lets_only_light_through() {
+    let mut cottage = structure(&testdata()["structures"]["cottage"]);
+    for o in cottage.floors[0].walls.iter_mut().flat_map(|w| &mut w.openings) {
+        o.translucent = o.glass;
+    }
+    let p = placed(&cottage, [0.0; 3], 0.0);
+    let (a, b) = ([14.0, 6.0, -3.0], [14.0, 6.0, 3.0]);
+    assert!(p.enters(a, b, Through::Walking) && p.enters(a, b, Through::Sight));
+    assert!(!p.enters(a, b, Through::Light));
 }
 
 /// A walker's move stops at a glass window, though sight goes through it.
@@ -95,8 +108,8 @@ fn structure_cases() {
 fn glass_stops_moves_but_not_sight() {
     let p = placed(&structure(&testdata()["structures"]["cottage"]), [0.0; 3], 0.0);
     let (a, b) = ([14.0, 6.0, -3.0], [14.0, 6.0, 3.0]);
-    assert!(p.enters(a, b, false), "walked through glass");
-    assert!(!p.enters(a, b, true), "couldn't see through glass");
+    assert!(p.enters(a, b, Through::Walking), "walked through glass");
+    assert!(!p.enters(a, b, Through::Sight), "couldn't see through glass");
 }
 
 /// A dungeon's size of plan: n by n rooms of 16 ft on 3 floors, every inner wall with a doorway.
@@ -166,8 +179,8 @@ fn large_structures_answer_quickly() {
         "walls in the wrong place"
     );
     assert!(
-        p.enters([8.0, 2.0, 2.0], [108.0, 2.0, 2.0], false)
-            && !p.enters([8.0, 2.0, 8.0], [108.0, 2.0, 8.0], false),
+        p.enters([8.0, 2.0, 2.0], [108.0, 2.0, 2.0], Through::Walking)
+            && !p.enters([8.0, 2.0, 8.0], [108.0, 2.0, 8.0], Through::Walking),
         "sight through a big plan is wrong"
     );
 }

@@ -475,6 +475,40 @@ fn a_glazed_window_has_a_pane_of_its_styles_glass_facing_both_ways() {
     assert!(all_hits(&build(&plain), [14.3, 7.1, -2.0], [14.3, 7.1, 2.0]).contains(&clear));
 }
 
+#[test]
+fn a_translucent_window_has_a_milky_pane_that_can_shine_by_itself() {
+    use super::ambient::shines;
+    use super::marks::{look_pixels, pane_shine};
+    let mut s = styled("round-leaded", "plain");
+    s.floors[0].walls[0].openings[0].translucent = true;
+    let pane = json!({"mark": "glass|leaded|1"});
+    let through = |s: &Structure| all_hits(&build(s), [14.3, 7.1, -2.0], [14.3, 7.1, 2.0]);
+    assert_eq!(through(&s), vec![pane.clone(), pane.clone()]);
+    assert_eq!(pane_shine(&pane), Some([0.0; 3]), "only what comes through it");
+    assert_eq!(pane_shine(&json!({"mark": "glass|leaded|0"})), None);
+    assert_eq!(pane_shine(&json!({"mark": "wall|crack|1"})), None);
+    for kind in ["clear", "leaded", "stained"] {
+        let alphas = |look: u8| {
+            let pixels = look_pixels(&format!("glass|{kind}|{look}")).unwrap();
+            pixels.rgba.chunks(4).map(|p| p[3]).collect::<Vec<u8>>()
+        };
+        assert!(alphas(1).iter().all(|&a| a == 255), "{kind} is seen through");
+        assert!(alphas(0).iter().any(|&a| a < 255), "{kind}");
+    }
+    assert!(shines(&s).is_empty());
+
+    s.floors[0].walls[0].openings[0].shines = Some("#ff0000".into());
+    assert_eq!(pane_shine(&through(&s)[0]), Some([1.0, 0.0, 0.0]));
+    let lights = shines(&s);
+    assert_eq!(
+        lights.len(),
+        1,
+        "inside, and not out where there's no floor: {lights:?}"
+    );
+    assert_eq!(lights[0].color, "#ff0000");
+    assert!((lights[0].point[2].abs() - 1.0).abs() < 1e-6, "{lights:?}");
+}
+
 /// A plain box with a dungeon room in its west half, a wall between.
 fn roomed() -> Structure {
     crate::structures::themes::stock_worn(

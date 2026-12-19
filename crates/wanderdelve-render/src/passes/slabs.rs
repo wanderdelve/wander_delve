@@ -24,7 +24,7 @@ use crate::slabs::pictures::Picture;
 use crate::slabs::stairs::stairs_mesh;
 use crate::slabs::surfaces::{SIDE, Surface};
 use crate::structures::mark_pixels::Pixels;
-use crate::structures::marks::{look_pixels, mark_key, mark_keys, own_pixels};
+use crate::structures::marks::{look_pixels, mark_key, mark_keys, own_pixels, pane_shine};
 use crate::structures::{self, faces::Faces};
 
 /// How many surfaces' pictures are kept; slabs wearing any past these wear the first.
@@ -48,6 +48,8 @@ struct Made {
     lids: Vec<[f32; 3]>,
     /// Its marks, each corner's layer its look's.
     marks: Vec<SlabVertex>,
+    /// Its translucent panes, made as marks are, each corner's normal the light the pane shines.
+    panes: Vec<SlabVertex>,
     /// The looks of marks with one of their own not met before, by layer.
     looks: Vec<(u32, Vec<u8>)>,
     /// Ghost structures that clash with what's placed, drawn red.
@@ -118,6 +120,7 @@ fn make(
         pictures: Vec::new(),
         lids: Vec::new(),
         marks: Vec::new(),
+        panes: Vec::new(),
         looks: Vec::new(),
         clash: Vec::new(),
     };
@@ -243,6 +246,22 @@ fn make(
                 } else {
                     shared
                 };
+                if let Some(shine) = pane_shine(&part.surface) {
+                    let start = made.panes.len();
+                    structures::place(
+                        part,
+                        placement.at,
+                        placement.turn,
+                        layer,
+                        1.0,
+                        lit,
+                        &mut made.panes,
+                    );
+                    for corner in &mut made.panes[start..] {
+                        corner.normal = shine;
+                    }
+                    continue;
+                }
                 structures::place(
                     part,
                     placement.at,
@@ -273,6 +292,7 @@ pub struct SlabPass {
     pipeline: wgpu::RenderPipeline,
     lid_pipeline: wgpu::RenderPipeline,
     mark_pipeline: wgpu::RenderPipeline,
+    pane_pipeline: wgpu::RenderPipeline,
     mark_looks: wgpu::Texture,
     marks_bind: wgpu::BindGroup,
     pictures: wgpu::Texture,
@@ -288,6 +308,7 @@ pub struct SlabPass {
     meshes: HashMap<(i64, i64), Option<(wgpu::Buffer, u32)>>,
     lids: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
     marks: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
+    panes: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
     /// The ghost structures that clash, drawn red over the rest.
     clash: Option<(wgpu::Buffer, u32)>,
     clash_pipeline: wgpu::RenderPipeline,
@@ -438,6 +459,9 @@ impl SlabPass {
         // Over what they're on, leaving the depth as it is.
         let blended = target(Some(wgpu::BlendState::ALPHA_BLENDING), wgpu::ColorWrites::ALL);
         let mark_pipeline = pipeline_of("marks", "fs_marks", blended.clone(), back, false);
+        // Solid to the eye, so kept in the depth.
+        let solid = target(None, wgpu::ColorWrites::ALL);
+        let pane_pipeline = pipeline_of("panes", "fs_panes", solid, back, true);
         // See-through, but keeping its depth, so the ground drawn after doesn't cover it.
         let clash_pipeline = pipeline_of("clash", "fs_clash", blended, back, true);
         let (mark_looks, marks_bind) = mark_looks(context, &pictures_layout);
@@ -445,6 +469,7 @@ impl SlabPass {
             pipeline,
             lid_pipeline,
             mark_pipeline,
+            pane_pipeline,
             mark_looks,
             marks_bind,
             pictures,
@@ -457,6 +482,7 @@ impl SlabPass {
             meshes: HashMap::new(),
             lids: HashMap::new(),
             marks: HashMap::new(),
+            panes: HashMap::new(),
             clash: None,
             clash_pipeline,
             drawn: Vec::new(),
@@ -638,6 +664,7 @@ impl Pass for SlabPass {
             self.meshes.clear();
             self.lids.clear();
             self.marks.clear();
+            self.panes.clear();
             self.clash = None;
             self.layers.clear();
         }
@@ -672,6 +699,7 @@ impl Pass for SlabPass {
             self.meshes.insert(made.plate, mesh);
             self.lids.remove(&made.plate);
             self.marks.remove(&made.plate);
+            self.panes.remove(&made.plate);
             if made.plate == GHOSTS {
                 self.clash = (!made.clash.is_empty()).then(|| {
                     let buffer = prepare
@@ -688,16 +716,22 @@ impl Pass for SlabPass {
             for (layer, bytes) in &made.looks {
                 write_looks(&prepare.gpu.queue, &self.mark_looks, *layer, bytes);
             }
-            if !made.marks.is_empty() {
+            for (label, corners, kept) in [
+                ("marks", &made.marks, &mut self.marks),
+                ("panes", &made.panes, &mut self.panes),
+            ] {
+                if corners.is_empty() {
+                    continue;
+                }
                 let buffer = prepare
                     .gpu
                     .device
                     .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("marks"),
-                        contents: bytemuck::cast_slice(&made.marks),
+                        label: Some(label),
+                        contents: bytemuck::cast_slice(corners),
                         usage: wgpu::BufferUsages::VERTEX,
                     });
-                self.marks.insert(made.plate, (buffer, made.marks.len() as u32));
+                kept.insert(made.plate, (buffer, corners.len() as u32));
             }
             if !made.lids.is_empty() {
                 let corners: Vec<SlabVertex> = made
@@ -735,6 +769,7 @@ impl Pass for SlabPass {
         self.meshes.retain(|&plate, _| kept(plate));
         self.lids.retain(|&plate, _| kept(plate));
         self.marks.retain(|&plate, _| kept(plate));
+        self.panes.retain(|&plate, _| kept(plate));
         self.asked.retain(|&plate| kept(plate));
         self.changed.retain(|plate| self.asked.contains(plate));
         self.drawn.clear();
@@ -767,12 +802,17 @@ impl Pass for SlabPass {
                 pass.draw(0..*count, 0..1);
             }
         }
-        pass.set_pipeline(&self.mark_pipeline);
         pass.set_bind_group(1, &self.marks_bind, &[]);
-        for plate in &self.drawn {
-            if let Some((buffer, count)) = self.marks.get(plate) {
-                pass.set_vertex_buffer(0, buffer.slice(..));
-                pass.draw(0..*count, 0..1);
+        for (pipeline, buffers) in [
+            (&self.pane_pipeline, &self.panes),
+            (&self.mark_pipeline, &self.marks),
+        ] {
+            pass.set_pipeline(pipeline);
+            for plate in &self.drawn {
+                if let Some((buffer, count)) = buffers.get(plate) {
+                    pass.set_vertex_buffer(0, buffer.slice(..));
+                    pass.draw(0..*count, 0..1);
+                }
             }
         }
         if let Some((buffer, count)) = &self.clash {

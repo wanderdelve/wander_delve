@@ -5,6 +5,7 @@
 use serde::Deserialize;
 
 use crate::ground::tiles::PlacedObject;
+use crate::structures::ambient;
 
 /// How a light's brightness moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Default)]
@@ -189,19 +190,31 @@ pub fn fixture_sources(
             });
         }
     }
-    // The sky's light spilling between its spaces (structures/ambient.rs).
-    for spill in crate::structures::ambient::spills(structure) {
-        let [x, y, z] = spill.point;
+    let mut give = |[x, y, z]: [f64; 3], radius: f64, strength: f64, color: String, motion: Motion| {
         let p = placement.at;
         out.push(Source {
             at: [p[0] + x * c - z * s, p[1] + y, p[2] + x * s + z * c],
-            radius: spill.radius * reach,
-            strength: spill.strength,
-            color: crate::structures::ambient::SPILL_COLOR.into(),
-            motion: Motion::Day,
+            radius: radius * reach,
+            strength,
+            color,
+            motion,
             night: false,
             variant: 0,
         });
+    };
+    // The sky's light spilling between its spaces, and its windows' own (structures/ambient.rs).
+    for spill in ambient::spills(structure) {
+        let color = ambient::SPILL_COLOR.into();
+        give(spill.point, spill.radius, spill.strength, color, Motion::Day);
+    }
+    for shine in ambient::shines(structure) {
+        give(
+            shine.point,
+            shine.radius,
+            shine.strength,
+            shine.color,
+            Motion::Steady,
+        );
     }
     out
 }

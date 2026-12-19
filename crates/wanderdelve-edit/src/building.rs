@@ -296,7 +296,9 @@ impl Editing {
             let levels = 1.max(((height - inset * 2.0) / LEVEL_FT).ceil() as usize);
             let pokes = (0..=levels).any(|l| {
                 let y = foot + inset + (height - inset * 2.0) * l as f64 / levels as f64;
-                spots.iter().any(|&[x, z]| placed.solid_at([x, y, z], false))
+                spots
+                    .iter()
+                    .any(|&[x, z]| placed.solid_at([x, y, z], wanderdelve_ground::Through::Walking))
             });
             if pokes {
                 out.push(o);

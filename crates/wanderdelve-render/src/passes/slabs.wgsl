@@ -60,6 +60,17 @@ fn fs_marks(in: SlabOut) -> @location(0) vec4<f32> {
     return vec4<f32>(fogged(shaded, in.at), picture.a);
 }
 
+// Translucent panes (structures/marks.rs): each its glass's picture with the light outside coming
+// through it, the same from either side, and the light it shines by itself, which is its normal.
+@fragment
+fn fs_panes(in: SlabOut) -> @location(0) vec4<f32> {
+    let glass = textureSample(pictures, repeat, vec2<f32>(in.uv.x, 1.0 - in.uv.y), in.layer).rgb;
+    let outside = (frame.sky_above.rgb + frame.sun.rgb * 0.5 + frame.moon.rgb * 0.5) / 3.14159265;
+    let placed = face_placed_light(in.light, in.spot, in.at);
+    let shaded = to_srgb(glass * (outside + in.normal + placed * 0.5));
+    return vec4<f32>(fogged(shaded, in.at), 1.0);
+}
+
 // A ghost structure that clashes with what's placed: see-through red, as the old editor drew it.
 @fragment
 fn fs_clash(in: SlabOut) -> @location(0) vec4<f32> {

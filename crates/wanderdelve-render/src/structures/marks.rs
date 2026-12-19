@@ -124,9 +124,12 @@ fn shape(surface: &str, kind: &str) -> Option<&'static Shape> {
         .and_then(|(_, kinds)| kinds.iter().find(|k| k.kind == kind))
 }
 
-/// Every look marks and glass can wear, by key: "surface|kind|look", glass's "glass|kind|0".
+/// Every look marks and glass can wear, by key: "surface|kind|look", glass's "glass|kind|0", or
+/// "glass|kind|1" where it's translucent.
 pub fn mark_keys() -> Vec<String> {
-    let glass = GLASS_KINDS.iter().map(|k| format!("glass|{k}|0"));
+    let glass = GLASS_KINDS
+        .iter()
+        .flat_map(|k| [0, 1].map(|look| format!("glass|{k}|{look}")));
     SHAPES
         .iter()
         .flat_map(|(surface, kinds)| {
@@ -138,8 +141,9 @@ pub fn mark_keys() -> Vec<String> {
         .collect()
 }
 
-/// A glass's picture, one repeat of it, top row first as a mark's are.
-fn glass_pixels(kind: &str) -> Pixels {
+/// A glass's picture, one repeat of it, top row first as a mark's are. Translucent, it's milky and
+/// nothing shows through it.
+fn glass_pixels(kind: &str, translucent: bool) -> Pixels {
     let (size, pixel): (usize, &dyn Fn(f64, f64) -> [u8; 4]) = match kind {
         "leaded" => (32, &|u, v| {
             if (u - v).abs().min((u + v - 1.0).abs()) < 0.05 {
@@ -154,10 +158,8 @@ fn glass_pixels(kind: &str) -> Pixels {
     let mut rgba = Vec::with_capacity(size * size * 4);
     for y in (0..size).rev() {
         for x in 0..size {
-            rgba.extend(pixel(
-                (x as f64 + 0.5) / size as f64,
-                (y as f64 + 0.5) / size as f64,
-            ));
+            let seen = pixel((x as f64 + 0.5) / size as f64, (y as f64 + 0.5) / size as f64);
+            rgba.extend(if translucent { milky(seen) } else { seen });
         }
     }
     Pixels {
@@ -165,6 +167,13 @@ fn glass_pixels(kind: &str) -> Pixels {
         h: size,
         rgba,
     }
+}
+
+/// See-through glass's color as translucent glass has it: paler the more you'd see through it.
+fn milky([r, g, b, a]: [u8; 4]) -> [u8; 4] {
+    let pale = (255.0 - f64::from(a)) / 255.0 * 0.6;
+    let toward = |c: u8, milk: f64| (f64::from(c) + (milk - f64::from(c)) * pale).round() as u8;
+    [toward(r, 232.0), toward(g, 236.0), toward(b, 232.0), 255]
 }
 
 /// Stained glass: the nearest of a few seeds, wrapping round the tile, picks each piece's colour,
@@ -196,15 +205,25 @@ fn stained_pixel(u: f64, v: f64) -> [u8; 4] {
     [r, g, b, 215]
 }
 
-/// A pane of glass of `kind` down a wall's middle, across [s0, s1, y0, y1] of it, drawn facing
-/// both ways.
-pub fn glass_faces(faces: &mut Faces, line: &Line, arc: bool, kind: &str, [s0, s1, y0, y1]: [f64; 4]) {
+/// The pane of opening `o`, of glass of `kind`, down a wall's middle, across [s0, s1, y0, y1] of it,
+/// drawn facing both ways.
+pub fn glass_faces(
+    faces: &mut Faces,
+    line: &Line,
+    arc: bool,
+    kind: &str,
+    o: &wanderdelve_ground::StructureOpening,
+    [s0, s1, y0, y1]: [f64; 4],
+) {
     let kind = if GLASS_KINDS.contains(&kind) {
         kind
     } else {
         "clear"
     };
-    let surface = json!({ "mark": format!("glass|{kind}|0") });
+    let mut surface = json!({ "mark": format!("glass|{kind}|{}", u8::from(o.translucent)) });
+    if let Some(color) = o.shines.as_ref().filter(|_| o.translucent) {
+        surface["shines"] = json!(color);
+    }
     // One repeat of its picture, [across, up] in feet.
     let tile = match kind {
         "leaded" => [LEADED_FT, LEADED_FT * 1.5],
@@ -239,7 +258,7 @@ pub fn look_pixels(key: &str) -> Option<Pixels> {
     let mut parts = key.split('|');
     let (surface, kind, look) = (parts.next()?, parts.next()?, parts.next()?.parse::<f64>().ok()?);
     if surface == "glass" {
-        return Some(glass_pixels(kind));
+        return Some(glass_pixels(kind, look > 0.0));
     }
     let size = shape(surface, kind)?.size;
     let spec = MarkSpec {
@@ -287,6 +306,22 @@ pub fn own_pixels(surface: &Value, image: &dyn Fn(&str) -> Option<Arc<Image>>) -
 /// A mark surface's look's key, or None for any other surface.
 pub fn mark_key(surface: &Value) -> Option<&str> {
     surface.get("mark")?.as_str()
+}
+
+/// What translucent glass `surface` shines by itself, as linear light, or None where `surface` isn't
+/// translucent glass.
+pub fn pane_shine(surface: &Value) -> Option<[f32; 3]> {
+    let key = mark_key(surface)?;
+    if !key.starts_with("glass|") || !key.ends_with("|1") {
+        return None;
+    }
+    let color = surface
+        .get("shines")
+        .and_then(Value::as_str)
+        .and_then(crate::slabs::pictures::rgb_of);
+    Some(color.map_or([0.0; 3], |c| {
+        crate::frame::linear(glam::Vec3::from_array(c.map(|v| v as f32))).to_array()
+    }))
 }
 
 /// A steady random from a string: mulberry32, seeded by the string's FNV-1a hash.
@@ -888,7 +923,7 @@ mod tests {
     #[test]
     fn every_look_has_a_key_and_marks_wear_them() {
         let keys = mark_keys();
-        assert_eq!(keys.len(), 18 * SCATTER_LOOKS + 3);
+        assert_eq!(keys.len(), 18 * SCATTER_LOOKS + 6);
         assert_eq!(mark_key(&mark_surface("walls", "damp", 2)), Some("walls|damp|2"));
         assert!(keys.contains(&"walls|damp|2".to_string()));
         assert_eq!(mark_key(&json!("stone")), None);

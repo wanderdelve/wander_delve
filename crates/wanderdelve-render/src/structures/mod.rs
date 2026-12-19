@@ -186,10 +186,10 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
             };
             for o in &wall.openings {
                 let style = opening_style(o, theme);
-                if o.glass {
+                if o.glass || o.translucent {
                     let low = openings::opening_low(structure, floor, o);
                     let pane = [o.along, o.along + o.width, low, low + o.height];
-                    glass_faces(&mut faces, &lines[k], wall.arc != 0.0, &style.glass, pane);
+                    glass_faces(&mut faces, &lines[k], wall.arc != 0.0, &style.glass, o, pane);
                 }
                 frame_faces(&mut faces, &w, o, style, &trim);
                 window_faces(&mut faces, &w, o, style, &trim, out_sign);

@@ -187,6 +187,10 @@ pub struct StructureOpening {
     pub sill: f64,
     pub height: f64,
     pub glass: bool,
+    /// Glazed with glass that lets light through but not sight.
+    pub translucent: bool,
+    /// The color its glass shines by itself, `#rrggbb`, when it's translucent.
+    pub shines: Option<String>,
     /// The floor whose top its sill is from, when it isn't its wall's.
     pub floor: String,
     /// Its style, over its wall's theme's.

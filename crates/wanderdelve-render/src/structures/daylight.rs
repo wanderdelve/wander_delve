@@ -15,7 +15,7 @@
 
 use std::collections::VecDeque;
 
-use wanderdelve_ground::PreparedStructure;
+use wanderdelve_ground::{PreparedStructure, Through};
 
 pub const CELL_FT: f64 = 4.0;
 pub const REACH_FT: f64 = 28.0;
@@ -73,7 +73,9 @@ impl Daylight {
         }
         let index = |i: usize, j: usize, k: usize| (k * ny + j) * nx + i;
         let open = |i: usize, j: usize, k: usize| middle(i, j, k)[1] > f64::from(over[k * nx + i]);
-        let clear = |a: [f64; 3], b: [f64; 3]| !prepared.enters(a, b, true) && !prepared.enters(b, a, true);
+        let clear = |a: [f64; 3], b: [f64; 3]| {
+            !prepared.enters(a, b, Through::Light) && !prepared.enters(b, a, Through::Light)
+        };
         let step = |(i, j, k): (usize, usize, usize), [di, dj, dk]: [i64; 3]| {
             let (a, b, c) = (i as i64 + di, j as i64 + dj, k as i64 + dk);
             let inside =
@@ -97,7 +99,7 @@ impl Daylight {
                         continue;
                     }
                     let here = middle(i, j, k);
-                    if prepared.solid_at(here, true) {
+                    if prepared.solid_at(here, Through::Light) {
                         dist[index(i, j, k)] = SOLID;
                         continue;
                     }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 
 use super::plan::null_default;
-use super::{PreparedStructure, radians};
+use super::{PreparedStructure, Through, radians};
 use crate::things::Thing;
 
 /// Where a structure stands, as a placed file's structures list holds it.
@@ -151,8 +151,8 @@ impl PlacedStructure {
     }
 
     /// Whether the line from continent a to b goes into it.
-    pub fn enters(&self, a: [f64; 3], b: [f64; 3], sight: bool) -> bool {
-        self.prepared.enters(self.local3(a), self.local3(b), sight)
+    pub fn enters(&self, a: [f64; 3], b: [f64; 3], through: Through) -> bool {
+        self.prepared.enters(self.local3(a), self.local3(b), through)
     }
 
     /// A sphere round all of it, its middle in continent feet and its radius; None for a structure
@@ -167,9 +167,9 @@ impl PlacedStructure {
         Some((middle, (b[3] - b[0]).hypot(b[4] - b[1]).hypot(b[5] - b[2]) / 2.0))
     }
 
-    /// Whether continent point pt is inside one of its solids. sight lets glass through.
-    pub fn solid_at(&self, pt: [f64; 3], sight: bool) -> bool {
-        self.prepared.solid_at(self.local3(pt), sight)
+    /// Whether continent point pt is inside one of its solids. `through` is what's going through it.
+    pub fn solid_at(&self, pt: [f64; 3], through: Through) -> bool {
+        self.prepared.solid_at(self.local3(pt), through)
     }
 }
 

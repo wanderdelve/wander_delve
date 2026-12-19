@@ -984,6 +984,62 @@ impl crate::ground::TileSource for Cottage {
     }
 }
 
+/// The lawn with the cottage, its windows translucent, shining this color by themselves.
+struct Milky(Option<&'static str>);
+
+impl crate::ground::TileSource for Milky {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+
+    fn plate_structures(
+        &self,
+        px: i64,
+        pz: i64,
+    ) -> Vec<(
+        wanderdelve_ground::Placement,
+        std::sync::Arc<wanderdelve_ground::Structure>,
+    )> {
+        let mut placed = Cottage(0.0).plate_structures(px, pz);
+        for (_, plan) in &mut placed {
+            let plan = std::sync::Arc::make_mut(plan);
+            for o in plan.floors[0].walls.iter_mut().flat_map(|w| &mut w.openings) {
+                o.translucent = o.glass;
+                o.shines = self.0.map(String::from);
+            }
+        }
+        placed
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_translucent_window_is_bright_by_day_and_dark_by_night_unless_it_shines() {
+    use crate::day_night::{MIDDAY, MIDNIGHT, sky_at};
+    let gpu = Gpu::headless().unwrap();
+    // Indoors, looking out at the north wall's window.
+    let camera = Camera {
+        at: Vec3::new(114.0, 7.0, 108.0),
+        heading: 180.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let seen = |shines: Option<&'static str>, cycles: f64, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(Milky(shines)));
+        renderer.sky = crate::sky::Sky::at(&sky_at(cycles));
+        let image = shot(&gpu, &mut renderer, &camera, name);
+        image.get_pixel(160, 90).0.map(i32::from)
+    };
+    let day = seen(None, MIDDAY, "pane-day");
+    let night = seen(None, MIDNIGHT, "pane-night");
+    let red = seen(Some("#ff2000"), MIDNIGHT, "pane-shining");
+    assert!(day[1] > night[1] + 40, "{day:?} by day, {night:?} by night");
+    assert!((day[0] - day[1]).abs() < 40, "milky, not the lawn: {day:?}");
+    assert!(red[0] > night[0] + 60 && red[0] > red[1] + 40, "{red:?}");
+}
+
 #[test]
 #[ignore = "needs a GPU"]
 fn draws_a_structures_walls_in_its_themes_surfaces() {
