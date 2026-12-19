@@ -26,6 +26,22 @@ Each command saves as it finishes, and the command line has no undo. So keep the
 
 Start from a release zip with `wanderdelve-server unpack`, and make a new one with `wanderdelve-server compact`. Never change a zip.
 
+## Start a new World
+
+```sh
+delvedit new worlds "Old Keep"                          # makes worlds/old-keep, an empty package
+delvedit depend add $W stock-system --packages $P       # the newest installed
+delvedit land add $W "Keep Isle" --squares 2x2          # flat ground, 10 ft over the sea
+delvedit world make $W
+delvedit world change $W --fields '{"levelCap": 10, "classes": ["stock-system:knight"]}' --packages $P
+```
+
+- Add every package it uses things from, such as `stock-biomes` and `stock-creatures`. `--version` takes an older one, and `--exact` only that release.
+- A Land is 1 to 8 squares each way, and its size can't be changed later.
+- A World needs an arrival and an origin offered there before anyone can play it: `arrival add`, then `origin offer`.
+
+## Change several things at once
+
 To make several ground, water, cave or location changes as one, put them in a JSON list and give it to `run`. They go in order, and nothing's saved if one fails:
 
 ```json
@@ -70,6 +86,7 @@ Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air
 
 | To change | Use |
 |---|---|
+| What the package is, builds on and holds | `new`, `depend`, `land`, `world`, above |
 | Ground | `raise`, `lower`, `smooth`, `flatten`, `ramp`, `ridge`, `valleys`, `erode`. [landform](../landform/SKILL.md) says which makes what |
 | Water | `water river`, `water lake`, `water pools`, `water dig` and the rest, below |
 | Caves | `run`, as [build-caves](../build-caves/SKILL.md) says |
