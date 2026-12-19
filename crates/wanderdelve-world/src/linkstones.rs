@@ -175,6 +175,21 @@ pub fn linkstones(source: &Source) -> Vec<Linkstone> {
 }
 
 impl Linkstone {
+    /// Whether you can go between this and `other`: either of them says so.
+    pub fn connects_to(&self, other: &Linkstone) -> bool {
+        self.name != other.name && (self.links.contains(&other.name) || other.links.contains(&self.name))
+    }
+
+    /// Where one standing at `at` by `from`, facing `yaw`, comes out by this, and the way it faces: as it
+    /// stood by that, and turned with its place round the stone if this says which way to face.
+    pub fn arrival(&self, from: &Linkstone, at: [f64; 3], yaw: f64) -> ([f64; 3], f64) {
+        let facing = self.arrive.unwrap_or(yaw);
+        let (sin, cos) = (facing - yaw).sin_cos();
+        let (x, z) = (at[0] - from.at[0], at[2] - from.at[2]);
+        let [sx, sy, sz] = self.at;
+        ([sx + x * cos + z * sin, sy, sz + z * cos - x * sin], facing)
+    }
+
     /// Where the middle of its sphere is.
     pub fn middle(&self) -> [f64; 3] {
         [self.at[0], self.at[1] + MIDDLE_FT, self.at[2]]

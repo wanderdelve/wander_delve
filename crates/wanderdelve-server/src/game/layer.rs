@@ -44,6 +44,8 @@ pub(crate) struct Homes {
 
 pub struct Layer {
     pub(crate) world: Arc<World>,
+    /// The World's Linkstones, on its Lands and in its dungeons.
+    pub(crate) linkstones: Vec<wanderdelve_world::linkstones::Linkstone>,
     /// The game's clock, for when things are kept.
     pub(crate) clock: Clock,
     pub(crate) ecs: hecs::World,
@@ -92,6 +94,7 @@ impl Layer {
         saver: Option<Saver>,
     ) -> Layer {
         Layer {
+            linkstones: wanderdelve_world::linkstones::linkstones(&world.source),
             world,
             clock: Arc::new(std::time::SystemTime::now),
             ecs: hecs::World::new(),

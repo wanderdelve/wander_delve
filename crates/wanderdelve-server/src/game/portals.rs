@@ -173,9 +173,13 @@ impl Game {
 
     /// Puts a player in the place `key`, in front of the end of a portal there and facing away.
     pub(super) fn come_out(&mut self, id: i64, key: &str, end: &End) {
-        let at = end.clear();
+        self.arrive(id, key, end.clear(), end.yaw);
+    }
+
+    /// Puts a player at `at` in the place `key`, letting go by its reports from before it hears.
+    pub(super) fn arrive(&mut self, id: i64, key: &str, at: [f64; 3], yaw: f64) {
         let until = self.seconds() + HEARS_WITHIN;
-        self.put(id, key, at, end.yaw);
+        self.put(id, key, at, yaw);
         if let Some(mut p) = self.player_mut(id) {
             p.came_out = Some(CameOut { at, until });
         }

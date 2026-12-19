@@ -76,6 +76,9 @@ mod sim_tests;
 mod social;
 #[cfg(test)]
 mod social_tests;
+mod stones;
+#[cfg(test)]
+mod stones_tests;
 mod texts;
 #[cfg(test)]
 mod texts_tests;
@@ -968,6 +971,10 @@ impl Game {
             ClientMessage::SortBags(_) => self.combat.sort_bags(id),
             ClientMessage::UseItem(m) => self.combat.use_item(id, &m.slot, m.target),
             ClientMessage::UseObject(m) if m.key.starts_with("mailbox:") => self.use_mailbox(id, &m.key),
+            ClientMessage::UseObject(m) if m.key.starts_with(stones::LINKSTONE_PREFIX) => {
+                self.use_linkstone(id, &m.key)
+            }
+            ClientMessage::Travel(m) => self.travel(id, &m.from, &m.to),
             ClientMessage::UseObject(m) if m.key.starts_with(texts::READABLE_PREFIX) => {
                 self.read_object(id, &m.key)
             }

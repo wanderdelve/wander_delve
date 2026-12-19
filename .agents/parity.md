@@ -17,6 +17,7 @@ Nothing.
 Messages the native client uses that the Go server doesn't have:
 
 - `gridSpots`, to read and set the statuses in the spots round each party grid cell. The old client kept them through Rails.
+- `linkstone`, where the Linkstone you used goes, and `travel`, to go there.
 - `portals`, the portals into dungeons that won't have you now, and why.
 - `questMarks`' `continent` and `at`, where each NPC with something for you stands, so the maps mark those out of sight.
 - `POST /reports`, an HTTP route for filing problem reports with a screenshot, which the save file keeps. The old client filed them through Rails.

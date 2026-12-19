@@ -1151,6 +1151,32 @@ pub struct GridSpotsFromServer {
     pub spots: Vec<GridSpot>,
 }
 
+/// `server.linkstone`: Where the Linkstone you used goes: an empty list when it's connected to nothing. why
+/// says why you can't go anywhere by it now, or is empty when you can
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkstoneFromServer {
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub places: Vec<LinkPlace>,
+    #[serde(default)]
+    pub why: String,
+}
+
+/// `linkPlace`: Somewhere a Linkstone goes: the key of the Linkstone there, what it's called, more about it,
+/// such as a dungeon's levels, and why you can't go there now, or empty when you can
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkPlace {
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub about: String,
+    #[serde(default)]
+    pub why: String,
+}
+
 /// `server.portals`: The portals on your continent that won't have you now, as that changes: every other one
 /// will. None are shut as you come to a continent, till it says
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2605,8 +2631,18 @@ pub struct PoolObject {
     pub colors: serde_json::Value,
 }
 
+/// `client.travel`: You go from the Linkstone with key `from`, which you're by, to the one with key `to`,
+/// which it's connected to
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TravelFromClient {
+    #[serde(default)]
+    pub from: String,
+    #[serde(default)]
+    pub to: String,
+}
+
 /// `client.useObject`: You use the placed object named `key` in questObjects, gather the node named `key` in
-/// nodes, or skin body <id> with key skin:<id>
+/// nodes, skin body <id> with key skin:<id>, or ask where a Linkstone goes with key linkstone:<name>
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct UseObjectFromClient {
     #[serde(default)]
@@ -3409,6 +3445,8 @@ pub enum ServerMessage {
     GridSpots(GridSpotsFromServer),
     #[serde(rename = "portals")]
     Portals(PortalsFromServer),
+    #[serde(rename = "linkstone")]
+    Linkstone(LinkstoneFromServer),
     #[serde(rename = "mail")]
     Mail(MailFromServer),
     #[serde(rename = "newMail")]
@@ -3593,6 +3631,8 @@ pub enum ClientMessage {
     QuestAbandon(QuestAbandonFromClient),
     #[serde(rename = "useObject")]
     UseObject(UseObjectFromClient),
+    #[serde(rename = "travel")]
+    Travel(TravelFromClient),
     #[serde(rename = "library")]
     Library(LibraryFromClient),
     #[serde(rename = "foundSecrets")]

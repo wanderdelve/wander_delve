@@ -381,6 +381,9 @@
           "$ref": "#/$defs/client.useObject"
         },
         {
+          "$ref": "#/$defs/client.travel"
+        },
+        {
           "$ref": "#/$defs/client.library"
         },
         {
@@ -610,6 +613,9 @@
         },
         {
           "$ref": "#/$defs/server.portals"
+        },
+        {
+          "$ref": "#/$defs/server.linkstone"
         },
         {
           "$ref": "#/$defs/server.mail"
@@ -2820,6 +2826,59 @@
       "required": [
         "type",
         "spots"
+      ],
+      "type": "object"
+    },
+    "server.linkstone": {
+      "additionalProperties": false,
+      "description": "Where the Linkstone you used goes: an empty list when it's connected to nothing. why says why you can't go anywhere by it now, or is empty when you can",
+      "properties": {
+        "type": {
+          "const": "linkstone"
+        },
+        "key": {
+          "type": "string"
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/linkPlace"
+          }
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "key",
+        "places",
+        "why"
+      ],
+      "type": "object"
+    },
+    "linkPlace": {
+      "additionalProperties": false,
+      "description": "Somewhere a Linkstone goes: the key of the Linkstone there, what it's called, more about it, such as a dungeon's levels, and why you can't go there now, or empty when you can",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "about": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "about",
+        "why"
       ],
       "type": "object"
     },
@@ -5865,9 +5924,30 @@
       "type": "object",
       "x-go": "poolObject"
     },
+    "client.travel": {
+      "additionalProperties": false,
+      "description": "You go from the Linkstone with key `from`, which you're by, to the one with key `to`, which it's connected to",
+      "properties": {
+        "type": {
+          "const": "travel"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
     "client.useObject": {
       "additionalProperties": false,
-      "description": "You use the placed object named `key` in questObjects, gather the node named `key` in nodes, or skin body <id> with key skin:<id>",
+      "description": "You use the placed object named `key` in questObjects, gather the node named `key` in nodes, skin body <id> with key skin:<id>, or ask where a Linkstone goes with key linkstone:<name>",
       "properties": {
         "type": {
           "const": "useObject"
