@@ -5,14 +5,15 @@
 //! comes from, or in a cave the light through the cave's air, and with only as much of the sun and
 //! sky as the day reaching it inside a structure lets in.
 
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, mpsc};
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::{Arc, mpsc};
 
 use bytemuck::{Pod, Zeroable};
-use wanderdelve_ground::{PLATE_FT, PreparedStructure, place, prepare as plan};
+use wanderdelve_ground::{PLATE_FT, PreparedStructure, Structure, place, prepare as plan};
 use wgpu::util::DeviceExt;
 
-use crate::characters::figures::{Figure, FigureMesh, FigureVertex};
+use crate::characters::figures::{FigureMesh, FigureVertex};
 use crate::ground::loader::Shared;
 use crate::lighting::caves::{CaveAir, CaveLit};
 use crate::lighting::window::CaveShine;
@@ -46,101 +47,183 @@ struct Instance {
 const MOVE_FT: f32 = 1.0;
 
 /// A figure's light as last worked out: where, with which light through the caves, and what.
+#[derive(Default)]
 struct Probe {
     at: [f32; 3],
     caves_key: u64,
-    lit: Instance,
-    /// Whether every structure near was worked out, or it's looked again till they are.
-    whole: bool,
+    day: f32,
+    cave: CaveLit,
+    /// Whether it's being worked out on the figures' thread.
+    asked: bool,
 }
 
 /// What a structure's day is worked out from, made once: its plan as walked, and its day.
 type Plan = (Arc<PreparedStructure>, Option<Arc<Daylight>>);
 
-/// Each structure's plan by name, as made so far.
-type Plans = Arc<Mutex<HashMap<String, Plan>>>;
-
 /// How many plates out from the camera's the structures' days are worked out ahead.
 const AHEAD_PLATES: i64 = 2;
 
+/// The plate `at` is in.
+fn plate_of(at: [f64; 3]) -> (i64, i64) {
+    let plate = |v: f64| (v / PLATE_FT).floor() as i64;
+    (plate(at[0]), plate(at[2]))
+}
+
+/// The light reaching places on a ground: the caves' air there, and each structure's plan by name,
+/// as made so far.
+struct Reach {
+    source: Shared,
+    caves: CaveAir,
+    plans: HashMap<String, Plan>,
+}
+
+impl Reach {
+    fn new(source: Shared) -> Reach {
+        Reach {
+            source,
+            caves: CaveAir::default(),
+            plans: HashMap::new(),
+        }
+    }
+
+    /// How much of the day reaches `p`, the least any structure placed near it lets in, and
+    /// whether it's in a cave.
+    fn at(&mut self, p: [f64; 3]) -> (f32, bool) {
+        let (px, pz) = plate_of(p);
+        let mut seen = HashSet::new();
+        let mut day = 1.0f64;
+        for z in pz - 1..=pz + 1 {
+            for x in px - 1..=px + 1 {
+                for (placement, structure) in self.source.plate_structures(x, z) {
+                    if !seen.insert(placement.id.clone()) {
+                        continue;
+                    }
+                    let (prepared, daylight) = self.plan(&placement.structure, &structure).clone();
+                    let Some(daylight) = daylight else {
+                        continue;
+                    };
+                    let local = place(prepared, placement.at, placement.turn).local3(p);
+                    day = day.min(daylight.at(local, [0.0; 3]));
+                }
+            }
+        }
+        (day as f32, self.caves.in_cave(self.source.as_ref(), p))
+    }
+
+    /// The plan of `structure`, named `name`, made the first time it's asked for.
+    fn plan(&mut self, name: &str, structure: &Structure) -> &Plan {
+        self.plans
+            .entry(name.to_string())
+            .or_insert_with(|| plan_of(structure))
+    }
+}
+
 /// Work done on a thread of its own, so no frame waits on it: figures' meshes copied to the GPU,
-/// and the day inside each kind of structure near the camera, worked out before it's needed.
+/// the light reaching them, and the day inside each kind of structure near the camera, worked out
+/// before it's needed.
 struct Behind {
     asks: mpsc::Sender<Ask>,
-    meshes: mpsc::Receiver<(u64, Mesh)>,
+    done: mpsc::Receiver<Done>,
 }
 
 enum Ask {
     Mesh(Arc<FigureMesh>),
+    /// The light at a figure's middle, by its mesh.
+    Light(u64, [f32; 3]),
     /// The camera's plate.
     Around(i64, i64),
 }
 
+enum Done {
+    Mesh(u64, Mesh),
+    /// The day reaching a figure, and whether it's in a cave.
+    Light(u64, f32, bool),
+}
+
+/// What's worked out ahead: a plate's structures, then each one's plan.
+enum Ahead {
+    Plate(i64, i64),
+    Plan(String, Arc<Structure>),
+}
+
 impl Behind {
-    fn start(device: wgpu::Device, source: Option<Shared>, plans: Plans) -> Behind {
+    fn start(device: wgpu::Device, source: Option<Shared>) -> Behind {
         let (asks, asked) = mpsc::channel();
-        let (tell, meshes) = mpsc::channel();
+        let (tell, done) = mpsc::channel();
         std::thread::Builder::new()
             .name("figures".into())
-            .spawn(move || {
-                let upload = |mesh: &FigureMesh| {
-                    let made = upload(&device, mesh);
-                    tell.send((mesh.id, made)).is_ok()
-                };
-                let mut around = None;
-                loop {
-                    let first = match around {
-                        Some(_) => asked.try_recv().ok(),
-                        None => match asked.recv() {
-                            Ok(ask) => Some(ask),
-                            Err(_) => return,
-                        },
-                    };
-                    for ask in first.into_iter().chain(asked.try_iter()) {
-                        match ask {
-                            Ask::Mesh(mesh) if !upload(&mesh) => return,
-                            Ask::Mesh(_) => {}
-                            Ask::Around(x, z) => around = Some((x, z)),
-                        }
-                    }
-                    let (Some((px, pz)), Some(source)) = (around.take(), &source) else {
-                        continue;
-                    };
-                    // Nearest plates first; a mesh asked for meanwhile goes first, and the camera
-                    // gone on to another plate starts again from there.
-                    let mut plates: Vec<(i64, i64)> = (-AHEAD_PLATES..=AHEAD_PLATES)
-                        .flat_map(|dz| (-AHEAD_PLATES..=AHEAD_PLATES).map(move |dx| (px + dx, pz + dz)))
-                        .collect();
-                    plates.sort_by_key(|&(x, z)| (x - px).abs().max((z - pz).abs()));
-                    'plates: for (x, z) in plates {
-                        for (placement, structure) in source.plate_structures(x, z) {
-                            for ask in asked.try_iter() {
-                                match ask {
-                                    Ask::Mesh(mesh) if !upload(&mesh) => return,
-                                    Ask::Mesh(_) => {}
-                                    Ask::Around(x, z) => around = Some((x, z)),
-                                }
-                            }
-                            if around.is_some() {
-                                break 'plates;
-                            }
-                            let known = plans
-                                .lock()
-                                .expect("the plans' lock")
-                                .contains_key(&placement.structure);
-                            if !known {
-                                let made = plan_of(&structure);
-                                plans
-                                    .lock()
-                                    .expect("the plans' lock")
-                                    .insert(placement.structure.clone(), made);
-                            }
-                        }
+            .spawn(move || behind(&device, source.map(Reach::new), &asked, &tell))
+            .expect("the figures' thread");
+        Behind { asks, done }
+    }
+}
+
+/// Does what's `asked`, telling what's done, till no one asks any more: meshes first, then
+/// figures' light, then what's worked out ahead, nearest the camera first.
+fn behind(
+    device: &wgpu::Device,
+    mut reach: Option<Reach>,
+    asked: &mpsc::Receiver<Ask>,
+    tell: &mpsc::Sender<Done>,
+) {
+    let mut lights = VecDeque::new();
+    let mut ahead = VecDeque::new();
+    loop {
+        let first = if lights.is_empty() && ahead.is_empty() {
+            asked.recv().ok()
+        } else {
+            match asked.try_recv() {
+                Err(mpsc::TryRecvError::Disconnected) => return,
+                ask => ask.ok(),
+            }
+        };
+        if first.is_none() && lights.is_empty() && ahead.is_empty() {
+            return;
+        }
+        for ask in first.into_iter().chain(asked.try_iter()) {
+            match ask {
+                Ask::Mesh(mesh) => {
+                    if tell.send(Done::Mesh(mesh.id, upload(device, &mesh))).is_err() {
+                        return;
                     }
                 }
-            })
-            .expect("the figures' thread");
-        Behind { asks, meshes }
+                Ask::Light(id, at) => lights.push_back((id, at)),
+                Ask::Around(px, pz) => {
+                    let out = -AHEAD_PLATES..=AHEAD_PLATES;
+                    let mut plates: Vec<(i64, i64)> = out
+                        .clone()
+                        .flat_map(|dz| out.clone().map(move |dx| (dx, dz)))
+                        .collect();
+                    plates.sort_by_key(|(dx, dz)| dx.abs().max(dz.abs()));
+                    ahead = plates
+                        .into_iter()
+                        .map(|(dx, dz)| Ahead::Plate(px + dx, pz + dz))
+                        .collect();
+                }
+            }
+        }
+        if let Some((id, at)) = lights.pop_front() {
+            let (day, in_cave) = reach
+                .as_mut()
+                .map_or((1.0, false), |reach| reach.at(at.map(f64::from)));
+            if tell.send(Done::Light(id, day, in_cave)).is_err() {
+                return;
+            }
+            continue;
+        }
+        match (ahead.pop_front(), &mut reach) {
+            (Some(Ahead::Plate(x, z)), Some(reach)) => {
+                for (placement, structure) in reach.source.plate_structures(x, z) {
+                    if !reach.plans.contains_key(&placement.structure) {
+                        ahead.push_front(Ahead::Plan(placement.structure, structure));
+                    }
+                }
+            }
+            (Some(Ahead::Plan(name, structure)), Some(reach)) => {
+                reach.plan(&name, &structure);
+            }
+            _ => {}
+        }
     }
 }
 
@@ -177,11 +260,10 @@ pub struct CharacterPass {
     meshes: HashMap<u64, Mesh>,
     /// This frame's draws: a mesh, which first bone in `firsts`, and whether it's stealthed.
     draws: Vec<(u64, u32, bool)>,
-    /// The ground the light was worked out on, the caves' air there, each structure's plan by name,
+    /// The ground the light was worked out on, what's worked out of it here rather than behind,
     /// and each figure's light by its mesh.
     source: Option<Shared>,
-    caves: CaveAir,
-    plans: Plans,
+    reach: Option<Reach>,
     probes: HashMap<u64, Probe>,
     /// Where the work's done behind, if it is, the meshes asked of it, and the camera's plate
     /// it was last told.
@@ -190,81 +272,12 @@ pub struct CharacterPass {
     told: Option<(i64, i64)>,
 }
 
-/// How much of the day reaches `p`: the least any structure placed near it lets in. Each
-/// structure's plan is made here where `make`, else only those made so far count. Whether every
-/// structure near counted.
-fn day_at(source: &Shared, plans: &mut HashMap<String, Plan>, make: bool, p: [f64; 3]) -> (f32, bool) {
-    let plate = |v: f64| (v / PLATE_FT).floor() as i64;
-    let (px, pz) = (plate(p[0]), plate(p[2]));
-    let mut seen = HashSet::new();
-    let mut day = 1.0f64;
-    let mut whole = true;
-    for z in pz - 1..=pz + 1 {
-        for x in px - 1..=px + 1 {
-            for (placement, structure) in source.plate_structures(x, z) {
-                if !seen.insert(placement.id.clone()) {
-                    continue;
-                }
-                if !make && !plans.contains_key(&placement.structure) {
-                    whole = false;
-                    continue;
-                }
-                let (prepared, daylight) = plans
-                    .entry(placement.structure.clone())
-                    .or_insert_with(|| plan_of(&structure))
-                    .clone();
-                let Some(daylight) = daylight else {
-                    continue;
-                };
-                let local = place(prepared, placement.at, placement.turn).local3(p);
-                day = day.min(daylight.at(local, [0.0; 3]));
-            }
-        }
-    }
-    (day as f32, whole)
-}
-
-/// `figure`'s light, with its first bone `first`, looked again only when it's moved or the caves'
-/// light has changed.
-fn lit(
-    probes: &mut HashMap<u64, Probe>,
-    work: &mut Option<(&Shared, &mut CaveAir, &mut HashMap<String, Plan>, bool)>,
-    caves: (&[CaveShine], u64),
-    figure: &Figure,
-    first: u32,
-) -> Instance {
-    let moved = |p: &Probe| {
-        let d = [0, 1, 2].map(|k| p.at[k] - figure.middle[k]);
-        (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() > MOVE_FT || p.caves_key != caves.1 || !p.whole
-    };
-    let id = figure.mesh.id;
-    if probes.get(&id).is_none_or(moved) {
-        let mut lit = Instance::default();
-        let mut whole = true;
-        if let Some((source, air, plans, make)) = work.as_mut() {
-            let middle = figure.middle.map(f64::from);
-            (lit.day, whole) = day_at(source, plans, *make, middle);
-            if air.in_cave(source.as_ref(), middle) {
-                lit.cave = CaveLit::at(middle, caves.0, 1.0);
-            }
-        } else {
-            lit.day = 1.0;
-        }
-        probes.insert(
-            id,
-            Probe {
-                at: figure.middle,
-                caves_key: caves.1,
-                lit,
-                whole,
-            },
-        );
-    }
-    Instance {
-        first,
-        middle: figure.middle,
-        foot: figure.foot,
-        ..probes[&id].lit
+/// The cave light at `middle` from `shine`, with none out of caves.
+fn cave_light(in_cave: bool, middle: [f32; 3], shine: &[CaveShine]) -> CaveLit {
+    if in_cave {
+        CaveLit::at(middle.map(f64::from), shine, 1.0)
+    } else {
+        CaveLit::default()
     }
 }
 
@@ -391,8 +404,7 @@ impl CharacterPass {
             meshes: HashMap::new(),
             draws: Vec::new(),
             source: None,
-            caves: CaveAir::default(),
-            plans: Plans::default(),
+            reach: None,
             probes: HashMap::new(),
             behind: None,
             asked: HashSet::new(),
@@ -406,9 +418,9 @@ impl Pass for CharacterPass {
         "characters"
     }
 
-    /// While a mesh is being copied, or a figure's light waits on a structure's day.
+    /// While a mesh is being copied, or a figure's light worked out.
     fn busy(&self) -> bool {
-        !self.asked.is_empty() || self.probes.values().any(|probe| !probe.whole)
+        !self.asked.is_empty() || self.probes.values().any(|probe| probe.asked)
     }
 
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
@@ -425,39 +437,49 @@ impl Pass for CharacterPass {
             _ => false,
         } {
             self.source = prepare.ground.cloned();
-            self.caves = CaveAir::default();
-            self.plans = Plans::default();
+            self.reach = None;
             self.probes.clear();
             self.behind = None;
             self.told = None;
         }
         if prepare.behind && self.behind.is_none() {
             let (device, source) = (prepare.gpu.device.clone(), self.source.clone());
-            self.behind = Some(Behind::start(device, source, self.plans.clone()));
+            self.behind = Some(Behind::start(device, source));
             self.asked.clear();
+            self.told = None;
+            self.probes.clear();
+            self.reach = None;
         }
         if !prepare.behind {
             self.behind = None;
-        }
-        if let Some(behind) = &self.behind {
-            for (id, mesh) in behind.meshes.try_iter() {
-                self.asked.remove(&id);
-                self.meshes.insert(id, mesh);
+            if self.reach.is_none() {
+                self.reach = self.source.clone().map(Reach::new);
             }
-            let plate = |v: f32| (f64::from(v) / PLATE_FT).floor() as i64;
-            let at = (plate(prepare.camera.at.x), plate(prepare.camera.at.z));
+        }
+        let (shine, caves_key) = prepare.caves_light;
+        if let Some(behind) = &self.behind {
+            for done in behind.done.try_iter() {
+                match done {
+                    Done::Mesh(id, mesh) => {
+                        self.asked.remove(&id);
+                        self.meshes.insert(id, mesh);
+                    }
+                    Done::Light(id, day, in_cave) => {
+                        if let Some(probe) = self.probes.get_mut(&id) {
+                            probe.day = day;
+                            probe.cave = cave_light(in_cave, probe.at, shine);
+                            probe.asked = false;
+                        }
+                    }
+                }
+            }
+            let at = prepare.camera.at;
+            let at = plate_of([at.x, at.y, at.z].map(f64::from));
             if self.told != Some(at) {
                 self.told = Some(at);
                 let _ = behind.asks.send(Ask::Around(at.0, at.1));
             }
         }
-        let (shine, caves_key) = prepare.caves_light;
-        let make = self.behind.is_none();
-        let mut plans = self.plans.lock().expect("the plans' lock");
-        let mut work = self
-            .source
-            .as_ref()
-            .map(|s| (s, &mut self.caves, &mut *plans, make));
         let figures = figures.lock().expect("the figures' lock");
         let device = &prepare.gpu.device;
         let mut matrices: Vec<[f32; 16]> = Vec::new();
@@ -486,16 +508,39 @@ impl Pass for CharacterPass {
             self.draws.push((mesh.id, firsts.len() as u32, figure.stealthed));
             let first = matrices.len() as u32;
             let _timed = crate::timing::part("lighting figures");
-            firsts.push(lit(
-                &mut self.probes,
-                &mut work,
-                (shine, caves_key),
-                figure,
+            // Its light's looked again once it's moved or the caves' light has changed: worked out
+            // behind, it's lit as it was till then, and out in the day the first time.
+            let probe = self.probes.entry(mesh.id);
+            let new = matches!(probe, Entry::Vacant(_));
+            let probe = probe.or_default();
+            if new {
+                probe.day = 1.0;
+            }
+            let moved = [0, 1, 2]
+                .map(|k| (probe.at[k] - figure.middle[k]).powi(2))
+                .iter()
+                .sum::<f32>()
+                > MOVE_FT * MOVE_FT;
+            if !probe.asked && (new || moved || probe.caves_key != caves_key) {
+                probe.at = figure.middle;
+                probe.caves_key = caves_key;
+                if let Some(behind) = &self.behind {
+                    probe.asked = behind.asks.send(Ask::Light(mesh.id, figure.middle)).is_ok();
+                } else if let Some(reach) = &mut self.reach {
+                    let (day, in_cave) = reach.at(figure.middle.map(f64::from));
+                    probe.day = day;
+                    probe.cave = cave_light(in_cave, probe.at, shine);
+                }
+            }
+            firsts.push(Instance {
                 first,
-            ));
+                day: probe.day,
+                middle: figure.middle,
+                foot: figure.foot,
+                cave: probe.cave,
+            });
             matrices.extend(&figure.matrices);
         }
-        drop(plans);
         self.meshes.retain(|id, _| worn.contains(id));
         self.probes.retain(|id, _| worn.contains(id));
         self.asked.retain(|id| worn.contains(id));
