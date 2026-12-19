@@ -1,6 +1,11 @@
 //! An open Land's checks run on a thread of their own, so a window needn't wait for them: a copy of
 //! its records and caves, sharing its ground, with what the checks ask of the packages beside it.
 
+use wanderdelve_source::Dungeon;
+use wanderdelve_source::land::Land;
+use wanderdelve_source::records::Records;
+use wanderdelve_world::dungeons::PORTALS;
+
 use crate::Editing;
 use crate::catalog::Catalog;
 use crate::outlines::inside;
@@ -36,6 +41,27 @@ impl Editing {
         package.records = self.package.records.clone();
         let land = self.package.lands[&self.land].clone();
         package.lands.insert(self.land.clone(), land);
+        // Elsewhere, only the portals, which may be joined to its own.
+        let portals = |records: &Records| {
+            let mut out = Records::default();
+            for (id, r) in records.of(PORTALS) {
+                let _ = out.insert(PORTALS, id, r.clone());
+            }
+            out
+        };
+        for (key, other) in &self.package.lands {
+            if let (true, Ok(mut land)) = (*key != self.land, Land::new(key)) {
+                land.records = portals(&other.records);
+                package.lands.insert(key.clone(), land);
+            }
+        }
+        for (id, other) in &self.package.dungeons {
+            if let Ok(mut dungeon) = Dungeon::new(id) {
+                dungeon.settings = other.settings.clone();
+                dungeon.records = portals(&other.records);
+                package.dungeons.insert(id.clone(), dungeon);
+            }
+        }
         Checking {
             editing: Editing {
                 folder: self.folder.clone(),

@@ -138,6 +138,47 @@ impl Ground {
     }
 }
 
+/// A room of a placed structure: somewhere to stand in it, walked all over without going through a
+/// doorway.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Room {
+    /// The placement's id.
+    pub structure: String,
+    /// How much floor it has, square feet.
+    pub area: f64,
+    /// Places in it to stand, in the middles of its biggest pieces, the biggest first.
+    pub spots: Vec<[f64; 3]>,
+}
+
+impl Ground {
+    /// The rooms of the structures placed within `by` of continent (x, z), each with as many as
+    /// `most` spots.
+    pub fn rooms_near(&self, x: f64, z: f64, by: f64, most: usize) -> Result<Vec<Room>> {
+        let mut out = Vec::new();
+        for ps in self.structures_near(x, z, by)? {
+            let mut rooms: std::collections::BTreeMap<i32, Vec<(f64, [f64; 3])>> = Default::default();
+            for piece in ps.mesh().pieces.iter().filter(|p| !p.doorway) {
+                let [a, b, c] = piece.corners;
+                let area = crate::navmesh::turn(a, b, c).abs() / 2.0;
+                rooms.entry(piece.room).or_default().push((area, piece.middle()));
+            }
+            for mut pieces in rooms.into_values() {
+                pieces.sort_by(|a, b| b.0.total_cmp(&a.0));
+                let spot = |&(_, [x, y, z]): &(f64, [f64; 3])| {
+                    let at = ps.world(x, z);
+                    [at.0, y + ps.at()[1], at.1]
+                };
+                out.push(Room {
+                    structure: ps.id.clone(),
+                    area: pieces.iter().map(|p| p.0).sum(),
+                    spots: pieces.iter().take(most).map(spot).collect(),
+                });
+            }
+        }
+        Ok(out)
+    }
+}
+
 /// A way into a placed structure off the ground: where to stand on the ground outside it, where
 /// that steps in to on its floor, and how wide it is.
 #[derive(Debug, Clone, PartialEq)]

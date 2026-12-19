@@ -970,9 +970,7 @@ impl EditScreen {
                         .show(ui, |ui| ui.colored_label(ready::RED, said));
                 }
                 ui.horizontal(|ui| {
-                    if !self.indoors() {
-                        back.show(ui, |ui| self.ready_button(ui));
-                    }
+                    back.show(ui, |ui| self.ready_button(ui));
                     back.inner_margin(egui::Margin::symmetric(6, 0))
                         .show(ui, |ui| self.night_box(ui));
                     if !self.indoors() {

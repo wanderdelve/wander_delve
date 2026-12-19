@@ -602,4 +602,4 @@ fn draw_mobs(
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

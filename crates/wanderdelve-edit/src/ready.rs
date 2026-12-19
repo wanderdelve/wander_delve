@@ -6,6 +6,8 @@
 //!   ground or in the wrong place for a creature of water, or has a patrol it can't walk.
 //! - A cave network has spots you can't get out of, or to.
 //! - A zone has no locations, so play's map fogs it whole.
+//! - A portal's end isn't joined to one other.
+//! - A dungeon has no way in, or has a room, mob or NPC you can't walk to from any.
 //!
 //! And of the package, whatever its Land: a note, a lore entry or something shown to players names
 //! a lore entry there isn't, or shows one changed since it was checked against it, and the World's
@@ -21,7 +23,7 @@ use crate::roads::Why;
 /// Something wrong, to list, go to and draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Found {
-    /// What kind of thing it is: road, unit, cave, zone, lore, origin, or in a zone's review also
+    /// What kind of thing it is: road, unit, cave, zone, portal, dungeon, room, lore, origin, or in a zone's review also
     /// hub, quest or object.
     pub kind: &'static str,
     pub id: String,
@@ -45,12 +47,20 @@ pub struct Found {
 }
 
 impl Editing {
-    /// What on the Land isn't ready: its roads, units, caves and zones, in that order.
+    /// What on the Land isn't ready: its roads, units, caves, zones and portals, in that order. Of a
+    /// dungeon, its units, its portals and the ways through it.
     pub fn not_ready(&mut self) -> Result<Vec<Found>, String> {
+        if self.dungeon().is_some() {
+            let mut out = self.units_not_ready();
+            out.extend(self.portals_not_ready());
+            out.extend(self.dungeon_not_ready()?);
+            return Ok(out);
+        }
         let mut out = self.roads_not_ready()?;
         out.extend(self.units_not_ready());
         out.extend(self.caves_not_ready());
         out.extend(self.zones_not_ready());
+        out.extend(self.portals_not_ready());
         Ok(out)
     }
 

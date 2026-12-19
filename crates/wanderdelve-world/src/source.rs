@@ -151,6 +151,18 @@ impl Source {
         self
     }
 
+    /// It with the World's own dungeon `id`'s records as `records` has them, as `with_land` does.
+    pub fn with_dungeon(mut self, id: &str, records: Texts) -> Source {
+        let own = self
+            .dungeons
+            .iter_mut()
+            .find(|d| d.slug == self.slug && d.key == id);
+        if let Some(dungeon) = own {
+            dungeon.records = Arc::new(records);
+        }
+        self
+    }
+
     /// It judged as a World though it has no World record, such as a package of Lands: its
     /// professions keep only the recipes its own Lands and packages have the makings of.
     pub fn alone(mut self) -> Source {

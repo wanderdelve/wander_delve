@@ -77,8 +77,7 @@ impl EditScreen {
     /// Checks the Land again, on another thread, once it's changed and settled.
     pub(super) fn keep_ready(&mut self, ctx: &egui::Context) {
         let Some(editing) = &self.editing else { return };
-        // What's checked is all of a Land's.
-        if self.stroking || self.busy() || editing.dungeon().is_some() {
+        if self.stroking || self.busy() {
             return;
         }
         self.ready.found.keep_up(ctx, editing.edits(), || {
@@ -97,7 +96,7 @@ impl EditScreen {
         };
         if ui
             .add(egui::Button::selectable(self.ready.open, text))
-            .on_hover_text("What's on the Land or in its package but can't work as it is")
+            .on_hover_text("What's here or in its package but can't work as it is")
             .clicked()
         {
             self.ready.open = !self.ready.open;
@@ -129,13 +128,13 @@ impl EditScreen {
             .show(ctx, |ui| match self.ready.found.have() {
                 None => {
                     ui.spinner();
-                    ui.label("Checking the Land…");
+                    ui.label("Checking…");
                 }
                 Some(Err(e)) => {
                     ui.colored_label(RED, e);
                 }
                 Some(Ok(found)) if found.is_empty() => {
-                    ui.label("Everything on this Land is ready.");
+                    ui.label("Everything here is ready.");
                 }
                 Some(Ok(found)) => {
                     egui::ScrollArea::vertical()

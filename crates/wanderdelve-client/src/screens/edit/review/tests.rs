@@ -71,7 +71,7 @@ fn wait(h: &mut Window, what: &str, done: impl Fn(&EditScreen) -> bool) {
     panic!("never {what}: {}", h.state().0.ways.says());
 }
 
-fn ready(h: &mut Window) {
+pub(in crate::screens::edit) fn ready(h: &mut Window) {
     wait(h, "checked", |s| {
         let edits = s.editing.as_ref().unwrap().edits();
         s.ready.found.is_for(&edits)

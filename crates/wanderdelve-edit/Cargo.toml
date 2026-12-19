@@ -25,6 +25,7 @@ solidmesh-clipper = "0.2"
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 wanderdelve-combat = { version = "0.1.0", path = "../wanderdelve-combat" }
 wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
+wanderdelve-nav = { version = "0.1.0", path = "../wanderdelve-nav" }
 wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }

@@ -1,0 +1,95 @@
+use wanderdelve_source::testing::{self, DUNGEON};
+
+use crate::Editing;
+use crate::portals::PortalChange;
+
+/// The test dungeon, open, with what `edit` does to its package first.
+fn cellar(edit: impl FnOnce(&mut wanderdelve_source::Package)) -> (tempfile::TempDir, Editing) {
+    let mut package = testing::dungeon_world();
+    edit(&mut package);
+    let (dir, path, _) = testing::set_with(&mut package);
+    let mut e = Editing::open_dungeon(&path, DUNGEON).unwrap();
+    e.read_biomes(&[testing::folder(), testing::stock_folder()])
+        .unwrap();
+    (dir, e)
+}
+
+/// What isn't ready in the place that's open; the test World has no origins.
+fn whys(e: &Editing) -> Vec<(&'static str, String, String)> {
+    let found = e.checking().not_ready().unwrap();
+    let here = found.into_iter().filter(|f| f.kind != "origin");
+    let mut out: Vec<_> = here.map(|f| (f.kind, f.id, f.why)).collect();
+    out.sort();
+    out
+}
+
+fn is(list: &[(&'static str, &str, &str)]) -> Vec<(&'static str, String, String)> {
+    let own = |&(kind, id, why): &(&'static str, &str, &str)| (kind, id.to_string(), why.to_string());
+    list.iter().map(own).collect()
+}
+
+#[test]
+fn a_dungeon_you_can_walk_all_of_is_ready() {
+    let (_dir, e) = cellar(|_| {});
+    assert_eq!(whys(&e), []);
+}
+
+#[test]
+fn a_room_walled_off_and_the_mobs_in_it_arent() {
+    let (_dir, e) = cellar(|package| {
+        let mut plan = package.records.get("structures", "cellar").unwrap().clone();
+        plan["floors"][0]["walls"][4]["openings"] = serde_json::json!([]);
+        package.records.insert("structures", "cellar", plan).unwrap();
+    });
+    let unit = |id| ("unit", id, "unreached");
+    let room = ("room", "rooms", "unreached");
+    assert_eq!(
+        whys(&e),
+        is(&[room, unit("goblin0"), unit("goblin1"), unit("goblin2")])
+    );
+}
+
+#[test]
+fn portals_joined_to_nothing_or_to_too_many_and_a_dungeon_with_no_way_in_arent() {
+    let (_dir, mut e) = cellar(|_| {});
+    let inside = PortalChange {
+        y: Some(10.0),
+        ..Default::default()
+    };
+    let spare = e.add_portal("well", [120.0, 110.0], &inside).unwrap();
+    assert_eq!(whys(&e), is(&[("portal", &spare.id, "unjoined")]));
+    e.remove_portal(&spare.id).unwrap();
+
+    let second = e.add_portal("door", [120.0, 110.0], &inside).unwrap();
+    let found = whys(&e);
+    let mut ids = ["door", &second.id];
+    ids.sort();
+    let cellar = ("dungeon", DUNGEON, "no-way-in");
+    assert_eq!(
+        found,
+        is(&[
+            cellar,
+            ("portal", ids[0], "crowded"),
+            ("portal", ids[1], "crowded")
+        ])
+    );
+}
+
+#[test]
+fn a_lands_portal_joined_to_nothing_isnt_ready() {
+    let mut package = testing::dungeon_world();
+    let (_dir, path, _) = testing::set_with(&mut package);
+    let mut e = Editing::open(&path, None).unwrap();
+    e.read_biomes(&[testing::folder(), testing::stock_folder()])
+        .unwrap();
+    let portals = |e: &Editing| {
+        let mut all = whys(e);
+        all.retain(|f| f.0 == "portal");
+        all
+    };
+    assert_eq!(portals(&e), [], "its other end's in the dungeon");
+    let well = e
+        .add_portal("well", [40.0, 40.0], &PortalChange::default())
+        .unwrap();
+    assert_eq!(portals(&e), is(&[("portal", &well.id, "unjoined")]));
+}

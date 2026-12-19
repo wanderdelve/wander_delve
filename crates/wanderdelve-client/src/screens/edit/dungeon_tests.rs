@@ -5,6 +5,7 @@ use egui_kittest::{Harness, HarnessBuilder};
 use wanderdelve_edit::Editing;
 
 use super::caves::tests::{Window, click_at, picture, press};
+use super::review::tests::ready;
 use super::*;
 use crate::screen::Screen;
 use crate::testing;
@@ -109,6 +110,20 @@ fn a_portals_end_is_placed_joined_sized_colored_moved_and_removed() {
     assert_eq!(new(&h).unwrap().portal.name, "portal-1", "one change each");
     press(&mut h, "Remove");
     assert!(new(&h).is_none() && ends(&h).len() == 1);
+}
+
+#[test]
+fn the_button_lists_a_portal_joined_to_nothing_and_goes_there() {
+    let (_dir, mut h) = cellar(Harness::builder());
+    ready(&mut h);
+    h.get_by_label("1 not ready"); // the World's origins
+    press(&mut h, "Portals");
+    click_at(&mut h, [145.0, 10.0, 118.0]);
+    ready(&mut h);
+    press(&mut h, "2 not ready");
+    let before = h.state().0.fly.unwrap().at;
+    press(&mut h, "portal portal-1: it isn't joined to another end");
+    assert_ne!(h.state().0.fly.unwrap().at, before);
 }
 
 #[test]

@@ -5746,6 +5746,7 @@ dependencies = [
  "tempfile",
  "wanderdelve-combat",
  "wanderdelve-ground",
+ "wanderdelve-nav",
  "wanderdelve-render",
  "wanderdelve-rules",
  "wanderdelve-server",
