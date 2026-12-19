@@ -107,6 +107,7 @@ fn a_ghost_outside_is_shown_the_portal_to_its_body() {
         color: wanderdelve_world::dungeons::Color([0, 0, 0]),
         inward: false,
         clock: 0.0,
+        still: 0.0,
         end: wanderdelve_world::dungeons::End::new([x, 0.0, 0.0], 0.0),
         place: place.into(),
         to: to.into(),

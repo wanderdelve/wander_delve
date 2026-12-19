@@ -1,6 +1,7 @@
 //! Portals as you see them: each end a sheet of light standing in its opening, with the name of
 //! where it goes over it as you get close. The light moves out of its middle at the end in the world
-//! and into it at the other. The server takes you through as you walk into one.
+//! and into it at the other,
+//! and it's nearly still and dim in one that won't have you, with why under its name. The server takes you through as you walk into one.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
@@ -22,6 +23,13 @@ const NAME_FROM_FT: f64 = 60.0;
 const NAME_OVER_FT: f32 = 1.0;
 const NAME_SIZE: f32 = 1.5;
 
+/// How fast a portal's light stills as it shuts and starts up again as it opens, the share of the way
+/// left it goes a second, and how much slower it moves once it's still.
+const STILLS: f64 = 2.5;
+const STILLED: f64 = 0.92;
+/// What color why a portal won't have you is in, under its name.
+const WHY: Color32 = Color32::from_rgb(0xff, 0xb0, 0x9c);
+
 /// How far out a portal's sheet goes past its opening, for the haze round it, as a share of the way.
 const HAZE: f32 = 1.28;
 
@@ -40,6 +48,8 @@ pub struct Portal {
     pub inward: bool,
     /// Its light's own time, in seconds.
     pub clock: f64,
+    /// How still and dim its light is, 0 to 1.
+    pub still: f64,
     /// Why it won't have you now, when it won't.
     pub shut: Option<String>,
 }
@@ -94,14 +104,18 @@ fn end_of(dungeon: &Dungeon, way: &Way, end: End, place: &str, to: &str, inward:
         color: color.unwrap_or(dungeon.color()),
         inward,
         clock: 0.0,
+        still: 0.0,
         shut: None,
     }
 }
 
-/// Moves the light in `portals` on `dt` seconds.
+/// Moves the light in `portals` on `dt` seconds, stilling it in those that are shut.
 pub fn pass(portals: &mut [Portal], dt: f64) {
     for p in portals {
-        p.clock += if p.inward { -dt } else { dt };
+        let goal = if p.shut.is_some() { 1.0 } else { 0.0 };
+        p.still += (goal - p.still) * (1.0 - (-dt * STILLS).exp());
+        let moved = dt * (1.0 - STILLED * p.still);
+        p.clock += if p.inward { -moved } else { moved };
     }
 }
 
@@ -155,7 +169,7 @@ fn light(p: &Portal) -> Shape {
             color: [r, g, b, 1.0],
             hot: [hr, hg, hb, 1.0],
             repeat_scroll: [size.x / size.y, pattern_number(p.pattern), 0.0, 0.0],
-            play: [p.clock as f32, 0.0, 0.0, 0.0],
+            play: [p.clock as f32, p.still as f32, 0.0, 0.0],
             misc: [0.0, 0.0, 0.0, 1.0],
         },
     }
@@ -166,7 +180,8 @@ fn shown(feet: f64) -> f32 {
     ((NAME_FROM_FT - feet) / (NAME_FROM_FT - NAMED_FT)).clamp(0.0, 1.0) as f32
 }
 
-/// Draws the names of those of `portals` near `you` over them in `view`.
+/// Draws the names of those of `portals` near `you` over them in `view`, with why one won't have you
+/// under its name.
 pub fn names(painter: &Painter, view: Rect, portals: &[Portal], you: [f64; 3], camera: &Camera) {
     let size = (hud::NAME_SCREEN * view.height()).max(hud::NAME_MIN_PX) * NAME_SIZE;
     for p in portals.iter().filter(|p| !p.to.is_empty()) {
@@ -176,7 +191,13 @@ pub fn names(painter: &Painter, view: Rect, portals: &[Portal], you: [f64; 3], c
         if alpha > 0.0
             && let Some(at) = hud::on_view(camera, view, top)
         {
-            hud::name_over(painter, at, &p.to, size, Color32::WHITE, alpha);
+            let mut over = at;
+            if let Some(why) = &p.shut {
+                let small = size / NAME_SIZE;
+                hud::name_over(painter, at, why, small, WHY, alpha);
+                over.y -= small * 1.3;
+            }
+            hud::name_over(painter, over, &p.to, size, Color32::WHITE, alpha);
         }
     }
 }
@@ -184,6 +205,14 @@ pub fn names(painter: &Painter, view: Rect, portals: &[Portal], you: [f64; 3], c
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn dungeon_of_one() -> Dungeon {
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = Source::package(set, &package.manifest.slug).unwrap();
+        let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+        dungeons.into_values().next().unwrap()
+    }
 
     #[test]
     fn the_portals_here_are_the_lands_outside_and_the_dungeons_own_inside() {
@@ -218,6 +247,7 @@ mod tests {
             color: Color([255, 0, 0]),
             inward: false,
             clock: 3.0,
+            still: 0.0,
             shut: None,
         };
         let light = shapes(&[portal]);
@@ -268,6 +298,84 @@ mod tests {
         let Way::Portal { color, .. } = &mut dungeons.values_mut().next().unwrap().ways[0];
         *color = Some(Color([1, 2, 3]));
         assert!(ends(&dungeons).iter().all(|p| p.color == Color([1, 2, 3])));
+    }
+
+    #[test]
+    fn a_shut_portals_light_comes_nearly_to_a_stop_and_starts_again_as_it_opens() {
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = Source::package(set, &package.manifest.slug).unwrap();
+        let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+        let mut portals = here(&source, &dungeons, "main", None);
+        let second = |portals: &mut Vec<Portal>| {
+            let from = portals[0].clock;
+            for _ in 0..60 {
+                pass(portals, 1.0 / 60.0);
+            }
+            portals[0].clock - from
+        };
+        assert!((second(&mut portals) - 1.0).abs() < 1e-9);
+        let no = |dungeon: &str| ShutPortal {
+            dungeon: dungeon.into(),
+            portal: "door".into(),
+            why: "It's full.".into(),
+        };
+        shut(&mut portals, &[no("another")]);
+        assert_eq!(portals[0].shut, None, "another's door");
+        shut(&mut portals, &[no(wanderdelve_source::testing::DUNGEON)]);
+        assert_eq!(portals[0].shut.as_deref(), Some("It's full."));
+        let easing = second(&mut portals);
+        assert!((0.2..0.8).contains(&easing), "it eases: {easing}");
+        second(&mut portals);
+        assert!(second(&mut portals) < 0.1, "nearly still");
+        assert!(shapes(&portals)[0].look.play[1] > 0.95, "and dim");
+        shut(&mut portals, &[]);
+        for _ in 0..3 {
+            second(&mut portals);
+        }
+        assert!(second(&mut portals) > 0.99, "going again");
+    }
+
+    #[test]
+    fn why_a_portal_wont_have_you_stands_under_its_name() {
+        let dungeon = Dungeon {
+            name: "The Cellar".into(),
+            ..dungeon_of_one()
+        };
+        let way = &dungeon.ways[0];
+        let end = End::new([0.0, 0.0, 0.0], 0.0);
+        let mut portal = end_of(&dungeon, way, end, &dungeon.id, &dungeon.name, false);
+        let camera = Camera {
+            at: Vec3::new(0.0, 8.0, 30.0),
+            heading: 180.0,
+            tilt: 0.0,
+            fov: 60.0,
+            aspect: 1.5,
+        };
+        let view = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0));
+        // Each line it says, and how far down it is.
+        let said = |portal: &Portal| {
+            let mut out = egui::Context::default().run_ui(Default::default(), |ui| {
+                let painter = ui.ctx().debug_painter();
+                names(
+                    &painter,
+                    view,
+                    std::slice::from_ref(portal),
+                    [0.0, 0.0, 20.0],
+                    &camera,
+                );
+            });
+            out.textures_delta.clear();
+            let texts = out.shapes.iter().filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.pos.y)),
+                _ => None,
+            });
+            texts.collect::<BTreeMap<_, _>>()
+        };
+        assert_eq!(said(&portal).into_keys().collect::<Vec<_>>(), ["The Cellar"]);
+        portal.shut = Some("It's full.".into());
+        let lines = said(&portal);
+        assert!(lines["It's full."] > lines["The Cellar"], "{lines:?}");
     }
 
     #[test]

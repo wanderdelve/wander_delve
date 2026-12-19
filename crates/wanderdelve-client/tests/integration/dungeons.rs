@@ -127,5 +127,15 @@ fn pictures_of_a_portal_in_every_pattern() {
             let file = testing::pictures_dir().join(format!("portal-{name}-{called}.png"));
             picture.read(&gpu).save(file).unwrap();
         }
+        portals[0].pattern = Default::default();
+        portals[0].shut = Some("It's full.".into());
+        wanderdelve_client::portals::pass(&mut portals, 10.0);
+        renderer.shapes = Some(std::sync::Arc::new(std::sync::Mutex::new(
+            wanderdelve_client::portals::shapes(&portals),
+        )));
+        let picture = wanderdelve_render::Offscreen::new(&gpu, 960, 640);
+        renderer.draw(&gpu, &camera, &picture.view(), (960, 640));
+        let file = testing::pictures_dir().join(format!("portal-{name}-shut.png"));
+        picture.read(&gpu).save(file).unwrap();
     }
 }
