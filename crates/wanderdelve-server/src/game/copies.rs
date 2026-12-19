@@ -64,6 +64,33 @@ pub(crate) enum Owner {
 }
 
 impl Copies {
+    /// Gives a party its leader's copies, as they start it.
+    pub(super) fn pass_to_party(&mut self, leader: i64, party: i64) {
+        for copy in self.list.values_mut() {
+            if matches!(&copy.owner, Owner::People(people) if people.contains(&leader)) {
+                copy.owner = Owner::Party(party);
+            }
+        }
+    }
+
+    /// Gives a party's copies to those who were in it as it ended, so they can still go back.
+    pub(super) fn pass_to_people(&mut self, party: i64, people: BTreeSet<i64>) {
+        for copy in self.list.values_mut() {
+            if copy.owner == Owner::Party(party) {
+                copy.owner = Owner::People(people.clone());
+            }
+        }
+    }
+
+    /// Takes a character's own copies from it, as it joins a party, which has its own.
+    pub(super) fn give_up(&mut self, id: i64) {
+        for copy in self.list.values_mut() {
+            if let Owner::People(people) = &mut copy.owner {
+                people.remove(&id);
+            }
+        }
+    }
+
     pub(crate) fn of(world: &World) -> Copies {
         let mut out = Copies::default();
         for (id, dungeon) in &world.dungeons {
@@ -142,7 +169,7 @@ impl Game {
     }
 
     /// The key of a character's copy of a dungeon, its party's or its own.
-    fn copy_of(&self, id: i64, dungeon: &str) -> Option<String> {
+    pub(super) fn copy_of(&self, id: i64, dungeon: &str) -> Option<String> {
         let mine = |(_, c): &(&String, &Copy)| c.dungeon == dungeon && self.has_copy(id, c);
         self.copies.list.iter().find(mine).map(|(key, _)| key.clone())
     }

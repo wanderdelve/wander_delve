@@ -237,6 +237,7 @@ impl Game {
                     },
                 );
                 self.combat.state.parties.of.insert(inv.from, n);
+                self.copies.pass_to_party(inv.from, n);
                 n
             }
             None => return Err(format!("{} isn't here any more.", inv.from_name)),
@@ -260,6 +261,7 @@ impl Game {
             .map(|m| m.1.clone())
             .unwrap_or_default();
         self.combat.state.parties.of.insert(id, n);
+        self.copies.give_up(id);
         for o in self.party_mates(id) {
             self.answer(o, "status", &format!("{name} joins the party."));
         }
@@ -427,6 +429,8 @@ impl Game {
                 }
             }
             self.combat.state.parties.list.remove(&n);
+            self.copies
+                .pass_to_people(n, pt.members.iter().map(|m| m.0).collect());
             self.parties_changed(n);
             return;
         }

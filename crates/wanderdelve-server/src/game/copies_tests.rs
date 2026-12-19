@@ -234,3 +234,45 @@ fn coming_back_you_are_where_you_left_or_at_the_door_when_there_is_no_copy_for_y
     bo.position = left("nowhere");
     assert_eq!(game.left_at(&bo), None);
 }
+
+#[test]
+fn a_copy_goes_with_its_party_as_it_starts_changes_leader_and_ends() {
+    let mut cellar = cellar();
+    let game = &mut cellar.game;
+    let _conns = [play(game, 1, "Ada"), play(game, 2, "Bo"), play(game, 3, "Cy")];
+    let mine = |game: &Game, id: i64| game.copy_of(id, DUNGEON);
+    go_in(game, 1).unwrap();
+    go_in(game, 2).unwrap();
+    let (adas, bos) = (mine(game, 1), mine(game, 2));
+    assert!(adas.is_some() && adas != bos);
+    // The leader brings theirs, and who joins gives up their own.
+    join(game, 1, 2);
+    join(game, 1, 3);
+    assert_eq!(
+        [mine(game, 1), mine(game, 2), mine(game, 3)],
+        [adas.clone(), adas.clone(), adas.clone()]
+    );
+    game.promote(1, &["Bo"]).unwrap();
+    assert_eq!([mine(game, 1), mine(game, 2)], [adas.clone(), adas.clone()]);
+    game.kick(2, &["Ada"]).unwrap();
+    assert_eq!(mine(game, 1), None);
+    // The last one left keeps it.
+    game.leave_party(2, &[]).unwrap();
+    assert_eq!([mine(game, 2), mine(game, 3)], [None, adas]);
+}
+
+#[test]
+fn everyone_in_a_party_that_went_away_can_still_go_back_to_its_copy() {
+    let mut cellar = cellar();
+    let game = &mut cellar.game;
+    let _conns = [play(game, 1, "Ada"), play(game, 2, "Bo")];
+    join(game, 1, 2);
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    game.remove(1);
+    game.remove(2);
+    assert!(!game.in_party(1), "it ended as the last of them went");
+    for id in [1, 2] {
+        assert_eq!(game.copy_of(id, DUNGEON).as_ref(), Some(&key));
+    }
+}
