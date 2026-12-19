@@ -20,6 +20,9 @@ mod layout_tests;
 mod looking;
 #[cfg(test)]
 mod looking_tests;
+mod packages;
+#[cfg(test)]
+mod packages_tests;
 mod placing;
 #[cfg(test)]
 mod placing_tests;
@@ -40,6 +43,7 @@ use layout::{
     ZoneCommand, area, location, pin, region, road, route, worn, zone,
 };
 use looking::{Check, check, details, get, lights, map, picture, render, skilling, validate};
+use packages::new;
 use placing::{
     ArrivalCommand, GraveyardCommand, LootCommand, ObjectCommand, PortalCommand, SlabCommand,
     SpawnAreaCommand, StructureCommand, TemplateCommand, UnitCommand, arrival, graveyard, loot, object,
@@ -89,6 +93,18 @@ pub enum Command {
     /// Plans a zone's NPCs, and places them. `note change` sets the rest of a plan.
     #[command(subcommand)]
     NpcPlan(flow::NpcPlanCommand),
+    /// Starts an empty package in a new folder named for its slug, at version 0.1.0 with nothing it
+    /// builds on. Prints its slug, name and folder.
+    New {
+        /// The folder its own folder goes in.
+        dir: PathBuf,
+        /// Its name, as players see it.
+        name: String,
+        /// What other packages call it, in lowercase letters, digits and dashes. Made from its name
+        /// if not given.
+        #[arg(long)]
+        slug: Option<String>,
+    },
     /// Prints what the package holds as JSON. With no kind, the kinds of record it and each of its
     /// Lands hold. With a kind, its records' ids, or with an id too, that record. Kind `package`
     /// is its manifest, and kind `land` a Land's settings.
@@ -792,6 +808,7 @@ impl Printed {
 /// Runs a command: what it prints.
 pub fn run(cli: Cli) -> Result<Printed> {
     match cli.command {
+        Command::New { dir, name, slug } => new(&dir, &name, slug.as_deref()),
         Command::Get {
             folder,
             kind,
