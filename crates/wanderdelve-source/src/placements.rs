@@ -219,7 +219,13 @@ impl Placements {
     /// Chunk (cx, cz)'s placements of Land `land` in `folder`, read alone; none where it has no
     /// file.
     pub fn read_chunk(folder: &Folder, land: &str, cx: i32, cz: i32) -> Result<Vec<Placement>, Error> {
-        let path = format!("lands/{land}/placements/{cx}_{cz}.jsonl");
+        Self::read_chunk_in(folder, &format!("lands/{land}/placements"), cx, cz)
+    }
+
+    /// Chunk (cx, cz)'s placements in folder `dir` of `folder`, read alone; none where it has no
+    /// file.
+    pub fn read_chunk_in(folder: &Folder, dir: &str, cx: i32, cz: i32) -> Result<Vec<Placement>, Error> {
+        let path = format!("{dir}/{cx}_{cz}.jsonl");
         let Some(bytes) = folder.read(&path)? else {
             return Ok(Vec::new());
         };

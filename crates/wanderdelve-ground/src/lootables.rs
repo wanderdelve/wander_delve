@@ -289,10 +289,31 @@ fn secret_of(object: &str, raw: &serde_json::Value) -> bool {
     }
 }
 
+/// The objects of a dungeon's own, as `package_tile_objects` gives a Land's: none of the Land's it
+/// stands in, so those can't be looted or used there.
+fn dungeon_objects(dungeon: &crate::dungeon::DungeonAt) -> Vec<Placement> {
+    let mut out = Vec::new();
+    for (cx, cz) in dungeon.chunks() {
+        match dungeon.placements(cx as i32, cz as i32) {
+            Ok(placed) => out.extend(
+                placed
+                    .iter()
+                    .filter(|p| p.by_hand || p.id.as_deref().is_some_and(|id| !id.is_empty()))
+                    .map(crate::grid_tiles::placement_of),
+            ),
+            Err(e) => tracing::warn!("worlds: skipping dungeon {}'s chunk {cx}_{cz}: {e}", dungeon.id),
+        }
+    }
+    out
+}
+
 impl Ground {
     /// A package's tile objects (tile_objects): its cave networks' in order of slug, then chunk by
     /// chunk in order.
     fn package_tile_objects(&self) -> Vec<Placement> {
+        if let Some(dungeon) = &self.dungeon {
+            return dungeon_objects(dungeon);
+        }
         let chunks = self.package_chunks();
         let mut out = Vec::new();
         match self.cave_boxes() {

@@ -15,6 +15,7 @@ pub mod cave_themes;
 mod cavemesh;
 mod caves;
 pub mod derived;
+mod dungeon;
 pub mod entrance_mouths;
 #[cfg(test)]
 mod entrance_mouths_tests;
@@ -99,6 +100,7 @@ pub use biomes::{BIOME_TERRAINS, Biome, BiomeWater, Biomes, Terrain, WATER_TYPES
 pub use caves::{
     BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, MOUTH_ROCK_FT, MouthRock, NetSpan,
 };
+pub use dungeon::DUNGEON_EDGE;
 pub use error::{Error, Result};
 pub use faces::{face_height, face_slope, splits_down};
 pub use fill::{Standing, lowest_round};
@@ -175,6 +177,12 @@ pub struct Ground {
     continent: String,
     /// Where its Land's files are: the package that holds it, and its key there.
     at: LandAt,
+    /// The dungeon it's the ground of, or None for a Land's own.
+    dungeon: Option<dungeon::DungeonAt>,
+    /// A dungeon's own structures: as they're planned, and by placement with their openings to the
+    /// outside shut (dungeon.rs).
+    own_structures: Cache<(), Arc<Vec<PlacedStructure>>>,
+    sealed: Cache<String, Option<Arc<PreparedStructure>>>,
     /// The biomes its cells store, read when first asked for.
     biomes: std::sync::OnceLock<Arc<Biomes>>,
     /// A package Land's slabs by plate, and its placed structures with the tiles they reach.
@@ -232,6 +240,8 @@ struct LandAt {
 struct LandPlaced {
     slabs: HashMap<(i64, i64), Vec<Slab>>,
     structures: Vec<Placement>,
+    /// The ids of those that are a dungeon's own.
+    own: std::collections::HashSet<String>,
     /// Its roads and worn areas, which mark the cells they cover.
     roads: road_cells::RoadCells,
 }
@@ -244,6 +254,10 @@ impl Ground {
 
     /// Land `continent` of a World package.
     pub fn of(source: Arc<Source>, continent: &str) -> Ground {
+        Ground::made(source, continent, None)
+    }
+
+    fn made(source: Arc<Source>, continent: &str, dungeon: Option<dungeon::DungeonAt>) -> Ground {
         let at = match source.land(continent) {
             Some(land) => LandAt {
                 slug: land.slug.clone(),
@@ -260,6 +274,9 @@ impl Ground {
             source,
             continent: continent.to_string(),
             at,
+            dungeon,
+            own_structures: Cache::default(),
+            sealed: Cache::default(),
             biomes: std::sync::OnceLock::new(),
             land: Cache::default(),
             plates: Cache::default(),
@@ -534,12 +551,15 @@ impl Ground {
         }
         let mut p = Plate::default();
         if let Some(chunk) = chunk {
-            let placed = wanderdelve_source::placements::Placements::read_chunk(
+            let mut placed = wanderdelve_source::placements::Placements::read_chunk(
                 &self.at.folder,
                 &self.at.key,
                 cx,
                 cz,
             )?;
+            if let Some(dungeon) = &self.dungeon {
+                placed.extend(dungeon.placements(cx, cz)?);
+            }
             let caves = self.land_caves()?;
             p.tiles = grid_tiles::tiles_of(&chunk, &placed, px, pz);
             for (&index, tile) in p.tiles.iter_mut() {
@@ -575,7 +595,12 @@ impl Ground {
                 ),
                 ..LandPlaced::default()
             };
-            for (id, v) in self.source.land_records(&self.continent, "slabs") {
+            let of_dungeon = |kind: &str| match &self.dungeon {
+                Some(d) => self.source.dungeon_records(&d.id, kind),
+                None => Vec::new(),
+            };
+            let slabs = self.source.land_records(&self.continent, "slabs");
+            for (id, v) in slabs.into_iter().chain(of_dungeon("slabs")) {
                 let slab = Slab::read(v).map_err(|e| Error::new(format!("slab {id}: {e}")))?;
                 let home = (
                     (slab.at[0] / PLATE_FT).floor() as i64,
@@ -583,9 +608,17 @@ impl Ground {
                 );
                 out.slabs.entry(home).or_default().push(slab);
             }
-            for (id, v) in self.source.land_records(&self.continent, "placed-structures") {
+            let lands = self.source.land_records(&self.continent, "placed-structures");
+            let lands = lands.into_iter().map(|(id, v)| (id, v, false));
+            let own = of_dungeon("placed-structures").into_iter();
+            for (id, v, own) in lands.chain(own.map(|(id, v)| (id, v, true))) {
                 let mut pl: Placement = serde_json::from_value(v)
                     .map_err(|e| Error::new(format!("placed structure {id}: {e}")))?;
+                if own {
+                    out.own.insert(pl.id.clone());
+                } else if self.dungeon.as_ref().is_some_and(|d| d.replaces.contains(&pl.id)) {
+                    continue;
+                }
                 if let Some(prepared) = self.structure(&pl.structure)? {
                     pl.tiles = place(prepared, pl.at, pl.turn).tiles();
                 }
@@ -736,12 +769,15 @@ impl Ground {
     /// slab at a character's body height, from a step over its feet up to its eyes, or a tree or
     /// object, by its solid (solids.rs) or else its footprint. What it starts in doesn't stop it
     /// moving. It takes the character as a line up its middle, so it lets through any move the
-    /// client's walker, a body round it, makes. A cave's rock comes first, then slabs, structures and
-    /// things.
+    /// client's walker, a body round it, makes. A cave's rock comes first, then a dungeon's edge, slabs,
+    /// structures and things.
     pub fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
         let reach = (b[0] - a[0]).hypot(b[2] - a[2]);
         if self.enters_cave_rock(a, b, reach)? {
             return Ok(Some(CAVE_ROCK.into()));
+        }
+        if self.leaves_dungeon(a, b)? {
+            return Ok(Some(dungeon::DUNGEON_EDGE.into()));
         }
         let mut into = false;
         self.each_slab_near((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0, reach / 2.0, |slab| {
