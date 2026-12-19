@@ -21,6 +21,7 @@ pub mod factions;
 pub mod gathering;
 pub mod items;
 pub mod kits;
+pub mod linkstones;
 pub mod loot;
 mod objectkinds;
 pub mod professions;

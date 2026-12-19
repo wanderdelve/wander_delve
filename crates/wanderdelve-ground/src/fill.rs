@@ -44,6 +44,11 @@ impl Ground {
             return Ok(None);
         };
         self.objects.get(&key, || {
+            if let Some(holder) = wanderdelve_world::linkstones::Holder::of_kind(&key) {
+                let entry: KindEntry = serde_json::from_str(holder.definition())
+                    .map_err(|e| crate::Error::new(format!("{key}: {e}")))?;
+                return Ok(Some((Arc::new(entry), Arc::default())));
+            }
             let Some(slug) = wanderdelve_source::names::package_of(&key) else {
                 return Ok(None);
             };

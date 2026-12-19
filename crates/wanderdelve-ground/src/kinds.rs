@@ -129,4 +129,38 @@ mod tests {
             "as placed without one"
         );
     }
+
+    /// Linkstones' holders are kinds the game has itself, as tall as they're drawn. Each blocks
+    /// where it and its stone are, and not past them.
+    #[test]
+    fn linkstones_holders_stand_at_their_size_and_stop_you() {
+        use wanderdelve_source::Chunk;
+        use wanderdelve_world::linkstones::{Holder, MIDDLE_FT, RADIUS_FT};
+        let mut package = wanderdelve_source::testing::bare();
+        let land = package.lands.get_mut("main").unwrap();
+        land.ground.insert(0, 0, Chunk::flat(40));
+        let at = |n: usize| 10.0 + 9.0 * n as f64;
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = wanderdelve_world::source::Source::package(set, "bare").unwrap();
+        let ground = crate::Ground::of(Arc::new(source), "main");
+        for (n, (holder, name)) in Holder::ALL.into_iter().enumerate() {
+            let x = at(n);
+            let place = crate::placements::Placement {
+                kind: holder.kind().into(),
+                x,
+                z: 20.0,
+                scale: 1.0,
+                ..Default::default()
+            };
+            let thing = ground.stood(&place).unwrap().expect(name);
+            let tall = thing.height;
+            assert!(
+                (MIDDLE_FT + RADIUS_FT - 0.01..9.0).contains(&tall),
+                "{name}: {tall}"
+            );
+            let stops = |from: f64, to: f64| thing.stops(thing.bottom, [x, 10.0, from], [x, 10.0, to]);
+            assert!(stops(25.0, 20.0), "{name} stops you");
+            assert!(!stops(25.0, 22.0), "{name} doesn't reach 2 ft in front");
+        }
+    }
 }

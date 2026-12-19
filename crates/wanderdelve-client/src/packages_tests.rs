@@ -11,11 +11,13 @@ fn assets() -> PackageSet {
 
 /// How many recipes the test package set's packages other than its Worlds have: each object by its package.
 const RECIPES: usize = 186;
+/// How many the game has itself: Linkstones' holders.
+const HOLDERS: usize = wanderdelve_world::linkstones::Holder::ALL.len();
 
 #[test]
 fn the_packages_object_definitions_are_read_once_and_kept() {
     let first = crate::packages::catalogue(&assets());
-    assert_eq!(first.recipes.len(), RECIPES, "each by its package");
+    assert_eq!(first.recipes.len(), RECIPES + HOLDERS, "each by its package");
     assert!(first.recipes.contains_key("stock-objects:bfarm001"));
     let owned = first.owned_by("stock-objects");
     assert!(
@@ -28,7 +30,7 @@ fn the_packages_object_definitions_are_read_once_and_kept() {
         "kept"
     );
     let none = crate::packages::catalogue(&crate::packages::set(&testing::folder().join("nowhere")));
-    assert!(none.recipes.is_empty());
+    assert_eq!(none.recipes.len(), HOLDERS, "only the game's own");
 }
 
 #[test]

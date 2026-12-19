@@ -51,7 +51,7 @@ pub(crate) fn recipes(package: &Package) -> HashMap<String, Recipe> {
 }
 
 /// The kinds of built object there are to draw, by kind, `<slug>:<id>`, and the pictures they
-/// wear, from the packages read.
+/// wear, from the packages read, and Linkstones' holders.
 #[derive(Debug, Default, Clone)]
 pub struct Catalogue {
     pub recipes: HashMap<String, Arc<Recipe>>,
@@ -72,6 +72,10 @@ impl Catalogue {
     /// kinds of asset.
     pub fn read(set: &PackageSet) -> anyhow::Result<Catalogue> {
         let mut out = Catalogue::default();
+        for (holder, _) in wanderdelve_world::linkstones::Holder::ALL {
+            let recipe = Recipe::parse(holder.definition().as_bytes())?;
+            out.recipes.insert(holder.kind().to_string(), Arc::new(recipe));
+        }
         for member in set.members() {
             let package = Package {
                 assets: set.assets(member.slug(), &Self::KINDS)?,
