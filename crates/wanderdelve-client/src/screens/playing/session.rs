@@ -194,6 +194,9 @@ pub(super) struct Session {
     pub(super) told: Option<(String, std::time::Instant)>,
     /// Whether the server sent an error since the last frame, for its sound.
     pub(super) erred: bool,
+    /// Why you can't do what you last tried, shown near the top of the screen, and till when, by the
+    /// scene's time.
+    pub(super) alert: Option<(String, f64)>,
     /// How many windows were open last frame, for the sound of one opening or closing.
     pub(super) windows_open: usize,
     /// Everyone's steps, for their sounds.
@@ -287,6 +290,7 @@ impl Session {
             bubbles: crate::bubbles::Bubbles::default(),
             told: None,
             erred: false,
+            alert: None,
             windows_open: 0,
             footsteps: crate::footsteps::Footsteps::default(),
             sounds,

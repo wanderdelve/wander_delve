@@ -6,6 +6,7 @@ use std::sync::{Arc, LazyLock};
 
 use egui::{Color32, Painter, Rect};
 use glam::{Mat4, Vec3};
+use wanderdelve_protocol::messages::ShutPortal;
 use wanderdelve_render::Camera;
 use wanderdelve_render::shapes::{Geometry, Mesh, Shape, ShapeLook, ShapeVertex, repeating_layer};
 use wanderdelve_world::dungeons::{Dungeon, End, Way};
@@ -35,9 +36,13 @@ const ROUND: u32 = 96;
 /// name.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Portal {
+    /// Its id in its dungeon.
+    pub id: String,
     pub end: End,
     pub place: String,
     pub to: String,
+    /// Why it won't have you now, when it won't.
+    pub shut: Option<String>,
 }
 
 /// The ends of `dungeons`' portals on continent `land`, or in `inside` for one in a dungeon.
@@ -49,30 +54,42 @@ pub fn here(
 ) -> Vec<Portal> {
     let mut out = Vec::new();
     if let Some(dungeon) = inside {
-        for Way::Portal { inside, world, .. } in &dungeon.ways {
+        for Way::Portal { id, inside, world } in &dungeon.ways {
             let name = source
                 .land(&world.land)
                 .and_then(|l| l.settings.get("name")?.as_str());
             out.push(Portal {
+                id: id.clone(),
                 end: *inside,
                 place: world.land.clone(),
                 to: name.unwrap_or_default().to_string(),
+                shut: None,
             });
         }
         return out;
     }
     for dungeon in dungeons.values() {
-        for Way::Portal { world, .. } in dungeon.ways.iter() {
+        for Way::Portal { id, world, .. } in dungeon.ways.iter() {
             if world.land == land {
                 out.push(Portal {
+                    id: id.clone(),
                     end: world.end,
                     place: dungeon.id.clone(),
                     to: dungeon.name.clone(),
+                    shut: None,
                 });
             }
         }
     }
     out
+}
+
+/// Shuts those of `portals` the server says won't have you, and opens the rest.
+pub fn shut(portals: &mut [Portal], shut: &[ShutPortal]) {
+    for p in portals {
+        let why = shut.iter().find(|s| s.dungeon == p.place && s.portal == p.id);
+        p.shut = why.map(|s| s.why.clone());
+    }
 }
 
 /// A sheet standing up from its foot's middle, a foot wide and a foot high, facing z: nearly
@@ -222,9 +239,11 @@ mod tests {
         let mut end = End::new([100.0, 10.0, 50.0], std::f64::consts::FRAC_PI_2);
         end.width = 6.0;
         let portal = Portal {
+            id: String::new(),
             end,
             place: String::new(),
             to: String::new(),
+            shut: None,
         };
         let light = shapes(&[portal], 3.0);
         assert_eq!(light.len(), 3);

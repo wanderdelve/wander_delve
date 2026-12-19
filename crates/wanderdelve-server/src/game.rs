@@ -19,7 +19,7 @@ use wanderdelve_combat::{Combat, CombatState, Entering, Time};
 use wanderdelve_protocol::messages::{
     AbilityNumbersFromServer, AnsweredFromServer, AskingFromServer, Character as Shown, ClientMessage,
     ClientMove, CorrectFromServer, DayClock, ErrorFromServer, Move, MovedFromServer, PongFromServer,
-    ServerMessage, SnapshotFromServer, VanishFromServer, WelcomeFromServer,
+    ServerMessage, ShutPortal, SnapshotFromServer, VanishFromServer, WelcomeFromServer,
 };
 use wanderdelve_protocol::rails::{Character, Position, Summon};
 use wanderdelve_rules::combat::Build;
@@ -157,8 +157,8 @@ pub struct Player {
     pub motion: Motion,
     /// Where it's just come out of a portal, till it reports from there (portals.rs).
     came_out: Option<portals::CameOut>,
-    /// When it last walked into a portal that won't have it, in seconds.
-    stopped_at_portal: f64,
+    /// The continent it was last told of shut portals on, and those.
+    shut_portals: (String, Vec<ShutPortal>),
     /// Where it was last saved.
     saved: Position,
     out: Outbox,
@@ -448,6 +448,7 @@ impl Game {
         self.show_resting(time);
         self.leavings(time);
         self.tend_copies(now);
+        self.tell_shut_portals(now);
         self.warn_of_restart(time);
         self.warm_near_players(time);
         self.settle();
@@ -802,7 +803,7 @@ impl Game {
             mv,
             motion: Motion::new(self.seconds()),
             came_out: None,
-            stopped_at_portal: 0.0,
+            shut_portals: Default::default(),
             out,
             path_asks: PathAsks::default(),
             shades: HashMap::new(),

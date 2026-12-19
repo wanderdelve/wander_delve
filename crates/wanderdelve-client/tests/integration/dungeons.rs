@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use wanderdelve_client::App;
 use wanderdelve_client::screens::playing::PlayingScreen;
 use wanderdelve_client::screens::start::Start;
@@ -51,6 +52,42 @@ fn walking_into_a_portal_shows_the_dungeon_with_its_own_sight_and_back_out_the_l
     let inside = harness.state().shared().view.as_ref().unwrap().camera.at;
     assert!(inside.z < 132.0, "in the cellar: {inside:?}");
     walk_till_seeing(&mut harness, egui::Key::S, None);
+    drop(data);
+}
+
+#[test]
+fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_an_alert_says_why() {
+    let (data, shared) = testing::fresh();
+    let mut package = wanderdelve_source::testing::dungeon_world();
+    let cellar = package
+        .dungeons
+        .get_mut(wanderdelve_source::testing::DUNGEON)
+        .unwrap();
+    cellar
+        .settings
+        .insert("levels".into(), serde_json::json!([15, 20]));
+    let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+    let world = World::read_package(set, &package.manifest.slug).unwrap();
+    let start = Box::new(move || Host::play_test(world, "main", [116.0, 10.0, 140.0]));
+    let mut app = App::new(Start::default(), shared);
+    app.open(PlayingScreen::hosted("Bare", Host::tester(), start));
+    let mut harness = testing::harness(app);
+    let began = Instant::now();
+    let why = "You need to be level 15 to enter The Cellar.";
+    harness.key_down(egui::Key::S);
+    while harness.query_by_label_contains(why).is_none() {
+        assert!(began.elapsed() < testing::WAIT, "never told why");
+        harness.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    for _ in 0..40 {
+        harness.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let said = harness.query_all_by_label_contains(why).count();
+    assert_eq!(said, 2, "once in the alert and once in the log");
+    let view = harness.state().shared().view.as_ref().unwrap();
+    assert_eq!(view.sight_ft, None, "still outside");
     drop(data);
 }
 

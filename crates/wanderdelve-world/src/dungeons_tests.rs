@@ -142,3 +142,21 @@ fn a_portal_is_gone_into_from_its_front_between_its_sides() {
     );
     assert!(!turned.goes_in(out, [102.0, 10.0, 50.0]));
 }
+
+#[test]
+fn a_step_into_a_shut_portal_stops_at_its_surface_and_slides_along_it() {
+    let end = End::new([10.0, 4.0, 20.0], 0.0);
+    let at = end.stops([10.0, 4.0, 22.0], [11.0, 4.0, 19.0]).unwrap();
+    assert!(at[0] == 11.0 && (at[2] - 21.05).abs() < 1e-9, "{at:?}");
+    let on = end.stops(at, [12.0, 4.0, 20.5]).unwrap();
+    assert!(
+        on[0] == 12.0 && (on[2] - 21.05).abs() < 1e-9,
+        "still held: {on:?}"
+    );
+    assert_eq!(end.stops(at, [11.0, 4.0, 23.0]), None, "free to back off");
+    assert_eq!(
+        end.stops([10.0, 4.0, 18.0], [10.0, 4.0, 22.0]),
+        None,
+        "from behind"
+    );
+}

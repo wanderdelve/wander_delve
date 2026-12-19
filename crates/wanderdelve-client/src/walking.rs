@@ -56,6 +56,9 @@ pub fn controls_of(held: &Held, swim_pitch: f64) -> Controls {
     }
 }
 
+/// How long you leave off walking into a shut portal before you're told why again, in seconds.
+const TRIES_AGAIN: f64 = 2.0;
+
 /// You in the world.
 pub struct Walking {
     /// The continent you're on, or the copy you're in, and its ground.
@@ -64,6 +67,9 @@ pub struct Walking {
     pub dungeon: Option<Dungeon>,
     /// The portals here.
     pub portals: Vec<crate::portals::Portal>,
+    /// When you last walked into one that's shut, by the clock, and why it won't have you, till it's
+    /// been said.
+    stopped: (f64, Option<String>),
     pub ground: Arc<Ground>,
     /// What reads the ground ahead of you.
     ahead: crate::ground_ahead::Ahead,
@@ -103,6 +109,7 @@ impl Walking {
             continent: continent.into(),
             dungeon: None,
             portals: Vec::new(),
+            stopped: (f64::NEG_INFINITY, None),
             ahead: crate::ground_ahead::Ahead::of(ground.clone()),
             yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),
             ground,
@@ -138,6 +145,9 @@ impl Walking {
     /// Takes in what the server said.
     pub fn hear(&mut self, message: &ServerMessage) {
         self.reporter.hear(message, self.you, &mut self.walker);
+        if let ServerMessage::Portals(m) = message {
+            crate::portals::shut(&mut self.portals, &m.shut);
+        }
         if let ServerMessage::Path(path) = message {
             self.walk_to.heard(path, &mut self.walker);
         }
@@ -204,11 +214,32 @@ impl Walking {
         if self.walk_to.frame(&mut self.walker, yours) {
             self.reporter.report_soon();
         }
+        let from = self.walker.at;
         self.walker.step(dt, &controls, &*self.ground);
+        self.stop_at_shut(from);
         self.ahead.follow(self.walker.at[0], self.walker.at[2]);
         self.rig.follow(dt, self.walker.motion.speed > 0.0);
         self.others.frame(dt, &*self.ground, &self.walker);
         self.reporter.next(&self.walker, &controls, self.clock * 1000.0)
+    }
+
+    /// Stops you at the surface of a portal that's shut, having walked from `from`.
+    fn stop_at_shut(&mut self, from: [f64; 3]) {
+        let to = self.walker.at;
+        let into = |p: &crate::portals::Portal| Some((p.end.stops(from, to)?, p.shut.clone()?));
+        let Some((at, why)) = self.portals.iter().find_map(into) else {
+            return;
+        };
+        self.walker.at = at;
+        let last = std::mem::replace(&mut self.stopped.0, self.clock);
+        if self.clock - last >= TRIES_AGAIN {
+            self.stopped.1 = Some(why);
+        }
+    }
+
+    /// Why the portal you've just walked into won't have you, once each time you try.
+    pub fn refused(&mut self) -> Option<String> {
+        self.stopped.1.take()
     }
 
     /// The camera, `dt` on, for a view `aspect` wide over high.

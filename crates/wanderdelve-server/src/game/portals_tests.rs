@@ -92,6 +92,14 @@ fn errors(heard: &[serde_json::Value]) -> Vec<String> {
     errors.map(|m| m.to_string()).collect()
 }
 
+/// Why each portal an app's been told is shut won't have its player.
+fn reasons(heard: &[serde_json::Value]) -> Vec<String> {
+    let told = heard.iter().filter(|m| m["type"] == "portals");
+    told.flat_map(|m| m["shut"].as_array().unwrap())
+        .map(|p| p["why"].as_str().unwrap().to_string())
+        .collect()
+}
+
 #[test]
 fn walking_into_a_portal_brings_you_out_at_its_other_end_and_back() {
     let mut walks = Walks::new();
@@ -131,7 +139,7 @@ fn walking_into_a_portal_brings_you_out_at_its_other_end_and_back() {
 }
 
 #[test]
-fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_says_why_once_a_try() {
+fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_tells_your_app_why() {
     let mut walks = Walks::new();
     let (ada, mut bo) = (walks.play(1, "Ada"), walks.play(2, "Bo"));
     join(&mut walks.cellar.game, 1, 2);
@@ -152,16 +160,11 @@ fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_says_why_once_a_try(
             .any(|m| m["type"] == "correct" && m["at"][2] == 138.0),
         "its app is told: {heard:?}"
     );
-    let why = errors(&heard);
+    let why = reasons(&heard);
     assert!(
         why.len() == 1 && why[0].contains("Ada is in your party's copy"),
         "{why:?}"
     );
-    // Told again as it tries again later.
-    walks.step(&bo, 139.0);
-    *walks.clock.lock().unwrap() += 3.0;
-    walks.step(&bo, 136.0);
-    assert_eq!(errors(&bo.conn.heard()).len(), 1);
 }
 
 #[test]
@@ -173,7 +176,7 @@ fn you_have_to_be_the_dungeons_lowest_level_to_go_in() {
         walks.step(&ada, z);
     }
     assert_eq!(walks.at(&ada), ("main".into(), [116.0, 10.0, 138.0]));
-    let why = errors(&ada.conn.heard());
+    let why = reasons(&ada.conn.heard());
     assert!(
         why.len() == 1 && why[0].contains("You need to be level 2 to enter The Cellar."),
         "{why:?}"
@@ -277,4 +280,39 @@ fn a_ghosts_body_is_brought_to_the_door_when_the_copy_isnt_its_any_more() {
             .any(|m| m.to_string().contains("brought out of the dungeon")),
         "{heard:?}"
     );
+}
+
+#[test]
+fn each_app_is_told_which_portals_wont_have_its_player_as_that_changes() {
+    let mut walks = Walks::new();
+    let (ada, mut bo) = (walks.play(1, "Ada"), walks.play(2, "Bo"));
+    join(&mut walks.cellar.game, 1, 2);
+    let told = |walks: &mut Walks, bo: &mut Walker| -> Vec<serde_json::Value> {
+        *walks.clock.lock().unwrap() += 1.0;
+        walks.cellar.game.tick();
+        let mut heard = bo.conn.heard();
+        heard.retain(|m| m["type"] == "portals");
+        heard
+    };
+    assert!(
+        told(&mut walks, &mut bo).is_empty(),
+        "all open, as its app has them"
+    );
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    let shut = told(&mut walks, &mut bo);
+    assert_eq!(shut.len(), 1);
+    let one = &shut[0]["shut"][0];
+    assert!(one["dungeon"] == DUNGEON && one["portal"] == "door", "{one}");
+    assert!(one["why"].as_str().unwrap().contains("Ada is in"), "{one}");
+    assert!(told(&mut walks, &mut bo).is_empty(), "once");
+    // Open again as Ada comes out, and shut to one below its level.
+    walks.step(&ada, 126.0);
+    walks.step(&ada, 130.5);
+    assert_eq!(told(&mut walks, &mut bo)[0]["shut"], serde_json::json!([]));
+    walks.cellar.game.player_mut(2).unwrap().level = 1;
+    let shut = told(&mut walks, &mut bo);
+    let why = shut[0]["shut"][0]["why"].as_str().unwrap();
+    assert!(why.contains("level 2"), "{why}");
 }

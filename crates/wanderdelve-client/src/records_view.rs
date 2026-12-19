@@ -314,15 +314,39 @@ pub fn restart_notice(
     let Some(seconds) = records.restarts_in(now) else {
         return;
     };
-    let area = egui::Area::new(egui::Id::unique("restart notice")).interactable(false);
+    notice(
+        ctx,
+        screen,
+        ("restart notice", 36.0),
+        &records::restart_words(seconds),
+        column,
+    );
+}
+
+/// Why you can't do what you just tried, such as go into a shut portal, near the top of `screen`,
+/// or on a phone next down its `column` of alerts.
+pub fn alert(ctx: &egui::Context, screen: egui::Rect, words: &str, column: Option<&mut f32>) {
+    notice(ctx, screen, ("alert", 84.0), words, column);
+}
+
+/// Words in red in the middle near the top of `screen`, as far down as `place` says by its name, or
+/// on a phone next down its `column` of alerts.
+fn notice(
+    ctx: &egui::Context,
+    screen: egui::Rect,
+    (id, down): (&str, f32),
+    words: &str,
+    column: Option<&mut f32>,
+) {
+    let area = egui::Area::new(egui::Id::unique(id)).interactable(false);
     let shown = crate::phone_hud::placed(area, screen, column.as_deref(), |a| {
-        a.fixed_pos(screen.center_top() + egui::vec2(-160.0, 36.0))
+        a.fixed_pos(screen.center_top() + egui::vec2(-160.0, down))
     })
     .show(ctx, |ui| {
         ui.set_width(320.0);
         ui.vertical_centered(|ui| {
             ui.label(
-                RichText::new(records::restart_words(seconds))
+                RichText::new(words)
                     .strong()
                     .color(Color32::from_rgb(0xff, 0x70, 0x50))
                     .size(16.0),

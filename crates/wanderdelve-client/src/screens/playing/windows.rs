@@ -203,6 +203,10 @@ impl Session {
             now,
             self.alerts.as_mut(),
         );
+        self.alert.take_if(|(_, until)| now >= *until);
+        if let Some((words, _)) = &self.alert {
+            crate::records_view::alert(ctx, ctx.content_rect(), words, self.alerts.as_mut());
+        }
         self.show_maps(ctx, shared.options.interface.phone_mode());
         for message in self.quest_windows.show(ctx, &mut self.quests, wearer.level) {
             self.conn.send(message);

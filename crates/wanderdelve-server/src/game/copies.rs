@@ -67,6 +67,8 @@ pub(crate) struct Copies {
     leaving: BTreeMap<i64, f64>,
     /// The last copy's number.
     last: u64,
+    /// When players were last told which portals won't have them, by the clock.
+    pub(super) told_shut: f64,
 }
 
 /// One copy.

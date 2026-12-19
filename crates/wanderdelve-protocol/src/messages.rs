@@ -1151,6 +1151,26 @@ pub struct GridSpotsFromServer {
     pub spots: Vec<GridSpot>,
 }
 
+/// `server.portals`: The portals on your continent that won't have you now, as that changes: every other one
+/// will. None are shut as you come to a continent, till it says
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PortalsFromServer {
+    #[serde(default)]
+    pub shut: Vec<ShutPortal>,
+}
+
+/// `shutPortal`: A portal that won't have you: its dungeon, its own id there, and why, as you're told when
+/// you walk into it
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ShutPortal {
+    #[serde(default)]
+    pub dungeon: String,
+    #[serde(default)]
+    pub portal: String,
+    #[serde(default)]
+    pub why: String,
+}
+
 /// `gridSpot`: A spot round a party grid cell and the status of yours it shows. spot is top, topRight, right,
 /// bottomRight, bottom, bottomLeft or left; color a #rrggbb colour, or empty for the status's own; show dot
 /// or number, its seconds left
@@ -3387,6 +3407,8 @@ pub enum ServerMessage {
     Friends(FriendsFromServer),
     #[serde(rename = "gridSpots")]
     GridSpots(GridSpotsFromServer),
+    #[serde(rename = "portals")]
+    Portals(PortalsFromServer),
     #[serde(rename = "mail")]
     Mail(MailFromServer),
     #[serde(rename = "newMail")]

@@ -102,6 +102,20 @@ impl End {
         [x + CLEAR_FT * self.yaw.sin(), y, z + CLEAR_FT * self.yaw.cos()]
     }
 
+    /// Where a step from `from` to `to` stops when it goes into this and it's shut: at its surface,
+    /// as far along it as the step went. None for a step that doesn't.
+    pub fn stops(&self, from: [f64; 3], to: [f64; 3]) -> Option<[f64; 3]> {
+        if !self.goes_in(from, to) {
+            return None;
+        }
+        // A little short, so the next step is from in front of it too.
+        const SHORT_FT: f64 = 0.05;
+        let (sin, cos) = self.yaw.sin_cos();
+        let ahead = (to[0] - self.at[0]) * sin + (to[2] - self.at[2]) * cos;
+        let back = INTO_FT + SHORT_FT - ahead;
+        Some([to[0] + back * sin, to[1], to[2] + back * cos])
+    }
+
     /// Whether a step from `from` to `to`, the feet's places, goes into it, from its front.
     pub fn goes_in(&self, from: [f64; 3], to: [f64; 3]) -> bool {
         let (sin, cos) = self.yaw.sin_cos();

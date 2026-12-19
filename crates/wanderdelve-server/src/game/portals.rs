@@ -1,8 +1,8 @@
 //! Portals: a step into one end brings a player out at the other. The server goes by the steps it
-//! accepts, so no one asks to go through; a portal that won't have a player stops it at its surface,
-//! saying why.
+//! accepts, so no one asks to go through; a portal that won't have a player stops it at its surface.
+//! Each app's told which portals won't have its player and why, so it says so itself.
 
-use wanderdelve_protocol::messages::{CorrectFromServer, ServerMessage};
+use wanderdelve_protocol::messages::{CorrectFromServer, PortalsFromServer, ServerMessage, ShutPortal};
 use wanderdelve_world::dungeons::{End, Way, place_of};
 
 use super::Game;
@@ -14,9 +14,8 @@ const ARRIVED_FT: f64 = 2.5;
 /// How long reports from before a player heard it went through are let go by, in seconds.
 const HEARS_WITHIN: f64 = 2.0;
 
-/// How long a player leaves off walking into a portal that won't have it before it's told why again,
-/// in seconds.
-const TRIES_AGAIN: f64 = 2.0;
+/// How often players are told which portals won't have them, in seconds.
+const TELLS_EVERY: f64 = 0.5;
 
 /// Where a player has just come out of a portal, and till when reports from elsewhere are ones it
 /// sent before it heard.
@@ -52,8 +51,8 @@ impl Game {
         true
     }
 
-    /// Takes a player whose next step, to `to`, goes into a portal through it, or stops it there and
-    /// says why it can't go. False for a step into none.
+    /// Takes a player whose next step, to `to`, goes into a portal through it, or stops it there if it
+    /// can't go. False for a step into none.
     pub(super) fn walk_through(&mut self, id: i64, to: [f64; 3]) -> bool {
         let Some((key, from)) = self.player(id).map(|p| (p.continent.clone(), p.at)) else {
             return false;
@@ -61,34 +60,88 @@ impl Game {
         let Some(into) = self.portal_between(&key, from, to) else {
             return false;
         };
-        let refused = match &into.out {
+        let through = match &into.out {
             Some((land, end)) if self.world.has_continent(land) => {
                 self.come_out(id, land, end);
-                None
+                true
             }
-            Some(_) => Some("That doesn't lead anywhere.".to_string()),
-            None => self.enter_dungeon(id, &into.dungeon, &into.way).err(),
+            Some(_) => false,
+            None => self.enter_dungeon(id, &into.dungeon, &into.way).is_ok(),
         };
-        if let Some(why) = refused {
-            self.stop_at_portal(id, &why);
+        if !through {
+            self.stop_at_portal(id);
         }
         true
     }
 
-    /// Keeps a player where it stands, in front of a portal that won't have it, and tells it why,
-    /// once for as long as it goes on walking into it.
-    fn stop_at_portal(&mut self, id: i64, why: &str) {
-        let now = self.seconds();
-        let Some((back, last)) = self.player_mut(id).map(|mut p| {
-            let last = std::mem::replace(&mut p.stopped_at_portal, now);
-            (CorrectFromServer { at: p.at, yaw: p.yaw }, last)
-        }) else {
+    /// Keeps a player where it stands, in front of a portal that won't have it. Its app stops it
+    /// itself once it's been told the portal's shut, so this is for one that's only just shut.
+    fn stop_at_portal(&mut self, id: i64) {
+        let back = self
+            .player(id)
+            .map(|p| CorrectFromServer { at: p.at, yaw: p.yaw });
+        if let Some(back) = back {
+            self.send(id, &ServerMessage::Correct(back));
+        }
+        self.tell_shut_to(id);
+    }
+
+    /// Tells each player which portals on its continent won't have it now, when that's changed.
+    pub(super) fn tell_shut_portals(&mut self, now: f64) {
+        if self.world.dungeons.is_empty() || now - self.copies.told_shut < TELLS_EVERY {
+            return;
+        }
+        self.copies.told_shut = now;
+        let mut query = self.combat.state.ecs.query::<&super::Player>();
+        let players: Vec<i64> = query.iter().map(|p| p.id).collect();
+        drop(query);
+        for id in players {
+            self.tell_shut_to(id);
+        }
+    }
+
+    /// Tells a player which portals on its continent won't have it now, if that's changed.
+    fn tell_shut_to(&mut self, id: i64) {
+        let Some(continent) = self.player(id).map(|p| p.continent.clone()) else {
             return;
         };
-        self.send(id, &ServerMessage::Correct(back));
-        if now - last >= TRIES_AGAIN {
-            self.answer(id, "error", why);
+        let shut = self.shut_to(id, &continent);
+        let Some(mut p) = self.player_mut(id) else {
+            return;
+        };
+        // Its app has them all open as it comes to a continent.
+        let same = match p.shut_portals.0 == continent {
+            true => p.shut_portals.1 == shut,
+            false => shut.is_empty(),
+        };
+        p.shut_portals = (continent, shut.clone());
+        drop(p);
+        if !same {
+            self.send(id, &ServerMessage::Portals(PortalsFromServer { shut }));
         }
+    }
+
+    /// The portals on a continent that won't have a player, and why.
+    fn shut_to(&self, id: i64, continent: &str) -> Vec<ShutPortal> {
+        let mut out = Vec::new();
+        for d in self.world.dungeons.values() {
+            let here = |w: &&Way| {
+                let Way::Portal { world, .. } = w;
+                world.land == continent
+            };
+            let mut ways = d.ways.iter().filter(here).peekable();
+            if ways.peek().is_none() {
+                continue;
+            }
+            if let Some(why) = self.kept_from(id, &d.id) {
+                out.extend(ways.map(|w| ShutPortal {
+                    dungeon: d.id.clone(),
+                    portal: w.id().into(),
+                    why: why.clone(),
+                }));
+            }
+        }
+        out
     }
 
     /// The portal a step in the place `key` goes into, if any.

@@ -609,6 +609,9 @@
           "$ref": "#/$defs/server.gridSpots"
         },
         {
+          "$ref": "#/$defs/server.portals"
+        },
+        {
           "$ref": "#/$defs/server.mail"
         },
         {
@@ -2817,6 +2820,47 @@
       "required": [
         "type",
         "spots"
+      ],
+      "type": "object"
+    },
+    "server.portals": {
+      "additionalProperties": false,
+      "description": "The portals on your continent that won't have you now, as that changes: every other one will. None are shut as you come to a continent, till it says",
+      "properties": {
+        "type": {
+          "const": "portals"
+        },
+        "shut": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shutPortal"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "shut"
+      ],
+      "type": "object"
+    },
+    "shutPortal": {
+      "additionalProperties": false,
+      "description": "A portal that won't have you: its dungeon, its own id there, and why, as you're told when you walk into it",
+      "properties": {
+        "dungeon": {
+          "type": "string"
+        },
+        "portal": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dungeon",
+        "portal",
+        "why"
       ],
       "type": "object"
     },

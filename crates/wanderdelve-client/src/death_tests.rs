@@ -101,6 +101,8 @@ fn a_ghost_outside_is_shown_the_portal_to_its_body() {
         death.corpse.as_mut().unwrap().continent = "cellar~18".into();
     }
     let portal = |x: f64, place: &str, to: &str| Portal {
+        id: "door".into(),
+        shut: None,
         end: wanderdelve_world::dungeons::End::new([x, 0.0, 0.0], 0.0),
         place: place.into(),
         to: to.into(),

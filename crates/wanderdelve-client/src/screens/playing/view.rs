@@ -54,6 +54,9 @@ fn log_placed(walking: &Walking, you: Option<&wanderdelve_protocol::messages::Ch
     );
 }
 
+/// How long an alert shows near the top of the screen, in seconds.
+const ALERT_S: f64 = 4.0;
+
 impl Session {
     /// Plays a frame in the view `rect`, you `walking` in it: steering, targeting and using
     /// abilities, what you hear, the world's picture, and the HUD over it.
@@ -363,6 +366,11 @@ impl Session {
         drop(timed);
         if let Some(report) = report {
             self.conn.send(report);
+        }
+        if let Some(why) = walking.refused() {
+            self.log.add(why.clone(), "error", "");
+            self.alert = Some((why, self.scene.now() + ALERT_S));
+            self.erred = true;
         }
         let pixels = ui.ctx().pixels_per_point();
         let size = (
