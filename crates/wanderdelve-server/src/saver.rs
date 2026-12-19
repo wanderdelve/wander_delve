@@ -39,6 +39,7 @@ enum Ask {
     SaveKept(i64, Box<Kept>),
     SaveHome(i64, String),
     SaveCameIn(i64, CameIn),
+    SaveReturnStone(i64, String),
     SaveClass(i64, String),
     SaveGear(i64, Box<Gear>),
     SaveLooted(i64, LootedObject),
@@ -193,6 +194,11 @@ impl Saver {
     /// Keeps the way a character most recently came into a dungeon.
     pub fn save_came_in(&self, id: i64, w: CameIn) {
         let _ = self.tx.send(Ask::SaveCameIn(id, w));
+    }
+
+    /// Keeps the last Linkstone a character used out in the world.
+    pub fn save_return_stone(&self, id: i64, name: String) {
+        let _ = self.tx.send(Ask::SaveReturnStone(id, name));
     }
 
     pub fn save_summons(&self, id: i64, summons: Vec<Summon>) {
@@ -392,6 +398,11 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
             Ask::SaveKept(id, k) => report(id, "health and statuses", saves.save_kept(id, &k).map(|_| true)),
             Ask::SaveHome(id, h) => report(id, "home", saves.save_home(id, &h).map(|_| true)),
             Ask::SaveCameIn(id, w) => report(id, "way in", saves.save_came_in(id, &w).map(|_| true)),
+            Ask::SaveReturnStone(id, name) => report(
+                id,
+                "return stone",
+                saves.save_return_stone(id, &name).map(|_| true),
+            ),
             Ask::SaveClass(id, c) => report(id, "class", saves.save_class(id, &c).map(|_| true)),
             Ask::SaveSummons(id, list) => report(id, "summons", saves.save_summons(id, &list)),
             Ask::SaveGear(id, gear) => report(id, "what it wears and carries", saves.save_gear(id, &gear)),

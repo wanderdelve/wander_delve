@@ -76,6 +76,8 @@ pub struct Layer {
     pub(crate) achievers: super::achievements::Achievers,
     /// The way each character most recently came into a dungeon.
     pub(crate) came_in: std::collections::BTreeMap<i64, wanderdelve_saves::CameIn>,
+    /// The last Linkstone each character used out in the world, by name: its return stone.
+    pub(crate) return_stones: std::collections::BTreeMap<i64, String>,
     /// When each lootable object in each dungeon's copy was last looted, by the copy's key, then
     /// the player and the object's looted key. It goes with the copy, so a new one's are full.
     pub(crate) looted_in_copies: HashMap<String, HashMap<(i64, String), Time>>,
@@ -112,6 +114,7 @@ impl Layer {
             texts: super::texts::Texts::default(),
             achievers: super::achievements::Achievers::default(),
             came_in: Default::default(),
+            return_stones: Default::default(),
             looted_in_copies: HashMap::new(),
             homes: Homes::default(),
             logging: None,

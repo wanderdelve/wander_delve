@@ -190,6 +190,15 @@ impl Linkstone {
         ([sx + x * cos + z * sin, sy, sz + z * cos - x * sin], facing)
     }
 
+    /// Where one put by it stands, with it in front, and the way it faces: the way those who arrive do,
+    /// or toward its face.
+    pub fn beside(&self) -> ([f64; 3], f64) {
+        const BY_FT: f64 = 4.0;
+        let facing = self.arrive.unwrap_or(self.yaw + std::f64::consts::PI);
+        let [x, y, z] = self.at;
+        ([x - BY_FT * facing.sin(), y, z - BY_FT * facing.cos()], facing)
+    }
+
     /// Where the middle of its sphere is.
     pub fn middle(&self) -> [f64; 3] {
         [self.at[0], self.at[1] + MIDDLE_FT, self.at[2]]

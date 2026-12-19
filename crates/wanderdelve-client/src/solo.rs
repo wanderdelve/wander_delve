@@ -152,6 +152,7 @@ impl Host {
                 let came_in = wanderdelve_saves::CameIn {
                     dungeon: dungeon.id.clone(),
                     way: way.id().into(),
+                    stone: false,
                 };
                 kept = saves.save_came_in(id, &came_in);
             }

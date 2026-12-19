@@ -113,12 +113,16 @@ impl AppState {
             tracing::warn!("couldn't read the ways characters came into dungeons: {e}");
             Vec::new()
         });
+        let return_stones = saves.return_stones().unwrap_or_else(|e| {
+            tracing::warn!("couldn't read characters' return stones: {e}");
+            Vec::new()
+        });
         let saver = Saver::start(saves);
         let game = Game::new(world.clone(), Some(saver.clone()))
             .with_people(people)
             .with_letters(letters)
             .with_achievements(achievements)
-            .with_ways_in(ways_in)
+            .with_ways_in(ways_in, return_stones)
             .with_logging(logging)
             .with_derived(derived)
             .with_warming()

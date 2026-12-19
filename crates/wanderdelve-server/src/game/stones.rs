@@ -4,7 +4,9 @@
 
 use wanderdelve_nav::{NavGround, reaches, standing_on};
 use wanderdelve_protocol::messages::{LinkPlace, LinkstoneFromServer, ServerMessage};
-use wanderdelve_world::dungeons::{Place, place_of};
+use wanderdelve_protocol::rails::Position;
+use wanderdelve_saves::CameIn;
+use wanderdelve_world::dungeons::{Dungeon, Place, place_of};
 use wanderdelve_world::linkstones::Linkstone;
 
 use super::Game;
@@ -57,6 +59,42 @@ fn clear_place(g: &dyn NavGround, stone: [f64; 3], want: [f64; 3]) -> [f64; 3] {
     want
 }
 
+/// A dungeon's levels and how many it's for, as the list shows them.
+fn about(d: &Dungeon) -> String {
+    let levels = match d.levels {
+        [a, b] if a == b => format!("Level {a}"),
+        [a, b] => format!("Levels {a} to {b}"),
+    };
+    match d.players {
+        1 => format!("{levels}, solo"),
+        n => format!("{levels}, up to {n} players"),
+    }
+}
+
+impl super::layer::Layer {
+    /// Beside a Linkstone in the place `key`, and the way one put there faces.
+    pub(super) fn beside(&self, s: &Linkstone, key: &str) -> Position {
+        let (want, yaw) = s.beside();
+        let ground = self.grounds.get(key);
+        Position {
+            continent: key.into(),
+            at: ground.map_or(want, |g| clear_place(g.as_ref(), s.at, want)),
+            yaw,
+        }
+    }
+
+    /// Beside a character's return stone, the last it used out in the world, if that's still there.
+    pub(super) fn by_return_stone(&self, id: i64) -> Option<Position> {
+        let name = self.return_stones.get(&id)?;
+        let mut lands = self.linkstones.iter().filter_map(|s| match &s.place {
+            Place::Land(land) if self.world.has_continent(land) => Some((s, land)),
+            _ => None,
+        });
+        let (s, land) = lands.find(|(s, _)| s.name == *name)?;
+        Some(self.beside(s, land))
+    }
+}
+
 impl Game {
     /// The Linkstone a key names, where a player is.
     fn linkstone_at(&self, id: i64, key: &str) -> Option<Linkstone> {
@@ -75,26 +113,42 @@ impl Game {
             .cloned()
     }
 
-    /// The Linkstones `s` is connected to that the World has, as its list shows them.
-    fn places_from(&self, s: &Linkstone) -> Vec<LinkPlace> {
+    /// The Linkstones `s` is connected to that the World has, as its list shows them to a player.
+    fn places_from(&self, id: i64, s: &Linkstone) -> Vec<LinkPlace> {
         let to = self.combat.state.linkstones.iter().filter(|o| s.connects_to(o));
-        let mut all: Vec<LinkPlace> = to.filter_map(|o| self.link_place(o)).collect();
+        let mut all: Vec<LinkPlace> = to.filter_map(|o| self.link_place(id, o)).collect();
         all.sort_by(|a, b| (&a.name, &a.key).cmp(&(&b.name, &b.key)));
         all
     }
 
-    /// A Linkstone as a place to go, or None for one nowhere you can.
-    fn link_place(&self, s: &Linkstone) -> Option<LinkPlace> {
-        let Place::Land(land) = &s.place else {
-            return None;
+    /// A Linkstone as a place for a player to go, or None for one on a Land the World hasn't got.
+    fn link_place(&self, id: i64, s: &Linkstone) -> Option<LinkPlace> {
+        let (place, about, why) = match &s.place {
+            Place::Land(land) => {
+                let land = self.world.continents.iter().find(|c| c.key == *land)?;
+                (&land.name, String::new(), None)
+            }
+            Place::Dungeon(dungeon) => {
+                let d = self.world.dungeons.get(dungeon)?;
+                let why = match self.copy_in(id, dungeon) {
+                    Some(_) => None,
+                    None => self.kept_from(id, dungeon),
+                };
+                (&d.name, about(d), why)
+            }
         };
-        let land = self.world.continents.iter().find(|c| c.key == *land)?;
         Some(LinkPlace {
             key: format!("{LINKSTONE_PREFIX}{}", s.name),
-            name: s.title.clone().unwrap_or_else(|| land.name.clone()),
-            about: String::new(),
-            why: String::new(),
+            name: s.title.clone().unwrap_or_else(|| place.clone()),
+            about,
+            why: why.unwrap_or_default(),
         })
+    }
+
+    /// The copy of `dungeon` a player's in, when it's in one.
+    fn copy_in(&self, id: i64, dungeon: &str) -> Option<String> {
+        let here = self.player(id)?.continent.clone();
+        (here != dungeon && place_of(&here) == dungeon).then_some(here)
     }
 
     /// Why a player can't go anywhere by Linkstone now, or None when it can.
@@ -129,7 +183,7 @@ impl Game {
         };
         let m = LinkstoneFromServer {
             key: key.into(),
-            places: self.places_from(&s),
+            places: self.places_from(id, &s),
             why: self.kept_from_travel(id).unwrap_or_default(),
         };
         self.send(id, &ServerMessage::Linkstone(m));
@@ -144,7 +198,7 @@ impl Game {
             self.answer(id, "error", &why);
             return;
         }
-        let there = self.places_from(&s).into_iter().any(|p| p.key == to);
+        let there = self.places_from(id, &s).into_iter().any(|p| p.key == to);
         let named = |o: &&Linkstone| to.strip_prefix(LINKSTONE_PREFIX) == Some(&o.name);
         let Some(to) = self
             .combat
@@ -158,8 +212,39 @@ impl Game {
             self.answer(id, "error", "That Linkstone doesn't go there.");
             return;
         };
-        if let Place::Land(land) = &to.place {
-            self.arrive_by(id, land, &s, &to);
+        let went = match &to.place {
+            Place::Land(land) => {
+                self.arrive_by(id, land, &s, &to);
+                Ok(())
+            }
+            // Between two in one dungeon, it stays in the copy it's in.
+            Place::Dungeon(dungeon) => match self.copy_in(id, dungeon) {
+                Some(key) => {
+                    self.arrive_by(id, &key, &s, &to);
+                    Ok(())
+                }
+                None => {
+                    let came_in = CameIn {
+                        dungeon: dungeon.clone(),
+                        way: to.name.clone(),
+                        stone: true,
+                    };
+                    self.come_into(id, came_in, |game, key| game.arrive_by(id, key, &s, &to))
+                }
+            },
+        };
+        match went {
+            Ok(()) if matches!(s.place, Place::Land(_)) => self.keep_return_stone(id, &s.name),
+            Ok(()) => {}
+            Err(why) => self.answer(id, "error", &why),
+        }
+    }
+
+    /// Keeps the Linkstone a player's just used out in the world as its return stone.
+    fn keep_return_stone(&mut self, id: i64, name: &str) {
+        self.combat.state.return_stones.insert(id, name.into());
+        if let Some(saver) = self.saver() {
+            saver.save_return_stone(id, name.into());
         }
     }
 

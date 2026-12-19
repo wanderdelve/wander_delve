@@ -414,13 +414,18 @@ const MIGRATIONS: &[&str] = &[
     // The way a character most recently came into a dungeon.
     "ALTER TABLE characters ADD COLUMN came_in_dungeon TEXT;
     ALTER TABLE characters ADD COLUMN came_in_way TEXT;",
+    // Whether that way's a Linkstone, and the last Linkstone a character used out in the world.
+    "ALTER TABLE characters ADD COLUMN came_in_by_stone INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE characters ADD COLUMN return_stone TEXT;",
 ];
 
-/// A way into a dungeon, by its id there.
+/// A way into a dungeon: a portal by its id there, or a Linkstone by its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CameIn {
     pub dungeon: String,
     pub way: String,
+    /// Whether it's a Linkstone.
+    pub stone: bool,
 }
 
 /// A character's level and experience, as the game keeps them.
@@ -881,12 +886,12 @@ impl Saves {
     /// The way each character that's been in a dungeon most recently came into one.
     pub fn ways_in(&self) -> Result<Vec<(i64, CameIn)>> {
         let mut q = self.conn.prepare(
-            "SELECT id, came_in_dungeon, came_in_way FROM characters
+            "SELECT id, came_in_dungeon, came_in_way, came_in_by_stone FROM characters
              WHERE came_in_dungeon IS NOT NULL AND came_in_way IS NOT NULL ORDER BY id",
         )?;
         let rows = q.query_map([], |r| {
-            let (dungeon, way) = (r.get(1)?, r.get(2)?);
-            Ok((r.get(0)?, CameIn { dungeon, way }))
+            let (dungeon, way, stone) = (r.get(1)?, r.get(2)?, r.get(3)?);
+            Ok((r.get(0)?, CameIn { dungeon, way, stone }))
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -894,8 +899,27 @@ impl Saves {
     /// Keeps the way a character most recently came into a dungeon.
     pub fn save_came_in(&self, id: i64, w: &CameIn) -> Result<()> {
         self.conn.execute(
-            "UPDATE characters SET came_in_dungeon = ?2, came_in_way = ?3 WHERE id = ?1",
-            params![id, w.dungeon, w.way],
+            "UPDATE characters SET came_in_dungeon = ?2, came_in_way = ?3, came_in_by_stone = ?4
+             WHERE id = ?1",
+            params![id, w.dungeon, w.way, w.stone],
+        )?;
+        Ok(())
+    }
+
+    /// The last Linkstone each character used out in the world, by name, for those that have.
+    pub fn return_stones(&self) -> Result<Vec<(i64, String)>> {
+        let mut q = self
+            .conn
+            .prepare("SELECT id, return_stone FROM characters WHERE return_stone IS NOT NULL ORDER BY id")?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Keeps the last Linkstone a character used out in the world.
+    pub fn save_return_stone(&self, id: i64, name: &str) -> Result<()> {
+        self.conn.execute(
+            "UPDATE characters SET return_stone = ?2 WHERE id = ?1",
+            params![id, name],
         )?;
         Ok(())
     }
@@ -1466,7 +1490,9 @@ mod tests {
         saves
             .conn
             .execute_batch(
-                "ALTER TABLE characters DROP COLUMN came_in_dungeon;
+                "ALTER TABLE characters DROP COLUMN came_in_by_stone;
+ ALTER TABLE characters DROP COLUMN return_stone;
+ ALTER TABLE characters DROP COLUMN came_in_dungeon;
                  ALTER TABLE characters DROP COLUMN came_in_way;
                  ALTER TABLE characters DROP COLUMN has_keys;
                  ALTER TABLE players DROP COLUMN admin;
@@ -1507,7 +1533,9 @@ mod tests {
             saves
                 .conn
                 .execute_batch(
-                    "ALTER TABLE characters DROP COLUMN came_in_dungeon;
+                    "ALTER TABLE characters DROP COLUMN came_in_by_stone;
+ ALTER TABLE characters DROP COLUMN return_stone;
+ ALTER TABLE characters DROP COLUMN came_in_dungeon;
                      ALTER TABLE characters DROP COLUMN came_in_way;
                      ALTER TABLE characters DROP COLUMN has_keys;
                      ALTER TABLE characters ADD COLUMN system_admin INTEGER NOT NULL DEFAULT 0;",
@@ -1734,10 +1762,16 @@ mod tests {
         let by = |way: &str| CameIn {
             dungeon: "cellar".into(),
             way: way.into(),
+            stone: way == "deep",
         };
         saves.save_came_in(7, &by("door")).unwrap();
         saves.save_came_in(7, &by("window")).unwrap();
         assert_eq!(saves.ways_in().unwrap(), [(7, by("window"))]);
+        saves.save_came_in(7, &by("deep")).unwrap();
+        assert!(saves.ways_in().unwrap()[0].1.stone);
+        assert_eq!(saves.return_stones().unwrap(), []);
+        saves.save_return_stone(7, "town").unwrap();
+        assert_eq!(saves.return_stones().unwrap(), [(7, "town".to_string())]);
     }
 
     #[test]

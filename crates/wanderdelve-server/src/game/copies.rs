@@ -142,10 +142,17 @@ impl Copies {
     }
 }
 
+/// What one's told who tries a way that isn't there.
+const NO_WAY: &str = "That doesn't lead anywhere.";
+
 impl super::layer::Layer {
-    /// Outside the way into a dungeon a character came by: its portal's end in the world.
+    /// Outside the way into a dungeon a character came by: its portal's end in the world, or its return
+    /// stone for one that came by a Linkstone.
     pub(super) fn door_of(&self, id: i64) -> Option<Position> {
         let came_in = self.came_in.get(&id)?;
+        if came_in.stone {
+            return self.by_return_stone(id);
+        }
         let dungeon = self.world.dungeons.get(&came_in.dungeon)?;
         let Way::Portal { world: out, .. } = dungeon.ways.iter().find(|w| w.id() == came_in.way)?;
         self.world.has_continent(&out.land).then(|| Position {
@@ -157,9 +164,11 @@ impl super::layer::Layer {
 }
 
 impl Game {
-    /// Takes in the way each character most recently came into a dungeon, from the save file.
-    pub fn with_ways_in(mut self, all: Vec<(i64, CameIn)>) -> Game {
+    /// Takes in the way each character most recently came into a dungeon, and its return stone, from
+    /// the save file.
+    pub fn with_ways_in(mut self, all: Vec<(i64, CameIn)>, stones: Vec<(i64, String)>) -> Game {
         self.combat.state.came_in = all.into_iter().collect();
+        self.combat.state.return_stones = stones.into_iter().collect();
         self
     }
 
@@ -284,13 +293,28 @@ impl Game {
         }
     }
 
-    /// Brings a player into its copy of a dungeon by one of its ways, making the copy if there's
-    /// none, or says why it can't come in.
+    /// Brings a player into its copy of a dungeon by one of its portals, or says why it can't come in.
     pub(super) fn enter_dungeon(&mut self, id: i64, dungeon: &str, way: &str) -> Result<(), String> {
-        const NO_WAY: &str = "That doesn't lead anywhere.";
         let world = self.world.clone();
         let read = world.dungeons.get(dungeon).ok_or(NO_WAY)?;
         let Way::Portal { inside, .. } = read.ways.iter().find(|w| w.id() == way).ok_or(NO_WAY)?;
+        let came_in = CameIn {
+            dungeon: dungeon.into(),
+            way: way.into(),
+            stone: false,
+        };
+        self.come_into(id, came_in, |game, key| game.come_out(id, key, inside))
+    }
+
+    /// Brings a player into its copy of a dungeon the way `came_in` says, making the copy if there's none,
+    /// with `arrive` putting it there by the copy's key; or says why it can't come in.
+    pub(super) fn come_into(
+        &mut self,
+        id: i64,
+        came_in: CameIn,
+        arrive: impl FnOnce(&mut Game, &str),
+    ) -> Result<(), String> {
+        let dungeon = &came_in.dungeon.clone();
         if self.player(id).is_none() {
             return Ok(());
         }
@@ -316,22 +340,18 @@ impl Game {
                 self.make_copy(dungeon, owner).ok_or(NO_WAY)?
             }
         };
-        let came_in = CameIn {
-            dungeon: dungeon.into(),
-            way: way.into(),
-        };
         self.combat.state.came_in.insert(id, came_in.clone());
         if let Some(saver) = self.saver() {
             saver.save_came_in(id, came_in);
         }
-        self.come_out(id, &key, inside);
+        arrive(self, &key);
         // Older copies it's been in are done with once everyone who was in them has moved on.
         let mut done = Vec::new();
         for (other, copy) in &mut self.copies.list {
             if *other == key {
                 copy.been.insert(id);
                 copy.empty_since = None;
-            } else if copy.dungeon == dungeon && copy.been.remove(&id) && copy.been.is_empty() {
+            } else if copy.dungeon == *dungeon && copy.been.remove(&id) && copy.been.is_empty() {
                 done.push(other.clone());
             }
         }

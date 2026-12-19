@@ -38,8 +38,8 @@ fn stones(stones: &[Value], at: [f64; 3], yaw: f64) -> Stones {
     let hut = hut.as_object().unwrap().clone();
     land.records.insert("placed-structures", "hut", hut).unwrap();
     for s in stones {
-        let (id, s) = (s["id"].as_str().unwrap(), s.as_object().unwrap().clone());
-        match s.contains_key("inside") {
+        let (id, mut s) = (s["id"].as_str().unwrap(), s.as_object().unwrap().clone());
+        match s.remove("inside").is_some() {
             true => package
                 .dungeons
                 .get_mut(DUNGEON)
@@ -187,4 +187,64 @@ fn you_come_out_clear_of_walls_and_where_you_can_walk_to_the_stone() {
     let ([x, y, z], _) = s.at();
     assert_eq!((x, y), (248.0, 10.0));
     assert!((230.0..232.0).contains(&z), "14 ft off would be outside: {z}");
+}
+
+/// Two stones in the cellar, the first 6 ft from a wall and facing those who arrive south.
+fn deep(levels: &[&str]) -> [Value; 2] {
+    [
+        json!({"id": "deep", "name": "deep", "at": [116, 10, 112], "arrive": 0, "inside": true, "links": levels}),
+        json!({"id": "far", "name": "far", "at": [108, 10, 124], "inside": true, "links": ["deep"], "title": "Back"}),
+    ]
+}
+
+#[test]
+fn a_stone_takes_you_into_a_dungeon_about_in_it_and_out() {
+    let [a, b] = deep(&["town"]);
+    let mut s = stones(&[town(&[]), a, b], BY_TOWN, PI);
+    let list = s.uses("town");
+    assert_eq!(
+        list["places"],
+        json!([{"key": "linkstone:deep", "name": "The Cellar", "about": "Levels 1 to 3, solo", "why": ""}])
+    );
+    assert_eq!(s.goes("town", "deep"), "");
+    let copy = s.game.player(1).unwrap().continent.clone();
+    assert!(copy.starts_with(DUNGEON) && copy != DUNGEON, "{copy}");
+    assert_eq!(
+        s.at(),
+        ([116.0, 10.0, 106.0], 0.0),
+        "facing in, the stone in front of her"
+    );
+    let door = s.game.combat.state.door_of(1).unwrap();
+    assert_eq!(
+        (&*door.continent, door.at),
+        ("main", [40.0, 10.0, 44.0]),
+        "by her return stone"
+    );
+
+    assert_eq!(s.uses("deep")["places"].as_array().unwrap().len(), 2);
+    assert_eq!(s.goes("deep", "far"), "");
+    assert_eq!(s.game.player(1).unwrap().continent, copy, "the same copy");
+    assert_eq!(s.at().0, [108.0, 10.0, 118.0]);
+    assert_eq!(s.goes("far", "deep"), "");
+    assert_eq!(s.goes("deep", "town"), "");
+    assert_eq!(s.game.player(1).unwrap().continent, "main");
+    assert_eq!(
+        s.at(),
+        ([40.0, 10.0, 34.0], 0.0),
+        "as she stood by the one inside"
+    );
+}
+
+#[test]
+fn a_dungeon_that_wont_have_you_says_why_in_the_list_and_keeps_you_out() {
+    let [a, b] = deep(&["town"]);
+    let mut s = stones(&[town(&[]), a, b], BY_TOWN, PI);
+    let mut world = (*s.game.world).clone();
+    world.dungeons.get_mut(DUNGEON).unwrap().levels = [5, 6];
+    s.game.world = Arc::new(world);
+    let why = "You need to be level 5 to enter The Cellar.";
+    assert_eq!(s.uses("town")["places"][0]["why"], why);
+    assert_eq!(s.goes("town", "deep"), why);
+    assert_eq!(s.at().0, BY_TOWN);
+    assert!(s.game.combat.state.return_stones.is_empty());
 }
