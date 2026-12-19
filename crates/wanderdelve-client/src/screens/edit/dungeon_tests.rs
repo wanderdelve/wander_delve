@@ -181,6 +181,10 @@ fn a_linkstone_is_placed_given_its_look_connected_moved_and_removed() {
 #[test]
 fn the_button_lists_a_portal_joined_to_nothing_and_goes_there() {
     let (_dir, mut h) = cellar(Harness::builder());
+    // Its goblins could attack you as you come in.
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    let goblins: Vec<String> = editing.units().into_iter().map(|u| u.id).collect();
+    editing.remove_units(&goblins).unwrap();
     ready(&mut h);
     h.get_by_label("1 not ready"); // the World's origins
     press(&mut h, "Portals");

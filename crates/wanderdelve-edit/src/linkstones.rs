@@ -418,6 +418,15 @@ impl Editing {
         here.map(|s| s.stone.clone()).collect()
     }
 
+    /// The stones here that bring you to them: those connected to another that's there.
+    pub(crate) fn stones_arrived_at(&self) -> Vec<Linkstone> {
+        let mut all = self.package_linkstones();
+        all.retain(|s| self.linkstone_here(s));
+        let joined =
+            |s: &PackageStone| !s.connected.is_empty() || s.stone.links.iter().any(|l| l.contains(':'));
+        all.into_iter().filter(joined).map(|s| s.stone).collect()
+    }
+
     /// The stones here that go nowhere, name one that isn't there, or share a name.
     pub(crate) fn linkstones_not_ready(&self) -> Vec<Found> {
         let mut out = Vec::new();

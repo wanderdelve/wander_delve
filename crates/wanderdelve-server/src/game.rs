@@ -77,6 +77,7 @@ mod social;
 #[cfg(test)]
 mod social_tests;
 mod stones;
+pub use stones::LINKSTONE_REACH_FT;
 #[cfg(test)]
 mod stones_tests;
 mod texts;

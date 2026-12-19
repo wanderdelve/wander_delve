@@ -14,10 +14,12 @@ fn cellar(edit: impl FnOnce(&mut wanderdelve_source::Package)) -> (tempfile::Tem
     (dir, e)
 }
 
-/// What isn't ready in the place that's open; the test World has no origins.
+/// What isn't ready in the place that's open, but for mobs near where you arrive; the test World has no
+/// origins.
 fn whys(e: &Editing) -> Vec<(&'static str, String, String)> {
     let found = e.checking().not_ready().unwrap();
-    let here = found.into_iter().filter(|f| f.kind != "origin");
+    let other = |f: &crate::ready::Found| f.kind == "origin" || f.why == "arrival";
+    let here = found.into_iter().filter(|f| !other(f));
     let mut out: Vec<_> = here.map(|f| (f.kind, f.id, f.why)).collect();
     out.sort();
     out

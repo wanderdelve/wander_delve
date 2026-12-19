@@ -6,6 +6,9 @@ pub mod areas;
 pub mod arrivals;
 #[cfg(test)]
 mod arrivals_tests;
+mod arriving;
+#[cfg(test)]
+mod arriving_tests;
 pub mod biomes;
 #[cfg(test)]
 mod biomes_tests;

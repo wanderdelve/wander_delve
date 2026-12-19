@@ -49,13 +49,14 @@ pub struct Found {
 impl Editing {
     /// What on the Land isn't ready: its roads, units, caves, their joins, zones, portals and
     /// Linkstones, in that order. Of a dungeon, its units, portals and Linkstones, and the ways
-    /// through it.
+    /// through it. Last come the mobs that could attack players where they arrive.
     pub fn not_ready(&mut self) -> Result<Vec<Found>, String> {
         if self.dungeon().is_some() {
             let mut out = self.units_not_ready();
             out.extend(self.portals_not_ready());
             out.extend(self.linkstones_not_ready());
             out.extend(self.dungeon_not_ready()?);
+            out.extend(self.arrivals_not_ready()?);
             return Ok(out);
         }
         let mut out = self.roads_not_ready()?;
@@ -65,6 +66,7 @@ impl Editing {
         out.extend(self.zones_not_ready());
         out.extend(self.portals_not_ready());
         out.extend(self.linkstones_not_ready());
+        out.extend(self.arrivals_not_ready()?);
         Ok(out)
     }
 

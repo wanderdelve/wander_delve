@@ -5,12 +5,10 @@ use std::sync::Arc;
 
 use wanderdelve_ground::Ground;
 use wanderdelve_nav::find_path;
-use wanderdelve_source::PackageSet;
-use wanderdelve_source::records::Texts;
-use wanderdelve_world::dungeons::{Dungeon, End, Way, dungeons_in};
-use wanderdelve_world::source::Source;
+use wanderdelve_world::dungeons::{Dungeon, Way, dungeons_in};
 
 use crate::Editing;
+use crate::arriving::places_round;
 use crate::ready::Found;
 
 /// The least floor a room has to be one someone should get to, square feet: not a shelf or the top
@@ -27,12 +25,7 @@ impl Editing {
     /// The dungeon that's open as the game reads it, its records as they stand and what's placed in
     /// it as it's saved, and its ground.
     fn dungeon_as_edited(&self, id: &str) -> Result<(Dungeon, Ground), String> {
-        let set: Option<PackageSet> = self.surface.as_ref().and_then(|s| s.set.clone());
-        let set = set.ok_or("the packages haven't been read")?;
-        let source = Source::package(Arc::new(set), self.slug())
-            .map_err(|e| e.to_string())?
-            .with_dungeon(id, Texts::from(&self.package.lands[&self.land].records));
-        let source = Arc::new(source);
+        let source = Arc::new(self.source_as_edited()?);
         let dungeon = dungeons_in(&source)
             .remove(id)
             .ok_or_else(|| format!("dungeon {id} doesn't read"))?;
@@ -52,12 +45,9 @@ impl Editing {
             .ways
             .iter()
             .map(|Way::Portal { inside, .. }| inside.clear());
-        // You come out in front of a Linkstone, as you do of a portal.
-        let stones = self.linkstones_in().into_iter();
-        let from: Vec<[f64; 3]> = portals
-            .chain(stones.map(|s| End::new(s.at, s.yaw).clear()))
-            .collect();
-        if from.is_empty() {
+        // You come out anywhere round a Linkstone.
+        let stones = self.linkstones_in();
+        if dungeon.ways.is_empty() && stones.is_empty() {
             return Ok(vec![Found {
                 kind: "dungeon",
                 name: self.place_name().to_string(),
@@ -70,6 +60,16 @@ impl Editing {
                 ],
                 ..Found::default()
             }]);
+        }
+        let mut from: Vec<[f64; 3]> = portals.collect();
+        for at in stones.iter().flat_map(|s| places_round(&ground, s.at)) {
+            // One that can be walked to from another says no more than it.
+            if !from
+                .iter()
+                .any(|&f| find_path(&ground, f, at, 0.0, FAR_FT).is_some())
+            {
+                from.push(at);
+            }
         }
         let gets_to = |to: [f64; 3]| {
             from.iter()
