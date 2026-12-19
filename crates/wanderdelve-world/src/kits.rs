@@ -287,7 +287,7 @@ mod tests {
                     id: format!("{}/{}", k.id, s.id),
                     ..AbilityPick::default()
                 };
-                kit_ability(&stock_kits(), &pick).unwrap();
+                kit_ability(&kits, &pick).unwrap();
             }
         }
     }
