@@ -30,4 +30,18 @@ impl<S: CombatState> Combat<S> {
         crafts.stations.insert(key.to_string(), objects.stations.clone());
         crafts.pools.insert(key.to_string(), objects.pools.clone());
     }
+
+    /// Takes a place away, with what its objects held and every mob in it. No player is there.
+    pub fn remove_place(&mut self, key: &str) {
+        for m in self.mob_ids() {
+            if self.get(m).is_some_and(|u| u.body.continent == key) {
+                self.remove(m);
+            }
+        }
+        self.loot.lootables.remove(key);
+        self.loot.objects.retain(|_, o| o.continent != key);
+        let crafts = Arc::make_mut(&mut self.crafts.world);
+        crafts.stations.remove(key);
+        crafts.pools.remove(key);
+    }
 }

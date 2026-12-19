@@ -7,7 +7,7 @@ use wanderdelve_protocol::rails::Position;
 use wanderdelve_source::testing::{self, DUNGEON};
 use wanderdelve_world::World;
 
-use super::copies::{Owner, place_of};
+use super::copies::{KEPT_EMPTY, Owner, place_of};
 use super::tests::{Conn, FROST, character, enter, put_records};
 use super::{Clock, Game};
 
@@ -67,6 +67,23 @@ fn mobs(game: &Game, key: &str) -> Vec<i64> {
     ids.retain(|m| game.combat.get(*m).is_some_and(|u| u.body.continent == key));
     ids.sort_unstable();
     ids
+}
+
+/// A game whose clock the test moves on, in seconds.
+pub(super) fn timed() -> (Cellar, Arc<std::sync::atomic::AtomicU64>) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let secs = Arc::new(AtomicU64::new(1_800_000_000));
+    let read = secs.clone();
+    let clock: Clock = Arc::new(move || {
+        std::time::UNIX_EPOCH + std::time::Duration::from_secs(read.load(Ordering::Relaxed))
+    });
+    (cellar_with(Some(clock)), secs)
+}
+
+/// Moves the clock on and steps the game.
+pub(super) fn pass(game: &mut Game, clock: &std::sync::atomic::AtomicU64, secs: u64) {
+    clock.fetch_add(secs, std::sync::atomic::Ordering::Relaxed);
+    game.tick();
 }
 
 fn alone(id: i64) -> Owner {
@@ -275,4 +292,85 @@ fn everyone_in_a_party_that_went_away_can_still_go_back_to_its_copy() {
     for id in [1, 2] {
         assert_eq!(game.copy_of(id, DUNGEON).as_ref(), Some(&key));
     }
+}
+
+#[test]
+fn an_empty_copy_is_cleared_after_half_an_hour_with_all_thats_in_it() {
+    let (mut cellar, clock) = timed();
+    let game = &mut cellar.game;
+    let mut ada = play(game, 1, "Ada");
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    let inside = mobs(game, &key);
+    let half = KEPT_EMPTY as u64;
+    pass(game, &clock, 2 * half);
+    assert!(game.copies.list.contains_key(&key), "someone's in it");
+    game.put(1, "main", OUTSIDE, 0.0);
+    pass(game, &clock, 1);
+    pass(game, &clock, half - 1);
+    go_in(game, 1).unwrap();
+    assert_eq!(place(game, 1), key, "back in time, it's the same copy");
+    game.put(1, "main", OUTSIDE, 0.0);
+    pass(game, &clock, 1);
+    pass(game, &clock, half);
+    assert!(game.copies.list.is_empty() && !game.grounds().contains_key(&key));
+    assert!(inside.len() == 3 && inside.iter().all(|m| game.combat.get(*m).is_none()));
+    ada.heard();
+    go_in(game, 1).unwrap();
+    assert_ne!(place(game, 1), key);
+}
+
+#[test]
+fn a_copy_is_cleared_once_everyone_who_was_in_it_is_in_a_newer_one() {
+    let mut cellar = cellar();
+    let game = &mut cellar.game;
+    let _conns = [play(game, 1, "Ada"), play(game, 2, "Bo"), play(game, 3, "Cy")];
+    join(game, 1, 2);
+    join(game, 1, 3);
+    for id in [1, 2] {
+        go_in(game, id).unwrap();
+        game.put(id, "main", OUTSIDE, 0.0);
+    }
+    let old = game.copy_of(1, DUNGEON).unwrap();
+    game.leave_party(1, &[]).unwrap();
+    go_in(game, 1).unwrap();
+    assert!(game.copies.list.contains_key(&old), "Bo hasn't been in another");
+    game.leave_party(2, &[]).unwrap();
+    go_in(game, 2).unwrap();
+    assert!(!game.copies.list.contains_key(&old));
+}
+
+#[test]
+fn a_body_left_in_a_copy_thats_cleared_is_at_the_door() {
+    let (mut cellar, clock) = timed();
+    let game = &mut cellar.game;
+    let _ada = play(game, 1, "Ada");
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    let corpse = |continent: &str, at| wanderdelve_protocol::rails::Corpse {
+        continent: continent.into(),
+        at,
+    };
+    let died = |c| wanderdelve_protocol::rails::Kept {
+        death: Some(wanderdelve_protocol::rails::Death {
+            state: "ghost".into(),
+            died_at: "2027-01-15T08:00:00Z".into(),
+            corpse: Some(c),
+        }),
+        ..Default::default()
+    };
+    game.restore(1, "", 0, 0.0, false, &died(corpse(&key, INSIDE)));
+    game.put(1, "main", [200.0, 10.0, 200.0], 0.0);
+    pass(game, &clock, 1);
+    let body = |game: &Game| game.player(1).unwrap().corpse.clone().unwrap();
+    assert_eq!(body(game).continent, key);
+    pass(game, &clock, KEPT_EMPTY as u64);
+    let now = body(game);
+    assert_eq!((now.continent.as_str(), now.at), ("main", OUTSIDE));
+
+    // So it is for one who comes back after.
+    let back = character(1, "Ada");
+    let mut kept = died(corpse(&key, INSIDE));
+    game.find_corpse(&back, &mut kept);
+    assert_eq!(kept.death.unwrap().corpse, Some(corpse("main", OUTSIDE)));
 }

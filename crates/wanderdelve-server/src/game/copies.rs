@@ -10,15 +10,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use wanderdelve_combat::PlaceObjects;
+use wanderdelve_combat::death::Corpse;
 use wanderdelve_ground::Ground;
 use wanderdelve_ground::lootables::{Readable, Secret, read_lootables, read_texts};
 use wanderdelve_ground::stations::{read_pools, read_stations};
-use wanderdelve_protocol::rails::{Character, Position};
+use wanderdelve_protocol::rails::{Character, Kept, Position};
 use wanderdelve_saves::CameIn;
 use wanderdelve_world::World;
 use wanderdelve_world::dungeons::Way;
 
 use super::Game;
+
+/// How long a copy is kept with no one in it, in seconds.
+pub const KEPT_EMPTY: f64 = 30.0 * 60.0;
 
 /// Between a dungeon's id and its copy's number in the copy's key. No id has one.
 const MARK: char = '~';
@@ -51,6 +55,10 @@ pub(crate) struct Copies {
 /// One copy.
 pub(crate) struct Copy {
     pub(crate) owner: Owner,
+    /// Those who've been in it, and not in a newer copy of its dungeon since.
+    been: BTreeSet<i64>,
+    /// When the last of them left it, by the clock, while it's empty.
+    empty_since: Option<f64>,
     pub(crate) dungeon: String,
 }
 
@@ -155,6 +163,8 @@ impl Game {
         let copy = Copy {
             dungeon: dungeon.into(),
             owner,
+            been: BTreeSet::new(),
+            empty_since: None,
         };
         self.copies.list.insert(key.clone(), copy);
         Some(key)
@@ -232,7 +242,85 @@ impl Game {
             saver.save_came_in(id, came_in);
         }
         self.put(id, &key, inside.at, inside.yaw);
+        // Older copies it's been in are done with once everyone who was in them has moved on.
+        let mut done = Vec::new();
+        for (other, copy) in &mut self.copies.list {
+            if *other == key {
+                copy.been.insert(id);
+                copy.empty_since = None;
+            } else if copy.dungeon == dungeon && copy.been.remove(&id) && copy.been.is_empty() {
+                done.push(other.clone());
+            }
+        }
+        for old in done {
+            if self.others_in(&old, id).is_empty() {
+                self.clear_copy(&old);
+            }
+        }
         Ok(())
+    }
+
+    /// Clears the copies that have been empty too long.
+    pub(super) fn tend_copies(&mut self, now: f64) {
+        if self.copies.list.is_empty() {
+            return;
+        }
+        let mut query = self.combat.state.ecs.query::<&super::Player>();
+        let inside: BTreeSet<String> = query.iter().map(|p| p.continent.clone()).collect();
+        drop(query);
+        let mut over = Vec::new();
+        for (key, copy) in &mut self.copies.list {
+            if inside.contains(key) {
+                copy.empty_since = None;
+            } else if now - *copy.empty_since.get_or_insert(now) >= KEPT_EMPTY {
+                over.push(key.clone());
+            }
+        }
+        for key in over {
+            self.clear_copy(&key);
+        }
+    }
+
+    /// Takes a copy with no one in it away, and all that's in it. Bodies left there go to the door
+    /// their ghosts came in by.
+    pub(super) fn clear_copy(&mut self, key: &str) {
+        self.copies.list.remove(key);
+        self.combat.remove_place(key);
+        let mut query = self.combat.state.ecs.query::<&super::Player>();
+        let left = |p: &&super::Player| p.corpse.as_ref().is_some_and(|c| c.continent == key);
+        let bodies: Vec<_> = query
+            .iter()
+            .filter(left)
+            .map(|p| (p.id, p.continent.clone(), p.at))
+            .collect();
+        drop(query);
+        for (id, continent, at) in bodies {
+            let to = match self.door_of(id) {
+                Some(door) => Corpse {
+                    continent: door.continent,
+                    at: door.at,
+                },
+                None => Corpse { continent, at },
+            };
+            self.combat.move_corpse(id, to);
+        }
+        let state = &mut self.combat.state;
+        state.grounds.remove(key);
+        state.texts.readables.remove(key);
+        state.texts.secrets.remove(key);
+    }
+
+    /// Finds the body of a character entering as a ghost, when it was in a copy that's gone: it's at
+    /// the door it came in by.
+    pub(super) fn find_corpse(&self, c: &Character, kept: &mut Kept) {
+        let corpse = kept.death.as_mut().and_then(|d| d.corpse.as_mut());
+        if let Some(corpse) = corpse
+            && place_of(&corpse.continent) != corpse.continent
+            && !self.copies.list.contains_key(&corpse.continent)
+            && let Some(door) = self.door_of(c.id)
+        {
+            (corpse.continent, corpse.at) = (door.continent, door.at);
+        }
     }
 
     /// Outside the way into a dungeon a character came by: its portal's end in the world.

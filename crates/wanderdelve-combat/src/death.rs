@@ -317,6 +317,21 @@ impl<S: CombatState> Combat<S> {
         self.send_death(id, now);
     }
 
+    /// Puts a ghost's body somewhere else, as when the place it lay in is gone.
+    pub fn move_corpse(&mut self, id: i64, to: Corpse) {
+        let Some(u) = self.units.get_mut(&id) else {
+            return;
+        };
+        let Some(was) = u.death.corpse.replace(to.clone()) else {
+            u.death.corpse = None;
+            return;
+        };
+        self.state.show_body(id, &was, true);
+        self.changed_death(id);
+        self.state.show_body(id, &to, false);
+        self.send_death(id, self.now());
+    }
+
     /// A player asking to let go of its body.
     pub fn release_for(&mut self, id: i64) {
         if self.death(id).is_none_or(|d| d.state != Life::Dead) {

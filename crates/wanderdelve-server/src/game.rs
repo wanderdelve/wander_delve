@@ -411,6 +411,7 @@ impl Game {
         self.catch_up_achievements();
         self.show_resting(time);
         self.leavings(time);
+        self.tend_copies(now);
         self.warn_of_restart(time);
         self.warm_near_players(time);
         self.settle();
@@ -673,7 +674,8 @@ impl Game {
         self.place_mobs();
         let class = self.world.class_as(&class_id, &origin);
         let level = c.level.max(1).min(self.world.level_cap);
-        let kept = c.kept.clone().unwrap_or_default();
+        let mut kept = c.kept.clone().unwrap_or_default();
+        self.find_corpse(&c, &mut kept);
         let summons = kept
             .summons
             .iter()
