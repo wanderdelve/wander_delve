@@ -106,6 +106,57 @@ pub fn bare() -> Package {
     world
 }
 
+/// The id of `dungeon_world`'s dungeon.
+pub const DUNGEON: &str = "cellar";
+
+/// A World with a small dungeon for one: two rooms with a doorway between them on flat ground, a
+/// portal at the door of the first and three goblins in the second.
+pub fn dungeon_world() -> Package {
+    use crate::{Chunk, Dungeon};
+    use serde_json::json;
+    let map = |v: serde_json::Value| v.as_object().expect("an object").clone();
+    let mut world = bare();
+    let rooms = json!({"id": "cellar", "version": 1, "name": "Cellar", "ground": "ground", "theme": "cottage",
+        "floors": [{"id": "ground", "y": 0, "height": 13, "areas": [[[0, 0], [64, 0], [64, 32], [0, 32]]],
+            "walls": [{"from": [0, 0], "to": [64, 0]}, {"from": [64, 0], "to": [64, 32]},
+                {"from": [64, 32], "to": [0, 32],
+                    "openings": [{"kind": "doorway", "along": 44, "width": 8, "height": 11}]},
+                {"from": [0, 32], "to": [0, 0]},
+                {"from": [32, 0], "to": [32, 32],
+                    "openings": [{"kind": "doorway", "along": 12, "width": 8, "height": 11}]}]}]});
+    world
+        .records
+        .insert("structures", "cellar", map(rooms))
+        .expect("its structure");
+    let land = world.lands.get_mut("main").expect("its Land");
+    land.ground.insert(0, 0, Chunk::flat(40));
+    let mut dungeon = Dungeon::new(DUNGEON).expect("its dungeon");
+    dungeon.settings = map(
+        json!({"name": "The Cellar", "land": "main", "levels": [1, 3], "players": 1,
+        "sight": 300, "ways": [{"id": "door", "kind": "portal",
+            "inside": {"at": [116, 10, 126], "yaw": 0}, "world": {"at": [116, 10, 140], "yaw": 0}}]}),
+    );
+    let placed = json!({"id": "rooms", "structure": "cellar", "at": [100, 10, 100], "turn": 0});
+    dungeon
+        .records
+        .insert("placed-structures", "rooms", map(placed))
+        .expect("its rooms");
+    for (n, at) in [[144, 10, 108], [152, 10, 116], [144, 10, 124]]
+        .iter()
+        .enumerate()
+    {
+        let id = format!("goblin{n}");
+        let spawn =
+            json!({"id": id, "creature": "stock-creatures:goblin", "at": at, "levels": 2, "pack": "a"});
+        dungeon
+            .records
+            .insert("spawns", &id, map(spawn))
+            .expect("a goblin");
+    }
+    world.dungeons.insert(DUNGEON.into(), dungeon);
+    world
+}
+
 /// Gives World `world` an object of its own, `id`, with metadata `meta` and definition `definition`.
 pub fn own_object(world: &mut Package, id: &str, meta: serde_json::Value, definition: serde_json::Value) {
     let serde_json::Value::Object(meta) = meta else {
