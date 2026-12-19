@@ -1,5 +1,6 @@
 #!/bin/sh
 # Builds the game app for Android as an APK, signed and ready to install: bin/android-apk <out.apk>
+# Beside it goes <out>.names, which bin/android-names reads the build's crashes with.
 # It needs the Android SDK with build-tools, a platform and the NDK, a JDK, and Rust's
 # aarch64-linux-android target (.agents/workflows.md).
 #   WD_BUNDLED    a folder of package releases to put in it (none by default)
@@ -30,14 +31,17 @@ export CC_aarch64_linux_android="$bin/aarch64-linux-android$api-clang"
 export CXX_aarch64_linux_android="$bin/aarch64-linux-android$api-clang++"
 export AR_aarch64_linux_android="$bin/llvm-ar"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
-cargo build --release -p wanderdelve-android --target aarch64-linux-android
+cargo build --profile android -p wanderdelve-android --target aarch64-linux-android
 target=$(cargo metadata --format-version 1 --no-deps |
   python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/app/lib/arm64-v8a" "$work/app/assets/bundled"
-cp "$target/aarch64-linux-android/release/libwanderdelve_android.so" "$work/app/lib/arm64-v8a/"
+built=$target/aarch64-linux-android/android/libwanderdelve_android.so
+"$bin/llvm-strip" -o "$work/app/lib/arm64-v8a/libwanderdelve_android.so" "$built"
+# A build's names and line numbers, to read its crashes with (bin/android-names).
+"$bin/llvm-objcopy" --only-keep-debug --compress-debug-sections=zlib "$built" "${out%.apk}.names"
 if [ -n "${WD_BUNDLED:-}" ]; then
   cp "$WD_BUNDLED"/*.zip "$work/app/assets/bundled/"
 fi
@@ -49,8 +53,9 @@ fi
   --min-sdk-version "$api" --target-sdk-version 34 \
   --version-code "$(git rev-list --count HEAD)" \
   --version-name "$(git describe --always --dirty)"
-# Stored, not squeezed: the OS loads the library where it lies, and the releases are zips already.
-(cd "$work/app" && zip -qr -n .zip:.so "$work/app.apk" lib assets)
+# The library's squeezed, which more than halves the download, and the OS unpacks it as it installs.
+# The releases are zips already.
+(cd "$work/app" && zip -qr9 -n .zip "$work/app.apk" lib assets)
 "$tools/zipalign" -P 16 4 "$work/app.apk" "$work/aligned.apk"
 
 keystore=${WD_KEYSTORE:-$HOME/.config/wanderdelve/android-trial.jks}

@@ -66,13 +66,13 @@ The app finds published Worlds in an index at `https://wanderdelve.net/packages/
 WD_BUNDLED=<folder of release zips> bin/android-apk <out.apk>
 ```
 
-It builds the app for 64-bit ARM phones with Android 11 or later, and signs it. It doesn't need a phone attached. Without `WD_BUNDLED` the APK holds no packages, and the app offers to download a World when it has none. The releases in `WD_BUNDLED` go in the APK, and the app installs them when it first opens, making a Game of each World.
+It builds the app for 64-bit ARM phones with Android 11 or later, and signs it. It's the `android` profile, without Build: that's the `editor` feature of `wanderdelve-client` and `wanderdelve`, on unless it's turned off. It doesn't need a phone attached. Without `WD_BUNDLED` the APK holds no packages, and the app offers to download a World when it has none. The releases in `WD_BUNDLED` go in the APK, and the app installs them when it first opens, making a Game of each World.
 
 It needs a JDK, Rust's target (`rustup target add aarch64-linux-android`), and the Android SDK in `ANDROID_HOME` (`~/Library/Android/sdk` by default) with a platform, build-tools and the NDK, from its `sdkmanager`.
 
 It signs with the key in `WD_KEYSTORE`, `~/.config/wanderdelve/android-trial.jks` by default, and makes one there if there's none. Android installs an update only over an app signed with the same key, so keep the key and its password file, and never commit them.
 
-A line at the top of the screen shows the frame rate, what the slowest frame took and the memory in use. Tapping it shares the log. After a crash, the next start shows what went wrong, with a button to share it. In a World, Measure beside it finds what's slow: for a minute or two it draws the view at a few settings, then without each part in turn, and shares how long a frame took each way. Stand still meanwhile. `WANDERDELVE_READOUT=1` shows them on a desktop, where the results go to the log.
+A line at the top of the screen shows the frame rate, what the slowest frame took and the memory in use. Tapping it shares the log. After a crash, the next start shows what went wrong, with a button to share it. The app has no names in it, so `bin/android-names <out>.names <report>` says what each step of a crash was, with the file `bin/android-apk` left beside that build's APK: keep it as long as the APK's in use. In a World, Measure beside it finds what's slow: for a minute or two it draws the view at a few settings, then without each part in turn, and shares how long a frame took each way. Stand still meanwhile. `WANDERDELVE_READOUT=1` shows them on a desktop, where the results go to the log.
 
 ## Running the server
 

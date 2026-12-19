@@ -36,13 +36,15 @@ impl Crashes {
         let before = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |panic| {
             let thread = std::thread::current();
+            // With each step's address, since a phone's app has no names in it.
             let trace = std::backtrace::Backtrace::force_capture();
             write_down(
                 &said,
                 &format!(
-                    "{} on thread {:?}: {panic}\n{trace}",
+                    "{} on thread {:?}: {panic}\nloaded_at is at {:#x}\n{trace:#}",
                     crate::BUILD,
-                    thread.name().unwrap_or("unnamed")
+                    thread.name().unwrap_or("unnamed"),
+                    loaded_at as fn() -> u32 as usize,
                 ),
             );
             before(panic);
@@ -118,6 +120,13 @@ impl Crashes {
             .map(|bytes| tail(&bytes, TAIL))
             .unwrap_or_default()
     }
+}
+
+/// Does nothing but be somewhere: where it is in a run, against where it is in the names kept beside
+/// an app without them, says what each address in a crash is (`bin/android-names`).
+#[inline(never)]
+fn loaded_at() -> u32 {
+    std::hint::black_box(0x57444c41)
 }
 
 /// Adds `text` to the file at `to`, as well as it can.

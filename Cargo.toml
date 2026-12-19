@@ -29,6 +29,14 @@ opt-level = 3
 
 # Our code a little optimized and every dependency fully, so tests and dev builds run near full
 # speed while our own crates still build quickly.
+# A phone's app: as release, but made into one piece for size. `bin/android-apk` takes the names
+# and line numbers out into a file of their own.
+[profile.android]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+debug = "line-tables-only"
+
 [profile.dev]
 opt-level = 1
 

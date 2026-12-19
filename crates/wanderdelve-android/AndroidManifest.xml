@@ -11,7 +11,7 @@
       android:label="WanderDelve"
       android:hasCode="false"
       android:allowBackup="false"
-      android:extractNativeLibs="false"
+      android:extractNativeLibs="true"
       android:theme="@style/Game">
     <!-- The OS's own activity, which loads the library. Nothing that changes as it runs, such as
          a keyboard coming, starts it again. -->
