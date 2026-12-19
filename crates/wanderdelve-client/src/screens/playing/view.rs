@@ -821,9 +821,10 @@ impl Session {
         let timed = wanderdelve_render::timing::part("the cave you are in");
         let cave = walking.ground.cave_net(x, y, z).ok().flatten();
         drop(timed);
+        let land = walking.land();
         let here = self.source.as_ref().map(|source| crate::music_places::Here {
             source,
-            continent: walking.land(),
+            continent: &land,
             zone: &self.maps.zone,
             location: &self.maps.location,
             cave: cave.as_deref(),

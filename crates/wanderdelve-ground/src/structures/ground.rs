@@ -69,7 +69,7 @@ impl Ground {
                     continue;
                 }
                 seen.insert(pl.id.clone());
-                if let Some(prepared) = self.standing_structure(pl)? {
+                if let Some(prepared) = self.structure(&pl.structure)? {
                     let mut ps = place(prepared, pl.at, pl.turn);
                     ps.id = pl.id.clone();
                     out.push(ps);

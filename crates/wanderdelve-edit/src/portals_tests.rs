@@ -8,7 +8,7 @@ fn with_cellar() -> tempfile::TempDir {
     let dir = hills();
     let mut package = Package::read(dir.path()).unwrap();
     let mut cellar = Dungeon::new("cellar").unwrap();
-    let settings = json!({"name": "Cellar", "land": "main", "levels": [1, 2], "players": 1,
+    let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1,
         "ways": [{"id": "stone", "kind": "link"}]});
     cellar.settings = settings.as_object().unwrap().clone();
     let barrel = wanderdelve_source::Placement::new("stock-objects:barrel", 10.0, 20.0);
@@ -29,13 +29,16 @@ fn a_portal_is_placed_changed_listed_and_removed() {
         delvedit(&args)
     };
     assert!(set(&["--inside", "1,2,3"]).is_err(), "a new one needs both ends");
-    let placed = set(&["--inside", "1,2,-3", "--inside-yaw", "3", "--world", "4,5,6"]).unwrap();
+    let ends = ["--inside", "1,2,-3", "--inside-yaw", "3", "--world", "4,5,6"];
+    let why = set(&ends).unwrap_err().to_string();
+    assert!(why.contains("which Land"), "{why}");
+    let placed = set(&[&ends[..], &["--land", "main"]].concat()).unwrap();
     assert_eq!(
         placed,
         json!({"dungeon": "cellar", "id": "door", "kind": "portal",
-            "inside": {"at": [1.0, 2.0, -3.0], "yaw": 3.0}, "world": {"at": [4.0, 5.0, 6.0]}})
+            "inside": {"at": [1.0, 2.0, -3.0], "yaw": 3.0}, "world": {"land": "main", "at": [4.0, 5.0, 6.0]}})
     );
-    let changed = set(&["--world-size", "6,9", "--land", "main"]).unwrap();
+    let changed = set(&["--world-size", "6,9"]).unwrap();
     assert_eq!(
         changed["world"],
         json!({"at": [4.0, 5.0, 6.0], "width": 6.0, "height": 9.0, "land": "main"})
@@ -59,6 +62,9 @@ fn a_portal_that_cant_be_is_refused() {
     let set = |dungeon: &str, id: &str, more: &[&str]| {
         let mut args = vec!["portal", "set", f, "--dungeon", dungeon, "--id", id];
         args.extend(["--inside", "1,2,3", "--world", "4,5,6"]);
+        if !more.contains(&"--land") {
+            args.extend(["--land", "main"]);
+        }
         args.extend(more);
         delvedit(&args)
     };
@@ -84,7 +90,7 @@ fn a_portals_pattern_and_color_are_set_and_taken_away() {
         args.extend(more);
         delvedit(&args)
     };
-    set(&["--inside", "1,2,3", "--world", "4,5,6"]).unwrap();
+    set(&["--inside", "1,2,3", "--world", "4,5,6", "--land", "main"]).unwrap();
     let way = set(&["--pattern", "ink-veins", "--color", "#ff8000"]).unwrap();
     assert_eq!(
         (&way["pattern"], &way["color"]),

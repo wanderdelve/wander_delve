@@ -153,6 +153,9 @@ pub struct WithObjects {
 }
 
 impl TileSource for WithObjects {
+    fn has_outside(&self) -> bool {
+        self.inner.has_outside()
+    }
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
         self.inner.tile(tx, tz)
     }

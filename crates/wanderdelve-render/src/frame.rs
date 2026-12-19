@@ -30,6 +30,9 @@ pub enum Within {
     Rock,
 }
 
+/// What's seen past a place with no outside, a dungeon: the dark.
+pub const NOWHERE: Vec3 = Vec3::new(0.02, 0.022, 0.03);
+
 impl Within {
     /// What's seen past everything else, sRGB, where it's not the sky.
     pub fn murk(self) -> Option<Vec3> {
@@ -113,8 +116,9 @@ pub struct FrameUniforms {
 }
 
 impl FrameUniforms {
-    /// The frame's uniforms, `seconds` since the clouds started drifting.
-    pub fn new(camera: &Camera, within: Within, fog: Fog, sky: &Sky, seconds: f32) -> FrameUniforms {
+    /// The frame's uniforms, with `murk` seen in place of the sky where there's any, `seconds` since
+    /// the clouds started drifting.
+    pub fn new(camera: &Camera, murk: Option<Vec3>, fog: Fog, sky: &Sky, seconds: f32) -> FrameUniforms {
         FrameUniforms {
             view_projection: camera.view_projection(),
             sky_from_clip: camera.sky_from_clip(),
@@ -133,7 +137,7 @@ impl FrameUniforms {
             star_turn: star_turn(sky.turn),
             clouds: sky.clouds.extend(CLOUD_COVER),
             drift: Vec4::new(CLOUD_WIND[0] * seconds, CLOUD_WIND[1] * seconds, seconds, 0.0),
-            murk: within.murk().map_or(Vec4::ZERO, |c| c.extend(1.0)),
+            murk: murk.map_or(Vec4::ZERO, |c| c.extend(1.0)),
         }
     }
 }

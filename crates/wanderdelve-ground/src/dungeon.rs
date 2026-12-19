@@ -1,19 +1,18 @@
-//! A dungeon's ground: the terrain, water, trees and objects of the Land it stands in, with its own
-//! structures, slabs and objects. Nothing that walks gets out of its structures but by its ways:
-//! their openings to the outside let sight through and stop walkers, as glass does, and no move
-//! goes from inside them to outside.
+//! A dungeon's ground: its own structures, slabs and objects, with no terrain or water under or round
+//! them. Nothing that walks gets out of its structures but by its ways: no move goes from inside them
+//! to outside, where there's nothing to stand on.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use wanderdelve_source::dungeon::DUNGEONS;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::placements::Placements;
-use wanderdelve_world::dungeons::{Dungeon, place_of};
+use wanderdelve_world::dungeons::{Dungeon, ground_name, place_of};
 use wanderdelve_world::source::Source;
 
-use crate::structures::{PlacedStructure, Placement, PreparedStructure, place};
-use crate::{Ground, Result};
+use crate::structures::{PlacedStructure, place};
+use crate::{Ground, LandAt, Result};
 
 /// What a move out of a dungeon's walls runs into (`Ground::enters`).
 pub const DUNGEON_EDGE: &str = "the dungeon's edge";
@@ -24,8 +23,6 @@ pub(crate) struct DungeonAt {
     slug: String,
     folder: Folder,
     key: String,
-    /// The Land's placed structures that aren't there in it.
-    pub(crate) replaces: HashSet<String>,
 }
 
 impl DungeonAt {
@@ -37,8 +34,16 @@ impl DungeonAt {
             slug: of.slug.clone(),
             folder: of.folder.clone(),
             key: of.key.clone(),
-            replaces: dungeon.replaces.iter().cloned().collect(),
         })
+    }
+
+    /// Where its Land's files would be, if it had one: there's nothing there.
+    pub(crate) fn no_land(&self) -> LandAt {
+        LandAt {
+            slug: self.slug.clone(),
+            folder: self.folder.clone(),
+            key: ground_name(&self.key),
+        }
     }
 
     fn dir(&self) -> String {
@@ -59,8 +64,7 @@ impl DungeonAt {
         out
     }
 
-    /// Its placements in chunk (cx, cz), their kinds named with their package, since the Land
-    /// may be another's.
+    /// Its placements in chunk (cx, cz), their kinds named with their package.
     pub(crate) fn placements(&self, cx: i32, cz: i32) -> Result<Vec<wanderdelve_source::Placement>> {
         let mut placed = Placements::read_chunk_in(&self.folder, &self.dir(), cx, cz)?;
         for p in &mut placed {
@@ -76,7 +80,7 @@ impl Ground {
     /// The ground of `dungeon`, one of the World's; None where the World hasn't got it.
     pub fn of_dungeon(source: Arc<Source>, dungeon: &Dungeon) -> Option<Ground> {
         let at = DungeonAt::of(&source, dungeon)?;
-        Some(Ground::made(source, &dungeon.land, Some(at)))
+        Some(Ground::made(source, &ground_name(&dungeon.id), Some(at)))
     }
 
     /// The ground of the place `key`, as the game names where a character is: a copy of one of
@@ -88,32 +92,17 @@ impl Ground {
             .unwrap_or_else(|| Ground::of(source, key))
     }
 
-    /// The structure placement `pl` stands: a dungeon's own with its openings to the outside shut
-    /// to walkers.
-    pub(crate) fn standing_structure(&self, pl: &Placement) -> Result<Option<Arc<PreparedStructure>>> {
-        if self.dungeon.is_none() || !self.land_placed()?.own.contains(&pl.id) {
-            return self.structure(&pl.structure);
-        }
-        self.sealed.get(&pl.id, || {
-            let Some(prepared) = self.structure(&pl.structure)? else {
-                return Ok(None);
-            };
-            let here = place(prepared.clone(), pl.at, pl.turn);
-            let own = self.own_structures()?;
-            let within = |x: f64, z: f64| {
-                let (x, z) = here.world(x, z);
-                own.iter().any(|st| st.within(x, z))
-            };
-            Ok(Some(Arc::new(prepared.sealed(&within))))
-        })
+    /// Whether there's an outside, with a sky over it and a sea round it: not in a dungeon.
+    pub fn has_outside(&self) -> bool {
+        self.dungeon.is_none()
     }
 
-    /// A dungeon's own structures, as they're planned.
+    /// A dungeon's structures.
     fn own_structures(&self) -> Result<Arc<Vec<PlacedStructure>>> {
         self.own_structures.get(&(), || {
             let land = self.land_placed()?;
             let mut out = Vec::new();
-            for pl in land.structures.iter().filter(|pl| land.own.contains(&pl.id)) {
+            for pl in &land.structures {
                 if let Some(prepared) = self.structure(&pl.structure)? {
                     out.push(place(prepared, pl.at, pl.turn));
                 }

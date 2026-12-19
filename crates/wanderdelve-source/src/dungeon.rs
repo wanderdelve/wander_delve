@@ -1,6 +1,5 @@
-//! A dungeon in a package's source, `dungeons/<id>/`: a small space of its own that borrows the
-//! outside of the Land it stands in. It keeps its settings, its records (what's placed in it) and
-//! the trees and objects placed in it.
+//! A dungeon in a package's source, `dungeons/<id>/`: a small space of its own, with no ground,
+//! water or sky. It keeps its settings, its records (what's placed in it) and its objects.
 
 use serde_json::{Map, Value};
 

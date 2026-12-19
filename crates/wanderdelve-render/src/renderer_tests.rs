@@ -749,6 +749,38 @@ fn under_water_whats_far_off_is_lost_in_the_murk() {
     }
 }
 
+/// Nowhere at all: no ground, sky or sea.
+struct Nowhere;
+
+impl crate::ground::TileSource for Nowhere {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn has_outside(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_place_with_no_outside_has_the_dark_round_it_and_no_sky_or_sea() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Nowhere));
+    let camera = Camera {
+        at: Vec3::new(100.0, 12.0, 100.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let image = shot(&gpu, &mut renderer, &camera, "nowhere");
+    for (x, y) in [(160, 5), (20, 90), (160, 175)] {
+        let seen = image.get_pixel(x, y).0;
+        assert!(seen[..3].iter().all(|&c| c < 12), "{seen:?} at {x}, {y}");
+    }
+}
+
 #[test]
 #[ignore = "needs a GPU"]
 fn down_a_tunnel_under_sea_level_its_floor_shows_and_the_day_through_its_mouth() {

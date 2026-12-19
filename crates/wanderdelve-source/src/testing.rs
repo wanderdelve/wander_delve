@@ -109,7 +109,7 @@ pub fn bare() -> Package {
 /// The id of `dungeon_world`'s dungeon.
 pub const DUNGEON: &str = "cellar";
 
-/// A World with a small dungeon for one: two rooms with a doorway between them on flat ground, a
+/// A World with a small dungeon for one: two rooms with a doorway between them, a
 /// portal at the door of the first and three goblins in the second.
 pub fn dungeon_world() -> Package {
     use crate::{Chunk, Dungeon};
@@ -131,11 +131,9 @@ pub fn dungeon_world() -> Package {
     let land = world.lands.get_mut("main").expect("its Land");
     land.ground.insert(0, 0, Chunk::flat(40));
     let mut dungeon = Dungeon::new(DUNGEON).expect("its dungeon");
-    dungeon.settings = map(
-        json!({"name": "The Cellar", "land": "main", "levels": [1, 3], "players": 1,
+    dungeon.settings = map(json!({"name": "The Cellar", "levels": [1, 3], "players": 1,
         "sight": 300, "ways": [{"id": "door", "kind": "portal",
-            "inside": {"at": [116, 10, 130], "yaw": std::f64::consts::PI}, "world": {"at": [116, 10, 136], "yaw": 0}}]}),
-    );
+            "inside": {"at": [116, 10, 130], "yaw": std::f64::consts::PI}, "world": {"land": "main", "at": [116, 10, 136], "yaw": 0}}]}));
     let placed = json!({"id": "rooms", "structure": "cellar", "at": [100, 10, 100], "turn": 0});
     dungeon
         .records

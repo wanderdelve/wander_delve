@@ -28,17 +28,37 @@ pub fn tiles_of(
     let mut out = HashMap::new();
     for index in 0..(PLATE_TILES * PLATE_TILES) as usize {
         let (ti, tj) = (index % PLATE_TILES as usize, index / PLATE_TILES as usize);
-        let x0 = (cx * PLATE_TILES + ti as i64) as f64 * 512.0;
-        let z0 = (cz * PLATE_TILES + tj as i64) as f64 * 512.0;
         let mut tile = tile_of(chunk, ti, tj);
-        tile.placed = placed
-            .iter()
-            .filter(|p| p.x() >= x0 && p.x() < x0 + 512.0 && p.z() >= z0 && p.z() < z0 + 512.0)
-            .map(placement_of)
-            .collect();
+        tile.placed = placed_in(placed, cx, cz, index);
         out.insert(index, tile);
     }
     out
+}
+
+/// The tiles of chunk (cx, cz) `placed` stands in, with no ground.
+pub(crate) fn bare_tiles(placed: &[wanderdelve_source::Placement], cx: i64, cz: i64) -> HashMap<usize, Tile> {
+    let tiles = (0..(PLATE_TILES * PLATE_TILES) as usize).map(|index| {
+        let placed = placed_in(placed, cx, cz, index);
+        (
+            index,
+            Tile {
+                placed,
+                ..Default::default()
+            },
+        )
+    });
+    tiles.filter(|(_, tile)| !tile.placed.is_empty()).collect()
+}
+
+/// Those of `placed` in tile `index` of chunk (cx, cz).
+fn placed_in(placed: &[wanderdelve_source::Placement], cx: i64, cz: i64, index: usize) -> Vec<Placement> {
+    let x0 = (cx * PLATE_TILES + index as i64 % PLATE_TILES) as f64 * 512.0;
+    let z0 = (cz * PLATE_TILES + index as i64 / PLATE_TILES) as f64 * 512.0;
+    placed
+        .iter()
+        .filter(|p| p.x() >= x0 && p.x() < x0 + 512.0 && p.z() >= z0 && p.z() < z0 + 512.0)
+        .map(placement_of)
+        .collect()
 }
 
 /// Tile (ti, tj)'s 64 ft chunks: each one's index in the grid's chunk and in the tile.

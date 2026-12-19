@@ -536,7 +536,7 @@ fn a_package_that_isnt_a_world_or_a_land_has_everything_it_names_checked() {
 fn dungeon_problems(
     settings: serde_json::Value,
     structures: &[(&str, &str)],
-    objects: &[(&str, f64)],
+    objects: &[&str],
 ) -> Vec<String> {
     use serde_json::json;
     use wanderdelve_source::{Chunk, Dungeon, Placement, testing};
@@ -559,8 +559,9 @@ fn dungeon_problems(
             .insert("placed-structures", id, placed(id, of))
             .unwrap();
     }
-    for (kind, x) in objects {
-        cellar.placements.add(Placement::new(kind, *x, 100.0)).unwrap();
+    for (n, kind) in objects.iter().enumerate() {
+        let x = 100.0 + n as f64;
+        cellar.placements.add(Placement::new(kind, x, 100.0)).unwrap();
     }
     world.dungeons.insert("cellar".into(), cellar);
     let (_kept, path, _) = testing::set_with(&mut world);
@@ -585,9 +586,9 @@ fn shed() -> serde_json::Value {
 
 #[test]
 fn a_dungeon_with_nothing_wrong_compacts() {
-    let settings = serde_json::json!({"name": "Cellar", "land": "main", "replaces": ["inn1"], "levels": [1, 2],
+    let settings = serde_json::json!({"name": "Cellar", "levels": [1, 2],
         "players": 1, "sight": 300, "ways": [{"id": "door", "kind": "portal",
-        "inside": {"at": [110, 10, 110]}, "world": {"at": [110, 10, 130]}}]});
+        "inside": {"at": [110, 10, 110]}, "world": {"land": "main", "at": [110, 10, 130]}}]});
     let none: Vec<String> = Vec::new();
     assert_eq!(dungeon_problems(settings, &[("cell1", "shed")], &[]), none);
 }
@@ -595,19 +596,21 @@ fn a_dungeon_with_nothing_wrong_compacts() {
 #[test]
 fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
     let portal = |id: &str, land: &str, x: f64| {
-        // One's inside is at a wall, and the other's has no width.
+        // One's inside is at a wall, one's has no width, and one's is out in the dark.
         let inside = match id {
             "c" => serde_json::json!({"at": [110, 10, 110], "width": 0}),
+            "d" => serde_json::json!({"at": [500, 10, 500]}),
             _ => serde_json::json!({"at": [110, 10, 122]}),
         };
         serde_json::json!({"id": id, "kind": "portal", "inside": inside,
             "world": {"land": land, "at": [x, 10, 130]}})
     };
     let problems = dungeon_problems(
-        serde_json::json!({"land": "main", "replaces": ["gone"], "levels": [0, 2], "players": 0, "sight": 0,
-            "ways": [portal("a", "", 110.0), portal("a", "nowhere", 110.0), portal("c", "main", 90000.0)]}),
-        &[("inn1", "shed"), ("cell1", "nothing")],
-        &[("no-such-thing", 100.0), ("no-such-thing", 90000.0)],
+        serde_json::json!({"levels": [0, 2], "players": 0, "sight": 0,
+            "ways": [portal("a", "main", 110.0), portal("a", "nowhere", 110.0), portal("c", "main", 90000.0),
+                portal("d", "main", 110.0)]}),
+        &[("cell0", "shed"), ("cell1", "nothing")],
+        &["no-such-thing", "no-such-thing"],
     );
     let at = "dungeons/cellar/dungeon.json";
     for want in [
@@ -616,12 +619,12 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
         format!("{at}: sight has to be over 0 ft"),
         format!("{at}: two of its ways are a"),
         format!("{at}: portal c's end inside has to have a width and a height over 0 ft"),
-        format!("{at}: portal a's end inside comes out into the dungeon's edge"),
+        format!("{at}: portal a's end inside comes out where there's no floor"),
+        format!("{at}: portal d's end inside comes out where there's no floor"),
         format!("{at}: portal a goes to Land nowhere, which isn't there"),
         format!("{at}: portal c goes to [90000, 130] in main, which has no ground there"),
-        format!("{at}: replaces names placed structure gone, which isn't in main"),
-        "dungeons/cellar/records/placed-structures/inn1.json: main has a placed structure of that id, which it doesn't replace".to_string(),
-        "dungeons/cellar/records/placed-structures/cell1.json: structure names nothing, which isn't there".to_string(),
+        "dungeons/cellar/records/placed-structures/cell1.json: structure names nothing, which isn't there"
+            .to_string(),
     ] {
         assert!(problems.contains(&want), "{want} in {problems:#?}");
     }
@@ -632,16 +635,11 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
             .count()
     };
     assert_eq!(placed("names no object here"), 1, "each kind once: {problems:#?}");
-    assert_eq!(placed("is off its Land's ground"), 1, "{problems:#?}");
+    assert_eq!(placed("needs a height"), 2, "{problems:#?}");
     let none = dungeon_problems(
-        serde_json::json!({"land": "nowhere", "levels": [1, 2], "players": 1, "ways": []}),
+        serde_json::json!({"levels": [1, 2], "players": 1, "ways": []}),
         &[],
         &[],
     );
-    for want in [
-        format!("{at}: it has no way in"),
-        format!("{at}: land names nowhere, which isn't there"),
-    ] {
-        assert!(none.contains(&want), "{want} in {none:#?}");
-    }
+    assert_eq!(none, [format!("{at}: it has no way in")]);
 }

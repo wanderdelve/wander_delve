@@ -50,11 +50,7 @@ impl Ground {
             let Some((cache, key)) = self.derived.get() else {
                 return Ok(self.build_plate_mesh(px, pz)?.map(Arc::new));
             };
-            let mut name = format!("{}_{px}_{pz}", self.continent.replace(':', "__"));
-            // A dungeon has slabs of its own on its Land's ground.
-            if let Some(dungeon) = &self.dungeon {
-                name = format!("{}__in__{name}", dungeon.id.replace(':', "__"));
-            }
+            let name = format!("{}_{px}_{pz}", self.continent.replace([':', '/'], "__"));
             if let Some(mesh) = cache.get::<Option<NavMesh>>(key, crate::derived::PLATE_MESH, &name) {
                 return Ok(mesh.map(Arc::new));
             }

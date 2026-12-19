@@ -565,7 +565,7 @@ pub enum PortalCommand {
         /// How wide and high it is in the world, WIDTH,HEIGHT in feet.
         #[arg(long, value_parser = place)]
         world_size: Option<[f64; 2]>,
-        /// The Land its end in the world is on, when it isn't the one the dungeon stands in.
+        /// The Land its end in the world is on.
         #[arg(long)]
         land: Option<String>,
         /// The pattern its light moves in: welling-fog, opening-clouds, pool-rings, slow-breath,

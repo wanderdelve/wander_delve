@@ -116,6 +116,9 @@ pub fn set_portal(
         }
         way["world"]["land"] = land.into();
     }
+    if !way["world"]["land"].is_string() {
+        return Err(format!("say which Land portal {id}'s end in the world is on"));
+    }
     set_look(&mut way, look)?;
     match at {
         Some(n) => ways[n] = way.clone(),

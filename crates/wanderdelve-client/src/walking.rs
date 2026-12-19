@@ -132,9 +132,12 @@ impl Walking {
         }
     }
 
-    /// The Land round you: the one you're on, or the one the dungeon you're in stands in.
-    pub fn land(&self) -> &str {
-        self.dungeon.as_ref().map_or(&self.continent, |d| &d.land)
+    /// What the ground you're on goes by: its Land, or the dungeon you're in, which no Land goes by.
+    pub fn land(&self) -> String {
+        match &self.dungeon {
+            Some(d) => wanderdelve_world::dungeons::ground_name(&d.id),
+            None => self.continent.clone(),
+        }
     }
 
     /// Where your body is, while you're a ghost.

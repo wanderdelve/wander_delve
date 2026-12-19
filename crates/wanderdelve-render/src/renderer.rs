@@ -118,7 +118,7 @@ impl Renderer {
         };
         let uniforms = gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("frame"),
-            contents: bytemuck::bytes_of(&FrameUniforms::new(&camera, Within::Air, fog, &sky, 0.0)),
+            contents: bytemuck::bytes_of(&FrameUniforms::new(&camera, None, fog, &sky, 0.0)),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let frame_layout = gpu
@@ -358,7 +358,9 @@ impl Renderer {
         drop(timed);
         self.prepare(gpu, camera, false);
         let seconds = self.seconds();
-        let uniforms = FrameUniforms::new(camera, self.within, self.fog(), &self.sky, seconds);
+        let outside = self.ground.as_ref().is_none_or(|g| g.has_outside());
+        let murk = self.within.murk().or((!outside).then_some(crate::frame::NOWHERE));
+        let uniforms = FrameUniforms::new(camera, murk, self.fog(), &self.sky, seconds);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         self.lights.write(
@@ -409,7 +411,10 @@ impl Renderer {
         let shown = |each: &dyn Pass| {
             let name = each.name();
             let cut = !self.settings.clutter && name == "clutter";
-            (self.within != Within::Rock || each.in_rock()) && !self.left_out.contains(&name) && !cut
+            (self.within != Within::Rock || each.in_rock())
+                && (outside || name != "sea")
+                && !self.left_out.contains(&name)
+                && !cut
         };
         for part in 0..parts {
             let first = part == 0;

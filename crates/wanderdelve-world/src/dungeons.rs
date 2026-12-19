@@ -1,6 +1,5 @@
 //! The dungeons a World has: its own and those of the packages it needs. A dungeon is a small space
-//! of its own, not a Land. It borrows the outside of the Land it stands in, at that Land's
-//! coordinates, and keeps what's placed in it itself.
+//! of its own, not a Land: what's placed in it and nothing else, with no ground, water or sky.
 
 use std::collections::BTreeMap;
 
@@ -15,15 +14,11 @@ pub struct Dungeon {
     /// Its id as the World names it, another package's `<slug>:<id>`.
     pub id: String,
     pub name: String,
-    /// The continent whose terrain, water, trees and objects are its outside.
-    pub land: String,
-    /// The structures placed on that continent that aren't there in the dungeon, by id.
-    pub replaces: Vec<String>,
     /// The levels it's for, lowest and highest.
     pub levels: [i64; 2],
     /// The most characters in one copy of it.
     pub players: i64,
-    /// How far you see in it, in feet, where it's less than you would outside.
+    /// How far you see in it, in feet, where it's less than your own setting.
     pub sight_ft: Option<f64>,
     /// The ways in and out of it.
     pub ways: Vec<Way>,
@@ -201,10 +196,9 @@ impl End {
     }
 }
 
-/// A portal's end in the world, on a continent: the dungeon's own Land where it names none.
+/// A portal's end in the world, on a continent.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct WorldEnd {
-    #[serde(default)]
     pub land: String,
     #[serde(flatten)]
     pub end: End,
@@ -215,9 +209,6 @@ pub struct WorldEnd {
 struct Kept {
     #[serde(default)]
     name: String,
-    land: String,
-    #[serde(default)]
-    replaces: Vec<String>,
     levels: [i64; 2],
     players: i64,
     sight: Option<f64>,
@@ -233,6 +224,11 @@ pub fn place_of(key: &str) -> &str {
     key.split_once(COPY_MARK).map_or(key, |(dungeon, _)| dungeon)
 }
 
+/// What dungeon `id`'s ground goes by where a continent's goes by its Land. No Land's can have a `/`.
+pub fn ground_name(id: &str) -> String {
+    format!("dungeons/{id}")
+}
+
 /// The World's dungeons, by id, without who stands in them. One that doesn't read is left out, with
 /// a warning.
 pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
@@ -245,21 +241,15 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 continue;
             }
         };
-        let land = source.as_seen(&of.slug, &kept.land);
         let mut ways = kept.ways;
         for Way::Portal { world, .. } in &mut ways {
-            world.land = match world.land.is_empty() {
-                true => land.clone(),
-                false => source.as_seen(&of.slug, &world.land),
-            };
+            world.land = source.as_seen(&of.slug, &world.land);
         }
         out.insert(
             of.id.clone(),
             Dungeon {
                 id: of.id.clone(),
                 name: kept.name,
-                land,
-                replaces: kept.replaces,
                 levels: [
                     kept.levels[0].min(kept.levels[1]),
                     kept.levels[0].max(kept.levels[1]),

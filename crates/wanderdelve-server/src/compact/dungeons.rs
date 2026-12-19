@@ -47,12 +47,6 @@ fn check(
             say(SETTINGS, format!("two of its ways are {}", way.id()));
         }
     }
-    if world.source.land(&dungeon.land).is_none() {
-        return say(
-            SETTINGS,
-            format!("land names {}, which isn't there", dungeon.land),
-        );
-    }
     for Way::Portal { id, world: end, .. } in &dungeon.ways {
         if world.source.land(&end.land).is_none() {
             say(
@@ -71,36 +65,12 @@ fn check(
                     end.land
                 ),
             );
-        } else if let Some(why) = no_room(&ground, &end.end) {
+        } else if let Some(why) = no_ground(&ground, &end.end).or_else(|| no_room(&ground, &end.end)) {
             say(SETTINGS, format!("portal {id}'s end in {} {why}", end.land));
         }
     }
-    let lands: BTreeSet<String> = world
-        .source
-        .land_records(&dungeon.land, "placed-structures")
-        .into_iter()
-        .map(|(id, _)| id)
-        .collect();
-    for id in dungeon.replaces.iter().filter(|id| !lands.contains(*id)) {
-        say(
-            SETTINGS,
-            format!(
-                "replaces names placed structure {id}, which isn't in {}",
-                dungeon.land
-            ),
-        );
-    }
     for (id, placed) in world.source.dungeon_records(&dungeon.id, "placed-structures") {
         let file = format!("records/placed-structures/{id}.json");
-        if lands.contains(&id) && !dungeon.replaces.contains(&id) {
-            say(
-                &file,
-                format!(
-                    "{} has a placed structure of that id, which it doesn't replace",
-                    dungeon.land
-                ),
-            );
-        }
         let plan = placed["structure"].as_str().unwrap_or_default();
         if world.source.record("structures", plan).is_none() {
             say(&file, format!("structure names {plan}, which isn't there"));
@@ -110,7 +80,7 @@ fn check(
         return;
     };
     for Way::Portal { id, inside, .. } in &dungeon.ways {
-        if let Some(why) = no_room(&ground, inside) {
+        if let Some(why) = no_floor(&ground, inside).or_else(|| no_room(&ground, inside)) {
             say(SETTINGS, format!("portal {id}'s end inside {why}"));
         }
     }
@@ -123,13 +93,34 @@ fn check(
                 format!("{} names no object here, at {:?}", p.kind, p.at),
             );
         }
-        if !matches!(ground.height_at(p.x(), p.z()), Ok(Some(_))) {
+        if p.y().is_none() {
             say(
                 "placements",
-                format!("the {} at {:?} is off its Land's ground", p.kind, p.at),
+                format!(
+                    "the {} at {:?} needs a height, since a dungeon has no ground",
+                    p.kind, p.at
+                ),
             );
         }
     }
+}
+
+/// How far from a floor's height a portal's end in a dungeon can be and still come out on it, in feet.
+const FLOOR_WITHIN_FT: f64 = 4.0;
+
+/// Why no one can come out of an end of a portal in the world for want of ground, if so.
+fn no_ground(ground: &Ground, end: &End) -> Option<String> {
+    let [x, _, z] = end.clear();
+    let there = matches!(ground.height_at(x, z), Ok(Some(_)));
+    (!there).then(|| "comes out where there's no ground".into())
+}
+
+/// Why no one can come out of an end of a portal in a dungeon for want of a floor, if so.
+fn no_floor(ground: &Ground, end: &End) -> Option<String> {
+    let [x, y, z] = end.clear();
+    let floors = ground.at(x, z).map(|s| s.footholds).unwrap_or_default();
+    let there = floors.iter().any(|f| (f - y).abs() <= FLOOR_WITHIN_FT);
+    (!there).then(|| "comes out where there's no floor".into())
 }
 
 /// Why no one can come out of an end of a portal, or None when they can.
@@ -138,9 +129,6 @@ fn no_room(ground: &Ground, end: &End) -> Option<String> {
         return Some("has to have a width and a height over 0 ft".into());
     }
     let out = end.clear();
-    if !matches!(ground.height_at(out[0], out[2]), Ok(Some(_))) {
-        return Some("comes out where there's no ground".into());
-    }
     match ground.enters(end.at, out) {
         Ok(Some(what)) => Some(format!("comes out into {what}")),
         Ok(None) => None,

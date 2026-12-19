@@ -60,9 +60,6 @@ const STRUCTURE_EPS: f64 = 1e-9;
 /// The side of the squares the plan's solids are kept by, so a question about a spot looks only at
 /// those near it, as walk.js's CELL_FT.
 const STRUCTURE_CELL_FT: f64 = 16.0;
-/// How far past a wall's faces an opening is looked at, for what it leads to.
-const SEAL_FT: f64 = 0.5;
-
 /// A floor, a landing, a step or a flat roof: level from bottom to top inside its edges, but its
 /// holes, and `out` feet past them.
 #[derive(Debug, Clone, Default)]
@@ -667,25 +664,6 @@ impl PreparedStructure {
             .chain(&self.courts)
             .chain(self.slabs.iter().map(|s| &s.edges))
             .any(|r| r.inside(x, z))
-    }
-
-    /// It with each opening that leads outside made as glass, which lets sight through and stops
-    /// walkers. `within` says whether a spot, in its own feet, is inside, this structure or another.
-    pub(crate) fn sealed(&self, within: &dyn Fn(f64, f64) -> bool) -> PreparedStructure {
-        let mut p = self.clone();
-        p.nav = OnceLock::new();
-        for w in &mut p.walls {
-            let length = w.edge.length.max(STRUCTURE_EPS);
-            for o in w.openings.iter_mut().filter(|o| !o.glass) {
-                let t = (o.from + o.to) / 2.0 / length;
-                let [x, z] = w.edge.point_at(t);
-                let (a, b) = (w.edge.point_at(t - 0.01), w.edge.point_at(t + 0.01));
-                let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-                let past = (w.half + SEAL_FT) / dx.hypot(dz).max(STRUCTURE_EPS);
-                o.glass = ![past, -past].iter().all(|by| within(x - dz * by, z + dx * by));
-            }
-        }
-        p
     }
 
     /// Whether (x, z) is inside the structure's footprint, where the ground isn't drawn or stood

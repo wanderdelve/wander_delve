@@ -16,9 +16,9 @@ fn map(v: Value) -> Map<String, Value> {
     }
 }
 
-const CELLAR: &str = r#"{"name": "The Cellar", "land": "main", "replaces": ["inn1"], "levels": [12, 10],
+const CELLAR: &str = r#"{"name": "The Cellar", "levels": [12, 10],
     "players": 1, "sight": 300, "ways": [{"id": "door", "kind": "portal",
-    "inside": {"at": [10, 4, 20], "yaw": 1.5, "width": 6}, "world": {"at": [10, 4, 26]}}]}"#;
+    "inside": {"at": [10, 4, 20], "yaw": 1.5, "width": 6}, "world": {"land": "main", "at": [10, 4, 26]}}]}"#;
 
 #[test]
 fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
@@ -33,13 +33,9 @@ fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
         )
         .open();
     let cellar = &w.dungeons["cellar"];
-    assert_eq!(
-        (cellar.name.as_str(), cellar.land.as_str()),
-        ("The Cellar", "main")
-    );
+    assert_eq!(cellar.name, "The Cellar");
     assert_eq!(cellar.levels, [10, 12], "lowest first");
     assert_eq!((cellar.players, cellar.sight_ft), (1, Some(300.0)));
-    assert_eq!(cellar.replaces, ["inn1"]);
     assert_eq!(
         cellar.ways,
         [Way::Portal {
@@ -68,10 +64,14 @@ fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
 fn a_dungeon_that_doesnt_read_is_left_out() {
     let w = TestWorld::new("{}", &["main"])
         .dungeon("cellar", CELLAR)
-        .dungeon("nowhere", r#"{"levels": [1, 2], "players": 1, "ways": []}"#)
+        .dungeon(
+            "nowhere",
+            r#"{"levels": [1, 2], "players": 1, "ways": [{"id": "a", "kind": "portal",
+            "inside": {"at": [0, 0, 0]}, "world": {"at": [0, 0, 0]}}]}"#,
+        )
         .dungeon(
             "odd",
-            r#"{"land": "main", "levels": [1, 2], "players": 1, "ways": [{"id": "a", "kind": "chute"}]}"#,
+            r#"{"levels": [1, 2], "players": 1, "ways": [{"id": "a", "kind": "chute"}]}"#,
         )
         .open();
     assert_eq!(w.dungeons.keys().collect::<Vec<_>>(), ["cellar"]);
@@ -99,7 +99,6 @@ fn another_packages_dungeon_names_things_as_the_world_does() {
     assert!(source.dungeon("cellar").is_none());
     let dungeons = read_dungeons(&source, &|id| id == "isles:gobl0001", &|_| false);
     let cellar = &dungeons["isles:cellar"];
-    assert_eq!(cellar.land, "isles:main");
     let Way::Portal { world, .. } = &cellar.ways[0];
     assert_eq!(world.land, "isles:main");
     assert_eq!(cellar.placed[0].creature, "isles:gobl0001");
@@ -167,7 +166,7 @@ fn a_step_into_a_shut_portal_stops_at_its_surface_and_slides_along_it() {
 fn a_portal_has_a_pattern_and_a_color_or_its_dungeons_usual_ones() {
     let read = |look: &str| {
         let way = format!(
-            r#"{{"id": "a", "kind": "portal", "inside": {{"at": [0, 0, 0]}}, "world": {{"at": [0, 0, 0]}}{look}}}"#
+            r#"{{"id": "a", "kind": "portal", "inside": {{"at": [0, 0, 0]}}, "world": {{"land": "main", "at": [0, 0, 0]}}{look}}}"#
         );
         serde_json::from_str::<Way>(&way)
     };

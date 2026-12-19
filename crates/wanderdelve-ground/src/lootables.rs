@@ -289,8 +289,7 @@ fn secret_of(object: &str, raw: &serde_json::Value) -> bool {
     }
 }
 
-/// The objects of a dungeon's own, as `package_tile_objects` gives a Land's: none of the Land's it
-/// stands in, so those can't be looted or used there.
+/// A dungeon's objects, as `package_tile_objects` gives a Land's.
 fn dungeon_objects(dungeon: &crate::dungeon::DungeonAt) -> Vec<Placement> {
     let mut out = Vec::new();
     for (cx, cz) in dungeon.chunks() {

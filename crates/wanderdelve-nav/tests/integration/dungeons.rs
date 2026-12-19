@@ -30,10 +30,6 @@ fn the_test_dungeon_is_walked_from_its_portal_to_its_far_room_and_not_outside() 
     let way = find_path(&g, inside.at, out.end.at, 0.0, PATH_FAR_FT).unwrap_or_default();
     assert_ne!(way.last(), Some(&out.end.at), "a way out on foot");
     assert!(g.enters(inside.at, out.end.at).unwrap().is_some());
-    assert!(
-        g.sees(inside.at, out.end.at).unwrap(),
-        "its door's there to see out of"
-    );
 
     // Its release plays the same.
     let built = wanderdelve_source::release::build(&path).unwrap();

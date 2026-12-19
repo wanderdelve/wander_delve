@@ -182,7 +182,6 @@ pub struct Ground {
     /// A dungeon's own structures: as they're planned, and by placement with their openings to the
     /// outside shut (dungeon.rs).
     own_structures: Cache<(), Arc<Vec<PlacedStructure>>>,
-    sealed: Cache<String, Option<Arc<PreparedStructure>>>,
     /// The biomes its cells store, read when first asked for.
     biomes: std::sync::OnceLock<Arc<Biomes>>,
     /// A package Land's slabs by plate, and its placed structures with the tiles they reach.
@@ -240,8 +239,6 @@ struct LandAt {
 struct LandPlaced {
     slabs: HashMap<(i64, i64), Vec<Slab>>,
     structures: Vec<Placement>,
-    /// The ids of those that are a dungeon's own.
-    own: std::collections::HashSet<String>,
     /// Its roads and worn areas, which mark the cells they cover.
     roads: road_cells::RoadCells,
 }
@@ -258,13 +255,14 @@ impl Ground {
     }
 
     fn made(source: Arc<Source>, continent: &str, dungeon: Option<dungeon::DungeonAt>) -> Ground {
-        let at = match source.land(continent) {
-            Some(land) => LandAt {
+        let at = match (&dungeon, source.land(continent)) {
+            (Some(dungeon), _) => dungeon.no_land(),
+            (None, Some(land)) => LandAt {
                 slug: land.slug.clone(),
                 folder: land.folder.clone(),
                 key: land.key.clone(),
             },
-            None => LandAt {
+            (None, None) => LandAt {
                 slug: source.slug.clone(),
                 folder: source.folder.clone(),
                 key: continent.to_string(),
@@ -276,7 +274,6 @@ impl Ground {
             at,
             dungeon,
             own_structures: Cache::default(),
-            sealed: Cache::default(),
             biomes: std::sync::OnceLock::new(),
             land: Cache::default(),
             plates: Cache::default(),
@@ -546,20 +543,24 @@ impl Ground {
             .filter(|pl| pl.tiles.iter().any(home))
             .cloned()
             .collect();
-        if chunk.is_none() && slabs.is_empty() && structures.is_empty() {
+        let own = match &self.dungeon {
+            Some(dungeon) => dungeon.placements(cx, cz)?,
+            None => Vec::new(),
+        };
+        if chunk.is_none() && slabs.is_empty() && structures.is_empty() && own.is_empty() {
             return Ok(None);
         }
-        let mut p = Plate::default();
+        let mut p = Plate {
+            tiles: grid_tiles::bare_tiles(&own, px, pz),
+            ..Plate::default()
+        };
         if let Some(chunk) = chunk {
-            let mut placed = wanderdelve_source::placements::Placements::read_chunk(
+            let placed = wanderdelve_source::placements::Placements::read_chunk(
                 &self.at.folder,
                 &self.at.key,
                 cx,
                 cz,
             )?;
-            if let Some(dungeon) = &self.dungeon {
-                placed.extend(dungeon.placements(cx, cz)?);
-            }
             let caves = self.land_caves()?;
             p.tiles = grid_tiles::tiles_of(&chunk, &placed, px, pz);
             for (&index, tile) in p.tiles.iter_mut() {
@@ -609,16 +610,9 @@ impl Ground {
                 out.slabs.entry(home).or_default().push(slab);
             }
             let lands = self.source.land_records(&self.continent, "placed-structures");
-            let lands = lands.into_iter().map(|(id, v)| (id, v, false));
-            let own = of_dungeon("placed-structures").into_iter();
-            for (id, v, own) in lands.chain(own.map(|(id, v)| (id, v, true))) {
+            for (id, v) in lands.into_iter().chain(of_dungeon("placed-structures")) {
                 let mut pl: Placement = serde_json::from_value(v)
                     .map_err(|e| Error::new(format!("placed structure {id}: {e}")))?;
-                if own {
-                    out.own.insert(pl.id.clone());
-                } else if self.dungeon.as_ref().is_some_and(|d| d.replaces.contains(&pl.id)) {
-                    continue;
-                }
                 if let Some(prepared) = self.structure(&pl.structure)? {
                     pl.tiles = place(prepared, pl.at, pl.turn).tiles();
                 }
@@ -632,8 +626,11 @@ impl Ground {
     pub fn drawn_tile(&self, tx: i64, tz: i64) -> Result<Option<DrawnTile>> {
         let land = self.land_placed()?;
         let tile = self.with_tile(tx, tz, |tile| {
+            if tile.heights.is_empty() {
+                return None;
+            }
             let paint = tile.paint.clone();
-            Ok(DrawnTile {
+            Some(DrawnTile {
                 biomes: self.biomes().clone(),
                 heights: tile.heights.clone(),
                 terrain: tile.biome.iter().map(|&c| self.biomes().place(c)).collect(),
@@ -646,7 +643,7 @@ impl Ground {
                 ways: land.roads.ways(tx, tz),
             })
         })?;
-        tile.transpose()
+        Ok(tile.flatten())
     }
 
     /// The height of tile `t`'s ground at 4 ft point (si, sj), continent feet over PIECE_FT, in a
@@ -676,7 +673,10 @@ impl Ground {
     /// there's no tile.
     pub fn face_at(&self, x: f64, z: f64) -> Result<Option<(f64, f64)>> {
         let (tx, tz) = ((x / TILE_FT).floor() as i64, (z / TILE_FT).floor() as i64);
-        self.with_tile(tx, tz, |t| {
+        let face = self.with_tile(tx, tz, |t| {
+            if t.heights.is_empty() {
+                return None;
+            }
             let u = (x - tx as f64 * TILE_FT) / CELL_FT;
             let v = (z - tz as f64 * TILE_FT) / CELL_FT;
             let i = (CELL_CORNERS - 2).min(u.floor() as usize);
@@ -685,16 +685,17 @@ impl Ground {
             // A cell a cave mouth reaches is stood on its pieces, which meet the mouth's edge at its
             // heights.
             if t.cut.contains(&((j * TILE_CELLS + i) as i64)) {
-                return piece_face(x, z, |si, sj| Self::piece_corner(t, tx, tz, si, sj));
+                return Some(piece_face(x, z, |si, sj| Self::piece_corner(t, tx, tz, si, sj)));
             }
             let (nw, ne) = (t.corner(i, j), t.corner(i + 1, j));
             let (sw, se) = (t.corner(i, j + 1), t.corner(i + 1, j + 1));
             let down = splits_down(i as i64, j as i64);
-            (
+            Some((
                 face_height(nw, ne, sw, se, fu, fv, down),
                 face_slope(nw, ne, sw, se, fu, fv, CELL_FT, down),
-            )
-        })
+            ))
+        })?;
+        Ok(face.flatten())
     }
 
     /// The cell at (x, z)'s index in its tile, and the tile.
@@ -751,8 +752,11 @@ impl Ground {
     }
 
     /// The water at (x, z): its level and type, or None where it's dry. Off the tiles it's the
-    /// sea's.
+    /// sea's, but a dungeon has none.
     pub fn water_at(&self, x: f64, z: f64) -> Result<Option<(f64, u8)>> {
+        if !self.has_outside() {
+            return Ok(None);
+        }
         let (tx, tz, k) = Self::cell(x, z);
         let Some(found) = self.with_tile(tx, tz, |t| {
             let level = t.level.as_ref()?;
