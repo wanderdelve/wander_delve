@@ -23,6 +23,8 @@ pub const TILE_SQUARES: i64 = (TILE_CELLS / CHUNK_CELLS) as i64;
 
 /// A Land's ground, shared between the editor and drawing.
 pub struct Terrain {
+    /// Whether there's ground and sky round what's placed, as a dungeon hasn't.
+    outside: bool,
     ground: RwLock<Ground>,
     /// The trees and objects placed on it.
     placed: RwLock<Placements>,
@@ -79,9 +81,23 @@ impl Terrain {
         Terrain::with(ground, Placements::default())
     }
 
+    /// A dungeon's: what's placed in it, with no ground.
+    pub fn indoors(placed: Placements) -> Terrain {
+        Terrain {
+            outside: false,
+            ..Terrain::with(Ground::default(), placed)
+        }
+    }
+
+    /// Whether there's ground and sky round what's placed, as a dungeon hasn't.
+    pub fn has_outside(&self) -> bool {
+        self.outside
+    }
+
     /// The ground with what's placed on it.
     pub fn with(ground: Ground, placed: Placements) -> Terrain {
         Terrain {
+            outside: true,
             ground: RwLock::new(ground),
             placed: RwLock::new(placed),
             changed: Mutex::default(),

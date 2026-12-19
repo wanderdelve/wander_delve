@@ -6,6 +6,7 @@ fn marker(id: &str, at: [f64; 2], yaw: Option<f64>) -> Marker {
         id: id.into(),
         name: String::new(),
         at,
+        y: None,
         yaw,
     }
 }

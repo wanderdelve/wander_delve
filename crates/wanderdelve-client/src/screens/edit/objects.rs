@@ -218,7 +218,13 @@ impl EditScreen {
             .unwrap_or_default();
         let ghost = hit
             .filter(|_| usable)
-            .and_then(|at| self.object.placement(self.grid.snap(at), &own));
+            .and_then(|at| self.object.placement(self.grid.snap(at), &own))
+            .map(|mut p| {
+                if let Some(y) = self.floor_under() {
+                    p.at = vec![p.x(), y, p.z()];
+                }
+                p
+            });
         self.ghosts.extend(ghost.clone());
         let (true, Some(p), Some(editing)) = (click, ghost, self.editing.as_mut()) else {
             return;

@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::pick::ground_hit;
+use super::pick::{floor_hit, ground_hit};
 
 #[test]
 fn a_ray_meets_flat_ground_where_it_crosses_it() {
@@ -33,5 +33,35 @@ fn a_ray_meets_the_first_hill_in_its_way_and_misses_ground_it_never_reaches() {
     assert!(
         hit.is_some_and(|h| (h.x - 2000.0).abs() < 0.5),
         "{hit:?} over no ground first"
+    );
+}
+
+#[test]
+fn a_ray_lands_on_the_first_floor_under_it_or_on_the_level() {
+    // Two stories over x from 0 to 20, at 4 and 16 ft.
+    let floors = |x: f32, _: f32| match (0.0..20.0).contains(&x) {
+        true => vec![4.0, 16.0],
+        false => Vec::new(),
+    };
+    let down = |x: f32, y: f32| floor_hit(Vec3::new(x, y, 5.0), Vec3::NEG_Y, floors, 2.0);
+    let close = |hit: Option<Vec3>, y: f32| (hit.unwrap().y - y).abs() < 0.01;
+    assert!(close(down(10.0, 30.0), 16.0), "the upper story from over it");
+    assert!(close(down(10.0, 12.5), 4.0), "the lower from within it");
+    assert!(close(down(40.0, 30.0), 2.0), "the level where there's no floor");
+    let slant = floor_hit(
+        Vec3::new(-10.0, 12.0, 5.0),
+        Vec3::new(1.0, -0.5, 0.0).normalize(),
+        floors,
+        2.0,
+    );
+    let slant = slant.unwrap();
+    assert!(
+        (slant.x - 6.0).abs() < 0.05 && (slant.y - 4.0).abs() < 0.01,
+        "{slant}"
+    );
+    assert_eq!(
+        floor_hit(Vec3::new(10.0, 12.0, 5.0), Vec3::Y, floors, 2.0),
+        None,
+        "looking up"
     );
 }

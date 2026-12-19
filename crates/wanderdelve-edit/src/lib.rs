@@ -309,6 +309,9 @@ impl Editing {
     /// Opens Land `land` of the package in source folder `folder`, or its only Land where `land`
     /// is None.
     pub fn open(folder: &Path, land: Option<&str>) -> Result<Editing, String> {
+        if let Some(id) = land.and_then(|l| l.strip_prefix(&wanderdelve_world::dungeons::ground_name(""))) {
+            return Editing::open_dungeon(folder, id);
+        }
         let package = read_package(folder)?;
         let land = match land {
             Some(key) => key.to_string(),
@@ -342,8 +345,11 @@ impl Editing {
             folder: folder.to_path_buf(),
             package,
             land,
+            terrain: Arc::new(match &dungeon {
+                Some(_) => Terrain::indoors(placed),
+                None => Terrain::with(ground, placed),
+            }),
             dungeon,
-            terrain: Arc::new(Terrain::with(ground, placed)),
             history: History::default(),
             stroke: None,
             surface: None,

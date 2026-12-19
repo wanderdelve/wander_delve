@@ -113,6 +113,7 @@ impl EditScreen {
             .map(|u| Marker {
                 name: words(&u, "name"),
                 at: [u.at.0, u.at.2],
+                y: u.at.1,
                 yaw: Some(u.yaw.to_radians()),
                 id: u.id,
             })
@@ -682,6 +683,7 @@ impl EditScreen {
         let Some(act) = pointer.mark(&mut self.uniting.markers, &markers, &view) else {
             return;
         };
+        let floor = self.floor_under();
         let editing = self.editing.as_mut().expect("open");
         let done = match act {
             Act::Add(at) => match &self.uniting.kind {
@@ -694,7 +696,10 @@ impl EditScreen {
                     };
                     let placed = match &self.uniting.planned {
                         Some((id, _)) => editing.place_npc_plan(id, &k.id, &at, 0.0),
-                        None => editing.place_unit(&who, &at, 0.0),
+                        None => match floor {
+                            Some(y) => editing.place_unit(&who, &[at[0], y, at[1]], 0.0),
+                            None => editing.place_unit(&who, &at, 0.0),
+                        },
                     };
                     placed.map(|u| {
                         self.uniting.planned = None;
@@ -704,9 +709,12 @@ impl EditScreen {
                 }
             },
             Act::Move(id, to) => match editing.unit(&id) {
-                Some(u) => editing
-                    .move_units(&[id], [to[0] - u.at.0, 0.0, to[1] - u.at.2], 0.0)
-                    .map(drop),
+                Some(u) => {
+                    let up = floor.zip(u.at.1).map_or(0.0, |(floor, y)| floor - y);
+                    editing
+                        .move_units(&[id], [to[0] - u.at.0, up, to[1] - u.at.2], 0.0)
+                        .map(drop)
+                }
                 None => Ok(()),
             },
             Act::Face(id, yaw) => editing
@@ -760,9 +768,10 @@ impl EditScreen {
                 id: u.id.clone(),
                 name: String::new(),
                 at: [u.at.0, u.at.2],
+                y: u.at.1,
                 yaw: Some(u.yaw.to_radians()),
             };
-            let y = view.ground(m.at);
+            let y = m.height(&view);
             let Some(at) = view.screen(m.at, y).map(|s| egui::pos2(s[0], s[1])) else {
                 continue;
             };

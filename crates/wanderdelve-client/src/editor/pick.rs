@@ -40,6 +40,28 @@ pub fn ground_hit(from: Vec3, way: Vec3, height: impl Fn(f32, f32) -> Option<f32
     None
 }
 
+/// How far a ray looks for a floor, feet, and how far apart the points it looks at are.
+const FLOOR_FAR_FT: f32 = 600.0;
+const FLOOR_STEP_FT: f32 = 1.0;
+
+/// Where the ray from `from` going `way` (a unit vector) first comes down on a floor, whose heights
+/// at (x, z) `floors` gives, or else where it meets the level at height `level`.
+pub fn floor_hit(from: Vec3, way: Vec3, floors: impl Fn(f32, f32) -> Vec<f32>, level: f32) -> Option<Vec3> {
+    let mut last = from;
+    let mut t = 0.0;
+    while way.y < 0.0 && t < FLOOR_FAR_FT {
+        t += FLOOR_STEP_FT;
+        let p = from + way * t;
+        let passed = floors(p.x, p.z).into_iter().filter(|&h| p.y <= h && h <= last.y);
+        if let Some(h) = passed.reduce(f32::max) {
+            return Some(from + way * ((h - from.y) / way.y));
+        }
+        last = p;
+    }
+    let t = (level - from.y) / way.y;
+    (t.is_finite() && t > 0.0 && t < FARTHEST_FT).then(|| from + way * t)
+}
+
 /// How far along the ray from `from` going `way` (a unit vector) it first meets structure `placed`,
 /// within `within` ft.
 pub fn placed_hit(placed: &PlacedStructure, from: [f64; 3], way: [f64; 3], within: f64) -> Option<f64> {

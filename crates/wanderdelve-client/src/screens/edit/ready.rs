@@ -77,7 +77,8 @@ impl EditScreen {
     /// Checks the Land again, on another thread, once it's changed and settled.
     pub(super) fn keep_ready(&mut self, ctx: &egui::Context) {
         let Some(editing) = &self.editing else { return };
-        if self.stroking || self.busy() {
+        // What's checked is all of a Land's.
+        if self.stroking || self.busy() || editing.dungeon().is_some() {
             return;
         }
         self.ready.found.keep_up(ctx, editing.edits(), || {

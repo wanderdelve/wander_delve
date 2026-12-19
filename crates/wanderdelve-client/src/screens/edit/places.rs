@@ -67,6 +67,7 @@ impl EditScreen {
                         id: format!("{}/{}", k.kind, p.id),
                         name: p.name,
                         at: p.at,
+                        y: None,
                         yaw: None,
                     })
             })

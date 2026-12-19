@@ -28,7 +28,7 @@ const CEILING_FT: f64 = 4000.0;
 /// You, and the ground round you.
 pub(super) struct You {
     pub builder: Builder,
-    footing: Footing,
+    pub(super) footing: Footing,
 }
 
 /// Your body as it's drawn: what bodies are made of, once that's read, and its figure.

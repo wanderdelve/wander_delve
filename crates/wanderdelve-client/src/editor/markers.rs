@@ -18,7 +18,16 @@ pub struct Marker {
     pub id: String,
     pub name: String,
     pub at: [f64; 2],
+    /// A height of its own, ft, or None on the ground.
+    pub y: Option<f64>,
     pub yaw: Option<f64>,
+}
+
+impl Marker {
+    /// The height it's shown at in `view`.
+    pub fn height(&self, view: &dyn View) -> f64 {
+        self.y.unwrap_or_else(|| view.ground(self.at))
+    }
 }
 
 /// What of a marker's held.
@@ -66,7 +75,7 @@ pub fn facing_end(m: &Marker, y: f64, view: &dyn View) -> Option<[f64; 2]> {
 pub fn under(markers: &[Marker], pointer: [f32; 2], view: &dyn View) -> Option<(String, Grip)> {
     let mut best: Option<(f32, String, Grip)> = None;
     for m in markers {
-        let y = view.ground(m.at);
+        let y = m.height(view);
         let grips = [(Some(m.at), Grip::Body), (facing_end(m, y, view), Grip::Facing)];
         for (at, grip) in grips {
             let Some(s) = at.and_then(|at| view.screen(at, y)) else {

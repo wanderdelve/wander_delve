@@ -58,6 +58,7 @@ impl EditScreen {
                         for tip in self.tips() {
                             ui.label(theme::muted(tip));
                         }
+                        self.level_row(ui);
                         ui.horizontal_wrapped(|ui| self.tool_settings(ui));
                     });
             });
@@ -71,13 +72,18 @@ impl EditScreen {
         spacing.item_spacing = GAP;
         // As tall as a name and its padding, and no taller.
         spacing.interact_size.y = 0.0;
-        for (n, (group, tools)) in Tool::GROUPS.into_iter().enumerate() {
+        let indoors = self.indoors();
+        let shown = |tool: &Tool| !indoors || tool.indoors();
+        let groups = Tool::GROUPS
+            .into_iter()
+            .filter(|(_, tools)| tools.iter().any(shown));
+        for (n, (group, tools)) in groups.enumerate() {
             if n > 0 {
                 ui.add_space(GROUP_GAP);
             }
             ui.label(theme::section(group).size(HEADING_SIZE));
             ui.horizontal_wrapped(|ui| {
-                for &tool in tools {
+                for &tool in tools.iter().filter(|t| shown(t)) {
                     let now = self.brush.tool == tool;
                     let name = egui::RichText::new(tool.name()).size(NAME_SIZE);
                     let button = ui.add_enabled(!busy, egui::Button::selectable(now, name));
@@ -104,8 +110,28 @@ impl EditScreen {
         }
     }
 
+    /// In a dungeon, the height things go at where there's no floor to point at.
+    fn level_row(&mut self, ui: &mut egui::Ui) {
+        if !self.indoors() || self.brush.tool == Tool::Pick {
+            return;
+        }
+        ui.horizontal(|ui| {
+            let label = ui.label("Level").on_hover_text(
+                "The height structures and templates go at, and other things where there's no floor",
+            );
+            let drag = egui::DragValue::new(&mut self.level).speed(0.25).suffix(" ft");
+            ui.add(drag).labelled_by(label.id);
+        });
+    }
+
     /// The ground's height under the pointer, and the water's.
     fn under_pointer(&self) -> String {
+        if self.indoors() {
+            return match self.under {
+                Some([_, y, _]) => format!("Height here {y:.1} ft"),
+                None => "Height here -".into(),
+            };
+        }
         let Some([_, ground, _]) = self.under else {
             return "Ground here -".to_string();
         };

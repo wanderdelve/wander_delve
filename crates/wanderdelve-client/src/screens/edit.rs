@@ -28,7 +28,7 @@ use crate::editor::grow_tool::{GrowTool, Over};
 use crate::editor::handles::Handles;
 use crate::editor::object_tool::ObjectTool;
 use crate::editor::paint_tool::PaintTool;
-use crate::editor::pick::ground_hit;
+use crate::editor::pick::{floor_hit, ground_hit};
 use crate::editor::picked::Picked;
 use crate::editor::polygon::Polygon;
 use crate::editor::ridge_tool::RidgeTool;
@@ -113,6 +113,8 @@ pub struct EditScreen {
     /// The ground under the cursor last frame, x, y and z in feet, and any water's level there.
     under: Option<[f64; 3]>,
     under_water: Option<f64>,
+    /// In a dungeon, the height things go at where there's no floor, ft.
+    level: f64,
     /// The ridge being shaped, live till the tool's left.
     ridge: RidgeTool,
     /// The erosion tools' area, laid as a polygon or the whole Land, how many steps each runs,
@@ -248,6 +250,8 @@ mod biomes;
 mod cave_draft;
 mod cave_hands;
 mod caves;
+#[cfg(test)]
+mod dungeon_tests;
 mod erosion;
 mod finds;
 mod flow;
@@ -286,6 +290,19 @@ mod you;
 mod zones;
 pub(crate) use zones::parse_levels;
 
+/// Where the camera starts in dungeon `editing`: off from the middle of its structures, looking down
+/// at them.
+fn over_dungeon(editing: &Editing) -> Fly {
+    /// How far off it starts, ft.
+    const OFF_FT: f32 = 120.0;
+    let placed = editing.structures();
+    let n = placed.len().max(1) as f64;
+    let middle = [0, 1, 2].map(|k| (placed.iter().map(|p| p.at[k]).sum::<f64>() / n) as f32);
+    let mut fly = Fly::at(Vec3::ZERO, 0.0, -35.0);
+    fly.look_at(Vec3::from_array(middle), OFF_FT);
+    fly
+}
+
 impl EditScreen {
     /// Opens Land `land` of the package in source folder `folder`, or its only Land, off the
     /// window's thread once it shows.
@@ -293,6 +310,22 @@ impl EditScreen {
         let mut screen = EditScreen::titled(format!("Edit {}", folder.display()));
         screen.to_open = Some((folder.to_path_buf(), land));
         screen
+    }
+
+    /// Opens dungeon `id` of the package in source folder `folder`, the same.
+    pub fn open_dungeon(folder: &Path, id: &str) -> EditScreen {
+        EditScreen::open(folder, Some(wanderdelve_world::dungeons::ground_name(id)))
+    }
+
+    /// Whether it's a dungeon that's open.
+    fn indoors(&self) -> bool {
+        self.editing.as_ref().is_some_and(|e| e.dungeon().is_some())
+    }
+
+    /// In a dungeon, the height of the floor under the pointer, or the level where there's none.
+    fn floor_under(&self) -> Option<f64> {
+        self.indoors()
+            .then(|| self.under.map_or(self.level, |[_, y, _]| y))
     }
 
     /// The screen called `title`, with no Land yet.
@@ -317,6 +350,7 @@ impl EditScreen {
             shapes: Arc::new(Mutex::new(Vec::new())),
             under: None,
             under_water: None,
+            level: 0.0,
             ridge: RidgeTool::default(),
             area: Polygon::default(),
             whole: false,
@@ -429,7 +463,17 @@ impl EditScreen {
         match done {
             Ok((editing, biome_problem, drawn)) => {
                 self.biome_problem = biome_problem;
-                self.title = format!("Edit {} · {}", editing.slug(), editing.land());
+                let place = match editing.dungeon() {
+                    Some(_) => editing.place_name(),
+                    None => editing.land(),
+                };
+                self.title = format!("Edit {} · {place}", editing.slug());
+                if editing.dungeon().is_some() {
+                    if !self.brush.tool.indoors() {
+                        self.brush.pick(Tool::Structure);
+                    }
+                    self.fly.get_or_insert_with(|| over_dungeon(&editing));
+                }
                 let terrain = editing.terrain();
                 let bounds = terrain.bounds().unwrap_or([0.0; 4]);
                 let middle = ((bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0);
@@ -558,7 +602,11 @@ impl EditScreen {
             } else {
                 "Play-test"
             };
-            if ui.add_enabled(!busy, egui::Button::new(label)).clicked() {
+            if ui
+                .add_enabled(!busy && !self.indoors(), egui::Button::new(label))
+                .on_disabled_hover_text("A dungeon can't be play-tested from here yet")
+                .clicked()
+            {
                 nav = self.play_test(packages);
             }
             if ui
@@ -702,10 +750,20 @@ impl EditScreen {
 
         let aspect = rect.width() / rect.height().max(1.0);
         let camera = fly.camera(aspect);
+        let floors = |x: f32, z: f32| -> Vec<f32> {
+            let you = self.you.as_ref();
+            let sample = you
+                .and_then(|you| crate::walker::WalkGround::sample(&you.footing, f64::from(x), f64::from(z)));
+            sample.map_or_else(Vec::new, |s| s.footholds.iter().map(|&h| h as f32).collect())
+        };
+        let indoors = self.indoors();
         let pick = |p: egui::Pos2| {
             let x = (p.x - rect.left()) / rect.width() * 2.0 - 1.0;
             let y = 1.0 - (p.y - rect.top()) / rect.height() * 2.0;
-            ground_hit(camera.at, camera.ray(x, y), height)
+            match indoors {
+                true => floor_hit(camera.at, camera.ray(x, y), floors, self.level as f32),
+                false => ground_hit(camera.at, camera.ray(x, y), height),
+            }
         };
         let pointer = ui.input(|i| i.pointer.latest_pos());
         let over = response.hovered() || self.stroking;
@@ -905,11 +963,15 @@ impl EditScreen {
                         .show(ui, |ui| ui.colored_label(ready::RED, said));
                 }
                 ui.horizontal(|ui| {
-                    back.show(ui, |ui| self.ready_button(ui));
+                    if !self.indoors() {
+                        back.show(ui, |ui| self.ready_button(ui));
+                    }
                     back.inner_margin(egui::Margin::symmetric(6, 0))
                         .show(ui, |ui| self.night_box(ui));
-                    back.inner_margin(egui::Margin::symmetric(6, 0))
-                        .show(ui, |ui| self.steep_box(ui, shared));
+                    if !self.indoors() {
+                        back.inner_margin(egui::Margin::symmetric(6, 0))
+                            .show(ui, |ui| self.steep_box(ui, shared));
+                    }
                 });
             });
     }

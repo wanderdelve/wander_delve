@@ -167,6 +167,10 @@ impl Tiles {
 }
 
 impl TileSource for Tiles {
+    fn has_outside(&self) -> bool {
+        self.terrain.has_outside()
+    }
+
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
         let biomes = self.biomes.lock().expect("the editor's biomes").clone();
         self.terrain.drawn_tile(tx, tz, biomes)

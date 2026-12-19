@@ -29,6 +29,7 @@ impl EditScreen {
                     id: g.id,
                     name: g.name,
                     at: g.at,
+                    y: None,
                     yaw: None,
                 })
                 .collect(),
@@ -39,6 +40,7 @@ impl EditScreen {
                     id: a.id,
                     name: a.name,
                     at: a.at,
+                    y: None,
                     yaw: Some(a.yaw),
                 })
                 .collect(),
@@ -218,7 +220,7 @@ impl EditScreen {
         };
         let view = Seen::of(camera, rect, editing);
         for m in self.markers() {
-            let y = view.ground(m.at);
+            let y = m.height(&view);
             let Some([x, sy]) = view.screen(m.at, y) else {
                 continue;
             };

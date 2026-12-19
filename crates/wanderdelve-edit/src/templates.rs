@@ -417,6 +417,7 @@ impl Editing {
         let anchor = [x, y, z];
         let there = turner(anchor, turn);
         let from = (!t.id.is_empty()).then(|| t.id.clone());
+        let indoors = self.dungeon().is_some();
         // Its structures turn x toward z, the other way from its objects and slabs.
         let mut taken: BTreeSet<String> = self.structures().into_iter().map(|p| p.id).collect();
         let structures: Vec<StructurePlacement> = t
@@ -440,7 +441,8 @@ impl Editing {
             .map(|o| {
                 let [ox, oz] = there(o.at);
                 let mut p = Placement::new(&o.kind, round(ox), round(oz));
-                if let Some(up) = o.y {
+                // A dungeon has no ground for those on it, so they go at the anchor's height.
+                if let Some(up) = o.y.or(indoors.then_some(0.0)) {
                     p.at = vec![p.x(), round(up + y), p.z()];
                 }
                 p.turn = (o.yaw + turn.to_radians()).to_degrees();

@@ -137,8 +137,9 @@ impl EditScreen {
         };
         let [x, z] = StructureTool::anchor(at);
         let turn = self.structure.turn;
+        let level = editing.dungeon().map(|_| self.level);
         let ghost = editing.plan(&kind).ok().and_then(|plan| {
-            let y = editing.structure_ground(&plan, x, z)?;
+            let y = level.or_else(|| editing.structure_ground(&plan, x, z))?;
             Some((plan, [x, y, z]))
         });
         let Some((plan, at)) = ghost else {
@@ -182,7 +183,7 @@ impl EditScreen {
         if !click {
             return;
         }
-        let done = editing.place_structure(&kind, &[x, z], turn);
+        let done = editing.place_structure(&kind, &at, turn);
         if self.keep(done) {
             self.structure.placed();
             self.structure_ghost = None;

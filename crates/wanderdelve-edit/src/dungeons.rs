@@ -81,18 +81,20 @@ impl DungeonChange {
     }
 }
 
-fn row(id: &str, settings: &Map<String, Value>) -> DungeonRow {
-    let levels = settings.get("levels").cloned().unwrap_or_default();
-    DungeonRow {
-        id: id.into(),
-        name: settings
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .into(),
-        levels: serde_json::from_value(levels).unwrap_or([1, 1]),
-        players: settings.get("players").and_then(Value::as_i64).unwrap_or(1),
-        sight: settings.get("sight").and_then(Value::as_f64),
+impl DungeonRow {
+    pub(crate) fn of(id: &str, settings: &Map<String, Value>) -> DungeonRow {
+        let levels = settings.get("levels").cloned().unwrap_or_default();
+        DungeonRow {
+            id: id.into(),
+            name: settings
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .into(),
+            levels: serde_json::from_value(levels).unwrap_or([1, 1]),
+            players: settings.get("players").and_then(Value::as_i64).unwrap_or(1),
+            sight: settings.get("sight").and_then(Value::as_f64),
+        }
     }
 }
 
@@ -109,7 +111,9 @@ fn settings(folder: &Folder, id: &str) -> Result<Map<String, Value>, String> {
 pub fn dungeons(folder: &Path) -> Result<Vec<DungeonRow>, String> {
     let at = Folder::open(folder).map_err(|e| e.to_string())?;
     let ids = at.folders(DUNGEONS).map_err(|e| e.to_string())?;
-    ids.iter().map(|id| Ok(row(id, &settings(&at, id)?))).collect()
+    ids.iter()
+        .map(|id| Ok(DungeonRow::of(id, &settings(&at, id)?)))
+        .collect()
 }
 
 /// Gives the package in source folder `folder` a dungeon called `name` with nothing in it yet, for
@@ -135,7 +139,7 @@ pub fn new_dungeon(folder: &Path, name: &str, change: &DungeonChange) -> Result<
     usual.set(&mut dungeon.settings)?;
     change.set(&mut dungeon.settings)?;
     dungeon.write(&at).map_err(|e| e.to_string())?;
-    Ok(row(&id, &dungeon.settings))
+    Ok(DungeonRow::of(&id, &dungeon.settings))
 }
 
 /// Sets what `change` gives of dungeon `id` of the package in source folder `folder`. Gives it as
@@ -144,7 +148,7 @@ pub fn change_dungeon(folder: &Path, id: &str, change: &DungeonChange) -> Result
     let at = Folder::open(folder).map_err(|e| e.to_string())?;
     let mut settings = settings(&at, id)?;
     change.set(&mut settings)?;
-    let out = row(id, &settings);
+    let out = DungeonRow::of(id, &settings);
     let path = format!("{DUNGEONS}/{id}/dungeon.json");
     at.write(&path, &wanderdelve_source::pretty(&Value::Object(settings)))
         .map_err(|e| e.to_string())?;
@@ -178,6 +182,15 @@ impl Editing {
         };
         package.lands.insert(key.clone(), land);
         Editing::of(folder, package, key, Some(id.into()))
+    }
+
+    /// The name of the Land or dungeon that's open, or its key where it has none.
+    pub fn place_name(&self) -> &str {
+        let name = self.package.lands[&self.land]
+            .settings
+            .get("name")
+            .and_then(Value::as_str);
+        name.unwrap_or(self.dungeon().unwrap_or(&self.land))
     }
 
     /// The dungeon that's open, by id, when it isn't a Land.
