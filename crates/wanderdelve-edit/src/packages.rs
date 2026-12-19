@@ -49,6 +49,7 @@ pub fn holds(folder: &Folder, manifest: &Manifest) -> Result<Holds, String> {
     Ok(Holds {
         records: kinds("records")?,
         lands: kinds("lands")?,
+        dungeons: kinds("dungeons")?,
         assets: kinds(assets::DIR)?,
     })
 }

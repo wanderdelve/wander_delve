@@ -151,9 +151,12 @@ impl Zipped {
             format!("{dir}/")
         };
         let mut out = BTreeSet::new();
-        // Its Lands are in its records file, whether or not they have files of their own.
+        // Its Lands and dungeons are in its records file, whether or not they have files of their own.
         if folders && dir == "lands" {
             out.extend(self.contents()?.lands().map(str::to_string));
+        }
+        if folders && dir == crate::dungeon::DUNGEONS {
+            out.extend(self.contents()?.dungeons().map(str::to_string));
         }
         for name in self
             .names

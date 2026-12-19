@@ -39,6 +39,9 @@ pub struct Holds {
     pub records: Vec<String>,
     /// Its Lands' keys.
     pub lands: Vec<String>,
+    /// Its dungeons' ids, left out where it has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dungeons: Vec<String>,
     /// The kinds of its assets.
     pub assets: Vec<String>,
 }

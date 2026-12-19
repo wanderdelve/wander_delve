@@ -36,17 +36,28 @@ impl Dungeon {
 
     /// Dungeon `id` of the package in `folder`.
     pub fn read(folder: &Folder, id: &str) -> Result<Self, Error> {
+        let mut dungeon = Dungeon::read_records(folder, id)?;
+        dungeon.placements = Placements::read(folder, &format!("{DUNGEONS}/{id}/placements"))?;
+        Ok(dungeon)
+    }
+
+    /// Dungeon `id` of the package in `folder`, its settings and records alone, leaving its
+    /// placements unread.
+    pub fn read_records(folder: &Folder, id: &str) -> Result<Self, Error> {
         let mut dungeon = Dungeon::new(id)?;
-        let dir = format!("{DUNGEONS}/{id}");
         dungeon.settings = Dungeon::settings(folder, id)?;
-        dungeon.records = Records::read(folder, &format!("{dir}/records"))?;
-        dungeon.placements = Placements::read(folder, &format!("{dir}/placements"))?;
+        dungeon.records = Records::read(folder, &format!("{DUNGEONS}/{id}/records"))?;
         Ok(dungeon)
     }
 
     /// Dungeon `id`'s settings, `dungeon.json`, which it has to have.
     pub fn settings(folder: &Folder, id: &str) -> Result<Map<String, Value>, Error> {
         let path = format!("{DUNGEONS}/{id}/dungeon.json");
+        if let Some(contents) = folder.release_contents() {
+            return contents?
+                .dungeon_settings(id)
+                .ok_or_else(|| Error::Invalid(path, "isn't there".to_string()));
+        }
         let Some(bytes) = folder.read(&path)? else {
             return Err(Error::Invalid(path, "isn't there".to_string()));
         };

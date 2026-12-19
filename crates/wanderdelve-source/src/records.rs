@@ -36,17 +36,7 @@ impl Records {
     pub fn read(folder: &Folder, dir: &str) -> Result<Self, Error> {
         // A release keeps its records in its records file instead.
         if let Some(contents) = folder.release_contents() {
-            let contents = contents?;
-            if dir == "records" {
-                return Ok(contents.records());
-            }
-            let land = dir
-                .strip_prefix("lands/")
-                .and_then(|d| d.strip_suffix("/records"));
-            return Ok(land
-                .and_then(|key| contents.land(key))
-                .map(|(_, records)| records)
-                .unwrap_or_default());
+            return Ok(contents?.records_in(dir));
         }
         let mut out = Records::default();
         for kind in folder.folders(dir)? {
@@ -189,14 +179,7 @@ impl Texts {
     /// are its records file's own, shared.
     pub fn read(folder: &Folder, dir: &str) -> Result<std::sync::Arc<Self>, Error> {
         if let Some(stored) = folder.release_contents() {
-            let stored = stored?;
-            if dir == "records" {
-                return Ok(stored.record_texts());
-            }
-            let land = dir
-                .strip_prefix("lands/")
-                .and_then(|d| d.strip_suffix("/records"));
-            return Ok(land.and_then(|key| stored.land_texts(key)).unwrap_or_default());
+            return Ok(stored?.texts_in(dir));
         }
         Ok(std::sync::Arc::new(Texts::from(&Records::read(folder, dir)?)))
     }

@@ -15,6 +15,7 @@ use zip::{CompressionMethod, DateTime};
 
 use crate::Error;
 use crate::assets::{Assets, DIR, list};
+use crate::dungeon::{DUNGEONS, Dungeon};
 use crate::files::Folder;
 use crate::land::Land;
 use crate::manifest::{Holds, MANIFEST, Manifest};
@@ -91,6 +92,18 @@ pub fn build(path: &Path) -> Result<Release, Error> {
             }
         }
     }
+    for id in folder.folders(DUNGEONS)? {
+        let dungeon = Dungeon::read_records(&folder, &id)?;
+        contents
+            .dungeons
+            .insert(id.clone(), (dungeon.settings, dungeon.records));
+        let dir = format!("{DUNGEONS}/{id}");
+        for file in folder.walk(&dir)? {
+            if file != "dungeon.json" && !file.starts_with("records/") {
+                files.push(format!("{dir}/{file}"));
+            }
+        }
+    }
     for kind in folder.folders(DIR)? {
         for asset in list(&folder, &kind)? {
             files.push(asset.path);
@@ -105,6 +118,7 @@ pub fn build(path: &Path) -> Result<Release, Error> {
     manifest.holds = Some(Holds {
         records: contents.records.kinds().map(str::to_string).collect(),
         lands: contents.lands.keys().cloned().collect(),
+        dungeons: contents.dungeons.keys().cloned().collect(),
         assets: folder.folders(DIR)?,
     });
     let mut zipped: Vec<(String, Vec<u8>)> = vec![
@@ -147,6 +161,10 @@ pub fn unpack(path: &Path, out: &Path) -> Result<Manifest, Error> {
     for key in zip.folders("lands")? {
         lands.push(Land::read_records(&zip, &key)?);
     }
+    let mut dungeons = Vec::new();
+    for id in zip.folders(DUNGEONS)? {
+        dungeons.push(Dungeon::read_records(&zip, &id)?);
+    }
     let shown = out.display().to_string();
     if std::fs::read_dir(out).is_ok_and(|mut entries| entries.next().is_some()) {
         return Err(Error::Invalid(shown, "isn't empty".into()));
@@ -169,6 +187,9 @@ pub fn unpack(path: &Path, out: &Path) -> Result<Manifest, Error> {
             &crate::pretty(&serde_json::Value::Object(land.settings)),
         )?;
         land.records.write(&folder, &format!("{dir}/records"))?;
+    }
+    for mut dungeon in dungeons {
+        dungeon.write(&folder)?;
     }
     Ok(manifest)
 }
@@ -216,6 +237,7 @@ mod tests {
 
     use super::build;
     use crate::assets::Asset;
+    use crate::dungeon::Dungeon;
     use crate::files::Folder;
     use crate::land::{Chunk, Land};
     use crate::manifest::{Holds, Manifest};
@@ -235,6 +257,15 @@ mod tests {
             .add(crate::placements::Placement::new("tree", 10.0, 10.0))
             .unwrap();
         p.lands.insert("main".to_string(), land);
+        let mut cellar = Dungeon::new("cellar").unwrap();
+        cellar.settings = json!({"name": "Cellar"}).as_object().unwrap().clone();
+        let spawn = json!({"id": "s1"}).as_object().unwrap().clone();
+        cellar.records.insert("spawns", "s1", spawn).unwrap();
+        cellar
+            .placements
+            .add(crate::placements::Placement::new("crate", 10.0, 10.0))
+            .unwrap();
+        p.dungeons.insert("cellar".to_string(), cellar);
         p.assets
             .insert(
                 "scores",
@@ -276,6 +307,7 @@ mod tests {
                 "assets/scores/vale/a.mid",
                 "attributions.md",
                 "cover.png",
+                "dungeons/cellar/placements/0_0.jsonl",
                 "lands/main/placements/0_0.jsonl",
                 "license.md",
                 "package.json",
@@ -291,6 +323,7 @@ mod tests {
             Some(Holds {
                 records: vec!["lore".into()],
                 lands: vec!["main".into()],
+                dungeons: vec!["cellar".into()],
                 assets: vec!["scores".into()],
             })
         );
@@ -394,7 +427,12 @@ mod tests {
         source(&src);
         let path = build(&src).unwrap().write_to(dir.path()).unwrap();
         let (src, zip) = (Folder::open(&src).unwrap(), Folder::open(&path).unwrap());
-        for dir in ["records", "lands/main/records", "lands/none/records"] {
+        for dir in [
+            "records",
+            "lands/main/records",
+            "lands/none/records",
+            "dungeons/cellar/records",
+        ] {
             let texts = crate::records::Texts::read(&zip, dir).unwrap();
             assert_eq!(*texts, *crate::records::Texts::read(&src, dir).unwrap(), "{dir}");
             assert!(
@@ -444,6 +482,9 @@ mod tests {
         );
         assert_eq!(land.ground.chunk(0, 0), Some(&Chunk::flat(4)));
         assert_eq!(land.placements.len(), 1);
+        let (cellar, own) = (&back.dungeons["cellar"], &package.dungeons["cellar"]);
+        assert_eq!((&cellar.settings, &cellar.records), (&own.settings, &own.records));
+        assert_eq!(cellar.placements.len(), 1);
         assert_eq!(
             crate::assets::list_top(&Folder::open(&path).unwrap(), "scores")
                 .unwrap()
