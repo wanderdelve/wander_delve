@@ -279,6 +279,7 @@ fn nothing_shows_through_where_broken_cliffs_meet_the_ground_past_them() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
     renderer.ground = Some(std::sync::Arc::new(Hillside));
+    let picture = Offscreen::new(&gpu, 720, 480);
     let mut through = Vec::new();
     for step in 0..600 {
         // Looking along the hillside, with where its broken cliffs end in sight.
@@ -290,17 +291,22 @@ fn nothing_shows_through_where_broken_cliffs_meet_the_ground_past_them() {
             aspect: 1.5,
         };
         renderer.settle(&gpu, &camera);
-        let picture = Offscreen::new(&gpu, 720, 480);
         renderer.draw(&gpu, &camera, &picture.view(), (720, 480));
         let image = picture.read(&gpu);
         // Sky or sea behind a gap has more blue in it than the grass two pixels either side of it.
-        let blue = |x: u32, y: u32| {
-            let [r, g, b, _] = image.get_pixel(x, y).0.map(f32::from);
-            b / (r + g + b)
-        };
-        for (x, y) in (0..480).flat_map(|y| (2..718).map(move |x| (x, y))) {
-            if blue(x, y) > blue(x - 2, y).max(blue(x + 2, y)) + 0.04 {
-                through.push((step, x, y, image.get_pixel(x, y).0));
+        // Each pixel's is worked out once, a row at a time, since there are 200 million of them.
+        for (y, row) in image.as_raw().as_chunks::<{ 720 * 4 }>().0.iter().enumerate() {
+            let blue: Vec<f32> = row
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|p| f32::from(p[2]) / (f32::from(p[0]) + f32::from(p[1]) + f32::from(p[2])))
+                .collect();
+            for (x, near) in blue.windows(5).enumerate() {
+                if near[2] > near[0].max(near[4]) + 0.04 {
+                    let pixel = [0, 1, 2, 3].map(|k| row[(x + 2) * 4 + k]);
+                    through.push((step, x + 2, y, pixel));
+                }
             }
         }
     }
