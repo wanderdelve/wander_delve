@@ -1,6 +1,7 @@
 //! Tests of the commands on packages as a whole.
 
-use crate::cli_tests::delvedit;
+use crate::cli_tests::{delvedit, heights_at};
+use crate::packages::SQUARE_FT;
 use serde_json::json;
 
 #[test]
@@ -38,4 +39,33 @@ fn new_takes_a_slug_and_needs_one_where_the_name_makes_none() {
     let made = delvedit(&["new", at, "1234", "--slug", "numbers"]).unwrap();
     assert_eq!(made["slug"], "numbers");
     assert!(dir.path().join("numbers/package.json").is_file());
+}
+
+#[test]
+fn land_add_gives_the_package_flat_ground_of_the_size_asked() {
+    let dir = tempfile::tempdir().unwrap();
+    delvedit(&["new", dir.path().to_str().unwrap(), "Keep"]).unwrap();
+    let keep = dir.path().join("keep");
+    let at = keep.to_str().unwrap();
+    let made = delvedit(&["land", "add", at, "North Isle", "--squares", "2x1"]).unwrap();
+    let feet = [2.0 * SQUARE_FT, SQUARE_FT];
+    assert_eq!(
+        made,
+        json!({"land": "north-isle", "name": "North Isle", "feet": feet})
+    );
+    assert_eq!(delvedit(&["get", at, "land"]).unwrap()["name"], "North Isle");
+    assert_eq!(heights_at(&keep, &["0,0"]), [json!(10.0)]);
+
+    let again = delvedit(&["land", "add", at, "North Isle", "--squares", "1x1"]).unwrap_err();
+    assert!(again.to_string().contains("already a Land"), "{again}");
+    for size in ["9x1", "0x1", "2", "axb"] {
+        assert!(
+            delvedit(&["land", "add", at, "South", "--squares", size]).is_err(),
+            "{size}"
+        );
+    }
+    assert_eq!(
+        delvedit(&["get", at]).unwrap()["lands"],
+        json!({"north-isle": []})
+    );
 }
