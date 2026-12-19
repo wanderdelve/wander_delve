@@ -1,6 +1,6 @@
 # License
 
-Stock objects is dedicated to the public domain under CC0 1.0 Universal. Anyone may copy, change and use it, for any purpose, without asking.
+Stock creatures is dedicated to the public domain under CC0 1.0 Universal. Anyone may copy, change and use it, for any purpose, without asking.
 
 The CC0 1.0 legal code follows.
 
