@@ -292,6 +292,13 @@ fn everyone_in_a_party_that_went_away_can_still_go_back_to_its_copy() {
     for id in [1, 2] {
         assert_eq!(game.copy_of(id, DUNGEON).as_ref(), Some(&key));
     }
+    // It holds one, so whoever's second back has a copy of their own.
+    let _conns = [play(game, 1, "Ada"), play(game, 2, "Bo")];
+    go_in(game, 2).unwrap();
+    assert_eq!(place(game, 2), key);
+    go_in(game, 1).unwrap();
+    assert_ne!(place(game, 1), key);
+    assert_eq!(game.copy_of(1, DUNGEON), Some(place(game, 1)));
 }
 
 #[test]

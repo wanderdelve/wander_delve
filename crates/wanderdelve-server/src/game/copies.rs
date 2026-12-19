@@ -253,7 +253,17 @@ impl Game {
         if self.player(id).is_none() {
             return Ok(());
         }
-        let key = match self.copy_of(id, dungeon) {
+        let mut mine = self.copy_of(id, dungeon);
+        // With no party to leave, one that can't fit in a copy shared since a party ended has its own.
+        if let Some(key) = &mine
+            && self.no_room(key, id).is_some()
+            && let Some(copy) = self.copies.list.get_mut(key)
+            && let Owner::People(people) = &mut copy.owner
+        {
+            people.remove(&id);
+            mine = None;
+        }
+        let key = match mine {
             Some(key) => key,
             None => {
                 self.count_copy(id)?;
