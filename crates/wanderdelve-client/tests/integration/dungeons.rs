@@ -75,17 +75,21 @@ fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_an_alert_says_why() 
     let began = Instant::now();
     let why = "You need to be level 15 to enter The Cellar.";
     harness.key_down(egui::Key::S);
-    while harness.query_by_label_contains(why).is_none() {
-        assert!(began.elapsed() < testing::WAIT, "never told why");
+    let said = |harness: &Harness<'static, App>| harness.query_all_by_label_contains(why).count();
+    while said(&harness) < 2 {
+        assert!(
+            began.elapsed() < testing::WAIT,
+            "never told why in the alert and the log"
+        );
         harness.step();
         std::thread::sleep(Duration::from_millis(5));
     }
+    // Still pushing at it says no more. The alert may fade meanwhile.
     for _ in 0..40 {
         harness.step();
+        assert!(said(&harness) <= 2, "once in the alert and once in the log");
         std::thread::sleep(Duration::from_millis(5));
     }
-    let said = harness.query_all_by_label_contains(why).count();
-    assert_eq!(said, 2, "once in the alert and once in the log");
     let view = harness.state().shared().view.as_ref().unwrap();
     assert_eq!(view.sight_ft, None, "still outside");
     drop(data);
