@@ -299,8 +299,10 @@ impl Renderer {
     /// Makes ready what `camera` sees, as a frame does.
     fn prepare(&mut self, gpu: &Gpu, camera: &Camera, settling: bool) {
         let seconds = (!settling).then(|| self.seconds());
+        let timed = crate::timing::part("placed lights");
         self.lights
             .prepare(gpu, self.ground.as_ref(), camera.at, self.settings.sight_ft);
+        drop(timed);
         let mut prepare = Prepare {
             seconds,
             gpu,
@@ -351,7 +353,9 @@ impl Renderer {
 
     /// Draws what `camera` sees into `target`, `size` pixels, of `COLOR_FORMAT`.
     pub fn draw(&mut self, gpu: &Gpu, camera: &Camera, target: &wgpu::TextureView, size: (u32, u32)) {
+        let timed = crate::timing::part("building the passes");
         self.set_samples(gpu, if self.settings.smooth_edges { SAMPLES } else { 1 });
+        drop(timed);
         self.prepare(gpu, camera, false);
         let seconds = self.seconds();
         let uniforms = FrameUniforms::new(camera, self.within, self.fog(), &self.sky, seconds);
@@ -365,6 +369,7 @@ impl Renderer {
             self.placed_lights && self.settings.placed_lights,
         );
         let drawn = self.settings.drawn(size);
+        let timed = crate::timing::part("halos");
         self.halos.prepare(
             &gpu.device,
             &gpu.queue,
@@ -373,12 +378,14 @@ impl Renderer {
             drawn.1,
             seconds,
         );
+        drop(timed);
         let smaller = drawn != size;
         if self
             .targets
             .as_ref()
             .is_none_or(|targets| targets.size != drawn || targets.smaller.is_some() != smaller)
         {
+            let _timed = crate::timing::part("the picture to draw in");
             self.targets = Some(Targets::new(gpu, drawn, smaller, self.samples));
         }
         let targets = self.targets.as_ref().expect("just made");

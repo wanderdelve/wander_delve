@@ -323,6 +323,7 @@ impl Cast {
                     }
                 }
                 let (lock, wake) = &*behind.queue;
+                let _timed = crate::timing::part("asking for bodies");
                 let mut queue = lock.lock().expect("the bodies' lock");
                 let building = queue.building.clone();
                 queue.wanted = units
@@ -347,7 +348,9 @@ impl Cast {
             let Some(drawn) = self.drawn.get_mut(&unit.id) else {
                 continue;
             };
+            let timed = crate::timing::part("posing bodies");
             let pose = drawn.play(kit, &unit.stance, unit.act, dt);
+            drop(timed);
             if unit.hidden {
                 continue;
             }
