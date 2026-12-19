@@ -67,7 +67,7 @@ fn its_tiles_carry_the_terrains_still_water() {
 #[test]
 fn drawing_makes_its_tiles_ready() {
     let (_, tiles) = tiles();
-    let loader = wanderdelve_render::ground::loader::Loader::new(Arc::new(tiles));
+    let loader = wanderdelve_render::ground::loader::Loader::new(Arc::new(tiles), None);
     loader.want(&[(0, 0), (9, 9)]);
     let began = std::time::Instant::now();
     let mut loaded = Vec::new();

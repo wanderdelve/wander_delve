@@ -51,7 +51,7 @@ fn tiles_are_read_in_the_order_wanted_and_missing_ones_say_so() {
     let source = Arc::new(East {
         read: Mutex::new(Vec::new()),
     });
-    let loader = Loader::new(source.clone());
+    let loader = Loader::new(source.clone(), None);
     loader.want(&[(2, 0), (-1, 0), (0, 0)]);
     let loaded = drain(&loader);
     let tiles: Vec<_> = loaded.iter().map(|l| l.tile).collect();
@@ -70,7 +70,7 @@ fn tiles_no_longer_wanted_before_their_turn_are_never_read() {
     let source = Arc::new(East {
         read: Mutex::new(Vec::new()),
     });
-    let loader = Loader::new(source.clone());
+    let loader = Loader::new(source.clone(), None);
     let many: Vec<_> = (0..40).map(|tx| (tx, 0)).collect();
     loader.want(&many);
     loader.want(&[(100, 0)]);
@@ -102,7 +102,7 @@ fn unpainted_tiles_take_paint_from_their_features_the_sea_off_the_tiles_making_s
     let source = Arc::new(East {
         read: Mutex::new(Vec::new()),
     });
-    let loader = Loader::new(source.clone());
+    let loader = Loader::new(source.clone(), None);
     loader.want(&[(0, 0)]);
     let ready = drain(&loader).remove(0).ready.unwrap();
     assert_ne!(
@@ -143,7 +143,7 @@ impl TileSource for Changing {
 #[test]
 fn a_tile_forgotten_is_read_afresh_and_its_neighbours_with_it() {
     let source = Arc::new(Changing::default());
-    let loader = Loader::new(source.clone());
+    let loader = Loader::new(source.clone(), None);
     loader.want(&[(0, 0), (1, 0)]);
     let first = drain(&loader);
     assert!(first.iter().all(|l| l.generation == 0));
@@ -178,7 +178,7 @@ fn a_tile_read_and_not_taken_yet_isnt_read_again() {
     let source = Arc::new(East {
         read: Mutex::new(Vec::new()),
     });
-    let loader = Loader::new(source.clone());
+    let loader = Loader::new(source.clone(), None);
     let count = || {
         let read = source.read.lock().unwrap();
         read.iter().filter(|t| **t == (4, 0)).count()

@@ -177,7 +177,8 @@ struct CliffIn {
     @location(4) smooth_normal: vec3<f32>,
     @location(5) local: vec2<f32>,
     @location(6) cell: u32,
-    @location(7) layer: u32,
+    // Its tile's layer, as the instance it's drawn as.
+    @builtin(instance_index) layer: u32,
 }
 
 // The height at a corner of the tile, -1 to 65 each way: the heights have a border of the

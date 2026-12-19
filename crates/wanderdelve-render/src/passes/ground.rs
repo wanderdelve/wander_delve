@@ -423,7 +423,7 @@ impl GroundPass {
                 step_mode: wgpu::VertexStepMode::Vertex,
                 attributes: &wgpu::vertex_attr_array![
                     0 => Float32x2, 1 => Float32, 2 => Float32x3, 3 => Float32x3, 4 => Float32x3,
-                    5 => Float32x2, 6 => Uint32, 7 => Uint32
+                    5 => Float32x2, 6 => Uint32
                 ],
             },
         );
@@ -603,7 +603,7 @@ impl Pass for GroundPass {
         }
         if !self.loader.as_ref().is_some_and(|loader| loader.reads(source)) {
             let capacity = self.slots.capacity();
-            self.loader = Some(Loader::new(source.clone()));
+            self.loader = Some(Loader::new(source.clone(), Some(prepare.gpu.device.clone())));
             self.slots = Slots::new(capacity);
             self.bounds = vec![None; capacity as usize];
             self.ways = vec![None; capacity as usize];
@@ -662,33 +662,8 @@ impl Pass for GroundPass {
                         };
                         let _timed = crate::timing::part("uploading ground tiles");
                         upload(prepare.gpu, &arrays, slot, &ready);
-                        self.cliffs[slot as usize] =
-                            ready.cliffs.as_ref().map(|faces| {
-                                let corners: Vec<CliffVertex> = faces
-                                    .corners
-                                    .iter()
-                                    .map(|&c| CliffVertex { layer: slot, ..c })
-                                    .collect();
-                                let buffer = prepare.gpu.device.create_buffer_init(
-                                    &wgpu::util::BufferInitDescriptor {
-                                        label: Some("ground cliffs"),
-                                        contents: bytemuck::cast_slice(&corners),
-                                        usage: wgpu::BufferUsages::VERTEX,
-                                    },
-                                );
-                                (buffer, corners.len() as u32)
-                            });
-                        self.water[slot as usize] =
-                            ready.water.as_ref().map(|corners| {
-                                let buffer = prepare.gpu.device.create_buffer_init(
-                                    &wgpu::util::BufferInitDescriptor {
-                                        label: Some("water"),
-                                        contents: bytemuck::cast_slice(corners),
-                                        usage: wgpu::BufferUsages::VERTEX,
-                                    },
-                                );
-                                (buffer, corners.len() as u32)
-                            });
+                        self.cliffs[slot as usize] = loaded.cliffs;
+                        self.water[slot as usize] = loaded.water;
                         self.ways[slot as usize] = ready.ways;
                         self.bounds[slot as usize] = Some(ready.bounds);
                     }
@@ -831,7 +806,7 @@ impl Pass for GroundPass {
         for &slot in &self.cliffs_drawn {
             if let Some((buffer, count)) = &self.cliffs[slot as usize] {
                 pass.set_vertex_buffer(0, buffer.slice(..));
-                pass.draw(0..*count, 0..1);
+                pass.draw(0..*count, slot..slot + 1);
             }
         }
         // After all the ground, since it's see-through.

@@ -8,6 +8,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
 use wanderdelve_ground::{CELL_CORNERS, DrawnTile, TILE_FT};
+use wgpu::util::DeviceExt;
 
 use crate::ground::TileSource;
 use crate::ground::cdlod::Bounds;
@@ -209,10 +210,31 @@ pub fn bordered<'a>(heights: &[f32], around: impl Fn(i64, i64) -> Option<&'a [f3
     out
 }
 
+/// Corners on the GPU, and how many.
+pub type Corners = (wgpu::Buffer, u32);
+
+/// `corners` on the GPU, as `label`, or None where there are none.
+fn on_gpu<C: bytemuck::Pod>(
+    device: Option<&wgpu::Device>,
+    label: &str,
+    corners: Option<&Vec<C>>,
+) -> Option<Corners> {
+    let (device, corners) = (device?, corners?);
+    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some(label),
+        contents: bytemuck::cast_slice(corners),
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+    Some((buffer, corners.len() as u32))
+}
+
 /// A tile read: ready, or None where there's no ground.
 pub struct Loaded {
     pub tile: (i64, i64),
     pub ready: Option<Ready>,
+    /// Its cliffs' and water's corners on the GPU and how many, where the loader has one.
+    pub cliffs: Option<Corners>,
+    pub water: Option<Corners>,
     /// How many times tiles had been forgotten when it was read (`Loader::forget`).
     pub generation: u64,
 }
@@ -242,14 +264,16 @@ pub struct Loader {
 }
 
 impl Loader {
-    pub fn new(source: Shared) -> Loader {
+    /// Reads tiles from `source`, and with `device`, copies their cliffs and water to it on the
+    /// same thread, as a phone takes long enough over them to hold a frame up.
+    pub fn new(source: Shared, device: Option<wgpu::Device>) -> Loader {
         let queue = Arc::new((Mutex::new(Queue::default()), Condvar::new()));
         let (send, done) = channel();
         let worker = {
             let (source, queue) = (source.clone(), queue.clone());
             std::thread::Builder::new()
                 .name("ground tiles".into())
-                .spawn(move || work(&*source, &queue, &send))
+                .spawn(move || work(&*source, device.as_ref(), &queue, &send))
                 .expect("the ground's loader starts")
         };
         Loader {
@@ -323,7 +347,12 @@ impl Drop for Loader {
     }
 }
 
-fn work(source: &dyn TileSource, queue: &(Mutex<Queue>, Condvar), done: &Sender<Loaded>) {
+fn work(
+    source: &dyn TileSource,
+    device: Option<&wgpu::Device>,
+    queue: &(Mutex<Queue>, Condvar),
+    done: &Sender<Loaded>,
+) {
     let (lock, wake) = queue;
     let mut cache = Cache::new(source);
     loop {
@@ -343,12 +372,18 @@ fn work(source: &dyn TileSource, queue: &(Mutex<Queue>, Condvar), done: &Sender<
             }
         };
         let ready = ready(&mut cache, tile);
+        let cliffs = ready.as_ref().and_then(|r| r.cliffs.as_ref());
+        let cliffs = on_gpu(device, "ground cliffs", cliffs.map(|faces| &faces.corners));
+        let water = ready.as_ref().and_then(|r| r.water.as_ref());
+        let water = on_gpu(device, "water", water);
         // Counted as waiting before it's sent, and sent before it's no longer reading, so a loader
         // that's not busy has nothing to come and nothing left untaken.
         lock.lock().expect("the ground's queue").waiting.insert(tile);
         let sent = done.send(Loaded {
             tile,
             ready,
+            cliffs,
+            water,
             generation,
         });
         lock.lock().expect("the ground's queue").reading.remove(&tile);

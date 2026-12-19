@@ -193,8 +193,6 @@ pub struct CliffVertex {
     /// Whether it's on its triangle's cell's west, east, north and south edges, a bit each, for
     /// the cells it's shared with; then the cell's column and row, 6 bits each.
     pub cell: u32,
-    /// Its tile's layer in the ground's arrays, set as it's put on the GPU.
-    pub layer: u32,
 }
 
 impl CliffVertex {
@@ -418,7 +416,6 @@ pub fn cliff_faces(heights: &[f32], mouths: &[usize], x0: f64, z0: f64) -> Optio
                 smooth: point.normal.map(|v| v as f32),
                 local: point.local.map(|v| v as f32),
                 cell: edges | (ca as u32) << 4 | (cb as u32) << 10,
-                layer: 0,
             });
         }
     }
@@ -548,6 +545,5 @@ fn corners_push(
         smooth: normal,
         local: [corner[0], corner[2]],
         cell: cell << 4,
-        layer: 0,
     });
 }
