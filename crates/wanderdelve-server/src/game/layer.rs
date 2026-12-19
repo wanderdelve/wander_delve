@@ -72,6 +72,9 @@ pub struct Layer {
     pub(crate) texts: super::texts::Texts,
     /// Where each character stands with the achievements, and what's waiting to be counted.
     pub(crate) achievers: super::achievements::Achievers,
+    /// When each lootable object in each dungeon's copy was last looted, by the copy's key, then
+    /// the player and the object's looted key. It goes with the copy, so a new one's are full.
+    pub(crate) looted_in_copies: HashMap<String, HashMap<(i64, String), Time>>,
     /// Homes made and players sent home, for the game to see to.
     pub(crate) homes: Homes,
     /// What it's told of units since the combat log last read it, when the log's on.
@@ -103,6 +106,7 @@ impl Layer {
             mail: super::mail::Mail::default(),
             texts: super::texts::Texts::default(),
             achievers: super::achievements::Achievers::default(),
+            looted_in_copies: HashMap::new(),
             homes: Homes::default(),
             logging: None,
             arena: None,
@@ -623,7 +627,16 @@ impl CombatState for Layer {
 
     /// Keeps when the player opened a lootable object, full for it (fill).
     fn opened(&mut self, id: i64, continent: &str, lootable: &Lootable, now: Time) {
-        let key = wanderdelve_combat::lootables::looted_key(continent, &lootable.id);
+        let mut key = wanderdelve_combat::lootables::looted_key(continent, &lootable.id);
+        if super::copies::place_of(continent) != continent {
+            if !lootable.secret {
+                let copy = self.looted_in_copies.entry(continent.to_string()).or_default();
+                copy.insert((id, key), now);
+                return;
+            }
+            // A secret's found once, in whichever copy.
+            key = super::copies::in_any_copy(&key);
+        }
         if let Some(mut p) = self.player_mut(id) {
             p.looted.insert(key.clone(), now);
         }
@@ -639,7 +652,12 @@ impl CombatState for Layer {
     }
 
     fn looted_at(&self, id: i64, key: &str) -> Option<Time> {
-        self.player(id)?.looted.get(key).copied()
+        let in_copy = || {
+            let mut copies = self.looted_in_copies.values();
+            copies.find_map(|looted| looted.get(&(id, key.to_string())).copied())
+        };
+        let kept = super::copies::in_any_copy(key);
+        self.player(id)?.looted.get(&kept).copied().or_else(in_copy)
     }
 
     fn level_cap(&self) -> i64 {

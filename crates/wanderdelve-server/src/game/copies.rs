@@ -32,6 +32,9 @@ const HOUR: f64 = 3600.0;
 /// How long someone in a copy that isn't theirs any more has to get out, in seconds.
 pub const GET_OUT_WITHIN: f64 = 60.0;
 
+/// How long a dungeon's mob stays dead when its placing doesn't say, in seconds.
+pub const RESPAWN: f64 = 2.0 * 3600.0;
+
 /// Between a dungeon's id and its copy's number in the copy's key. No id has one.
 const MARK: char = '~';
 
@@ -39,6 +42,19 @@ const MARK: char = '~';
 /// place, such as a secret it's found, is kept by this.
 pub fn place_of(key: &str) -> &str {
     key.split_once(MARK).map_or(key, |(dungeon, _)| dungeon)
+}
+
+/// A lootable object's looted key in any copy of its dungeon.
+pub fn in_any_copy(looted: &str) -> String {
+    match looted.split_once(MARK) {
+        Some((before, rest)) => {
+            format!(
+                "{before}{}",
+                rest.trim_start_matches(|c: char| c.is_ascii_digit())
+            )
+        }
+        None => looted.to_string(),
+    }
 }
 
 /// What every copy of a dungeon has the same.
@@ -168,6 +184,9 @@ impl Game {
             };
             let mut p = p.clone();
             p.continent = key.clone();
+            if p.respawn <= 0.0 {
+                p.respawn = RESPAWN;
+            }
             self.combat.state.last_mob_id -= 1;
             let id = self.combat.state.last_mob_id;
             self.combat.add_placed(id, &p, c.clone(), None);
@@ -375,6 +394,7 @@ impl Game {
         }
         let state = &mut self.combat.state;
         state.grounds.remove(key);
+        state.looted_in_copies.remove(key);
         state.texts.readables.remove(key);
         state.texts.secrets.remove(key);
     }

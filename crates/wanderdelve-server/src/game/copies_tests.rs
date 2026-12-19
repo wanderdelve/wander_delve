@@ -7,7 +7,7 @@ use wanderdelve_protocol::rails::Position;
 use wanderdelve_source::testing::{self, DUNGEON};
 use wanderdelve_world::World;
 
-use super::copies::{KEPT_EMPTY, Owner, place_of};
+use super::copies::{KEPT_EMPTY, Owner, RESPAWN, in_any_copy, place_of};
 use super::tests::{Conn, FROST, character, enter, put_records};
 use super::{Clock, Game};
 
@@ -512,4 +512,41 @@ fn joining_anothers_party_inside_your_own_copy_sends_you_out_of_it_dead_or_not()
         (p.continent.as_str(), body.continent.as_str(), body.at),
         ("main", "main", p.at)
     );
+}
+
+#[test]
+fn a_copys_dead_stay_dead_for_hours_and_a_new_copys_chests_are_full() {
+    use wanderdelve_combat::{CombatState, lootables::looted_key};
+    let mut cellar = cellar();
+    let game = &mut cellar.game;
+    let _ada = play(game, 1, "Ada");
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    for m in &mobs(game, &key) {
+        assert_eq!(
+            game.combat.get(*m).unwrap().mob.as_ref().unwrap().placing.respawn,
+            RESPAWN
+        );
+    }
+    assert_eq!(in_any_copy("object:cellar~17:chest"), "object:cellar:chest");
+    assert_eq!(in_any_copy("object:main:chest"), "object:main:chest");
+    let chest = |secret| wanderdelve_world::Lootable {
+        id: if secret { "secret".into() } else { "chest".into() },
+        secret,
+        ..Default::default()
+    };
+    let now = game.time();
+    let state = &mut game.combat.state;
+    for secret in [false, true] {
+        state.opened(1, &key, &chest(secret), now);
+    }
+    let looted =
+        |game: &Game, key: &str, id: &str| game.combat.state.looted_at(1, &looted_key(key, id)).is_some();
+    assert!(looted(game, &key, "chest") && looted(game, &key, "secret"));
+    let other = game.make_copy(DUNGEON, alone(2)).unwrap();
+    assert!(!looted(game, &other, "chest"));
+    assert!(looted(game, &other, "secret"), "a secret is found once");
+    game.put(1, "main", OUTSIDE, 0.0);
+    game.clear_copy(&key);
+    assert!(!looted(game, &key, "chest"));
 }
