@@ -137,7 +137,7 @@ impl Ground {
     /// Whether (x, y, z) is under the ground and in none of the bakes' air.
     fn rock_at(&self, x: f64, y: f64, z: f64) -> Result<bool> {
         match self.height_at(x, z)? {
-            Some(ground) if y < ground => Ok(!self.in_baked_air(x, y, z)?),
+            Some(ground) if y < ground => Ok(!self.in_baked_air(x, y, z)? && !self.in_structure_at(x, y, z)?),
             _ => Ok(false),
         }
     }

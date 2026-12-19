@@ -24,6 +24,7 @@ use serde::Deserialize;
 use crate::baking::{Network, bake};
 use crate::entrance_mouths::{entrance_mouth, mouth_tiles};
 use crate::faces::{face_height, splits_down};
+use crate::joins::{self, Join, Piece, joined};
 use crate::mouths::Mouth;
 use crate::mouths::PIECE_FT;
 use crate::placements::Placement;
@@ -110,6 +111,32 @@ impl CaveBake {
         CaveBake { origin, sections }
     }
 
+    /// This bake with the blocks of `pieces` cut out of it.
+    pub fn cut(&self, pieces: &[Arc<Piece>]) -> CaveBake {
+        let sections = self.sections.iter().map(|(&(sx, sz), s)| {
+            let (mut positions, mut indices) = (s.positions.clone(), s.indices.clone());
+            for piece in pieces {
+                if let Some(left) = piece.cut(&positions, &indices) {
+                    (positions, indices) = left;
+                }
+            }
+            let mut cut = BakeSection {
+                positions,
+                indices,
+                bins: Vec::new(),
+            };
+            cut.bin(
+                (self.origin[0] + sx * BAKE_SECTION_FT) as f64,
+                (self.origin[2] + sz * BAKE_SECTION_FT) as f64,
+            );
+            ((sx, sz), cut)
+        });
+        CaveBake {
+            origin: self.origin,
+            sections: sections.collect(),
+        }
+    }
+
     /// Section (sx, sz)'s corners and triangles.
     pub fn section(&self, sx: i64, sz: i64) -> Option<(&[f64], &[u32])> {
         self.sections
@@ -184,6 +211,15 @@ fn max3(a: f64, b: f64, c: f64) -> f64 {
 }
 
 impl BakeSection {
+    /// A mesh by itself, in no bins.
+    pub(crate) fn of(positions: Vec<f64>, indices: Vec<u32>) -> BakeSection {
+        BakeSection {
+            positions,
+            indices,
+            bins: Vec::new(),
+        }
+    }
+
     /// Puts the section's triangles in its bins, by the first index of each; (x0, z0) is its
     /// northwest corner, in continent feet.
     fn bin(&mut self, x0: f64, z0: f64) {
@@ -490,6 +526,8 @@ pub(crate) struct LandCaves {
     objects: HashMap<String, Arc<Vec<Placement>>>,
     entrances: Arc<Vec<CaveEntrance>>,
     pub(crate) mouths: HashMap<(i64, i64), Vec<Mouth>>,
+    /// The pieces that join them to each other and to buildings, by id.
+    joins: Vec<Arc<Piece>>,
 }
 
 impl Ground {
@@ -570,7 +608,35 @@ impl Ground {
                     out.mouths.entry(tile).or_default().push(mouth.clone());
                 }
             }
+            for (id, v) in self.source().land_records(&self.continent, joins::KIND) {
+                match serde_json::from_value::<Join>(v.clone()) {
+                    Ok(join) => out.joins.extend(Piece::of(join).map(Arc::new)),
+                    Err(e) => tracing::warn!("worlds: skipping cave join {id}: {e}"),
+                }
+            }
             Ok(Arc::new(out))
+        })
+    }
+
+    /// The pieces joining the Land's caves to each other and to buildings.
+    pub fn cave_joins(&self) -> Result<Vec<Arc<Piece>>> {
+        Ok(self.land_caves()?.joins.clone())
+    }
+
+    /// Network `slug`'s bake with the blocks of its joins cut out: what's drawn, and what paths go
+    /// over. None where it has no bake.
+    pub fn cave_cut_of(&self, slug: &str) -> Result<Option<Arc<CaveBake>>> {
+        self.cut_bakes.get(&slug.to_string(), || {
+            let Some(bake) = self.cave_bake_of(slug)? else {
+                return Ok(None);
+            };
+            let caves = self.land_caves()?;
+            let its = caves.joins.iter().filter(|p| p.join.nets().any(|n| n == slug));
+            let its: Vec<_> = its.cloned().collect();
+            Ok(Some(match its.is_empty() {
+                true => bake,
+                false => Arc::new(bake.cut(&its)),
+            }))
         })
     }
 
@@ -713,13 +779,42 @@ impl Ground {
     /// (client/src/create/caves.js's standingOn).
     pub(crate) fn cave_floors(&self, x: f64, z: f64, ground: f64) -> Result<(Vec<f64>, Vec<f64>, bool)> {
         let mut found: Vec<(f64, f64)> = Vec::new();
+        let caves = self.land_caves()?;
+        let blocks: Vec<_> = caves
+            .joins
+            .iter()
+            .filter(|p| p.block_at(x, z).is_some())
+            .collect();
         for (_, bake) in self.bakes_near(x, z)? {
             for f in bake.floors_at(x, z) {
-                if f.height <= ground + BAKED_OVER_FT {
+                let blocked = |p: &&Arc<Piece>| {
+                    p.block_at(x, z)
+                        .is_some_and(|[low, high]| low <= f.height && f.height < high)
+                };
+                if !blocks.iter().any(blocked) {
                     found.push((f.height, f.slope));
                 }
             }
         }
+        if !blocks.is_empty() {
+            let (air, tops) = self.joined_air(x, z)?;
+            for p in &blocks {
+                let inside = p.air_at(x, z).map(|s| s.span.floor);
+                let stood = |h: &f64| air.iter().any(|s| s.span.floor == *h);
+                let top = p
+                    .block_at(x, z)
+                    .map(|[_, high]| high)
+                    .filter(|h| tops.contains(h));
+                found.extend(
+                    inside
+                        .into_iter()
+                        .chain(top)
+                        .filter(stood)
+                        .map(|h| (h, p.slope())),
+                );
+            }
+        }
+        found.retain(|f| f.0 <= ground + BAKED_OVER_FT);
         if found.is_empty() {
             return Ok((Vec::new(), Vec::new(), false));
         }
@@ -752,6 +847,12 @@ impl Ground {
 
     /// The baked networks' air at (x, z) (client/src/model/caveBakes.js's columnAt).
     pub fn baked_air(&self, x: f64, z: f64) -> Result<Vec<NetSpan>> {
+        Ok(self.joined_air(x, z)?.0)
+    }
+
+    /// The air at (x, z), through joins and round their blocks, and the blocks' tops there with air
+    /// over them.
+    fn joined_air(&self, x: f64, z: f64) -> Result<(Vec<NetSpan>, Vec<f64>)> {
         let mut out = Vec::new();
         for (net, bake) in self.bakes_near(x, z)? {
             for span in bake.column(x, z) {
@@ -761,7 +862,7 @@ impl Ground {
                 });
             }
         }
-        Ok(out)
+        Ok(joined(out, &self.land_caves()?.joins, x, z))
     }
 
     /// Whether height y at (x, z) is in a baked network's air.
@@ -778,7 +879,16 @@ impl Ground {
         if y >= ground || !self.near_caves(x, z)? {
             return Ok(false);
         }
-        Ok(!self.in_baked_air(x, y, z)?)
+        Ok(!self.in_baked_air(x, y, z)? && !self.in_structure_at(x, y, z)?)
+    }
+
+    /// Whether (x, y, z) is in a structure standing over it, such as in its cellar: over its lowest
+    /// floor and in its footprint, where there's no ground.
+    pub(crate) fn in_structure_at(&self, x: f64, y: f64, z: f64) -> Result<bool> {
+        Ok(self.structures_near(x, z, 0.0)?.iter().any(|st| {
+            let lowest = st.prepared().bounds()[1] + st.at()[1];
+            y >= lowest && st.in_footprint(x, z)
+        }))
     }
 
     /// Whether the tile at (x, z), or one beside it, has caves, as /create has it.

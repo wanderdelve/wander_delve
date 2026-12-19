@@ -73,7 +73,7 @@ impl Ground {
             {
                 continue;
             }
-            let Some(bake) = self.cave_bake_of(&b.slug)? else {
+            let Some(bake) = self.cave_cut_of(&b.slug)? else {
                 continue;
             };
             let inside = self.cave_obstacles(&b.slug)?;
@@ -86,6 +86,21 @@ impl Ground {
                     self.cave_triangle_piece(m, s, t, x0, z0, &inside)?;
                     t += 3;
                 }
+            }
+        }
+        for piece in self.cave_joins()? {
+            let b = piece.bounds();
+            if b[3] < x0 || b[0] > x0 + PLATE_FT || b[5] < z0 || b[2] > z0 + PLATE_FT {
+                continue;
+            }
+            let mut inside = Obstacles::default();
+            for net in piece.join.nets() {
+                inside.add(self.cave_obstacles(net)?);
+            }
+            let (positions, indices) = piece.mesh();
+            let s = BakeSection::of(positions, indices);
+            for t in (0..s.indices.len()).step_by(3) {
+                self.cave_triangle_piece(m, &s, t, x0, z0, &inside)?;
             }
         }
         Ok(())
@@ -285,6 +300,18 @@ struct Obstacles {
 }
 
 impl Obstacles {
+    /// Adds `more`'s objects.
+    fn add(&mut self, more: Obstacles) {
+        let first = self.things.len();
+        self.things.extend(more.things);
+        for (cell, ks) in more.cells {
+            self.cells
+                .entry(cell)
+                .or_default()
+                .extend(ks.iter().map(|k| k + first));
+        }
+    }
+
     /// Whether an object stands in the way over its middle, inside triangle `tri`, whose floor `at`
     /// gives.
     fn within(&self, tri: [[f64; 2]; 3], at: &dyn Fn(f64, f64) -> [f64; 3]) -> bool {

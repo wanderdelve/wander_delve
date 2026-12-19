@@ -26,6 +26,7 @@ mod geom;
 pub mod grid_tiles;
 #[cfg(test)]
 mod grid_tiles_tests;
+pub mod joins;
 mod kinds;
 pub mod lootables;
 pub mod mouths;
@@ -205,6 +206,8 @@ pub struct Ground {
     land_caves: Cache<(), Arc<caves::LandCaves>>,
     /// Cave networks' bakes, by slug, None for none.
     bakes: Cache<String, Option<Arc<caves::CaveBake>>>,
+    /// The bakes again, with the blocks of their joins cut out: what's drawn and walked by paths.
+    cut_bakes: Cache<String, Option<Arc<caves::CaveBake>>>,
     /// The objects placed in cave networks, by slug.
     /// A broken file's error is kept too, so it's read and reported once.
     cave_objects: Cache<String, Result<Arc<Vec<placements::Placement>>>>,
@@ -286,6 +289,7 @@ impl Ground {
             cave_entrances: Cache::default(),
             land_caves: Cache::default(),
             bakes: Cache::default(),
+            cut_bakes: Cache::default(),
             cave_objects: Cache::default(),
             caves_beside: Cache::default(),
             plans: Cache::default(),
