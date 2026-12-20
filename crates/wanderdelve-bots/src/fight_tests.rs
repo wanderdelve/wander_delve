@@ -308,6 +308,34 @@ fn fight_fights_from_where_its_stopped_in_reach() {
     );
 }
 
+/// An ability's minimum range runs between bodies' edges, 9 ft more than between the centers of
+/// two of players' size, so inside that the bot goes in to use something else.
+#[test]
+fn fight_goes_in_when_too_near_for_a_minimum_range() {
+    for (from, opens) in [(28.0, false), (36.0, true)] {
+        let (mut s, mut c) = arena();
+        s.class = Some(Arc::new(
+            serde_json::from_value(json!({"id": "fght0002", "abilities": [
+                {"id": "charge", "level": 1, "target": "enemy", "range": 75, "minRange": 25},
+                {"id": "strike", "level": 1, "target": "enemy", "range": "melee"}
+            ]}))
+            .unwrap(),
+        ));
+        s.others.get_mut(&-1).unwrap().at = [from, 0.0, 0.0];
+        let mut f = fight(json!({"abilities": ["charge", "strike"]}));
+        let mut all = Vec::new();
+        let mut now = 0.0;
+        while now < 4.0 {
+            all.extend(acts(&mut f, &mut s, &mut c, now));
+            now += 0.1;
+        }
+        assert_eq!(all.contains(&used("charge", -1)), opens, "from {from}: {all:?}");
+        if !opens {
+            assert!(all.contains(&used("strike", -1)), "from {from}: {all:?}");
+        }
+    }
+}
+
 #[test]
 fn fight_runs_to_start_at_first() {
     let (mut s, mut c) = arena();

@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use wanderdelve_protocol::messages::Character;
-use wanderdelve_rules::combat::{Ability, Class, Pcg, holds_still};
+use wanderdelve_rules::combat::{Ability, Class, PLAYER_REACH, Pcg, holds_still};
 use wanderdelve_rules::rotation::{File, Rotation};
 
 use super::controls::Controls;
@@ -302,7 +302,7 @@ impl Strategy for Fight {
         let next = self
             .offense(s, &class)
             .into_iter()
-            .find(|a| self.ready(s, a, now) && in_range(a, d))
+            .find(|a| self.ready(s, a, now) && in_range(a, d, bodies(s, &target)))
             .map(|a| a.id.clone());
         if let Some(id) = next {
             self.press(c, &id, target.id, now);
@@ -371,7 +371,7 @@ impl Fight {
         {
             return reaches;
         }
-        offense.iter().any(|a| in_range(a, d))
+        offense.iter().any(|a| in_range(a, d, bodies(s, target)))
     }
 
     /// Keeps fighting the current target while it's alive and in reach, or picks another.
@@ -508,13 +508,28 @@ pub(super) fn known_of<'c>(s: &State, class: &'c Class, abilities: &[String]) ->
         .collect()
 }
 
-pub(super) fn in_range(a: &Ability, d: f64) -> bool {
-    let reach = if a.range.melee || a.range.feet == 0.0 {
-        MELEE_FT
-    } else {
-        a.range.feet
-    };
-    d <= reach && d >= a.min_range
+/// Whether an ability works on someone d feet off, center to center, whose body and the bot's
+/// take up `bodies` ft of that. One with a minimum range is measured between their edges at both
+/// ends, as the server does it; another's range is taken center to center, a little short.
+pub(super) fn in_range(a: &Ability, d: f64, bodies: f64) -> bool {
+    if a.range.melee || a.range.feet == 0.0 {
+        return d <= MELEE_FT && (a.min_range <= 0.0 || d >= a.min_range + bodies);
+    }
+    if a.min_range > 0.0 {
+        return d >= a.min_range + bodies && d <= a.range.feet + bodies;
+    }
+    d <= a.range.feet
+}
+
+/// How much of the way from the bot to `o`, center to center, their bodies take up, as the
+/// server's range_reach adds it.
+pub(super) fn bodies(s: &State, o: &Character) -> f64 {
+    let own = |c: &Character| if c.reach != 0.0 { c.reach } else { PLAYER_REACH };
+    let shown = |c: &Character| own(c) * if c.size != 0.0 { c.size } else { 1.0 };
+    let mine = s.me.as_ref().map_or(PLAYER_REACH, |me| {
+        shown(me) + 2.0 * (shown(me) - own(me)).max(0.0)
+    });
+    mine + shown(o)
 }
 
 /// Whether an ability heals whoever it's used on.

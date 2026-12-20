@@ -11,7 +11,7 @@ use wanderdelve_rules::rotation::{self, Arg, Env, REFRESHABLE, Rotation};
 use wanderdelve_rules::{Error, Result};
 
 use super::controls::Controls;
-use super::fight::{Fight, MELEE_FT, in_range};
+use super::fight::{Fight, MELEE_FT, bodies, in_range};
 use super::state::{Lasting, State, distance};
 use super::strategies::{Config, ConfigError};
 
@@ -84,7 +84,7 @@ impl Fight {
             class.ability(id).is_some_and(|a| {
                 class.knows(a, level, &s.build)
                     && self.ready(s, a, now)
-                    && (a.target != "enemy" || in_range(a, d))
+                    && (a.target != "enemy" || in_range(a, d, bodies(s, target)))
             })
         });
         match picked {
@@ -125,9 +125,9 @@ impl Fight {
             now,
         };
         let id = r.next(&env, |id| {
-            class
-                .ability(id)
-                .is_some_and(|a| a.target == "enemy" && class.knows(a, level, &s.build) && in_range(a, d))
+            class.ability(id).is_some_and(|a| {
+                a.target == "enemy" && class.knows(a, level, &s.build) && in_range(a, d, bodies(s, target))
+            })
         })?;
         Ok(!id.is_empty())
     }

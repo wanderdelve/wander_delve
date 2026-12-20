@@ -16,7 +16,7 @@ use wanderdelve_protocol::messages::Character;
 use wanderdelve_rules::combat::{Ability, Class, helpless};
 
 use super::controls::Controls;
-use super::fight::{Fight, heals, in_range};
+use super::fight::{Fight, bodies, heals, in_range};
 use super::state::{State, distance};
 use super::strategies::{Config, ConfigError, flag, number};
 use super::upkeep::share;
@@ -183,7 +183,7 @@ impl Fight {
         let taunt = self
             .any_of(s, &class)
             .into_iter()
-            .find(|a| taunts(a) && self.ready(s, a, now) && in_range(a, d))
+            .find(|a| taunts(a) && self.ready(s, a, now) && in_range(a, d, bodies(s, t)))
             .map(|a| a.id.clone());
         match taunt {
             Some(id) => {
@@ -234,7 +234,14 @@ impl Fight {
             .any_of(s, &class)
             .into_iter()
             .find(|a| heals(a) && (a.target == "ally" || low.id == me.id) && self.ready(s, a, now))
-            .map(|a| (a.id.clone(), a.target.clone(), in_range(a, d), a.range.feet));
+            .map(|a| {
+                (
+                    a.id.clone(),
+                    a.target.clone(),
+                    in_range(a, d, bodies(s, &low)),
+                    a.range.feet,
+                )
+            });
         let Some((id, target, reaches, feet)) = heal else {
             return false;
         };
@@ -272,7 +279,7 @@ impl Fight {
                 continue;
             }
             let d = distance(c.at, o.at);
-            if !in_range(a, d) {
+            if !in_range(a, d, bodies(s, o)) {
                 c.walk_to(o.at, (a.range.feet - 5.0).max(3.0));
                 return true;
             }
