@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use wanderdelve_ground::ObjectPlacement;
+use wanderdelve_ground::{ObjectPlacement, OnlyFor, Thing};
+use wanderdelve_source::placements::Present;
 
 use super::yours::{OUT, Yours};
 use super::{Catalogue, WithObjects};
@@ -50,6 +51,7 @@ impl TileSource for Braziers {
             height: 9.2,
             looks: None,
             night: None,
+            only_for: None,
         };
         vec![brazier(88.0), brazier(112.0)]
     }
@@ -146,6 +148,67 @@ fn an_object_thats_out_has_no_light_or_flames_till_its_lit() {
     yours.set(vec![], vec![]);
     assert_eq!(kinds(), [BRAZIER, BRAZIER]);
     assert_eq!(source.lights_changed(), [(0, 0)]);
+}
+
+/// The braziers, the second there only for those with the flag `lit`, and shading light as drawn.
+struct OneForSome;
+
+fn only_for_lit() -> Option<Arc<OnlyFor>> {
+    let settings = serde_json::json!({"present": {"if": ["lit"]}});
+    Some(Arc::new(OnlyFor {
+        id: "brazier2".into(),
+        present: Present::of(settings.as_object().unwrap()).unwrap().unwrap(),
+    }))
+}
+
+impl TileSource for OneForSome {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Braziers.tile(tx, tz)
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        Braziers.ground_height(x, z)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        let mut placed = Braziers.placed_objects(tx, tz);
+        if let Some(second) = placed.get_mut(1) {
+            second.only_for = only_for_lit();
+        }
+        placed
+    }
+    fn tile_things(&self, tx: i64, tz: i64) -> Vec<Thing> {
+        let thing = |o: PlacedObject| Thing {
+            kind: o.kind,
+            only_for: o.only_for,
+            ..Default::default()
+        };
+        self.placed_objects(tx, tz).into_iter().map(thing).collect()
+    }
+}
+
+#[test]
+fn a_placed_object_is_drawn_and_shades_only_while_its_there_for_you() {
+    let yours = Arc::new(Yours::on(Arc::new(crate::testworld::fixture_ground())));
+    let source = WithObjects {
+        inner: Arc::new(OneForSome),
+        catalogue: Default::default(),
+        grounds: Default::default(),
+        yours: Some(yours.clone()),
+    };
+    let there = || (source.placed_objects(0, 0).len(), source.tile_things(0, 0).len());
+    assert_eq!(there(), (1, 1));
+    assert!(source.placed_objects(1, 0).is_empty());
+    let flags = ["lit".to_string()].into();
+    yours.set_flags(&flags);
+    assert_eq!(source.objects_changed(), [(0, 0)], "only where there's one");
+    assert_eq!(source.lights_changed(), [(0, 0)]);
+    assert_eq!(there(), (2, 2));
+    yours.set_flags(&flags);
+    assert!(
+        source.objects_changed().is_empty(),
+        "the same flags change nothing"
+    );
+    yours.set_flags(&Default::default());
+    assert_eq!((source.objects_changed(), there()), (vec![(0, 0)], (1, 1)));
 }
 
 #[test]

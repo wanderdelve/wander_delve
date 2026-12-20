@@ -28,6 +28,7 @@ fn placed_lights_shine_from_where_the_old_client_puts_them() {
             height: 1.0,
             looks: None,
             night: None,
+            only_for: None,
         };
         let sources = sources_of(&object, &light, 1.0);
         let points = case["points"].as_array().unwrap();
@@ -58,6 +59,7 @@ fn a_placements_own_night_setting_wins_over_its_kinds() {
         height: 1.0,
         looks: None,
         night: None,
+        only_for: None,
     };
     assert!(sources_of(&object, &light, 1.0)[0].night);
     object.night = Some(false);
@@ -425,6 +427,7 @@ impl crate::ground::tiles::TileSource for Lamps {
                 height: 8.0,
                 looks: None,
                 night: None,
+                only_for: None,
             })
             .collect()
     }

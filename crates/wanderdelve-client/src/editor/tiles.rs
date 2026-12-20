@@ -154,6 +154,7 @@ impl Tiles {
             scale: stand.scale,
             looks,
             night,
+            only_for: None,
         })
     }
 

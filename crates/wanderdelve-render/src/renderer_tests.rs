@@ -1485,6 +1485,7 @@ impl crate::ground::TileSource for LampLawn {
             height: 1.0,
             looks: None,
             night: None,
+            only_for: None,
         }]
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
@@ -1642,6 +1643,7 @@ impl crate::ground::TileSource for LampCrate {
                 height: 3.0,
                 looks: None,
                 night: None,
+                only_for: None,
             });
         }
         objects
@@ -1806,6 +1808,7 @@ impl crate::ground::tiles::TileSource for CaveLamp {
                 height: 3.0,
                 looks: None,
                 night: None,
+                only_for: None,
             });
         }
         if self.1 && here {
@@ -1817,6 +1820,7 @@ impl crate::ground::tiles::TileSource for CaveLamp {
                 height: 8.0,
                 looks: None,
                 night: None,
+                only_for: None,
             });
         }
         objects
@@ -2520,6 +2524,7 @@ impl crate::ground::TileSource for RangedBoxes {
             height: 1.0,
             looks: None,
             night: None,
+            only_for: None,
         };
         let mut out: Vec<_> = (0..6)
             .map(|i| placed("ranged", 100.0 + 8.0 * f64::from(i), 100.0))
@@ -2608,6 +2613,7 @@ impl crate::ground::TileSource for Tufts {
                 height: 1.0,
                 looks: None,
                 night: None,
+                only_for: None,
             })
             .collect()
     }
@@ -2691,6 +2697,7 @@ impl crate::ground::TileSource for GhostLawn {
             height: 4.0,
             looks: None,
             night: None,
+            only_for: None,
         }]
     }
     fn ghosts_changed(&self) -> bool {
@@ -2850,6 +2857,7 @@ impl crate::ground::TileSource for Standing {
             height: 8.0,
             looks: None,
             night: None,
+            only_for: None,
         }]
     }
     fn object_recipe(&self, _kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
@@ -3207,6 +3215,7 @@ impl crate::ground::TileSource for Block {
             height: 60.0,
             looks: None,
             night: None,
+            only_for: None,
         }]
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {

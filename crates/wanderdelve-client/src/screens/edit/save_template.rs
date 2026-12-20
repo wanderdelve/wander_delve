@@ -91,6 +91,7 @@ impl EditScreen {
                     height,
                     looks,
                     night,
+                    only_for: None,
                 }
             })
             .collect();

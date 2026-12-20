@@ -254,7 +254,11 @@ impl TileSource for WithObjects {
         self.inner.structures_version()
     }
     fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {
-        self.inner.tile_things(tx, tz)
+        let mut things = self.inner.tile_things(tx, tz);
+        if let Some(yours) = &self.yours {
+            yours.there(tx, tz, &mut things);
+        }
+        things
     }
     fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
         self.inner.cave_air(x, z)

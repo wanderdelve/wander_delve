@@ -43,6 +43,7 @@ impl TileSource for Lamps {
                 height: 8.0,
                 looks: None,
                 night: None,
+                only_for: None,
             })
             .collect()
     }

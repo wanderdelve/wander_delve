@@ -10,7 +10,10 @@
 //! you steer with it. You stand on slabs gentle enough to climb, step up onto them, and can't walk
 //! into what the ground says is in the way. Positions are continent feet.
 
+use std::sync::Arc;
+
 use wanderdelve_ground::{Ground, STEP_FT, SWIM_DEPTH, Sample, max_climb};
+use wanderdelve_nav::{NavGround, SeenBy};
 
 /// Speeds in feet a second, as the server holds reports to them (`motion.rs`).
 pub const RUN_FT: f64 = 21.0;
@@ -44,6 +47,17 @@ pub trait WalkGround {
 impl WalkGround for Ground {
     fn sample(&self, x: f64, z: f64) -> Option<Sample> {
         self.at(x, z).ok()
+    }
+
+    fn blocks(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        self.enters(a, b).ok().flatten().is_some()
+    }
+}
+
+/// The ground as you find it, by the flags you have.
+impl WalkGround for SeenBy<Arc<Ground>> {
+    fn sample(&self, x: f64, z: f64) -> Option<Sample> {
+        self.at(x, z).ok().flatten()
     }
 
     fn blocks(&self, a: [f64; 3], b: [f64; 3]) -> bool {

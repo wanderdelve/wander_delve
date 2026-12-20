@@ -3,9 +3,11 @@
 //! beside it have them. The pointer over one says what a right-click does and whether you're near
 //! enough, with its label by it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use wanderdelve_ground::{Ground, ObjectPlacement};
+use wanderdelve_nav::SeenBy;
 use wanderdelve_render::Camera;
 use wanderdelve_world::linkstones::{Linkstone, MIDDLE_FT, RADIUS_FT};
 
@@ -176,13 +178,31 @@ impl Standing {
     }
 }
 
+/// Where one's foot is and how tall it is, or None for one that isn't there for you.
+type Seat = Option<(f64, f64)>;
+
 /// Where each clickable's foot is and how tall it is, kept as they're found.
 #[derive(Debug, Default)]
-pub struct Seats(HashMap<String, ([f64; 2], f64, f64)>);
+pub struct Seats {
+    /// By its key, where each was and its seat there.
+    kept: HashMap<String, ([f64; 2], Seat)>,
+    /// The flags you had as they were found.
+    flags: Option<Arc<BTreeSet<String>>>,
+}
 
 impl Seats {
-    /// Those of `clickables` near enough `you` to see, where they stand on `ground`.
-    pub fn stand(&mut self, clickables: Vec<Clickable>, ground: &Ground, you: [f64; 3]) -> Vec<Standing> {
+    /// Those of `clickables` there for you and near enough `you` to see, where they stand on
+    /// `ground`.
+    pub fn stand(
+        &mut self,
+        clickables: Vec<Clickable>,
+        ground: &SeenBy<Arc<Ground>>,
+        you: [f64; 3],
+    ) -> Vec<Standing> {
+        if self.flags != ground.flags {
+            self.kept.clear();
+            self.flags.clone_from(&ground.flags);
+        }
         clickables
             .into_iter()
             .filter(|c| (c.at[0] - you[0]).hypot(c.at[1] - you[2]) <= SHOW_FT)
@@ -197,28 +217,49 @@ impl Seats {
             .collect()
     }
 
-    fn seat(&mut self, c: &Clickable, ground: &Ground) -> Option<(f64, f64)> {
+    fn seat(&mut self, c: &Clickable, ground: &SeenBy<Arc<Ground>>) -> Seat {
         if let Stands::Other(foot, height) = c.stands {
             return Some((foot, height));
         }
         let key = c.does.key();
-        if let Some(&(at, foot, height)) = self.0.get(key)
+        if let Some(&(at, seat)) = self.kept.get(key)
             && at == c.at
         {
-            return Some((foot, height));
+            return seat;
         }
         let [x, z] = c.at;
-        let found = match &c.stands {
-            Stands::Shown(p) => ground.stood(p),
-            _ => ground.placed_at(x, z),
+        let seat = if there(c, ground) {
+            let found = match (&c.stands, &ground.flags) {
+                (Stands::Shown(p), _) => ground.ground.stood(p),
+                (_, Some(flags)) => ground.ground.placed_at_for(x, z, flags),
+                (_, None) => ground.ground.placed_at(x, z),
+            };
+            Some(match found {
+                Ok(Some(thing)) => (thing.bottom, thing.height),
+                _ => (ground.ground.height_at(x, z).ok()??, PLAIN_FT),
+            })
+        } else {
+            None
         };
-        let (foot, height) = match found {
-            Ok(Some(thing)) => (thing.bottom, thing.height),
-            _ => (ground.height_at(x, z).ok()??, PLAIN_FT),
-        };
-        self.0.insert(key.to_string(), (c.at, foot, height));
-        Some((foot, height))
+        self.kept.insert(key.to_string(), (c.at, seat));
+        seat
     }
+}
+
+/// Whether the placed object `c` is there for you: by its id, which most keys end in, and for a
+/// mailbox, whose key has none, by whether anything where it stands is.
+fn there(c: &Clickable, ground: &SeenBy<Arc<Ground>>) -> bool {
+    let (Stands::Placed, Some(flags)) = (&c.stands, &ground.flags) else {
+        return true;
+    };
+    let ground = &ground.ground;
+    let [x, z] = c.at;
+    let id = c.does.key().rsplit(':').next().unwrap_or_default();
+    let gone = || {
+        let found = ground.placed_at(x, z).ok().flatten();
+        found.is_some() && matches!(ground.placed_at_for(x, z, flags), Ok(None))
+    };
+    ground.has_for(id, c.at, flags).unwrap_or(true) && !gone()
 }
 
 /// The one of `standing` under the pointer at (`x`, `y`) in a view `size` points across, its top

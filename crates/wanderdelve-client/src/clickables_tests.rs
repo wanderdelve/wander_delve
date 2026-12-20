@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use wanderdelve_ground::Ground;
+use wanderdelve_nav::SeenBy;
 use wanderdelve_protocol::messages::{
     FishingFromServer, GatherNode, LootableSpot, Mailbox, PoolObject, QuestObject, ReadableSpot,
     ShownProfession,
@@ -100,7 +101,7 @@ fn ground() -> Ground {
 
 #[test]
 fn each_stands_where_its_object_does() {
-    let ground = ground();
+    let ground = Arc::new(ground());
     let placed = (0..4)
         .flat_map(|x| (0..4).map(move |z| (x, z)))
         .find_map(|(x, z)| ground.things_in_tile(x, z).unwrap().into_iter().next())
@@ -129,6 +130,10 @@ fn each_stands_where_its_object_does() {
         &[],
     );
     let you = [placed.x, placed.bottom, placed.z];
+    let ground = SeenBy {
+        ground,
+        flags: Some(Arc::default()),
+    };
     let mut seats = Seats::default();
     let standing = seats.stand(all.clone(), &ground, you);
     assert_eq!(standing.len(), 2, "one 900 ft off is out of sight");
@@ -220,4 +225,71 @@ fn a_bobber_shows_in_the_world() {
         side.pixels().any(|p| p.0[0] > 150 && p.0[2] < 80),
         "its red float"
     );
+}
+
+/// Flat ground with a note 3 ft south of (100, 100), there for those without the flag `read`, and
+/// a wall over the way south that's there for the same ones.
+fn note_and_wall() -> (tempfile::TempDir, Arc<Ground>) {
+    use wanderdelve_source::testing::{bare, own_kind, set_with};
+    let mut world = bare();
+    let land = world.lands.get_mut("main").unwrap();
+    land.ground.insert(0, 0, wanderdelve_source::Chunk::flat(40));
+    for (kind, id, z, size) in [
+        ("note0001", "objnote1", 103.0, [1.0, 1.0, 1.0]),
+        ("wall0001", "objwall1", 110.0, [20.0, 12.0, 1.0]),
+    ] {
+        let mut p = wanderdelve_source::placements::Placement::new(kind, 100.0, z);
+        (p.by_hand, p.id) = (true, Some(id.into()));
+        let settings = serde_json::json!({"present": {"unless": ["read"]}});
+        p.settings = settings.as_object().cloned();
+        let land = world.lands.get_mut("main").unwrap();
+        land.placements.add(p).unwrap();
+        let recipe = serde_json::json!({"footprint": {"rect": [size[0], size[2]]}, "height": size[1], "sink": 0,
+            "solid": {"pieces": [{"type": "box", "size": size, "at": [0, size[1] / 2.0, 0], "turn": [0, 0, 0]}]}});
+        own_kind(&mut world, kind, recipe);
+    }
+    let (dir, _, set) = set_with(&mut world);
+    let source = wanderdelve_world::source::Source::package(set, &world.manifest.slug).unwrap();
+    (dir, Arc::new(Ground::of(Arc::new(source), "main")))
+}
+
+#[test]
+fn only_whats_there_for_you_is_clicked_or_in_your_way() {
+    use crate::walker::WalkGround;
+    let (_dir, ground) = note_and_wall();
+    let at = [100.0, 103.0];
+    let objects = Objects {
+        readables: vec![ReadableSpot {
+            key: "read:objnote1".into(),
+            at,
+        }],
+        ..Default::default()
+    };
+    let mail = Mail {
+        mailboxes: vec![Mailbox {
+            key: "mailbox:0".into(),
+            at,
+        }],
+        ..Default::default()
+    };
+    let all = clickables(&objects, &Crafts::default(), &Loot::default(), &mail, &[]);
+    let you = wanderdelve_protocol::messages::Character {
+        at: [100.0, 10.0, 100.0],
+        ..Default::default()
+    };
+    let mut walking = crate::walking::Walking::new(ground, &you, "main");
+    let mut found = |flags: &[&str]| {
+        walking.set_flags(&flags.iter().map(|f| f.to_string()).collect());
+        let footing = walking.footing();
+        let standing = walking.seats.stand(all.clone(), &footing, you.at);
+        let blocks = footing.blocks([100.0, 10.0, 108.0], [100.0, 10.0, 112.0]);
+        (standing.len(), blocks)
+    };
+    assert_eq!(
+        found(&[]),
+        (2, true),
+        "by its id, and a mailbox by where it stands"
+    );
+    assert_eq!(found(&["read"]), (0, false));
+    assert_eq!(found(&[]), (2, true), "back once the flag's gone");
 }

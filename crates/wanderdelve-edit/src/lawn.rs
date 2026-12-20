@@ -242,6 +242,7 @@ impl Made {
             height,
             looks: None,
             night: None,
+            only_for: None,
         });
         Ok(Solid::Object {
             foot: at,

@@ -126,10 +126,19 @@ impl Ground {
     /// The object standing at (x, z), placed in a tile or brought by a structure, stood at its
     /// bottom, or None where there's none.
     pub fn placed_at(&self, x: f64, z: f64) -> Result<Option<Thing>> {
+        self.standing_at(x, z, Who::Anyone)
+    }
+
+    /// As `placed_at`, of the objects there for a character with `flags`.
+    pub fn placed_at_for(&self, x: f64, z: f64, flags: &BTreeSet<String>) -> Result<Option<Thing>> {
+        self.standing_at(x, z, Who::With(flags))
+    }
+
+    fn standing_at(&self, x: f64, z: f64, who: Who) -> Result<Option<Thing>> {
         const SAME_FT: f64 = 0.05;
         let here = |t: &Thing| (t.x - x).abs() <= SAME_FT && (t.z - z).abs() <= SAME_FT;
         let Some(mut t) = self
-            .things_around(x, z, 1.0, Who::Anyone, |_, _| true)?
+            .things_around(x, z, 1.0, who, |_, _| true)?
             .into_iter()
             .find(here)
         else {

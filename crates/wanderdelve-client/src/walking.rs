@@ -3,10 +3,11 @@
 //! over the ground of your continent. Playing hands it what it hears and the keys and mouse each
 //! frame, and draws what its camera sees.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use wanderdelve_ground::Ground;
+use wanderdelve_nav::SeenBy;
 use wanderdelve_protocol::messages::{Character, ClientMessage, ServerMessage};
 use wanderdelve_render::Camera;
 use wanderdelve_world::dungeons::Dungeon;
@@ -73,6 +74,8 @@ pub struct Walking {
     /// been said.
     stopped: (f64, Option<String>),
     pub ground: Arc<Ground>,
+    /// The character flags you have, which the placed objects there for you go by.
+    flags: Arc<BTreeSet<String>>,
     /// What reads the ground ahead of you.
     ahead: crate::ground_ahead::Ahead,
     /// The ground as drawn, with the packages' objects, where play has given it them.
@@ -116,6 +119,7 @@ impl Walking {
             ahead: crate::ground_ahead::Ahead::of(ground.clone()),
             yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),
             ground,
+            flags: Arc::default(),
             seats: Default::default(),
             drawn: None,
             walker,
@@ -132,6 +136,22 @@ impl Walking {
             eye_ft: eye_of(height),
             // Never 0, which reports take as no time at all.
             clock: 1.0,
+        }
+    }
+
+    /// Goes by `flags` for which placed objects are there for you, drawn and in your way.
+    pub fn set_flags(&mut self, flags: &BTreeSet<String>) {
+        if *self.flags != *flags {
+            self.flags = Arc::new(flags.clone());
+            self.yours.set_flags(flags);
+        }
+    }
+
+    /// The ground as it is for you, with the placed objects your flags have there.
+    pub fn footing(&self) -> SeenBy<Arc<Ground>> {
+        SeenBy {
+            ground: self.ground.clone(),
+            flags: Some(self.flags.clone()),
         }
     }
 
@@ -221,12 +241,13 @@ impl Walking {
             self.reporter.report_soon();
         }
         let from = self.walker.at;
-        self.walker.step(dt, &controls, &*self.ground);
+        let footing = self.footing();
+        self.walker.step(dt, &controls, &footing);
         self.stop_at_shut(from);
         crate::portals::pass(&mut self.portals, dt);
         self.ahead.follow(self.walker.at[0], self.walker.at[2]);
         self.rig.follow(dt, self.walker.motion.speed > 0.0);
-        self.others.frame(dt, &*self.ground, &self.walker);
+        self.others.frame(dt, &footing, &self.walker);
         self.reporter.next(&self.walker, &controls, self.clock * 1000.0)
     }
 
@@ -252,9 +273,8 @@ impl Walking {
     /// The camera, `dt` on, for a view `aspect` wide over high.
     pub fn camera(&mut self, dt: f64, aspect: f32) -> Camera {
         let dt = dt.min(LONGEST_STEP);
-        let camera = self
-            .rig
-            .place(dt, &self.walker, self.eye_ft, &*self.ground, aspect);
+        let footing = self.footing();
+        let camera = self.rig.place(dt, &self.walker, self.eye_ft, &footing, aspect);
         self.camera = Some(camera);
         camera
     }
@@ -275,7 +295,7 @@ impl Walking {
         let way = camera.ray(x, y);
         let from = camera.at;
         ground_hit(
-            &*self.ground,
+            &self.footing(),
             [from.x.into(), from.y.into(), from.z.into()],
             [way.x.into(), way.y.into(), way.z.into()],
         )

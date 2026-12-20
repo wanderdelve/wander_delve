@@ -234,6 +234,8 @@ pub struct PlacedObject {
     pub looks: Option<Arc<wanderdelve_ground::Looks>>,
     /// Whether its placement says its light shines only at night, or None for as its kind says.
     pub night: Option<bool>,
+    /// Which characters it's there for, or None for all of them.
+    pub only_for: Option<Arc<wanderdelve_ground::OnlyFor>>,
 }
 
 impl From<wanderdelve_ground::Thing> for PlacedObject {
@@ -248,6 +250,7 @@ impl From<wanderdelve_ground::Thing> for PlacedObject {
             kind: t.kind,
             looks: t.looks,
             night: t.night,
+            only_for: t.only_for,
         }
     }
 }

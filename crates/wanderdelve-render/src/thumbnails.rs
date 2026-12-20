@@ -91,6 +91,7 @@ impl Thumbnailer {
                 height,
                 looks: None,
                 night: None,
+                only_for: None,
             },
         }));
         let size = height.max(reach * 2.0).max(1.0) as f32;
@@ -202,6 +203,7 @@ mod tests {
                 height: 4.0,
                 looks: None,
                 night: None,
+                only_for: None,
             }]
         }
         fn object_recipe(&self, kind: &str) -> Option<Arc<crate::objects::recipe::Recipe>> {

@@ -36,6 +36,7 @@ pub fn built_in(placement: &Placement, plan: &Structure, slug: &str) -> Vec<Plac
                     })
                 }),
                 night: None,
+                only_for: None,
             }
         })
         .collect()

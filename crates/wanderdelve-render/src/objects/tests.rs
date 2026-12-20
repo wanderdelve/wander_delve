@@ -401,6 +401,7 @@ impl crate::ground::tiles::TileSource for Placed {
             height,
             looks: None,
             night: None,
+            only_for: None,
         };
         if (tx, tz) == (2, 0) {
             return vec![at("b06ehn4o", 1.0, 1.0, 8.0), at("b1gvz6c3", 3.0, 1.0, 4.0)];

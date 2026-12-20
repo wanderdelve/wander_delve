@@ -227,6 +227,8 @@ impl Session {
         let shown = self.seen(walking, rect);
         drop(timed);
         let timed = wanderdelve_render::timing::part("standing things to click");
+        walking.set_flags(&self.objects.flags);
+        let footing = walking.footing();
         let around = crate::clickables::clickables(
             &self.objects,
             &self.crafts,
@@ -234,7 +236,7 @@ impl Session {
             &self.mail,
             &walking.linkstones,
         );
-        let standing = walking.seats.stand(around, &walking.ground, walking.walker.at);
+        let standing = walking.seats.stand(around, &footing, walking.walker.at);
         drop(timed);
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
         let mut pick = self.scene.lets_go(target).then_some(0);
@@ -414,7 +416,7 @@ impl Session {
         let bobber =
             bobber.map(|(at, bite)| crate::bobber::shapes(at, bite, walking.walker.at, self.scene.now()));
         let timed = wanderdelve_render::timing::part("the target ring");
-        let ring = crate::target_ring::target_ring(&self.scene, &*walking.ground);
+        let ring = crate::target_ring::target_ring(&self.scene, &walking.footing());
         drop(timed);
         let shapes = motes
             .into_iter()
