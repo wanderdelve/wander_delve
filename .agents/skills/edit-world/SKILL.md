@@ -38,6 +38,7 @@ delvedit world change $W --fields '{"levelCap": 10, "classes": ["stock-system:kn
 
 - Add every package it uses things from, such as `stock-biomes` and `stock-creatures`. `--version` takes an older one, and `--exact` only that release.
 - A Land starts as 1 to 8 squares each way. No command adds or removes squares yet.
+- Every `--turn` and `--yaw` counts clockwise from above, and commands print turns the same way. 0 faces south (+z).
 - A World needs an arrival and an origin offered there before anyone can play it: `arrival add`, then `origin offer`.
 
 ## Change several things at once

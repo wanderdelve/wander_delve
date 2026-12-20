@@ -2,6 +2,7 @@
 //! and prints what it found as JSON or changes the package. It knows nothing of git and has no
 //! undo: whoever runs it keeps the folder's history.
 
+mod clockwise;
 mod definitions;
 #[cfg(test)]
 mod definitions_tests;

@@ -91,6 +91,72 @@ fn object_change_sets_a_signs_words_and_colors() {
     assert!(gone[0].get("settings").is_none());
 }
 
+/// Every turn the commands take and print goes clockwise from above, whichever way the Land keeps
+/// it: a structure's that way, an object's, a slab's, a unit's and an arrival's the other.
+#[test]
+fn turns_go_clockwise_from_above_for_everything_placed() {
+    let dir = hills();
+    let mut package = Package::read(dir.path()).unwrap();
+    let shark = json!({"id": "shark", "name": "Shark", "water": "aquatic"});
+    package
+        .records
+        .insert("creatures", "shark", shark.as_object().unwrap().clone())
+        .unwrap();
+    package.write(dir.path()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    let run = |args: &[&str]| delvedit(&[&args[..2], &[f], &args[2..]].concat()).unwrap();
+    let placed = run(&[
+        "object",
+        "place",
+        "--kind",
+        "stock-objects:rock",
+        "--at",
+        "100,200",
+        "--turn",
+        "90",
+    ]);
+    assert_eq!(placed["turn"], 90.0);
+    let moved = run(&["object", "move", "--pick", "100,200", "--turn", "45"]);
+    assert_eq!(moved[0]["turn"], 135.0);
+    assert_eq!(run(&["object", "near", "--at", "100,200"])[0]["turn"], 135.0);
+    let floor = r#"{"shape": "floor", "a": [100, 20, 100], "b": [120, 20, 110], "yaw": 30}"#;
+    let slab = run(&["slab", "draw", "--shape", floor, "--surface", "stone"]);
+    assert_eq!(slab[0]["turn"][0], 30.0);
+    let id = slab[0]["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        run(&["slab", "move", "--id", &id, "--turn", "15"])[0]["turn"][0],
+        45.0
+    );
+    let unit = run(&[
+        "unit",
+        "place",
+        "--creature",
+        "shark",
+        "--at",
+        "300,300",
+        "--yaw",
+        "90",
+    ]);
+    assert_eq!(unit["yaw"], 90.0);
+    let unit_id = unit["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        run(&["unit", "move", "--id", &unit_id, "--turn", "90"])[0]["yaw"],
+        180.0
+    );
+    let arrival = run(&["arrival", "add", "--at", "50,50", "--yaw", "1.5"]);
+    assert_eq!(arrival["yaw"], 1.5);
+    let land = &Package::read(dir.path()).unwrap().lands["main"];
+    let kept = land.placements.all().next().unwrap();
+    assert_eq!(kept.turn, 225.0, "an object's turn is kept counterclockwise");
+    let slab = land.records.of("slabs").next().unwrap().1;
+    assert_eq!(slab["turn"][0], -45.0);
+    let shark = land.records.of("spawns").next().unwrap().1;
+    assert_eq!(shark["yaw"], 180.0);
+    let gate = land.records.of("arrivals").next().unwrap().1;
+    let kept = gate["yaw"].as_f64().unwrap().rem_euclid(std::f64::consts::TAU);
+    assert!((kept - (std::f64::consts::TAU - 1.5)).abs() < 1e-9, "{kept}");
+}
+
 #[test]
 fn structure_places_finds_moves_upgrades_and_removes_structures() {
     let dir = hills();

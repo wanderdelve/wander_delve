@@ -159,7 +159,7 @@ Then the flows: a `u32` count, then each flowing water chunk's index, a `u32`, a
 - `kind`: another package's object, `<slug>:<id>`, or by bare id one of the package's own.
 - `at`: `[x, z]` on the ground, or `[x, y, z]` at a height of its own. Feet, in quarter feet.
 - `lift`: on the ground, how far over it it stands, feet, -8 to 7.75, left out for 0.
-- `turn`: degrees, in 64ths of a turn (5.625°).
+- `turn`: degrees counterclockwise from above, in 64ths of a turn (5.625°). A placed structure's `turn` goes clockwise, so `delvedit` and the editor count every turn and facing clockwise and turn the others about as they read and show them.
 - `scale`: a factor of its kind's size as built, a quarter to 5.
 - `byHand`: `true` where it was placed by hand, so tools that fill an area leave it alone.
 - `blocking`: `none`, `low` or `full`, where it overrides its kind's.

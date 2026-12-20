@@ -1,6 +1,7 @@
 //! The commands for what's placed on a Land by hand: objects, structures, templates, slabs, units,
 //! spawn areas, graveyards, arrivals, dungeons' portals and Linkstones.
 
+use super::clockwise;
 use super::{Among, OnLand, Printed, editing, opened_among, picked, place, saved};
 use anyhow::{Context as _, Result, anyhow};
 use clap::Subcommand;
@@ -23,7 +24,7 @@ pub enum ObjectCommand {
         /// A height of its own, feet, rather than on the ground.
         #[arg(long, allow_hyphen_values = true)]
         y: Option<f64>,
-        /// Degrees, kept to 64ths of a turn.
+        /// Degrees clockwise from above, kept to 64ths of a turn.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         turn: f64,
         /// A factor of its kind's size, a quarter to 5.
@@ -58,7 +59,7 @@ pub enum ObjectCommand {
         /// How far up, feet: on the ground, its lift.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         up: f64,
-        /// Degrees to turn them, kept to 64ths of a turn.
+        /// Degrees to turn them clockwise from above, kept to 64ths of a turn.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         turn: f64,
         /// What they turn about, X,Z, rather than their middle.
@@ -113,7 +114,7 @@ pub enum StructureCommand {
         /// A height of its own, feet, rather than on the ground (or a ship's on the water).
         #[arg(long, allow_hyphen_values = true)]
         y: Option<f64>,
-        /// Degrees.
+        /// Degrees clockwise from above.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         turn: f64,
     },
@@ -158,7 +159,7 @@ pub enum StructureCommand {
         /// How far up, feet.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         up: f64,
-        /// Degrees to turn them.
+        /// Degrees to turn them clockwise from above.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         turn: f64,
         /// What they turn about, X,Z, rather than the middle of their anchors.
@@ -204,7 +205,8 @@ pub enum SlabCommand {
     Draw {
         #[command(flatten)]
         land: OnLand,
-        /// The shape, as JSON: {"shape": "floor", "a": [x, y, z], "b": [x, y, z], "yaw": 0}; or
+        /// The shape, as JSON: {"shape": "floor", "a": [x, y, z], "b": [x, y, z], "yaw": 0}, its yaw
+        /// in degrees clockwise from above; or
         /// polygon {points, top}, ramp {a, b, c, d} or stairs {a, b, run, rise, steps?, risers?}.
         #[arg(long)]
         shape: String,
@@ -244,7 +246,7 @@ pub enum SlabCommand {
         /// How far up, feet.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         up: f64,
-        /// Degrees to turn them.
+        /// Degrees to turn them clockwise from above.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         turn: f64,
     },
@@ -262,7 +264,7 @@ pub enum SlabCommand {
         /// A preset's name, or a surface as JSON.
         #[arg(long, value_parser = surface)]
         surface: Option<Value>,
-        /// YAW,PITCH,ROLL in degrees.
+        /// YAW,PITCH,ROLL in degrees, the yaw clockwise from above.
         #[arg(long, value_parser = turn3, allow_hyphen_values = true)]
         turn: Option<[f64; 3]>,
     },
@@ -298,7 +300,7 @@ pub enum UnitCommand {
         /// Its height in feet; left out, it stands on the ground wherever that is.
         #[arg(long, allow_hyphen_values = true)]
         y: Option<f64>,
-        /// Degrees it faces.
+        /// The way it faces, degrees clockwise from above; 0 faces +z.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         yaw: f64,
     },
@@ -367,7 +369,7 @@ pub enum UnitCommand {
         /// How far up, feet, for those not on the ground.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         up: f64,
-        /// Degrees to turn them.
+        /// Degrees to turn them clockwise from above.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         turn: f64,
     },
@@ -503,7 +505,7 @@ pub enum ArrivalCommand {
         /// X,Z in feet.
         #[arg(long, value_parser = place, allow_hyphen_values = true)]
         at: [f64; 2],
-        /// The way characters face, radians; 0 faces +z.
+        /// The way characters face, radians clockwise from above; 0 faces +z.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         yaw: f64,
     },
@@ -518,7 +520,7 @@ pub enum ArrivalCommand {
         /// X,Z in feet.
         #[arg(long, value_parser = place, allow_hyphen_values = true)]
         at: Option<[f64; 2]>,
-        /// Radians.
+        /// The way characters face, radians clockwise from above; 0 faces +z.
         #[arg(long, allow_hyphen_values = true)]
         yaw: Option<f64>,
     },
@@ -537,14 +539,14 @@ pub struct LinkstoneSettings {
     /// Its foot's height in feet. Left out, it stands on the ground; in a dungeon it has to be given.
     #[arg(long, allow_hyphen_values = true)]
     y: Option<f64>,
-    /// The way it faces, radians; 0 faces +z.
+    /// The way it faces, radians clockwise from above; 0 faces +z.
     #[arg(long, allow_hyphen_values = true)]
     yaw: Option<f64>,
     /// What players choosing where to go see it called. Left out or empty, they see the name of the
     /// Land or dungeon it's in.
     #[arg(long)]
     title: Option<String>,
-    /// The way those who arrive at it face, radians; 0 faces +z. Left out or `as-before`, they face
+    /// The way those who arrive at it face, radians clockwise from above; 0 faces +z. Left out or `as-before`, they face
     /// the way they did before.
     #[arg(long, value_parser = arrive, allow_hyphen_values = true)]
     arrive: Option<Arrive>,
@@ -570,9 +572,9 @@ impl LinkstoneSettings {
             name,
             at,
             y: self.y,
-            yaw: self.yaw,
+            yaw: self.yaw.map(clockwise::radians),
             title: self.title,
-            arrive: self.arrive.map(|a| a.0),
+            arrive: self.arrive.map(|a| a.0.map(clockwise::radians)),
             holder: self.holder,
             pattern: self.pattern,
             color: self.color,
@@ -670,7 +672,7 @@ pub struct PortalSettings {
     /// Its foot's height in feet. Left out, it stands on the ground; in a dungeon it has to be given.
     #[arg(long, allow_hyphen_values = true)]
     y: Option<f64>,
-    /// The way you face coming out of it, radians; 0 faces +z.
+    /// The way you face coming out of it, radians clockwise from above; 0 faces +z.
     #[arg(long, allow_hyphen_values = true)]
     yaw: Option<f64>,
     /// How wide and high it is, WIDTH,HEIGHT in feet: 8,10 if it isn't said.
@@ -693,7 +695,7 @@ impl PortalSettings {
             name,
             at,
             y: self.y,
-            yaw: self.yaw,
+            yaw: self.yaw.map(clockwise::radians),
             size: self.size,
             pattern: self.pattern,
             color: self.color,
@@ -836,7 +838,7 @@ pub enum TemplateCommand {
         /// A height of its own, feet, rather than on the ground.
         #[arg(long, allow_hyphen_values = true)]
         y: Option<f64>,
-        /// Degrees.
+        /// Degrees clockwise from above.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         turn: f64,
     },
@@ -888,13 +890,15 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
             if let Some(y) = y {
                 p.at = vec![at[0], y, at[1]];
             }
-            (p.turn, p.scale, p.lift) = (turn, scale, lift);
+            (p.turn, p.scale, p.lift) = (clockwise::degrees(turn), scale, lift);
             let placed = editing.place_object(p).map_err(anyhow::Error::msg)?;
-            saved(editing, serde_json::to_value(placed)?)
+            saved(editing, clockwise::objects(serde_json::to_value(placed)?))
         }
         ObjectCommand::Near { land, at, radius } => {
             let editing = editing(&land)?;
-            Printed::json(&serde_json::to_value(editing.objects_near(at, radius))?)
+            Printed::json(&clockwise::objects(serde_json::to_value(
+                editing.objects_near(at, radius),
+            )?))
         }
         ObjectCommand::Move {
             land,
@@ -907,9 +911,9 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
             let mut editing = editing(&land)?;
             let picked = picked(&editing, &picks)?;
             let moved = editing
-                .move_objects(&picked, by, up, turn, about)
+                .move_objects(&picked, by, up, -turn, about)
                 .map_err(anyhow::Error::msg)?;
-            saved(editing, serde_json::to_value(moved)?)
+            saved(editing, clockwise::objects(serde_json::to_value(moved)?))
         }
         ObjectCommand::Change {
             land,
@@ -924,7 +928,7 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
             let changed = editing
                 .change_objects(&picked, &change)
                 .map_err(anyhow::Error::msg)?;
-            saved(editing, serde_json::to_value(changed)?)
+            saved(editing, clockwise::objects(serde_json::to_value(changed)?))
         }
         ObjectCommand::Remove { land, picks } => {
             let mut editing = editing(&land)?;
@@ -956,8 +960,8 @@ pub(super) fn template(command: TemplateCommand) -> Result<Printed> {
                 Some(y) => vec![at[0], y, at[1]],
                 None => at.to_vec(),
             };
-            let stamped = editing.stamp_template(&template, &at, turn).map_err(msg)?;
-            saved(editing, serde_json::to_value(stamped)?)
+            let stamped = editing.stamp_template(&template, &at, -turn).map_err(msg)?;
+            saved(editing, clockwise::stamped(serde_json::to_value(stamped)?))
         }
         TemplateCommand::Save {
             land,
@@ -992,11 +996,12 @@ pub(super) fn slab(command: SlabCommand) -> Result<Printed> {
             surface,
             thickness,
         } => {
-            let draw: crate::slabs::Draw = serde_json::from_str(&shape).context("--shape")?;
+            let shape = clockwise::drawn(serde_json::from_str(&shape).context("--shape")?);
+            let draw: crate::slabs::Draw = serde_json::from_value(shape).context("--shape")?;
             let stuff = crate::slab_shapes::Stuff { thickness, surface };
             let mut editing = editing(&land)?;
             let added = editing.draw_slabs(&draw, &stuff).map_err(msg)?;
-            saved(editing, serde_json::to_value(added)?)
+            saved(editing, clockwise::slabs(serde_json::to_value(added)?))
         }
         SlabCommand::Near {
             land,
@@ -1009,7 +1014,7 @@ pub(super) fn slab(command: SlabCommand) -> Result<Printed> {
                 true => editing.slabs_at(at[0], at[1]),
                 false => editing.slabs_near(at, radius),
             };
-            Printed::json(&serde_json::to_value(found)?)
+            Printed::json(&clockwise::slabs(serde_json::to_value(found)?))
         }
         SlabCommand::Move {
             land,
@@ -1019,8 +1024,8 @@ pub(super) fn slab(command: SlabCommand) -> Result<Printed> {
             turn,
         } => {
             let mut editing = editing(&land)?;
-            let moved = editing.move_slabs(&ids, [by[0], up, by[1]], turn).map_err(msg)?;
-            saved(editing, serde_json::to_value(moved)?)
+            let moved = editing.move_slabs(&ids, [by[0], up, by[1]], -turn).map_err(msg)?;
+            saved(editing, clockwise::slabs(serde_json::to_value(moved)?))
         }
         SlabCommand::Change {
             land,
@@ -1033,10 +1038,10 @@ pub(super) fn slab(command: SlabCommand) -> Result<Printed> {
             let change = crate::slabs::SlabChange {
                 thickness,
                 surface,
-                turn,
+                turn: turn.map(|[yaw, pitch, roll]| [if yaw == 0.0 { 0.0 } else { -yaw }, pitch, roll]),
             };
             let changed = editing.change_slabs(&ids, &change).map_err(msg)?;
-            saved(editing, serde_json::to_value(changed)?)
+            saved(editing, clockwise::slabs(serde_json::to_value(changed)?))
         }
         SlabCommand::Remove { land, ids } => {
             let mut editing = editing(&land)?;
@@ -1079,6 +1084,7 @@ pub(super) fn spawn_area(command: SpawnAreaCommand) -> Result<Printed> {
             let (area, mobs) = editing
                 .add_spawn_area(&name, points, spawns, refill, seed)
                 .map_err(msg)?;
+            let mobs = clockwise::units(serde_json::to_value(mobs)?);
             saved(editing, json!({ "area": area, "mobs": mobs }))
         }
         SpawnAreaCommand::Change { land, among, id, set } => {
@@ -1097,7 +1103,7 @@ pub(super) fn spawn_area(command: SpawnAreaCommand) -> Result<Printed> {
         } => {
             let mut editing = opened_among(&land, &among)?;
             let mobs = editing.scatter_spawn_area(&id, seed).map_err(msg)?;
-            saved(editing, serde_json::to_value(mobs)?)
+            saved(editing, clockwise::units(serde_json::to_value(mobs)?))
         }
         SpawnAreaCommand::Remove {
             land,
@@ -1116,11 +1122,15 @@ pub(super) fn spawn_area(command: SpawnAreaCommand) -> Result<Printed> {
 pub(super) fn arrival(command: ArrivalCommand) -> Result<Printed> {
     let msg = anyhow::Error::msg;
     match command {
-        ArrivalCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.arrivals())?),
+        ArrivalCommand::List { land } => Printed::json(&clockwise::facings(serde_json::to_value(
+            editing(&land)?.arrivals(),
+        )?)),
         ArrivalCommand::Add { land, name, at, yaw } => {
             let mut editing = editing(&land)?;
-            let a = editing.add_arrival(&name, at, yaw).map_err(msg)?;
-            saved(editing, serde_json::to_value(a)?)
+            let a = editing
+                .add_arrival(&name, at, clockwise::radians(yaw))
+                .map_err(msg)?;
+            saved(editing, clockwise::facings(serde_json::to_value(a)?))
         }
         ArrivalCommand::Change {
             land,
@@ -1130,9 +1140,10 @@ pub(super) fn arrival(command: ArrivalCommand) -> Result<Printed> {
             yaw,
         } => {
             let mut editing = editing(&land)?;
+            let yaw = yaw.map(clockwise::radians);
             let change = crate::arrivals::ArrivalChange { name, at, yaw };
             let a = editing.change_arrival(&id, &change).map_err(msg)?;
-            saved(editing, serde_json::to_value(a)?)
+            saved(editing, clockwise::facings(serde_json::to_value(a)?))
         }
         ArrivalCommand::Remove { land, id } => {
             let mut editing = editing(&land)?;
@@ -1148,9 +1159,9 @@ pub(super) fn linkstone(command: LinkstoneCommand) -> Result<Printed> {
     match command {
         LinkstoneCommand::List { folder } => {
             let package = wanderdelve_source::Package::read(&folder)?;
-            Printed::json(&serde_json::to_value(crate::linkstones::package_stones(
-                &package,
-            ))?)
+            Printed::json(&clockwise::facings(serde_json::to_value(
+                crate::linkstones::package_stones(&package),
+            )?))
         }
         LinkstoneCommand::Add {
             land,
@@ -1162,7 +1173,7 @@ pub(super) fn linkstone(command: LinkstoneCommand) -> Result<Printed> {
             let s = editing
                 .add_linkstone(&name, at, &settings.change(None, None))
                 .map_err(msg)?;
-            saved(editing, serde_json::to_value(s)?)
+            saved(editing, clockwise::facings(serde_json::to_value(s)?))
         }
         LinkstoneCommand::Change {
             land,
@@ -1175,17 +1186,17 @@ pub(super) fn linkstone(command: LinkstoneCommand) -> Result<Printed> {
             let s = editing
                 .change_linkstone(&id, &settings.change(name, at))
                 .map_err(msg)?;
-            saved(editing, serde_json::to_value(s)?)
+            saved(editing, clockwise::facings(serde_json::to_value(s)?))
         }
         LinkstoneCommand::Connect { land, id, to } => {
             let mut editing = editing(&land)?;
             let s = editing.connect_linkstone(&id, &to).map_err(msg)?;
-            saved(editing, serde_json::to_value(s)?)
+            saved(editing, clockwise::facings(serde_json::to_value(s)?))
         }
         LinkstoneCommand::Disconnect { land, id, from } => {
             let mut editing = editing(&land)?;
             let s = editing.disconnect_linkstone(&id, &from).map_err(msg)?;
-            saved(editing, serde_json::to_value(s)?)
+            saved(editing, clockwise::facings(serde_json::to_value(s)?))
         }
         LinkstoneCommand::Remove { land, id } => {
             let mut editing = editing(&land)?;
@@ -1201,7 +1212,9 @@ pub(super) fn portal(command: PortalCommand) -> Result<Printed> {
     match command {
         PortalCommand::List { folder } => {
             let package = wanderdelve_source::Package::read(&folder)?;
-            Printed::json(&serde_json::to_value(crate::portals::package_ends(&package))?)
+            Printed::json(&clockwise::facings(serde_json::to_value(
+                crate::portals::package_ends(&package),
+            )?))
         }
         PortalCommand::Add {
             land,
@@ -1213,7 +1226,7 @@ pub(super) fn portal(command: PortalCommand) -> Result<Printed> {
             let p = editing
                 .add_portal(&name, at, &settings.change(None, None))
                 .map_err(msg)?;
-            saved(editing, serde_json::to_value(p)?)
+            saved(editing, clockwise::facings(serde_json::to_value(p)?))
         }
         PortalCommand::Change {
             land,
@@ -1226,7 +1239,7 @@ pub(super) fn portal(command: PortalCommand) -> Result<Printed> {
             let p = editing
                 .change_portal(&id, &settings.change(name, at))
                 .map_err(msg)?;
-            saved(editing, serde_json::to_value(p)?)
+            saved(editing, clockwise::facings(serde_json::to_value(p)?))
         }
         PortalCommand::Remove { land, id } => {
             let mut editing = editing(&land)?;
@@ -1285,8 +1298,10 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
                 None => vec![at[0], at[1]],
             };
             let mut editing = opened_among(&land, &among)?;
-            let placed = editing.place_unit(&who, &at, yaw).map_err(msg)?;
-            saved(editing, serde_json::to_value(placed)?)
+            let placed = editing
+                .place_unit(&who, &at, clockwise::degrees(yaw))
+                .map_err(msg)?;
+            saved(editing, clockwise::units(serde_json::to_value(placed)?))
         }
         UnitCommand::Kinds { land, among } => {
             let mut editing = opened_among(&land, &among)?;
@@ -1306,11 +1321,15 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
                 npc: (npcs || creatures).then_some(npcs),
                 role,
             };
-            Printed::json(&serde_json::to_value(editing.unit_list(&filter))?)
+            Printed::json(&clockwise::units(serde_json::to_value(
+                editing.unit_list(&filter),
+            )?))
         }
         UnitCommand::Near { land, at, radius } => {
             let editing = editing(&land)?;
-            Printed::json(&serde_json::to_value(editing.units_near(at, radius))?)
+            Printed::json(&clockwise::units(serde_json::to_value(
+                editing.units_near(at, radius),
+            )?))
         }
         UnitCommand::Check { land, among, ids } => {
             let mut editing = opened_among(&land, &among)?;
@@ -1338,8 +1357,8 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             turn,
         } => {
             let mut editing = opened_among(&land, &among)?;
-            let moved = editing.move_units(&ids, [by[0], up, by[1]], turn).map_err(msg)?;
-            saved(editing, serde_json::to_value(moved)?)
+            let moved = editing.move_units(&ids, [by[0], up, by[1]], -turn).map_err(msg)?;
+            saved(editing, clockwise::units(serde_json::to_value(moved)?))
         }
         UnitCommand::Change {
             land,
@@ -1351,8 +1370,10 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
                 anyhow::bail!("--set is a JSON object");
             };
             let mut editing = opened_among(&land, &among)?;
-            let changed = editing.change_units(&ids, &changes).map_err(msg)?;
-            saved(editing, serde_json::to_value(changed)?)
+            let changed = editing
+                .change_units(&ids, &clockwise::unit_changes(changes))
+                .map_err(msg)?;
+            saved(editing, clockwise::units(serde_json::to_value(changed)?))
         }
         UnitCommand::Remove { land, ids } => {
             let mut editing = editing(&land)?;
@@ -1381,7 +1402,9 @@ pub(super) fn structure(command: StructureCommand) -> Result<Printed> {
                 None => at.to_vec(),
             };
             let placed = editing.place_structure(&structure, &at, turn).map_err(msg)?;
-            let inside = editing.objects_inside(&placed).map_err(msg)?;
+            let inside = clockwise::objects(serde_json::to_value(
+                editing.objects_inside(&placed).map_err(msg)?,
+            )?);
             saved(editing, json!({ "placed": placed, "objectsInside": inside }))
         }
         StructureCommand::Library { land, among: a } => {
@@ -1440,7 +1463,9 @@ pub(super) fn structure(command: StructureCommand) -> Result<Printed> {
             let p = editing
                 .structure_placement(&id)
                 .ok_or_else(|| anyhow!("there's no structure placed with id {id}"))?;
-            Printed::json(&serde_json::to_value(editing.objects_inside(&p).map_err(msg)?)?)
+            Printed::json(&clockwise::objects(serde_json::to_value(
+                editing.objects_inside(&p).map_err(msg)?,
+            )?))
         }
         StructureCommand::Remove { land, ids } => {
             let mut editing = editing(&land)?;

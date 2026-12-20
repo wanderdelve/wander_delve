@@ -1,5 +1,6 @@
 //! The commands for a zone's story seen from above, after the old editor's Flow view: its forces,
 //! and the plans for its quests and NPCs.
+use super::clockwise;
 use super::{Among, OnLand, Printed, editing, json_object, opened_among, place, saved};
 use anyhow::{Error, Result};
 use clap::Subcommand;
@@ -297,7 +298,7 @@ pub enum NpcPlanCommand {
         /// Its height in feet; left out, it stands on the ground wherever that is.
         #[arg(long, allow_hyphen_values = true)]
         y: Option<f64>,
-        /// Degrees it faces.
+        /// The way it faces, degrees clockwise from above; 0 faces +z.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         yaw: f64,
     },
@@ -327,8 +328,10 @@ pub fn npc_plan(command: NpcPlanCommand) -> Result<Printed> {
         } => {
             let mut e = opened_among(&land, &among)?;
             let at = y.map_or_else(|| vec![x, z], |y| vec![x, y, z]);
-            let placed = e.place_npc_plan(&id, &npc, &at, yaw).map_err(msg)?;
-            saved(e, json!(placed))
+            let placed = e
+                .place_npc_plan(&id, &npc, &at, clockwise::degrees(yaw))
+                .map_err(msg)?;
+            saved(e, clockwise::units(json!(placed)))
         }
     }
 }
