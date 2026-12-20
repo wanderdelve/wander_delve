@@ -110,6 +110,7 @@ impl References {
             classes: named("classes"),
             creatures: named("creatures"),
             factions: named("factions"),
+            flags: named("flags"),
             types: form::owned(types),
             objects: form::owned(objects),
             professions: form::owned(

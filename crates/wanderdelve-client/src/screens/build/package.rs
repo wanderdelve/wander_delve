@@ -36,7 +36,7 @@ enum Editor {
 const ACHIEVEMENTS: &str = "achievements";
 
 /// The kinds with editors, each as it's named in a package and on the page, in the page's order.
-const KINDS: [(&str, &str, Editor); 16] = [
+const KINDS: [(&str, &str, Editor); 17] = [
     (
         "creatures",
         "Creatures",
@@ -64,6 +64,7 @@ const KINDS: [(&str, &str, Editor); 16] = [
         Editor::Definitions(Definition::Template),
     ),
     ("factions", "Factions", Editor::Records(Tab::Factions)),
+    ("flags", "Flags", Editor::Records(Tab::Flags)),
     ("origins", "Origins", Editor::Records(Tab::Origins)),
     ("professions", "Professions", Editor::Records(Tab::Professions)),
     ("classes", "Classes", Editor::Records(Tab::Classes)),

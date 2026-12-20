@@ -1,6 +1,6 @@
 //! The Pick tool's window of settings for what's picked: for one object its id, size, label, the
 //! text read by clicking it, how it blocks, whether its light shines only at night and whether it
-//! keeps its height; for several, how they block. Each change is one to undo, a run of typing or
+//! keeps its height, and which characters it's there for; for several, how they block. Each change is one to undo, a run of typing or
 //! a slider's drag as one.
 
 use wanderdelve_edit::building::StructurePlacement;
@@ -18,6 +18,7 @@ use crate::editor::object_settings::{LOOKS, Readable, night, night_change};
 use crate::editor::object_tool::SIZES;
 use crate::editor::picked::{self, Picked};
 use crate::editor::structure_tool::chosen_of;
+use crate::form;
 
 /// The readable and loot fields being typed in, for the object standing where it does.
 pub(super) struct Draft {
@@ -334,12 +335,48 @@ impl EditScreen {
             };
             self.change_picked(&change, true);
         }
+        self.present_settings(ui, &p);
         self.readable_settings(ui, &p);
         let has_loot = p.settings.as_ref().is_some_and(|s| s.contains_key("loot"));
         egui::CollapsingHeader::new("Loot")
             .default_open(has_loot)
             .show(ui, |ui| self.loot_settings(ui));
         self.secret_settings(ui);
+    }
+
+    /// Which characters one object's there for, by the flags they have.
+    fn present_settings(&mut self, ui: &mut egui::Ui, p: &Placement) {
+        let flags = self.flags.get_or_insert_with(|| {
+            let named = self.editing.as_mut().map(Editing::flags).unwrap_or_default();
+            form::owned(named.into_iter().map(|f| (f.id, f.name)).collect())
+        });
+        let said = p.settings.as_ref().and_then(|s| s.get("present"));
+        if flags.is_empty() && said.is_none() {
+            return;
+        }
+        let mut present = said.and_then(|v| v.as_object()).cloned().unwrap_or_default();
+        let fields = [
+            form::multi("if", flags.clone()).label("Only with"),
+            form::multi("unless", flags.clone()).label("Not with"),
+        ];
+        let key = ui.scope_id().with(("present", &p.kind, &p.id));
+        let changed = egui::CollapsingHeader::new("Who it's there for")
+            .default_open(said.is_some())
+            .show(ui, |ui| {
+                ui.weak("Characters by their flags. Creatures take no notice of it once it's only for some.");
+                form::draw(ui, key, &fields, &mut present)
+            });
+        if changed.body_returned == Some(true) {
+            let value = match present.is_empty() {
+                true => serde_json::Value::Null,
+                false => serde_json::Value::Object(present),
+            };
+            let change = Change {
+                settings: Some([("present".to_string(), value)].into_iter().collect()),
+                ..Change::default()
+            };
+            self.change_picked(&change, true);
+        }
     }
 
     /// One object's label and the text read by clicking it, typed in a draft kept while it's

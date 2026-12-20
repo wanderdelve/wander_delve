@@ -17,6 +17,11 @@ impl Editing {
         self.among().nameable("loot-tables")
     }
 
+    /// The character flags a placed object can go by.
+    pub fn flags(&mut self) -> Vec<Named> {
+        self.among().nameable("flags")
+    }
+
     /// Up to MOST_SUGGESTIONS items whose id or name has `text` in it, any case: those whose id
     /// or name starts with it first.
     pub fn items_like(&mut self, text: &str) -> Vec<Named> {

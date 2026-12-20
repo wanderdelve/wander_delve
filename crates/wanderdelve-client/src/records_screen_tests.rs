@@ -978,3 +978,32 @@ fn an_item_is_given_text_to_read_and_clearing_it_takes_its_look_and_set() {
         assert!(item.get(gone).is_none(), "{gone}");
     }
 }
+
+#[test]
+fn a_flag_is_added_with_notes_and_asks_before_going_if_a_quest_gives_it() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Flags");
+    retype(&mut harness, "New flag", "The cellar's open");
+    click(&mut harness, "Add flag");
+    retype(&mut harness, "Notes", "Dorcas has unlocked it");
+    let flags = saved(&mut harness, &dir, "flags");
+    assert_eq!(flags.len(), 1);
+    assert_eq!(flags[0]["notes"], "Dorcas has unlocked it");
+    drop(harness);
+
+    let mut read = Package::read(dir.path()).unwrap();
+    let quest = json!({"id": "rats", "name": "Rats", "flags": {"accept": [flags[0]["id"]]}});
+    let main = read.lands.get_mut("main").unwrap();
+    main.records
+        .insert("quests", "rats", quest.as_object().unwrap().clone())
+        .unwrap();
+    read.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Flags");
+    click(&mut harness, "The cellar's open");
+    press(&mut harness, "Remove flag");
+    wait_until_shows(&mut harness, "It's named by 1 quest.");
+    click(&mut harness, "Remove anyway");
+    assert!(saved(&mut harness, &dir, "flags").is_empty());
+}

@@ -18,6 +18,7 @@ mod classes;
 mod dialogues;
 mod factions;
 mod fields;
+mod flags;
 mod items;
 mod loot;
 mod lore;
@@ -32,6 +33,7 @@ pub(super) enum Tab {
     Loot,
     Dialogues,
     Factions,
+    Flags,
     Origins,
     Professions,
     Classes,
@@ -40,11 +42,12 @@ pub(super) enum Tab {
 }
 
 impl Tab {
-    const ALL: [Tab; 9] = [
+    const ALL: [Tab; 10] = [
         Tab::Items,
         Tab::Loot,
         Tab::Dialogues,
         Tab::Factions,
+        Tab::Flags,
         Tab::Origins,
         Tab::Professions,
         Tab::Classes,
@@ -58,6 +61,7 @@ impl Tab {
             Tab::Loot => "Loot tables",
             Tab::Dialogues => "Dialogue",
             Tab::Factions => "Factions",
+            Tab::Flags => "Flags",
             Tab::Origins => "Origins",
             Tab::Professions => "Professions",
             Tab::Classes => "Classes",
@@ -82,6 +86,7 @@ pub struct RecordsScreen {
     loot: loot::Loot,
     dialogues: dialogues::Dialogues,
     factions: factions::Factions,
+    flags: flags::Flags,
     origins: origins::Origins,
     professions: professions::Professions,
     classes: classes::Classes,
@@ -115,6 +120,7 @@ impl RecordsScreen {
             loot: Default::default(),
             dialogues: Default::default(),
             factions: Default::default(),
+            flags: Default::default(),
             origins: Default::default(),
             professions: Default::default(),
             classes: Default::default(),
@@ -346,6 +352,7 @@ impl Screen for RecordsScreen {
             Tab::Loot => self.loot_tab(ui),
             Tab::Dialogues => self.dialogue_tab(ui),
             Tab::Factions => self.faction_tab(ui),
+            Tab::Flags => self.flag_tab(ui),
             Tab::Origins => self.origin_tab(ui),
             Tab::Professions => self.profession_tab(ui),
             Tab::Classes => self.class_tab(ui),

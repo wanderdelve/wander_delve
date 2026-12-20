@@ -19,6 +19,7 @@ pub(super) struct Picks {
     pub professions: Opts,
     pub classes: Opts,
     pub factions: Opts,
+    pub flags: Opts,
     pub quests: Opts,
     pub pools: Opts,
 }
@@ -97,6 +98,7 @@ impl Picks {
 
     pub fn rewards(&self) -> Vec<Field> {
         let p = self.clone();
+        let flags = self.flags.clone();
         vec![
             group("rewards", move || {
                 let factions = p.factions.clone();
@@ -137,6 +139,15 @@ impl Picks {
             }),
             item_list("given", "item", self.items.clone()).label("Given on taking it"),
             whole("cost").min(0.).label("Cost (copper)"),
+            group("flags", move || {
+                vec![
+                    multi("accept", flags.clone()).label("On taking it"),
+                    multi("finish", flags.clone()).label("On handing it in"),
+                ]
+            })
+            .label("Character flags it gives")
+            .hint("What the game remembers of the character, named in Records under Flags")
+            .collapsed(),
         ]
     }
 

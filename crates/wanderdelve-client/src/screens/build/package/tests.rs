@@ -43,9 +43,11 @@ fn the_page_counts_what_a_package_holds_and_opens_each_kind_in_its_editor() {
     h.get_by_label("Records of keep");
     assert!(h.query_all_by_label_contains("axe").count() > 0);
     press(&mut h, "‹ Back");
-    press(&mut h, "Factions");
-    h.get_by_label("Records of keep");
-    press(&mut h, "‹ Back");
+    for kind in ["Factions", "Flags"] {
+        press(&mut h, kind);
+        h.get_by_label("Records of keep");
+        press(&mut h, "‹ Back");
+    }
     h.get_by_label("The Keep");
 }
 

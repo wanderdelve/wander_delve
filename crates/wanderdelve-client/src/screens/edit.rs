@@ -238,6 +238,8 @@ pub struct EditScreen {
     draft: Option<settings::Draft>,
     /// The loot tables there are, read once, and the items suggested for what was last typed.
     loot_tables: Option<Vec<wanderdelve_edit::naming::Named>>,
+    /// The character flags an object can go by, once asked for.
+    flags: Option<crate::form::Opts>,
     item_hints: Option<(String, Vec<wanderdelve_edit::naming::Named>)>,
     /// The loot item last typed into, whose suggestions show till one's taken.
     hinting: Option<usize>,
@@ -447,6 +449,7 @@ impl EditScreen {
             pasting: None,
             draft: None,
             loot_tables: None,
+            flags: None,
             item_hints: None,
             hinting: None,
             typing: None,

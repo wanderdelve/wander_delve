@@ -18,7 +18,14 @@ pub(super) enum Group {
 }
 
 /// The kinds of records that make rules, and those that fill a Land.
-const RULES: [&str; 5] = ["classes", "origins", "professions", "abilities", "statuses"];
+const RULES: [&str; 6] = [
+    "classes",
+    "origins",
+    "professions",
+    "abilities",
+    "statuses",
+    "flags",
+];
 const CREATURES: [&str; 6] = [
     "creatures",
     "npcs",

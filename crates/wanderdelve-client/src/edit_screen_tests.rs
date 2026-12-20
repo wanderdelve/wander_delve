@@ -896,7 +896,16 @@ fn two_posts() -> (
     egui_kittest::Harness<'static, App>,
     [egui::Pos2; 2],
 ) {
-    let (dir, editing) = with_objects();
+    two_posts_on(with_objects())
+}
+
+fn two_posts_on(
+    (dir, editing): (tempfile::TempDir, Editing),
+) -> (
+    tempfile::TempDir,
+    egui_kittest::Harness<'static, App>,
+    [egui::Pos2; 2],
+) {
     let mut harness = showing(editing);
     let at = middle(&harness);
     let posts = [at - egui::vec2(120.0, 0.0), at + egui::vec2(120.0, 0.0)];
@@ -2510,4 +2519,63 @@ fn review_checks_the_ground_around_the_camera() {
     // A spinner turns while it checks, so the screen never settles.
     h.step();
     wait_for(&mut h, "0 traps found");
+}
+
+/// Adds the character flag "Cellar" to the package in `at`.
+fn add_flag(at: &std::path::Path) {
+    let mut package = Package::read(at).unwrap();
+    let flag = serde_json::json!({"id": "cellar", "name": "Cellar"});
+    package
+        .records
+        .insert("flags", "cellar", flag.as_object().unwrap().clone())
+        .unwrap();
+    package.write(at).unwrap();
+}
+
+#[test]
+fn an_object_is_there_for_those_without_a_flag_and_then_for_all_again() {
+    let (dir, mut harness, posts) = two_posts_on({
+        let (dir, _) = with_objects();
+        let hills = dir.path().join("hills");
+        add_flag(&hills);
+        let mut editing = Editing::open(&hills, None).unwrap();
+        editing.read_biomes(&[dir.path().join("installed")]).unwrap();
+        (dir, editing)
+    });
+    hold(&mut harness, posts[1]);
+    wait_for(&mut harness, "Picked object");
+    click(&mut harness, "Who it's there for");
+    let mut check = |n: usize| {
+        harness.query_all_by_label("Cellar").nth(n).unwrap().click();
+        testing::settle(&mut harness);
+        let all = saved(&mut harness, &dir);
+        assert!(all[0].settings.is_none(), "only the one picked");
+        all[1].settings.as_ref().and_then(|s| s.get("present")).cloned()
+    };
+    assert_eq!(check(1), Some(serde_json::json!({"unless": ["cellar"]})));
+    assert_eq!(check(1), None);
+    assert_eq!(check(0), Some(serde_json::json!({"if": ["cellar"]})));
+}
+
+#[test]
+fn a_quest_gives_a_flag_on_taking_it() {
+    let dir = package();
+    add_flag(dir.path());
+    let mut h = opened(&dir);
+    click(&mut h, "Quests");
+    retype(&mut h, "New quest", "Rats");
+    click(&mut h, "Add quest");
+    click(&mut h, "Rewards");
+    h.get_by_label_contains("Character flags it gives").scroll_to_me();
+    testing::settle(&mut h);
+    h.get_by_label_contains("Character flags it gives").click();
+    testing::settle(&mut h);
+    h.query_all_by_label("Cellar").next().unwrap().scroll_to_me();
+    testing::settle(&mut h);
+    h.query_all_by_label("Cellar").next().unwrap().click();
+    testing::settle(&mut h);
+    click(&mut h, "Save (Ctrl+S)");
+    let e = Editing::open(dir.path(), None).unwrap();
+    let (_, q) = e.land_rows("quests").next().unwrap();
+    assert_eq!(q["flags"], serde_json::json!({"accept": ["cellar"]}));
 }
