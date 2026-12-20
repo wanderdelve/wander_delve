@@ -31,9 +31,11 @@ fn named<'a>(all: &'a [Named], id: &'a str) -> &'a str {
     all.iter().find(|n| n.id == id).map_or(id, |n| &n.name)
 }
 
-/// A turn in degrees, with buttons for a step each way. Gives what it's changed to.
+/// A turn in degrees, the way an object's goes, with buttons for a step each way. Gives what it's
+/// changed to. It's shown clockwise from above, as everything placed is.
 fn turn_panel(ui: &mut egui::Ui, held: f64) -> Option<f64> {
-    let mut turn = amount(ui, "Turned", held, 0.0..=359.99, "°");
+    let other_way = |deg: f64| (360. - deg).rem_euclid(360.);
+    let mut turn = amount(ui, "Turned", other_way(held), 0.0..=359.99, "°").map(other_way);
     ui.horizontal(|ui| {
         for (name, by) in [("Turn left", TURN_SNAP_DEG), ("Turn right", -TURN_SNAP_DEG)] {
             if ui.button(name).clicked() {

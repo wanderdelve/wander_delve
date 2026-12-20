@@ -2,6 +2,7 @@
 //! with its light as it is in play. A click adds one, a click on one picks it, dragging moves it and
 //! its handle turns it, and the one picked is named, given its look and connected to others here.
 
+use crate::editor::placing::facing_shown;
 use wanderdelve_edit::linkstones::{Linkstone, LinkstoneChange, PackageStone};
 use wanderdelve_render::camera::Camera;
 use wanderdelve_render::shapes::Shape;
@@ -174,11 +175,13 @@ impl EditScreen {
         if ui.add(drag).labelled_by(label.id).changed() {
             change.y = Some(y);
         }
-        let label = ui.label("Faces").on_hover_text("0 is south");
-        let mut deg = s.yaw.to_degrees();
+        let label = ui
+            .label("Faces")
+            .on_hover_text("Clockwise from above; 0 is south");
+        let mut deg = facing_shown(s.yaw);
         let drag = egui::DragValue::new(&mut deg).max_decimals(0).suffix("°");
         if ui.add(drag).labelled_by(label.id).changed() {
-            change.yaw = Some(deg.to_radians());
+            change.yaw = Some(-deg.to_radians());
         }
         next_row(ui);
         let mut turns = s.arrive.is_some();
@@ -188,11 +191,13 @@ impl EditScreen {
             change.arrive = Some(turns.then_some(s.yaw));
         }
         if let Some(arrive) = s.arrive {
-            let label = ui.label("to face").on_hover_text("0 is south");
-            let mut deg = arrive.to_degrees();
+            let label = ui
+                .label("to face")
+                .on_hover_text("Clockwise from above; 0 is south");
+            let mut deg = facing_shown(arrive);
             let drag = egui::DragValue::new(&mut deg).max_decimals(0).suffix("°");
             if ui.add(drag).labelled_by(label.id).changed() {
-                change.arrive = Some(Some(deg.to_radians()));
+                change.arrive = Some(Some(-deg.to_radians()));
             }
         }
         next_row(ui);

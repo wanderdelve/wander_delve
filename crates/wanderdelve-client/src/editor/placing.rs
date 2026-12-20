@@ -16,6 +16,11 @@ pub fn turned(turn: f64, by: f64) -> f64 {
     (turn + by).rem_euclid(360.0)
 }
 
+/// Facing `yaw` in radians as panels show it: degrees clockwise from above, from 0 up to 360.
+pub fn facing_shown(yaw: f64) -> f64 {
+    (-yaw.to_degrees()).rem_euclid(360.).round() % 360.
+}
+
 /// A tool's own rolls, the same each time it's started.
 #[derive(Clone, Debug)]
 pub struct Rolls(u64);
