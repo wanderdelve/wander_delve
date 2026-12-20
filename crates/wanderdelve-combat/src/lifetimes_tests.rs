@@ -90,6 +90,47 @@ fn consume_deals_what_was_left() {
     }
 }
 
+/// A heal over time with stronger ticks on whoever's under half health deals what its ticks would
+/// have, at the level its class's curve makes them: one band's, though healing it lifts its holder
+/// into the other's.
+#[test]
+fn consume_deals_ticks_by_their_bands_and_level() {
+    let tick = |amount: i64, when: Value| json!({"type": "periodic", "every": 2, "does": "heal", "amount": amount, "when": [when]});
+    let growth = json!({"id": "growth", "name": "Growth", "duration": 6, "kind": "buff", "effects": [
+        tick(4, json!({"health": "self", "below": 50})),
+        tick(1, json!({"health": "self", "above": 50}))]});
+    let on_self = |id: &str, effect: Value| json!({"id": id, "name": id, "target": "self", "gcd": 0, "effects": [effect]});
+    for (share, curve, want) in [(0.49, 1.0, 12.0), (0.49, 2.0, 24.0), (0.6, 2.0, 6.0)] {
+        let (mut f, p) = Fight::fighting_as(frost_with(
+            json!([growth]),
+            json!([
+                on_self(
+                    "grow",
+                    json!({"type": "status", "affects": "self", "status": "growth"})
+                ),
+                on_self(
+                    "reap",
+                    json!({"type": "consume", "affects": "self", "status": "growth", "dealsLeft": 1})
+                )
+            ]),
+        ));
+        f.class_mut(p).level_curve = serde_json::from_value(json!([[1, curve]])).unwrap();
+        f.roomy(p);
+        let most = f.cm.get(p).unwrap().max_health;
+        f.cm.set_health(p, (most * share).round());
+        f.use_(p, "grow");
+        f.pass(0.1);
+        let was = f.health(p);
+        f.use_(p, "reap");
+        f.pass(0.1);
+        assert_eq!(
+            f.health(p) - was,
+            want,
+            "at {share} of health, levelled by {curve}"
+        );
+    }
+}
+
 #[test]
 fn consume_does_something_per_stack() {
     let (mut f, p) = consuming(

@@ -434,7 +434,9 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
-    /// Does a share of what a status had left to do over a stretch of its time, all at once.
+    /// Does a share of what a status had left to do over a stretch of its time, all at once. Each
+    /// tick comes to what it would have landing by itself now (`tick_of`): its `when` is judged by
+    /// how its holder is before any of them lands.
     #[allow(clippy::too_many_arguments)]
     fn deal_left(
         &mut self,
@@ -451,11 +453,18 @@ impl<S: CombatState> Combat<S> {
         let Some(a) = self.casts.get(&cast).map(|c| c.ability.clone()) else {
             return;
         };
+        let key = StatusKey::new(id, u);
+        let facts = self.facts(on, u, now);
+        let scale = self.level_scale_of(u, held);
         for (i, each) in held.def.effects.iter().enumerate() {
             let period = held.def.period(each);
             if each.r#type != "periodic" || period <= 0.0 {
                 continue;
             }
+            if wanderdelve_rules::combat::all(&each.when, &facts).is_some() {
+                continue;
+            }
+            let period = self.stats_of(u, None, now).hasted(period);
             let next = held
                 .ticks
                 .get(&i)
@@ -470,17 +479,29 @@ impl<S: CombatState> Combat<S> {
                 continue;
             }
             let ctx = HitContext {
-                schools: schools_of(&each.school, &[], Some(&a)),
+                schools: schools_of(&each.school, &each.schools, None),
                 category: each.category.clone(),
                 status: id.to_string(),
                 kinds: vec!["periodic".to_string()],
+                no_crit: held.def.no_crit,
                 ..HitContext::default()
             };
+            let amount = each
+                .amount
+                .levelled(scale)
+                .spending(held.spent)
+                .scaled(stacks as f64);
             let (mut total, mut crit) = (0.0, false);
-            for _ in 0..ticks * stacks {
+            for _ in 0..ticks {
+                if each.chance > 0.0
+                    && each.chance < 1.0
+                    && !self.chance_comes_on(on, &key, held.serial, i, each.pseudo_random, each.chance)
+                {
+                    continue;
+                }
                 let (rolled, critical) = match each.does.as_str() {
-                    "damage" => self.roll_damage(u, on, &each.amount, &ctx, now),
-                    "heal" => self.roll_heal(u, on, &each.amount, &ctx, now),
+                    "damage" => self.roll_damage(u, on, &amount, &ctx, now),
+                    "heal" => self.roll_heal(u, on, &amount, &ctx, now),
                     _ => (0.0, false),
                 };
                 total += rolled;
