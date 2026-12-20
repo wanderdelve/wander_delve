@@ -53,6 +53,45 @@ fn object_places_lists_moves_changes_and_removes_objects_by_hand() {
 }
 
 #[test]
+fn object_change_sets_a_signs_words_and_colors() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let kind = json!({"collection": "signs", "pieces": [{"type": "box", "size": [6, 2, 2], "at": [0, 1, 0],
+        "turn": [0, 0, 0], "color": 0, "texts": [{"name": "name", "text": "INN", "ink": "0",
+        "face": "0,0,1", "at": [0.5, 0.5], "size": [4, 1]}]}]});
+    let sign = delvedit(&[
+        "object-kind",
+        "add",
+        f,
+        "--name",
+        "Sign",
+        "--fields",
+        &kind.to_string(),
+    ])
+    .unwrap();
+    let place = |kind: &str, at: &str| delvedit(&["object", "place", f, "--kind", kind, "--at", at]).unwrap();
+    assert!(place(sign["id"].as_str().unwrap(), "100,200").get("id").is_none());
+    place("stock-objects:bvill015", "300,200");
+    let change = |at: &str, settings: Value| {
+        let change = json!({ "settings": settings }).to_string();
+        delvedit(&["object", "change", f, "--pick", at, &change])
+    };
+    let guild = json!({"texts": {"name": "GUILD"}, "colors": ["#aa2020"]});
+    let changed = change("100,200", guild.clone()).unwrap();
+    assert!(changed[0]["id"].as_str().unwrap().starts_with("obj"));
+    assert_eq!(changed[0]["settings"], guild);
+    let why = |at: &str, settings: Value| change(at, settings).unwrap_err().to_string();
+    let said = why("100,200", json!({"texts": {"sign": "GUILD"}}));
+    assert!(said.contains("no sign called sign: it has name"), "{said}");
+    let said = why("300,200", json!({"texts": {"name": "GUILD"}}));
+    assert!(said.contains("isn't among the packages read"), "{said}");
+    assert!(why("100,200", json!({"texts": {"name": 3}})).contains("texts"));
+    assert!(why("100,200", json!({"colors": ["red"]})).contains("colors"));
+    let gone = change("100,200", json!({"texts": null, "colors": null})).unwrap();
+    assert!(gone[0].get("settings").is_none());
+}
+
+#[test]
 fn structure_places_finds_moves_upgrades_and_removes_structures() {
     let dir = hills();
     let f = dir.path().to_str().unwrap();

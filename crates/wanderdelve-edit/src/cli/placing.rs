@@ -69,13 +69,18 @@ pub enum ObjectCommand {
     Change {
         #[command(flatten)]
         land: OnLand,
+        #[command(flatten)]
+        among: Among,
         /// An object to change, X,Z. Give one or more.
         #[arg(long = "pick", value_parser = place, allow_hyphen_values = true, required = true)]
         picks: Vec<[f64; 2]>,
         /// The change, as JSON: any of `scale`, `lift`, `blocking` (none, low, full or as-kind),
         /// `night` (true, false or as-kind), `keepHeight` and `settings`, whose `label`, `text`,
-        /// `look`, `inLibrary`, `set`, `loot`, `secret` and `present` are set, or taken away by null.
-        /// `present` says who it's there for by their flags, as {"if": ["a"], "unless": ["b"]}.
+        /// `look`, `inLibrary`, `set`, `loot`, `secret`, `present`, `texts` and `colors` are set, or
+        /// taken away by null. `text` is what it says when it's read. `texts` is what's written on
+        /// its signs, by each sign's name on its kind, as {"name": "GUILD"}. `colors` are its own, as
+        /// ["#aa2020"], for those its kind lets a placement set, in order. `present` says who it's
+        /// there for by their flags, as {"if": ["a"], "unless": ["b"]}.
         change: String,
     },
     /// Takes objects away, and saves the Land. Prints how many.
@@ -906,10 +911,15 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
                 .map_err(anyhow::Error::msg)?;
             saved(editing, serde_json::to_value(moved)?)
         }
-        ObjectCommand::Change { land, picks, change } => {
+        ObjectCommand::Change {
+            land,
+            among,
+            picks,
+            change,
+        } => {
             let change: crate::placing::Change =
                 serde_json::from_str(&change).context("the change isn't one")?;
-            let mut editing = editing(&land)?;
+            let mut editing = opened_among(&land, &among)?;
             let picked = picked(&editing, &picks)?;
             let changed = editing
                 .change_objects(&picked, &change)

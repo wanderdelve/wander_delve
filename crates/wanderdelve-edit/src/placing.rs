@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use wanderdelve_source::files::Folder;
 use wanderdelve_source::placements::{Blocking, Placement, Present, TURN_STEP};
 
 use crate::Editing;
@@ -16,9 +17,9 @@ use crate::ids;
 
 /// How far over or under the ground a placement on it can stand, ft.
 const LIFT: (f64, f64) = (-8.0, 7.75);
-/// The settings a placement may have, beside its light: its readable text, loot and secret,
-/// and who it's there for.
-const SETTINGS: [&str; 9] = [
+/// The settings a placement may have, beside its light: its readable text, loot and secret, who
+/// it's there for, and its signs' words and its colors.
+const SETTINGS: [&str; 11] = [
     "lore",
     "label",
     "text",
@@ -28,6 +29,8 @@ const SETTINGS: [&str; 9] = [
     "loot",
     "secret",
     "present",
+    "texts",
+    "colors",
 ];
 
 /// A change to things picked; what it leaves out stays as it is.
@@ -45,7 +48,7 @@ pub struct Change {
     /// Kept at its height, `[x, y, z]`, rather than standing on the ground as it changes.
     pub keep_height: Option<bool>,
     /// Its settings to set, each null to take away: `lore`, `label`, `text`, `look`, `inLibrary`, `set`,
-    /// `loot`, `secret` and `present`.
+    /// `loot`, `secret`, `present`, `texts` and `colors`.
     pub settings: Option<Map<String, Value>>,
 }
 
@@ -78,6 +81,12 @@ pub(crate) fn turn_of(deg: f64) -> f64 {
     ((deg / TURN_STEP).round() as i64).rem_euclid(64) as f64 * TURN_STEP
 }
 
+/// Whether `c` is a color, `#rrggbb`.
+fn is_color(c: &str) -> bool {
+    c.strip_prefix('#')
+        .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 /// What's wrong with settings `s`, if anything, as far as they can be told apart from what they
 /// name.
 fn settings_problem(s: &Map<String, Value>) -> Option<String> {
@@ -87,6 +96,10 @@ fn settings_problem(s: &Map<String, Value>) -> Option<String> {
             "inLibrary" => v.is_boolean(),
             "secret" => v.is_boolean() || v == "uncounted",
             "light" => v.get("night").is_some_and(Value::is_boolean),
+            "texts" => v.as_object().is_some_and(|t| t.values().all(Value::is_string)),
+            "colors" => v
+                .as_array()
+                .is_some_and(|list| list.iter().all(|c| c.as_str().is_some_and(is_color))),
             "loot" => v.as_object().is_some_and(|loot| {
                 loot.get("table").is_none_or(|t| t.is_string() || t.is_object())
                     && loot
@@ -117,6 +130,49 @@ impl Editing {
         };
         let missing = present.flags().find(|f| !self.names_one("flags", f))?;
         Some(format!("there's no flag {missing}"))
+    }
+
+    /// The names of the signs on object kind `kind`, whose words a placement can set.
+    fn signs_of(&self, kind: &str) -> Result<BTreeSet<String>, String> {
+        let (from, own) = wanderdelve_source::names::split(self.slug(), kind);
+        let folder = if from == self.slug() {
+            Folder::open(&self.folder).map_err(|e| e.to_string())?
+        } else {
+            let set = self.surface.as_ref().and_then(|s| s.set.as_ref());
+            let member = set
+                .and_then(|set| set.get(from))
+                .ok_or_else(|| format!("{kind} is in package {from}, which isn't among the packages read"))?;
+            member.folder.clone()
+        };
+        let asset = wanderdelve_source::assets::read_one(&folder, "objects", own)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("there's no object {kind}"))?;
+        let recipe: Value = serde_json::from_slice(&asset.bytes).map_err(|e| format!("{kind}: {e}"))?;
+        let pieces = recipe["pieces"].as_array().into_iter().flatten();
+        Ok(pieces
+            .flat_map(|p| p["texts"].as_array().into_iter().flatten())
+            .filter_map(|t| t["name"].as_str().map(String::from))
+            .collect())
+    }
+
+    /// What's wrong with words `texts` for the signs on the objects `picked`: a sign one's kind
+    /// hasn't got.
+    fn texts_problem(&self, picked: &[Placement], texts: &Map<String, Value>) -> Option<String> {
+        let kinds: BTreeSet<&str> = picked.iter().map(|p| p.kind.as_str()).collect();
+        for kind in kinds {
+            let signs = match self.signs_of(kind) {
+                Ok(signs) => signs,
+                Err(why) => return Some(why),
+            };
+            if let Some(name) = texts.keys().find(|name| !signs.contains(*name)) {
+                let has = match signs.is_empty() {
+                    true => "it has none".to_string(),
+                    false => format!("it has {}", Vec::from_iter(signs).join(", ")),
+                };
+                return Some(format!("{kind} has no sign called {name}: {has}"));
+            }
+        }
+        None
     }
 
     /// The objects standing within `radius` ft of (x, z), measured to their middles, nearest first.
@@ -309,6 +365,11 @@ impl Editing {
             return Err(problem);
         }
         if let Some(problem) = change.settings.as_ref().and_then(|s| self.present_problem(s)) {
+            return Err(problem);
+        }
+        if let Some(Value::Object(texts)) = change.settings.as_ref().and_then(|s| s.get("texts"))
+            && let Some(problem) = self.texts_problem(picked, texts)
+        {
             return Err(problem);
         }
         let terrain = self.terrain.clone();

@@ -663,8 +663,8 @@ pub struct Surfaced {
 /// The packages a structure command reads other packages' structures and objects among.
 #[derive(clap::Args, Debug)]
 pub struct Among {
-    /// The installed packages: needed for another package's structures and templates, and to look for objects
-    /// poking into walls.
+    /// The installed packages: needed for another package's structures, templates and objects' signs, and
+    /// to look for objects poking into walls.
     #[arg(long)]
     packages: Option<PathBuf>,
 }

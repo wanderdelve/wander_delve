@@ -104,6 +104,7 @@ Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air
 | Gathering points | `gather` |
 | Quests and dialogue | `quest`, `dialogue` |
 | Readables, loot and secrets on objects | `finds`, `loot`, `object change` |
+| What a placed sign says | `object change`, its `texts`, with `--packages` for another package's sign |
 | Kinds of creature and NPC | `creature`, `npc`, `unit-choices`. [make-creature](../make-creature/SKILL.md) |
 | Kinds of object, structure and template, and images | `object-kind`, `image`, `structure-plan`, `structure-collection`, `template-plan`. [make-structure](../make-structure/SKILL.md) |
 | Items and loot tables | `item`, `loot-table` |
