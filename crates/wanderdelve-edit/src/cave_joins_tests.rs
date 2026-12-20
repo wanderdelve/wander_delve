@@ -192,6 +192,20 @@ fn a_join_leads_out_of_a_cellars_doorway() {
     );
 }
 
+#[test]
+fn a_unit_on_a_cellars_floor_isnt_buried() {
+    let (_dir, mut e) = two();
+    cellar(&mut e);
+    let buried = |e: &mut Editing, at: [f64; 3]| {
+        let unit = json!({"id": "rat1", "creature": "rat", "at": at});
+        let problems = e.unit_problems(&serde_json::from_value(unit).unwrap());
+        problems.iter().any(|p| p.code == "buried")
+    };
+    assert!(!buried(&mut e, [1072., 38., 800.]), "on the floor");
+    assert!(buried(&mut e, [1072., 34., 800.]), "under it");
+    assert!(buried(&mut e, [1040., 38., 800.]), "outside the house");
+}
+
 /// Stands a house over the hill east of `pit`, whose cellar has a doorway toward it.
 fn cellar(e: &mut Editing) {
     let square = json!([[[0, 0], [24, 0], [24, 24], [0, 24]]]);

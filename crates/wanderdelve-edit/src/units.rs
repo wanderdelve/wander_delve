@@ -582,8 +582,8 @@ impl Editing {
             let swims = water.is_some_and(|w| w - ground > SWIM_FT);
             let off_ground = y.is_some_and(|y| y > ground + ON_GROUND_FT);
             if let Some(y) = y.filter(|y| *y < ground - UNDER_FT) {
-                // On a cave's floor, it's where it should be.
-                if !self.on_cave_floor([x, y, z]) {
+                // On a cave's floor or a structure's, as in a cellar, it's where it should be.
+                if !self.on_cave_floor([x, y, z]) && !self.on_structure_floor([x, y, z]) {
                     out.push(problem("buried", "it's under the ground"));
                 }
             } else if kind.as_ref().and_then(|k| k.water.as_deref()) == Some("aquatic") && !swims {

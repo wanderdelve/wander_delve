@@ -28,6 +28,8 @@ const STEP_FT: f64 = 0.5;
 const LEVEL_FT: f64 = 1.0;
 /// How far in from an object's edges, top and foot the points looked at are, ft.
 const INSET_FT: f64 = 0.25;
+/// How near a floor a unit standing on it is, ft.
+const ON_FLOOR_FT: f64 = 1.0;
 
 /// Where a structure stands, as a placed-structures record holds it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -246,6 +248,21 @@ impl Editing {
         }
         out.reverse();
         out
+    }
+
+    /// Whether (x, y, z) is on a floor, stairs or anything else a mob can stand on in one of the
+    /// structures, or near enough.
+    pub fn on_structure_floor(&self, [x, y, z]: [f64; 3]) -> bool {
+        let tile = [x, z].map(|v| (v / wanderdelve_ground::TILE_FT).floor() as i64);
+        let all = self.terrain.structures();
+        all.iter()
+            .filter(|(p, _)| p.tiles.contains(&tile))
+            .any(|(p, plan)| {
+                place(Arc::new(prepare(plan)), p.at, p.turn)
+                    .footholds(x, z, wanderdelve_ground::mob_climb())
+                    .iter()
+                    .any(|floor| (y - floor).abs() <= ON_FLOOR_FT)
+            })
     }
 
     /// The structures whose anchors are within `radius` ft of (x, z), nearest first.
