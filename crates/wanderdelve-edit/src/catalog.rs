@@ -58,13 +58,18 @@ pub struct Catalog {
     lands_changed: BTreeSet<String>,
 }
 
-/// Puts `record` in as record `id` of `kind`, giving it that id, or with None takes it away. Gives
-/// what was there before and what is now.
+/// Puts `record` in as record `id` of `kind`, giving it that id, or with None takes it away. An item
+/// in a folder gets its bare id, since the game reads the folder as a collection of them. Gives what
+/// was there before and what is now.
 fn put(records: &mut Records, kind: &str, id: &str, record: Entry) -> Result<(Entry, Entry), String> {
     let before = records.get(kind, id).cloned();
     match record {
         Some(mut r) => {
-            r.insert("id".into(), Value::String(id.into()));
+            let own = match kind {
+                "items" => id.rsplit('/').next().unwrap_or(id),
+                _ => id,
+            };
+            r.insert("id".into(), Value::String(own.into()));
             records.insert(kind, id, r).map_err(|e| e.to_string())?;
         }
         None => {
@@ -142,7 +147,7 @@ impl Catalog {
     }
 
     /// Sets record `id` of `kind` to `record`, or with None takes it away, in the step. The record's
-    /// `id` is set to `id`.
+    /// `id` is set to `id`, as `put` does.
     pub fn set_record(
         &mut self,
         kind: &str,

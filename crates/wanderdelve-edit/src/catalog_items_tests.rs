@@ -43,6 +43,20 @@ fn a_new_item_gets_standard_stats_kept_standard_as_its_budget_changes() {
 }
 
 #[test]
+fn an_item_in_a_folder_has_its_bare_id_added_or_changed() {
+    let (_dir, mut c) = catalog();
+    let id = c
+        .add_item("Letter", &fields(json!({"id": "quest/letter"})))
+        .unwrap();
+    assert_eq!(id, "quest/letter");
+    assert_eq!(c.item(&id).unwrap()["id"], "letter");
+    c.change_item(&id, &fields(json!({"name": "Old Letter"})))
+        .unwrap();
+    assert_eq!(c.item(&id).unwrap()["id"], "letter");
+    assert!(c.knows_item("letter"));
+}
+
+#[test]
 fn slots_and_weapon_types_keep_to_their_rules() {
     let (_dir, mut c) = catalog();
     let id = c.add_item("Band", &fields(json!({"slot": "finger"}))).unwrap();

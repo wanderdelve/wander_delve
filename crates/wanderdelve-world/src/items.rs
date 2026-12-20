@@ -58,7 +58,8 @@ fn named<T>(list: Vec<Option<T>>, id: fn(&T) -> &str) -> Vec<T> {
 
 /// The world's items and templates, from the collection files its settings list by id, each folder
 /// of its own items no collection names as a collection of the folder's name, and the
-/// professions' collections, alphabetically, and then the other packages'. It leaves out a collection
+/// professions' collections, alphabetically, then the other packages', and its own in no
+/// collection, which a bare id means first. It leaves out a collection
 /// whose id or file it can't read, one with a profession's id, and items and templates with no id
 /// (readItems).
 pub(crate) fn read_items(
@@ -115,12 +116,8 @@ pub(crate) fn read_items(
         lib.add_items(&id, list);
     }
     lib.add_others(others(source, "items", |it: &mut Item| &mut it.id));
-    // A package with no World record keeps its items and templates as records, as other packages
-    // see them. Read alone, those are its own, by their bare ids.
-    let alone = source.records("world").is_empty();
-    if alone {
-        lib.add_others(own_records(source, "items", |it: &mut Item| &mut it.id));
-    }
+    // Its own items and templates in no collection, by their bare ids.
+    lib.add_others(own_records(source, "items", |it: &mut Item| &mut it.id));
     for (id, path) in each_collection(template_collections) {
         let read = source
             .asset(path)
@@ -133,11 +130,9 @@ pub(crate) fn read_items(
         }
     }
     lib.add_other_templates(others(source, "item-templates", |t: &mut Template| &mut t.id));
-    if alone {
-        lib.add_other_templates(own_records(source, "item-templates", |t: &mut Template| {
-            &mut t.id
-        }));
-    }
+    lib.add_other_templates(own_records(source, "item-templates", |t: &mut Template| {
+        &mut t.id
+    }));
     lib
 }
 
@@ -286,6 +281,7 @@ mod tests {
                 r#"{"id": "oat-cake", "name": "Our Oat Cake"}"#,
             )
             .record("items", "mine/bad", r#"{"id": "bad", "name": 5}"#)
+            .record("items", "pie", r#"{"id": "pie", "name": "Pie"}"#)
             .source();
         let mut collections = BTreeMap::new();
         collections.insert("mine".to_string(), "items/mine.json".to_string());
@@ -300,6 +296,7 @@ mod tests {
             "stock-items:oat-cake"
         );
         assert!(lib.item("mine/bad").is_none());
+        assert_eq!(lib.item("pie").unwrap().name, "Pie", "one in no collection");
         assert!(
             lib.templates.contains_key("stock-items:filler-axe"),
             "another package's templates"
