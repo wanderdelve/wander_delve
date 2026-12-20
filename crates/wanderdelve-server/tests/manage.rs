@@ -206,7 +206,9 @@ fn warming_a_game_keeps_every_plates_mesh_in_its_cache() {
     assert!(cache.size() > 0);
     let game = wanderdelve_game::Game::read(&folder).unwrap();
     let (_, key) = manage::derived_of(&game);
-    let entries = std::fs::read_dir(cache.dir().join(&key).join("plate-mesh-v1"))
+    let kind = wanderdelve_ground::derived::PLATE_MESH;
+    let kept = format!("{}-v{}", kind.name, kind.version);
+    let entries = std::fs::read_dir(cache.dir().join(&key).join(kept))
         .unwrap()
         .count();
     assert_eq!(entries, plates);

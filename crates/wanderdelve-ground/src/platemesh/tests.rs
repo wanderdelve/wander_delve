@@ -334,8 +334,8 @@ fn plate_meshes_are_kept_on_disk_and_read_back() {
 /// at. When how plate meshes are made changes, this changes: bump PLATE_MESH's version, so meshes
 /// kept on disk by the old way aren't read, and record the new hash here.
 const PLATE_MESH_MADE: (u32, &str) = (
-    1,
-    "e727e8c7a344dcc0530d9913bea2313cea1a707f7d679216ed829698668b8bd2",
+    2,
+    "0b4efd0015636bc1d6ab96ac87be5aacdcd14926f92f11b6355882c359adfee3",
 );
 
 #[test]

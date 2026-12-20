@@ -122,3 +122,78 @@ fn a_rim_runs_round_open_columns_and_cuts_across_their_corners() {
         None
     );
 }
+
+/// How far each section's open edges are from any other section's, the farthest first, as
+/// [feet, x, y, z]: nothing where the sections of a closed cave meet all the way along.
+fn gaps(sections: &std::collections::HashMap<(i64, i64), crate::baking::Baked>) -> Vec<[f32; 4]> {
+    use std::collections::HashMap;
+    type Point = [f32; 3];
+    let mut open: Vec<((i64, i64), Point, Point)> = Vec::new();
+    for (&key, s) in sections {
+        let at = |v: u32| -> Point {
+            let v = v as usize * 3;
+            [s.positions[v], s.positions[v + 1], s.positions[v + 2]]
+        };
+        let mut edges: HashMap<[[u32; 3]; 2], (i32, Point, Point)> = HashMap::new();
+        for t in s.indices.as_chunks::<3>().0 {
+            for e in 0..3 {
+                let (a, b) = (at(t[e]), at(t[(e + 1) % 3]));
+                let (p, q) = (a.map(f32::to_bits), b.map(f32::to_bits));
+                let (k, by) = if p < q { ([p, q], 1) } else { ([q, p], -1) };
+                edges.entry(k).or_insert((0, a, b)).0 += by;
+            }
+        }
+        open.extend(edges.values().filter(|e| e.0 != 0).map(|&(_, a, b)| (key, a, b)));
+    }
+    let far = |p: Point, a: Point, b: Point| -> f32 {
+        let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+        let l2: f32 = ab.iter().map(|v| v * v).sum();
+        let t = if l2 > 0.0 {
+            (ab.iter().zip(&ap).map(|(u, v)| u * v).sum::<f32>() / l2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        (0..3).map(|k| (ap[k] - t * ab[k]).powi(2)).sum::<f32>().sqrt()
+    };
+    let mut out: Vec<[f32; 4]> = Vec::new();
+    for &(key, a, b) in &open {
+        let mid = [0, 1, 2].map(|k| (a[k] + b[k]) / 2.0);
+        for p in [a, mid] {
+            let d = open
+                .iter()
+                .filter(|o| o.0 != key)
+                .map(|o| far(p, o.1, o.2))
+                .fold(f32::INFINITY, f32::min);
+            if d > 0.1 {
+                out.push([d, p[0], p[1], p[2]]);
+            }
+        }
+    }
+    out.sort_by(|a, b| b[0].total_cmp(&a[0]));
+    out
+}
+
+#[test]
+fn sections_meet_wherever_a_room_begins_and_ends() {
+    let mut bad = Vec::new();
+    for from in 5..7 {
+        for past in 1..6 {
+            // A room begun an odd or even number of cells before the edge at z = 256, its far wall
+            // `past` cells over it, with steps in its floor.
+            let air = [5, 54, from, 49 + past];
+            let mut v = voxels([160, 0, 60], [420, 40, 340], air, 7, false);
+            let (w, _) = v.size();
+            for (c, spans) in v.columns.iter_mut().enumerate() {
+                for s in spans {
+                    s.floor = u16::from((c % w / 7 + c / w / 5) % 2 == 0);
+                }
+            }
+            let n = Network::of(&v);
+            if let Some(worst) = gaps(&bake(&n)).first() {
+                bad.push((from, past, *worst));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}

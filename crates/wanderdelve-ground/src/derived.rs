@@ -25,7 +25,7 @@ use sha2::{Digest, Sha256};
 /// fingerprint test says when.
 pub const PLATE_MESH: Kind = Kind {
     name: "plate-mesh",
-    version: 1,
+    version: 2,
 };
 
 /// Every kind kept now, at its version: cleaning takes away the rest.

@@ -14,10 +14,10 @@
 //!   5. Seams and floors' rims simplified as lines, the same from either side.
 //!   6. Quadric simplification to ERROR_FT, floors held to FLOOR_ERROR_FT.
 //!
-//! Each step follows the old builder's order of work, and rounds as it rounded, so the same voxels
-//! bake to the same mesh. It rounds the same on every machine, so the server walks the mesh the
-//! client draws: exp is libm's, and the simplifier is built without fused multiply-adds
-//! (.cargo/config.toml).
+//! Each step follows the old builder's order of work, and rounds as it rounded. Which cells are
+//! floor is worked out differently: the same from every section, so their edges meet. It rounds
+//! the same on every machine, so the server walks the mesh the client draws: exp is libm's, and
+//! the simplifier is built without fused multiply-adds (.cargo/config.toml).
 
 use std::collections::{HashMap, HashSet};
 
@@ -531,34 +531,26 @@ fn ease_floors(mesh: &mut Mesh, g: &Grid) {
     // next.
     let mut standing = vec![0u8; g.kind.len()];
     for &cell in &mesh.floor {
-        if cell < 0 || standing[cell as usize] == 1 {
+        if cell < 0 {
             continue;
         }
+        // Each cell looks at the square it's the northwest of, marked or not, so that what's floor
+        // doesn't hang on where the section begins.
         let (i, j, k) = (cell % nx, (cell / nx) % ny, cell / (nx * ny));
-        for (di, dk) in [(-1, -1), (0, -1), (-1, 0), (0, 0)] {
-            let mut square: Vec<[i64; 3]> = Vec::new();
-            for (a, c) in [
-                (i + di, k + dk),
-                (i + di + 1, k + dk),
-                (i + di + 1, k + dk + 1),
-                (i + di, k + dk + 1),
-            ] {
-                let b = match square.last() {
-                    Some(p) => [p[1] - 1, p[1], p[1] + 1]
-                        .into_iter()
-                        .find(|&b| joined(p[0], p[1], p[2], a, b, c)),
-                    None => (a == i && c == k).then_some(j),
-                };
-                let Some(b) = b else { break };
-                square.push([a, b, c]);
-            }
-            if square.len() == 4 {
-                let (l, f0) = (square[3], square[0]);
-                if joined(l[0], l[1], l[2], f0[0], f0[1], f0[2]) {
-                    for [a, b, c] in square {
-                        standing[g.at(a, b, c) as usize] = 1;
-                    }
-                }
+        let mut square = vec![[i, j, k]];
+        for (a, c) in [(i + 1, k), (i + 1, k + 1), (i, k + 1)] {
+            let p = square[square.len() - 1];
+            let b = [p[1] - 1, p[1], p[1] + 1]
+                .into_iter()
+                .find(|&b| joined(p[0], p[1], p[2], a, b, c));
+            let Some(b) = b else { break };
+            square.push([a, b, c]);
+        }
+        if let [_, _, _, l] = square[..]
+            && joined(l[0], l[1], l[2], i, j, k)
+        {
+            for [a, b, c] in square {
+                standing[g.at(a, b, c) as usize] = 1;
             }
         }
     }
