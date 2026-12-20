@@ -144,6 +144,56 @@ fn a_game_of_packages_that_dont_fit_together_is_refused_saying_which() {
     assert!(game.load(&packages).is_ok());
 }
 
+/// Two packages need stock-bits, one pinned to the older release it was made with: the World's
+/// need of a later one is met whichever it lists first, and with nothing asking for a later one,
+/// the release it was made with is pinned.
+#[test]
+fn a_games_packages_dont_hang_on_the_order_its_world_lists_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    let mut hashes = Vec::new();
+    for version in ["0.3.0", "0.3.1", "0.3.2"] {
+        let mut m = Manifest::new("stock-bits", "Bits");
+        m.version = version.parse().unwrap();
+        let zip = release(dir.path(), Package::new(m));
+        hashes.push(wanderdelve_source::release::hash_of_bytes(
+            &std::fs::read(zip).unwrap(),
+        ));
+    }
+    let needs = |slug: &str, version: &str, hash: Option<&String>| Dependency {
+        slug: slug.into(),
+        version: Some(version.parse().unwrap()),
+        hash: hash.cloned(),
+    };
+    let mut halls = Manifest::new("stock-halls", "Halls");
+    halls
+        .dependencies
+        .push(needs("stock-bits", "0.3.0", Some(&hashes[0])));
+    release(dir.path(), Package::new(halls));
+    let halls = needs("stock-halls", "0.1.0", None);
+    let later = needs("stock-bits", "0.3.1", None);
+    let exact = needs("stock-bits", "0.3.1", Some(&hashes[1]));
+    for (list, want) in [
+        (vec![later.clone(), halls.clone()], "0.3.2"),
+        (vec![halls.clone(), later], "0.3.2"),
+        (vec![exact.clone(), halls.clone()], "0.3.1"),
+        (vec![halls.clone(), exact], "0.3.1"),
+        (vec![halls], "0.3.0"),
+    ] {
+        let mut m = Manifest::new("small", "Small");
+        m.dependencies = list;
+        let mut p = Package::new(m);
+        let settings = json!({"name": "Small"}).as_object().unwrap().clone();
+        p.records.insert("world", "settings", settings).unwrap();
+        let world = release(dir.path(), p);
+        let game = Game::of_world(&dir.path().join("games/mine"), "Mine", &world, &packages).unwrap();
+        let bits = game.file.packages.iter().find(|p| p.slug == "stock-bits");
+        assert_eq!(bits.unwrap().version.to_string(), want);
+        assert!(game.load(&packages).is_ok());
+        std::fs::remove_dir_all(dir.path().join("src/small")).unwrap();
+    }
+}
+
 #[test]
 fn a_game_file_must_name_its_world_among_its_packages() {
     let dir = tempfile::tempdir().unwrap();
