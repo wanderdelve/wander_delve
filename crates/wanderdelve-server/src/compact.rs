@@ -97,6 +97,7 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
         problems.extend(unknown_biomes(&set, &biomes, slug, key));
         let ground = wanderdelve_ground::Ground::of(source.clone(), key);
         problems.extend(unknown_objects(&ground, key, land));
+        problems.extend(unknown_flags(&source, slug, key, land));
         if let Err(e) = ground.platters() {
             problems.push(format!("lands/{key}: {e}"));
         }
@@ -141,6 +142,54 @@ fn unknown_objects(
         .filter(|(kind, _)| ground.object_key(kind).is_none())
         .map(|(kind, (count, first))| format!("{first}: {kind} names no object here ({count} placed)"))
         .collect()
+}
+
+/// What's wrong with who Land `key`'s objects are there for: `present` settings that say nothing, or
+/// name flags there aren't.
+fn unknown_flags(
+    source: &wanderdelve_world::source::Source,
+    slug: &str,
+    key: &str,
+    land: &wanderdelve_source::land::Land,
+) -> Vec<String> {
+    let caves = land.caves.nets().flat_map(|net| {
+        let placed = land.caves.get(net).map(|c| c.objects.as_slice());
+        let file = format!("lands/{key}/caves/{net}.objects.jsonl");
+        placed.unwrap_or_default().iter().map(move |p| (file.clone(), p))
+    });
+    let placed = land
+        .placements
+        .all()
+        .map(|p| (format!("lands/{key}/placements"), p));
+    placed
+        .chain(caves)
+        .flat_map(|(file, p)| {
+            present_problems(source, slug, p)
+                .into_iter()
+                .map(move |problem| format!("{file}, {} at {:?}: {problem}", p.kind, p.at))
+        })
+        .collect()
+}
+
+/// What's wrong with who placement `p` of package `slug` is there for.
+fn present_problems(
+    source: &wanderdelve_world::source::Source,
+    slug: &str,
+    p: &wanderdelve_source::Placement,
+) -> Vec<String> {
+    let said = p
+        .settings
+        .as_ref()
+        .and_then(wanderdelve_source::placements::Present::of);
+    match said {
+        None => Vec::new(),
+        Some(Err(problem)) => vec![problem],
+        Some(Ok(present)) => present
+            .flags()
+            .filter(|f| source.record("flags", &source.as_seen(slug, f)).is_none())
+            .map(|f| format!("its present names flag {f}, which isn't there"))
+            .collect(),
+    }
 }
 
 /// The biomes Land `key` of package `slug` lists in its biomes.json that none of the set's

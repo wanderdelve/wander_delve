@@ -163,7 +163,7 @@ Then the flows: a `u32` count, then each flowing water chunk's index, a `u32`, a
 - `scale`: a factor of its kind's size as built, a quarter to 5.
 - `byHand`: `true` where it was placed by hand, so tools that fill an area leave it alone.
 - `blocking`: `none`, `low` or `full`, where it overrides its kind's.
-- `id` and `settings`: where it has settings of its own.
+- `id` and `settings`: where it has settings of its own. Its `present` setting is who it's there for, by their character flags: `{"if": ["cellar"], "unless": ["thanked"]}` is those with every flag of `if` and none of `unless`.
 
 Objects placed in a cave network go in `caves/<network>.objects.jsonl` the same way, but from the network's origin, so moving a network changes only its origin.
 

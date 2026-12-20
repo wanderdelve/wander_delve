@@ -211,6 +211,23 @@ impl Catalog {
         Ok(out)
     }
 
+    /// Everything placed in the package as it's saved, on its Lands, in their caves and in its
+    /// dungeons.
+    pub(crate) fn all_placed(&mut self) -> Result<Vec<Placement>, String> {
+        let lands = self.placement_files()?;
+        let mut out: Vec<Placement> = lands.into_iter().flat_map(|(_, _, placed)| placed).collect();
+        let f = Folder::open(&self.folder).map_err(|e| e.to_string())?;
+        for dungeon in f.folders("dungeons").map_err(|e| e.to_string())? {
+            let root = format!("dungeons/{dungeon}/placements");
+            for file in f.files(&root).map_err(|e| e.to_string())? {
+                let path = format!("{root}/{file}");
+                let bytes = f.read(&path).map_err(|e| e.to_string())?.unwrap_or_default();
+                out.extend(read_lines(&bytes, &path).map_err(|e| e.to_string())?);
+            }
+        }
+        Ok(out)
+    }
+
     /// Ends the step: what follows is undone apart from it.
     pub fn end_step(&mut self) {
         let step = std::mem::take(&mut self.step);

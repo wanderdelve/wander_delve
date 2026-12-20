@@ -74,7 +74,8 @@ pub enum ObjectCommand {
         picks: Vec<[f64; 2]>,
         /// The change, as JSON: any of `scale`, `lift`, `blocking` (none, low, full or as-kind),
         /// `night` (true, false or as-kind), `keepHeight` and `settings`, whose `label`, `text`,
-        /// `look`, `inLibrary`, `set`, `loot` and `secret` are set, or taken away by null.
+        /// `look`, `inLibrary`, `set`, `loot`, `secret` and `present` are set, or taken away by null.
+        /// `present` says who it's there for by their flags, as {"if": ["a"], "unless": ["b"]}.
         change: String,
     },
     /// Takes objects away, and saves the Land. Prints how many.

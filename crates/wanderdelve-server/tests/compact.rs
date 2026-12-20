@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use wanderdelve_source::placements::{read_lines, write_lines};
 
 use wanderdelve_server::compact::compact;
 
@@ -256,6 +257,50 @@ fn placements_naming_objects_that_arent_there_are_reported_with_where_the_first_
         "{:#?}",
         done.problems
     );
+}
+
+#[test]
+fn an_object_there_for_a_flag_that_isnt_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    let lamp = package.join("lands/verdant/caves/old-mine.objects.jsonl");
+    let mut placed = read_lines(&std::fs::read(&lamp).unwrap(), "the lamp").unwrap();
+    for (n, present) in [
+        serde_json::json!({"if": ["cellar"]}),
+        serde_json::json!({"unless": ["attic"]}),
+        serde_json::json!({}),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut p = placed[0].clone();
+        p.id = Some(format!("objlamp{n}"));
+        p.settings = serde_json::json!({ "present": present }).as_object().cloned();
+        placed.push(p);
+    }
+    std::fs::write(&lamp, write_lines(&placed)).unwrap();
+    std::fs::create_dir_all(package.join("records/flags")).unwrap();
+    std::fs::write(
+        package.join("records/flags/cellar.json"),
+        r#"{"id": "cellar", "name": "The cellar"}"#,
+    )
+    .unwrap();
+
+    let done = compact(&package, &packages(dir.path()));
+    assert_eq!(done.problems.len(), 2, "{:#?}", done.problems);
+    for (ends, why) in [
+        (
+            "its present names flag attic, which isn't there",
+            "an unknown flag",
+        ),
+        ("its present names no flag, in if or unless", "nothing said"),
+    ] {
+        let said = done
+            .problems
+            .iter()
+            .any(|p| p.starts_with("lands/verdant/caves/old-mine.objects.jsonl") && p.ends_with(ends));
+        assert!(said, "{why}: {:#?}", done.problems);
+    }
 }
 
 #[test]

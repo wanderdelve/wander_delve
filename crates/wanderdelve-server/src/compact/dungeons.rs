@@ -151,6 +151,9 @@ fn check(
                 format!("{} names no object here, at {:?}", p.kind, p.at),
             );
         }
+        for problem in super::present_problems(&world.source, &package.manifest.slug, p) {
+            say("placements", format!("{} at {:?}: {problem}", p.kind, p.at));
+        }
         if p.y().is_none() {
             say(
                 "placements",

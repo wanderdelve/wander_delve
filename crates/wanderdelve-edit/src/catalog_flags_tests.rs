@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use wanderdelve_source::land::Land;
+use wanderdelve_source::placements::{Placement, write_lines};
 use wanderdelve_source::{Manifest, Package};
 
 use crate::catalog::Catalog;
@@ -60,4 +61,34 @@ fn a_flag_a_quest_gives_stays_and_one_that_isnt_there_is_a_problem() {
     assert_eq!(c.flag_uses(&flag).unwrap().quests, 1);
     assert!(c.remove_flag(&flag, false).unwrap_err().contains("1 quests"));
     c.remove_flag(&flag, true).unwrap();
+}
+
+#[test]
+fn a_flag_placed_objects_go_by_stays() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("vale", "Vale"));
+    let mut land = Land::new("main").unwrap();
+    let mut door = Placement::new("stock-objects:door", 10.0, 10.0);
+    door.id = Some("objdoor1".into());
+    door.settings = Some(fields(json!({"present": {"unless": ["cellar"]}})));
+    land.placements.add(door.clone()).unwrap();
+    package.lands.insert("main".into(), land);
+    let flag = fields(json!({"id": "cellar", "name": "Cellar"}));
+    package.records.insert("flags", "cellar", flag).unwrap();
+    package.write(dir.path()).unwrap();
+    let placements = dir.path().join("dungeons/crypt/placements");
+    std::fs::create_dir_all(&placements).unwrap();
+    std::fs::write(placements.join("0_0.jsonl"), write_lines(&[door])).unwrap();
+    let mut c = Catalog::open(dir.path()).unwrap();
+    c.read_among(&[]).unwrap();
+    assert_eq!(
+        c.flag_uses("cellar").unwrap().objects,
+        2,
+        "on the Land and in the dungeon"
+    );
+    assert!(
+        c.remove_flag("cellar", false)
+            .unwrap_err()
+            .contains("2 placed objects")
+    );
 }

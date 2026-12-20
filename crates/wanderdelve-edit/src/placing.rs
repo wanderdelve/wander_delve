@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use wanderdelve_source::placements::{Blocking, Placement, TURN_STEP};
+use wanderdelve_source::placements::{Blocking, Placement, Present, TURN_STEP};
 
 use crate::Editing;
 use crate::growing::chunk_tiles;
@@ -16,8 +16,9 @@ use crate::ids;
 
 /// How far over or under the ground a placement on it can stand, ft.
 const LIFT: (f64, f64) = (-8.0, 7.75);
-/// The settings a placement may have, beside its light: its readable text, loot and secret.
-const SETTINGS: [&str; 8] = [
+/// The settings a placement may have, beside its light: its readable text, loot and secret,
+/// and who it's there for.
+const SETTINGS: [&str; 9] = [
     "lore",
     "label",
     "text",
@@ -26,6 +27,7 @@ const SETTINGS: [&str; 8] = [
     "set",
     "loot",
     "secret",
+    "present",
 ];
 
 /// A change to things picked; what it leaves out stays as it is.
@@ -43,7 +45,7 @@ pub struct Change {
     /// Kept at its height, `[x, y, z]`, rather than standing on the ground as it changes.
     pub keep_height: Option<bool>,
     /// Its settings to set, each null to take away: `lore`, `label`, `text`, `look`, `inLibrary`, `set`,
-    /// `loot` and `secret`.
+    /// `loot`, `secret` and `present`.
     pub settings: Option<Map<String, Value>>,
 }
 
@@ -101,10 +103,22 @@ fn settings_problem(s: &Map<String, Value>) -> Option<String> {
             return Some(format!("its {key} {v} isn't one"));
         }
     }
+    if let Some(Err(problem)) = Present::of(s) {
+        return Some(problem);
+    }
     crate::catalog_lore::readable_problems(s).into_iter().next()
 }
 
 impl Editing {
+    /// What's wrong with the flags settings `s` go by, if any isn't there.
+    fn present_problem(&mut self, s: &Map<String, Value>) -> Option<String> {
+        let Ok(present) = Present::of(s)? else {
+            return None; // said by settings_problem
+        };
+        let missing = present.flags().find(|f| !self.names_one("flags", f))?;
+        Some(format!("there's no flag {missing}"))
+    }
+
     /// The objects standing within `radius` ft of (x, z), measured to their middles, nearest first.
     pub fn objects_near(&self, at: [f64; 2], radius: f64) -> Vec<Placement> {
         let chunk = |v: f64| (v / wanderdelve_source::placements::CHUNK_FT).floor() as i32;
@@ -161,6 +175,9 @@ impl Editing {
                 if let Some(Value::Object(loot)) = s.get("loot")
                     && let Some(problem) = self.loot_problem(loot)
                 {
+                    return Err(problem);
+                }
+                if let Some(problem) = self.present_problem(s) {
                     return Err(problem);
                 }
                 match &p.id {
@@ -285,10 +302,13 @@ impl Editing {
         picked: &[Placement],
         change: &Change,
     ) -> Result<Vec<Placement>, String> {
-        // Loot set names only what there is; loot left as it was stays, whatever it names.
+        // Loot and flags set name only what there is; those left as they were stay, whatever they name.
         if let Some(Value::Object(loot)) = change.settings.as_ref().and_then(|s| s.get("loot"))
             && let Some(problem) = self.loot_problem(loot)
         {
+            return Err(problem);
+        }
+        if let Some(problem) = change.settings.as_ref().and_then(|s| self.present_problem(s)) {
             return Err(problem);
         }
         let terrain = self.terrain.clone();

@@ -330,3 +330,43 @@ fn an_object_stays_where_it_stands_as_it_keeps_its_height_stops_and_is_made_a_te
     let base = editing.terrain().height_at(408.0, 200.0).unwrap();
     assert_eq!(t.objects[0].y, Some(2.0 - base));
 }
+
+#[test]
+fn an_object_is_there_for_those_with_flags_there_are() {
+    let mut package = hills();
+    let cellar = json!({"id": "cellar", "name": "The cellar"});
+    package
+        .records
+        .insert("flags", "cellar", cellar.as_object().unwrap().clone())
+        .unwrap();
+    let (_dir, mut editing) = opened(package, flat(2));
+    let door = editing.place_object(rock(100.0, 100.0)).unwrap();
+    let present = |present: serde_json::Value| Change {
+        settings: Some(json!({ "present": present }).as_object().unwrap().clone()),
+        ..Change::default()
+    };
+    let mut change = |p: &Placement, c| editing.change_objects(std::slice::from_ref(p), &present(c));
+    let refused = |r: Result<Vec<Placement>, String>| r.unwrap_err();
+    assert_eq!(
+        refused(change(&door, json!({"if": ["attic"]}))),
+        "there's no flag attic"
+    );
+    assert!(refused(change(&door, json!({}))).contains("names no flag"));
+    let [door] = change(&door, json!({"unless": ["cellar"]}))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert!(door.id.is_some(), "it has an id, with settings");
+    assert_eq!(
+        door.settings.as_ref().unwrap()["present"],
+        json!({"unless": ["cellar"]})
+    );
+    let [plain] = change(&door, json!(null)).unwrap().try_into().unwrap();
+    assert!(
+        plain.settings.is_none() && plain.id.is_none(),
+        "there for everyone"
+    );
+    let mut pasted = rock(120.0, 100.0);
+    pasted.settings = Some(json!({"present": {"if": ["attic"]}}).as_object().unwrap().clone());
+    assert_eq!(editing.place_object(pasted).unwrap_err(), "there's no flag attic");
+}

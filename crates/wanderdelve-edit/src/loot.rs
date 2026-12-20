@@ -35,7 +35,7 @@ impl Editing {
     /// Whether `reference` names a record of `kind` there is: the Land's package's own by id, or
     /// for an item a bare id any of its collections has; another's `<package>:<id>`, which passes
     /// when that package wasn't read.
-    fn names_one(&mut self, kind: &str, reference: &str) -> bool {
+    pub(crate) fn names_one(&mut self, kind: &str, reference: &str) -> bool {
         let slug = self.slug().to_string();
         let (from, own) = wanderdelve_source::names::split(&slug, reference);
         let (from, own) = (from.to_string(), own.to_string());

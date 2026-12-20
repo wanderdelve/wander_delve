@@ -43,6 +43,53 @@ pub struct Placement {
     pub settings: Option<Map<String, Value>>,
 }
 
+/// Which characters a placement is there for, by the flags they have, as its `present` setting says:
+/// those with every flag of `if`, and none of `unless`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Present {
+    #[serde(rename = "if", skip_serializing_if = "Vec::is_empty")]
+    pub having: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unless: Vec<String>,
+}
+
+impl Present {
+    /// What `settings` say, or what's wrong with it; None for one there for everyone.
+    pub fn of(settings: &Map<String, Value>) -> Option<Result<Present, String>> {
+        let said = settings.get("present")?;
+        Some(
+            Present::deserialize(said)
+                .map_err(|e| format!("its present {said} isn't one: {e}"))
+                .and_then(|p| match p.problem() {
+                    Some(problem) => Err(problem),
+                    None => Ok(p),
+                }),
+        )
+    }
+
+    fn problem(&self) -> Option<String> {
+        if self.flags().next().is_none() {
+            return Some("its present names no flag, in if or unless".into());
+        }
+        if self.flags().any(str::is_empty) {
+            return Some("its present names an empty flag".into());
+        }
+        let both = self.having.iter().find(|f| self.unless.contains(f))?;
+        Some(format!("it's never present: it wants {both} both had and not"))
+    }
+
+    /// Whether it's there for a character with `flags`.
+    pub fn for_one_with(&self, flags: &BTreeSet<String>) -> bool {
+        self.having.iter().all(|f| flags.contains(f)) && !self.unless.iter().any(|f| flags.contains(f))
+    }
+
+    /// The flags it goes by.
+    pub fn flags(&self) -> impl Iterator<Item = &str> {
+        self.having.iter().chain(&self.unless).map(String::as_str)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Blocking {
@@ -424,5 +471,31 @@ mod tests {
         f.remove("places/3_0.jsonl").unwrap();
         f.write("places/x.jsonl", b"").unwrap();
         assert!(matches!(Placements::read(&f, "places"), Err(Error::Name(..))));
+    }
+
+    #[test]
+    fn present_goes_by_the_flags_a_character_has() {
+        let of = |present: Value| {
+            let settings = serde_json::json!({ "present": present });
+            Present::of(settings.as_object().unwrap()).unwrap()
+        };
+        let there =
+            |p: &Present, flags: &[&str]| p.for_one_with(&flags.iter().map(|f| f.to_string()).collect());
+        let p = of(serde_json::json!({"if": ["a", "b"], "unless": ["c"]})).unwrap();
+        assert!(there(&p, &["a", "b", "d"]));
+        assert!(!there(&p, &["a"]), "it wants both");
+        assert!(!there(&p, &["a", "b", "c"]));
+        assert!(there(&of(serde_json::json!({"unless": ["c"]})).unwrap(), &[]));
+        assert!(Present::of(&Map::new()).is_none(), "there for everyone");
+        for (bad, why) in [
+            (serde_json::json!({}), "names no flag"),
+            (serde_json::json!({"if": [""]}), "empty flag"),
+            (serde_json::json!({"if": ["a"], "unless": ["a"]}), "never present"),
+            (serde_json::json!({"when": ["a"]}), "unknown field"),
+            (serde_json::json!("a"), "isn't one"),
+        ] {
+            let said = of(bad).unwrap_err();
+            assert!(said.contains(why), "{said}");
+        }
     }
 }

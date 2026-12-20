@@ -7,6 +7,8 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 use wanderdelve_world::flags::is_flag_id;
 
+use wanderdelve_source::placements::Present;
+
 use crate::catalog::Catalog;
 use crate::catalog_quests::{QUESTS, flags_given};
 use crate::json::set_field;
@@ -25,11 +27,13 @@ pub struct FlagRow {
 #[derive(Clone, Debug, Default, Serialize, PartialEq)]
 pub struct FlagUses {
     pub quests: usize,
+    /// Placed objects there for those with it, or without.
+    pub objects: usize,
 }
 
 impl FlagUses {
     pub fn any(&self) -> bool {
-        self.quests > 0
+        self.quests + self.objects > 0
     }
 }
 
@@ -125,6 +129,12 @@ impl Catalog {
                 .into_iter()
                 .filter(|(_, _, q)| flags_given(&Value::Object(q.clone())).any(|f| f == id))
                 .count(),
+            objects: self
+                .all_placed()?
+                .iter()
+                .filter_map(|p| Present::of(p.settings.as_ref()?)?.ok())
+                .filter(|present| present.flags().any(|f| f == id))
+                .count(),
         })
     }
 
@@ -133,7 +143,10 @@ impl Catalog {
         self.flag(id)?;
         let uses = self.flag_uses(id)?;
         if !anyway && uses.any() {
-            return Err(format!("it's named by {} quests", uses.quests));
+            return Err(format!(
+                "it's named by {} quests and {} placed objects",
+                uses.quests, uses.objects
+            ));
         }
         self.set_record(FLAGS, id, None)
     }
