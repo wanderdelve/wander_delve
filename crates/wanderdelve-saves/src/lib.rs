@@ -417,6 +417,12 @@ const MIGRATIONS: &[&str] = &[
     // Whether that way's a Linkstone, and the last Linkstone a character used out in the world.
     "ALTER TABLE characters ADD COLUMN came_in_by_stone INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE characters ADD COLUMN return_stone TEXT;",
+    // The flags a character has: what the game remembers of it.
+    "CREATE TABLE character_flags (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        flag TEXT NOT NULL,
+        PRIMARY KEY (character_id, flag)
+    ) STRICT;",
 ];
 
 /// A way into a dungeon: a portal by its id there, or a Linkstone by its name.
@@ -1490,7 +1496,8 @@ mod tests {
         saves
             .conn
             .execute_batch(
-                "ALTER TABLE characters DROP COLUMN came_in_by_stone;
+                "DROP TABLE character_flags;
+                 ALTER TABLE characters DROP COLUMN came_in_by_stone;
  ALTER TABLE characters DROP COLUMN return_stone;
  ALTER TABLE characters DROP COLUMN came_in_dungeon;
                  ALTER TABLE characters DROP COLUMN came_in_way;
@@ -1533,7 +1540,8 @@ mod tests {
             saves
                 .conn
                 .execute_batch(
-                    "ALTER TABLE characters DROP COLUMN came_in_by_stone;
+                    "DROP TABLE character_flags;
+                 ALTER TABLE characters DROP COLUMN came_in_by_stone;
  ALTER TABLE characters DROP COLUMN return_stone;
  ALTER TABLE characters DROP COLUMN came_in_dungeon;
                      ALTER TABLE characters DROP COLUMN came_in_way;

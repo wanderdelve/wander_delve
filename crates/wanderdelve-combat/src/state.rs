@@ -95,6 +95,8 @@ pub trait CombatState {
     }
     /// Keeps a player's standing with a faction.
     fn save_standing(&mut self, _id: i64, _standing: &wanderdelve_protocol::rails::Standing) {}
+    /// Keeps that a player has a flag, or with `on` false that it hasn't.
+    fn save_flag(&mut self, _id: i64, _flag: &str, _on: bool) {}
     /// Sends the letter a quest just handed in mails a player (mail comes with its own slice).
     fn mail_reward(&mut self, _id: i64, _mail: &wanderdelve_world::quests::RewardMail) {}
     /// A player asks an NPC that handles mail to open its mail.

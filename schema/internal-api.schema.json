@@ -569,6 +569,13 @@
             "$ref": "#/$defs/knownProfession"
           }
         },
+        "flags": {
+          "type": "array",
+          "description": "the ids of the flags it has in this world: what the game remembers of it",
+          "items": {
+            "type": "string"
+          }
+        },
         "discovered": {
           "type": "array",
           "description": "the ids of the locations it has discovered in this world by walking into them, in order; play's map shows the region round each",
@@ -668,6 +675,7 @@
         "worldName",
         "unreadLetters",
         "professions",
+        "flags",
         "discovered",
         "read",
         "looted",

@@ -145,7 +145,7 @@ pub(crate) fn quester_in(world: QuestWorld) -> (Fight, i64) {
     });
     f.cm.add_placed(SHOP, &shop, npc("shop0001", "Shopkeeper"), None);
     f.cm.set_bags(1, Bags::default());
-    f.cm.set_lore(1, &[], &[]);
+    f.cm.set_lore(1, &[], &[], &[]);
     let p = f.enter(1, Some(Arc::new(serde_json::from_value(frost()).unwrap())), 5);
     f.tick();
     f.roomy(p);
@@ -354,7 +354,9 @@ fn entering_keeps_what_still_matches() {
             saved("gone0001", &[]),
         ],
         &[],
+        &["cellar".to_string()],
     );
+    assert!(f.cm.flags(p).contains("cellar"));
     let lore = f.cm.lore(p);
     assert_eq!(lore.quests["kill0001"].have("a:gobl0001"), 1, "held to its need");
     assert!(!lore.quests.contains_key("gone0001"));
@@ -510,4 +512,17 @@ fn kills_change_standing() {
     f.cm.get_mut(p).unwrap().body.at = [m[0] + 5.0, 0.0, m[2]];
     f.cm.killed(MEAN, &[p], f.now());
     assert_eq!(f.cm.points_with(p, "factguar"), 10);
+}
+
+#[test]
+fn a_flag_is_given_and_taken_once_and_kept() {
+    let (mut f, p) = quester();
+    assert!(f.cm.set_flag(p, "cellar", true));
+    assert!(!f.cm.set_flag(p, "cellar", true), "it has it already");
+    assert!(f.cm.flags(p).contains("cellar"));
+    assert!(f.cm.set_flag(p, "cellar", false));
+    assert!(!f.cm.set_flag(p, "cellar", false));
+    assert!(f.cm.flags(p).is_empty());
+    let kept = |on| (p, "cellar".to_string(), on);
+    assert_eq!(f.cm.state.flags_saved, [kept(true), kept(false)]);
 }

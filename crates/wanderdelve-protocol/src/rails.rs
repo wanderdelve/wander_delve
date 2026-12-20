@@ -224,6 +224,9 @@ pub struct Character {
     /// the professions it has in this world
     #[serde(default)]
     pub professions: Vec<KnownProfession>,
+    /// the ids of the flags it has in this world: what the game remembers of it
+    #[serde(default)]
+    pub flags: Vec<String>,
     /// the ids of the locations it has discovered in this world by walking into them, in order; play's map
     /// shows the region round each
     #[serde(default)]

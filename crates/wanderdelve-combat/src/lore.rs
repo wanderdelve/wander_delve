@@ -2,7 +2,7 @@
 //! world's quests, dialogues, factions and areas (`QuestWorld`), and each player's quests, its
 //! standing with each faction it's met and its talk with an NPC or a placed object.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use wanderdelve_protocol::rails::{QuestProgress, Standing};
@@ -221,6 +221,8 @@ pub struct Using {
 pub struct Lore {
     pub quests: BTreeMap<String, QuestState>,
     pub standings: BTreeMap<String, Met>,
+    /// The flags it has, by id, shared with what asks about them as it moves.
+    pub flags: Arc<BTreeSet<String>>,
     pub talk: Option<Talking>,
     /// When it was last told a faction keeps it out.
     pub kept_out_at: Time,
@@ -277,9 +279,12 @@ impl<S: CombatState> Combat<S> {
     /// Reads what a character's on and its standings as it enters, before add_player, dropping
     /// quests the world no longer has, progress on objectives that have changed, and factions it
     /// hasn't got (startQuests, standingsFrom). A player still in keeps what it has.
-    pub fn set_lore(&mut self, id: i64, quests: &[QuestProgress], standings: &[Standing]) {
+    pub fn set_lore(&mut self, id: i64, quests: &[QuestProgress], standings: &[Standing], flags: &[String]) {
         let w = self.lore.world.clone();
-        let mut lore = Lore::default();
+        let mut lore = Lore {
+            flags: Arc::new(flags.iter().cloned().collect()),
+            ..Lore::default()
+        };
         for saved in quests {
             if saved.completed {
                 let mut state = QuestState {
@@ -368,5 +373,29 @@ impl<S: CombatState> Combat<S> {
             watched: st.watched,
         };
         self.state.save_standing(id, &s);
+    }
+
+    /// The flags a player has.
+    pub fn flags(&self, id: i64) -> Arc<BTreeSet<String>> {
+        self.lore
+            .players
+            .get(&id)
+            .map(|l| l.flags.clone())
+            .unwrap_or_default()
+    }
+
+    /// Gives a player flag `flag`, or with `on` false takes it away, and keeps it. Says whether
+    /// that changed anything.
+    pub fn set_flag(&mut self, id: i64, flag: &str, on: bool) -> bool {
+        let flags = Arc::make_mut(&mut self.lore_mut(id).flags);
+        let changed = if on {
+            flags.insert(flag.to_string())
+        } else {
+            flags.remove(flag)
+        };
+        if changed {
+            self.state.save_flag(id, flag, on);
+        }
+        changed
     }
 }

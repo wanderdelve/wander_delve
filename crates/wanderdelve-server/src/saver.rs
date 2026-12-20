@@ -45,6 +45,7 @@ enum Ask {
     SaveLooted(i64, LootedObject),
     SaveQuest(i64, String, Option<QuestProgress>),
     SaveStanding(i64, Standing),
+    SaveFlag(i64, String, bool),
     SaveProfession(i64, String, Option<KnownProfession>),
     SaveIgnore(i64, Ignored, bool),
     SaveAlly(i64, i64, Option<Ally>),
@@ -223,6 +224,11 @@ impl Saver {
     /// Keeps a character's standing with a faction.
     pub fn save_standing(&self, id: i64, standing: Standing) {
         let _ = self.tx.send(Ask::SaveStanding(id, standing));
+    }
+
+    /// Keeps that a character has a flag, or with `on` false that it hasn't.
+    pub fn save_flag(&self, id: i64, flag: &str, on: bool) {
+        let _ = self.tx.send(Ask::SaveFlag(id, flag.to_string(), on));
     }
 
     /// Keeps a profession a character has, or forgets it with None.
@@ -415,6 +421,7 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
                 report(id, "a quest", done.map(|_| true))
             }
             Ask::SaveStanding(id, s) => report(id, "a standing", saves.save_standing(id, &s).map(|_| true)),
+            Ask::SaveFlag(id, f, on) => report(id, "a flag", saves.save_flag(id, &f, on).map(|_| true)),
             Ask::SaveProfession(id, p, k) => {
                 let done = saves.save_profession(id, &p, k.as_ref());
                 report(id, "a profession", done.map(|_| true))

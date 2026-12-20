@@ -405,6 +405,12 @@ impl CombatState for Layer {
         }
     }
 
+    fn save_flag(&mut self, id: i64, flag: &str, on: bool) {
+        if let Some(s) = &self.saver {
+            s.save_flag(id, flag, on);
+        }
+    }
+
     fn hides_from(&self, id: i64, from: i64) -> bool {
         Layer::hides_from(self, id, from)
     }

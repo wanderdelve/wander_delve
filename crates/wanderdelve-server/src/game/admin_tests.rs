@@ -42,7 +42,7 @@ fn only_admins_use_admin_commands_or_see_them_in_help() {
     let adas = logs(&a.heard());
     assert!(!bobs.iter().any(|l| l.starts_with("/level")));
     assert!(adas.iter().any(|l| l.starts_with("/level")));
-    assert_eq!(adas.len(), bobs.len() + 6);
+    assert_eq!(adas.len(), bobs.len() + 7);
     game.command(1, "/combatdebug");
     assert_eq!(logs(&a.heard()), ["Combat debug is on."]);
     assert!(game.player(1).unwrap().combat_debug);
@@ -124,4 +124,43 @@ fn you_inspect_someone_near_and_spar_with_dummies() {
     assert!(game.combat.get(1).unwrap().fighter.as_ref().unwrap().sparring);
     game.command(1, "/spar off");
     assert!(!game.combat.get(1).unwrap().fighter.as_ref().unwrap().sparring);
+}
+
+#[test]
+fn an_admin_lists_gives_and_takes_flags() {
+    let mut world = test_world();
+    let flag = wanderdelve_world::flags::Flag {
+        id: "cellar".into(),
+        name: "Cellar opened".into(),
+    };
+    std::sync::Arc::get_mut(&mut world)
+        .expect("the test's own world")
+        .flags
+        .insert("cellar".into(), flag);
+    let mut game = Game::new(world, None).without_ground();
+    let (_, mut a) = enter(&mut game, frost(1, "Ada", true));
+    let bob = Character {
+        flags: vec!["gone".into()],
+        ..frost(2, "Bob", false)
+    };
+    let (_, mut b) = enter(&mut game, bob);
+    a.heard();
+    b.heard();
+    let mut said = |line: &str| {
+        game.command(1, line);
+        logs(&a.heard()).join(" ")
+    };
+    assert_eq!(said("/flag"), "Ada has no flags.");
+    assert_eq!(said("/flag cellar on"), "Ada has cellar now.");
+    assert_eq!(said("/flag cellar on"), "Ada has cellar already.");
+    assert_eq!(said("/flag attic on"), "This world has no flag attic.");
+    assert_eq!(said("/flag cellar on bob"), "Bob has cellar now.");
+    assert_eq!(said("/flag bob"), "Bob has: cellar, gone.");
+    assert_eq!(said("/flag gone off bob"), "Bob no longer has gone.");
+    assert_eq!(said("/flag gone off bob"), "Bob doesn't have gone.");
+    assert_eq!(said("/flag cellar off"), "Ada no longer has cellar.");
+    assert_eq!(said("/flag nobody"), "No one called nobody is playing.");
+    assert!(said("/flag cellar perhaps").starts_with("Use /flag"));
+    game.command(2, "/flag");
+    assert_eq!(logs(&b.heard()), ["You can't use /flag."]);
 }

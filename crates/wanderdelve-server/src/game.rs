@@ -754,7 +754,7 @@ impl Game {
         };
         if !was_in {
             self.combat.set_bags(c.id, death::bags_from(&c));
-            self.combat.set_lore(c.id, &c.quests, &c.standings);
+            self.combat.set_lore(c.id, &c.quests, &c.standings, &c.flags);
             self.combat
                 .set_professions(c.id, layer::known_professions(&c.professions));
         }

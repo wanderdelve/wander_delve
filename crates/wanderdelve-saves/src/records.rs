@@ -1,4 +1,4 @@
-//! What a character finds out and earns in the world: the locations it's discovered, the texts it
+//! What a character finds out and earns in the world: the flags it has, the locations it's discovered, the texts it
 //! has read and the secrets it has found, each with the zone it was in, its achievements, and the
 //! title and action bars it picked.
 
@@ -11,6 +11,11 @@ impl Saves {
     /// Keeps that a character has discovered a location.
     pub fn save_discovered(&self, id: i64, location: &str) -> Result<()> {
         save_discovered(&self.conn, id, location)
+    }
+
+    /// Keeps that a character has a flag, or with `on` false that it hasn't.
+    pub fn save_flag(&self, id: i64, flag: &str, on: bool) -> Result<()> {
+        save_flag(&self.conn, id, flag, on)
     }
 
     /// Keeps that a character has read a readable, by its key, in a zone.
@@ -101,6 +106,12 @@ impl Saves {
         }
         let mut q = self
             .conn
+            .prepare("SELECT flag FROM character_flags WHERE character_id = ?1 ORDER BY flag")?;
+        for r in q.query_map([c.id], |r| r.get(0))? {
+            c.flags.push(r?);
+        }
+        let mut q = self
+            .conn
             .prepare("SELECT readable, zone FROM read_texts WHERE character_id = ?1 ORDER BY rowid")?;
         for r in q.query_map([c.id], |r| {
             Ok(ReadText {
@@ -147,6 +158,18 @@ fn save_discovered(conn: &Connection, id: i64, location: &str) -> Result<()> {
     Ok(())
 }
 
+fn save_flag(conn: &Connection, id: i64, flag: &str, on: bool) -> Result<()> {
+    conn.execute(
+        if on {
+            "INSERT OR IGNORE INTO character_flags (character_id, flag) VALUES (?1, ?2)"
+        } else {
+            "DELETE FROM character_flags WHERE character_id = ?1 AND flag = ?2"
+        },
+        params![id, flag],
+    )?;
+    Ok(())
+}
+
 fn save_read(conn: &Connection, id: i64, r: &ReadText) -> Result<()> {
     conn.execute(
         "INSERT OR IGNORE INTO read_texts (character_id, readable, zone) VALUES (?1, ?2, ?3)",
@@ -173,11 +196,20 @@ fn save_achievement(conn: &Connection, id: i64, a: &AchievementProgress) -> Resu
     Ok(())
 }
 
-/// Puts a character's discoveries, reads, finds and achievements from Rails' export in place of
+/// Puts a character's flags, discoveries, reads, finds and achievements from Rails' export in place of
 /// those kept.
 pub(crate) fn import_records(conn: &Connection, c: &Character) -> Result<()> {
-    for table in ["discovered", "read_texts", "found_secrets", "achievements"] {
+    for table in [
+        "character_flags",
+        "discovered",
+        "read_texts",
+        "found_secrets",
+        "achievements",
+    ] {
         conn.execute(&format!("DELETE FROM {table} WHERE character_id = ?1"), [c.id])?;
+    }
+    for f in &c.flags {
+        save_flag(conn, c.id, f, true)?;
     }
     for l in &c.discovered {
         save_discovered(conn, c.id, l)?;
@@ -251,5 +283,25 @@ mod tests {
         let kept = saves.character(1).unwrap().unwrap();
         assert!(kept.discovered.is_empty() && kept.read.is_empty());
         assert_eq!(kept.achievements[0].count, 3);
+    }
+
+    #[test]
+    fn flags_are_kept_imported_and_taken_back() {
+        let saves = Saves::in_memory().unwrap();
+        let ada = Character {
+            id: 7,
+            name: "Ada".into(),
+            look: serde_json::json!({}),
+            flags: vec!["cellar".into()],
+            ..Default::default()
+        };
+        saves.import_character(&ada).unwrap();
+        let flags = || saves.character(7).unwrap().unwrap().flags;
+        assert_eq!(flags(), ["cellar"]);
+        saves.save_flag(7, "attic", true).unwrap();
+        saves.save_flag(7, "attic", true).unwrap();
+        assert_eq!(flags(), ["attic", "cellar"]);
+        saves.save_flag(7, "cellar", false).unwrap();
+        assert_eq!(flags(), ["attic"]);
     }
 }

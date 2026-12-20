@@ -1,7 +1,7 @@
 //! The commands for everyone that work on characters (/inspect and /spar), and those only system
 //! admins may use (game/commands.go, inspect.go, bags.go's /give and reputation.go's
-//! /reputation): setting a level, holding weapons, teleporting, and giving items, copper and
-//! standing.
+//! /reputation): setting a level, holding weapons, teleporting, and giving items, copper,
+//! standing and flags.
 
 use wanderdelve_protocol::messages::{InspectedFromServer, ServerMessage};
 use wanderdelve_rules::items::{EQUIPMENT_SLOTS, OFF_HANDS, ONE_HANDED, TWO_HANDED};
@@ -18,6 +18,10 @@ pub const MAX_LEVEL: i64 = 100;
 /// The commands only system admins may use, with how to use each.
 pub const ADMIN_COMMANDS: &[(&str, &str)] = &[
     ("combatdebug", "/combatdebug [on or off]"),
+    (
+        "flag",
+        "/flag [player] to list someone's flags, or /flag <flag id> <on or off> [player]",
+    ),
     (
         "give",
         "/give <item id> [count], /give gold <copper>, or /give rolled <level> [slot]",
@@ -146,6 +150,7 @@ impl Game {
         }
         Some(match name {
             "combatdebug" => self.combat_debug_command(id, args),
+            "flag" => self.flag_command(id, args),
             "give" => self.give_command(id, args),
             "level" => self.level_command(id, args),
             "reputation" => self.reputation_command(id, args),
@@ -166,6 +171,53 @@ impl Game {
             "Combat debug is off."
         };
         self.answer(id, "reply", text);
+        Ok(())
+    }
+
+    /// Lists the flags the admin or someone playing has, or gives or takes one.
+    fn flag_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let (change, name) = match args {
+            [] => (None, None),
+            [name] => (None, Some(*name)),
+            [flag, on] => (Some((*flag, *on)), None),
+            [flag, on, name] => (Some((*flag, *on)), Some(*name)),
+            _ => return Err(usage("flag")),
+        };
+        let who = match name {
+            None => id,
+            Some(name) => self
+                .combat
+                .state
+                .by_id
+                .keys()
+                .copied()
+                .find(|o| self.player(*o).is_some_and(|p| p.name.eq_ignore_ascii_case(name)))
+                .ok_or_else(|| format!("No one called {name} is playing."))?,
+        };
+        let called = self.player(who).map(|p| p.name.clone()).unwrap_or_default();
+        let Some((flag, on)) = change else {
+            let flags = self.combat.flags(who);
+            let text = if flags.is_empty() {
+                format!("{called} has no flags.")
+            } else {
+                let flags: Vec<&str> = flags.iter().map(String::as_str).collect();
+                format!("{called} has: {}.", flags.join(", "))
+            };
+            self.answer(id, "reply", &text);
+            return Ok(());
+        };
+        let on = on_off(&[on], false).ok_or_else(|| usage("flag"))?;
+        // One the world has lost can still be taken away.
+        if on && !self.world.flags.contains_key(flag) {
+            return Err(format!("This world has no flag {flag}."));
+        }
+        let text = match (self.combat.set_flag(who, flag, on), on) {
+            (true, true) => format!("{called} has {flag} now."),
+            (true, false) => format!("{called} no longer has {flag}."),
+            (false, true) => format!("{called} has {flag} already."),
+            (false, false) => format!("{called} doesn't have {flag}."),
+        };
+        self.answer(id, "reply", &text);
         Ok(())
     }
 
