@@ -2,6 +2,7 @@
 //! your body, then a ghost who finds its way back to it or asks a graveyard's spirit healer. The
 //! server decides all of it; this shows it and asks.
 
+use wanderdelve_nav::distance;
 use wanderdelve_world::dungeons::place_of;
 
 use crate::portals::Portal;
@@ -10,6 +11,8 @@ use crate::scene::Scene;
 /// Nearer than the server's limits, so asking from here works.
 pub const CORPSE_REACH_FT: f64 = 115.0;
 pub const HEALER_REACH_FT: f64 = 25.0;
+/// How far above or below you your body has to be for the line to say so.
+const WELL_OFF_FT: f64 = 30.0;
 
 /// "m:ss" for a count of seconds.
 pub fn clock(seconds: f64) -> String {
@@ -51,6 +54,24 @@ fn flat(a: [f64; 3], b: [f64; 3]) -> f64 {
     (a[0] - b[0]).hypot(a[2] - b[2])
 }
 
+/// Where a body at `body` lies from `at`: how far across the ground, and how far above or below
+/// when that's a lot, since the map can't show it.
+fn lies(body: [f64; 3], at: [f64; 3]) -> String {
+    let (across, up) = (flat(body, at).round(), body[1] - at[1]);
+    if up.abs() < WELL_OFF_FT {
+        return format!("Your body is {across} ft away.");
+    }
+    let off = format!(
+        "{} ft {} you",
+        up.abs().round(),
+        if up > 0.0 { "above" } else { "below" }
+    );
+    if across < WELL_OFF_FT {
+        return format!("Your body is {off}.");
+    }
+    format!("Your body is {across} ft away and {off}.")
+}
+
 /// What the death panel shows: its line, and which buttons show and work.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Panel {
@@ -90,13 +111,13 @@ pub fn panel(scene: &Scene, at: [f64; 3], body: Option<&Body>) -> Option<Panel> 
             clock(scene.release_in().unwrap_or(0.0))
         );
     } else if death.state == "ghost" {
-        out.can_resurrect = matches!(body, Some(Body::Here(b)) if flat(*b, at) <= CORPSE_REACH_FT);
+        out.can_resurrect = matches!(body, Some(Body::Here(b)) if distance(*b, at) <= CORPSE_REACH_FT);
         out.healer = scene.graveyards.iter().any(|g| flat(g.at, at) <= HEALER_REACH_FT);
         out.line = if out.can_resurrect {
             "You're near your body: you can come back to life here.".into()
         } else {
             match body {
-                Some(Body::Here(b)) => format!("Your body is {} ft away.", flat(*b, at).round()),
+                Some(Body::Here(b)) => lies(*b, at),
                 Some(Body::Through { door, name }) => format!(
                     "Your body is in {name}. Its portal is {} ft away.",
                     flat(*door, at).round()

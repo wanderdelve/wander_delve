@@ -68,6 +68,24 @@ fn a_ghost_comes_back_near_its_body_or_by_a_spirit_healer() {
 }
 
 #[test]
+fn a_ghost_well_above_or_below_its_body_is_told_so_and_cant_come_back_there() {
+    let scene = dying("ghost", Some([100.0, 0.0, 0.0]));
+    let line = |at: [f64; 3]| {
+        let shown = panel(&scene, at).unwrap();
+        assert!(!shown.can_resurrect, "at {at:?}");
+        shown.line
+    };
+    assert_eq!(line([100.0, 200.0, 0.0]), "Your body is 200 ft below you.");
+    assert_eq!(line([110.0, -150.0, 0.0]), "Your body is 150 ft above you.");
+    assert_eq!(
+        line([0.0, 90.0, 0.0]),
+        "Your body is 100 ft away and 90 ft below you."
+    );
+    assert_eq!(line([300.0, 10.0, 0.0]), "Your body is 200 ft away.");
+    assert!(panel(&scene, [100.0, 100.0, 0.0]).unwrap().can_resurrect);
+}
+
+#[test]
 fn an_offer_to_bring_you_back_shows_until_it_runs_out_or_you_live() {
     let mut scene = dying("dead", None);
     scene.hear(&ServerMessage::ResurrectOffer(ResurrectOfferFromServer {
