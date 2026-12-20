@@ -998,6 +998,9 @@ impl<S: CombatState> Combat<S> {
             self.bags_changed(id);
         }
         self.answer(id, "status", &format!("Quest accepted: {}", q.name));
+        for flag in &q.flags.accept {
+            self.set_flag(id, flag, true);
+        }
         self.quests_changed(id);
         self.credit_reach(id);
         self.say_again(id, &s);
@@ -1136,6 +1139,9 @@ impl<S: CombatState> Combat<S> {
             }
         }
         self.change_standings(id, &q.rewards.reputation);
+        for flag in &q.flags.finish {
+            self.set_flag(id, flag, true);
+        }
         self.state.quest_done(id, &q.id);
         self.quests_changed(id);
         if let Some(next) = self.lore.world.quests.get(&q.next).cloned()

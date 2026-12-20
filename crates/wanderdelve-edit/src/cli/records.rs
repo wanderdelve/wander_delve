@@ -548,12 +548,21 @@ pub enum FlagCommand {
         #[arg(long)]
         fields: String,
     },
-    /// Takes a flag away, and saves the package.
+    /// Prints a flag, and how much of the package names it. Changes nothing.
+    Show {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+    },
+    /// Takes a flag away, and saves the package. One something names stays unless --anyway.
     Remove {
         #[command(flatten)]
         on: OnPackage,
         #[arg(long)]
         id: String,
+        #[arg(long)]
+        anyway: bool,
     },
 }
 
@@ -1149,9 +1158,14 @@ pub(super) fn flag(command: FlagCommand) -> Result<Printed> {
             let out = json!(c.change_flag(&id, &fields).map_err(msg)?);
             catalog_saved(c, out)
         }
-        FlagCommand::Remove { on, id } => {
+        FlagCommand::Show { on, id } => {
             let mut c = catalog(&on)?;
-            c.remove_flag(&id).map_err(msg)?;
+            let uses = c.flag_uses(&id).map_err(msg)?;
+            Printed::json(&json!({ "flag": c.flag(&id).map_err(msg)?, "uses": uses }))
+        }
+        FlagCommand::Remove { on, id, anyway } => {
+            let mut c = catalog(&on)?;
+            c.remove_flag(&id, anyway).map_err(msg)?;
             catalog_saved(c, json!({ "removed": id }))
         }
     }

@@ -526,3 +526,30 @@ fn a_flag_is_given_and_taken_once_and_kept() {
     let kept = |on| (p, "cellar".to_string(), on);
     assert_eq!(f.cm.state.flags_saved, [kept(true), kept(false)]);
 }
+
+#[test]
+fn quests_give_flags_as_theyre_accepted_and_handed_in() {
+    let mut w = world();
+    let mut list = quests();
+    list[0].flags.accept = vec!["cellar".into()];
+    list[0].flags.finish = vec!["thanked".into()];
+    w.quests = Quests::new(list);
+    let (mut f, p) = quester_in(w);
+    let has = |f: &Fight| f.cm.flags(p).iter().cloned().collect::<Vec<_>>();
+    talk_to(&mut f, p, HOLS);
+    assert!(has(&f).is_empty());
+    f.cm.quest_accept(p, HOLS, "", "", "kill0001");
+    assert_eq!(has(&f), ["cellar"]);
+    f.cm.quest_abandon(p, "kill0001");
+    assert_eq!(has(&f), ["cellar"], "giving it up takes nothing back");
+    f.cm.quest_accept(p, HOLS, "", "", "kill0001");
+    f.cm.lore_mut(p)
+        .quests
+        .get_mut("kill0001")
+        .unwrap()
+        .have
+        .insert("a:gobl0001".into(), 1);
+    f.cm.quest_hand_in(p, HOLS, "", "kill0001", 0);
+    assert!(quest(&f, p, "kill0001").unwrap().completed);
+    assert_eq!(has(&f), ["cellar", "thanked"]);
+}

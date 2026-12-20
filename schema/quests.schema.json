@@ -288,6 +288,36 @@
         "rewards": {
           "$ref": "#/$defs/rewards"
         },
+        "flags": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "description": "the flags it gives a character; giving the quest up takes none of them back",
+          "properties": {
+            "accept": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "x-refers": "flag",
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "as it's accepted"
+            },
+            "finish": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "x-refers": "flag",
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "as it's handed in"
+            }
+          }
+        },
         "cost": {
           "type": "integer",
           "minimum": 1,

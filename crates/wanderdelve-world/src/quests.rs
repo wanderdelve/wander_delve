@@ -50,6 +50,7 @@ pub struct Quest {
     pub given: Vec<QuestItem>,
     pub objectives: Vec<Objective>,
     pub rewards: Rewards,
+    pub flags: QuestFlags,
     pub fail_on_death: bool,
     /// Seconds from taking it to handing it in, or it fails; none when 0.
     pub time_limit: f64,
@@ -74,6 +75,16 @@ pub struct Quest {
     /// The other quests in its exclusive group.
     #[serde(skip)]
     pub others: Vec<String>,
+}
+
+/// The flags a quest gives a character, by id.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct QuestFlags {
+    /// As it's accepted.
+    pub accept: Vec<String>,
+    /// As it's handed in.
+    pub finish: Vec<String>,
 }
 
 /// A range of standing with a faction, each end a standing's id, or "" for none.

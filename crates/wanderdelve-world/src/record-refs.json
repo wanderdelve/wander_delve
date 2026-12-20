@@ -1863,6 +1863,20 @@
             "refers": "class"
           }
         },
+        "flags": {
+          "props": {
+            "accept": {
+              "items": {
+                "refers": "flag"
+              }
+            },
+            "finish": {
+              "items": {
+                "refers": "flag"
+              }
+            }
+          }
+        },
         "given": {
           "ref": "quests.schema.json#/$defs/items"
         },

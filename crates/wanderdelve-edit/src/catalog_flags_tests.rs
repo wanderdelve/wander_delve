@@ -1,5 +1,8 @@
-use serde_json::json;
+use serde_json::{Value, json};
+use wanderdelve_source::land::Land;
+use wanderdelve_source::{Manifest, Package};
 
+use crate::catalog::Catalog;
 use crate::catalog_items_tests::catalog;
 use crate::testing::fields;
 
@@ -30,7 +33,31 @@ fn flags_are_added_changed_and_taken_away() {
     assert!(bad(json!({"colour": "red"})).contains("no field"));
     assert!(bad(json!({"notes": 3})).contains("is text"));
     assert!(bad(json!({"name": null})).contains("needs a name"));
-    c.remove_flag(&id).unwrap();
+    c.remove_flag(&id, false).unwrap();
     assert!(c.flag(&id).unwrap_err().contains("no flag"));
-    assert!(c.remove_flag(&id).is_err());
+    assert!(c.remove_flag(&id, false).is_err());
+}
+
+#[test]
+fn a_flag_a_quest_gives_stays_and_one_that_isnt_there_is_a_problem() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("vale", "Vale"));
+    package.lands.insert("main".into(), Land::new("main").unwrap());
+    package.write(dir.path()).unwrap();
+    let mut c = Catalog::open(dir.path()).unwrap();
+    c.read_among(&[]).unwrap();
+    let flag = c.add_flag("Cellar").unwrap();
+    let quest = c.add_quest("main", "Rats", "", "").unwrap();
+    let gives = |flags: Value| fields(json!({ "flags": flags }));
+    c.change_quest(&quest, &gives(json!({"accept": [flag], "finish": ["gone"]})))
+        .unwrap();
+    let problems = c.check_quest(&quest).unwrap();
+    let about: Vec<&String> = problems
+        .iter()
+        .filter(|p| p.contains("a flag it gives"))
+        .collect();
+    assert_eq!(about, ["a flag it gives, gone isn't in the world"]);
+    assert_eq!(c.flag_uses(&flag).unwrap().quests, 1);
+    assert!(c.remove_flag(&flag, false).unwrap_err().contains("1 quests"));
+    c.remove_flag(&flag, true).unwrap();
 }

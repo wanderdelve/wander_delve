@@ -38,6 +38,8 @@ pub struct Known {
     pub items: Option<BTreeSet<String>>,
     pub creatures: Option<BTreeSet<String>>,
     pub factions: Option<BTreeSet<String>>,
+    /// The flags a quest can give, as it names them.
+    pub flags: Option<BTreeSet<String>>,
     /// The levels each creature is spawned at on the package's Lands.
     pub spawned: Option<BTreeMap<String, Vec<(i64, i64)>>>,
     /// The World's professions by name, with their names and the top of their ranks.
@@ -240,6 +242,14 @@ pub fn quest_pay(quest: &Value) -> QuestPay {
     }
 }
 
+/// The flags a quest gives, as it's accepted and as it's handed in.
+pub fn flags_given(q: &Value) -> impl Iterator<Item = &str> {
+    ["accept", "finish"]
+        .into_iter()
+        .flat_map(|when| q.get("flags").map_or(&[][..], |f| list(f, when)))
+        .filter_map(Value::as_str)
+}
+
 /// The items a quest's rewards give.
 fn reward_items(q: &Value) -> Vec<&Value> {
     let Some(r) = q.get("rewards") else {
@@ -413,6 +423,9 @@ pub fn quest_problems(q: &Value, known: &Known) -> Vec<String> {
                 "a faction its rewards change standing with,",
             );
         }
+    }
+    for flag in flags_given(q) {
+        unknown(&mut out, &known.flags, flag, "a flag it gives,");
     }
     let pools: BTreeSet<&str> = list(q, "objectPools").iter().map(|p| s(p, "id")).collect();
     for p in list(q, "objectPools") {
@@ -740,6 +753,7 @@ impl Catalog {
             items,
             creatures: named(self, "creatures"),
             factions: named(self, "factions"),
+            flags: named(self, "flags"),
             spawned: read.then_some(spawned),
             professions: read.then_some(professions),
         })

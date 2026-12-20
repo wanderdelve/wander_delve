@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_world::flags::is_flag_id;
 
 use crate::catalog::Catalog;
+use crate::catalog_quests::{QUESTS, flags_given};
 use crate::json::set_field;
 
 pub const FLAGS: &str = "flags";
@@ -18,6 +19,18 @@ pub struct FlagRow {
     pub id: String,
     pub name: String,
     pub notes: String,
+}
+
+/// What of the package names a flag, for warning before it's taken away: how many of each.
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+pub struct FlagUses {
+    pub quests: usize,
+}
+
+impl FlagUses {
+    pub fn any(&self) -> bool {
+        self.quests > 0
+    }
 }
 
 impl Catalog {
@@ -104,9 +117,24 @@ impl Catalog {
         Ok(f)
     }
 
-    /// Takes flag `id` away.
-    pub fn remove_flag(&mut self, id: &str) -> Result<(), String> {
+    /// What of the package names flag `id`.
+    pub fn flag_uses(&mut self, id: &str) -> Result<FlagUses, String> {
+        Ok(FlagUses {
+            quests: self
+                .land_records(QUESTS)?
+                .into_iter()
+                .filter(|(_, _, q)| flags_given(&Value::Object(q.clone())).any(|f| f == id))
+                .count(),
+        })
+    }
+
+    /// Takes flag `id` away. One something names stays, unless `anyway`.
+    pub fn remove_flag(&mut self, id: &str, anyway: bool) -> Result<(), String> {
         self.flag(id)?;
+        let uses = self.flag_uses(id)?;
+        if !anyway && uses.any() {
+            return Err(format!("it's named by {} quests", uses.quests));
+        }
         self.set_record(FLAGS, id, None)
     }
 }

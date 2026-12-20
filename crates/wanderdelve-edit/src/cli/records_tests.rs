@@ -196,6 +196,11 @@ fn flag_adds_changes_and_removes_flags() {
         (&listed[0]["name"], &listed[0]["notes"]),
         (&json!("Cellar opened"), &json!("Dorcas opens it"))
     );
+    let shown = delvedit(&["flag", "show", f, "--id", id]).unwrap();
+    assert_eq!(
+        (&shown["flag"]["id"], &shown["uses"]["quests"]),
+        (&json!(id), &json!(0))
+    );
     delvedit(&["flag", "remove", f, "--id", id]).unwrap();
     assert!(
         delvedit(&["flag", "list", f])
