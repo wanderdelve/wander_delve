@@ -141,7 +141,7 @@ pub enum LandCommand {
         /// Its name, as players see it. Its key is made from it.
         name: String,
         /// How many squares of ground it has, west to east by north to south, ACROSSxDOWN: 1 to 8
-        /// each way. It can't be changed later.
+        /// each way.
         #[arg(long, value_parser = squares)]
         squares: [i32; 2],
     },

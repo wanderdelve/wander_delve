@@ -294,9 +294,9 @@ impl PackageScreen {
             ui.add(egui::TextEdit::singleline(&mut adding.name).desired_width(220.0))
                 .labelled_by(label.id);
             for (i, way) in ["West to east", "North to south"].into_iter().enumerate() {
-                let label = ui.label(way).on_hover_text(format!(
-                    "In squares {SQUARE_FT} ft wide. It can't be changed later."
-                ));
+                let label = ui
+                    .label(way)
+                    .on_hover_text(format!("In squares {SQUARE_FT} ft wide."));
                 ui.add(egui::DragValue::new(&mut adding.squares[i]).range(1..=MOST_SQUARES))
                     .labelled_by(label.id);
             }
