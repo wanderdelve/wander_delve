@@ -1,6 +1,7 @@
 //! Which releases a Game pins for what its World needs, whatever order the needs are listed in:
 //! every need of a package is gathered, its World's and the other packages', and one release is
-//! picked that meets them all.
+//! picked that meets them all. A need that gives a hash is that release exactly, whoever gives it,
+//! since a package may count on just what another release holds.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -90,29 +91,14 @@ impl Releases {
         }))
     }
 
-    /// The release of package `slug` to pin for `needs`, all there are of it. A hash the package
-    /// being pinned for gives, or one given with no version, is that release and no other. Another
-    /// package's hash is the release it was made with, which gives way to a later one when
-    /// something else needs it. Otherwise it's the newest meeting every need, or where none does,
-    /// one that meets the first. None when a need isn't met by anything installed.
+    /// The release of package `slug` to pin for `needs`, all there are of it, the package being
+    /// pinned for's first. The first that gives a hash is met by that release and no other; any
+    /// need it doesn't meet is told after. Otherwise it's the newest meeting every need, or where
+    /// none does, one that meets the first. None when a need isn't met by anything installed.
     fn pick(&mut self, slug: &str, needs: &[Need]) -> Result<Option<Picked>> {
         let fits = |v: Version| needs.iter().all(|n| n.met_by(v));
-        if let Some(n) = needs
-            .iter()
-            .find(|n| n.of.hash.is_some() && (n.own || n.of.version.is_none()))
-        {
+        if let Some(n) = needs.iter().find(|n| n.of.hash.is_some()) {
             return self.by_hash(&n.of);
-        }
-        let mut made_with: Option<Picked> = None;
-        for n in needs {
-            if let Some(p) = self.by_hash(&n.of)?.filter(|p| fits(p.version))
-                && made_with.as_ref().is_none_or(|m| p.version > m.version)
-            {
-                made_with = Some(p);
-            }
-        }
-        if made_with.is_some() {
-            return Ok(made_with);
         }
         if let Some(found) = self.newest(slug, None, fits)? {
             return Ok(Some(found));
@@ -145,7 +131,10 @@ pub(crate) fn pin_needs(pins: &mut Vec<Pin>, of: &Manifest, installed: &Packages
         list: installed.list(),
         hashes: BTreeMap::new(),
     };
-    let pinned: BTreeMap<String, Version> = pins.iter().map(|p| (p.slug.clone(), p.version)).collect();
+    let pinned: BTreeMap<String, (Version, String)> = pins
+        .iter()
+        .map(|p| (p.slug.clone(), (p.version, p.hash.clone())))
+        .collect();
     let mut chosen: BTreeMap<String, Option<Picked>> = BTreeMap::new();
     // Each round picks again for every need of the releases the last one picked, till it picks the
     // same. Releases needing each other by turns might never settle, so there's an end to it, and
@@ -166,9 +155,9 @@ pub(crate) fn pin_needs(pins: &mut Vec<Pin>, of: &Manifest, installed: &Packages
     for (slug, needs) in &needs {
         let there = pinned
             .get(slug)
-            .copied()
-            .or_else(|| Some(chosen.get(slug)?.as_ref()?.version));
-        let Some(there) = there else {
+            .cloned()
+            .or_else(|| chosen.get(slug)?.as_ref().map(|p| (p.version, p.hash.clone())));
+        let Some((there, there_hash)) = there else {
             return Err(Error::Missing(
                 slug.clone(),
                 installed.dir().display().to_string(),
@@ -182,6 +171,14 @@ pub(crate) fn pin_needs(pins: &mut Vec<Pin>, of: &Manifest, installed: &Packages
                     least.series(),
                 ));
             }
+            if let Some(hash) = n.of.hash.as_ref().filter(|h| **h != there_hash) {
+                unfit.push(format!(
+                    "{} needs the {slug} release {}, and the others need {there} ({})",
+                    n.who,
+                    short(hash),
+                    short(&there_hash),
+                ));
+            }
         }
     }
     for (slug, picked) in chosen {
@@ -193,12 +190,17 @@ pub(crate) fn pin_needs(pins: &mut Vec<Pin>, of: &Manifest, installed: &Packages
     Ok(unfit)
 }
 
+/// The start of hash `hash`, enough to tell releases apart.
+fn short(hash: &str) -> &str {
+    hash.get(..8).unwrap_or(hash)
+}
+
 /// Every need of `of` and of the releases `chosen` for what it needs, by the package needed: `of`'s
 /// own first, then by who needs it, so the order they're listed in doesn't count.
 fn gather(
     of: &Manifest,
     chosen: &BTreeMap<String, Option<Picked>>,
-    pinned: &BTreeMap<String, Version>,
+    pinned: &BTreeMap<String, (Version, String)>,
     releases: &Releases,
 ) -> BTreeMap<String, Vec<Need>> {
     let mut out: BTreeMap<String, Vec<Need>> = BTreeMap::new();
