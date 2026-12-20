@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "flags.schema.json",
+  "title": "Flag",
+  "description": "Something the game remembers of a character, kept by the game server and saved with it. A character has it or hasn't. Quests give it, and what's placed in the world can be there only for those with it, or without it.",
+  "type": "object",
+  "required": [
+    "id",
+    "name"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "what authors and admins see it called; players never do"
+    },
+    "notes": {
+      "type": "string",
+      "description": "what it's for, for authors"
+    }
+  },
+  "additionalProperties": false
+}

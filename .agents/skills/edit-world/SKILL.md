@@ -108,6 +108,7 @@ Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air
 | Kinds of object, structure and template, and images | `object-kind`, `image`, `structure-plan`, `structure-collection`, `template-plan`. [make-structure](../make-structure/SKILL.md) |
 | Items and loot tables | `item`, `loot-table` |
 | Classes, professions, origins, factions, achievements | `class`, `profession`, `origin`, `faction`, `achievement` |
+| Character flags, what the game remembers of a character | `flag` |
 | Lore | `lore`. [world-lore](../world-lore/SKILL.md) |
 
 Most take `list`, `show`, `add`, `change` and `remove`. `change` takes JSON fields, and `null` takes one away. Print any record with `delvedit get $W KIND ID`.

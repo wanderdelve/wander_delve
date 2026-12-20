@@ -50,8 +50,9 @@ use placing::{
     linkstone, loot, object, portal, slab, spawn_area, structure, template, unit,
 };
 use records::{
-    ClassCommand, DialogueCommand, FactionCommand, ItemCommand, LootTableCommand, OriginCommand,
-    ProfessionCommand, QuestCommand, class, dialogue, faction, item, loot_table, origin, profession, quest,
+    ClassCommand, DialogueCommand, FactionCommand, FlagCommand, ItemCommand, LootTableCommand, OriginCommand,
+    ProfessionCommand, QuestCommand, class, dialogue, faction, flag, item, loot_table, origin, profession,
+    quest,
 };
 use stories::{AchievementCommand, LoreCommand};
 use surface::{BiomeCommand, ClimateCommand, GatherCommand, biome, climate, gather};
@@ -539,6 +540,9 @@ pub enum Command {
     /// Edits the package's reputation factions.
     #[command(subcommand)]
     Faction(FactionCommand),
+    /// Edits the package's character flags, what the game remembers of each character.
+    #[command(subcommand)]
+    Flag(FlagCommand),
     /// Edits the package's dialogues: their lines, choices and openings.
     #[command(subcommand)]
     Dialogue(DialogueCommand),
@@ -1068,6 +1072,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Lore(c) => stories::lore(c),
         Command::Achievement(c) => stories::achievement(c),
         Command::Faction(c) => faction(c),
+        Command::Flag(c) => flag(c),
         Command::Dialogue(c) => dialogue(c),
         Command::Item(c) => item(c),
         Command::LootTable(c) => loot_table(c),

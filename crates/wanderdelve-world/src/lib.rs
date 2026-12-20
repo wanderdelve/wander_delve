@@ -18,6 +18,7 @@ pub mod dungeons;
 #[cfg(test)]
 mod dungeons_tests;
 pub mod factions;
+pub mod flags;
 pub mod gathering;
 pub mod items;
 pub mod kits;
@@ -114,6 +115,8 @@ pub struct World {
     pub areas: BTreeMap<String, Vec<areas::Area>>,
     /// Reputation factions, from factions.json, in order.
     pub factions: Vec<factions::Faction>,
+    /// What the game can remember of a character, by id.
+    pub flags: BTreeMap<String, flags::Flag>,
     /// From dialogues/, by id.
     pub dialogues: BTreeMap<String, dialogues::Dialogue>,
     /// Each continent's quests, and where they're given and handed in.
@@ -604,6 +607,7 @@ impl World {
             locations: zones::read_locations(&source, &keys),
             areas,
             factions: factions::read_factions(&source),
+            flags: flags::read_flags(&source),
             dialogues: dialogues::read_dialogues(&source),
             quests,
             professions: professions.into_iter().map(|(k, p)| (k, Arc::new(p))).collect(),

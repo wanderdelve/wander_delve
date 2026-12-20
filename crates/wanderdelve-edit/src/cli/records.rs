@@ -523,6 +523,40 @@ pub enum FactionCommand {
     },
 }
 
+/// What `flag` does. A flag is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum FlagCommand {
+    /// Lists the package's flags by name. Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Adds a flag, and saves the package. Prints its id, made from its name.
+    Add {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+    },
+    /// Changes a flag's fields, as JSON: name and notes, null taking the notes away. Saves the
+    /// package and prints it.
+    Change {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        fields: String,
+    },
+    /// Takes a flag away, and saves the package.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+    },
+}
+
 /// What `dialogue` does. A dialogue is picked by its id, a line by its key, a choice by its number
 /// from 1.
 #[derive(Subcommand, Debug)]
@@ -1094,6 +1128,30 @@ pub(super) fn faction(command: FactionCommand) -> Result<Printed> {
         FactionCommand::Remove { on, id, anyway } => {
             let mut c = catalog(&on)?;
             c.remove_faction(&id, anyway).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs a `flag` command.
+pub(super) fn flag(command: FlagCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        FlagCommand::List { on } => Printed::json(&serde_json::to_value(catalog(&on)?.flags())?),
+        FlagCommand::Add { on, name } => {
+            let mut c = catalog(&on)?;
+            let id = c.add_flag(&name).map_err(msg)?;
+            catalog_saved(c, json!({ "id": id }))
+        }
+        FlagCommand::Change { on, id, fields } => {
+            let fields = json_object(&fields, "fields")?;
+            let mut c = catalog(&on)?;
+            let out = json!(c.change_flag(&id, &fields).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        FlagCommand::Remove { on, id } => {
+            let mut c = catalog(&on)?;
+            c.remove_flag(&id).map_err(msg)?;
             catalog_saved(c, json!({ "removed": id }))
         }
     }

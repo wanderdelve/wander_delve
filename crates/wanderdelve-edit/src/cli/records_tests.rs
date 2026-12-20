@@ -184,6 +184,29 @@ fn faction_adds_changes_and_removes_factions() {
 }
 
 #[test]
+fn flag_adds_changes_and_removes_flags() {
+    let dir = package(&[]);
+    let f = dir.path().to_str().unwrap();
+    let added = delvedit(&["flag", "add", f, "--name", "Cellar opened"]).unwrap();
+    let id = added["id"].as_str().unwrap();
+    let notes = r#"{"notes": "Dorcas opens it"}"#;
+    delvedit(&["flag", "change", f, "--id", id, "--fields", notes]).unwrap();
+    let listed = delvedit(&["flag", "list", f]).unwrap();
+    assert_eq!(
+        (&listed[0]["name"], &listed[0]["notes"]),
+        (&json!("Cellar opened"), &json!("Dorcas opens it"))
+    );
+    delvedit(&["flag", "remove", f, "--id", id]).unwrap();
+    assert!(
+        delvedit(&["flag", "list", f])
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
 fn origin_adds_and_changes_origins() {
     let dir = package(&[]);
     let f = dir.path().to_str().unwrap();

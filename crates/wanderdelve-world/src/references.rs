@@ -81,6 +81,7 @@ impl World {
             "npc" => self.npc(id).is_some(),
             "dialogue" => self.dialogues.contains_key(id),
             "faction" => self.faction(id).is_some(),
+            "flag" => self.flags.contains_key(id),
             "profession" => self.professions.contains_key(id),
             "class" => self.class(id).is_some(),
             "quest" => self.quests.get(id).is_some(),
