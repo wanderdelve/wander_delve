@@ -2,9 +2,12 @@
 //! find those near a place. A tree's footprint is its trunk. Built objects' sizes come from kinds.rs,
 //! and their solids from solids.rs.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use serde::{Deserialize, Deserializer};
+
+use wanderdelve_source::placements::Present;
 
 use crate::solids::ObjectSolid;
 
@@ -170,6 +173,36 @@ pub struct Thing {
     pub looks: Option<Arc<crate::placements::Looks>>,
     /// Whether its placement says its light shines only at night, or None for as its kind says.
     pub night: Option<bool>,
+    /// Its id and the characters it's there for, or None for one that's there for everyone.
+    pub only_for: Option<Arc<OnlyFor>>,
+}
+
+/// A placed object that's there only for some characters: its id, and which, by the flags they have.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OnlyFor {
+    pub id: String,
+    pub present: Present,
+}
+
+/// Who's asking what stands somewhere.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Who<'a> {
+    /// No one in particular, as paths and creatures ask: what's there only for some isn't.
+    NoOne,
+    /// A character with these flags.
+    With(&'a BTreeSet<String>),
+    /// Whoever it's there for, so everything.
+    Anyone,
+}
+
+impl Who<'_> {
+    pub(crate) fn finds(self, t: &Thing) -> bool {
+        match (&t.only_for, self) {
+            (None, _) | (_, Who::Anyone) => true,
+            (Some(_), Who::NoOne) => false,
+            (Some(only), Who::With(flags)) => only.present.for_one_with(flags),
+        }
+    }
 }
 
 /// How far into something a move can go before it's in the way.

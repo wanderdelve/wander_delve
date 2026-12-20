@@ -1260,7 +1260,10 @@ impl<S: CombatState> Combat<S> {
                 id: o.id.clone(),
                 object: true,
             };
-            o.key() == key && !o.id.is_empty() && w.quests.at(&place).next().is_some()
+            o.key() == key
+                && !o.id.is_empty()
+                && w.quests.at(&place).next().is_some()
+                && self.object_there(id, &o.id, [o.x, o.z])
         })?;
         Some((o.clone(), continent))
     }

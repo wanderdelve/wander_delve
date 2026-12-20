@@ -174,7 +174,9 @@ impl Game {
             return;
         };
         let object = key.strip_prefix(READABLE_PREFIX).unwrap_or(key);
-        let Some(r) = self.combat.state.texts.readable(&continent, object).cloned() else {
+        let found = self.combat.state.texts.readable(&continent, object).cloned();
+        let there = |r: &Readable| self.combat.object_there(id, &r.id, [r.x, r.z]);
+        let Some(r) = found.filter(there) else {
             return self.answer(id, "error", "You can't read that.");
         };
         if (r.x - at[0]).hypot(r.z - at[2]) > READ_REACH_FT + r.edge {

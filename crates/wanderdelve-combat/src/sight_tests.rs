@@ -1,6 +1,7 @@
 //! sight_test.go's tests of walls stopping abilities, swings and effect areas, and the parts of
 //! incombat_test.go that need no mob minds.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use serde_json::json;
@@ -179,4 +180,66 @@ fn a_mob_notices_no_one_over_a_wall_higher_than_its_eyes() {
     assert_eq!(f.cm.noticed(-2), None);
     f.cm.state.grounds.clear();
     assert_eq!(f.cm.noticed(-2), Some(p), "with the wall gone");
+}
+
+/// Open ground with a door across it all, there for those without the flag `open`.
+struct Doored;
+
+impl Doored {
+    fn shut(flags: &BTreeSet<String>) -> bool {
+        !flags.contains("open")
+    }
+}
+
+impl NavGround for Doored {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        Walled.at(x, z)
+    }
+    fn enters(&self, _: [f64; 3], _: [f64; 3]) -> Result<Option<String>> {
+        Ok(None)
+    }
+    fn sees(&self, _: [f64; 3], _: [f64; 3]) -> Result<bool> {
+        Ok(true)
+    }
+    fn enters_for(&self, _: [f64; 3], _: [f64; 3], flags: &BTreeSet<String>) -> Result<Option<String>> {
+        Ok(Self::shut(flags).then(|| "a door".into()))
+    }
+    fn sees_for(&self, _: [f64; 3], _: [f64; 3], flags: &BTreeSet<String>) -> Result<bool> {
+        Ok(!Self::shut(flags))
+    }
+}
+
+#[test]
+fn a_door_there_for_you_stops_your_sight_and_blinks_but_no_creature() {
+    let (mut f, p) = behind_wall();
+    f.cm.state.grounds.insert("main".into(), Arc::new(Doored));
+    f.add_abilities(
+        p,
+        json!([
+            {"id": "peek", "name": "Peek", "target": "enemy", "gcd": 0, "range": 1000},
+            {"id": "blink", "name": "Blink", "target": "self", "gcd": 0,
+             "effects": [{"type": "move", "kind": "blink", "distance": 12, "affects": "self"}]}
+        ]),
+    );
+    let of = |ability: &str, target| Use {
+        ability: ability.into(),
+        target,
+        spot: None,
+    };
+    let was = f.cm.get(p).unwrap().body.at;
+    f.cm.use_ability(p, &of("peek", -1));
+    f.refusal(p, CANT_SEE);
+    f.cm.use_ability(p, &of("blink", 0));
+    f.pass(0.05);
+    assert_eq!(f.cm.get(p).unwrap().body.at, was, "the door's in the way");
+    let there = f.cm.get(-1).unwrap().body.at;
+    assert!(f.cm.sees("main", there, was), "nothing hides you from a creature");
+
+    f.cm.set_flag(p, "open", true);
+    f.cm.use_ability(p, &of("peek", -1));
+    assert!(f.heard(p, &["refused"]).is_empty());
+    f.cm.use_ability(p, &of("blink", 0));
+    f.pass(0.05);
+    let at = f.cm.get(p).unwrap().body.at;
+    assert!((at[0] - was[0]).hypot(at[2] - was[2]) > 11.0, "{was:?} to {at:?}");
 }

@@ -2,6 +2,7 @@
 //! at the height it stands at, and the objects placed by hand that structures bring, found near a
 //! place by the bins they're sorted into (things.rs).
 
+use std::collections::BTreeSet;
 use std::f64::consts::PI;
 use std::sync::Arc;
 
@@ -10,7 +11,7 @@ use crate::kinds::KindEntry;
 use crate::placements::{Looks, Placement, placement_blocking};
 use crate::slabs::SLAB_REACH_FT;
 use crate::solids::{GroundAt, PlacedSolid, SolidBody, SolidPlacement, low_ceiling};
-use crate::things::{Blocking, Thing, ThingBins};
+use crate::things::{Blocking, OnlyFor, Thing, ThingBins, Who};
 use crate::{EMPTY_FT, Ground, Result, SIGHT_EYE_FT, STEP_FT, TILE_FT, max_climb};
 
 /// How tall a walker is, for what's in their way.
@@ -94,7 +95,18 @@ impl Ground {
         let Some(kind) = self.built_kind(&p.kind)? else {
             return Ok(None);
         };
-        Ok(Some(Thing::of(p, &kind)))
+        let mut t = Thing::of(p, &kind);
+        t.only_for = p.present().map(|mut present| {
+            // Its flags as the World names them.
+            for flag in present.having.iter_mut().chain(&mut present.unless) {
+                *flag = self.source.as_seen(&self.at.slug, flag);
+            }
+            Arc::new(OnlyFor {
+                id: p.id.clone(),
+                present,
+            })
+        });
+        Ok(Some(t))
     }
 
     /// The object `p` is, stood where it would be placed by hand: at its own height when it's
@@ -116,11 +128,24 @@ impl Ground {
     pub fn placed_at(&self, x: f64, z: f64) -> Result<Option<Thing>> {
         const SAME_FT: f64 = 0.05;
         let here = |t: &Thing| (t.x - x).abs() <= SAME_FT && (t.z - z).abs() <= SAME_FT;
-        let Some(mut t) = self.things_around(x, z, 1.0, |_, _| true)?.into_iter().find(here) else {
+        let Some(mut t) = self
+            .things_around(x, z, 1.0, Who::Anyone, |_, _| true)?
+            .into_iter()
+            .find(here)
+        else {
             return Ok(None);
         };
         t.bottom = self.thing_bottom(&t)?;
         Ok(Some(t))
+    }
+
+    /// Whether placed object `id`, standing at (x, z), is there for a character with `flags`.
+    pub fn has_for(&self, id: &str, [x, z]: [f64; 2], flags: &BTreeSet<String>) -> Result<bool> {
+        let near = self.things_around(x, z, 1.0, Who::Anyone, |_, _| true)?;
+        let found = near
+            .iter()
+            .find(|t| t.only_for.as_ref().is_some_and(|o| o.id == id));
+        Ok(found.is_none_or(|t| Who::With(flags).finds(t)))
     }
 
     /// What's placed in tile (tx, tz) (client/src/v2/standing.js standingIn). What's under slabs,
@@ -253,13 +278,14 @@ impl Ground {
         }
     }
 
-    /// The trees and objects within `by` feet of (x, z): all those placed in tiles, and those
-    /// placed by hand that `keep` wants, told the height they stand at.
+    /// The trees and objects within `by` feet of (x, z) that `who` finds there: all those placed in
+    /// tiles, and those placed by hand that `keep` wants, told the height they stand at.
     pub(crate) fn things_around(
         &self,
         x: f64,
         z: f64,
         by: f64,
+        who: Who,
         keep: impl Fn(&Thing, f64) -> bool,
     ) -> Result<Vec<Thing>> {
         let mut out = Vec::new();
@@ -275,7 +301,7 @@ impl Ground {
                 let filled = self.fill(tx, tz)?;
                 for i in filled.near(x, z, by) {
                     let t = &filled.things[i as usize];
-                    if near(t) {
+                    if near(t) && who.finds(t) {
                         out.push(t.clone());
                     }
                 }
@@ -300,9 +326,21 @@ impl Ground {
     /// anywhere from low to high: those reaching over a step above the lowest feet and under the
     /// highest head, so what grows in a gorge doesn't hold back who crosses the bridge over it.
     pub(crate) fn things_between(&self, x: f64, z: f64, by: f64, low: f64, high: f64) -> Result<Vec<Thing>> {
+        self.things_between_for(x, z, by, [low, high], Who::NoOne)
+    }
+
+    /// The same, as `who` finds them.
+    pub(crate) fn things_between_for(
+        &self,
+        x: f64,
+        z: f64,
+        by: f64,
+        [low, high]: [f64; 2],
+        who: Who,
+    ) -> Result<Vec<Thing>> {
         let in_reach = |t: &Thing, bottom: f64| t.in_reach(bottom, low, high);
         let mut out = Vec::new();
-        for t in self.things_around(x, z, by, in_reach)? {
+        for t in self.things_around(x, z, by, who, in_reach)? {
             if t.in_tile && !in_reach(&t, self.placed_bottom(&t)?) {
                 continue;
             }
@@ -311,10 +349,16 @@ impl Ground {
         Ok(out)
     }
 
-    /// The solids of the things round (x, z) reaching over it, each standing where it does, for
+    /// The solids of the things round (x, z) that `who` finds there, reaching over it, each standing where it does, for
     /// `f` to look at.
-    pub(crate) fn each_solid_at(&self, x: f64, z: f64, mut f: impl FnMut(&PlacedSolid)) -> Result<()> {
-        for t in self.things_around(x, z, 0.0, |t, _| t.solid.is_some())? {
+    pub(crate) fn each_solid_at(
+        &self,
+        x: f64,
+        z: f64,
+        who: Who,
+        mut f: impl FnMut(&PlacedSolid),
+    ) -> Result<()> {
+        for t in self.things_around(x, z, 0.0, who, |t, _| t.solid.is_some())? {
             let Some(solid) = &t.solid else { continue };
             if (t.x - x).hypot(t.z - z) > solid.reach * t.scale_or_one() {
                 continue;

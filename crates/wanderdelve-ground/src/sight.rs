@@ -2,8 +2,10 @@
 //! against the same cases (game-server/internal/worlds/testdata/sight.json). Clutter doesn't block
 //! sight.
 
+use std::collections::BTreeSet;
+
 use crate::structures::{PlacedStructure, Through};
-use crate::things::Thing;
+use crate::things::{Thing, Who};
 use crate::{Ground, Result, SIGHT_EYE_FT, Slab};
 
 /// Sight ends this far over the feet of what's looked at.
@@ -100,7 +102,17 @@ pub fn sight_clear(
 
 impl Ground {
     /// Whether someone with their feet at `from` can see what has its feet at `to`.
+    /// What's there only for some characters hides nothing.
     pub fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        self.sees_by(from, to, Who::NoOne)
+    }
+
+    /// The same for a character with `flags`, from which what's there for it hides things.
+    pub fn sees_for(&self, from: [f64; 3], to: [f64; 3], flags: &BTreeSet<String>) -> Result<bool> {
+        self.sees_by(from, to, Who::With(flags))
+    }
+
+    fn sees_by(&self, from: [f64; 3], to: [f64; 3], who: Who) -> Result<bool> {
         let a = [from[0], from[1] + SIGHT_EYE_FT, from[2]];
         let b = [to[0], to[1] + SIGHT_CHEST_FT, to[2]];
         let (mx, mz) = ((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0);
@@ -112,7 +124,7 @@ impl Ground {
             .filter(|s| s.near(mx, mz, reach))
             .collect();
         let mut solids = Vec::new();
-        for t in self.things_around(mx, mz, reach, |_, _| true)? {
+        for t in self.things_around(mx, mz, reach, who, |_, _| true)? {
             if self.seen_through(&t.kind)? {
                 continue;
             }

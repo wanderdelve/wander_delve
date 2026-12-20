@@ -31,6 +31,7 @@ use crate::stamps::parse_stamp;
 use layer::Layer;
 use path_asks::PathAsks;
 use wanderdelve_ground::Ground;
+use wanderdelve_nav::SeenBy;
 
 mod achievements;
 #[cfg(test)]
@@ -46,6 +47,8 @@ mod death;
 mod fight;
 #[cfg(test)]
 mod fight_tests;
+#[cfg(test)]
+mod flags_tests;
 mod home;
 #[cfg(test)]
 mod home_tests;
@@ -1044,6 +1047,7 @@ impl Game {
         if self.still_going_through(id, r.at, now) {
             return;
         }
+        let flags = self.combat.flags(id);
         let (verdict, why) = {
             let Some(mut p) = self.player_mut(id) else {
                 return;
@@ -1051,13 +1055,12 @@ impl Game {
             let from = p.at;
             let arena = self.combat.state.arena.clone();
             let nav = arena.as_deref().map(motion::NavTerrain);
-            let ground = match &nav {
-                Some(a) => Some(a as &dyn Terrain),
-                None => self
-                    .grounds()
-                    .get(&p.continent)
-                    .map(|g| g.as_ref() as &dyn Terrain),
-            };
+            let here = self.grounds().get(&p.continent).map(|g| SeenBy {
+                ground: g.clone(),
+                flags: Some(flags),
+            });
+            let here = here.as_ref().map(|g| motion::NavTerrain(g));
+            let ground = nav.as_ref().or(here.as_ref()).map(|g| g as &dyn Terrain);
             p.motion.check(&r, from, now, ground)
         };
         match verdict {

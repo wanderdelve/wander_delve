@@ -34,6 +34,8 @@ mod navfurniture;
 mod navmesh;
 mod navsearch;
 mod objectmesh;
+#[cfg(test)]
+mod only_for_tests;
 pub mod own;
 pub mod paint;
 #[cfg(test)]
@@ -130,10 +132,10 @@ pub use structures::{
     StructureObject, StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, Through,
     WallPaint, convex_hull, place, prepare,
 };
-pub use things::{Blocking, Footprint as ObjectFootprint};
+pub use things::{Blocking, Footprint as ObjectFootprint, OnlyFor};
 
 use std::any::Any;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use wanderdelve_world::source::Source;
@@ -143,7 +145,7 @@ use mouths::{PIECE_FT, TILE_PIECES, half_at, piece_face};
 use navfurniture::NavShut;
 use navmesh::NavMesh;
 use plate::Tile;
-use things::ThingBins;
+use things::{ThingBins, Who};
 
 /// The sea floor's height where there are no tiles.
 pub const EMPTY_FT: f64 = -100.0;
@@ -325,6 +327,16 @@ impl Ground {
 
     /// Samples the ground at continent feet (x, z). Off the tiles is sea.
     pub fn at(&self, x: f64, z: f64) -> Result<Sample> {
+        self.at_by(x, z, Who::NoOne)
+    }
+
+    /// The same for a character with `flags`, with the objects there only for some that are there
+    /// for it.
+    pub fn at_for(&self, x: f64, z: f64, flags: &BTreeSet<String>) -> Result<Sample> {
+        self.at_by(x, z, Who::With(flags))
+    }
+
+    fn at_by(&self, x: f64, z: f64, who: Who) -> Result<Sample> {
         let mut s = Sample {
             ground: EMPTY_FT,
             water: f64::NAN,
@@ -374,7 +386,7 @@ impl Ground {
             s.hulls.extend(st.hull_floor(x, z));
         }
         // And objects' faces flat enough, a crate's top or a log's (solids.rs).
-        self.each_solid_at(x, z, |solid| {
+        self.each_solid_at(x, z, who, |solid| {
             let (tops, slopes) = solid.foothold_slopes(x, z, mob);
             hold(tops, slopes);
         })?;
@@ -783,8 +795,17 @@ impl Ground {
     /// object, by its solid (solids.rs) or else its footprint. What it starts in doesn't stop it
     /// moving. It takes the character as a line up its middle, so it lets through any move the
     /// client's walker, a body round it, makes. A cave's rock comes first, then a dungeon's edge, slabs,
-    /// structures and things.
+    /// structures and things. What's there only for some characters isn't in the way.
     pub fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
+        self.enters_by(a, b, Who::NoOne)
+    }
+
+    /// The same for a character with `flags`, which what's there for it is in the way of.
+    pub fn enters_for(&self, a: [f64; 3], b: [f64; 3], flags: &BTreeSet<String>) -> Result<Option<String>> {
+        self.enters_by(a, b, Who::With(flags))
+    }
+
+    fn enters_by(&self, a: [f64; 3], b: [f64; 3], who: Who) -> Result<Option<String>> {
         let reach = (b[0] - a[0]).hypot(b[2] - a[2]);
         if self.enters_cave_rock(a, b, reach)? {
             return Ok(Some(CAVE_ROCK.into()));
@@ -810,8 +831,8 @@ impl Ground {
                 return Ok(Some("a structure".into()));
             }
         }
-        let things =
-            self.things_between((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0, reach / 2.0, b[1], b[1])?;
+        let (mx, mz) = ((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0);
+        let things = self.things_between_for(mx, mz, reach / 2.0, [b[1], b[1]], who)?;
         for t in &things {
             if t.stops(self.thing_bottom(t)?, a, b) {
                 return Ok(Some(format!("a {}", t.kind)));

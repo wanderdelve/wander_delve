@@ -23,6 +23,7 @@ pub fn read_stations(world: &World, ground: &Ground) -> Vec<Station> {
             .collect();
         if !tags.is_empty() {
             out.push(Station {
+                id: p.id.clone(),
                 tags,
                 x: p.x,
                 z: p.z,

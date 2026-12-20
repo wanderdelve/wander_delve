@@ -546,7 +546,7 @@ impl<S: CombatState> Combat<S> {
         if needs_facing(ability) && !facing(me.body.at, me.body.yaw, at) {
             return "you're not facing it".into();
         }
-        if target != u && !self.sees(&me.body.continent, me.body.at, at) {
+        if target != u && !self.sees_to(u, at) {
             return CANT_SEE.into();
         }
         String::new()

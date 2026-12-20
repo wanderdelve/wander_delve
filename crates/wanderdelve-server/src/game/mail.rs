@@ -204,7 +204,8 @@ impl Game {
     fn mailbox_at(&self, id: i64, key: &str) -> Option<Station> {
         let n: usize = key.strip_prefix("mailbox:")?.parse().ok()?;
         let continent = &self.combat.get(id)?.body.continent;
-        self.combat.mailboxes(continent).get(n).cloned()
+        let found = self.combat.mailboxes(continent).get(n).cloned();
+        found.filter(|b| self.combat.object_there(id, &b.id, [b.x, b.z]))
     }
 
     /// Whether where a player's mail is open is still in reach.

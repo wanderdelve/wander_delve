@@ -190,6 +190,7 @@ impl<S: CombatState> Combat<S> {
             |cm: &Self, q: &Quest, object: Option<QuestObject>, time: f64, label: &str, unlit: bool| {
                 let Some(object) = object else { return };
                 if cm.used_up(id, q, &object)
+                    || !cm.object_there(id, &object.id, [object.x, object.z])
                     || (!object.pool.is_empty() && !shown.iter().any(|s| same(s, &object)))
                 {
                     return;
@@ -279,7 +280,7 @@ impl<S: CombatState> Combat<S> {
             .collect();
         let w = self.lore.world.clone();
         for o in w.objects.get(&continent).into_iter().flatten() {
-            if usable.contains_key(&o.key()) || o.id.is_empty() {
+            if usable.contains_key(&o.key()) || o.id.is_empty() || !self.object_there(id, &o.id, [o.x, o.z]) {
                 continue;
             }
             let at = self.quests_at(id, &Side::Object(Box::new(o.clone()), continent.clone()));

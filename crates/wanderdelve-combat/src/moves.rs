@@ -83,8 +83,8 @@ impl<S: CombatState> Combat<S> {
         let o = &self.units[&on];
         let from = o.body.at;
         let continent = o.body.continent.clone();
-        let end = match self.state.ground(&continent) {
-            Some(g) => wanderdelve_nav::stopping_at(&*g, from, to, kind.flies || e.flying),
+        let end = match self.ground_seen_by(on) {
+            Some(g) => wanderdelve_nav::stopping_at(&g, from, to, kind.flies || e.flying),
             None => to,
         };
         let height = if e.height > 0.0 { e.height } else { kind.height };

@@ -217,6 +217,7 @@ impl Game {
             (false, true) => format!("{called} has {flag} already."),
             (false, false) => format!("{called} doesn't have {flag}."),
         };
+        self.combat.send_quest_objects(who); // which of them are there for it goes by its flags
         self.answer(id, "reply", &text);
         Ok(())
     }

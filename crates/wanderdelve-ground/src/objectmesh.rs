@@ -48,7 +48,8 @@ impl Ground {
                     let Some(solid) = th.solid.clone() else {
                         continue;
                     };
-                    if th.blocking != Blocking::Full || !faces_up(&solid) {
+                    // Creatures don't find what's there only for some characters.
+                    if th.blocking != Blocking::Full || !faces_up(&solid) || th.only_for.is_some() {
                         continue;
                     }
                     th.in_tile = true;

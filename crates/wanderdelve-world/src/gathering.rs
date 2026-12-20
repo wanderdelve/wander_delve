@@ -141,6 +141,8 @@ impl Profession {
 /// and how far its edge is from its middle.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Station {
+    /// Its object's id, or empty for one with no settings.
+    pub id: String,
     pub tags: Vec<String>,
     pub x: f64,
     pub z: f64,
@@ -221,6 +223,7 @@ mod tests {
     #[test]
     fn stations_and_pools_count_from_their_edges() {
         let stations = [Station {
+            id: String::new(),
             tags: vec!["anvil".into()],
             x: 0.0,
             z: 0.0,

@@ -24,6 +24,7 @@ fn posting() -> (Game, Conn, Conn, Arc<std::sync::Mutex<f64>>) {
     pw.stations.insert(
         "main".into(),
         vec![Station {
+            id: String::new(),
             tags: vec!["mailbox".into()],
             x: 100.0,
             z: 100.0,

@@ -4,6 +4,7 @@
 //! type switches look through its strideGround, keptGround and dipWatch.
 
 use std::any::Any;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -24,6 +25,21 @@ pub trait NavGround: Send + Sync {
     fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>>;
     /// Whether someone with their feet at from can see what has its feet at to.
     fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool>;
+    /// `at`, `enters` and `sees` for a character with `flags`, which finds the placed objects there
+    /// only for those with them; a ground with none is the same for everyone.
+    fn at_for(&self, x: f64, z: f64, _flags: &BTreeSet<String>) -> Result<Option<Sample>> {
+        self.at(x, z)
+    }
+    fn enters_for(&self, a: [f64; 3], b: [f64; 3], _flags: &BTreeSet<String>) -> Result<Option<String>> {
+        self.enters(a, b)
+    }
+    fn sees_for(&self, from: [f64; 3], to: [f64; 3], _flags: &BTreeSet<String>) -> Result<bool> {
+        self.sees(from, to)
+    }
+    /// Whether placed object `id`, standing at `at`, is there for a character with `flags`.
+    fn has_for(&self, _id: &str, _at: [f64; 2], _flags: &BTreeSet<String>) -> Result<bool> {
+        Ok(true)
+    }
     /// The ground this one wraps, and how, or None for one that wraps none.
     fn wraps(&self) -> Option<(&dyn NavGround, Wrap<'_>)> {
         None
@@ -92,6 +108,18 @@ impl NavGround for Ground {
     fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
         Ground::sees(self, from, to)
     }
+    fn at_for(&self, x: f64, z: f64, flags: &BTreeSet<String>) -> Result<Option<Sample>> {
+        Ground::at_for(self, x, z, flags).map(Some)
+    }
+    fn enters_for(&self, a: [f64; 3], b: [f64; 3], flags: &BTreeSet<String>) -> Result<Option<String>> {
+        Ground::enters_for(self, a, b, flags)
+    }
+    fn sees_for(&self, from: [f64; 3], to: [f64; 3], flags: &BTreeSet<String>) -> Result<bool> {
+        Ground::sees_for(self, from, to, flags)
+    }
+    fn has_for(&self, id: &str, at: [f64; 2], flags: &BTreeSet<String>) -> Result<bool> {
+        Ground::has_for(self, id, at, flags)
+    }
     fn keeper(&self) -> Option<&dyn Keeper> {
         Some(self)
     }
@@ -159,6 +187,18 @@ impl<T: NavGround + ?Sized> NavGround for &T {
     fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
         (**self).sees(from, to)
     }
+    fn at_for(&self, x: f64, z: f64, flags: &BTreeSet<String>) -> Result<Option<Sample>> {
+        (**self).at_for(x, z, flags)
+    }
+    fn enters_for(&self, a: [f64; 3], b: [f64; 3], flags: &BTreeSet<String>) -> Result<Option<String>> {
+        (**self).enters_for(a, b, flags)
+    }
+    fn sees_for(&self, from: [f64; 3], to: [f64; 3], flags: &BTreeSet<String>) -> Result<bool> {
+        (**self).sees_for(from, to, flags)
+    }
+    fn has_for(&self, id: &str, at: [f64; 2], flags: &BTreeSet<String>) -> Result<bool> {
+        (**self).has_for(id, at, flags)
+    }
     fn wraps(&self) -> Option<(&dyn NavGround, Wrap<'_>)> {
         (**self).wraps()
     }
@@ -187,6 +227,18 @@ impl<T: NavGround + ?Sized> NavGround for Arc<T> {
     fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
         (**self).sees(from, to)
     }
+    fn at_for(&self, x: f64, z: f64, flags: &BTreeSet<String>) -> Result<Option<Sample>> {
+        (**self).at_for(x, z, flags)
+    }
+    fn enters_for(&self, a: [f64; 3], b: [f64; 3], flags: &BTreeSet<String>) -> Result<Option<String>> {
+        (**self).enters_for(a, b, flags)
+    }
+    fn sees_for(&self, from: [f64; 3], to: [f64; 3], flags: &BTreeSet<String>) -> Result<bool> {
+        (**self).sees_for(from, to, flags)
+    }
+    fn has_for(&self, id: &str, at: [f64; 2], flags: &BTreeSet<String>) -> Result<bool> {
+        (**self).has_for(id, at, flags)
+    }
     fn wraps(&self) -> Option<(&dyn NavGround, Wrap<'_>)> {
         (**self).wraps()
     }
@@ -201,6 +253,36 @@ impl<T: NavGround + ?Sized> NavGround for Arc<T> {
     }
     fn ready(&self, a: [f64; 3], b: [f64; 3]) -> bool {
         (**self).ready(a, b)
+    }
+}
+
+/// Ground as someone finds it: a character with `flags`, or with None anything else, for which the
+/// placed objects there only for some characters aren't there. It's for straight moves and sight:
+/// paths are found on the ground itself.
+#[derive(Debug, Clone)]
+pub struct SeenBy<G> {
+    pub ground: G,
+    pub flags: Option<Arc<BTreeSet<String>>>,
+}
+
+impl<G: NavGround> NavGround for SeenBy<G> {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        match &self.flags {
+            Some(flags) => self.ground.at_for(x, z, flags),
+            None => self.ground.at(x, z),
+        }
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
+        match &self.flags {
+            Some(flags) => self.ground.enters_for(a, b, flags),
+            None => self.ground.enters(a, b),
+        }
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        match &self.flags {
+            Some(flags) => self.ground.sees_for(from, to, flags),
+            None => self.ground.sees(from, to),
+        }
     }
 }
 

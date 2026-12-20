@@ -12,7 +12,7 @@ use wanderdelve_protocol::messages::{
     CraftBreak, CraftReagent, CraftRecipe, CraftingFromServer, ObjectUsingFromServer, ServerMessage,
 };
 use wanderdelve_rules::items::{Entry, Item};
-use wanderdelve_world::gathering::station_near;
+use wanderdelve_world::gathering::{Station, station_near};
 use wanderdelve_world::professions::{Breakdown, Profession, Recipe};
 
 use crate::bags::bag_slot;
@@ -246,7 +246,12 @@ impl<S: CombatState> Combat<S> {
             return false;
         };
         let stations = self.crafts.world.stations.get(&u.body.continent);
-        stations.is_some_and(|s| station_near(s, tag, u.body.at[0], u.body.at[2]))
+        let there = |s: &&Station| self.object_there(id, &s.id, [s.x, s.z]);
+        stations.is_some_and(|all| {
+            all.iter()
+                .filter(there)
+                .any(|s| station_near(std::slice::from_ref(s), tag, u.body.at[0], u.body.at[2]))
+        })
     }
 
     /// Why a player can't make a recipe now, or "".

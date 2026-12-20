@@ -108,7 +108,11 @@ impl<S: CombatState> Combat<S> {
             .get(&id)
             .map(|u| (u.body.continent.clone(), u.body.at))?;
         let object = key.strip_prefix(LOOT_PREFIX);
-        let Some(lootable) = object.and_then(|o| self.lootable_named(&continent, o)) else {
+        let there = |l: &Arc<Lootable>| self.object_there(id, &l.id, [l.x, l.z]);
+        let Some(lootable) = object
+            .and_then(|o| self.lootable_named(&continent, o))
+            .filter(there)
+        else {
             self.answer(id, "error", "There's nothing to loot.");
             return None;
         };

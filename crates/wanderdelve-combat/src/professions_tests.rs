@@ -128,6 +128,7 @@ fn profession_world() -> ProfessionWorld {
         stations: [(
             "main".to_string(),
             vec![Station {
+                id: String::new(),
                 tags: vec!["anvil".into()],
                 x: 300.0,
                 z: 220.0,

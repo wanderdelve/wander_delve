@@ -98,7 +98,7 @@ impl<S: CombatState> Combat<S> {
             "out of range"
         } else if !facing(at, yaw, there) {
             "you're not facing it"
-        } else if !self.sees(&continent, at, there) {
+        } else if !self.sees_to(u, there) {
             CANT_SEE
         } else {
             ""

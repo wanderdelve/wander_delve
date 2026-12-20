@@ -5,6 +5,8 @@
 
 use std::collections::BTreeMap;
 
+use wanderdelve_source::placements::Present;
+
 use crate::solids::SolidRecipe;
 use crate::things::Blocking;
 
@@ -59,6 +61,13 @@ impl Placement {
     pub fn night_light(&self) -> Option<bool> {
         let settings: serde_json::Value = serde_json::from_str(self.settings.as_deref()?).ok()?;
         settings["light"]["night"].as_bool()
+    }
+
+    /// Which characters its settings say it's there for, or None for everyone. One whose settings
+    /// make no sense of it is there for everyone too: a package with one isn't made into a release.
+    pub fn present(&self) -> Option<Present> {
+        let settings: serde_json::Value = serde_json::from_str(self.settings.as_deref()?).ok()?;
+        Present::of(settings.as_object()?)?.ok()
     }
 
     /// How its settings say it looks, or None where they say nothing of it. What isn't a string

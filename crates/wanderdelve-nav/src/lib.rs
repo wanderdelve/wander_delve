@@ -25,7 +25,9 @@ mod pathtemplates_tests;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use ground::{Keeper, KeptGround, KeptThing, MeshGround, NavGround, StrideGround, StructureGround, Wrap};
+pub use ground::{
+    Keeper, KeptGround, KeptThing, MeshGround, NavGround, SeenBy, StrideGround, StructureGround, Wrap,
+};
 pub use moves::{
     DIP_FT, MOB_STAND_OVER_FT, MOVE_STAND_FT, MOVE_STEP_FT, RISER_FT, RUN_FT, SLOPE_RISE, SWIM_FT, distance,
     horizontal, standing_on, step_along, stopping_at, swim_at, swims_at,
