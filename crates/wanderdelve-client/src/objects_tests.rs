@@ -1,8 +1,8 @@
 //! The objects you can use and read, and a readable's pages.
 
 use wanderdelve_protocol::messages::{
-    DialogueEndFromServer, DialogueFromServer, PoolObject, QuestObject, QuestObjectsFromServer,
-    ReadTextFromServer, ReadableSpot, ReadablesFromServer, ServerMessage,
+    DialogueEndFromServer, DialogueFromServer, FlagsFromServer, PoolObject, QuestObject,
+    QuestObjectsFromServer, ReadTextFromServer, ReadableSpot, ReadablesFromServer, ServerMessage,
 };
 
 use crate::objects::{Block, Objects, pages_of, use_words};
@@ -41,6 +41,20 @@ fn objects() -> Objects {
         }],
     }));
     o
+}
+
+#[test]
+fn your_flags_are_those_last_told() {
+    let mut o = Objects::default();
+    for flags in [
+        vec!["cellar".to_string(), "thanked".into()],
+        vec!["thanked".into()],
+    ] {
+        o.hear(&ServerMessage::Flags(FlagsFromServer { flags }));
+    }
+    assert_eq!(o.flags.iter().collect::<Vec<_>>(), ["thanked"]);
+    o.hear(&ServerMessage::Welcome(Default::default()));
+    assert!(o.flags.is_empty(), "entering again, none till told");
 }
 
 #[test]

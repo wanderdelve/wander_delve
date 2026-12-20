@@ -732,6 +732,9 @@
           "$ref": "#/$defs/server.standings"
         },
         {
+          "$ref": "#/$defs/server.flags"
+        },
+        {
           "$ref": "#/$defs/server.standing"
         },
         {
@@ -6945,6 +6948,26 @@
       ],
       "type": "object",
       "x-go": "shownStanding"
+    },
+    "server.flags": {
+      "additionalProperties": false,
+      "description": "The character flags you have, by id, on entering if you have any and whenever one's given or taken: what placed objects are there for you goes by them",
+      "properties": {
+        "type": {
+          "const": "flags"
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "flags"
+      ],
+      "type": "object"
     },
     "server.standings": {
       "additionalProperties": false,

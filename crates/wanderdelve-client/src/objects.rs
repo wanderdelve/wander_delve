@@ -3,6 +3,8 @@
 //! you're reading. A right-click uses them (clickables.rs). What's drawn only for you comes from
 //! here too (`shown`, `out`).
 
+use std::collections::BTreeSet;
+
 use wanderdelve_ground::ObjectPlacement;
 use wanderdelve_protocol::messages::{
     DialogueFromServer, GatherNode, NpcQuest, PoolObject, QuestObject, ReadTextFromServer, ReadableSpot,
@@ -22,6 +24,8 @@ pub struct Objects {
     pub quest: Vec<QuestObject>,
     pub pooled: Vec<PoolObject>,
     pub readables: Vec<ReadableSpot>,
+    /// The character flags you have, which placed objects can be there for or not.
+    pub flags: BTreeSet<String>,
     /// The object showing you its quests.
     pub open: Option<DialogueFromServer>,
     /// What you're reading, and the page you're on.
@@ -36,6 +40,9 @@ impl Objects {
                 self.quest = m.objects.clone();
                 self.pooled = m.pooled.clone();
             }
+            // Entering, you have none till the server says.
+            ServerMessage::Welcome(_) => self.flags.clear(),
+            ServerMessage::Flags(m) => self.flags = m.flags.iter().cloned().collect(),
             ServerMessage::Readables(m) => self.readables = m.readables.clone(),
             ServerMessage::Dialogue(m) if !m.object.is_empty() => self.open = Some(m.clone()),
             ServerMessage::DialogueEnd(m) if m.npc == 0 => self.open = None,

@@ -519,10 +519,20 @@ fn a_flag_is_given_and_taken_once_and_kept() {
     let (mut f, p) = quester();
     assert!(f.cm.set_flag(p, "cellar", true));
     assert!(!f.cm.set_flag(p, "cellar", true), "it has it already");
+    f.cm.greet_flags(p);
+    let told = f.heard(p, &["flags"]);
+    assert_eq!(told.len(), 2, "told as it changed, and on entering");
+    assert!(told.iter().all(|m| m["flags"] == serde_json::json!(["cellar"])));
     assert!(f.cm.flags(p).contains("cellar"));
     assert!(f.cm.set_flag(p, "cellar", false));
     assert!(!f.cm.set_flag(p, "cellar", false));
     assert!(f.cm.flags(p).is_empty());
+    f.heard(p, &[]);
+    f.cm.greet_flags(p);
+    assert!(
+        f.heard(p, &["flags"]).is_empty(),
+        "with none, entering says nothing"
+    );
     let kept = |on| (p, "cellar".to_string(), on);
     assert_eq!(f.cm.state.flags_saved, [kept(true), kept(false)]);
 }

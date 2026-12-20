@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use wanderdelve_protocol::messages::{FlagsFromServer, ServerMessage};
 use wanderdelve_protocol::rails::{QuestProgress, Standing};
 use wanderdelve_world::areas::Area;
 use wanderdelve_world::dialogues::Dialogue;
@@ -395,7 +396,21 @@ impl<S: CombatState> Combat<S> {
         };
         if changed {
             self.state.save_flag(id, flag, on);
+            self.send_flags(id);
         }
         changed
+    }
+
+    /// Tells a player entering the flags it has; it starts with none.
+    pub fn greet_flags(&mut self, id: i64) {
+        if !self.flags(id).is_empty() {
+            self.send_flags(id);
+        }
+    }
+
+    /// Tells a player the flags it has.
+    fn send_flags(&mut self, id: i64) {
+        let flags = self.flags(id).iter().cloned().collect();
+        self.send(id, &ServerMessage::Flags(FlagsFromServer { flags }));
     }
 }

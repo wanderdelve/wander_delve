@@ -3099,6 +3099,14 @@ pub struct ShownStanding {
     pub peaceful: bool,
 }
 
+/// `server.flags`: The character flags you have, by id, on entering if you have any and whenever one's given
+/// or taken: what placed objects are there for you goes by them
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FlagsFromServer {
+    #[serde(default)]
+    pub flags: Vec<String>,
+}
+
 /// `server.standings`: Your standing with each reputation faction you've met in this world, in the world's
 /// order, on entering when you've met any and whenever one's kept differently
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -3523,6 +3531,8 @@ pub enum ServerMessage {
     NewLayer(NewLayerFromServer),
     #[serde(rename = "standings")]
     Standings(StandingsFromServer),
+    #[serde(rename = "flags")]
+    Flags(FlagsFromServer),
     #[serde(rename = "standing")]
     Standing(StandingFromServer),
     #[serde(rename = "reaction")]

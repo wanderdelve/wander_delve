@@ -871,6 +871,7 @@ impl Game {
         self.greet_fight(id);
         self.greet_loot(id);
         self.combat.greet_standings(id);
+        self.combat.greet_flags(id);
         self.combat.greet_quests(id);
         self.social_enter(&social);
         self.greet_mail(id);
