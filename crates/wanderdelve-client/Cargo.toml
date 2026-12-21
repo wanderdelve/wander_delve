@@ -22,6 +22,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 keyring-core = "1.1.0"
 kira = "0.12"
 mdns-sd = { version = "0.22.1", default-features = false, features = ["logging"] }
+resvg = { version = "0.51.0", default-features = false }
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustrict = { version = "0.7.39", default-features = false, features = ["censor"] }
 rustysynth = "1.3"

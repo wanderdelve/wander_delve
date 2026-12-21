@@ -33,6 +33,7 @@ pub mod grid_spots;
 pub mod grid_spots_view;
 pub mod ground_ahead;
 pub mod hud;
+pub mod icons;
 pub mod import;
 pub mod interface_sounds;
 pub mod items;
@@ -170,6 +171,8 @@ mod grid_spots_view_tests;
 mod grid_tests;
 #[cfg(test)]
 mod hud_tests;
+#[cfg(test)]
+mod icons_tests;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]

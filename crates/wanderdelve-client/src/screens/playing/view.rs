@@ -403,6 +403,7 @@ impl Session {
             .day
             .as_ref()
             .map(|(clock, said)| clock.cycles(self.moment().duration_since(*said).as_secs_f64()));
+        self.show_icons(ui.ctx(), shared);
         // Nothing's heard, nor the music begun, till the sounds are listed.
         if self.heard(shared) {
             let _timed = wanderdelve_render::timing::part("sounds");
@@ -845,6 +846,16 @@ impl Session {
         for kind in std::mem::take(&mut self.stingers) {
             self.music.sting(kind, &mut shared.audio);
         }
+    }
+
+    /// Has icons drawn from the packages this world plays from.
+    fn show_icons(&self, ctx: &egui::Context, shared: &Shared) {
+        let packages = crate::packages::of(
+            self.source.as_deref(),
+            &crate::packages::folder(&shared.folders.packages()),
+        );
+        let world = self.source.as_deref().map(|s| s.slug.as_str());
+        crate::icons::show_from(ctx, Some(packages), world);
     }
 
     /// Whether the sounds and music this world plays are ready, listing them first if not.

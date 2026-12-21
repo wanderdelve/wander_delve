@@ -35,6 +35,7 @@ epaint = { version = "0.38", default-features = false, features = ["bytemuck"] }
 flate2 = { version = "1", features = ["zlib-rs"] }
 hashbrown = { version = "0.17", default-features = false, features = ["default-hasher", "inline-more"] }
 indexmap = { version = "2" }
+kurbo = { version = "0.13" }
 log = { version = "0.4", default-features = false, features = ["std"] }
 memchr = { version = "2" }
 num-traits = { version = "0.2", features = ["i128", "libm"] }
