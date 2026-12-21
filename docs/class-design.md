@@ -82,7 +82,11 @@ Write every rule below so a player who optimizes at the cap still has real choic
 
 - Haste speeds casts, ticks, the global cooldown and energy regen, but not mana regen. A resource's `hasteFactor` can say otherwise, such as 1 for points that refill like energy. It may speed both a spec's actions and its resource. That's evened out by tuning, not by changing what haste does.
 - In each spec, no secondary stat is worth more than about 1.5 times another. A class's specs don't all share the same top stat.
-- A mastery does something the spec plays around, such as working by guard, depth or resource, not just a flat share more.
+- A mastery does something the spec plays around, not just a flat share more.
+  - It strengthens the core of the spec's rotation. It should also pay off more for an expert than for lean play, but the core comes first, since lean play is mostly the core rotation.
+  - It hooks on something broad: a kind of ability (your bleeds, your heals over time, your rage spenders), a state you keep up, or a condition on the target, such as your burn on it or its health. Not named buttons.
+  - It never feeds the spec's main resource by an amount that grows with mastery. That breaks: a button can come to pay for itself.
+  - Mastery ramps its number, and mastery gear lands within about 5% of the spec's best stat.
 - An ability's level curve multiplies its whole amount, stat coefficients included, so at the cap a curve is the ability's rank. The tooltip shows the result.
 
 ## Talents
