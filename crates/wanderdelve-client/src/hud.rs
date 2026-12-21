@@ -1325,14 +1325,21 @@ pub(crate) fn feet_of(scene: &Scene, c: &Character) -> glam::Vec3 {
 }
 
 /// Everyone near you's nameplate over their head: their name, and a health bar in the colour
-/// their name takes, the furthest drawn first.
-pub fn plates(painter: &Painter, view: Rect, scene: &Scene, camera: &wanderdelve_render::Camera) {
+/// their name takes, the furthest drawn first, but those rock `hidden` (`plate_sight`).
+pub fn plates(
+    painter: &Painter,
+    view: Rect,
+    scene: &Scene,
+    camera: &wanderdelve_render::Camera,
+    hidden: &std::collections::BTreeSet<i64>,
+) {
     let Some(you) = scene.you.as_ref() else {
         return;
     };
     let mut shown: Vec<(f32, &Character)> = scene
         .near
         .values()
+        .filter(|c| !hidden.contains(&c.id))
         .map(|c| (feet_of(scene, c).distance(camera.at), c))
         .filter(|(d, _)| *d <= PLATE_FT)
         .collect();

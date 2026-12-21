@@ -151,6 +151,31 @@ fn you_walk_and_see_from_one_network_into_another_through_a_join() {
 }
 
 #[test]
+fn rock_stands_between_a_cave_and_the_ground_over_it_but_not_across_a_join() {
+    let (_dir, g) = land(&[between("arch")]);
+    let up = g.height_at(450.0, 430.0).unwrap().unwrap() + 5.0;
+    let along = g.height_at(450.0, 300.0).unwrap().unwrap() + 5.0;
+    assert!(
+        g.rock_between([450.0, up, 430.0], [450.0, -16.5, 430.0]).unwrap(),
+        "the ceiling"
+    );
+    assert!(
+        !g.rock_between([450.0, -14.5, 430.0], [505.0, -8.5, 430.0])
+            .unwrap(),
+        "the join"
+    );
+    assert!(
+        g.rock_between([450.0, -14.5, 410.0], [510.0, -8.5, 410.0])
+            .unwrap(),
+        "the wall"
+    );
+    assert!(
+        !g.rock_between([450.0, up, 430.0], [450.0, along, 300.0]).unwrap(),
+        "over the ground"
+    );
+}
+
+#[test]
 fn rooms_with_no_join_are_shut_off() {
     let (_dir, g) = land(&[]);
     let there = walk(&g, [430.0, -20.0, 430.0], [530.0, 430.0]);

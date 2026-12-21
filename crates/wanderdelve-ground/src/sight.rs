@@ -176,6 +176,13 @@ impl Ground {
         Ok(Some(y + low))
     }
 
+    /// Whether rock, the ground's or a cave's, stands between the points `a` and `b`: what's on the
+    /// ground, trees, objects and buildings, doesn't count, nor rock either end is in.
+    pub fn rock_between(&self, a: [f64; 3], b: [f64; 3]) -> Result<bool> {
+        let rock = |x, y, z| self.rock_at(x, y, z);
+        Ok(!sight_clear(a, b, &rock, &[], &[], &[])?)
+    }
+
     /// Whether (x, y, z) is under the ground and in none of the bakes' air.
     fn rock_at(&self, x: f64, y: f64, z: f64) -> Result<bool> {
         match self.height_at(x, z)? {

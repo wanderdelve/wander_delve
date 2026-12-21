@@ -33,7 +33,13 @@ impl Session {
         let scene = &self.scene;
         if let Some(camera) = walking.last_camera() {
             crate::portals::names(&hud_painter, rect, &walking.portals, walking.walker.at, camera);
-            hud::plates(&hud_painter, rect, scene, camera);
+            let eye = [
+                f64::from(camera.at.x),
+                f64::from(camera.at.y),
+                f64::from(camera.at.z),
+            ];
+            self.plate_sight.look(&walking.ground, scene, eye, scene.now());
+            hud::plates(&hud_painter, rect, scene, camera, self.plate_sight.hidden());
             crate::bubbles::draw(&hud_painter, rect, scene, camera, &mut self.bubbles, scene.now());
             self.floats.age(scene.now());
             crate::combat_text::draw(&hud_painter, rect, scene, camera, &self.floats);

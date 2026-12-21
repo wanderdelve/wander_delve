@@ -138,6 +138,8 @@ pub(super) struct Session {
     pub(super) touch: crate::touch::Touch,
     /// In phone mode, whether chat's pulled down, and where a finger on it went from and to.
     pub(super) chat_open: bool,
+    /// The nameplates rock hides.
+    pub(super) plate_sight: crate::plate_sight::PlateSight,
     /// A phone's slot tapped to move, while you arrange its bars.
     pub(super) bind_held: Option<(usize, usize)>,
     pub(super) chat_swipe: Option<(egui::Pos2, egui::Pos2)>,
@@ -259,6 +261,7 @@ impl Session {
             carry: None,
             touch: Default::default(),
             chat_open: false,
+            plate_sight: Default::default(),
             bind_held: None,
             chat_swipe: None,
             placed_told: None,

@@ -853,7 +853,7 @@ fn pictures_of_nameplates() {
             let rect = ui.max_rect();
             ui.painter()
                 .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
-            crate::hud::plates(ui.painter(), rect, &scene, &camera);
+            crate::hud::plates(ui.painter(), rect, &scene, &camera, &Default::default());
             crate::combat_text::draw(ui.painter(), rect, &scene, &camera, &floats);
         });
     harness.run();

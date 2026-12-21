@@ -55,6 +55,7 @@ pub mod loot;
 pub mod loot_view;
 pub mod mail;
 pub mod mail_view;
+pub mod plate_sight;
 pub use wanderdelve_server::manage;
 pub mod map;
 pub mod map_shapes;
