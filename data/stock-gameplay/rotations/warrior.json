@@ -1,0 +1,347 @@
+{
+  "class": "stock-gameplay:warrior",
+  "rotations": [
+    {
+      "name": "full",
+      "spec": "destroyer",
+      "for": "damage",
+      "about": "Every button on one target: War Cry, Second Wind when low on rage with Angry Breath, Serrated Blades and Wrecking Spree, Charge in, Warpath while Wreck cools, then Wreck, Flanking Blow, Haymaker, Finish, Jab and Slam.",
+      "lists": {
+        "main": [
+          {
+            "use": "wcryxwar"
+          },
+          {
+            "use": "swindwar",
+            "if": "has(tangryxx) && rage < 30"
+          },
+          {
+            "use": "serrawar"
+          },
+          {
+            "use": "spreewar"
+          },
+          {
+            "use": "chargwar",
+            "if": "time < 1"
+          },
+          {
+            "use": "warpawar",
+            "if": "cooldown(wreckwar) > 4"
+          },
+          {
+            "use": "wreckwar"
+          },
+          {
+            "use": "flankwar"
+          },
+          {
+            "use": "haymawar"
+          },
+          {
+            "use": "finiswar"
+          },
+          {
+            "use": "jabxxwar"
+          },
+          {
+            "use": "slamxwar"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reduced",
+      "spec": "destroyer",
+      "for": "damage",
+      "about": "Fewer buttons: no War Cry, Second Wind or Warpath. Serrated Blades, Wrecking Spree, Charge, Wreck, Flanking Blow, Haymaker, Finish, Jab and Slam.",
+      "lists": {
+        "main": [
+          {
+            "use": "serrawar"
+          },
+          {
+            "use": "spreewar"
+          },
+          {
+            "use": "chargwar",
+            "if": "time < 1"
+          },
+          {
+            "use": "wreckwar"
+          },
+          {
+            "use": "flankwar"
+          },
+          {
+            "use": "haymawar"
+          },
+          {
+            "use": "finiswar"
+          },
+          {
+            "use": "jabxxwar"
+          },
+          {
+            "use": "slamxwar"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lean",
+      "spec": "destroyer",
+      "for": "damage",
+      "about": "The fewest buttons: Flanking Blow to keep the target Outflanked, Finish, Jab and Slam.",
+      "lists": {
+        "main": [
+          {
+            "use": "flankwar"
+          },
+          {
+            "use": "finiswar"
+          },
+          {
+            "use": "jabxxwar"
+          },
+          {
+            "use": "slamxwar"
+          }
+        ]
+      }
+    },
+    {
+      "name": "pack",
+      "spec": "destroyer",
+      "for": "aoe",
+      "about": "On a pack: as full play, with Whirling Slash after Charge, and Cleaving Slash in place of Slam when rage is 40 or more.",
+      "lists": {
+        "main": [
+          {
+            "use": "wcryxwar"
+          },
+          {
+            "use": "swindwar",
+            "if": "has(tangryxx) && rage < 30"
+          },
+          {
+            "use": "serrawar"
+          },
+          {
+            "use": "spreewar"
+          },
+          {
+            "use": "chargwar",
+            "if": "time < 1"
+          },
+          {
+            "use": "whirlwar"
+          },
+          {
+            "use": "wreckwar"
+          },
+          {
+            "use": "flankwar"
+          },
+          {
+            "use": "haymawar"
+          },
+          {
+            "use": "finiswar"
+          },
+          {
+            "use": "jabxxwar"
+          },
+          {
+            "use": "cleavwar",
+            "if": "rage >= 40"
+          },
+          {
+            "use": "slamxwar"
+          }
+        ]
+      }
+    },
+    {
+      "name": "full",
+      "spec": "protector",
+      "for": "tanking",
+      "about": "Every button: War Cry, Hit Back, Charge, Ground Pound, Dig In, Block, Disarm, Hobble, Cleaving Slash on two or more, Shield Slam and Jab.",
+      "lists": {
+        "main": [
+          {
+            "use": "wcryxwar"
+          },
+          {
+            "use": "hitbkwar"
+          },
+          {
+            "use": "chargwar",
+            "if": "time < 1"
+          },
+          {
+            "use": "gpounwar"
+          },
+          {
+            "use": "diginwar"
+          },
+          {
+            "use": "blockwar"
+          },
+          {
+            "use": "disarwar"
+          },
+          {
+            "use": "hobblwar"
+          },
+          {
+            "use": "cleavwar",
+            "if": "enemies(10) >= 2"
+          },
+          {
+            "use": "sslamwar"
+          },
+          {
+            "use": "jabxxwar"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reduced",
+      "spec": "protector",
+      "for": "tanking",
+      "about": "Fewer buttons: no Hit Back, Disarm or Jab. War Cry, Charge, Ground Pound, Dig In, Block, Hobble, Cleaving Slash on two or more, and Shield Slam.",
+      "lists": {
+        "main": [
+          {
+            "use": "wcryxwar"
+          },
+          {
+            "use": "chargwar",
+            "if": "time < 1"
+          },
+          {
+            "use": "gpounwar"
+          },
+          {
+            "use": "diginwar"
+          },
+          {
+            "use": "blockwar"
+          },
+          {
+            "use": "hobblwar"
+          },
+          {
+            "use": "cleavwar",
+            "if": "enemies(10) >= 2"
+          },
+          {
+            "use": "sslamwar"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lean",
+      "spec": "protector",
+      "for": "tanking",
+      "about": "The fewest buttons: War Cry, Ground Pound, Dig In, Shield Slam (Cleaving Slash on two or more) and Jab, no Block.",
+      "lists": {
+        "main": [
+          {
+            "use": "wcryxwar"
+          },
+          {
+            "use": "gpounwar"
+          },
+          {
+            "use": "diginwar"
+          },
+          {
+            "use": "cleavwar",
+            "if": "enemies(10) >= 2"
+          },
+          {
+            "use": "sslamwar"
+          },
+          {
+            "use": "jabxxwar"
+          }
+        ]
+      }
+    },
+    {
+      "name": "pack",
+      "spec": "protector",
+      "for": "aoe",
+      "about": "On a pack, as full play: Cleaving Slash takes over from Shield Slam on two or more.",
+      "lists": {
+        "main": [
+          {
+            "use": "wcryxwar"
+          },
+          {
+            "use": "hitbkwar"
+          },
+          {
+            "use": "chargwar",
+            "if": "time < 1"
+          },
+          {
+            "use": "gpounwar"
+          },
+          {
+            "use": "diginwar"
+          },
+          {
+            "use": "blockwar"
+          },
+          {
+            "use": "disarwar"
+          },
+          {
+            "use": "hobblwar"
+          },
+          {
+            "use": "cleavwar",
+            "if": "enemies(10) >= 2"
+          },
+          {
+            "use": "sslamwar"
+          },
+          {
+            "use": "jabxxwar"
+          }
+        ]
+      }
+    }
+  ],
+  "focuses": [
+    {
+      "name": "crit",
+      "weights": {
+        "critRating": 1
+      }
+    },
+    {
+      "name": "haste",
+      "weights": {
+        "hasteRating": 1
+      }
+    },
+    {
+      "name": "versatility",
+      "weights": {
+        "versatilityRating": 1
+      }
+    },
+    {
+      "name": "mastery",
+      "weights": {
+        "masteryRating": 1
+      }
+    }
+  ]
+}

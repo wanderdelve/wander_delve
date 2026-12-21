@@ -46,53 +46,53 @@
   "levelCurve": [
     [
       10,
-      0.8097
+      0.6826
     ],
     [
       20,
-      0.5338
+      0.4759
     ],
     [
       30,
-      0.5116
+      0.4299
     ],
     [
       40,
-      0.3045
+      0.2276
     ],
     [
       50,
-      0.3033
+      0.215
     ],
     [
       60,
-      0.2344
+      0.1765
     ]
   ],
   "autoAttackCurve": [
     [
       10,
-      0.703964431270841
+      0.8350424846176384
     ],
     [
       20,
-      1.0678156612963654
+      1.197730615675562
     ],
     [
       30,
-      1.1141516810007817
+      1.3258897418004185
     ],
     [
       40,
-      1.8719211822660098
+      2.5043936731107204
     ],
     [
       50,
-      1.8793273986152321
+      2.6511627906976742
     ],
     [
       60,
-      2.431740614334471
+      3.2294617563739374
     ]
   ],
   "startingGear": {
@@ -333,7 +333,7 @@
           "type": "damage",
           "affects": "target",
           "amount": {
-            "attackPower": 0.4
+            "attackPower": 0.55
           },
           "school": "holy"
         }
@@ -543,7 +543,7 @@
       "cooldown": 60,
       "gcd": 0,
       "icon": "spiral-bloom",
-      "description": "Two extra Smite charges for up to 10 s.",
+      "description": "Two extra Smite charges for up to 13 s.",
       "iconColors": [
         "#f0c040"
       ],
@@ -678,7 +678,7 @@
       ],
       "cooldown": 30,
       "icon": "interdiction",
-      "description": "Marks an enemy from up to 60 ft. For 18 s it takes 55% more damage from you.",
+      "description": "Marks an enemy from up to 60 ft. For 18 s it takes 75% more damage from you.",
       "iconColors": [
         "#f0c040"
       ],
@@ -2436,6 +2436,14 @@
         {
           "type": "modify",
           "abilities": [
+            "hstrkpal"
+          ],
+          "change": "damage",
+          "multiply": 0.8333
+        },
+        {
+          "type": "modify",
+          "abilities": [
             "rblowpal"
           ],
           "change": "cost",
@@ -2735,6 +2743,226 @@
           ]
         },
         {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "smavstpa",
+              "on": "self",
+              "stacks": 1
+            }
+          ],
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "holy",
+            "amount": {
+              "attackPower": 0.05,
+              "byMastery": 160
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "smavstpa",
+              "on": "self",
+              "stacks": 2
+            }
+          ],
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "holy",
+            "amount": {
+              "attackPower": 0.05,
+              "byMastery": 160
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "smavstpa",
+              "on": "self",
+              "stacks": 3
+            }
+          ],
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "holy",
+            "amount": {
+              "attackPower": 0.05,
+              "byMastery": 160
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "smavstpa",
+              "on": "self",
+              "stacks": 4
+            }
+          ],
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "holy",
+            "amount": {
+              "attackPower": 0.05,
+              "byMastery": 160
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "smavstpa",
+              "on": "self",
+              "stacks": 5
+            }
+          ],
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "holy",
+            "amount": {
+              "attackPower": 0.05,
+              "byMastery": 160
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "smavstpa",
+              "on": "self",
+              "stacks": 6
+            }
+          ],
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "holy",
+            "amount": {
+              "attackPower": 0.05,
+              "byMastery": 160
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "smavstpa",
+              "on": "self",
+              "stacks": 7
+            }
+          ],
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "holy",
+            "amount": {
+              "attackPower": 0.05,
+              "byMastery": 160
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "smavstpa",
+              "on": "self",
+              "stacks": 8
+            }
+          ],
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "holy",
+            "amount": {
+              "attackPower": 0.05,
+              "byMastery": 160
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "smavstpa",
+              "on": "self"
+            }
+          ],
+          "effect": {
+            "type": "consume",
+            "affects": "self",
+            "status": "smavstpa"
+          }
+        },
+        {
           "type": "stat",
           "stat": "damageTaken",
           "multiply": 1,
@@ -2784,8 +3012,8 @@
         }
       ],
       "icon": "sun",
-      "description": "Avenger: each wrath you spend on Righteous Blow, Fervor or Renewal adds a stack, and your next Smite or Hallowed Strike uses them all up to hit harder for each. Defender: while Raised Shield is up you take less damage and make more threat. Mastery makes both bigger.",
-      "notes": "Stand-in: a spend trigger fires once a press, not once a point, so Righteous Blow (2 wrath) has a second trigger for its second stack. One mastery name serves both specs."
+      "description": "Avenger: each wrath you spend adds a stack, up to 8, and your next automatic swing uses them all up to deal extra holy damage for each. Defender: while Raised Shield is up you take less damage and make more threat. Mastery makes both bigger.",
+      "notes": "Stand-in: a spend trigger fires once a press, not once a point, so Righteous Blow (2 wrath) has a second trigger for its second stack. One mastery name serves both specs. A consume can't yet carry its per-stack damage to the swing's target, so the swing has one trigger for each stack count (at least 1 to 8 stacks) that deals the holy damage, and one more that uses the stacks up."
     },
     {
       "id": "srenewpa",
@@ -2855,7 +3083,7 @@
           }
         }
       ],
-      "duration": 10,
+      "duration": 13,
       "icon": "sun",
       "description": "Outpouring",
       "notes": "Two extra Smite charges while it lasts, taken back when it ends, as tuned in the sim."
@@ -2895,7 +3123,7 @@
         {
           "type": "stat",
           "stat": "damageTaken",
-          "multiply": 1.55,
+          "multiply": 1.75,
           "casterOnly": true
         }
       ],
@@ -3069,7 +3297,7 @@
             "rushipal"
           ],
           "change": "damage",
-          "multiply": 0.6733,
+          "multiply": 0.7987,
           "when": [
             {
               "status": "sdefenpa",
@@ -3095,7 +3323,7 @@
             "rushipal"
           ],
           "change": "damage",
-          "multiply": 1.728946977573147,
+          "multiply": 1.634405909603105,
           "when": [
             {
               "status": "sdefenpa",
@@ -3121,7 +3349,7 @@
             "rushipal"
           ],
           "change": "damage",
-          "multiply": 1.1995533029808438,
+          "multiply": 1.273096368929064,
           "when": [
             {
               "status": "sdefenpa",
@@ -3147,7 +3375,7 @@
             "rushipal"
           ],
           "change": "damage",
-          "multiply": 1.5658837009452877,
+          "multiply": 1.7601540405559901,
           "when": [
             {
               "status": "sdefenpa",
@@ -3173,7 +3401,7 @@
             "rushipal"
           ],
           "change": "damage",
-          "multiply": 0.975395591329004,
+          "multiply": 1.0286134281416657,
           "when": [
             {
               "status": "sdefenpa",
@@ -3199,7 +3427,7 @@
             "rushipal"
           ],
           "change": "damage",
-          "multiply": 1.2416541635408853,
+          "multiply": 1.1686330552693676,
           "when": [
             {
               "status": "sdefenpa",
@@ -3339,7 +3567,7 @@
         {
           "type": "stat",
           "stat": "damageTaken",
-          "multiply": 1.6,
+          "multiply": 1.93,
           "casterOnly": true
         }
       ],
@@ -3893,7 +4121,7 @@
               "max": 1,
               "exceptTarget": true,
               "amount": {
-                "attackPower": 0.8
+                "attackPower": 1.1
               },
               "school": "holy",
               "when": [
@@ -4337,25 +4565,8 @@
       "kind": "buff",
       "duration": 20,
       "maxStacks": 8,
-      "consumedBy": {
-        "abilities": [
-          "smitepal",
-          "hstrkpal"
-        ]
-      },
-      "effects": [
-        {
-          "type": "modify",
-          "abilities": [
-            "smitepal",
-            "hstrkpal"
-          ],
-          "change": "damage",
-          "multiply": 1,
-          "mastery": 24
-        }
-      ],
-      "description": "Your next Smite or Hallowed Strike hits harder for each stack."
+      "effects": [],
+      "description": "Your next automatic swing deals extra holy damage for each stack."
     },
     {
       "id": "ssmc2xpa",
@@ -5179,7 +5390,7 @@
           }
         ],
         "specializations": {
-          "avenger": "Each Smite leaves a stronger, shorter Pronounce on its target: 60% more damage taken from you for 4 s."
+          "avenger": "Each Smite leaves a stronger, shorter Pronounce on its target: 93% more damage taken from you for 4 s."
         }
       },
       {
@@ -5456,7 +5667,7 @@
   "mastery": {
     "name": "Devotion",
     "status": "smastxpa",
-    "description": "Avenger: each wrath you spend on Righteous Blow, Fervor or Renewal adds a stack, and your next Smite or Hallowed Strike uses them all up to hit harder for each. Defender: while Raised Shield is up you take less damage and make more threat. Mastery makes both bigger."
+    "description": "Avenger: each wrath you spend adds a stack, up to 8, and your next automatic swing uses them all up to deal extra holy damage for each. Defender: while Raised Shield is up you take less damage and make more threat. Mastery makes both bigger."
   },
-  "notes": "Draft stock Paladin, levels 1 to 60, built from the class plan (plans/classes-simple-four-paladin.md) at the tuned numbers in the design clone's tmp/simple-four/pal_final28.json. The hidden statuses named Defender might, threat and toughness, Avenger sweep, Rush In rank, Second Smite charge and Talent rank are level ranks the tuning set. A talent can't grow by level yet, so the level 15 talents grow through Talent rank statuses given at levels that only act while you have the talent."
+  "notes": "Draft stock Paladin, levels 1 to 60, built from the class plan (plans/classes-simple-four-paladin.md) at the tuned numbers in the design clone's tmp/simple-four/pal_final30.json. The hidden statuses named Defender might, threat and toughness, Avenger sweep, Rush In rank, Second Smite charge and Talent rank are level ranks the tuning set. A talent can't grow by level yet, so the level 15 talents grow through Talent rank statuses given at levels that only act while you have the talent."
 }
