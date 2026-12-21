@@ -12,6 +12,7 @@ pub mod ground;
 pub mod ground_bake;
 pub mod ground_paint;
 pub mod ground_ways;
+pub mod marks;
 pub mod moving;
 pub mod objects;
 pub mod overhead;
@@ -56,6 +57,8 @@ pub struct Prepare<'a> {
     pub particles: Option<&'a crate::particles::SharedParticles>,
     /// Ability effects' shapes, or None for none.
     pub shapes: Option<&'a crate::shapes::SharedShapes>,
+    /// The marks over NPCs' heads.
+    pub marks: &'a [marks::Mark],
     /// Characters to draw, or None for none.
     pub figures: Option<&'a crate::characters::figures::SharedFigures>,
     /// The light through caves' air, and a key that changes when it does.
@@ -122,6 +125,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("portals", source(shapes::PORTALS)),
         ("linkstones", source(shapes::LINKSTONES)),
         ("halos", source(include_str!("halos.wgsl"))),
+        ("marks", source(include_str!("marks.wgsl"))),
         ("stretch", include_str!("stretch.wgsl").to_owned()),
     ]
 }

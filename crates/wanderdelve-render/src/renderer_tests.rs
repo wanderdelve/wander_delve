@@ -24,7 +24,8 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
             "ground",
             "moving",
             "shapes",
-            "particles"
+            "particles",
+            "marks"
         ]
     );
     let picture = Offscreen::new(&gpu, 320, 180);
@@ -598,7 +599,7 @@ fn inside_a_cave_its_rock_is_drawn_all_round() {
     let camera = Camera {
         at: Vec3::new(550.0, -16.0, 438.0),
         heading: 0.0,
-        tilt: -10.0,
+        tilt: 0.0,
         fov: 60.0,
         aspect: 320.0 / 180.0,
     };
@@ -3505,4 +3506,52 @@ fn a_renderer_is_built_for_its_settings_smooth_edges_or_not() {
     let gpu = Gpu::headless().unwrap();
     assert_eq!(Renderer::drawing(&gpu, Settings::PHONE).samples(), 1);
     assert_eq!(Renderer::new(&gpu).samples(), crate::renderer::SAMPLES);
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_mark_over_a_head_shows_unless_something_nearer_hides_it() {
+    use crate::passes::marks::{Glyph, Mark};
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    let camera = Camera {
+        at: Vec3::new(0.0, 6.0, 0.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let yellow = [1.0, 0.85, 0.1];
+    // Over the sea, and under it, where the sea's surface is nearer.
+    let (over, under) = (Vec3::new(0.0, 4.0, 60.0), Vec3::new(0.0, -30.0, 60.0));
+    let mark = |at, glyph| Mark {
+        at,
+        lift: 0.0,
+        height: 0.15,
+        glyph,
+        color: yellow,
+    };
+    let yellows = |renderer: &mut Renderer, at: Vec3| {
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        let image = picture.read(&gpu);
+        let seen = camera.to_screen(at).expect("it's ahead");
+        let (x, y) = ((seen.x + 1.0) * 160.0, (1.0 - seen.y) * 90.0);
+        let mut n = 0;
+        for py in (y - 30.0).max(0.0) as u32..(y as u32).min(179) {
+            for px in (x - 10.0).max(0.0) as u32..((x + 10.0) as u32).min(319) {
+                let [r, g, b, _] = image.get_pixel(px, py).0;
+                if r > 200 && g > 160 && b < 80 {
+                    n += 1;
+                }
+            }
+        }
+        n
+    };
+    for glyph in [Glyph::Bang, Glyph::Ask] {
+        renderer.marks = vec![mark(over, glyph)];
+        assert!(yellows(&mut renderer, over) > 20, "{glyph:?} shows over the sea");
+        renderer.marks = vec![mark(under, glyph)];
+        assert_eq!(yellows(&mut renderer, under), 0, "{glyph:?} is hidden under it");
+    }
 }

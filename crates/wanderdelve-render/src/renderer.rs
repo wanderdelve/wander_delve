@@ -12,6 +12,7 @@ use crate::passes::characters::CharacterPass;
 use crate::passes::clutter::ClutterPass;
 use crate::passes::ground::{self, GroundPass};
 use crate::passes::ground_paint::PaintTextures;
+use crate::passes::marks::MarkPass;
 use crate::passes::moving::MovingPass;
 use crate::passes::objects::ObjectPass;
 use crate::passes::overhead::OverheadPass;
@@ -53,6 +54,8 @@ pub struct Renderer {
     pub particles: Option<crate::particles::SharedParticles>,
     /// Ability effects' shapes, or None for none.
     pub shapes: Option<crate::shapes::SharedShapes>,
+    /// The marks over NPCs' heads, set each frame.
+    pub marks: Vec<crate::passes::marks::Mark>,
     /// Characters, each frame's figures, or None for none.
     pub figures: Option<crate::characters::figures::SharedFigures>,
     /// The frame's time for making what's drawn. The frame loop begins each frame in it; outside
@@ -170,6 +173,7 @@ impl Renderer {
             ground: None,
             particles: None,
             shapes: None,
+            marks: Vec::new(),
             figures: None,
             budget: Budget::default(),
             left_out: Vec::new(),
@@ -239,6 +243,8 @@ impl Renderer {
             // Over everything, writing no depth.
             Box::new(ShapePass::new(context)),
             Box::new(ParticlePass::new(context)),
+            // Over what they stand behind, hidden by what's nearer.
+            Box::new(MarkPass::new(context)),
         ];
         (passes, Halos::new(context))
     }
@@ -325,6 +331,7 @@ impl Renderer {
             ground: self.ground.as_ref(),
             particles: self.particles.as_ref(),
             shapes: self.shapes.as_ref(),
+            marks: &self.marks,
             figures: self.figures.as_ref(),
             caves_light: (&self.lights.caves, self.lights.caves_key),
             budget: &mut self.budget,
