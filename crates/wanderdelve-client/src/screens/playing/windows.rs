@@ -117,12 +117,14 @@ impl Session {
             if let Some(why) = walking.as_ref().and_then(|w| w.walk_to.why.as_ref()) {
                 ui.label(crate::theme::muted(why.as_str()));
             }
-            // A phone's Games are never open to others.
-            if let Some(host) = host.filter(|_| !on_a_phone) {
-                ui.add_space(4.0);
-                super::open_to_lan(ui, host, who, lan, lan_password, lan_problem, shared.lan_port);
-            }
         };
+        // A phone's Games are never open to others.
+        let lan_port = shared.lan_port;
+        let multiplayer = host.filter(|_| !on_a_phone).map(|host| {
+            move |ui: &mut egui::Ui| {
+                super::open_to_lan(ui, host, who, lan, lan_password, lan_problem, lan_port)
+            }
+        });
         for message in self.menu.show(
             ctx,
             screen,
@@ -130,6 +132,7 @@ impl Session {
             phone_options,
             |action| crate::keys::label_of(bindings.key_of(action)),
             more,
+            multiplayer,
         ) {
             self.conn.send(message);
         }

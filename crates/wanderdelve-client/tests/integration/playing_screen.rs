@@ -160,7 +160,7 @@ fn enter_plays_your_character_on_the_server_and_leave_leaves() {
     run_until(&mut harness, "entered", entered);
     // Only a game of your own opens to LAN.
     open_the_menu(&mut harness);
-    assert!(harness.query_by_label("FRIENDS").is_none());
+    assert!(harness.query_by_label("Multiplayer").is_none());
     leave(&mut harness);
     assert_eq!(harness.state().titles(), ["Join", "Test server"]);
 }
@@ -195,6 +195,9 @@ fn alone_you_can_open_the_game_to_lan_and_close_it() {
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
     open_the_menu(&mut harness);
+    harness.get_by_label("Multiplayer").click();
+    harness.step();
+    harness.step();
     assert!(harness.query_by_label("FRIENDS").is_some());
     harness.get_by_label("Open to LAN").click();
     harness.step();
@@ -953,6 +956,7 @@ fn escape_opens_the_menu_closes_windows_and_logging_off_can_be_called_off() {
     run_until(&mut harness, "opened the menu", |h| {
         h.query_by_label("Log off").is_some()
     });
+    tap(&mut harness, "Journey");
     tap(&mut harness, "Quest log");
     run_until(&mut harness, "opened the quest log", |h| {
         h.query_by_label("You aren't on any quests.").is_some()

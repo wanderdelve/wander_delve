@@ -1,17 +1,20 @@
 //! The play menu, logging off and Escape, as the old client's `cornerMenu.js`, `leaving.js` and
 //! `escape.js` have them.
 //!
-//! The menu opens from its button in the bottom right corner, or Escape: each entry opens a
-//! window as its key does, with the key beside it, and beside them what play adds, such as the
-//! volumes. Those scroll in a window too short for them, with Log off and Leave now always under
-//! them. Logging off asks the server, which makes you wait out of combat, standing still, and says when you're done; Stay
+//! The menu opens from its button in the bottom right corner, or Escape. Its entries are in
+//! groups, You, Journey and Company, down its left, and Multiplayer where a Game can be opened to
+//! others, with Options…, Key settings and Report a problem… under them; a click on a group shows
+//! its entries to its right. Each entry opens a window as its key does, with the key beside it.
+//! What play adds, such as that the world's paused, goes under them, and it all scrolls in a window
+//! too short for it, with Log off and Leave now always under it. Logging off asks the server, which makes you wait out of combat, standing still, and says when you're done; Stay
 //! or Escape calls it off. Leave now goes at once, and a server keeps your character in the world a
 //! while. Escape closes the windows that are open, or with none, lets go of your target, or with no
 //! target either, opens the menu. A text field that has the keys takes Escape itself.
 //! Playing alone, the world's paused while the menu or the full map is open, and leaving the window opens it.
 //!
-//! On a phone the button is small, over shift right of the stick, and the menu a grid of big entries
-//! in the middle over the dimmed world, closed by a tap outside it. Holding the button shows the
+//! On a phone the button is small, over shift right of the stick, and the menu a grid of big tiles
+//! in the middle over the dimmed world, the groups and the rest; a tap on a group shows its entries
+//! in their place, with Back, and a tap outside closes it. Holding the button shows the
 //! quest tracker till you let go.
 
 use egui::RichText;
@@ -22,37 +25,81 @@ use wanderdelve_protocol::messages::{
 use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
 
-/// The menu's entries: what each says, and the action it runs, as its key does.
-pub const ENTRIES: [(&str, &str); 14] = [
-    ("Quest log", "quests"),
-    ("Social", "social"),
-    ("Reputation", "reputation"),
-    ("Achievements", "achievements"),
-    ("Library", "library"),
-    ("Secrets found", "secretsFound"),
-    ("Map", "map"),
-    ("Character", "character"),
-    ("Bags", "bags"),
-    ("Spellbook", "spellbook"),
-    ("Professions", "professions"),
+/// Some of the menu's entries, under a name of their own: what each says, and the action it runs,
+/// as its key does. No group's named as one of its entries.
+pub struct Group {
+    pub name: &'static str,
+    pub entries: &'static [(&'static str, &'static str)],
+}
+
+/// The menu's groups.
+pub const GROUPS: [Group; 3] = [
+    Group {
+        name: "You",
+        entries: &[
+            ("Character", "character"),
+            ("Bags", "bags"),
+            ("Spellbook", "spellbook"),
+            ("Professions", "professions"),
+            ("Reputation", "reputation"),
+        ],
+    },
+    Group {
+        name: "Journey",
+        entries: &[
+            ("Quest log", "quests"),
+            ("Map", "map"),
+            ("Library", "library"),
+            ("Secrets found", "secretsFound"),
+            ("Achievements", "achievements"),
+        ],
+    },
+    Group {
+        name: "Company",
+        entries: &[("Social", "social")],
+    },
+];
+
+/// The entries under the groups, which act at once.
+pub const ACTS: [(&str, &str); 3] = [
     ("Options…", "options"),
     ("Key settings", "keySettings"),
     ("Report a problem…", "reportProblem"),
 ];
 
-/// A phone's menu: chat, then the windows but bags, which the utility register opens.
-pub const PHONE_ENTRIES: [(&str, &str); 14] = [
-    ("Chat", "chat"),
-    ("Quests", "quests"),
-    ("Social", "social"),
-    ("Reputation", "reputation"),
-    ("Achievements", "achievements"),
-    ("Library", "library"),
-    ("Secrets found", "secretsFound"),
-    ("Map", "map"),
-    ("Character", "character"),
-    ("Abilities", "spellbook"),
-    ("Professions", "professions"),
+/// The group for opening a Game to others, where play can.
+pub const MULTIPLAYER: &str = "Multiplayer";
+
+/// A phone's groups: chat with the company, and the windows but bags, which the utility register
+/// opens.
+pub const PHONE_GROUPS: [Group; 3] = [
+    Group {
+        name: "You",
+        entries: &[
+            ("Character", "character"),
+            ("Abilities", "spellbook"),
+            ("Professions", "professions"),
+            ("Reputation", "reputation"),
+        ],
+    },
+    Group {
+        name: "Journey",
+        entries: &[
+            ("Quests", "quests"),
+            ("Map", "map"),
+            ("Library", "library"),
+            ("Secrets found", "secretsFound"),
+            ("Achievements", "achievements"),
+        ],
+    },
+    Group {
+        name: "Company",
+        entries: &[("Chat", "chat"), ("Social", "social")],
+    },
+];
+
+/// A phone's entries under its groups.
+pub const PHONE_ACTS: [(&str, &str); 3] = [
     ("Options", "options"),
     ("Keys", "keySettings"),
     ("Report a problem", "reportProblem"),
@@ -67,10 +114,13 @@ const PHONE_COLUMNS: usize = 3;
 const PHONE_ENTRY: egui::Vec2 = egui::vec2(110.0, 44.0);
 const PHONE_GAP: f32 = 8.0;
 
-/// How wide each of the menu's two columns is.
-const COLUMN_PX: f32 = 270.0;
+/// How wide the groups' column is, and their entries' beside it.
+const GROUPS_PX: f32 = 160.0;
+const COLUMN_PX: f32 = 300.0;
 /// How much of the screen's height its title, Log off and Leave now, and a little room take.
 const ROUND_PX: f32 = 112.0;
+/// The most its groups, entries and play's own take, which scroll past it.
+const MENU_PX: f32 = 420.0;
 
 /// What Escape does now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,6 +169,10 @@ pub struct Menu {
     picked: Vec<&'static str>,
     /// On a phone, whether the button's held long enough to show the quest tracker.
     pub tracker: bool,
+    /// The group whose entries show, by its place in the groups, Multiplayer after them.
+    pub group: usize,
+    /// On a phone, the group whose entries show in place of the groups.
+    pub phone_group: Option<usize>,
 }
 
 impl Menu {
@@ -142,8 +196,10 @@ impl Menu {
 
     /// Draws the menu's button in the bottom right of `screen`, the menu while it's open, and the
     /// countdown while you log off, at `now`, or on a `phone` the phone's button and menu.
-    /// `key_of(action)` is the label of its key. `more` draws what play adds to the menu, beside
-    /// its windows. Gives what to send.
+    /// `key_of(action)` is the label of its key. `more` draws what play adds to the menu, under
+    /// its entries, and `multiplayer`, where play can open its Game to others, the Multiplayer
+    /// group's own, which a phone never has. Gives what to send.
+    #[allow(clippy::too_many_arguments)]
     pub fn show(
         &mut self,
         ctx: &egui::Context,
@@ -152,12 +208,13 @@ impl Menu {
         phone: bool,
         key_of: impl Fn(&str) -> String,
         more: impl FnOnce(&mut egui::Ui),
+        multiplayer: Option<impl FnOnce(&mut egui::Ui)>,
     ) -> Vec<ClientMessage> {
         let mut send = Vec::new();
         if phone {
             self.show_phone(ctx, screen, &mut send, more);
         } else {
-            self.show_desktop(ctx, screen, &mut send, key_of, more);
+            self.show_desktop(ctx, screen, &mut send, key_of, more, multiplayer);
         }
         self.countdown(ctx, now, &mut send);
         send
@@ -171,6 +228,7 @@ impl Menu {
         send: &mut Vec<ClientMessage>,
         key_of: impl Fn(&str) -> String,
         more: impl FnOnce(&mut egui::Ui),
+        multiplayer: Option<impl FnOnce(&mut egui::Ui)>,
     ) {
         egui::Area::new(egui::Id::unique("menu button"))
             .fixed_pos(screen.right_bottom() + egui::vec2(-70.0, -40.0))
@@ -189,33 +247,48 @@ impl Menu {
                 .show(ctx, |ui| {
                     ui.spacing_mut().item_spacing.y = 3.0;
                     // As tall as it needs at once, so nothing moves as it opens.
-                    let most = (screen.height() - ROUND_PX).max(60.0);
+                    let most = (screen.height() - ROUND_PX).clamp(60.0, MENU_PX);
                     egui::ScrollArea::vertical()
                         .max_height(most)
                         .min_scrolled_height(most)
+                        .auto_shrink([false, false])
                         .show(ui, |ui| {
+                            let groups = GROUPS.len() + usize::from(multiplayer.is_some());
+                            self.group = self.group.min(groups - 1);
                             ui.horizontal_top(|ui| {
                                 ui.vertical(|ui| {
-                                    ui.set_width(COLUMN_PX);
-                                    for (label, action) in ENTRIES {
-                                        ui.horizontal(|ui| {
-                                            if ui.button(label).clicked() {
-                                                self.picked.push(action);
-                                                self.open = false;
-                                            }
-                                            let key = key_of(action);
-                                            if !key.is_empty() {
-                                                ui.label(theme::muted(key));
-                                            }
-                                        });
+                                    ui.set_width(GROUPS_PX);
+                                    let names = GROUPS.iter().map(|g| g.name).chain([MULTIPLAYER]);
+                                    for (at, name) in names.take(groups).enumerate() {
+                                        let text = RichText::new(name).strong();
+                                        if ui.selectable_label(self.group == at, text).clicked() {
+                                            self.group = at;
+                                        }
+                                    }
+                                    ui.add_space(8.0);
+                                    for (label, action) in ACTS {
+                                        self.entry(ui, label, action, &key_of);
                                     }
                                 });
-                                ui.add_space(12.0);
+                                ui.separator();
                                 ui.vertical(|ui| {
                                     ui.set_width(COLUMN_PX);
-                                    more(ui);
+                                    match GROUPS.get(self.group) {
+                                        Some(group) => {
+                                            for (label, action) in group.entries {
+                                                self.entry(ui, label, action, &key_of);
+                                            }
+                                        }
+                                        None => {
+                                            if let Some(multiplayer) = multiplayer {
+                                                multiplayer(ui);
+                                            }
+                                        }
+                                    }
                                 });
                             });
+                            ui.add_space(4.0);
+                            more(ui);
                         });
                     ui.separator();
                     ui.horizontal(|ui| {
@@ -230,6 +303,26 @@ impl Menu {
                 });
             self.open &= open;
         }
+    }
+
+    /// An entry that runs `action`, with its key beside it, and shuts the menu.
+    fn entry(
+        &mut self,
+        ui: &mut egui::Ui,
+        label: &str,
+        action: &'static str,
+        key_of: &impl Fn(&str) -> String,
+    ) {
+        ui.horizontal(|ui| {
+            if ui.button(label).clicked() {
+                self.picked.push(action);
+                self.open = false;
+            }
+            let key = key_of(action);
+            if !key.is_empty() {
+                ui.label(theme::muted(key));
+            }
+        });
     }
 
     /// A phone's button in the bottom left corner, a hold on it showing the tracker, and its menu,
@@ -277,6 +370,7 @@ impl Menu {
                 // A tap opens or shuts the menu; a hold only shows the tracker.
                 if response.clicked() && !self.tracker {
                     self.open = !self.open;
+                    self.phone_group = None;
                 }
                 self.tracker = held || (self.tracker && response.is_pointer_button_down_on());
             });
@@ -293,6 +387,7 @@ impl Menu {
                     .rect_filled(rect, 0.0, egui::Color32::from_black_alpha(89));
                 if response.clicked() {
                     self.open = false;
+                    self.phone_group = None;
                 }
             });
         let room = crate::phone_windows::room(ctx);
@@ -315,17 +410,35 @@ impl Menu {
                         egui::Grid::new("phone menu entries")
                             .spacing(egui::Vec2::splat(PHONE_GAP))
                             .show(ui, |ui| {
-                                let last = [("Log off", ""), ("Leave now", "")];
-                                for (k, (label, action)) in PHONE_ENTRIES.iter().chain(&last).enumerate() {
+                                // A group's entries with Back, or the groups and the rest.
+                                let tiles: Vec<(&str, Tap)> = match self.phone_group {
+                                    Some(at) => std::iter::once(("‹ Back", Tap::Back))
+                                        .chain(
+                                            PHONE_GROUPS[at].entries.iter().map(|(l, a)| (*l, Tap::Act(a))),
+                                        )
+                                        .collect(),
+                                    None => (PHONE_GROUPS.iter().enumerate())
+                                        .map(|(at, g)| (g.name, Tap::Group(at)))
+                                        .chain(PHONE_ACTS.iter().map(|(l, a)| (*l, Tap::Act(a))))
+                                        .chain([("Log off", Tap::LogOff), ("Leave now", Tap::Leave)])
+                                        .collect(),
+                                };
+                                for (k, (label, tap)) in tiles.into_iter().enumerate() {
                                     if entry(ui, label) {
-                                        match *label {
-                                            "Log off" => {
-                                                send.push(ClientMessage::LogOff(LogOffFromClient {}))
+                                        match tap {
+                                            Tap::Group(at) => self.phone_group = Some(at),
+                                            Tap::Back => self.phone_group = None,
+                                            Tap::Act(action) => {
+                                                self.picked.push(action);
+                                                self.open = false;
+                                                self.phone_group = None;
                                             }
-                                            "Leave now" => self.leave = true,
-                                            _ => self.picked.push(action),
+                                            Tap::LogOff => {
+                                                send.push(ClientMessage::LogOff(LogOffFromClient {}));
+                                                self.open = false;
+                                            }
+                                            Tap::Leave => self.leave = true,
                                         }
-                                        self.open = false;
                                     }
                                     if k % PHONE_COLUMNS == PHONE_COLUMNS - 1 {
                                         ui.end_row();
@@ -360,6 +473,16 @@ impl Menu {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
     }
+}
+
+/// What a phone's menu tile does.
+#[derive(Clone, Copy)]
+enum Tap {
+    Group(usize),
+    Back,
+    Act(&'static str),
+    LogOff,
+    Leave,
 }
 
 /// While the character has no class, a window in the middle to pick one from `classes`. Gives

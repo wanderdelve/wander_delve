@@ -66,6 +66,9 @@ fn harness_on(menu: Menu, phone: bool) -> Harness<'static, Shown> {
                     |ui| {
                         ui.label("Play's own");
                     },
+                    Some(|ui: &mut egui::Ui| {
+                        ui.label("Open to the network");
+                    }),
                 ));
             },
             (menu, Vec::new()),
@@ -79,6 +82,9 @@ fn the_menu_runs_an_entry_as_its_key_and_logs_off() {
     let mut h = harness(Menu::default());
     h.get_by_label("Menu").click();
     h.run();
+    assert!(h.query_by_label("Quest log").is_none(), "it's under Journey");
+    h.get_by_label("Journey").click();
+    h.run();
     h.get_by_label("L");
     h.get_by_label("Quest log").click();
     h.run();
@@ -87,6 +93,10 @@ fn the_menu_runs_an_entry_as_its_key_and_logs_off() {
     h.get_by_label("Menu").click();
     h.run();
     h.get_by_label("Play's own");
+    assert_eq!(h.state().0.group, 1, "it shows the group last picked");
+    h.get_by_label("Multiplayer").click();
+    h.run();
+    h.get_by_label("Open to the network");
     h.get_by_label("Log off").click();
     h.run();
     assert_eq!(h.state().1, vec![ClientMessage::LogOff(LogOffFromClient {})]);
@@ -157,6 +167,7 @@ fn open_in(size: [f32; 2]) -> Harness<'static> {
                         let _ = ui.button(format!("More {k}"));
                     }
                 },
+                None::<fn(&mut egui::Ui)>,
             );
         });
     h.run();
@@ -168,16 +179,21 @@ fn the_menu_fits_its_window_and_log_off_always_shows() {
     for size in [[1280.0, 720.0], [1000.0, 600.0], [700.0, 300.0]] {
         let h = open_in(size);
         let whole = egui::Rect::from_min_size(egui::Pos2::ZERO, size.into());
-        for label in ["Log off", "Leave now", "Quest log"] {
+        for label in [
+            "Log off",
+            "Leave now",
+            "Character",
+            "Journey",
+            "Report a problem…",
+        ] {
             let rect = h.get_by_label(label).rect();
             assert!(whole.contains_rect(rect), "{label} at {rect:?} in {size:?}");
         }
     }
-    // With room for it, all of it shows at once, in two columns.
-    let h = open_in([1000.0, 660.0]);
-    let last = h.get_by_label("Report a problem…").rect();
-    assert!(last.bottom() < h.get_by_label("Log off").rect().top(), "{last:?}");
-    assert!(h.get_by_label("More 0").rect().left() > h.get_by_label("Quest log").rect().right());
+    // The groups are left of their entries, and play's own under them, scrolling past.
+    let h = open_in([1000.0, 600.0]);
+    assert!(h.get_by_label("Character").rect().left() > h.get_by_label("Journey").rect().right());
+    assert!(h.get_by_label("More 0").rect().top() > h.get_by_label("Report a problem…").rect().bottom());
 }
 
 #[test]
@@ -212,6 +228,7 @@ fn pictures_of_the_play_menu() {
                             });
                         }
                     },
+                    None::<fn(&mut egui::Ui)>,
                 );
             });
         h.run();
@@ -226,10 +243,10 @@ fn the_menu_stays_put_once_it_shows() {
     let mut h = harness(Menu::default());
     h.get_by_label("Menu").click();
     h.run_steps(2);
-    let first = h.get_by_label("Quest log").rect();
+    let first = h.get_by_label("Character").rect();
     h.run();
     assert_eq!(
-        h.get_by_label("Quest log").rect(),
+        h.get_by_label("Character").rect(),
         first,
         "or a click lands on another entry"
     );
@@ -245,10 +262,22 @@ fn a_phone_s_menu_opens_from_over_shift_as_a_grid_a_tap_outside_shutting_it() {
     assert_eq!((button.left(), button.bottom()), (195.0, 712.0));
     h.get_by_label("menu").click();
     h.run();
+    assert!(h.query_by_label("Quests").is_none(), "it's under Journey");
+    h.get_by_label("Journey").click();
+    h.run();
+    assert!(
+        h.query_by_label("You").is_none(),
+        "its entries take the groups' place"
+    );
+    h.get_by_label("‹ Back").click();
+    h.run();
+    h.get_by_label("Journey").click();
+    h.run();
     h.get_by_label("Quests").click();
     h.run();
     assert_eq!(h.state_mut().0.take_picked(), vec!["quests"]);
     assert!(!h.state().0.open, "an entry shuts it");
+    assert_eq!(h.state().0.phone_group, None, "it opens on the groups again");
     h.get_by_label("menu").click();
     h.run();
     h.get_by_label("Play's own");
@@ -295,7 +324,15 @@ fn a_phone_s_menu_stays_on_its_screen_and_scrolls() {
                         ui.add(egui::Button::new(format!("Setting {k}")).min_size(egui::vec2(200.0, 40.0)));
                     }
                 };
-                sent.extend(menu.show(ui.ctx(), screen, 100.0, true, |_| String::new(), more));
+                sent.extend(menu.show(
+                    ui.ctx(),
+                    screen,
+                    100.0,
+                    true,
+                    |_| String::new(),
+                    more,
+                    None::<fn(&mut egui::Ui)>,
+                ));
             },
             (Menu::default(), Vec::new()),
         );
@@ -303,7 +340,9 @@ fn a_phone_s_menu_stays_on_its_screen_and_scrolls() {
     h.get_by_label("menu").click();
     h.run();
     let screen = h.ctx.content_rect();
-    for (label, _) in crate::menu::PHONE_ENTRIES {
+    let groups = crate::menu::PHONE_GROUPS.iter().map(|g| g.name);
+    let acts = crate::menu::PHONE_ACTS.iter().map(|(label, _)| *label);
+    for label in groups.chain(acts).chain(["Log off", "Leave now"]) {
         let rect = h.get_by_label(label).rect();
         assert!(screen.contains_rect(rect), "{label} is at {rect:?}");
     }
