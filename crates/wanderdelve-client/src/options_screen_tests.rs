@@ -217,7 +217,7 @@ fn picking_phone_quality_turns_off_what_a_phone_cant_draw_and_each_can_be_turned
     click(&mut harness, "Lamp and fire light");
     let detail = saved(&dir).graphics.detail;
     assert!(detail.placed_lights);
-    assert!(detail.flat_ground, "the rest stay as they were");
+    assert!(detail.baked_ground, "the rest stay as they were");
 }
 
 #[test]

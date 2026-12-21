@@ -21,10 +21,10 @@ pub const LEAST_SETTINGS: Settings = Settings {
     ..Settings::LOW
 };
 
-/// What a phone draws, with its ground in detail, from images of it.
-const BAKED: Settings = Settings {
-    flat_ground: false,
-    baked_ground: true,
+/// What a phone draws, with its ground in plain colours.
+const FLAT: Settings = Settings {
+    flat_ground: true,
+    baked_ground: false,
     ..Settings::PHONE
 };
 
@@ -140,34 +140,26 @@ fn steps(parts: &[&'static str], shading: &[(&str, u32)]) -> Vec<Step> {
             "phone, with placed lights",
             Settings {
                 placed_lights: true,
-                ..Settings::PHONE
-            },
-        ),
-        Step::at(
-            "phone, with placed lights, the ground's baked",
-            Settings {
-                placed_lights: true,
                 baked_light: true,
                 ..Settings::PHONE
             },
         ),
-        Step::at("phone, baked ground", BAKED),
+        Step::at(
+            "phone, with placed lights, the baked ground unlit",
+            Settings {
+                placed_lights: true,
+                ..Settings::PHONE
+            },
+        ),
         Step {
             ground: wanderdelve_render::passes::ground::FULL_CLIFFS,
-            ..Step::at("phone, baked ground, cliffs in full", BAKED)
+            ..Step::at("phone, cliffs in full", Settings::PHONE)
         },
-        Step::at(
-            "phone, baked ground and light",
-            Settings {
-                placed_lights: true,
-                baked_light: true,
-                ..BAKED
-            },
-        ),
+        Step::at("phone, flat ground", FLAT),
         Step::at(
             "phone, ground in full",
             Settings {
-                flat_ground: false,
+                baked_ground: false,
                 ..Settings::PHONE
             },
         ),
@@ -343,12 +335,12 @@ mod tests {
         assert!(
             steps
                 .iter()
-                .any(|s| s.settings.placed_lights && s.settings.flat_ground)
+                .any(|s| s.settings.placed_lights && s.settings.baked_light)
         );
         assert!(
             steps
                 .iter()
-                .any(|s| !s.settings.smooth_edges && !s.settings.flat_ground)
+                .any(|s| s.settings.flat_ground && !s.settings.baked_ground)
         );
         assert!(steps.iter().any(|s| !s.world) && steps.iter().any(|s| !s.interface));
     }

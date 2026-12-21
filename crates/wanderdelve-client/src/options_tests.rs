@@ -97,7 +97,7 @@ fn a_phone_starts_with_its_own_quality_at_30_frames_a_second() {
     let phone = Graphics::for_a_phone();
     assert_eq!(phone.quality, Quality::Phone);
     assert_eq!(phone.detail, Quality::Phone.settings());
-    assert!(phone.detail.flat_ground && !phone.detail.placed_lights);
+    assert!(phone.detail.baked_ground && !phone.detail.flat_ground && !phone.detail.placed_lights);
     assert_eq!(phone.frame_cap, FrameCap::Fps30);
 }
 
