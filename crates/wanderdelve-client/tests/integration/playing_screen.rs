@@ -214,17 +214,19 @@ fn alone_you_can_open_the_game_to_lan_and_close_it() {
 }
 
 #[test]
-fn walking_to_a_click_is_turned_on_and_off_from_the_menu() {
+fn walking_to_a_click_is_turned_on_from_the_menu_and_kept() {
     let (dir, mut shared) = fresh();
     shared.worlds = Arc::new(your_worlds(dir.path()));
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
     open_the_menu(&mut harness);
     run_until(&mut harness, "turned on", |h| {
-        if let Some(off) = h.query_by_label("Walk to a click: off") {
-            off.click();
+        if !h.state().shared().options.gameplay.walk_to_click
+            && let Some(walk) = h.query_by_label("Walk to a click")
+        {
+            walk.click();
         }
-        h.query_by_label("Walk to a click: on").is_some()
+        h.state().shared().options.gameplay.walk_to_click
     });
     leave(&mut harness);
 }

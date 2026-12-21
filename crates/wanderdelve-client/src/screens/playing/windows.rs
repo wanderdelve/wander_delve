@@ -96,6 +96,7 @@ impl Session {
         let (lan, lan_password, lan_problem) = (&mut self.lan, &mut self.lan_password, &mut self.lan_problem);
         let (audio, interface_changed) = (&mut shared.options.audio, &mut self.interface_changed);
         let interface = &mut shared.options.interface;
+        let gameplay = &mut shared.options.gameplay;
         let (phone_options, on_a_phone) = (interface.phone_mode(), shared.phone);
         let more = |ui: &mut egui::Ui| {
             if pauses {
@@ -125,14 +126,10 @@ impl Session {
                 ui.separator();
             }
             if let Some(walking) = walking.as_mut() {
-                let label = if walking.walk_to.on {
-                    "Walk to a click: on"
-                } else {
-                    "Walk to a click: off"
-                };
-                if ui.button(label).clicked() {
-                    walking.walk_to.toggle(&mut walking.walker);
-                }
+                // As Options' Gameplay has it, kept.
+                *interface_changed |= ui
+                    .checkbox(&mut gameplay.walk_to_click, "Walk to a click")
+                    .changed();
                 if let Some(why) = &walking.walk_to.why {
                     ui.label(crate::theme::muted(why.as_str()));
                 }

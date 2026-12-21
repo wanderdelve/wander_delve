@@ -17,6 +17,7 @@ pub struct Options {
     pub graphics: Graphics,
     pub audio: Audio,
     pub interface: Interface,
+    pub gameplay: Gameplay,
     pub editor: Editor,
     /// The keys every character starts with. A character can change them in play.
     pub keys: KeyBindings,
@@ -235,9 +236,6 @@ pub struct Interface {
     pub log: LogLook,
     /// Whether the combat meter's list is open.
     pub meter_open: bool,
-    /// Clicking a body or object you can loot takes all it holds, opening the Loot window only
-    /// for what doesn't fit.
-    pub auto_loot: bool,
     /// Bad words other players say show as asterisks.
     pub chat_filter: bool,
     /// The line at the top of the screen with the frame rate and memory, and Measure beside it.
@@ -273,12 +271,31 @@ impl Default for Interface {
             pause_on_leaving: true,
             log: LogLook::default(),
             meter_open: false,
-            auto_loot: true,
             chat_filter: true,
             readout: false,
             phone: false,
             size: 1.0,
             drag_speed: 1.0,
+        }
+    }
+}
+
+/// How play plays.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Gameplay {
+    /// Clicking the ground walks you there, the way round what's in it.
+    pub walk_to_click: bool,
+    /// Clicking a body or object you can loot takes all it holds, opening the Loot window only
+    /// for what doesn't fit.
+    pub auto_loot: bool,
+}
+
+impl Default for Gameplay {
+    fn default() -> Gameplay {
+        Gameplay {
+            walk_to_click: false,
+            auto_loot: true,
         }
     }
 }

@@ -249,3 +249,20 @@ fn phone_mode_can_be_turned_on_on_a_desktop() {
     assert!(saved(&dir).interface.phone);
     assert!(saved(&dir).interface.phone_mode());
 }
+
+#[test]
+fn gameplay_keeps_walk_to_a_click_and_auto_loot() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    let gameplay = &harness.state().shared().options.gameplay;
+    assert!(!gameplay.walk_to_click && gameplay.auto_loot);
+    click(&mut harness, "Gameplay");
+    for label in ["Walk to a click", "Auto-loot"] {
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::CheckBox, label)
+            .click();
+        harness.run();
+    }
+    let gameplay = saved(&dir).gameplay;
+    assert!(gameplay.walk_to_click && !gameplay.auto_loot);
+}

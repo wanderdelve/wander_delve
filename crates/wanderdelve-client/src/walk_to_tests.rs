@@ -112,3 +112,15 @@ fn a_move_of_your_own_stops_it_and_no_way_says_why() {
     );
     assert!(walk_to.places.is_empty());
 }
+
+#[test]
+fn options_turn_it_on_and_off() {
+    let mut walker = Walker::new([0.0; 3], 0.0, &Ramp);
+    let mut walk_to = WalkTo::default();
+    walk_to.set(true, &mut walker);
+    assert!(walk_to.ask([0.0, 0.0, 30.0]).is_some(), "it asks the way when on");
+    walk_to.set(true, &mut walker);
+    assert!(walk_to.on, "the same again leaves it on");
+    walk_to.set(false, &mut walker);
+    assert!(walk_to.ask([0.0, 0.0, 30.0]).is_none());
+}

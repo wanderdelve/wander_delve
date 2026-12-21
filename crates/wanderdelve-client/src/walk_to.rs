@@ -55,6 +55,13 @@ pub struct WalkTo {
 }
 
 impl WalkTo {
+    /// Turns it on or off, as Options' Walk to a click says.
+    pub fn set(&mut self, on: bool, walker: &mut Walker) {
+        if on != self.on {
+            self.toggle(walker);
+        }
+    }
+
     pub fn toggle(&mut self, walker: &mut Walker) {
         self.on = !self.on;
         if !self.on {

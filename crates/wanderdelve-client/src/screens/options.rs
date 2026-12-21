@@ -28,15 +28,17 @@ enum Section {
     Graphics,
     Audio,
     Interface,
+    Gameplay,
     Keys,
     Storage,
 }
 
 impl Section {
-    const ALL: [Section; 5] = [
+    const ALL: [Section; 6] = [
         Section::Graphics,
         Section::Audio,
         Section::Interface,
+        Section::Gameplay,
         Section::Keys,
         Section::Storage,
     ];
@@ -46,6 +48,7 @@ impl Section {
             Section::Graphics => "Graphics",
             Section::Audio => "Audio",
             Section::Interface => "Interface",
+            Section::Gameplay => "Gameplay",
             Section::Keys => "Keybindings",
             Section::Storage => "Storage",
         }
@@ -100,6 +103,7 @@ impl Screen for OptionsScreen {
                         Section::Graphics => graphics(ui, shared),
                         Section::Audio => audio(ui, shared),
                         Section::Interface => interface(ui, shared),
+                        Section::Gameplay => gameplay(ui, shared),
                         Section::Keys => self.keys(ui, shared),
                         Section::Storage => self.storage(ui, shared),
                     });
@@ -277,11 +281,6 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             "Playing alone, the menu opens and the world stops",
         ),
         (
-            "Auto-loot",
-            &mut interface.auto_loot,
-            "Looting a body takes all it holds",
-        ),
-        (
             "Chat filter",
             &mut interface.chat_filter,
             "Bad words others say show as asterisks",
@@ -316,6 +315,26 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
         row(ui, "Phone mode", |ui, label| {
             ui.checkbox(&mut interface.phone, "A phone's controls, the mouse as a finger")
                 .labelled_by(label);
+        });
+    }
+}
+
+fn gameplay(ui: &mut egui::Ui, shared: &mut Shared) {
+    let gameplay = &mut shared.options.gameplay;
+    for (label, on, what) in [
+        (
+            "Walk to a click",
+            &mut gameplay.walk_to_click,
+            "Clicking the ground walks you there",
+        ),
+        (
+            "Auto-loot",
+            &mut gameplay.auto_loot,
+            "Looting a body takes all it holds",
+        ),
+    ] {
+        row(ui, label, |ui, label| {
+            ui.checkbox(on, what).labelled_by(label);
         });
     }
 }

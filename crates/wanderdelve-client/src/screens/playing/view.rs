@@ -370,6 +370,9 @@ impl Session {
         let target = self.scene.you.as_ref().map_or(0, |you| you.target);
         self.use_abilities(uses, target);
         let timed = wanderdelve_render::timing::part("walking");
+        walking
+            .walk_to
+            .set(shared.options.gameplay.walk_to_click, &mut walking.walker);
         let report = if paused { None } else { walking.step(dt) };
         drop(timed);
         if let Some(report) = report {
@@ -684,7 +687,7 @@ impl Session {
             Does::Use(key) => ClientMessage::UseObject(UseObjectFromClient { key: key.clone() }),
             Does::Loot(key) => self
                 .loot
-                .opening(0, key.clone(), shared.options.interface.auto_loot),
+                .opening(0, key.clone(), shared.options.gameplay.auto_loot),
             Does::Reel => ClientMessage::Reel(ReelFromClient::default()),
         };
         self.conn.send(ask);
@@ -709,7 +712,7 @@ impl Session {
         if self.loot.bodies.contains(&id) {
             self.conn.send(
                 self.loot
-                    .opening(id, String::new(), shared.options.interface.auto_loot),
+                    .opening(id, String::new(), shared.options.gameplay.auto_loot),
             );
         } else if self.crafts.skinnable.contains(&id)
             && self
