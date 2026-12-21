@@ -417,6 +417,13 @@ impl Session {
         let motes = crate::node_lights::motes(&standing, &camera, self.scene.now());
         let off_bodies =
             crate::motes::off_bodies(&self.loot.bodies, &self.scene.shown, &camera, self.scene.now());
+        let ground = &walking.ground;
+        let shimmer = self.secrets.shimmer(
+            walking.walker.at,
+            |x, z| ground.height_at(x, z).ok().flatten(),
+            &camera,
+            self.scene.now(),
+        );
         let bobber = self.crafts.fishing.as_ref().and_then(|f| Some((f.at?, f.bite)));
         let bobber =
             bobber.map(|(at, bite)| crate::bobber::shapes(at, bite, walking.walker.at, self.scene.now()));
@@ -426,6 +433,7 @@ impl Session {
         let shapes = motes
             .into_iter()
             .chain(off_bodies)
+            .chain(shimmer)
             .chain(bobber.into_iter().flatten())
             .chain(ring)
             .chain(crate::portals::shapes(&walking.portals))

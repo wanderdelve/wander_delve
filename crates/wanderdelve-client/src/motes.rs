@@ -20,8 +20,20 @@ const GOLD: [f32; 3] = [1.0, 0.84, 0.38];
 
 /// The motes rising off something whose foot is at `foot`, seen from `camera` at `now` seconds.
 pub fn rising(foot: [f64; 3], camera: &Camera, now: f64) -> impl Iterator<Item = Shape> {
+    rising_in(foot, GOLD, 1.0, camera, now)
+}
+
+/// The motes rising off something whose foot is at `foot`, in `color` and `strength` bright, 0 to
+/// 1, seen from `camera` at `now` seconds.
+pub fn rising_in(
+    foot: [f64; 3],
+    color: [f32; 3],
+    strength: f32,
+    camera: &Camera,
+    now: f64,
+) -> impl Iterator<Item = Shape> {
     let foot = glam::DVec3::from(foot).as_vec3();
-    (0..MOTES).map(move |i| mote(foot, i, camera, now))
+    (0..MOTES).map(move |i| mote(foot, i, color, strength, camera, now))
 }
 
 /// The motes rising off each of `bodies` that's drawn, where `shown` has it.
@@ -37,7 +49,7 @@ pub fn off_bodies(
 
 /// Mote `i` of something at `foot`: it climbs in a slow spiral, drawing in, brightens and fades out
 /// at the top, then starts again.
-fn mote(foot: Vec3, i: usize, camera: &Camera, now: f64) -> Shape {
+fn mote(foot: Vec3, i: usize, color: [f32; 3], strength: f32, camera: &Camera, now: f64) -> Shape {
     // Each starts round the circle, turns and stands off by its own, the same every time.
     let own = |salt: f64| ((i as f64 + 1.0) * salt).fract();
     let up = (now / RISE_S + i as f64 / MOTES as f64).fract();
@@ -49,8 +61,8 @@ fn mote(foot: Vec3, i: usize, camera: &Camera, now: f64) -> Shape {
             up as f32 * RISE_FT,
             angle.sin() as f32 * out,
         );
-    let opacity = (std::f64::consts::PI * up).sin() as f32;
-    facing_disc(at, MOTE_FT, GOLD, opacity, camera)
+    let opacity = (std::f64::consts::PI * up).sin() as f32 * strength;
+    facing_disc(at, MOTE_FT, color, opacity, camera)
 }
 
 #[cfg(test)]

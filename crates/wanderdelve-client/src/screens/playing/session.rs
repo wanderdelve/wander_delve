@@ -186,6 +186,7 @@ pub(super) struct Session {
     pub(super) records: crate::records::Records,
     /// The placed objects you can use and read.
     pub(super) objects: crate::objects::Objects,
+    pub(super) secrets: crate::secrets::Secrets,
     /// Your Library, the player you inspected, and their windows.
     pub(super) library: crate::library::Library,
     pub(super) library_windows: crate::library_view::LibraryWindows,
@@ -293,6 +294,7 @@ impl Session {
             maps: crate::map_view::Maps::default(),
             records: crate::records::Records::default(),
             objects: crate::objects::Objects::default(),
+            secrets: crate::secrets::Secrets::default(),
             library: crate::library::Library::default(),
             library_windows: crate::library_view::LibraryWindows::default(),
             travel: crate::travel::Travel::default(),
@@ -347,6 +349,7 @@ impl Session {
         self.maps.hear(message);
         self.records.hear(message, self.scene.now());
         self.objects.hear(message);
+        self.secrets.hear(message);
         self.library.hear(message);
         self.travel.hear(message);
         self.menu.hear(message, self.scene.now());

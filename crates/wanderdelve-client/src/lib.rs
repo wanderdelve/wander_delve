@@ -100,6 +100,7 @@ pub mod scene;
 pub mod screen;
 pub mod screens;
 pub mod screenshot;
+pub mod secrets;
 pub mod servers;
 pub mod social;
 pub mod social_view;
