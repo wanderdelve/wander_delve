@@ -1,0 +1,4731 @@
+{
+ "id": "warrior",
+ "name": "Warrior",
+ "description": "A fighter who builds rage by hitting and being hit, then spends it on heavy blows. The Destroyer swings a two-handed weapon for damage. The Protector holds a shield and keeps enemies on itself.",
+ "colors": {
+  "major": "#a04030",
+  "minor": "#e0c070"
+ },
+ "primaryStats": [
+  "strength"
+ ],
+ "resources": [
+  {
+   "key": "rage",
+   "name": "Rage",
+   "kind": "rage",
+   "color": "#d04040",
+   "max": 100
+  }
+ ],
+ "armor": [
+  {
+   "type": "chain",
+   "level": 1
+  },
+  {
+   "type": "plate",
+   "level": 40
+  }
+ ],
+ "weapons": [
+  "greatsword",
+  "greataxe",
+  "maul",
+  "polearm",
+  "sword",
+  "axe",
+  "mace"
+ ],
+ "offhands": [],
+ "levelCurve": [
+  [
+   10,
+   0.8074
+  ],
+  [
+   20,
+   0.7991
+  ],
+  [
+   30,
+   0.852
+  ],
+  [
+   40,
+   0.8818
+  ],
+  [
+   50,
+   0.6825
+  ],
+  [
+   60,
+   0.6301
+  ]
+ ],
+ "autoAttackCurve": [
+  [
+   10,
+   0.7059697795392618
+  ],
+  [
+   20,
+   0.7133024652734326
+  ],
+  [
+   30,
+   0.6690140845070423
+  ],
+  [
+   40,
+   0.646405080517124
+  ],
+  [
+   50,
+   0.8351648351648351
+  ],
+  [
+   60,
+   0.9046183145532455
+  ]
+ ],
+ "startingGear": {
+  "weapon": "greatsword"
+ },
+ "abilities": [
+  {
+   "id": "slamxwar",
+   "name": "Slam",
+   "level": 1,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.2
+     }
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cost": [
+    {
+     "resource": "rage",
+     "amount": 15
+    }
+   ],
+   "levelCurve": [
+    [
+     50,
+     1
+    ],
+    [
+     60,
+     1.6
+    ]
+   ],
+   "icon": "axe-swing",
+   "description": "A hard weapon hit. Costs 15 rage.",
+   "animation": "attack",
+   "visuals": [
+    {
+     "effect": "ribbon",
+     "when": "cast",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "on": "caster",
+     "length": 0.18,
+     "opacity": 0.55
+    },
+    {
+     "effect": "slash",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 0.8,
+     "duration": 0.25,
+     "opacity": 0.6
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "count": 6,
+     "scale": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:overcukn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:overcukn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0
+  },
+  {
+   "id": "jabxxwar",
+   "name": "Jab",
+   "level": 1,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.15
+     }
+    },
+    {
+     "type": "resource",
+     "affects": "self",
+     "resource": "rage",
+     "amount": 6
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cooldown": 6,
+   "levelCurve": [
+    [
+     10,
+     1.5
+    ],
+    [
+     15,
+     1.15
+    ],
+    [
+     20,
+     0.95
+    ],
+    [
+     30,
+     0.95
+    ],
+    [
+     50,
+     0.9
+    ],
+    [
+     60,
+     1.4
+    ]
+   ],
+   "icon": "sword-wound",
+   "description": "A quick, free hit that builds 6 rage. 6 s cooldown.",
+   "animation": "stab",
+   "visuals": [
+    {
+     "effect": "bolt",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 0.4,
+     "duration": 0.2,
+     "opacity": 0.6
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:thrustkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:thrustkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "clipSpeed": 1.3
+  },
+  {
+   "id": "chargwar",
+   "name": "Charge",
+   "level": 2,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "move",
+     "affects": "self",
+     "kind": "charge"
+    },
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.55
+     }
+    },
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "schstnwa"
+    },
+    {
+     "type": "resource",
+     "affects": "self",
+     "resource": "rage",
+     "amount": 10,
+     "when": [
+      {
+       "not": {
+        "since": "attack",
+        "below": 5
+       }
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "affects": "self",
+     "resource": "rage",
+     "amount": -10,
+     "when": [
+      {
+       "not": {
+        "since": "attack",
+        "below": 5
+       }
+      },
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    },
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sopenwar",
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "tags": [
+    "movement"
+   ],
+   "range": 75,
+   "school": "physical",
+   "cooldown": 15,
+   "minRange": 25,
+   "levelCurve": [
+    [
+     10,
+     1
+    ],
+    [
+     20,
+     0.75
+    ],
+    [
+     30,
+     0.6
+    ],
+    [
+     40,
+     0.4
+    ],
+    [
+     50,
+     0.29
+    ],
+    [
+     60,
+     0.22
+    ]
+   ],
+   "icon": "charging-bull",
+   "description": "Rush to an enemy 25 to 75 ft away, hitting and stunning it for 0.5 s as you land. Builds rage, unless you attacked in the last 5 s. 15 s cooldown.",
+   "animation": "none",
+   "visuals": [
+    {
+     "effect": "smoke",
+     "when": "cast",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "caster",
+     "count": 6,
+     "scale": 0.4,
+     "opacity": 0.3
+    },
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "target",
+     "sizeEnd": 7,
+     "lifetime": 0.35,
+     "opacity": 0.4,
+     "facing": "ground"
+    },
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "at": "chest",
+     "facing": "camera",
+     "sizeEnd": 5,
+     "lifetime": 0.3,
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:vaultxkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:onrushkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0
+  },
+  {
+   "id": "cleavwar",
+   "name": "Cleaving Slash",
+   "level": 4,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "enemies",
+     "around": "target",
+     "radius": 10,
+     "max": 3,
+     "amount": {
+      "attackPower": 0.22
+     }
+    },
+    {
+     "type": "damage",
+     "affects": "enemies",
+     "around": "target",
+     "radius": 10,
+     "max": 3,
+     "amount": {
+      "attackPower": 0.22
+     },
+     "when": [
+      {
+       "targetsHitAtLeast": 3
+      }
+     ]
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cost": [
+    {
+     "resource": "rage",
+     "amount": 20
+    }
+   ],
+   "levelCurve": [
+    [
+     10,
+     0.85
+    ],
+    [
+     30,
+     0.85
+    ],
+    [
+     40,
+     0.95
+    ],
+    [
+     50,
+     1
+    ]
+   ],
+   "icon": "sword-slice",
+   "description": "Hits your target and up to two beside it, twice when it hits three. Costs 20 rage.",
+   "animation": "attack",
+   "visuals": [
+    {
+     "effect": "ribbon",
+     "when": "cast",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "on": "caster",
+     "length": 0.28,
+     "opacity": 0.55
+    },
+    {
+     "effect": "slash",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 1.3,
+     "duration": 0.25,
+     "opacity": 0.6
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "count": 10,
+     "scale": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:greatskn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:greatskn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0
+  },
+  {
+   "id": "swindwar",
+   "name": "Second Wind",
+   "level": 6,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "ssecondw"
+    }
+   ],
+   "tags": [
+    "heal"
+   ],
+   "cooldown": 60,
+   "icon": "heart-plus",
+   "description": "Heals you for 25% of your health over 10 s. 60 s cooldown.",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "motes",
+     "when": "cast",
+     "colors": [
+      "#e0a050",
+      "#fff0c8"
+     ],
+     "on": "caster",
+     "duration": 0.6,
+     "rate": 18,
+     "radius": 1.1,
+     "gravity": -2,
+     "lifetime": 0.9,
+     "opacity": 0.6
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#e0a050",
+      "#fff0c8"
+     ],
+     "scale": 1.0,
+     "duration": 0.6,
+     "opacity": 0.45,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:mendimnk-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:mendimnk-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ]
+  },
+  {
+   "id": "wreckwar",
+   "name": "Wreck",
+   "level": 10,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.55
+     }
+    },
+    {
+     "type": "resource",
+     "affects": "self",
+     "resource": "rage",
+     "amount": 10
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cooldown": 8,
+   "levelCurve": [
+    [
+     10,
+     0.7
+    ],
+    [
+     20,
+     0.95
+    ],
+    [
+     30,
+     0.95
+    ],
+    [
+     40,
+     0.95
+    ],
+    [
+     50,
+     1.05
+    ],
+    [
+     60,
+     1.0
+    ]
+   ],
+   "icon": "hammer-drop",
+   "description": "The big hit. Builds 10 rage. 8 s cooldown.",
+   "animation": "bigAttack",
+   "visuals": [
+    {
+     "effect": "ribbon",
+     "when": "cast",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "on": "caster",
+     "length": 0.25,
+     "opacity": 0.55
+    },
+    {
+     "effect": "slash",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 1.2,
+     "duration": 0.25,
+     "opacity": 0.6
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "count": 14,
+     "scale": 0.6
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:breakikn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:breakikn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.2,
+   "pause": 0.08,
+   "shake": 0.2
+  },
+  {
+   "id": "flankwar",
+   "name": "Flanking Blow",
+   "level": 10,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.25
+     }
+    },
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "soutfwar"
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cooldown": 12,
+   "levelCurve": [
+    [
+     10,
+     2.2
+    ],
+    [
+     20,
+     1.1
+    ],
+    [
+     30,
+     0.9
+    ],
+    [
+     40,
+     0.6
+    ],
+    [
+     50,
+     0.75
+    ],
+    [
+     60,
+     0.8
+    ]
+   ],
+   "icon": "backstab",
+   "description": "A hit that leaves the enemy Outflanked for 15 s: allies have 5% more crit chance on it. 12 s cooldown.",
+   "animation": "stab",
+   "visuals": [
+    {
+     "effect": "slash",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 0.9,
+     "duration": 0.25,
+     "opacity": 0.6
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "count": 10,
+     "scale": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:windowkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:windowkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0
+  },
+  {
+   "id": "sslamwar",
+   "name": "Shield Slam",
+   "level": 10,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.22
+     }
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cost": [
+    {
+     "resource": "rage",
+     "amount": 15
+    }
+   ],
+   "replaces": "slamxwar",
+   "requires": [
+    {
+     "wielding": "shield"
+    }
+   ],
+   "levelCurve": [
+    [
+     40,
+     1
+    ],
+    [
+     50,
+     1.1
+    ],
+    [
+     60,
+     1.35
+    ]
+   ],
+   "icon": "shield-bash",
+   "description": "Slams your shield into an enemy, for high threat. Costs 15 rage. Needs a shield.",
+   "animation": "shieldBash",
+   "visuals": [
+    {
+     "effect": "shield",
+     "when": "impact",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 0.6,
+     "duration": 0.4,
+     "opacity": 0.5
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "count": 10,
+     "scale": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:shieldkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:shieldkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0
+  },
+  {
+   "id": "tauntwar",
+   "name": "Taunt",
+   "level": 10,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "taunt",
+     "affects": "target",
+     "duration": 4
+    }
+   ],
+   "tags": [
+    "taunt"
+   ],
+   "range": 75,
+   "school": "physical",
+   "cooldown": 8,
+   "gcd": 0,
+   "icon": "beckon",
+   "description": "Makes an enemy up to 75 ft away attack you for 4 s. 8 s cooldown.",
+   "animation": "shout",
+   "visuals": [
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 0.5,
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:calloukn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    }
+   ]
+  },
+  {
+   "id": "hobblwar",
+   "name": "Hobble",
+   "level": 10,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.4
+     }
+    },
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "shobblwa"
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cooldown": 6,
+   "levelCurve": [
+    [
+     10,
+     1.277
+    ],
+    [
+     15,
+     1.5727
+    ],
+    [
+     20,
+     1.5707
+    ],
+    [
+     30,
+     1.1281
+    ],
+    [
+     40,
+     1.0511
+    ],
+    [
+     50,
+     1.562
+    ],
+    [
+     60,
+     1.36
+    ]
+   ],
+   "icon": "boot-kick",
+   "description": "A knee-cracking blow that slows the enemy by 50% for 10 s. 6 s cooldown.",
+   "animation": "kick",
+   "visuals": [
+    {
+     "effect": "slash",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 0.6,
+     "duration": 0.25,
+     "opacity": 0.6
+    },
+    {
+     "effect": "smoke",
+     "when": "impact",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "target",
+     "count": 6,
+     "scale": 0.4,
+     "opacity": 0.3
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:hobblekn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:hobblekn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0
+  },
+  {
+   "id": "knockwar",
+   "name": "Knockout",
+   "level": 12,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "sknockwa"
+    },
+    {
+     "type": "status",
+     "affects": "enemies",
+     "around": "target",
+     "radius": 10,
+     "max": 1,
+     "exceptTarget": true,
+     "status": "sknockwa",
+     "when": [
+      {
+       "status": "ttwobird",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cost": [
+    {
+     "resource": "rage",
+     "amount": 10
+    }
+   ],
+   "cooldown": 30,
+   "tags": [
+    "control"
+   ],
+   "description": "Stuns an enemy for 4 s. Costs 10 rage. 30 s cooldown.",
+   "icon": "knockout",
+   "animation": "punch",
+   "visuals": [
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "at": "chest",
+     "facing": "camera",
+     "sizeEnd": 5,
+     "lifetime": 0.3,
+     "opacity": 0.5
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "count": 8,
+     "scale": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:bowlovkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:bowlovkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.2,
+   "pause": 0.08,
+   "shake": 0.2
+  },
+  {
+   "id": "gutpuwar",
+   "name": "Gut Punch",
+   "level": 14,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "interrupt",
+     "affects": "target",
+     "lockout": 4
+    }
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cooldown": 15,
+   "gcd": 0,
+   "tags": [
+    "interrupt",
+    "utility"
+   ],
+   "description": "A blow to the gut that stops a cast and locks out its school for 4 s. 15 s cooldown.",
+   "icon": "fist",
+   "animation": "punch",
+   "visuals": [
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "count": 6,
+     "scale": 0.35
+    },
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "scale": 0.3,
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:pommelkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:pommelkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ]
+  },
+  {
+   "id": "crippwar",
+   "name": "Cripple",
+   "level": 16,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "scripwar"
+    }
+   ],
+   "range": "melee",
+   "school": "physical",
+   "creatureTypes": [
+    "humanoid",
+    "mechanical"
+   ],
+   "tags": [
+    "control"
+   ],
+   "description": "A humanoid or machine is greatly slowed and can't make physical attacks for 20 s. Damage breaks it. One at a time.",
+   "icon": "broken-bone",
+   "animation": "kick",
+   "visuals": [
+    {
+     "effect": "slash",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 0.6,
+     "duration": 0.25,
+     "opacity": 0.6
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "target",
+     "count": 8,
+     "scale": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:hobblekn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:hobblekn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0
+  },
+  {
+   "id": "brothwar",
+   "name": "Shield Brother",
+   "level": 18,
+   "target": "ally",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "sbrothwa"
+    }
+   ],
+   "range": 40,
+   "requires": [
+    {
+     "targetIs": "other"
+    }
+   ],
+   "tags": [
+    "utility"
+   ],
+   "description": "Gives one other party member 30% more armor for 30 min. One ally at a time.",
+   "icon": "shield-echoes",
+   "animation": "castOnAlly",
+   "visuals": [
+    {
+     "effect": "shield",
+     "when": "impact",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 0.9,
+     "duration": 0.4,
+     "opacity": 0.5,
+     "on": "target"
+    },
+    {
+     "effect": "glow",
+     "when": "impact",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "on": "target",
+     "scale": 0.8,
+     "duration": 0.6,
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:accolakn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:accolakn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ]
+  },
+  {
+   "id": "finiswar",
+   "name": "Finish",
+   "level": 20,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.9
+     }
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cost": [
+    {
+     "resource": "rage",
+     "amount": 15
+    }
+   ],
+   "requires": [
+    {
+     "health": "target",
+     "below": 20
+    }
+   ],
+   "icon": "decapitation",
+   "description": "A heavy hit, only on an enemy below 20% health. Costs 15 rage.",
+   "animation": "bigAttack",
+   "visuals": [
+    {
+     "effect": "ribbon",
+     "when": "cast",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "on": "caster",
+     "length": 0.3,
+     "opacity": 0.55
+    },
+    {
+     "effect": "slash",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 1.3,
+     "duration": 0.25,
+     "opacity": 0.6
+    },
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "scale": 0.6,
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:fallinkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:fallinkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.3,
+   "pause": 0.12,
+   "shake": 0.3
+  },
+  {
+   "id": "wcryxwar",
+   "name": "War Cry",
+   "level": 20,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "allies",
+     "radius": 90,
+     "status": "swcryxwa"
+    }
+   ],
+   "tags": [
+    "cooldown"
+   ],
+   "cooldown": 180,
+   "gcd": 0,
+   "icon": "screaming",
+   "description": "You and allies within 90 ft get 50% haste for 15 s. 3 min cooldown.",
+   "animation": "shout",
+   "visuals": [
+    {
+     "effect": "ring",
+     "when": "cast",
+     "colors": [
+      "#a04030",
+      "#f0b090"
+     ],
+     "scale": 2.2,
+     "duration": 1.0,
+     "opacity": 0.45,
+     "on": "caster"
+    },
+    {
+     "effect": "motes",
+     "when": "cast",
+     "colors": [
+      "#a04030",
+      "#f0b090"
+     ],
+     "on": "caster",
+     "duration": 0.6,
+     "rate": 18,
+     "radius": 1.1,
+     "gravity": -2,
+     "lifetime": 0.9,
+     "opacity": 0.6
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:fervorkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:fervorkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ]
+  },
+  {
+   "id": "blockwar",
+   "name": "Block",
+   "level": 20,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sblockwa"
+    }
+   ],
+   "tags": [
+    "defense"
+   ],
+   "cost": [
+    {
+     "resource": "rage",
+     "amount": 10
+    }
+   ],
+   "cooldown": 10,
+   "gcd": 0,
+   "requires": [
+    {
+     "wielding": "shield"
+    }
+   ],
+   "icon": "round-shield",
+   "description": "For 6 s you block 30% more often, and your first block in that time gives 5 rage. Costs 10 rage. 10 s cooldown. Needs a shield.",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "shield",
+     "when": "cast",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 0.9,
+     "duration": 0.4,
+     "opacity": 0.5,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:holdthkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:holdthkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ]
+  },
+  {
+   "id": "spreewar",
+   "name": "Wrecking Spree",
+   "level": 24,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sspreewa"
+    }
+   ],
+   "tags": [
+    "cooldown"
+   ],
+   "cooldown": 120,
+   "gcd": 0,
+   "icon": "muscle-up",
+   "description": "Your single-target strikes do 36% more damage for 5 s. 2 min cooldown.",
+   "animation": "shout",
+   "visuals": [
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "scale": 0.8,
+     "opacity": 0.5,
+     "on": "caster"
+    },
+    {
+     "effect": "motes",
+     "when": "cast",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "on": "caster",
+     "duration": 0.6,
+     "rate": 18,
+     "radius": 1.1,
+     "gravity": -2,
+     "lifetime": 0.9,
+     "opacity": 0.6
+    },
+    {
+     "effect": "ring",
+     "when": "cast",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "scale": 1.4,
+     "duration": 0.6,
+     "opacity": 0.45,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:heavyhkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:heavyhkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.2,
+   "pause": 0.08,
+   "shake": 0.2
+  },
+  {
+   "id": "diginwar",
+   "name": "Dig In",
+   "level": 24,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sdiginwa"
+    }
+   ],
+   "tags": [
+    "defense"
+   ],
+   "cooldown": 180,
+   "gcd": 0,
+   "icon": "stone-block",
+   "description": "You take 40% less damage for 10 s. 3 min cooldown.",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "shield",
+     "when": "cast",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 1.1,
+     "duration": 0.4,
+     "opacity": 0.5,
+     "on": "caster"
+    },
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "caster",
+     "sizeEnd": 6,
+     "lifetime": 0.35,
+     "opacity": 0.4,
+     "facing": "ground"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:grimrekn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:grimrekn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.2,
+   "pause": 0.08,
+   "shake": 0.2
+  },
+  {
+   "id": "disarwar",
+   "name": "Disarm",
+   "level": 26,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "sdisarwa"
+    },
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sdisstnd"
+    }
+   ],
+   "tags": [
+    "defense"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cooldown": 45,
+   "gcd": 0,
+   "icon": "drop-weapon",
+   "description": "The enemy can't make melee attacks for 6 s. One that can't be disarmed does 20% less physical damage to you instead. 45 s cooldown.",
+   "animation": "attack",
+   "visuals": [
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "count": 10,
+     "scale": 0.5
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "on": "target",
+     "count": 6,
+     "scale": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:shovexkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:shovexkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0
+  },
+  {
+   "id": "gritwar",
+   "name": "Grit Teeth",
+   "level": 26,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sgritwar"
+    }
+   ],
+   "cooldown": 90,
+   "gcd": 0,
+   "tags": [
+    "defense"
+   ],
+   "notes": "Not in the tuning sim: a defensive, so it doesn't change damage.",
+   "description": "You take 30% less damage for 8 s. 90 s cooldown.",
+   "icon": "grit",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "on": "caster",
+     "scale": 0.8,
+     "duration": 0.6,
+     "opacity": 0.5
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "on": "caster",
+     "count": 8,
+     "scale": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:gritxxkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:gritxxkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ]
+  },
+  {
+   "id": "whirlwar",
+   "name": "Whirling Slash",
+   "level": 30,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "enemies",
+     "radius": 12,
+     "amount": {
+      "attackPower": 0.26
+     },
+     "softCap": 6
+    },
+    {
+     "type": "damage",
+     "affects": "enemies",
+     "radius": 12,
+     "amount": {
+      "attackPower": 0.3
+     },
+     "when": [
+      {
+       "targetsHitAtLeast": 4
+      }
+     ],
+     "softCap": 6
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cost": [
+    {
+     "resource": "rage",
+     "amount": 15
+    }
+   ],
+   "cooldown": 8,
+   "levelCurve": [
+    [
+     30,
+     0.85
+    ],
+    [
+     40,
+     0.92
+    ],
+    [
+     50,
+     1
+    ]
+   ],
+   "icon": "spinning-sword",
+   "description": "Hits everything within 12 ft, and again when it hits four or more. Costs 15 rage. 8 s cooldown.",
+   "notes": "Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2).",
+   "animation": "spinningAttack",
+   "visuals": [
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "scale": 1.6,
+     "duration": 0.35,
+     "opacity": 0.45,
+     "on": "caster"
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "on": "caster",
+     "count": 12,
+     "scale": 0.5
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "count": 12,
+     "scale": 0.5,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:roundckn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:roundckn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.2,
+   "pause": 0.08,
+   "shake": 0.2
+  },
+  {
+   "id": "gpounwar",
+   "name": "Ground Pound",
+   "level": 30,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "enemies",
+     "radius": 10,
+     "amount": {
+      "attackPower": 0.35
+     },
+     "softCap": 6
+    },
+    {
+     "type": "status",
+     "affects": "enemies",
+     "radius": 10,
+     "status": "sgpounwa"
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cooldown": 10,
+   "levelCurve": [
+    [
+     10,
+     1.277
+    ],
+    [
+     15,
+     1.5727
+    ],
+    [
+     20,
+     1.5707
+    ],
+    [
+     30,
+     1.1281
+    ],
+    [
+     40,
+     1.0511
+    ],
+    [
+     50,
+     1.562
+    ],
+    [
+     60,
+     1.36
+    ]
+   ],
+   "icon": "earth-crack",
+   "description": "Pounds the ground, hitting everything within 10 ft and slowing their swings by 5% for 12 s. 10 s cooldown.",
+   "notes": "Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2).",
+   "animation": "groundSlam",
+   "visuals": [
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "caster",
+     "sizeEnd": 12,
+     "lifetime": 0.35,
+     "opacity": 0.4,
+     "facing": "ground"
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "caster",
+     "count": 14,
+     "scale": 0.5
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 1.4,
+     "duration": 0.35,
+     "opacity": 0.45,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:fellinkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:fellinkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0,
+   "pause": 0.08,
+   "shake": 0.25
+  },
+  {
+   "id": "leapxwar",
+   "name": "Leap",
+   "level": 35,
+   "target": "ground",
+   "effects": [
+    {
+     "type": "move",
+     "affects": "self",
+     "kind": "leap",
+     "to": "ground",
+     "height": 10
+    },
+    {
+     "type": "damage",
+     "affects": "enemies",
+     "around": "ground",
+     "radius": 10,
+     "amount": {
+      "attackPower": 0.55
+     },
+     "softCap": 6
+    },
+    {
+     "type": "resource",
+     "affects": "self",
+     "resource": "rage",
+     "amount": 10,
+     "when": [
+      {
+       "not": {
+        "since": "attack",
+        "below": 5
+       }
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "affects": "self",
+     "resource": "rage",
+     "amount": -10,
+     "when": [
+      {
+       "not": {
+        "since": "attack",
+        "below": 5
+       }
+      },
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    },
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sopenwar",
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "range": 75,
+   "minRange": 10,
+   "school": "physical",
+   "cooldown": 15,
+   "replaces": "chargwar",
+   "tags": [
+    "movement"
+   ],
+   "levelCurve": [
+    [
+     10,
+     1
+    ],
+    [
+     20,
+     0.75
+    ],
+    [
+     30,
+     0.6
+    ],
+    [
+     40,
+     0.4
+    ],
+    [
+     50,
+     0.29
+    ],
+    [
+     60,
+     0.22
+    ]
+   ],
+   "notes": "Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2). Rage as Charge's.",
+   "description": "Jump to a spot 10 to 75 ft away, hitting everything within 10 ft where you land. Builds rage as Charge does. 15 s cooldown.",
+   "icon": "jump-across",
+   "animation": "none",
+   "visuals": [
+    {
+     "effect": "smoke",
+     "when": "cast",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "caster",
+     "count": 6,
+     "scale": 0.4,
+     "opacity": 0.3
+    },
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "ground",
+     "sizeEnd": 10,
+     "lifetime": 0.35,
+     "opacity": 0.4,
+     "facing": "ground"
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "ground",
+     "count": 12,
+     "scale": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:vaultxkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:fellinkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.2,
+   "pause": 0.08,
+   "shake": 0.2
+  },
+  {
+   "id": "tysidwar",
+   "name": "To Your Side",
+   "level": 35,
+   "target": "any",
+   "effects": [
+    {
+     "type": "move",
+     "affects": "self",
+     "kind": "charge",
+     "to": "target"
+    },
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.55
+     },
+     "when": [
+      {
+       "targetIs": "enemy"
+      }
+     ]
+    },
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "schstnwa",
+     "when": [
+      {
+       "targetIs": "enemy"
+      }
+     ]
+    },
+    {
+     "type": "taunt",
+     "affects": "enemies",
+     "around": "target",
+     "radius": 15,
+     "duration": 3,
+     "when": [
+      {
+       "targetIs": "ally"
+      }
+     ]
+    },
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sopenwar"
+    }
+   ],
+   "range": 75,
+   "minRange": 25,
+   "school": "physical",
+   "cooldown": 15,
+   "replaces": "chargwar",
+   "tags": [
+    "movement"
+   ],
+   "levelCurve": [
+    [
+     10,
+     1
+    ],
+    [
+     20,
+     0.75
+    ],
+    [
+     30,
+     0.6
+    ],
+    [
+     40,
+     0.4
+    ],
+    [
+     50,
+     0.29
+    ],
+    [
+     60,
+     0.22
+    ]
+   ],
+   "notes": "Taunts the enemies within 15 ft of the ally, since nothing can ask whom an enemy is attacking (format gap 9).",
+   "description": "Rush to an enemy or ally 25 to 75 ft away. On an enemy, you hit and stun it. On an ally, enemies within 15 ft of it attack you for 3 s. 15 s cooldown.",
+   "icon": "shield-reflect",
+   "animation": "none",
+   "visuals": [
+    {
+     "effect": "smoke",
+     "when": "cast",
+     "colors": [
+      "#6a6460",
+      "#d8d0c8"
+     ],
+     "on": "caster",
+     "count": 6,
+     "scale": 0.4,
+     "opacity": 0.3
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 1.6,
+     "duration": 0.6,
+     "opacity": 0.45,
+     "on": "target"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:standbkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:standbkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.0
+  },
+  {
+   "id": "freedwar",
+   "name": "Freedom",
+   "level": 36,
+   "target": "self",
+   "effects": [
+    {
+     "type": "dispel",
+     "affects": "self",
+     "dispels": [
+      "stun",
+      "fear",
+      "slow",
+      "root"
+     ],
+     "count": 4
+    }
+   ],
+   "cooldown": 120,
+   "gcd": 0,
+   "tags": [
+    "utility"
+   ],
+   "notes": "Can't be used while stunned or feared yet: everything is blocked while you're helpless (format gap 3). It still ends slows and roots.",
+   "description": "Ends stuns, fears, roots and slows on you. 2 min cooldown.",
+   "icon": "breaking-chain",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "burst",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "on": "caster",
+     "scale": 0.5,
+     "opacity": 0.5
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "scale": 1.2,
+     "duration": 0.6,
+     "opacity": 0.45,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:unshamnk-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:unshamnk-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ]
+  },
+  {
+   "id": "haymawar",
+   "name": "Haymaker",
+   "level": 40,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 1.0
+     }
+    }
+   ],
+   "tags": [
+    "strike"
+   ],
+   "range": "melee",
+   "school": "physical",
+   "cost": [
+    {
+     "resource": "rage",
+     "amount": 20
+    }
+   ],
+   "cooldown": 20,
+   "castTime": 2,
+   "levelCurve": [
+    [
+     40,
+     0.7
+    ],
+    [
+     50,
+     1.25
+    ],
+    [
+     60,
+     1.1
+    ]
+   ],
+   "icon": "punch-blast",
+   "description": "A 2 s wind-up, then a huge hit. Costs 20 rage. 20 s cooldown.",
+   "animation": "bigAttack",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "on": "caster",
+     "scale": 0.8,
+     "duration": "cast",
+     "opacity": 0.5
+    },
+    {
+     "effect": "slash",
+     "when": "impact",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 1.5,
+     "duration": 0.25,
+     "opacity": 0.6
+    },
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "on": "target",
+     "sizeEnd": 8,
+     "lifetime": 0.35,
+     "opacity": 0.4,
+     "facing": "ground"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:supprekn-windup",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:wrathckn-release",
+     "when": "launch",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:wrathckn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.3,
+   "pause": 0.12,
+   "shake": 0.3
+  },
+  {
+   "id": "challwar",
+   "name": "Challenge",
+   "level": 40,
+   "target": "self",
+   "effects": [
+    {
+     "type": "taunt",
+     "affects": "enemies",
+     "radius": 30,
+     "duration": 6
+    }
+   ],
+   "cooldown": 120,
+   "gcd": 0,
+   "tags": [
+    "taunt"
+   ],
+   "description": "Every enemy within 30 ft must attack you for 6 s. 2 min cooldown.",
+   "icon": "shouting",
+   "animation": "shout",
+   "visuals": [
+    {
+     "effect": "ring",
+     "when": "cast",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 2.5,
+     "duration": 1.0,
+     "opacity": 0.45,
+     "on": "caster"
+    },
+    {
+     "effect": "motes",
+     "when": "cast",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "on": "caster",
+     "duration": 0.6,
+     "rate": 18,
+     "radius": 1.1,
+     "gravity": -2,
+     "lifetime": 0.9,
+     "opacity": 0.6
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:wholeakn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:wholeakn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.2,
+   "pause": 0.08,
+   "shake": 0.2
+  },
+  {
+   "id": "hitbkwar",
+   "name": "Hit Back",
+   "level": 46,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "shitbkwa"
+    }
+   ],
+   "tags": [
+    "cooldown"
+   ],
+   "cooldown": 90,
+   "gcd": 0,
+   "icon": "return-arrow",
+   "description": "For 10 s, you strike back at whatever hits you, at most twice a second. 90 s cooldown.",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "shield",
+     "when": "cast",
+     "colors": [
+      "#c8d2e0",
+      "#ffffff"
+     ],
+     "scale": 0.8,
+     "duration": 0.4,
+     "opacity": 0.5,
+     "on": "caster"
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#e0c070",
+      "#fff2c8"
+     ],
+     "count": 8,
+     "scale": 0.4,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:turnthkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:turnthkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ]
+  },
+  {
+   "id": "serrawar",
+   "name": "Serrated Blades",
+   "level": 50,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sserrawa"
+    }
+   ],
+   "tags": [
+    "cooldown"
+   ],
+   "cooldown": 120,
+   "gcd": 0,
+   "icon": "serrated-slash",
+   "description": "For 15 s, each of your melee hits makes the enemy bleed. 2 min cooldown.",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "swirl",
+     "when": "cast",
+     "colors": [
+      "#8a1c1c",
+      "#d05050"
+     ],
+     "on": "caster",
+     "scale": 0.8,
+     "duration": 0.7,
+     "opacity": 0.5
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#8a1c1c",
+      "#d05050"
+     ],
+     "count": 10,
+     "scale": 0.5,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:wakethkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:wakethkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ]
+  },
+  {
+   "id": "refuswar",
+   "name": "Refuse to Fall",
+   "level": 50,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "srefuswa"
+    }
+   ],
+   "tags": [
+    "defense"
+   ],
+   "cooldown": 180,
+   "gcd": 0,
+   "icon": "heart-wings",
+   "description": "30% more health for 12 s. 3 min cooldown.",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#a04030",
+      "#f0b090"
+     ],
+     "on": "caster",
+     "scale": 0.8,
+     "duration": 0.6,
+     "opacity": 0.5
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#a04030",
+      "#f0b090"
+     ],
+     "scale": 1.4,
+     "duration": 0.6,
+     "opacity": 0.45,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:unbrokkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:unbrokkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.2,
+   "pause": 0.08,
+   "shake": 0.2
+  },
+  {
+   "id": "warpawar",
+   "name": "Warpath",
+   "level": 60,
+   "target": "self",
+   "effects": [
+    {
+     "type": "cooldown",
+     "affects": "self",
+     "reset": true,
+     "abilities": [
+      "chargwar",
+      "wreckwar",
+      "whirlwar"
+     ]
+    }
+   ],
+   "tags": [
+    "cooldown"
+   ],
+   "cooldown": 60,
+   "gcd": 0,
+   "icon": "crossed-axes",
+   "description": "Resets the cooldowns of Charge, Wreck and Whirling Slash. 60 s cooldown, which resets whenever you kill something.",
+   "animation": "shout",
+   "visuals": [
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "on": "caster",
+     "sizeEnd": 10,
+     "lifetime": 0.35,
+     "opacity": 0.4,
+     "facing": "ground"
+    },
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#d0482c",
+      "#ffb070"
+     ],
+     "scale": 0.7,
+     "opacity": 0.5,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:dauntikn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:dauntikn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.2,
+   "pause": 0.08,
+   "shake": 0.2
+  },
+  {
+   "id": "fortrwar",
+   "name": "Fortress",
+   "level": 60,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "allies",
+     "radius": 60,
+     "status": "sfortrwa"
+    },
+    {
+     "type": "threat",
+     "affects": "enemies",
+     "radius": 60,
+     "multiply": 1.05
+    }
+   ],
+   "channel": {
+    "duration": 6,
+    "ticks": 6
+   },
+   "cooldown": 300,
+   "tags": [
+    "defense"
+   ],
+   "notes": "Threat as healing would make is a 5% rise in your threat on each enemy within 60 ft each second, since no effect adds threat outright. Not in the tuning sim. Whether damage breaks the channel is the engine's default, not checked.",
+   "description": "Channeled for 6 s: you and all allies within 60 ft take 50% less damage, and you gain threat on enemies nearby. 5 min cooldown.",
+   "icon": "defensive-wall",
+   "animation": "castChannel",
+   "visuals": [
+    {
+     "effect": "shield",
+     "when": "channel",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 1.4,
+     "duration": 0.4,
+     "opacity": 0.5,
+     "on": "caster"
+    },
+    {
+     "effect": "ring",
+     "when": "cast",
+     "colors": [
+      "#6a88b0",
+      "#dce8f4"
+     ],
+     "scale": 3.0,
+     "duration": 1.0,
+     "opacity": 0.45,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:ramparkn-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.03
+    },
+    {
+     "sound": "stock-audio:bulwarkn-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.05
+    }
+   ],
+   "lunge": 1.3,
+   "pause": 0.12,
+   "shake": 0.3
+  }
+ ],
+ "statuses": [
+  {
+   "id": "sdestrwa",
+   "name": "Destroyer",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "none"
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "sragexwa",
+   "name": "Rage",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "dealDamage",
+     "hit": "auto",
+     "effect": {
+      "type": "resource",
+      "affects": "self",
+      "resource": "rage",
+      "amount": 8
+     },
+     "when": [
+      {
+       "status": "sdestrwa",
+       "on": "self"
+      }
+     ]
+    },
+    {
+     "type": "trigger",
+     "on": "dealDamage",
+     "hit": "auto",
+     "effect": {
+      "type": "resource",
+      "affects": "self",
+      "resource": "rage",
+      "amount": 7
+     },
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    },
+    {
+     "type": "trigger",
+     "on": "takeDamage",
+     "hit": "direct",
+     "effect": {
+      "type": "resource",
+      "affects": "self",
+      "resource": "rage",
+      "amount": 3
+     }
+    },
+    {
+     "type": "trigger",
+     "on": "block",
+     "effect": {
+      "type": "resource",
+      "affects": "self",
+      "resource": "rage",
+      "amount": 5
+     },
+     "when": [
+      {
+       "status": "sblockwa",
+       "on": "self"
+      }
+     ],
+     "cooldown": 6
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Swing rage by specialization, 8 for Destroyer's two-handers and 7 for Protector's one-handers, since rage can't go by weapon speed (format gap 13). Block's rage comes once a Block (a 6 s trigger cooldown, as long as Block lasts), a fixed 5 against its 10 cost."
+  },
+  {
+   "id": "scritxwa",
+   "name": "Crit rage",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "crit",
+     "when": [
+      {
+       "status": "sdestrwa",
+       "on": "self"
+      }
+     ],
+     "effect": {
+      "type": "resource",
+      "affects": "self",
+      "resource": "rage",
+      "amount": 5
+     }
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "smastxwa",
+   "name": "Might",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageDone",
+     "multiply": 1,
+     "mastery": 1.18,
+     "when": [
+      {
+       "status": "sdestrwa",
+       "on": "self"
+      },
+      {
+       "status": "soutfwar",
+       "on": "target"
+      }
+     ]
+    },
+    {
+     "type": "trigger",
+     "on": "block",
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ],
+     "effect": {
+      "type": "heal",
+      "affects": "self",
+      "amount": {
+       "shareOfTrigger": 0.04,
+       "byMastery": 100
+      }
+     }
+    },
+    {
+     "type": "trigger",
+     "on": "block",
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ],
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "smswngwa"
+     }
+    },
+    {
+     "type": "trigger",
+     "on": "dealDamage",
+     "hit": "auto",
+     "when": [
+      {
+       "status": "smswngwa",
+       "on": "self"
+      }
+     ],
+     "effect": {
+      "type": "consume",
+      "affects": "self",
+      "status": "smswngwa"
+     }
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Each spec's part asks for its spec status. Protector's blocks stopping more is a heal of a mastery-grown share of each blocked hit, since how much a block stops is fixed in the engine (30%) and no stat changes it. No part of it gives rage."
+  },
+  {
+   "id": "smswngwa",
+   "name": "Might",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageDone",
+     "hit": "auto",
+     "multiply": 1,
+     "mastery": 9.8
+    }
+   ],
+   "duration": 10,
+   "icon": "sword-wound",
+   "description": "Your next swing hits harder."
+  },
+  {
+   "id": "schstnwa",
+   "name": "Charge Stun",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "control",
+     "control": "stun"
+    }
+   ],
+   "duration": 0.5,
+   "icon": "charging-bull",
+   "description": "Stunned."
+  },
+  {
+   "id": "soutfwar",
+   "name": "Outflanked",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "critTaken",
+     "add": 5
+    }
+   ],
+   "duration": 15,
+   "icon": "backstab",
+   "description": "5% more likely to take a crit."
+  },
+  {
+   "id": "swcryxwa",
+   "name": "War Cry",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "haste",
+     "add": 50
+    }
+   ],
+   "duration": 15,
+   "icon": "screaming",
+   "description": "50% haste."
+  },
+  {
+   "id": "sspreewa",
+   "name": "Wrecking Spree",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "slamxwar",
+      "jabxxwar",
+      "wreckwar",
+      "flankwar",
+      "haymawar",
+      "finiswar"
+     ],
+     "change": "damage",
+     "multiply": 1.36
+    }
+   ],
+   "duration": 5,
+   "icon": "muscle-up",
+   "description": "Single-target strikes do 36% more damage."
+  },
+  {
+   "id": "sserrawa",
+   "name": "Serrated Blades",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "dealDamage",
+     "hit": "melee",
+     "effect": {
+      "type": "damage",
+      "affects": "target",
+      "category": "bleed",
+      "school": "physical",
+      "amount": {
+       "shareOfTrigger": 0.176
+      }
+     }
+    },
+    {
+     "type": "trigger",
+     "on": "dealDamage",
+     "hit": "melee",
+     "when": [
+      {
+       "status": "topenwxx",
+       "on": "self"
+      }
+     ],
+     "effect": {
+      "type": "damage",
+      "affects": "target",
+      "category": "bleed",
+      "school": "physical",
+      "amount": {
+       "shareOfTrigger": 0.106
+      }
+     }
+    }
+   ],
+   "duration": 15,
+   "icon": "serrated-slash",
+   "description": "Your melee hits make enemies bleed.",
+   "notes": "Each melee hit bleeds 17.6% of its damage at once (28.2% with Open Wounds), in place of the bleed pool, which the engine can't hold yet (format gap 1). The plan's 40% and 64% are trimmed to 0.44 of themselves, since damage landing at once did 7% more in a 60 s fight at 60. Trimmed, it matches the tuned pool (1.59 of the base line). Put back to 40% when the pool is built."
+  },
+  {
+   "id": "sprotewa",
+   "name": "Protector",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "maxHealth",
+     "multiply": 1.1
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "sblockwa",
+   "name": "Block",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "block",
+     "add": 30
+    }
+   ],
+   "duration": 6,
+   "icon": "round-shield",
+   "description": "30% more likely to block. The first block gives 5 rage.",
+   "notes": "30% more block chance for 6 s, in place of blocking the next 3 hits (the plan's open item)."
+  },
+  {
+   "id": "sdiginwa",
+   "name": "Dig In",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageTaken",
+     "multiply": 0.6
+    }
+   ],
+   "duration": 10,
+   "icon": "stone-block",
+   "description": "Taking 40% less damage."
+  },
+  {
+   "id": "sdisstnd",
+   "name": "Disarm stand-in",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageTaken",
+     "multiply": 0.8
+    }
+   ],
+   "duration": 6,
+   "icon": "drop-weapon",
+   "description": "Taking 20% less damage while your enemy is disarmed.",
+   "notes": "The Protector's own 20% less damage taken, the sim's stand-in for Disarm on an enemy that can't be disarmed (format gap 5)."
+  },
+  {
+   "id": "sdisarwa",
+   "name": "Disarmed",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageDone",
+     "multiply": 0.8
+    }
+   ],
+   "duration": 6,
+   "icon": "drop-weapon",
+   "description": "Can't make melee attacks.",
+   "notes": "Stands in for a real disarm, which mob swings skip: the mob does 20% less damage (format gap 5)."
+  },
+  {
+   "id": "sparrywa",
+   "name": "Parry",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "parry",
+     "add": 5
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Level 8 passive: 5% more parry, a guess the sims carry but haven't tuned."
+  },
+  {
+   "id": "shobblwa",
+   "name": "Hobbled",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "movementSpeed",
+     "multiply": 0.5
+    }
+   ],
+   "duration": 10,
+   "icon": "boot-kick",
+   "description": "Moving 50% slower."
+  },
+  {
+   "id": "sgpounwa",
+   "name": "Ground Pound",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "attackSpeed",
+     "add": -5
+    }
+   ],
+   "duration": 12,
+   "icon": "earth-crack",
+   "description": "Swinging 5% slower."
+  },
+  {
+   "id": "shitbkwa",
+   "name": "Hit Back",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "takeDamage",
+     "hit": "direct",
+     "cooldown": 0.5,
+     "effect": {
+      "type": "damage",
+      "affects": "target",
+      "amount": {
+       "attackPower": 0.05
+      }
+     }
+    }
+   ],
+   "duration": 10,
+   "icon": "return-arrow",
+   "description": "Striking back at whatever hits you."
+  },
+  {
+   "id": "sopenwar",
+   "name": "Opening Charge",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "threat",
+     "multiply": 1.5
+    }
+   ],
+   "duration": 5,
+   "icon": "charging-bull",
+   "description": "50% more threat."
+  },
+  {
+   "id": "srefuswa",
+   "name": "Refuse to Fall",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "maxHealth",
+     "multiply": 1.3
+    }
+   ],
+   "duration": 12,
+   "icon": "heart-wings",
+   "description": "30% more health."
+  },
+  {
+   "id": "sdtak0wa",
+   "name": "Protector toughness",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageTaken",
+     "multiply": 0.89,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Protector's toughness and threat grow in steps at 10, 20 and on, from the tuning sim."
+  },
+  {
+   "id": "sdtak1wa",
+   "name": "Protector toughness",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageTaken",
+     "multiply": 0.949438202247191,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "sthre0wa",
+   "name": "Protector threat",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "threat",
+     "multiply": 1.2,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Protector's toughness and threat grow in steps at 10, 20 and on, from the tuning sim."
+  },
+  {
+   "id": "sthre1wa",
+   "name": "Protector threat",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "threat",
+     "multiply": 1.0833333333333335,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "sthre2wa",
+   "name": "Protector threat",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "threat",
+     "multiply": 1.0769230769230769,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "sthre3wa",
+   "name": "Protector threat",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "threat",
+     "multiply": 1.0357142857142858,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "sthre4wa",
+   "name": "Protector threat",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "threat",
+     "multiply": 1.0344827586206897,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "sthre5wa",
+   "name": "Protector threat",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "threat",
+     "multiply": 1.0666666666666667,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "ssecondw",
+   "name": "Second Wind",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 1,
+     "does": "heal",
+     "amount": {
+      "maxHealth": 0.025
+     }
+    },
+    {
+     "type": "periodic",
+     "every": 1,
+     "does": "resource",
+     "resource": "rage",
+     "amount": 2,
+     "when": [
+      {
+       "status": "tangryxx",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "duration": 10,
+   "icon": "heart-plus",
+   "description": "Healing over time."
+  },
+  {
+   "id": "sfreesla",
+   "name": "Free Slam",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "slamxwar",
+      "sslamwar"
+     ],
+     "change": "cost",
+     "resource": "rage",
+     "set": 0
+    }
+   ],
+   "duration": 10,
+   "consumedBy": {
+    "abilities": [
+     "slamxwar",
+     "sslamwar"
+    ]
+   },
+   "icon": "shield-bash",
+   "description": "Your next Shield Slam is free."
+  },
+  {
+   "id": "ssetupwa",
+   "name": "Set-Up",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "haymawar"
+     ],
+     "change": "castTime",
+     "add": -1.0
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "haymawar"
+     ],
+     "change": "damage",
+     "multiply": 1.2
+    }
+   ],
+   "duration": 30,
+   "stacking": "stack",
+   "maxStacks": 2,
+   "consumedBy": {
+    "abilities": [
+     "haymawar"
+    ]
+   },
+   "icon": "punch-blast",
+   "description": "Your next Haymaker winds up faster and hits harder."
+  },
+  {
+   "id": "saftersh",
+   "name": "Aftershock",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 3,
+     "does": "damage",
+     "school": "physical",
+     "amount": {
+      "attackPower": 0.08574999999999999
+     },
+     "softCap": 6
+    }
+   ],
+   "duration": 3,
+   "icon": "earth-crack",
+   "description": "The ground will shake again.",
+   "notes": "Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2). Hits where its enemies are 3 s later, not the spot you stood."
+  },
+  {
+   "id": "sexposed",
+   "name": "Exposed",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "finiswar"
+     ],
+     "ignores": [
+      "requires"
+     ]
+    }
+   ],
+   "duration": 15,
+   "consumedBy": {
+    "abilities": [
+     "finiswar"
+    ]
+   },
+   "icon": "decapitation",
+   "description": "Your next Finish works at any health."
+  },
+  {
+   "id": "theavyxx",
+   "name": "Heavy Slam",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "slamxwar",
+      "sslamwar"
+     ],
+     "change": "cost",
+     "resource": "rage",
+     "set": 20
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "slamxwar"
+     ],
+     "change": "damage",
+     "multiply": 1.5
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "sslamwar"
+     ],
+     "change": "damage",
+     "multiply": 1.35
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "triposte",
+   "name": "Riposte",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "parry",
+     "effect": {
+      "type": "cooldown",
+      "affects": "self",
+      "abilities": [
+       "jabxxwar"
+      ],
+      "reset": true
+     }
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "tquickxx",
+   "name": "Quick Hands",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "crit",
+     "effect": {
+      "type": "cooldown",
+      "affects": "self",
+      "abilities": [
+       "jabxxwar"
+      ],
+      "reset": true
+     }
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "twidexxx",
+   "name": "Wide Arc",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "dealDamage",
+     "effect": {
+      "type": "resource",
+      "affects": "self",
+      "resource": "rage",
+      "amount": 10
+     },
+     "abilities": [
+      "cleavwar"
+     ],
+     "atTargets": 3,
+     "cooldown": 1
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "tangryxx",
+   "name": "Angry Breath",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "none"
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Its rage is in Second Wind's own status."
+  },
+  {
+   "id": "tfightxx",
+   "name": "Fighting Breath",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "extend",
+      "affects": "self",
+      "status": "ssecondw",
+      "seconds": 3
+     },
+     "abilities": [
+      "wreckwar"
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "tfreshxx",
+   "name": "Fresh Breath",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "kill",
+     "effect": {
+      "type": "cooldown",
+      "affects": "self",
+      "abilities": [
+       "swindwar"
+      ],
+      "by": 8
+     }
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "tlowswee",
+   "name": "Low Sweep",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "hobblwar"
+     ],
+     "change": "",
+     "overrides": {
+      "effects": [
+       {
+        "type": "damage",
+        "affects": "target",
+        "amount": {
+         "attackPower": 0.4
+        }
+       },
+       {
+        "type": "status",
+        "affects": "enemies",
+        "radius": 15,
+        "cone": 120,
+        "status": "shobblwa"
+       }
+      ]
+     }
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "tcalledx",
+   "name": "Called Out",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sfreesla"
+     },
+     "abilities": [
+      "tauntwar"
+     ],
+     "cooldown": 20
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Fires on any Taunt, with its own 20 s cooldown, since nothing can ask whether the enemy was on someone else (format gap 9)."
+  },
+  {
+   "id": "ttwobird",
+   "name": "Two Birds",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "none"
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Its second stun is in Knockout's own effects."
+  },
+  {
+   "id": "texposed",
+   "name": "Exposed",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sexposed"
+     },
+     "abilities": [
+      "flankwar"
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "tsetupxx",
+   "name": "Set-Up",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "ssetupwa"
+     },
+     "abilities": [
+      "wreckwar"
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "trollxxx",
+   "name": "Rolling Slash",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "whirlwar"
+     ],
+     "change": "",
+     "overrides": {
+      "channel": {
+       "duration": 3,
+       "ticks": 3
+      },
+      "castWhileMoving": true
+     }
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "whirlwar"
+     ],
+     "change": "damage",
+     "multiply": 0.6
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "tbounceb",
+   "name": "Bounce Back",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "block",
+     "effect": {
+      "type": "cooldown",
+      "affects": "self",
+      "abilities": [
+       "disarwar"
+      ],
+      "by": 10
+     }
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "talwaysr",
+   "name": "Always Ready",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "takeDamage",
+     "hit": "melee",
+     "cooldown": 10,
+     "when": [
+      {
+       "ready": "blockwar"
+      },
+      {
+       "resource": "rage",
+       "above": 9
+      },
+      {
+       "wielding": "shield"
+      }
+     ],
+     "effect": {
+      "type": "castAbility",
+      "affects": "self",
+      "ability": "blockwar"
+     }
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Casts Block when a melee hit lands and Block is ready, with its own 10 s cooldown, since cast-by-trigger doesn't start Block's."
+  },
+  {
+   "id": "taftersx",
+   "name": "Aftershock",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "status",
+      "affects": "enemies",
+      "radius": 10,
+      "status": "saftersh"
+     },
+     "abilities": [
+      "gpounwar"
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "topenwxx",
+   "name": "Open Wounds",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "none"
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Its extra bleed is in Serrated Blades' own status."
+  },
+  {
+   "id": "trestlxx",
+   "name": "Restless",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "cooldown",
+      "affects": "self",
+      "abilities": [
+       "spreewar"
+      ],
+      "by": 4
+     },
+     "abilities": [
+      "flankwar"
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "tendless",
+   "name": "Endless Spree",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "kill",
+     "effect": {
+      "type": "extend",
+      "affects": "self",
+      "status": "sspreewa",
+      "seconds": 2,
+      "maxShare": 2
+     }
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Scaled down with Wrecking Spree's shorter burst: 2 s a kill, to twice its length, in place of the plan's 5 s to 30 s. Not tuned: the sim's long fights have no kills."
+  },
+  {
+   "id": "tshortfu",
+   "name": "Short Fuse",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "cooldown",
+      "affects": "self",
+      "abilities": [
+       "diginwar"
+      ],
+      "by": 3
+     },
+     "abilities": [
+      "sslamwar"
+     ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "treflexx",
+   "name": "Reflex",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "wouldFallBelow",
+     "threshold": 20,
+     "cooldown": 180,
+     "when": [
+      {
+       "ready": "diginwar"
+      }
+     ],
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sreflxwa"
+     }
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "A 5 s Dig In when a hit would take you below 20%, while Dig In is ready. It has its own 3 min cooldown and doesn't start Dig In's."
+  },
+  {
+   "id": "tpayback",
+   "name": "Payback",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "statusEnds",
+     "statuses": [
+      "srefuswa"
+     ],
+     "effect": {
+      "type": "damage",
+      "affects": "enemies",
+      "radius": 10,
+      "amount": {
+       "attackPower": 0.6
+      },
+      "softCap": 6
+     }
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Hits for a flat amount, not more for damage taken: not yet built. Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2)."
+  },
+  {
+   "id": "sknockwa",
+   "name": "Knocked Out",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "control",
+     "control": "stun"
+    }
+   ],
+   "icon": "knockout",
+   "description": "Stunned.",
+   "duration": 4
+  },
+  {
+   "id": "scripwar",
+   "name": "Crippled",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "movementSpeed",
+     "multiply": 0.3
+    },
+    {
+     "type": "control",
+     "control": "disarm"
+    }
+   ],
+   "icon": "broken-bone",
+   "description": "Greatly slowed, and can't make physical attacks. Breaks on damage.",
+   "duration": 20,
+   "breaksOn": [
+    "damage"
+   ],
+   "limit": 1
+  },
+  {
+   "id": "sgritwar",
+   "name": "Grit Teeth",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageTaken",
+     "multiply": 0.7
+    }
+   ],
+   "icon": "grit",
+   "description": "Taking 30% less damage.",
+   "duration": 8
+  },
+  {
+   "id": "swarpkwa",
+   "name": "Warpath reset",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "kill",
+     "effect": {
+      "type": "cooldown",
+      "affects": "self",
+      "abilities": [
+       "warpawar"
+      ],
+      "reset": true
+     },
+     "when": [
+      {
+       "status": "sdestrwa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "Level 60 passive: kills reset Warpath. The sim's long fights have no kills, so it wasn't tuned."
+  },
+  {
+   "id": "sbrothwa",
+   "name": "Shield Brother",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "armor",
+     "multiply": 1.3
+    }
+   ],
+   "icon": "shield-echoes",
+   "description": "30% more armor.",
+   "duration": 1800,
+   "limit": 1,
+   "notes": "One ally at a time. The 30% is a guess, not tuned."
+  },
+  {
+   "id": "sfortrwa",
+   "name": "Fortress",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageTaken",
+     "multiply": 0.5
+    }
+   ],
+   "icon": "defensive-wall",
+   "description": "Taking 50% less damage.",
+   "duration": 6,
+   "notes": "Each tick gives the full 6 s, so a hasted channel doesn't cut it short (format gap 12)."
+  },
+  {
+   "id": "tdoublec",
+   "name": "Double Charge",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "chargwar",
+      "leapxwar",
+      "tysidwar"
+     ],
+     "change": "charges",
+     "add": 1
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "srunstwa",
+   "name": "Running Start",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "wreckwar"
+     ],
+     "change": "damage",
+     "multiply": 1.2
+    }
+   ],
+   "icon": "sprint",
+   "description": "Your next Wreck hits 20% harder.",
+   "duration": 10,
+   "consumedBy": {
+    "abilities": [
+     "wreckwar"
+    ]
+   }
+  },
+  {
+   "id": "trunstxx",
+   "name": "Running Start",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "abilities": [
+      "chargwar",
+      "leapxwar"
+     ],
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "srunstwa"
+     }
+    }
+   ],
+   "icon": "broadsword",
+   "notes": "A flat 20% on the next Wreck after any Charge, since nothing measures distance moved (format gap 10)."
+  },
+  {
+   "id": "sreflxwa",
+   "name": "Reflex",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageTaken",
+     "multiply": 0.6
+    }
+   ],
+   "icon": "stone-block",
+   "description": "Taking 40% less damage.",
+   "duration": 5
+  }
+ ],
+ "specializations": [
+  {
+   "id": "destroyer",
+   "name": "Destroyer",
+   "role": "damage",
+   "status": "sdestrwa",
+   "abilities": [
+    "wreckwar",
+    "flankwar",
+    "finiswar",
+    "spreewar",
+    "whirlwar",
+    "haymawar",
+    "serrawar",
+    "warpawar",
+    "gritwar"
+   ],
+   "description": "Damage. Swings a two-handed weapon for big hits, with short bursts and bleeds."
+  },
+  {
+   "id": "protector",
+   "name": "Protector",
+   "role": "tank",
+   "status": "sprotewa",
+   "abilities": [
+    "sslamwar",
+    "tauntwar",
+    "hobblwar",
+    "blockwar",
+    "diginwar",
+    "disarwar",
+    "gpounwar",
+    "refuswar",
+    "brothwar",
+    "challwar",
+    "fortrwar"
+   ],
+   "offhands": [
+    "shield"
+   ],
+   "description": "The tank. Holds a shield, takes the hits, and keeps enemies on itself."
+  }
+ ],
+ "talents": {
+  "15": [
+   {
+    "id": "theavyxx",
+    "name": "Heavy Slam",
+    "grants": [
+     {
+      "status": "theavyxx"
+     }
+    ],
+    "description": "Slam and Shield Slam cost 20 rage and hit harder: Slam 50%, Shield Slam 35%."
+   },
+   {
+    "id": "triposte",
+    "name": "Riposte",
+    "grants": [
+     {
+      "status": "triposte",
+      "spec": "protector"
+     }
+    ],
+    "description": "Each parry resets Jab's cooldown."
+   },
+   {
+    "id": "tquickxx",
+    "name": "Quick Hands",
+    "grants": [
+     {
+      "status": "tquickxx",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Your crits reset Jab's cooldown."
+   },
+   {
+    "id": "twidexxx",
+    "name": "Wide Arc",
+    "grants": [
+     {
+      "status": "twidexxx"
+     }
+    ],
+    "description": "A Cleaving Slash that hits three or more gives back 10 rage."
+   }
+  ],
+  "25": [
+   {
+    "id": "tangryxx",
+    "name": "Angry Breath",
+    "grants": [
+     {
+      "status": "tangryxx",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Second Wind also gives 2 rage a second."
+   },
+   {
+    "id": "tfightxx",
+    "name": "Fighting Breath",
+    "grants": [
+     {
+      "status": "tfightxx",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Each Wreck makes Second Wind last 3 s longer."
+   },
+   {
+    "id": "tfreshxx",
+    "name": "Fresh Breath",
+    "grants": [
+     {
+      "status": "tfreshxx",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Each kill takes 8 s off Second Wind's cooldown."
+   },
+   {
+    "id": "tlowswee",
+    "name": "Low Sweep",
+    "grants": [
+     {
+      "status": "tlowswee",
+      "spec": "protector"
+     }
+    ],
+    "description": "Hobble slows everything in front of you, and still hurts only its target."
+   },
+   {
+    "id": "tcalledx",
+    "name": "Called Out",
+    "grants": [
+     {
+      "status": "tcalledx",
+      "spec": "protector"
+     }
+    ],
+    "description": "Taunt makes your next Shield Slam free."
+   },
+   {
+    "id": "ttwobird",
+    "name": "Two Birds",
+    "grants": [
+     {
+      "status": "ttwobird",
+      "spec": "protector"
+     }
+    ],
+    "description": "Knockout also stuns a second enemy within 10 ft."
+   }
+  ],
+  "35": [
+   {
+    "id": "tdoublec",
+    "name": "Double Charge",
+    "description": "Charge can be used twice before it has to recover. Each use comes back in 15 s.",
+    "grants": [
+     {
+      "status": "tdoublec"
+     }
+    ]
+   },
+   {
+    "id": "tleapxxx",
+    "name": "Leap",
+    "description": "Leap takes Charge's place: jump to a spot you pick, hitting everything where you land.",
+    "grants": [
+     {
+      "ability": "leapxwar"
+     }
+    ]
+   },
+   {
+    "id": "trunstxx",
+    "name": "Running Start",
+    "description": "After a Charge, your next Wreck hits 20% harder.",
+    "grants": [
+     {
+      "status": "trunstxx",
+      "spec": "destroyer"
+     }
+    ]
+   },
+   {
+    "id": "ttysidex",
+    "name": "To Your Side",
+    "description": "To Your Side takes Charge's place: it can also go to an ally, and taunts the enemies near them.",
+    "grants": [
+     {
+      "ability": "tysidwar",
+      "spec": "protector"
+     }
+    ]
+   }
+  ],
+  "45": [
+   {
+    "id": "texposed",
+    "name": "Exposed",
+    "grants": [
+     {
+      "status": "texposed",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Flanking Blow lets you use Finish once at any health."
+   },
+   {
+    "id": "tsetupxx",
+    "name": "Set-Up",
+    "grants": [
+     {
+      "status": "tsetupxx",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Each Wreck halves your next Haymaker's wind-up, so two make it instant, and makes it 20% harder."
+   },
+   {
+    "id": "trollxxx",
+    "name": "Rolling Slash",
+    "grants": [
+     {
+      "status": "trollxxx",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Whirling Slash becomes a 3 s channel you can walk with, hitting each second for 60%."
+   },
+   {
+    "id": "tbounceb",
+    "name": "Bounce Back",
+    "grants": [
+     {
+      "status": "tbounceb",
+      "spec": "protector"
+     }
+    ],
+    "description": "Each hit you block takes 10 s off Disarm's cooldown."
+   },
+   {
+    "id": "talwaysr",
+    "name": "Always Ready",
+    "grants": [
+     {
+      "status": "talwaysr",
+      "spec": "protector"
+     }
+    ],
+    "description": "Block goes off by itself when you're hit, if it's ready and you have the rage."
+   },
+   {
+    "id": "taftersx",
+    "name": "Aftershock",
+    "grants": [
+     {
+      "status": "taftersx",
+      "spec": "protector"
+     }
+    ],
+    "description": "Ground Pound hits again 3 s later, for 25%."
+   }
+  ],
+  "55": [
+   {
+    "id": "topenwxx",
+    "name": "Open Wounds",
+    "grants": [
+     {
+      "status": "topenwxx",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Your bleeds deal 60% more."
+   },
+   {
+    "id": "trestlxx",
+    "name": "Restless",
+    "grants": [
+     {
+      "status": "trestlxx",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Each Flanking Blow takes 4 s off Wrecking Spree's cooldown."
+   },
+   {
+    "id": "tendless",
+    "name": "Endless Spree",
+    "grants": [
+     {
+      "status": "tendless",
+      "spec": "destroyer"
+     }
+    ],
+    "description": "Each kill makes Wrecking Spree last 2 s longer, up to twice as long."
+   },
+   {
+    "id": "tshortfu",
+    "name": "Short Fuse",
+    "grants": [
+     {
+      "status": "tshortfu",
+      "spec": "protector"
+     }
+    ],
+    "description": "Each Shield Slam takes 3 s off Dig In's cooldown."
+   },
+   {
+    "id": "treflexx",
+    "name": "Reflex",
+    "grants": [
+     {
+      "status": "treflexx",
+      "spec": "protector"
+     }
+    ],
+    "description": "Dig In goes off by itself for 5 s if a hit would take you below 20% health while it's ready."
+   },
+   {
+    "id": "tpayback",
+    "name": "Payback",
+    "grants": [
+     {
+      "status": "tpayback",
+      "spec": "protector"
+     }
+    ],
+    "description": "When Refuse to Fall ends, it hits everything within 10 ft."
+   }
+  ]
+ },
+ "passives": [
+  {
+   "status": "sragexwa",
+   "level": 1
+  },
+  {
+   "status": "sparrywa",
+   "level": 8
+  },
+  {
+   "status": "sthre0wa",
+   "level": 10
+  },
+  {
+   "status": "sdtak0wa",
+   "level": 10
+  },
+  {
+   "status": "scritxwa",
+   "level": 18
+  },
+  {
+   "status": "sthre1wa",
+   "level": 20
+  },
+  {
+   "status": "sdtak1wa",
+   "level": 20
+  },
+  {
+   "status": "sthre2wa",
+   "level": 30
+  },
+  {
+   "status": "sthre3wa",
+   "level": 40
+  },
+  {
+   "status": "sthre4wa",
+   "level": 50
+  },
+  {
+   "status": "sthre5wa",
+   "level": 60
+  },
+  {
+   "status": "swarpkwa",
+   "level": 60
+  }
+ ],
+ "mastery": {
+  "name": "Might",
+  "status": "smastxwa",
+  "description": "Destroyer: you do more damage to an Outflanked enemy. Protector: your blocks stop more of each hit, and each block makes your next automatic swing hit harder. All of it grows with mastery."
+ },
+ "tags": [
+  "martial"
+ ],
+ "notes": "Draft Warrior, levels 1 to 60, from plans/classes-simple-four-warrior.md and the tuned numbers in design/tmp/simple-four/war_final.json. Stand-ins for what the format can't say yet carry their own notes; see plans/classes-simple-four-format-gaps.md. Charge's hit is tuned as if it lands at the start of every fight."
+}

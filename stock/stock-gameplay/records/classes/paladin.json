@@ -1,0 +1,5462 @@
+{
+  "id": "paladin",
+  "name": "Paladin",
+  "description": "A holy warrior in mail, then plate, with mana for everyday prayers and wrath, up to 4, that comes from swings, hits and crits. Avenger smites at range and burns with holy light; Defender holds enemies with a shield and Vows.",
+  "colors": {
+    "major": "#d0b040",
+    "minor": "#f0e0a0"
+  },
+  "primaryStats": [
+    "strength"
+  ],
+  "resources": [
+    {
+      "key": "mana",
+      "name": "Mana",
+      "kind": "mana",
+      "color": "#5a7fd8"
+    },
+    {
+      "key": "wrath",
+      "name": "Wrath",
+      "kind": "points",
+      "color": "#f0c040",
+      "max": 4
+    }
+  ],
+  "armor": [
+    {
+      "type": "chain",
+      "level": 1
+    },
+    {
+      "type": "plate",
+      "level": 40
+    }
+  ],
+  "weapons": [
+    "greatsword",
+    "greataxe",
+    "maul",
+    "sword",
+    "axe",
+    "mace"
+  ],
+  "offhands": [],
+  "levelCurve": [
+    [
+      10,
+      0.8097
+    ],
+    [
+      20,
+      0.5338
+    ],
+    [
+      30,
+      0.5116
+    ],
+    [
+      40,
+      0.3045
+    ],
+    [
+      50,
+      0.3033
+    ],
+    [
+      60,
+      0.2344
+    ]
+  ],
+  "autoAttackCurve": [
+    [
+      10,
+      0.703964431270841
+    ],
+    [
+      20,
+      1.0678156612963654
+    ],
+    [
+      30,
+      1.1141516810007817
+    ],
+    [
+      40,
+      1.8719211822660098
+    ],
+    [
+      50,
+      1.8793273986152321
+    ],
+    [
+      60,
+      2.431740614334471
+    ]
+  ],
+  "startingGear": {
+    "weapon": "greatsword"
+  },
+  "abilities": [
+    {
+      "id": "hstrkpal",
+      "name": "Hallowed Strike",
+      "level": 1,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.24
+          },
+          "school": "holy"
+        }
+      ],
+      "tags": [
+        "strike"
+      ],
+      "range": "melee",
+      "school": "holy",
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 2
+        }
+      ],
+      "cooldown": 4.5,
+      "cooldownGroup": "strike",
+      "icon": "crystal-shine",
+      "description": "A weapon strike with holy light. Shares its cooldown with Avenger's Sweeping Light.",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "attack",
+      "visuals": [
+        {
+          "effect": "ribbon",
+          "when": "cast",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "on": "caster",
+          "length": 0.18,
+          "opacity": 0.55
+        },
+        {
+          "effect": "slash",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 1.1,
+          "duration": 0.25,
+          "opacity": 0.6
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "count": 8,
+          "scale": 0.4,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:gleamikn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:gleamikn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "rblowpal",
+      "name": "Righteous Blow",
+      "level": 2,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.55
+          },
+          "school": "holy"
+        }
+      ],
+      "tags": [
+        "strike"
+      ],
+      "range": "melee",
+      "school": "holy",
+      "cost": [
+        {
+          "resource": "wrath",
+          "amount": 1
+        }
+      ],
+      "cooldown": 12,
+      "icon": "winged-sword",
+      "description": "A heavy holy blow. Costs 2 wrath for Avenger.",
+      "notes": "Avenger's passive sets the wrath cost to 2 and drops the cooldown.",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "bigAttack",
+      "visuals": [
+        {
+          "effect": "ribbon",
+          "when": "cast",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "on": "caster",
+          "length": 0.18,
+          "opacity": 0.55,
+          "width": 0.5
+        },
+        {
+          "effect": "slash",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 1.3,
+          "duration": 0.25,
+          "opacity": 0.6
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "count": 12,
+          "scale": 0.55
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:wrathckn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:wrathckn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "renewpal",
+      "name": "Renewal",
+      "level": 6,
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "srenewpa"
+        }
+      ],
+      "tags": [
+        "heal"
+      ],
+      "cost": [
+        {
+          "resource": "wrath",
+          "amount": 1
+        }
+      ],
+      "icon": "regeneration",
+      "description": "Heals you a little over several seconds.",
+      "iconColors": [
+        "#c8e070"
+      ],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:mendimnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:mendimnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "smitepal",
+      "name": "Smite",
+      "level": 10,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.4
+          },
+          "school": "holy"
+        }
+      ],
+      "tags": [
+        "spell"
+      ],
+      "range": 90,
+      "school": "holy",
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "cooldown": 10,
+      "icon": "sun-spear",
+      "description": "An instant bolt of light from up to 90 ft, with a much higher crit chance; crits give wrath. Holds a second charge from 20.",
+      "iconColors": [
+        "#f0c040"
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 0.5,
+          "opacity": 0.5
+        },
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 0.6,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 0.8,
+          "fade": "out"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:lanceocl-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:lanceocl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "fervrpal",
+      "name": "Fervor",
+      "level": 20,
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sfervrpa"
+        }
+      ],
+      "tags": [
+        "cooldown"
+      ],
+      "cost": [
+        {
+          "resource": "wrath",
+          "amount": 1
+        }
+      ],
+      "cooldown": 12,
+      "gcd": 0,
+      "icon": "strong",
+      "description": "For 12 s each of your hits does a small extra holy hit. Costs 1 wrath; 12 s cooldown, off the global cooldown.",
+      "iconColors": [
+        "#f0c040"
+      ],
+      "animation": "shout",
+      "sounds": [
+        {
+          "sound": "stock-audio:fervorkn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:fervorkn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "sweeppal",
+      "name": "Sweeping Light",
+      "level": 10,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 10,
+          "softCap": 6,
+          "amount": {
+            "attackPower": 0.125
+          },
+          "school": "holy"
+        }
+      ],
+      "tags": [
+        "strike"
+      ],
+      "range": "melee",
+      "school": "holy",
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 4
+        }
+      ],
+      "cooldown": 4.5,
+      "cooldownGroup": "strike",
+      "icon": "radial-balance",
+      "description": "Hits the target and those beside it. Shares Hallowed Strike's cooldown.",
+      "notes": "Stand-in: softCap 6 stands for the rule that past 5 each hit is times the square root of 5 over the count; the engine scales by cap over count.",
+      "iconColors": [
+        "#f0c040"
+      ],
+      "animation": "spinningAttack",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "on": "caster",
+          "scale": 1.4,
+          "duration": 0.35,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "on": "caster",
+          "count": 16,
+          "scale": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:arcan1kn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:arcan1kn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "outpopal",
+      "name": "Outpouring",
+      "level": 24,
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "soutpopa"
+        }
+      ],
+      "tags": [
+        "cooldown"
+      ],
+      "cooldown": 60,
+      "gcd": 0,
+      "icon": "spiral-bloom",
+      "description": "Two extra Smite charges for up to 10 s.",
+      "iconColors": [
+        "#f0c040"
+      ],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.7,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:wakethkn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:wakethkn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "ringxpal",
+      "name": "Ring of Light",
+      "level": 30,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "radius": 12,
+          "softCap": 6,
+          "amount": {
+            "attackPower": 0.2
+          },
+          "school": "holy"
+        }
+      ],
+      "tags": [
+        "strike"
+      ],
+      "range": "melee",
+      "school": "holy",
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5
+        }
+      ],
+      "cooldown": 10,
+      "icon": "linked-rings",
+      "description": "Hits everything around you.",
+      "notes": "Stand-in: softCap 6 stands for the rule that past 5 each hit is times the square root of 5 over the count; the engine scales by cap over count.",
+      "iconColors": [
+        "#f0c040"
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 1.4,
+          "fade": "out"
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 1.4,
+          "radius": 10,
+          "direction": "up",
+          "gravity": -1.2,
+          "count": 24
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:sleepecl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:sleepecl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "sentnpal",
+      "name": "Pronounce",
+      "level": 40,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "ssentnpa"
+        }
+      ],
+      "tags": [
+        "strike"
+      ],
+      "range": 60,
+      "school": "holy",
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "cooldown": 30,
+      "icon": "interdiction",
+      "description": "Marks an enemy from up to 60 ft. For 18 s it takes 55% more damage from you.",
+      "iconColors": [
+        "#f0c040"
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "on": "caster",
+          "duration": "cast",
+          "opacity": 0.4
+        },
+        {
+          "effect": "beam",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "duration": 0.4,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:supprekn-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:supprekn-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:supprekn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "dowrapal",
+      "name": "Day of Wrath",
+      "level": 50,
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sdowrapa"
+        }
+      ],
+      "tags": [
+        "cooldown"
+      ],
+      "cooldown": 60,
+      "gcd": 0,
+      "icon": "spiked-halo",
+      "description": "For 5 s, Righteous Blow costs no wrath and hits 50% harder.",
+      "iconColors": [
+        "#f0c040"
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:unbrokcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "llighpal",
+      "name": "Last Light",
+      "level": 60,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sllighpa"
+        }
+      ],
+      "tags": [
+        "strike"
+      ],
+      "range": "melee",
+      "school": "holy",
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5
+        }
+      ],
+      "cooldown": 60,
+      "icon": "cross-flare",
+      "description": "A pillar of light on the target that burns it for 8 s.",
+      "notes": "Hurts only; the heal for allies in the pillar needs a second effect area and isn't in yet.",
+      "iconColors": [
+        "#f0c040"
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 0.3,
+          "opacity": 0.5
+        },
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 0.36,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 0.48,
+          "fade": "out"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:watchfcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "tauntpal",
+      "name": "Taunt",
+      "level": 10,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "taunt",
+          "affects": "target",
+          "duration": 4
+        }
+      ],
+      "tags": [
+        "taunt"
+      ],
+      "range": 75,
+      "school": "holy",
+      "cooldown": 8,
+      "gcd": 0,
+      "icon": "screaming",
+      "description": "Makes an enemy attack you for 4 s.",
+      "iconColors": [
+        "#a8c8ff"
+      ],
+      "animation": "shout",
+      "sounds": [
+        {
+          "sound": "stock-audio:calloukn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        }
+      ]
+    },
+    {
+      "id": "swdefpal",
+      "name": "Sweeping Light",
+      "level": 10,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 10,
+          "softCap": 6,
+          "amount": {
+            "attackPower": 0.45
+          },
+          "school": "holy"
+        },
+        {
+          "type": "status",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 10,
+          "softCap": 6,
+          "status": "sslowxpa"
+        }
+      ],
+      "tags": [
+        "strike"
+      ],
+      "range": "melee",
+      "school": "holy",
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 4
+        }
+      ],
+      "cooldown": 6,
+      "replaces": "sweeppal",
+      "icon": "shield-reflect",
+      "description": "Hits the target and those beside it, slowing them by 30% for 6 s. High threat.",
+      "notes": "Stand-in: softCap 6 stands for the rule that past 5 each hit is times the square root of 5 over the count; the engine scales by cap over count.",
+      "iconColors": [
+        "#a8c8ff"
+      ],
+      "animation": "spinningAttack",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#a8c8ff",
+            "#ffffff"
+          ],
+          "on": "caster",
+          "scale": 1.4,
+          "duration": 0.35,
+          "opacity": 0.45
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": [
+            "#a8c8ff",
+            "#ffffff"
+          ],
+          "count": 10,
+          "scale": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:widewakn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:widewakn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "rushipal",
+      "name": "Rush In",
+      "level": 20,
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "charge"
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sopenxpa"
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 1.4
+          },
+          "school": "holy"
+        }
+      ],
+      "tags": [
+        "movement"
+      ],
+      "range": 75,
+      "school": "holy",
+      "cooldown": 20,
+      "icon": "sprint",
+      "description": "Rushes to an enemy up to 75 ft away and hits it as you land. For 5 s after, your threat is far higher.",
+      "iconColors": [
+        "#a8c8ff"
+      ],
+      "animation": "bigAttack",
+      "visuals": [
+        {
+          "effect": "shockwave",
+          "when": "impact",
+          "colors": [
+            "#a8c8ff",
+            "#ffffff"
+          ],
+          "on": "target",
+          "sizeEnd": 10,
+          "lifetime": 0.4,
+          "opacity": 0.45,
+          "facing": "ground"
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": [
+            "#a8c8ff",
+            "#ffffff"
+          ],
+          "count": 10,
+          "scale": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:onrushkn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:onrushkn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "rshldpal",
+      "name": "Raised Shield",
+      "level": 24,
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "srshldpa"
+        }
+      ],
+      "tags": [
+        "defense"
+      ],
+      "cost": [
+        {
+          "resource": "wrath",
+          "amount": 2
+        }
+      ],
+      "cooldown": 36,
+      "gcd": 0,
+      "requires": [
+        {
+          "wielding": "shield"
+        }
+      ],
+      "charges": 3,
+      "icon": "round-shield",
+      "description": "For 6 s you block most hits, and each block strikes back with holy light. Costs 2 wrath. Holds 3 charges; each comes back 36 s after it's used, so it's up at most half the time.",
+      "notes": "Charges recharge side by side, so 3 charges on 36 s each is one shield per 12 s on average.",
+      "iconColors": [
+        "#a8c8ff"
+      ],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "shield",
+          "when": "impact",
+          "colors": [
+            "#a8c8ff",
+            "#ffffff"
+          ],
+          "scale": 0.7,
+          "duration": 0.3,
+          "opacity": 0.5
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#a8c8ff",
+            "#ffffff"
+          ],
+          "scale": 0.6,
+          "duration": 0.3,
+          "opacity": 0.4
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:shieldkn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:shieldkn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "unbrkpal",
+      "name": "Unbroken",
+      "level": 30,
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sunbrkpa"
+        }
+      ],
+      "tags": [
+        "defense"
+      ],
+      "cooldown": 120,
+      "gcd": 0,
+      "icon": "defensive-wall",
+      "description": "For 12 s you take 40% less damage.",
+      "iconColors": [
+        "#a8c8ff"
+      ],
+      "animation": "castSelf",
+      "sounds": [
+        {
+          "sound": "stock-audio:unbrokkn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:unbrokkn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "onelipal",
+      "name": "One Light",
+      "level": 55,
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "soutpopa"
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sdowrapa"
+        }
+      ],
+      "tags": [
+        "cooldown"
+      ],
+      "cooldown": 60,
+      "gcd": 0,
+      "icon": "forward-sun",
+      "description": "Outpouring and Day of Wrath at once, on one cooldown. One Light talent.",
+      "replaces": "outpopal",
+      "notes": "A talent can't take a button away yet, so Day of Wrath's button stays.",
+      "iconColors": [
+        "#f0c040"
+      ],
+      "animation": "shout",
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 1.6,
+          "on": "caster"
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#f0c040",
+            "#fff2c8"
+          ],
+          "scale": 1.4,
+          "on": "caster",
+          "fade": "out"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:blindicl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "tendxpal",
+      "name": "Tend",
+      "description": "Heals you or an ally for a fifth of your health. 1.5 s cast.",
+      "level": 1,
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "shareOf": {
+              "of": "casterMaxHealth",
+              "share": 0.2
+            }
+          }
+        }
+      ],
+      "target": "ally",
+      "range": 90,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 6
+        }
+      ],
+      "school": "holy",
+      "tags": [
+        "spell",
+        "heal"
+      ],
+      "icon": "healing",
+      "iconColors": [
+        "#c8e070"
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 0.4,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 0.8,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 11
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:soothecl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:soothecl-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:soothecl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "awexxpal",
+      "name": "Awe",
+      "description": "Stuns an enemy for 4 s.",
+      "level": 4,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sawexxpa"
+        }
+      ],
+      "target": "enemy",
+      "range": "melee",
+      "cooldown": 30,
+      "cost": [
+        {
+          "resource": "wrath",
+          "amount": 1
+        }
+      ],
+      "school": "holy",
+      "tags": [
+        "control",
+        "utility"
+      ],
+      "icon": "knockout",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "punch",
+      "visuals": [
+        {
+          "effect": "shockwave",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "at": "chest",
+          "facing": "camera",
+          "sizeEnd": 5,
+          "lifetime": 0.3,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:stunnmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:stunnmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "airoxpal",
+      "name": "Iron Aura",
+      "description": "Allies near you take 5% less physical damage. One aura at a time; it stays on until you pick another.",
+      "level": 4,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sironmpa"
+        }
+      ],
+      "target": "self",
+      "tags": [
+        "utility",
+        "aura"
+      ],
+      "icon": "guarded-tower",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "shout",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "on": "caster",
+          "scale": 2.2,
+          "duration": 1.0,
+          "opacity": 0.4
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:ramparkn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:ramparkn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "aswfxpal",
+      "name": "Swift Aura",
+      "description": "Allies near you move 10% faster. One aura at a time; it stays on until you pick another.",
+      "level": 10,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sswifmpa"
+        }
+      ],
+      "target": "self",
+      "tags": [
+        "utility",
+        "aura"
+      ],
+      "icon": "wingfoot",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "shout",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:fleetdcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "aclmxpal",
+      "name": "Calm Aura",
+      "description": "Allies near you shrug off some spells. One aura at a time; it stays on until you pick another.",
+      "level": 18,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "scalmmpa"
+        }
+      ],
+      "target": "self",
+      "tags": [
+        "utility",
+        "aura"
+      ],
+      "icon": "lotus-flower",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:nightvcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "alibxpal",
+      "name": "Liberty Aura",
+      "description": "Stuns, roots, fears and slows on allies near you end sooner. One aura at a time; it stays on until you pick another.",
+      "level": 28,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "slibempa"
+        }
+      ],
+      "target": "self",
+      "tags": [
+        "utility",
+        "aura"
+      ],
+      "icon": "crossed-chains",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "shout",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:unshamnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:unshamnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "flarepal",
+      "name": "Aura Flare",
+      "description": "Flares your aura for 6 s. Iron: the party takes 40% less damage. Swift: it moves 50% faster. Calm: it resists most spells. Liberty: it's freed from loss of control and immune to it.",
+      "level": 20,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "allies",
+          "radius": 60,
+          "status": "sflirxpa",
+          "when": [
+            {
+              "status": "sironmpa",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "allies",
+          "radius": 60,
+          "status": "sflswxpa",
+          "when": [
+            {
+              "status": "sswifmpa",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "allies",
+          "radius": 60,
+          "status": "sflcaxpa",
+          "when": [
+            {
+              "status": "scalmmpa",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "allies",
+          "radius": 60,
+          "status": "sfllixpa",
+          "when": [
+            {
+              "status": "slibempa",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "dispel",
+          "affects": "allies",
+          "radius": 60,
+          "dispels": [
+            "stun",
+            "root",
+            "fear",
+            "slow",
+            "incapacitate",
+            "disorient"
+          ],
+          "count": 3,
+          "when": [
+            {
+              "status": "slibempa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "target": "self",
+      "cooldown": 120,
+      "gcd": 0,
+      "tags": [
+        "cooldown",
+        "utility"
+      ],
+      "cooldownGroup": "flare",
+      "notes": "Meant to work while you're stunned or controlled; the format can't allow that yet, so it works only when you can act.",
+      "icon": "heraldic-sun",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.65,
+          "opacity": 0.5
+        },
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.78,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 1.04,
+          "fade": "out"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:dawnchcl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:dawnchcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "resurpal",
+      "name": "Resurrection",
+      "description": "Brings a fallen ally back with half their health. Out of combat. 8 s cast.",
+      "level": 8,
+      "effects": [
+        {
+          "type": "resurrect",
+          "affects": "target",
+          "health": 50
+        }
+      ],
+      "target": "ally",
+      "range": 90,
+      "castTime": 8,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 20
+        }
+      ],
+      "school": "holy",
+      "tags": [
+        "spell",
+        "utility"
+      ],
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "icon": "ankh",
+      "iconColors": [
+        "#c8e070"
+      ],
+      "animation": "pray",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 0.8,
+          "opacity": 0.4
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 1.2,
+          "direction": "up",
+          "gravity": -1
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:awakencl-windup",
+          "when": "cast",
+          "loop": true,
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:awakencl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "cleanpal",
+      "name": "Cleanse",
+      "description": "Removes a disease and a curse from you or an ally.",
+      "level": 12,
+      "effects": [
+        {
+          "type": "dispel",
+          "affects": "target",
+          "dispels": [
+            "disease",
+            "curse"
+          ],
+          "count": 2
+        }
+      ],
+      "target": "ally",
+      "range": 90,
+      "cooldown": 8,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5
+        }
+      ],
+      "school": "holy",
+      "tags": [
+        "spell",
+        "dispel",
+        "utility"
+      ],
+      "icon": "holy-water",
+      "iconColors": [
+        "#c8e070"
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 0.25,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 0.5,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 7
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:cleardcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "judgepal",
+      "name": "Light of Judgement",
+      "description": "An undead, demon or aberration cowers in place for 15 s, until hurt. 1.5 s cast; can be renewed.",
+      "level": 14,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sjudgxpa"
+        }
+      ],
+      "target": "enemy",
+      "range": 60,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 6
+        }
+      ],
+      "creatureTypes": [
+        "undead",
+        "demon",
+        "aberration"
+      ],
+      "school": "holy",
+      "tags": [
+        "spell",
+        "control",
+        "utility"
+      ],
+      "notes": "Fear stands for cowering in place; the target holds still because it breaks on damage.",
+      "icon": "sun-radiations",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.55,
+          "opacity": 0.5
+        },
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.66,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.8800000000000001,
+          "fade": "out"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:glarecl0-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:glarecl0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "hushxpal",
+      "name": "Hush",
+      "description": "Interrupts a cast, locking that school out for 4 s.",
+      "level": 16,
+      "effects": [
+        {
+          "type": "interrupt",
+          "affects": "target",
+          "lockout": 4
+        }
+      ],
+      "target": "enemy",
+      "range": "melee",
+      "cooldown": 15,
+      "gcd": 0,
+      "school": "holy",
+      "tags": [
+        "interrupt",
+        "utility"
+      ],
+      "icon": "silenced",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "punch",
+      "visuals": [
+        {
+          "effect": "burst",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.5,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:quellcl0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "stfaspal",
+      "name": "Stand Fast",
+      "description": "For 6 s you take 20% less damage and can't be moved or stunned.",
+      "level": 26,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sstfaxpa"
+        }
+      ],
+      "target": "self",
+      "cooldown": 90,
+      "gcd": 0,
+      "tags": [
+        "defensive"
+      ],
+      "icon": "shield-impact",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "shield",
+          "when": "cast",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "on": "caster",
+          "scale": 0.9,
+          "duration": 0.5,
+          "opacity": 0.45
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:holdthkn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:holdthkn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "callbpal",
+      "name": "Call Back",
+      "description": "Brings a fallen ally back in combat, with a third of their health. 2 s cast.",
+      "level": 36,
+      "effects": [
+        {
+          "type": "resurrect",
+          "affects": "target",
+          "health": 35
+        }
+      ],
+      "target": "ally",
+      "range": 90,
+      "castTime": 2,
+      "cooldown": 600,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 20
+        }
+      ],
+      "school": "holy",
+      "tags": [
+        "spell",
+        "utility"
+      ],
+      "icon": "hourglass",
+      "iconColors": [
+        "#c8e070"
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "impact",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:revericl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "shelxpal",
+      "name": "Shelter",
+      "description": "An ally takes no physical damage for 6 s.",
+      "level": 46,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sshelxpa"
+        }
+      ],
+      "target": "ally",
+      "range": 90,
+      "cooldown": 300,
+      "gcd": 0,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5
+        }
+      ],
+      "school": "holy",
+      "tags": [
+        "defensive",
+        "utility"
+      ],
+      "icon": "healing-shield",
+      "iconColors": [
+        "#ffe8a0"
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.45,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#ffe8a0",
+            "#ffffff"
+          ],
+          "scale": 0.9,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 12
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:holdthcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "vowxxpal",
+      "name": "Vow",
+      "description": "Marks an enemy for 30 s. It's hurt over time, and damage done to it makes extra threat for you.",
+      "level": 40,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "svowxxpa"
+        }
+      ],
+      "target": "enemy",
+      "range": 60,
+      "cooldown": 10,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "school": "holy",
+      "tags": [
+        "threat"
+      ],
+      "icon": "manacles",
+      "iconColors": [
+        "#a8c8ff"
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": [
+            "#a8c8ff",
+            "#ffffff"
+          ],
+          "scale": 1.0,
+          "duration": 0.6,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#a8c8ff",
+            "#ffffff"
+          ],
+          "count": 10,
+          "scale": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:censurkn-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:censurkn-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "cometpal",
+      "name": "Come to Me",
+      "description": "Everything within 30 ft must attack you for 4 s.",
+      "level": 50,
+      "effects": [
+        {
+          "type": "taunt",
+          "affects": "enemies",
+          "radius": 30,
+          "duration": 4
+        }
+      ],
+      "target": "none",
+      "cooldown": 120,
+      "gcd": 0,
+      "tags": [
+        "taunt",
+        "utility"
+      ],
+      "icon": "beckon",
+      "iconColors": [
+        "#a8c8ff"
+      ],
+      "animation": "shout",
+      "sounds": [
+        {
+          "sound": "stock-audio:beckomnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:beckomnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "miracpal",
+      "name": "Miracle",
+      "description": "Fully heals you or an ally.",
+      "level": 60,
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "shareOf": {
+              "of": "unitMaxHealth",
+              "share": 1.0
+            }
+          }
+        }
+      ],
+      "target": "ally",
+      "range": 90,
+      "cooldown": 600,
+      "gcd": 0,
+      "school": "holy",
+      "tags": [
+        "heal",
+        "defensive"
+      ],
+      "icon": "heart-wings",
+      "iconColors": [
+        "#c8e070"
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 0.5,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": [
+            "#c8e070",
+            "#fff2c8"
+          ],
+          "scale": 1.0,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 14
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:deeprecl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:deeprecl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "turnbpal",
+      "name": "Turn Back",
+      "description": "For 4 s after Rush In, leaps you back 40 ft. Turn Back talent.",
+      "level": 35,
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "leapBack",
+          "distance": 40,
+          "height": 6
+        }
+      ],
+      "target": "self",
+      "gcd": 0,
+      "requires": [
+        {
+          "status": "sturnxpa",
+          "on": "self"
+        }
+      ],
+      "tags": [
+        "movement"
+      ],
+      "notes": "Stand-in: a fixed 40 ft leap back, since the format can't remember where you started.",
+      "icon": "return-arrow",
+      "iconColors": [
+        "#a8c8ff"
+      ],
+      "animation": "none",
+      "sounds": [
+        {
+          "sound": "stock-audio:returmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stock-audio:returmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    }
+  ],
+  "statuses": [
+    {
+      "id": "savenmpa",
+      "name": "Avenger",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "smitepal"
+          ],
+          "change": "critChance",
+          "add": 40
+        },
+        {
+          "type": "modify",
+          "abilities": [
+            "rblowpal"
+          ],
+          "change": "cooldown",
+          "set": 0
+        },
+        {
+          "type": "modify",
+          "abilities": [
+            "rblowpal"
+          ],
+          "change": "damage",
+          "multiply": 0.75
+        },
+        {
+          "type": "modify",
+          "abilities": [
+            "rblowpal"
+          ],
+          "change": "cost",
+          "resource": "wrath",
+          "set": 2
+        }
+      ],
+      "icon": "sun",
+      "description": "Avenger"
+    },
+    {
+      "id": "sdefenpa",
+      "name": "Defender",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "maxHealth",
+          "multiply": 1.1
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender"
+    },
+    {
+      "id": "swrathpa",
+      "name": "Wrath",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "chance": 0.25,
+          "pseudoRandom": true,
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "when": [
+            {
+              "not": {
+                "status": "tsteadpa",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "hit": "direct",
+          "chance": 0.12,
+          "pseudoRandom": true,
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "when": [
+            {
+              "not": {
+                "status": "tsteadpa",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "crit",
+          "chance": 0.5,
+          "pseudoRandom": true,
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "when": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "swcr18pa",
+                    "on": "self"
+                  }
+                },
+                {
+                  "not": {
+                    "status": "savenmpa",
+                    "on": "self"
+                  }
+                }
+              ]
+            },
+            {
+              "not": {
+                "status": "tsteadpa",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "auto",
+          "chance": 0.25,
+          "pseudoRandom": true,
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "when": [
+            {
+              "status": "tsteadpa",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "hit": "direct",
+          "chance": 0.12,
+          "pseudoRandom": true,
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "when": [
+            {
+              "status": "tsteadpa",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "crit",
+          "chance": 0.5,
+          "pseudoRandom": true,
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "when": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "swcr18pa",
+                    "on": "self"
+                  }
+                },
+                {
+                  "not": {
+                    "status": "savenmpa",
+                    "on": "self"
+                  }
+                }
+              ]
+            },
+            {
+              "status": "tsteadpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Wrath"
+    },
+    {
+      "id": "swcr18pa",
+      "name": "Crits give wrath more often",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "crit",
+          "chance": 0.8,
+          "pseudoRandom": true,
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "not": {
+                "status": "tsteadpa",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "crit",
+          "chance": 0.8,
+          "pseudoRandom": true,
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            },
+            {
+              "status": "tsteadpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Crits give wrath more often"
+    },
+    {
+      "id": "sdblokpa",
+      "name": "Shield practice",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "block",
+          "add": 10,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Shield practice"
+    },
+    {
+      "id": "smastxpa",
+      "name": "Devotion",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "spend",
+          "resource": "wrath",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "smavstpa"
+          },
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "spend",
+          "resource": "wrath",
+          "abilities": [
+            "rblowpal"
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "smavstpa"
+          },
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 1,
+          "mastery": -2,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "status": "srshldpa",
+                  "on": "self"
+                },
+                {
+                  "status": "sreadypa",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 1,
+          "mastery": 2,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "status": "srshldpa",
+                  "on": "self"
+                },
+                {
+                  "status": "sreadypa",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Avenger: each wrath you spend on Righteous Blow, Fervor or Renewal adds a stack, and your next Smite or Hallowed Strike uses them all up to hit harder for each. Defender: while Raised Shield is up you take less damage and make more threat. Mastery makes both bigger.",
+      "notes": "Stand-in: a spend trigger fires once a press, not once a point, so Righteous Blow (2 wrath) has a second trigger for its second stack. One mastery name serves both specs."
+    },
+    {
+      "id": "srenewpa",
+      "name": "Renewal",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.025
+          }
+        }
+      ],
+      "duration": 6,
+      "icon": "sun",
+      "description": "Renewal"
+    },
+    {
+      "id": "sfervrpa",
+      "name": "Fervor",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "direct",
+          "cooldown": 0.2,
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "amount": {
+              "attackPower": 0.08
+            },
+            "school": "holy"
+          }
+        }
+      ],
+      "duration": 12,
+      "icon": "sun",
+      "description": "Fervor"
+    },
+    {
+      "id": "soutpopa",
+      "name": "Outpouring",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "smitepal"
+          ],
+          "change": "charges",
+          "add": 2
+        },
+        {
+          "type": "trigger",
+          "on": "statusEnds",
+          "effect": {
+            "type": "cooldown",
+            "affects": "self",
+            "abilities": [
+              "smitepal"
+            ],
+            "charges": 2
+          }
+        }
+      ],
+      "duration": 10,
+      "icon": "sun",
+      "description": "Outpouring",
+      "notes": "Two extra Smite charges while it lasts, taken back when it ends, as tuned in the sim."
+    },
+    {
+      "id": "sdowrapa",
+      "name": "Day of Wrath",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rblowpal"
+          ],
+          "change": "cost",
+          "resource": "wrath",
+          "set": 0
+        },
+        {
+          "type": "modify",
+          "abilities": [
+            "rblowpal"
+          ],
+          "change": "damage",
+          "multiply": 1.5
+        }
+      ],
+      "duration": 5,
+      "icon": "sun",
+      "description": "Day of Wrath"
+    },
+    {
+      "id": "ssentnpa",
+      "name": "Pronounce",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 1.55,
+          "casterOnly": true
+        }
+      ],
+      "duration": 18,
+      "icon": "sun",
+      "description": "Pronounce",
+      "notes": "Stand-in: more damage taken from you while it lasts, which comes to about the same as storing a share of your damage and dealing it when it ends. A store can't be narrowed to damage on its holder yet."
+    },
+    {
+      "id": "sllighpa",
+      "name": "Last Light",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "damage",
+          "school": "holy",
+          "amount": {
+            "attackPower": 0.5
+          }
+        }
+      ],
+      "duration": 8,
+      "icon": "sun",
+      "description": "Last Light"
+    },
+    {
+      "id": "sslowxpa",
+      "name": "Slowed",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.7
+        }
+      ],
+      "duration": 6,
+      "icon": "sun",
+      "description": "Slowed"
+    },
+    {
+      "id": "srshldpa",
+      "name": "Raised Shield",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "block",
+          "add": 24
+        },
+        {
+          "type": "trigger",
+          "on": "block",
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "amount": {
+              "attackPower": 0.4
+            },
+            "school": "holy"
+          }
+        }
+      ],
+      "duration": 6,
+      "icon": "sun",
+      "description": "Raised Shield"
+    },
+    {
+      "id": "sopenxpa",
+      "name": "Rushing In",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 2.5
+        }
+      ],
+      "duration": 5,
+      "icon": "sun",
+      "description": "Rushing In"
+    },
+    {
+      "id": "sunbrkpa",
+      "name": "Unbroken",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.6
+        }
+      ],
+      "duration": 12,
+      "icon": "sun",
+      "description": "Unbroken"
+    },
+    {
+      "id": "sdtk0xpa",
+      "name": "Defender toughness",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.74,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender toughness"
+    },
+    {
+      "id": "sdtk1xpa",
+      "name": "Defender toughness",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.9459459459459459,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender toughness"
+    },
+    {
+      "id": "sdtk2xpa",
+      "name": "Defender toughness",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.9657142857142859,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender toughness"
+    },
+    {
+      "id": "sdmg0xpa",
+      "name": "Defender might",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "hstrkpal",
+            "rblowpal",
+            "swdefpal",
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 0.6733,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender might"
+    },
+    {
+      "id": "sdmg1xpa",
+      "name": "Defender might",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "hstrkpal",
+            "rblowpal",
+            "swdefpal",
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 1.728946977573147,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender might"
+    },
+    {
+      "id": "sdmg2xpa",
+      "name": "Defender might",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "hstrkpal",
+            "rblowpal",
+            "swdefpal",
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 1.1995533029808438,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender might"
+    },
+    {
+      "id": "sdmg3xpa",
+      "name": "Defender might",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "hstrkpal",
+            "rblowpal",
+            "swdefpal",
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 1.5658837009452877,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender might"
+    },
+    {
+      "id": "sdmg4xpa",
+      "name": "Defender might",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "hstrkpal",
+            "rblowpal",
+            "swdefpal",
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 0.975395591329004,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender might"
+    },
+    {
+      "id": "sdmg5xpa",
+      "name": "Defender might",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "hstrkpal",
+            "rblowpal",
+            "swdefpal",
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 1.2416541635408853,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender might"
+    },
+    {
+      "id": "sthr0xpa",
+      "name": "Defender threat",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 1.2766,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender threat"
+    },
+    {
+      "id": "sthr1xpa",
+      "name": "Defender threat",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 0.999060003133323,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender threat"
+    },
+    {
+      "id": "sthr2xpa",
+      "name": "Defender threat",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 1.036459150070566,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender threat"
+    },
+    {
+      "id": "sthr3xpa",
+      "name": "Defender threat",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 1.0569634616839396,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender threat"
+    },
+    {
+      "id": "sthr4xpa",
+      "name": "Defender threat",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 0.9446034926996851,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender threat"
+    },
+    {
+      "id": "sthr5xpa",
+      "name": "Defender threat",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 1.0927413244430972,
+          "when": [
+            {
+              "status": "sdefenpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Defender threat"
+    },
+    {
+      "id": "sstsenpa",
+      "name": "Branding Blows",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 1.6,
+          "casterOnly": true
+        }
+      ],
+      "duration": 4,
+      "icon": "sun",
+      "description": "Branding Blows",
+      "notes": "Stand-in: more damage taken from you while it lasts, which comes to about the same as storing a share of your damage and dealing it when it ends. A store can't be narrowed to damage on its holder yet."
+    },
+    {
+      "id": "smendapa",
+      "name": "Self-Mending",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.025
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "statusGained",
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": -1
+          },
+          "statuses": [
+            "smendapa"
+          ]
+        }
+      ],
+      "duration": 6,
+      "icon": "sun",
+      "description": "Self-Mending"
+    },
+    {
+      "id": "sreadypa",
+      "name": "Raised Shield",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "block",
+          "add": 24
+        },
+        {
+          "type": "trigger",
+          "on": "block",
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "amount": {
+              "attackPower": 0.4
+            },
+            "school": "holy"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "statusGained",
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": -2
+          },
+          "statuses": [
+            "sreadypa"
+          ]
+        }
+      ],
+      "duration": 4,
+      "icon": "sun",
+      "description": "Raised Shield"
+    },
+    {
+      "id": "tbedgepa",
+      "name": "Bright Edge",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "crit",
+          "effect": {
+            "type": "cooldown",
+            "affects": "self",
+            "abilities": [
+              "smitepal"
+            ],
+            "reset": true
+          },
+          "abilities": [
+            "hstrkpal"
+          ],
+          "chance": 0.25
+        },
+        {
+          "type": "trigger",
+          "on": "crit",
+          "effect": {
+            "type": "cooldown",
+            "affects": "self",
+            "abilities": [
+              "smitepal"
+            ],
+            "reset": true
+          },
+          "abilities": [
+            "sweeppal"
+          ],
+          "chance": 0.1
+        }
+      ],
+      "icon": "sun",
+      "description": "Bright Edge"
+    },
+    {
+      "id": "tdeepwpa",
+      "name": "Deep Wrath",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "resourceMax",
+          "resource": "wrath",
+          "add": 2
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "hit": "auto",
+          "chance": 0.075,
+          "pseudoRandom": true
+        }
+      ],
+      "icon": "sun",
+      "description": "Deep Wrath"
+    },
+    {
+      "id": "tsteadpa",
+      "name": "Steady Wrath",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "cast",
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "abilities": [
+            "hstrkpal"
+          ],
+          "every": 4,
+          "when": [
+            {
+              "not": {
+                "status": "stsw0xpa",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Steady Wrath"
+    },
+    {
+      "id": "twidelpa",
+      "name": "Wide Light",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "abilities": [
+            "swdefpal"
+          ],
+          "chance": 0.15,
+          "pseudoRandom": true
+        }
+      ],
+      "icon": "sun",
+      "description": "Wide Light"
+    },
+    {
+      "id": "tqmercpa",
+      "name": "Quick Mercy",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "cast",
+          "abilities": [
+            "rblowpal"
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "sqmerxpa"
+          }
+        }
+      ],
+      "icon": "sun",
+      "description": "Quick Mercy"
+    },
+    {
+      "id": "thlighpa",
+      "name": "Healing Light",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "effect": {
+            "type": "heal",
+            "affects": "self",
+            "amount": {
+              "maxHealth": 0.03
+            }
+          },
+          "abilities": [
+            "smitepal"
+          ],
+          "when": [
+            {
+              "status": "srenewpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Healing Light"
+    },
+    {
+      "id": "theldlpa",
+      "name": "Held Light",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "block",
+          "effect": {
+            "type": "heal",
+            "affects": "self",
+            "amount": {
+              "maxHealth": 0.02
+            }
+          },
+          "when": [
+            {
+              "status": "srenewpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Held Light"
+    },
+    {
+      "id": "tsmendpa",
+      "name": "Self-Mending",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "healthBelow",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "smendapa"
+          },
+          "threshold": 50,
+          "when": [
+            {
+              "resource": "wrath",
+              "above": 0.5
+            },
+            {
+              "not": {
+                "status": "smendapa",
+                "on": "self"
+              }
+            },
+            {
+              "not": {
+                "status": "srenewpa",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Self-Mending"
+    },
+    {
+      "id": "tshsenpa",
+      "name": "Final Word",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "sentnpal"
+          ],
+          "addEffects": [
+            {
+              "type": "damage",
+              "affects": "enemies",
+              "around": "target",
+              "radius": 10,
+              "softCap": 6,
+              "exceptTarget": true,
+              "amount": {
+                "attackPower": 0.5
+              },
+              "school": "holy"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Final Word",
+      "notes": "Stand-in: softCap 6 for the square-root area rule."
+    },
+    {
+      "id": "tlgsenpa",
+      "name": "Lingering Word",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "smitepal"
+          ],
+          "addEffects": [
+            {
+              "type": "extend",
+              "affects": "target",
+              "status": "ssentnpa",
+              "seconds": 4,
+              "maxShare": 0.22
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Lingering Word"
+    },
+    {
+      "id": "tstsenpa",
+      "name": "Branding Blows",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "smitepal"
+          ],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "target",
+              "status": "sstsenpa"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Branding Blows",
+      "notes": "A talent can't take a button away yet, so Pronounce's button stays."
+    },
+    {
+      "id": "tretlipa",
+      "name": "Returned Light",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "block",
+          "effect": {
+            "type": "heal",
+            "affects": "self",
+            "amount": {
+              "maxHealth": 0.003
+            }
+          },
+          "when": [
+            {
+              "status": "srshldpa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Returned Light"
+    },
+    {
+      "id": "tlguarpa",
+      "name": "Long Guard",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rshldpal"
+          ],
+          "spendsUpTo": 2,
+          "addEffects": [
+            {
+              "type": "extend",
+              "affects": "self",
+              "status": "srshldpa",
+              "perSpent": 2
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Long Guard"
+    },
+    {
+      "id": "trdyshpa",
+      "name": "Ready Shield",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "sreadypa"
+          },
+          "hit": "auto",
+          "when": [
+            {
+              "resource": "wrath",
+              "full": true
+            },
+            {
+              "not": {
+                "status": "srshldpa",
+                "on": "self"
+              }
+            },
+            {
+              "not": {
+                "status": "sreadypa",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "sreadypa"
+          },
+          "hit": "direct",
+          "when": [
+            {
+              "resource": "wrath",
+              "full": true
+            },
+            {
+              "not": {
+                "status": "srshldpa",
+                "on": "self"
+              }
+            },
+            {
+              "not": {
+                "status": "sreadypa",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Ready Shield"
+    },
+    {
+      "id": "tlgdaypa",
+      "name": "Long Day",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "crit",
+          "effect": {
+            "type": "extend",
+            "affects": "self",
+            "status": "sdowrapa",
+            "seconds": 2.0,
+            "maxShare": 0.67
+          },
+          "when": [
+            {
+              "status": "sdowrapa",
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Long Day"
+    },
+    {
+      "id": "tforkdpa",
+      "name": "Forked Light",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "smitepal"
+          ],
+          "addEffects": [
+            {
+              "type": "damage",
+              "affects": "enemies",
+              "around": "target",
+              "radius": 15,
+              "max": 1,
+              "exceptTarget": true,
+              "amount": {
+                "attackPower": 0.8
+              },
+              "school": "holy",
+              "when": [
+                {
+                  "status": "soutpopa",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Forked Light"
+    },
+    {
+      "id": "tonelipa",
+      "name": "One Light",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "none"
+        }
+      ],
+      "icon": "sun",
+      "description": "One Light"
+    },
+    {
+      "id": "ttwinvpa",
+      "name": "Twin Vows",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "none"
+        }
+      ],
+      "icon": "sun",
+      "description": "Twin Vows",
+      "notes": "Needs a per-caster limit of two on Vow; Vow keeps its limit of one for now."
+    },
+    {
+      "id": "tkeptvpa",
+      "name": "Kept Vow",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "skeptxpa"
+          },
+          "when": [
+            {
+              "status": "svowxxpa",
+              "on": "target"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Kept Vow",
+      "notes": "Stand-in: each hit you take from the Vowed enemy stacks 2% less damage taken, up to 5; the stacks time out rather than reset when it hits someone else."
+    },
+    {
+      "id": "tstvowpa",
+      "name": "Standing Vow",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "tauntpal"
+          ],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "target",
+              "status": "svowxxpa"
+            }
+          ]
+        }
+      ],
+      "icon": "sun",
+      "description": "Standing Vow",
+      "notes": "A talent can't take a button away yet, so Vow's button stays."
+    },
+    {
+      "id": "sswr0xpa",
+      "name": "Avenger sweep",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "sweeppal"
+          ],
+          "change": "damage",
+          "multiply": 1.28,
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sswr1xpa",
+      "name": "Avenger sweep",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "sweeppal"
+          ],
+          "change": "damage",
+          "multiply": 1.125,
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sswr2xpa",
+      "name": "Avenger sweep",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "sweeppal"
+          ],
+          "change": "damage",
+          "multiply": 1.1111111111111112,
+          "when": [
+            {
+              "status": "savenmpa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srsh0xpa",
+      "name": "Rush In rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 0.32
+        }
+      ]
+    },
+    {
+      "id": "srsh1xpa",
+      "name": "Rush In rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 1.4375
+        }
+      ]
+    },
+    {
+      "id": "srsh2xpa",
+      "name": "Rush In rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 1.2826086956521738
+        }
+      ]
+    },
+    {
+      "id": "srsh3xpa",
+      "name": "Rush In rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 1.2372881355932204
+        }
+      ]
+    },
+    {
+      "id": "srsh4xpa",
+      "name": "Rush In rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 1.178082191780822
+        }
+      ]
+    },
+    {
+      "id": "srsh5xpa",
+      "name": "Rush In rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rushipal"
+          ],
+          "change": "damage",
+          "multiply": 1.1627906976744187
+        }
+      ]
+    },
+    {
+      "id": "stbe0xpa",
+      "name": "Talent rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "crit",
+          "effect": {
+            "type": "cooldown",
+            "affects": "self",
+            "abilities": [
+              "smitepal"
+            ],
+            "reset": true
+          },
+          "abilities": [
+            "hstrkpal"
+          ],
+          "chance": 0.15,
+          "when": [
+            {
+              "status": "tbedgepa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stbe1xpa",
+      "name": "Talent rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "crit",
+          "effect": {
+            "type": "cooldown",
+            "affects": "self",
+            "abilities": [
+              "smitepal"
+            ],
+            "reset": true
+          },
+          "abilities": [
+            "hstrkpal"
+          ],
+          "chance": 0.05,
+          "when": [
+            {
+              "status": "tbedgepa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stbe2xpa",
+      "name": "Talent rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "crit",
+          "effect": {
+            "type": "cooldown",
+            "affects": "self",
+            "abilities": [
+              "smitepal"
+            ],
+            "reset": true
+          },
+          "abilities": [
+            "hstrkpal"
+          ],
+          "chance": 0.2,
+          "when": [
+            {
+              "status": "tbedgepa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stdw0xpa",
+      "name": "Talent rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "hit": "auto",
+          "chance": 0.1,
+          "pseudoRandom": true,
+          "when": [
+            {
+              "status": "tdeepwpa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stsw0xpa",
+      "name": "Talent rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "cast",
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "abilities": [
+            "hstrkpal"
+          ],
+          "every": 2,
+          "when": [
+            {
+              "status": "tsteadpa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stwl0xpa",
+      "name": "Talent rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "abilities": [
+            "swdefpal"
+          ],
+          "chance": 0.05,
+          "pseudoRandom": true,
+          "when": [
+            {
+              "status": "twidelpa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stwl1xpa",
+      "name": "Talent rank",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "wrath",
+            "amount": 1
+          },
+          "abilities": [
+            "swdefpal"
+          ],
+          "chance": 0.1,
+          "pseudoRandom": true,
+          "when": [
+            {
+              "status": "twidelpa",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "smavstpa",
+      "name": "Devotion",
+      "kind": "buff",
+      "duration": 20,
+      "maxStacks": 8,
+      "consumedBy": {
+        "abilities": [
+          "smitepal",
+          "hstrkpal"
+        ]
+      },
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "smitepal",
+            "hstrkpal"
+          ],
+          "change": "damage",
+          "multiply": 1,
+          "mastery": 24
+        }
+      ],
+      "description": "Your next Smite or Hallowed Strike hits harder for each stack."
+    },
+    {
+      "id": "ssmc2xpa",
+      "name": "Second Smite charge",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "smitepal"
+          ],
+          "change": "charges",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "sawexxpa",
+      "name": "Awed",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "stun"
+        }
+      ],
+      "dispel": "magic",
+      "duration": 4
+    },
+    {
+      "id": "sironapa",
+      "name": "Iron Aura",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "physical",
+          "multiply": 0.95
+        }
+      ]
+    },
+    {
+      "id": "sironmpa",
+      "name": "Iron Aura",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "aura",
+          "affects": "allies",
+          "radius": 60,
+          "status": "sironapa"
+        }
+      ],
+      "group": "palaura",
+      "notes": "One aura at a time: the group replaces the old one. It lasts until replaced."
+    },
+    {
+      "id": "sswifapa",
+      "name": "Swift Aura",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 1.1
+        }
+      ]
+    },
+    {
+      "id": "sswifmpa",
+      "name": "Swift Aura",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "aura",
+          "affects": "allies",
+          "radius": 60,
+          "status": "sswifapa"
+        }
+      ],
+      "group": "palaura",
+      "notes": "One aura at a time: the group replaces the old one. It lasts until replaced."
+    },
+    {
+      "id": "scalmapa",
+      "name": "Calm Aura",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "holy",
+          "multiply": 0.9
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "fire",
+          "multiply": 0.9
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "nature",
+          "multiply": 0.9
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "frost",
+          "multiply": 0.9
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "shadow",
+          "multiply": 0.9
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "arcane",
+          "multiply": 0.9
+        }
+      ],
+      "notes": "Stand-in: 10% less magic damage taken, for a chance to resist a spell outright, which the format can't say yet."
+    },
+    {
+      "id": "scalmmpa",
+      "name": "Calm Aura",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "aura",
+          "affects": "allies",
+          "radius": 60,
+          "status": "scalmapa"
+        }
+      ],
+      "group": "palaura",
+      "notes": "One aura at a time: the group replaces the old one. It lasts until replaced."
+    },
+    {
+      "id": "slibeapa",
+      "name": "Liberty Aura",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "statusGained",
+          "chance": 0.3,
+          "effect": {
+            "type": "dispel",
+            "affects": "self",
+            "dispels": [
+              "stun",
+              "root",
+              "fear",
+              "slow"
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "notes": "Stand-in: a 30% chance to shake off each new stun, root, fear or slow, for loss of control that ends sooner, which the format can't say yet."
+    },
+    {
+      "id": "slibempa",
+      "name": "Liberty Aura",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "aura",
+          "affects": "allies",
+          "radius": 60,
+          "status": "slibeapa"
+        }
+      ],
+      "group": "palaura",
+      "notes": "One aura at a time: the group replaces the old one. It lasts until replaced."
+    },
+    {
+      "id": "sflirxpa",
+      "name": "Iron Flare",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.6
+        }
+      ],
+      "duration": 6
+    },
+    {
+      "id": "sflswxpa",
+      "name": "Swift Flare",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 1.5
+        }
+      ],
+      "duration": 6
+    },
+    {
+      "id": "sflcaxpa",
+      "name": "Calm Flare",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "holy",
+          "multiply": 0.4
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "fire",
+          "multiply": 0.4
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "nature",
+          "multiply": 0.4
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "frost",
+          "multiply": 0.4
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "shadow",
+          "multiply": 0.4
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "arcane",
+          "multiply": 0.4
+        }
+      ],
+      "duration": 6,
+      "notes": "Stand-in: 60% less magic damage taken, for resisting most spells."
+    },
+    {
+      "id": "sfllixpa",
+      "name": "Liberty Flare",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "immune",
+          "controls": [
+            "stun",
+            "root",
+            "fear",
+            "slow",
+            "incapacitate",
+            "disorient"
+          ]
+        }
+      ],
+      "duration": 6
+    },
+    {
+      "id": "sjudgxpa",
+      "name": "Judged",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "fear"
+        }
+      ],
+      "dispel": "magic",
+      "breaksOn": [
+        "damage"
+      ],
+      "duration": 15
+    },
+    {
+      "id": "sstfaxpa",
+      "name": "Stand Fast",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.8
+        },
+        {
+          "type": "immune",
+          "controls": [
+            "stun",
+            "knockback",
+            "pull",
+            "pushback"
+          ]
+        }
+      ],
+      "duration": 6
+    },
+    {
+      "id": "sshelxpa",
+      "name": "Shelter",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "physical",
+          "multiply": 0.0
+        }
+      ],
+      "duration": 6
+    },
+    {
+      "id": "svowxxpa",
+      "name": "Vow",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "damage",
+          "amount": {
+            "attackPower": 0.04
+          },
+          "school": "holy"
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "effect": {
+            "type": "threat",
+            "affects": "caster",
+            "multiply": 1.5
+          }
+        }
+      ],
+      "limit": 1,
+      "duration": 30,
+      "notes": "Stand-in: mob swings don't fire their own events yet, so the Vowed enemy is hurt a little over time and damage done to it makes you threat, in place of being hurt when it hits others."
+    },
+    {
+      "id": "sqmerxpa",
+      "name": "Quick Mercy",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "tendxpal"
+          ],
+          "change": "castTime",
+          "set": 0
+        }
+      ],
+      "consumedBy": {
+        "abilities": [
+          "tendxpal"
+        ]
+      },
+      "duration": 10
+    },
+    {
+      "id": "skeptxpa",
+      "name": "Kept Vow",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.98,
+          "when": [
+            {
+              "status": "skeptxpa",
+              "on": "self",
+              "stacks": 1
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.98,
+          "when": [
+            {
+              "status": "skeptxpa",
+              "on": "self",
+              "stacks": 2
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.98,
+          "when": [
+            {
+              "status": "skeptxpa",
+              "on": "self",
+              "stacks": 3
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.98,
+          "when": [
+            {
+              "status": "skeptxpa",
+              "on": "self",
+              "stacks": 4
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.98,
+          "when": [
+            {
+              "status": "skeptxpa",
+              "on": "self",
+              "stacks": 5
+            }
+          ]
+        }
+      ],
+      "stacking": "stack",
+      "maxStacks": 5,
+      "duration": 6
+    },
+    {
+      "id": "tdescepa",
+      "name": "Descend",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rblowpal"
+          ],
+          "change": "range",
+          "set": 30
+        },
+        {
+          "type": "modify",
+          "abilities": [
+            "rblowpal"
+          ],
+          "addEffects": [
+            {
+              "type": "move",
+              "affects": "self",
+              "kind": "leap",
+              "to": "target",
+              "height": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "treelipa",
+      "name": "Reel In",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "awexxpal"
+          ],
+          "change": "range",
+          "set": 30
+        },
+        {
+          "type": "modify",
+          "abilities": [
+            "awexxpal"
+          ],
+          "addEffects": [
+            {
+              "type": "move",
+              "affects": "target",
+              "kind": "pull",
+              "to": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tunstopa",
+      "name": "Unstopped",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": [
+            "sfervrpa"
+          ],
+          "statusEffects": [
+            {
+              "type": "immune",
+              "controls": [
+                "slow",
+                "root"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twakexpa",
+      "name": "Wake",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": [
+            "rushipal"
+          ],
+          "addEffects": [
+            {
+              "type": "damage",
+              "affects": "enemies",
+              "around": "target",
+              "radius": 10,
+              "softCap": 6,
+              "amount": {
+                "attackPower": 0.3
+              },
+              "school": "holy"
+            },
+            {
+              "type": "status",
+              "affects": "enemies",
+              "around": "target",
+              "radius": 10,
+              "softCap": 6,
+              "status": "sslowxpa"
+            }
+          ]
+        }
+      ],
+      "notes": "Stand-in: hurts and slows those around where you land, not along the path."
+    },
+    {
+      "id": "sturnxpa",
+      "name": "Turn Back ready",
+      "kind": "buff",
+      "effects": [],
+      "duration": 4
+    },
+    {
+      "id": "tturnbpa",
+      "name": "Turn Back",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "cast",
+          "abilities": [
+            "rushipal"
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "sturnxpa"
+          }
+        }
+      ]
+    }
+  ],
+  "specializations": [
+    {
+      "id": "avenger",
+      "name": "Avenger",
+      "role": "damage",
+      "status": "savenmpa",
+      "abilities": [
+        "smitepal",
+        "fervrpal",
+        "sweeppal",
+        "outpopal",
+        "ringxpal",
+        "sentnpal",
+        "dowrapal",
+        "llighpal"
+      ],
+      "description": "Smites at range and burns with holy light: Smite, Sweeping Light, Pronounce and Day of Wrath."
+    },
+    {
+      "id": "defender",
+      "name": "Defender",
+      "role": "tank",
+      "status": "sdefenpa",
+      "abilities": [
+        "tauntpal",
+        "swdefpal",
+        "rushipal",
+        "rshldpal",
+        "vowxxpal",
+        "cometpal",
+        "miracpal"
+      ],
+      "offhands": [
+        "shield"
+      ],
+      "description": "Holds enemies with a shield: Sweeping Light, Rush In, Raised Shield, Vow and Unbroken."
+    }
+  ],
+  "talents": {
+    "15": [
+      {
+        "id": "tbedgepa",
+        "name": "Bright Edge",
+        "grants": [
+          {
+            "status": "tbedgepa",
+            "spec": "avenger"
+          }
+        ],
+        "specializations": {
+          "avenger": "A quarter of Hallowed Strike's crits, and a tenth of Sweeping Light's, clear Smite's cooldown. More of Hallowed Strike's do at 20, 30 and 40, up to about two thirds."
+        }
+      },
+      {
+        "id": "tdeepwpa",
+        "name": "Deep Wrath",
+        "grants": [
+          {
+            "status": "tdeepwpa"
+          }
+        ],
+        "description": "You hold 2 more wrath, and your swings give wrath more often, more so from 30."
+      },
+      {
+        "id": "tsteadpa",
+        "name": "Steady Wrath",
+        "grants": [
+          {
+            "status": "tsteadpa"
+          }
+        ],
+        "description": "Every fourth Hallowed Strike gives a wrath, and every second one from 30."
+      },
+      {
+        "id": "twidelpa",
+        "name": "Wide Light",
+        "grants": [
+          {
+            "status": "twidelpa",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "Each enemy Sweeping Light hits has a 15% chance to give a wrath: 20% from 30, 30% from 50."
+        }
+      }
+    ],
+    "25": [
+      {
+        "id": "tqmercpa",
+        "name": "Quick Mercy",
+        "grants": [
+          {
+            "status": "tqmercpa"
+          }
+        ],
+        "description": "Righteous Blow makes your next Tend instant."
+      },
+      {
+        "id": "thlighpa",
+        "name": "Healing Light",
+        "grants": [
+          {
+            "status": "thlighpa",
+            "spec": "avenger"
+          }
+        ],
+        "specializations": {
+          "avenger": "While Renewal is healing you, your Smites heal you for 3% of your health."
+        }
+      },
+      {
+        "id": "theldlpa",
+        "name": "Held Light",
+        "grants": [
+          {
+            "status": "theldlpa",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "While Renewal is healing you, each hit you block heals you for 2% of your health."
+        }
+      },
+      {
+        "id": "tsmendpa",
+        "name": "Self-Mending",
+        "grants": [
+          {
+            "status": "tsmendpa"
+          }
+        ],
+        "description": "Renewal goes off by itself when you fall under half health with a wrath to spend."
+      }
+    ],
+    "35": [
+      {
+        "id": "tdescepa",
+        "name": "Descend",
+        "grants": [
+          {
+            "status": "tdescepa"
+          }
+        ],
+        "description": "Righteous Blow works from 30 ft away, and you leap to the target."
+      },
+      {
+        "id": "treelipa",
+        "name": "Reel In",
+        "grants": [
+          {
+            "status": "treelipa"
+          }
+        ],
+        "description": "Awe works from 30 ft away and pulls the target to you."
+      },
+      {
+        "id": "tunstopa",
+        "name": "Unstopped",
+        "grants": [
+          {
+            "status": "tunstopa",
+            "spec": "avenger"
+          }
+        ],
+        "specializations": {
+          "avenger": "Nothing can slow or root you during Fervor."
+        }
+      },
+      {
+        "id": "twakexpa",
+        "name": "Wake",
+        "grants": [
+          {
+            "status": "twakexpa",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "Rush In also hurts and slows the enemies around where you land."
+        }
+      },
+      {
+        "id": "tturnbpa",
+        "name": "Turn Back",
+        "grants": [
+          {
+            "status": "tturnbpa",
+            "spec": "defender"
+          },
+          {
+            "ability": "turnbpal",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "Learn Turn Back: for 4 s after Rush In, leap back 40 ft."
+        }
+      }
+    ],
+    "45": [
+      {
+        "id": "tshsenpa",
+        "name": "Final Word",
+        "grants": [
+          {
+            "status": "tshsenpa",
+            "spec": "avenger"
+          }
+        ],
+        "specializations": {
+          "avenger": "When Pronounce ends, everything near the target takes about what Pronounce did to it."
+        }
+      },
+      {
+        "id": "tlgsenpa",
+        "name": "Lingering Word",
+        "grants": [
+          {
+            "status": "tlgsenpa",
+            "spec": "avenger"
+          }
+        ],
+        "specializations": {
+          "avenger": "Each Smite makes Pronounce last 4 s longer, up to 4 s more."
+        }
+      },
+      {
+        "id": "tstsenpa",
+        "name": "Branding Blows",
+        "grants": [
+          {
+            "status": "tstsenpa",
+            "spec": "avenger"
+          }
+        ],
+        "specializations": {
+          "avenger": "Each Smite leaves a stronger, shorter Pronounce on its target: 60% more damage taken from you for 4 s."
+        }
+      },
+      {
+        "id": "tretlipa",
+        "name": "Returned Light",
+        "grants": [
+          {
+            "status": "tretlipa",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "Each hit you block during Raised Shield heals nearby allies slightly, and you more."
+        }
+      },
+      {
+        "id": "tlguarpa",
+        "name": "Long Guard",
+        "grants": [
+          {
+            "status": "tlguarpa",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "Raised Shield spends up to 2 more wrath, and lasts longer for each."
+        }
+      },
+      {
+        "id": "trdyshpa",
+        "name": "Ready Shield",
+        "grants": [
+          {
+            "status": "trdyshpa",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "When your wrath is full, a swing or a hit on you raises your shield by itself for 4 s, for 2 wrath."
+        }
+      }
+    ],
+    "55": [
+      {
+        "id": "tlgdaypa",
+        "name": "Long Day",
+        "grants": [
+          {
+            "status": "tlgdaypa",
+            "spec": "avenger"
+          }
+        ],
+        "specializations": {
+          "avenger": "While Day of Wrath is on, each crit makes it last 2 s longer, up to 3 s more."
+        }
+      },
+      {
+        "id": "tforkdpa",
+        "name": "Forked Light",
+        "grants": [
+          {
+            "status": "tforkdpa",
+            "spec": "avenger"
+          }
+        ],
+        "specializations": {
+          "avenger": "During Outpouring, Smite also hits a second enemy near the target for twice as much."
+        }
+      },
+      {
+        "id": "tonelipa",
+        "name": "One Light",
+        "grants": [
+          {
+            "status": "tonelipa",
+            "spec": "avenger"
+          },
+          {
+            "ability": "onelipal",
+            "spec": "avenger"
+          },
+          {
+            "ability": "onelipal",
+            "spec": "avenger"
+          }
+        ],
+        "specializations": {
+          "avenger": "Learn One Light in place of Outpouring: Outpouring and Day of Wrath at once, on one cooldown."
+        }
+      },
+      {
+        "id": "ttwinvpa",
+        "name": "Twin Vows",
+        "grants": [
+          {
+            "status": "ttwinvpa",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "Vow can be on two enemies at once."
+        }
+      },
+      {
+        "id": "tkeptvpa",
+        "name": "Kept Vow",
+        "grants": [
+          {
+            "status": "tkeptvpa",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "Each hit you take from a Vowed enemy makes the next ones hurt less, up to a limit."
+        }
+      },
+      {
+        "id": "tstvowpa",
+        "name": "Standing Vow",
+        "grants": [
+          {
+            "status": "tstvowpa",
+            "spec": "defender"
+          }
+        ],
+        "specializations": {
+          "defender": "Taunt leaves Vow on its target by itself."
+        }
+      }
+    ]
+  },
+  "passives": [
+    {
+      "status": "swrathpa",
+      "level": 1
+    },
+    {
+      "status": "swcr18pa",
+      "level": 18
+    },
+    {
+      "status": "sdblokpa",
+      "level": 18
+    },
+    {
+      "status": "sswr0xpa",
+      "level": 30
+    },
+    {
+      "status": "sswr1xpa",
+      "level": 40
+    },
+    {
+      "status": "sswr2xpa",
+      "level": 60
+    },
+    {
+      "status": "srsh0xpa",
+      "level": 20
+    },
+    {
+      "status": "srsh1xpa",
+      "level": 22
+    },
+    {
+      "status": "srsh2xpa",
+      "level": 24
+    },
+    {
+      "status": "srsh3xpa",
+      "level": 26
+    },
+    {
+      "status": "srsh4xpa",
+      "level": 28
+    },
+    {
+      "status": "srsh5xpa",
+      "level": 30
+    },
+    {
+      "status": "stbe0xpa",
+      "level": 20
+    },
+    {
+      "status": "stbe1xpa",
+      "level": 30
+    },
+    {
+      "status": "stbe2xpa",
+      "level": 40
+    },
+    {
+      "status": "stdw0xpa",
+      "level": 30
+    },
+    {
+      "status": "stsw0xpa",
+      "level": 30
+    },
+    {
+      "status": "stwl0xpa",
+      "level": 30
+    },
+    {
+      "status": "stwl1xpa",
+      "level": 50
+    },
+    {
+      "status": "ssmc2xpa",
+      "level": 20
+    },
+    {
+      "status": "sthr0xpa",
+      "level": 10
+    },
+    {
+      "status": "sthr1xpa",
+      "level": 20
+    },
+    {
+      "status": "sthr2xpa",
+      "level": 30
+    },
+    {
+      "status": "sthr3xpa",
+      "level": 40
+    },
+    {
+      "status": "sthr4xpa",
+      "level": 50
+    },
+    {
+      "status": "sthr5xpa",
+      "level": 60
+    },
+    {
+      "status": "sdtk0xpa",
+      "level": 10
+    },
+    {
+      "status": "sdtk1xpa",
+      "level": 15
+    },
+    {
+      "status": "sdtk2xpa",
+      "level": 24
+    },
+    {
+      "status": "sdmg0xpa",
+      "level": 10
+    },
+    {
+      "status": "sdmg1xpa",
+      "level": 20
+    },
+    {
+      "status": "sdmg2xpa",
+      "level": 30
+    },
+    {
+      "status": "sdmg3xpa",
+      "level": 40
+    },
+    {
+      "status": "sdmg4xpa",
+      "level": 50
+    },
+    {
+      "status": "sdmg5xpa",
+      "level": 60
+    }
+  ],
+  "mastery": {
+    "name": "Devotion",
+    "status": "smastxpa",
+    "description": "Avenger: each wrath you spend on Righteous Blow, Fervor or Renewal adds a stack, and your next Smite or Hallowed Strike uses them all up to hit harder for each. Defender: while Raised Shield is up you take less damage and make more threat. Mastery makes both bigger."
+  },
+  "notes": "Draft stock Paladin, levels 1 to 60, built from the class plan (plans/classes-simple-four-paladin.md) at the tuned numbers in the design clone's tmp/simple-four/pal_final28.json. The hidden statuses named Defender might, threat and toughness, Avenger sweep, Rush In rank, Second Smite charge and Talent rank are level ranks the tuning set. A talent can't grow by level yet, so the level 15 talents grow through Talent rank statuses given at levels that only act while you have the talent."
+}

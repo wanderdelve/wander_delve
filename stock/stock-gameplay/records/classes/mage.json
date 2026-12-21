@@ -1,0 +1,5584 @@
+{
+ "id": "mage",
+ "name": "Mage",
+ "description": "A caster in cloth who spends only mana. Levels 1 to 9 are plain magic: force, wards and tricks. At 10 a mage takes up the elements, or blood and healing.",
+ "colors": {
+  "major": "#3a2f7a",
+  "minor": "#c9d4ff"
+ },
+ "primaryStats": [
+  "intellect"
+ ],
+ "resources": [
+  {
+   "key": "mana",
+   "name": "Mana",
+   "kind": "mana",
+   "color": "#5a7fd8"
+  }
+ ],
+ "armor": [
+  {
+   "type": "cloth",
+   "level": 1
+  }
+ ],
+ "weapons": [
+  "staff",
+  "dagger",
+  "wand"
+ ],
+ "offhands": [
+  "orb"
+ ],
+ "startingGear": {
+  "weapon": "staff",
+  "offhand": "none"
+ },
+ "levelCurve": [
+  [
+   1,
+   1
+  ],
+  [
+   60,
+   1
+  ]
+ ],
+ "autoAttackCurve": [
+  [
+   1,
+   0.57
+  ],
+  [
+   60,
+   0.57
+  ]
+ ],
+ "abilities": [
+  {
+   "id": "bboltmag",
+   "name": "Bolt",
+   "level": 1,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.6
+     }
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "arcane",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 4
+    }
+   ],
+   "castTime": 2.5,
+   "levelCurve": [
+    [
+     10,
+     0.4217
+    ],
+    [
+     20,
+     0.472
+    ],
+    [
+     30,
+     0.4529
+    ],
+    [
+     40,
+     0.4204
+    ],
+    [
+     50,
+     0.4134
+    ],
+    [
+     60,
+     0.4481
+    ]
+   ],
+   "icon": "crystal-ball",
+   "description": "A bolt of plain magic. The filler before a specialization, and Blood's when it fights alone.",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.48,
+     "opacity": 0.5
+    },
+    {
+     "effect": "motes",
+     "when": "flight",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.6
+    },
+    {
+     "effect": "burst",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.6,
+     "opacity": 0.6
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:arcane",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:dreambcl-release",
+     "when": "launch",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:dreambcl-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.04
+    }
+   ],
+   "speed": 60,
+   "notes": "Its curve is Blood's fighting curve from 10; before 10 it holds the level-10 size, not tuned yet. Elemental replaces it with Fireball."
+  },
+  {
+   "id": "bsnapmag",
+   "name": "Snap",
+   "level": 1,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.4
+     }
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "arcane",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 3
+    }
+   ],
+   "cooldown": 6,
+   "levelCurve": [
+    [
+     10,
+     0.4217
+    ],
+    [
+     20,
+     0.472
+    ],
+    [
+     30,
+     0.4529
+    ],
+    [
+     40,
+     0.4204
+    ],
+    [
+     50,
+     0.4134
+    ],
+    [
+     60,
+     0.4481
+    ]
+   ],
+   "icon": "magic-swirl",
+   "description": "An instant hit of plain magic on a short cooldown.",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "sparks",
+     "when": "cast",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.4
+    },
+    {
+     "effect": "burst",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.5,
+     "opacity": 0.6
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:shimmer",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:arcane",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Elemental replaces it with Flame Blast."
+  },
+  {
+   "id": "slowmage",
+   "name": "Slow",
+   "level": 2,
+   "target": "enemy",
+   "range": 90,
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "sslowmag"
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility"
+   ],
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 3
+    }
+   ],
+   "description": "One enemy moves at half speed for 10 s.",
+   "icon": "snail",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "swirl",
+     "when": "cast",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.4,
+     "opacity": 0.5
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.7,
+     "on": "target",
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:arcane",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:heavylcl-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Elemental replaces it with Frost Blast, Blood with Blood Spray."
+  },
+  {
+   "id": "bolstmag",
+   "name": "Bolster",
+   "level": 4,
+   "target": "ally",
+   "range": 120,
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "heal",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.2
+     }
+    }
+   ],
+   "tags": [
+    "spell",
+    "heal",
+    "defensive"
+   ],
+   "castTime": 2.5,
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 6
+    }
+   ],
+   "levelCurve": [
+    [
+     1,
+     5.047
+    ],
+    [
+     8,
+     5.047
+    ],
+    [
+     10,
+     4.198
+    ],
+    [
+     15,
+     4.314
+    ],
+    [
+     20,
+     3.688
+    ],
+    [
+     30,
+     3.586
+    ],
+    [
+     40,
+     3.486
+    ],
+    [
+     50,
+     3.575
+    ],
+    [
+     60,
+     3.83
+    ]
+   ],
+   "description": "A small heal with a cast time, on you or an ally.",
+   "icon": "healing",
+   "animation": "castOnAlly",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.4,
+     "opacity": 0.5
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#b8f0c0",
+      "#f4f2ff"
+     ],
+     "scale": 0.7,
+     "direction": "up",
+     "gravity": -1.5,
+     "count": 10
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:soothecl-windup",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:heal",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "About a fifth of a same-level tank's health. Heal sizes are shares of a same-level tank's health from the Blood model, turned into spell power by its level curve, which is read off the stock cleric's main heal. Not yet checked in a group sim. Blood replaces it with Transfusion.",
+   "iconColors": [
+    "#58c060"
+   ]
+  },
+  {
+   "id": "mendcmag",
+   "name": "Mender's Charm",
+   "level": 4,
+   "target": "none",
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "allies",
+     "radius": 120,
+     "status": "smendcmg"
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility"
+   ],
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 4
+    }
+   ],
+   "requires": [
+    {
+     "inCombat": false
+    }
+   ],
+   "description": "Charms your party for an hour: each of them gets 5% more healing.",
+   "icon": "linked-rings",
+   "animation": "castOverhead",
+   "visuals": [
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 1.2,
+     "on": "caster",
+     "opacity": 0.4
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 1.0,
+     "on": "caster",
+     "direction": "up",
+     "count": 14
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:charm000-windup",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:charm000-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "The name isn't decided. Not a button in a fight, so it can only be cast out of combat."
+  },
+  {
+   "id": "newtmage",
+   "name": "Newt",
+   "level": 6,
+   "target": "enemy",
+   "range": 90,
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "snewtmag"
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility"
+   ],
+   "castTime": 1.5,
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 5
+    }
+   ],
+   "creatureTypes": [
+    "humanoid",
+    "beast",
+    "dragonkin"
+   ],
+   "description": "Turns a humanoid, beast or dragon into a newt for up to 30 s. Damage breaks it. One at a time.",
+   "icon": "frog",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "swirl",
+     "when": "cast",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.5,
+     "opacity": 0.5
+    },
+    {
+     "effect": "smoke",
+     "when": "impact",
+     "colors": [
+      "#7fd07f",
+      "#e4e0ff"
+     ],
+     "scale": 0.8,
+     "on": "target",
+     "count": 12,
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:lullcl00-windup",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:lullcl00-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "creatureTypes counts for nothing in the game yet. The newt itself is a control status: no newt body yet."
+  },
+  {
+   "id": "conjwmag",
+   "name": "Conjure Water",
+   "level": 6,
+   "target": "self",
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "heal",
+     "affects": "self",
+     "amount": {
+      "maxHealth": 0.1
+     }
+    },
+    {
+     "type": "resource",
+     "affects": "self",
+     "resource": "mana",
+     "amount": {
+      "shareOf": {
+       "of": "maxResource",
+       "resource": "mana",
+       "share": 0.1
+      }
+     }
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility"
+   ],
+   "channel": {
+    "duration": 10,
+    "ticks": 10
+   },
+   "castWhileMoving": false,
+   "requires": [
+    {
+     "inCombat": false
+    }
+   ],
+   "description": "Out of combat, conjure water and drink it: over 10 s you get back all your health and mana. Moving stops it.",
+   "icon": "water-drop",
+   "animation": "castChannel",
+   "visuals": [
+    {
+     "effect": "motes",
+     "when": "channel",
+     "colors": [
+      "#7fd8ff",
+      "#eefaff"
+     ],
+     "scale": 0.8,
+     "on": "caster",
+     "rate": 6,
+     "duration": "cast",
+     "direction": "up",
+     "gravity": -0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:tide0000-channelLoop",
+     "when": "channel",
+     "volume": 0.03,
+     "pitchVariation": 0.04,
+     "loop": true
+    }
+   ],
+   "notes": "Stand-in: no effect makes an item yet (format gaps 8), so it's a channel that restores health and mana. Damage breaking it isn't expressible as written; moving does."
+  },
+  {
+   "id": "wardmage",
+   "name": "Ward",
+   "level": 8,
+   "target": "self",
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "swardmag"
+    }
+   ],
+   "tags": [
+    "spell",
+    "defensive"
+   ],
+   "cooldown": 20,
+   "gcd": 0,
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 5
+    }
+   ],
+   "description": "A shield on you that soaks up damage worth a fifth of your health, for 30 s.",
+   "icon": "magic-shield",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "shield",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.7,
+     "on": "caster",
+     "opacity": 0.35
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.5,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:dreamwcl-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Not tuned: a fifth of your health is a placeholder."
+  },
+  {
+   "id": "astepmag",
+   "name": "Arcane Step",
+   "level": 12,
+   "target": "self",
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "move",
+     "affects": "self",
+     "kind": "blink",
+     "distance": 30
+    },
+    {
+     "type": "dispel",
+     "affects": "self",
+     "dispels": [
+      "root"
+     ],
+     "count": 3
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility",
+    "movement"
+   ],
+   "cooldown": 20,
+   "gcd": 0,
+   "levelCurve": [
+    [
+     1,
+     5.047
+    ],
+    [
+     8,
+     5.047
+    ],
+    [
+     10,
+     4.198
+    ],
+    [
+     15,
+     4.314
+    ],
+    [
+     20,
+     3.688
+    ],
+    [
+     30,
+     3.586
+    ],
+    [
+     40,
+     3.486
+    ],
+    [
+     50,
+     3.575
+    ],
+    [
+     60,
+     3.83
+    ]
+   ],
+   "description": "A short hop forward, 30 ft. Works while you're rooted, and frees you.",
+   "icon": "teleport",
+   "animation": "none",
+   "visuals": [
+    {
+     "effect": "flare",
+     "when": "cast",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.6,
+     "on": "caster",
+     "opacity": 0.6
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.7,
+     "on": "caster",
+     "count": 12
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:sleepwcl-release",
+     "when": "cast",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:sleepwcl-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Its level curve is the heal curve, for the Pulse Step Between puts down."
+  },
+  {
+   "id": "cutshmag",
+   "name": "Cut Short",
+   "level": 14,
+   "target": "enemy",
+   "range": 90,
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "interrupt",
+     "affects": "target",
+     "lockout": 4
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility"
+   ],
+   "cooldown": 24,
+   "gcd": 0,
+   "description": "Interrupts a cast, and locks that school out for 4 s.",
+   "icon": "interdiction",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "bolt",
+     "when": "flight",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.5
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.5,
+     "on": "target",
+     "opacity": 0.6
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:quellcl0-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Elemental replaces it with Shocking Blast."
+  },
+  {
+   "id": "unweamag",
+   "name": "Unweave",
+   "level": 16,
+   "target": "ally",
+   "range": 120,
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "dispel",
+     "affects": "target",
+     "dispels": [
+      "magic"
+     ]
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility"
+   ],
+   "cooldown": 8,
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 4
+    }
+   ],
+   "description": "Takes a magic effect off an ally.",
+   "icon": "cancel",
+   "animation": "castOnAlly",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.4,
+     "opacity": 0.5
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.6,
+     "on": "target"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:unweavkn-release",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:unweavkn-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "The name isn't decided."
+  },
+  {
+   "id": "silenmag",
+   "name": "Silence",
+   "level": 18,
+   "target": "ground",
+   "range": 90,
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "effectArea",
+     "affects": "enemies",
+     "around": "ground",
+     "radius": 20,
+     "lasts": 20,
+     "every": 1,
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "ssilenmg"
+     }
+    },
+    {
+     "type": "effectArea",
+     "affects": "allies",
+     "around": "ground",
+     "radius": 20,
+     "lasts": 20,
+     "every": 1,
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "ssilenmg"
+     }
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility"
+   ],
+   "cooldown": 90,
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 8
+    }
+   ],
+   "description": "A zone 20 ft across where nobody can cast, friend or foe, for 20 s.",
+   "icon": "silenced",
+   "animation": "castGround",
+   "visuals": [
+    {
+     "effect": "decal",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 1.0,
+     "on": "ground",
+     "radius": 20,
+     "spin": 0.03,
+     "opacity": 0.4
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 1.4,
+     "on": "ground",
+     "radius": 18,
+     "count": 20,
+     "opacity": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:shimmer",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:insomncl-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Two areas, one for enemies and one for allies, since an area touches one side (format gaps). Not tuned."
+  },
+  {
+   "id": "bmomentm",
+   "name": "Bright Moment",
+   "level": 20,
+   "target": "none",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "allies",
+     "radius": 120,
+     "status": "sbrightm"
+    }
+   ],
+   "tags": [
+    "cooldown"
+   ],
+   "cooldown": 180,
+   "gcd": 0,
+   "icon": "sun-radiations",
+   "description": "For 10 s, you and your party have 20% more chance to crit.",
+   "animation": "castOverhead",
+   "visuals": [
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#ffe08a",
+      "#ffffff"
+     ],
+     "scale": 1.2,
+     "on": "caster",
+     "opacity": 0.6
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#ffe08a",
+      "#ffffff"
+     ],
+     "scale": 1.5,
+     "on": "caster",
+     "opacity": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:holy",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "The name isn't decided. 3 min cooldown, so quest play holds it.",
+   "iconColors": [
+    "#e8c040"
+   ]
+  },
+  {
+   "id": "elsewmag",
+   "name": "Elsewhere",
+   "level": 26,
+   "target": "self",
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "selsewmg"
+    }
+   ],
+   "tags": [
+    "spell",
+    "defensive"
+   ],
+   "cooldown": 240,
+   "gcd": 0,
+   "description": "For 6 s nothing can hurt you, and you can't act.",
+   "icon": "invisible",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 1.0,
+     "on": "caster",
+     "opacity": 0.4
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.8,
+     "on": "caster",
+     "direction": "up",
+     "count": 16
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:cocooncl-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Stand-in: you take no damage and are stunned for its time. Not tuned."
+  },
+  {
+   "id": "decoymag",
+   "name": "Decoy",
+   "level": 40,
+   "target": "self",
+   "school": "arcane",
+   "effects": [
+    {
+     "type": "summon",
+     "affects": "self",
+     "unit": "udecoymg",
+     "lasts": 6,
+     "max": 1
+    }
+   ],
+   "tags": [
+    "spell",
+    "defensive"
+   ],
+   "cooldown": 60,
+   "gcd": 0,
+   "description": "Leaves an image of you that enemies nearby attack for 6 s.",
+   "icon": "shadow-follower",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.8,
+     "on": "caster",
+     "opacity": 0.5
+    },
+    {
+     "effect": "smoke",
+     "when": "impact",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.8,
+     "on": "caster",
+     "count": 10,
+     "opacity": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:whoosh",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Stand-in: a summon that taunts around it (format gaps). Its look is a placeholder: there's no copy-the-caster look."
+  },
+  {
+   "id": "drawinmg",
+   "name": "Draw In",
+   "level": 46,
+   "target": "self",
+   "effects": [
+    {
+     "type": "resource",
+     "affects": "self",
+     "resource": "mana",
+     "amount": {
+      "shareOf": {
+       "of": "maxResource",
+       "resource": "mana",
+       "share": 0.16666666666666666
+      }
+     }
+    }
+   ],
+   "tags": [
+    "utility"
+   ],
+   "cooldown": 120,
+   "channel": {
+    "duration": 3,
+    "ticks": 3
+   },
+   "castWhileMoving": false,
+   "icon": "meditation",
+   "description": "Channel for 3 s to draw back half your mana.",
+   "animation": "castChannel",
+   "visuals": [
+    {
+     "effect": "motes",
+     "when": "channel",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.9,
+     "on": "caster",
+     "rate": 8,
+     "duration": "cast",
+     "direction": "up",
+     "gravity": -0.5
+    },
+    {
+     "effect": "swirl",
+     "when": "channel",
+     "colors": [
+      "#8f7fff",
+      "#e4e0ff"
+     ],
+     "scale": 0.8,
+     "on": "caster",
+     "duration": "cast",
+     "opacity": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:trancecl-channelLoop",
+     "when": "channel",
+     "volume": 0.03,
+     "pitchVariation": 0.04,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "id": "fireball",
+   "name": "Fireball",
+   "level": 10,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.7
+     },
+     "when": [
+      {
+       "not": {
+        "anyOf": [
+         {
+          "status": "sburnmag",
+          "on": "target"
+         },
+         {
+          "status": "skindlmg",
+          "on": "target"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "spellPower": 1.47
+     },
+     "when": [
+      {
+       "anyOf": [
+        {
+         "status": "sburnmag",
+         "on": "target"
+        },
+        {
+         "status": "skindlmg",
+         "on": "target"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "fire",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 7.5
+    }
+   ],
+   "castTime": 3.0,
+   "levelCurve": [
+    [
+     10,
+     0.3465
+    ],
+    [
+     20,
+     0.3508
+    ],
+    [
+     30,
+     0.3215
+    ],
+    [
+     40,
+     0.2797
+    ],
+    [
+     50,
+     0.2678
+    ],
+    [
+     60,
+     0.2555
+    ]
+   ],
+   "icon": "fireball",
+   "description": "A slow-cast ball of fire, much harder on a burning enemy.",
+   "replaces": "bboltmag",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#ff7a1a",
+      "#ffd27a"
+     ],
+     "scale": 0.6,
+     "opacity": 0.6
+    },
+    {
+     "effect": "embers",
+     "when": "flight",
+     "colors": [
+      "#ff7a1a",
+      "#ffd27a"
+     ],
+     "scale": 0.8
+    },
+    {
+     "effect": "burst",
+     "when": "impact",
+     "colors": [
+      "#ff7a1a",
+      "#ffd27a"
+     ],
+     "scale": 0.9,
+     "opacity": 0.7
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:embermnk-release",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:fire",
+     "when": "launch",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:explosion",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.04
+    }
+   ],
+   "speed": 50,
+   "iconColors": [
+    "#e05828"
+   ]
+  },
+  {
+   "id": "fjoltmag",
+   "name": "Flame Blast",
+   "level": 10,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.35
+     }
+    },
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "sburnmag"
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "fire",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 5
+    }
+   ],
+   "cooldown": 6,
+   "cooldownGroup": "blast",
+   "levelCurve": [
+    [
+     10,
+     0.3465
+    ],
+    [
+     20,
+     0.3508
+    ],
+    [
+     30,
+     0.3215
+    ],
+    [
+     40,
+     0.2797
+    ],
+    [
+     50,
+     0.2678
+    ],
+    [
+     60,
+     0.2555
+    ]
+   ],
+   "icon": "fire-ray",
+   "description": "An instant blast of fire that leaves the enemy burning for 18 s. Shares a short cooldown with the other blasts.",
+   "replaces": "bsnapmag",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "sparks",
+     "when": "cast",
+     "colors": [
+      "#ff7a1a",
+      "#ffd27a"
+     ],
+     "scale": 0.4
+    },
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#ff7a1a",
+      "#ffd27a"
+     ],
+     "scale": 0.6,
+     "on": "target",
+     "opacity": 0.6
+    },
+    {
+     "effect": "embers",
+     "when": "impact",
+     "colors": [
+      "#ff7a1a",
+      "#ffd27a"
+     ],
+     "scale": 0.5,
+     "on": "target"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:fire",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:embermnk-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "iconColors": [
+    "#e05828"
+   ]
+  },
+  {
+   "id": "forkmage",
+   "name": "Forked Bolt",
+   "level": 10,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.55
+     }
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "nature",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 8
+    }
+   ],
+   "castTime": 2.0,
+   "extraTargets": {
+    "max": 3,
+    "radius": 30,
+    "share": 0.7
+   },
+   "levelCurve": [
+    [
+     10,
+     0.3465
+    ],
+    [
+     20,
+     0.3508
+    ],
+    [
+     30,
+     0.3215
+    ],
+    [
+     40,
+     0.2797
+    ],
+    [
+     50,
+     0.2598
+    ],
+    [
+     60,
+     0.2478
+    ]
+   ],
+   "icon": "lightning-branches",
+   "description": "Lightning that hits its target and jumps to up to 3 more enemies nearby, for less.",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "sparks",
+     "when": "cast",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 0.5
+    },
+    {
+     "effect": "bolt",
+     "when": "flight",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 0.6,
+     "texture": "lightning"
+    },
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 0.6,
+     "opacity": 0.6
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:forkedli-windup",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:forkedli-release",
+     "when": "launch",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:forkedli-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "It hits the target and up to 3 within 30 ft of it, rather than hopping enemy to enemy (format gaps).",
+   "iconColors": [
+    "#8098f0"
+   ]
+  },
+  {
+   "id": "ispearmg",
+   "name": "Ice Spear",
+   "level": 12,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.32
+     }
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "frost",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 1
+    }
+   ],
+   "castTime": 1.5,
+   "levelCurve": [
+    [
+     10,
+     0.3465
+    ],
+    [
+     20,
+     0.3508
+    ],
+    [
+     30,
+     0.3215
+    ],
+    [
+     40,
+     0.2797
+    ],
+    [
+     50,
+     0.2678
+    ],
+    [
+     60,
+     0.2555
+    ]
+   ],
+   "icon": "ice-spear",
+   "description": "A quick spear of ice. Crits for certain after Frost Blast.",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#7fd8ff",
+      "#eefaff"
+     ],
+     "scale": 0.4,
+     "opacity": 0.5
+    },
+    {
+     "effect": "beam",
+     "when": "impact",
+     "colors": [
+      "#7fd8ff",
+      "#eefaff"
+     ],
+     "scale": 0.4,
+     "opacity": 0.6
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#7fd8ff",
+      "#eefaff"
+     ],
+     "scale": 0.6
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:frost",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:frostmnk-release",
+     "when": "launch",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:frostmnk-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "It lands at once, with no flight: a travel time lets a second spear go before the first uses up Ice Ready, which cost 8% in long fights.",
+   "iconColors": [
+    "#58b8e8"
+   ]
+  },
+  {
+   "id": "frjoltmg",
+   "name": "Frost Blast",
+   "level": 16,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.55
+     }
+    },
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "schilmag"
+    },
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sicermag"
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "frost",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 4
+    }
+   ],
+   "cooldown": 6,
+   "cooldownGroup": "blast",
+   "levelCurve": [
+    [
+     10,
+     0.3465
+    ],
+    [
+     20,
+     0.3508
+    ],
+    [
+     30,
+     0.3215
+    ],
+    [
+     40,
+     0.2797
+    ],
+    [
+     50,
+     0.2678
+    ],
+    [
+     60,
+     0.2555
+    ]
+   ],
+   "icon": "snowflake-1",
+   "description": "An instant blast of ice that chills the enemy to half speed for 6 s, and makes your next Ice Spear crit. Shares the blasts' cooldown.",
+   "replaces": "slowmage",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "sparks",
+     "when": "cast",
+     "colors": [
+      "#7fd8ff",
+      "#eefaff"
+     ],
+     "scale": 0.4
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#7fd8ff",
+      "#eefaff"
+     ],
+     "scale": 0.7,
+     "on": "target"
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#7fd8ff",
+      "#eefaff"
+     ],
+     "scale": 0.6,
+     "on": "target",
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:frost",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:frostmnk-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "iconColors": [
+    "#58b8e8"
+   ]
+  },
+  {
+   "id": "shjoltmg",
+   "name": "Shocking Blast",
+   "level": 20,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "enemies",
+     "around": "target",
+     "radius": 15,
+     "amount": {
+      "spellPower": 0.55
+     },
+     "softCap": 5,
+     "max": 5
+    },
+    {
+     "type": "interrupt",
+     "affects": "target",
+     "lockout": 4
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "nature",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 4
+    }
+   ],
+   "cooldown": 6,
+   "cooldownGroup": "blast",
+   "levelCurve": [
+    [
+     10,
+     0.3465
+    ],
+    [
+     20,
+     0.3508
+    ],
+    [
+     30,
+     0.3215
+    ],
+    [
+     40,
+     0.2797
+    ],
+    [
+     50,
+     0.2678
+    ],
+    [
+     60,
+     0.2555
+    ]
+   ],
+   "icon": "lightning-arc",
+   "description": "An instant blast of lightning that hurts up to 5 enemies within 15 ft of its target, and interrupts the target. Shares the blasts' cooldown.",
+   "replaces": "cutshmag",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "sparks",
+     "when": "cast",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 0.5
+    },
+    {
+     "effect": "bolt",
+     "when": "impact",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 0.7,
+     "on": "target",
+     "texture": "lightning"
+    },
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 1.0,
+     "on": "target",
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:lightning",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:lightnin-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Area damage past 5 should shrink by the square root; the engine shares by count, so it's capped at 5 here (format gaps 2).",
+   "iconColors": [
+    "#8098f0"
+   ]
+  },
+  {
+   "id": "rstormmg",
+   "name": "Rising Storm",
+   "level": 24,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sstormmg"
+    }
+   ],
+   "tags": [
+    "cooldown"
+   ],
+   "cooldown": 180,
+   "gcd": 0,
+   "icon": "lightning-storm",
+   "description": "For 15 s you cast 40% faster. 3 min cooldown.",
+   "animation": "castOverhead",
+   "visuals": [
+    {
+     "effect": "swirl",
+     "when": "impact",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 1.0,
+     "on": "caster",
+     "opacity": 0.5
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 0.8,
+     "on": "caster"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:stormmnk-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "iconColors": [
+    "#8098f0"
+   ]
+  },
+  {
+   "id": "quakemag",
+   "name": "Shatter",
+   "level": 30,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "enemies",
+     "around": "target",
+     "radius": 15,
+     "status": "squakemg"
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "nature",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 10
+    }
+   ],
+   "cooldown": 20,
+   "levelCurve": [
+    [
+     10,
+     0.3465
+    ],
+    [
+     20,
+     0.3508
+    ],
+    [
+     30,
+     0.3215
+    ],
+    [
+     40,
+     0.2797
+    ],
+    [
+     50,
+     0.2678
+    ],
+    [
+     60,
+     0.2555
+    ]
+   ],
+   "icon": "earth-crack",
+   "description": "Breaks the ground under enemies within 15 ft of the target: for 8 s they take damage each second and move slower.",
+   "animation": "castGround",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#8a6a3a",
+      "#d8b878"
+     ],
+     "scale": 0.5,
+     "opacity": 0.5
+    },
+    {
+     "effect": "decal",
+     "when": "impact",
+     "colors": [
+      "#8a6a3a",
+      "#d8b878"
+     ],
+     "scale": 1.0,
+     "on": "target",
+     "radius": 15,
+     "opacity": 0.6
+    },
+    {
+     "effect": "shards",
+     "when": "impact",
+     "colors": [
+      "#8a6a3a",
+      "#d8b878"
+     ],
+     "scale": 1.2,
+     "on": "target",
+     "radius": 12,
+     "count": 18
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:ston1mnk-release",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:stonemnk-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Built as a debuff on each enemy around the target, as tuned, rather than a patch of ground. Area damage past 5 should shrink by the square root, which a debuff on each can't do yet (format gaps 2).",
+   "iconColors": [
+    "#b08040"
+   ]
+  },
+  {
+   "id": "sentinmg",
+   "name": "Fire Sentinel",
+   "level": 36,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "ssentimg"
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "fire",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 8
+    }
+   ],
+   "cooldown": 20,
+   "levelCurve": [
+    [
+     10,
+     0.3465
+    ],
+    [
+     20,
+     0.3508
+    ],
+    [
+     30,
+     0.3215
+    ],
+    [
+     40,
+     0.2797
+    ],
+    [
+     50,
+     0.2678
+    ],
+    [
+     60,
+     0.2555
+    ]
+   ],
+   "icon": "fire-silhouette",
+   "description": "Plants a fire sentinel that throws fire at your target every 1.5 s for 10 s.",
+   "animation": "castGround",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#ff7a1a",
+      "#ffd27a"
+     ],
+     "scale": 0.6,
+     "opacity": 0.6
+    },
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#ff7a1a",
+      "#ffd27a"
+     ],
+     "scale": 0.8,
+     "on": "target",
+     "opacity": 0.6
+    },
+    {
+     "effect": "embers",
+     "when": "impact",
+     "colors": [
+      "#ff7a1a",
+      "#ffd27a"
+     ],
+     "scale": 0.7,
+     "on": "target"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:embermnk-release",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:fire",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Stand-in, as tuned: a burn on the target. The intended form is a still summon that casts its own fire bolt (format gaps).",
+   "iconColors": [
+    "#e05828"
+   ]
+  },
+  {
+   "id": "gustmage",
+   "name": "Gust",
+   "level": 50,
+   "target": "self",
+   "school": "nature",
+   "effects": [
+    {
+     "type": "move",
+     "affects": "enemies",
+     "radius": 30,
+     "kind": "knockback",
+     "distance": 25,
+     "height": 4
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility"
+   ],
+   "cooldown": 30,
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 4
+    }
+   ],
+   "description": "Throws back every enemy within 30 ft of you.",
+   "icon": "wind-slap",
+   "animation": "shout",
+   "visuals": [
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#d0e8ff",
+      "#ffffff"
+     ],
+     "scale": 1.4,
+     "on": "caster",
+     "opacity": 0.5
+    },
+    {
+     "effect": "smoke",
+     "when": "impact",
+     "colors": [
+      "#d0e8ff",
+      "#ffffff"
+     ],
+     "scale": 1.2,
+     "on": "caster",
+     "count": 16,
+     "opacity": 0.3
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:gust0000-release",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:gust0000-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Not tuned."
+  },
+  {
+   "id": "btstormm",
+   "name": "Become the Storm",
+   "level": 60,
+   "target": "self",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "sbtsmag"
+    }
+   ],
+   "tags": [
+    "cooldown"
+   ],
+   "cooldown": 180,
+   "gcd": 0,
+   "icon": "tornado",
+   "description": "For 20 s you can cast on the move, each blast has its own cooldown, and Flame and Frost Blast do half again as much. 3 min cooldown.",
+   "animation": "castBig",
+   "visuals": [
+    {
+     "effect": "swirl",
+     "when": "impact",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 1.3,
+     "on": "caster",
+     "opacity": 0.6
+    },
+    {
+     "effect": "sparks",
+     "when": "impact",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 1.0,
+     "on": "caster"
+    },
+    {
+     "effect": "shockwave",
+     "when": "impact",
+     "colors": [
+      "#9fb8ff",
+      "#ffffff"
+     ],
+     "scale": 1.2,
+     "on": "caster",
+     "opacity": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:callstor-impact",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:thunderb-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04,
+     "delay": 0.2
+    }
+   ],
+   "iconColors": [
+    "#8098f0"
+   ]
+  },
+  {
+   "id": "bsprymag",
+   "name": "Blood Spray",
+   "level": 10,
+   "target": "enemy",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.4
+     }
+    },
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "sbslowmg"
+    },
+    {
+     "type": "heal",
+     "affects": "self",
+     "amount": {
+      "shareOf": {
+       "of": "casterMaxHealth",
+       "share": 0.03
+      }
+     }
+    }
+   ],
+   "tags": [
+    "spell"
+   ],
+   "range": 120,
+   "school": "shadow",
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 5
+    }
+   ],
+   "cooldown": 8,
+   "extraTargets": {
+    "max": 2,
+    "radius": 8,
+    "share": 1.0
+   },
+   "levelCurve": [
+    [
+     10,
+     0.4217
+    ],
+    [
+     20,
+     0.472
+    ],
+    [
+     30,
+     0.4529
+    ],
+    [
+     40,
+     0.4204
+    ],
+    [
+     50,
+     0.4134
+    ],
+    [
+     60,
+     0.4481
+    ]
+   ],
+   "icon": "bleeding-wound",
+   "description": "Sprays blood on the target and up to 2 enemies beside it, slowing them for 6 s and healing you a little.",
+   "replaces": "slowmage",
+   "animation": "cast",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 0.4,
+     "opacity": 0.5
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 0.8,
+     "on": "target",
+     "gravity": 2,
+     "count": 16
+    },
+    {
+     "effect": "smoke",
+     "when": "impact",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 0.6,
+     "on": "target",
+     "count": 8,
+     "opacity": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:sapdrain-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:feedoncl-impact",
+     "when": "impact",
+     "volume": 0.04,
+     "pitchVariation": 0.04,
+     "delay": 0.1
+    }
+   ],
+   "notes": "Its name isn't checked against other works yet.",
+   "iconColors": [
+    "#c02838"
+   ]
+  },
+  {
+   "id": "pulsemag",
+   "name": "Pulse",
+   "level": 10,
+   "target": "ally",
+   "range": 120,
+   "school": "shadow",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "spulsemg"
+    }
+   ],
+   "tags": [
+    "spell",
+    "heal",
+    "hot"
+   ],
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 5.25
+    }
+   ],
+   "levelCurve": [
+    [
+     1,
+     5.047
+    ],
+    [
+     8,
+     5.047
+    ],
+    [
+     10,
+     4.198
+    ],
+    [
+     15,
+     4.314
+    ],
+    [
+     20,
+     3.688
+    ],
+    [
+     30,
+     3.586
+    ],
+    [
+     40,
+     3.486
+    ],
+    [
+     50,
+     3.575
+    ],
+    [
+     60,
+     3.83
+    ]
+   ],
+   "description": "An instant heal over time: 30% of a tank's health over 12 s. Healing it can't use flows back to you as health.",
+   "icon": "heart-drop",
+   "animation": "castOnAlly",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 0.3,
+     "opacity": 0.5
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 0.6,
+     "direction": "up",
+     "gravity": -1.2,
+     "count": 8
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:flow0000-release",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:flowimnk-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "The name isn't decided. Heal sizes are shares of a same-level tank's health from the Blood model, turned into spell power by its level curve, which is read off the stock cleric's main heal. Not yet checked in a group sim.",
+   "iconColors": [
+    "#c02838"
+   ]
+  },
+  {
+   "id": "trnsfmag",
+   "name": "Transfusion",
+   "level": 10,
+   "target": "ally",
+   "range": 120,
+   "school": "shadow",
+   "effects": [
+    {
+     "type": "heal",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.1333
+     }
+    }
+   ],
+   "tags": [
+    "spell",
+    "heal"
+   ],
+   "replaces": "bolstmag",
+   "channel": {
+    "duration": 3,
+    "ticks": 3
+   },
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 17
+    }
+   ],
+   "levelCurve": [
+    [
+     1,
+     3.785
+    ],
+    [
+     8,
+     3.785
+    ],
+    [
+     10,
+     3.149
+    ],
+    [
+     15,
+     3.236
+    ],
+    [
+     20,
+     3.688
+    ],
+    [
+     30,
+     3.586
+    ],
+    [
+     40,
+     3.486
+    ],
+    [
+     50,
+     3.575
+    ],
+    [
+     60,
+     3.83
+    ]
+   ],
+   "description": "Channel your blood into an ally for 3 s, healing 40% of a tank's health (30% before level 20), a third each second.",
+   "icon": "chained-heart",
+   "animation": "castChannel",
+   "visuals": [
+    {
+     "effect": "ribbon",
+     "when": "channel",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 0.6,
+     "duration": "cast"
+    },
+    {
+     "effect": "motes",
+     "when": "channel",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 0.7,
+     "on": "target",
+     "rate": 6,
+     "duration": "cast",
+     "direction": "up"
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:tide0000-channelLoop",
+     "when": "channel",
+     "volume": 0.03,
+     "pitchVariation": 0.04,
+     "loop": true,
+     "pitch": 0.8
+    },
+    {
+     "sound": "stock-audio:mend0000-impact",
+     "when": "impact",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "The name isn't decided. Heal sizes are shares of a same-level tank's health from the Blood model, turned into spell power by its level curve, which is read off the stock cleric's main heal. Not yet checked in a group sim.",
+   "iconColors": [
+    "#c02838"
+   ]
+  },
+  {
+   "id": "restrmag",
+   "name": "Restart",
+   "level": 10,
+   "target": "ally",
+   "range": 120,
+   "school": "shadow",
+   "effects": [
+    {
+     "type": "resurrect",
+     "affects": "target",
+     "health": 50
+    }
+   ],
+   "tags": [
+    "spell",
+    "utility"
+   ],
+   "castTime": 8,
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 20
+    }
+   ],
+   "requires": [
+    {
+     "inCombat": false
+    }
+   ],
+   "description": "Out of combat, starts a dead ally's heart again, with half their health.",
+   "icon": "heart-beats",
+   "animation": "pray",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 0.8,
+     "opacity": 0.5
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 1.0,
+     "on": "target",
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:awakencl-windup",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:awakencl-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "iconColors": [
+    "#c02838"
+   ]
+  },
+  {
+   "id": "sacrfmag",
+   "name": "Sacrifice",
+   "level": 12,
+   "target": "ally",
+   "range": 120,
+   "school": "shadow",
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "self",
+     "amount": {
+      "maxHealth": 0.3
+     }
+    },
+    {
+     "type": "heal",
+     "affects": "target",
+     "amount": {
+      "spellPower": 0.3
+     }
+    }
+   ],
+   "tags": [
+    "spell",
+    "heal"
+   ],
+   "noCrit": true,
+   "cooldown": 12,
+   "levelCurve": [
+    [
+     1,
+     5.047
+    ],
+    [
+     8,
+     5.047
+    ],
+    [
+     10,
+     4.198
+    ],
+    [
+     15,
+     4.314
+    ],
+    [
+     20,
+     3.688
+    ],
+    [
+     30,
+     3.586
+    ],
+    [
+     40,
+     3.486
+    ],
+    [
+     50,
+     3.575
+    ],
+    [
+     60,
+     3.83
+    ]
+   ],
+   "requires": [
+    {
+     "health": "self",
+     "above": 50
+    },
+    {
+     "targetIs": "other"
+    }
+   ],
+   "description": "Spend 30% of your own health on a big instant heal on another ally: 30% of a tank's health. No mana. 12 s cooldown.",
+   "icon": "cut-palm",
+   "animation": "castOnAlly",
+   "visuals": [
+    {
+     "effect": "flare",
+     "when": "cast",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 0.6,
+     "on": "caster",
+     "opacity": 0.6
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 1.0,
+     "direction": "up",
+     "gravity": -1.5,
+     "count": 16
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 0.7,
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:feedoncl-impact",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:heal",
+     "when": "impact",
+     "volume": 0.06,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Stand-in: health costs aren't in the format (format gaps 6), so it damages you and needs you above 50%, which keeps you above 20%. The plan's 'takes only what's above 20%' isn't expressible. Heal sizes are shares of a same-level tank's health from the Blood model, turned into spell power by its level curve, which is read off the stock cleric's main heal. Not yet checked in a group sim.",
+   "iconColors": [
+    "#c02838"
+   ]
+  },
+  {
+   "id": "dpulsmag",
+   "name": "Deep Pulse",
+   "level": 24,
+   "target": "ally",
+   "range": 120,
+   "school": "shadow",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "sdpulsmg"
+    }
+   ],
+   "tags": [
+    "spell",
+    "heal",
+    "hot"
+   ],
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 10
+    }
+   ],
+   "levelCurve": [
+    [
+     1,
+     5.047
+    ],
+    [
+     8,
+     5.047
+    ],
+    [
+     10,
+     4.198
+    ],
+    [
+     15,
+     4.314
+    ],
+    [
+     20,
+     3.688
+    ],
+    [
+     30,
+     3.586
+    ],
+    [
+     40,
+     3.486
+    ],
+    [
+     50,
+     3.575
+    ],
+    [
+     60,
+     3.83
+    ]
+   ],
+   "description": "A stronger, longer heal over time: 60% of a tank's health over 18 s. On one ally at a time.",
+   "icon": "heart-plus",
+   "animation": "castOnAlly",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 0.5,
+     "opacity": 0.5
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 0.9,
+     "direction": "up",
+     "gravity": -1.2,
+     "count": 12
+    },
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 0.6,
+     "opacity": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:flow0000-windup",
+     "when": "cast",
+     "volume": 0.035,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:flow0000-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "notes": "Heal sizes are shares of a same-level tank's health from the Blood model, turned into spell power by its level curve, which is read off the stock cleric's main heal. Not yet checked in a group sim.",
+   "iconColors": [
+    "#c02838"
+   ]
+  },
+  {
+   "id": "redrnmag",
+   "name": "Red Rain",
+   "level": 30,
+   "target": "self",
+   "school": "shadow",
+   "effects": [
+    {
+     "type": "heal",
+     "affects": "allies",
+     "radius": 40,
+     "amount": {
+      "spellPower": 0.07
+     }
+    }
+   ],
+   "tags": [
+    "spell",
+    "heal"
+   ],
+   "channel": {
+    "duration": 3,
+    "ticks": 3
+   },
+   "cost": [
+    {
+     "resource": "mana",
+     "percent": 14.000000000000002
+    }
+   ],
+   "levelCurve": [
+    [
+     1,
+     5.047
+    ],
+    [
+     8,
+     5.047
+    ],
+    [
+     10,
+     4.198
+    ],
+    [
+     15,
+     4.314
+    ],
+    [
+     20,
+     3.688
+    ],
+    [
+     30,
+     3.586
+    ],
+    [
+     40,
+     3.486
+    ],
+    [
+     50,
+     3.575
+    ],
+    [
+     60,
+     3.83
+    ]
+   ],
+   "description": "Channel a rain of blood for 3 s, healing everyone in your party within 40 ft by 7% of a tank's health each second.",
+   "icon": "drop",
+   "animation": "castChannel",
+   "visuals": [
+    {
+     "effect": "motes",
+     "when": "channel",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 1.6,
+     "on": "caster",
+     "radius": 30,
+     "rate": 20,
+     "duration": "cast",
+     "gravity": 3
+    },
+    {
+     "effect": "decal",
+     "when": "channel",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 1.0,
+     "on": "caster",
+     "radius": 30,
+     "duration": "cast",
+     "opacity": 0.3
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:monsoon0-release",
+     "when": "cast",
+     "volume": 0.04,
+     "pitchVariation": 0.04
+    },
+    {
+     "sound": "stock-audio:tide0000-channelLoop",
+     "when": "channel",
+     "volume": 0.03,
+     "pitchVariation": 0.04,
+     "loop": true
+    }
+   ],
+   "notes": "The name isn't decided. Heal sizes are shares of a same-level tank's health from the Blood model, turned into spell power by its level curve, which is read off the stock cleric's main heal. Not yet checked in a group sim.",
+   "iconColors": [
+    "#c02838"
+   ]
+  },
+  {
+   "id": "rheartmg",
+   "name": "Racing Heart",
+   "level": 50,
+   "target": "self",
+   "school": "shadow",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "self",
+     "status": "srheartm"
+    }
+   ],
+   "tags": [
+    "spell",
+    "cooldown"
+   ],
+   "cooldown": 30,
+   "gcd": 0,
+   "description": "For 4 s your heals over time tick 1.75 times as often. 30 s cooldown.",
+   "icon": "heart-beats",
+   "animation": "castSelf",
+   "visuals": [
+    {
+     "effect": "ring",
+     "when": "impact",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 0.9,
+     "on": "caster",
+     "opacity": 0.5
+    },
+    {
+     "effect": "flare",
+     "when": "impact",
+     "colors": [
+      "#8a0f1e",
+      "#e0485a"
+     ],
+     "scale": 0.8,
+     "on": "caster",
+     "opacity": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:low-rush",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "iconColors": [
+    "#c02838"
+   ]
+  },
+  {
+   "id": "sheartmg",
+   "name": "Second Heart",
+   "level": 60,
+   "target": "ally",
+   "range": 120,
+   "school": "shadow",
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "sshearmg"
+    }
+   ],
+   "tags": [
+    "spell",
+    "cooldown"
+   ],
+   "cooldown": 300,
+   "gcd": 0,
+   "description": "For 10 s, an ally who would die is healed to half health instead. 5 min cooldown.",
+   "icon": "heart-wings",
+   "animation": "castOnAlly",
+   "visuals": [
+    {
+     "effect": "glow",
+     "when": "cast",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 0.6,
+     "opacity": 0.5
+    },
+    {
+     "effect": "shield",
+     "when": "impact",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 0.7,
+     "opacity": 0.3
+    },
+    {
+     "effect": "motes",
+     "when": "impact",
+     "colors": [
+      "#e0485a",
+      "#ffb0b8"
+     ],
+     "scale": 0.8,
+     "direction": "up",
+     "count": 14
+    }
+   ],
+   "sounds": [
+    {
+     "sound": "stock-audio:echoincl-impact",
+     "when": "impact",
+     "volume": 0.05,
+     "pitchVariation": 0.04
+    }
+   ],
+   "iconColors": [
+    "#c02838"
+   ]
+  },
+  {
+   "id": "dtauntmg",
+   "name": "Decoy's Lure",
+   "level": 40,
+   "target": "self",
+   "description": "Draws enemies nearby to the decoy.",
+   "icon": "shadow-follower",
+   "effects": [
+    {
+     "type": "taunt",
+     "affects": "enemies",
+     "radius": 30,
+     "duration": 6
+    }
+   ],
+   "cooldown": 6,
+   "gcd": 0,
+   "tags": [
+    "utility"
+   ],
+   "animation": "none"
+  }
+ ],
+ "statuses": [
+  {
+   "id": "selemmag",
+   "name": "Elemental",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "none"
+    }
+   ]
+  },
+  {
+   "id": "sbloodmg",
+   "name": "Blood",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "none"
+    }
+   ]
+  },
+  {
+   "id": "sbslowmg",
+   "name": "Blood Spray",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "movementSpeed",
+     "multiply": 0.7
+    }
+   ],
+   "duration": 6,
+   "icon": "bleeding-wound",
+   "description": "Moving slower.",
+   "dispel": "magic"
+  },
+  {
+   "id": "sslowmag",
+   "name": "Slow",
+   "kind": "debuff",
+   "icon": "snail",
+   "description": "Moving at half speed.",
+   "dispel": "magic",
+   "duration": 10,
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "movementSpeed",
+     "multiply": 0.5
+    }
+   ],
+   "aura": {
+    "effect": "motes",
+    "colors": [
+     "#8f7fff",
+     "#e4e0ff"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status",
+    "rate": 2
+   }
+  },
+  {
+   "id": "smastmag",
+   "name": "Arcana",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageDone",
+     "multiply": 1,
+     "mastery": 0.6,
+     "when": [
+      {
+       "status": "selemmag",
+       "on": "self"
+      },
+      {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "status": "sburnmag",
+           "on": "target"
+          },
+          {
+           "status": "skindlmg",
+           "on": "target"
+          },
+          {
+           "status": "swildfmg",
+           "on": "target"
+          }
+         ]
+        },
+        {
+         "status": "schilmag",
+         "on": "target"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "stat",
+     "stat": "damageDone",
+     "multiply": 1,
+     "mastery": 0.6,
+     "when": [
+      {
+       "status": "selemmag",
+       "on": "self"
+      },
+      {
+       "anyOf": [
+        {
+         "status": "sburnmag",
+         "on": "target"
+        },
+        {
+         "status": "skindlmg",
+         "on": "target"
+        },
+        {
+         "status": "swildfmg",
+         "on": "target"
+        }
+       ]
+      },
+      {
+       "status": "schilmag",
+       "on": "target"
+      }
+     ]
+    },
+    {
+     "type": "stat",
+     "stat": "healingDone",
+     "categories": [
+      "hot"
+     ],
+     "multiply": 1,
+     "mastery": 2.0,
+     "when": [
+      {
+       "status": "sbloodmg",
+       "on": "self"
+      },
+      {
+       "health": "target",
+       "below": 75
+      }
+     ]
+    }
+   ],
+   "description": "Elemental: your spells do more to an enemy you've burned or chilled, and twice that to one that's both. Blood: your heals over time heal more on allies under 75% health.",
+   "notes": "Each part is gated on its spec's status. Blood's part is sized from the heal model (twice mastery on a hurt ally's heals over time); whether the engine judges the ally's health on each tick is untested."
+  },
+  {
+   "id": "sfreecrt",
+   "name": "Crits make the next spell free",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "crit",
+     "abilities": [
+      "ispearmg"
+     ],
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sfreemag"
+     },
+     "when": [
+      {
+       "status": "selemmag",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "description": "An Ice Spear crit makes your next spell free."
+  },
+  {
+   "id": "sfreemag",
+   "name": "Free spell",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "tag": "spell",
+     "change": "cost",
+     "multiply": 0
+    }
+   ],
+   "duration": 10,
+   "consumedBy": {
+    "tag": "spell",
+    "uses": 1
+   },
+   "icon": "sparkles",
+   "description": "Your next spell is free."
+  },
+  {
+   "id": "sburnmag",
+   "name": "Burning",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 2,
+     "does": "damage",
+     "school": "fire",
+     "amount": {
+      "spellPower": 0.1
+     }
+    }
+   ],
+   "duration": 18,
+   "icon": "fire-ray",
+   "description": "Burning.",
+   "dispel": "magic",
+   "aura": {
+    "effect": "embers",
+    "colors": [
+     "#ff7a1a",
+     "#ffd27a"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status"
+   }
+  },
+  {
+   "id": "sicermag",
+   "name": "Ice Ready",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "ispearmg"
+     ],
+     "change": "critChance",
+     "add": 100
+    }
+   ],
+   "duration": 10,
+   "consumedBy": {
+    "abilities": [
+     "ispearmg"
+    ],
+    "uses": 1
+   },
+   "icon": "ice-spear",
+   "description": "Your next Ice Spear crits."
+  },
+  {
+   "id": "schilmag",
+   "name": "Chilled",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "movementSpeed",
+     "multiply": 0.5
+    }
+   ],
+   "duration": 6,
+   "icon": "snowflake-1",
+   "description": "Chilled: moving at half speed.",
+   "dispel": "magic",
+   "aura": {
+    "effect": "motes",
+    "colors": [
+     "#7fd8ff",
+     "#eefaff"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status",
+    "rate": 2
+   }
+  },
+  {
+   "id": "squakemg",
+   "name": "Shatter",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 1,
+     "does": "damage",
+     "school": "nature",
+     "amount": {
+      "spellPower": 0.25
+     }
+    },
+    {
+     "type": "stat",
+     "stat": "movementSpeed",
+     "multiply": 0.7
+    }
+   ],
+   "duration": 8,
+   "icon": "earth-crack",
+   "description": "Hurt each second, and moving slower."
+  },
+  {
+   "id": "ssentimg",
+   "name": "Fire Sentinel",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 1.5,
+     "does": "damage",
+     "school": "fire",
+     "amount": {
+      "spellPower": 0.28
+     }
+    }
+   ],
+   "duration": 10,
+   "icon": "fire-silhouette",
+   "description": "A fire sentinel throws fire at it.",
+   "aura": {
+    "effect": "embers",
+    "colors": [
+     "#ff7a1a",
+     "#ffd27a"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status"
+   }
+  },
+  {
+   "id": "sstormmg",
+   "name": "Rising Storm",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "haste",
+     "add": 40
+    }
+   ],
+   "duration": 15,
+   "icon": "lightning-storm",
+   "description": "Casting 40% faster.",
+   "aura": {
+    "effect": "sparks",
+    "colors": [
+     "#9fb8ff",
+     "#ffffff"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status"
+   }
+  },
+  {
+   "id": "sbrightm",
+   "name": "Bright Moment",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "critChance",
+     "add": 20
+    }
+   ],
+   "duration": 10,
+   "icon": "sun-radiations",
+   "description": "20% more chance to crit."
+  },
+  {
+   "id": "sbtsmag",
+   "name": "Become the Storm",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "fjoltmag",
+      "frjoltmg",
+      "shjoltmg"
+     ],
+     "overrides": {
+      "cooldownGroup": ""
+     }
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "fjoltmag",
+      "frjoltmg"
+     ],
+     "change": "damage",
+     "multiply": 1.5
+    },
+    {
+     "type": "modify",
+     "tag": "spell",
+     "overrides": {
+      "castWhileMoving": true
+     }
+    }
+   ],
+   "duration": 20,
+   "icon": "tornado",
+   "description": "Casting on the move, each blast on its own cooldown, and Flame and Frost Blast harder.",
+   "aura": {
+    "effect": "swirl",
+    "colors": [
+     "#9fb8ff",
+     "#ffffff"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status"
+   }
+  },
+  {
+   "id": "smendcmg",
+   "name": "Mender's Charm",
+   "kind": "buff",
+   "icon": "linked-rings",
+   "description": "5% more healing.",
+   "duration": 3600,
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "healingTaken",
+     "multiply": 1.05
+    }
+   ]
+  },
+  {
+   "id": "snewtmag",
+   "name": "Newt",
+   "kind": "debuff",
+   "icon": "frog",
+   "description": "A newt.",
+   "duration": 30,
+   "dispel": "magic",
+   "limit": 1,
+   "breaksOn": [
+    "damage"
+   ],
+   "tags": [
+    "polymorph"
+   ],
+   "effects": [
+    {
+     "type": "control",
+     "control": "incapacitate"
+    }
+   ],
+   "aura": {
+    "effect": "smoke",
+    "colors": [
+     "#7fd07f",
+     "#e4e0ff"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status",
+    "rate": 2
+   }
+  },
+  {
+   "id": "swardmag",
+   "name": "Ward",
+   "kind": "buff",
+   "icon": "magic-shield",
+   "description": "Soaking up damage.",
+   "duration": 30,
+   "effects": [
+    {
+     "type": "absorb",
+     "amount": {
+      "maxHealth": 0.2
+     }
+    }
+   ],
+   "aura": {
+    "effect": "shield",
+    "colors": [
+     "#8f7fff",
+     "#e4e0ff"
+    ],
+    "scale": 0.6,
+    "opacity": 0.25,
+    "duration": "status"
+   }
+  },
+  {
+   "id": "ssilenmg",
+   "name": "Silenced",
+   "kind": "debuff",
+   "icon": "silenced",
+   "description": "Can't cast.",
+   "duration": 1.5,
+   "effects": [
+    {
+     "type": "control",
+     "control": "silence"
+    }
+   ]
+  },
+  {
+   "id": "selsewmg",
+   "name": "Elsewhere",
+   "kind": "buff",
+   "icon": "invisible",
+   "description": "Elsewhere: nothing can hurt you, and you can't act.",
+   "duration": 6,
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "damageTaken",
+     "multiply": 0
+    },
+    {
+     "type": "control",
+     "control": "stun"
+    }
+   ],
+   "aura": {
+    "effect": "glow",
+    "colors": [
+     "#8f7fff",
+     "#e4e0ff"
+    ],
+    "scale": 0.6,
+    "opacity": 0.5,
+    "duration": "status"
+   }
+  },
+  {
+   "id": "spulsemg",
+   "name": "Pulse",
+   "kind": "buff",
+   "icon": "heart-drop",
+   "description": "Healing over time.",
+   "duration": 12,
+   "dispel": "magic",
+   "stacking": "refresh",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 3,
+     "does": "heal",
+     "category": "hot",
+     "amount": {
+      "spellPower": 0.075
+     }
+    }
+   ],
+   "aura": {
+    "effect": "motes",
+    "colors": [
+     "#e0485a",
+     "#ffb0b8"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status",
+    "direction": "up",
+    "gravity": -0.4,
+    "rate": 2
+   }
+  },
+  {
+   "id": "sdpulsmg",
+   "name": "Deep Pulse",
+   "kind": "buff",
+   "icon": "heart-plus",
+   "description": "Healing over time.",
+   "duration": 18,
+   "dispel": "magic",
+   "stacking": "refresh",
+   "limit": 1,
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 3,
+     "does": "heal",
+     "category": "hot",
+     "amount": {
+      "spellPower": 0.1
+     }
+    }
+   ],
+   "aura": {
+    "effect": "motes",
+    "colors": [
+     "#8a0f1e",
+     "#e0485a"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status",
+    "direction": "up",
+    "gravity": -0.4,
+    "rate": 3
+   }
+  },
+  {
+   "id": "srheartm",
+   "name": "Racing Heart",
+   "kind": "buff",
+   "icon": "heart-beats",
+   "description": "Your heals over time tick 1.75 times as often.",
+   "duration": 4,
+   "effects": [
+    {
+     "type": "modify",
+     "statuses": [
+      "spulsemg",
+      "sdpulsmg",
+      "slpulsmg"
+     ],
+     "change": "tickRate",
+     "multiply": 1.75
+    }
+   ],
+   "aura": {
+    "effect": "ring",
+    "colors": [
+     "#e0485a",
+     "#ffb0b8"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status"
+   }
+  },
+  {
+   "id": "sshearmg",
+   "name": "Second Heart",
+   "kind": "buff",
+   "icon": "heart-wings",
+   "description": "If you would die, you're healed to half health instead.",
+   "duration": 10,
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "wouldDie",
+     "effect": {
+      "type": "heal",
+      "affects": "holder",
+      "amount": {
+       "maxHealth": 0.5
+      }
+     }
+    }
+   ],
+   "aura": {
+    "effect": "shield",
+    "colors": [
+     "#e0485a",
+     "#ffb0b8"
+    ],
+    "scale": 0.6,
+    "opacity": 0.2,
+    "duration": "status"
+   }
+  },
+  {
+   "id": "spbackmg",
+   "name": "Pulse flows back",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "overheal",
+     "statuses": [
+      "spulsemg",
+      "slpulsmg"
+     ],
+     "effect": {
+      "type": "heal",
+      "affects": "self",
+      "amount": {
+       "shareOfTrigger": 1
+      }
+     },
+     "when": [
+      {
+       "status": "sbloodmg",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Pulse's spare healing flows back to the Blood mage as health. Whether an overheal trigger sees the spare of a heal over time on someone else is to test."
+  },
+  {
+   "id": "sextndmg",
+   "name": "Transfusion lengthens heals over time",
+   "kind": "hidden",
+   "description": "Each second of Transfusion adds 1 s to your Pulse and Deep Pulse on that ally, up to their full length.",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "trnsfmag"
+     ],
+     "addEffects": [
+      {
+       "type": "extend",
+       "affects": "target",
+       "status": "spulsemg",
+       "seconds": 1,
+       "maxShare": 1
+      },
+      {
+       "type": "extend",
+       "affects": "target",
+       "status": "sdpulsmg",
+       "seconds": 1,
+       "maxShare": 1
+      }
+     ],
+     "when": [
+      {
+       "status": "sbloodmg",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "maxShare caps how far past its full length it goes, not that it stops at full length. Close enough for the draft."
+  },
+  {
+   "id": "sdecoymg",
+   "name": "Decoy",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "none"
+    }
+   ]
+  },
+  {
+   "id": "sbficemg",
+   "name": "Back and Forth: ice",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "ispearmg"
+     ],
+     "change": "damage",
+     "multiply": 1.2
+    }
+   ],
+   "duration": 15,
+   "consumedBy": {
+    "abilities": [
+     "ispearmg"
+    ],
+    "uses": 1
+   }
+  },
+  {
+   "id": "sbffirmg",
+   "name": "Back and Forth: fire",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "fireball"
+     ],
+     "change": "damage",
+     "multiply": 1.2
+    }
+   ],
+   "duration": 15,
+   "consumedBy": {
+    "abilities": [
+     "fireball"
+    ],
+    "uses": 1
+   }
+  },
+  {
+   "id": "sinstspm",
+   "name": "Second Spear",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "ispearmg"
+     ],
+     "change": "castTime",
+     "set": 0
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "ispearmg"
+     ],
+     "change": "damage",
+     "multiply": 1.15
+    }
+   ],
+   "duration": 10,
+   "consumedBy": {
+    "abilities": [
+     "ispearmg"
+    ],
+    "uses": 1
+   }
+  },
+  {
+   "id": "skindlmg",
+   "name": "Kindling",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 2,
+     "does": "damage",
+     "school": "fire",
+     "amount": {
+      "spellPower": 0.03
+     }
+    }
+   ],
+   "duration": 18
+  },
+  {
+   "id": "swildfmg",
+   "name": "Spreading Embers",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 2,
+     "does": "damage",
+     "school": "fire",
+     "amount": {
+      "spellPower": 0.1
+     }
+    }
+   ],
+   "duration": 18
+  },
+  {
+   "id": "sfjupmag",
+   "name": "Flame Blast lately",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "none"
+    }
+   ],
+   "duration": 18
+  },
+  {
+   "id": "sbrkgdmg",
+   "name": "Broken Ground",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "forkmage"
+     ],
+     "overrides": {
+      "extraTargets": {
+       "max": 5,
+       "radius": 30,
+       "share": 0.7
+      }
+     }
+    }
+   ],
+   "duration": 8
+  },
+  {
+   "id": "squak2mg",
+   "name": "Shatter",
+   "kind": "debuff",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 1,
+     "does": "damage",
+     "school": "nature",
+     "amount": {
+      "spellPower": 0.15
+     }
+    },
+    {
+     "type": "stat",
+     "stat": "movementSpeed",
+     "multiply": 0.7
+    }
+   ],
+   "duration": 16
+  },
+  {
+   "id": "ssstrmmg",
+   "name": "Storm Sentinel",
+   "kind": "buff",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "haste",
+     "add": 30
+    }
+   ],
+   "duration": 4
+  },
+  {
+   "id": "tbackfmg",
+   "name": "Back and Forth",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sbficemg"
+     },
+     "abilities": [
+      "fireball"
+     ]
+    },
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sbffirmg"
+     },
+     "abilities": [
+      "ispearmg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tsecspmg",
+   "name": "Second Spear",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "crit",
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sinstspm"
+     },
+     "abilities": [
+      "ispearmg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tkindlmg",
+   "name": "Kindling",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "fireball"
+     ],
+     "addEffects": [
+      {
+       "type": "status",
+       "affects": "target",
+       "status": "skindlmg"
+      }
+     ]
+    }
+   ],
+   "notes": "The Flame Blast button stays: a talent can't take one away (format gaps 4)."
+  },
+  {
+   "id": "twildfmg",
+   "name": "Spreading Embers",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sfjupmag"
+     },
+     "abilities": [
+      "fjoltmag"
+     ]
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "forkmage"
+     ],
+     "addEffects": [
+      {
+       "type": "status",
+       "affects": "target",
+       "status": "swildfmg",
+       "when": [
+        {
+         "status": "sfjupmag",
+         "on": "self"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tbrokgmg",
+   "name": "Broken Ground",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sbrkgdmg"
+     },
+     "abilities": [
+      "quakemag"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tlongqmg",
+   "name": "Rolling Shatter",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "quakemag"
+     ],
+     "overrides": {
+      "effects": [
+       {
+        "type": "status",
+        "affects": "enemies",
+        "around": "target",
+        "radius": 15,
+        "status": "squak2mg"
+       }
+      ]
+     }
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "quakemag"
+     ],
+     "change": "cooldown",
+     "add": 10
+    }
+   ]
+  },
+  {
+   "id": "tstfrtmg",
+   "name": "Stormfront",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "damage",
+      "affects": "target",
+      "amount": {
+       "spellPower": 0.49500000000000005
+      },
+      "when": [
+       {
+        "status": "sstormmg",
+        "on": "self"
+       }
+      ]
+     },
+     "abilities": [
+      "fireball"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tqsentmg",
+   "name": "Quick Sentinel",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "crit",
+     "effect": {
+      "type": "damage",
+      "affects": "target",
+      "amount": {
+       "spellPower": 0.05600000000000001
+      },
+      "when": [
+       {
+        "status": "ssentimg",
+        "on": "target"
+       }
+      ]
+     },
+     "cooldown": 2
+    }
+   ]
+  },
+  {
+   "id": "tssentmg",
+   "name": "Storm Sentinel",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "ssstrmmg"
+     },
+     "abilities": [
+      "sentinmg"
+     ]
+    }
+   ],
+   "notes": "Stand-in, as tuned: each Fire Sentinel gives a short burst of haste in place of starting Rising Storm, since castAbility doesn't start Rising Storm's cooldown. The Rising Storm button stays (format gaps 4)."
+  },
+  {
+   "id": "tcwardmg",
+   "name": "Cold Ward",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "takeDamage",
+     "hit": "melee",
+     "when": [
+      {
+       "status": "swardmag",
+       "on": "self"
+      }
+     ],
+     "effect": {
+      "type": "status",
+      "affects": "target",
+      "status": "schilmag"
+     }
+    }
+   ],
+   "notes": "Whether the trigger's target is the attacker is to test."
+  },
+  {
+   "id": "twwardmg",
+   "name": "Warm Ward",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "statusExpires",
+     "statuses": [
+      "swardmag"
+     ],
+     "effect": {
+      "type": "heal",
+      "affects": "self",
+      "amount": {
+       "maxHealth": 0.1
+      }
+     }
+    }
+   ],
+   "notes": "Heals half of Ward's full size, not what's left of it (format gaps)."
+  },
+  {
+   "id": "trwardmg",
+   "name": "Ready Ward",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "wouldFallBelow",
+     "threshold": 50,
+     "cooldown": 20,
+     "effect": {
+      "type": "castAbility",
+      "affects": "self",
+      "ability": "wardmage"
+     }
+    }
+   ],
+   "notes": "Auto-cast stand-in: the trigger has Ward's 20 s cooldown of its own, since castAbility doesn't start Ward's (format gaps)."
+  },
+  {
+   "id": "tcstepmg",
+   "name": "Cold Step",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "astepmag"
+     ],
+     "addEffects": [
+      {
+       "type": "status",
+       "affects": "enemies",
+       "around": "self",
+       "radius": 12,
+       "status": "schilmag"
+      }
+     ]
+    }
+   ],
+   "notes": "The chill lands as you go, which may be where you land rather than where you left; to test."
+  },
+  {
+   "id": "tmflammg",
+   "name": "Moving Flame",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "abilities": [
+      "astepmag"
+     ],
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "smflammg"
+     }
+    }
+   ]
+  },
+  {
+   "id": "smflammg",
+   "name": "Moving Flame",
+   "kind": "buff",
+   "icon": "fireball",
+   "description": "Your next Fireball can be cast on the move.",
+   "duration": 10,
+   "consumedBy": {
+    "abilities": [
+     "fireball"
+    ],
+    "uses": 1
+   },
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "fireball"
+     ],
+     "overrides": {
+      "castWhileMoving": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "tslipfmg",
+   "name": "Slip Free",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "astepmag"
+     ],
+     "addEffects": [
+      {
+       "type": "dispel",
+       "affects": "self",
+       "dispels": [
+        "stun",
+        "fear",
+        "incapacitate",
+        "disorient",
+        "slow"
+       ],
+       "count": 5
+      }
+     ]
+    }
+   ],
+   "notes": "Nothing can be used while stunned or controlled yet (format gaps 3), so for now it only frees you from slows and what's left."
+  },
+  {
+   "id": "tcwounmg",
+   "name": "Closed Wound",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "sacrfmag"
+     ],
+     "addEffects": [
+      {
+       "type": "status",
+       "affects": "self",
+       "status": "spulsemg"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tbpricmg",
+   "name": "Blood Price",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "cast",
+     "abilities": [
+      "sacrfmag"
+     ],
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "sbpricmg"
+     }
+    }
+   ]
+  },
+  {
+   "id": "sbpricmg",
+   "name": "Blood Price",
+   "kind": "buff",
+   "icon": "cut-palm",
+   "description": "Your next Transfusion costs no mana.",
+   "duration": 15,
+   "consumedBy": {
+    "abilities": [
+     "trnsfmag"
+    ],
+    "uses": 1
+   },
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "trnsfmag"
+     ],
+     "change": "cost",
+     "multiply": 0
+    }
+   ]
+  },
+  {
+   "id": "tbbloomg",
+   "name": "Borrowed Blood",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "sacrfmag"
+     ],
+     "overrides": {
+      "effects": [
+       {
+        "type": "damage",
+        "affects": "self",
+        "amount": {
+         "maxHealth": 0.21
+        }
+       },
+       {
+        "type": "heal",
+        "affects": "target",
+        "amount": {
+         "spellPower": 0.3
+        }
+       }
+      ],
+      "requires": [
+       {
+        "health": "self",
+        "above": 41
+       },
+       {
+        "targetIs": "other"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "toveinmg",
+   "name": "Open Vein",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "trnsfmag"
+     ],
+     "change": "cost",
+     "multiply": 0.5
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "trnsfmag"
+     ],
+     "addEffects": [
+      {
+       "type": "damage",
+       "affects": "self",
+       "amount": {
+        "maxHealth": 0.02
+       },
+       "when": [
+        {
+         "health": "self",
+         "above": 26
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: 2% of your health each second of the channel, 6% in all, while you're above 26% (format gaps 6)."
+  },
+  {
+   "id": "tfcourmg",
+   "name": "Full Course",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "statusExpires",
+     "statuses": [
+      "spulsemg"
+     ],
+     "effect": {
+      "type": "resource",
+      "affects": "caster",
+      "resource": "mana",
+      "amount": {
+       "shareOf": {
+        "of": "maxResource",
+        "resource": "mana",
+        "share": 0.0158
+       }
+      }
+     }
+    }
+   ],
+   "notes": "Whether this fires for a Pulse running out on someone else is to test."
+  },
+  {
+   "id": "tspulsmg",
+   "name": "Slow Pulse",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "statuses": [
+      "spulsemg"
+     ],
+     "change": "duration",
+     "multiply": 2
+    },
+    {
+     "type": "modify",
+     "statuses": [
+      "spulsemg"
+     ],
+     "change": "amount",
+     "multiply": 0.85
+    }
+   ]
+  },
+  {
+   "id": "twflowmg",
+   "name": "Walking Flow",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "trnsfmag"
+     ],
+     "overrides": {
+      "castWhileMoving": true
+     }
+    }
+   ],
+   "notes": "Walking slowly while channeling isn't expressible; you walk at your usual speed."
+  },
+  {
+   "id": "tstepbmg",
+   "name": "Step Between",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "astepmag"
+     ],
+     "addEffects": [
+      {
+       "type": "status",
+       "affects": "allies",
+       "around": "self",
+       "radius": 15,
+       "status": "spulsemg"
+      }
+     ]
+    }
+   ],
+   "notes": "Lands as you go; whether that's where you left or where you land is to test."
+  },
+  {
+   "id": "trflowmg",
+   "name": "Rising Flow",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "heal",
+     "abilities": [
+      "trnsfmag"
+     ],
+     "effect": {
+      "type": "status",
+      "affects": "self",
+      "status": "srflowmg"
+     }
+    }
+   ],
+   "notes": "Each second of Transfusion stacks a short buff to it; held on another ally it carries over, which the plan doesn't intend."
+  },
+  {
+   "id": "srflowmg",
+   "name": "Rising Flow",
+   "kind": "hidden",
+   "duration": 2,
+   "stacking": "stack",
+   "maxStacks": 2,
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "trnsfmag"
+     ],
+     "change": "healing",
+     "multiply": 1.05
+    }
+   ]
+  },
+  {
+   "id": "tsflowmg",
+   "name": "Split Flow",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "trnsfmag"
+     ],
+     "addEffects": [
+      {
+       "type": "heal",
+       "affects": "allies",
+       "holding": [
+        "spulsemg"
+       ],
+       "exceptTarget": true,
+       "amount": {
+        "spellPower": 0.0533
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tlpulsmg",
+   "name": "Lingering Pulse",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "trnsfmag"
+     ],
+     "addEffects": [
+      {
+       "type": "status",
+       "affects": "target",
+       "status": "slpulsmg"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "slpulsmg",
+   "name": "Pulse",
+   "kind": "buff",
+   "icon": "heart-drop",
+   "description": "Healing over time.",
+   "duration": 12,
+   "dispel": "magic",
+   "stacking": "refresh",
+   "effects": [
+    {
+     "type": "periodic",
+     "every": 3,
+     "does": "heal",
+     "category": "hot",
+     "amount": {
+      "spellPower": 0.0638
+     }
+    }
+   ],
+   "aura": {
+    "effect": "motes",
+    "colors": [
+     "#e0485a",
+     "#ffb0b8"
+    ],
+    "scale": 0.6,
+    "opacity": 0.3,
+    "duration": "status",
+    "direction": "up",
+    "gravity": -0.4,
+    "rate": 2
+   },
+   "notes": "Lingering Pulse's: a Pulse at 60%."
+  },
+  {
+   "id": "tfevermg",
+   "name": "Fever",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "sacrfmag"
+     ],
+     "change": "cooldown",
+     "multiply": 0,
+     "when": [
+      {
+       "status": "srheartm",
+       "on": "self"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tsrainmg",
+   "name": "Soaking Rain",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "redrnmag"
+     ],
+     "addEffects": [
+      {
+       "type": "extend",
+       "affects": "allies",
+       "radius": 40,
+       "status": "spulsemg",
+       "seconds": 1.2
+      },
+      {
+       "type": "extend",
+       "affects": "allies",
+       "radius": 40,
+       "status": "sdpulsmg",
+       "seconds": 1.8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tsheartm",
+   "name": "Startled Heart",
+   "kind": "hidden",
+   "effects": [
+    {
+     "type": "trigger",
+     "on": "allyHealthBelow",
+     "threshold": 35,
+     "cooldown": 30,
+     "effect": {
+      "type": "castAbility",
+      "affects": "self",
+      "ability": "rheartmg"
+     }
+    }
+   ],
+   "notes": "Auto-cast stand-in (format gaps); it fires for any ally getting low, not only one with your Pulse, and the button stays (format gaps 4)."
+  }
+ ],
+ "units": [
+  {
+   "id": "udecoymg",
+   "name": "Decoy",
+   "description": "An image of a mage that draws enemies to it.",
+   "creatureType": "elemental",
+   "look": {
+    "body": "wisp",
+    "coloration": "blue",
+    "scale": 1.0
+   },
+   "speed": 0,
+   "power": {
+    "spellPower": 0,
+    "health": 0.3
+   },
+   "abilities": [
+    "dtauntmg"
+   ],
+   "autocast": [
+    "dtauntmg"
+   ],
+   "areaDamageTaken": 1,
+   "notes": "Its look is a placeholder until there's a copy-the-caster look."
+  }
+ ],
+ "specializations": [
+  {
+   "id": "elemental",
+   "name": "Elemental",
+   "role": "damage",
+   "status": "selemmag",
+   "description": "Fire and ice mostly, with some wind and earth. Three blasts share one short cooldown, so you pick which the moment needs, and fire and ice each set up the next hit.",
+   "abilities": [
+    "fireball",
+    "fjoltmag",
+    "forkmage",
+    "ispearmg",
+    "frjoltmg",
+    "shjoltmg",
+    "rstormmg",
+    "quakemag",
+    "sentinmg",
+    "gustmage",
+    "btstormm"
+   ]
+  },
+  {
+   "id": "blood",
+   "name": "Blood",
+   "role": "healer",
+   "status": "sbloodmg",
+   "description": "The healer. Heals over time do most of the work, and Transfusion keeps them going. Sacrifice trades your own health for a big heal, and keeps Bolt and Snap for fighting alone.",
+   "abilities": [
+    "bsprymag",
+    "pulsemag",
+    "trnsfmag",
+    "restrmag",
+    "sacrfmag",
+    "dpulsmag",
+    "redrnmag",
+    "rheartmg",
+    "sheartmg"
+   ]
+  }
+ ],
+ "talents": {
+  "15": [
+   {
+    "id": "tbackfmg",
+    "name": "Back and Forth",
+    "grants": [
+     {
+      "status": "tbackfmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Fireball makes your next Ice Spear hit harder, and Ice Spear does the same for Fireball."
+    }
+   },
+   {
+    "id": "tsecspmg",
+    "name": "Second Spear",
+    "grants": [
+     {
+      "status": "tsecspmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "When Ice Spear crits, your next Ice Spear is instant."
+    }
+   },
+   {
+    "id": "tkindlmg",
+    "name": "Kindling",
+    "grants": [
+     {
+      "status": "tkindlmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Fireball leaves a weaker burn by itself."
+    }
+   },
+   {
+    "id": "tcwounmg",
+    "name": "Closed Wound",
+    "grants": [
+     {
+      "status": "tcwounmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Sacrifice also puts a Pulse on you, to win back what it cost."
+    }
+   },
+   {
+    "id": "tbpricmg",
+    "name": "Blood Price",
+    "grants": [
+     {
+      "status": "tbpricmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Sacrifice makes your next Transfusion cost no mana."
+    }
+   },
+   {
+    "id": "tbbloomg",
+    "name": "Borrowed Blood",
+    "grants": [
+     {
+      "status": "tbbloomg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Sacrifice costs much less health."
+    }
+   }
+  ],
+  "25": [
+   {
+    "id": "tcwardmg",
+    "name": "Cold Ward",
+    "grants": [
+     {
+      "status": "tcwardmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Anything that hits you in melee while Ward is up is chilled."
+    }
+   },
+   {
+    "id": "twwardmg",
+    "name": "Warm Ward",
+    "grants": [
+     {
+      "status": "twwardmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "When Ward runs out before it breaks, it heals you."
+    }
+   },
+   {
+    "id": "trwardmg",
+    "name": "Ready Ward",
+    "grants": [
+     {
+      "status": "trwardmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Ward goes up by itself if a hit would take you below half health while it's ready."
+    }
+   },
+   {
+    "id": "toveinmg",
+    "name": "Open Vein",
+    "grants": [
+     {
+      "status": "toveinmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Transfusion costs half the mana, and a little of your health."
+    }
+   },
+   {
+    "id": "tfcourmg",
+    "name": "Full Course",
+    "grants": [
+     {
+      "status": "tfcourmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "A Pulse that runs out by itself gives back some of its mana."
+    }
+   },
+   {
+    "id": "tspulsmg",
+    "name": "Slow Pulse",
+    "grants": [
+     {
+      "status": "tspulsmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Pulse lasts twice as long. It heals less each second, but more in all."
+    }
+   }
+  ],
+  "35": [
+   {
+    "id": "tcstepmg",
+    "name": "Cold Step",
+    "grants": [
+     {
+      "status": "tcstepmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Arcane Step chills every enemy near where you left."
+    }
+   },
+   {
+    "id": "tmflammg",
+    "name": "Moving Flame",
+    "grants": [
+     {
+      "status": "tmflammg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "After Arcane Step, you can cast your next Fireball while moving."
+    }
+   },
+   {
+    "id": "tslipfmg",
+    "name": "Slip Free",
+    "grants": [
+     {
+      "status": "tslipfmg"
+     }
+    ],
+    "description": "Arcane Step also frees you from stuns, fears and other loss of control, and removes slows."
+   },
+   {
+    "id": "twflowmg",
+    "name": "Walking Flow",
+    "grants": [
+     {
+      "status": "twflowmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "You can walk while you channel Transfusion."
+    }
+   },
+   {
+    "id": "tstepbmg",
+    "name": "Step Between",
+    "grants": [
+     {
+      "status": "tstepbmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Arcane Step puts a Pulse on allies near where you land."
+    }
+   }
+  ],
+  "45": [
+   {
+    "id": "twildfmg",
+    "name": "Spreading Embers",
+    "grants": [
+     {
+      "status": "twildfmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Forked Bolt on a burning enemy spreads the burn to everything it jumps to."
+    }
+   },
+   {
+    "id": "tbrokgmg",
+    "name": "Broken Ground",
+    "grants": [
+     {
+      "status": "tbrokgmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Forked Bolt jumps to two more enemies if its target is slowed by Shatter."
+    }
+   },
+   {
+    "id": "tlongqmg",
+    "name": "Rolling Shatter",
+    "grants": [
+     {
+      "status": "tlongqmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Shatter lasts twice as long, on a longer cooldown."
+    }
+   },
+   {
+    "id": "trflowmg",
+    "name": "Rising Flow",
+    "grants": [
+     {
+      "status": "trflowmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Transfusion heals more the longer you hold it."
+    }
+   },
+   {
+    "id": "tsflowmg",
+    "name": "Split Flow",
+    "grants": [
+     {
+      "status": "tsflowmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Transfusion also heals every ally who has your Pulse, for much less."
+    }
+   },
+   {
+    "id": "tlpulsmg",
+    "name": "Lingering Pulse",
+    "grants": [
+     {
+      "status": "tlpulsmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Transfusion leaves a Pulse on the ally by itself."
+    }
+   }
+  ],
+  "55": [
+   {
+    "id": "tstfrtmg",
+    "name": "Stormfront",
+    "grants": [
+     {
+      "status": "tstfrtmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "During Rising Storm, each Fireball also sends out a weaker Forked Bolt."
+    }
+   },
+   {
+    "id": "tqsentmg",
+    "name": "Quick Sentinel",
+    "grants": [
+     {
+      "status": "tqsentmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Each of your crits makes Fire Sentinel throw fire at once."
+    }
+   },
+   {
+    "id": "tssentmg",
+    "name": "Storm Sentinel",
+    "grants": [
+     {
+      "status": "tssentmg",
+      "spec": "elemental"
+     }
+    ],
+    "specializations": {
+     "elemental": "Fire Sentinel also starts Rising Storm."
+    }
+   },
+   {
+    "id": "tfevermg",
+    "name": "Fever",
+    "grants": [
+     {
+      "status": "tfevermg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "During Racing Heart, Sacrifice has no cooldown."
+    }
+   },
+   {
+    "id": "tsrainmg",
+    "name": "Soaking Rain",
+    "grants": [
+     {
+      "status": "tsrainmg",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Red Rain makes your heals over time last longer on everyone it heals."
+    }
+   },
+   {
+    "id": "tsheartm",
+    "name": "Startled Heart",
+    "grants": [
+     {
+      "status": "tsheartm",
+      "spec": "blood"
+     }
+    ],
+    "specializations": {
+     "blood": "Racing Heart goes off by itself when an ally gets low."
+    }
+   }
+  ]
+ },
+ "passives": [
+  {
+   "status": "sfreecrt",
+   "level": 22
+  },
+  {
+   "status": "sextndmg",
+   "level": 22
+  },
+  {
+   "status": "spbackmg",
+   "level": 10
+  }
+ ],
+ "mastery": {
+  "name": "Arcana",
+  "description": "Elemental: your spells do more to an enemy you've burned or chilled, and twice that to one that's both. Blood: your heals over time heal more on allies under 75% health.",
+  "status": "smastmag"
+ },
+ "notes": "Draft stock Mage, 2026-12-19. Design: plans/classes-simple-four-mage.md. Elemental's and Blood's fighting numbers are tuned in the combat sim (gen_mage.py, ele_final12); Blood's heals come from its heal model (blood_final9). Abilities marked 'not tuned' have placeholder numbers."
+}
