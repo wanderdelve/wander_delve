@@ -9,6 +9,7 @@ pub mod dungeon;
 pub mod edit;
 pub mod files;
 pub mod grid;
+pub mod icons;
 pub mod land;
 pub mod manifest;
 pub mod names;

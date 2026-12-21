@@ -760,3 +760,58 @@ fn a_dungeon_reached_by_a_linkstone_compacts_and_stones_that_go_nowhere_are_repo
         assert!(found.iter().any(|p| p == want), "{want} in {found:#?}");
     }
 }
+
+#[test]
+fn a_package_naming_an_icon_no_package_has_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    let record = |v: serde_json::Value| match v {
+        serde_json::Value::Object(m) => m,
+        _ => unreachable!(),
+    };
+    let icon = |name: &str| {
+        let meta = record(serde_json::json!({"author": "Someone"}));
+        wanderdelve_source::assets::Asset::new(meta, &format!("{name}.svg"), b"<svg/>".to_vec())
+    };
+    let mut icons = wanderdelve_source::Package::new(wanderdelve_source::Manifest::new("icons", "Icons"));
+    icons.assets.insert("icons", "boots", icon("boots")).unwrap();
+    let icons_src = dir.path().join("icons");
+    icons.write(&icons_src).unwrap();
+    wanderdelve_source::release::build(&icons_src)
+        .unwrap()
+        .write_to(&packages)
+        .unwrap();
+    let mut manifest = wanderdelve_source::Manifest::new("kit", "Kit");
+    manifest.dependencies = vec![wanderdelve_source::manifest::Dependency {
+        slug: "icons".into(),
+        version: Some("0.1".parse().unwrap()),
+        hash: None,
+    }];
+    let mut package = wanderdelve_source::Package::new(manifest);
+    package.assets.insert("icons", "pebble", icon("pebble")).unwrap();
+    for (kind, id, named) in [
+        ("items", "boots", "boots"),
+        ("items", "pebble", "pebble"),
+        ("items", "shoe", "icons:boots"),
+        ("items", "gem", "gem"),
+        ("items", "rock", "icons:pebble"),
+        ("item-templates", "ring", "ring"),
+    ] {
+        let named = record(serde_json::json!({"id": id, "name": id, "icon": named}));
+        package.records.insert(kind, id, named).unwrap();
+    }
+    let src = dir.path().join("kit");
+    package.write(&src).unwrap();
+
+    let done = compact(&src, &packages);
+    assert!(done.release.is_none());
+    assert_eq!(
+        done.problems,
+        vec![
+            "records/item-templates/ring.json: icon ring isn't in any package here",
+            "records/items/gem.json: icon gem isn't in any package here",
+            "records/items/rock.json: icon icons:pebble isn't in any package here",
+        ],
+        "its own pebble and the icons package's boots are there"
+    );
+}
