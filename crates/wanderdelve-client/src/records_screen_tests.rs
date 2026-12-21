@@ -211,6 +211,29 @@ fn an_item_is_added_set_and_given_stats_three_ways() {
 }
 
 #[test]
+fn an_items_icon_is_named_and_its_colours_taken_away() {
+    let dir = package();
+    let mut package = Package::read(dir.path()).unwrap();
+    let mut bread = package.records.of("items").next().unwrap().1.clone();
+    bread.insert("iconColors".into(), json!(["#c08040"]));
+    package.records.insert("items", "bread", bread).unwrap();
+    package.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Bread · common 5 · Not worn");
+    retype(&mut harness, "Icon", "bread");
+    let item = |h: &mut _| saved(h, &dir, "items")[0].clone();
+    let bread = item(&mut harness);
+    assert_eq!(
+        (&bread["icon"], &bread["iconColors"]),
+        (&json!("bread"), &json!(["#c08040"]))
+    );
+    click(&mut harness, "×");
+    let bread = item(&mut harness);
+    assert_eq!(bread["icon"], json!("bread"));
+    assert!(bread.get("iconColors").is_none(), "{bread}");
+}
+
+#[test]
 fn undo_and_redo_have_keys_of_their_own() {
     let dir = package();
     let mut harness = opened(&dir);

@@ -45,6 +45,15 @@
       "type": "string",
       "description": "its bag and tooltip icon, as an item's"
     },
+    "iconColors": {
+      "type": "array",
+      "description": "the colors its icon is drawn in, as an item's",
+      "items": {
+        "$ref": "common.schema.json#/$defs/color"
+      },
+      "minItems": 1,
+      "maxItems": 2
+    },
     "requiredLevel": {
       "type": "integer",
       "minimum": 1

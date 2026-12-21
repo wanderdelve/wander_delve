@@ -63,6 +63,9 @@ pub struct Template {
     pub caster: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub icon: String,
+    /// The colours its items' icons are drawn in, as an item's.
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "null_default")]
+    pub icon_colors: Vec<String>,
     #[serde(skip_serializing_if = "is_zero")]
     pub required_level: i64,
     pub levels: [i64; 2],
@@ -198,6 +201,7 @@ impl Library {
             speed: t.speed,
             caster: t.caster,
             icon: t.icon.clone(),
+            icon_colors: t.icon_colors.clone(),
             ..Item::default()
         };
         if !t.names.is_empty() {
@@ -318,6 +322,8 @@ mod tests {
             weapon_type: "sword".into(),
             stats: stats(&[("primary", 2.0), ("stamina", 2.0), ("secondary", 1.0)]),
             colors: vec![strings(&["#9a9ea4", "#6b4a2e"]), strings(&["#7a7e84", "#3a2a1a"])],
+            icon: "broadsword".into(),
+            icon_colors: strings(&["#c0c8d0"]),
             ..Template::default()
         };
         let mut lib = Library::default();
@@ -339,7 +345,9 @@ mod tests {
             ok && it.name == "Militia Sword"
                 && it.colors[0] == "#7a7e84"
                 && it.slot == "oneHand"
-                && it.weapon_type == "sword",
+                && it.weapon_type == "sword"
+                && it.icon == "broadsword"
+                && it.icon_colors == ["#c0c8d0"],
             "a rolled sword: {it:?} {ok}"
         );
         // Agility and stamina take 2 parts each, and the two ratings half a part each, of the budget.

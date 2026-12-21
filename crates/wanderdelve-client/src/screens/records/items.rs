@@ -233,6 +233,9 @@ impl RecordsScreen {
             }
             ui.end_row();
         });
+        if let Some(look) = item_look(ui, &id, &r) {
+            fields.extend(look);
+        }
         if is_weapon(&text(&r, "weaponType")) {
             let mut caster = r.get("caster").and_then(Value::as_bool).unwrap_or(false);
             if ui
@@ -544,6 +547,31 @@ impl RecordsScreen {
 
 /// A list labelled `label` showing `now` among `choices`, (value, words) each; `pick` gets the
 /// value picked when it changes.
+/// The fields of how item `id`, record `r`, shows in bags: its icon by name and the colours it's
+/// drawn in. Gives the fields changed, each null where it's taken away.
+fn item_look(ui: &mut egui::Ui, id: &str, r: &Map<String, Value>) -> Option<Map<String, Value>> {
+    const KEYS: [&str; 2] = ["icon", "iconColors"];
+    let fields = [
+        form::text("icon").hint("an icon by name"),
+        form::color_pair("iconColors")
+            .label("icon colors")
+            .hint("one or two colors to draw its icon in, two in a gradient; without them, white, or grey for a poor item"),
+    ];
+    let mut look: Map<String, Value> = KEYS
+        .iter()
+        .filter_map(|k| r.get(*k).map(|v| (k.to_string(), v.clone())))
+        .collect();
+    if !form::draw(ui, egui::Id::unique(("item look", id)), &fields, &mut look) {
+        return None;
+    }
+    let changed = KEYS
+        .iter()
+        .map(|k| (k.to_string(), look.get(*k).cloned().unwrap_or(Value::Null)))
+        .filter(|(k, v)| r.get(k) != Some(v) && !(v.is_null() && r.get(k).is_none()))
+        .collect();
+    Some(changed)
+}
+
 pub(super) fn combo<'a>(
     ui: &mut egui::Ui,
     label: &str,

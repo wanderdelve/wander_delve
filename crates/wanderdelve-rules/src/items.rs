@@ -58,6 +58,9 @@ pub struct Item {
     pub broken: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub icon: String,
+    /// The one or two colours its icon is drawn in, to tell it from others with its icon.
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "null_default")]
+    pub icon_colors: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "null_default")]
     pub colors: Vec<String>,
     #[serde(skip_serializing_if = "is_zero")]

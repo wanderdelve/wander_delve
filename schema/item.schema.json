@@ -29,6 +29,15 @@
     "icon": {
       "type": "string"
     },
+    "iconColors": {
+      "type": "array",
+      "description": "one or two colors its icon is drawn in, two in a gradient from top left to bottom right, to tell it from others with its icon; without them, white, or grey for a poor item",
+      "items": {
+        "$ref": "common.schema.json#/$defs/color"
+      },
+      "minItems": 1,
+      "maxItems": 2
+    },
     "quality": {
       "$ref": "common.schema.json#/$defs/quality"
     },
