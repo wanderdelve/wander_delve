@@ -116,7 +116,9 @@ pub fn publish(releases: &Path, out: &Path) -> Result<Index, String> {
         .filter(|p| p.extension().is_some_and(|e| e == "zip"))
         .collect();
     zips.sort();
-    let mut index = Index::default();
+    // Every release is read before any is laid out, so two of one version are refused whatever
+    // their names, and before one of them is found already published.
+    let mut read = Vec::new();
     for zip in &zips {
         let shown = zip.display();
         let manifest = Folder::open(zip)
@@ -124,8 +126,10 @@ pub fn publish(releases: &Path, out: &Path) -> Result<Index, String> {
             .map_err(|e| format!("{shown}: {e}"))?;
         let hash = hash_of(zip).map_err(|e| format!("{shown}: {e}"))?;
         let url = format!("{}/{}.zip", manifest.slug, manifest.version);
-        let to = out.join(&url);
-        if index.packages.iter().any(|p| p.url == url) {
+        if read
+            .iter()
+            .any(|(_, _, _, u): &(&PathBuf, Manifest, String, String)| *u == url)
+        {
             return Err(format!(
                 "there are two releases of {} {} in {}",
                 manifest.slug,
@@ -133,6 +137,11 @@ pub fn publish(releases: &Path, out: &Path) -> Result<Index, String> {
                 releases.display()
             ));
         }
+        read.push((zip, manifest, hash, url));
+    }
+    let mut index = Index::default();
+    for (zip, manifest, hash, url) in read {
+        let to = out.join(&url);
         if to.is_file() {
             if hash_of(&to).map_err(|e| format!("{}: {e}", to.display()))? != hash {
                 return Err(format!(
