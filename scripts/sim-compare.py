@@ -25,8 +25,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-STOCK = os.path.join(ROOT, "stock", "stock-gameplay", "records", "classes")
-ROTATIONS = os.path.join(ROOT, "data", "stock-gameplay", "rotations")
+STOCK = os.path.join(ROOT, "crates", "wanderdelve-combat", "testdata", "go-classes")
+ROTATIONS = os.path.join(STOCK, "rotations")
 PACKS = {"cleave": 2, "aoe": 5}
 # Classes the native engine can't play yet, and why: they're reported, but don't fail the check.
 KNOWN = {}

@@ -712,13 +712,10 @@ fn a_spirit_cant_die() {
     );
 }
 
-/// The druid's stock class, as the game reads it.
+/// The Go-era druid class, kept in testdata/go-classes, as the game reads it.
 fn druid() -> Arc<Class> {
-    let stock = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../stock/stock-gameplay/records/classes"
-    );
-    Arc::new(crate::sim::read_class(format!("{stock}/druid.json")).expect("the druid"))
+    let classes = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/go-classes");
+    Arc::new(crate::sim::read_class(format!("{classes}/druid.json")).expect("the druid"))
 }
 
 /// A hurt Druid's Wisp mends it in a fight, by enough to see: a twenty-fifth of the Druid's health

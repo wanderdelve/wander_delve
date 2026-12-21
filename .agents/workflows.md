@@ -164,7 +164,7 @@ After a schema in `schema/` changes, run `cargo run -p wanderdelve-codegen` to r
 
 `cargo run -p wanderdelve-combat --bin wanderdelve-sim -- config.json` works out a class's damage on the native combat engine. It reads the Go server's `cmd/sim` config, and rolls the same dice. `--help` lists its options.
 
-`scripts/sim-compare.py` holds it to the Go server's sim: for every stock class, specialization and rotation, at each level asked for, it runs both with the same setup and seeds and compares their damage a second. It builds Go's sim from the old repo, so it needs `DELVE_GO_REPO` set to a checkout of `nevinera/delve`, and skips without it:
+`scripts/sim-compare.py` holds it to the Go server's sim: for every Go-era class kept in `crates/wanderdelve-combat/testdata/go-classes`, each specialization and rotation, at each level asked for, it runs both with the same setup and seeds and compares their damage a second. It builds Go's sim from the old repo, so it needs `DELVE_GO_REPO` set to a checkout of `nevinera/delve`, and skips without it:
 
 ```sh
 DELVE_GO_REPO=~/src/nev/delve scripts/sim-compare.py [--levels 10,30,60] [--runs 4x60s] [--class knight] [--details]
