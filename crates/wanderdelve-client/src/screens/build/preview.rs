@@ -385,6 +385,7 @@ impl Preview {
             within: Default::default(),
             ground: None,
             figures: Some(self.figures.clone()),
+            marks: Vec::new(),
             particles: None,
             shapes: None,
         });
@@ -552,6 +553,7 @@ impl Preview {
             within: Default::default(),
             ground: Some(stand.lawn.clone()),
             figures: self.beside.then(|| self.figures.clone()),
+            marks: Vec::new(),
             particles: None,
             shapes: None,
         });

@@ -877,6 +877,7 @@ impl EditScreen {
             particles: None,
             shapes: Some(self.shapes.clone()),
             figures: Some(figures),
+            marks: Vec::new(),
         });
     }
 

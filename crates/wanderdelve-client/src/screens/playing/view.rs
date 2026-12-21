@@ -426,7 +426,8 @@ impl Session {
             .chain(crate::portals::shapes(&walking.portals))
             .chain(crate::linkstones::shapes(&walking.linkstones, self.scene.now()));
         self.stage.shapes.lock().expect("shapes").extend(shapes);
-        self.picture(shared, walking, dt, size, camera, sky);
+        let marks = crate::quest_view::marks(rect.height(), &self.scene, &self.quests, &camera);
+        self.picture(shared, walking, dt, size, camera, sky, marks);
         match shared.view_texture {
             Some(texture) => {
                 let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
@@ -866,6 +867,7 @@ impl Session {
         size: (u32, u32),
         camera: Camera,
         sky: Sky,
+        marks: Vec<wanderdelve_render::passes::marks::Mark>,
     ) {
         let packages = crate::packages::of(
             self.source.as_deref(),
@@ -912,6 +914,7 @@ impl Session {
             particles: Some(self.stage.particles.clone()),
             shapes: Some(self.stage.shapes.clone()),
             figures: Some(walking.figures.clone()),
+            marks,
         });
     }
 }

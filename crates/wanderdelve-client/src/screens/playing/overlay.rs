@@ -34,7 +34,6 @@ impl Session {
         if let Some(camera) = walking.last_camera() {
             crate::portals::names(&hud_painter, rect, &walking.portals, walking.walker.at, camera);
             hud::plates(&hud_painter, rect, scene, camera);
-            crate::quest_view::marks(&hud_painter, rect, scene, &self.quests, camera);
             crate::bubbles::draw(&hud_painter, rect, scene, camera, &mut self.bubbles, scene.now());
             self.floats.age(scene.now());
             crate::combat_text::draw(&hud_painter, rect, scene, camera, &self.floats);

@@ -395,6 +395,8 @@ pub struct WorldView {
     pub shapes: Option<wanderdelve_render::shapes::SharedShapes>,
     /// You and everyone near, if any.
     pub figures: Option<wanderdelve_render::characters::figures::SharedFigures>,
+    /// The marks over NPCs' heads.
+    pub marks: Vec<wanderdelve_render::passes::marks::Mark>,
 }
 
 /// The usual port for a game opened to the network: the server's own default.

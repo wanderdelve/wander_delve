@@ -581,6 +581,7 @@ impl Open {
         world.renderer.particles = view.particles;
         world.renderer.shapes = view.shapes;
         world.renderer.figures = view.figures;
+        world.renderer.marks = view.marks;
         if world.picture.as_ref().is_none_or(|(_, size)| *size != view.size) {
             let _timed = wanderdelve_render::timing::part("the world's view");
             let texture = match warmed_picture {

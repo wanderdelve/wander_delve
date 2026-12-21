@@ -344,6 +344,7 @@ impl LookStep {
             within: Default::default(),
             ground: None,
             figures: Some(self.figures.clone()),
+            marks: Vec::new(),
             particles: None,
             shapes: None,
         });

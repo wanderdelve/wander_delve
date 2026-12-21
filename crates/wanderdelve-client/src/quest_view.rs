@@ -517,15 +517,18 @@ pub fn mark_scale(feet: f32) -> Option<f32> {
     (past <= 1.0).then_some(1.0 - past * (1.0 - MARK_SMALLEST))
 }
 
-/// The marks over NPCs' heads, over their nameplates.
+/// The marks over NPCs' heads, over their nameplates, for a view `height` points tall. The renderer
+/// draws them in the scene, so what's nearer the camera hides them.
 pub fn marks(
-    painter: &egui::Painter,
-    view: egui::Rect,
+    height: f32,
     scene: &Scene,
     quests: &Quests,
     camera: &wanderdelve_render::Camera,
-) {
-    let size = (crate::hud::NAME_SCREEN * view.height()).max(crate::hud::NAME_MIN_PX) * 2.4;
+) -> Vec<wanderdelve_render::passes::marks::Mark> {
+    use wanderdelve_render::passes::marks::{Glyph, Mark};
+    let height = height.max(1.0);
+    let size = (crate::hud::NAME_SCREEN * height).max(crate::hud::NAME_MIN_PX) * 2.4;
+    let mut marks = Vec::new();
     for c in scene.near.values() {
         let Some((mark, color)) = quests.marks.get(&c.id).and_then(|m| quests::mark_of(&m.mark)) else {
             continue;
@@ -534,20 +537,19 @@ pub fn marks(
         let Some(scale) = mark_scale(feet.distance(camera.at)) else {
             continue;
         };
-        let size = size * scale;
         let over = feet + glam::Vec3::Y * crate::hud::PLATE_OVER_FT;
-        let Some(at) = crate::hud::on_view(camera, view, over) else {
+        if camera.to_screen(over).is_none() {
             continue;
-        };
-        let at = at - egui::vec2(0.0, size * 0.9);
-        let font = egui::FontId::proportional(size);
-        painter.text(
-            at + egui::vec2(1.5, 1.5),
-            egui::Align2::CENTER_BOTTOM,
-            mark,
-            font.clone(),
-            Color32::BLACK,
-        );
-        painter.text(at, egui::Align2::CENTER_BOTTOM, mark, font, color);
+        }
+        // As tall as the glyph is in a font of `size`, standing as far over the nameplate.
+        let size = size * scale / height;
+        marks.push(Mark {
+            at: over,
+            lift: size * 1.05,
+            height: size * 0.75,
+            glyph: if mark == "?" { Glyph::Ask } else { Glyph::Bang },
+            color: [color.r(), color.g(), color.b()].map(|c| f32::from(c) / 255.0),
+        });
     }
+    marks
 }

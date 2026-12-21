@@ -327,3 +327,50 @@ fn marks_over_heads_show_past_nameplates_shrinking() {
     assert!(far < 1.0 && far > 0.5, "{far}");
     assert_eq!(mark_scale(700.0), None);
 }
+
+#[test]
+fn marks_go_over_the_heads_of_npcs_ahead_with_something_for_you() {
+    use wanderdelve_protocol::messages::Character;
+    use wanderdelve_render::passes::marks::Glyph;
+    let mut scene = crate::scene::Scene::default();
+    let npc = |id, at| Character {
+        id,
+        at,
+        ..Default::default()
+    };
+    scene.near.insert(2, npc(2, [0.0, 0.0, 40.0]));
+    scene.near.insert(3, npc(3, [0.0, 0.0, -40.0]));
+    scene.near.insert(4, npc(4, [0.0, 0.0, 2000.0]));
+    scene.near.insert(5, npc(5, [10.0, 0.0, 40.0]));
+    let mut quests = Quests::default();
+    for (npc, mark) in [(2, "ready"), (3, "offer"), (4, "offer"), (5, "none")] {
+        let mark = QuestMark {
+            npc,
+            mark: mark.into(),
+            ..Default::default()
+        };
+        quests.marks.insert(npc, mark);
+    }
+    let camera = wanderdelve_render::Camera {
+        at: glam::Vec3::new(0.0, 6.0, 0.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 2.0,
+    };
+    let marks = crate::quest_view::marks(400.0, &scene, &quests, &camera);
+    assert_eq!(
+        marks.len(),
+        1,
+        "only the one ahead, in reach, with something: {marks:?}"
+    );
+    let mark = marks[0];
+    assert_eq!(mark.glyph, Glyph::Ask);
+    assert_eq!(mark.at, glam::Vec3::new(0.0, crate::hud::PLATE_OVER_FT, 40.0));
+    assert!(
+        mark.color[0] > 0.9 && mark.color[2] < 0.5,
+        "yellow, {:?}",
+        mark.color
+    );
+    assert!(mark.lift > mark.height * 0.5 && mark.height > 0.01, "{mark:?}");
+}
