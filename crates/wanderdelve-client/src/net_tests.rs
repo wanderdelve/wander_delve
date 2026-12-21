@@ -99,6 +99,11 @@ fn pins_are_kept_in_a_file() {
     assert_eq!(again.get("here:1").as_deref(), Some("abc"));
     assert_eq!(again.get("there:2").as_deref(), Some("def"));
     assert!(again.check("here:1", "xyz").is_err());
+    again.remove("here:1");
+    let forgotten = Pins::at(&path);
+    assert_eq!(forgotten.get("here:1"), None);
+    assert_eq!(forgotten.get("there:2").as_deref(), Some("def"));
+    forgotten.check("here:1", "xyz").unwrap();
 }
 
 #[test]

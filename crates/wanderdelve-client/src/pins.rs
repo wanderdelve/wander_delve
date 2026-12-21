@@ -45,6 +45,19 @@ impl Pins {
     pub fn set(&self, addr: &str, print: &str) {
         let mut known = self.known.lock().unwrap();
         known.insert(addr.to_string(), print.to_string());
+        self.keep(&known);
+    }
+
+    /// Forgets the server at `addr`, so the next certificate seen there is trusted as a first.
+    pub fn remove(&self, addr: &str) {
+        let mut known = self.known.lock().unwrap();
+        if known.remove(addr).is_some() {
+            self.keep(&known);
+        }
+    }
+
+    /// Writes the servers known to the file, if they're kept in one.
+    fn keep(&self, known: &BTreeMap<String, String>) {
         if let Some(path) = &self.path {
             let lines: String = known.iter().map(|(a, p)| format!("{a} {p}\n")).collect();
             if let Err(e) = std::fs::write(path, lines) {

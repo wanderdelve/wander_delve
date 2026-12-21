@@ -147,3 +147,22 @@ fn a_phone_hears_the_whole_network_only_while_join_shows() {
     harness.run_steps(3);
     assert!(!hearing.load(Ordering::Relaxed));
 }
+
+#[test]
+fn forgetting_a_server_forgets_its_certificate_too() {
+    let (_dir, shared) = fresh();
+    let saved = Saved {
+        name: "Sam's".into(),
+        address: "127.0.0.1:1".into(),
+    };
+    servers::save(&shared.folders.servers(), &[saved]).unwrap();
+    let pins = shared.pins.clone();
+    pins.set("127.0.0.1:1", &"ab".repeat(32));
+    let mut harness = join(shared);
+    harness.run_steps(2);
+    harness.get_by_label("Sam's").click();
+    harness.run_steps(2);
+    harness.get_by_label("Forget").click();
+    harness.run_steps(2);
+    assert_eq!(pins.get("127.0.0.1:1"), None);
+}

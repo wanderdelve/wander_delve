@@ -474,12 +474,14 @@ impl JoinScreen {
         self.keep(shared);
     }
 
-    /// Forgets a saved server, and the login remembered for it.
+    /// Forgets a saved server, the login remembered for it and its certificate, so a server
+    /// there with a new one can be trusted again.
     fn forget(&mut self, shared: &Shared, address: &str) {
         if let Some(saved) = &mut self.saved {
             saved.retain(|s| s.address != address);
         }
         shared.keychain.forget(address);
+        shared.pins.remove(address);
         self.keep(shared);
     }
 
