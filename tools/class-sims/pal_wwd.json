@@ -1,0 +1,2 @@
+{"lean3":["hstrkpal","swdefpal","rblowpal"],
+ "late":[["rshldpal","!has(srshldpa) && wrath >= 4"],"hstrkpal",["rblowpal","wrath >= 4"],"swdefpal"]}

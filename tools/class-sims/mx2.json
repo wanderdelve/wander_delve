@@ -1,0 +1,7 @@
+{"icespam":["rstormmg","sentinmg",["drawinmg","mana.percent < 15"],"frjoltmg","ispearmg"],
+ "fireonly":["btstormm","bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 15"],"quakemag","fjoltmag","fireball"],
+ "nodraw":["btstormm","bmomentm","rstormmg","sentinmg","quakemag",["ispearmg","has(sicermag)"],["fjoltmag","target.refreshable(sburnmag)"],"frjoltmg","fireball"],
+ "draw30":["btstormm","bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 30"],"quakemag",["ispearmg","has(sicermag)"],["fjoltmag","target.refreshable(sburnmag)"],"frjoltmg","fireball"],
+ "frostfirst":["btstormm","bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 15"],"quakemag",["ispearmg","has(sicermag)"],"frjoltmg","fireball"],
+ "spearfill":["btstormm","bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 15"],"quakemag",["ispearmg","has(sicermag)"],["fjoltmag","target.refreshable(sburnmag)"],"frjoltmg","ispearmg"],
+ "shock":["btstormm","bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 15"],"quakemag",["ispearmg","has(sicermag)"],["fjoltmag","target.refreshable(sburnmag)"],"frjoltmg","shjoltmg","fireball"]}

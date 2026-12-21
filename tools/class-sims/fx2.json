@@ -1,0 +1,7 @@
+{"bite3":["redmndru","packxdru","frenzdru",["drinkdru","energy < 30"],"scentdru",["bleeddru","points >= 5 && target.refreshable(sbleedru)"],["tearxdru","target.refreshable(steardru) && points < 5"],["bitexdru","points >= 3"],"clawxdru"],
+ "notear":["redmndru","packxdru","frenzdru",["drinkdru","energy < 30"],"scentdru",["bleeddru","points >= 5 && target.refreshable(sbleedru)"],["bitexdru","points >= 5"],"clawxdru"],
+ "tearspam":["redmndru","packxdru","frenzdru",["drinkdru","energy < 30"],"scentdru",["bleeddru","points >= 5 && target.refreshable(sbleedru)"],["bitexdru","points >= 5"],"tearxdru"],
+ "boalways":["redmndru","packxdru","frenzdru",["drinkdru","energy < 30"],"scentdru",["bleeddru","points >= 5"],["tearxdru","target.refreshable(steardru) && points < 5"],"clawxdru"],
+ "bo3":["redmndru","packxdru","frenzdru",["drinkdru","energy < 30"],"scentdru",["bleeddru","points >= 3 && !target.has(sbleedru)"],["tearxdru","target.refreshable(steardru) && points < 5"],["bitexdru","points >= 5"],"clawxdru"],
+ "scentbo":["redmndru","packxdru","frenzdru",["drinkdru","energy < 30"],["scentdru","target.has(sbleedru)"],["bleeddru","points >= 5 && target.refreshable(sbleedru)"],["tearxdru","target.refreshable(steardru) && points < 5"],["bitexdru","points >= 5"],"clawxdru"],
+ "spinfill":["redmndru","packxdru","frenzdru",["drinkdru","energy < 30"],"scentdru",["bleeddru","points >= 5 && target.refreshable(sbleedru)"],["tearxdru","target.refreshable(steardru) && points < 5"],["bitexdru","points >= 5"],"spinxdru"]}

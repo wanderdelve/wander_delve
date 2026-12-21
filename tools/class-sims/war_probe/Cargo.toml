@@ -1,0 +1,9 @@
+[workspace]
+[package]
+name = "war_probe"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+wanderdelve-combat = { path = "../war_eng/crates/wanderdelve-combat" }
+wanderdelve-rules = { path = "../war_eng/crates/wanderdelve-rules" }
+serde_json = "1"

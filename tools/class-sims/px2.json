@@ -1,0 +1,6 @@
+{"noblock":["wcryxwar","hitbkwar","chargwar","gpounwar","diginwar","disarwar","hobblwar","sslamwar","jabxxwar"],
+ "hobfirst":["wcryxwar","hitbkwar","chargwar","gpounwar","diginwar","blockwar","disarwar","hobblwar","jabxxwar","sslamwar"],
+ "pool":["wcryxwar","hitbkwar","chargwar","gpounwar","diginwar","blockwar","disarwar","hobblwar","jabxxwar",["sslamwar","rage >= 40"]],
+ "cleave1":["wcryxwar","hitbkwar","chargwar","gpounwar","diginwar","blockwar","disarwar","hobblwar","cleavwar","jabxxwar"],
+ "gpspam":["wcryxwar","hitbkwar","chargwar","diginwar","blockwar","disarwar","gpounwar","hobblwar","sslamwar","jabxxwar"],
+ "fivebtn":["gpounwar","blockwar","hobblwar","sslamwar","jabxxwar"]}

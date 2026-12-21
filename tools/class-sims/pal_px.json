@@ -1,0 +1,7 @@
+{"nofer":["dowrapal","outpopal","llighpal","sentnpal","rblowpal","smitepal","ringxpal","hstrkpal","sweeppal"],
+ "ferspam":["dowrapal","outpopal","llighpal","sentnpal","fervrpal","rblowpal","smitepal","ringxpal","hstrkpal","sweeppal"],
+ "rbfirst":["dowrapal","outpopal","llighpal","sentnpal","rblowpal",["fervrpal","!has(sfervrpa)"],"smitepal","ringxpal","hstrkpal","sweeppal"],
+ "smitefirst":["dowrapal","outpopal","llighpal","sentnpal","smitepal",["fervrpal","!has(sfervrpa)"],"rblowpal","ringxpal","hstrkpal","sweeppal"],
+ "five":["smitepal",["fervrpal","!has(sfervrpa)"],"rblowpal","ringxpal","hstrkpal"],
+ "pool":["dowrapal","outpopal","llighpal","sentnpal",["fervrpal","!has(sfervrpa) && wrath >= 2"],"rblowpal","smitepal","ringxpal","hstrkpal","sweeppal"],
+ "nosweep":["dowrapal","outpopal","llighpal","sentnpal",["fervrpal","!has(sfervrpa)"],"rblowpal","smitepal","ringxpal","hstrkpal"]}

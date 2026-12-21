@@ -1,0 +1,5 @@
+{"full":[["wcryxwar",null],["serrawar",null],["spreewar",null],["chargwar","time < 1"],["warpawar","cooldown(wreckwar) > 4"],["wreckwar",null],["flankwar",null],["haymawar",null],["finiswar",null],["jabxxwar",null],["slamxwar",null]],
+"chargedance":[["wcryxwar",null],["serrawar",null],["spreewar",null],["chargwar",null],["warpawar","cooldown(wreckwar) > 4"],["wreckwar",null],["flankwar",null],["haymawar",null],["finiswar",null],["jabxxwar",null],["slamxwar",null]],
+"cleave":[["wcryxwar",null],["serrawar",null],["spreewar",null],["chargwar","time < 1"],["warpawar","cooldown(wreckwar) > 4"],["wreckwar",null],["flankwar",null],["haymawar",null],["finiswar",null],["jabxxwar",null],["slamxwar","has(sfreesla)"],["cleavwar",null]],
+"aoe":[["wcryxwar",null],["serrawar",null],["spreewar",null],["chargwar","time < 1"],["warpawar","cooldown(whirlwar) > 4"],["whirlwar",null],["wreckwar",null],["jabxxwar",null],["slamxwar","has(sfreesla)"],["cleavwar",null]],
+"aoeonly":[["serrawar",null],["spreewar",null],["warpawar","cooldown(whirlwar) > 4"],["whirlwar",null],["jabxxwar","rage < 25"],["cleavwar",null]]}

@@ -1,0 +1,1 @@
+{"q0": [["rushipal", "time < 1"], ["renewpal", "health < 50"], ["rshldpal", "!has(srshldpa)"], "hstrkpal", "rblowpal", "swdefpal"], "q0n": [["renewpal", "health < 50"], ["rshldpal", "!has(srshldpa)"], "hstrkpal", "rblowpal", "swdefpal"]}

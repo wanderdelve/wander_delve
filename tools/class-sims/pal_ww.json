@@ -1,0 +1,4 @@
+{"lean3":["smitepal",["fervrpal","!has(sfervrpa)"],"hstrkpal"],
+ "lean5":["sentnpal","smitepal",["fervrpal","!has(sfervrpa)"],"sweeppal","hstrkpal"],
+ "late":["dowrapal","outpopal","llighpal","sentnpal","smitepal",["fervrpal","!has(sfervrpa) && wrath >= 4"],["rblowpal","wrath >= 4"],"ringxpal",["hstrkpal","has(tbedgepa)"],"sweeppal","hstrkpal"],
+ "latelean":["sentnpal","smitepal",["fervrpal","!has(sfervrpa) && wrath >= 4"],["rblowpal","wrath >= 4"],"sweeppal","hstrkpal"]}

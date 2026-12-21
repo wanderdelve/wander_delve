@@ -1,0 +1,104 @@
+"""Writes a draft Druid (Fang only so far) and its rotations into dru/main and dru/low copies of stock-system."""
+import json,shutil,os,sys
+HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.join(HERE,'..','..')
+P=dict(auto=.57,curve=[[10,.7],[60,.7]],
+  claw=.30,cclaw=40,tear=.10,tearb=.06,ctear=35,teard=9,bite=.12,cbite=35,bo=.035,cbo=30,bod=4,
+  spin=.15,cspin=45,frenzy=10,drink=60,scent=1.5,pack=.25,redm=1.6,critpt=1,
+  fmul=None,emax=150,lungept=3,ambush=2.0,extra=None,
+  dcl=.9,dclc=1.35,fresh=2,freshw=0,rely=.85,ripw=3,ownd=1.3,ownt=4,wide=2,leadw=.8,endf=3,endmax=6,rot=None,leanbo=1,ltear=0,bitebo=1,lbo="points >= 5 && !target.has(sbleedru)")
+if len(sys.argv)>1: P.update(json.loads(sys.argv[1]))
+def dmg(c,**k): return {"type":"damage","affects":"target","amount":{"attackPower":c},**k}
+def pt(n=1): return {"type":"resource","affects":"self","resource":"points","amount":n}
+def st(s,to="self"): return {"type":"status","affects":to,"status":s}
+def ab(id,name,level,eff,cost=None,cd=0,target="enemy",**k):
+    a={"id":id,"name":name,"level":level,"target":target,"effects":eff,"tags":k.pop("tags",["strike"])}
+    if target=="enemy": a.update(range=k.pop("range","melee"),school=k.pop("school","physical"))
+    if cost: a["cost"]=cost
+    if cd: a["cooldown"]=cd
+    a.update(k); return a
+E=lambda n:[{"resource":"energy","amount":n}]
+FIN=lambda n:[{"resource":"points","amount":1,"all":True},{"resource":"energy","amount":n}]
+def build():
+    A=[ab("clawxdru","Claw",10,[dmg(P['claw']),pt()],E(P['cclaw'])),
+       ab("tearxdru","Tear",10,[{**pt(P['fresh']),"when":[{"status":"tfreshdr","on":"self"},({"anyOf":[{"not":{"status":"steardru","on":"target"}},{"status":"steardru","on":"target","endsWithin":P['freshw']}]} if P['freshw'] else {"not":{"status":"steardru","on":"target"}}),*([] if P['freshw'] else [{"not":{"status":"sbleedru","on":"target"}}])]},dmg(P['tear']),st("steardru","target"),st("stjustdr"),pt()],E(P['ctear'])),
+       ab("bitexdru","Bite",10,[{"type":"damage","affects":"target","amount":{"perSpent":{"attackPower":P['bite']}}}]+([{"type":"damage","affects":"target","amount":{"perSpent":{"attackPower":P['bite']*(P['bitebo']-1)}},"when":[{"anyOf":[{"status":"sbleedru","on":"target"},{"status":"sowndrux","on":"target"}]}]}] if P['bitebo']!=1 else []),FIN(P['cbite']),tags=["strike","finisher"]),
+       ab("lungedru","Lunge",12,[{"type":"move","affects":"self","kind":"charge"},{**pt(P["lungept"]),"when":[{"stealthed":True}]},{**dmg(P["ambush"]),"when":[{"stealthed":True}]}],None,15,range=75,tags=["movement"]),
+       ab("bleeddru","Bleed Out",16,[{"type":"status","affects":"target","status":"sbleedru","duration":0,"durationPerSpent":P['bod']}],FIN(P['cbo']),tags=["strike","finisher"]),
+       ab("spinxdru","Ripping Spin",20,[{"type":"damage","affects":"enemies","radius":10,"amount":{"attackPower":P['spin']}},pt()],E(P['cspin'])),
+       ab("frenzdru","Frenzy",24,[st("sfrenzdr")],None,120,"self",gcd=0,tags=["cooldown"]),
+       ab("drinkdru","Drink Deep",26,[{"type":"resource","affects":"self","resource":"energy","amount":P['drink']}],None,120,"self",gcd=0,tags=["cooldown"]),
+       ab("scentdru","Blood Scent",40,[st("sscentdr","target")],E(20),30),
+       ab("packxdru","Call the Pack",50,[st("spackxdr","target")],None,120,gcd=0,tags=["cooldown"]),
+       ab("poolxdru","Sim: full pool",1,[{"type":"resource","affects":"self","resource":"energy","amount":P["emax"]}],None,0,"self",gcd=0,tags=["utility"]),
+       ab("redmndru","Red Moon",60,[st("sredmndr")],None,120,"self",gcd=0,tags=["cooldown"])]
+    for x in A:
+        if P['fmul'] and x["id"] in ("clawxdru","tearxdru","bitexdru","bleeddru","spinxdru"): x["levelCurve"]=P['fmul']
+    fang=[x["id"] for x in A]
+    mod=lambda ids,ch,**k:{"type":"modify","abilities":ids,"change":ch,**k}
+    trig=lambda on,eff,**k:{"type":"trigger","on":on,"effect":eff,**k}
+    T={"15":[("tdclawdr","Double Claw",[{"type":"modify","abilities":["clawxdru"],"addEffects":[dmg(P['claw']),pt()]},mod(["clawxdru"],"damage",multiply=P['dcl']),mod(["clawxdru"],"cost",resource="energy",multiply=P['dclc'])]),
+             ("tfreshdr","Fresh Wound",[{"type":"none"}]),
+             ("trelydru","Reliability",[{"type":"modify","abilities":["clawxdru"],"addEffects":[{"type":"extend","affects":"target","status":"steardru","refresh":True}]},mod(["clawxdru"],"damage",multiply=P['rely'])])],
+       "25":[("tfedxxdr","Fed",[{"type":"none"}]),("tshelldr","Deep Shell",[{"type":"none"}]),("tbmealdr","Blood Meal",[{"type":"none"}])],
+       "45":[("twidewdr","Wide Wounds",[{"type":"modify","abilities":["tearxdru"],"addEffects":[{"type":"status","affects":"enemies","radius":8,"max":P['wide'],"status":"steardru"}]},{"type":"modify","abilities":["bleeddru"],"addEffects":[{"type":"status","affects":"enemies","radius":8,"max":P['wide'],"status":"sbleedru","duration":0,"durationPerSpent":P['bod']}]}]),
+             ("tripwddr","Rip Wide",[{"type":"modify","abilities":["bitexdru"],"addEffects":[{"type":"extend","affects":"target","status":"sbleedru","perSpent":P['ripw']}]}]),
+             ("towndru","One Wound",[{"type":"modify","abilities":["bitexdru"],"addEffects":[{"type":"status","affects":"target","status":"sowndrux","duration":0,"durationPerSpent":P['ownt']}]}])],
+       "55":[("tleadwdr","Lead Wolf",[trig("cast",{**dmg(P['leadw']),"when":[{"status":"spackxdr","on":"target"}]},abilities=["bitexdru","bleeddru"])]),
+             ("tendfdr","Endless Frenzy",[trig("crit",{"type":"extend","affects":"self","status":"sfrenzdr","seconds":P['endf'],"maxShare":P['endmax']})]),
+             ("thuntdr","Hunt as One",[{"type":"modify","abilities":["packxdru"],"addEffects":[st("sfrenzdr")]}])]}
+    buff=lambda id,n,e,d,**k:{"id":id,"name":n,"kind":k.pop("kind","buff"),"effects":e,"duration":d,**k}
+    bleed=lambda c:{"type":"periodic","every":2,"does":"damage","category":"bleed","school":"physical","amount":{"attackPower":c}}
+    S=[{"id":"sfangxdr","name":"Fang","kind":"hidden","effects":[{"type":"none"}]},
+       {"id":"scritpdr","name":"Crits build a point","kind":"hidden","effects":[{"type":"trigger","on":"crit","abilities":["clawxdru","tearxdru","spinxdru"],"effect":pt(P['critpt'])}]},
+       {"id":"smastxdr","name":"Ferocity","kind":"hidden","effects":[{"type":"modify","tag":"strike","change":"damage","multiply":1,"mastery":1}]},
+       buff("steardru","Tear",[bleed(P['tearb']),{"type":"stat","stat":"moveSpeed","multiply":.7}],P['teard'],kind="debuff"),
+       buff("sbleedru","Bleed Out",[bleed(P['bo'])],0,kind="debuff"),
+       buff("sfrenzdr","Frenzy",[{"type":"stat","stat":"resourceRegen","resource":"energy","add":P['frenzy']}],15),
+       buff("sscentdr","Blood Scent",[{"type":"stat","stat":"damageTaken","multiply":P['scent'],"categories":["bleed"]}],10,kind="debuff"),
+       buff("spackxdr","Call the Pack",[{"type":"periodic","every":1,"does":"damage","school":"physical","amount":{"attackPower":P['pack']}}],15,kind="debuff"),
+       {"id":"spool1dr","name":"Deeper Lungs","kind":"hidden","effects":[{"type":"stat","stat":"resourceMax","resource":"energy","add":25}]},
+       {"id":"spool2dr","name":"Deepest Lungs","kind":"hidden","effects":[{"type":"stat","stat":"resourceMax","resource":"energy","add":25}]},
+       buff("stjustdr","Just used Tear",[{"type":"none"}],2,kind="hidden"),
+       buff("sowndrux","One Wound",[bleed(P['bo']*P['ownd'])],0,kind="debuff"),
+       buff("sredmndr","Red Moon",[{"type":"modify","tag":"finisher","change":"damage","multiply":P['redm']}],10)]
+    for t in T.values():
+        for i,n,e in t: S.append({"id":i,"name":n,"kind":"hidden","effects":e})
+    talents={k:[{"id":i,"name":n,"grants":[{"status":i}]} for i,n,e in t] for k,t in T.items()}
+    for x in A+S: x.setdefault("icon","wolf-head"); x.setdefault("description",x["name"])
+    sp=[{"id":"fang","name":"Fang","role":"damage","status":"sfangxdr","abilities":fang}]
+    return {"id":"druid","name":"Druid","description":"Draft.","colors":{"major":"#408040","minor":"#c0e0a0"},
+      "primaryStats":["agility"],"resources":[{"key":"mana","name":"Mana","kind":"mana","color":"#5a7fd8"},
+        {"key":"energy","name":"Energy","kind":"energy","color":"#e0d040","specializations":["fang"]},
+        {"key":"points","name":"Points","kind":"points","color":"#e04040","max":5,"specializations":["fang"]}],
+      "armor":[{"type":"leather","level":1}],"weapons":["staff","mace","dagger"],"offhands":[],
+      "levelCurve":P["curve"],"autoAttackCurve":[[l,P["auto"]/c] for l,c in P["curve"]],"startingGear":{"weapon":"staff"},
+      "abilities":A,"statuses":S,"specializations":sp,"talents":talents,"passives":[{"status":"scritpdr","level":18},{"status":"spool1dr","level":40},{"status":"spool2dr","level":60}],"mastery":{"name":"Ferocity","status":"smastxdr"}}
+def u(a,c=None): return {"use":a,"if":c} if c else {"use":a}
+def rots():
+    tear=["tearxdru","target.refreshable(steardru) && points < 5"]
+    bo=["bleeddru","points >= 5 && target.refreshable(sbleedru)"]
+    bite=["bitexdru","points >= 5"]
+    lbo=["bleeddru",P["lbo"]]
+    ltear=["tearxdru","target.refreshable(steardru)"] if P['ltear'] else tear
+    R={"lean":["redmndru","packxdru","frenzdru",ltear]+([lbo] if P['leanbo'] else [])+[bite,"spinxdru","clawxdru"],
+       "trim":["redmndru","packxdru","frenzdru",["drinkdru","energy < 30"],bo,tear,bite,"clawxdru"],
+       "full":["redmndru","packxdru","frenzdru",["drinkdru","energy < 30"],["lungedru","time < 1"],["scentdru","target.has(sbleedru) || target.has(sowndrux)"],bo,tear,bite,"clawxdru"],
+       "solo":[["lungedru","time < 1"],tear,bite,"clawxdru"]}
+    rt=P['rot'] or ""
+    for k in ("lean","trim","full"):
+        L=R[k]
+        if "rely" in rt: L[:]=[["tearxdru","!target.has(steardru) && points < 5"] if x in (tear,ltear) else x for x in L]
+        if "fresh" in rt: L[:]=[["tearxdru","!target.has(steardru) && !target.has(sbleedru) && points < 2"] if x==tear else x for x in L]
+        if "rip" in rt: L[:]=[["bleeddru","points >= 5 && (!target.has(sbleedru) || (!has(tripwddr) && target.refreshable(sbleedru)))"] if x==bo else x for x in L]
+        if "own" in rt: L[:]=[x for x in L if x!=bo and x!=lbo]
+        if "hunt" in rt: L[:]=[x for x in L if x!="frenzdru"]
+    if P['extra']: R.update(json.load(open(P['extra'])))
+    out=[]
+    for n,l in [("full",R.pop("full"))]+list(R.items()):
+        out.append({"name":n,"spec":"fang","for":"damage","lists":{"main":[u(*a) if isinstance(a,list) else u(a) for a in l]}})
+    return {"class":"stock-system:druid","rotations":out,"focuses":[{"name":"typical","weights":{"critRating":1,"hasteRating":1}}]}
+for k in("main","low"):
+    d=f"{HERE}/dru/{k}/stock-system"; shutil.rmtree(f"{HERE}/dru/{k}",ignore_errors=True)
+    shutil.copytree(f"{ROOT}/stock/stock-system",d)
+    json.dump(build(),open(f"{d}/records/classes/druid.json","w"),indent=1)
+    os.makedirs(f"{HERE}/dru/{k}/rot/rotations"); json.dump(rots(),open(f"{HERE}/dru/{k}/rot/rotations/druid.json","w"),indent=1)

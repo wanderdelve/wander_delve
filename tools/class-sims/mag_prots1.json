@@ -1,0 +1,7 @@
+{"p1":["bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 5"],"quakemag","shjoltmg",["ispearmg","has(sinstspm)"],"forkmage","ispearmg"],
+ "p2":["bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 5"],"quakemag",["fjoltmag","target.refreshable(sburnmag)"],"shjoltmg",["ispearmg","has(sinstspm)"],"forkmage","ispearmg"],
+ "p3":["bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 5"],"quakemag","shjoltmg",["ispearmg","has(sinstspm)"],["ispearmg","has(sicermag)"],"forkmage","frjoltmg","fireball","ispearmg"],
+ "p4":["bmomentm","rstormmg",["drawinmg","mana.percent < 5"],"quakemag","shjoltmg",["ispearmg","has(sinstspm)"],"forkmage","ispearmg"],
+ "p5":["bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 15"],"quakemag","shjoltmg","forkmage","ispearmg"],
+ "p6":["bmomentm","rstormmg","sentinmg","quakemag","shjoltmg","forkmage","ispearmg"],
+ "p7":["bmomentm","rstormmg","sentinmg",["drawinmg","mana.percent < 5"],"quakemag","shjoltmg",["fjoltmag","target.refreshable(sburnmag)"],"forkmage","ispearmg"]}
