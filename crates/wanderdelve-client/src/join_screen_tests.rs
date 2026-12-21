@@ -181,3 +181,22 @@ fn a_server_added_without_a_port_is_saved_with_the_default_one() {
     harness.run_steps(2);
     assert_eq!(servers::load(&path)[0].address, "play.example.com:8090");
 }
+
+#[test]
+fn a_server_on_another_protocol_says_both_versions_and_who_updates() {
+    use crate::screens::join::other_version;
+    use wanderdelve_protocol::PROTOCOL_VERSION;
+    assert_eq!(other_version("0.1.0", PROTOCOL_VERSION), None);
+    let newer = other_version("0.2.0", PROTOCOL_VERSION + 1).unwrap();
+    assert!(
+        newer.contains(&format!("version 0.2.0 (protocol {})", PROTOCOL_VERSION + 1)),
+        "{newer}"
+    );
+    assert!(
+        newer.contains(&format!("(protocol {PROTOCOL_VERSION})")),
+        "{newer}"
+    );
+    assert!(newer.ends_with("update the app to join."), "{newer}");
+    let older = other_version("0.0.9", PROTOCOL_VERSION - 1).unwrap();
+    assert!(older.ends_with("its host needs to update it."), "{older}");
+}

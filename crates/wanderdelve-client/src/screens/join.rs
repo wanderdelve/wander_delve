@@ -723,8 +723,9 @@ impl JoinScreen {
         }
         ui.add_space(12.0);
         let stopped = format!("Its Game is {}, so no one can join.", probed.status.state.word());
-        let why_not = if probed.status.protocol != PROTOCOL_VERSION {
-            Some("It runs another version of the game.")
+        let versions = other_version(&probed.status.version, probed.status.protocol);
+        let why_not = if let Some(versions) = &versions {
+            Some(versions.as_str())
         } else if probed.status.state != GameState::Running {
             Some(stopped.as_str())
         } else if !probed.complete() {
@@ -767,4 +768,18 @@ fn into_sight(field: &egui::Response) {
     if field.gained_focus() {
         field.scroll_to_me(None);
     }
+}
+
+/// What to tell a player of a server on another protocol than this app's: both versions, and
+/// which side needs updating. None when they speak the same one.
+pub(crate) fn other_version(version: &str, protocol: u32) -> Option<String> {
+    let advice = match protocol.cmp(&PROTOCOL_VERSION) {
+        std::cmp::Ordering::Equal => return None,
+        std::cmp::Ordering::Greater => "It's newer: update the app to join.",
+        std::cmp::Ordering::Less => "It's older: its host needs to update it.",
+    };
+    Some(format!(
+        "It runs version {version} (protocol {protocol}), and this app is version {} (protocol {PROTOCOL_VERSION}). {advice}",
+        env!("CARGO_PKG_VERSION")
+    ))
 }
