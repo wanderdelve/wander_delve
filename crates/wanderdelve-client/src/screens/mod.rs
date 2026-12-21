@@ -3,6 +3,7 @@
 #[cfg(feature = "editor")]
 pub mod build;
 pub mod characters;
+pub mod credits;
 #[cfg(feature = "editor")]
 pub mod edit;
 pub mod get_worlds;

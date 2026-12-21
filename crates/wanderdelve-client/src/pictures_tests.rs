@@ -66,6 +66,31 @@ fn pictures_of_the_start_screen() {
 
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_credits() {
+    let install = |shared: &Shared| {
+        let stock = wanderdelve_source::testing::stock_folder().join("stock-gameplay");
+        let release = wanderdelve_source::release::build(&stock).unwrap();
+        release.write_to(&shared.folders.packages()).unwrap();
+    };
+    let (_dir, shared) = fresh();
+    install(&shared);
+    picture("credits", Start::default(), shared, |h| click(h, "Credits"));
+    let (_dir, shared) = fresh();
+    install(&shared);
+    picture("credits-stock-gameplay", Start::default(), shared, |h| {
+        click(h, "Credits");
+        click(h, "Stock gameplay 1.1");
+    });
+    let (_dir, shared) = fresh();
+    install(&shared);
+    phone_screen("credits-stock-gameplay", Start::default(), shared, |h| {
+        click(h, "Credits");
+        click(h, "Stock gameplay 1.1");
+    });
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_the_options_screen() {
     let (_dir, shared) = fresh();
     picture("options-graphics", Start::default(), shared, |h| {

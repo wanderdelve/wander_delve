@@ -152,6 +152,8 @@ mod clickables_tests;
 #[cfg(test)]
 mod combat_text_tests;
 #[cfg(test)]
+mod credits_tests;
+#[cfg(test)]
 mod cursors_tests;
 #[cfg(test)]
 mod death_tests;

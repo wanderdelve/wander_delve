@@ -69,9 +69,9 @@ impl Screen for Start {
             egui::FontId::proportional(12.0),
             theme::MUTED,
         );
+        let mut nav = Nav::Stay;
 
         ui.add_space((picture.bottom() - ui.cursor().top()).max(0.0) + 24.0);
-        let mut nav = Nav::Stay;
         let gap = 12.0;
         let wide = if phone {
             2.0 * ITEM_SIZE.x + gap
@@ -127,6 +127,15 @@ impl Screen for Start {
                 nav = Nav::Quit;
             }
         });
+        // In the corner across from the version, put last so the menu's laid out as if it weren't.
+        let corner = Rect::from_min_max(
+            window.right_bottom() + Vec2::new(-120.0, -34.0),
+            window.right_bottom() + Vec2::new(-24.0, -10.0),
+        );
+        let credits = egui::Link::new(egui::RichText::new("Credits").size(12.0).color(theme::MUTED));
+        if ui.put(corner, credits).clicked() {
+            nav = Nav::open(super::credits::CreditsScreen::default());
+        }
         nav
     }
 }
