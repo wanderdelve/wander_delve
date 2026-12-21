@@ -98,12 +98,8 @@ pub const PHONE_GROUPS: [Group; 3] = [
     },
 ];
 
-/// A phone's entries under its groups.
-pub const PHONE_ACTS: [(&str, &str); 3] = [
-    ("Options", "options"),
-    ("Keys", "keySettings"),
-    ("Report a problem", "reportProblem"),
-];
+/// A phone's entries under its groups. A phone has no keys to set.
+pub const PHONE_ACTS: [(&str, &str); 2] = [("Options", "options"), ("Report a problem", "reportProblem")];
 
 /// A phone's button: how big. It sits over shift, as `touch::Layout` places it.
 const PHONE_BUTTON_PX: f32 = 2.0 * crate::touch::MENU_HALF;
