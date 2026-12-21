@@ -51,7 +51,7 @@ def build(low):
           {"type":"trigger","on":"dealDamage","hit":"auto","effect":rage(P['swing']),"when":[{"status":"sdestrwa","on":"self"}]},
           {"type":"trigger","on":"dealDamage","hit":"auto","effect":rage(P['pswing']),"when":[{"status":"sprotewa","on":"self"}]},
           {"type":"trigger","on":"takeDamage","hit":"direct","effect":rage(3)},
-          {"type":"trigger","on":"block","effect":rage(P['blockr']),"when":[{"status":"sblockwa","on":"self"}]}]},
+          {"type":"trigger","on":"block","effect":rage(P['blockr']),"when":[{"status":"sblockwa","on":"self"}],**({"cooldown":P["bcd"]} if P.get("bcd") else {})}]},
        {"id":"scritxwa","name":"Crit rage","kind":"hidden","effects":[{"type":"trigger","on":"crit","when":[{"status":"sdestrwa","on":"self"}],"effect":rage(P['crit'])}]},
        {"id":"smastxwa","name":"Might","kind":"hidden","effects":
          # Destroyer: Wreck, Finish and Haymaker refund rage, more with mastery
@@ -62,10 +62,10 @@ def build(low):
          # Protector: a block heals back a mastery-grown share of the hit, standing in for stopping more of it, and gives a little rage
           {"type":"trigger","on":"block","when":[{"status":"sprotewa","on":"self"}],
            "effect":{"type":"heal","affects":"self","amount":{"shareOfTrigger":P.get("pblk",0.0214),"byMastery":100}}},
+         ]+([{"type":"trigger","on":"block","when":[{"status":"sprotewa","on":"self"}],
+           "effect":{"type":"resource","affects":"self","resource":"rage","amount":P.get("pblkr",2)},**({"cooldown":P["bcd"]} if P.get("bcd") else {})}] if P.get("pblkr",2) else [])+[
           {"type":"trigger","on":"block","when":[{"status":"sprotewa","on":"self"}],
-           "effect":{"type":"resource","affects":"self","resource":"rage","amount":P.get("pblkr",2)}},
-          {"type":"trigger","on":"block","when":[{"status":"sprotewa","on":"self"}],
-           "effect":{"type":"resource","affects":"self","resource":"rage","amount":{"mastery":P.get("pblkm",0.3)}}}]},
+           "effect":{"type":"resource","affects":"self","resource":"rage","amount":{"mastery":P.get("pblkm",0.3),**({"maximum":P["pblkmax"]} if P.get("pblkmax") else {})}},**({"cooldown":P["bcd"]} if P.get("bcd") else {})}]+([{"type":"stat","stat":"threat","multiply":1,"mastery":P["pthm"]}] if P.get("pthm") else [])},
        buff("smslamwa","Might",[{"type":"modify","abilities":["slamxwar"],"change":"damage","multiply":1,"mastery":P.get("mslam",3)}],10,consumedBy={"abilities":["slamxwar"]}),
        buff("schstnwa","Charge Stun",[{"type":"control","control":"stun"}],P["chstun"],kind="debuff"),
        buff("soutfwar","Outflanked",[{"type":"stat","stat":"critTaken","add":P['outfl']}],15,kind="debuff"),
@@ -88,6 +88,11 @@ def build(low):
        buff("shitbkwa","Hit Back",[{"type":"trigger","on":"takeDamage","hit":"direct","cooldown":.5,"effect":dmg(P['hitback'])}],10),
        buff("sopenwar","Opening Charge",[{"type":"stat","stat":"threat","multiply":P['openx']}],P['opens']),
        buff("srefuswa","Refuse to Fall",[{"type":"stat","stat":"maxHealth","multiply":1.3}],12)]
+    if P.get("blkmark"):  # tallies for the Block check: a short marker for each block, and each block made during Block
+        S[[x["id"] for x in S].index("sragexwa")]["effects"]+=[
+          {"type":"trigger","on":"block","effect":st("zbkallwa")},
+          {"type":"trigger","on":"block","effect":st("zbkdurwa"),"when":[{"status":"sblockwa","on":"self"}]}]
+        S+=[buff("zbkallwa","mark",[{"type":"none"}],0.2,kind="hidden"),buff("zbkdurwa","mark",[{"type":"none"}],0.2,kind="hidden")]
     prev=1
     for i,(l,m) in enumerate(P['pdt']):
         S.append({"id":f"sdtak{i}wa","name":"Protector toughness","kind":"hidden","effects":[{"type":"stat","stat":"damageTaken","multiply":m/prev,"when":[{"status":"sprotewa","on":"self"}]}]}); prev=m

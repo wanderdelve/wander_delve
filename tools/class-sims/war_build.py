@@ -273,7 +273,7 @@ DRESS = {
                  [slash(STEEL, 0.6), smoke(DUST, "target", "impact")], snd("hobblekn"), MID),
     "brothwar": ("Gives one other party member 30% more armor for 30 min. One ally at a time.", "shield-echoes", "castOnAlly",
                  [shield(BLUE, "target", "impact", 0.9), glow(BLUE, "target")], snd("accolakn"), LIGHT),
-    "blockwar": ("For 6 s you block 30% more often, and each blocked hit gives 10 rage. Costs 10 rage. 10 s cooldown. Needs a shield.", "round-shield", "castSelf",
+    "blockwar": ("For 6 s you block 30% more often, and your first block in that time gives 5 rage. Costs 10 rage. 10 s cooldown. Needs a shield.", "round-shield", "castSelf",
                  [shield(BLUE, "caster", "cast", 0.9)], snd("holdthkn"), LIGHT),
     "diginwar": ("You take 40% less damage for 10 s. 3 min cooldown.", "stone-block", "castSelf",
                  [shield(BLUE, "caster", "cast", 1.1), wave(DUST, 6, "caster")], snd("grimrekn"), HEAVY),
@@ -309,7 +309,7 @@ SDESC = {
     "swcryxwa": ("50% haste.", "screaming"),
     "sspreewa": ("Single-target strikes do 36% more damage.", "muscle-up"),
     "sserrawa": ("Your melee hits make enemies bleed.", "serrated-slash"),
-    "sblockwa": ("30% more likely to block, and each block gives 10 rage.", "round-shield"),
+    "sblockwa": ("30% more likely to block. The first block gives 5 rage.", "round-shield"),
     "sdiginwa": ("Taking 40% less damage.", "stone-block"),
     "sdisstnd": ("Taking 20% less damage while your enemy is disarmed.", "drop-weapon"),
     "sdisarwa": ("Can't make melee attacks.", "drop-weapon"),
@@ -322,6 +322,7 @@ SDESC = {
     "ssetupwa": ("Your next Haymaker winds up faster and hits harder.", "punch-blast"),
     "saftersh": ("The ground will shake again.", "earth-crack"),
     "sexposed": ("Your next Finish works at any health.", "decapitation"),
+    "smslamwa": ("Your next Slam hits harder.", "axe-swing"),
 }
 for sid, (desc, icon) in SDESC.items():
     S[sid]["description"] = desc
@@ -332,10 +333,12 @@ for s in d["statuses"]:
 S["sdisarwa"]["notes"] = "Stands in for a real disarm, which mob swings skip: the mob does 20% less damage (format gap 5)."
 S["sdisstnd"]["notes"] = "The Protector's own 20% less damage taken, the sim's stand-in for Disarm on an enemy that can't be disarmed (format gap 5)."
 S["sblockwa"]["notes"] = "30% more block chance for 6 s, in place of blocking the next 3 hits (the plan's open item)."
-S["sragexwa"]["notes"] = "Swing rage by specialization, 8 for Destroyer's two-handers and 6 for Protector's one-handers, since rage can't go by weapon speed (format gap 13)."
+S["sragexwa"]["notes"] = "Swing rage by specialization, 8 for Destroyer's two-handers and 7 for Protector's one-handers, since rage can't go by weapon speed (format gap 13)."
 S["smastxwa"].pop("description", None)
 S["smastxwa"]["notes"] = ("Each spec's part asks for its spec status. Protector's blocks stopping more is a heal of a mastery-grown share of each blocked hit, "
-                          "since how much a block stops is fixed in the engine (30%) and no stat changes it.")
+                          "since how much a block stops is fixed in the engine (30%) and no stat changes it. "
+                          "Block's rage comes once a Block (a 6 s trigger cooldown, as long as Block lasts), and the mastery part tops out at 4.5, "
+                          "so a Block gives back at most 9.5 of its 10 rage cost, in any gear.")
 S["sdtak0wa"]["notes"] = S["sthre0wa"]["notes"] = "Protector's toughness and threat grow in steps at 10, 20 and on, from the tuning sim."
 
 # ---- talents ----
@@ -385,7 +388,7 @@ d["talents"] = {k: tiers[k] for k in sorted(tiers, key=int)}
 # ---- the class ----
 d["description"] = ("A fighter who builds rage by hitting and being hit, then spends it on heavy blows. "
                     "The Destroyer swings a two-handed weapon for damage. The Protector holds a shield and keeps enemies on itself.")
-d["mastery"]["description"] = "Destroyer: Wreck, Finish and Haymaker give back rage, more with mastery. Protector: your blocks stop more of each hit, more with mastery, and each block gives 2 rage."
+d["mastery"]["description"] = "Destroyer: Wreck, Finish and Haymaker give back rage and make your next Slam hit harder, both more with mastery. Protector: your blocks stop more of each hit, and the first block of each Block gives extra rage, both more with mastery."
 d["colors"] = {"major": "#a04030", "minor": "#e0c070"}
 d["tags"] = ["martial"]
 d["notes"] = ("Draft Warrior, levels 1 to 60, from plans/classes-simple-four-warrior.md and the tuned numbers in "
