@@ -31,3 +31,11 @@ The repeating textures beside it, like `data/stock/effects/energy.png`, are ours
 **License:** [MIT](https://github.com/evanw/csg.js/blob/master/LICENSE), Copyright (c) 2011 Evan Wallace
 
 **Source:** [csg.js](https://github.com/evanw/csg.js) by Evan Wallace, its BSP-tree subtraction ported to Rust.
+
+## Icons
+
+**Where:** `stock/stock-gameplay/assets/icons/`, in the stock-gameplay package
+
+**License:** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), but for one under CC0
+
+**Source:** [game-icons.net](https://game-icons.net), their backgrounds removed. The package's `license.md` credits each icon's author, and each icon's metadata names its author too. Add both when you add an icon.
