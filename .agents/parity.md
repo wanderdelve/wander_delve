@@ -21,6 +21,7 @@ Messages the native client uses that the Go server doesn't have:
 - `portals`, the portals into dungeons that won't have you now, and why.
 - `questMarks`' `continent` and `at`, where each NPC with something for you stands, so the maps mark those out of sight.
 - `flags`, the character flags you have.
+- `shownItem`'s `iconColors`, the colours an item's icon is drawn in.
 - `POST /reports`, an HTTP route for filing problem reports with a screenshot, which the save file keeps. The old client filed them through Rails.
 
 ## Ported differently

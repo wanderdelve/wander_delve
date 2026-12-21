@@ -141,6 +141,7 @@ impl<S: CombatState> Combat<S> {
             armor_type: it.armor_type.clone(),
             weapon_type: it.weapon_type.clone(),
             icon: it.icon.clone(),
+            icon_colors: it.icon_colors.clone(),
             description: it.description.clone(),
             stats: it.stats.iter().map(|(k, v)| (k.clone(), *v)).collect(),
             colors: it.colors.clone(),

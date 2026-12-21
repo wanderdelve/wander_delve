@@ -977,6 +977,13 @@
         "icon": {
           "type": "string"
         },
+        "iconColors": {
+          "type": "array",
+          "description": "the one or two colors its icon is drawn in, two in a gradient from top left to bottom right; absent for the usual, white, or grey for a poor item",
+          "items": {
+            "type": "string"
+          }
+        },
         "description": {
           "type": "string"
         },

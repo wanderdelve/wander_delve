@@ -853,3 +853,26 @@ fn what_needs_a_skill_or_standing_waits_for_it() {
     let shown = f.cm.shown_item(p, "bag:0", &written("glov0001").unwrap());
     assert!(!shown.requires_profession.unwrap().ready);
 }
+
+#[test]
+fn an_item_is_shown_with_its_icon_and_the_colours_it_is_drawn_in() {
+    let mut lib = gear_library();
+    lib.add_items(
+        "test",
+        vec![
+            item(json!({"id": "ore00001", "name": "Copper Ore", "quality": "common", "itemLevel": 5, "icon": "ore", "iconColors": ["#c87533", "#8a4f22"]})),
+            item(json!({"id": "ore00002", "name": "Tin Ore", "quality": "common", "itemLevel": 5, "icon": "ore"})),
+        ],
+    );
+    let (f, p) = warrior_in(lib, Bags::default(), 10);
+    let copper = f.cm.shown_item(p, "bag:0", &written("ore00001").unwrap());
+    assert_eq!(
+        (copper.icon.as_str(), copper.icon_colors.as_slice()),
+        ("ore", &["#c87533".to_string(), "#8a4f22".to_string()][..])
+    );
+    let tin = f.cm.shown_item(p, "bag:0", &written("ore00002").unwrap());
+    assert!(
+        tin.icon_colors.is_empty(),
+        "the usual colour, the client's to pick"
+    );
+}

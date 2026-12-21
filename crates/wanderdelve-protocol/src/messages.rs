@@ -259,6 +259,10 @@ pub struct ShownItem {
     pub weapon_type: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub icon: String,
+    /// the one or two colors its icon is drawn in, two in a gradient from top left to bottom right; absent
+    /// for the usual, white, or grey for a poor item
+    #[serde(default, rename = "iconColors", skip_serializing_if = "is_default")]
+    pub icon_colors: Vec<String>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub description: String,
     #[serde(default, skip_serializing_if = "is_default")]

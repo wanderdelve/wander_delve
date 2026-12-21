@@ -13,14 +13,14 @@ pub mod tls;
 /// The version of the messages client and server speak. A client and server on different
 /// versions can't play together: the server refuses the client, saying which it runs. Bump it
 /// whenever `messages` changes, which `the_protocol_version_moves_with_the_messages` checks.
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;
 
 #[cfg(test)]
 mod tests {
     use sha2::{Digest, Sha256};
 
     /// The messages' hash at PROTOCOL_VERSION, their comments left out.
-    const MESSAGES_HASH: &str = "eee46c9d2f2830ce1def2a11fa734a6ff1a84e13902de77a7ef7f3b8979dd36f";
+    const MESSAGES_HASH: &str = "955f5f171afb48fecd268e27203245a7bd247791a12b54833e5913bbfd46b3d0";
 
     #[test]
     fn the_protocol_version_moves_with_the_messages() {
