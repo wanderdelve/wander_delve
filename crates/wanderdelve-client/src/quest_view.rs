@@ -517,27 +517,39 @@ pub fn mark_scale(feet: f32) -> Option<f32> {
     (past <= 1.0).then_some(1.0 - past * (1.0 - MARK_SMALLEST))
 }
 
-/// The marks over NPCs' heads, over their nameplates, for a view `height` points tall. The renderer
-/// draws them in the scene, so what's nearer the camera hides them.
+/// How far over an object's top its mark stands, in feet.
+const OVER_OBJECT_FT: f32 = 1.5;
+
+/// The marks over NPCs' heads, over their nameplates, and over the objects of `standing` that give
+/// or take quests, for a view `height` points tall. The renderer draws them in the scene, so what's
+/// nearer the camera hides them.
 pub fn marks(
     height: f32,
     scene: &Scene,
     quests: &Quests,
+    standing: &[crate::clickables::Standing],
     camera: &wanderdelve_render::Camera,
 ) -> Vec<wanderdelve_render::passes::marks::Mark> {
     use wanderdelve_render::passes::marks::{Glyph, Mark};
     let height = height.max(1.0);
     let size = (crate::hud::NAME_SCREEN * height).max(crate::hud::NAME_MIN_PX) * 2.4;
-    let mut marks = Vec::new();
-    for c in scene.near.values() {
-        let Some((mark, color)) = quests.marks.get(&c.id).and_then(|m| quests::mark_of(&m.mark)) else {
-            continue;
-        };
+    let npcs = scene.near.values().filter_map(|c| {
+        let mark = quests.marks.get(&c.id).and_then(|m| quests::mark_of(&m.mark))?;
         let feet = crate::hud::feet_of(scene, c);
+        Some((mark, feet, feet + glam::Vec3::Y * crate::hud::PLATE_OVER_FT))
+    });
+    let objects = standing.iter().filter_map(|s| {
+        let mark = quests::mark_of(s.clickable.mark.as_deref()?)?;
+        let [x, middle, z] = s.middle.map(|v| v as f32);
+        let foot = glam::Vec3::new(x, middle - s.height as f32 / 2.0, z);
+        let top = middle + s.height as f32 / 2.0 + OVER_OBJECT_FT;
+        Some((mark, foot, glam::Vec3::new(x, top, z)))
+    });
+    let mut marks = Vec::new();
+    for ((mark, color), feet, over) in npcs.chain(objects) {
         let Some(scale) = mark_scale(feet.distance(camera.at)) else {
             continue;
         };
-        let over = feet + glam::Vec3::Y * crate::hud::PLATE_OVER_FT;
         if camera.to_screen(over).is_none() {
             continue;
         }

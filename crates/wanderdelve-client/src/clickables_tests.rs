@@ -153,6 +153,7 @@ fn standing(key: &str, middle: [f64; 3]) -> Standing {
             stands: Stands::Placed,
             reach: 15.0,
             glows: key != "plain",
+            mark: None,
         },
         middle,
         height: 2.0,
@@ -292,4 +293,29 @@ fn only_whats_there_for_you_is_clicked_or_in_your_way() {
     );
     assert_eq!(found(&["read"]), (0, false));
     assert_eq!(found(&[]), (2, true), "back once the flag's gone");
+}
+
+#[test]
+fn an_object_with_quests_for_you_has_their_mark_not_a_glow() {
+    let giver = QuestObject {
+        quests: vec![wanderdelve_protocol::messages::NpcQuest {
+            id: "welcome".into(),
+            state: "offer".into(),
+            ..Default::default()
+        }],
+        ..quest("sign", [1.0, 2.0])
+    };
+    let objects = Objects {
+        quest: vec![giver, quest("rush", [3.0, 4.0])],
+        ..Default::default()
+    };
+    let all = clickables(
+        &objects,
+        &Crafts::default(),
+        &Loot::default(),
+        &Mail::default(),
+        &[],
+    );
+    let marks: Vec<(bool, Option<&str>)> = all.iter().map(|c| (c.glows, c.mark.as_deref())).collect();
+    assert_eq!(marks, [(false, Some("offer")), (true, None)]);
 }

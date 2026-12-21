@@ -427,7 +427,7 @@ impl Session {
             .chain(crate::portals::shapes(&walking.portals))
             .chain(crate::linkstones::shapes(&walking.linkstones, self.scene.now()));
         self.stage.shapes.lock().expect("shapes").extend(shapes);
-        let marks = crate::quest_view::marks(rect.height(), &self.scene, &self.quests, &camera);
+        let marks = crate::quest_view::marks(rect.height(), &self.scene, &self.quests, &standing, &camera);
         self.picture(shared, walking, dt, size, camera, sky, marks);
         match shared.view_texture {
             Some(texture) => {

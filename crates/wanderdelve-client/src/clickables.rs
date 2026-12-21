@@ -72,6 +72,8 @@ pub struct Clickable {
     pub reach: f64,
     /// It's for your quests, so it glows for you.
     pub glows: bool,
+    /// What it has for you as a quest giver, as a quest mark's word: offer, active or ready.
+    pub mark: Option<String>,
 }
 
 /// Everything there is to right-click, `stones` the Linkstones where you are. Where two are the same object, the first is clicked.
@@ -90,6 +92,7 @@ pub fn clickables(
         stands: Stands::Placed,
         reach,
         glows: false,
+        mark: None,
     };
     let holding = loot.spots_holding().map(|s| {
         let does = Does::Loot(s.key.clone());
@@ -104,7 +107,9 @@ pub fn clickables(
             Some(p) => Stands::Shown(crate::objects::pooled_placement(p)),
             None => Stands::Placed,
         },
-        glows: true,
+        // One with quests to give or take shows their mark over it, as an NPC does, not motes.
+        glows: o.quests.is_empty(),
+        mark: o.quests.first().map(|q| q.state.clone()),
         ..one(
             Does::Use(o.key.clone()),
             Kind::Use,

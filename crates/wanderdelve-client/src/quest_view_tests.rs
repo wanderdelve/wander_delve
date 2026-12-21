@@ -358,7 +358,7 @@ fn marks_go_over_the_heads_of_npcs_ahead_with_something_for_you() {
         fov: 60.0,
         aspect: 2.0,
     };
-    let marks = crate::quest_view::marks(400.0, &scene, &quests, &camera);
+    let marks = crate::quest_view::marks(400.0, &scene, &quests, &[], &camera);
     assert_eq!(
         marks.len(),
         1,
@@ -373,4 +373,37 @@ fn marks_go_over_the_heads_of_npcs_ahead_with_something_for_you() {
         mark.color
     );
     assert!(mark.lift > mark.height * 0.5 && mark.height > 0.01, "{mark:?}");
+}
+
+#[test]
+fn an_object_with_a_quest_for_you_shows_its_mark_over_its_top() {
+    use crate::clickables::{Clickable, Does, Standing, Stands};
+    use wanderdelve_render::passes::marks::Glyph;
+    let sign = |mark: Option<&str>, z| Standing {
+        clickable: Clickable {
+            does: Does::Use("sign".into()),
+            pointer: None,
+            words: "Read".into(),
+            at: [0.0, z],
+            stands: Stands::Placed,
+            reach: 5.0,
+            glows: mark.is_none(),
+            mark: mark.map(String::from),
+        },
+        middle: [0.0, 2.0, z],
+        height: 4.0,
+    };
+    let standing = [sign(Some("offer"), 40.0), sign(None, 30.0)];
+    let camera = wanderdelve_render::Camera {
+        at: glam::Vec3::new(0.0, 6.0, 0.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 2.0,
+    };
+    let scene = crate::scene::Scene::default();
+    let marks = crate::quest_view::marks(400.0, &scene, &Quests::default(), &standing, &camera);
+    assert_eq!(marks.len(), 1, "only the one with a quest: {marks:?}");
+    assert_eq!(marks[0].glyph, Glyph::Bang);
+    assert_eq!(marks[0].at, glam::Vec3::new(0.0, 5.5, 40.0), "over its top");
 }

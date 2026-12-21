@@ -21,6 +21,7 @@ fn standing(foot: [f64; 3], pointer: Option<Kind>) -> Standing {
             stands: Stands::Placed,
             reach: 15.0,
             glows: false,
+            mark: None,
         },
         middle: [foot[0], foot[1] + 1.0, foot[2]],
         height: 2.0,
