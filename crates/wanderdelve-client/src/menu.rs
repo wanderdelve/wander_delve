@@ -341,9 +341,7 @@ impl Menu {
             .pivot(egui::Align2::CENTER_CENTER)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
-                // It senses drags too: sensing only clicks, egui stops counting a press held past
-                // its longest tap as on the button, which would hide the tracker.
-                let sense = egui::Sense::click_and_drag();
+                let sense = egui::Sense::click();
                 let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(size), sense);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "menu"));
                 let blue = egui::Color32::from_rgba_unmultiplied(143, 183, 217, 178);
@@ -361,10 +359,19 @@ impl Menu {
                     egui::FontId::proportional(9.0),
                     theme::TEXT,
                 );
-                let held_for = ui.input(|i| i.pointer.press_start_time().map(|t| i.time - t));
-                let held =
-                    response.is_pointer_button_down_on() && held_for.is_some_and(|secs| secs >= HOLD_SECS);
-                if response.is_pointer_button_down_on() && !held {
+                // From the pointer itself, not the button's own state: egui takes a long touch for
+                // a context menu's press and hold, and lets go of the button.
+                let (down, from, held_for) = ui.input(|i| {
+                    let held_for = i.pointer.press_start_time().map(|t| i.time - t);
+                    (
+                        i.pointer.any_down() || i.any_touches(),
+                        i.pointer.press_origin(),
+                        held_for,
+                    )
+                });
+                let on_it = down && from.is_some_and(|at| rect.contains(at));
+                let held = on_it && held_for.is_some_and(|secs| secs >= HOLD_SECS);
+                if on_it && !held {
                     ctx.request_repaint_after(std::time::Duration::from_millis(50));
                 }
                 // A tap opens or shuts the menu; a hold only shows the tracker.
@@ -372,7 +379,7 @@ impl Menu {
                     self.open = !self.open;
                     self.phone_group = None;
                 }
-                self.tracker = held || (self.tracker && response.is_pointer_button_down_on());
+                self.tracker = held || (self.tracker && on_it);
             });
         if !self.open {
             return;

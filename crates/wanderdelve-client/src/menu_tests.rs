@@ -377,3 +377,37 @@ fn holding_a_phone_s_button_shows_the_tracker_till_it_s_let_go() {
     assert!(!h.state().0.tracker);
     assert!(!h.state().0.open, "a hold doesn't open the menu");
 }
+
+#[test]
+fn a_finger_held_on_a_phone_s_button_shows_the_tracker_till_it_lifts() {
+    let mut h = harness_on(Menu::default(), true);
+    let at = h.get_by_label("menu").rect().center();
+    // As a phone gives a touch: the touch, and the pointer egui makes of it.
+    let touch = |phase| egui::Event::Touch {
+        device_id: egui::TouchDeviceId(1),
+        id: egui::TouchId(7),
+        phase,
+        pos: at,
+        force: None,
+    };
+    let press = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    h.event(touch(egui::TouchPhase::Start));
+    h.event(egui::Event::PointerMoved(at));
+    h.event(press(true));
+    // Well past a long touch, which egui takes for a context menu's.
+    for _ in 0..12 {
+        h.step();
+    }
+    assert!(h.state().0.tracker, "it still shows while held");
+    h.event(touch(egui::TouchPhase::End));
+    h.event(press(false));
+    h.event(egui::Event::PointerGone);
+    h.run();
+    assert!(!h.state().0.tracker);
+    assert!(!h.state().0.open, "a hold doesn't open the menu");
+}
