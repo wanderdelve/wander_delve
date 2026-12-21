@@ -243,6 +243,9 @@ impl Session {
         // Starting to type pulls it down, and on a phone, pulled down it's to type in; put away,
         // the keyboard goes too.
         self.chat_open |= phone && self.log.typing.is_some();
+        if std::mem::take(&mut self.log.put_away) {
+            self.chat_open = false;
+        }
         if phone && !self.chat_button(ctx, rect) {
             self.log.typing = None;
             self.chat_typed = false;

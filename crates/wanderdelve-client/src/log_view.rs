@@ -295,7 +295,7 @@ pub fn open_on_keys(ctx: &egui::Context, log: &mut Log) {
 }
 
 /// The box you type in: Enter takes its line and closes it, or on a `phone` keeps it open for
-/// the next, Escape closes it, and up and down go back through what you've typed. On a phone it
+/// the next, Escape closes it, and on a phone so does Close beside it, and up and down go back through what you've typed. On a phone it
 /// takes the keyboard as it opens, and again when tapped, keeping it after a line's said.
 fn typing(ui: &mut egui::Ui, log: &mut Log, now: f64, phone: bool) -> Option<ClientMessage> {
     let mut text = log.typing.take()?;
@@ -315,12 +315,23 @@ fn typing(ui: &mut egui::Ui, log: &mut Log, now: f64, phone: bool) -> Option<Cli
         text = log.typed.down();
     }
     let hint = log.hint();
-    let response = ui.add(
-        egui::TextEdit::singleline(&mut text)
-            .hint_text(hint)
-            .char_limit(255)
-            .desired_width(f32::INFINITY),
-    );
+    let edit = egui::TextEdit::singleline(&mut text)
+        .hint_text(hint)
+        .char_limit(255)
+        .desired_width(f32::INFINITY);
+    let response = if phone {
+        // On a phone, Close beside the box puts chat away, keyboard and all.
+        let (close, response) = ui
+            .horizontal(|ui| (ui.button("Close").clicked(), ui.add(edit)))
+            .inner;
+        if close {
+            log.put_away = true;
+            return None;
+        }
+        response
+    } else {
+        ui.add(edit)
+    };
     if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
         let said = log.submit(&text, now);
         if phone {

@@ -246,3 +246,16 @@ fn on_a_phone_arrows_step_round_the_tabs() {
     harness.run();
     assert_eq!(harness.state().0.open, harness.state().0.tabs.len() - 1);
 }
+
+#[test]
+fn on_a_phone_close_beside_the_box_puts_chat_away() {
+    let mut harness = phone_harness();
+    harness.state_mut().0.typing = Some("half a line".into());
+    harness.run();
+    harness.get_by_label("Close").click();
+    harness.run();
+    let (log, sent) = harness.state();
+    assert!(sent.is_empty());
+    assert_eq!(log.typing, None);
+    assert!(log.put_away);
+}

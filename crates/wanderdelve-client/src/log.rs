@@ -97,6 +97,8 @@ pub struct Log {
     fresh: Vec<Line>,
     /// The box to type in is to take the keyboard, as it does on a phone on opening.
     pub focus_box: bool,
+    /// On a phone, Close beside the box was tapped: chat's to be put away.
+    pub put_away: bool,
 }
 
 impl Default for Log {
@@ -126,6 +128,7 @@ impl Default for Log {
             report: None,
             fresh: Vec::new(),
             focus_box: false,
+            put_away: false,
         }
     }
 }
