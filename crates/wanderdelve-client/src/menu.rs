@@ -251,8 +251,10 @@ impl Menu {
             .pivot(egui::Align2::LEFT_BOTTOM)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
-                let (rect, response) =
-                    ui.allocate_exact_size(egui::Vec2::splat(PHONE_BUTTON_PX), egui::Sense::click());
+                // It senses drags too: sensing only clicks, egui stops counting a press held past
+                // its longest tap as on the button, which would hide the tracker.
+                let sense = egui::Sense::click_and_drag();
+                let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(PHONE_BUTTON_PX), sense);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "menu"));
                 let blue = egui::Color32::from_rgba_unmultiplied(143, 183, 217, 178);
                 ui.painter().rect(

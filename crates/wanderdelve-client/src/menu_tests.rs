@@ -310,3 +310,28 @@ fn a_phone_s_menu_stays_on_its_screen_and_scrolls() {
     h.run();
     assert!(screen.contains_rect(last(&h)), "it's at {:?}", last(&h));
 }
+
+#[test]
+fn holding_a_phone_s_button_shows_the_tracker_till_it_s_let_go() {
+    let mut h = harness_on(Menu::default(), true);
+    let at = h.get_by_label("menu").rect().center();
+    let press = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    h.event(egui::Event::PointerMoved(at));
+    h.event(press(true));
+    // Well past the longest press that still counts as a tap.
+    for _ in 0..12 {
+        h.step();
+        h.event(egui::Event::PointerMoved(at));
+    }
+    h.step();
+    assert!(h.state().0.tracker, "it still shows while held");
+    h.event(press(false));
+    h.run();
+    assert!(!h.state().0.tracker);
+    assert!(!h.state().0.open, "a hold doesn't open the menu");
+}
