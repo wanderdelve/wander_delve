@@ -7,7 +7,7 @@ use wanderdelve_rules::combat::Class;
 
 use crate::hud::Book;
 use crate::scene::Scene;
-use crate::spellbook::{Spellbook, entries, phone_extras};
+use crate::spellbook::{Spellbook, carried, entries, interface_actions};
 
 fn scene_and_book() -> (Scene, Book) {
     let class: Class = serde_json::from_value(serde_json::json!({
@@ -58,7 +58,7 @@ fn the_spellbook_shows_while_its_open() {
 }
 
 #[test]
-fn a_phone_s_spellbook_lists_system_actions_and_what_you_carry_that_has_a_use() {
+fn a_phone_s_abilities_list_what_you_carry_that_has_a_use_once() {
     use wanderdelve_protocol::messages::{InventoryFromServer, ServerMessage, ShownItem};
     let cake = |at: &str| ShownItem {
         at: at.into(),
@@ -79,10 +79,51 @@ fn a_phone_s_spellbook_lists_system_actions_and_what_you_carry_that_has_a_use() 
         ],
         gold: 0,
     }));
-    let extras = phone_extras(&inventory);
-    assert_eq!(extras.len(), crate::system_actions::ACTIONS.len() + 1);
-    assert_eq!(extras[0].id, "sys:autorun");
-    assert_eq!(extras.last().map(|e| e.name.as_str()), Some("Oat Cake"));
+    let names: Vec<String> = carried(&inventory).into_iter().map(|e| e.name).collect();
+    assert_eq!(names, ["Oat Cake"]);
+}
+
+#[test]
+fn interface_actions_are_a_page_of_their_own_with_the_quest_log_and_character() {
+    let ids: Vec<String> = interface_actions().into_iter().map(|e| e.id).collect();
+    for id in ["sys:bags", "sys:quests", "sys:character", "sys:autorun"] {
+        assert!(ids.iter().any(|i| i == id), "{id}");
+    }
+    assert_eq!(crate::system_actions::action_of("sys:quests"), Some("quests"));
+    assert_eq!(
+        crate::system_actions::action_of("sys:character"),
+        Some("character")
+    );
+    let (scene, book) = scene_and_book();
+    let mut harness = Harness::new_ui_state(
+        move |ui, spellbook: &mut Spellbook| {
+            crate::theme::install(ui.ctx());
+            spellbook.show(ui.ctx(), &scene, &book, None);
+        },
+        Spellbook {
+            open: true,
+            ..Default::default()
+        },
+    );
+    harness.run();
+    assert!(
+        harness.query_by_label("Bags").is_none(),
+        "the spellbook's abilities only"
+    );
+    harness.get_by_label("Interface actions").click();
+    harness.run();
+    assert!(harness.query_by_label("Tile for Holy Smite").is_none());
+    let bags = harness.get_by_label("Tile for Bags").rect().center();
+    harness.hover_at(bags);
+    harness.drag_at(bags);
+    harness.step();
+    harness.hover_at(bags + egui::vec2(30.0, 0.0));
+    harness.step();
+    assert_eq!(
+        harness.state().picked.as_deref(),
+        Some("sys:bags"),
+        "it drags onto a bar"
+    );
 }
 
 #[test]
@@ -100,7 +141,10 @@ fn on_a_phone_a_tap_chooses_an_ability_and_another_lets_it_go() {
         },
     );
     harness.run();
-    harness.get_by_label("Bags");
+    assert!(
+        harness.query_by_label("Bags").is_none(),
+        "they're Interface actions"
+    );
     harness.get_by_label("Tile for Holy Smite").click();
     harness.run();
     assert_eq!(harness.state().chosen.as_deref(), Some("smite"));

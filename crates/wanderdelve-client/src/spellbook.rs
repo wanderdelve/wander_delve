@@ -1,7 +1,8 @@
 //! The spellbook: a window of every ability you know, Attack first, each a tile like a slot's with
-//! its name and level beside it, for reading their tooltips and dragging them onto your bars. On
-//! a phone you tap one to choose it, then a slot beside a register, and it lists the system
-//! actions and what you carry that you can use too.
+//! its name and level beside it, for reading their tooltips and dragging them onto your bars. Its
+//! other page, Interface actions, has the system actions, such as opening your bags, to put on
+//! bars the same way. On a phone you tap one to choose it, then a slot beside a register, and the
+//! abilities have what you carry that you can use too.
 
 use egui::{Color32, CornerRadius, FontId, Sense, Stroke, StrokeKind, vec2};
 
@@ -52,10 +53,9 @@ pub fn entries(scene: &Scene, book: &Book) -> Vec<Entry> {
         .collect()
 }
 
-/// What else a phone's spellbook lists, to put on its registers: the system actions, then each
-/// thing you carry that has a use, once.
-pub fn phone_extras(inventory: &crate::items::Inventory) -> Vec<Entry> {
-    let system = crate::system_actions::ACTIONS
+/// The Interface actions page: the system actions.
+pub fn interface_actions() -> Vec<Entry> {
+    crate::system_actions::ACTIONS
         .iter()
         .map(|(id, name, _, _)| Entry {
             id: id.to_string(),
@@ -64,9 +64,15 @@ pub fn phone_extras(inventory: &crate::items::Inventory) -> Vec<Entry> {
             icon: String::new(),
             tint: Color32::WHITE.into(),
             level: 0,
-        });
+        })
+        .collect()
+}
+
+/// What else a phone's abilities list, to put on its registers: each thing you carry that has a
+/// use, once.
+pub fn carried(inventory: &crate::items::Inventory) -> Vec<Entry> {
     let mut seen = std::collections::BTreeSet::new();
-    let carried = inventory
+    inventory
         .items
         .iter()
         .filter(|(at, item)| at.starts_with("bag:") && !item.r#use.is_empty())
@@ -79,8 +85,7 @@ pub fn phone_extras(inventory: &crate::items::Inventory) -> Vec<Entry> {
             tint: crate::items::icon_tint(item),
             level: 0,
         })
-        .collect::<Vec<_>>();
-    system.chain(carried).collect()
+        .collect()
 }
 
 const TILE_PX: f32 = 40.0;
@@ -96,6 +101,8 @@ pub struct Spellbook {
     pub picked: Option<String>,
     /// On a phone, what you've tapped to put on the next slot you tap.
     pub chosen: Option<String>,
+    /// Whether it shows Interface actions, not abilities.
+    pub interface: bool,
 }
 
 impl Spellbook {
@@ -104,8 +111,8 @@ impl Spellbook {
         self.chosen = None;
     }
 
-    /// Shows it, if it's open. On a phone, with what you carry in `phone`, it lists that and the
-    /// system actions too, and a tap chooses one.
+    /// Shows it, if it's open. On a phone, with what you carry in `phone`, the abilities list that
+    /// too, and a tap chooses one.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
@@ -118,8 +125,13 @@ impl Spellbook {
             self.chosen = None;
             return;
         }
-        let mut list = entries(scene, book);
-        list.extend(phone.map(phone_extras).unwrap_or_default());
+        let list = if self.interface {
+            interface_actions()
+        } else {
+            let mut list = entries(scene, book);
+            list.extend(phone.map(carried).unwrap_or_default());
+            list
+        };
         let mut open = true;
         let mut window = egui::Window::new("Spellbook")
             .open(&mut open)
@@ -132,6 +144,16 @@ impl Spellbook {
             2
         };
         window.show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    let abilities = if phone.is_some() { "Abilities" } else { "Spellbook" };
+                    if ui.selectable_label(!self.interface, abilities).clicked() {
+                        self.interface = false;
+                    }
+                    if ui.selectable_label(self.interface, "Interface actions").clicked() {
+                        self.interface = true;
+                    }
+                });
+                ui.separator();
                 if phone.is_some() {
                     ui.label(crate::theme::muted(
                         "Tap one, then a slot by a register. Tap a slot, then another to move it, or the same one again to clear it. A register's own button takes its tap.",

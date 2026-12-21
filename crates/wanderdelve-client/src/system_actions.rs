@@ -6,7 +6,7 @@
 pub const PREFIX: &str = "sys:";
 
 /// Each one: its id, its name, what it does, and the key action it runs.
-pub const ACTIONS: [(&str, &str, &str, &str); 11] = [
+pub const ACTIONS: [(&str, &str, &str, &str); 13] = [
     (
         "sys:autorun",
         "Auto run",
@@ -14,6 +14,18 @@ pub const ACTIONS: [(&str, &str, &str, &str); 11] = [
         "autorun",
     ),
     ("sys:bags", "Bags", "Opens or closes your bags.", "bags"),
+    (
+        "sys:character",
+        "Character",
+        "Opens or closes your character, with what you wear.",
+        "character",
+    ),
+    (
+        "sys:quests",
+        "Quest log",
+        "Opens or closes your quest log.",
+        "quests",
+    ),
     ("sys:chat", "Chat", "Opens chat to type in.", "chat"),
     (
         "sys:fullmap",
