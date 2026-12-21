@@ -38,4 +38,4 @@ The repeating textures beside it, like `data/stock/effects/energy.png`, are ours
 
 **License:** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), but for one under CC0
 
-**Source:** [game-icons.net](https://game-icons.net), their backgrounds removed. The package's `license.md` credits each icon's author, and each icon's metadata names its author too. Add both when you add an icon.
+**Source:** [game-icons.net](https://game-icons.net), their backgrounds removed. The package's `attributions.md` credits each icon's author, and each icon's metadata names its author too. Add both when you add an icon.
