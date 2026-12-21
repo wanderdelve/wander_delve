@@ -405,7 +405,7 @@ pub struct WorldView {
 }
 
 /// The usual port for a game opened to the network: the server's own default.
-pub const LAN_PORT: u16 = 8090;
+pub const LAN_PORT: u16 = wanderdelve_protocol::DEFAULT_PORT;
 
 impl Shared {
     /// What the screens share, with the app's files in `folders`.

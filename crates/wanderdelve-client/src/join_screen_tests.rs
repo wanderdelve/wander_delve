@@ -166,3 +166,18 @@ fn forgetting_a_server_forgets_its_certificate_too() {
     harness.run_steps(2);
     assert_eq!(pins.get("127.0.0.1:1"), None);
 }
+
+#[test]
+fn a_server_added_without_a_port_is_saved_with_the_default_one() {
+    let (_dir, shared) = fresh();
+    let path = shared.folders.servers();
+    let mut harness = join(shared);
+    harness.run_steps(2);
+    harness.get_by_label("Add server").click();
+    harness.run_steps(2);
+    type_into(&mut harness, "Server name", "Sam's");
+    type_into(&mut harness, "Address", "play.example.com");
+    harness.get_by_label("Save").click();
+    harness.run_steps(2);
+    assert_eq!(servers::load(&path)[0].address, "play.example.com:8090");
+}

@@ -326,7 +326,7 @@ pub struct LoadTestArgs {
     #[arg(long)]
     pub packages: Option<PathBuf>,
     /// The port the server it runs listens on.
-    #[arg(long, env = "DELVE_GAME_PORT", default_value_t = 8090)]
+    #[arg(long, env = "DELVE_GAME_PORT", default_value_t = wanderdelve_protocol::DEFAULT_PORT)]
     pub port: u16,
 }
 
@@ -363,7 +363,7 @@ pub struct Serve {
     #[arg(long, requires = "world")]
     pub saves: Option<PathBuf>,
     /// The port players connect to.
-    #[arg(long, env = "DELVE_GAME_PORT", default_value_t = 8090)]
+    #[arg(long, env = "DELVE_GAME_PORT", default_value_t = wanderdelve_protocol::DEFAULT_PORT)]
     pub port: u16,
     /// The name friends reach the server by, such as play.example.com or an IP address, for the
     /// invites it makes. Needed to serve a Game over TLS.

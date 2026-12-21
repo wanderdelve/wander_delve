@@ -300,14 +300,14 @@ impl JoinScreen {
                     ui.add(
                         egui::TextEdit::singleline(address)
                             .desired_width(220.0)
-                            .hint_text("host:port"),
+                            .hint_text("host, or host:port"),
                     )
                     .labelled_by(label.id);
                     let ready = !name.trim().is_empty() && !address.trim().is_empty();
                     if ui.add_enabled(ready, egui::Button::new("Save")).clicked() {
                         done = Some(Saved {
                             name: name.trim().into(),
-                            address: address.trim().into(),
+                            address: wanderdelve_protocol::with_port(address),
                         });
                     }
                     cancel = ui.button("Cancel").clicked();
@@ -319,7 +319,7 @@ impl JoinScreen {
                     ui.add(
                         egui::TextEdit::singleline(address)
                             .desired_width(420.0)
-                            .hint_text("host:port, or wanderdelve://…"),
+                            .hint_text("host, host:port, or wanderdelve://…"),
                     )
                     .labelled_by(label.id);
                     if ui
@@ -371,7 +371,7 @@ impl JoinScreen {
                 self.problem = Some("That invite isn't whole. Copy all of it.".into());
                 return;
             }
-            None => text.to_string(),
+            None => wanderdelve_protocol::with_port(text),
         };
         self.problem = None;
         if !self.others.contains(&address) {
