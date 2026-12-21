@@ -577,8 +577,8 @@ fn marks_are_put_on_walls_dragged_changed_and_taken_away() {
 fn window_with_a_ship(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Window) {
     let mut manifest = Manifest::new("workshop", "Workshop");
     manifest.dependencies.push(wanderdelve_source::Dependency {
-        slug: "stock-structures".into(),
-        version: Some("0.1".parse().unwrap()),
+        slug: "stock-objects".into(),
+        version: Some("1.0".parse().unwrap()),
         hash: None,
     });
     let mut shared = testing::fileless();

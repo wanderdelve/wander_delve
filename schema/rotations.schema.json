@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "rotations.schema.json",
   "title": "A class's rotations",
-  "description": "The priority lists the sim's bots play a class's specs by, to compare ways to play, and the gear focuses its typical gear can lean toward. Kept beside the class, as client/src/classes/stock-system/rotations/<class>.json; nothing in the game reads them. Conditions and what they can ask: game-server/internal/rotation.",
+  "description": "The priority lists the sim's bots play a class's specs by, to compare ways to play, and the gear focuses its typical gear can lean toward. Kept beside the class, as client/src/classes/stock-gameplay/rotations/<class>.json; nothing in the game reads them. Conditions and what they can ask: game-server/internal/rotation.",
   "type": "object",
   "required": ["class", "rotations"],
   "additionalProperties": false,
   "properties": {
-    "class": { "type": "string", "description": "The class's id, as stock-system:knight." },
+    "class": { "type": "string", "description": "The class's id, as stock-gameplay:knight." },
     "rotations": {
       "type": "array",
       "items": {

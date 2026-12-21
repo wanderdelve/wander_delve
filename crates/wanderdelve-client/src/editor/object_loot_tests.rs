@@ -6,7 +6,10 @@ use super::object_loot::{Item, Loot, secret_of, secret_settings};
 #[test]
 fn loot_reads_what_a_file_keeps_and_writes_only_what_isnt_the_default() {
     assert!(Loot::of(None).is_none());
-    assert_eq!(Loot::new().value(), Some(json!({"table": "stock-items:crate"})));
+    assert_eq!(
+        Loot::new().value(),
+        Some(json!({"table": "stock-gameplay:crate"}))
+    );
     let file = json!({"table": "stock/chest", "level": 5, "refill": 7200,
         "items": [{"item": "bread", "chance": 0.5, "count": [1, 3]}, {"item": "key"}]});
     let loot = Loot::of(Some(&file)).unwrap();

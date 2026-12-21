@@ -18,7 +18,7 @@ pub enum BiomeCommand {
     Paint {
         #[command(flatten)]
         on: Surfaced,
-        /// The biome, by name, such as stock-biomes:forest.
+        /// The biome, by name, such as stock-objects:forest.
         #[arg(long, required_unless_present = "erase", conflicts_with = "erase")]
         biome: Option<String>,
         /// Takes away what's painted, so the ground takes its climate's biome.
@@ -84,7 +84,7 @@ pub enum ClimateCommand {
         climate: Climate,
         #[arg(long, value_enum)]
         kind: GroundKind,
-        /// The biome, by name, such as stock-biomes:taiga.
+        /// The biome, by name, such as stock-objects:taiga.
         #[arg(long)]
         biome: String,
     },

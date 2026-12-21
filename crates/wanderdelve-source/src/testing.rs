@@ -81,13 +81,13 @@ pub fn set_with(world: &mut Package) -> (TempDir, PathBuf, Arc<PackageSet>) {
     (dir, path, set)
 }
 
-/// A World with an empty main Land and nothing else, needing the stock items, creatures, System
-/// and models as the test set has them, to change and play with `set_with`.
+/// A World with an empty main Land and nothing else, needing the stock gameplay records and models
+/// as the test set has them, to change and play with `set_with`.
 pub fn bare() -> Package {
     use crate::{Dependency, Land, Manifest};
     let mut world = Package::new(Manifest::new("bare", "Bare"));
     let set = fixture_set();
-    for slug in ["stock-creatures", "stock-items", "stock-models", "stock-system"] {
+    for slug in ["stock-gameplay", "stock-models"] {
         world.manifest.dependencies.push(Dependency {
             slug: slug.into(),
             version: set.get(slug).map(|m| m.manifest.version),
@@ -153,7 +153,7 @@ pub fn dungeon_world() -> Package {
     {
         let id = format!("goblin{n}");
         let spawn =
-            json!({"id": id, "creature": "stock-creatures:goblin", "at": at, "levels": 2, "pack": "a"});
+            json!({"id": id, "creature": "stock-gameplay:goblin", "at": at, "levels": 2, "pack": "a"});
         dungeon
             .records
             .insert("spawns", &id, map(spawn))

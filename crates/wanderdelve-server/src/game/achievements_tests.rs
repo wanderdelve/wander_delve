@@ -158,7 +158,7 @@ fn a_character_with_an_old_version_catches_up_quietly_and_gets_its_items_by_mail
             ..Default::default()
         }),
         items: vec![QuestItem {
-            item: "stock-items:linen-cloth".into(),
+            item: "stock-gameplay:linen-cloth".into(),
             count: 2,
         }],
         ..Achievement::default()

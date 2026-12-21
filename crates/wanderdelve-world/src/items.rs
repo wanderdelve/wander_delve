@@ -1,7 +1,7 @@
 //! A world's items, templates and loot tables (worlds/items.go, loottables.go): the world's own
 //! collections that its settings list, its professions' items as collections by the profession's
 //! id, and every other package's items, templates and loot tables, named `<slug>:<id>`, such as
-//! `stock-items:oat-cake`. A bare id is always the world's own.
+//! `stock-gameplay:oat-cake`. A bare id is always the world's own.
 
 use std::collections::BTreeMap;
 
@@ -292,21 +292,21 @@ mod tests {
             "a bare id is the world's own"
         );
         assert_eq!(
-            lib.item("stock-items:oat-cake").unwrap().id,
-            "stock-items:oat-cake"
+            lib.item("stock-gameplay:oat-cake").unwrap().id,
+            "stock-gameplay:oat-cake"
         );
         assert!(lib.item("mine/bad").is_none());
         assert_eq!(lib.item("pie").unwrap().name, "Pie", "one in no collection");
         assert!(
-            lib.templates.contains_key("stock-items:filler-axe"),
+            lib.templates.contains_key("stock-gameplay:filler-axe"),
             "another package's templates"
         );
         let tables = read_loot_tables(&files);
-        assert!(tables["stock-items:crate"].band(1).is_some());
+        assert!(tables["stock-gameplay:crate"].band(1).is_some());
         assert!(
-            tables["stock-items:crate"].bands[0].pools[0]
+            tables["stock-gameplay:crate"].bands[0].pools[0]
                 .items
-                .contains(&"stock-items:oat-cake".to_string()),
+                .contains(&"stock-gameplay:oat-cake".to_string()),
             "its items named as the world sees them"
         );
     }
@@ -377,9 +377,9 @@ mod item_class_tests {
         let classes = item_classes(&lib);
         let cake = classes
             .iter()
-            .find(|c| c.id == "items/stock-items:oat-cake")
+            .find(|c| c.id == "items/stock-gameplay:oat-cake")
             .expect("the oat cake's class");
-        assert!(cake.ability("item:stock-items:oat-cake").is_some());
+        assert!(cake.ability("item:stock-gameplay:oat-cake").is_some());
         assert!(classes.iter().all(|c| c.abilities.len() == 1), "one ability each");
     }
 }

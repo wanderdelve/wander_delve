@@ -1,0 +1,197 @@
+{
+  "id": "dragonkin",
+  "abilities": [
+    {
+      "id": "claw",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 10,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 6,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Claw",
+        "description": "A raking swipe.",
+        "target": "enemy",
+        "range": "melee",
+        "school": "physical",
+        "gcd": 1,
+        "cooldown": 6,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 10
+          }
+        ],
+        "animation": "attack",
+        "visuals": [
+          {
+            "effect": "flare",
+            "when": "impact",
+            "colors": ["#e0c080", "#ffffff"],
+            "scale": 0.4,
+            "opacity": 0.5
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:whoosh",
+            "when": "cast",
+            "volume": 0.15,
+            "pitchVariation": 0.1
+          },
+          {
+            "sound": "stock-audio:hit-soft",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "breath",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 14,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 18,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        },
+        "radius": {
+          "name": "Radius",
+          "default": 20,
+          "min": 3,
+          "max": 40,
+          "at": ["effects.0.radius"]
+        }
+      },
+      "ability": {
+        "name": "Fire Breath",
+        "description": "Breathes fire in a cone in front of it.",
+        "target": "none",
+        "school": "fire",
+        "gcd": 1,
+        "cooldown": 18,
+        "castTime": 1,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "enemies",
+            "radius": 20,
+            "cone": 60,
+            "amount": 14
+          }
+        ],
+        "animation": "breath",
+        "visuals": [
+          {
+            "effect": "cone",
+            "when": "impact",
+            "colors": ["#ff6a1a", "#ffd070"],
+            "on": "caster",
+            "scale": 1,
+            "duration": 0.8,
+            "opacity": 0.6
+          },
+          {
+            "effect": "flames",
+            "when": "impact",
+            "colors": ["#ff6a1a", "#ffd070"],
+            "on": "caster",
+            "count": 30
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:fire",
+            "when": "impact",
+            "volume": 0.3,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "roar",
+      "params": {
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 25,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        },
+        "range": {
+          "name": "Range",
+          "default": 20,
+          "min": 5,
+          "max": 60,
+          "at": ["range"]
+        }
+      },
+      "ability": {
+        "name": "Roar",
+        "description": "A roar that breaks the target's cast.",
+        "target": "enemy",
+        "range": 20,
+        "gcd": 0,
+        "cooldown": 25,
+        "effects": [
+          {
+            "type": "interrupt",
+            "affects": "target",
+            "lockout": 3
+          }
+        ],
+        "animation": "shout",
+        "visuals": [
+          {
+            "effect": "shockwave",
+            "when": "launch",
+            "colors": ["#ff6a1a", "#ffd070"],
+            "on": "caster",
+            "at": "chest",
+            "facing": "camera",
+            "sizeEnd": 10,
+            "lifetime": 0.35,
+            "opacity": 0.5
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:growl",
+            "when": "cast",
+            "volume": 0.3,
+            "pitchVariation": 0.1,
+            "pitch": 0.7
+          }
+        ]
+      }
+    }
+  ],
+  "statuses": [],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

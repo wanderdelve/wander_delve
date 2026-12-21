@@ -14,7 +14,7 @@ use wanderdelve_world::World;
 fn goblins() -> Arc<World> {
     package_world(
         r#"{"levelCap": 20,
-        "origins": [{"origin": "stock-system:human", "arrivals": ["start"]}]}"#,
+        "origins": [{"origin": "stock-gameplay:human", "arrivals": ["start"]}]}"#,
         &["main"],
         &[
             ("classes", "frst0001", FROST),
@@ -56,7 +56,7 @@ fn frost(id: i64, name: &str) -> Character {
     Character {
         id,
         name: name.into(),
-        origin: Some("stock-system:human".into()),
+        origin: Some("stock-gameplay:human".into()),
         class: Some("frst0001".into()),
         level: 1,
         ..Character::default()

@@ -1,4 +1,4 @@
-//! The packages play draws from, such as stock-objects and stock-trees. A World's play draws from
+//! The packages play draws from, such as stock-objects and stock-objects. A World's play draws from
 //! exactly the releases its Game pins; what's drawn outside play draws from the pool, the newest
 //! of each package in the data folder's `packages/` or the folder `DELVE_PACKAGES` names. What's
 //! read from a set is read once, the first time play needs it.

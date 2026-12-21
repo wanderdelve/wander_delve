@@ -4,39 +4,39 @@
   "gear": "uncommon",
   "mobs": [
     {
-      "creature": "stock-creatures:gnoll-ravager"
+      "creature": "stock-gameplay:gnoll-ravager"
     },
     {
-      "creature": "stock-creatures:gnoll-spearman"
+      "creature": "stock-gameplay:gnoll-spearman"
     },
     {
-      "creature": "stock-creatures:gnoll-ravager"
+      "creature": "stock-gameplay:gnoll-ravager"
     }
   ],
   "group": [
     {
       "role": "tank",
-      "class": "stock-system:knight",
+      "class": "stock-gameplay:knight",
       "spec": "praesidium"
     },
     {
       "role": "healer",
-      "class": "stock-system:cleric",
+      "class": "stock-gameplay:cleric",
       "spec": "slumber"
     },
     {
       "role": "damage",
-      "class": "stock-system:monk",
+      "class": "stock-gameplay:monk",
       "spec": "artist"
     },
     {
       "role": "damage",
-      "class": "stock-system:druid",
+      "class": "stock-gameplay:druid",
       "spec": "storm"
     },
     {
       "role": "damage",
-      "class": "stock-system:cleric",
+      "class": "stock-gameplay:cleric",
       "spec": "nightmare"
     }
   ]

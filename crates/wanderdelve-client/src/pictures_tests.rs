@@ -141,10 +141,10 @@ fn pictures_of_making_a_character() {
 
     let json = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     let classes: Vec<ClassChoice> = [
-        include_str!("../../../stock/stock-system/records/classes/knight.json"),
-        include_str!("../../../stock/stock-system/records/classes/cleric.json"),
-        include_str!("../../../stock/stock-system/records/classes/druid.json"),
-        include_str!("../../../stock/stock-system/records/classes/monk.json"),
+        include_str!("../../../stock/stock-gameplay/records/classes/knight.json"),
+        include_str!("../../../stock/stock-gameplay/records/classes/cleric.json"),
+        include_str!("../../../stock/stock-gameplay/records/classes/druid.json"),
+        include_str!("../../../stock/stock-gameplay/records/classes/monk.json"),
     ]
     .into_iter()
     .map(|text| {
@@ -158,9 +158,9 @@ fn pictures_of_making_a_character() {
     })
     .collect();
     let origins: Vec<OriginChoice> = [
-        include_str!("../../../stock/stock-system/records/origins/human.json"),
-        include_str!("../../../stock/stock-system/records/origins/elf.json"),
-        include_str!("../../../stock/stock-system/records/origins/dwarf.json"),
+        include_str!("../../../stock/stock-gameplay/records/origins/human.json"),
+        include_str!("../../../stock/stock-gameplay/records/origins/elf.json"),
+        include_str!("../../../stock/stock-gameplay/records/origins/dwarf.json"),
     ]
     .into_iter()
     .map(|text| {
@@ -612,8 +612,8 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             slots[2].queued = true;
             // Potions on the bar, and oat cakes you've run out of.
             if let [.., cakes, potions] = &mut slots[..12] {
-                potions.ability = "item:stock-items:health-potion".into();
-                cakes.ability = "item:stock-items:oat-cake".into();
+                potions.ability = "item:stock-gameplay:health-potion".into();
+                cakes.ability = "item:stock-gameplay:oat-cake".into();
             }
             let mut inventory = crate::items::Inventory::default();
             inventory.hear(&wanderdelve_protocol::messages::ServerMessage::Inventory(
@@ -621,7 +621,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                     items: vec![wanderdelve_protocol::messages::ShownItem {
                         at: "bag:0".into(),
                         name: "Health Potion".into(),
-                        r#use: "item:stock-items:health-potion".into(),
+                        r#use: "item:stock-gameplay:health-potion".into(),
                         count: 4,
                         ..Default::default()
                     }],
@@ -846,7 +846,8 @@ fn pictures_of_an_ability_landing() {
     use wanderdelve_render::{Camera, Gpu, Offscreen, Renderer};
 
     let raw = std::fs::read(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../stock/stock-system/records/classes/druid.json"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../stock/stock-gameplay/records/classes/druid.json"),
     )
     .unwrap();
     let looks = crate::looks::Looks::of(&[serde_json::from_slice(&raw).unwrap()]);
@@ -867,7 +868,7 @@ fn pictures_of_an_ability_landing() {
     stage.used(
         &UsedFromServer {
             id: 1,
-            class: "stock-system:druid".into(),
+            class: "stock-gameplay:druid".into(),
             ability: "ballligh".into(),
             target: 2,
             cast_time: 1.5,
@@ -1084,14 +1085,14 @@ fn pictures_of_manage() {
     crate::worlds_tests::game_in(dir.path(), "first", "First");
     let saves = wanderdelve_saves::Saves::open(dir.path().join("games/first/save.sqlite")).unwrap();
     for (player, class) in [
-        ("Ada", "stock-system:knight"),
-        ("Ada", "stock-system:cleric"),
+        ("Ada", "stock-gameplay:knight"),
+        ("Ada", "stock-gameplay:cleric"),
         ("Bob", "stock/mage"),
     ] {
         saves
             .create_character(&wanderdelve_protocol::create::NewCharacter {
                 player: player.into(),
-                origin: "stock-system:human".into(),
+                origin: "stock-gameplay:human".into(),
                 class: class.into(),
                 ..Default::default()
             })

@@ -2104,13 +2104,13 @@
       "x-refers": "asset:sounds",
       "type": "string",
       "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
-      "description": "a sound: a package's as <package>:<name>, such as stock-sounds:whoosh, or one of the naming package's own by its name alone"
+      "description": "a sound: a package's as <package>:<name>, such as stock-audio:whoosh, or one of the naming package's own by its name alone"
     },
     "scoreRef": {
       "x-refers": "asset:scores",
       "type": "string",
       "pattern": "^(none|([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*)$",
-      "description": "the score that plays in a place: a package's as <package>:<name>, such as stock-music:market-town, a score of the world's own by its name alone, or none for silence. The most specific place you're in that names one wins: cave network, location, its region, zone, continent, then the world."
+      "description": "the score that plays in a place: a package's as <package>:<name>, such as stock-audio:market-town, a score of the world's own by its name alone, or none for silence. The most specific place you're in that names one wins: cave network, location, its region, zone, continent, then the world."
     },
     "loreRefs": {
       "type": "array",

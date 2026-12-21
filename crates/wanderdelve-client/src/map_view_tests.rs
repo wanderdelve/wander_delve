@@ -199,7 +199,7 @@ fn the_ground_is_shaped_on_a_thread_of_its_own() {
     // The fixture World, its humans arriving on two continents.
     let mut world = testing::fixture();
     let starts = [("main", [10.0, 20.0]), ("isle", [1.0, 2.0])];
-    testing::set_starts(&mut world, "stock-system:human", &starts);
+    testing::set_starts(&mut world, "stock-gameplay:human", &starts);
     let (_dir, _, set) = testing::set_with(&mut world);
     let source = wanderdelve_world::source::Source::package(set, testing::FIXTURE).unwrap();
     let ground = std::sync::Arc::new(wanderdelve_ground::Ground::of(

@@ -758,29 +758,29 @@ mod tests {
             id: "wolf0001".into(),
             creature_type: "beast".into(),
             abilities: picks(&[
-                "stock-creatures:beast/rend",
-                "stock-creatures:giant/stomp",
-                "stock-creatures:undead/drain",
-                "stock-creatures:beast/nothing",
+                "stock-gameplay:beast/rend",
+                "stock-gameplay:giant/stomp",
+                "stock-gameplay:undead/drain",
+                "stock-gameplay:beast/nothing",
             ]),
-            on_death: "stock-creatures:beast/hide".into(),
+            on_death: "stock-gameplay:beast/hide".into(),
             ..Creature::default()
         };
         let kit = kit_of(&mut c, &[], &[], &crate::kits::stock_kits()).unwrap();
         assert_eq!(kit.abilities.len(), 4);
         for id in [
-            "stock-creatures:giant/stomp",
-            "stock-creatures:undead/drain",
-            "stock-creatures:beast/hide",
+            "stock-gameplay:giant/stomp",
+            "stock-gameplay:undead/drain",
+            "stock-gameplay:beast/hide",
         ] {
             assert!(kit.ability(id).is_some(), "{id}");
         }
         assert!(
-            kit.status("stock-creatures:beast/bleeding").is_some()
-                && kit.status("stock-creatures:undead/disease").is_some()
+            kit.status("stock-gameplay:beast/bleeding").is_some()
+                && kit.status("stock-gameplay:undead/disease").is_some()
         );
         assert!(
-            kit.status("stock-creatures:humanoid/sneak").is_none(),
+            kit.status("stock-gameplay:humanoid/sneak").is_none(),
             "it has the statuses of a kit it doesn't pick from"
         );
     }
@@ -790,11 +790,11 @@ mod tests {
         let mut c = Creature {
             id: "gobl0001".into(),
             creature_type: "humanoid".into(),
-            stealthed: "stock-creatures:beast/prowl".into(),
+            stealthed: "stock-gameplay:beast/prowl".into(),
             ..Creature::default()
         };
         let kit = kit_of(&mut c, &[], &[], &crate::kits::stock_kits()).unwrap();
-        assert!(kit.status("stock-creatures:beast/prowl").is_some());
+        assert!(kit.status("stock-gameplay:beast/prowl").is_some());
     }
 
     #[test]
@@ -804,7 +804,7 @@ mod tests {
         let creatures = read_creatures(&source);
         assert!(creatures.len() > 200, "{}", creatures.len());
         for c in &creatures {
-            assert!(c.id.starts_with("stock-creatures:"), "{}", c.id);
+            assert!(c.id.starts_with("stock-gameplay:"), "{}", c.id);
             for id in [&c.on_death, &c.stealthed] {
                 assert!(id.is_empty() || from_kit(id), "{}: {id} isn't from a kit", c.id);
             }

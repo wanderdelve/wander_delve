@@ -1,7 +1,7 @@
 {
   "origins": [
     {
-      "origin": "stock-system:human",
+      "origin": "stock-gameplay:human",
       "arrivals": ["start"]
     }
   ],

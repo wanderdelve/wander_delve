@@ -23,7 +23,7 @@ use crate::xp::KillGroup;
 pub const LOOT_REACH_FT: f64 = 20.0;
 /// Opening one shows what the bodies this near it hold for you too.
 pub const AREA_LOOT_FT: f64 = 45.0;
-pub const JUNK_PREFIX: &str = "stock-items:junk-";
+pub const JUNK_PREFIX: &str = "stock-gameplay:junk-";
 
 /// What a creature with no `loot` of its own drops.
 pub fn default_loot() -> Loot {

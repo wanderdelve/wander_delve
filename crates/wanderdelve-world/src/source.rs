@@ -13,7 +13,7 @@ use wanderdelve_source::land::Land;
 use wanderdelve_source::records::Texts;
 
 /// The metadata field by which a record of the World's changes another package's:
-/// `"$overrides": "stock-creatures:wolf"`.
+/// `"$overrides": "stock-gameplay:wolf"`.
 pub const OVERRIDES: &str = "$overrides";
 
 /// Fields `over` laid over `fields`, a null taking one away.

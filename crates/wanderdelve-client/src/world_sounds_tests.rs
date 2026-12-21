@@ -24,8 +24,8 @@ fn world_with(dir: &std::path::Path, settings: serde_json::Value) -> Source {
 #[test]
 fn a_world_names_its_footstep_and_swing_or_plays_stock_sounds() {
     let stock = WorldSounds::default();
-    assert_eq!(stock.footstep, "stock-sounds:footstep");
-    assert_eq!(stock.swing, "stock-sounds:whoosh");
+    assert_eq!(stock.footstep, "stock-audio:footstep");
+    assert_eq!(stock.swing, "stock-audio:whoosh");
     assert_eq!(WorldSounds::of(None), stock);
 
     let dir = tempfile::tempdir().unwrap();

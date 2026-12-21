@@ -32,7 +32,7 @@ impl StructureLooks {
     /// structures in them.
     #[cfg(test)]
     pub(crate) fn stock() -> &'static StructureLooks {
-        Self::of(&wanderdelve_source::testing::fixture_set(), "stock-structures")
+        Self::of(&wanderdelve_source::testing::fixture_set(), "stock-objects")
     }
 
     /// Set `set`'s structure looks, each by `<slug>:<id>`, and by bare id the first package's that

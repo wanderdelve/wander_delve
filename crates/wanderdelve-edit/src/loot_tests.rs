@@ -86,7 +86,7 @@ fn loot_naming_what_isnt_there_is_refused() {
         json!({"table": {"bands": [{"from": 1, "pools": [{"chance": 1, "items": ["bread", "gold-bar"]}]}]}});
     assert!(check(&mut editing, own).unwrap().contains("gold-bar"));
     assert_eq!(
-        check(&mut editing, json!({"table": "stock-items:chest"})),
+        check(&mut editing, json!({"table": "stock-gameplay:chest"})),
         None,
         "a package not read passes"
     );

@@ -247,7 +247,7 @@ mod tests {
         assert!(borrows.into_iter().any(|s| s["groundAs"] == rocky));
         assert_eq!(
             stock.biomes[1].definition["scatters"][0]["objects"][0],
-            "stock-trees:trees/great broadleaf"
+            "stock-objects:trees/great broadleaf"
         );
     }
 }

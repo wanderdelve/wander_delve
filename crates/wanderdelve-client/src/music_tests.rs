@@ -52,7 +52,7 @@ fn score(name: &str, pieces: &str) -> Arc<Score> {
 
 fn town() -> Arc<Score> {
     score(
-        "stock-music:market-town",
+        "stock-audio:market-town",
         r#"{"file": "day-1.mid", "kind": "explore", "when": "day"},
            {"file": "day-2.mid", "kind": "explore", "when": "day"},
            {"file": "night-1.mid", "kind": "explore", "when": "night"},
@@ -103,7 +103,7 @@ fn a_score_reads_its_pieces_and_leaves_out_those_that_dont() {
 fn coming_to_a_place_plays_its_entering_cue_then_its_music() {
     let (mut c, mut band) = (conductor(), Band::default());
     c.set_place(Some("zone:a"), Some(town()), 0.0, &mut band);
-    assert_eq!(c.score(), Some("stock-music:market-town"));
+    assert_eq!(c.score(), Some("stock-audio:market-town"));
     assert_eq!(c.state(), State::Cue);
     let (seconds, _, over, _) = band.last();
     assert_eq!((*seconds, *over), (0.5, true), "the cue, over the music");

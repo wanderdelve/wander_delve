@@ -1,7 +1,7 @@
 //! Kits are named sets of abilities that any creature can pick from and set the parameters of
 //! (the Go server's worlds/kits.go). Packages keep them as kits/<id>.json: the World's own go by
-//! their ids, and another package's by `<slug>:<id>`, such as `stock-creatures:beast`, its
-//! abilities `stock-creatures:beast/bite`.
+//! their ids, and another package's by `<slug>:<id>`, such as `stock-gameplay:beast`, its
+//! abilities `stock-gameplay:beast/bite`.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -255,12 +255,12 @@ mod tests {
     #[test]
     fn a_pick_sets_its_params_within_their_range() {
         let pick = AbilityPick {
-            id: "stock-creatures:beast/bite".into(),
+            id: "stock-gameplay:beast/bite".into(),
             params: [("damage".to_string(), 20.0), ("cooldown".to_string(), 9999.0)].into(),
         };
         let a = kit_ability(&stock_kits(), &pick).unwrap();
         assert!(
-            a.id == "stock-creatures:beast/bite" && a.cooldown == 300.0,
+            a.id == "stock-gameplay:beast/bite" && a.cooldown == 300.0,
             "got id {}, cooldown {}",
             a.id,
             a.cooldown
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn every_shipped_ability_reads_with_its_defaults() {
         let kits = stock_kits();
-        assert!(kits.contains_key("stock-creatures:beast"));
+        assert!(kits.contains_key("stock-gameplay:beast"));
         for k in kits.values() {
             for s in &k.abilities {
                 for (key, p) in &s.params {

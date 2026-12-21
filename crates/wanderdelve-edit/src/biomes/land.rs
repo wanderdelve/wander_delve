@@ -3,7 +3,7 @@
 //!
 //! `land.json`'s `climate` is the Land's climate where no area says another, and `biomePicks`
 //! gives each climate's biome for each kind of ground, by name: `{"cold": {"flat":
-//! "stock-biomes:snowfield", ...}, ...}`. A pick is made once, at random among the biomes tagged
+//! "stock-objects:snowfield", ...}, ...}`. A pick is made once, at random among the biomes tagged
 //! with both the climate and the kind, and kept, so adding a package changes nothing already
 //! picked.
 

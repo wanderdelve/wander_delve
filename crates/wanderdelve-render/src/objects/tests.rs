@@ -12,21 +12,16 @@ fn stock_objects() -> PathBuf {
     wanderdelve_source::testing::folder().join("stock-objects")
 }
 
-/// The recipes of the test package set's samples of the stock objects and trees, by bare id.
+/// The recipes of the test package set's sample of the stock objects, trees among them, by bare id.
 fn stock_recipes() -> anyhow::Result<std::collections::HashMap<String, super::recipe::Recipe>> {
-    let mut out = std::collections::HashMap::new();
-    for slug in ["stock-objects", "stock-trees"] {
-        let package =
-            wanderdelve_source::package::Package::read(&wanderdelve_source::testing::folder().join(slug))?;
-        let recipes = super::recipes(&package);
-        assert_eq!(
-            recipes.len(),
-            package.assets.of("objects").count(),
-            "{slug}'s objects all read"
-        );
-        out.extend(recipes);
-    }
-    Ok(out)
+    let package = wanderdelve_source::package::Package::read(&stock_objects())?;
+    let recipes = super::recipes(&package);
+    assert_eq!(
+        recipes.len(),
+        package.assets.of("objects").count(),
+        "its objects all read"
+    );
+    Ok(recipes)
 }
 
 /// An object whose definition doesn't read is left out of the catalogue, and the package's others
@@ -594,7 +589,7 @@ fn tubes_are_built_as_the_old_client_builds_them_normals_and_all() {
     }
 }
 
-/// The fixture's barks and sheets, as stock-trees has them.
+/// The fixture's barks and sheets, as stock-objects has them.
 fn fixture_uses(key: &str) -> Option<super::pictures::Use> {
     use super::pictures::Use;
     match key {

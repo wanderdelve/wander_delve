@@ -22,9 +22,9 @@ fn the_brush_dabs_where_pressed_then_each_third_of_its_radius_moved() {
 fn it_paints_its_biome_or_none_kept_to_the_ground_asked() {
     let mut tool = BiomeTool::default();
     assert_eq!(tool.painted(), None, "none gives the ground back to its climate");
-    tool.biome = Some("stock-biomes:forest".into());
+    tool.biome = Some("stock-objects:forest".into());
     tool.sparse = true;
-    assert_eq!(tool.painted(), Some(("stock-biomes:forest", true)));
+    assert_eq!(tool.painted(), Some(("stock-objects:forest", true)));
     tool.slope = Some([0.0, 20.0]);
     tool.water = Some(-100.0);
     let only = tool.only();

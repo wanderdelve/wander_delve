@@ -184,15 +184,15 @@ fn a_worlds_classes_have_to_be_there_among_the_installed_packages() {
     let packages = packages.to_str().unwrap();
     let keep = new_package(dir.path(), "keep", "Keep").unwrap();
     let at = keep.to_str().unwrap();
-    delvedit(&["depend", "add", at, "stock-system", "--packages", packages]).unwrap();
+    delvedit(&["depend", "add", at, "stock-gameplay", "--packages", packages]).unwrap();
     delvedit(&["world", "make", at]).unwrap();
     let change =
         |fields: &str| delvedit(&["world", "change", at, "--packages", packages, "--fields", fields]);
-    let made = change(r#"{"classes": ["stock-system:knight"]}"#).unwrap();
-    assert_eq!(made["classes"], json!(["stock-system:knight"]));
-    let none = change(r#"{"classes": ["stock-system:nobody"]}"#).unwrap_err();
+    let made = change(r#"{"classes": ["stock-gameplay:knight"]}"#).unwrap();
+    assert_eq!(made["classes"], json!(["stock-gameplay:knight"]));
+    let none = change(r#"{"classes": ["stock-gameplay:nobody"]}"#).unwrap_err();
     assert!(
-        none.to_string().contains("no class stock-system:nobody"),
+        none.to_string().contains("no class stock-gameplay:nobody"),
         "{none}"
     );
 }

@@ -24,7 +24,7 @@ struct Stones {
 fn stones(stones: &[Value], at: [f64; 3], yaw: f64) -> Stones {
     let mut package = testing::dungeon_world();
     let settings =
-        r#"{"levelCap": 20, "origins": [{"origin": "stock-system:human", "arrivals": ["start"]}]}"#;
+        r#"{"levelCap": 20, "origins": [{"origin": "stock-gameplay:human", "arrivals": ["start"]}]}"#;
     put_records(
         &mut package,
         &[

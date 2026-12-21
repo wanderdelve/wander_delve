@@ -135,19 +135,22 @@ fn a_potions_tooltip_says_what_using_it_does() {
 #[test]
 fn an_item_on_a_bar_is_used_from_the_first_slot_carrying_it() {
     let potion = |at: &str| ShownItem {
-        r#use: "item:stock-items:health-potion".into(),
+        r#use: "item:stock-gameplay:health-potion".into(),
         ..item(at, "Health Potion")
     };
     let inv = inventory(vec![potion("bag:12"), potion("bag:3"), potion("head")]);
-    assert_eq!(inv.carrying_use("item:stock-items:health-potion"), Some("bag:3"));
-    assert_eq!(inv.carrying_use("item:stock-items:oat-cake"), None);
-    let (first, count) = inv.of_use("item:stock-items:health-potion").unwrap();
+    assert_eq!(
+        inv.carrying_use("item:stock-gameplay:health-potion"),
+        Some("bag:3")
+    );
+    assert_eq!(inv.carrying_use("item:stock-gameplay:oat-cake"), None);
+    let (first, count) = inv.of_use("item:stock-gameplay:health-potion").unwrap();
     assert_eq!(
         (first.at.as_str(), count),
         ("bag:3", 2),
         "what you wear isn't counted"
     );
-    assert!(inv.of_use("item:stock-items:oat-cake").is_none());
-    assert!(crate::items::is_item_use("item:stock-items:oat-cake"));
+    assert!(inv.of_use("item:stock-gameplay:oat-cake").is_none());
+    assert!(crate::items::is_item_use("item:stock-gameplay:oat-cake"));
     assert!(!crate::items::is_item_use("fireball"));
 }

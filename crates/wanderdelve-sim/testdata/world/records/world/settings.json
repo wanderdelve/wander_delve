@@ -1,4 +1,4 @@
 {
   "name": "Sim",
-  "origins": [{ "origin": "stock-system:human", "spawns": [{ "continent": "main", "at": [100, 100] }] }]
+  "origins": [{ "origin": "stock-gameplay:human", "spawns": [{ "continent": "main", "at": [100, 100] }] }]
 }

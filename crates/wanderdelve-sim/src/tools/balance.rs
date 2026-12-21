@@ -101,7 +101,7 @@ pub struct Args {
     /// A folder of scenarios with their own bands to run as well.
     #[arg(long)]
     scenarios: Option<PathBuf>,
-    /// Where the classes' rotations files are, by class id, as stock-system/rotations/knight.json, or
+    /// Where the classes' rotations files are, by class id, as stock-gameplay/rotations/knight.json, or
     /// "" for none.
     #[arg(long)]
     rotations_dir: Option<String>,
@@ -752,7 +752,7 @@ fn report(
             },
             r.level.to_string(),
             r.gear.clone(),
-            r.creature.trim_start_matches("stock-creatures:").to_string(),
+            r.creature.trim_start_matches("stock-gameplay:").to_string(),
             format!("{:.1}", r.time_to_kill),
             format!("{:.0}%", r.health_lost * 100.0),
             format!("{:.0}%", r.deaths * 100.0),
@@ -793,7 +793,7 @@ fn write_last(path: &Path, rows: &[Row]) -> Result<(), String> {
 }
 
 /// The classes' rotations the sim's bots play by: each class's rotations file under dir, by its
-/// id, as stock-system/rotations/knight.json for stock-system:knight, and in it each spec's rotation called
+/// id, as stock-gameplay/rotations/knight.json for stock-gameplay:knight, and in it each spec's rotation called
 /// name. A class or spec with none plays as the bot does on its own, every ability it knows in
 /// its class's order.
 pub(super) struct Book {

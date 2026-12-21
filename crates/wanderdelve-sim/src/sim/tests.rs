@@ -13,7 +13,7 @@ pub(super) fn fixture() -> Arc<World> {
 pub(super) fn boar() -> Setup {
     Setup {
         class: "adventur".into(),
-        creature: "stock-creatures:boar".into(),
+        creature: "stock-gameplay:boar".into(),
         ..Setup::new(fixture())
     }
 }
@@ -104,7 +104,7 @@ fn a_setup_can_make_its_creatures_elite() {
         b.damage_taken,
         a.damage_taken
     );
-    let boar = plain.world.creature("stock-creatures:boar").expect("a boar");
+    let boar = plain.world.creature("stock-gameplay:boar").expect("a boar");
     assert_ne!(boar.classification, "elite", "the world's own boar changed");
 }
 
@@ -121,7 +121,7 @@ fn several_units_of_one_creature_can_all_be_elite() {
     let (w, _) = s.world().expect("a world");
     assert_eq!(w.placed.len(), 2);
     assert_eq!(
-        w.creature("stock-creatures:boar").expect("a boar").classification,
+        w.creature("stock-gameplay:boar").expect("a boar").classification,
         "elite"
     );
 }
@@ -239,7 +239,7 @@ fn damage_gear_raises_only_the_damage_dealers() {
 #[test]
 fn a_config_reads_its_world_beside_it() {
     let c: Config = serde_json::from_str(
-        r#"{"world": "world", "class": "adventur", "creature": "stock-creatures:boar", "creatureLevel": 2,
+        r#"{"world": "world", "class": "adventur", "creature": "stock-gameplay:boar", "creatureLevel": 2,
             "layout": {"kind": "row", "count": 2, "spacing": 10}}"#,
     )
     .expect("a config");

@@ -18,7 +18,7 @@ fn package() -> (tempfile::TempDir, Catalog) {
 
 #[test]
 fn the_stock_classes_read_with_no_problems() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stock/stock-system");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stock/stock-gameplay");
     let c = Catalog::open(&folder).unwrap();
     let rows = c.classes();
     assert!(rows.len() >= 4);

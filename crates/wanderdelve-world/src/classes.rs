@@ -168,17 +168,20 @@ mod tests {
     #[test]
     fn the_other_packages_classes_and_origins_are_named_with_their_package() {
         let (_dir, source) = crate::testworld::TestWorld::new("{}", &[]).source();
-        let listed = ["stock-system:knight".to_string(), "stock-system:nope".to_string()];
+        let listed = [
+            "stock-gameplay:knight".to_string(),
+            "stock-gameplay:nope".to_string(),
+        ];
         let classes = read_classes(&source, &listed);
         let ids: Vec<&str> = classes.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(ids, ["stock-system:knight"]);
+        assert_eq!(ids, ["stock-gameplay:knight"]);
         let origins = read_origins(&source);
-        assert_eq!(origins["stock-system:human"].id, "stock-system:human");
+        assert_eq!(origins["stock-gameplay:human"].id, "stock-gameplay:human");
         assert_eq!(
-            origin_jsons(&source)["stock-system:human"]["id"],
-            "stock-system:human"
+            origin_jsons(&source)["stock-gameplay:human"]["id"],
+            "stock-gameplay:human"
         );
-        assert!(!origins.contains_key("human") && !origins.contains_key("stock-system:orc"));
+        assert!(!origins.contains_key("human") && !origins.contains_key("stock-gameplay:orc"));
     }
 
     #[test]

@@ -66,11 +66,11 @@ fn talker(v: &Value) -> Option<i64> {
 async fn a_bot_learns_a_profession_and_makes_something() {
     // The fixture world, which has ground, with a trainer by its spawn in place of its mobs.
     let (dir, world) = support::fixture_with(|world| {
-        wanderdelve_source::testing::set_setting(world, "classes", json!(["stock-system:knight"]));
+        wanderdelve_source::testing::set_setting(world, "classes", json!(["stock-gameplay:knight"]));
         wanderdelve_source::testing::set_setting(
             world,
             "professions",
-            json!({"first-aid": "stock-system:first-aid"}),
+            json!({"first-aid": "stock-gameplay:first-aid"}),
         );
         support::clear(world, "main", "spawns");
         support::clear(world, "main", "spawn-areas");
@@ -87,7 +87,7 @@ async fn a_bot_learns_a_profession_and_makes_something() {
                     "brin",
                     r#"{"id": "brin", "npc": "medi0001", "at": [260, 0, 55], "levels": 5,
                     "trains": {"profession": "first-aid", "upTo": "Apprentice"},
-                    "vendor": {"sells": ["stock-items:linen-cloth"]}}"#,
+                    "vendor": {"sells": ["stock-gameplay:linen-cloth"]}}"#,
                 ),
             ],
         );
@@ -98,8 +98,8 @@ async fn a_bot_learns_a_profession_and_makes_something() {
         .import_character(&Character {
             id: 1,
             name: "Ada".into(),
-            origin: Some("stock-system:human".into()),
-            class: Some("stock-system:knight".into()),
+            origin: Some("stock-gameplay:human".into()),
+            class: Some("stock-gameplay:knight".into()),
             level: 5,
             gold: 1000,
             // By the trainer.
@@ -171,7 +171,7 @@ async fn a_bot_learns_a_profession_and_makes_something() {
         }
     };
     assert!(
-        !made.contains("stock-items:linen-cloth"),
+        !made.contains("stock-gameplay:linen-cloth"),
         "the cloth's used: {made}"
     );
 

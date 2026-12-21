@@ -5,8 +5,8 @@
   "format": 1,
   "dependencies": [
     {
-      "slug": "stock-items",
-      "version": "0.1"
+      "slug": "stock-gameplay",
+      "version": "1.0"
     }
   ]
 }

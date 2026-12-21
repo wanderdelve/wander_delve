@@ -541,9 +541,9 @@ fn mobs_hit_as_the_base_line_asks() {
 fn stock_rotations_do_what_gos_sim_does() {
     let classes = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../stock/stock-system/records/classes"
+        "/../../stock/stock-gameplay/records/classes"
     );
-    let rotations = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/stock-system/rotations");
+    let rotations = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/stock-gameplay/rotations");
     for (class, spec, go) in [
         ("knight", "vastatio", 94.7),
         ("monk", "artist", 157.05),

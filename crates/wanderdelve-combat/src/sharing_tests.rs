@@ -21,12 +21,12 @@ fn library() -> Library {
         ..Item::default()
     };
     l.add_others(vec![
-        item("stock-items:junk-bone-shard", "Bone Shard", "poor"),
-        item("stock-items:junk-cracked-skull", "Cracked Skull", "poor"),
+        item("stock-gameplay:junk-bone-shard", "Bone Shard", "poor"),
+        item("stock-gameplay:junk-cracked-skull", "Cracked Skull", "poor"),
         Item {
             slot: "head".into(),
             armor_type: "plate".into(),
-            ..item("stock-items:plat0001", "Plate Helm", "uncommon")
+            ..item("stock-gameplay:plat0001", "Plate Helm", "uncommon")
         },
     ]);
     l
@@ -152,7 +152,7 @@ fn no_need_on_gear_you_cant_wear() {
                 .map(|b| &mut b.items[0])
         {
             *e = Entry {
-                item: "stock-items:plat0001".into(),
+                item: "stock-gameplay:plat0001".into(),
                 ..Entry::default()
             };
         }

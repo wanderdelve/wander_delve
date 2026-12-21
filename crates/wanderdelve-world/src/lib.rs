@@ -805,8 +805,8 @@ mod tests {
 
     const TWO_ORIGINS: &str = r#"{"name": "Test", "levelCap": 99,
         "origins": [
-            {"origin": "stock-system:human", "arrivals": ["m1", "gone", "i1"], "classes": ["stock-system:knight"]},
-            {"origin": "stock-system:elf", "arrivals": ["i2"]}
+            {"origin": "stock-gameplay:human", "arrivals": ["m1", "gone", "i1"], "classes": ["stock-gameplay:knight"]},
+            {"origin": "stock-gameplay:elf", "arrivals": ["i2"]}
         ]}"#;
 
     /// A World of TWO_ORIGINS, Lands main and isle, and the arrivals they pick.
@@ -822,7 +822,7 @@ mod tests {
 
     #[test]
     fn reads_just_a_worlds_classes() {
-        let settings = r#"{"name": "Test", "classes": ["stock-system:knight"]}"#;
+        let settings = r#"{"name": "Test", "classes": ["stock-gameplay:knight"]}"#;
         let (_dir, files) = source(settings);
         let ids: Vec<String> = World::classes_in(&files).iter().map(|c| c.id.clone()).collect();
         let whole: Vec<String> = TestWorld::new(settings, &[])
@@ -852,14 +852,14 @@ mod tests {
                 .unwrap_or_else(|| panic!("{id}"))
         };
         // A creature's kit abilities, with their params set and their sounds, and its kits' statuses.
-        let bear = find("creatures/stock-creatures:bear");
+        let bear = find("creatures/stock-gameplay:bear");
         let ids: Vec<&str> = bear["abilities"]
             .as_array()
             .unwrap()
             .iter()
             .map(|a| a["id"].as_str().unwrap())
             .collect();
-        assert_eq!(ids, ["stock-creatures:beast/bite", "stock-creatures:beast/hide"]);
+        assert_eq!(ids, ["stock-gameplay:beast/bite", "stock-gameplay:beast/hide"]);
         assert!(
             bear["abilities"][0]["sounds"]
                 .as_array()
@@ -868,17 +868,17 @@ mod tests {
         assert!(!bear["statuses"].as_array().unwrap().is_empty());
         let kit = kits::read_kits(&files);
         let pick = kits::AbilityPick {
-            id: "stock-creatures:beast/bite".into(),
+            id: "stock-gameplay:beast/bite".into(),
             ..Default::default()
         };
         let typed = kits::kit_ability(&kit, &pick).unwrap();
         let json = kits::kit_ability_json(&kit, &pick).unwrap();
         assert_eq!(json["id"], typed.id.as_str());
         // An item's use, and its statuses, under the ids play gives them.
-        let bomb = find("items/stock-items:copper-bomb");
-        assert_eq!(bomb["abilities"][0]["id"], "item:stock-items:copper-bomb");
+        let bomb = find("items/stock-gameplay:copper-bomb");
+        assert_eq!(bomb["abilities"][0]["id"], "item:stock-gameplay:copper-bomb");
         let status = bomb["statuses"][0]["id"].as_str().unwrap();
-        assert!(status.starts_with("item:stock-items:copper-bomb#"), "{status}");
+        assert!(status.starts_with("item:stock-gameplay:copper-bomb#"), "{status}");
         assert!(World::caster_jsons_in(&source(BAD_SETTINGS).1).is_empty());
     }
 
@@ -888,7 +888,7 @@ mod tests {
             "creatures",
             "lurk0001",
             r#"{"id": "lurk0001", "name": "Lurker", "abilities": [{"id": "gnaw"}, {"id": "gnaw"}, {"id": "missing"}, {"id": "swamp/spit"}],
-                "onDeath": "burst", "stealthed": "stock-creatures:beast/hide"}"#,
+                "onDeath": "burst", "stealthed": "stock-gameplay:beast/hide"}"#,
         );
         for (id, sound) in [("gnaw", "crunch"), ("burst", "pop")] {
             world = world.record(
@@ -937,7 +937,7 @@ mod tests {
             .record(
                 "origins",
                 "our-elf",
-                r#"{"$overrides": "stock-system:elf", "name": "Our elf"}"#,
+                r#"{"$overrides": "stock-gameplay:elf", "name": "Our elf"}"#,
             )
             .source();
         let jsons = World::origin_jsons_in(&files);
@@ -964,14 +964,17 @@ mod tests {
     #[test]
     fn finds_where_characters_start() {
         let w = two_origins().open();
-        assert_eq!(w.spawn_of("stock-system:human", None).unwrap().at, [1.0, 2.0]);
-        assert_eq!(w.spawn_of("stock-system:human", Some(1)).unwrap().at, [3.0, 4.0]);
-        assert_eq!(w.spawn_of("stock-system:human", Some(2)), None);
-        assert_eq!(w.spawn_of("stock-system:human", Some(-1)), None);
-        assert_eq!(w.spawn_of("stock-system:elf", None).unwrap().continent, "isle");
-        assert_eq!(w.spawn_of("stock-system:elf", None).unwrap().yaw, 1.5);
+        assert_eq!(w.spawn_of("stock-gameplay:human", None).unwrap().at, [1.0, 2.0]);
         assert_eq!(
-            w.spawn_of("stock-system:human", None).unwrap().yaw,
+            w.spawn_of("stock-gameplay:human", Some(1)).unwrap().at,
+            [3.0, 4.0]
+        );
+        assert_eq!(w.spawn_of("stock-gameplay:human", Some(2)), None);
+        assert_eq!(w.spawn_of("stock-gameplay:human", Some(-1)), None);
+        assert_eq!(w.spawn_of("stock-gameplay:elf", None).unwrap().continent, "isle");
+        assert_eq!(w.spawn_of("stock-gameplay:elf", None).unwrap().yaw, 1.5);
+        assert_eq!(
+            w.spawn_of("stock-gameplay:human", None).unwrap().yaw,
             0.0,
             "facing +z by default"
         );
@@ -984,13 +987,13 @@ mod tests {
         let (_dir, files) = two_origins().source();
         let origins = World::origins_in(&files);
         let w = two_origins().open();
-        for origin in ["stock-system:elf", "stock-system:human", "", "stock/orc"] {
+        for origin in ["stock-gameplay:elf", "stock-gameplay:human", "", "stock/orc"] {
             let id = |o: Option<Origin>| o.map(|o| o.id);
             assert_eq!(id(origins.made_as(origin)), id(w.made_as(origin)), "{origin}");
         }
         assert_eq!(
             origins.made_as("").map(|o| o.id),
-            Some("stock-system:human".into())
+            Some("stock-gameplay:human".into())
         );
         assert_eq!(origins.made_as("stock/orc").map(|o| o.id), None);
     }
@@ -998,19 +1001,22 @@ mod tests {
     #[test]
     fn says_which_origins_and_classes_it_allows() {
         let w = two_origins().open();
-        assert!(w.offers("stock-system:elf"));
+        assert!(w.offers("stock-gameplay:elf"));
         assert!(!w.offers("stock/orc"));
-        assert!(w.allows("stock-system:human", "stock-system:knight"));
-        assert!(!w.allows("stock-system:human", "stock-system:monk"));
-        assert!(w.allows("stock-system:elf", "stock-system:monk"));
-        assert!(!w.allows("", "stock-system:monk"), "no origin plays as the first");
-        assert!(!w.allows("stock/orc", "stock-system:knight"));
+        assert!(w.allows("stock-gameplay:human", "stock-gameplay:knight"));
+        assert!(!w.allows("stock-gameplay:human", "stock-gameplay:monk"));
+        assert!(w.allows("stock-gameplay:elf", "stock-gameplay:monk"));
+        assert!(
+            !w.allows("", "stock-gameplay:monk"),
+            "no origin plays as the first"
+        );
+        assert!(!w.allows("stock/orc", "stock-gameplay:knight"));
     }
 
     #[test]
     fn a_world_with_no_origins_allows_any_class() {
         let w = TestWorld::new(r#"{"levelCap": 20}"#, &["main"]).open();
-        assert!(w.allows("", "stock-system:knight"));
+        assert!(w.allows("", "stock-gameplay:knight"));
         assert_eq!(w.spawn_of("", None), None);
         assert_eq!(w.level_cap, 20);
     }
@@ -1029,7 +1035,7 @@ mod tests {
         land.records = wanderdelve_source::Records::default();
         let (_dir, _path, set) = testing::set_with(&mut land);
         let w = World::read_package(set, "bare").unwrap();
-        assert!(w.class("stock-system:knight").is_some());
+        assert!(w.class("stock-gameplay:knight").is_some());
         assert!(w.professions.contains_key("mining"));
     }
 
@@ -1037,8 +1043,8 @@ mod tests {
     fn origins_start_at_the_arrivals_they_pick_from_the_lands() {
         let w = TestWorld::new(
             r#"{"origins": [
-                {"origin": "stock-system:human", "arrivals": ["dock", "gate", "gone"]},
-                {"origin": "stock-system:elf", "arrivals": ["cove"]}]}"#,
+                {"origin": "stock-gameplay:human", "arrivals": ["dock", "gate", "gone"]},
+                {"origin": "stock-gameplay:elf", "arrivals": ["cove"]}]}"#,
             &["main", "isle"],
         )
         .land(
@@ -1063,7 +1069,7 @@ mod tests {
         );
         assert_eq!(human[1].yaw, 90.0);
         assert_eq!(
-            w.spawn_of("stock-system:human", Some(1)).unwrap().name,
+            w.spawn_of("stock-gameplay:human", Some(1)).unwrap().name,
             "North Gate"
         );
         assert_eq!(w.origins[1].starts[0].at, [7.0, 8.0]);
@@ -1072,10 +1078,10 @@ mod tests {
     #[test]
     fn reads_classes_origins_and_dummies() {
         let w = TestWorld::new(
-            r#"{"origins": [{"origin": "stock-system:human", "arrivals": ["start"]}],
-                "classes": ["stock-system:knight", "stock/nope", "stock-system:knight"],
+            r#"{"origins": [{"origin": "stock-gameplay:human", "arrivals": ["start"]}],
+                "classes": ["stock-gameplay:knight", "stock/nope", "stock-gameplay:knight"],
                 "dummies": [{"id": "d1", "continent": "main", "at": [10, 20]}],
-                "professions": {"tailoring": "stock-system:tailoring"}}"#,
+                "professions": {"tailoring": "stock-gameplay:tailoring"}}"#,
             &["main"],
         )
         .record(
@@ -1091,7 +1097,7 @@ mod tests {
         )
         .open();
         let ids: Vec<&str> = w.classes.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(ids, vec!["mine", "stock-system:knight"]);
+        assert_eq!(ids, vec!["mine", "stock-gameplay:knight"]);
         let mine = w.class("mine").unwrap();
         assert!(mine.ability("homeward").is_some(), "with what every class has");
         assert_eq!(w.dummies[0].at, [10.0, 20.0]);
@@ -1108,18 +1114,21 @@ mod tests {
         );
         let cloth = &w.profession_drops["tailoring"][0];
         assert!(
-            cloth.tiered[0].starts_with("stock-system:tailoring/")
-                || cloth.tiered[0].starts_with("stock-items:")
+            cloth.tiered[0].starts_with("stock-gameplay:tailoring/")
+                || cloth.tiered[0].starts_with("stock-gameplay:")
         );
-        assert!(w.items.item("stock-items:oat-cake").is_some());
+        assert!(w.items.item("stock-gameplay:oat-cake").is_some());
         assert!(
             w.items
                 .items
                 .keys()
-                .any(|id| id.starts_with("stock-system:tailoring/"))
+                .any(|id| id.starts_with("stock-gameplay:tailoring/"))
         );
-        assert_eq!(w.origin("stock-system:human").unwrap().id, "stock-system:human");
-        let played = w.class_as("mine", "stock-system:human").unwrap();
+        assert_eq!(
+            w.origin("stock-gameplay:human").unwrap().id,
+            "stock-gameplay:human"
+        );
+        let played = w.class_as("mine", "stock-gameplay:human").unwrap();
         assert!(played.ability("ohsprint").is_some(), "with its origin's");
         assert!(
             w.class_as("mine", "stock/orc")
@@ -1127,7 +1136,7 @@ mod tests {
                 .ability("ohsprint")
                 .is_none()
         );
-        assert!(w.class_as("gone", "stock-system:human").is_none());
+        assert!(w.class_as("gone", "stock-gameplay:human").is_none());
     }
 
     #[test]

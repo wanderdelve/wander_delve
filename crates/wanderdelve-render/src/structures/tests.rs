@@ -699,23 +699,23 @@ fn a_package_worlds_themes_and_their_opening_styles_come_from_its_looks() {
     use crate::structures::themes::{opening_style, style_in, theme_in};
     let mut looks = wanderdelve_ground::StructureLooks::default();
     looks.themes.insert(
-        "stock-structures:keep".into(),
-        json!({"id": "keep", "door": "stock-structures:arch", "window": "slit"}),
+        "stock-objects:keep".into(),
+        json!({"id": "keep", "door": "stock-objects:arch", "window": "slit"}),
     );
     looks.themes.insert(
-        "stock-structures:hall".into(),
+        "stock-objects:hall".into(),
         json!({"id": "hall", "door": "arch", "window": "slit"}),
     );
     looks.openings.insert(
-        "stock-structures:arch".into(),
+        "stock-objects:arch".into(),
         json!({"id": "arch", "frame": "columns"}),
     );
     let looks: &'static _ = Box::leak(Box::new(looks));
 
-    let keep = theme_in(Some(looks), "stock-structures:keep");
+    let keep = theme_in(Some(looks), "stock-objects:keep");
     assert_eq!(keep.id, "keep");
     assert!(
-        std::ptr::eq(keep, theme_in(Some(looks), "stock-structures:keep")),
+        std::ptr::eq(keep, theme_in(Some(looks), "stock-objects:keep")),
         "read once"
     );
     assert_eq!(
@@ -741,8 +741,8 @@ fn a_package_worlds_themes_and_their_opening_styles_come_from_its_looks() {
     );
     assert_eq!(style_in(None, "frame").id, "plain", "without looks, a plain gap");
     // A style a stock theme names bare is its own package's.
-    let hall = theme_in(Some(looks), "stock-structures:hall");
-    assert_eq!(hall.door, "stock-structures:arch");
+    let hall = theme_in(Some(looks), "stock-objects:hall");
+    assert_eq!(hall.door, "stock-objects:arch");
     assert_eq!(opening_style(&door, hall).frame, "columns");
 }
 
@@ -771,7 +771,7 @@ fn hearthed(back: f64, more: Value) -> (Structure, Faces) {
         .as_object_mut()
         .unwrap()
         .extend(more.as_object().unwrap().clone());
-    let s = json!({"theme": "stock-structures:plain", "ground": "ground", "floors": [
+    let s = json!({"theme": "stock-objects:plain", "ground": "ground", "floors": [
         {"id": "ground", "y": 0, "height": 12, "areas": [sq], "walls": walls, "objects": [object]}]});
     let s = crate::structures::themes::stock_worn(serde_json::from_value(s).unwrap());
     let recipe = hearth(back);
@@ -875,7 +875,7 @@ fn marks_put_on_a_wall_are_drawn_in_a_look_of_their_own() {
 fn scattered_marks_keep_clear_of_those_put_on_the_wall() {
     use super::marks::wall_marks;
     let mut s = plan("cottage");
-    s.theme = "stock-structures:dungeon".into();
+    s.theme = "stock-objects:dungeon".into();
     for f in &mut s.floors {
         f.theme = String::new();
         for w in &mut f.walls {

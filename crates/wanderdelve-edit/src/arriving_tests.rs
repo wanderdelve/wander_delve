@@ -11,7 +11,7 @@ fn cellar(stone: bool, at: [f64; 3], more: Value) -> (tempfile::TempDir, Editing
     for n in 0..3 {
         inside.remove("spawns", &format!("goblin{n}"));
     }
-    let mut goblin = json!({"id": "goblin", "creature": "stock-creatures:goblin", "at": at, "levels": 2});
+    let mut goblin = json!({"id": "goblin", "creature": "stock-gameplay:goblin", "at": at, "levels": 2});
     let more = more.as_object().unwrap().clone();
     goblin.as_object_mut().unwrap().extend(more);
     let put = |v: Value| v.as_object().unwrap().clone();
@@ -82,7 +82,7 @@ fn a_lands_mobs_are_looked_at_where_its_portals_and_linkstones_bring_you_out() {
     let mut package = testing::dungeon_world();
     let land = &mut package.lands.get_mut("main").unwrap().records;
     let goblin = {
-        let v = json!({"id": "goblin", "creature": "stock-creatures:goblin", "at": [120, 10, 150],
+        let v = json!({"id": "goblin", "creature": "stock-gameplay:goblin", "at": [120, 10, 150],
             "levels": 2});
         v.as_object().unwrap().clone()
     };

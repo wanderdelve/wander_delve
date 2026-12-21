@@ -235,7 +235,7 @@ fn another_packages_bare_sound_is_its_own() {
     let mut things = Package::new(Manifest::new("stock-things", "Things"));
     let sounds = json!([
         {"sound": "thud", "when": "impact"},
-        {"sound": "stock-sounds:whoosh", "when": "cast"},
+        {"sound": "stock-audio:whoosh", "when": "cast"},
         {"sound": "small:creak", "when": "cast"},
     ]);
     things
@@ -264,7 +264,7 @@ fn another_packages_bare_sound_is_its_own() {
         .iter()
         .map(|s| s["sound"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["stock-things:thud", "stock-sounds:whoosh", "creak"]);
+    assert_eq!(names, ["stock-things:thud", "stock-audio:whoosh", "creak"]);
     assert_eq!(beast["sound"], "not-a-sound-list", "only a sounds list's");
 }
 

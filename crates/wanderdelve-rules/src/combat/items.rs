@@ -104,17 +104,17 @@ mod tests {
     fn an_item_carries_its_ability_and_statuses_under_its_own_ids() {
         let r#use = r#"{"name":"Eat","target":"self","effects":[{"type":"status","affects":"self","status":"eating"},{"type":"status","affects":"self","status":"chil0001"}]}"#;
         let statuses = r#"[{"id":"eating","name":"Eating","kind":"buff","duration":20}]"#;
-        let c = item_class("stock-items:oat-cake", r#use, statuses).unwrap();
-        let a = c.ability("item:stock-items:oat-cake");
+        let c = item_class("stock-gameplay:oat-cake", r#use, statuses).unwrap();
+        let a = c.ability("item:stock-gameplay:oat-cake");
         assert!(
-            c.id == "items/stock-items:oat-cake"
+            c.id == "items/stock-gameplay:oat-cake"
                 && a.is_some()
-                && c.status("item:stock-items:oat-cake#eating").is_some(),
+                && c.status("item:stock-gameplay:oat-cake#eating").is_some(),
             "got {c:?}"
         );
         let a = a.unwrap();
         assert!(
-            a.effects[0].status == "item:stock-items:oat-cake#eating" && a.effects[1].status == "chil0001",
+            a.effects[0].status == "item:stock-gameplay:oat-cake#eating" && a.effects[1].status == "chil0001",
             "effects name {:?} and {:?}",
             a.effects[0].status,
             a.effects[1].status
@@ -130,14 +130,17 @@ mod tests {
         };
         mage.with_items(&[&c]);
         assert!(
-            mage.ability("item:stock-items:oat-cake").is_some()
-                && mage.status("item:stock-items:oat-cake#eating").is_some(),
+            mage.ability("item:stock-gameplay:oat-cake").is_some()
+                && mage.status("item:stock-gameplay:oat-cake#eating").is_some(),
             "the class didn't get what the item carries"
         );
         for (id, want) in [
             ("bolt", "frst0001"),
-            ("item:stock-items:oat-cake", "items/stock-items:oat-cake"),
-            ("item:stock-items:oat-cake#eating", "items/stock-items:oat-cake"),
+            ("item:stock-gameplay:oat-cake", "items/stock-gameplay:oat-cake"),
+            (
+                "item:stock-gameplay:oat-cake#eating",
+                "items/stock-gameplay:oat-cake",
+            ),
         ] {
             assert_eq!(class_for("frst0001", id), want, "class_for({id})");
         }

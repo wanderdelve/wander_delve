@@ -585,10 +585,10 @@ pub fn decks_world(gap: f64) -> (TestWorld, f64) {
 /// On gentle ground, clear of the plate world's own slabs and caves.
 pub const TEMPLATE_ANCHOR: [f64; 2] = [290.0, 470.0];
 
-/// The slabs of stock-structures' template with this id, as written.
+/// The slabs of stock-objects' template with this id, as written.
 pub fn stock_template(id: &str) -> Vec<Value> {
     let path = testdata(&format!(
-        "packages/stock-structures/assets/templates/{id}.structure.json"
+        "packages/stock-objects/assets/templates/{id}.structure.json"
     ));
     let template: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     template["slabs"].as_array().cloned().unwrap_or_default()

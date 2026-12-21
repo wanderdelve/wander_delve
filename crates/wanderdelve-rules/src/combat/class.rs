@@ -1096,7 +1096,7 @@ mod tests {
     #[test]
     fn the_stock_classes_read() {
         let dir = format!(
-            "{}/../../stock/stock-system/records/classes",
+            "{}/../../stock/stock-gameplay/records/classes",
             env!("CARGO_MANIFEST_DIR")
         );
         for name in ["cleric", "druid", "knight", "monk"] {

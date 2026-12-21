@@ -173,7 +173,11 @@ impl Server {
         let mut world = wanderdelve_source::testing::bare();
         // Alone, so it hands out one package.
         world.manifest.dependencies.clear();
-        wanderdelve_source::testing::set_starts(&mut world, "stock-system:human", &[("main", [10.0, 20.0])]);
+        wanderdelve_source::testing::set_starts(
+            &mut world,
+            "stock-gameplay:human",
+            &[("main", [10.0, 20.0])],
+        );
         Server::of_world(&mut world)
     }
 
@@ -247,7 +251,7 @@ impl Server {
                 .import_character(&wanderdelve_protocol::rails::Character {
                     id,
                     name: name.into(),
-                    origin: Some("stock-system:human".into()),
+                    origin: Some("stock-gameplay:human".into()),
                     ..Default::default()
                 })
                 .unwrap();
@@ -255,7 +259,7 @@ impl Server {
         saves
             .create_character(&wanderdelve_protocol::create::NewCharacter {
                 player: "Nev".into(),
-                origin: "stock-system:human".into(),
+                origin: "stock-gameplay:human".into(),
                 ..Default::default()
             })
             .unwrap();

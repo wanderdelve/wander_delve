@@ -67,8 +67,8 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
     saves
         .create_character(&wanderdelve_protocol::create::NewCharacter {
             player: "Ada".into(),
-            origin: "stock-system:human".into(),
-            class: "stock-system:knight".into(),
+            origin: "stock-gameplay:human".into(),
+            class: "stock-gameplay:knight".into(),
             ..Default::default()
         })
         .unwrap();
@@ -348,8 +348,8 @@ fn a_stopped_game_is_deleted_once_youve_said_so_and_is_gone_from_play() {
         saves
             .create_character(&wanderdelve_protocol::create::NewCharacter {
                 player: "Ada".into(),
-                origin: "stock-system:human".into(),
-                class: "stock-system:knight".into(),
+                origin: "stock-gameplay:human".into(),
+                class: "stock-gameplay:knight".into(),
                 ..Default::default()
             })
             .unwrap();
@@ -431,8 +431,8 @@ fn an_exported_game_opens_as_a_copy_with_your_name_in_it() {
     saves
         .create_character(&wanderdelve_protocol::create::NewCharacter {
             player: "Ada".into(),
-            origin: "stock-system:human".into(),
-            class: "stock-system:knight".into(),
+            origin: "stock-gameplay:human".into(),
+            class: "stock-gameplay:knight".into(),
             ..Default::default()
         })
         .unwrap();

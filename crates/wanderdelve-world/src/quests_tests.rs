@@ -5,7 +5,7 @@ use crate::factions::{MAX_POINTS, MIN_POINTS, STANDINGS, clamp_points, standing_
 use crate::quests::{PoolSpot, QuestPlace, Quests};
 use crate::testworld::TestWorld;
 
-const ONE: &str = r#"{"origins":[{"origin":"stock-system:human","arrivals":["start"]}]}"#;
+const ONE: &str = r#"{"origins":[{"origin":"stock-gameplay:human","arrivals":["start"]}]}"#;
 
 /// A World with one Land, main, and one origin.
 fn one() -> TestWorld {

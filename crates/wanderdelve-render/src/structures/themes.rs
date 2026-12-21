@@ -162,13 +162,12 @@ pub fn plain_style() -> &'static Style {
     &PLAIN_ONE
 }
 
-/// The looks of the test package set's stock structures, each by bare id as stock-structures has
+/// The looks of the test package set's stock structures, each by bare id as stock-objects has
 /// it.
 #[cfg(test)]
 fn stock_looks() -> &'static wanderdelve_ground::StructureLooks {
-    static LOOKS: LazyLock<&'static wanderdelve_ground::StructureLooks> = LazyLock::new(|| {
-        wanderdelve_ground::StructureLooks::of(&crate::testworld::set(), "stock-structures")
-    });
+    static LOOKS: LazyLock<&'static wanderdelve_ground::StructureLooks> =
+        LazyLock::new(|| wanderdelve_ground::StructureLooks::of(&crate::testworld::set(), "stock-objects"));
     &LOOKS
 }
 

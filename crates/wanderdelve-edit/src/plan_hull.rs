@@ -146,8 +146,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut manifest = wanderdelve_source::Manifest::new("yard", "Yard");
         manifest.dependencies.push(wanderdelve_source::Dependency {
-            slug: "stock-structures".into(),
-            version: Some("0.1".parse().unwrap()),
+            slug: "stock-objects".into(),
+            version: Some("1.0".parse().unwrap()),
             hash: None,
         });
         wanderdelve_source::Package::new(manifest)
@@ -156,7 +156,7 @@ mod tests {
         let set = wanderdelve_source::PackageSet::among(dir.path(), &[stock]).unwrap();
         StructureLooks::of(&set, "yard")
     }
-    const CARRACK: &str = "stock-structures:carrack";
+    const CARRACK: &str = "stock-objects:carrack";
 
     /// A carrack's deck of `rect` at `y`, as its areas are cut.
     fn deck(y: i32, rect: [i32; 4]) -> Vec<Vec<Vec<f64>>> {
@@ -225,8 +225,8 @@ mod tests {
     #[test]
     fn a_ship_put_in_a_bigger_hull_has_a_deck_all_the_way_along_it() {
         let looks = looks();
-        let mut ship = new_ship("stock-structures:rowboat", looks).unwrap();
-        let galleon = "stock-structures:galleon";
+        let mut ship = new_ship("stock-objects:rowboat", looks).unwrap();
+        let galleon = "stock-objects:galleon";
         rehull(&mut ship, galleon, 1., looks).unwrap();
         assert_eq!(ship, {
             let mut new = new_ship(galleon, looks).unwrap();

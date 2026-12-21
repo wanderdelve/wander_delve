@@ -8,7 +8,7 @@ For each camp, build with [make-scene](../make-scene/SKILL.md) what its holders 
 
 ```sh
 delvedit spawn-area add $W --name "Gull camp" --points '[[900,900],[1100,900],[1100,1100],[900,1100]]' \
-  --spawns '[{"creature": "stock-creatures:bandit-raider", "density": 25, "levels": [6, 7]}]' --packages $P
+  --spawns '[{"creature": "stock-gameplay:bandit-raider", "density": 25, "levels": [6, 7]}]' --packages $P
 ```
 
 `density` is mobs per 512 ft square, so a small outline needs a big one. A camp has 4 or 5 mobs. The command prints those it placed. `spawn-area scatter --seed N` deals them again.

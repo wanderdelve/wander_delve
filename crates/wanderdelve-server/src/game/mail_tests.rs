@@ -14,7 +14,7 @@ use super::Game;
 use super::mail::{COD_LIFETIME, POSTAGE};
 use super::tests::{Conn, at, character, clocked, enter};
 
-const CLOTH: &str = "stock-items:linen-cloth";
+const CLOTH: &str = "stock-gameplay:linen-cloth";
 
 /// Ada and Bob at the mailbox at (100, 100) on main, Ada with 1000 copper and three cloth, and
 /// what moves the clock on.

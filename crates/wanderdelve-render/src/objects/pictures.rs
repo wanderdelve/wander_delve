@@ -1,7 +1,7 @@
 //! An object's pictured pieces: tube sets wearing a bark, and card sets and leafsets cut from a
 //! sheet, each of a leafset's strips showing one cell from its foot to its tip, drawn apart from
 //! the rest with their pictures, one set of triangles a picture, as the old client's
-//! `pictureSets` makes them. The pictures are assets packages such as stock-trees keep: a bark,
+//! `pictureSets` makes them. The pictures are assets packages such as stock-objects keep: a bark,
 //! `assets/barks/<name>.json`, says how many feet round and along its picture covers, `size`; a
 //! sheet, `assets/sheets/<name>.json`, how many cells it's cut into, `columns` and `rows`.
 

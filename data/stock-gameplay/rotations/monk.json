@@ -1,0 +1,1274 @@
+{
+  "class": "stock-gameplay:monk",
+  "rotations": [
+    {
+      "name": "intended",
+      "spec": "leaf",
+      "for": "damage",
+      "about": "strikes back after each dodge, keeps Rising Knee and Oak Palm rolling, heals with Mending Breath and dances off spare ki",
+      "variables": {
+        "hurt": "health < 60 && !has(smendmnk)",
+        "spare": "ki >= 5"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "rootemnk", "if": "health < 40" },
+          { "use": "unbromnk", "if": "health < 45" },
+          { "use": "stonemnk", "if": "health < 30 && !has(sleafmnk)" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "leafdmnk", "if": "in_melee && (var.spare || health < 50) && !has(ssto1mnk)" },
+          { "call": "pack", "if": "enemies(30) >= 3" },
+          { "use": "returmnk", "if": "has(slighmnk)" },
+          { "use": "risinmnk" },
+          { "use": "oakpamnk" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "whirlmnk" }
+        ]
+      }
+    },
+    {
+      "name": "no-defensives",
+      "spec": "leaf",
+      "for": "damage",
+      "about": "As intended, with no defensives or heals: what they cost in damage, and what they save.",
+      "variables": {
+        "hurt": "health < 60 && !has(smendmnk)",
+        "spare": "ki >= 5"
+      },
+      "lists": {
+        "main": [
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(30) >= 3" },
+          { "use": "returmnk", "if": "has(slighmnk)" },
+          { "use": "risinmnk" },
+          { "use": "oakpamnk" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "whirlmnk" }
+        ]
+      }
+    },
+    {
+      "name": "no-cooldowns",
+      "spec": "leaf",
+      "for": "damage",
+      "about": "As intended, without its damage cooldowns: what they are worth.",
+      "variables": {
+        "hurt": "health < 60 && !has(smendmnk)",
+        "spare": "ki >= 5"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "rootemnk", "if": "health < 40" },
+          { "use": "unbromnk", "if": "health < 45" },
+          { "use": "stonemnk", "if": "health < 30 && !has(sleafmnk)" },
+          { "use": "leafdmnk", "if": "in_melee && (var.spare || health < 50) && !has(ssto1mnk)" },
+          { "call": "pack", "if": "enemies(30) >= 3" },
+          { "use": "returmnk", "if": "has(slighmnk)" },
+          { "use": "risinmnk" },
+          { "use": "oakpamnk" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "whirlmnk" }
+        ]
+      }
+    },
+    {
+      "name": "builders-only",
+      "spec": "leaf",
+      "for": "damage",
+      "about": "The floor: Rising Knee on cooldown and Palm Strike, nothing else.",
+      "variables": {
+        "hurt": "health < 60 && !has(smendmnk)",
+        "spare": "ki >= 5"
+      },
+      "lists": {
+        "main": [
+          { "use": "risinmnk" },
+          { "use": "palmsmnk" }
+        ]
+      }
+    },
+    {
+      "name": "no-return",
+      "spec": "leaf",
+      "for": "damage",
+      "about": "As intended, without Return the Blow: what striking back after a dodge is worth.",
+      "variables": {
+        "hurt": "health < 60 && !has(smendmnk)",
+        "spare": "ki >= 5"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "rootemnk", "if": "health < 40" },
+          { "use": "unbromnk", "if": "health < 45" },
+          { "use": "stonemnk", "if": "health < 30 && !has(sleafmnk)" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "leafdmnk", "if": "in_melee && (var.spare || health < 50) && !has(ssto1mnk)" },
+          { "call": "pack", "if": "enemies(30) >= 3" },
+          { "use": "risinmnk" },
+          { "use": "oakpamnk" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "whirlmnk" }
+        ]
+      }
+    },
+    {
+      "name": "dance-at-2",
+      "spec": "leaf",
+      "for": "damage",
+      "about": "As intended, but Leaf Dance whenever it can be afforded, not only off spare ki.",
+      "variables": {
+        "hurt": "health < 60 && !has(smendmnk)",
+        "spare": "ki >= 2"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "rootemnk", "if": "health < 40" },
+          { "use": "unbromnk", "if": "health < 45" },
+          { "use": "stonemnk", "if": "health < 30 && !has(sleafmnk)" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "leafdmnk", "if": "in_melee && (var.spare || health < 50) && !has(ssto1mnk)" },
+          { "call": "pack", "if": "enemies(30) >= 3" },
+          { "use": "returmnk", "if": "has(slighmnk)" },
+          { "use": "risinmnk" },
+          { "use": "oakpamnk" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "whirlmnk" }
+        ]
+      }
+    },
+    {
+      "name": "stone-body",
+      "spec": "leaf",
+      "for": "damage",
+      "about": "As intended, spending spare ki on Stone Body, not Leaf Dance.",
+      "variables": {
+        "hurt": "health < 60 && !has(smendmnk)",
+        "spare": "ki >= 5"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "rootemnk", "if": "health < 40" },
+          { "use": "unbromnk", "if": "health < 45" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "stonemnk", "if": "in_melee && (var.spare || health < 50) && !has(ssto1mnk)" },
+          { "call": "pack", "if": "enemies(30) >= 3" },
+          { "use": "returmnk", "if": "has(slighmnk)" },
+          { "use": "risinmnk" },
+          { "use": "oakpamnk" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "whirlmnk" }
+        ]
+      }
+    },
+    {
+      "name": "rolling-water",
+      "spec": "leaf",
+      "for": "damage",
+      "about": "As intended, spending spare ki on Rolling Water, not Leaf Dance.",
+      "variables": {
+        "hurt": "health < 60 && !has(smendmnk)",
+        "spare": "ki >= 5"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "rootemnk", "if": "health < 40" },
+          { "use": "unbromnk", "if": "health < 45" },
+          { "use": "stonemnk", "if": "health < 30 && !has(sleafmnk)" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "rollimnk", "if": "in_melee && (var.spare || health < 50) && !has(srol1mnk)" },
+          { "call": "pack", "if": "enemies(30) >= 3" },
+          { "use": "returmnk", "if": "has(slighmnk)" },
+          { "use": "risinmnk" },
+          { "use": "oakpamnk" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "whirlmnk" }
+        ]
+      }
+    },
+    {
+      "name": "intended",
+      "spec": "artist",
+      "for": "damage",
+      "about": "three different strikes a combo, Seized Opening its ender, with Centering kept up, Echoing Palm off spare ki and Storm of Hands on cooldown",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(24) >= 3" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" },
+          { "use": "sweepmnk", "if": "enemies(24) >= 4" }
+        ]
+      }
+    },
+    {
+      "name": "no-defensives",
+      "spec": "artist",
+      "for": "damage",
+      "about": "As intended, with no defensives or heals: what they cost in damage, and what they save.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(24) >= 3" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" },
+          { "use": "sweepmnk", "if": "enemies(24) >= 4" }
+        ]
+      }
+    },
+    {
+      "name": "no-cooldowns",
+      "spec": "artist",
+      "for": "damage",
+      "about": "As intended, without its damage cooldowns: what they are worth.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "call": "pack", "if": "enemies(24) >= 3" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" },
+          { "use": "sweepmnk", "if": "enemies(24) >= 4" }
+        ]
+      }
+    },
+    {
+      "name": "builders-only",
+      "spec": "artist",
+      "for": "damage",
+      "about": "The floor: Rising Knee on cooldown and Palm Strike, nothing else.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "risinmnk" },
+          { "use": "palmsmnk" }
+        ]
+      }
+    },
+    {
+      "name": "no-combo",
+      "spec": "artist",
+      "for": "damage",
+      "about": "Strikes in a fixed order, ignoring which were used: what keeping the combo varied is worth.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "use": "seizemnk", "if": "has(sopenmnk)" },
+          { "use": "risinmnk" },
+          { "use": "keensmnk" },
+          { "use": "countmnk" },
+          { "use": "rebukmnk" },
+          { "use": "palmsmnk" }
+        ]
+      }
+    },
+    {
+      "name": "no-centering",
+      "spec": "artist",
+      "for": "damage",
+      "about": "As intended, without Centering.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(24) >= 3" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" },
+          { "use": "sweepmnk", "if": "enemies(24) >= 4" }
+        ]
+      }
+    },
+    {
+      "name": "echo-at-2",
+      "spec": "artist",
+      "for": "damage",
+      "about": "As intended, but Echoing Palm whenever it can be afforded.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(24) >= 3" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" },
+          { "use": "sweepmnk", "if": "enemies(24) >= 4" }
+        ]
+      }
+    },
+    {
+      "name": "keen-ender",
+      "spec": "artist",
+      "for": "cleave",
+      "about": "As intended, but with a second enemy near, Keen Strike is the ender whenever the combo hasn't used it, for its cleave.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(24) >= 2" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" }
+        ]
+      }
+    },
+    {
+      "name": "keen-every-combo",
+      "spec": "artist",
+      "for": "cleave",
+      "about": "As keen-ender, and Keen Strike opens a combo too when it can't end one, so every combo has it.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(24) >= 2" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk) && stacks(scombmnk) == 0" }
+        ]
+      }
+    },
+    {
+      "name": "keen-then-sweep",
+      "spec": "artist",
+      "for": "cleave",
+      "about": "Keen Strike ender from 2 enemies, and Sweeping Kick in place of the plain Palm Strike filler from 3.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(24) >= 2" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "sweepmnk", "if": "enemies(24) >= 3" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" }
+        ]
+      }
+    },
+    {
+      "name": "keen-over-seize",
+      "spec": "artist",
+      "for": "cleave",
+      "about": "Keen Strike ender from 2 enemies, ahead of even an open Seized Opening.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(24) >= 2" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" }
+        ]
+      }
+    },
+    {
+      "name": "sweep-builder",
+      "spec": "artist",
+      "for": "aoe",
+      "about": "Keeps the cooldowns and combo enders, Keen Strike first, but Sweeping Kick builds in place of the single-target builders.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "sweepmnk" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" },
+          { "use": "sweepmnk", "if": "enemies(24) >= 4" }
+        ]
+      }
+    },
+    {
+      "name": "sweep-only",
+      "spec": "artist",
+      "for": "aoe",
+      "about": "Cooldowns, Centering and Echoing Palm, then Sweeping Kick every global: no combo at all.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "use": "sweepmnk" },
+          { "use": "palmsmnk" }
+        ]
+      }
+    },
+    {
+      "name": "sweep-between-enders",
+      "spec": "artist",
+      "for": "aoe",
+      "about": "Builds and ends combos as intended, Keen Strike first, but Sweeping Kick fills every global that isn't an ender.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk) && (ki >= 4 || ki >= 2 && health > 60)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "call": "pack", "if": "enemies(24) >= 2" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "has(scounmnk) && !has(suse4mnk)" },
+          { "use": "keensmnk", "if": "has(skeenmnk) && !has(suse5mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" },
+          { "use": "sweepmnk", "if": "!var.ender" }
+        ]
+      }
+    },
+    {
+      "name": "sweep-echo",
+      "spec": "artist",
+      "for": "aoe",
+      "about": "As sweep-builder, with Echoing Palm whenever it can be afforded, to echo every kick.",
+      "variables": {
+        "ender": "stacks(scombmnk) >= 2",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "risi1mnk", "if": "in_melee" },
+          { "use": "centemnk", "if": "in_melee && !has(scentmnk)" },
+          { "use": "echoimnk", "if": "in_melee && !has(sechomnk)" },
+          { "use": "stormmnk", "if": "in_melee" },
+          { "use": "seizemnk", "if": "has(sopenmnk) && !has(suse2mnk)" },
+          { "call": "ender", "if": "var.ender" },
+          { "call": "builder" }
+        ],
+        "ender": [
+          { "use": "keensmnk", "if": "!has(suse5mnk)" },
+          { "use": "seizemnk", "if": "!has(suse2mnk)" },
+          { "use": "risinmnk", "if": "!has(suse1mnk)" },
+          { "use": "countmnk", "if": "!has(suse4mnk)" },
+          { "use": "rebukmnk", "if": "!has(suse3mnk)" },
+          { "use": "palmsmnk", "if": "!has(susedmnk)" }
+        ],
+        "builder": [
+          { "use": "sweepmnk" },
+          { "use": "palmsmnk" }
+        ],
+        "pack": [
+          { "use": "keensmnk", "if": "var.ender && !has(suse5mnk)" },
+          { "use": "sweepmnk", "if": "enemies(24) >= 4" }
+        ]
+      }
+    },
+    {
+      "name": "intended",
+      "spec": "elements",
+      "for": "damage",
+      "about": "marks fire, frost and storm with Ember Bolt, Frost Bloom and Arc Palm, then channels Confluence; Flowing Elements off spare ki",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 4" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "no-defensives",
+      "spec": "elements",
+      "for": "damage",
+      "about": "As intended, with no defensives or heals: what they cost in damage, and what they save.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 4" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "no-cooldowns",
+      "spec": "elements",
+      "for": "damage",
+      "about": "As intended, without its damage cooldowns: what they are worth.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 4" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "builders-only",
+      "spec": "elements",
+      "for": "damage",
+      "about": "The floor: Ember Bolt, nothing else.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "embermnk" }
+        ]
+      }
+    },
+    {
+      "name": "no-flowing",
+      "spec": "elements",
+      "for": "damage",
+      "about": "As intended, without Flowing Elements.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 4" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "flow-at-2",
+      "spec": "elements",
+      "for": "damage",
+      "about": "As intended, but Flowing Elements whenever it can be afforded.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "!has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 4" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "storm-on-one",
+      "spec": "elements",
+      "for": "damage",
+      "about": "As intended, adding Elemental Storm on cooldown on a single target.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 4" },
+          { "use": "elememnk" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "ember-only",
+      "spec": "elements",
+      "for": "damage",
+      "about": "Ember Bolt and Confluence only: what the other markers add.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 4" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "splash-first",
+      "spec": "elements",
+      "for": "cleave",
+      "about": "Frost Bloom and Arc Palm on cooldown ahead of Confluence from 2 enemies, for their splash.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "call": "splash", "if": "enemies(24) >= 2" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 4" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ],
+        "splash": [
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" }
+        ]
+      }
+    },
+    {
+      "name": "storm-at-3",
+      "spec": "elements",
+      "for": "cleave",
+      "about": "As intended, but Elemental Storm from 3 enemies instead of 4.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 3" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "splash-storm-at-3",
+      "spec": "elements",
+      "for": "cleave",
+      "about": "Splash first from 2 enemies, and Elemental Storm from 3.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "call": "splash", "if": "enemies(24) >= 2" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 3" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ],
+        "splash": [
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" }
+        ]
+      }
+    },
+    {
+      "name": "storm-at-2",
+      "spec": "elements",
+      "for": "cleave",
+      "about": "As intended, but Elemental Storm whenever a second enemy is near.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack", "if": "enemies(30) >= 2" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "storm-first",
+      "spec": "elements",
+      "for": "aoe",
+      "about": "Elemental Storm on cooldown ahead of everything but the defensives, then as intended.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "elememnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "storm-no-confluence",
+      "spec": "elements",
+      "for": "aoe",
+      "about": "Elemental Storm on cooldown, then Frost Bloom, Arc Palm and Ember Bolt: no Confluence channel on one mob.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "elememnk" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "storm-after-confluence",
+      "spec": "elements",
+      "for": "aoe",
+      "about": "Confluence when marked, then Elemental Storm on cooldown ahead of the markers.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "call": "pack" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    },
+    {
+      "name": "storm-and-splash",
+      "spec": "elements",
+      "for": "aoe",
+      "about": "Elemental Storm on cooldown, then Frost Bloom and Arc Palm, then as intended.",
+      "variables": {
+        "marked": "target.has(sfiremnk) && target.has(sfrosmnk) && target.has(sstormnk)",
+        "hurt": "health < 50 && !has(smendmnk)"
+      },
+      "lists": {
+        "main": [
+          { "use": "mendimnk", "if": "var.hurt" },
+          { "use": "unbromnk", "if": "health < 40" },
+          { "use": "elem1mnk" },
+          { "use": "risi1mnk" },
+          { "use": "elememnk" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "flowimnk", "if": "ki >= 4 && !has(sflo1mnk)" },
+          { "use": "conflmnk", "if": "var.marked" },
+          { "use": "frostmnk" },
+          { "use": "arcpamnk" },
+          { "use": "risinmnk" },
+          { "use": "flyinmnk" },
+          { "use": "embermnk" }
+        ],
+        "pack": [
+          { "use": "elememnk" }
+        ]
+      }
+    }
+  ],
+  "focuses": [
+    { "name": "typical", "about": "Crit and haste alike: what typical gear wears with no focus.", "weights": { "critRating": 1, "hasteRating": 1 } },
+    { "name": "balanced", "about": "All four ratings alike.", "weights": { "critRating": 1, "hasteRating": 1, "masteryRating": 1, "versatilityRating": 1 } },
+    { "name": "crit", "about": "Crit alone.", "weights": { "critRating": 1 } },
+    { "name": "haste", "about": "Haste alone.", "weights": { "hasteRating": 1 } },
+    { "name": "mastery", "about": "Mastery alone.", "weights": { "masteryRating": 1 } },
+    { "name": "versatility", "about": "Versatility alone.", "weights": { "versatilityRating": 1 } }
+  ]
+}

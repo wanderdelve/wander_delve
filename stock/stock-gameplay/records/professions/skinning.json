@@ -1,0 +1,170 @@
+{
+  "id": "skinning",
+  "name": "Skinning",
+  "kind": "primary",
+  "icon": "animal-hide",
+  "description": "Skin the bodies of beasts for leather, hides and scales.",
+  "ranks": [
+    {
+      "name": "Apprentice",
+      "max": 75,
+      "level": 5,
+      "cost": 10
+    },
+    {
+      "name": "Journeyman",
+      "max": 150,
+      "level": 10,
+      "cost": 500
+    },
+    {
+      "name": "Craftsman",
+      "max": 225,
+      "level": 20,
+      "cost": 10000
+    },
+    {
+      "name": "Master",
+      "max": 300,
+      "level": 35,
+      "cost": 50000
+    }
+  ],
+  "gathers": {
+    "from": "corpse",
+    "tool": "stock-gameplay:skinning-knife"
+  },
+  "corpses": [
+    {
+      "id": "scorpion-chitin",
+      "from": {
+        "family": "scorpions"
+      },
+      "levels": [30, 999],
+      "loot": [
+        {
+          "item": "stock-gameplay:scorpion-chitin",
+          "count": [1, 3]
+        },
+        {
+          "item": "stock-gameplay:heavy-leather",
+          "chance": 0.5
+        }
+      ]
+    },
+    {
+      "id": "turtle-scale",
+      "from": {
+        "family": "turtles"
+      },
+      "levels": [40, 999],
+      "loot": [
+        {
+          "item": "stock-gameplay:turtle-scale",
+          "count": [1, 3]
+        },
+        {
+          "item": "stock-gameplay:thick-leather",
+          "chance": 0.5
+        }
+      ]
+    },
+    {
+      "id": "dragon-scale",
+      "from": {
+        "family": "dragons"
+      },
+      "levels": [50, 999],
+      "loot": [
+        {
+          "item": "stock-gameplay:dragon-scale",
+          "count": [1, 3]
+        },
+        {
+          "item": "stock-gameplay:rugged-leather",
+          "chance": 0.5
+        }
+      ]
+    },
+    {
+      "id": "light-leather",
+      "levels": [1, 19],
+      "loot": [
+        {
+          "item": "stock-gameplay:light-leather",
+          "count": [1, 3]
+        },
+        {
+          "item": "stock-gameplay:ruined-leather-scraps",
+          "count": [1, 3],
+          "chance": 0.5
+        },
+        {
+          "item": "stock-gameplay:light-hide",
+          "chance": 0.05
+        }
+      ]
+    },
+    {
+      "id": "medium-leather",
+      "levels": [20, 29],
+      "loot": [
+        {
+          "item": "stock-gameplay:medium-leather",
+          "count": [1, 3]
+        },
+        {
+          "item": "stock-gameplay:medium-hide",
+          "chance": 0.05
+        }
+      ]
+    },
+    {
+      "id": "heavy-leather",
+      "levels": [30, 39],
+      "loot": [
+        {
+          "item": "stock-gameplay:heavy-leather",
+          "count": [1, 3]
+        },
+        {
+          "item": "stock-gameplay:heavy-hide",
+          "chance": 0.05
+        }
+      ]
+    },
+    {
+      "id": "thick-leather",
+      "levels": [40, 49],
+      "loot": [
+        {
+          "item": "stock-gameplay:thick-leather",
+          "count": [1, 3]
+        },
+        {
+          "item": "stock-gameplay:thick-hide",
+          "chance": 0.05
+        }
+      ]
+    },
+    {
+      "id": "rugged-leather",
+      "levels": [50, 999],
+      "loot": [
+        {
+          "item": "stock-gameplay:rugged-leather",
+          "count": [1, 3]
+        },
+        {
+          "item": "stock-gameplay:rugged-hide",
+          "chance": 0.05
+        }
+      ]
+    }
+  ],
+  "notes": "Scorpions, turtles and dragons give scales from their levels up; every other skinnable creature gives the leather of its level, and now and then a hide.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

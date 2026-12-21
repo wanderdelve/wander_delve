@@ -385,7 +385,7 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT;
     CREATE INDEX problem_reports_by_player ON problem_reports (player, filed_at);",
     // Packages: the stock items, classes, origins and professions come from packages now, named
-    // with them, as stock-items:oat-cake, stock-system:knight and stock-system:tailoring/linen-sash,
+    // with them, as stock-gameplay:oat-cake, stock-gameplay:knight and stock-gameplay:tailoring/linen-sash,
     // and an item's status is item:<item>#<status>, since item ids can have a colon
     // (package_ids.rs).
     "UPDATE backpack SET entry = package_ids(entry);
@@ -396,12 +396,12 @@ const MIGRATIONS: &[&str] = &[
     UPDATE characters SET class = package_id(class), origin = package_id(origin),
         cooldowns = package_ids(cooldowns), summons = package_ids(summons),
         bars = package_ids(bars), phone_bars = package_ids(phone_bars),
-        title = REPLACE(title, 'stock/class/stock/', 'stock/class/stock-system:');
+        title = REPLACE(title, 'stock/class/stock/', 'stock/class/stock-gameplay:');
     UPDATE kept_statuses SET status = package_id(status), ability = package_id(ability),
         class = package_id(class);
     UPDATE grid_spots SET status = package_id(status);
-    UPDATE achievements SET achievement = REPLACE(achievement, 'stock/class/stock/', 'stock/class/stock-system:'),
-        parts = REPLACE(parts, 'stock/class/stock/', 'stock/class/stock-system:');",
+    UPDATE achievements SET achievement = REPLACE(achievement, 'stock/class/stock/', 'stock/class/stock-gameplay:'),
+        parts = REPLACE(parts, 'stock/class/stock/', 'stock/class/stock-gameplay:');",
     // Admins: a player can be an admin of the Game, which gives each of their characters the
     // admin commands in play. A character brought over as a system admin makes its player one.
     "ALTER TABLE players ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
@@ -1472,22 +1472,22 @@ mod tests {
         let one = |sql: &str| -> String { saves.conn.query_row(sql, [], |r| r.get(0)).unwrap() };
         assert_eq!(
             one("SELECT class || ' ' || origin || ' ' || cooldowns || ' ' || title FROM characters"),
-            r#"stock-system:knight stock-system:human {"item:stock-items:oat-cake":12.5} stock/class/stock-system:knight"#
+            r#"stock-gameplay:knight stock-gameplay:human {"item:stock-gameplay:oat-cake":12.5} stock/class/stock-gameplay:knight"#
         );
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&one("SELECT entry FROM backpack")).unwrap(),
-            serde_json::json!({"item": "stock-items:oat-cake", "count": 3})
+            serde_json::json!({"item": "stock-gameplay:oat-cake", "count": 3})
         );
-        assert_eq!(one("SELECT item FROM bags"), "stock-system:tailoring/linen-bag");
+        assert_eq!(one("SELECT item FROM bags"), "stock-gameplay:tailoring/linen-bag");
         assert_eq!(
             one("SELECT status FROM grid_spots"),
-            "item:stock-items:oat-cake#fed"
+            "item:stock-gameplay:oat-cake#fed"
         );
         assert_eq!(
             one(
                 "SELECT group_concat(achievement, ' ') FROM (SELECT achievement FROM achievements ORDER BY 1)"
             ),
-            "stock/class/stock-system:knight stock/kills/10"
+            "stock/class/stock-gameplay:knight stock/kills/10"
         );
     }
 
@@ -1831,12 +1831,12 @@ mod tests {
         };
         assert!(saves.save_summons(7, std::slice::from_ref(&wolf)).unwrap());
         let cake = Entry {
-            item: "stock-items:oat-cake".into(),
+            item: "stock-gameplay:oat-cake".into(),
             count: 3,
             ..Entry::default()
         };
         let sword = Entry {
-            item: "stock-items:trainee-sword".into(),
+            item: "stock-gameplay:trainee-sword".into(),
             worn: 4,
             ..Entry::default()
         };

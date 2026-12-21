@@ -46,8 +46,8 @@ fn last_of<'a>(heard: &'a [serde_json::Value], t: &str) -> &'a serde_json::Value
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bot_equips_and_uses_what_its_given() {
     let (dir, world) = support::package_world(
-        r#"{"classes": ["stock-system:knight"],
-            "origins": [{"origin": "stock-system:human", "arrivals": ["start"]}]}"#,
+        r#"{"classes": ["stock-gameplay:knight"],
+            "origins": [{"origin": "stock-gameplay:human", "arrivals": ["start"]}]}"#,
         &["main"],
         &[("main/arrivals", "start", r#"{"id": "start", "at": [10, 20]}"#)],
     );
@@ -64,12 +64,12 @@ async fn a_bot_equips_and_uses_what_its_given() {
         .import_character(&Character {
             id: 1,
             name: "Ada".into(),
-            origin: Some("stock-system:human".into()),
-            class: Some("stock-system:knight".into()),
+            origin: Some("stock-gameplay:human".into()),
+            class: Some("stock-gameplay:knight".into()),
             level: 5,
             backpack: vec![
-                given("stock-items:trainee-greatsword", 0),
-                given("stock-items:small-health-potion", 2),
+                given("stock-gameplay:trainee-greatsword", 0),
+                given("stock-gameplay:small-health-potion", 2),
             ],
             ..Default::default()
         })
@@ -126,7 +126,7 @@ async fn a_bot_equips_and_uses_what_its_given() {
     let heard = until(&mut ws, "inventory").await;
     assert_eq!(
         last_of(&heard, "used")["ability"],
-        "item:stock-items:small-health-potion"
+        "item:stock-gameplay:small-health-potion"
     );
     let inv = last_of(&heard, "inventory");
     assert_eq!(placed(inv, &potions).unwrap()["count"], 1);
@@ -135,13 +135,16 @@ async fn a_bot_equips_and_uses_what_its_given() {
     stop.send(()).unwrap();
     task.await.unwrap().unwrap();
     let kept = Saves::open(&path).unwrap().character(1).unwrap().unwrap();
-    assert_eq!(kept.equipment["mainHand"].item, "stock-items:trainee-greatsword");
+    assert_eq!(
+        kept.equipment["mainHand"].item,
+        "stock-gameplay:trainee-greatsword"
+    );
     assert!(kept.starting_given);
     let left: i64 = kept
         .backpack
         .iter()
         .flatten()
-        .filter(|e| e.item == "stock-items:small-health-potion")
+        .filter(|e| e.item == "stock-gameplay:small-health-potion")
         .map(|e| e.count.max(1))
         .sum();
     assert_eq!(left, 1);

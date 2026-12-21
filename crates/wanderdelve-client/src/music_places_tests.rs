@@ -48,9 +48,9 @@ fn add(world: &mut Package, land: &str, kind: &str, records: &[Value]) {
 /// and the mill, which names silence; with a score of its own, hearth.
 fn places() -> Package {
     let mut world = testing::bare();
-    testing::set_setting(&mut world, "score", json!("stock-music:dune-sea"));
+    testing::set_setting(&mut world, "score", json!("stock-audio:dune-sea"));
     let main = world.lands.get_mut("main").unwrap();
-    main.settings = record(json!({"name": "Main", "score": "stock-music:deep-crypt"}));
+    main.settings = record(json!({"name": "Main", "score": "stock-audio:deep-crypt"}));
     let mut isle = Land::new("isle").unwrap();
     isle.settings = record(json!({"name": "Isle"}));
     world.lands.insert("isle".into(), isle);
@@ -59,7 +59,7 @@ fn places() -> Package {
         "main",
         "zones",
         &[
-            json!({"id": "glen", "name": "Glen", "points": square(), "score": "stock-music:ancient-forest"}),
+            json!({"id": "glen", "name": "Glen", "points": square(), "score": "stock-audio:ancient-forest"}),
             json!({"id": "moor", "name": "Moor", "points": square()}),
         ],
     );
@@ -70,7 +70,7 @@ fn places() -> Package {
         &[
             json!({"id": "inn", "name": "Inn", "points": [[10, 10], [20, 10], [20, 20], [10, 20]],
                 "region": [[0, 0], [50, 0], [50, 50], [0, 50]],
-                "score": "hearth", "regionScore": "stock-music:market-town"}),
+                "score": "hearth", "regionScore": "stock-audio:market-town"}),
             json!({"id": "mill", "name": "Mill", "points": [[60, 60], [70, 60], [70, 70], [60, 70]],
                 "score": "none"}),
         ],
@@ -80,7 +80,7 @@ fn places() -> Package {
         "main",
         "cave-networks",
         &[
-            json!({"id": "old-mine", "slug": "old-mine", "score": "stock-music:dripping-cave"}),
+            json!({"id": "old-mine", "slug": "old-mine", "score": "stock-audio:dripping-cave"}),
             json!({"id": "bare-cave", "slug": "bare-cave"}),
         ],
     );
@@ -117,12 +117,12 @@ fn the_most_specific_place_naming_a_score_wins() {
     let at = |zone: &str, location: &str, at: [f64; 2]| main.at(None, zone, location, at);
     assert_eq!(
         main.at(Some("old-mine"), "glen", "inn", [15.0, 15.0]),
-        Some(("cave:old-mine".into(), Some("stock-music:dripping-cave".into()))),
+        Some(("cave:old-mine".into(), Some("stock-audio:dripping-cave".into()))),
         "a cave's score wins over the places above"
     );
     assert_eq!(
         main.at(Some("bare-cave"), "glen", "", [80.0, 80.0]),
-        Some(("zone:glen".into(), Some("stock-music:ancient-forest".into()))),
+        Some(("zone:glen".into(), Some("stock-audio:ancient-forest".into()))),
         "a cave naming none has the place's"
     );
     assert_eq!(
@@ -131,16 +131,16 @@ fn the_most_specific_place_naming_a_score_wins() {
     );
     assert_eq!(
         at("glen", "", [40.0, 40.0]),
-        Some(("region:inn".into(), Some("stock-music:market-town".into()))),
+        Some(("region:inn".into(), Some("stock-audio:market-town".into()))),
         "in the inn's region, out of its outline"
     );
     assert_eq!(
         at("glen", "", [80.0, 80.0]),
-        Some(("zone:glen".into(), Some("stock-music:ancient-forest".into())))
+        Some(("zone:glen".into(), Some("stock-audio:ancient-forest".into())))
     );
     assert_eq!(
         at("moor", "", [80.0, 80.0]),
-        Some(("continent:main".into(), Some("stock-music:deep-crypt".into())))
+        Some(("continent:main".into(), Some("stock-audio:deep-crypt".into())))
     );
     assert_eq!(
         at("glen", "mill", [65.0, 65.0]),
@@ -150,7 +150,7 @@ fn the_most_specific_place_naming_a_score_wins() {
     let isle = Places::read(&files, "isle");
     assert_eq!(
         isle.at(None, "", "", [0.0, 0.0]),
-        Some(("world".into(), Some("stock-music:dune-sea".into())))
+        Some(("world".into(), Some("stock-audio:dune-sea".into())))
     );
     let (_bare, bare) = played(&mut testing::bare());
     assert_eq!(Places::read(&bare, "main").at(None, "glen", "", [0.0, 0.0]), None);
@@ -182,12 +182,12 @@ fn packages() -> tempfile::TempDir {
     );
     write(
         root,
-        "stock-music/assets/scores/glade.json",
+        "stock-audio/assets/scores/glade.json",
         br#"{"name": "Glade", "file": "glade.score.json"}"#,
     );
     write(
         root,
-        "stock-music/assets/scores/glade.score.json",
+        "stock-audio/assets/scores/glade.score.json",
         br#"{"soundfont": "stock-soundfonts:orchestral", "timing": {"silence": [1, 2]}, "pieces": [
             {"file": "day-1.mid", "kind": "explore"}, {"file": "day-2.mid", "kind": "explore"},
             {"file": "quest-done-1.mid", "kind": "questDone"}]}"#,
@@ -195,17 +195,17 @@ fn packages() -> tempfile::TempDir {
     for (file, beats) in [("day-1", 2), ("day-2", 4), ("quest-done-1", 1)] {
         write(
             root,
-            &format!("stock-music/assets/scores/glade/{file}.mid"),
+            &format!("stock-audio/assets/scores/glade/{file}.mid"),
             &note_midi(beats),
         );
         write(
             root,
-            &format!("stock-music/assets/scores/glade/{file}.json"),
+            &format!("stock-audio/assets/scores/glade/{file}.json"),
             format!(r#"{{"file": "{file}.mid"}}"#).as_bytes(),
         );
     }
     write(root, "zz-odd/assets/scores/odd.json", b"not json");
-    for slug in ["stock-soundfonts", "stock-music", "zz-odd"] {
+    for slug in ["stock-soundfonts", "stock-audio", "zz-odd"] {
         write(
             root,
             &format!("{slug}/package.json"),
@@ -229,10 +229,10 @@ fn the_shelf_holds_the_packages_scores_and_fonts() {
     let dir = packages();
     let mut shelf = Shelf::of(&set(dir.path()));
     assert_eq!(shelf.len(), 1, "a package whose scores don't read is left out");
-    let glade = shelf.score("stock-music:glade").unwrap();
+    let glade = shelf.score("stock-audio:glade").unwrap();
     assert_eq!(
         (glade.name.as_str(), glade.pieces.len()),
-        ("stock-music:glade", 3)
+        ("stock-audio:glade", 3)
     );
     assert_eq!(glade.soundfont, "stock-soundfonts:orchestral");
     assert!(
@@ -287,7 +287,7 @@ fn play_plays_the_score_for_where_you_are_once_its_font_is_read() {
         "main",
         "zones",
         &[
-            json!({"id": "glen", "points": square(), "score": "stock-music:glade"}),
+            json!({"id": "glen", "points": square(), "score": "stock-audio:glade"}),
             json!({"id": "moor", "points": square(), "score": "hearth"}),
         ],
     );
@@ -296,7 +296,7 @@ fn play_plays_the_score_for_where_you_are_once_its_font_is_read() {
     let mut audio = audio(packages.path());
     let mut music = Music::new(Box::new(|| 0.0));
     play_in(&mut music, &mut audio, &files, "glen");
-    assert_eq!(music.score(), Some("stock-music:glade"));
+    assert_eq!(music.score(), Some("stock-audio:glade"));
     assert_eq!(music.conductor().state(), State::Playing);
     music.sting(crate::music::Kind::QuestDone, &mut audio);
     play_in(&mut music, &mut audio, &files, "moor");

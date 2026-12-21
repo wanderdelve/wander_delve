@@ -40,7 +40,7 @@ pub struct Args {
     /// The first run's seed.
     #[arg(long, default_value_t = 1)]
     seed: u64,
-    /// Where the classes' rotations files are, as <dir>/stock-system/rotations/knight.json.
+    /// Where the classes' rotations files are, as <dir>/stock-gameplay/rotations/knight.json.
     #[arg(long)]
     rotations_dir: Option<PathBuf>,
     /// A file to write every run to.
@@ -310,7 +310,7 @@ mod tests {
 
     const BOARS: &str = r#"{
       "level": 10,
-      "mobs": [{"creature": "stock-creatures:boar"}, {"creature": "stock-creatures:boar", "health": 1.5}, {"creature": "stock-creatures:boar"}],
+      "mobs": [{"creature": "stock-gameplay:boar"}, {"creature": "stock-gameplay:boar", "health": 1.5}, {"creature": "stock-gameplay:boar"}],
       "group": [
         {"role": "tank", "class": "adventur", "spec": "tough"},
         {"role": "healer", "class": "adventur", "spec": "kind"},

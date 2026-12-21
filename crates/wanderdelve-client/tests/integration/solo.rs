@@ -29,7 +29,7 @@ fn the_app_runs_a_world_and_stopping_it_saves() {
         .import_characters(&[Character {
             id: 1,
             name: "Ada".into(),
-            origin: Some("stock-system:human".into()),
+            origin: Some("stock-gameplay:human".into()),
             ..Default::default()
         }])
         .unwrap();
@@ -67,7 +67,7 @@ fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
     let host = Host::start(&world, &saves).unwrap();
     host.create(NewCharacter {
         player: "Nev".into(),
-        origin: "stock-system:human".into(),
+        origin: "stock-gameplay:human".into(),
         ..Default::default()
     })
     .unwrap();
@@ -111,7 +111,7 @@ fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
     assert!(
         host.create(NewCharacter {
             player: "Nev".into(),
-            origin: "stock-system:human".into(),
+            origin: "stock-gameplay:human".into(),
             ..Default::default()
         })
         .is_ok()

@@ -379,27 +379,27 @@ mod tests {
         let objects = [
             object(
                 "obj00001",
-                "stock-trees:b09i95cn",
+                "stock-objects:b09i95cn",
                 10.0,
-                r#"{"loot":{"table":"stock-items:crate"}}"#,
+                r#"{"loot":{"table":"stock-gameplay:crate"}}"#,
             ),
             object(
                 "obj00002",
                 "chest",
                 500.0,
-                r#"{"loot":{"table":"stock-items:chest","level":30,"refill":600,"items":[{"item":"stock-items:oat-cake","chance":0.5,"count":[2,3]}]},"text":"A note."}"#,
+                r#"{"loot":{"table":"stock-gameplay:chest","level":30,"refill":600,"items":[{"item":"stock-gameplay:oat-cake","chance":0.5,"count":[2,3]}]},"text":"A note."}"#,
             ),
             object(
                 "obj00003",
                 "urn",
                 200.0,
-                r#"{"loot":{"items":[{"item":"stock-items:oat-cake"}],"refill":"never"}}"#,
+                r#"{"loot":{"items":[{"item":"stock-gameplay:oat-cake"}],"refill":"never"}}"#,
             ),
             object(
                 "obj00004",
                 "urn",
                 30.0,
-                r#"{"loot":{"table":{"bands":[{"from":1,"gold":3,"pools":[{"chance":1,"items":["stock-items:well-water"]}]}]},"refill":"soon"}}"#,
+                r#"{"loot":{"table":{"bands":[{"from":1,"gold":3,"pools":[{"chance":1,"items":["stock-gameplay:well-water"]}]}]},"refill":"soon"}}"#,
             ),
             object("obj00005", "urn", 40.0, r#"{"loot":{"table":"nope0001"}}"#),
             object("obj00006", "urn", 41.0, "{}"),
@@ -407,7 +407,7 @@ mod tests {
                 "obj00007",
                 "urn",
                 42.0,
-                r#"{"secret":true,"loot":{"table":"stock-items:crate","items":[{"item":"stock-items:oat-cake","count":[2,3]}]}}"#,
+                r#"{"secret":true,"loot":{"table":"stock-gameplay:crate","items":[{"item":"stock-gameplay:oat-cake","count":[2,3]}]}}"#,
             ),
         ];
         place(&mut world, &objects);
@@ -420,15 +420,18 @@ mod tests {
             vec!["obj00001", "obj00002", "obj00003", "obj00004", "obj00007"]
         );
         let (crate_, chest, urn, own, secret) = (&got[0], &got[1], &got[2], &got[3], &got[4]);
-        assert_eq!(crate_.table, world.loot_tables.get("stock-items:crate").cloned());
+        assert_eq!(
+            crate_.table,
+            world.loot_tables.get("stock-gameplay:crate").cloned()
+        );
         assert!(crate_.level == 1 && crate_.refill == DEFAULT_REFILL && !crate_.never && !crate_.readable);
         assert!(crate_.edge > 0.0, "its kind's footprint");
         assert!(chest.level == 30 && chest.refill == 600.0 && chest.readable);
-        assert_eq!(chest.items[0].item, "stock-items:oat-cake");
+        assert_eq!(chest.items[0].item, "stock-gameplay:oat-cake");
         assert_eq!((chest.items[0].odds(), chest.items[0].counts()), (0.5, (2, 3)));
         assert!(urn.table.is_none() && urn.never && urn.items[0].odds() == 1.0);
         let pools = &own.table.as_ref().unwrap().bands[0].pools;
-        assert_eq!(pools[0].items[0], "stock-items:well-water");
+        assert_eq!(pools[0].items[0], "stock-gameplay:well-water");
         assert_eq!(own.refill, DEFAULT_REFILL);
         assert!(secret.secret && secret.never && secret.table.is_none());
         assert_eq!(secret.items[0].counts(), (2, 2), "the least of its count");
@@ -439,7 +442,7 @@ mod tests {
     fn reads_the_placed_objects_with_text_and_the_secrets() {
         let mut world = fixture();
         let object = |id: &str, x: f64, settings: &str| Object {
-            kind: "stock-trees:b09i95cn".into(),
+            kind: "stock-objects:b09i95cn".into(),
             x,
             z: 10.0,
             scale: 1.0,
@@ -457,7 +460,7 @@ mod tests {
             object(
                 "obj00003",
                 30.0,
-                r#"{"secret":true,"loot":{"items":[{"item":"stock-items:oat-cake"}]}}"#,
+                r#"{"secret":true,"loot":{"items":[{"item":"stock-gameplay:oat-cake"}]}}"#,
             ),
             object("obj00004", 40.0, r#"{"secret":true}"#),
         ];

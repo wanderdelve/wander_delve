@@ -242,7 +242,7 @@ fn nameplates_shrink_with_distance_but_your_targets_stays_large() {
 fn your_class_plays_with_what_your_origin_gives_it() {
     let mut book = book();
     let origin: wanderdelve_world::Origin = serde_json::from_value(serde_json::json!({
-        "id": "stock-system:elf",
+        "id": "stock-gameplay:elf",
         "abilities": [{"id": "sprint", "name": "Sprint"}],
         "statuses": [{"id": "fleet", "name": "Fleet", "kind": "buff"}]
     }))
@@ -282,7 +282,7 @@ fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
     let potions = |at: &str, count| ShownItem {
         at: at.into(),
         name: "Health Potion".into(),
-        r#use: "item:stock-items:health-potion".into(),
+        r#use: "item:stock-gameplay:health-potion".into(),
         count,
         ..Default::default()
     };
@@ -292,8 +292,8 @@ fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
         ..Default::default()
     }));
     let mut views = [
-        slot("item:stock-items:health-potion"),
-        slot("item:stock-items:oat-cake"),
+        slot("item:stock-gameplay:health-potion"),
+        slot("item:stock-gameplay:oat-cake"),
         slot("smite"),
     ];
     with_items(&mut views, &inventory);

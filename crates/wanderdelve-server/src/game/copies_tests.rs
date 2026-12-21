@@ -36,7 +36,7 @@ pub(super) fn cellar_with(clock: Option<Clock>) -> Cellar {
             (
                 "world",
                 "settings",
-                r#"{"levelCap": 20, "origins": [{"origin": "stock-system:human", "arrivals": ["start"]}]}"#,
+                r#"{"levelCap": 20, "origins": [{"origin": "stock-gameplay:human", "arrivals": ["start"]}]}"#,
             ),
             ("classes", "frst0001", FROST),
             ("main/arrivals", "start", r#"{"id": "start", "at": [300, 300]}"#),

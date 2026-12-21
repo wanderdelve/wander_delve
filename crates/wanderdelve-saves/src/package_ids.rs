@@ -1,19 +1,19 @@
 //! What a save file's ids were before the stock items, classes, origins and professions came from
 //! packages, and what they are now, for the migration that renames them: `stock/oat-cake` is
-//! `stock-items:oat-cake`, `stock/knight` is `stock-system:knight`, `tailoring/linen-sash` is
-//! `stock-system:tailoring/linen-sash`, and an item's status `item:stock/x:s` is
-//! `item:stock-items:x#s`.
+//! `stock-gameplay:oat-cake`, `stock/knight` is `stock-gameplay:knight`, `tailoring/linen-sash` is
+//! `stock-gameplay:tailoring/linen-sash`, and an item's status `item:stock/x:s` is
+//! `item:stock-gameplay:x#s`.
 
 use rusqlite::Connection;
 use rusqlite::functions::FunctionFlags;
 use serde_json::Value;
 
-/// The stock classes and origins, which went to stock-system.
+/// The stock classes and origins, which went to stock-gameplay.
 const PEOPLE: &[&str] = &[
     "cleric", "druid", "dwarf", "elf", "gnome", "halfling", "human", "knight", "monk",
 ];
 
-/// The stock professions, whose items went to stock-system with them.
+/// The stock professions, whose items went to stock-gameplay with them.
 const PROFESSIONS: &[&str] = &[
     "alchemy",
     "blacksmithing",
@@ -34,10 +34,10 @@ fn item(id: &str) -> String {
     if let Some(name) = id.strip_prefix("stock/")
         && !name.contains('/')
     {
-        return format!("stock-items:{name}");
+        return format!("stock-gameplay:{name}");
     }
     match id.split_once('/') {
-        Some((profession, _)) if PROFESSIONS.contains(&profession) => format!("stock-system:{id}"),
+        Some((profession, _)) if PROFESSIONS.contains(&profession) => format!("stock-gameplay:{id}"),
         _ => id.to_string(),
     }
 }
@@ -49,7 +49,7 @@ pub(crate) fn package_id(id: &str) -> String {
     if let Some(name) = id.strip_prefix("stock/")
         && PEOPLE.contains(&name)
     {
-        return format!("stock-system:{name}");
+        return format!("stock-gameplay:{name}");
     }
     if let Some(rest) = id.strip_prefix("item:") {
         // An item's id was always <collection>/<id> before, so a colon after a slash parted an
@@ -108,17 +108,17 @@ mod tests {
     #[test]
     fn renames_the_stock_ids_and_leaves_the_rest() {
         for (before, after) in [
-            ("stock/knight", "stock-system:knight"),
-            ("stock/human", "stock-system:human"),
-            ("stock/oat-cake", "stock-items:oat-cake"),
-            ("tailoring/linen-sash", "stock-system:tailoring/linen-sash"),
-            ("item:stock/oat-cake", "item:stock-items:oat-cake"),
-            ("item:stock/oat-cake:fed", "item:stock-items:oat-cake#fed"),
+            ("stock/knight", "stock-gameplay:knight"),
+            ("stock/human", "stock-gameplay:human"),
+            ("stock/oat-cake", "stock-gameplay:oat-cake"),
+            ("tailoring/linen-sash", "stock-gameplay:tailoring/linen-sash"),
+            ("item:stock/oat-cake", "item:stock-gameplay:oat-cake"),
+            ("item:stock/oat-cake:fed", "item:stock-gameplay:oat-cake#fed"),
             (
                 "item:first-aid/linen-bandage:bandaged",
-                "item:stock-system:first-aid/linen-bandage#bandaged",
+                "item:stock-gameplay:first-aid/linen-bandage#bandaged",
             ),
-            ("items/stock/oat-cake", "items/stock-items:oat-cake"),
+            ("items/stock/oat-cake", "items/stock-gameplay:oat-cake"),
             ("custom/iron-ring", "custom/iron-ring"),
             ("item:custom/ring:glow", "item:custom/ring#glow"),
             ("stock/kills/10", "stock/kills/10"),
@@ -137,12 +137,12 @@ mod tests {
                 r#"{"item":"stock/sack","rolled":{"template":"stock/sword"},"enchant":"enchanting/scroll"}"#
             )),
             json(
-                r#"{"item":"stock-items:sack","rolled":{"template":"stock-items:sword"},"enchant":"stock-system:enchanting/scroll"}"#
+                r#"{"item":"stock-gameplay:sack","rolled":{"template":"stock-gameplay:sword"},"enchant":"stock-gameplay:enchanting/scroll"}"#
             )
         );
         assert_eq!(
             package_ids(r#"{"item:stock/cake":3.5}"#),
-            r#"{"item:stock-items:cake":3.5}"#
+            r#"{"item:stock-gameplay:cake":3.5}"#
         );
         assert_eq!(package_ids("not json"), "not json");
     }

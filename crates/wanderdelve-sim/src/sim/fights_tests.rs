@@ -45,7 +45,7 @@ fn a_fight_is_read_back_from_the_combat_log() {
         (again.class.as_str(), again.level, again.units.len()),
         ("adventur", 3, 2)
     );
-    assert_eq!(again.units[0].creature, "stock-creatures:boar");
+    assert_eq!(again.units[0].creature, "stock-gameplay:boar");
     assert!((5.0..=20.0).contains(&again.distance), "{}", again.distance);
     assert!(again.gear.as_ref().is_some_and(|g| !g.is_empty()));
     let r2 = once(&again, 1).expect("simmed again");
@@ -73,9 +73,9 @@ const BOAR_FIGHT: &str = r#"{
   "level": 10,
   "gear": "uncommon",
   "mobs": [
-    {"creature": "stock-creatures:boar"},
-    {"creature": "stock-creatures:boar", "damage": 1},
-    {"creature": "stock-creatures:boar", "health": 2}
+    {"creature": "stock-gameplay:boar"},
+    {"creature": "stock-gameplay:boar", "damage": 1},
+    {"creature": "stock-gameplay:boar", "health": 2}
   ],
   "group": [
     {"role": "tank", "class": "adventur", "spec": "tough"},
@@ -109,18 +109,18 @@ fn a_fight_is_a_pull_in_kill_order() {
     assert_eq!(
         ids,
         [
-            "stock-creatures:boar",
-            "stock-creatures:boar",
-            "stock-creatures:boar~fight3"
+            "stock-gameplay:boar",
+            "stock-gameplay:boar",
+            "stock-gameplay:boar~fight3"
         ]
     );
     let tough = s
         .world
-        .creature("stock-creatures:boar~fight3")
+        .creature("stock-gameplay:boar~fight3")
         .expect("the tough boar");
-    let plain = w.creature("stock-creatures:boar").expect("a boar").health;
+    let plain = w.creature("stock-gameplay:boar").expect("a boar").health;
     assert_eq!(tough.health, 2.0 * if plain == 0.0 { 1.0 } else { plain });
-    assert!(w.creature("stock-creatures:boar~fight3").is_none());
+    assert!(w.creature("stock-gameplay:boar~fight3").is_none());
     let r = once(&s, 2).expect("a run");
     assert!(r.won, "{r:?}");
     assert_eq!(r.kill_order.len(), 3);
@@ -146,7 +146,7 @@ fn a_fight_says_whats_wrong_with_it() {
     let six = r#"{"role": "tank", "class": "a"}"#;
     let cases = [
         (
-            r#"{"mobs": [{"creature": "stock-creatures:boar"}], "group": [{"role": "tank", "class": "adventur"}]}"#.to_string(),
+            r#"{"mobs": [{"creature": "stock-gameplay:boar"}], "group": [{"role": "tank", "class": "adventur"}]}"#.to_string(),
             "needs a level",
         ),
         (
@@ -154,11 +154,11 @@ fn a_fight_says_whats_wrong_with_it() {
             "needs mobs",
         ),
         (
-            format!(r#"{{"level": 5, "mobs": [{{"creature": "stock-creatures:boar"}}], "group": [{}]}}"#, [six; 6].join(", ")),
+            format!(r#"{{"level": 5, "mobs": [{{"creature": "stock-gameplay:boar"}}], "group": [{}]}}"#, [six; 6].join(", ")),
             "1 to 5",
         ),
         (
-            r#"{"level": 5, "mobs": [{"creature": "stock-creatures:boar"}], "group": [{"role": "dps", "class": "adventur"}]}"#.to_string(),
+            r#"{"level": 5, "mobs": [{"creature": "stock-gameplay:boar"}], "group": [{"role": "dps", "class": "adventur"}]}"#.to_string(),
             "member 1",
         ),
         (
@@ -176,7 +176,7 @@ fn a_fight_says_whats_wrong_with_it() {
     .expect("a fight");
     let err = f.setup(&fixture(), None, 0).err().expect("a missing creature");
     assert!(err.contains("no creature"), "{err}");
-    (f.mobs[0].creature, f.gear) = ("stock-creatures:boar".into(), "rare+x".into());
+    (f.mobs[0].creature, f.gear) = ("stock-gameplay:boar".into(), "rare+x".into());
     let err = f.setup(&fixture(), None, 0).err().expect("bad gear");
     assert!(err.contains("aren't a number"), "{err}");
 }
@@ -184,11 +184,11 @@ fn a_fight_says_whats_wrong_with_it() {
 #[test]
 fn rotations_are_found_in_their_classes_files() {
     let mut find = rotations_in(&classes());
-    let knight = find("stock-system:knight", "praesidium", "intended").expect("a read");
-    assert!(knight.is_some_and(|p| p.ends_with("stock-system/rotations/knight.json")));
+    let knight = find("stock-gameplay:knight", "praesidium", "intended").expect("a read");
+    assert!(knight.is_some_and(|p| p.ends_with("stock-gameplay/rotations/knight.json")));
     assert_eq!(find("stock/nobody", "slumber", "intended").expect("a read"), None);
     assert_eq!(
-        find("stock-system:knight", "praesidium", "nothing").expect("a read"),
+        find("stock-gameplay:knight", "praesidium", "nothing").expect("a read"),
         None
     );
 }

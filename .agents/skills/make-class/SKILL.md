@@ -5,7 +5,7 @@ description: Design, build, tune and dress a class or specialization in a packag
 
 # Make a class
 
-A class is one record in a package, holding its abilities, statuses, specializations, talents and units. Stock ones are in `stock/stock-system`. `schema/class.schema.json` has every field.
+A class is one record in a package, holding its abilities, statuses, specializations, talents and units. Stock ones are in `stock/stock-gameplay`. `schema/class.schema.json` has every field.
 
 It takes several conversations. Settle each stage with the user before the next, and keep a design note of what's decided, what's open and why, outside the package. To tune or dress a class that exists, go straight to stage 5 or 6.
 
@@ -60,7 +60,7 @@ delvedit class show $W --id CLASS --packages $P                             # an
 delvedit class sim $W --packages $P --ask '{"class": "CLASS", "level": 20, "specialization": "SPEC", "runs": 50}'
 ```
 
-`CLASS` has its package in front when it's another's, such as `stock-system:knight`. Run it on a World, which picks a normal melee mob of that level. Name a `creature` to fight another, one whose levels reach the character's, or it fights at its own top level. For every level and every way to play, use the [sweeps](../../class-sweeps.md), which rank each rotation, and the [balance matrix](../../workflows.md#simulating-play), which sets each specialization against its curve. Rotations are in `data/stock-system/rotations`.
+`CLASS` has its package in front when it's another's, such as `stock-gameplay:knight`. Run it on a World, which picks a normal melee mob of that level. Name a `creature` to fight another, one whose levels reach the character's, or it fights at its own top level. For every level and every way to play, use the [sweeps](../../class-sweeps.md), which rank each rotation, and the [balance matrix](../../workflows.md#simulating-play), which sets each specialization against its curve. Rotations are in `data/stock-gameplay/rotations`.
 
 1. Fix the rotation first. One that barely beats plain swinging means weak or dear abilities, or a rotation that uses them badly.
 2. Change one ability's coefficient at a time, then sim again.

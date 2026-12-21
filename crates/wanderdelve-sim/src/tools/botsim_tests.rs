@@ -6,7 +6,7 @@ fn botsim(args: &[&str]) -> (Result<(), String>, String, String) {
 }
 
 const BOAR: &str =
-    r#"{"world": "WORLD", "class": "adventur", "level": 1, "creature": "stock-creatures:boar"}"#;
+    r#"{"world": "WORLD", "class": "adventur", "level": 1, "creature": "stock-gameplay:boar"}"#;
 
 #[test]
 fn reports_a_spread() {
@@ -41,7 +41,7 @@ fn bad_configs() {
 fn comparing_sloppiness() {
     let path = file(
         "sim.json",
-        r#"{"world": "WORLD", "class": "adventur", "level": 1, "creature": "stock-creatures:boar", "sloppiness": "good"}"#,
+        r#"{"world": "WORLD", "class": "adventur", "level": 1, "creature": "stock-gameplay:boar", "sloppiness": "good"}"#,
     );
     let (r, out, _) = botsim(&["--runs", "3", "--sloppiness", "perfect,casual", &path]);
     r.expect("a comparison");
@@ -58,7 +58,7 @@ fn comparing_sloppiness() {
 fn sweeping_pulls_and_levels() {
     let path = file(
         "sim.json",
-        r#"{"world": "WORLD", "class": "adventur", "level": 3, "creature": "stock-creatures:boar", "creatureLevel": 1}"#,
+        r#"{"world": "WORLD", "class": "adventur", "level": 3, "creature": "stock-gameplay:boar", "creatureLevel": 1}"#,
     );
     let (r, out, _) = botsim(&["--runs", "2", "--pulls", "1,2", "--levels", "2,3", &path]);
     r.expect("a sweep");
@@ -78,7 +78,7 @@ fn sweeping_pulls_and_levels() {
 fn a_group_report() {
     let path = file(
         "sim.json",
-        r#"{"world": "WORLD", "class": "adventur", "level": 10, "specialization": "tough", "role": "tank", "creature": "stock-creatures:boar", "distance": 30,
+        r#"{"world": "WORLD", "class": "adventur", "level": 10, "specialization": "tough", "role": "tank", "creature": "stock-gameplay:boar", "distance": 30,
             "layout": {"kind": "camp", "count": 2, "spacing": 10, "packed": true}, "group": [{"role": "healer", "specialization": "kind"}, {"role": "damage"}]}"#,
     );
     let (r, out, _) = botsim(&["--runs", "2", &path]);
@@ -98,7 +98,7 @@ fn a_group_report() {
 fn weighing_stats() {
     let path = file(
         "sim.json",
-        r#"{"world": "WORLD", "class": "adventur", "level": 10, "creatureLevel": 10, "creature": "stock-creatures:boar"}"#,
+        r#"{"world": "WORLD", "class": "adventur", "level": 10, "creatureLevel": 10, "creature": "stock-gameplay:boar"}"#,
     );
     let (r, out, errs) = botsim(&["--weights", "--runs", "20", &path]);
     r.expect(&errs);
@@ -121,7 +121,7 @@ fn weighing_stats() {
 fn threat_and_damage_gear() {
     let path = file(
         "sim.json",
-        r#"{"world": "WORLD", "class": "adventur", "level": 10, "specialization": "tough", "role": "tank", "creature": "stock-creatures:boar", "distance": 30,
+        r#"{"world": "WORLD", "class": "adventur", "level": 10, "specialization": "tough", "role": "tank", "creature": "stock-gameplay:boar", "distance": 30,
             "group": [{"role": "healer", "specialization": "kind"}, {"role": "damage", "specialization": "mean"}]}"#,
     );
     let (r, out, errs) = botsim(&["--runs", "3", &path]);
@@ -148,7 +148,7 @@ fn threat_and_damage_gear() {
 fn one_sloppiness_holds_when_weighing() {
     let path = file(
         "sim.json",
-        r#"{"world": "WORLD", "class": "adventur", "level": 3, "creature": "stock-creatures:boar"}"#,
+        r#"{"world": "WORLD", "class": "adventur", "level": 3, "creature": "stock-gameplay:boar"}"#,
     );
     let base = |sloppiness: &str| {
         let (r, out, errs) = botsim(&[
@@ -172,7 +172,7 @@ fn one_sloppiness_holds_when_weighing() {
 fn a_focus_dresses_the_bot() {
     let path = file(
         "sim.json",
-        r#"{"world": "WORLD", "class": "adventur", "level": 20, "creature": "stock-creatures:boar"}"#,
+        r#"{"world": "WORLD", "class": "adventur", "level": 20, "creature": "stock-gameplay:boar"}"#,
     );
     let rotations = file(
         "r.json",

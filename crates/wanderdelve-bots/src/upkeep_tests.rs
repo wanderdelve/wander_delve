@@ -106,12 +106,12 @@ fn sloppiness_delays_reactions_and_misses_presses() {
 fn upkeep_looks_after_the_bot() {
     // Low, it drinks a potion first, then braces, then heals.
     let (mut f, mut s, mut c) = in_melee(
-        json!({"potion_below": 0.5, "potion": "stock-items:health-potion", "defensive_below": 0.4, "heal_below": 0.3}),
+        json!({"potion_below": 0.5, "potion": "stock-gameplay:health-potion", "defensive_below": 0.4, "heal_below": 0.3}),
     );
     me(&mut s).health = 20.0;
     assert_eq!(
         uses(acts(&mut f, &mut s, &mut c, 0.0)),
-        ["item:stock-items:health-potion"]
+        ["item:stock-gameplay:health-potion"]
     );
     // The server says it failed, so it leaves the potion.
     hear(

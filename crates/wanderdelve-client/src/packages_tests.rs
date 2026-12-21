@@ -33,12 +33,30 @@ fn the_packages_object_definitions_are_read_once_and_kept() {
     assert_eq!(none.recipes.len(), HOLDERS, "only the game's own");
 }
 
+/// Empty packages in `dir` standing in for the stock audio and objects the stock gameplay records
+/// build on, so a set of them holds nothing else.
+fn stand_ins(dir: &Path) -> Vec<std::path::PathBuf> {
+    ["stock-audio", "stock-objects"]
+        .into_iter()
+        .map(|slug| {
+            let mut manifest = wanderdelve_source::Manifest::new(slug, slug);
+            manifest.version = "1.0".parse().unwrap();
+            let at = dir.join(slug);
+            wanderdelve_source::Package::new(manifest).write(&at).unwrap();
+            at
+        })
+        .collect()
+}
+
 #[test]
 fn a_package_worlds_play_draws_from_exactly_its_own_set() {
     let dir = testing::folder();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package");
-    let items = wanderdelve_source::testing::stock_folder().join("stock-items");
-    let set = Arc::new(wanderdelve_source::PackageSet::open(&[fixture, items]).unwrap());
+    let items = wanderdelve_source::testing::stock_folder().join("stock-gameplay");
+    let empty = tempfile::tempdir().unwrap();
+    let mut paths = vec![fixture, items];
+    paths.extend(stand_ins(empty.path()));
+    let set = Arc::new(wanderdelve_source::PackageSet::open(&paths).unwrap());
     let slug = set.members()[0].slug().to_string();
     let source = wanderdelve_world::source::Source::package(set.clone(), &slug).unwrap();
     let theirs = crate::packages::of(Some(&source), &dir);
@@ -93,9 +111,10 @@ fn a_served_games_world_is_read_from_exactly_the_releases_it_runs() {
     let dir = tempfile::tempdir().unwrap();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package");
     let release = wanderdelve_source::release::build(&fixture).unwrap();
-    let items =
-        wanderdelve_source::release::build(&wanderdelve_source::testing::stock_folder().join("stock-items"))
-            .unwrap();
+    let items = wanderdelve_source::release::build(
+        &wanderdelve_source::testing::stock_folder().join("stock-gameplay"),
+    )
+    .unwrap();
     let as_served = |release: &wanderdelve_source::release::Release| Package {
         name: release.manifest.name.clone(),
         hash: release.hash.clone(),
@@ -116,10 +135,21 @@ fn a_served_games_world_is_read_from_exactly_the_releases_it_runs() {
     let installed = wanderdelve_game::installed::Packages::new(dir.path());
     installed.install(&items.bytes, None).unwrap();
     installed.install(&release.bytes, None).unwrap();
+    let empty = tempfile::tempdir().unwrap();
+    let mut served = vec![];
+    for stand_in in stand_ins(empty.path()) {
+        let made = wanderdelve_source::release::build(&stand_in).unwrap();
+        installed.install(&made.bytes, None).unwrap();
+        served.push(as_served(&made));
+    }
+    let status = Status {
+        packages: [status.packages, served].concat(),
+        ..status
+    };
     let source = crate::packages::served(&status, dir.path()).expect("installed");
     let world = &source;
     assert_eq!(world.slug, release.manifest.slug);
-    assert_eq!(world.set.len(), 2);
+    assert_eq!(world.set.len(), 4);
 
     let zipped = Status {
         world: Package {

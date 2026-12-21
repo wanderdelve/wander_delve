@@ -1,0 +1,980 @@
+{
+  "id": "fishing",
+  "name": "Fishing",
+  "kind": "secondary",
+  "icon": "fishing-pole",
+  "description": "Catch fish and shellfish from the water with a pole, for cooks and to sell.",
+  "ranks": [
+    {
+      "name": "Apprentice",
+      "max": 75,
+      "level": 5,
+      "cost": 10
+    },
+    {
+      "name": "Journeyman",
+      "max": 150,
+      "level": 10,
+      "cost": 500
+    },
+    {
+      "name": "Craftsman",
+      "max": 225,
+      "level": 20,
+      "cost": 10000
+    },
+    {
+      "name": "Master",
+      "max": 300,
+      "level": 35,
+      "cost": 50000
+    }
+  ],
+  "gathers": {
+    "from": "water",
+    "tool": "stock-gameplay:fishing-pole"
+  },
+  "items": [
+    {
+      "id": "brook-trout",
+      "name": "Brook Trout",
+      "icon": "fish-escape",
+      "quality": "common",
+      "itemLevel": 30,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 13,
+      "stack": 20
+    },
+    {
+      "id": "bluegill",
+      "name": "Bluegill",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 30,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 13,
+      "stack": 20
+    },
+    {
+      "id": "mudminnow",
+      "name": "Mudminnow",
+      "icon": "fish-corpse",
+      "quality": "common",
+      "itemLevel": 30,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 13,
+      "stack": 20
+    },
+    {
+      "id": "sand-smelt",
+      "name": "Sand Smelt",
+      "icon": "angler-fish",
+      "quality": "common",
+      "itemLevel": 30,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 13,
+      "stack": 20
+    },
+    {
+      "id": "rainbow-trout",
+      "name": "Rainbow Trout",
+      "icon": "fish-escape",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 60,
+      "stack": 20
+    },
+    {
+      "id": "yellow-perch",
+      "name": "Yellow Perch",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 60,
+      "stack": 20
+    },
+    {
+      "id": "bullhead",
+      "name": "Bullhead",
+      "icon": "fish-corpse",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 60,
+      "stack": 20
+    },
+    {
+      "id": "mackerel",
+      "name": "Mackerel",
+      "icon": "angler-fish",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 60,
+      "stack": 20
+    },
+    {
+      "id": "grayling",
+      "name": "Grayling",
+      "icon": "fish-escape",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "northern-pike",
+      "name": "Northern Pike",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "bowfin",
+      "name": "Bowfin",
+      "icon": "fish-corpse",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "sea-bass",
+      "name": "Sea Bass",
+      "icon": "angler-fish",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "salmon",
+      "name": "Salmon",
+      "icon": "fish-escape",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "walleye",
+      "name": "Walleye",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "longnose-gar",
+      "name": "Longnose Gar",
+      "icon": "fish-corpse",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "red-snapper",
+      "name": "Red Snapper",
+      "icon": "angler-fish",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "sturgeon",
+      "name": "Sturgeon",
+      "icon": "fish-escape",
+      "quality": "common",
+      "itemLevel": 225,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 510,
+      "stack": 20
+    },
+    {
+      "id": "lake-char",
+      "name": "Lake Char",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 225,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 510,
+      "stack": 20
+    },
+    {
+      "id": "swamp-eel",
+      "name": "Swamp Eel",
+      "icon": "eel",
+      "quality": "common",
+      "itemLevel": 225,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 510,
+      "stack": 20
+    },
+    {
+      "id": "albacore",
+      "name": "Albacore",
+      "icon": "angler-fish",
+      "quality": "common",
+      "itemLevel": 225,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 510,
+      "stack": 20
+    },
+    {
+      "id": "golden-mahseer",
+      "name": "Golden Mahseer",
+      "icon": "fish-escape",
+      "quality": "common",
+      "itemLevel": 275,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 760,
+      "stack": 20
+    },
+    {
+      "id": "muskellunge",
+      "name": "Muskellunge",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 275,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 760,
+      "stack": 20
+    },
+    {
+      "id": "arapaima",
+      "name": "Arapaima",
+      "icon": "fish-corpse",
+      "quality": "common",
+      "itemLevel": 275,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 760,
+      "stack": 20
+    },
+    {
+      "id": "swordfish",
+      "name": "Swordfish",
+      "icon": "angler-fish",
+      "quality": "common",
+      "itemLevel": 275,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 760,
+      "stack": 20
+    },
+    {
+      "id": "burbot",
+      "name": "Burbot",
+      "icon": "fish-corpse",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 60,
+      "stack": 20
+    },
+    {
+      "id": "arctic-char",
+      "name": "Arctic Char",
+      "icon": "fish-escape",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "arctic-cod",
+      "name": "Arctic Cod",
+      "icon": "angler-fish",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "desert-pupfish",
+      "name": "Desert Pupfish",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 30,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 13,
+      "stack": 20
+    },
+    {
+      "id": "tilapia",
+      "name": "Tilapia",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "piranha",
+      "name": "Piranha",
+      "icon": "piranha",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 60,
+      "stack": 20
+    },
+    {
+      "id": "peacock-bass",
+      "name": "Peacock Bass",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "parrotfish",
+      "name": "Parrotfish",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 60,
+      "stack": 20
+    },
+    {
+      "id": "grouper",
+      "name": "Grouper",
+      "icon": "angler-fish",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "pallid-carp",
+      "name": "Pallid Carp",
+      "icon": "fish-corpse",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 60,
+      "stack": 20
+    },
+    {
+      "id": "lamprey",
+      "name": "Lamprey",
+      "icon": "eel",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "cinder-catfish",
+      "name": "Cinder Catfish",
+      "icon": "fish-corpse",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "silver-koi",
+      "name": "Silver Koi",
+      "icon": "tropical-fish",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "crayfish",
+      "name": "Crayfish",
+      "icon": "shrimp",
+      "quality": "common",
+      "itemLevel": 30,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 13,
+      "stack": 20
+    },
+    {
+      "id": "freshwater-mussel",
+      "name": "Freshwater Mussel",
+      "icon": "mussel",
+      "quality": "common",
+      "itemLevel": 30,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 13,
+      "stack": 20
+    },
+    {
+      "id": "clam",
+      "name": "Clam",
+      "icon": "scallop",
+      "quality": "common",
+      "itemLevel": 30,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 13,
+      "stack": 20
+    },
+    {
+      "id": "spiny-lobster",
+      "name": "Spiny Lobster",
+      "icon": "shrimp",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "giant-clam",
+      "name": "Giant Clam",
+      "icon": "oyster",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Fresh from the water. A cook can make something of it.",
+      "price": 310,
+      "stack": 20
+    },
+    {
+      "id": "old-boot",
+      "name": "Old Boot",
+      "icon": "boots",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 12,
+      "stack": 20
+    },
+    {
+      "id": "waterlogged-branch",
+      "name": "Waterlogged Branch",
+      "icon": "wood-pile",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 4,
+      "stack": 20
+    },
+    {
+      "id": "rusty-hook",
+      "name": "Rusty Hook",
+      "icon": "fishing-hook",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 8,
+      "stack": 20
+    },
+    {
+      "id": "painted-spoon",
+      "name": "Painted Spoon",
+      "icon": "fishing-spoon",
+      "quality": "common",
+      "itemLevel": 5,
+      "price": 50,
+      "stack": 20,
+      "boost": {
+        "profession": "fishing",
+        "skill": 15,
+        "duration": 600
+      },
+      "use": {
+        "name": "Painted Spoon",
+        "description": "Adds 15 to your fishing skill for 10 minutes.",
+        "icon": "fishing-spoon",
+        "target": "self",
+        "gcd": 0
+      }
+    },
+    {
+      "id": "feathered-spinner",
+      "name": "Feathered Spinner",
+      "icon": "fishing-lure",
+      "quality": "common",
+      "itemLevel": 5,
+      "price": 250,
+      "stack": 20,
+      "boost": {
+        "profession": "fishing",
+        "skill": 30,
+        "duration": 600
+      },
+      "use": {
+        "name": "Feathered Spinner",
+        "description": "Adds 30 to your fishing skill for 10 minutes.",
+        "icon": "fishing-lure",
+        "target": "self",
+        "gcd": 0
+      },
+      "requiresProfession": {
+        "profession": "fishing",
+        "skill": 50
+      }
+    },
+    {
+      "id": "glow-lure",
+      "name": "Glow Lure",
+      "icon": "fishing-lure",
+      "quality": "common",
+      "itemLevel": 5,
+      "price": 900,
+      "stack": 20,
+      "boost": {
+        "profession": "fishing",
+        "skill": 50,
+        "duration": 600
+      },
+      "use": {
+        "name": "Glow Lure",
+        "description": "Adds 50 to your fishing skill for 10 minutes.",
+        "icon": "fishing-lure",
+        "target": "self",
+        "gcd": 0
+      },
+      "requiresProfession": {
+        "profession": "fishing",
+        "skill": 100
+      }
+    },
+    {
+      "id": "deepwater-lure",
+      "name": "Deepwater Lure",
+      "icon": "fishing-lure",
+      "quality": "common",
+      "itemLevel": 5,
+      "price": 2500,
+      "stack": 20,
+      "boost": {
+        "profession": "fishing",
+        "skill": 75,
+        "duration": 600
+      },
+      "use": {
+        "name": "Deepwater Lure",
+        "description": "Adds 75 to your fishing skill for 10 minutes.",
+        "icon": "fishing-lure",
+        "target": "self",
+        "gcd": 0
+      },
+      "requiresProfession": {
+        "profession": "fishing",
+        "skill": 150
+      }
+    },
+    {
+      "id": "sturdy-fishing-pole",
+      "name": "Sturdy Fishing Pole",
+      "icon": "fishing-pole",
+      "quality": "common",
+      "itemLevel": 5,
+      "price": 900,
+      "gatherTool": {
+        "profession": "fishing",
+        "bonus": 10
+      },
+      "use": {
+        "name": "Fish",
+        "description": "Cast a line into the water ahead of you. Reel it in while something bites. Adds 10 to your fishing skill while it's in your backpack.",
+        "icon": "fishing-pole",
+        "target": "self",
+        "gcd": 0
+      }
+    },
+    {
+      "id": "old-anglers-pole",
+      "name": "Old Angler's Pole",
+      "icon": "fishing-pole",
+      "quality": "uncommon",
+      "itemLevel": 5,
+      "price": 2000,
+      "gatherTool": {
+        "profession": "fishing",
+        "bonus": 20
+      },
+      "use": {
+        "name": "Fish",
+        "description": "Cast a line into the water ahead of you. Reel it in while something bites. Adds 20 to your fishing skill while it's in your backpack.",
+        "icon": "fishing-pole",
+        "target": "self",
+        "gcd": 0
+      }
+    },
+    {
+      "id": "barnacled-fishing-pole",
+      "name": "Barnacled Fishing Pole",
+      "icon": "fishing-pole",
+      "quality": "rare",
+      "itemLevel": 5,
+      "price": 5000,
+      "gatherTool": {
+        "profession": "fishing",
+        "bonus": 30
+      },
+      "use": {
+        "name": "Fish",
+        "description": "Cast a line into the water ahead of you. Reel it in while something bites. Adds 30 to your fishing skill while it's in your backpack.",
+        "icon": "fishing-pole",
+        "target": "self",
+        "gcd": 0
+      }
+    }
+  ],
+  "catches": [
+    {
+      "id": "brook-trout",
+      "item": "fishing/brook-trout",
+      "weight": 3,
+      "waters": ["river"],
+      "levels": [1, 9]
+    },
+    {
+      "id": "bluegill",
+      "item": "fishing/bluegill",
+      "weight": 3,
+      "waters": ["lake", "pond"],
+      "levels": [1, 9]
+    },
+    {
+      "id": "mudminnow",
+      "item": "fishing/mudminnow",
+      "weight": 3,
+      "waters": ["swamp"],
+      "levels": [1, 9]
+    },
+    {
+      "id": "sand-smelt",
+      "item": "fishing/sand-smelt",
+      "weight": 3,
+      "waters": ["sea"],
+      "levels": [1, 9]
+    },
+    {
+      "id": "rainbow-trout",
+      "item": "fishing/rainbow-trout",
+      "weight": 3,
+      "waters": ["river"],
+      "levels": [10, 19]
+    },
+    {
+      "id": "yellow-perch",
+      "item": "fishing/yellow-perch",
+      "weight": 3,
+      "waters": ["lake", "pond"],
+      "levels": [10, 19]
+    },
+    {
+      "id": "bullhead",
+      "item": "fishing/bullhead",
+      "weight": 3,
+      "waters": ["swamp"],
+      "levels": [10, 19]
+    },
+    {
+      "id": "mackerel",
+      "item": "fishing/mackerel",
+      "weight": 3,
+      "waters": ["sea"],
+      "levels": [10, 19]
+    },
+    {
+      "id": "grayling",
+      "item": "fishing/grayling",
+      "weight": 3,
+      "waters": ["river"],
+      "levels": [20, 29]
+    },
+    {
+      "id": "northern-pike",
+      "item": "fishing/northern-pike",
+      "weight": 3,
+      "waters": ["lake", "pond"],
+      "levels": [20, 29]
+    },
+    {
+      "id": "bowfin",
+      "item": "fishing/bowfin",
+      "weight": 3,
+      "waters": ["swamp"],
+      "levels": [20, 29]
+    },
+    {
+      "id": "sea-bass",
+      "item": "fishing/sea-bass",
+      "weight": 3,
+      "waters": ["sea"],
+      "levels": [20, 29]
+    },
+    {
+      "id": "salmon",
+      "item": "fishing/salmon",
+      "weight": 3,
+      "waters": ["river"],
+      "levels": [30, 39]
+    },
+    {
+      "id": "walleye",
+      "item": "fishing/walleye",
+      "weight": 3,
+      "waters": ["lake", "pond"],
+      "levels": [30, 39]
+    },
+    {
+      "id": "longnose-gar",
+      "item": "fishing/longnose-gar",
+      "weight": 3,
+      "waters": ["swamp"],
+      "levels": [30, 39]
+    },
+    {
+      "id": "red-snapper",
+      "item": "fishing/red-snapper",
+      "weight": 3,
+      "waters": ["sea"],
+      "levels": [30, 39]
+    },
+    {
+      "id": "sturgeon",
+      "item": "fishing/sturgeon",
+      "weight": 3,
+      "waters": ["river"],
+      "levels": [40, 49]
+    },
+    {
+      "id": "lake-char",
+      "item": "fishing/lake-char",
+      "weight": 3,
+      "waters": ["lake", "pond"],
+      "levels": [40, 49]
+    },
+    {
+      "id": "swamp-eel",
+      "item": "fishing/swamp-eel",
+      "weight": 3,
+      "waters": ["swamp"],
+      "levels": [40, 49]
+    },
+    {
+      "id": "albacore",
+      "item": "fishing/albacore",
+      "weight": 3,
+      "waters": ["sea"],
+      "levels": [40, 49]
+    },
+    {
+      "id": "golden-mahseer",
+      "item": "fishing/golden-mahseer",
+      "weight": 3,
+      "waters": ["river"],
+      "levels": [50, 60]
+    },
+    {
+      "id": "muskellunge",
+      "item": "fishing/muskellunge",
+      "weight": 3,
+      "waters": ["lake", "pond"],
+      "levels": [50, 60]
+    },
+    {
+      "id": "arapaima",
+      "item": "fishing/arapaima",
+      "weight": 3,
+      "waters": ["swamp"],
+      "levels": [50, 60]
+    },
+    {
+      "id": "swordfish",
+      "item": "fishing/swordfish",
+      "weight": 3,
+      "waters": ["sea"],
+      "levels": [50, 60]
+    },
+    {
+      "id": "burbot",
+      "item": "fishing/burbot",
+      "weight": 2.5,
+      "waters": ["river", "lake", "pond", "swamp"],
+      "biomes": ["taiga", "snowy forest", "snowfield", "frozen tundra", "glacier"],
+      "levels": [10, 29]
+    },
+    {
+      "id": "arctic-char",
+      "item": "fishing/arctic-char",
+      "weight": 2.5,
+      "waters": ["river", "lake", "pond", "swamp"],
+      "biomes": ["taiga", "snowy forest", "snowfield", "frozen tundra", "glacier"],
+      "levels": [30, 60]
+    },
+    {
+      "id": "arctic-cod",
+      "item": "fishing/arctic-cod",
+      "weight": 2.5,
+      "waters": ["sea"],
+      "biomes": ["taiga", "snowy forest", "snowfield", "frozen tundra", "glacier"],
+      "levels": [20, 60]
+    },
+    {
+      "id": "desert-pupfish",
+      "item": "fishing/desert-pupfish",
+      "weight": 2.5,
+      "waters": ["river", "lake", "pond", "swamp"],
+      "biomes": ["sand desert", "salt flats", "savanna", "red canyon", "dunes"],
+      "levels": [1, 19]
+    },
+    {
+      "id": "tilapia",
+      "item": "fishing/tilapia",
+      "weight": 2.5,
+      "waters": ["river", "lake", "pond", "swamp"],
+      "biomes": ["sand desert", "salt flats", "savanna", "red canyon", "dunes"],
+      "levels": [20, 60]
+    },
+    {
+      "id": "piranha",
+      "item": "fishing/piranha",
+      "weight": 2.5,
+      "waters": ["river", "lake", "pond", "swamp"],
+      "biomes": ["jungle", "tropical coast", "bamboo grove", "primeval valley", "mangrove"],
+      "levels": [10, 29]
+    },
+    {
+      "id": "peacock-bass",
+      "item": "fishing/peacock-bass",
+      "weight": 2.5,
+      "waters": ["river", "lake", "pond", "swamp"],
+      "biomes": ["jungle", "tropical coast", "bamboo grove", "primeval valley", "mangrove"],
+      "levels": [30, 60]
+    },
+    {
+      "id": "parrotfish",
+      "item": "fishing/parrotfish",
+      "weight": 2.5,
+      "waters": ["sea"],
+      "biomes": ["jungle", "tropical coast", "bamboo grove", "primeval valley", "mangrove"],
+      "levels": [10, 39]
+    },
+    {
+      "id": "grouper",
+      "item": "fishing/grouper",
+      "weight": 2.5,
+      "waters": ["sea"],
+      "biomes": ["jungle", "tropical coast", "bamboo grove", "primeval valley", "mangrove"],
+      "levels": [30, 60]
+    },
+    {
+      "id": "pallid-carp",
+      "item": "fishing/pallid-carp",
+      "weight": 2.5,
+      "waters": ["river", "lake", "pond", "swamp"],
+      "biomes": ["haunted woods", "plague lands", "corrupted waste"],
+      "levels": [10, 39]
+    },
+    {
+      "id": "lamprey",
+      "item": "fishing/lamprey",
+      "weight": 2.5,
+      "biomes": ["haunted woods", "plague lands", "corrupted waste"],
+      "levels": [30, 60]
+    },
+    {
+      "id": "cinder-catfish",
+      "item": "fishing/cinder-catfish",
+      "weight": 2.5,
+      "biomes": ["volcanic waste"],
+      "levels": [30, 60]
+    },
+    {
+      "id": "silver-koi",
+      "item": "fishing/silver-koi",
+      "weight": 2.5,
+      "waters": ["river", "lake", "pond", "swamp"],
+      "biomes": ["enchanted glade", "crystal forest", "blossom valley"],
+      "levels": [20, 60]
+    },
+    {
+      "id": "crayfish",
+      "item": "fishing/crayfish",
+      "weight": 1,
+      "waters": ["river", "swamp"],
+      "levels": [1, 39]
+    },
+    {
+      "id": "freshwater-mussel",
+      "item": "fishing/freshwater-mussel",
+      "weight": 1,
+      "waters": ["lake", "pond", "river"],
+      "levels": [1, 29]
+    },
+    {
+      "id": "clam",
+      "item": "fishing/clam",
+      "weight": 1,
+      "waters": ["sea"],
+      "levels": [1, 29]
+    },
+    {
+      "id": "spiny-lobster",
+      "item": "fishing/spiny-lobster",
+      "weight": 1,
+      "waters": ["sea"],
+      "levels": [20, 60]
+    },
+    {
+      "id": "giant-clam",
+      "item": "fishing/giant-clam",
+      "weight": 1,
+      "waters": ["sea"],
+      "levels": [30, 60]
+    },
+    {
+      "id": "old-boot",
+      "item": "fishing/old-boot",
+      "weight": 0.3
+    },
+    {
+      "id": "waterlogged-branch",
+      "item": "fishing/waterlogged-branch",
+      "weight": 0.3
+    },
+    {
+      "id": "rusty-hook",
+      "item": "fishing/rusty-hook",
+      "weight": 0.3
+    },
+    {
+      "id": "old-anglers-pole",
+      "item": "fishing/old-anglers-pole",
+      "weight": 0.03,
+      "waters": ["river", "lake", "pond", "swamp"],
+      "levels": [10, 39]
+    },
+    {
+      "id": "barnacled-fishing-pole",
+      "item": "fishing/barnacled-fishing-pole",
+      "weight": 0.03,
+      "waters": ["sea"],
+      "levels": [30, 60]
+    }
+  ],
+  "notes": "What bites depends on the zone's lowest level, the kind of water and its biome: each band of levels has a river, lake, swamp and sea fish, and cold, dry, tropical, eerie, volcanic and fey biomes add their own. Shellfish, junk and two rare poles come up too.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

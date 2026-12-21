@@ -50,7 +50,7 @@ fn your_worlds(dir: &Path) -> AppWorlds {
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
-            origin: "stock-system:human".into(),
+            origin: "stock-gameplay:human".into(),
             ..Default::default()
         })
         .unwrap();
@@ -235,7 +235,7 @@ fn knights_world() -> Package {
     wanderdelve_source::testing::set_setting(
         &mut world,
         "classes",
-        serde_json::json!(["stock-system:knight"]),
+        serde_json::json!(["stock-gameplay:knight"]),
     );
     world
 }
@@ -244,8 +244,12 @@ fn knights_world() -> Package {
 fn knights_at_sea() -> Package {
     use wanderdelve_source::testing::{set_setting, set_starts};
     let mut world = wanderdelve_source::testing::bare();
-    set_starts(&mut world, "stock-system:human", &[("main", [10.0, 20.0])]);
-    set_setting(&mut world, "classes", serde_json::json!(["stock-system:knight"]));
+    set_starts(&mut world, "stock-gameplay:human", &[("main", [10.0, 20.0])]);
+    set_setting(
+        &mut world,
+        "classes",
+        serde_json::json!(["stock-gameplay:knight"]),
+    );
     world
 }
 
@@ -283,7 +287,7 @@ fn create_makes_a_character_alone_in_the_worlds_save_file() {
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     make_a_knight_in_play(&mut harness);
     let listed = worlds.characters(FIXTURE, "Nev").unwrap();
-    assert_eq!(listed[0].class.as_deref(), Some("stock-system:knight"));
+    assert_eq!(listed[0].class.as_deref(), Some("stock-gameplay:knight"));
 }
 
 #[test]
@@ -610,7 +614,7 @@ fn enter_alone_as_a_knight() -> (tempfile::TempDir, Harness<'static, App>, AppWo
 /// The fixture World for knights, with humans arriving away from the goblins.
 fn quiet_knights_world() -> Package {
     let mut world = knights_world();
-    wanderdelve_source::testing::set_starts(&mut world, "stock-system:human", &[("main", [150.0, 150.0])]);
+    wanderdelve_source::testing::set_starts(&mut world, "stock-gameplay:human", &[("main", [150.0, 150.0])]);
     world
 }
 
@@ -624,8 +628,8 @@ fn enter_alone_as_a_knight_in(
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
-            origin: "stock-system:human".into(),
-            class: "stock-system:knight".into(),
+            origin: "stock-gameplay:human".into(),
+            class: "stock-gameplay:knight".into(),
             ..Default::default()
         })
         .unwrap();
@@ -772,7 +776,7 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
     }
     // He stands still, staying in talking reach however long the test takes.
     let hollis = json!({"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5, "wander": 0,
-        "vendor": {"sells": ["stock-items:small-health-potion"]}});
+        "vendor": {"sells": ["stock-gameplay:small-health-potion"]}});
     land.records.insert("spawns", "hols", object(hollis)).unwrap();
     for quest in quests {
         let id = quest["id"].as_str().unwrap().to_owned();
@@ -783,8 +787,8 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
     let id = saves
         .create_character(&NewCharacter {
             player: "Nev".into(),
-            origin: "stock-system:human".into(),
-            class: "stock-system:knight".into(),
+            origin: "stock-gameplay:human".into(),
+            class: "stock-gameplay:knight".into(),
             ..Default::default()
         })
         .unwrap();
@@ -814,7 +818,7 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
 fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
     let quest = serde_json::json!({"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
         "text": {"offer": "Bring me a potion.", "done": "Thanks."},
-        "objectives": [{"id": "a", "bring": "stock-items:small-health-potion", "count": 1}],
+        "objectives": [{"id": "a", "bring": "stock-gameplay:small-health-potion", "count": 1}],
         "rewards": {"money": 500}});
     let (_dir, mut harness) = enter_by_the_captain(&[quest]);
 
@@ -1129,7 +1133,7 @@ fn your_feet_step_as_you_walk() {
             .audio
             .asked()
             .iter()
-            .filter(|s| **s == "stock-sounds:footstep")
+            .filter(|s| **s == "stock-audio:footstep")
             .count()
     };
     assert_eq!(steps(&harness), 0);
@@ -1156,7 +1160,7 @@ fn abilities_sound_as_theyre_used() {
     harness.key_press(egui::Key::P);
     harness.key_press(egui::Key::Num1);
     run_until(&mut harness, "sprinted with a whoosh", |h| {
-        h.state().shared().audio.asked().contains(&"stock-sounds:whoosh")
+        h.state().shared().audio.asked().contains(&"stock-audio:whoosh")
     });
     leave(&mut harness);
 }

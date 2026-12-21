@@ -546,7 +546,7 @@ fn swatch_button(ui: &mut egui::Ui, hex: &str, px: f32, picked: bool) -> egui::R
     response
 }
 
-/// An id or option as people read it: `faceLength` stays, `stock-system:human` reads `Human`, `topknot`
+/// An id or option as people read it: `faceLength` stays, `stock-gameplay:human` reads `Human`, `topknot`
 /// reads `Topknot`.
 fn readable(id: &str) -> String {
     let last = id.rsplit(['/', ':']).next().unwrap_or(id);

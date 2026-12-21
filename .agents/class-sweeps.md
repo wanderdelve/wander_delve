@@ -9,7 +9,7 @@ cargo run --release -p wanderdelve-sim --bin wanderdelve-sweep -- --world WORLD 
 cargo run --release -p wanderdelve-sim --bin wanderdelve-sweep -- --world WORLD --only druid,monk/artist --levels 20,60 --gear uncommon
 ```
 
-A World offers the classes its settings list. To sweep a System on its own, give its folder and where its rotations are: `--world stock/stock-system --rotations-dir data/stock-system`.
+A World offers the classes its settings list. To sweep a System on its own, give its folder and where its rotations are: `--world stock/stock-gameplay --rotations-dir data/stock-gameplay`.
 
 Use a release build. `--help` lists the options: the grid (`--levels`, `--gear`, `--packs`, `--runs`, `--seconds`), how many sims run at once (`--jobs`), and where the pages go (`--out`, `tmp/sweep` by default). Rotations come from `rotations/<class>.json` under `--rotations-dir`, this repo's `data/` by default. Progress goes to stderr, a line as each rotation starts.
 

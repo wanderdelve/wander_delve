@@ -157,7 +157,7 @@ mod tests {
         .unwrap();
         assert!(got.is_empty(), "a class with nothing missing: {got:?}");
         let got = reference_problems(
-            r#"{"id":"ok","name":"Fine","abilities":[{"id":"a1","name":"Swing","sounds":[{"sound":"stock-sounds:whoosh","when":"launch"}]}]}"#,
+            r#"{"id":"ok","name":"Fine","abilities":[{"id":"a1","name":"Swing","sounds":[{"sound":"stock-audio:whoosh","when":"launch"}]}]}"#,
         )
         .unwrap();
         assert!(

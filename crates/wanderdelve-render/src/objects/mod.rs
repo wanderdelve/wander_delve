@@ -1,4 +1,4 @@
-//! Built objects: their definitions, from assets packages such as stock-objects and stock-trees
+//! Built objects: their definitions, from assets packages such as stock-objects and stock-objects
 //! (`recipe.rs`), the primitives they're made of (`primitives.rs`) and their meshes (`build.rs`).
 
 pub mod build;

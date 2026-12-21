@@ -1,0 +1,116 @@
+{
+  "id": "halfling",
+  "name": "Halfling",
+  "description": "Small, cheerful and quick-footed, fond of home and of wandering far from it.",
+  "body": "humanoid",
+  "look": {
+    "height": [3.2, 3.8],
+    "legs": [0.3, 0.4],
+    "head": [0.65, 0.75],
+    "faceLength": [0.35, 0.5],
+    "eyeSize": [0.65, 0.85],
+    "feet": [0.85, 1],
+    "ears": "peaked"
+  },
+  "abilities": [
+    {
+      "id": "hlgounsn",
+      "name": "Go Unseen",
+      "level": 1,
+      "description": "For 30 seconds, creatures notice you from half as far. Only out of combat.",
+      "target": "self",
+      "cooldown": 120,
+      "gcd": 0,
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "icon": "shadow-follower",
+      "animation": "none",
+      "tags": ["utility"],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "hlunseen"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stock-audio:shimmer",
+          "when": "cast",
+          "volume": 0.03,
+          "pitchVariation": 0.1,
+          "pitch": 1.2
+        }
+      ]
+    }
+  ],
+  "statuses": [
+    {
+      "id": "hlunseen",
+      "name": "Unseen",
+      "kind": "buff",
+      "icon": "shadow-follower",
+      "duration": 30,
+      "description": "Creatures notice you from half as far. Taking damage ends it.",
+      "breaksOn": ["damage"],
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "noticed",
+          "add": 0.5
+        }
+      ]
+    },
+    {
+      "id": "hlsoftfp",
+      "name": "Soft-footed",
+      "kind": "buff",
+      "icon": "footprint",
+      "description": "Walking or standing, creatures notice you from 30% less far.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "noticed",
+          "add": 0.3,
+          "when": [
+            {
+              "state": "notRunning"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hlhearcp",
+      "name": "Hearth-cook",
+      "kind": "buff",
+      "icon": "cooking-pot",
+      "description": "Cooking: 10 skill more for its recipes and gathering points, and a quarter quicker at it.",
+      "effects": [
+        {
+          "type": "knack",
+          "profession": "cooking",
+          "skill": 10,
+          "speed": 0.25
+        }
+      ]
+    }
+  ],
+  "passives": [
+    {
+      "status": "hlsoftfp",
+      "level": 1
+    },
+    {
+      "status": "hlhearcp",
+      "level": 1
+    }
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

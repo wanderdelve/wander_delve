@@ -35,7 +35,7 @@ fn wav() -> Vec<u8> {
 /// recording isn't sound, one with no sounds, and one with a "whoosh" of its own.
 pub fn packages() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let sounds = dir.path().join("stock-sounds/assets/sounds");
+    let sounds = dir.path().join("stock-audio/assets/sounds");
     std::fs::create_dir_all(&sounds).unwrap();
     std::fs::create_dir_all(dir.path().join("stock-trees/assets/trees")).unwrap();
     for n in [1, 2] {
@@ -68,7 +68,7 @@ pub fn packages() -> tempfile::TempDir {
     let garbled = dir.path().join("zz-garbled/assets/sounds");
     std::fs::create_dir_all(&garbled).unwrap();
     std::fs::write(garbled.join("garbled.json"), "{").unwrap();
-    for slug in ["stock-sounds", "stock-trees", "zz-more", "zz-garbled"] {
+    for slug in ["stock-audio", "stock-trees", "zz-more", "zz-garbled"] {
         std::fs::write(
             dir.path().join(slug).join("package.json"),
             format!(r#"{{"slug": "{slug}", "kind": "assets", "name": "{slug}", "version": "0.1", "format": 1, "dependencies": []}}"#),
@@ -92,12 +92,12 @@ fn the_library_holds_each_packages_sounds_and_reads_them_as_theyre_wanted() {
         library.recordings("whoosh").is_empty(),
         "no World, so no bare names"
     );
-    assert_eq!(library.recordings("stock-sounds:whoosh").len(), 2);
+    assert_eq!(library.recordings("stock-audio:whoosh").len(), 2);
     assert_eq!(library.recordings("zz-more:whoosh").len(), 1);
-    assert!(library.recordings("stock-trees:whoosh").is_empty());
-    assert_eq!(library.recordings("stock-sounds:lone").len(), 1);
-    assert!(library.recordings("stock-sounds:broken").is_empty());
-    assert!(library.recordings("stock-sounds:nothing").is_empty());
+    assert!(library.recordings("stock-objects:whoosh").is_empty());
+    assert_eq!(library.recordings("stock-audio:lone").len(), 1);
+    assert!(library.recordings("stock-audio:broken").is_empty());
+    assert!(library.recordings("stock-audio:nothing").is_empty());
     assert!(Library::of(&set(&dir.path().join("none")), None).is_empty());
 }
 
@@ -124,11 +124,11 @@ fn sounds_play_on_a_device_and_not_in_silence() {
     })
     .unwrap();
     audio.library = Library::of(&set(dir.path()), None);
-    assert!(audio.play(Bus::Effects, &Sound::named("stock-sounds:whoosh")));
-    assert!(!audio.play(Bus::Effects, &Sound::named("stock-sounds:nothing")));
+    assert!(audio.play(Bus::Effects, &Sound::named("stock-audio:whoosh")));
+    assert!(!audio.play(Bus::Effects, &Sound::named("stock-audio:nothing")));
     let mut silent = Audio::<MockBackend>::silent();
     silent.library = Library::of(&set(dir.path()), None);
-    assert!(!silent.play(Bus::Effects, &Sound::named("stock-sounds:whoosh")));
+    assert!(!silent.play(Bus::Effects, &Sound::named("stock-audio:whoosh")));
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn a_bare_name_is_the_worlds_own_sound_and_never_another_packages() {
     }
     let mut library = Library::of(&set(dir.path()), Some("zzz-world"));
     assert_eq!(library.recordings("whoosh").len(), 3, "the World's own");
-    assert_eq!(library.recordings("stock-sounds:whoosh").len(), 2);
+    assert_eq!(library.recordings("stock-audio:whoosh").len(), 2);
     assert!(
         library.recordings("lone").is_empty(),
         "one the World hasn't got isn't another package's"

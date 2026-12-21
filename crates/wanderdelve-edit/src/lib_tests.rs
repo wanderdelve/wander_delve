@@ -199,7 +199,7 @@ fn whats_placed_is_kept_by_tile_and_saved_with_the_ground() {
     let mut package = Package::new(Manifest::new("hills", "Hills"));
     let mut land = Land::new("main").unwrap();
     land.ground.insert(0, 0, Chunk::flat(40));
-    let tree = wanderdelve_source::placements::Placement::new("stock-trees:oak", 600.0, 100.0);
+    let tree = wanderdelve_source::placements::Placement::new("stock-objects:oak", 600.0, 100.0);
     land.placements.add(tree.clone()).unwrap();
     package.lands.insert("main".into(), land);
     package.write(dir.path()).unwrap();

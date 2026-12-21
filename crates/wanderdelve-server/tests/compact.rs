@@ -10,14 +10,22 @@ fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package")
 }
 
-/// The packages folder in `dir`, with the stock items the fixture's quest asks for.
+/// The packages folder in `dir`, with the stock gameplay records the fixture's quest asks for, and
+/// the test set's samples of what they build on.
 fn packages(dir: &Path) -> PathBuf {
     let packages = dir.join("packages");
     if !packages.is_dir() {
-        wanderdelve_source::release::build(&wanderdelve_source::testing::stock_folder().join("stock-items"))
-            .unwrap()
-            .write_to(&packages)
-            .unwrap();
+        let test_set = wanderdelve_source::testing::folder();
+        for source in [
+            wanderdelve_source::testing::stock_folder().join("stock-gameplay"),
+            test_set.join("stock-audio"),
+            test_set.join("stock-objects"),
+        ] {
+            wanderdelve_source::release::build(&source)
+                .unwrap()
+                .write_to(&packages)
+                .unwrap();
+        }
     }
     packages
 }
@@ -94,7 +102,7 @@ fn what_a_record_names_that_isnt_there_is_reported_with_its_field() {
     let text = std::fs::read_to_string(&quest)
         .unwrap()
         .replace("elsa0001", "nobody01")
-        .replace("stock-items:oat-cake", "stock/no-such-thing");
+        .replace("stock-gameplay:oat-cake", "stock/no-such-thing");
     std::fs::write(&quest, text).unwrap();
     let spawn = package.join("lands/verdant/records/spawns/elsa0001.json");
     let text = std::fs::read_to_string(&spawn)
@@ -173,14 +181,14 @@ fn a_land_package_s_records_are_checked_too_and_cant_change_another_package_s() 
     let path = dir.path().join("isles");
     isles.write(&path).unwrap();
 
-    let change = json!({"$overrides": "stock-items:oat-cake", "name": "Oat Bun"});
+    let change = json!({"$overrides": "stock-gameplay:oat-cake", "name": "Oat Bun"});
     isles
         .records
         .insert("items", "bun", change.as_object().unwrap().clone())
         .unwrap();
     isles.write(&path).unwrap();
     let done = compact(&path, &packages(dir.path()));
-    let changes = "records/items/bun.json changes \"stock-items:oat-cake\", but only a World's records can change another package's";
+    let changes = "records/items/bun.json changes \"stock-gameplay:oat-cake\", but only a World's records can change another package's";
     assert!(
         done.problems.iter().any(|p| p == changes),
         "{changes} in {:#?}",
@@ -235,10 +243,10 @@ fn placements_naming_objects_that_arent_there_are_reported_with_where_the_first_
     let package = copy(dir.path());
     let chunk = package.join("lands/verdant/placements/0_0.jsonl");
     let text = std::fs::read_to_string(&chunk).unwrap();
-    std::fs::write(&chunk, text.replacen("\"oak\"", "\"stock-objects:b0mt8cr7\"", 1)).unwrap();
+    std::fs::write(&chunk, text.replacen("\"oak\"", "\"stock-gone:b0mt8cr7\"", 1)).unwrap();
     let lamp = package.join("lands/verdant/caves/old-mine.objects.jsonl");
     let text = std::fs::read_to_string(&lamp).unwrap();
-    std::fs::write(&lamp, text.replace("\"lamp\"", "\"stock-objects:bcave019\"")).unwrap();
+    std::fs::write(&lamp, text.replace("\"lamp\"", "\"stock-gone:bcave019\"")).unwrap();
 
     let done = compact(&package, &packages(dir.path()));
     assert!(done.release.is_none());
@@ -247,13 +255,13 @@ fn placements_naming_objects_that_arent_there_are_reported_with_where_the_first_
         done.problems
             .iter()
             .any(|p| p.starts_with("lands/verdant/placements, at ")
-                && p.ends_with(": stock-objects:b0mt8cr7 names no object here (1 placed)")),
+                && p.ends_with(": stock-gone:b0mt8cr7 names no object here (1 placed)")),
         "{:#?}",
         done.problems
     );
     assert!(
         done.problems.iter().any(|p| p
-            == "lands/verdant/caves/old-mine.objects.jsonl: stock-objects:bcave019 names no object here (1 placed)"),
+            == "lands/verdant/caves/old-mine.objects.jsonl: stock-gone:bcave019 names no object here (1 placed)"),
         "{:#?}",
         done.problems
     );
@@ -309,8 +317,8 @@ fn a_structure_wearing_a_theme_or_hull_that_isnt_there_is_reported() {
     let package = copy(dir.path());
     std::fs::create_dir_all(package.join("records/structures")).unwrap();
     let ship = serde_json::json!({"id": "ship0001", "theme": "stone", "kind": "ship",
-        "hull": {"shape": "stock-structures:punt", "scale": 1},
-        "floors": [{"id": "deck", "y": 0, "height": 8, "theme": "stock-structures:deck",
+        "hull": {"shape": "stock-gone:punt", "scale": 1},
+        "floors": [{"id": "deck", "y": 0, "height": 8, "theme": "stock-gone:deck",
             "walls": [{"openings": [{"kind": "window", "style": "roundArch"}]}]}]});
     std::fs::write(package.join("records/structures/ship0001.json"), ship.to_string()).unwrap();
 
@@ -319,8 +327,8 @@ fn a_structure_wearing_a_theme_or_hull_that_isnt_there_is_reported() {
     let at = "records/structures/ship0001.json";
     for want in [
         format!("{at}: theme names asset:themes stone, which isn't there"),
-        format!("{at}: hull.shape names asset:hulls stock-structures:punt, which isn't there"),
-        format!("{at}: floors[0].theme names asset:themes stock-structures:deck, which isn't there"),
+        format!("{at}: hull.shape names asset:hulls stock-gone:punt, which isn't there"),
+        format!("{at}: floors[0].theme names asset:themes stock-gone:deck, which isn't there"),
         format!(
             "{at}: floors[0].walls[0].openings[0].style names asset:openings roundArch, which isn't there"
         ),
@@ -341,7 +349,7 @@ fn biomes_naming_what_isnt_there_and_lands_listing_biomes_that_arent_are_reporte
     )
     .unwrap();
     let meadow = r#"{"subBiomes": [{"id": 1, "name": "stones", "groundAs": "crag"}],
-        "scatters": [{"objects": ["stock-trees:trees/oak"], "spacing": 60}],
+        "scatters": [{"objects": ["stock-objects:trees/oak"], "spacing": 60}],
         "clutter": [{"kind": "stock-objects:clutter/heath", "per": 1}]}"#;
     std::fs::write(biomes.join("meadow.biome.json"), meadow).unwrap();
     let listed = r#"{"biomes": ["meadow", "fixture:nowhere", null]}"#;
@@ -352,7 +360,7 @@ fn biomes_naming_what_isnt_there_and_lands_listing_biomes_that_arent_are_reporte
         done.problems,
         [
             "assets/biomes/meadow: a sub-biome borrows from fixture:crag, which no package has",
-            "assets/biomes/meadow: a scatter places stock-trees:trees/oak, which no package has",
+            "assets/biomes/meadow: a scatter places stock-objects:trees/oak, which no package has",
             "assets/biomes/meadow: clutter grows stock-objects:clutter/heath, which no package has",
             "lands/verdant/biomes.json: fixture:nowhere names no biome here",
         ]
@@ -402,7 +410,7 @@ fn a_release_unpacks_into_a_source_that_compacts_to_it_again() {
     assert!(String::from_utf8_lossy(&refused.stderr).contains("isn't empty"));
 }
 
-/// A stock-sounds of a silent recording of each sound the packages under `stock` name, written to
+/// A stock-audio of a silent recording of each sound the packages under `stock` name, written to
 /// `to`.
 fn sounds_named(stock: &Path, to: &Path) -> PathBuf {
     fn names(dir: &Path, into: &mut std::collections::BTreeSet<String>) {
@@ -412,7 +420,7 @@ fn sounds_named(stock: &Path, to: &Path) -> PathBuf {
                 names(&path, into);
             } else if path.extension().is_some_and(|e| e == "json") {
                 let text = std::fs::read_to_string(&path).unwrap();
-                for part in text.split("\"stock-sounds:").skip(1) {
+                for part in text.split("\"stock-audio:").skip(1) {
                     into.insert(part[..part.find('"').unwrap()].to_string());
                 }
             }
@@ -421,8 +429,8 @@ fn sounds_named(stock: &Path, to: &Path) -> PathBuf {
     let mut named = std::collections::BTreeSet::new();
     names(stock, &mut named);
     assert!(named.contains("whoosh"), "the stock packages name stock sounds");
-    let mut manifest = wanderdelve_source::Manifest::new("stock-sounds", "Stock sounds");
-    manifest.version = "0.2".parse().unwrap();
+    let mut manifest = wanderdelve_source::Manifest::new("stock-audio", "Stock audio");
+    manifest.version = "1.0".parse().unwrap();
     let mut package = wanderdelve_source::Package::new(manifest);
     for (at, name) in named.into_iter().enumerate() {
         let serde_json::Value::Object(meta) = serde_json::json!({"sound": name}) else {
@@ -453,16 +461,14 @@ fn the_stock_packages_compact_with_nothing_wrong() {
         .unwrap()
         .write_to(&packages)
         .unwrap();
-    let sounds = sounds_named(&repo.join("stock"), &dir.path().join("stock-sounds"));
+    let sounds = sounds_named(&repo.join("stock"), &dir.path().join("stock-audio"));
     wanderdelve_source::release::build(&sounds)
         .unwrap()
         .write_to(&packages)
         .unwrap();
-    for slug in ["stock-items", "stock-creatures", "stock-system"] {
-        let done = compact(&repo.join("stock").join(slug), &packages);
-        assert_eq!(done.problems, Vec::<String>::new(), "{slug}");
-        done.release.unwrap().write_to(&packages).unwrap();
-    }
+    let done = compact(&repo.join("stock/stock-gameplay"), &packages);
+    assert_eq!(done.problems, Vec::<String>::new());
+    done.release.unwrap().write_to(&packages).unwrap();
 }
 
 #[test]
@@ -470,15 +476,15 @@ fn a_package_naming_a_sound_it_hasnt_got_or_by_a_bare_name_not_its_own_is_refuse
     let dir = tempfile::tempdir().unwrap();
     let packages = dir.path().join("packages");
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let sounds = sounds_named(&repo.join("stock"), &dir.path().join("stock-sounds"));
+    let sounds = sounds_named(&repo.join("stock"), &dir.path().join("stock-audio"));
     wanderdelve_source::release::build(&sounds)
         .unwrap()
         .write_to(&packages)
         .unwrap();
     let mut manifest = wanderdelve_source::Manifest::new("classy", "Classy");
     manifest.dependencies = vec![wanderdelve_source::manifest::Dependency {
-        slug: "stock-sounds".into(),
-        version: Some("0.2".parse().unwrap()),
+        slug: "stock-audio".into(),
+        version: Some("1.0".parse().unwrap()),
         hash: None,
     }];
     let mut package = wanderdelve_source::Package::new(manifest);
@@ -489,9 +495,9 @@ fn a_package_naming_a_sound_it_hasnt_got_or_by_a_bare_name_not_its_own_is_refuse
             "id": "swing",
             "name": "Swing",
             "sounds": [
-                {"sound": "stock-sounds:whoosh", "when": "launch"},
+                {"sound": "stock-audio:whoosh", "when": "launch"},
                 {"sound": "whoosh", "when": "impact"},
-                {"sound": "stock-sounds:no-such-sound", "when": "impact"}
+                {"sound": "stock-audio:no-such-sound", "when": "impact"}
             ]
         }]
     }) else {
@@ -507,7 +513,7 @@ fn a_package_naming_a_sound_it_hasnt_got_or_by_a_bare_name_not_its_own_is_refuse
         done.problems,
         vec![
             "records/classes/swinger.json: abilities[0].sounds[1].sound names asset:sounds whoosh, which isn't there",
-            "records/classes/swinger.json: abilities[0].sounds[2].sound names asset:sounds stock-sounds:no-such-sound, which isn't there",
+            "records/classes/swinger.json: abilities[0].sounds[2].sound names asset:sounds stock-audio:no-such-sound, which isn't there",
         ]
     );
 }

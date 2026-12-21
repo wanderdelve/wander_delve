@@ -576,7 +576,7 @@ mod tests {
         let mut g = ground();
         let mut placements = Placements::default();
         let tree: Placement = serde_json::from_value(serde_json::json!({
-            "kind": "stock-trees:oak", "at": [100.0, 200.0], "turn": 0.0, "scale": 1.0
+            "kind": "stock-objects:oak", "at": [100.0, 200.0], "turn": 0.0, "scale": 1.0
         }))
         .unwrap();
         let mut s = Stroke::default();

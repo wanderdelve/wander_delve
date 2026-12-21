@@ -85,7 +85,7 @@ mod tests {
         let inn = editing.add_location("Inn", &square(150.0, 550.0, 100.0)).unwrap();
         let region = editing.location(&inn.id).unwrap().region;
         editing
-            .set_music(Place::Zone(&glen.id), Some("stock-music:green-vale"))
+            .set_music(Place::Zone(&glen.id), Some("stock-audio:green-vale"))
             .unwrap();
         editing
             .set_music(Place::Location(&inn.id), Some("quiet-inn"))
@@ -97,7 +97,7 @@ mod tests {
         let records = &saved.lands["main"].records;
         assert_eq!(
             records.get("zones", &glen.id).unwrap()["score"],
-            "stock-music:green-vale"
+            "stock-audio:green-vale"
         );
         let l = records.get("locations", &inn.id).unwrap();
         assert_eq!(
@@ -113,7 +113,7 @@ mod tests {
         editing.set_music(Place::Location(&inn.id), None).unwrap();
         let rest = editing.location(&inn.id).unwrap().rest;
         assert!(!rest.contains_key("score") && rest.contains_key("regionScore"));
-        for bad in ["", "Quiet Inn", "a:b:c", "stock-music:"] {
+        for bad in ["", "Quiet Inn", "a:b:c", "stock-audio:"] {
             assert!(
                 editing.set_music(Place::Zone(&glen.id), Some(bad)).is_err(),
                 "{bad}"

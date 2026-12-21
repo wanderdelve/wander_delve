@@ -81,7 +81,7 @@ mod tests {
         set_setting(
             &mut world,
             "professions",
-            serde_json::json!({"blacksmithing": "stock-system:blacksmithing"}),
+            serde_json::json!({"blacksmithing": "stock-gameplay:blacksmithing"}),
         );
         own_object(
             &mut world,

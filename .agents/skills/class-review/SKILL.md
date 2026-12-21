@@ -9,7 +9,7 @@ Some players read the data files, write simulators and publish best builds. Any 
 
 ## 1. Read everything
 
-- The class records in `stock/stock-system`, and any design notes the user points to.
+- The class records in `stock/stock-gameplay`, and any design notes the user points to.
 - [Class design](../../../docs/class-design.md) and [balance](../../../docs/balance.md). Breaking a written rule is a bug. Something no rule covers is a broader question.
 - The latest [sweep pages](../../class-sweeps.md), and what earlier reviews decided. Don't raise a settled matter again unless the classes have broken it since.
 

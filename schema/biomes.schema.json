@@ -148,7 +148,7 @@
             "type": "string",
             "pattern": "^([a-z0-9-]+:)?.+$"
           },
-          "description": "variant sets, as <package>:<collection>/<set> such as stock-trees:trees/broad sycamore, or <package>:<id> for that object's whole set; a bare one is its own package's; each set as likely as the others, and each of its variants"
+          "description": "variant sets, as <package>:<collection>/<set> such as stock-objects:trees/broad sycamore, or <package>:<id> for that object's whole set; a bare one is its own package's; each set as likely as the others, and each of its variants"
         },
         "spacing": {
           "type": "number",

@@ -66,7 +66,7 @@ fn talker(v: &Value) -> Option<i64> {
 async fn a_bot_buys_from_an_npc_and_does_its_quest() {
     // The fixture world, which has ground, with a captain by its spawn in place of its mobs.
     let (dir, world) = support::fixture_with(|world| {
-        wanderdelve_source::testing::set_setting(world, "classes", json!(["stock-system:knight"]));
+        wanderdelve_source::testing::set_setting(world, "classes", json!(["stock-gameplay:knight"]));
         support::clear(world, "main", "spawns");
         support::clear(world, "main", "spawn-areas");
         support::clear(world, "main", "quests");
@@ -82,14 +82,14 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
                     "main/spawns",
                     "hols",
                     r#"{"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5,
-                    "vendor": {"sells": ["stock-items:small-health-potion"]}}"#,
+                    "vendor": {"sells": ["stock-gameplay:small-health-potion"]}}"#,
                 ),
                 (
                     "main/quests",
                     "potn0001",
                     r#"{"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
                     "text": {"offer": "Bring me a potion.", "done": "Thanks."},
-                    "objectives": [{"id": "a", "bring": "stock-items:small-health-potion", "count": 1}],
+                    "objectives": [{"id": "a", "bring": "stock-gameplay:small-health-potion", "count": 1}],
                     "rewards": {"money": 500}}"#,
                 ),
             ],
@@ -101,8 +101,8 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
         .import_character(&Character {
             id: 1,
             name: "Ada".into(),
-            origin: Some("stock-system:human".into()),
-            class: Some("stock-system:knight".into()),
+            origin: Some("stock-gameplay:human".into()),
+            class: Some("stock-gameplay:knight".into()),
             level: 5,
             gold: 1000,
             // By the captain.
@@ -126,7 +126,7 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
     let npc = heard.iter().find_map(talker).expect("the captain");
     let shown = heard.iter().find(|m| talker(m).is_some()).unwrap().to_string();
     assert!(
-        shown.contains("stock-items:small-health-potion"),
+        shown.contains("stock-gameplay:small-health-potion"),
         "its wares: {shown}"
     );
     let marks = &last_of(&heard, "questMarks")["marks"];

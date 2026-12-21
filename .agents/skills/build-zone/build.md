@@ -19,7 +19,7 @@ Build each with [make-scene](../make-scene/SKILL.md), from its note:
 
 | For | Set |
 |---|---|
-| A vendor | `{"vendor": {"sells": ["stock-items:ID"], "repairs": true}}` |
+| A vendor | `{"vendor": {"sells": ["stock-gameplay:ID"], "repairs": true}}` |
 | A trainer | `{"trains": {"profession": "mining", "upTo": "apprentice"}}` |
 | An innkeeper | `{"innkeeper": true, "restArea": "AREA"}` |
 | Their words | `{"title": "Smith", "dialogue": "DIALOGUE"}` |
@@ -44,7 +44,7 @@ For each, in its line's order:
 An objective is one of these:
 
 ```json
-{"id": "dead", "kill": "stock-creatures:zombie", "count": 6, "area": "area0001", "mapAreas": ["area0001"]}
+{"id": "dead", "kill": "stock-gameplay:zombie", "count": 6, "area": "area0001", "mapAreas": ["area0001"]}
 {"id": "iron", "bring": "ITEM", "count": 6, "drops": [{"pool": "carts", "chance": 1, "time": 2}], "mapAreas": ["pool:carts"]}
 {"id": "hale", "talk": "NPC", "text": "Report to Captain Hale"}
 {"id": "wreck", "use": "OBJECT", "time": 2, "text": "The old wreck", "doneText": "What they find there."}

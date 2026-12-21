@@ -131,7 +131,7 @@ fn an_items_tooltip_says_what_the_item_says() {
     let item = ShownItem {
         name: "Health Potion".into(),
         quality: "common".into(),
-        r#use: "item:stock-items:health-potion".into(),
+        r#use: "item:stock-gameplay:health-potion".into(),
         use_text: "Restores 40 health.".into(),
         ..Default::default()
     };

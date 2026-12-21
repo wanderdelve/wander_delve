@@ -93,7 +93,7 @@ pub struct ScorePiece {
 
 /// A score: the music for a place.
 pub struct Score {
-    /// What places call it, such as `stock-music:market-town`.
+    /// What places call it, such as `stock-audio:market-town`.
     pub name: String,
     /// The soundfont it plays through, as `<package>:<name>`.
     pub soundfont: String,

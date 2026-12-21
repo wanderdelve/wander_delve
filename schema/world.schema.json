@@ -194,17 +194,17 @@
       }
     },
     "sounds": {
-      "description": "the sounds played without an ability asking for them. One it doesn't name is stock-sounds'",
+      "description": "the sounds played without an ability asking for them. One it doesn't name is stock-audio'",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "footstep": {
           "$ref": "common.schema.json#/$defs/soundRef",
-          "description": "a foot coming down, stock-sounds:footstep by default"
+          "description": "a foot coming down, stock-audio:footstep by default"
         },
         "swing": {
           "$ref": "common.schema.json#/$defs/soundRef",
-          "description": "a plain swing at someone, one that isn't an ability, stock-sounds:whoosh by default"
+          "description": "a plain swing at someone, one that isn't an ability, stock-audio:whoosh by default"
         }
       }
     },

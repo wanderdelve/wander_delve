@@ -4,7 +4,7 @@
     "world": "../../testdata/world",
     "class": "adventur",
     "level": 10,
-    "creature": "stock-creatures:goblin",
+    "creature": "stock-gameplay:goblin",
     "distance": 30,
     "layout": {
       "kind": "row",

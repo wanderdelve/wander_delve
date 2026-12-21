@@ -243,13 +243,13 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:whoosh",
+          "sound": "stock-audio:whoosh",
           "when": "cast",
           "volume": 0.15,
           "pitchVariation": 0.1
         },
         {
-          "sound": "stock-sounds:hit-soft",
+          "sound": "stock-audio:hit-soft",
           "when": "impact",
           "volume": 0.2,
           "pitchVariation": 0.1
@@ -321,14 +321,14 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:whoosh",
+          "sound": "stock-audio:whoosh",
           "when": "cast",
           "volume": 0.2,
           "pitchVariation": 0.1,
           "pitch": 0.85
         },
         {
-          "sound": "stock-sounds:impact",
+          "sound": "stock-audio:impact",
           "when": "impact",
           "volume": 0.3,
           "pitchVariation": 0.1,
@@ -387,7 +387,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:heal",
+          "sound": "stock-audio:heal",
           "when": "cast",
           "volume": 0.15,
           "pitchVariation": 0.1
@@ -452,7 +452,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:whoosh",
+          "sound": "stock-audio:whoosh",
           "when": "cast",
           "volume": 0.12,
           "pitchVariation": 0.1,
@@ -511,13 +511,13 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:heal",
+          "sound": "stock-audio:heal",
           "when": "cast",
           "volume": 0.2,
           "pitchVariation": 0.1
         },
         {
-          "sound": "stock-sounds:shimmer",
+          "sound": "stock-audio:shimmer",
           "when": "cast",
           "volume": 0.1,
           "pitchVariation": 0.1,
@@ -575,7 +575,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:hit-soft",
+          "sound": "stock-audio:hit-soft",
           "when": "impact",
           "volume": 0.25,
           "pitchVariation": 0.1,
@@ -630,7 +630,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:shout",
+          "sound": "stock-audio:shout",
           "when": "cast",
           "volume": 0.18,
           "pitchVariation": 0.1,
@@ -690,13 +690,13 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:whoosh",
+          "sound": "stock-audio:whoosh",
           "when": "cast",
           "volume": 0.15,
           "pitchVariation": 0.1
         },
         {
-          "sound": "stock-sounds:hit-soft",
+          "sound": "stock-audio:hit-soft",
           "when": "impact",
           "volume": 0.22,
           "pitchVariation": 0.1,
@@ -763,7 +763,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:slash",
+          "sound": "stock-audio:slash",
           "when": "impact",
           "volume": 0.22,
           "pitchVariation": 0.1
@@ -816,7 +816,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:shout",
+          "sound": "stock-audio:shout",
           "when": "cast",
           "volume": 0.2,
           "pitchVariation": 0.1
@@ -872,7 +872,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:block",
+          "sound": "stock-audio:block",
           "when": "cast",
           "volume": 0.18,
           "pitchVariation": 0.1
@@ -927,14 +927,14 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:block",
+          "sound": "stock-audio:block",
           "when": "cast",
           "volume": 0.2,
           "pitchVariation": 0.1,
           "pitch": 0.85
         },
         {
-          "sound": "stock-sounds:impact",
+          "sound": "stock-audio:impact",
           "when": "cast",
           "volume": 0.15,
           "pitchVariation": 0.1,
@@ -1013,7 +1013,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:heal",
+          "sound": "stock-audio:heal",
           "when": "impact",
           "volume": 0.15,
           "pitchVariation": 0.1
@@ -1091,7 +1091,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:heal",
+          "sound": "stock-audio:heal",
           "when": "impact",
           "volume": 0.15,
           "pitchVariation": 0.1
@@ -1160,7 +1160,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:heal",
+          "sound": "stock-audio:heal",
           "when": "impact",
           "volume": 0.2,
           "pitchVariation": 0.1
@@ -1206,7 +1206,7 @@
       ],
       "sounds": [
         {
-          "sound": "stock-sounds:heal",
+          "sound": "stock-audio:heal",
           "when": "cast",
           "volume": 0.12,
           "pitchVariation": 0.1,

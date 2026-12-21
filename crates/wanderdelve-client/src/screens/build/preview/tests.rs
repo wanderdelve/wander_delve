@@ -8,13 +8,8 @@ fn house() -> (tempfile::TempDir, Catalog, Value) {
     let dir = tempfile::tempdir().unwrap();
     let mut manifest = wanderdelve_source::Manifest::new("workshop", "Workshop");
     manifest.dependencies.push(wanderdelve_source::Dependency {
-        slug: "stock-structures".into(),
-        version: Some("0.1".parse().unwrap()),
-        hash: None,
-    });
-    manifest.dependencies.push(wanderdelve_source::Dependency {
         slug: "stock-objects".into(),
-        version: Some("0.3".parse().unwrap()),
+        version: Some("1.0".parse().unwrap()),
         hash: None,
     });
     wanderdelve_source::Package::new(manifest)
@@ -24,13 +19,13 @@ fn house() -> (tempfile::TempDir, Catalog, Value) {
     let stock = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/packages");
     c.read_among(&[stock]).unwrap();
     let looks = wanderdelve_ground::StructureLooks::of(c.set().unwrap(), c.slug());
-    assert!(looks.themes.contains_key("stock-structures:timber"));
+    assert!(looks.themes.contains_key("stock-objects:timber"));
     let made = c
         .add_definition(Kind::Structure, "House", &Default::default())
         .unwrap();
     let id = made["id"].as_str().unwrap().to_owned();
     let mut plan = Value::Object(c.definition(Kind::Structure, &id).unwrap());
-    plan["theme"] = json!("stock-structures:timber");
+    plan["theme"] = json!("stock-objects:timber");
     plan["floors"][0]["lights"] = json!([
         {"kind": "brazier", "at": [5, -14], "up": 0},
         {"kind": "brazier", "at": [6, 6], "up": 0}]);

@@ -84,7 +84,7 @@ fn bounds(x: f64, y: f64) -> Bounds {
 fn a_subject_is_a_kind_and_an_id_or_a_look_file() {
     for text in [
         "object:barrel",
-        "structure:stock-structures:hut",
+        "structure:stock-objects:hut",
         "template:camp",
         "creature:wolf",
         "npc:smith",

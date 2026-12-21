@@ -61,18 +61,15 @@ mod tests {
     fn stock_solids() {
         let set = wanderdelve_source::testing::fixture_set();
         let mut parts = 0;
-        for slug in ["stock-objects", "stock-trees"] {
-            let member = set.get(slug).unwrap();
-            let assets =
-                wanderdelve_source::assets::Assets::read_kinds(&member.folder, &["objects"]).unwrap();
-            for (id, asset) in assets.of("objects") {
-                let entry: KindEntry = serde_json::from_slice(&asset.bytes).unwrap();
-                let Some(solid) = entry.solid() else {
-                    continue;
-                };
-                assert!(solid.planes_finite(), "{id} has a plane that isn't a number");
-                parts += solid.part_count();
-            }
+        let member = set.get("stock-objects").unwrap();
+        let assets = wanderdelve_source::assets::Assets::read_kinds(&member.folder, &["objects"]).unwrap();
+        for (id, asset) in assets.of("objects") {
+            let entry: KindEntry = serde_json::from_slice(&asset.bytes).unwrap();
+            let Some(solid) = entry.solid() else {
+                continue;
+            };
+            assert!(solid.planes_finite(), "{id} has a plane that isn't a number");
+            parts += solid.part_count();
         }
         assert!(parts >= 1000, "only {parts} parts");
     }

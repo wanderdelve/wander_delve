@@ -101,7 +101,7 @@ fn first_tree(g: &Ground) -> Thing {
             };
             if let Some(th) = things
                 .iter()
-                .find(|th| th.kind == "stock-trees:b09i95cn" && alone(th))
+                .find(|th| th.kind == "stock-objects:b09i95cn" && alone(th))
             {
                 return th.clone();
             }

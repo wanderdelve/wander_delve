@@ -96,7 +96,7 @@ fn validate_finds_nothing_wrong_with_a_whole_package() {
         "delvedit",
         "validate",
         wanderdelve_source::testing::folder()
-            .join("stock-sounds")
+            .join("stock-audio")
             .to_str()
             .unwrap(),
         "--packages",

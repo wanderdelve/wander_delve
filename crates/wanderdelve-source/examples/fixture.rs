@@ -20,8 +20,8 @@ fn main() {
     let mut p = Package::new(Manifest::new("fixture", "Fixture"));
     // Its quest names the stock items' oat cake.
     p.manifest.dependencies.push(Dependency {
-        slug: "stock-items".into(),
-        version: Some("0.1".parse().expect("a version")),
+        slug: "stock-gameplay".into(),
+        version: Some("1.0".parse().expect("a version")),
         hash: None,
     });
     p.records
@@ -55,7 +55,7 @@ fn main() {
     let mut land = Land::new("verdant").unwrap();
     land.settings = object(json!({"name": "Verdant", "score": "stock/open-vale"}));
     land.records
-        .insert("quests", "tbfetch1", object(json!({"id": "tbfetch1", "name": "Fetch", "giver": "elsa0001", "objectives": [{"bring": "stock-items:oat-cake", "count": 1}]})))
+        .insert("quests", "tbfetch1", object(json!({"id": "tbfetch1", "name": "Fetch", "giver": "elsa0001", "objectives": [{"bring": "stock-gameplay:oat-cake", "count": 1}]})))
         .unwrap();
     land.records
         .insert(

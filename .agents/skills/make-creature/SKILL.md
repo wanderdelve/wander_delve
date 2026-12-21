@@ -5,7 +5,7 @@ description: Make a creature or NPC kind for a package with delvedit, with its l
 
 # Make a creature
 
-A creature is a record in a package. Make it in the package that should own it: a creatures package such as `stock/stock-creatures` when any World might place it, or the World's own when only that World will. It can use only what its package and those it needs have. [edit-world](../edit-world/SKILL.md) has the commands and how to work safely.
+A creature is a record in a package. Make it in the package that should own it: a creatures package such as `stock/stock-gameplay` when any World might place it, or the World's own when only that World will. It can use only what its package and those it needs have. [edit-world](../edit-world/SKILL.md) has the commands and how to work safely.
 
 ## Ask first
 
@@ -32,9 +32,9 @@ Start from a creature that fights the same way. Read it, and copy what fits.
 delvedit creature add $W --name "Marsh Skulker" --packages $P --fields '{
   "id": "marsh-skulker", "family": "kobolds", "creatureType": "humanoid",
   "look": {"body": "kobold", "loadouts": [{"weapon": "dagger", "weaponStyle": "crude"}]},
-  "levels": [4, 8], "reaction": "hostile", "stealthed": "stock-creatures:humanoid/sneak",
+  "levels": [4, 8], "reaction": "hostile", "stealthed": "stock-gameplay:humanoid/sneak",
   "attack": {"speed": 1.6}, "health": 0.85, "damage": 1.15, "armor": 0.8,
-  "abilities": ["stock-creatures:humanoid/strike"], "tags": ["melee"], "notes": "Reed beds, by night."}'
+  "abilities": ["stock-gameplay:humanoid/strike"], "tags": ["melee"], "notes": "Reed beds, by night."}'
 ```
 
 `creature change` changes fields, and `creature part` one entry of a list. `npc` has the same commands for kinds of NPC.

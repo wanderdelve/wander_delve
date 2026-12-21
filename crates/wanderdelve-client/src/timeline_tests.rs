@@ -142,7 +142,7 @@ fn looks_come_from_the_classes_json() {
 fn every_stock_ability_reads_its_look() {
     for name in ["cleric", "druid", "knight", "monk"] {
         let raw = std::fs::read(format!(
-            "{}/../../stock/stock-system/records/classes/{name}.json",
+            "{}/../../stock/stock-gameplay/records/classes/{name}.json",
             env!("CARGO_MANIFEST_DIR")
         ))
         .unwrap();
@@ -264,12 +264,15 @@ fn mobs_and_items_abilities_look_as_the_world_says() {
     let source = wanderdelve_world::source::Source::package(fixture_set(), FIXTURE).unwrap();
     let looks = Looks::of(&wanderdelve_world::World::caster_jsons_in(&source));
     let bite = looks
-        .ability("creatures/stock-creatures:bear", "stock-creatures:beast/bite")
+        .ability("creatures/stock-gameplay:bear", "stock-gameplay:beast/bite")
         .unwrap();
     assert!(!bite.sounds.is_empty());
     assert!(
         looks
-            .ability("items/stock-items:copper-bomb", "item:stock-items:copper-bomb")
+            .ability(
+                "items/stock-gameplay:copper-bomb",
+                "item:stock-gameplay:copper-bomb"
+            )
             .is_some()
     );
 }

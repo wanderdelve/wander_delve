@@ -632,16 +632,17 @@ fn kind_of_goes_by_the_worlds_quests_and_recipes() {
     }
 }
 
-/// The stock items, as a World sees them: `stock-items:<id>`.
+/// The stock items, as a World sees them: `stock-gameplay:<id>`.
 pub(crate) fn stock_items() -> Vec<Item> {
-    let p =
-        wanderdelve_source::Package::read(&wanderdelve_source::testing::stock_folder().join("stock-items"))
-            .unwrap();
+    let p = wanderdelve_source::Package::read(
+        &wanderdelve_source::testing::stock_folder().join("stock-gameplay"),
+    )
+    .unwrap();
     p.records
         .of("items")
         .map(|(id, r)| {
             let mut it: Item = serde_json::from_value(serde_json::Value::Object(r.clone())).unwrap();
-            it.id = format!("stock-items:{id}");
+            it.id = format!("stock-gameplay:{id}");
             it
         })
         .collect()
@@ -687,7 +688,7 @@ fn starting_gear_comes_once() {
     );
     let kept = f.cm.bags(p);
     assert!(kept.starting_given);
-    assert_eq!(kept.worn["chest"].item, "stock-items:trainee-leather-chest");
+    assert_eq!(kept.worn["chest"].item, "stock-gameplay:trainee-leather-chest");
 
     // Destroying it doesn't bring it back.
     let gone = Bags {
@@ -735,7 +736,7 @@ fn theres_a_trainee_item_for_every_armor_and_held_type() {
     let stock: BTreeMap<String, Item> = stock_items().into_iter().map(|it| (it.id.clone(), it)).collect();
     for armor in ARMOR_TYPES {
         for part in ["chest", "legs", "feet"] {
-            let it = &stock[&format!("stock-items:trainee-{armor}-{part}")];
+            let it = &stock[&format!("stock-gameplay:trainee-{armor}-{part}")];
             assert_eq!((it.slot.as_str(), it.armor_type.as_str()), (part, *armor));
         }
     }
@@ -743,7 +744,7 @@ fn theres_a_trainee_item_for_every_armor_and_held_type() {
         if *kind == "none" {
             continue;
         }
-        let it = stock.get(&format!("stock-items:trainee-{kind}")).expect(kind);
+        let it = stock.get(&format!("stock-gameplay:trainee-{kind}")).expect(kind);
         assert_eq!(it.weapon_type, *kind);
         assert_eq!(
             TWO_HANDED.contains(kind),
@@ -754,7 +755,7 @@ fn theres_a_trainee_item_for_every_armor_and_held_type() {
     }
     let trainee = stock
         .keys()
-        .filter(|id| id.starts_with("stock-items:trainee-"))
+        .filter(|id| id.starts_with("stock-gameplay:trainee-"))
         .count();
     assert_eq!(trainee, 28);
 }

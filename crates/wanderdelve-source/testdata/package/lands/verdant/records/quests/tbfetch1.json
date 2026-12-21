@@ -4,7 +4,7 @@
   "giver": "elsa0001",
   "objectives": [
     {
-      "bring": "stock-items:oat-cake",
+      "bring": "stock-gameplay:oat-cake",
       "count": 1
     }
   ],

@@ -326,7 +326,7 @@ mod land {
             .unwrap()
             .extend(more.as_object().unwrap().clone());
         BiomeAsset {
-            name: format!("stock-biomes:{name}"),
+            name: format!("stock-objects:{name}"),
             definition,
         }
     }
@@ -351,10 +351,10 @@ mod land {
         let mut settings = Map::new();
         assert!(pick_missing(&mut settings, "main", &assets()));
         let flat = pick(&settings, Climate::Temperate, Kind::Flat).unwrap();
-        assert!(["stock-biomes:plains", "stock-biomes:meadow"].contains(&flat));
+        assert!(["stock-objects:plains", "stock-objects:meadow"].contains(&flat));
         assert_eq!(
             pick(&settings, Climate::Cold, Kind::Steep),
-            Some("stock-biomes:rocky")
+            Some("stock-objects:rocky")
         );
         assert_eq!(pick(&settings, Climate::Hot, Kind::Flat), None, "nothing fits");
         let kept = settings.clone();
@@ -367,11 +367,11 @@ mod land {
             &mut settings,
             Climate::Temperate,
             Kind::Flat,
-            "stock-biomes:meadow",
+            "stock-objects:meadow",
         );
         assert_eq!(
             pick(&settings, Climate::Temperate, Kind::Flat),
-            Some("stock-biomes:meadow")
+            Some("stock-objects:meadow")
         );
     }
 
@@ -379,12 +379,17 @@ mod land {
     fn works_out_codes_widths_and_sparse_terrains_from_the_list() {
         let mut settings = Map::new();
         settings.insert("climate".into(), json!("cold"));
-        set_pick(&mut settings, Climate::Cold, Kind::Flat, "stock-biomes:snowfield");
+        set_pick(
+            &mut settings,
+            Climate::Cold,
+            Kind::Flat,
+            "stock-objects:snowfield",
+        );
         set_pick(
             &mut settings,
             Climate::Hot,
             Kind::Shore,
-            "stock-biomes:sandy-beach",
+            "stock-objects:sandy-beach",
         );
         let mut records = Records::default();
         let area = Area {
@@ -400,9 +405,9 @@ mod land {
             )
             .unwrap();
         let mut list = vec![
-            Some("stock-biomes:forest".to_string()),
+            Some("stock-objects:forest".to_string()),
             None,
-            Some("stock-biomes:snowfield".to_string()),
+            Some("stock-objects:snowfield".to_string()),
         ];
         let auto = automatic(&settings, &records, &mut list, &assets());
         assert_eq!(auto.climate, Some(Climate::Cold));

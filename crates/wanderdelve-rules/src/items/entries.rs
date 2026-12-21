@@ -400,12 +400,12 @@ mod tests {
             "more",
             vec![item("pelt0001", "More Pelt"), item("fang0001", "Fang")],
         );
-        lib.add_others(vec![item("stock-items:hide0001", "Hide")]);
+        lib.add_others(vec![item("stock-gameplay:hide0001", "Hide")]);
         assert_eq!(lib.item("pelt0001").unwrap().name, "Pelt");
         assert_eq!(lib.item("more/pelt0001").unwrap().name, "More Pelt");
         assert_eq!(lib.item_id("fang0001"), "more/fang0001");
         assert_eq!(lib.item_id("none0001"), "none0001");
-        assert_eq!(lib.item("stock-items:hide0001").unwrap().name, "Hide");
+        assert_eq!(lib.item("stock-gameplay:hide0001").unwrap().name, "Hide");
         assert!(lib.item("hide0001").is_none());
         lib.add_templates(
             "world",

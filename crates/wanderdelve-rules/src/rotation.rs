@@ -1,11 +1,11 @@
 //! Rotations, the priority lists a sim's bots play a spec by, and what a rotation uses next. A port
 //! of the Go server's `internal/rotation`. A class's rotations are kept with it, as
-//! data/stock-system/rotations/<class>.json for the stock classes, and nothing in the game reads them:
+//! data/stock-gameplay/rotations/<class>.json for the stock classes, and nothing in the game reads them:
 //! they're for comparing ways to play in the sim. The schema is schema/rotations.schema.json.
 //!
 //! ```json
 //! {
-//!   "class": "stock-system:knight",
+//!   "class": "stock-gameplay:knight",
 //!   "rotations": [{
 //!     "name": "steady", "spec": "praesidium", "for": "damage", "about": "builds momentum, spends it at 3",
 //!     "variables": { "flush": "momentum >= 3" },

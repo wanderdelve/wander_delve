@@ -8,15 +8,15 @@
 //!
 //!     {
 //!       "world": "../testbed",
-//!       "class": "stock-system:knight", "level": 1, "specialization": "", "talents": {},
+//!       "class": "stock-gameplay:knight", "level": 1, "specialization": "", "talents": {},
 //!       "typical": { "quality": "uncommon", "levels": 0 },
-//!       "creature": "stock-creatures:boar", "creatureLevel": 1, "distance": 5, "arena": 200,
+//!       "creature": "stock-gameplay:boar", "creatureLevel": 1, "distance": 5, "arena": 200,
 //!       "layout": { "kind": "row", "count": 4, "spacing": 40 },
 //!       "group": [{ "role": "healer", "specialization": "kind" }], "role": "tank", "targeting": "focus",
 //!       "limit": 300,
 //!       "sloppiness": "good",
-//!       "bags": { "stock-items:health-potion": 3 },
-//!       "bot": { "abilities": ["jab00adv"], "heal_below": 0.4, "potion_below": 0.3, "potion": "stock-items:health-potion" }
+//!       "bags": { "stock-gameplay:health-potion": 3 },
+//!       "bot": { "abilities": ["jab00adv"], "heal_below": 0.4, "potion_below": 0.3, "potion": "stock-gameplay:health-potion" }
 //!     }
 //!
 //! "world" is a world's folder or zip, relative to the config. The character wears typical gear
@@ -102,7 +102,7 @@ pub struct Args {
     /// The rotation the character plays, by name, from --rotations, for its specialization.
     #[arg(long, default_value = "")]
     rotation: String,
-    /// The class's rotations file, as data/stock-system/rotations/knight.json.
+    /// The class's rotations file, as data/stock-gameplay/rotations/knight.json.
     #[arg(long, default_value = "")]
     rotations: String,
     /// The gear focus from --rotations its typical gear leans to, for its specialization.

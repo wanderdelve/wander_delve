@@ -2,7 +2,7 @@
 //! make. A World has those its World record lists by name: another package's, `<slug>:<id>`, or
 //! its own, `professions/<id>.json`. A profession of its own that says
 //! `"$overrides": "<slug>:<id>"` changes that one. A profession's items become an item collection
-//! named as the profession is, such as `stock-system:tailoring`, and its drops are added to what
+//! named as the profession is, such as `stock-gameplay:tailoring`, and its drops are added to what
 //! mobs drop.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -431,15 +431,15 @@ mod tests {
             .record(
                 "professions",
                 "my-tailoring",
-                r#"{"$overrides": "stock-system:tailoring", "drops": [{"id": "cloth", "from": {"type": "beast"}, "item": "x", "chance": 1}],
+                r#"{"$overrides": "stock-gameplay:tailoring", "drops": [{"id": "cloth", "from": {"type": "beast"}, "item": "x", "chance": 1}],
                 "remove": {"drops": ["pattern-hedgewitch-robe"]}}"#,
             )
             .record("professions", "whittling", r#"{"id": "whittling", "name": "Whittling"}"#)
             .source();
         let listed: BTreeMap<String, String> = [
-            ("tailoring", "stock-system:tailoring"),
-            ("cooking", "stock-system:cooking"),
-            ("nope", "stock-system:nope"),
+            ("tailoring", "stock-gameplay:tailoring"),
+            ("cooking", "stock-gameplay:cooking"),
+            ("nope", "stock-gameplay:nope"),
             ("carving", "whittling"),
             ("sewing", "my-tailoring"),
         ]
@@ -464,11 +464,11 @@ mod tests {
             t.recipes.iter().any(|r| r
                 .makes
                 .as_ref()
-                .is_some_and(|m| m.item.starts_with("stock-system:tailoring/"))),
+                .is_some_and(|m| m.item.starts_with("stock-gameplay:tailoring/"))),
             "its own items are named with its package"
         );
         let items = profession_items(&mut ps);
-        assert!(!items["stock-system:tailoring"].is_empty());
+        assert!(!items["stock-gameplay:tailoring"].is_empty());
         assert!(ps["tailoring"].items.is_empty());
     }
 }

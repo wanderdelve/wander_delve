@@ -28,7 +28,7 @@
         "required": ["creature"],
         "additionalProperties": false,
         "properties": {
-          "creature": { "type": "string", "description": "A creature of the world's, as stock-creatures:boric-brute. It says whether the mob's melee or a caster, and what it casts." },
+          "creature": { "type": "string", "description": "A creature of the world's, as stock-gameplay:boric-brute. It says whether the mob's melee or a caster, and what it casts." },
           "level": { "type": "integer", "minimum": 1, "description": "Its level, the fight's when left out." },
           "health": { "type": "number", "exclusiveMinimum": 0, "description": "Its health, times the creature's own; 1 when left out." },
           "damage": { "type": "number", "exclusiveMinimum": 0, "description": "Its damage, times the creature's own; 1 when left out." },
@@ -47,7 +47,7 @@
         "additionalProperties": false,
         "properties": {
           "role": { "enum": ["tank", "healer", "damage"], "description": "How its bot plays." },
-          "class": { "type": "string", "description": "Its class, as stock-system:knight." },
+          "class": { "type": "string", "description": "Its class, as stock-gameplay:knight." },
           "spec": { "type": "string", "description": "Its specialization." },
           "rotation": { "type": "string", "description": "The rotation it plays from its class's rotations file; intended when left out, and every ability it knows when the file has no such rotation." },
           "gear": { "$ref": "#/$defs/gear", "description": "Its own gear tier, the fight's when left out." }

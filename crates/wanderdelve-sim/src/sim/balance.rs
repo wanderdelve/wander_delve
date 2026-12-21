@@ -140,11 +140,11 @@ mod tests {
         };
         write(
             "a.json",
-            r#"{"sim": {"world": "WORLD", "class": "adventur", "level": 1, "creature": "stock-creatures:boar"}, "runs": 2, "bands": {"timeToKill": [0, 1], "energy spent": [0, 1e6]}}"#,
+            r#"{"sim": {"world": "WORLD", "class": "adventur", "level": 1, "creature": "stock-gameplay:boar"}, "runs": 2, "bands": {"timeToKill": [0, 1], "energy spent": [0, 1e6]}}"#,
         );
         write(
             "b.json",
-            r#"{"sim": {"world": "WORLD", "class": "adventur", "level": 1, "creature": "stock-creatures:boar"}, "runs": 1, "bands": {"luck": [0, 1]}}"#,
+            r#"{"sim": {"world": "WORLD", "class": "adventur", "level": 1, "creature": "stock-gameplay:boar"}, "runs": 1, "bands": {"luck": [0, 1]}}"#,
         );
         let scenarios = read_scenarios(&dir).expect("scenarios");
         assert_eq!(scenarios.len(), 2);

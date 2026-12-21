@@ -1,0 +1,534 @@
+{
+  "name": "snowy forest",
+  "tags": [
+    "snowy forest"
+  ],
+  "color": "#b8cfd8",
+  "ground": {
+    "flat": {
+      "look": "snow",
+      "patch": "blueSnow",
+      "share": 0.3
+    },
+    "slope": {
+      "look": "snow",
+      "patch": "needles",
+      "share": 0.15
+    },
+    "steep": {
+      "look": "grayStone",
+      "patch": "blueSnow",
+      "share": 0.15
+    },
+    "shore": {
+      "look": "snow",
+      "patch": "gravel",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "snow",
+      "patch": "gravel",
+      "share": 0.4
+    }
+  },
+  "water": {
+    "color": "#e2f2fa",
+    "opacity": 0.98,
+    "still": 1
+  },
+  "clutter": [
+    {
+      "kind": "stock-objects:clutter/snow clump",
+      "per": 0.35,
+      "patches": 0.5
+    },
+    {
+      "kind": "stock-objects:clutter/twig",
+      "per": 0.06
+    },
+    {
+      "kind": "stock-objects:clutter/snow stone",
+      "per": 0.03
+    },
+    {
+      "kind": "stock-objects:clutter/frost grass",
+      "per": 0.06,
+      "patches": 0.2
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.35,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 0.4,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": false,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.0,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.3,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/snow clump",
+      "per": 0.5,
+      "patches": 0.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/snow stone",
+      "per": 0.1,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    }
+  ],
+  "scatters": [
+    {
+      "objects": [
+        "stock-objects:trees/snowy fir",
+        "stock-objects:trees/snowy spire fir",
+        "stock-objects:trees/dusted fir",
+        "stock-objects:trees/broad rime",
+        "stock-objects:trees/rime column"
+      ],
+      "spacing": 60,
+      "scale": [
+        0.85,
+        1.15
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            30
+          ],
+          [
+            30,
+            40,
+            0.75
+          ],
+          [
+            40,
+            50,
+            0.4
+          ]
+        ],
+        "aboveFloor": [
+          [
+            0,
+            200
+          ],
+          [
+            200,
+            400,
+            0.45
+          ],
+          [
+            400,
+            9999,
+            0.15
+          ]
+        ],
+        "water": [
+          [
+            0,
+            4,
+            0.3
+          ],
+          [
+            4,
+            9999
+          ]
+        ],
+        "edge": [
+          [
+            0,
+            50,
+            0.35
+          ],
+          [
+            50,
+            150,
+            0.7
+          ],
+          [
+            150,
+            9999
+          ]
+        ],
+        "cliff": [
+          [
+            0,
+            10,
+            0.25
+          ],
+          [
+            10,
+            9999
+          ]
+        ]
+      },
+      "subBiomes": {
+        "1": 0.35,
+        "2": 0.3
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:trees/young fir"
+      ],
+      "spacing": 220,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            40
+          ]
+        ],
+        "aboveFloor": [
+          [
+            0,
+            200
+          ],
+          [
+            200,
+            400,
+            0.45
+          ],
+          [
+            400,
+            9999,
+            0.15
+          ]
+        ],
+        "edge": [
+          [
+            0,
+            60,
+            2
+          ],
+          [
+            60,
+            9999
+          ]
+        ]
+      },
+      "subBiomes": {
+        "1": 0.6
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:trees/dead fir"
+      ],
+      "spacing": 600,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            40
+          ]
+        ]
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:stones/boulder"
+      ],
+      "spacing": 300,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            25
+          ]
+        ]
+      },
+      "subBiomes": {
+        "2": 4
+      }
+    }
+  ],
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse",
+      "clutter": [
+        {
+          "kind": "stock-objects:clutter/snow clump",
+          "per": 0.35,
+          "patches": 0.5
+        },
+        {
+          "kind": "stock-objects:clutter/twig",
+          "per": 0.06
+        },
+        {
+          "kind": "stock-objects:clutter/snow stone",
+          "per": 0.03
+        },
+        {
+          "kind": "stock-objects:clutter/frost grass",
+          "per": 0.06,
+          "patches": 0.2
+        },
+        {
+          "kind": "stock-objects:clutter/reeds",
+          "per": 1.4,
+          "patches": 0.6,
+          "water": {
+            "side": [
+              "in",
+              "out"
+            ],
+            "running": false,
+            "sea": false,
+            "edge": [
+              -1,
+              1
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/reeds",
+          "per": 0.5,
+          "patches": 0.35,
+          "water": {
+            "side": [
+              "in",
+              "out"
+            ],
+            "running": true,
+            "sea": false,
+            "edge": [
+              -1,
+              1
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/pebble",
+          "per": 1.5,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "running": true,
+            "edge": [
+              null,
+              3
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/stone",
+          "per": 0.35,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "running": true,
+            "edge": [
+              null,
+              3
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/pebble",
+          "per": 0.4,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "running": false,
+            "edge": [
+              null,
+              3
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/pebble",
+          "per": 1.0,
+          "water": {
+            "side": [
+              "in"
+            ],
+            "running": true,
+            "sea": false,
+            "edge": [
+              -2,
+              null
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/stone",
+          "per": 0.3,
+          "water": {
+            "side": [
+              "in"
+            ],
+            "running": true,
+            "sea": false,
+            "edge": [
+              -2,
+              null
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/lily",
+          "per": 0.3,
+          "patches": 0.45,
+          "water": {
+            "side": [
+              "on"
+            ],
+            "running": false,
+            "sea": false,
+            "edge": [
+              -6,
+              -0.5
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/waterweed",
+          "per": 0.5,
+          "patches": 0.4,
+          "water": {
+            "side": [
+              "in"
+            ],
+            "running": false,
+            "sea": false,
+            "edge": [
+              null,
+              -1.5
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/snow clump",
+          "per": 0.5,
+          "patches": 0.5,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "edge": [
+              null,
+              3
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/snow stone",
+          "per": 0.1,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "edge": [
+              null,
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

@@ -73,8 +73,10 @@ pub fn rename(kind: &str, record: &mut Value, rename: &dyn Fn(&str, &str) -> Opt
 
 impl World {
     /// Whether the World has a thing of kind `kind` (as the schemas' `x-refers` name kinds) by id
-    /// `id`, named from Land `land`, or None for a kind it can't say of.
+    /// `id`, named from Land `land`, or None for a kind it can't say of. Its own thing may be named
+    /// with its own slug, as `<slug>:<id>`, or bare.
     pub fn has(&self, kind: &str, id: &str, land: Option<&str>) -> Option<bool> {
+        let id = &*self.source.as_seen(&self.source.slug, id);
         Some(match kind {
             "item" => self.items.item(id).is_some(),
             "creature" => self.creature(id).is_some(),
@@ -153,29 +155,29 @@ mod tests {
     fn an_asset_named_with_its_package_is_found_there_and_a_bare_one_among_the_worlds_own() {
         let dir = tempfile::tempdir().unwrap();
         let world = package_with_sound(dir.path(), "small", true, "creak");
-        let stock = package_with_sound(dir.path(), "stock-sounds", false, "thud");
+        let stock = package_with_sound(dir.path(), "stock-audio", false, "thud");
         let set = Arc::new(PackageSet::open(&[world, stock]).unwrap());
         let world = crate::World::read_package(set, "small").unwrap();
 
-        assert_eq!(world.has("asset:sounds", "stock-sounds:thud", None), Some(true));
+        assert_eq!(world.has("asset:sounds", "stock-audio:thud", None), Some(true));
         assert_eq!(world.has("asset:sounds", "creak", None), Some(true));
         assert_eq!(
             world.has("asset:sounds", "thud", None),
             Some(false),
             "bare is the World's own"
         );
-        assert_eq!(world.has("asset:sounds", "stock-sounds:creak", None), Some(false));
+        assert_eq!(world.has("asset:sounds", "stock-audio:creak", None), Some(false));
         assert_eq!(
-            world.has("asset:sounds", "stock-sounds:thud-1", None),
+            world.has("asset:sounds", "stock-audio:thud-1", None),
             Some(false),
             "a sound is named by what its recordings are of"
         );
         assert_eq!(
-            world.has("asset:sounds", "stock-music:thud", None),
+            world.has("asset:sounds", "stock-nope:thud", None),
             Some(false),
             "no such package"
         );
-        assert_eq!(world.has("asset:scores", "stock-sounds:thud", None), Some(false));
+        assert_eq!(world.has("asset:scores", "stock-audio:thud", None), Some(false));
     }
 
     #[test]

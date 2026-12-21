@@ -50,7 +50,7 @@ fn cellar() -> (Game, Conn, tempfile::TempDir) {
         [96.0, 100.0],
         json!({"text": "Mind the rats.", "present": once}),
     );
-    let loot = json!({"items": [{"item": "stock-items:oat-cake"}]});
+    let loot = json!({"items": [{"item": "stock-gameplay:oat-cake"}]});
     object(
         &mut world,
         "note0001",
@@ -69,7 +69,7 @@ fn cellar() -> (Game, Conn, tempfile::TempDir) {
         &mut world,
         &[("flags", "cellar", r#"{"id": "cellar", "name": "The cellar"}"#)],
     );
-    set_starts(&mut world, "stock-system:human", &[("main", [100.0, 100.0])]);
+    set_starts(&mut world, "stock-gameplay:human", &[("main", [100.0, 100.0])]);
     let (dir, _, set) = set_with(&mut world);
     let world = Arc::new(World::read_package(set, &world.manifest.slug).unwrap());
     let mut game = Game::new(world, None);

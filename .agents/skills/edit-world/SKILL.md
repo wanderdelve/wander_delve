@@ -18,7 +18,7 @@ In the examples here and in the other skills:
 - `$W` is the package's folder, and `$P` the folder of installed packages. Give `--packages $P` to any command that has it, or other packages' creatures, objects and structures aren't found. Every package it depends on has to be there, and `validate` reads only release zips.
 - A package with several Lands needs `--land KEY` too. `get` and `lore link` need it for anything on a Land, even when there's only one.
 - Places are `X,Z` in feet, x east and z south. Heights are feet over the sea. Turns and slopes are degrees.
-- A bare id is the package's own thing. Another package's is `<package>:<id>`, such as `stock-creatures:wolf`.
+- A bare id is the package's own thing. Another package's is `<package>:<id>`, such as `stock-gameplay:wolf`.
 
 ## Work safely
 
@@ -30,13 +30,13 @@ Start from a release zip with `wanderdelve-server unpack`, and make a new one wi
 
 ```sh
 delvedit new worlds "Old Keep"                          # makes worlds/old-keep, an empty package
-delvedit depend add $W stock-system --packages $P       # the newest installed
+delvedit depend add $W stock-gameplay --packages $P       # the newest installed
 delvedit land add $W "Keep Isle" --squares 2x2          # flat ground, 10 ft over the sea
 delvedit world make $W
-delvedit world change $W --fields '{"levelCap": 10, "classes": ["stock-system:knight"]}' --packages $P
+delvedit world change $W --fields '{"levelCap": 10, "classes": ["stock-gameplay:knight"]}' --packages $P
 ```
 
-- Add every package it uses things from, such as `stock-biomes` and `stock-creatures`. `--version` takes an older one, and `--exact` only that release.
+- Add every package it uses things from, such as `stock-objects` and `stock-gameplay`. `--version` takes an older one, and `--exact` only that release.
 - A Land starts as 1 to 8 squares each way. No command adds or removes squares yet.
 - Every `--turn` and `--yaw` counts clockwise from above, and commands print turns the same way. 0 faces south (+z).
 - A World needs an arrival and an origin offered there before anyone can play it: `arrival add`, then `origin offer`.
@@ -136,7 +136,7 @@ Ground nobody painted takes its climate's biome for its kind of ground: flat, st
 
 ```sh
 delvedit climate show $W --packages $P
-delvedit biome paint $W --biome stock-biomes:forest --at 900,900 --radius 400 --slope 0,35 --packages $P
+delvedit biome paint $W --biome stock-objects:forest --at 900,900 --radius 400 --slope 0,35 --packages $P
 delvedit biome bake $W --packages $P
 delvedit fill $W --area 500,500 --area 1300,500 --area 1300,1300 --area 500,1300 --packages $P
 delvedit clear-scatter $W --at 900,900 --radius 40 --packages $P

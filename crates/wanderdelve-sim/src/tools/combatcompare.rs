@@ -112,7 +112,7 @@ fn compare(
     for id in f.mobs() {
         let name = f.who[&id]
             .creature
-            .trim_start_matches("stock-creatures:")
+            .trim_start_matches("stock-gameplay:")
             .to_string();
         *mobs.entry(name).or_default() += 1;
     }
@@ -277,7 +277,7 @@ mod tests {
         let s = Setup {
             class: "adventur".into(),
             level: 3,
-            creature: "stock-creatures:boar".into(),
+            creature: "stock-gameplay:boar".into(),
             distance: 30.0,
             limit: 600.0,
             layout: Some(Layout {

@@ -22,7 +22,7 @@ fn a_games_details_name_its_origins_and_classes() {
     );
     let details = worlds_in(dir.path()).details("games/fixture").unwrap();
     assert_eq!(details.origins.len(), 1);
-    assert_eq!(details.origins[0].id, "stock-system:human");
+    assert_eq!(details.origins[0].id, "stock-gameplay:human");
     assert_eq!(details.origins[0].name, "Human");
     assert_eq!(details.origins[0].body, "humanoid");
     for class in &details.classes {
@@ -58,7 +58,7 @@ fn your_characters_come_from_the_games_save_file() {
     let knight = Character {
         id: 4,
         handle: "Nev".into(),
-        class: Some("stock-system:knight".into()),
+        class: Some("stock-gameplay:knight".into()),
         specialization: Some("praesidium".into()),
         level: 24,
         ..Default::default()
@@ -70,7 +70,7 @@ fn your_characters_come_from_the_games_save_file() {
         worlds.characters("games/mine", "nev"),
         Ok(vec![CharacterEntry {
             id: 4,
-            class: Some("stock-system:knight".into()),
+            class: Some("stock-gameplay:knight".into()),
             specialization: Some("praesidium".into()),
             level: 24,
         }])
@@ -112,7 +112,7 @@ fn an_installed_world_release_offers_characters_from_the_packages_it_needs() {
         .by_hash(&crate::testing::world_release(&mut fixture).hash)
         .unwrap();
     let details = worlds.details(&id).unwrap();
-    assert_eq!(details.origins[0].id, "stock-system:human");
+    assert_eq!(details.origins[0].id, "stock-gameplay:human");
 }
 
 /// Gives the Game in `folder` a character for each of `players`, a human of no class.
@@ -122,7 +122,7 @@ pub fn players_in(folder: &Path, players: &[&str]) {
         saves
             .create_character(&wanderdelve_protocol::create::NewCharacter {
                 player: (*player).into(),
-                origin: "stock-system:human".into(),
+                origin: "stock-gameplay:human".into(),
                 ..Default::default()
             })
             .unwrap();
