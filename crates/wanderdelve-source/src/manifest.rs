@@ -176,20 +176,16 @@ fn is_hash(hash: &str) -> bool {
 }
 
 impl Version {
-    /// Whether it serves a dependency that names version `least`: `least` or newer in its series,
-    /// since a new major version may take away or change what an older one had, as a new minor one
-    /// may under 1.0.
+    /// Whether it serves a dependency that names version `least`: `least` or newer of the same
+    /// major. A new minor version only adds, and a new major one may take away or change what an
+    /// older one had.
     pub fn meets(self, least: Version) -> bool {
-        self >= least && self.major == least.major && (least.major > 0 || self.minor == least.minor)
+        self >= least && self.major == least.major
     }
 
-    /// The versions that serve a dependency naming it, `1.x`, or under 1.0 `0.2.x`.
+    /// The versions that serve a dependency naming it: those of its major, `1.x`.
     pub fn series(self) -> String {
-        if self.major > 0 {
-            format!("{}.x", self.major)
-        } else {
-            format!("0.{}.x", self.minor)
-        }
+        format!("{}.x", self.major)
     }
 }
 
@@ -282,10 +278,10 @@ mod tests {
         assert!(!v("1.2.9").meets(v("1.3.0")));
         assert!(!v("2.0.0").meets(v("1.3.0")));
         assert!(v("0.2.5").meets(v("0.2.1")));
-        assert!(!v("0.3.0").meets(v("0.2.1")));
+        assert!(v("0.3.0").meets(v("0.2.1")));
         assert!(!v("1.0.0").meets(v("0.2.1")));
         assert_eq!(v("1.3.0").series(), "1.x");
-        assert_eq!(v("0.2.1").series(), "0.2.x");
+        assert_eq!(v("0.2.1").series(), "0.x");
     }
 
     #[test]

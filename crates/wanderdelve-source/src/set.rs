@@ -318,7 +318,7 @@ mod tests {
     use crate::manifest::{Dependency, Version};
 
     fn package(root: &Path, slug: &str, version: u32, dependencies: Vec<Dependency>) -> PathBuf {
-        package_at(root, slug, slug, &format!("0.{version}.0"), dependencies)
+        package_at(root, slug, slug, &format!("{version}.0.0"), dependencies)
     }
 
     /// Package `slug` at version `version` in folder `dir` of `root`.
@@ -338,12 +338,13 @@ mod tests {
         path
     }
 
-    fn needs(slug: &str, minor: u32) -> Dependency {
+    /// A need of package `slug` at version `major`.0.0 or later, up to the next major.
+    fn needs(slug: &str, major: u32) -> Dependency {
         Dependency {
             slug: slug.into(),
             version: Some(Version {
-                major: 0,
-                minor,
+                major,
+                minor: 0,
                 patch: 0,
             }),
             hash: None,
@@ -359,7 +360,7 @@ mod tests {
         let set = PackageSet::in_folder(dir.path()).unwrap();
         let slugs: Vec<_> = set.members().iter().map(Member::slug).collect();
         assert_eq!(slugs, ["stock-fonts", "stock-music"]);
-        assert_eq!(set.get("stock-fonts").unwrap().manifest.version.minor, 2);
+        assert_eq!(set.get("stock-fonts").unwrap().manifest.version.major, 2);
         assert!(
             PackageSet::in_folder(&dir.path().join("none"))
                 .unwrap()
@@ -370,16 +371,16 @@ mod tests {
     #[test]
     fn a_folder_s_set_takes_the_newest_version_the_others_need() {
         let dir = tempfile::tempdir().unwrap();
-        package_at(dir.path(), "fonts-a", "stock-fonts", "0.2.0", vec![]);
-        package_at(dir.path(), "fonts-b", "stock-fonts", "0.2.1", vec![]);
-        package_at(dir.path(), "fonts-c", "stock-fonts", "0.3.0", vec![]);
+        package_at(dir.path(), "fonts-a", "stock-fonts", "2.0.0", vec![]);
+        package_at(dir.path(), "fonts-b", "stock-fonts", "2.1.0", vec![]);
+        package_at(dir.path(), "fonts-c", "stock-fonts", "3.0.0", vec![]);
         let version = |set: &PackageSet| set.get("stock-fonts").unwrap().manifest.version.to_string();
-        assert_eq!(version(&PackageSet::in_folder(dir.path()).unwrap()), "0.3.0");
+        assert_eq!(version(&PackageSet::in_folder(dir.path()).unwrap()), "3.0.0");
         package(dir.path(), "stock-music", 1, vec![needs("stock-fonts", 2)]);
-        assert_eq!(version(&PackageSet::in_folder(dir.path()).unwrap()), "0.2.1");
+        assert_eq!(version(&PackageSet::in_folder(dir.path()).unwrap()), "2.1.0");
         package(dir.path(), "stock-sounds", 1, vec![needs("stock-fonts", 3)]);
         let set = PackageSet::in_folder(dir.path()).unwrap();
-        assert_eq!(version(&set), "0.3.0", "no version meets both, so the newest");
+        assert_eq!(version(&set), "3.0.0", "no version meets both, so the newest");
         let slugs: Vec<_> = set.members().iter().map(Member::slug).collect();
         assert_eq!(
             slugs,
@@ -396,25 +397,25 @@ mod tests {
             &shelf,
             "system",
             "stock-system",
-            "0.2.0",
+            "2.0.0",
             vec![needs("stock-items", 1)],
         );
-        package_at(&shelf, "items-1", "stock-items", "0.1.0", vec![]);
-        package_at(&shelf, "items-2", "stock-items", "0.2.0", vec![]);
-        package_at(&shelf, "music", "stock-music", "0.1.0", vec![]);
+        package_at(&shelf, "items-1", "stock-items", "1.0.0", vec![]);
+        package_at(&shelf, "items-2", "stock-items", "2.0.0", vec![]);
+        package_at(&shelf, "music", "stock-music", "1.0.0", vec![]);
         package_at(
             &shelf,
             "other",
             "other-world",
-            "0.1.0",
+            "1.0.0",
             vec![needs("stock-music", 1)],
         );
-        package_at(&shelf, "mine-old", "mine", "0.0.1", vec![]);
+        package_at(&shelf, "mine-old", "mine", "0.1.0", vec![]);
         let own = package_at(
             dir.path(),
             "mine",
             "mine",
-            "0.1.0",
+            "1.0.0",
             vec![needs("stock-system", 2)],
         );
 
@@ -427,7 +428,7 @@ mod tests {
         );
         assert_eq!(
             set.get("stock-items").unwrap().manifest.version.to_string(),
-            "0.1.0",
+            "1.0.0",
             "the newest that meets what's needed"
         );
     }
@@ -440,23 +441,23 @@ mod tests {
                 dir.path(),
                 "system-1",
                 "stock-system",
-                "0.1.0",
+                "1.0.0",
                 vec![needs("stock-items", 1)],
             ),
             package_at(
                 dir.path(),
                 "system-2",
                 "stock-system",
-                "0.2.0",
+                "2.0.0",
                 vec![needs("stock-items", 2)],
             ),
-            package_at(dir.path(), "items-1", "stock-items", "0.1.0", vec![]),
-            package_at(dir.path(), "items-2", "stock-items", "0.2.0", vec![]),
+            package_at(dir.path(), "items-1", "stock-items", "1.0.0", vec![]),
+            package_at(dir.path(), "items-2", "stock-items", "2.0.0", vec![]),
             package_at(
                 dir.path(),
                 "other",
                 "other-world",
-                "0.1.0",
+                "1.0.0",
                 vec![needs("stock-system", 2)],
             ),
         ];
@@ -510,13 +511,13 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(
-            err.contains("needs stock-fonts 0.3.0 or a later 0.3.x, and 0.2.0 is here"),
+            err.contains("needs stock-fonts 3.0.0 or a later 3.x, and 2.0.0 is here"),
             "{err}"
         );
-        let new = package_at(dir.path(), "fonts-new", "stock-fonts", "0.4.0", vec![]);
+        let new = package_at(dir.path(), "fonts-new", "stock-fonts", "4.0.0", vec![]);
         let err = PackageSet::open(&[music.clone(), new]).unwrap_err().to_string();
         assert!(
-            err.contains("needs stock-fonts 0.3.0 or a later 0.3.x, and 0.4.0 is here"),
+            err.contains("needs stock-fonts 3.0.0 or a later 3.x, and 4.0.0 is here"),
             "{err}"
         );
         let other = tempfile::tempdir().unwrap();

@@ -61,7 +61,7 @@ fn installed_packages_list_worlds_and_newest() {
     let packages = Packages::new(dir.path().join("packages"));
     for (slug, world, version) in [
         ("stock-bits", false, "0.2.0"),
-        ("stock-bits", false, "0.10.0"),
+        ("stock-bits", false, "1.10.0"),
         ("small", true, "1.0.0"),
     ] {
         packages
@@ -76,10 +76,10 @@ fn installed_packages_list_worlds_and_newest() {
     };
     assert_eq!(
         listed(packages.list()),
-        ["small 1.0.0", "stock-bits 0.2.0", "stock-bits 0.10.0"]
+        ["small 1.0.0", "stock-bits 0.2.0", "stock-bits 1.10.0"]
     );
     assert_eq!(listed(packages.worlds()), ["small 1.0.0"]);
-    assert_eq!(listed(packages.newest()), ["small 1.0.0", "stock-bits 0.10.0"]);
+    assert_eq!(listed(packages.newest()), ["small 1.0.0", "stock-bits 1.10.0"]);
     let needs = |version: &str| wanderdelve_source::manifest::Dependency {
         slug: "stock-bits".into(),
         version: Some(version.parse().unwrap()),
@@ -90,8 +90,8 @@ fn installed_packages_list_worlds_and_newest() {
         ["stock-bits 0.2.0"]
     );
     assert_eq!(
-        listed(packages.for_needs(&[needs("0.3.0")])),
-        ["stock-bits 0.10.0"],
+        listed(packages.for_needs(&[needs("2.0.0")])),
+        ["stock-bits 1.10.0"],
         "none meets it, so the newest"
     );
 }

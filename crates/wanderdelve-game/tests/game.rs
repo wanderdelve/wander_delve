@@ -18,9 +18,10 @@ fn release(dir: &Path, mut p: Package) -> PathBuf {
         .unwrap()
 }
 
-/// A small World needing `stock-bits` 0.1.0 or a later 0.1.x, released with three versions of it.
+/// A small World needing `stock-bits` 0.1.0 or a later 0.x, released with three versions of it,
+/// one of them of the next major.
 fn released(dir: &Path) -> PathBuf {
-    for version in ["0.1.0", "0.1.1", "0.2.0"] {
+    for version in ["0.1.0", "0.1.1", "1.0.0"] {
         let mut m = Manifest::new("stock-bits", "Bits");
         m.version = version.parse().unwrap();
         release(dir, Package::new(m));
@@ -136,7 +137,7 @@ fn a_game_of_packages_that_dont_fit_together_is_refused_saying_which() {
     assert!(matches!(err, Error::Unfit(_)));
     assert_eq!(
         err.to_string(),
-        "these packages don't fit together: hills 0.1.0 needs stock-bits 0.1.1 or a later 0.1.x, \
+        "these packages don't fit together: hills 0.1.0 needs stock-bits 0.1.1 or a later 0.x, \
          and the others need 0.1.0"
     );
     assert!(!folder.exists());
@@ -180,11 +181,11 @@ fn a_games_packages_dont_hang_on_the_order_its_world_lists_them() {
         (vec![halls.clone()], "0.3.0"),
         (
             vec![later.clone(), halls.clone()],
-            "needs stock-bits 0.3.1 or a later 0.3.x",
+            "needs stock-bits 0.3.1 or a later 0.x",
         ),
         (
             vec![halls.clone(), later],
-            "needs stock-bits 0.3.1 or a later 0.3.x",
+            "needs stock-bits 0.3.1 or a later 0.x",
         ),
         (vec![exact.clone(), halls.clone()], refused),
         (vec![halls, exact], refused),
