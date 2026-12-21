@@ -859,6 +859,7 @@ impl Session {
 
     /// Hands the renderer the world's picture of `size` pixels: you and everyone near, posed as
     /// you move, and the ground with the packages' objects and the world's own on it.
+    #[allow(clippy::too_many_arguments)]
     fn picture(
         &mut self,
         shared: &mut Shared,
