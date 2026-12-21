@@ -286,6 +286,21 @@ fn while_you_arrange_the_bars_slots_and_registers_are_tapped_not_flicked() {
         0.2,
     );
     assert_eq!(moves.tapped, [(4, 0), (3, 1)]);
+    // Or shown without holding it, since the spellbook covers shift.
+    let mut fingers = Touch {
+        binding: true,
+        shift_shown: true,
+        ..Default::default()
+    };
+    let moves = fed_at(&mut fingers, &[touch(6, TouchPhase::Start, up)], 0.3);
+    assert_eq!(moves.tapped, [(3, 1)]);
+    fingers.binding = false;
+    let moves = fed_at(
+        &mut fingers,
+        &[touch(7, TouchPhase::Start, at), touch(7, TouchPhase::End, at)],
+        0.4,
+    );
+    assert_eq!(moves.fired, [(1, 0)], "play fires the plain bars");
 }
 
 #[test]

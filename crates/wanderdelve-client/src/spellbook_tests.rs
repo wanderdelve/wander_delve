@@ -151,4 +151,10 @@ fn on_a_phone_a_tap_chooses_an_ability_and_another_lets_it_go() {
     harness.get_by_label("Tile for Holy Smite").click();
     harness.run();
     assert_eq!(harness.state().chosen, None);
+    harness.get_by_label("Shifted bars").click();
+    harness.run();
+    assert!(
+        harness.state().shifted,
+        "shift's under it, so it shows the shifted bars itself"
+    );
 }

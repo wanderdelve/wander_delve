@@ -354,6 +354,9 @@ pub struct Touch {
     /// Whether you're arranging the bars, the spellbook open: the registers' slots show beside
     /// them to tap, and they flick nothing.
     pub binding: bool,
+    /// While you arrange the bars, whether the shifted bars show, as if shift were held: the
+    /// spellbook's over shift.
+    pub shift_shown: bool,
     tapped: Vec<(usize, usize)>,
 }
 
@@ -531,9 +534,9 @@ impl Touch {
         }
     }
 
-    /// Whether a finger's holding shift.
+    /// Whether a finger's holding shift, or the shifted bars are shown to arrange.
     fn shifted(&self) -> bool {
-        self.fingers.values().any(|f| f.role == Role::Shift)
+        (self.binding && self.shift_shown) || self.fingers.values().any(|f| f.role == Role::Shift)
     }
 
     /// The register or cell being flicked, and where the finger is, if one is.

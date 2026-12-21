@@ -103,6 +103,8 @@ pub struct Spellbook {
     pub chosen: Option<String>,
     /// Whether it shows Interface actions, not abilities.
     pub interface: bool,
+    /// On a phone, whether the registers show their shifted bars to arrange.
+    pub shifted: bool,
 }
 
 impl Spellbook {
@@ -153,6 +155,9 @@ impl Spellbook {
                         self.interface = true;
                     }
                 });
+                if phone.is_some() {
+                    ui.checkbox(&mut self.shifted, "Shifted bars");
+                }
                 ui.separator();
                 if phone.is_some() {
                     ui.label(crate::theme::muted(

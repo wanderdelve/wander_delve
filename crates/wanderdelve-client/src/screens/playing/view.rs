@@ -101,6 +101,7 @@ impl Session {
             self.bind_held = None;
         }
         self.touch.binding = self.spellbook.open;
+        self.touch.shift_shown = self.spellbook.shifted;
         self.touch.cells = match self.party_frames.grid {
             Some(grid) if phone && shared.options.interface.grid_flicks => {
                 let on_grid = |(r, _): &&(egui::Rect, i64)| grid.contains(r.center());
