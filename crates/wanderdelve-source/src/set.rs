@@ -129,7 +129,9 @@ pub fn choose(candidates: Vec<(Manifest, PathBuf)>, needs: Option<&[Dependency]>
 }
 
 /// Each package in folder `dir`, a folder with a package.json or a release zip, with its manifest,
-/// in order of path. None when the folder isn't there.
+/// in order of path. None when the folder isn't there. A release whose manifest doesn't read, such
+/// as one made in an older format, is left out, since a release never changes; a folder's is
+/// refused, to be put right.
 fn candidates_in(dir: &Path) -> Result<Vec<(Manifest, PathBuf)>, Error> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
         .into_iter()
@@ -144,8 +146,11 @@ fn candidates_in(dir: &Path) -> Result<Vec<(Manifest, PathBuf)>, Error> {
     found.sort();
     let mut candidates = Vec::new();
     for path in found {
-        let manifest = Manifest::read(&Folder::open(&path)?)
-            .map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
+        let manifest = match Manifest::read(&Folder::open(&path)?) {
+            Ok(manifest) => manifest,
+            Err(_) if path.is_file() => continue,
+            Err(e) => return Err(Error::Invalid(path.display().to_string(), e.to_string())),
+        };
         candidates.push((manifest, path));
     }
     Ok(candidates)
@@ -358,6 +363,30 @@ mod tests {
             PackageSet::in_folder(&dir.path().join("none"))
                 .unwrap()
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_folder_s_set_leaves_out_a_release_that_wont_read_but_not_a_source_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        package(dir.path(), "stock-fonts", 2, vec![]);
+        let old = dir.path().join("stock-fonts-0.1.0-00000000.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&old).unwrap());
+        zip.start_file("package.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        std::io::Write::write_all(
+            &mut zip,
+            br#"{"slug":"stock-fonts","name":"F","version":"0.1.0","format":1}"#,
+        )
+        .unwrap();
+        zip.finish().unwrap();
+        let set = PackageSet::in_folder(dir.path()).unwrap();
+        assert_eq!(set.get("stock-fonts").unwrap().manifest.version.major, 2);
+
+        std::fs::write(dir.path().join("stock-fonts/package.json"), "{ not json").unwrap();
+        assert!(
+            PackageSet::in_folder(dir.path()).is_err(),
+            "a source folder is put right"
         );
     }
 
