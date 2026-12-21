@@ -157,7 +157,7 @@ fn read_text(text: &str) -> Result<File> {
     read(&write(text).0)
 }
 
-const STEADY: &str = r#"{"class": "stock-gameplay:knight", "rotations": [{
+const STEADY: &str = r#"{"class": "stock-gameplay:warrior", "rotations": [{
   "name": "steady", "spec": "praesidium", "about": "spends momentum at 3",
   "variables": {"flush": "momentum >= 3"},
   "lists": {
@@ -209,7 +209,7 @@ fn a_rotation_picks_the_first_entry_that_holds_and_can_be_used() {
 #[test]
 fn check_says_what_doesnt_fit_the_class() {
     let f = read_text(
-        r#"{"class": "stock-gameplay:knight", "rotations": [{"name": "bad", "spec": "p", "lists": {"main": [
+        r#"{"class": "stock-gameplay:warrior", "rotations": [{"name": "bad", "spec": "p", "lists": {"main": [
 	  {"use": "fireball", "if": "mana > 3"},
 	  {"use": "strikekn", "if": "target.has(nope) || ready(fireball) || enemies(x) || var.none || bogus(sx)"}
 	]}}]}"#,
@@ -275,7 +275,7 @@ fn read_refuses_what_cant_be_played() {
 #[test]
 fn a_rotation_is_for_a_job_and_damage_without_one() {
     let f = read_text(
-        r#"{"class": "stock-gameplay:knight", "rotations": [
+        r#"{"class": "stock-gameplay:warrior", "rotations": [
 	  {"name": "a", "spec": "praesidium", "lists": {"main": [{"use": "strikekn"}]}},
 	  {"name": "b", "spec": "praesidium", "for": "tanking", "lists": {"main": [{"use": "strikekn"}]}},
 	  {"name": "c", "spec": "arcana", "for": "damage", "lists": {"main": [{"use": "strikekn"}]}},
@@ -302,7 +302,7 @@ const MAIN_ONLY: &str = r#"{"name": "a", "spec": "praesidium", "lists": {"main":
 #[test]
 fn focuses_are_the_class_wide_ones_and_the_specs_own() {
     let f = read_text(&format!(
-        r#"{{"class": "stock-gameplay:knight", "rotations": [{MAIN_ONLY}], "focuses": [
+        r#"{{"class": "stock-gameplay:warrior", "rotations": [{MAIN_ONLY}], "focuses": [
 	  {{"name": "crit", "weights": {{"critRating": 1}}}},
 	  {{"name": "haste", "spec": "praesidium", "weights": {{"hasteRating": 2}}}},
 	  {{"name": "mastery", "spec": "other", "weights": {{"masteryRating": 1}}}}

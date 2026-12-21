@@ -5,7 +5,7 @@
 //!
 //! ```json
 //! {
-//!   "class": "stock-gameplay:knight",
+//!   "class": "stock-gameplay:warrior",
 //!   "rotations": [{
 //!     "name": "steady", "spec": "praesidium", "for": "damage", "about": "builds momentum, spends it at 3",
 //!     "variables": { "flush": "momentum >= 3" },

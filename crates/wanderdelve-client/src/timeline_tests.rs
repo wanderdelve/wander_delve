@@ -140,7 +140,7 @@ fn looks_come_from_the_classes_json() {
 
 #[test]
 fn every_stock_ability_reads_its_look() {
-    for name in ["cleric", "druid", "knight", "monk"] {
+    for name in ["druid", "mage", "paladin", "warrior"] {
         let raw = std::fs::read(format!(
             "{}/../../stock/stock-gameplay/records/classes/{name}.json",
             env!("CARGO_MANIFEST_DIR")

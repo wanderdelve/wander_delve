@@ -91,7 +91,7 @@ impl WorldDetails {
     }
 }
 
-/// An id made readable when there's nothing better: `stock-gameplay:knight` reads `Knight`.
+/// An id made readable when there's nothing better: `stock-gameplay:warrior` reads `Warrior`.
 fn readable(id: &str) -> String {
     let last = id.rsplit(['/', ':']).next().unwrap_or(id);
     let mut chars = last.chars();

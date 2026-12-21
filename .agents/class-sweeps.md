@@ -6,7 +6,7 @@
 
 ```sh
 cargo run --release -p wanderdelve-sim --bin wanderdelve-sweep -- --world WORLD      # every damage specialization
-cargo run --release -p wanderdelve-sim --bin wanderdelve-sweep -- --world WORLD --only druid,monk/artist --levels 20,60 --gear uncommon
+cargo run --release -p wanderdelve-sim --bin wanderdelve-sweep -- --world WORLD --only druid,paladin/avenger --levels 20,60 --gear uncommon
 ```
 
 A World offers the classes its settings list. To sweep a System on its own, give its folder and where its rotations are: `--world stock/stock-gameplay --rotations-dir data/stock-gameplay`.

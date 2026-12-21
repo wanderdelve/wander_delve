@@ -155,10 +155,10 @@ async fn refuses_a_name_it_doesnt_know_and_drops_a_bad_message() {
     next_of(&mut ada, &["<closed>"]).await;
 }
 
-/// A world whose humans can be knights, and nothing else.
+/// A world whose humans can be warriors, and nothing else.
 const KNIGHTS: &str = r#"{
-    "classes": ["stock-gameplay:knight", "stock-gameplay:monk"],
-    "origins": [{"origin": "stock-gameplay:human", "classes": ["stock-gameplay:knight"], "arrivals": ["start"]}]}"#;
+    "classes": ["stock-gameplay:warrior", "stock-gameplay:paladin"],
+    "origins": [{"origin": "stock-gameplay:human", "classes": ["stock-gameplay:warrior"], "arrivals": ["start"]}]}"#;
 
 async fn send(ws: &mut Ws, text: &str) {
     ws.send(Message::Text(text.into())).await.unwrap();
@@ -242,12 +242,12 @@ async fn a_character_with_no_class_picks_one_and_keeps_it() {
     let mut ada = connect(server.addr, "Ada").await;
     let ask = next(&mut ada).await;
     assert_eq!(ask["type"], "pickClass");
-    assert_eq!(ask["classes"], serde_json::json!(["stock-gameplay:knight"]));
+    assert_eq!(ask["classes"], serde_json::json!(["stock-gameplay:warrior"]));
     send(&mut ada, r#"{"type":"heartbeat","t":0,"at":[0,0,0]}"#).await;
-    send(&mut ada, r#"{"type":"pick","class":"stock-gameplay:knight"}"#).await;
+    send(&mut ada, r#"{"type":"pick","class":"stock-gameplay:warrior"}"#).await;
     let welcome = next(&mut ada).await;
     assert_eq!(welcome["type"], "welcome");
-    assert_eq!(welcome["you"]["class"], "stock-gameplay:knight");
+    assert_eq!(welcome["you"]["class"], "stock-gameplay:warrior");
     drop(ada);
 
     let mut again = connect(server.addr, "Ada").await;
@@ -259,11 +259,11 @@ async fn a_class_its_origin_cant_take_is_refused() {
     let server = start_in(KNIGHTS).await;
     let mut bob = connect(server.addr, "Bob").await;
     assert_eq!(next(&mut bob).await["type"], "pickClass");
-    send(&mut bob, r#"{"type":"pick","class":"stock-gameplay:monk"}"#).await;
+    send(&mut bob, r#"{"type":"pick","class":"stock-gameplay:paladin"}"#).await;
     let refused = next(&mut bob).await;
     assert_eq!(
         refused["message"],
-        "your character's origin can't take \"stock-gameplay:monk\" here"
+        "your character's origin can't take \"stock-gameplay:paladin\" here"
     );
     assert_eq!(next(&mut bob).await["type"], "<closed>");
 }
@@ -352,7 +352,7 @@ async fn create_as(addr: std::net::SocketAddr, new: serde_json::Value, headers: 
 #[tokio::test]
 async fn a_player_makes_characters_and_plays_one_at_a_time_by_their_name() {
     let server = start_in(KNIGHTS).await;
-    let knight = serde_json::json!({"player": " Nev ", "origin": "stock-gameplay:human", "class": "stock-gameplay:knight", "look": {}});
+    let knight = serde_json::json!({"player": " Nev ", "origin": "stock-gameplay:human", "class": "stock-gameplay:warrior", "look": {}});
     let first = create(server.addr, knight.clone()).await;
     assert_eq!(first["error"], "");
     let second = create(server.addr, knight.clone()).await;
@@ -363,24 +363,24 @@ async fn a_player_makes_characters_and_plays_one_at_a_time_by_their_name() {
     assert_eq!(
         listed,
         serde_json::json!([
-            {"id": first, "class": "stock-gameplay:knight", "specialization": null, "level": 1},
-            {"id": second, "class": "stock-gameplay:knight", "specialization": null, "level": 1},
+            {"id": first, "class": "stock-gameplay:warrior", "specialization": null, "level": 1},
+            {"id": second, "class": "stock-gameplay:warrior", "specialization": null, "level": 1},
         ])
     );
 
     let monk = create(
         server.addr,
-        serde_json::json!({"player": "Nev", "origin": "stock-gameplay:human", "class": "stock-gameplay:monk"}),
+        serde_json::json!({"player": "Nev", "origin": "stock-gameplay:human", "class": "stock-gameplay:paladin"}),
     )
     .await;
     assert_eq!(monk["id"], 0);
     assert_eq!(
         monk["error"],
-        "that origin can't take \"stock-gameplay:monk\" here"
+        "that origin can't take \"stock-gameplay:paladin\" here"
     );
     let nameless = create(
         server.addr,
-        serde_json::json!({"player": " ", "origin": "stock-gameplay:human", "class": "stock-gameplay:knight"}),
+        serde_json::json!({"player": " ", "origin": "stock-gameplay:human", "class": "stock-gameplay:warrior"}),
     )
     .await;
     assert_eq!(nameless["error"], "give your name");
@@ -430,7 +430,7 @@ async fn an_open_server_lets_in_only_those_who_log_in() {
         "log in with your name and password"
     );
 
-    let knight = serde_json::json!({"origin": "stock-gameplay:human", "class": "stock-gameplay:knight"});
+    let knight = serde_json::json!({"origin": "stock-gameplay:human", "class": "stock-gameplay:warrior"});
     let refused = create_as(server.addr, knight.clone(), &login("Nev", "secret1", "wrong")).await;
     assert_eq!(
         refused["error"],
@@ -541,7 +541,7 @@ async fn a_players_character_has_its_own_keys_still_when_it_goes_back_to_theirs(
         server.addr,
         "POST",
         "/characters",
-        r#"{"player": "Nev", "origin": "stock-gameplay:human", "class": "stock-gameplay:knight"}"#,
+        r#"{"player": "Nev", "origin": "stock-gameplay:human", "class": "stock-gameplay:warrior"}"#,
     )
     .await;
     let id = serde_json::from_str::<serde_json::Value>(&made.1).unwrap()["id"]
@@ -955,7 +955,7 @@ async fn an_admin_manages_the_stopped_game_as_manage_does_one_on_its_machine() {
     assert_eq!(code, 409, "not while it's running: {why}");
 
     server.stop_in(0).await.unwrap();
-    support::players_in(&folder, &[("Ada", "stock-gameplay:knight")]);
+    support::players_in(&folder, &[("Ada", "stock-gameplay:warrior")]);
     let (code, users) = admin(addr, "GET", "/admin/users", &nev).await;
     assert_eq!((code, users["mode"].as_str()), (200, Some("trusted")));
     let names: Vec<&str> = users["players"]
@@ -970,7 +970,7 @@ async fn an_admin_manages_the_stopped_game_as_manage_does_one_on_its_machine() {
     let (code, characters) = admin(addr, "GET", &format!("/admin/players/{ada}/characters"), &nev).await;
     assert_eq!(
         (code, characters[0]["class"].as_str()),
-        (200, Some("stock-gameplay:knight"))
+        (200, Some("stock-gameplay:warrior"))
     );
 
     let ban = serde_json::json!({"ban": ada}).to_string();

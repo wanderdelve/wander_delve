@@ -46,7 +46,7 @@ fn last_of<'a>(heard: &'a [serde_json::Value], t: &str) -> &'a serde_json::Value
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bot_equips_and_uses_what_its_given() {
     let (dir, world) = support::package_world(
-        r#"{"classes": ["stock-gameplay:knight"],
+        r#"{"classes": ["stock-gameplay:warrior"],
             "origins": [{"origin": "stock-gameplay:human", "arrivals": ["start"]}]}"#,
         &["main"],
         &[("main/arrivals", "start", r#"{"id": "start", "at": [10, 20]}"#)],
@@ -65,10 +65,10 @@ async fn a_bot_equips_and_uses_what_its_given() {
             id: 1,
             name: "Ada".into(),
             origin: Some("stock-gameplay:human".into()),
-            class: Some("stock-gameplay:knight".into()),
+            class: Some("stock-gameplay:warrior".into()),
             level: 5,
             backpack: vec![
-                given("stock-gameplay:trainee-greatsword", 0),
+                given("stock-gameplay:trainee-sword", 0),
                 given("stock-gameplay:small-health-potion", 2),
             ],
             ..Default::default()
@@ -88,7 +88,7 @@ async fn a_bot_equips_and_uses_what_its_given() {
     let heard = until(&mut ws, "inventory").await;
     let inv = last_of(&heard, "inventory");
     // Its starting gear is on, and what it was given is in its backpack.
-    assert_eq!(placed(inv, "offHand").unwrap()["name"], "Trainee's Shield");
+    assert_eq!(placed(inv, "mainHand").unwrap()["name"], "Trainee's Greatsword");
     assert!(placed(inv, "chest").is_some(), "{inv}");
     let potions = inv["items"]
         .as_array()
@@ -100,7 +100,7 @@ async fn a_bot_equips_and_uses_what_its_given() {
         .unwrap()
         .to_string();
 
-    // It equips the greatsword, which takes the shield off.
+    // It equips the sword in place of the greatsword.
     say(
         &mut ws,
         serde_json::json!({"type": "moveItem", "ask": 1, "from": "bag:0", "to": "mainHand"}),
@@ -113,9 +113,8 @@ async fn a_bot_equips_and_uses_what_its_given() {
         "{heard:?}"
     );
     let inv = last_of(&heard, "inventory");
-    assert_eq!(placed(inv, "mainHand").unwrap()["name"], "Trainee's Greatsword");
-    assert!(placed(inv, "offHand").is_none());
-    assert_eq!(last_of(&heard, "gear")["look"]["weapon"], "greatsword");
+    assert_eq!(placed(inv, "mainHand").unwrap()["name"], "Trainee's Sword");
+    assert_eq!(last_of(&heard, "gear")["look"]["weapon"], "sword");
 
     // And drinks a potion.
     say(
@@ -135,10 +134,7 @@ async fn a_bot_equips_and_uses_what_its_given() {
     stop.send(()).unwrap();
     task.await.unwrap().unwrap();
     let kept = Saves::open(&path).unwrap().character(1).unwrap().unwrap();
-    assert_eq!(
-        kept.equipment["mainHand"].item,
-        "stock-gameplay:trainee-greatsword"
-    );
+    assert_eq!(kept.equipment["mainHand"].item, "stock-gameplay:trainee-sword");
     assert!(kept.starting_given);
     let left: i64 = kept
         .backpack

@@ -84,7 +84,7 @@ pub fn knight_world() -> FakeWorlds {
             "Nev".into(),
             CharacterEntry {
                 id: 1,
-                class: Some("stock-gameplay:knight".into()),
+                class: Some("stock-gameplay:warrior".into()),
                 specialization: Some("praesidium".into()),
                 level: 24,
             },
@@ -92,7 +92,7 @@ pub fn knight_world() -> FakeWorlds {
         details: WorldDetails {
             origins: Vec::new(),
             classes: vec![ClassChoice {
-                id: "stock-gameplay:knight".into(),
+                id: "stock-gameplay:warrior".into(),
                 name: "Knight".into(),
                 description: String::new(),
                 specializations: [("praesidium".into(), "Praesidium".into())].into(),

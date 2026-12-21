@@ -41,13 +41,13 @@ fn two_origins() -> FakeWorlds {
                 origin(
                     "stock-gameplay:human",
                     "Human",
-                    &["stock-gameplay:knight", "stock-gameplay:cleric"],
+                    &["stock-gameplay:warrior", "stock-gameplay:mage"],
                 ),
-                origin("stock-gameplay:elf", "Elf", &["stock-gameplay:cleric"]),
+                origin("stock-gameplay:elf", "Elf", &["stock-gameplay:mage"]),
             ],
             classes: vec![
-                class("stock-gameplay:knight", "Knight"),
-                class("stock-gameplay:cleric", "Cleric"),
+                class("stock-gameplay:warrior", "Knight"),
+                class("stock-gameplay:mage", "Cleric"),
             ],
         },
         ..Default::default()

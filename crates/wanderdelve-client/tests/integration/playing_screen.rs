@@ -229,79 +229,79 @@ fn walking_to_a_click_is_turned_on_and_off_from_the_menu() {
     leave(&mut harness);
 }
 
-/// The fixture World, letting humans be knights.
-fn knights_world() -> Package {
+/// The fixture World, letting humans be warriors.
+fn warriors_world() -> Package {
     let mut world = fixture();
     wanderdelve_source::testing::set_setting(
         &mut world,
         "classes",
-        serde_json::json!(["stock-gameplay:knight"]),
+        serde_json::json!(["stock-gameplay:warrior"]),
     );
     world
 }
 
-/// A World of sea, with the stock humans and knights.
-fn knights_at_sea() -> Package {
+/// A World of sea, with the stock humans and warriors.
+fn warriors_at_sea() -> Package {
     use wanderdelve_source::testing::{set_setting, set_starts};
     let mut world = wanderdelve_source::testing::bare();
     set_starts(&mut world, "stock-gameplay:human", &[("main", [10.0, 20.0])]);
     set_setting(
         &mut world,
         "classes",
-        serde_json::json!(["stock-gameplay:knight"]),
+        serde_json::json!(["stock-gameplay:warrior"]),
     );
     world
 }
 
-/// Makes a human knight from Play, picking the fixture world first.
-fn make_a_knight_in_play(harness: &mut Harness<'static, App>) {
+/// Makes a human warrior from Play, picking the fixture world first.
+fn make_a_warrior_in_play(harness: &mut Harness<'static, App>) {
     wait_for(harness, "Fixture");
     harness.get_by_label("Fixture").click();
     harness.step();
-    make_a_knight(harness);
+    make_a_warrior(harness);
     assert_eq!(harness.state().titles(), ["Play"]);
 }
 
-/// Makes a human knight, till the screen it was made from lists it.
-fn make_a_knight(harness: &mut Harness<'static, App>) {
+/// Makes a human warrior, till the screen it was made from lists it.
+fn make_a_warrior(harness: &mut Harness<'static, App>) {
     wait_for_enabled(harness, "New character");
     click(harness, "New character");
     harness.get_by_role_and_label(Role::Button, "Human").click();
     harness.run();
-    harness.get_by_role_and_label(Role::Button, "Knight").click();
+    harness.get_by_role_and_label(Role::Button, "Warrior").click();
     harness.run();
     harness.get_by_label("Create").click();
     harness.step();
-    run_until(harness, "listed the knight", |h| {
-        h.query_by_label("Knight · level 1").is_some()
+    run_until(harness, "listed the warrior", |h| {
+        h.query_by_label("Warrior · level 1").is_some()
     });
 }
 
 #[test]
 fn create_makes_a_character_alone_in_the_worlds_save_file() {
     let (dir, mut shared) = fresh();
-    let worlds = your_game(dir.path(), &mut knights_world());
+    let worlds = your_game(dir.path(), &mut warriors_world());
     worlds.set_player_name(FIXTURE, "Nev").unwrap();
     shared.worlds = Arc::new(worlds.clone());
 
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
-    make_a_knight_in_play(&mut harness);
+    make_a_warrior_in_play(&mut harness);
     let listed = worlds.characters(FIXTURE, "Nev").unwrap();
-    assert_eq!(listed[0].class.as_deref(), Some("stock-gameplay:knight"));
+    assert_eq!(listed[0].class.as_deref(), Some("stock-gameplay:warrior"));
 }
 
 #[test]
 fn create_makes_a_character_on_the_server() {
-    let server = Server::of_world(&mut knights_at_sea());
+    let server = Server::of_world(&mut warriors_at_sea());
     let (data, mut shared) = fresh();
-    let release = testing::install_releases(&shared.folders.packages(), &mut knights_at_sea());
+    let release = testing::install_releases(&shared.folders.packages(), &mut warriors_at_sea());
     let worlds = worlds_in(data.path());
     let id = release.file_stem().unwrap().to_str().unwrap().to_owned();
     shared.worlds = Arc::new(worlds.clone());
     shared.server = Some(server.addr.clone());
 
     let mut harness = join_as_nev(shared, "");
-    make_a_knight(&mut harness);
+    make_a_warrior(&mut harness);
     assert_eq!(harness.state().titles(), ["Join", "Test server"]);
     // It's the server's, not in the save file beside your copy of the world.
     assert_eq!(worlds.characters(&id, "Nev"), Ok(Vec::new()));
@@ -309,9 +309,9 @@ fn create_makes_a_character_on_the_server() {
 
 #[test]
 fn on_an_open_server_you_log_in_to_make_and_play_characters() {
-    let server = Server::open_of_world(&mut knights_at_sea());
+    let server = Server::open_of_world(&mut warriors_at_sea());
     let (data, mut shared) = fresh();
-    testing::install_releases(&shared.folders.packages(), &mut knights_at_sea());
+    testing::install_releases(&shared.folders.packages(), &mut warriors_at_sea());
     let worlds = worlds_in(data.path());
     shared.worlds = Arc::new(worlds);
     shared.server = Some(server.addr.clone());
@@ -339,8 +339,8 @@ fn on_an_open_server_you_log_in_to_make_and_play_characters() {
     let mut shared = std::mem::replace(harness.state_mut().shared_mut(), testing::fileless());
     shared.shared_password = "letmein".into();
     let mut harness = join_as_nev(shared, "secret1");
-    make_a_knight(&mut harness);
-    click(&mut harness, "Knight · level 1");
+    make_a_warrior(&mut harness);
+    click(&mut harness, "Warrior · level 1");
     wait_for_enabled(&mut harness, "Enter");
     harness.get_by_label("Enter").click();
     harness.step();
@@ -605,21 +605,21 @@ fn drag(harness: &mut Harness<'static, App>, from: egui::Pos2, to: egui::Pos2) {
     harness.step();
 }
 
-/// Plays alone as a new knight, Nev's, in the fixture world, with the app's files in `dir`:
+/// Plays alone as a new warrior, Nev's, in the fixture world, with the app's files in `dir`:
 /// the harness once you're in, the worlds, and the character's id.
-fn enter_alone_as_a_knight() -> (tempfile::TempDir, Harness<'static, App>, AppWorlds, i64) {
-    enter_alone_as_a_knight_in(knights_world())
+fn enter_alone_as_a_warrior() -> (tempfile::TempDir, Harness<'static, App>, AppWorlds, i64) {
+    enter_alone_as_a_warrior_in(warriors_world())
 }
 
-/// The fixture World for knights, with humans arriving away from the goblins.
-fn quiet_knights_world() -> Package {
-    let mut world = knights_world();
+/// The fixture World for warriors, with humans arriving away from the goblins.
+fn quiet_warriors_world() -> Package {
+    let mut world = warriors_world();
     wanderdelve_source::testing::set_starts(&mut world, "stock-gameplay:human", &[("main", [150.0, 150.0])]);
     world
 }
 
-/// Enters `world` alone as a human knight, as `enter_alone_as_a_knight` does.
-fn enter_alone_as_a_knight_in(
+/// Enters `world` alone as a human warrior, as `enter_alone_as_a_warrior` does.
+fn enter_alone_as_a_warrior_in(
     mut world: Package,
 ) -> (tempfile::TempDir, Harness<'static, App>, AppWorlds, i64) {
     let (dir, mut shared) = fresh();
@@ -629,7 +629,7 @@ fn enter_alone_as_a_knight_in(
         .create_character(&NewCharacter {
             player: "Nev".into(),
             origin: "stock-gameplay:human".into(),
-            class: "stock-gameplay:knight".into(),
+            class: "stock-gameplay:warrior".into(),
             ..Default::default()
         })
         .unwrap();
@@ -639,8 +639,8 @@ fn enter_alone_as_a_knight_in(
     wait_for(&mut harness, "Fixture");
     harness.get_by_label("Fixture").click();
     harness.step();
-    wait_for(&mut harness, "Knight · level 1");
-    click(&mut harness, "Knight · level 1");
+    wait_for(&mut harness, "Warrior · level 1");
+    click(&mut harness, "Warrior · level 1");
     wait_for_enabled(&mut harness, "Enter");
     harness.get_by_label("Enter").click();
     harness.step();
@@ -650,13 +650,13 @@ fn enter_alone_as_a_knight_in(
 
 #[test]
 fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
-    let (_dir, mut harness, worlds, id) = enter_alone_as_a_knight();
+    let (_dir, mut harness, worlds, id) = enter_alone_as_a_warrior();
 
     harness.key_press(egui::Key::P);
     run_until(&mut harness, "opened the spellbook", |h| {
-        h.query_by_label("Undercut").is_some()
+        h.query_by_label("Jab").is_some()
     });
-    let name = harness.get_by_label("Undercut").rect();
+    let name = harness.get_by_label("Jab").rect();
     let tile = name.min + egui::vec2(-28.0, 12.0);
     // The bars' first slot, along the foot of the view.
     let view = harness.get_by_label("World view").rect();
@@ -676,7 +676,7 @@ fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
         .unwrap()
         .unwrap();
     let bars = saved.bars.expect("the bars were kept");
-    assert_eq!((bars[0][0].as_str(), bars[0][11].as_str()), ("", "underckn"));
+    assert_eq!((bars[0][0].as_str(), bars[0][11].as_str()), ("", "jabxxwar"));
 }
 
 #[test]
@@ -703,7 +703,7 @@ fn alone_b_and_c_open_your_bags_and_what_you_wear() {
 
 #[test]
 fn what_you_type_in_the_log_is_kept_for_next_time() {
-    let (dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    let (dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior();
     harness.key_press(egui::Key::Enter);
     harness.step();
     // The log's box, which takes the keyboard as it opens.
@@ -755,7 +755,7 @@ fn right_click_about(
     }
 }
 
-/// Enters the fixture World alone as Nev, a knight, with Captain Hollis by the spawn, in place of
+/// Enters the fixture World alone as Nev, a warrior, with Captain Hollis by the spawn, in place of
 /// its creatures, giving `quests`, a quest record each.
 fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Harness<'static, App>) {
     use serde_json::{Map, Value, json};
@@ -766,7 +766,7 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
         map
     };
     let (dir, mut shared) = fresh();
-    let mut world = knights_world();
+    let mut world = warriors_world();
     let npc = json!({"id": "capt0001", "name": "Captain Hollis", "look": {"body": "human"}});
     world.records.insert("npcs", "capt0001", object(npc)).unwrap();
     let land = world.lands.get_mut("main").unwrap();
@@ -788,7 +788,7 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
         .create_character(&NewCharacter {
             player: "Nev".into(),
             origin: "stock-gameplay:human".into(),
-            class: "stock-gameplay:knight".into(),
+            class: "stock-gameplay:warrior".into(),
             ..Default::default()
         })
         .unwrap();
@@ -805,8 +805,8 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
     wait_for(&mut harness, "Fixture");
     harness.get_by_label("Fixture").click();
     harness.step();
-    wait_for(&mut harness, "Knight · level 1");
-    click(&mut harness, "Knight · level 1");
+    wait_for(&mut harness, "Warrior · level 1");
+    click(&mut harness, "Warrior · level 1");
     wait_for_enabled(&mut harness, "Enter");
     harness.get_by_label("Enter").click();
     harness.step();
@@ -846,7 +846,7 @@ fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
 
 #[test]
 fn n_opens_your_professions() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior();
     harness.key_press(egui::Key::N);
     run_until(&mut harness, "opened the professions", |h| {
         h.query_by_label("You haven't learned a profession. Trainers teach them.")
@@ -857,7 +857,7 @@ fn n_opens_your_professions() {
 
 #[test]
 fn m_opens_the_map() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior();
     harness.key_press(egui::Key::M);
     run_until(&mut harness, "opened the map", |h| {
         h.query_by_label("Whole continent").is_some()
@@ -878,7 +878,7 @@ fn m_opens_the_map() {
 
 #[test]
 fn y_opens_your_achievements_and_u_your_reputation() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior();
     harness.key_press(egui::Key::Y);
     run_until(&mut harness, "opened the achievements", |h| {
         h.query_by_label("Secrets found").is_some() && h.query_by_label("Asking…").is_none()
@@ -930,7 +930,7 @@ fn alone_you_use_a_quests_object_in_reach() {
 
 #[test]
 fn j_opens_your_library() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior();
     harness.key_press(egui::Key::J);
     run_until(&mut harness, "opened the library", |h| {
         h.query_by_label("You haven't read anything worth keeping yet.")
@@ -941,7 +941,7 @@ fn j_opens_your_library() {
 
 #[test]
 fn escape_opens_the_menu_closes_windows_and_logging_off_can_be_called_off() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior_in(quiet_warriors_world());
     harness.key_press(egui::Key::Escape);
     run_until(&mut harness, "opened the menu", |h| {
         h.query_by_label("Log off").is_some()
@@ -971,7 +971,7 @@ fn escape_opens_the_menu_closes_windows_and_logging_off_can_be_called_off() {
 
 #[test]
 fn alone_leaving_the_window_pauses_till_you_close_the_menu() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior_in(quiet_warriors_world());
     let paused = |h: &Harness<'static, App>| {
         h.query_by_label("The world's paused while this is open.")
             .is_some()
@@ -998,7 +998,7 @@ fn alone_leaving_the_window_pauses_till_you_close_the_menu() {
 fn back_on_a_phone_closes_the_quick_map_and_chat_before_it_opens_the_menu() {
     use wanderdelve_client::{registers, touch};
 
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior_in(quiet_warriors_world());
     harness.state_mut().shared_mut().options.interface.phone = true;
     let quick_map = |h: &Harness<'static, App>| {
         let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("quick map"));
@@ -1040,7 +1040,7 @@ fn back_on_a_phone_closes_the_quick_map_and_chat_before_it_opens_the_menu() {
 
 #[test]
 fn what_you_say_shows_in_the_log_and_over_your_head() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior();
     harness.key_press(egui::Key::Enter);
     harness.step();
     harness.event(egui::Event::Text("hello there".into()));
@@ -1096,7 +1096,7 @@ fn a_dropped_connection_tries_to_enter_again() {
 
 #[test]
 fn a_window_opening_turns_a_page_and_closing_shuts_a_book() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior_in(quiet_warriors_world());
     let heard = |h: &Harness<'static, App>, sound: &str| h.state().shared().audio.asked().contains(&sound);
     harness.key_press(egui::Key::P);
     run_until(&mut harness, "turned a page", |h| heard(h, "ui-open"));
@@ -1108,7 +1108,7 @@ fn a_window_opening_turns_a_page_and_closing_shuts_a_book() {
 
 #[test]
 fn the_servers_errors_say_no() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior_in(quiet_warriors_world());
     harness.key_press(egui::Key::Enter);
     harness.step();
     harness
@@ -1126,7 +1126,7 @@ fn the_servers_errors_say_no() {
 
 #[test]
 fn your_feet_step_as_you_walk() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior_in(quiet_warriors_world());
     let steps = |h: &Harness<'static, App>| {
         h.state()
             .shared()
@@ -1145,7 +1145,7 @@ fn your_feet_step_as_you_walk() {
 
 #[test]
 fn abilities_sound_as_theyre_used() {
-    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior_in(quiet_warriors_world());
     harness.key_press(egui::Key::P);
     run_until(&mut harness, "opened the spellbook", |h| {
         h.query_by_label("Sprint").is_some()
@@ -1187,7 +1187,7 @@ fn the_play_menu_mutes_a_volume_and_keeps_it() {
 
 #[test]
 fn alone_you_report_problems_from_chat_and_the_menu_and_the_save_file_keeps_them() {
-    let (dir, mut harness, worlds, id) = enter_alone_as_a_knight();
+    let (dir, mut harness, worlds, id) = enter_alone_as_a_warrior();
     let sent = |h: &Harness<'static, App>| h.query_all_by_label_contains("Your report's sent").count();
 
     // /bug with a note sends it at once.
@@ -1240,7 +1240,7 @@ fn alone_you_report_problems_from_chat_and_the_menu_and_the_save_file_keeps_them
 
 #[test]
 fn a_world_built_twice_a_second_apart_is_the_same_release() {
-    let first = testing::world_release(&mut knights_at_sea()).hash;
+    let first = testing::world_release(&mut warriors_at_sea()).hash;
     std::thread::sleep(Duration::from_millis(1100));
-    assert_eq!(testing::world_release(&mut knights_at_sea()).hash, first);
+    assert_eq!(testing::world_release(&mut warriors_at_sea()).hash, first);
 }

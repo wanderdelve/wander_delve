@@ -63,7 +63,7 @@ async fn two_bots_talk_and_form_a_party() {
                 id,
                 name: name.into(),
                 origin: Some("stock-gameplay:human".into()),
-                class: Some("stock-gameplay:knight".into()),
+                class: Some("stock-gameplay:warrior".into()),
                 level: 5,
                 ..Default::default()
             })

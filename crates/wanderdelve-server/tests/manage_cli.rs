@@ -102,8 +102,8 @@ fn players_lists_bans_deletes_and_restores_a_games_players_and_characters() {
     players_in(
         &root.join("games/mine"),
         &[
-            ("Ada", "stock-gameplay:knight"),
-            ("Ada", "stock-gameplay:cleric"),
+            ("Ada", "stock-gameplay:warrior"),
+            ("Ada", "stock-gameplay:mage"),
             ("Bob", "stock/mage"),
         ],
     );
@@ -134,7 +134,7 @@ fn players_lists_bans_deletes_and_restores_a_games_players_and_characters() {
     let characters = run(root, &["players", "characters", "mine", "Ada"]).unwrap();
     let first = characters.lines().next().unwrap();
     assert!(
-        first.ends_with(": Knight · level 1 · not entered yet · 0c · 0 items"),
+        first.ends_with(": Warrior · level 1 · not entered yet · 0c · 0 items"),
         "{characters}"
     );
     let id = first.split(':').next().unwrap();
@@ -169,7 +169,7 @@ fn players_admin_makes_an_admin_who_has_a_password() {
     let root = dir.path();
     let folder = root.join("games/mine");
     game_in(root, "mine", "Mine");
-    players_in(&folder, &[("Ada", "stock-gameplay:knight")]);
+    players_in(&folder, &[("Ada", "stock-gameplay:warrior")]);
     let made = run(root, &["players", "admin", "mine", "Ada"]).unwrap();
     let password = made
         .strip_prefix("Ada is an admin now, logging in with ")
@@ -294,7 +294,7 @@ fn manage_calls_on_many_threads_take_turns_with_the_games_lock() {
     let dir = tempfile::tempdir().unwrap();
     game_in(dir.path(), "mine", "Mine");
     let folder = dir.path().join("games/mine");
-    players_in(&folder, &[("Ada", "stock-gameplay:knight")]);
+    players_in(&folder, &[("Ada", "stock-gameplay:warrior")]);
     let threads: Vec<_> = (0..8)
         .map(|_| {
             let folder = folder.clone();
@@ -312,7 +312,7 @@ fn only_a_player_with_a_password_is_made_an_admin() {
     let dir = tempfile::tempdir().unwrap();
     game_in(dir.path(), "mine", "Mine");
     let folder = dir.path().join("games/mine");
-    players_in(&folder, &[("Ada", "stock-gameplay:knight")]);
+    players_in(&folder, &[("Ada", "stock-gameplay:warrior")]);
     let ada = manage::users(&folder).unwrap().players[0].id;
     assert_eq!(
         manage::change(&folder, &Change::MakeAdmin(ada)).unwrap_err(),
@@ -333,7 +333,7 @@ fn game_export_and_import_move_a_stopped_game_to_another_data_folder() {
     game_in(here.path(), "mine", "Mine");
     players_in(
         &here.path().join("games/mine"),
-        &[("Ada", "stock-gameplay:knight")],
+        &[("Ada", "stock-gameplay:warrior")],
     );
     let zip = here.path().join("mine.zip");
     let zip = zip.to_str().unwrap();
@@ -386,7 +386,7 @@ fn game_upgrade_moves_a_stopped_game_to_the_newest_world_and_keeps_its_character
     let root = dir.path();
     game_in(root, "mine", "Mine");
     let folder = root.join("games/mine");
-    players_in(&folder, &[("Ada", "stock-gameplay:knight")]);
+    players_in(&folder, &[("Ada", "stock-gameplay:warrior")]);
     let none = run(root, &["game", "upgrade", "mine"]).unwrap_err();
     assert_eq!(none, "Mine is made of the newest packages installed");
     assert!(!folder.join("before-upgrade").exists());

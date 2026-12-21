@@ -60,7 +60,7 @@ delvedit class show $W --id CLASS --packages $P                             # an
 delvedit class sim $W --packages $P --ask '{"class": "CLASS", "level": 20, "specialization": "SPEC", "runs": 50}'
 ```
 
-`CLASS` has its package in front when it's another's, such as `stock-gameplay:knight`. Run it on a World, which picks a normal melee mob of that level. Name a `creature` to fight another, one whose levels reach the character's, or it fights at its own top level. For every level and every way to play, use the [sweeps](../../class-sweeps.md), which rank each rotation, and the [balance matrix](../../workflows.md#simulating-play), which sets each specialization against its curve. Rotations are in `data/stock-gameplay/rotations`.
+`CLASS` has its package in front when it's another's, such as `stock-gameplay:warrior`. Run it on a World, which picks a normal melee mob of that level. Name a `creature` to fight another, one whose levels reach the character's, or it fights at its own top level. For every level and every way to play, use the [sweeps](../../class-sweeps.md), which rank each rotation, and the [balance matrix](../../workflows.md#simulating-play), which sets each specialization against its curve. Rotations are in `data/stock-gameplay/rotations`.
 
 1. Fix the rotation first. One that barely beats plain swinging means weak or dear abilities, or a rotation that uses them badly.
 2. Change one ability's coefficient at a time, then sim again.

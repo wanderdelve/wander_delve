@@ -43,7 +43,7 @@ pub(crate) fn print(t: &Table, out: &mut dyn Write) -> Result<(), String> {
     t.print(out).map_err(|e| e.to_string())
 }
 
-/// Splits class/spec, where the class's id can have a slash of its own (stock-gameplay:knight): it's a
+/// Splits class/spec, where the class's id can have a slash of its own (stock-gameplay:warrior): it's a
 /// class alone when the world has a class by that whole id.
 pub(crate) fn class_and_spec(w: &wanderdelve_world::World, both: &str) -> (String, String) {
     match both.rfind('/') {

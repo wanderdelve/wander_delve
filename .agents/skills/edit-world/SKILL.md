@@ -33,7 +33,7 @@ delvedit new worlds "Old Keep"                          # makes worlds/old-keep,
 delvedit depend add $W stock-gameplay --packages $P       # the newest installed
 delvedit land add $W "Keep Isle" --squares 2x2          # flat ground, 10 ft over the sea
 delvedit world make $W
-delvedit world change $W --fields '{"levelCap": 10, "classes": ["stock-gameplay:knight"]}' --packages $P
+delvedit world change $W --fields '{"levelCap": 10, "classes": ["stock-gameplay:warrior"]}' --packages $P
 ```
 
 - Add every package it uses things from, such as `stock-objects` and `stock-gameplay`. `--version` takes an older one, and `--exact` only that release.

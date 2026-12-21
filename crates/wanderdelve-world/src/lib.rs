@@ -805,7 +805,7 @@ mod tests {
 
     const TWO_ORIGINS: &str = r#"{"name": "Test", "levelCap": 99,
         "origins": [
-            {"origin": "stock-gameplay:human", "arrivals": ["m1", "gone", "i1"], "classes": ["stock-gameplay:knight"]},
+            {"origin": "stock-gameplay:human", "arrivals": ["m1", "gone", "i1"], "classes": ["stock-gameplay:warrior"]},
             {"origin": "stock-gameplay:elf", "arrivals": ["i2"]}
         ]}"#;
 
@@ -822,7 +822,7 @@ mod tests {
 
     #[test]
     fn reads_just_a_worlds_classes() {
-        let settings = r#"{"name": "Test", "classes": ["stock-gameplay:knight"]}"#;
+        let settings = r#"{"name": "Test", "classes": ["stock-gameplay:warrior"]}"#;
         let (_dir, files) = source(settings);
         let ids: Vec<String> = World::classes_in(&files).iter().map(|c| c.id.clone()).collect();
         let whole: Vec<String> = TestWorld::new(settings, &[])
@@ -1003,20 +1003,20 @@ mod tests {
         let w = two_origins().open();
         assert!(w.offers("stock-gameplay:elf"));
         assert!(!w.offers("stock/orc"));
-        assert!(w.allows("stock-gameplay:human", "stock-gameplay:knight"));
-        assert!(!w.allows("stock-gameplay:human", "stock-gameplay:monk"));
-        assert!(w.allows("stock-gameplay:elf", "stock-gameplay:monk"));
+        assert!(w.allows("stock-gameplay:human", "stock-gameplay:warrior"));
+        assert!(!w.allows("stock-gameplay:human", "stock-gameplay:paladin"));
+        assert!(w.allows("stock-gameplay:elf", "stock-gameplay:paladin"));
         assert!(
-            !w.allows("", "stock-gameplay:monk"),
+            !w.allows("", "stock-gameplay:paladin"),
             "no origin plays as the first"
         );
-        assert!(!w.allows("stock/orc", "stock-gameplay:knight"));
+        assert!(!w.allows("stock/orc", "stock-gameplay:warrior"));
     }
 
     #[test]
     fn a_world_with_no_origins_allows_any_class() {
         let w = TestWorld::new(r#"{"levelCap": 20}"#, &["main"]).open();
-        assert!(w.allows("", "stock-gameplay:knight"));
+        assert!(w.allows("", "stock-gameplay:warrior"));
         assert_eq!(w.spawn_of("", None), None);
         assert_eq!(w.level_cap, 20);
     }
@@ -1035,7 +1035,7 @@ mod tests {
         land.records = wanderdelve_source::Records::default();
         let (_dir, _path, set) = testing::set_with(&mut land);
         let w = World::read_package(set, "bare").unwrap();
-        assert!(w.class("stock-gameplay:knight").is_some());
+        assert!(w.class("stock-gameplay:warrior").is_some());
         assert!(w.professions.contains_key("mining"));
     }
 
@@ -1079,7 +1079,7 @@ mod tests {
     fn reads_classes_origins_and_dummies() {
         let w = TestWorld::new(
             r#"{"origins": [{"origin": "stock-gameplay:human", "arrivals": ["start"]}],
-                "classes": ["stock-gameplay:knight", "stock/nope", "stock-gameplay:knight"],
+                "classes": ["stock-gameplay:warrior", "stock/nope", "stock-gameplay:warrior"],
                 "dummies": [{"id": "d1", "continent": "main", "at": [10, 20]}],
                 "professions": {"tailoring": "stock-gameplay:tailoring"}}"#,
             &["main"],
@@ -1097,7 +1097,7 @@ mod tests {
         )
         .open();
         let ids: Vec<&str> = w.classes.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(ids, vec!["mine", "stock-gameplay:knight"]);
+        assert_eq!(ids, vec!["mine", "stock-gameplay:warrior"]);
         let mine = w.class("mine").unwrap();
         assert!(mine.ability("homeward").is_some(), "with what every class has");
         assert_eq!(w.dummies[0].at, [10.0, 20.0]);

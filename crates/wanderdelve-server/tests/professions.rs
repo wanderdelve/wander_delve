@@ -66,7 +66,7 @@ fn talker(v: &Value) -> Option<i64> {
 async fn a_bot_learns_a_profession_and_makes_something() {
     // The fixture world, which has ground, with a trainer by its spawn in place of its mobs.
     let (dir, world) = support::fixture_with(|world| {
-        wanderdelve_source::testing::set_setting(world, "classes", json!(["stock-gameplay:knight"]));
+        wanderdelve_source::testing::set_setting(world, "classes", json!(["stock-gameplay:warrior"]));
         wanderdelve_source::testing::set_setting(
             world,
             "professions",
@@ -99,7 +99,7 @@ async fn a_bot_learns_a_profession_and_makes_something() {
             id: 1,
             name: "Ada".into(),
             origin: Some("stock-gameplay:human".into()),
-            class: Some("stock-gameplay:knight".into()),
+            class: Some("stock-gameplay:warrior".into()),
             level: 5,
             gold: 1000,
             // By the trainer.

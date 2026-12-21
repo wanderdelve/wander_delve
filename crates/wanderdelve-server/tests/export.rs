@@ -31,7 +31,7 @@ fn a_stopped_game_moves_to_another_data_folder_in_one_zip() {
     let here = tempfile::tempdir().unwrap();
     game_in(here.path(), "mine", "Mine");
     let folder = here.path().join("games/mine");
-    players_in(&folder, &[("Ada", "stock-gameplay:knight")]);
+    players_in(&folder, &[("Ada", "stock-gameplay:warrior")]);
     std::fs::write(folder.join("admin.json"), "{}").unwrap();
     std::fs::write(folder.join("you.toml"), "name = \"Ada\"").unwrap();
     let out = here.path().join("mine.zip");
@@ -150,7 +150,7 @@ fn serve_runs_an_export_unpacking_it_only_the_first_time() {
     game_in(here.path(), "mine", "Mine");
     players_in(
         &here.path().join("games/mine"),
-        &[("Ada", "stock-gameplay:knight")],
+        &[("Ada", "stock-gameplay:warrior")],
     );
     let out = here.path().join("mine.zip");
     export::write(
@@ -176,7 +176,7 @@ fn an_export_opened_where_its_game_is_already_goes_beside_it_numbered() {
     let here = tempfile::tempdir().unwrap();
     game_in(here.path(), "mine", "Mine");
     let folder = here.path().join("games/mine");
-    players_in(&folder, &[("Ada", "stock-gameplay:knight")]);
+    players_in(&folder, &[("Ada", "stock-gameplay:warrior")]);
     let was = std::fs::read(folder.join("game.toml")).unwrap();
     let out = here.path().join("mine.zip");
     let packages = here.path().join("packages");

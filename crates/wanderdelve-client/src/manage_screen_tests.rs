@@ -68,7 +68,7 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
         .create_character(&wanderdelve_protocol::create::NewCharacter {
             player: "Ada".into(),
             origin: "stock-gameplay:human".into(),
-            class: "stock-gameplay:knight".into(),
+            class: "stock-gameplay:warrior".into(),
             ..Default::default()
         })
         .unwrap();
@@ -84,7 +84,7 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
     testing::wait_until_shows(&mut harness, "Trusted");
     assert!(harness.query_by_label_contains("admin · 1 character").is_some());
     harness.get_by_label_contains("Ada").click();
-    testing::wait_until_shows(&mut harness, "Knight · level 1");
+    testing::wait_until_shows(&mut harness, "Warrior · level 1");
     click(&mut harness, "Ban");
     testing::wait_for(&mut harness, "Unban");
     testing::wait_for(&mut harness, "Delete character");
@@ -349,7 +349,7 @@ fn a_stopped_game_is_deleted_once_youve_said_so_and_is_gone_from_play() {
             .create_character(&wanderdelve_protocol::create::NewCharacter {
                 player: "Ada".into(),
                 origin: "stock-gameplay:human".into(),
-                class: "stock-gameplay:knight".into(),
+                class: "stock-gameplay:warrior".into(),
                 ..Default::default()
             })
             .unwrap();
@@ -432,7 +432,7 @@ fn an_exported_game_opens_as_a_copy_with_your_name_in_it() {
         .create_character(&wanderdelve_protocol::create::NewCharacter {
             player: "Ada".into(),
             origin: "stock-gameplay:human".into(),
-            class: "stock-gameplay:knight".into(),
+            class: "stock-gameplay:warrior".into(),
             ..Default::default()
         })
         .unwrap();

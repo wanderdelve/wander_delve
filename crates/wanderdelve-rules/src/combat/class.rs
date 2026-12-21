@@ -1092,14 +1092,14 @@ mod tests {
         );
     }
 
-    /// Not a port of a Go test: the stock classes the Go server ships read whole.
+    /// Not a port of a Go test: the stock classes read whole.
     #[test]
     fn the_stock_classes_read() {
         let dir = format!(
             "{}/../../stock/stock-gameplay/records/classes",
             env!("CARGO_MANIFEST_DIR")
         );
-        for name in ["cleric", "druid", "knight", "monk"] {
+        for name in ["druid", "mage", "paladin", "warrior"] {
             let path = format!("{dir}/{name}.json");
             let text = std::fs::read_to_string(&path).unwrap();
             let c: Class = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));

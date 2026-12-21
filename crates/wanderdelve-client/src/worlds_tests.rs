@@ -58,7 +58,7 @@ fn your_characters_come_from_the_games_save_file() {
     let knight = Character {
         id: 4,
         handle: "Nev".into(),
-        class: Some("stock-gameplay:knight".into()),
+        class: Some("stock-gameplay:warrior".into()),
         specialization: Some("praesidium".into()),
         level: 24,
         ..Default::default()
@@ -70,7 +70,7 @@ fn your_characters_come_from_the_games_save_file() {
         worlds.characters("games/mine", "nev"),
         Ok(vec![CharacterEntry {
             id: 4,
-            class: Some("stock-gameplay:knight".into()),
+            class: Some("stock-gameplay:warrior".into()),
             specialization: Some("praesidium".into()),
             level: 24,
         }])

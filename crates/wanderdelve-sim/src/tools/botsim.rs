@@ -8,7 +8,7 @@
 //!
 //!     {
 //!       "world": "../testbed",
-//!       "class": "stock-gameplay:knight", "level": 1, "specialization": "", "talents": {},
+//!       "class": "stock-gameplay:warrior", "level": 1, "specialization": "", "talents": {},
 //!       "typical": { "quality": "uncommon", "levels": 0 },
 //!       "creature": "stock-gameplay:boar", "creatureLevel": 1, "distance": 5, "arena": 200,
 //!       "layout": { "kind": "row", "count": 4, "spacing": 40 },

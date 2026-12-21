@@ -166,10 +166,10 @@ fn pictures_of_making_a_character() {
 
     let json = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     let classes: Vec<ClassChoice> = [
-        include_str!("../../../stock/stock-gameplay/records/classes/knight.json"),
-        include_str!("../../../stock/stock-gameplay/records/classes/cleric.json"),
+        include_str!("../../../stock/stock-gameplay/records/classes/warrior.json"),
+        include_str!("../../../stock/stock-gameplay/records/classes/paladin.json"),
         include_str!("../../../stock/stock-gameplay/records/classes/druid.json"),
-        include_str!("../../../stock/stock-gameplay/records/classes/monk.json"),
+        include_str!("../../../stock/stock-gameplay/records/classes/mage.json"),
     ]
     .into_iter()
     .map(|text| {
@@ -894,7 +894,7 @@ fn pictures_of_an_ability_landing() {
         &UsedFromServer {
             id: 1,
             class: "stock-gameplay:druid".into(),
-            ability: "ballligh".into(),
+            ability: "briarxdr".into(),
             target: 2,
             cast_time: 1.5,
             ..Default::default()
@@ -1110,8 +1110,8 @@ fn pictures_of_manage() {
     crate::worlds_tests::game_in(dir.path(), "first", "First");
     let saves = wanderdelve_saves::Saves::open(dir.path().join("games/first/save.sqlite")).unwrap();
     for (player, class) in [
-        ("Ada", "stock-gameplay:knight"),
-        ("Ada", "stock-gameplay:cleric"),
+        ("Ada", "stock-gameplay:warrior"),
+        ("Ada", "stock-gameplay:mage"),
         ("Bob", "stock/mage"),
     ] {
         saves
