@@ -4,9 +4,9 @@
 
 **Where:** `assets/icons/`
 
-**License:** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), but for one under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), as its line says
+**License:** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), but for those under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), as their lines say
 
-**Source:** [game-icons.net](https://game-icons.net), their backgrounds removed. The game tints them. Each icon's metadata names its author too. Add a line here, and the author in its metadata, when you add an icon.
+**Source:** [game-icons.net](https://game-icons.net), their backgrounds removed, but for WanderDelve's own, drawn by `scripts/item-icons.py`. The game tints them. Each icon's metadata names its author too. Add a line here, and the author in its metadata, when you add an icon.
 
 - [Carl Olsen](https://twitter.com/unstoppableCarl): crossbow, flame
 - Caro Asercion: heraldic-sun
@@ -19,5 +19,6 @@
 - [Sbed](http://opengameart.org/content/95-game-icons): cancel, death-skull, electric, health-increase, health-normal, medical-pack, poison, poison-cloud, regeneration, shield, spawn-node, targeted, water-drop
 - Skoll: blood, bullseye, drop-weapon, ham-shank, knockout, musket, sight-disabled, skeleton
 - [Sparker](http://citizenparker.com): bear-face
+- WanderDelve (CC0): crystal-hide, folded-hide, hide-scrap, hide-stack, insulator, leather-roll, leather-rolls, leather-scraps, leather-stack, leather-strips, metal-rod, shaggy-hide, stitched-leather, wall-plaque
 - [Willdabeast](http://wjbstories.blogspot.com): chain-lightning, round-shield
 - Zeromancer (CC0): heart-plus

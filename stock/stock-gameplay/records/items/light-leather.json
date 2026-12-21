@@ -1,7 +1,7 @@
 {
   "id": "light-leather",
   "name": "Light Leather",
-  "icon": "animal-hide",
+  "icon": "leather-strips",
   "quality": "common",
   "itemLevel": 5,
   "description": "Worked into leather and mail.",
@@ -10,6 +10,6 @@
   "iconColors": ["#d8a878"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:23Z"
+    "at": "2026-12-21T16:36:49Z"
   }
 }

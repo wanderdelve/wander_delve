@@ -1,7 +1,7 @@
 {
   "id": "silver-rod",
   "name": "Silver Rod",
-  "icon": "wizard-staff",
+  "icon": "metal-rod",
   "quality": "common",
   "itemLevel": 100,
   "description": "Sold by enchanters' suppliers, to rune.",
@@ -10,6 +10,6 @@
   "iconColors": ["#f0f2f8", "#b0b8c8"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:25Z"
+    "at": "2026-12-21T16:36:50Z"
   }
 }

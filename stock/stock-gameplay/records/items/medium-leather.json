@@ -1,7 +1,7 @@
 {
   "id": "medium-leather",
   "name": "Medium Leather",
-  "icon": "animal-hide",
+  "icon": "leather-roll",
   "quality": "common",
   "itemLevel": 100,
   "description": "Worked into leather and mail.",
@@ -10,6 +10,6 @@
   "iconColors": ["#c08a58"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:23Z"
+    "at": "2026-12-21T16:36:49Z"
   }
 }

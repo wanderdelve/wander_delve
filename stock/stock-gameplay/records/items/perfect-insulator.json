@@ -1,14 +1,15 @@
 {
   "id": "perfect-insulator",
   "name": "Perfect Insulator",
-  "icon": "leather-armor",
+  "icon": "insulator",
   "quality": "uncommon",
   "itemLevel": 290,
   "description": "Made by Leatherworking for Engineering.",
   "price": 5000,
   "stack": 20,
+  "iconColors": ["#c89060", "#e8a878"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T16:36:57Z"
   }
 }

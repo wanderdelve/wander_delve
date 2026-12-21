@@ -1,7 +1,7 @@
 {
   "id": "light-hide",
   "name": "Light Hide",
-  "icon": "animal-hide",
+  "icon": "hide-scrap",
   "quality": "uncommon",
   "itemLevel": 5,
   "description": "Cured with salt for the finest leather gear.",
@@ -10,6 +10,6 @@
   "iconColors": ["#e0c8a0"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:23Z"
+    "at": "2026-12-21T16:36:49Z"
   }
 }

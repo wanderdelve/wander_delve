@@ -1,7 +1,7 @@
 {
   "id": "cobalt-rod",
   "name": "Cobalt Rod",
-  "icon": "wizard-staff",
+  "icon": "metal-rod",
   "quality": "common",
   "itemLevel": 200,
   "description": "Sold by enchanters' suppliers, to rune.",
@@ -10,6 +10,6 @@
   "iconColors": ["#80acf0", "#4a70c0"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:20Z"
+    "at": "2026-12-21T16:36:50Z"
   }
 }

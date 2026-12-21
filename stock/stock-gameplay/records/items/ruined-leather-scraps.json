@@ -1,14 +1,15 @@
 {
   "id": "ruined-leather-scraps",
   "name": "Ruined Leather Scraps",
-  "icon": "animal-hide",
+  "icon": "leather-scraps",
   "quality": "poor",
   "itemLevel": 5,
   "description": "Worked into light leather.",
   "price": 5,
   "stack": 20,
+  "iconColors": ["#b08868"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T16:39:17Z"
   }
 }

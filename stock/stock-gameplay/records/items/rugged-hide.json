@@ -1,7 +1,7 @@
 {
   "id": "rugged-hide",
   "name": "Rugged Hide",
-  "icon": "animal-hide",
+  "icon": "shaggy-hide",
   "quality": "uncommon",
   "itemLevel": 250,
   "description": "Cured with salt for the finest leather gear.",
@@ -10,6 +10,6 @@
   "iconColors": ["#987060", "#7a5a48"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:24Z"
+    "at": "2026-12-21T16:36:49Z"
   }
 }

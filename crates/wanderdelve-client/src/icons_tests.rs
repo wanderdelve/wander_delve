@@ -140,3 +140,37 @@ fn an_icon_takes_one_colour_or_a_gradient_of_two() {
         })
     );
 }
+
+#[test]
+fn every_stock_icon_draws_with_its_cuts_taken_out() {
+    let icons =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stock/stock-gameplay/assets/icons");
+    let mut drawn = 0;
+    for svg in std::fs::read_dir(&icons).unwrap().flatten().map(|e| e.path()) {
+        if svg.extension().is_none_or(|x| x != "svg") {
+            continue;
+        }
+        let image = crate::icons::rasterize(&std::fs::read(&svg).unwrap(), 64).expect("it parses");
+        assert!(
+            (0..64).any(|y| (0..64).any(|x| image[(x, y)].a() > 0)),
+            "{} draws something",
+            svg.display()
+        );
+        drawn += 1;
+    }
+    assert!(drawn > 400, "{drawn} icons");
+    // The rod's bands are cut clean across it, so its middle, along them, is clear.
+    let rod = crate::icons::rasterize(&std::fs::read(icons.join("metal-rod.svg")).unwrap(), 512).unwrap();
+    let at = |x: usize, y: usize| rod[(x, y)].a();
+    let band = rotated(386.0, 256.0);
+    let body = rotated(300.0, 256.0);
+    assert_eq!((at(band.0, band.1), at(body.0, body.1) > 200), (0, true));
+}
+
+/// Where point (x, y) of a drawing turned 45° to the left round the middle lands, in pixels.
+fn rotated(x: f32, y: f32) -> (usize, usize) {
+    let (dx, dy) = (x - 256.0, y - 256.0);
+    let a = -std::f32::consts::FRAC_PI_4;
+    let (rx, ry) = (dx * a.cos() - dy * a.sin(), dx * a.sin() + dy * a.cos());
+    ((256.0 + rx) as usize, (256.0 + ry) as usize)
+}

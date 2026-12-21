@@ -1,7 +1,7 @@
 {
   "id": "crystalline-hide",
   "name": "Crystalline Hide",
-  "icon": "animal-hide",
+  "icon": "crystal-hide",
   "quality": "uncommon",
   "itemLevel": 290,
   "description": "Made by Leatherworking for Blacksmithing.",
@@ -10,6 +10,6 @@
   "iconColors": ["#c0e0f0", "#90b0d8"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:21Z"
+    "at": "2026-12-21T16:36:49Z"
   }
 }

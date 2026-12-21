@@ -1,7 +1,7 @@
 {
   "id": "heavy-hide",
   "name": "Heavy Hide",
-  "icon": "animal-hide",
+  "icon": "folded-hide",
   "quality": "uncommon",
   "itemLevel": 150,
   "description": "Cured with salt for the finest leather gear.",
@@ -10,6 +10,6 @@
   "iconColors": ["#b08c60"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:22Z"
+    "at": "2026-12-21T16:36:49Z"
   }
 }

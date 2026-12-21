@@ -1,7 +1,7 @@
 {
   "id": "heavy-leather",
   "name": "Heavy Leather",
-  "icon": "animal-hide",
+  "icon": "leather-stack",
   "quality": "common",
   "itemLevel": 150,
   "description": "Worked into leather and mail.",
@@ -10,6 +10,6 @@
   "iconColors": ["#a87044"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:22Z"
+    "at": "2026-12-21T16:36:50Z"
   }
 }

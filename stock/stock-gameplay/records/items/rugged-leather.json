@@ -1,7 +1,7 @@
 {
   "id": "rugged-leather",
   "name": "Rugged Leather",
-  "icon": "animal-hide",
+  "icon": "stitched-leather",
   "quality": "common",
   "itemLevel": 250,
   "description": "Worked into leather and mail.",
@@ -10,6 +10,6 @@
   "iconColors": ["#8a5438", "#6a4430"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T16:09:24Z"
+    "at": "2026-12-21T16:36:50Z"
   }
 }

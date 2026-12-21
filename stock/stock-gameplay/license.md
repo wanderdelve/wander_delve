@@ -4,7 +4,7 @@ Stock gameplay, but for its icons, is dedicated to the public domain under CC0 1
 
 ## Icons
 
-The icons under `assets/icons/` are under the [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/) license, but for one under CC0. `attributions.md` credits each icon's author.
+The icons under `assets/icons/` are under the [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/) license, but for those under CC0. `attributions.md` credits each icon's author.
 
 ## CC0 1.0
 
