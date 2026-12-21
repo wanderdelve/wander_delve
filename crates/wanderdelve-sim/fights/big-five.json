@@ -23,28 +23,28 @@
   "group": [
     {
       "role": "tank",
-      "class": "stock-gameplay:knight",
-      "spec": "praesidium"
+      "class": "stock-gameplay:warrior",
+      "spec": "protector"
     },
     {
       "role": "healer",
-      "class": "stock-gameplay:cleric",
-      "spec": "slumber"
+      "class": "stock-gameplay:druid",
+      "spec": "life"
     },
     {
       "role": "damage",
-      "class": "stock-gameplay:monk",
-      "spec": "artist"
+      "class": "stock-gameplay:paladin",
+      "spec": "avenger"
+    },
+    {
+      "role": "damage",
+      "class": "stock-gameplay:mage",
+      "spec": "elemental"
     },
     {
       "role": "damage",
       "class": "stock-gameplay:druid",
-      "spec": "storm"
-    },
-    {
-      "role": "damage",
-      "class": "stock-gameplay:cleric",
-      "spec": "nightmare"
+      "spec": "fang"
     }
   ]
 }

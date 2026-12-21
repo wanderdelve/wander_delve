@@ -295,7 +295,7 @@ pub struct FightMob {
 }
 
 /// One of the group: its role (tank, healer or damage), class, specialization, the rotation it
-/// plays from its class's rotations file ("intended" when blank), and its gear tier (the
+/// plays from its class's rotations file ("full" when blank), and its gear tier (the
 /// fight's when blank).
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
@@ -333,7 +333,7 @@ pub fn read_fight(path: &Path) -> Result<FightFile, String> {
 pub type Rotations = Box<dyn FnMut(&str, &str, &str) -> Result<Option<PathBuf>, String>>;
 
 /// Finds rotations in the classes' rotations files under dir, as stock-gameplay/rotations/knight.json for
-/// stock-gameplay:knight.
+/// stock-gameplay:warrior.
 pub fn rotations_in(dir: &Path) -> Rotations {
     let dir = dir.to_path_buf();
     let mut files: BTreeMap<String, Option<(PathBuf, rotation::File)>> = BTreeMap::new();
@@ -414,7 +414,7 @@ impl FightFile {
             };
             if let Some(find) = rotations.as_mut() {
                 let name = if m.rotation.is_empty() {
-                    "intended"
+                    "full"
                 } else {
                     &m.rotation
                 };

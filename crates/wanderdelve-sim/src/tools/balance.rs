@@ -8,7 +8,7 @@
 //!         [--kinds solo,pull3,quest,weights,tank,heals,threat,cleave] [--runs 50] [--weight-runs 1000] [--tanks stock/knight/guard,...]
 //!         [--healers stock/cleric/slumber,...] [--heal-tank stock/knight/praesidium] [--dealers stock/monk/artist,...]
 //!         [--last tmp/balance/last.json] [--scenarios crates/wanderdelve-sim/scenarios/smoke]
-//!         [--rotations-dir data] [--rotation intended] [--off-only]
+//!         [--rotations-dir data] [--rotation full] [--off-only]
 //!
 //! Kinds: "solo" is one same-level normal mob, judged on time to kill (0.7 to 1.4 times the base
 //! line's) and health lost (0.4 to 1.6 times); "pull3" is a pack of three, judged on deaths
@@ -32,7 +32,7 @@
 //! rotations has no cleave cell. A gear tier is a quality and how many item levels over the
 //! character's typical gear it is. Only plain uncommon gear, the base line's own, is judged on
 //! the curves; the other tiers are shown beside it. Every bot plays its spec's --rotation,
-//! "intended" by default, from its class's rotations file under --rotations-dir
+//! "full" by default, from its class's rotations file under --rotations-dir
 //! (rotations/<name>.json beside the class), and one with none every ability it knows in its
 //! class's order; the report says which ("plays"). The mob is the first by id of the world's
 //! normal, hostile melee creatures at the level with plain health, damage and armor.
@@ -106,7 +106,7 @@ pub struct Args {
     #[arg(long)]
     rotations_dir: Option<String>,
     /// The rotation each spec plays by, from its class's rotations file.
-    #[arg(long, default_value = "intended")]
+    #[arg(long, default_value = "full")]
     rotation: String,
     /// Report only the cells off their curves, and how many there are.
     #[arg(long)]
@@ -793,7 +793,7 @@ fn write_last(path: &Path, rows: &[Row]) -> Result<(), String> {
 }
 
 /// The classes' rotations the sim's bots play by: each class's rotations file under dir, by its
-/// id, as stock-gameplay/rotations/knight.json for stock-gameplay:knight, and in it each spec's rotation called
+/// id, as stock-gameplay/rotations/knight.json for stock-gameplay:warrior, and in it each spec's rotation called
 /// name. A class or spec with none plays as the bot does on its own, every ability it knows in
 /// its class's order.
 pub(super) struct Book {

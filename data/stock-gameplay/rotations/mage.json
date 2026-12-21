@@ -1,0 +1,132 @@
+{
+  "class": "stock-gameplay:mage",
+  "rotations": [
+    {
+      "name": "full",
+      "spec": "elemental",
+      "for": "damage",
+      "about": "Every cooldown on time, Ice Spear whenever it's free or sure to crit, Flame Blast to keep the burn up, both other blasts, Fireball between.",
+      "lists": {
+        "main": [
+          { "use": "btstormm" },
+          { "use": "bmomentm" },
+          { "use": "rstormmg" },
+          { "use": "sentinmg" },
+          { "use": "drawinmg", "if": "mana.percent < 5" },
+          { "use": "quakemag" },
+          { "use": "ispearmg", "if": "has(sbficemg)" },
+          { "use": "ispearmg", "if": "has(sinstspm)" },
+          { "use": "ispearmg", "if": "has(sicermag)" },
+          { "use": "fjoltmag", "if": "target.refreshable(sburnmag)" },
+          { "use": "frjoltmg" },
+          { "use": "shjoltmg" },
+          { "use": "fireball" },
+          { "use": "ispearmg" }
+        ]
+      }
+    },
+    {
+      "name": "reduced",
+      "spec": "elemental",
+      "for": "damage",
+      "about": "Rising Storm and the Sentinel, Ice Spear when it's free or sure to crit, Flame Blast for the burn, Frost Blast, Fireball between.",
+      "lists": {
+        "main": [
+          { "use": "rstormmg" },
+          { "use": "sentinmg" },
+          { "use": "drawinmg", "if": "mana.percent < 5" },
+          { "use": "ispearmg", "if": "has(sbficemg)" },
+          { "use": "ispearmg", "if": "has(sinstspm)" },
+          { "use": "ispearmg", "if": "has(sicermag)" },
+          { "use": "fjoltmag", "if": "target.refreshable(sburnmag)" },
+          { "use": "frjoltmg" },
+          { "use": "fireball" },
+          { "use": "ispearmg" }
+        ]
+      }
+    },
+    {
+      "name": "lean",
+      "spec": "elemental",
+      "for": "damage",
+      "about": "Rising Storm and the Sentinel when ready, Flame Blast when ready, Fireball otherwise.",
+      "lists": {
+        "main": [
+          { "use": "rstormmg" },
+          { "use": "sentinmg" },
+          { "use": "fjoltmag" },
+          { "use": "fireball" }
+        ]
+      }
+    },
+    {
+      "name": "pack",
+      "spec": "elemental",
+      "for": "aoe",
+      "about": "Bright Moment and Rising Storm, Shatter and Shocking Blast on the pack, free Ice Spears, Forked Bolt between.",
+      "lists": {
+        "main": [
+          { "use": "bmomentm" },
+          { "use": "rstormmg" },
+          { "use": "drawinmg", "if": "mana.percent < 30" },
+          { "use": "quakemag" },
+          { "use": "shjoltmg" },
+          { "use": "ispearmg", "if": "has(sbficemg)" },
+          { "use": "ispearmg", "if": "has(sinstspm)" },
+          { "use": "forkmage" },
+          { "use": "fjoltmag", "if": "target.refreshable(sburnmag)" },
+          { "use": "ispearmg" }
+        ]
+      }
+    },
+    {
+      "name": "full",
+      "spec": "blood",
+      "for": "healing",
+      "about": "Second Heart on a dying tank, Sacrifice when you can spare it, Racing Heart when hurt, Red Rain on a hurt group, Deep Pulse on the tank, Pulse where it's missing, Transfusion between.",
+      "lists": {
+        "main": [
+          { "use": "sheartmg", "if": "target.health < 25" },
+          { "use": "sacrfmag", "if": "target.health < 40 && health > 60" },
+          { "use": "rheartmg", "if": "target.health < 50" },
+          { "use": "redrnmag", "if": "target.health < 77" },
+          { "use": "dpulsmag", "if": "!target.has(sdpulsmg)" },
+          { "use": "pulsemag", "if": "target.health < 90 && !target.has(spulsemg)" },
+          { "use": "trnsfmag", "if": "target.health < 85" }
+        ]
+      }
+    },
+    {
+      "name": "reduced",
+      "spec": "blood",
+      "for": "healing",
+      "about": "Sacrifice when you can spare it, Racing Heart when hurt, Red Rain on a hurt group, Deep Pulse on the tank, Pulse where it's missing, Transfusion between.",
+      "lists": {
+        "main": [
+          { "use": "sacrfmag", "if": "target.health < 40 && health > 60" },
+          { "use": "rheartmg", "if": "target.health < 50" },
+          { "use": "redrnmag", "if": "target.health < 77" },
+          { "use": "dpulsmag", "if": "!target.has(sdpulsmg)" },
+          { "use": "pulsemag", "if": "target.health < 90 && !target.has(spulsemg)" },
+          { "use": "trnsfmag", "if": "target.health < 85" }
+        ]
+      }
+    },
+    {
+      "name": "lean",
+      "spec": "blood",
+      "for": "healing",
+      "about": "Heals whoever's most hurt: Racing Heart when ready, Sacrifice under half health, Deep Pulse on the tank, Pulse if it's missing, Transfusion otherwise.",
+      "lists": {
+        "main": [
+          { "use": "rheartmg", "if": "target.health < 85" },
+          { "use": "sacrfmag", "if": "target.health < 50 && health > 60" },
+          { "use": "trnsfmag", "if": "target.health < 40" },
+          { "use": "dpulsmag", "if": "!target.has(sdpulsmg)" },
+          { "use": "pulsemag", "if": "target.health < 85 && !target.has(spulsemg)" },
+          { "use": "trnsfmag", "if": "target.health < 85" }
+        ]
+      }
+    }
+  ]
+}

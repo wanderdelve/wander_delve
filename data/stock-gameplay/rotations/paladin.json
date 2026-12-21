@@ -1,0 +1,336 @@
+{
+  "class": "stock-gameplay:paladin",
+  "rotations": [
+    {
+      "name": "full",
+      "spec": "avenger",
+      "for": "damage",
+      "about": "Every button on one target: cooldowns first, Last Light, Pronounce, Hallowed Strike, a free Righteous Blow during Day of Wrath, Smite, Fervor, then Righteous Blow, Ring of Light and Sweeping Light.",
+      "lists": {
+        "main": [
+          {
+            "use": "onelipal",
+            "if": "has(tonelipa)"
+          },
+          {
+            "use": "dowrapal",
+            "if": "!has(tonelipa)"
+          },
+          {
+            "use": "outpopal",
+            "if": "!has(tonelipa)"
+          },
+          {
+            "use": "renewpal",
+            "if": "health < 50 && !has(tsmendpa)"
+          },
+          {
+            "use": "llighpal"
+          },
+          {
+            "use": "sentnpal",
+            "if": "!has(tstsenpa)"
+          },
+          {
+            "use": "hstrkpal"
+          },
+          {
+            "use": "rblowpal",
+            "if": "has(sdowrapa) && !has(tlgdaypa)"
+          },
+          {
+            "use": "smitepal"
+          },
+          {
+            "use": "fervrpal",
+            "if": "!has(sfervrpa)"
+          },
+          {
+            "use": "rblowpal"
+          },
+          {
+            "use": "ringxpal"
+          },
+          {
+            "use": "sweeppal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reduced",
+      "spec": "avenger",
+      "for": "damage",
+      "about": "Fewer buttons: Day of Wrath, Outpouring, Hallowed Strike, Smite, Fervor, Righteous Blow, Ring of Light and Sweeping Light; no Pronounce or Last Light.",
+      "lists": {
+        "main": [
+          {
+            "use": "onelipal",
+            "if": "has(tonelipa)"
+          },
+          {
+            "use": "dowrapal",
+            "if": "!has(tonelipa)"
+          },
+          {
+            "use": "outpopal",
+            "if": "!has(tonelipa)"
+          },
+          {
+            "use": "renewpal",
+            "if": "health < 50 && !has(tsmendpa)"
+          },
+          {
+            "use": "hstrkpal"
+          },
+          {
+            "use": "smitepal"
+          },
+          {
+            "use": "fervrpal",
+            "if": "!has(sfervrpa)"
+          },
+          {
+            "use": "rblowpal"
+          },
+          {
+            "use": "ringxpal"
+          },
+          {
+            "use": "sweeppal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lean",
+      "spec": "avenger",
+      "for": "damage",
+      "about": "The fewest buttons: like reduced, but without Smite.",
+      "lists": {
+        "main": [
+          {
+            "use": "onelipal",
+            "if": "has(tonelipa)"
+          },
+          {
+            "use": "dowrapal",
+            "if": "!has(tonelipa)"
+          },
+          {
+            "use": "outpopal",
+            "if": "!has(tonelipa)"
+          },
+          {
+            "use": "renewpal",
+            "if": "health < 50 && !has(tsmendpa)"
+          },
+          {
+            "use": "hstrkpal"
+          },
+          {
+            "use": "fervrpal",
+            "if": "!has(sfervrpa)"
+          },
+          {
+            "use": "rblowpal"
+          },
+          {
+            "use": "ringxpal"
+          },
+          {
+            "use": "sweeppal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "pack",
+      "spec": "avenger",
+      "for": "aoe",
+      "about": "On a pack: cooldowns, Last Light and Pronounce, then Sweeping Light and Ring of Light before Smite and Righteous Blow.",
+      "lists": {
+        "main": [
+          {
+            "use": "onelipal",
+            "if": "has(tonelipa)"
+          },
+          {
+            "use": "dowrapal",
+            "if": "!has(tonelipa)"
+          },
+          {
+            "use": "outpopal",
+            "if": "!has(tonelipa)"
+          },
+          {
+            "use": "renewpal",
+            "if": "health < 50 && !has(tsmendpa)"
+          },
+          {
+            "use": "llighpal"
+          },
+          {
+            "use": "sentnpal",
+            "if": "!has(tstsenpa)"
+          },
+          {
+            "use": "sweeppal"
+          },
+          {
+            "use": "ringxpal"
+          },
+          {
+            "use": "smitepal"
+          },
+          {
+            "use": "fervrpal",
+            "if": "!has(sfervrpa)"
+          },
+          {
+            "use": "rblowpal"
+          },
+          {
+            "use": "hstrkpal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "full",
+      "spec": "defender",
+      "for": "tanking",
+      "about": "Every button: Unbroken, Raised Shield when it's down, Sweeping Light first for threat on everything, then Hallowed Strike and Righteous Blow.",
+      "lists": {
+        "main": [
+          {
+            "use": "unbrkpal"
+          },
+          {
+            "use": "renewpal",
+            "if": "health < 50 && !has(tsmendpa)"
+          },
+          {
+            "use": "rshldpal",
+            "if": "!has(srshldpa) && !has(trdyshpa)"
+          },
+          {
+            "use": "swdefpal"
+          },
+          {
+            "use": "hstrkpal"
+          },
+          {
+            "use": "rblowpal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reduced",
+      "spec": "defender",
+      "for": "tanking",
+      "about": "No Unbroken: Raised Shield when it's down, Sweeping Light, Hallowed Strike, Righteous Blow.",
+      "lists": {
+        "main": [
+          {
+            "use": "renewpal",
+            "if": "health < 50 && !has(tsmendpa)"
+          },
+          {
+            "use": "rshldpal",
+            "if": "!has(srshldpa) && !has(trdyshpa)"
+          },
+          {
+            "use": "swdefpal"
+          },
+          {
+            "use": "hstrkpal"
+          },
+          {
+            "use": "rblowpal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lean",
+      "spec": "defender",
+      "for": "tanking",
+      "about": "The fewest buttons: Righteous Blow, Sweeping Light and Hallowed Strike, no shield.",
+      "lists": {
+        "main": [
+          {
+            "use": "renewpal",
+            "if": "health < 50 && !has(tsmendpa)"
+          },
+          {
+            "use": "rblowpal"
+          },
+          {
+            "use": "swdefpal"
+          },
+          {
+            "use": "hstrkpal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "pack",
+      "spec": "defender",
+      "for": "aoe",
+      "about": "On a pack, as full play: Sweeping Light first holds every mob.",
+      "lists": {
+        "main": [
+          {
+            "use": "unbrkpal"
+          },
+          {
+            "use": "renewpal",
+            "if": "health < 50 && !has(tsmendpa)"
+          },
+          {
+            "use": "rshldpal",
+            "if": "!has(srshldpa) && !has(trdyshpa)"
+          },
+          {
+            "use": "swdefpal"
+          },
+          {
+            "use": "hstrkpal"
+          },
+          {
+            "use": "rblowpal"
+          }
+        ]
+      }
+    }
+  ],
+  "focuses": [
+    {
+      "name": "crit",
+      "weights": {
+        "critRating": 1
+      }
+    },
+    {
+      "name": "haste",
+      "weights": {
+        "hasteRating": 1
+      }
+    },
+    {
+      "name": "versatility",
+      "weights": {
+        "versatilityRating": 1
+      }
+    },
+    {
+      "name": "mastery",
+      "weights": {
+        "masteryRating": 1
+      }
+    }
+  ]
+}

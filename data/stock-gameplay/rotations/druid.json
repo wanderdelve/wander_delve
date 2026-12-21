@@ -1,0 +1,296 @@
+{
+  "class": "stock-gameplay:druid",
+  "rotations": [
+    {
+      "name": "full",
+      "spec": "fang",
+      "for": "damage",
+      "about": "Opens with Lunge from stealth, cooldowns on ready, Blood Scent once Bleed Out is on, Bleed Out and Tear kept up, Bite at 5 points, Scratch saved for 80 energy or Frenzy.",
+      "lists": {
+        "main": [
+          {
+            "use": "redmndru"
+          },
+          {
+            "use": "packxdru"
+          },
+          {
+            "use": "frenzdru"
+          },
+          {
+            "use": "drinkdru",
+            "if": "energy < 30"
+          },
+          {
+            "use": "lungedru",
+            "if": "time < 1"
+          },
+          {
+            "use": "scentdru",
+            "if": "target.has(sbleedru) || target.has(sowndrux)"
+          },
+          {
+            "use": "bleeddru",
+            "if": "points >= 5 && (!target.has(sbleedru) || (!has(tripwddr) && target.refreshable(sbleedru)))"
+          },
+          {
+            "use": "tearxdru",
+            "if": "target.refreshable(steardru) && points < 5"
+          },
+          {
+            "use": "bitexdru",
+            "if": "points >= 5"
+          },
+          {
+            "use": "scratdru",
+            "if": "energy > 80 || has(sfrenzdr)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reduced",
+      "spec": "fang",
+      "for": "damage",
+      "about": "Full play without Lunge, Blood Scent or saving energy: Bleed Out and Tear kept up, Bite at 5 points, Scratch otherwise.",
+      "lists": {
+        "main": [
+          {
+            "use": "redmndru"
+          },
+          {
+            "use": "packxdru"
+          },
+          {
+            "use": "frenzdru"
+          },
+          {
+            "use": "drinkdru",
+            "if": "energy < 30"
+          },
+          {
+            "use": "bleeddru",
+            "if": "points >= 5 && (!target.has(sbleedru) || (!has(tripwddr) && target.refreshable(sbleedru)))"
+          },
+          {
+            "use": "tearxdru",
+            "if": "target.refreshable(steardru) && points < 5"
+          },
+          {
+            "use": "bitexdru",
+            "if": "points >= 5"
+          },
+          {
+            "use": "scratdru"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lean",
+      "spec": "fang",
+      "for": "damage",
+      "about": "Tear kept up, Bite at 5 points, Bleed Out only right after a Tear, and Ripping Spin or Scratch to build; cooldowns on ready.",
+      "lists": {
+        "main": [
+          {
+            "use": "redmndru"
+          },
+          {
+            "use": "packxdru"
+          },
+          {
+            "use": "frenzdru"
+          },
+          {
+            "use": "tearxdru",
+            "if": "target.refreshable(steardru)"
+          },
+          {
+            "use": "bleeddru",
+            "if": "points >= 5 && !target.has(sbleedru) && has(stjustdr)"
+          },
+          {
+            "use": "bitexdru",
+            "if": "points >= 5"
+          },
+          {
+            "use": "spinxdru"
+          },
+          {
+            "use": "scratdru"
+          }
+        ]
+      }
+    },
+    {
+      "name": "pack",
+      "spec": "fang",
+      "for": "aoe",
+      "about": "Ripping Spin builds, Bleed Out spreads to the pack at 5 points, Bite otherwise; cooldowns on ready.",
+      "lists": {
+        "main": [
+          {
+            "use": "redmndru"
+          },
+          {
+            "use": "packxdru"
+          },
+          {
+            "use": "frenzdru"
+          },
+          {
+            "use": "drinkdru",
+            "if": "energy < 30"
+          },
+          {
+            "use": "lungedru",
+            "if": "time < 1"
+          },
+          {
+            "use": "scentdru",
+            "if": "target.has(sbleedru) || target.has(sowndrux)"
+          },
+          {
+            "use": "bleeddru",
+            "if": "points >= 5 && (!target.has(sbleedru) || (!has(tripwddr) && target.refreshable(sbleedru)))"
+          },
+          {
+            "use": "bitexdru",
+            "if": "points >= 5"
+          },
+          {
+            "use": "spinxdru",
+            "if": "points < 5"
+          }
+        ]
+      }
+    },
+    {
+      "name": "full",
+      "spec": "life",
+      "for": "healing",
+      "about": "Reduced play plus the big cooldowns: Heart of Oak and Quicken on a badly hurt ally, Evergreen and Old Growth when the group is taking damage.",
+      "lists": {
+        "main": [
+          {
+            "use": "hoakxdru",
+            "if": "target.health < 35"
+          },
+          {
+            "use": "landwdru",
+            "if": "target.health < 40"
+          },
+          {
+            "use": "quickdru",
+            "if": "target.health < 40"
+          },
+          {
+            "use": "egreedru",
+            "if": "target.health < 75"
+          },
+          {
+            "use": "ogrowdru",
+            "if": "target.health < 85"
+          },
+          {
+            "use": "srainddr",
+            "if": "target.health < 85"
+          },
+          {
+            "use": "fleafdru",
+            "if": "target.health < 70"
+          },
+          {
+            "use": "barksdru",
+            "if": "!target.has(sbarksdr) && !has(tsapwddr) && target.health < 85"
+          },
+          {
+            "use": "ggrowdru",
+            "if": "!target.has(sggrowdr) && target.health < 75"
+          },
+          {
+            "use": "harvsdru",
+            "if": "target.has(sggrowdr) && target.health < 80 && !has(twfalldr)"
+          },
+          {
+            "use": "menddrux",
+            "if": "target.health < 70"
+          },
+          {
+            "use": "dmenddru",
+            "if": "target.health < 70"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reduced",
+      "spec": "life",
+      "for": "healing",
+      "about": "Bark Shield and Green Growth on the hurt, Harvest to cash Green Growth in, Spring Rain and Falling Leaves on group damage, Land's Wrath in a crisis, Mend and Deep Mend under 70%.",
+      "lists": {
+        "main": [
+          {
+            "use": "landwdru",
+            "if": "target.health < 40"
+          },
+          {
+            "use": "srainddr",
+            "if": "target.health < 85"
+          },
+          {
+            "use": "fleafdru",
+            "if": "target.health < 70"
+          },
+          {
+            "use": "barksdru",
+            "if": "!target.has(sbarksdr) && !has(tsapwddr) && target.health < 85"
+          },
+          {
+            "use": "ggrowdru",
+            "if": "!target.has(sggrowdr) && target.health < 75"
+          },
+          {
+            "use": "harvsdru",
+            "if": "target.has(sggrowdr) && target.health < 80 && !has(twfalldr)"
+          },
+          {
+            "use": "menddrux",
+            "if": "target.health < 70"
+          },
+          {
+            "use": "dmenddru",
+            "if": "target.health < 70"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lean",
+      "spec": "life",
+      "for": "healing",
+      "about": "Bark Shield, Mend under 80%, Green Growth under 85%, and Deep Mend only under 60%.",
+      "lists": {
+        "main": [
+          {
+            "use": "barksdru",
+            "if": "!target.has(sbarksdr) && !has(tsapwddr) && target.health < 85"
+          },
+          {
+            "use": "menddrux",
+            "if": "target.health < 80"
+          },
+          {
+            "use": "ggrowdru",
+            "if": "!target.has(sggrowdr) && target.health < 85"
+          },
+          {
+            "use": "dmenddru",
+            "if": "target.health < 60"
+          }
+        ]
+      }
+    }
+  ]
+}

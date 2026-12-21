@@ -282,14 +282,17 @@ fn heals_are_sized_and_judged() {
     assert!(judge_heals(&h, 20).is_empty(), "a bar not of mana");
     let mut w = (*load_once(&world()).expect("the world")).clone();
     let knight = Class {
-        id: "stock-gameplay:knight".into(),
+        id: "stock-gameplay:warrior".into(),
         ..Class::default()
     };
     w.classes.push(Arc::new(knight));
     for (both, want) in [
-        ("stock-gameplay:knight/guard", ("stock-gameplay:knight", "guard")),
+        (
+            "stock-gameplay:warrior/guard",
+            ("stock-gameplay:warrior", "guard"),
+        ),
         ("adventur/mean", ("adventur", "mean")),
-        ("stock-gameplay:knight", ("stock-gameplay:knight", "")),
+        ("stock-gameplay:warrior", ("stock-gameplay:warrior", "")),
         ("plain", ("plain", "")),
     ] {
         assert_eq!(
@@ -304,24 +307,24 @@ fn heals_are_sized_and_judged() {
 fn each_bot_plays_its_specs_rotation() {
     let dir = temp_dir();
     std::fs::create_dir_all(dir.join("stock-gameplay/rotations")).expect("a folder");
-    let knight = r#"{"class": "stock-gameplay:knight", "rotations": [
+    let warrior = r#"{"class": "stock-gameplay:warrior", "rotations": [
       {"name": "intended", "spec": "praesidium", "lists": {"main": [{"use": "strikekn"}]}},
       {"name": "other", "spec": "praesidium", "lists": {"main": [{"use": "smitekn"}]}}
     ]}"#;
-    std::fs::write(dir.join("stock-gameplay/rotations/knight.json"), knight).expect("a file");
+    std::fs::write(dir.join("stock-gameplay/rotations/warrior.json"), warrior).expect("a file");
     let mut b = Book::new(&dir.to_string_lossy(), "intended");
     let mut s = Setup {
-        class: "stock-gameplay:knight".into(),
+        class: "stock-gameplay:warrior".into(),
         specialization: "praesidium".into(),
         bot: serde_json::from_str(r#"{"rest_below": 0.6}"#).expect("a config"),
         group: vec![
             Member {
-                class: "stock-gameplay:knight".into(),
+                class: "stock-gameplay:warrior".into(),
                 specialization: "praesidium".into(),
                 ..Member::default()
             },
             Member {
-                class: "stock-gameplay:cleric".into(),
+                class: "stock-gameplay:mage".into(),
                 specialization: "slumber".into(),
                 ..Member::default()
             },
@@ -334,11 +337,11 @@ fn each_bot_plays_its_specs_rotation() {
     assert!(
         s.bot["rotations"]
             .as_str()
-            .is_some_and(|p| p.ends_with("knight.json"))
+            .is_some_and(|p| p.ends_with("warrior.json"))
     );
     assert!(s.group[0].bot.contains_key("rotation") && s.group[1].bot.is_empty());
     let mut other = Setup {
-        class: "stock-gameplay:cleric".into(),
+        class: "stock-gameplay:mage".into(),
         specialization: "slumber".into(),
         ..Setup::new(load_once(&world()).expect("the world"))
     };
@@ -352,7 +355,7 @@ fn cleave_cells_set_the_pack_against_one_mob_at_a_time() {
     let rotations = file(
         "adventur.json",
         r#"{"class": "adventur", "rotations": [
-          {"name": "intended", "spec": "mean", "lists": {"main": [{"use": "jab00adv"}]}},
+          {"name": "full", "spec": "mean", "lists": {"main": [{"use": "jab00adv"}]}},
           {"name": "jab-on-3", "spec": "mean", "for": "cleave", "lists": {"main": [{"use": "jab00adv"}]}}
         ]}"#,
     );
