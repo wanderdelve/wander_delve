@@ -7,8 +7,9 @@
   "description": "Woven into bolts and bandages.",
   "price": 150,
   "stack": 20,
+  "iconColors": ["#c05a80"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T16:09:27Z"
   }
 }

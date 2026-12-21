@@ -7,8 +7,9 @@
   "description": "Worked into mail.",
   "price": 180,
   "stack": 20,
+  "iconColors": ["#d0a060"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T16:09:25Z"
   }
 }

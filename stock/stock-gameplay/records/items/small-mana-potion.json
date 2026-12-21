@@ -26,8 +26,9 @@
       }
     ]
   },
+  "iconColors": ["#90b8ff"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T16:09:25Z"
   }
 }

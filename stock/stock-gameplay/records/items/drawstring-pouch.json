@@ -7,8 +7,9 @@
   "slots": 6,
   "colors": ["#8a6a4a", "#4a3020"],
   "price": 500,
+  "iconColors": ["#c89070"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T16:09:21Z"
   }
 }

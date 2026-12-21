@@ -6,8 +6,9 @@
   "itemLevel": 230,
   "price": 120,
   "stack": 20,
+  "iconColors": ["#8070a0", "#504860"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T16:09:24Z"
   }
 }

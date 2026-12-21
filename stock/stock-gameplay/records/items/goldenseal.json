@@ -7,8 +7,9 @@
   "description": "Brewed into potions.",
   "price": 250,
   "stack": 20,
+  "iconColors": ["#f0d050"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T16:09:22Z"
   }
 }

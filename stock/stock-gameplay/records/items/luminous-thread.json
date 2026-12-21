@@ -7,8 +7,9 @@
   "description": "Made by Enchanting for Tailoring.",
   "price": 5000,
   "stack": 20,
+  "iconColors": ["#c0f0ff", "#80d0ff"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T16:09:23Z"
   }
 }

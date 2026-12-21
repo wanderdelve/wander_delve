@@ -7,8 +7,9 @@
   "description": "Smelted into bars.",
   "price": 400,
   "stack": 20,
+  "iconColors": ["#6a9ae8"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T15:29:35Z"
+    "at": "2026-12-21T16:09:20Z"
   }
 }

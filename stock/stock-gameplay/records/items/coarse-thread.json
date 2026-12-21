@@ -7,8 +7,9 @@
   "description": "Sews cloth into gear.",
   "price": 10,
   "stack": 20,
+  "iconColors": ["#c8b090"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T16:09:20Z"
   }
 }

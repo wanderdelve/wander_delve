@@ -7,8 +7,9 @@
   "description": "Holds a potion.",
   "price": 10,
   "stack": 20,
+  "iconColors": ["#d0f0f0"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T16:09:21Z"
   }
 }

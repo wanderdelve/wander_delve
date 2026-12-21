@@ -7,8 +7,9 @@
   "description": "Sold by enchanters' suppliers, to rune.",
   "price": 50,
   "stack": 20,
+  "iconColors": ["#eca070", "#b0603a"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T16:09:21Z"
   }
 }

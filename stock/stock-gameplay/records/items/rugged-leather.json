@@ -7,8 +7,9 @@
   "description": "Worked into leather and mail.",
   "price": 320,
   "stack": 20,
+  "iconColors": ["#8a5438", "#6a4430"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T16:09:24Z"
   }
 }

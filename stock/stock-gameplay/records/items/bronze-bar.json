@@ -7,8 +7,9 @@
   "description": "Copper and tin, smelted together.",
   "price": 100,
   "stack": 20,
+  "iconColors": ["#d8a058", "#9a6a34"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-21T15:29:35Z"
+    "at": "2026-12-21T16:09:20Z"
   }
 }

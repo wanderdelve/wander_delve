@@ -7,8 +7,9 @@
   "description": "Made by Tailoring for Alchemy.",
   "price": 5000,
   "stack": 20,
+  "iconColors": ["#d8e8e8"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T16:09:21Z"
   }
 }
