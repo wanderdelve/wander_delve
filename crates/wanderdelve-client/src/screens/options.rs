@@ -20,6 +20,19 @@ pub struct OptionsScreen {
     save_failed: Option<String>,
     /// How much the derived-data cache holds, read as Storage opens, or why it couldn't be cleared.
     cache: Option<Result<u64, String>>,
+    /// It's play's Options window, which leaves keys to each character's Key settings, and
+    /// Storage to the app.
+    in_play: bool,
+}
+
+impl OptionsScreen {
+    /// Play's Options window.
+    pub fn in_play() -> OptionsScreen {
+        OptionsScreen {
+            in_play: true,
+            ..OptionsScreen::default()
+        }
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -74,8 +87,13 @@ impl Screen for OptionsScreen {
                 } else {
                     SECTIONS_WIDTH
                 });
-                // A phone has no keys to bind.
-                let has = |section: &Section| !shared.phone || *section != Section::Keys;
+                // A phone has no keys to bind, and play keeps its own.
+                let in_play = self.in_play;
+                let has = |section: &Section| match section {
+                    Section::Keys => !shared.phone && !in_play,
+                    Section::Storage => !in_play,
+                    _ => true,
+                };
                 for section in Section::ALL.into_iter().filter(has) {
                     if ui
                         .selectable_label(self.section == section, section.label())
@@ -90,7 +108,7 @@ impl Screen for OptionsScreen {
             ui.separator();
             ui.vertical(|ui| {
                 ui.set_max_width(760.0);
-                if !shared.phone {
+                if !shared.phone && !self.in_play {
                     ui.label(theme::muted(
                         "For this machine. Each character can keep its own keys instead, in play.",
                     ));

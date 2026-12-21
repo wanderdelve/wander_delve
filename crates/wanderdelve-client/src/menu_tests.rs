@@ -174,7 +174,7 @@ fn the_menu_fits_its_window_and_log_off_always_shows() {
         }
     }
     // With room for it, all of it shows at once, in two columns.
-    let h = open_in([1000.0, 600.0]);
+    let h = open_in([1000.0, 660.0]);
     let last = h.get_by_label("Report a problem…").rect();
     assert!(last.bottom() < h.get_by_label("Log off").rect().top(), "{last:?}");
     assert!(h.get_by_label("More 0").rect().left() > h.get_by_label("Quest log").rect().right());

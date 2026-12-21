@@ -140,6 +140,9 @@ pub(super) struct Session {
     pub(super) chat_open: bool,
     /// The nameplates rock hides.
     pub(super) plate_sight: crate::plate_sight::PlateSight,
+    /// Play's Options window, and whether it's open.
+    pub(super) options_window: crate::screens::options::OptionsScreen,
+    pub(super) options_open: bool,
     /// A phone's slot tapped to move, while you arrange its bars.
     pub(super) bind_held: Option<(usize, usize)>,
     pub(super) chat_swipe: Option<(egui::Pos2, egui::Pos2)>,
@@ -262,6 +265,8 @@ impl Session {
             touch: Default::default(),
             chat_open: false,
             plate_sight: Default::default(),
+            options_window: crate::screens::options::OptionsScreen::in_play(),
+            options_open: false,
             bind_held: None,
             chat_swipe: None,
             placed_told: None,

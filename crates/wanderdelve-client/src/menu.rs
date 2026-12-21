@@ -23,7 +23,7 @@ use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
 
 /// The menu's entries: what each says, and the action it runs, as its key does.
-pub const ENTRIES: [(&str, &str); 13] = [
+pub const ENTRIES: [(&str, &str); 14] = [
     ("Quest log", "quests"),
     ("Social", "social"),
     ("Reputation", "reputation"),
@@ -35,12 +35,13 @@ pub const ENTRIES: [(&str, &str); 13] = [
     ("Bags", "bags"),
     ("Spellbook", "spellbook"),
     ("Professions", "professions"),
+    ("Options…", "options"),
     ("Key settings", "keySettings"),
     ("Report a problem…", "reportProblem"),
 ];
 
 /// A phone's menu: chat, then the windows but bags, which the utility register opens.
-pub const PHONE_ENTRIES: [(&str, &str); 13] = [
+pub const PHONE_ENTRIES: [(&str, &str); 14] = [
     ("Chat", "chat"),
     ("Quests", "quests"),
     ("Social", "social"),
@@ -52,6 +53,7 @@ pub const PHONE_ENTRIES: [(&str, &str); 13] = [
     ("Character", "character"),
     ("Abilities", "spellbook"),
     ("Professions", "professions"),
+    ("Options", "options"),
     ("Keys", "keySettings"),
     ("Report a problem", "reportProblem"),
 ];

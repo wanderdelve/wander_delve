@@ -214,12 +214,17 @@ fn alone_you_can_open_the_game_to_lan_and_close_it() {
 }
 
 #[test]
-fn walking_to_a_click_is_turned_on_from_the_menu_and_kept() {
+fn walking_to_a_click_is_turned_on_from_the_menu_s_options_and_kept() {
     let (dir, mut shared) = fresh();
     shared.worlds = Arc::new(your_worlds(dir.path()));
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
     open_the_menu(&mut harness);
+    harness.get_by_label("Options…").click();
+    run_until(&mut harness, "Options opened", |h| {
+        h.query_by_label("Gameplay").is_some()
+    });
+    harness.get_by_label("Gameplay").click();
     run_until(&mut harness, "turned on", |h| {
         if !h.state().shared().options.gameplay.walk_to_click
             && let Some(walk) = h.query_by_label("Walk to a click")
@@ -1168,12 +1173,23 @@ fn abilities_sound_as_theyre_used() {
 }
 
 #[test]
-fn the_play_menu_mutes_a_volume_and_keeps_it() {
+fn the_play_menu_s_options_mute_a_volume_and_keep_it() {
     let (dir, mut shared) = fresh();
     shared.worlds = Arc::new(your_worlds(dir.path()));
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
     open_the_menu(&mut harness);
+    harness.get_by_label("Options…").click();
+    run_until(&mut harness, "Options opened", |h| {
+        h.query_by_label("Audio").is_some()
+    });
+    harness.get_by_label("Audio").click();
+    harness.run_steps(2);
+    assert!(harness.query_by_label("Storage").is_none(), "the app's own");
+    assert!(
+        harness.query_by_label("Keybindings").is_none(),
+        "each character's own"
+    );
     harness.get_all_by_label("Mute").next().unwrap().click();
     run_until(&mut harness, "muted", |h| {
         h.state().shared().options.audio.master_muted

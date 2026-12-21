@@ -35,6 +35,20 @@ impl Session {
         let phone = shared.options.interface.phone_mode().then_some(&self.inventory);
         self.spellbook.show(ctx, &self.scene, &self.book, phone);
         self.report_problems(ctx, shared);
+        if self.options_open {
+            use crate::phone_windows::OnPhone as _;
+            use crate::screen::Screen as _;
+            let mut open = true;
+            egui::Window::new("Options")
+                .open(&mut open)
+                .collapsible(false)
+                .default_width(720.0)
+                .on_phone(ctx, crate::phone_windows::Side::Middle)
+                .show(ctx, |ui| {
+                    self.options_window.ui(ui, shared);
+                });
+            self.options_open &= open;
+        }
         if let Some(ask) = self.spots_window.show(ctx, &mut self.scene, &self.book) {
             self.conn.send(ask);
         }
@@ -94,60 +108,19 @@ impl Session {
         let host = self.host.as_ref();
         let who = self.scene.you.as_ref().map_or("Your", |you| you.name.as_str());
         let (lan, lan_password, lan_problem) = (&mut self.lan, &mut self.lan_password, &mut self.lan_problem);
-        let (audio, interface_changed) = (&mut shared.options.audio, &mut self.interface_changed);
-        let interface = &mut shared.options.interface;
-        let gameplay = &mut shared.options.gameplay;
-        let (phone_options, on_a_phone) = (interface.phone_mode(), shared.phone);
+        let (phone_options, on_a_phone) = (shared.options.interface.phone_mode(), shared.phone);
         let more = |ui: &mut egui::Ui| {
             if pauses {
                 ui.label(crate::theme::muted("The world's paused while this is open."));
                 ui.add_space(4.0);
             }
-            // A phone's options in play, as Options has them.
-            if phone_options {
-                if ui
-                    .checkbox(&mut interface.minimal_frames, "Minimal frames")
-                    .changed()
-                {
-                    *interface_changed = true;
-                }
-                for (on, label) in [
-                    (&mut interface.grid_frames, "Party grid"),
-                    (&mut interface.grid_flicks, "Flick a party grid cell to cast"),
-                ] {
-                    *interface_changed |= ui.checkbox(on, label).changed();
-                }
-                ui.horizontal(|ui| {
-                    ui.label("Camera drag speed");
-                    let changed =
-                        crate::screens::options::drag_speed(ui, &mut interface.drag_speed).changed();
-                    *interface_changed |= changed;
-                });
-                ui.separator();
-            }
-            if let Some(walking) = walking.as_mut() {
-                // As Options' Gameplay has it, kept.
-                *interface_changed |= ui
-                    .checkbox(&mut gameplay.walk_to_click, "Walk to a click")
-                    .changed();
-                if let Some(why) = &walking.walk_to.why {
-                    ui.label(crate::theme::muted(why.as_str()));
-                }
+            if let Some(why) = walking.as_ref().and_then(|w| w.walk_to.why.as_ref()) {
+                ui.label(crate::theme::muted(why.as_str()));
             }
             // A phone's Games are never open to others.
             if let Some(host) = host.filter(|_| !on_a_phone) {
                 ui.add_space(4.0);
                 super::open_to_lan(ui, host, who, lan, lan_password, lan_problem, shared.lan_port);
-            }
-            ui.separator();
-            // The volumes, as in Options, kept once you let go of them.
-            for (label, volume, muted) in audio.each() {
-                ui.horizontal(|ui| {
-                    let label = ui.add_sized([64.0, 18.0], egui::Label::new(label));
-                    if crate::volume_view::volume(ui, label.id, volume, muted, 110.0) {
-                        *interface_changed = true;
-                    }
-                });
             }
         };
         for message in self.menu.show(
@@ -324,6 +297,9 @@ impl Session {
         if pressed.contains(&"reportProblem") {
             self.reports.open = !self.reports.open;
         }
+        if pressed.contains(&"options") {
+            self.options_open = !self.options_open;
+        }
         if pressed.contains(&"keySettings") {
             self.keys.open = !self.keys.open;
         }
@@ -460,6 +436,7 @@ impl Session {
             self.spots_window.open.shut(close),
             self.keys.open.shut(close),
             self.reports.open.shut(close),
+            self.options_open.shut(close),
         ];
         talks
             .into_iter()
