@@ -77,6 +77,11 @@ fn fonts() -> FontDefinitions {
     fonts
         .families
         .insert(FontFamily::Name(STRONG_FAMILY.into()), family("Inter-SemiBold"));
+    // The game has no monospaced font of its own, so code, as Markdown's, is in Inter too.
+    let monospace = fonts.families.entry(FontFamily::Monospace).or_default();
+    if monospace.is_empty() {
+        *monospace = family("Inter-Regular");
+    }
     fonts
 }
 
