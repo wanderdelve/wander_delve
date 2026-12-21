@@ -35,8 +35,8 @@ const DEAD: f32 = 0.35;
 /// Jump, from the screen's bottom right corner to its middle.
 const JUMP_FROM: Vec2 = vec2(28.0 + 28.0, EDGE + 8.0 + 28.0);
 const JUMP_RADIUS: f32 = 28.0;
-/// Down, from the bottom left corner, while you swim.
-const DOWN_FROM: Vec2 = vec2(170.0 + 26.0, EDGE + 68.0 + 26.0);
+/// Down, from the bottom left corner, while you swim: over the menu button.
+const DOWN_FROM: Vec2 = vec2(186.0 + 26.0, EDGE + 106.0 + 26.0);
 const DOWN_RADIUS: f32 = 26.0;
 
 /// The first three registers, from the screen's top right corner to the first's middle, and how
@@ -46,9 +46,12 @@ const REGISTER_STEP: f32 = 70.0;
 /// The fourth register, from the bottom right corner, left of jump.
 const MORE_FROM: Vec2 = vec2(98.0 + 28.0, EDGE + 8.0 + 28.0);
 const REGISTER_RADIUS: f32 = 28.0;
-/// Shift, from the bottom left corner, right of the stick.
-const SHIFT_FROM: Vec2 = vec2(170.0 + 26.0, EDGE + 4.0 + 26.0);
+/// Shift, from the bottom left corner, right of the stick with room between.
+const SHIFT_FROM: Vec2 = vec2(186.0 + 26.0, EDGE + 4.0 + 26.0);
 const SHIFT_RADIUS: f32 = 26.0;
+/// The menu button's middle, from the bottom left corner, over shift, and half its size.
+const MENU_FROM: Vec2 = vec2(186.0 + 26.0, EDGE + 64.0 + MENU_HALF);
+pub const MENU_HALF: f32 = 17.0;
 /// The ring a flick has to leave, and how far out what it picks shows.
 const RING_RADIUS: f32 = 45.0;
 const PICKED_OUT: f32 = 48.0;
@@ -112,6 +115,8 @@ pub struct Layout {
     pub down: Pos2,
     pub registers: [Pos2; REGISTERS],
     pub shift: Pos2,
+    /// The menu button's middle.
+    pub menu: Pos2,
     /// The screen's top right corner.
     pub corner: Pos2,
     /// The whole screen.
@@ -155,6 +160,10 @@ impl Layout {
                 screen.left() + SHIFT_FROM.x * scale,
                 screen.bottom() - SHIFT_FROM.y * scale,
             ),
+            menu: pos2(
+                screen.left() + MENU_FROM.x * scale,
+                screen.bottom() - MENU_FROM.y * scale,
+            ),
             corner: screen.right_top(),
             screen,
             scale,
@@ -181,6 +190,7 @@ impl Layout {
         clear(&mut self.jump, JUMP_RADIUS);
         clear(&mut self.down, DOWN_RADIUS);
         clear(&mut self.shift, SHIFT_RADIUS);
+        clear(&mut self.menu, MENU_HALF);
         for at in &mut self.registers {
             clear(at, REGISTER_RADIUS);
         }

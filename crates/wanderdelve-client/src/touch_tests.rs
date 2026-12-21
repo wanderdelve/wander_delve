@@ -465,3 +465,15 @@ fn only_one_flick_goes_at_a_time_registers_and_cells_alike() {
     ];
     assert!(fed_at(&mut fingers, &events, 0.1).cast.is_empty());
 }
+
+#[test]
+fn shift_keeps_clear_of_the_stick_with_the_menu_over_it_and_down_over_that() {
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(851.0, 393.0));
+    let layout = crate::touch::Layout::on(screen, 1.0);
+    // The stick's 60 round, shift 26, the menu 17 to a side and down 26.
+    let stick_to_shift = layout.shift.x - layout.stick.x - 60.0 - 26.0;
+    assert!(stick_to_shift >= 35.0, "only {stick_to_shift} between");
+    assert_eq!(layout.menu.x, layout.shift.x);
+    assert!(layout.shift.y - 26.0 - (layout.menu.y + 17.0) >= 8.0);
+    assert!(layout.menu.y - 17.0 - (layout.down.y + 26.0) >= 8.0);
+}

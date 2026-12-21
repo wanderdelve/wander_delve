@@ -10,7 +10,7 @@
 //! target either, opens the menu. A text field that has the keys takes Escape itself.
 //! Playing alone, the world's paused while the menu or the full map is open, and leaving the window opens it.
 //!
-//! On a phone the button is small, in the bottom left corner, and the menu a grid of big entries
+//! On a phone the button is small, over shift right of the stick, and the menu a grid of big entries
 //! in the middle over the dimmed world, closed by a tap outside it. Holding the button shows the
 //! quest tracker till you let go.
 
@@ -56,9 +56,8 @@ pub const PHONE_ENTRIES: [(&str, &str); 13] = [
     ("Report a problem", "reportProblem"),
 ];
 
-/// A phone's button: in from the bottom left corner, and how big.
-const PHONE_BUTTON_FROM: f32 = 4.0;
-const PHONE_BUTTON_PX: f32 = 34.0;
+/// A phone's button: how big. It sits over shift, as `touch::Layout` places it.
+const PHONE_BUTTON_PX: f32 = 2.0 * crate::touch::MENU_HALF;
 /// How long a hold on it is before the tracker shows, in seconds.
 const HOLD_SECS: f64 = 0.3;
 /// A phone's menu entries: how many to a row, the least each is wide, how tall, and the gap.
@@ -240,21 +239,17 @@ impl Menu {
         send: &mut Vec<ClientMessage>,
         more: impl FnOnce(&mut egui::Ui),
     ) {
-        let mut corner = screen.left_bottom() + egui::vec2(PHONE_BUTTON_FROM, -PHONE_BUTTON_FROM);
-        let button = egui::Rect::from_min_size(
-            corner - egui::vec2(0.0, PHONE_BUTTON_PX),
-            egui::Vec2::splat(PHONE_BUTTON_PX),
-        );
-        corner += crate::cutouts::clear(ctx, button);
+        let layout = crate::touch::Layout::in_window(ctx);
+        let (middle, size) = (layout.menu, PHONE_BUTTON_PX * layout.scale);
         egui::Area::new(egui::Id::unique("phone menu button"))
-            .fixed_pos(corner)
-            .pivot(egui::Align2::LEFT_BOTTOM)
+            .fixed_pos(middle)
+            .pivot(egui::Align2::CENTER_CENTER)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 // It senses drags too: sensing only clicks, egui stops counting a press held past
                 // its longest tap as on the button, which would hide the tracker.
                 let sense = egui::Sense::click_and_drag();
-                let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(PHONE_BUTTON_PX), sense);
+                let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(size), sense);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "menu"));
                 let blue = egui::Color32::from_rgba_unmultiplied(143, 183, 217, 178);
                 ui.painter().rect(

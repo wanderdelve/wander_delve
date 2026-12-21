@@ -236,10 +236,13 @@ fn the_menu_stays_put_once_it_shows() {
 }
 
 #[test]
-fn a_phone_s_menu_opens_from_its_corner_as_a_grid_a_tap_outside_shutting_it() {
+fn a_phone_s_menu_opens_from_over_shift_as_a_grid_a_tap_outside_shutting_it() {
     let mut h = harness_on(Menu::default(), true);
     let button = h.get_by_label("menu").rect();
-    assert_eq!((button.left(), button.bottom()), (4.0, 796.0));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 800.0));
+    let layout = crate::touch::Layout::on(screen, 1.0);
+    assert_eq!(button.center().x, layout.shift.x, "it's over shift");
+    assert_eq!((button.left(), button.bottom()), (195.0, 712.0));
     h.get_by_label("menu").click();
     h.run();
     h.get_by_label("Quests").click();
