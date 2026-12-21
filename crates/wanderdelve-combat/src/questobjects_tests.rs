@@ -95,6 +95,35 @@ fn take(f: &mut crate::harness::Fight, p: i64, id: &str) {
 }
 
 #[test]
+fn a_new_character_entering_is_told_of_an_object_that_gives_it_a_quest() {
+    let mut w = world();
+    let sign = QuestObject {
+        id: "sign0001".into(),
+        r#type: "sign".into(),
+        x: 210.0,
+        z: 210.0,
+        ..QuestObject::default()
+    };
+    let given: Quest = serde_json::from_value(json!(
+        {"id": "news0001", "name": "New Here", "giverObject": "sign0001", "turnIn": "hols",
+         "objectives": []}
+    ))
+    .unwrap();
+    w.quests = Quests::new(vec![Quest {
+        continent: "main".into(),
+        ..given
+    }]);
+    w.objects = [("main".to_string(), vec![sign.clone()])].into();
+    let (mut f, p) = quester_in(w);
+    f.heard(p, &[]);
+    f.cm.greet_quests(p);
+    let shown = f.heard(p, &["questObjects"]);
+    let objects = &shown.last().expect("not told of the sign")["objects"];
+    assert_eq!(objects[0]["key"], sign.key().as_str());
+    assert_eq!(objects[0]["quests"][0]["id"], "news0001");
+}
+
+#[test]
 fn using_an_object_takes_time_counts_and_uses_it_up() {
     let (mut f, p) = objects_quester();
     let key = well().key();

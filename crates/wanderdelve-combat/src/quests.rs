@@ -508,8 +508,8 @@ impl<S: CombatState> Combat<S> {
         self.send_quest_objects(id);
     }
 
-    /// Tells a player entering what it's on and what NPCs have for it. The page starts with
-    /// neither, so a player with neither hears nothing.
+    /// Tells a player entering what it's on and what NPCs and objects have for it. The page starts
+    /// with none of that, so a player with none hears nothing.
     pub fn greet_quests(&mut self, id: i64) {
         let learned = self
             .units
@@ -529,7 +529,15 @@ impl<S: CombatState> Combat<S> {
         {
             self.send_quest_marks(id);
         }
-        if !self.usable_objects(id).is_empty() || !self.pooled_objects(id).is_empty() {
+        let continent = self
+            .units
+            .get(&id)
+            .map(|u| u.body.continent.clone())
+            .unwrap_or_default();
+        if !self.usable_objects(id).is_empty()
+            || !self.pooled_objects(id).is_empty()
+            || !self.objects_with_quests(id, &continent).is_empty()
+        {
             self.send_quest_objects(id);
         }
         if self.crafter(id).is_some_and(|c| !c.known.is_empty()) {

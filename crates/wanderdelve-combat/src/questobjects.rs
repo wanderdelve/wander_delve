@@ -9,7 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use wanderdelve_protocol::messages::{
-    ObjectUsingFromServer, PoolObject, QuestObject as ShownObject, QuestObjectsFromServer, ServerMessage,
+    NpcQuest, ObjectUsingFromServer, PoolObject, QuestObject as ShownObject, QuestObjectsFromServer,
+    ServerMessage,
 };
 use wanderdelve_rules::combat::{Ability, item_ability_id};
 use wanderdelve_rules::items::{Entry, Item, ItemUsed, Makes};
@@ -258,6 +259,22 @@ impl<S: CombatState> Combat<S> {
         self.loot.items.resolve(&e).0.name
     }
 
+    /// The placed objects on a continent that give or take quests for a player, with those quests.
+    pub(crate) fn objects_with_quests(&self, id: i64, continent: &str) -> Vec<(QuestObject, Vec<NpcQuest>)> {
+        let w = self.lore.world.clone();
+        let mut out = Vec::new();
+        for o in w.objects.get(continent).into_iter().flatten() {
+            if o.id.is_empty() || !self.object_there(id, &o.id, [o.x, o.z]) {
+                continue;
+            }
+            let quests = self.quests_at(id, &Side::Object(Box::new(o.clone()), continent.to_string()));
+            if !quests.is_empty() {
+                out.push((o.clone(), quests));
+            }
+        }
+        out
+    }
+
     /// Tells a player what it can use, the objects that give or take quests for it, and the
     /// quests' own objects it sees.
     pub fn send_quest_objects(&mut self, id: i64) {
@@ -278,22 +295,18 @@ impl<S: CombatState> Combat<S> {
                 quests: Vec::new(),
             })
             .collect();
-        let w = self.lore.world.clone();
-        for o in w.objects.get(&continent).into_iter().flatten() {
-            if usable.contains_key(&o.key()) || o.id.is_empty() || !self.object_there(id, &o.id, [o.x, o.z]) {
+        for (o, quests) in self.objects_with_quests(id, &continent) {
+            if usable.contains_key(&o.key()) {
                 continue;
             }
-            let at = self.quests_at(id, &Side::Object(Box::new(o.clone()), continent.clone()));
-            if !at.is_empty() {
-                objects.push(ShownObject {
-                    key: o.key(),
-                    r#type: o.r#type.clone(),
-                    at: [o.x, o.z],
-                    reach: object_reach(o),
-                    quests: at,
-                    ..ShownObject::default()
-                });
-            }
+            objects.push(ShownObject {
+                key: o.key(),
+                r#type: o.r#type.clone(),
+                at: [o.x, o.z],
+                reach: object_reach(&o),
+                quests,
+                ..ShownObject::default()
+            });
         }
         objects.sort_by(|a, b| a.key.cmp(&b.key));
         let mut pooled: Vec<PoolObject> = self
