@@ -20,6 +20,8 @@ pub(super) enum Clicked {
     View(PathBuf),
     Copy(PathBuf),
     Forget(PathBuf),
+    /// Its credits and license.
+    Details(PathBuf),
 }
 
 /// A package a World uses, as far as it's here.
@@ -82,8 +84,10 @@ impl Listed {
                                 clicked = Some(Clicked::Copy(at.clone()));
                             }
                         };
-                        if row(ui, (m, &m.version.to_string()), holds, at, copy) {
-                            clicked = Some(Clicked::View(at.clone()));
+                        match row(ui, (m, &m.version.to_string()), holds, at, copy) {
+                            Some(Row::Name) => clicked = Some(Clicked::View(at.clone())),
+                            Some(Row::Details) => clicked = Some(Clicked::Details(at.clone())),
+                            None => {}
                         }
                         if group == Group::Worlds {
                             clicked = self.used_by(ui, "installed", m).or(clicked.take());
@@ -119,16 +123,16 @@ impl Listed {
             .show(ui, |ui| {
                 for found in grouped(&found, of).into_iter().flat_map(|(_, found)| found) {
                     match *found {
-                        Found::Yours(m, holds, at) => {
-                            if row(ui, (m, "yours"), holds, at, |_| {}) {
-                                clicked = Some(Clicked::Open(at.to_path_buf()));
-                            }
-                        }
-                        Found::Installed(m, holds, at) => {
-                            if row(ui, (m, ""), holds, at, |_| {}) {
-                                clicked = Some(Clicked::View(at.to_path_buf()));
-                            }
-                        }
+                        Found::Yours(m, holds, at) => match row(ui, (m, "yours"), holds, at, |_| {}) {
+                            Some(Row::Name) => clicked = Some(Clicked::Open(at.to_path_buf())),
+                            Some(Row::Details) => clicked = Some(Clicked::Details(at.to_path_buf())),
+                            None => {}
+                        },
+                        Found::Installed(m, holds, at) => match row(ui, (m, ""), holds, at, |_| {}) {
+                            Some(Row::Name) => clicked = Some(Clicked::View(at.to_path_buf())),
+                            Some(Row::Details) => clicked = Some(Clicked::Details(at.to_path_buf())),
+                            None => {}
+                        },
                         Found::Missing(slug) => {
                             ui.label(theme::muted(format!("{slug} isn't installed")));
                         }
@@ -176,6 +180,9 @@ fn yours(ui: &mut egui::Ui, width: f32, p: &Project) -> Option<Clicked> {
         ..Default::default()
     };
     let more = |ui: &mut egui::Ui| {
+        if p.found.is_ok() && crate::screens::credits::details_link(ui) {
+            clicked = Some(Clicked::Details(p.folder.clone()));
+        }
         if p.added
             && ui
                 .button(egui::RichText::new("Take off the list").size(12.0))
@@ -197,15 +204,21 @@ fn yours(ui: &mut egui::Ui, width: f32, p: &Project) -> Option<Clicked> {
     clicked
 }
 
-/// A package on a line of its own, its name with `about` beside it and `more` at its end: whether its
-/// name was clicked.
+/// Which link of a package's row was clicked.
+enum Row {
+    Name,
+    Details,
+}
+
+/// A package on a line of its own, its name with `about` and a details link beside it and `more`
+/// at its end: which link was clicked, if one was.
 fn row(
     ui: &mut egui::Ui,
     (m, about): (&Manifest, &str),
     holds: &Holds,
     at: &Path,
     more: impl FnOnce(&mut egui::Ui),
-) -> bool {
+) -> Option<Row> {
     let size = egui::vec2(ui.available_width(), 24.0);
     let layout = egui::Layout::right_to_left(egui::Align::Center);
     ui.allocate_ui_with_layout(size, layout, |ui| {
@@ -217,9 +230,14 @@ fn row(
             if !about.is_empty() {
                 ui.label(theme::muted(about));
             }
+            let details = crate::screens::credits::details_link(ui);
             let kinds = theme::muted(parts::kinds(holds).join(" · ")).size(13.0);
             ui.add(egui::Label::new(kinds).truncate());
-            open.clicked()
+            match (open.clicked(), details) {
+                (true, _) => Some(Row::Name),
+                (_, true) => Some(Row::Details),
+                _ => None,
+            }
         })
         .inner
     })

@@ -1,5 +1,5 @@
 //! Credits: who made what the game's built from, opened from Start, and a package's own credits
-//! and license, opened from Credits.
+//! and license, opened from Credits or from any list of packages by its "details" link.
 
 use std::path::{Path, PathBuf};
 
@@ -152,4 +152,11 @@ fn without_title(text: &str) -> &str {
         Some(rest) => rest.split_once('\n').map_or("", |(_, rest)| rest),
         None => text,
     }
+}
+
+/// A small "details" link, for a list of packages: whether it was clicked.
+pub fn details_link(ui: &mut egui::Ui) -> bool {
+    ui.link(egui::RichText::new("details").size(12.0))
+        .on_hover_text("Its credits and license")
+        .clicked()
 }

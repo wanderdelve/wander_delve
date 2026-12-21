@@ -81,3 +81,30 @@ fn a_package_that_doesnt_read_says_why() {
     testing::settle(&mut harness);
     assert!(harness.query_by_label_contains("It doesn't read").is_some());
 }
+
+#[test]
+fn a_servers_installed_package_has_a_details_link_and_one_not_here_hasnt() {
+    use wanderdelve_protocol::status::Package;
+    let (_dir, shared) = testing::fresh();
+    let src = source(shared.folders.root(), "songs", &[("attributions.md", THANKS)]);
+    let release = wanderdelve_source::release::build(&src).unwrap();
+    release.write_to(&shared.folders.packages()).unwrap();
+    let package = |name: &str, hash: &str| Package {
+        name: name.into(),
+        version: "0.1".into(),
+        hash: hash.into(),
+        release: true,
+        ..Default::default()
+    };
+    let packages = [
+        package("Old Songs", &release.hash),
+        package("Elsewhere", "00000000ffff"),
+    ];
+    let screen = crate::screens::packages::PackagesScreen::new("Hall", &packages, &[true, false]);
+    let mut harness = testing::harness(App::new(screen, shared));
+    testing::settle(&mut harness);
+    assert_eq!(harness.query_all_by_label("details").count(), 1);
+    click(&mut harness, "details");
+    assert_eq!(harness.state().titles(), ["Hall: packages", "Old Songs 0.1"]);
+    harness.get_by_label_contains("Whistled by Ada.");
+}

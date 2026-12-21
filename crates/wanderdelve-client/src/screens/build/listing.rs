@@ -227,6 +227,7 @@ impl Screen for Build {
         match clicked {
             Some(Clicked::Open(folder)) => nav = Nav::open(PackageScreen::open(&folder)),
             Some(Clicked::View(at)) => nav = Nav::open(PackageScreen::view(&at)),
+            Some(Clicked::Details(at)) => nav = Nav::open(crate::screens::credits::PackageCredits::new(&at)),
             Some(Clicked::Copy(from)) => {
                 self.problem = None;
                 self.copying = Some(copy_off_thread(ui.ctx(), shared, &from));

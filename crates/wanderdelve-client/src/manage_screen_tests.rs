@@ -583,3 +583,16 @@ fn with_no_world_to_make_a_game_of_it_goes_to_get_one() {
     click(&mut harness, "‹ Back");
     assert!(harness.query_by_label_contains("Small 0.2").is_some());
 }
+
+#[test]
+fn an_installed_package_s_details_link_opens_its_credits() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "first", "First");
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    harness.get_by_label_contains("First ").click();
+    testing::settle(&mut harness);
+    click(&mut harness, "details");
+    let titles = harness.state().titles();
+    assert_eq!(titles.len(), 2, "{titles:?}");
+    harness.get_by_label("It credits no one else.");
+}

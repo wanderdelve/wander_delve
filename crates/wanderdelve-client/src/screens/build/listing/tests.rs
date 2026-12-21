@@ -213,3 +213,26 @@ fn pictures_of_build() {
         testing::wait_until_shows(h, "when it was last checked");
     });
 }
+
+#[test]
+fn a_listed_package_s_details_link_opens_its_credits() {
+    let (dir, shared) = testing::fresh();
+    let source = dir.path().join("source");
+    Package::new(Manifest::new("props", "Props"))
+        .write(&source)
+        .unwrap();
+    std::fs::write(
+        source.join("attributions.md"),
+        "# Attributions\n\nCarved by Ada.\n",
+    )
+    .unwrap();
+    let release = wanderdelve_source::release::build(&source).unwrap();
+    release.write_to(&shared.folders.packages()).unwrap();
+    std::fs::remove_dir_all(&source).unwrap();
+    let mut h = testing::harness(App::new(Start::default(), shared));
+    click(&mut h, "Build");
+    wait_for(&mut h, "Installed (1)");
+    click(&mut h, "details");
+    assert_eq!(h.state().titles().last(), Some(&"Props 0.1"));
+    h.get_by_label_contains("Carved by Ada.");
+}

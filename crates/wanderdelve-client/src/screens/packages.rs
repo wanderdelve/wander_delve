@@ -10,6 +10,7 @@ use crate::{Shared, theme};
 struct Listed {
     name: String,
     version: String,
+    hash: String,
     have: bool,
 }
 
@@ -32,6 +33,7 @@ impl PackagesScreen {
                     p.name.clone()
                 },
                 version: p.version.clone(),
+                hash: p.hash.clone(),
                 have: *have,
             })
             .collect();
@@ -47,7 +49,8 @@ impl Screen for PackagesScreen {
         &self.title
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _shared: &mut Shared) -> Nav {
+    fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
+        let mut nav = Nav::Stay;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -56,10 +59,17 @@ impl Screen for PackagesScreen {
                         ui.label(&p.name);
                         ui.label(theme::muted(&p.version));
                         ui.label(theme::muted(if p.have { "installed" } else { "not here" }));
+                        if p.have && super::credits::details_link(ui) {
+                            let installed =
+                                wanderdelve_game::installed::Packages::new(shared.folders.packages());
+                            if let Some(found) = installed.by_hash(&p.hash) {
+                                nav = Nav::open(super::credits::PackageCredits::new(&found.path));
+                            }
+                        }
                         ui.end_row();
                     }
                 });
             });
-        Nav::Stay
+        nav
     }
 }

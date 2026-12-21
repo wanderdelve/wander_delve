@@ -78,6 +78,8 @@ pub struct ManageScreen {
     worlds: Vec<Installed>,
     /// What went wrong last, shown under what was tried.
     problem: Option<String>,
+    /// The installed release whose credits were asked for, till they're opened.
+    details: Option<std::path::PathBuf>,
     remotes: RemoteGames,
     /// An export being written, and where the last one went.
     exporting: Option<Loading<Result<(std::path::PathBuf, String), String>>>,
@@ -121,6 +123,7 @@ impl Default for ManageScreen {
             world: None,
             worlds: Vec::new(),
             problem: None,
+            details: None,
             remotes: RemoteGames::default(),
             exporting: None,
             exported: None,
@@ -183,6 +186,9 @@ impl Screen for ManageScreen {
                 }
             });
         });
+        if let Some(at) = self.details.take() {
+            nav = Nav::open(super::credits::PackageCredits::new(&at));
+        }
         nav
     }
 }
@@ -446,6 +452,9 @@ impl ManageScreen {
                 parts::package(ui, pin, is_world, None);
                 if *have {
                     ui.label(theme::muted("installed"));
+                    if super::credits::details_link(ui) {
+                        self.details = Some(shared.folders.packages().join(pin.file_name()));
+                    }
                 } else {
                     ui.label(theme::muted("missing"));
                     let supply = egui::Button::new("Supply zip…");
