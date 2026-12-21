@@ -145,8 +145,9 @@ fn a_game_of_packages_that_dont_fit_together_is_refused_saying_which() {
     assert!(game.load(&packages).is_ok());
 }
 
-/// Two packages need stock-bits, one pinned by its hash to an older release: whichever order the
-/// World lists them in, that release is pinned, and a World that needs another is refused.
+/// A Land and its World both need stock-bits: whichever order the World lists them in, the newest
+/// release that meets both is pinned, the World's pin wins where it gives one, and a pin the Land
+/// can't use is refused.
 #[test]
 fn a_games_packages_dont_hang_on_the_order_its_world_lists_them() {
     let dir = tempfile::tempdir().unwrap();
@@ -166,26 +167,21 @@ fn a_games_packages_dont_hang_on_the_order_its_world_lists_them() {
         hash: hash.cloned(),
     };
     let mut halls = Manifest::new("stock-halls", "Halls");
-    halls
-        .dependencies
-        .push(needs("stock-bits", "0.3", Some(&hashes[0])));
+    halls.dependencies.push(needs("stock-bits", "0.4", None));
     release(dir.path(), Package::new(halls));
     let halls = needs("stock-halls", "0.1", None);
     let any = needs("stock-bits", "0.3", None);
-    let later = needs("stock-bits", "0.4", None);
     let exact = needs("stock-bits", "0.4", Some(&hashes[1]));
-    let refused = "stock-halls 0.1 needs the stock-bits release";
+    let behind = needs("stock-bits", "0.3", Some(&hashes[0]));
+    let refused = "stock-halls 0.1 needs stock-bits 0.4 or a later 0.x";
     for (list, want) in [
-        (vec![any.clone(), halls.clone()], "0.3"),
-        (vec![halls.clone(), any], "0.3"),
-        (vec![halls.clone()], "0.3"),
-        (
-            vec![later.clone(), halls.clone()],
-            "needs stock-bits 0.4 or a later 0.x",
-        ),
-        (vec![halls.clone(), later], "needs stock-bits 0.4 or a later 0.x"),
-        (vec![exact.clone(), halls.clone()], refused),
-        (vec![halls, exact], refused),
+        (vec![any.clone(), halls.clone()], "0.5"),
+        (vec![halls.clone(), any], "0.5"),
+        (vec![halls.clone()], "0.5"),
+        (vec![exact.clone(), halls.clone()], "0.4"),
+        (vec![halls.clone(), exact], "0.4"),
+        (vec![behind.clone(), halls.clone()], refused),
+        (vec![halls, behind], refused),
     ] {
         let mut m = Manifest::new("small", "Small");
         m.dependencies = list;
@@ -203,6 +199,24 @@ fn a_games_packages_dont_hang_on_the_order_its_world_lists_them() {
         }
         std::fs::remove_dir_all(dir.path().join("src/small")).unwrap();
     }
+}
+
+/// A package other than a World that names the very release it needs isn't released.
+#[test]
+fn only_a_world_is_released_naming_the_very_release_it_needs() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut m = Manifest::new("stock-halls", "Halls");
+    m.dependencies.push(Dependency {
+        slug: "stock-bits".into(),
+        version: Some("0.1".parse().unwrap()),
+        hash: Some("ab".repeat(32)),
+    });
+    let src = dir.path().join("halls");
+    Package::new(m).write(&src).unwrap();
+    let Err(err) = wanderdelve_source::release::build(&src) else {
+        panic!("it was released");
+    };
+    assert!(err.to_string().contains("only a World does that"), "{err}");
 }
 
 #[test]

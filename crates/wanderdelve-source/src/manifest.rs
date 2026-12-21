@@ -151,7 +151,32 @@ impl Manifest {
                 _ => {}
             }
         }
-        Ok(())
+        match &self.holds {
+            Some(_) => self.check_pins(self.holds_world()),
+            None => Ok(()),
+        }
+    }
+
+    /// Refused when a package other than a World names the very release it needs, by its hash:
+    /// a World pins exact releases, and every other package takes any later minor version.
+    pub fn check_pins(&self, world: bool) -> Result<(), Error> {
+        match self.dependencies.iter().find(|d| d.hash.is_some()) {
+            Some(d) if !world => Err(Error::Invalid(
+                MANIFEST.to_string(),
+                format!(
+                    "it names the very release of {} it needs, and only a World does that",
+                    d.slug
+                ),
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether the package in source folder `folder` is a World: it has a `world` record.
+    pub fn source_is_world(folder: &Folder) -> bool {
+        folder
+            .walk(&format!("records/{WORLD}"))
+            .is_ok_and(|files| files.iter().any(|f| f.ends_with(".json")))
     }
 }
 
@@ -304,6 +329,22 @@ mod tests {
             f.write(MANIFEST, text.as_bytes()).unwrap();
             assert!(Manifest::read(&f).is_ok(), "{dep}");
         }
+    }
+
+    #[test]
+    fn only_a_worlds_release_names_the_very_release_it_needs() {
+        let (_dir, f) = folder();
+        let hash = "a".repeat(64);
+        let release = |records: &str| {
+            format!(
+                r#"{{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{{"slug":"y","version":"1.0","hash":"{hash}"}}],"holds":{{"records":[{records}],"lands":[],"assets":[]}}}}"#
+            )
+        };
+        f.write(MANIFEST, release(r#""world""#).as_bytes()).unwrap();
+        assert!(Manifest::read(&f).is_ok());
+        f.write(MANIFEST, release(r#""items""#).as_bytes()).unwrap();
+        let err = Manifest::read(&f).unwrap_err().to_string();
+        assert!(err.contains("only a World does that"), "{err}");
     }
 
     #[test]

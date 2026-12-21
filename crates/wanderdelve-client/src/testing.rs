@@ -435,13 +435,14 @@ pub fn asset_releases() -> &'static [Release] {
     })
 }
 
-/// Package `package` of the test package set built as a release, as changed, depending on exactly
-/// `releases` where it needs one of them.
+/// Package `package` of the test package set built as a release, as changed, depending on
+/// `releases` where it needs one of them: a World on exactly those.
 fn released(package: &mut Package, releases: &[Release]) -> Release {
+    let world = package.is_world();
     for need in &mut package.manifest.dependencies {
         if let Some(release) = releases.iter().find(|r| r.manifest.slug == need.slug) {
             need.version = Some(release.manifest.version);
-            need.hash = Some(release.hash.clone());
+            need.hash = world.then(|| release.hash.clone());
         }
     }
     // Each record stamped the same, so the same World builds the same release whenever it's

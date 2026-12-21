@@ -1,7 +1,7 @@
 //! Which releases a Game pins for what its World needs, whatever order the needs are listed in:
 //! every need of a package is gathered, its World's and the other packages', and one release is
-//! picked that meets them all. A need that gives a hash is that release exactly, whoever gives it,
-//! since a package may count on just what another release holds.
+//! picked that meets them all. A need that gives a hash, which only a World's may, is that release
+//! exactly.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

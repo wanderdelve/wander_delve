@@ -97,6 +97,15 @@ fn depend_add_takes_the_newest_installed_or_the_version_or_release_asked_for() {
         add(&["props"]).unwrap(),
         json!({"dependencies": [{"slug": "props", "version": "0.10"}]})
     );
+    let refused = add(&["props", "--version", "0.9", "--exact"]).unwrap_err();
+    assert!(
+        refused.to_string().contains("only a World does that"),
+        "{refused}"
+    );
+    let mut world = wanderdelve_source::package::Package::read(&keep).unwrap();
+    let settings = json!({"name": "Keep"}).as_object().unwrap().clone();
+    world.records.insert("world", "settings", settings).unwrap();
+    world.write(&keep).unwrap();
     let pinned = add(&["props", "--version", "0.9", "--exact"]).unwrap();
     assert_eq!(pinned["dependencies"].as_array().unwrap().len(), 1);
     assert_eq!(pinned["dependencies"][0]["version"], "0.9");

@@ -24,6 +24,14 @@ fn page() -> (tempfile::TempDir, Shared, PathBuf) {
     (dir, shared, at)
 }
 
+/// Makes the package at `at` a World, by giving it a `world` record.
+fn make_world(at: &std::path::Path) {
+    let mut p = Package::read(at).unwrap();
+    let settings = json!({"name": "The Keep"}).as_object().unwrap().clone();
+    p.records.insert("world", "settings", settings).unwrap();
+    p.write(at).unwrap();
+}
+
 fn open(shared: Shared, at: &std::path::Path) -> Harness<'static, App> {
     let mut app = App::new(Start::default(), shared);
     app.open(PackageScreen::open(at));
@@ -164,8 +172,22 @@ fn a_packages_name_and_version_are_saved_as_theyre_typed() {
 }
 
 #[test]
-fn a_package_builds_on_installed_ones_by_version_or_exactly() {
+fn a_package_builds_on_installed_ones_by_version_and_a_world_on_one_exactly() {
     let (_dir, shared, at) = page();
+    install(&shared, "props", "Props", "1.1");
+    install(&shared, "props", "Props", "1.3");
+    let mut h = open(shared, &at);
+    click(&mut h, "Build on another…");
+    click(&mut h, "Props 1.3");
+    let need = &Package::read(&at).unwrap().manifest.dependencies[0];
+    assert_eq!(
+        (need.version.unwrap().to_string(), &need.hash),
+        ("1.3".into(), &None)
+    );
+    assert!(h.query_by_label("Exactly this").is_none(), "only a World pins");
+
+    let (_dir, shared, at) = page();
+    make_world(&at);
     install(&shared, "props", "Props", "1.1");
     let hash = install(&shared, "props", "Props", "1.3");
     let mut h = open(shared, &at);
@@ -199,6 +221,7 @@ fn a_package_that_isnt_installed_is_said_to_be_missing() {
     h.get_by_label("No version that would do is installed.");
 
     let (_dir, shared, at) = page();
+    make_world(&at);
     install(&shared, "props", "Props", "1.1");
     wanderdelve_edit::packages::change_manifest(&at, |m| {
         let other = Some("ab".repeat(32));

@@ -28,6 +28,8 @@ pub(super) struct Details {
     version: Option<String>,
     /// A release being hashed, to pin.
     pinning: Option<Loading<Pinned>>,
+    /// Whether the package is a World, the only kind that names the very release it needs.
+    pub world: bool,
 }
 
 /// What's asked of the package's manifest.
@@ -223,8 +225,11 @@ impl PackageScreen {
                 .response
                 .labelled_by(name.inner);
             let mut exactly = pinned;
-            ui.checkbox(&mut exactly, "Exactly this")
-                .on_hover_text("A Game is made with this very release, and never a later one.");
+            // Shown on another package only while it's pinned, to undo.
+            if self.details.world || pinned {
+                ui.checkbox(&mut exactly, "Exactly this")
+                    .on_hover_text("A Game is made with this very release, and never a later one.");
+            }
             if (picked, exactly) != (need.version, pinned)
                 && let Some(version) = picked.or_else(|| versions.first().copied())
             {

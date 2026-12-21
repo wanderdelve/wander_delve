@@ -121,6 +121,7 @@ pub fn build(path: &Path) -> Result<Release, Error> {
         dungeons: contents.dungeons.keys().cloned().collect(),
         assets: folder.folders(DIR)?,
     });
+    manifest.check()?;
     let mut zipped: Vec<(String, Vec<u8>)> = vec![
         (
             MANIFEST.to_string(),

@@ -6,13 +6,11 @@
   "dependencies": [
     {
       "slug": "stock-objects",
-      "version": "0.3",
-      "hash": "52c88be3e22fe1a6cb7232ac0d15eb6938be6a13e9c0969d990670c06d3a1fa3"
+      "version": "0.3"
     },
     {
       "slug": "stock-trees",
-      "version": "0.3",
-      "hash": "bfe133c754a9245c035dcf6156adae7914a650ed94119e2964b8c0acad6a6bea"
+      "version": "0.3"
     }
   ]
 }

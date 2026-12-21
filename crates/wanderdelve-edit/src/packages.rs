@@ -119,6 +119,9 @@ pub fn change_manifest(folder: &Path, change: impl FnOnce(&mut Manifest)) -> Res
     if manifest.slug != slug {
         return Err("A package's id can't be changed.".into());
     }
+    manifest
+        .check_pins(Manifest::source_is_world(&at))
+        .map_err(|e| e.to_string())?;
     manifest.write(&at).map_err(|e| e.to_string())?;
     Ok(manifest)
 }

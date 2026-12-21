@@ -28,10 +28,7 @@ impl Member {
     pub fn is_world(&self) -> bool {
         match &self.manifest.holds {
             Some(_) => self.manifest.holds_world(),
-            None => self
-                .folder
-                .walk(&format!("records/{}", crate::manifest::WORLD))
-                .is_ok_and(|files| files.iter().any(|f| f.ends_with(".json"))),
+            None => Manifest::source_is_world(&self.folder),
         }
     }
 }

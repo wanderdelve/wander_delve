@@ -345,6 +345,7 @@ impl Screen for PackageScreen {
             }
             Some(Ok(held)) => held.clone(),
         };
+        self.details.world = held.counts.get("world").is_some_and(|n| *n > 0);
         self.details(ui, &held.manifest, shared);
         self.copy_row(ui, shared);
         if let Some(e) = &self.problem {

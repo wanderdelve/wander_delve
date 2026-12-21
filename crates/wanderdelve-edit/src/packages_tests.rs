@@ -114,10 +114,14 @@ fn a_manifest_is_changed_only_to_one_that_will_do() {
     assert_eq!(changed.version.to_string(), "1.2");
 
     let hash = "ab".repeat(32);
-    let pinned = change_manifest(&at, |m| {
-        depend_on(m, "props", "0.4".parse().unwrap(), Some(hash.clone()))
-    })
-    .unwrap();
+    let pin = |m: &mut Manifest| depend_on(m, "props", "0.4".parse().unwrap(), Some(hash.clone()));
+    let refused = change_manifest(&at, pin).unwrap_err();
+    assert!(refused.contains("only a World does that"), "{refused}");
+    let mut world = Package::read(&at).unwrap();
+    let settings = serde_json::json!({"name": "Keep"}).as_object().unwrap().clone();
+    world.records.insert("world", "settings", settings).unwrap();
+    world.write(&at).unwrap();
+    let pinned = change_manifest(&at, pin).unwrap();
     assert_eq!(pinned.dependencies.len(), 1, "it's said once");
     assert_eq!(pinned.dependencies[0].hash, Some(hash));
 
