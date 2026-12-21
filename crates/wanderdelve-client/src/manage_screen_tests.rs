@@ -21,7 +21,7 @@ fn manage_lists_games_and_makes_a_new_one_of_an_installed_world() {
     assert!(harness.query_by_label_contains("First").is_some());
 
     click(&mut harness, "+ New Game");
-    assert!(harness.query_by_label_contains("Small 0.1.0").is_some());
+    assert!(harness.query_by_label_contains("Small 0.1").is_some());
     assert!(testing::disabled(&harness, "Make it"), "it needs a name");
     let field = harness.get_by_label("Its name");
     field.focus();
@@ -29,7 +29,7 @@ fn manage_lists_games_and_makes_a_new_one_of_an_installed_world() {
     harness.run_steps(2);
     click(&mut harness, "Make it");
     assert!(data.path().join("games/second/game.toml").is_file());
-    assert!(harness.query_by_label_contains("World small 0.1.0").is_some());
+    assert!(harness.query_by_label_contains("World small 0.1").is_some());
     assert!(harness.query_by_label("installed").is_some());
 }
 
@@ -114,20 +114,20 @@ fn a_newer_world_shows_in_play_and_manage_offers_the_upgrade() {
     let mut harness = testing::harness(App::new(crate::screens::play::PlayScreen::default(), shared));
     testing::wait_for(&mut harness, "Mine");
     harness.get_by_label("Mine").click();
-    testing::wait_for(&mut harness, "A newer version, 0.2.0, is installed.");
+    testing::wait_for(&mut harness, "A newer version, 0.2, is installed.");
 
     click(&mut harness, "Manage…");
     assert_eq!(harness.state().titles().last(), Some(&"Manage"));
-    testing::wait_for(&mut harness, "  small 0.1.0 to 0.2.0");
+    testing::wait_for(&mut harness, "  small 0.1 to 0.2");
     click(&mut harness, "Upgrade");
     testing::wait_until_shows(&mut harness, "Upgraded 1 package.");
-    testing::wait_until_shows(&mut harness, "World small 0.2.0");
+    testing::wait_until_shows(&mut harness, "World small 0.2");
     assert!(
         harness.query_by_label("Upgrade").is_none(),
         "there's nothing newer"
     );
     let kept = data.path().join("games/mine/before-upgrade/game.toml");
-    assert!(std::fs::read_to_string(kept).unwrap().contains("0.1.0"));
+    assert!(std::fs::read_to_string(kept).unwrap().contains("0.1"));
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn a_remote_game_where_you_are_an_admin_is_stopped_managed_and_started_from_mana
     testing::wait_for(&mut harness, "Start");
 
     click(&mut harness, "Packages");
-    testing::wait_until_shows(&mut harness, "World small 0.1.0");
+    testing::wait_until_shows(&mut harness, "World small 0.1");
     click(&mut harness, "Users and characters");
     testing::wait_until_shows(&mut harness, "Ada");
     harness.get_by_label_contains("Ada").click();
@@ -358,7 +358,7 @@ fn a_stopped_game_is_deleted_once_youve_said_so_and_is_gone_from_play() {
     let mut harness = testing::harness(App::new(crate::screens::play::PlayScreen::default(), shared));
     testing::wait_for(&mut harness, "Mine");
     harness.get_by_label("Mine").click();
-    testing::wait_for(&mut harness, "A newer version, 0.2.0, is installed.");
+    testing::wait_for(&mut harness, "A newer version, 0.2, is installed.");
     click(&mut harness, "Manage…");
 
     click(&mut harness, "Delete…");
@@ -448,7 +448,7 @@ fn an_exported_game_opens_as_a_copy_with_your_name_in_it() {
     // On another machine, it's there with its packages, and you're who played it.
     let (there, shared) = fresh();
     let mut harness = testing::harness(App::new(ManageScreen::with_export(zip.clone()), shared));
-    testing::wait_until_shows(&mut harness, "World small 0.1.0");
+    testing::wait_until_shows(&mut harness, "World small 0.1");
     assert!(harness.query_by_label("installed").is_some());
     let you = std::fs::read_to_string(there.path().join("games/mine/you.toml")).unwrap();
     assert!(you.contains("Ada"), "{you}");
@@ -581,5 +581,5 @@ fn with_no_world_to_make_a_game_of_it_goes_to_get_one() {
     assert_eq!(harness.state().titles(), ["Manage", "Get a World"]);
     newer_small(data.path());
     click(&mut harness, "‹ Back");
-    assert!(harness.query_by_label_contains("Small 0.2.0").is_some());
+    assert!(harness.query_by_label_contains("Small 0.2").is_some());
 }

@@ -24,7 +24,7 @@ fn world() -> (tempfile::TempDir, Catalog) {
     let mut manifest = Manifest::new("vale", "Vale");
     manifest.dependencies.push(Dependency {
         slug: "base".into(),
-        version: Some("0.1.0".parse().unwrap()),
+        version: Some("0.1".parse().unwrap()),
         hash: None,
     });
     let mut package = Package::new(manifest);

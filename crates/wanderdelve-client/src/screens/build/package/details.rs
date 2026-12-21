@@ -113,9 +113,7 @@ impl PackageScreen {
             match typed.trim().parse() {
                 Ok(v) => asked = Some(Asked::Version(v)),
                 Err(_) => {
-                    self.problem = Some(format!(
-                        "{typed:?} isn't a version: it's three numbers, as in 1.2.0."
-                    ));
+                    self.problem = Some(format!("{typed:?} isn't a version: it's two numbers, as in 1.2."));
                 }
             }
         }

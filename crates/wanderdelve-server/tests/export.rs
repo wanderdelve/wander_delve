@@ -117,7 +117,7 @@ fn an_export_holds_only_its_games_parts_and_the_releases_it_pins() {
     let why = refused(&[
         ("games/mine/game.toml", &game_file),
         ("games/mine/save.sqlite", &save),
-        ("packages/stray-0.1.0-00000000.zip", b"not one it pins"),
+        ("packages/stray-0.1-00000000.zip", b"not one it pins"),
     ]);
     assert!(why.contains("isn't one of the packages"), "{why}");
 }

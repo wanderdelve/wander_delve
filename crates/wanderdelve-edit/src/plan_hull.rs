@@ -147,7 +147,7 @@ mod tests {
         let mut manifest = wanderdelve_source::Manifest::new("yard", "Yard");
         manifest.dependencies.push(wanderdelve_source::Dependency {
             slug: "stock-structures".into(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         });
         wanderdelve_source::Package::new(manifest)

@@ -18,10 +18,10 @@ fn release(dir: &Path, mut p: Package) -> PathBuf {
         .unwrap()
 }
 
-/// A small World needing `stock-bits` 0.1.0 or a later 0.x, released with three versions of it,
+/// A small World needing `stock-bits` 0.1 or a later 0.x, released with three versions of it,
 /// one of them of the next major.
 fn released(dir: &Path) -> PathBuf {
-    for version in ["0.1.0", "0.1.1", "1.0.0"] {
+    for version in ["0.1", "0.2", "1.0"] {
         let mut m = Manifest::new("stock-bits", "Bits");
         m.version = version.parse().unwrap();
         release(dir, Package::new(m));
@@ -29,7 +29,7 @@ fn released(dir: &Path) -> PathBuf {
     let mut m = Manifest::new("small", "Small");
     m.dependencies.push(Dependency {
         slug: "stock-bits".into(),
-        version: Some("0.1.0".parse().unwrap()),
+        version: Some("0.1".parse().unwrap()),
         hash: None,
     });
     let mut p = Package::new(m);
@@ -57,7 +57,7 @@ fn a_game_of_a_world_pins_it_and_the_newest_of_what_it_needs() {
         .iter()
         .map(|p| format!("{} {}", p.slug, p.version))
         .collect();
-    assert_eq!(pinned, ["small 0.1.0", "stock-bits 0.1.1"]);
+    assert_eq!(pinned, ["small 0.1", "stock-bits 0.2"]);
     assert_eq!(game.file.world, "small");
     assert!(game.file.packages.iter().all(|p| p.hash.len() == 64));
 
@@ -118,14 +118,14 @@ fn a_game_of_packages_that_dont_fit_together_is_refused_saying_which() {
         let zip = release(dir.path(), Package::new(m));
         wanderdelve_source::release::hash_of_bytes(&std::fs::read(zip).unwrap())
     };
-    let (old, new) = (bits("0.1.0"), bits("0.1.1"));
+    let (old, new) = (bits("0.1"), bits("0.2"));
     let mut land = Manifest::new("hills", "Hills");
-    land.dependencies.push(needs("stock-bits", "0.1.1", None));
+    land.dependencies.push(needs("stock-bits", "0.2", None));
     release(dir.path(), Package::new(land));
     // Two Worlds of the Land, one pinned to the bits it needs and one to older ones.
     let world = |slug: &str, version: &str, hash: String| {
         let mut m = Manifest::new(slug, slug);
-        m.dependencies.push(needs("hills", "0.1.0", None));
+        m.dependencies.push(needs("hills", "0.1", None));
         m.dependencies.push(needs("stock-bits", version, Some(hash)));
         let mut p = Package::new(m);
         let settings = json!({"name": slug}).as_object().unwrap().clone();
@@ -133,15 +133,15 @@ fn a_game_of_packages_that_dont_fit_together_is_refused_saying_which() {
         release(dir.path(), p)
     };
     let folder = dir.path().join("games/mine");
-    let err = Game::of_world(&folder, "Mine", &world("behind", "0.1.0", old), &packages).unwrap_err();
+    let err = Game::of_world(&folder, "Mine", &world("behind", "0.1", old), &packages).unwrap_err();
     assert!(matches!(err, Error::Unfit(_)));
     assert_eq!(
         err.to_string(),
-        "these packages don't fit together: hills 0.1.0 needs stock-bits 0.1.1 or a later 0.x, \
-         and the others need 0.1.0"
+        "these packages don't fit together: hills 0.1 needs stock-bits 0.2 or a later 0.x, \
+         and the others need 0.1"
     );
     assert!(!folder.exists());
-    let game = Game::of_world(&folder, "Mine", &world("level", "0.1.1", new), &packages).unwrap();
+    let game = Game::of_world(&folder, "Mine", &world("level", "0.2", new), &packages).unwrap();
     assert!(game.load(&packages).is_ok());
 }
 
@@ -152,7 +152,7 @@ fn a_games_packages_dont_hang_on_the_order_its_world_lists_them() {
     let dir = tempfile::tempdir().unwrap();
     let packages = dir.path().join("packages");
     let mut hashes = Vec::new();
-    for version in ["0.3.0", "0.3.1", "0.3.2"] {
+    for version in ["0.3", "0.4", "0.5"] {
         let mut m = Manifest::new("stock-bits", "Bits");
         m.version = version.parse().unwrap();
         let zip = release(dir.path(), Package::new(m));
@@ -168,25 +168,22 @@ fn a_games_packages_dont_hang_on_the_order_its_world_lists_them() {
     let mut halls = Manifest::new("stock-halls", "Halls");
     halls
         .dependencies
-        .push(needs("stock-bits", "0.3.0", Some(&hashes[0])));
+        .push(needs("stock-bits", "0.3", Some(&hashes[0])));
     release(dir.path(), Package::new(halls));
-    let halls = needs("stock-halls", "0.1.0", None);
-    let any = needs("stock-bits", "0.3.0", None);
-    let later = needs("stock-bits", "0.3.1", None);
-    let exact = needs("stock-bits", "0.3.1", Some(&hashes[1]));
-    let refused = "stock-halls 0.1.0 needs the stock-bits release";
+    let halls = needs("stock-halls", "0.1", None);
+    let any = needs("stock-bits", "0.3", None);
+    let later = needs("stock-bits", "0.4", None);
+    let exact = needs("stock-bits", "0.4", Some(&hashes[1]));
+    let refused = "stock-halls 0.1 needs the stock-bits release";
     for (list, want) in [
-        (vec![any.clone(), halls.clone()], "0.3.0"),
-        (vec![halls.clone(), any], "0.3.0"),
-        (vec![halls.clone()], "0.3.0"),
+        (vec![any.clone(), halls.clone()], "0.3"),
+        (vec![halls.clone(), any], "0.3"),
+        (vec![halls.clone()], "0.3"),
         (
             vec![later.clone(), halls.clone()],
-            "needs stock-bits 0.3.1 or a later 0.x",
+            "needs stock-bits 0.4 or a later 0.x",
         ),
-        (
-            vec![halls.clone(), later],
-            "needs stock-bits 0.3.1 or a later 0.x",
-        ),
+        (vec![halls.clone(), later], "needs stock-bits 0.4 or a later 0.x"),
         (vec![exact.clone(), halls.clone()], refused),
         (vec![halls, exact], refused),
     ] {
@@ -291,13 +288,13 @@ fn a_newer_version_of_a_games_world_is_found_to_upgrade_to() {
     let game = Game::of_world(&dir.path().join("games/mine"), "Mine", &world, &packages).unwrap();
     assert!(game.newer_world(&packages).is_none());
 
-    for version in ["0.2.0", "0.3.0"] {
+    for version in ["0.2", "0.3"] {
         let mut m = Manifest::new("small", "Small");
         m.version = version.parse().unwrap();
         release(dir.path(), Package::new(m));
     }
     let newer = game.newer_world(&packages).unwrap();
-    assert_eq!(newer.manifest.version.to_string(), "0.3.0");
+    assert_eq!(newer.manifest.version.to_string(), "0.3");
 }
 
 #[test]
@@ -308,7 +305,7 @@ fn a_package_pinned_by_hash_but_missing_is_pinned_and_what_it_needs_pinned_once_
     let mut tunes = Manifest::new("stock-tunes", "Tunes");
     tunes.dependencies.push(Dependency {
         slug: "stock-fonts".into(),
-        version: Some("0.1.0".parse().unwrap()),
+        version: Some("0.1".parse().unwrap()),
         hash: None,
     });
     let tunes = release(dir.path(), Package::new(tunes));
@@ -319,7 +316,7 @@ fn a_package_pinned_by_hash_but_missing_is_pinned_and_what_it_needs_pinned_once_
     let mut m = Manifest::new("small", "Small");
     m.dependencies.push(Dependency {
         slug: "stock-tunes".into(),
-        version: Some("0.1.0".parse().unwrap()),
+        version: Some("0.1".parse().unwrap()),
         hash: Some(tunes_hash.clone()),
     });
     let mut p = Package::new(m);
@@ -348,7 +345,7 @@ fn a_package_pinned_by_hash_but_missing_is_pinned_and_what_it_needs_pinned_once_
     let mut unpinned = Manifest::new("other", "Other");
     unpinned.dependencies.push(Dependency {
         slug: "stock-gone".into(),
-        version: Some("0.1.0".parse().unwrap()),
+        version: Some("0.1".parse().unwrap()),
         hash: None,
     });
     let mut p = Package::new(unpinned);
@@ -436,7 +433,7 @@ fn a_game_upgrades_to_its_newest_world_and_the_newest_of_what_it_needs() {
         m.version = version.parse().unwrap();
         release(dir.path(), Package::new(m))
     };
-    bits("0.1.2");
+    bits("0.3");
     let moved = |game: &Game| -> Vec<String> {
         let up = game.upgrade(&packages).unwrap().unwrap();
         assert_eq!(
@@ -445,11 +442,7 @@ fn a_game_upgrades_to_its_newest_world_and_the_newest_of_what_it_needs() {
         );
         up.moved.iter().map(ToString::to_string).collect()
     };
-    assert_eq!(
-        moved(&game),
-        ["stock-bits 0.1.1 to 0.1.2"],
-        "its World's the same"
-    );
+    assert_eq!(moved(&game), ["stock-bits 0.2 to 0.3"], "its World's the same");
 
     // A newer World that needs something else.
     release(dir.path(), Package::new(Manifest::new("stock-tunes", "Tunes")));
@@ -458,7 +451,7 @@ fn a_game_upgrades_to_its_newest_world_and_the_newest_of_what_it_needs() {
         m.version = version.parse().unwrap();
         m.dependencies.push(Dependency {
             slug: slug.into(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash,
         });
         let mut p = Package::new(m);
@@ -466,16 +459,16 @@ fn a_game_upgrades_to_its_newest_world_and_the_newest_of_what_it_needs() {
         p.records.insert("world", "settings", settings).unwrap();
         release(dir.path(), p)
     };
-    newer("0.2.0", "stock-tunes", None);
+    newer("0.2", "stock-tunes", None);
     assert_eq!(
         moved(&game),
         [
-            "small 0.1.0 to 0.2.0",
-            "stock-bits 0.1.1, no longer needed",
-            "stock-tunes 0.1.0, new"
+            "small 0.1 to 0.2",
+            "stock-bits 0.2, no longer needed",
+            "stock-tunes 0.1, new"
         ]
     );
     // One that pins a release nobody has.
-    newer("0.3.0", "stock-gone", Some("0".repeat(64)));
+    newer("0.3", "stock-gone", Some("0".repeat(64)));
     assert!(matches!(game.upgrade(&packages), Err(Error::Missing(..))));
 }

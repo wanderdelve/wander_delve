@@ -59,25 +59,21 @@ pub struct Dependency {
     pub hash: Option<String>,
 }
 
-/// A semver version, `major.minor.patch`.
+/// A version, `major.minor`. A new minor version only adds to what the one before had, and a new
+/// major one may take away or change it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Version {
     pub major: u32,
     pub minor: u32,
-    pub patch: u32,
 }
 
 impl Manifest {
-    /// A new package's manifest, at version 0.1.0 in this format, with no dependencies.
+    /// A new package's manifest, at version 0.1 in this format, with no dependencies.
     pub fn new(slug: &str, name: &str) -> Self {
         Manifest {
             slug: slug.to_string(),
             name: name.to_string(),
-            version: Version {
-                major: 0,
-                minor: 1,
-                patch: 0,
-            },
+            version: Version { major: 0, minor: 1 },
             format: FORMAT,
             dependencies: Vec::new(),
             holds: None,
@@ -191,7 +187,7 @@ impl Version {
 
 impl fmt::Display for Version {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+        write!(f, "{}.{}", self.major, self.minor)
     }
 }
 
@@ -201,18 +197,18 @@ impl FromStr for Version {
     fn from_str(s: &str) -> Result<Self, String> {
         let parts: Vec<&str> = s.split('.').collect();
         let number = |p: &str| {
-            // No leading zeros, signs or spaces, as semver has it.
+            // No leading zeros, signs or spaces.
             if p.is_empty() || (p.len() > 1 && p.starts_with('0')) || !p.bytes().all(|b| b.is_ascii_digit()) {
                 return None;
             }
             p.parse().ok()
         };
         match parts[..] {
-            [a, b, c] => match (number(a), number(b), number(c)) {
-                (Some(major), Some(minor), Some(patch)) => Ok(Version { major, minor, patch }),
-                _ => Err(format!("{s:?} isn't a version, major.minor.patch")),
+            [a, b] => match (number(a), number(b)) {
+                (Some(major), Some(minor)) => Ok(Version { major, minor }),
+                _ => Err(format!("{s:?} isn't a version, major.minor")),
             },
-            _ => Err(format!("{s:?} isn't a version, major.minor.patch")),
+            _ => Err(format!("{s:?} isn't a version, major.minor")),
         }
     }
 }
@@ -250,38 +246,37 @@ mod tests {
         });
         m.dependencies.push(Dependency {
             slug: "system".to_string(),
-            version: Some("1.2.3".parse().unwrap()),
+            version: Some("1.2".parse().unwrap()),
             hash: None,
         });
         m.write(&f).unwrap();
         assert_eq!(Manifest::read(&f).unwrap(), m);
         let text = String::from_utf8(f.read(MANIFEST).unwrap().unwrap()).unwrap();
         assert!(text.starts_with("{\n  \"slug\": \"emberwake\",\n  \"name\": \"Emberwake\",\n"));
-        assert!(text.contains("\"version\": \"0.1.0\""));
+        assert!(text.contains("\"version\": \"0.1\""));
         assert!(text.ends_with("}\n"));
     }
 
     #[test]
-    fn versions_are_semver() {
-        assert_eq!("10.0.2".parse::<Version>().unwrap().to_string(), "10.0.2");
-        for bad in ["1.2", "1.2.3.4", "01.2.3", "1.-2.3", "1.2.x", " 1.2.3", ""] {
+    fn versions_are_a_major_and_a_minor() {
+        assert_eq!("10.2".parse::<Version>().unwrap().to_string(), "10.2");
+        for bad in ["1", "1.2.3", "01.2", "1.-2", "1.x", " 1.2", ""] {
             assert!(bad.parse::<Version>().is_err(), "{bad}");
         }
-        assert!("1.10.0".parse::<Version>().unwrap() > "1.9.9".parse().unwrap());
+        assert!("1.10".parse::<Version>().unwrap() > "1.9".parse().unwrap());
     }
 
     #[test]
     fn a_version_meets_a_dependency_in_its_series() {
         let v = |s: &str| s.parse::<Version>().unwrap();
-        assert!(v("1.3.0").meets(v("1.3.0")));
-        assert!(v("1.9.2").meets(v("1.3.0")));
-        assert!(!v("1.2.9").meets(v("1.3.0")));
-        assert!(!v("2.0.0").meets(v("1.3.0")));
-        assert!(v("0.2.5").meets(v("0.2.1")));
-        assert!(v("0.3.0").meets(v("0.2.1")));
-        assert!(!v("1.0.0").meets(v("0.2.1")));
-        assert_eq!(v("1.3.0").series(), "1.x");
-        assert_eq!(v("0.2.1").series(), "0.x");
+        assert!(v("1.3").meets(v("1.3")));
+        assert!(v("1.9").meets(v("1.3")));
+        assert!(!v("1.2").meets(v("1.3")));
+        assert!(!v("2.0").meets(v("1.3")));
+        assert!(v("0.5").meets(v("0.2")));
+        assert!(!v("1.0").meets(v("0.2")));
+        assert_eq!(v("1.3").series(), "1.x");
+        assert_eq!(v("0.2").series(), "0.x");
     }
 
     #[test]
@@ -289,7 +284,7 @@ mod tests {
         let (_dir, f) = folder();
         f.write(
             MANIFEST,
-            br#"{"slug":"x","name":"X","version":"1.0.0","format":2,"shiny":true}"#,
+            br#"{"slug":"x","name":"X","version":"1.0","format":2,"shiny":true}"#,
         )
         .unwrap();
         assert!(matches!(Manifest::read(&f), Err(Error::Newer(2))));
@@ -300,12 +295,12 @@ mod tests {
         let (_dir, f) = folder();
         let hash = "a".repeat(64);
         for dep in [
-            r#"{"slug":"y","version":"1.0.0"}"#.to_string(),
+            r#"{"slug":"y","version":"1.0"}"#.to_string(),
             format!(r#"{{"slug":"y","hash":"{hash}"}}"#),
-            format!(r#"{{"slug":"y","version":"1.0.0","hash":"{hash}"}}"#),
+            format!(r#"{{"slug":"y","version":"1.0","hash":"{hash}"}}"#),
         ] {
             let text =
-                format!(r#"{{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{dep}]}}"#);
+                format!(r#"{{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{dep}]}}"#);
             f.write(MANIFEST, text.as_bytes()).unwrap();
             assert!(Manifest::read(&f).is_ok(), "{dep}");
         }
@@ -316,21 +311,21 @@ mod tests {
         let (_dir, f) = folder();
         assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))));
         let cases = [
-            r#"{"slug":"Bad","name":"X","version":"1.0.0","format":1}"#,
-            r#"{"slug":"x","name":" ","version":"1.0.0","format":1}"#,
-            r#"{"slug":"x","name":"X","version":"1.0.0","format":0}"#,
-            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y"}]}"#,
-            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"x","version":"1.0.0"}]}"#,
-            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
-            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y","version":"1.0.0","hash":"abc"}]}"#,
+            r#"{"slug":"Bad","name":"X","version":"1.0","format":1}"#,
+            r#"{"slug":"x","name":" ","version":"1.0","format":1}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":0}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{"slug":"y"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{"slug":"x","version":"1.0"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{"slug":"y","version":"1.0","hash":"abc"}]}"#,
         ];
         for case in cases {
             f.write(MANIFEST, case.as_bytes()).unwrap();
             assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))), "{case}");
         }
         for case in [
-            r#"{"slug":"x","name":"X","version":"1.0","format":1}"#,
-            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"extra":1}"#,
+            r#"{"slug":"x","name":"X","version":"1.0.0","format":1}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":1,"extra":1}"#,
         ] {
             f.write(MANIFEST, case.as_bytes()).unwrap();
             assert!(matches!(Manifest::read(&f), Err(Error::Json(..))), "{case}");
@@ -342,13 +337,13 @@ mod tests {
         let (_dir, f) = folder();
         f.write(
             MANIFEST,
-            br#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1}"#,
+            br#"{"slug":"x","kind":"world","name":"X","version":"1.0","format":1}"#,
         )
         .unwrap();
         let m = Manifest::read(&f).unwrap();
         assert_eq!(m, {
             let mut m = Manifest::new("x", "X");
-            m.version = "1.0.0".parse().unwrap();
+            m.version = "1.0".parse().unwrap();
             m.old_kind = Some("world".to_string());
             m
         });

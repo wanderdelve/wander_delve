@@ -17,7 +17,7 @@ fn manage_lists_the_games_with_their_worlds_and_whether_they_run() {
     let rows = manage::games(dir.path());
     let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
     assert_eq!(names, ["alpha", "Bravo", "broken"]);
-    assert_eq!(rows[0].summary(), "Stopped · small 0.1.0");
+    assert_eq!(rows[0].summary(), "Stopped · small 0.1");
     assert_eq!(rows[0].missing(), 0);
     assert_eq!(rows[2].summary(), "Doesn't read");
 
@@ -25,7 +25,7 @@ fn manage_lists_the_games_with_their_worlds_and_whether_they_run() {
     let _running = game.lock().unwrap();
     let row = manage::row(dir.path(), &rows[0].folder);
     assert!(row.running);
-    assert_eq!(row.summary(), "Running · small 0.1.0");
+    assert_eq!(row.summary(), "Running · small 0.1");
 }
 
 #[test]

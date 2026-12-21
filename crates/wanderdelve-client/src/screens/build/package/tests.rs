@@ -151,12 +151,12 @@ fn a_packages_name_and_version_are_saved_as_theyre_typed() {
     let (_dir, shared, at) = page();
     let mut h = open(shared, &at);
     let manifest = || Package::read(&at).unwrap().manifest;
-    retype(&mut h, "Version", "1.2.0");
-    assert_eq!(manifest().version.to_string(), "1.2.0");
+    retype(&mut h, "Version", "1.2");
+    assert_eq!(manifest().version.to_string(), "1.2");
     retype(&mut h, "Version", "soon");
-    h.get_by_label("\"soon\" isn't a version: it's three numbers, as in 1.2.0.");
-    assert_eq!(manifest().version.to_string(), "1.2.0");
-    assert_eq!(h.get_by_label("Version").value().as_deref(), Some("1.2.0"));
+    h.get_by_label("\"soon\" isn't a version: it's two numbers, as in 1.2.");
+    assert_eq!(manifest().version.to_string(), "1.2");
+    assert_eq!(h.get_by_label("Version").value().as_deref(), Some("1.2"));
     retype(&mut h, "Name", "The Old Keep");
     assert_eq!(manifest().name, "The Old Keep");
     h.get_by_label("The Old Keep");
@@ -166,18 +166,18 @@ fn a_packages_name_and_version_are_saved_as_theyre_typed() {
 #[test]
 fn a_package_builds_on_installed_ones_by_version_or_exactly() {
     let (_dir, shared, at) = page();
-    install(&shared, "props", "Props", "1.1.0");
-    let hash = install(&shared, "props", "Props", "1.3.0");
+    install(&shared, "props", "Props", "1.1");
+    let hash = install(&shared, "props", "Props", "1.3");
     let mut h = open(shared, &at);
     let needs = || Package::read(&at).unwrap().manifest.dependencies;
     h.get_by_label("Nothing: it stands alone.");
     click(&mut h, "Build on another…");
-    click(&mut h, "Props 1.3.0");
-    assert_eq!(needs()[0].version.unwrap().to_string(), "1.3.0");
+    click(&mut h, "Props 1.3");
+    assert_eq!(needs()[0].version.unwrap().to_string(), "1.3");
     assert_eq!(needs()[0].hash, None);
 
     click(&mut h, "Exactly this");
-    testing::wait_until(&mut h, "1.3.0", "was pinned", |_| needs()[0].hash.is_some());
+    testing::wait_until(&mut h, "1.3", "was pinned", |_| needs()[0].hash.is_some());
     assert_eq!(needs()[0].hash.as_deref(), Some(&hash[..]));
     testing::settle(&mut h);
     click(&mut h, "Exactly this");
@@ -190,19 +190,19 @@ fn a_package_builds_on_installed_ones_by_version_or_exactly() {
 #[test]
 fn a_package_that_isnt_installed_is_said_to_be_missing() {
     let (_dir, shared, at) = page();
-    install(&shared, "props", "Props", "1.1.0");
+    install(&shared, "props", "Props", "1.1");
     wanderdelve_edit::packages::change_manifest(&at, |m| {
-        wanderdelve_edit::packages::depend_on(m, "props", "2.0.0".parse().unwrap(), None);
+        wanderdelve_edit::packages::depend_on(m, "props", "2.0".parse().unwrap(), None);
     })
     .unwrap();
     let h = open(shared, &at);
     h.get_by_label("No version that would do is installed.");
 
     let (_dir, shared, at) = page();
-    install(&shared, "props", "Props", "1.1.0");
+    install(&shared, "props", "Props", "1.1");
     wanderdelve_edit::packages::change_manifest(&at, |m| {
         let other = Some("ab".repeat(32));
-        wanderdelve_edit::packages::depend_on(m, "props", "1.1.0".parse().unwrap(), other);
+        wanderdelve_edit::packages::depend_on(m, "props", "1.1".parse().unwrap(), other);
     })
     .unwrap();
     let h = open(shared, &at);
@@ -212,10 +212,10 @@ fn a_package_that_isnt_installed_is_said_to_be_missing() {
 #[test]
 fn an_installed_package_shows_what_it_is_and_its_page_becomes_its_copys() {
     let (_dir, shared, at) = page();
-    install(&shared, "props", "Props", "1.1.0");
+    install(&shared, "props", "Props", "1.1");
     wanderdelve_edit::packages::change_manifest(&at, |m| {
         m.slug = "keep".into();
-        wanderdelve_edit::packages::depend_on(m, "props", "1.0.0".parse().unwrap(), None);
+        wanderdelve_edit::packages::depend_on(m, "props", "1.0".parse().unwrap(), None);
     })
     .unwrap();
     let zip = wanderdelve_source::release::build(&at)
@@ -228,7 +228,7 @@ fn an_installed_package_shows_what_it_is_and_its_page_becomes_its_copys() {
     app.open(PackageScreen::view(&zip));
     let mut h = testing::harness(app);
     wait_for(&mut h, "WHAT'S IN IT");
-    h.get_by_label("Props, 1.0.0 or later 1.x");
+    h.get_by_label("Props, 1.0 or later 1.x");
     assert!(h.query_by_label("ADD").is_none());
     assert!(h.query_by_label("Name").is_none());
     press(&mut h, "Items");
@@ -284,7 +284,7 @@ fn validating_lists_what_is_wrong_and_keeps_it_while_its_put_right() {
     assert!(h.query_all_by_label_contains("crown").count() > 0, "still listed");
     press(&mut h, "Validate");
     wait_for(&mut h, "Nothing's wrong with it.");
-    retype(&mut h, "Version", "0.2.0");
+    retype(&mut h, "Version", "0.2");
     assert!(
         h.query_by_label("Nothing's wrong with it.").is_none(),
         "it's changed since"
@@ -308,26 +308,26 @@ fn a_release_is_made_once_and_a_changed_package_needs_another_version() {
     let packages = shared.folders.packages();
     let mut h = open(shared, &at);
     press(&mut h, "Make release");
-    wait_for(&mut h, "0.1.0 is made and installed.");
+    wait_for(&mut h, "0.1 is made and installed.");
     h.get_by_label("Packages and Games can build on it now.");
-    assert_eq!(released(&packages), ["0.1.0"]);
+    assert_eq!(released(&packages), ["0.1"]);
     let zips = || std::fs::read_dir(&packages).unwrap().count();
     let first = wanderdelve_edit::packages::installed(&packages).remove(0).1;
     let bytes = std::fs::read(&first).unwrap();
 
     // The same package again is the same release.
     press(&mut h, "Make release");
-    wait_for(&mut h, "0.1.0 is made and installed.");
+    wait_for(&mut h, "0.1 is made and installed.");
     assert_eq!(zips(), 1);
 
     retype(&mut h, "Name", "The New Keep");
     press(&mut h, "Make release");
-    testing::wait_until_shows(&mut h, "There's already a release 0.1.0");
+    testing::wait_until_shows(&mut h, "There's already a release 0.1");
     assert_eq!(zips(), 1);
-    press(&mut h, "Make it 0.1.1");
-    wait_for(&mut h, "0.1.1 is made and installed.");
-    assert_eq!(released(&packages), ["0.1.0", "0.1.1"]);
-    assert_eq!(Package::read(&at).unwrap().manifest.version.to_string(), "0.1.1");
+    press(&mut h, "Make it 0.2");
+    wait_for(&mut h, "0.2 is made and installed.");
+    assert_eq!(released(&packages), ["0.1", "0.2"]);
+    assert_eq!(Package::read(&at).unwrap().manifest.version.to_string(), "0.2");
     assert_eq!(std::fs::read(&first).unwrap(), bytes, "the first is as it was");
 }
 

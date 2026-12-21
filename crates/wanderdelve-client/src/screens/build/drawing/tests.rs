@@ -578,7 +578,7 @@ fn window_with_a_ship(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::
     let mut manifest = Manifest::new("workshop", "Workshop");
     manifest.dependencies.push(wanderdelve_source::Dependency {
         slug: "stock-structures".into(),
-        version: Some("0.1.0".parse().unwrap()),
+        version: Some("0.1".parse().unwrap()),
         hash: None,
     });
     let mut shared = testing::fileless();

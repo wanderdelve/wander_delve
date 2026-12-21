@@ -29,7 +29,7 @@ fn game_lists_makes_and_shows_the_games() {
 
     assert_eq!(
         run(root, &["game", "list"]).unwrap(),
-        "first: First · Stopped · small 0.1.0"
+        "first: First · Stopped · small 0.1"
     );
     let made = run(root, &["game", "new", "Second try", "--world", "small"]).unwrap();
     assert!(made.starts_with("Made Second try in "), "{made}");
@@ -51,9 +51,9 @@ fn game_lists_makes_and_shows_the_games() {
 
     let shown = run(root, &["game", "show", "first"]).unwrap();
     let lines: Vec<&str> = shown.lines().collect();
-    assert_eq!((lines[0], lines[2]), ("First", "Stopped · small 0.1.0"));
+    assert_eq!((lines[0], lines[2]), ("First", "Stopped · small 0.1"));
     assert!(
-        lines[3].starts_with("  small 0.1.0 ") && lines[3].ends_with(" installed"),
+        lines[3].starts_with("  small 0.1 ") && lines[3].ends_with(" installed"),
         "{shown}"
     );
     let missing = run(root, &["game", "show", "../first"]).unwrap_err();
@@ -87,7 +87,7 @@ fn game_supply_installs_a_missing_package_while_the_game_is_stopped() {
     assert!(refused.contains("running"), "{refused}");
     drop(running);
     let supplied = run(root, &["game", "supply", "mine", kept.to_str().unwrap()]).unwrap();
-    assert_eq!(supplied, "Supplied it. Stopped · small 0.1.0");
+    assert_eq!(supplied, "Supplied it. Stopped · small 0.1");
 }
 
 #[test]
@@ -341,7 +341,7 @@ fn game_export_and_import_move_a_stopped_game_to_another_data_folder() {
     let there = tempfile::tempdir().unwrap();
     assert_eq!(
         run(there.path(), &["game", "import", zip]).unwrap(),
-        "Imported it. Stopped · small 0.1.0"
+        "Imported it. Stopped · small 0.1"
     );
     let again = run(there.path(), &["game", "import", zip]).unwrap_err();
     assert!(again.contains("is there already"), "{again}");
@@ -388,7 +388,7 @@ fn game_upgrade_moves_a_stopped_game_to_the_newest_world_and_keeps_its_character
     assert_eq!(none, "Mine is made of the newest packages installed");
     assert!(!folder.join("before-upgrade").exists());
 
-    wanderdelve_game::testing::newer_small(root, "0.2.0");
+    wanderdelve_game::testing::newer_small(root, "0.2");
     {
         let game = wanderdelve_game::Game::read(&folder).unwrap();
         let _running = game.lock().unwrap();
@@ -397,7 +397,7 @@ fn game_upgrade_moves_a_stopped_game_to_the_newest_world_and_keeps_its_character
     }
     let said = run(root, &["game", "upgrade", "mine"]).unwrap();
     assert!(
-        said.starts_with("Upgraded it:\n  small 0.1.0 to 0.2.0\nIt's kept as it was in "),
+        said.starts_with("Upgraded it:\n  small 0.1 to 0.2\nIt's kept as it was in "),
         "{said}"
     );
     let players = |folder: &std::path::Path| {
@@ -411,21 +411,15 @@ fn game_upgrade_moves_a_stopped_game_to_the_newest_world_and_keeps_its_character
         let game = wanderdelve_game::Game::read(folder).unwrap();
         game.world_pin().unwrap().version.to_string()
     };
-    assert_eq!(
-        (version(&folder), version(&kept)),
-        ("0.2.0".into(), "0.1.0".into())
-    );
+    assert_eq!((version(&folder), version(&kept)), ("0.2".into(), "0.1".into()));
 
     // The next takes the kept one's place, and only its own Games are listed.
-    wanderdelve_game::testing::newer_small(root, "0.3.0");
+    wanderdelve_game::testing::newer_small(root, "0.3");
     run(root, &["game", "upgrade", "mine"]).unwrap();
-    assert_eq!(
-        (version(&folder), version(&kept)),
-        ("0.3.0".into(), "0.2.0".into())
-    );
+    assert_eq!((version(&folder), version(&kept)), ("0.3".into(), "0.2".into()));
     assert_eq!(
         run(root, &["game", "list"]).unwrap(),
-        "mine: Mine · Stopped · small 0.3.0"
+        "mine: Mine · Stopped · small 0.3"
     );
 }
 
@@ -436,7 +430,7 @@ fn game_upgrade_leaves_a_game_as_it_was_when_the_new_world_doesnt_load() {
     game_in(root, "mine", "Mine");
     let toml = root.join("games/mine/game.toml");
     let was = std::fs::read_to_string(&toml).unwrap();
-    let newer = wanderdelve_game::testing::newer_small(root, "0.2.0");
+    let newer = wanderdelve_game::testing::newer_small(root, "0.2");
     let mut bytes = wanderdelve_game::testing::take_away(&newer);
     // Its manifest reads, but its records don't.
     let at = bytes

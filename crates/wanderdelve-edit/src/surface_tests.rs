@@ -14,7 +14,7 @@ use crate::biomes::paint::{Only, Shape};
 fn biomes(dir: &Path) {
     let root = dir.join("bio");
     std::fs::create_dir_all(root.join("assets/biomes")).unwrap();
-    let manifest = json!({"slug": "bio", "name": "Bio", "version": "1.0.0", "format": 1});
+    let manifest = json!({"slug": "bio", "name": "Bio", "version": "1.0", "format": 1});
     std::fs::write(root.join("package.json"), manifest.to_string()).unwrap();
     let biome = |id: &str, tags: &[&str], subs: serde_json::Value| {
         let meta = json!({"name": id, "file": format!("{id}.biome.json")});
@@ -47,7 +47,7 @@ pub(crate) fn package() -> (tempfile::TempDir, PathBuf) {
     let mut manifest = Manifest::new("hills", "Hills");
     manifest.dependencies.push(Dependency {
         slug: "bio".into(),
-        version: Some("1.0.0".parse().unwrap()),
+        version: Some("1.0".parse().unwrap()),
         hash: None,
     });
     let mut package = Package::new(manifest);

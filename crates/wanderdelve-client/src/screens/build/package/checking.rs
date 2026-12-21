@@ -62,17 +62,17 @@ fn check(folder: &Path, packages: &Path) -> Said {
     }
 }
 
-/// The first version after `version` that package `slug` has no release of in `packages`.
+/// The first minor version after `version` that package `slug` has no release of in `packages`.
 fn next_free(packages: &Packages, slug: &str, version: Version) -> Version {
     let last = packages
         .list()
         .into_iter()
         .filter(|p| p.manifest.slug == slug)
         .map(|p| p.manifest.version)
-        .filter(|v| (v.major, v.minor) == (version.major, version.minor))
+        .filter(|v| v.major == version.major)
         .fold(version, Version::max);
     Version {
-        patch: last.patch + 1,
+        minor: last.minor + 1,
         ..last
     }
 }

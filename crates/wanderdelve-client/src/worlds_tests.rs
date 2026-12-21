@@ -42,7 +42,7 @@ fn your_name_is_kept_in_the_games_folder() {
     worlds.set_player_name("games/mine", "").unwrap();
     assert_eq!(worlds.player_name("games/mine"), None);
     assert!(
-        worlds.set_player_name("small-0.1.0", "Nev").is_err(),
+        worlds.set_player_name("small-0.1", "Nev").is_err(),
         "only a Game keeps it"
     );
 }
@@ -140,7 +140,7 @@ fn a_games_entry_says_when_a_newer_version_of_its_world_is_installed() {
     assert_eq!(
         worlds.list()[0].newer,
         Some(crate::worlds::Newer {
-            version: Some("0.2.0".into()),
+            version: Some("0.2".into()),
             game: root.join("games/mine"),
         })
     );

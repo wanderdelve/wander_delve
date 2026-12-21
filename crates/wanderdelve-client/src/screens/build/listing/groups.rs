@@ -144,7 +144,7 @@ mod tests {
                 .iter()
                 .map(|s| Dependency {
                     slug: s.to_string(),
-                    version: Some("0.1.0".parse().unwrap()),
+                    version: Some("0.1".parse().unwrap()),
                     hash: None,
                 })
                 .collect();

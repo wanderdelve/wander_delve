@@ -701,7 +701,7 @@ mod tests {
         crate::projects::add(&shared.folders, dir.path()).unwrap();
         let mut h = testing::harness(App::new(Start::default(), shared));
         click(&mut h, "Build");
-        testing::wait_for(&mut h, "0.1.0");
+        testing::wait_for(&mut h, "0.1");
         testing::press(&mut h, "Workshop");
         for (i, (kind, title)) in TABS.into_iter().enumerate() {
             testing::wait_until(&mut h, title, "followed what was added", |h| {

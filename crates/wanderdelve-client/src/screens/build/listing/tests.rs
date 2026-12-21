@@ -26,13 +26,13 @@ fn a_new_package_opens_and_is_listed_from_then_on() {
     assert!(folders.projects().join("my-keep/package.json").is_file());
 
     click(&mut h, "‹ Back");
-    wait_for(&mut h, "0.1.0");
+    wait_for(&mut h, "0.1");
     press(&mut h, "My Keep");
     wait_for(&mut h, "ADD");
     click(&mut h, "‹ Back");
 
     // Its id is taken now.
-    wait_for(&mut h, "0.1.0");
+    wait_for(&mut h, "0.1");
     click(&mut h, "New package");
     h.get_by_label("Name").click();
     testing::settle(&mut h);
@@ -56,7 +56,7 @@ fn a_folder_elsewhere_can_be_taken_off_the_list_and_one_thats_gone_wont_open() {
     projects::add(&folders, &source).unwrap();
     let mut h = testing::harness(App::new(Start::default(), shared));
     click(&mut h, "Build");
-    wait_for(&mut h, "0.1.0");
+    wait_for(&mut h, "0.1");
     std::fs::remove_dir_all(&source).unwrap();
     press(&mut h, "Props");
     testing::wait_until_shows(&mut h, "props");
@@ -73,7 +73,7 @@ fn a_folder_elsewhere_can_be_taken_off_the_list_and_one_thats_gone_wont_open() {
 fn an_installed_package_is_listed_once_and_copied_to_edit() {
     let (dir, shared) = testing::fresh();
     let folders = shared.folders.clone();
-    for version in ["1.1.0", "1.2.0"] {
+    for version in ["1.1", "1.2"] {
         let source = dir.path().join("source");
         let mut manifest = Manifest::new("props", "Props");
         manifest.version = version.parse().unwrap();
@@ -85,8 +85,8 @@ fn an_installed_package_is_listed_once_and_copied_to_edit() {
     let mut h = testing::harness(App::new(Start::default(), shared));
     click(&mut h, "Build");
     wait_for(&mut h, "Installed (1)");
-    h.get_by_label("1.2.0");
-    assert!(h.query_by_label("1.1.0").is_none(), "only the newest shows");
+    h.get_by_label("1.2");
+    assert!(h.query_by_label("1.1").is_none(), "only the newest shows");
 
     // Its id is taken.
     click(&mut h, "New package");
@@ -101,7 +101,7 @@ fn an_installed_package_is_listed_once_and_copied_to_edit() {
     click(&mut h, "Copy to edit");
     wait_for(&mut h, "ADD");
     let copy = Package::read(&folders.projects().join("props")).unwrap();
-    assert_eq!(copy.manifest.version.to_string(), "1.2.0");
+    assert_eq!(copy.manifest.version.to_string(), "1.2");
     click(&mut h, "‹ Back");
     wait_for(&mut h, "YOURS");
     wait_until(&mut h, "Copy to edit", "was greyed out", |h| {
@@ -123,7 +123,7 @@ fn package(folders: &crate::Folders, mine: bool, slug: &str, kinds: &[&str], on:
         .iter()
         .map(|slug| wanderdelve_source::manifest::Dependency {
             slug: slug.to_string(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         })
         .collect();

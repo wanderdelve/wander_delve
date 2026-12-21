@@ -293,7 +293,7 @@ mod tests {
         assert_eq!(super::hash_of(&written).unwrap(), release.hash);
         assert_eq!(
             release.file_name(),
-            format!("small-0.1.0-{}.zip", &release.hash[..8])
+            format!("small-0.1-{}.zip", &release.hash[..8])
         );
 
         let path = dir.path().join(release.file_name());
@@ -501,7 +501,7 @@ mod tests {
         assert!(!crate::files::is_package(&installed));
         // A newer release beside it: the set takes the newest of each package.
         let mut newer = package.clone();
-        newer.manifest.version = "0.2.0".parse().unwrap();
+        newer.manifest.version = "0.2".parse().unwrap();
         let newer_src = dir.path().join("newer");
         newer.write(&newer_src).unwrap();
         let newer_path = build(&newer_src).unwrap().write_to(&installed).unwrap();

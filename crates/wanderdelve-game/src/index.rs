@@ -200,32 +200,32 @@ mod tests {
     #[test]
     fn it_offers_each_world_s_newest_and_what_that_needs() {
         let index = index_of(&[
-            entry("ember", "0.1.0", true, &[]),
-            entry("ember", "0.2.0", true, &[("trees", "0.1.0")]),
-            entry("alder", "0.1.0", true, &[]),
-            entry("trees", "0.1.0", false, &[("sounds", "0.1.0")]),
-            entry("trees", "0.1.4", false, &[("sounds", "0.1.0")]),
-            entry("sounds", "0.1.0", false, &[]),
-            entry("stray", "0.1.0", false, &[]),
+            entry("ember", "0.1", true, &[]),
+            entry("ember", "0.2", true, &[("trees", "0.1")]),
+            entry("alder", "0.1", true, &[]),
+            entry("trees", "0.1", false, &[("sounds", "0.1")]),
+            entry("trees", "0.5", false, &[("sounds", "0.1")]),
+            entry("sounds", "0.1", false, &[]),
+            entry("stray", "0.1", false, &[]),
         ]);
         let urls = |of: Vec<&Published>| of.iter().map(|p| p.url.clone()).collect::<Vec<_>>();
         let worlds = index.worlds();
-        assert_eq!(urls(worlds.clone()), ["alder/0.1.0.zip", "ember/0.2.0.zip"]);
+        assert_eq!(urls(worlds.clone()), ["alder/0.1.zip", "ember/0.2.zip"]);
         assert_eq!(
             urls(index.parts_of(worlds[1])),
-            ["sounds/0.1.0.zip", "trees/0.1.4.zip", "ember/0.2.0.zip"]
+            ["sounds/0.1.zip", "trees/0.5.zip", "ember/0.2.zip"]
         );
     }
 
     #[test]
     fn what_this_app_cant_install_is_left_out() {
-        let mut newer = entry("newer", "0.1.0", true, &[]);
+        let mut newer = entry("newer", "0.1", true, &[]);
         newer["manifest"]["format"] = (wanderdelve_source::FORMAT + 1).into();
-        let mut reaching = entry("evil", "0.1.0", true, &[]);
+        let mut reaching = entry("evil", "0.1", true, &[]);
         reaching["manifest"]["slug"] = "../evil".into();
-        let mut unhashed = entry("unhashed", "0.1.0", true, &[]);
+        let mut unhashed = entry("unhashed", "0.1", true, &[]);
         unhashed["hash"] = "short".into();
-        let fine = entry("fine", "0.1.0", true, &[]);
+        let fine = entry("fine", "0.1", true, &[]);
         let index = index_of(&[newer, reaching, unhashed, serde_json::json!("odd"), fine]);
         assert_eq!(index.packages.len(), 1);
         assert!(Index::read(b"<html>").is_err());
@@ -233,9 +233,9 @@ mod tests {
 
     #[test]
     fn an_address_is_whole_or_goes_from_the_index_s_folder() {
-        let mut p = index_of(&[entry("ember", "0.1.0", true, &[])]).packages.remove(0);
+        let mut p = index_of(&[entry("ember", "0.1", true, &[])]).packages.remove(0);
         let index = "https://example.com/packages/index.json";
-        assert_eq!(p.address(index), "https://example.com/packages/ember/0.1.0.zip");
+        assert_eq!(p.address(index), "https://example.com/packages/ember/0.1.zip");
         p.url = "https://elsewhere.example/ember.zip".into();
         assert_eq!(p.address(index), "https://elsewhere.example/ember.zip");
     }
@@ -248,14 +248,14 @@ mod tests {
             let src = dir.path().join("src");
             let _ = std::fs::remove_dir_all(&src);
             let mut manifest = Manifest::new("small", name);
-            manifest.version = "0.1.0".parse().unwrap();
+            manifest.version = "0.1".parse().unwrap();
             wanderdelve_source::Package::new(manifest).write(&src).unwrap();
             wanderdelve_source::release::build(&src).unwrap()
         };
         let first = release("Small");
         first.write_to(&releases).unwrap();
         let index = publish(&releases, &out).unwrap();
-        assert_eq!(std::fs::read(out.join("small/0.1.0.zip")).unwrap(), first.bytes);
+        assert_eq!(std::fs::read(out.join("small/0.1.zip")).unwrap(), first.bytes);
         let written = std::fs::read(out.join(INDEX)).unwrap();
         assert_eq!(Index::read(&written).unwrap(), index);
         assert_eq!(index.packages[0].hash, first.hash);

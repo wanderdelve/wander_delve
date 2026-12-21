@@ -560,9 +560,9 @@ pub fn game_in(root: &Path, folder: &str, name: &str) -> PathBuf {
     wanderdelve_game::testing::small_game(root, folder, name, Some(&tiny_png()))
 }
 
-/// Installs version 0.2.0 of the small World `game_in` makes Games of, in `root/packages/`.
+/// Installs version 0.2 of the small World `game_in` makes Games of, in `root/packages/`.
 pub fn newer_small(root: &Path) {
-    wanderdelve_game::testing::newer_small(root, "0.2.0");
+    wanderdelve_game::testing::newer_small(root, "0.2");
 }
 
 #[cfg(test)]

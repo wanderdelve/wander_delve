@@ -110,7 +110,7 @@ fn another_package_s_factions_are_named_with_their_package() {
     let mut manifest = Manifest::new("vale", "Vale");
     manifest.dependencies.push(wanderdelve_source::Dependency {
         slug: "base".into(),
-        version: Some("0.1.0".parse().unwrap()),
+        version: Some("0.1".parse().unwrap()),
         hash: None,
     });
     let mut package = Package::new(manifest);

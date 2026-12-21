@@ -21,7 +21,7 @@ fn main() {
     // Its quest names the stock items' oat cake.
     p.manifest.dependencies.push(Dependency {
         slug: "stock-items".into(),
-        version: Some("0.1.0".parse().expect("a version")),
+        version: Some("0.1".parse().expect("a version")),
         hash: None,
     });
     p.records

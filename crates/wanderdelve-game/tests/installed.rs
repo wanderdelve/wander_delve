@@ -29,7 +29,7 @@ fn release(dir: &Path, slug: &str, world: bool, version: &str) -> Release {
 fn a_release_installs_once_checked_and_named_for_its_hash() {
     let dir = tempfile::tempdir().unwrap();
     let packages = Packages::new(dir.path().join("packages"));
-    let r = release(dir.path(), "stock-bits", false, "0.1.0");
+    let r = release(dir.path(), "stock-bits", false, "0.1");
     let path = packages.install(&r.bytes, Some(&r.hash)).unwrap();
     assert_eq!(path, packages.dir().join(r.file_name()));
     assert!(std::fs::metadata(&path).unwrap().permissions().readonly());
@@ -60,9 +60,9 @@ fn installed_packages_list_worlds_and_newest() {
     let dir = tempfile::tempdir().unwrap();
     let packages = Packages::new(dir.path().join("packages"));
     for (slug, world, version) in [
-        ("stock-bits", false, "0.2.0"),
-        ("stock-bits", false, "1.10.0"),
-        ("small", true, "1.0.0"),
+        ("stock-bits", false, "0.2"),
+        ("stock-bits", false, "1.10"),
+        ("small", true, "1.0"),
     ] {
         packages
             .install(&release(dir.path(), slug, world, version).bytes, None)
@@ -76,22 +76,19 @@ fn installed_packages_list_worlds_and_newest() {
     };
     assert_eq!(
         listed(packages.list()),
-        ["small 1.0.0", "stock-bits 0.2.0", "stock-bits 1.10.0"]
+        ["small 1.0", "stock-bits 0.2", "stock-bits 1.10"]
     );
-    assert_eq!(listed(packages.worlds()), ["small 1.0.0"]);
-    assert_eq!(listed(packages.newest()), ["small 1.0.0", "stock-bits 1.10.0"]);
+    assert_eq!(listed(packages.worlds()), ["small 1.0"]);
+    assert_eq!(listed(packages.newest()), ["small 1.0", "stock-bits 1.10"]);
     let needs = |version: &str| wanderdelve_source::manifest::Dependency {
         slug: "stock-bits".into(),
         version: Some(version.parse().unwrap()),
         hash: None,
     };
+    assert_eq!(listed(packages.for_needs(&[needs("0.2")])), ["stock-bits 0.2"]);
     assert_eq!(
-        listed(packages.for_needs(&[needs("0.2.0")])),
-        ["stock-bits 0.2.0"]
-    );
-    assert_eq!(
-        listed(packages.for_needs(&[needs("2.0.0")])),
-        ["stock-bits 1.10.0"],
+        listed(packages.for_needs(&[needs("2.0")])),
+        ["stock-bits 1.10"],
         "none meets it, so the newest"
     );
 }
@@ -101,10 +98,10 @@ fn a_world_a_game_is_made_from_cant_be_deleted() {
     let dir = tempfile::tempdir().unwrap();
     let packages = Packages::new(dir.path().join("packages"));
     let world = packages
-        .install(&release(dir.path(), "small", true, "1.0.0").bytes, None)
+        .install(&release(dir.path(), "small", true, "1.0").bytes, None)
         .unwrap();
     let other = packages
-        .install(&release(dir.path(), "other", true, "1.0.0").bytes, None)
+        .install(&release(dir.path(), "other", true, "1.0").bytes, None)
         .unwrap();
     let games = dir.path().join("games");
     Game::of_world(&games.join("mine"), "Mine", &world, packages.dir())

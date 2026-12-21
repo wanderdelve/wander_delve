@@ -553,7 +553,7 @@ pub(crate) fn with_biomes() -> (tempfile::TempDir, std::path::PathBuf) {
     let installed = dir.path().join("installed");
     let root = installed.join("bio");
     std::fs::create_dir_all(root.join("assets/biomes")).unwrap();
-    let manifest = json!({"slug": "bio", "name": "Bio", "version": "1.0.0", "format": 1});
+    let manifest = json!({"slug": "bio", "name": "Bio", "version": "1.0", "format": 1});
     std::fs::write(root.join("package.json"), manifest.to_string()).unwrap();
     for (id, tags) in [("grass", ["flat", "temperate"]), ("woods", ["woods", "green"])] {
         let meta = json!({"name": id, "file": format!("{id}.biome.json")});
@@ -571,7 +571,7 @@ pub(crate) fn with_biomes() -> (tempfile::TempDir, std::path::PathBuf) {
         .dependencies
         .push(wanderdelve_source::manifest::Dependency {
             slug: "bio".into(),
-            version: Some("1.0.0".parse().unwrap()),
+            version: Some("1.0".parse().unwrap()),
             hash: None,
         });
     let mut package = Package::new(manifest);

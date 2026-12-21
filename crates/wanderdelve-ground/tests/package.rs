@@ -509,7 +509,7 @@ fn a_land_of_another_package_is_read_from_that_package() {
         .dependencies
         .push(wanderdelve_source::manifest::Dependency {
             slug: "isles".into(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         });
     let mut world = Package::new(manifest);
@@ -553,7 +553,7 @@ fn a_land_package_places_its_own_structures() {
         .dependencies
         .push(wanderdelve_source::manifest::Dependency {
             slug: "isles".into(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         });
     let mut world = Package::new(manifest);

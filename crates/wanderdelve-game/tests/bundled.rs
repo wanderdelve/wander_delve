@@ -114,11 +114,11 @@ fn a_newer_version_of_a_world_is_installed_and_the_game_kept_as_it_was() {
     let dir = tempfile::tempdir().unwrap();
     let packages = Packages::new(dir.path().join("packages"));
     let games = dir.path().join("games");
-    bundle_version(dir.path(), "small", "0.1.0");
+    bundle_version(dir.path(), "small", "0.1");
     copy_in(&dir.path().join("bundled"), &packages, &games);
     let before = Game::read(&games.join("small")).unwrap();
 
-    bundle_version(dir.path(), "small", "0.2.0");
+    bundle_version(dir.path(), "small", "0.2");
     let copied = copy_in(&dir.path().join("bundled"), &packages, &games);
     assert!(
         matches!(&copied[..], [Copied::Installed { game: None, swapped, .. }] if swapped.is_empty()),
@@ -129,14 +129,14 @@ fn a_newer_version_of_a_world_is_installed_and_the_game_kept_as_it_was() {
     assert_eq!(Game::read(&games.join("small")).unwrap(), before);
 }
 
-/// Bundles World `slug`, needing version 0.1.0 of each package in `needs`.
+/// Bundles World `slug`, needing version 0.1 of each package in `needs`.
 fn bundle_needing(dir: &Path, slug: &str, needs: &[&str]) {
     let mut manifest = Manifest::new(slug, &format!("The {slug}"));
     manifest.dependencies = needs
         .iter()
         .map(|need| Dependency {
             slug: need.to_string(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         })
         .collect();

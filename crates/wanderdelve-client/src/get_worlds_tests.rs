@@ -13,7 +13,7 @@ use crate::{App, Shared};
 /// A web server of the files in a folder.
 struct Site {
     address: String,
-    /// The path and range of each thing asked for, such as "/ember/0.1.0.zip bytes=10-".
+    /// The path and range of each thing asked for, such as "/ember/0.1.zip bytes=10-".
     asked: Arc<Mutex<Vec<String>>>,
     /// The most of a zip it sends at once before it hangs up, if it does.
     cuts_at: Arc<Mutex<Option<usize>>>,
@@ -104,7 +104,7 @@ fn with_nothing_to_play_the_start_screen_gets_a_world_to_play() {
     assert!(harness.query_by_label("You have it.").is_some());
     assert!(data.path().join("games/ember/game.toml").is_file());
     assert!(!data.path().join("downloads").exists(), "nothing's left over");
-    assert_eq!(zips_asked(&site), ["/ember/0.1.0.zip"], "only what it needs");
+    assert_eq!(zips_asked(&site), ["/ember/0.1.zip"], "only what it needs");
 
     click(&mut harness, "Play");
     testing::wait_for(&mut harness, "ember");
@@ -123,7 +123,7 @@ fn a_download_cut_off_goes_on_from_where_it_stopped() {
     harness.get_by_label_contains("Get ember").click();
     wait_until_shows(&mut harness, "ember is ready.");
     let asked = zips_asked(&site);
-    assert_eq!(asked[..2], ["/ember/0.1.0.zip", "/ember/0.1.0.zip bytes=100-"]);
+    assert_eq!(asked[..2], ["/ember/0.1.zip", "/ember/0.1.zip bytes=100-"]);
     assert!(data.path().join("games/ember/game.toml").is_file());
 }
 
@@ -135,7 +135,7 @@ fn a_download_that_fails_keeps_what_came_for_the_next_time() {
     shared.published = site.address.clone();
     // Some of it's here from a time before, and now nothing comes.
     let index = crate::get_worlds::index(&site.address).unwrap();
-    let zip = std::fs::read(dir.path().join("site/ember/0.1.0.zip")).unwrap();
+    let zip = std::fs::read(dir.path().join("site/ember/0.1.zip")).unwrap();
     let part = data
         .path()
         .join(format!("downloads/{}.part", index.worlds()[0].hash));
@@ -161,7 +161,7 @@ fn a_download_that_fails_keeps_what_came_for_the_next_time() {
 fn what_isnt_the_release_published_isnt_installed() {
     let dir = tempfile::tempdir().unwrap();
     let site = published(dir.path());
-    let zip = dir.path().join("site/ember/0.1.0.zip");
+    let zip = dir.path().join("site/ember/0.1.zip");
     let mut bytes = std::fs::read(&zip).unwrap();
     bytes[40] ^= 1;
     std::fs::remove_file(&zip).unwrap();

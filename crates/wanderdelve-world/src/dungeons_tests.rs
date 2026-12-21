@@ -102,7 +102,7 @@ fn another_packages_dungeon_names_things_as_the_world_does() {
     let mut manifest = Manifest::new("small", "Small");
     manifest.dependencies.push(wanderdelve_source::Dependency {
         slug: "isles".into(),
-        version: Some("0.1.0".parse().unwrap()),
+        version: Some("0.1".parse().unwrap()),
         hash: None,
     });
     Package::new(manifest).write(&dir.path().join("small")).unwrap();

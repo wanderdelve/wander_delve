@@ -1,12 +1,12 @@
 {
   "slug": "stock-creatures",
   "name": "Stock creatures",
-  "version": "0.2.0",
+  "version": "0.2",
   "format": 1,
   "dependencies": [
     {
       "slug": "stock-sounds",
-      "version": "0.1.1"
+      "version": "0.2"
     }
   ]
 }

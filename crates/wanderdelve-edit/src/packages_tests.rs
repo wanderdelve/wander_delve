@@ -106,16 +106,16 @@ fn a_manifest_is_changed_only_to_one_that_will_do() {
     let at = new_package(dir.path(), "keep", "Keep").unwrap();
     let changed = change_manifest(&at, |m| {
         m.name = "The Keep".into();
-        m.version = "1.2.0".parse().unwrap();
-        depend_on(m, "props", "0.3.1".parse().unwrap(), None);
+        m.version = "1.2".parse().unwrap();
+        depend_on(m, "props", "0.4".parse().unwrap(), None);
     })
     .unwrap();
     assert_eq!(Package::read(&at).unwrap().manifest, changed);
-    assert_eq!(changed.version.to_string(), "1.2.0");
+    assert_eq!(changed.version.to_string(), "1.2");
 
     let hash = "ab".repeat(32);
     let pinned = change_manifest(&at, |m| {
-        depend_on(m, "props", "0.4.0".parse().unwrap(), Some(hash.clone()))
+        depend_on(m, "props", "0.4".parse().unwrap(), Some(hash.clone()))
     })
     .unwrap();
     assert_eq!(pinned.dependencies.len(), 1, "it's said once");
@@ -123,7 +123,7 @@ fn a_manifest_is_changed_only_to_one_that_will_do() {
 
     assert!(change_manifest(&at, |m| m.name = " ".into()).is_err());
     assert!(change_manifest(&at, |m| m.slug = "other".into()).is_err());
-    let itself = |m: &mut Manifest| depend_on(m, "keep", "0.1.0".parse().unwrap(), None);
+    let itself = |m: &mut Manifest| depend_on(m, "keep", "0.1".parse().unwrap(), None);
     assert!(change_manifest(&at, itself).is_err());
     assert_eq!(Package::read(&at).unwrap().manifest, pinned);
 }
@@ -132,7 +132,7 @@ fn a_manifest_is_changed_only_to_one_that_will_do() {
 fn installed_packages_are_the_folders_and_zips_that_read() {
     let dir = tempfile::tempdir().unwrap();
     let source = tempfile::tempdir().unwrap();
-    for (slug, version) in [("props", "1.10.0"), ("props", "1.9.0"), ("inns", "2.0.0")] {
+    for (slug, version) in [("props", "1.10"), ("props", "1.9"), ("inns", "2.0")] {
         let at = new_package(source.path(), slug, slug).unwrap();
         change_manifest(&at, |m| m.version = version.parse().unwrap()).unwrap();
         let release = wanderdelve_source::release::build(&at).unwrap();
@@ -145,10 +145,7 @@ fn installed_packages_are_the_folders_and_zips_that_read() {
         .iter()
         .map(|(m, _)| format!("{} {}", m.slug, m.version))
         .collect();
-    assert_eq!(
-        found,
-        ["a-folder 0.1.0", "inns 2.0.0", "props 1.9.0", "props 1.10.0"]
-    );
+    assert_eq!(found, ["a-folder 0.1", "inns 2.0", "props 1.9", "props 1.10"]);
     assert!(installed(&dir.path().join("nowhere")).is_empty());
 }
 

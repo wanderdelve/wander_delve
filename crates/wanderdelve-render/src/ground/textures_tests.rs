@@ -10,7 +10,7 @@ fn package(dir: &Path, slug: &str, textures: &[(&str, serde_json::Value, u32)]) 
     let grounds = root.join("assets/grounds");
     std::fs::create_dir_all(&grounds).unwrap();
     let manifest =
-        serde_json::json!({"slug": slug, "kind": "assets", "name": slug, "version": "0.1.0", "format": 1});
+        serde_json::json!({"slug": slug, "kind": "assets", "name": slug, "version": "0.1", "format": 1});
     std::fs::write(root.join("package.json"), manifest.to_string()).unwrap();
     for (id, meta, side) in textures {
         let mut meta = meta.clone();

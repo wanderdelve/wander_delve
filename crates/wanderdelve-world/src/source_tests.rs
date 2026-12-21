@@ -182,7 +182,7 @@ fn a_world_package_opens_among_the_packages_it_depends_on() {
         .dependencies
         .push(wanderdelve_source::manifest::Dependency {
             slug: "stock-things".into(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         });
     let mut world = Package::new(manifest);
@@ -222,7 +222,7 @@ fn another_packages_bare_sound_is_its_own() {
             .dependencies
             .push(wanderdelve_source::manifest::Dependency {
                 slug: slug.into(),
-                version: Some("0.1.0".parse().unwrap()),
+                version: Some("0.1".parse().unwrap()),
                 hash: None,
             });
     }
@@ -288,7 +288,7 @@ fn a_world_is_played_on_the_lands_of_the_packages_it_needs_each_named_by_its_pac
         .dependencies
         .push(wanderdelve_source::manifest::Dependency {
             slug: "isles".into(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         });
     let mut world = Package::new(manifest);
@@ -331,7 +331,7 @@ fn another_packages_land_records_name_things_as_the_world_does() {
         .dependencies
         .push(wanderdelve_source::manifest::Dependency {
             slug: "isles".into(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         });
     let mut world = Package::new(manifest);
@@ -397,7 +397,7 @@ fn a_land_package_brings_its_own_npcs_dialogues_factions_graveyards_and_scores()
         .dependencies
         .push(wanderdelve_source::manifest::Dependency {
             slug: "isles".into(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         });
     let mut world = Package::new(manifest);

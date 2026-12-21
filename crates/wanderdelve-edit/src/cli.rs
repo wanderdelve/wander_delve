@@ -95,7 +95,7 @@ pub enum Command {
     /// Plans a zone's NPCs, and places them. `note change` sets the rest of a plan.
     #[command(subcommand)]
     NpcPlan(flow::NpcPlanCommand),
-    /// Starts an empty package in a new folder named for its slug, at version 0.1.0 with nothing it
+    /// Starts an empty package in a new folder named for its slug, at version 0.1 with nothing it
     /// builds on. Prints its slug, name and folder.
     New {
         /// The folder its own folder goes in.

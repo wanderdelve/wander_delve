@@ -23,7 +23,7 @@ fn built(dir: &Path, slug: &str, version: &str, world: bool, needs: &[&str], cal
         .iter()
         .map(|slug| Dependency {
             slug: (*slug).into(),
-            version: Some("0.1.0".parse().unwrap()),
+            version: Some("0.1".parse().unwrap()),
             hash: None,
         })
         .collect();
@@ -46,17 +46,17 @@ fn built(dir: &Path, slug: &str, version: &str, world: bool, needs: &[&str], cal
 fn a_new_world_is_offered_as_a_game_once_what_it_needs_is_there() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("data");
-    let world = zip(dir.path(), "ember", "0.1.0", true, &["rocks", "trees"]);
-    let rocks = zip(dir.path(), "rocks", "0.1.0", false, &["moss"]);
+    let world = zip(dir.path(), "ember", "0.1", true, &["rocks", "trees"]);
+    let rocks = zip(dir.path(), "rocks", "0.1", false, &["moss"]);
     let first = import(&root, &[world.clone(), rocks]);
-    assert_eq!(first.installed, ["ember 0.1.0", "rocks 0.1.0"]);
+    assert_eq!(first.installed, ["ember 0.1", "rocks 0.1"]);
     assert!(first.offers.is_empty());
     assert_eq!(
         first.problems,
-        ["ember can't be played yet. Import what it needs too: moss 0.1.0, trees 0.1.0."]
+        ["ember can't be played yet. Import what it needs too: moss 0.1, trees 0.1."]
     );
-    let moss = zip(dir.path(), "moss", "0.1.0", false, &[]);
-    let trees = zip(dir.path(), "trees", "0.1.2", false, &[]);
+    let moss = zip(dir.path(), "moss", "0.1", false, &[]);
+    let trees = zip(dir.path(), "trees", "0.3", false, &[]);
     let then = import(&root, &[trees, moss, world]);
     assert!(then.problems.is_empty(), "{:?}", then.problems);
     let [offer @ Offer::Make { .. }] = then.offers.as_slice() else {
@@ -74,36 +74,36 @@ fn a_new_world_is_offered_as_a_game_once_what_it_needs_is_there() {
 fn a_game_is_offered_an_upgrade_to_what_moves_it_on() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("data");
-    let old = import(&root, &[zip(dir.path(), "ember", "0.1.0", true, &[])]);
+    let old = import(&root, &[zip(dir.path(), "ember", "0.1", true, &[])]);
     take_up(&root, &old.offers[0]).unwrap();
 
-    let unrelated = import(&root, &[zip(dir.path(), "rocks", "0.1.0", false, &[])]);
+    let unrelated = import(&root, &[zip(dir.path(), "rocks", "0.1", false, &[])]);
     assert!(unrelated.offers.is_empty() && unrelated.problems.is_empty());
 
-    let rebuilt = built(dir.path(), "ember", "0.1.0", true, &[], "Another world");
+    let rebuilt = built(dir.path(), "ember", "0.1", true, &[], "Another world");
     let same = import(&root, &[rebuilt]);
     assert!(same.offers.is_empty());
     assert!(
-        same.problems[0].contains("another build of ember 0.1.0"),
+        same.problems[0].contains("another build of ember 0.1"),
         "{same:?}"
     );
 
-    let lacking = import(&root, &[zip(dir.path(), "ember", "0.2.0", true, &["moss"])]);
+    let lacking = import(&root, &[zip(dir.path(), "ember", "0.2", true, &["moss"])]);
     assert!(lacking.offers.is_empty());
     assert!(
-        lacking.problems[0].ends_with("needs too: moss 0.1.0."),
+        lacking.problems[0].ends_with("needs too: moss 0.1."),
         "{lacking:?}"
     );
 
-    let newer = import(&root, &[zip(dir.path(), "ember", "0.3.0", true, &[])]);
+    let newer = import(&root, &[zip(dir.path(), "ember", "0.3", true, &[])]);
     let [offer @ Offer::Upgrade { moved, .. }] = newer.offers.as_slice() else {
         panic!("{newer:?}");
     };
-    assert_eq!(moved, &["ember 0.1.0 to 0.3.0"]);
+    assert_eq!(moved, &["ember 0.1 to 0.3"]);
     assert_eq!(take_up(&root, offer).unwrap(), "ember is upgraded.");
     let games = manage::games(&root);
     assert_eq!(games.len(), 1);
-    assert_eq!(games[0].world().unwrap().version.to_string(), "0.3.0");
+    assert_eq!(games[0].world().unwrap().version.to_string(), "0.3");
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn what_isnt_a_package_says_so() {
         "{imported:?}"
     );
 
-    let made = import(&root, &[zip(dir.path(), "ember", "0.1.0", true, &[])]);
+    let made = import(&root, &[zip(dir.path(), "ember", "0.1", true, &[])]);
     take_up(&root, &made.offers[0]).unwrap();
     let export = dir.path().join("mine.zip");
     let folder = manage::games(&root)[0].folder.clone();
@@ -155,10 +155,10 @@ fn get_worlds(mut shared: Shared, picked: Result<Vec<PathBuf>, String>) -> Harne
 fn a_picked_world_is_made_a_game_and_played() {
     let dir = tempfile::tempdir().unwrap();
     let (_data, shared) = fresh();
-    let world = zip(dir.path(), "ember", "0.1.0", true, &[]);
+    let world = zip(dir.path(), "ember", "0.1", true, &[]);
     let mut harness = get_worlds(shared, Ok(vec![world]));
     click(&mut harness, "Import packages…");
-    wait_until_shows(&mut harness, "Installed ember 0.1.0.");
+    wait_until_shows(&mut harness, "Installed ember 0.1.");
     click(&mut harness, "Make a Game of ember");
     wait_until_shows(&mut harness, "ember is ready to play.");
     click(&mut harness, "Play");
@@ -171,8 +171,8 @@ fn a_picked_world_is_made_a_game_and_played() {
 fn picture_of_importing() {
     let dir = tempfile::tempdir().unwrap();
     let (_data, mut shared) = fresh();
-    let ember = zip(dir.path(), "ember", "0.1.0", true, &[]);
-    let ash = zip(dir.path(), "ash", "0.1.0", true, &["moss"]);
+    let ember = zip(dir.path(), "ember", "0.1", true, &[]);
+    let ash = zip(dir.path(), "ash", "0.1", true, &["moss"]);
     shared.published = "http://127.0.0.1:1/index.json".into();
     shared.files = Some(Arc::new(Picked(Ok(vec![ember, ash]))));
     let mut harness = testing::on_a_phone(Harness::builder().wgpu(), GetWorlds::default(), shared);

@@ -1,24 +1,24 @@
 {
   "slug": "sim-world",
   "name": "Sim",
-  "version": "0.1.0",
+  "version": "0.1",
   "format": 1,
   "dependencies": [
     {
       "slug": "stock-creatures",
-      "version": "0.2.0"
+      "version": "0.2"
     },
     {
       "slug": "stock-items",
-      "version": "0.1.0"
+      "version": "0.1"
     },
     {
       "slug": "stock-sounds",
-      "version": "0.1.1"
+      "version": "0.2"
     },
     {
       "slug": "stock-system",
-      "version": "0.2.0"
+      "version": "0.2"
     }
   ]
 }

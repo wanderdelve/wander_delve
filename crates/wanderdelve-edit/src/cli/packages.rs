@@ -86,7 +86,7 @@ pub enum DependCommand {
 /// A version given as MAJOR.MINOR.PATCH.
 fn version(text: &str) -> Result<Version, String> {
     text.parse()
-        .map_err(|_| "give a version as three numbers, such as 1.2.0".to_string())
+        .map_err(|_| "give a version as two numbers, such as 1.2".to_string())
 }
 
 pub(super) fn depend(command: DependCommand) -> Result<Printed> {

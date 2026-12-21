@@ -124,7 +124,7 @@ fn naming_a_package_it_doesnt_depend_on_is_reported() {
     let packages = dir.path().join("packages");
     let needs = |slug: &str| Dependency {
         slug: slug.into(),
-        version: Some("0.1.0".parse().unwrap()),
+        version: Some("0.1".parse().unwrap()),
         hash: None,
     };
     let release = |mut p: Package| {
@@ -392,7 +392,7 @@ fn a_release_unpacks_into_a_source_that_compacts_to_it_again() {
     };
     let done = unpack(&out);
     assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
-    assert!(String::from_utf8_lossy(&done.stdout).contains("fixture 0.1.0's source"));
+    assert!(String::from_utf8_lossy(&done.stdout).contains("fixture 0.1's source"));
     let again = compact(&out, &packages(dir.path()));
     assert_eq!(again.problems, Vec::<String>::new());
     assert_eq!(again.release.unwrap().bytes, release.bytes);
@@ -422,7 +422,7 @@ fn sounds_named(stock: &Path, to: &Path) -> PathBuf {
     names(stock, &mut named);
     assert!(named.contains("whoosh"), "the stock packages name stock sounds");
     let mut manifest = wanderdelve_source::Manifest::new("stock-sounds", "Stock sounds");
-    manifest.version = "0.1.1".parse().unwrap();
+    manifest.version = "0.2".parse().unwrap();
     let mut package = wanderdelve_source::Package::new(manifest);
     for (at, name) in named.into_iter().enumerate() {
         let serde_json::Value::Object(meta) = serde_json::json!({"sound": name}) else {
@@ -478,7 +478,7 @@ fn a_package_naming_a_sound_it_hasnt_got_or_by_a_bare_name_not_its_own_is_refuse
     let mut manifest = wanderdelve_source::Manifest::new("classy", "Classy");
     manifest.dependencies = vec![wanderdelve_source::manifest::Dependency {
         slug: "stock-sounds".into(),
-        version: Some("0.1.1".parse().unwrap()),
+        version: Some("0.2".parse().unwrap()),
         hash: None,
     }];
     let mut package = wanderdelve_source::Package::new(manifest);
