@@ -259,7 +259,7 @@ fn your_class_plays_with_what_your_origin_gives_it() {
 }
 
 #[test]
-fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
+fn an_item_on_a_bar_shows_its_icon_initials_and_how_many_you_carry() {
     use crate::hud::{SlotView, with_items};
     use wanderdelve_protocol::messages::{InventoryFromServer, ShownItem};
     let slot = |ability: &str| SlotView {
@@ -267,6 +267,7 @@ fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
         slot: 0,
         ability: ability.into(),
         letters: String::new(),
+        icon: String::new(),
         key: String::new(),
         to_go: 0.0,
         count: String::new(),
@@ -283,6 +284,7 @@ fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
         at: at.into(),
         name: "Health Potion".into(),
         r#use: "item:stock-gameplay:health-potion".into(),
+        icon: "heart-bottle".into(),
         count,
         ..Default::default()
     };
@@ -299,14 +301,14 @@ fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
     with_items(&mut views, &inventory);
     let shown: Vec<_> = views
         .iter()
-        .map(|v| (v.letters.as_str(), v.carried, v.off))
+        .map(|v| (v.letters.as_str(), v.icon.as_str(), v.carried, v.off))
         .collect();
     assert_eq!(
         shown,
         [
-            ("HP", Some(5), crate::usable::Off::No),
-            ("OC", Some(0), crate::usable::Off::Blocked),
-            ("", None, crate::usable::Off::No),
+            ("HP", "heart-bottle", Some(5), crate::usable::Off::No),
+            ("OC", "", Some(0), crate::usable::Off::Blocked),
+            ("", "", None, crate::usable::Off::No),
         ]
     );
 }

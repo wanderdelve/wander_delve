@@ -1275,6 +1275,25 @@ fn pictures_of_the_windows_on_a_phone() {
         ..Default::default()
     };
     let names = ["Copper Ring", "Minor Healing Potion", "Linen Cloth", "Worn Boots"];
+    let icons = ["linked-rings", "heart-bottle", "rolled-cloth", "boots"];
+    let item = move |at: String, name: &str, quality: &str| ShownItem {
+        icon: names
+            .iter()
+            .position(|n| *n == name)
+            .map_or("", |k| icons[k])
+            .into(),
+        ..item(at, name, quality)
+    };
+    // The stock icons, drawn as they're asked for.
+    let stock = wanderdelve_source::testing::fixture_set();
+    let icons_from = move |ctx: &egui::Context| {
+        crate::icons::draw_inline(ctx);
+        crate::icons::show_from(
+            ctx,
+            Some(stock.clone()),
+            Some(wanderdelve_source::testing::FIXTURE),
+        );
+    };
     let carrying = move || {
         let mut inv = crate::items::Inventory::default();
         let mut items: Vec<_> = (0..14)
@@ -1305,8 +1324,9 @@ fn pictures_of_the_windows_on_a_phone() {
         windows
     };
 
-    let (inv, mut windows) = (carrying(), bags(true));
+    let (inv, mut windows, icons) = (carrying(), bags(true), icons_from.clone());
     phone_picture("bags", move |ctx| {
+        icons(ctx);
         windows.show(ctx, &inv, &wearer(), 0, Open::default());
     });
 
@@ -1319,7 +1339,9 @@ fn pictures_of_the_windows_on_a_phone() {
             .collect(),
         repairs: true,
     }));
+    let icons = icons_from.clone();
     phone_picture("shop", move |ctx| {
+        icons(ctx);
         shop.show(ctx, &inv, None, 3);
         let open = Open {
             shop: Some(5),

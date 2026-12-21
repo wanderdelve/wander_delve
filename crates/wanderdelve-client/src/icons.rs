@@ -114,6 +114,26 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, name: &str, tint: egui::
     true
 }
 
+/// Paints icon `name` in tile `rect`, a little in from its edge and tinted `tint`, or where it has
+/// none to paint, `letters` in its middle in `font` and `color`.
+pub fn paint_or_letters(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    name: &str,
+    tint: egui::Color32,
+    letters: &str,
+    font: egui::FontId,
+    color: egui::Color32,
+) {
+    let icon = rect.shrink(rect.width().min(rect.height()) * INSET);
+    if !paint(painter, icon, name, tint) {
+        painter.text(rect.center(), egui::Align2::CENTER_CENTER, letters, font, color);
+    }
+}
+
+/// How far in from a tile's edge its icon sits, a share of its side.
+const INSET: f32 = 0.1;
+
 /// Icon `name` drawn `px` pixels square, if it's ready.
 fn texture(ctx: &egui::Context, name: &str, px: u32) -> Option<egui::TextureHandle> {
     let shared = store(ctx);

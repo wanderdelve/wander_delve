@@ -94,11 +94,11 @@ impl Session {
             let pointer = ui.input(|i| i.pointer.latest_pos());
             if let Some(at) = pointer {
                 let class = self.scene.you.as_ref().map_or("", |you| you.class.as_str());
-                let name = match self.inventory.of_use(&c.id) {
-                    Some((item, _)) => item.name.clone(),
-                    None => self.book.ability(class, &c.id).0,
+                let (name, icon) = match self.inventory.of_use(&c.id) {
+                    Some((item, _)) => (item.name.clone(), item.icon.clone()),
+                    None => (self.book.ability(class, &c.id).0, String::new()),
                 };
-                hud::carried(&tips_painter, at, &hud::initials(&name));
+                hud::carried(&tips_painter, at, &icon, &hud::initials(&name));
             }
             if ui.input(|i| i.pointer.any_released()) {
                 let onto = pointer.and_then(|at| hud::slot_under(rect, &shown_slots, at));

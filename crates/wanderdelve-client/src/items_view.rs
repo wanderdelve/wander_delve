@@ -316,8 +316,8 @@ pub fn shown_cell(ui: &mut egui::Ui, item: &ShownItem, level: i64) -> egui::Resp
     cell(ui, "", Some(item), false, level, Sense::hover())
 }
 
-/// A slot showing `item`, or the empty place: the item's initials and how many, in a box edged
-/// in its quality's color, its tooltip on hover, labelled with its name or the place's.
+/// A slot showing `item`, or the empty place: the item's icon, or its initials where it has none,
+/// and how many, in a box edged in its quality's color, red when it's broken, its tooltip on hover, labelled with its name or the place's.
 pub fn slot_cell(
     ui: &mut egui::Ui,
     place: &str,
@@ -369,17 +369,14 @@ fn cell(
     let font = egui::FontId::proportional(12.0);
     match item {
         Some(item) => {
-            let color = match items::wear_of(item) {
-                "broken" => Color32::from_rgb(0xe0, 0x50, 0x40),
-                _ => items::quality_color(&item.quality),
+            let broken = items::wear_of(item) == "broken";
+            let red = Color32::from_rgb(0xe0, 0x50, 0x40);
+            let (tint, color) = match broken {
+                true => (red, red),
+                false => (Color32::WHITE, items::quality_color(&item.quality)),
             };
-            painter.text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                initials(&item.name),
-                font.clone(),
-                color,
-            );
+            let letters = initials(&item.name);
+            crate::icons::paint_or_letters(&painter, rect, &item.icon, tint, &letters, font.clone(), color);
             if item.count > 1 {
                 painter.text(
                     rect.right_bottom() + egui::vec2(-3.0, -2.0),

@@ -85,3 +85,39 @@ fn an_icon_is_drawn_off_the_main_thread_and_painted_once_its_ready() {
     });
     assert!(ready, "drawn within two seconds");
 }
+
+/// What a frame painting tile `name` with letters drew: whether an image, and whether text.
+fn tile_drawn(ctx: &egui::Context, name: &str) -> (bool, bool) {
+    let mut full = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let painter = ui.ctx().layer_painter(egui::LayerId::background());
+        let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(44.0, 44.0));
+        let font = egui::FontId::proportional(12.0);
+        crate::icons::paint_or_letters(
+            &painter,
+            rect,
+            name,
+            egui::Color32::WHITE,
+            "OB",
+            font,
+            egui::Color32::WHITE,
+        );
+    });
+    full.textures_delta.clear();
+    let shapes = full.shapes.iter().map(|c| &c.shape);
+    let image = shapes
+        .clone()
+        .any(|s| matches!(s, egui::Shape::Mesh(m) if m.texture_id != egui::TextureId::default()));
+    let text = shapes.clone().any(|s| matches!(s, egui::Shape::Text(_)));
+    (image, text)
+}
+
+#[test]
+fn a_tile_shows_its_icon_or_else_its_letters() {
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = egui::Context::default();
+    draw_inline(&ctx);
+    show_from(&ctx, Some(set(dir.path())), Some("world"));
+    assert_eq!(tile_drawn(&ctx, "boots"), (true, false));
+    assert_eq!(tile_drawn(&ctx, "nope"), (false, true));
+    assert_eq!(tile_drawn(&ctx, ""), (false, true));
+}

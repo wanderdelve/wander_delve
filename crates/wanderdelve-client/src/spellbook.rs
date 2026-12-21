@@ -3,7 +3,7 @@
 //! a phone you tap one to choose it, then a slot beside a register, and it lists the system
 //! actions and what you carry that you can use too.
 
-use egui::{Align2, Color32, CornerRadius, FontId, Sense, Stroke, StrokeKind, vec2};
+use egui::{Color32, CornerRadius, FontId, Sense, Stroke, StrokeKind, vec2};
 
 use crate::hud::{Book, initials};
 use crate::phone_windows::{OnPhone, Side};
@@ -15,6 +15,8 @@ pub struct Entry {
     pub id: String,
     pub name: String,
     pub letters: String,
+    /// The icon it shows in place of its letters, if any: an item's.
+    pub icon: String,
     /// The level it's learned at, 0 for Attack.
     pub level: i64,
 }
@@ -40,6 +42,7 @@ pub fn entries(scene: &Scene, book: &Book) -> Vec<Entry> {
             Entry {
                 id: id.to_string(),
                 letters: initials(&name),
+                icon: String::new(),
                 name,
                 level,
             }
@@ -56,6 +59,7 @@ pub fn phone_extras(inventory: &crate::items::Inventory) -> Vec<Entry> {
             id: id.to_string(),
             name: name.to_string(),
             letters: initials(name),
+            icon: String::new(),
             level: 0,
         });
     let mut seen = std::collections::BTreeSet::new();
@@ -68,6 +72,7 @@ pub fn phone_extras(inventory: &crate::items::Inventory) -> Vec<Entry> {
             id: item.r#use.clone(),
             name: item.name.clone(),
             letters: initials(&item.name),
+            icon: item.icon.clone(),
             level: 0,
         })
         .collect::<Vec<_>>();
@@ -174,13 +179,9 @@ impl Spellbook {
                 CornerRadius::same(4),
                 Color32::from_rgba_premultiplied(17, 15, 20, 217),
             );
-            painter.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                &e.letters,
-                FontId::proportional(14.0),
-                Color32::from_gray(0xee),
-            );
+            let font = FontId::proportional(14.0);
+            let color = Color32::from_gray(0xee);
+            crate::icons::paint_or_letters(painter, rect, &e.icon, Color32::WHITE, &e.letters, font, color);
             painter.rect_stroke(
                 rect,
                 CornerRadius::same(4),
