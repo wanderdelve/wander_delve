@@ -22,6 +22,8 @@ pub struct Readout {
     measuring: Option<Measure>,
     /// The world's parts as last drawn, or none with no world on the screen.
     parts: Vec<&'static str>,
+    /// Shown whatever Options says.
+    always: bool,
 }
 
 impl Readout {
@@ -39,6 +41,16 @@ impl Readout {
             measured: Some(Box::new(measured)),
             ..self
         }
+    }
+
+    /// This one, shown whatever Options says.
+    pub fn always(self) -> Readout {
+        Readout { always: true, ..self }
+    }
+
+    /// Whether it's shown, with Options `asking` for it or not.
+    pub fn shown(&self, asking: bool) -> bool {
+        self.always || asking
     }
 
     /// How a measurement under way wants the world drawn.
@@ -153,6 +165,13 @@ mod tests {
             slowest_ms: 61.3,
             longest_gap_ms: 0.0,
         }
+    }
+
+    #[test]
+    fn it_shows_as_options_ask_unless_its_always_shown() {
+        assert!(!Readout::default().shown(false));
+        assert!(Readout::default().shown(true));
+        assert!(Readout::default().always().shown(false));
     }
 
     #[test]

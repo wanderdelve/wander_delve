@@ -286,6 +286,11 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             &mut interface.chat_filter,
             "Bad words others say show as asterisks",
         ),
+        (
+            "Frame rate and Measure",
+            &mut interface.readout,
+            "A line at the top with the frame rate and memory",
+        ),
     ] {
         // A phone's bars are its registers, which a drag never moves.
         if phone && label == "Lock bars" {

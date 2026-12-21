@@ -240,6 +240,8 @@ pub struct Interface {
     pub auto_loot: bool,
     /// Bad words other players say show as asterisks.
     pub chat_filter: bool,
+    /// The line at the top of the screen with the frame rate and memory, and Measure beside it.
+    pub readout: bool,
     /// How big play's interface is, as a share of its size for the window's height.
     pub size: f32,
     /// Play's phone controls, with the mouse as a finger: always on a phone.
@@ -273,6 +275,7 @@ impl Default for Interface {
             meter_open: false,
             auto_loot: true,
             chat_filter: true,
+            readout: false,
             phone: false,
             size: 1.0,
             drag_speed: 1.0,

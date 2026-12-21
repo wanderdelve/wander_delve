@@ -40,10 +40,15 @@ pub struct Extras {
 }
 
 impl Extras {
-    /// The readout, if `WANDERDELVE_READOUT` asks for it.
+    /// The readout, shown as Options says, or always if `WANDERDELVE_READOUT` asks for it.
     pub fn from_env() -> Extras {
+        let readout = Readout::default();
         Extras {
-            readout: std::env::var_os("WANDERDELVE_READOUT").map(|_| Readout::default()),
+            readout: Some(if std::env::var_os("WANDERDELVE_READOUT").is_some() {
+                readout.always()
+            } else {
+                readout
+            }),
             in_front: None,
             cutouts: None,
             keyboard: None,
@@ -381,7 +386,9 @@ impl Open {
         back_is_escape(&mut input.events);
         let output = egui.run_ui(input, |ui| {
             app.ui(ui);
-            if let Some(readout) = readout {
+            if let Some(readout) = readout
+                && readout.shown(app.shared().options.interface.readout)
+            {
                 readout.show(ui.ctx());
             }
         });
