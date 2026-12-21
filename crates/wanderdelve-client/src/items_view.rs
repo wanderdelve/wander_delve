@@ -370,11 +370,11 @@ fn cell(
     match item {
         Some(item) => {
             let broken = items::wear_of(item) == "broken";
-            let red = Color32::from_rgb(0xe0, 0x50, 0x40);
-            let (tint, color) = match broken {
-                true => (red, red),
-                false => (Color32::WHITE, items::quality_color(&item.quality)),
+            let color = match broken {
+                true => items::BROKEN,
+                false => items::quality_color(&item.quality),
             };
+            let tint = items::icon_tint(item);
             let letters = initials(&item.name);
             crate::icons::paint_or_letters(&painter, rect, &item.icon, tint, &letters, font.clone(), color);
             if item.count > 1 {

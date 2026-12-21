@@ -1331,6 +1331,21 @@ fn pictures_of_the_windows_on_a_phone() {
             })
             .collect();
         items.push(item("head".into(), "Old Hat", "common"));
+        // Ores and a bar that share their icons, told apart by the colours they're drawn in.
+        let tinted = [
+            ("Copper Ore", "ore", &["#d08a50"][..]),
+            ("Tin Ore", "ore", &["#c8d0d8"][..]),
+            ("Iron Ore", "ore", &["#b07060", "#706070"][..]),
+            ("Gold Ore", "ore", &["#f0d060", "#c09030"][..]),
+            ("Copper Bar", "metal-bar", &["#e0a070", "#a05a30"][..]),
+        ];
+        for (k, (name, icon, colors)) in tinted.into_iter().enumerate() {
+            items.push(ShownItem {
+                icon: icon.into(),
+                icon_colors: colors.iter().map(|c| c.to_string()).collect(),
+                ..item(format!("bag:{}", 14 + k), name, "common")
+            });
+        }
         inv.hear(&ServerMessage::Inventory(InventoryFromServer {
             items,
             gold: 10_203,

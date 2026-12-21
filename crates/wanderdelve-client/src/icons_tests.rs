@@ -44,7 +44,7 @@ fn frame<T>(ctx: &egui::Context, each: impl Fn(&egui::Context) -> T) -> T {
 fn painted(ctx: &egui::Context, name: &str) -> bool {
     let painter = ctx.layer_painter(egui::LayerId::background());
     let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(36.0, 36.0));
-    paint(&painter, rect, name, egui::Color32::WHITE)
+    paint(&painter, rect, name, egui::Color32::WHITE.into())
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn tile_drawn(ctx: &egui::Context, name: &str) -> (bool, bool) {
             &painter,
             rect,
             name,
-            egui::Color32::WHITE,
+            egui::Color32::WHITE.into(),
             "OB",
             font,
             egui::Color32::WHITE,
@@ -120,4 +120,23 @@ fn a_tile_shows_its_icon_or_else_its_letters() {
     assert_eq!(tile_drawn(&ctx, "boots"), (true, false));
     assert_eq!(tile_drawn(&ctx, "nope"), (false, true));
     assert_eq!(tile_drawn(&ctx, ""), (false, true));
+}
+
+#[test]
+fn an_icon_takes_one_colour_or_a_gradient_of_two() {
+    use crate::icons::Tint;
+    let (copper, dark) = (
+        egui::Color32::from_rgb(0xc8, 0x75, 0x33),
+        egui::Color32::from_rgb(0x8a, 0x4f, 0x22),
+    );
+    let colors = |c: &[&str]| c.iter().map(|c| c.to_string()).collect::<Vec<_>>();
+    assert_eq!(Tint::of(&[]), None);
+    assert_eq!(Tint::of(&colors(&["#c87533"])), Some(copper.into()));
+    assert_eq!(
+        Tint::of(&colors(&["#c87533", "#8a4f22"])),
+        Some(Tint {
+            from: copper,
+            to: dark
+        })
+    );
 }

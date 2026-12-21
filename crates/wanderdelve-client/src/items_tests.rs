@@ -154,3 +154,32 @@ fn an_item_on_a_bar_is_used_from_the_first_slot_carrying_it() {
     assert!(crate::items::is_item_use("item:stock-gameplay:oat-cake"));
     assert!(!crate::items::is_item_use("fireball"));
 }
+
+#[test]
+fn an_icon_is_drawn_in_its_own_colours_or_white_or_grey_for_junk_and_red_when_broken() {
+    use crate::icons::Tint;
+    use egui::Color32;
+    let shown = |quality: &str, colors: &[&str]| ShownItem {
+        quality: quality.into(),
+        icon_colors: colors.iter().map(|c| c.to_string()).collect(),
+        ..ShownItem::default()
+    };
+    assert_eq!(
+        crate::items::icon_tint(&shown("common", &[])),
+        Tint::from(Color32::WHITE)
+    );
+    assert_eq!(
+        crate::items::icon_tint(&shown("poor", &[])),
+        Tint::from(crate::items::quality_color("poor"))
+    );
+    let copper = Color32::from_rgb(0xc8, 0x75, 0x33);
+    assert_eq!(
+        crate::items::icon_tint(&shown("poor", &["#c87533"])),
+        Tint::from(copper)
+    );
+    let broken = ShownItem {
+        durability: [0, 40],
+        ..shown("rare", &["#c87533"])
+    };
+    assert_eq!(crate::items::icon_tint(&broken), Tint::from(crate::items::BROKEN));
+}

@@ -17,6 +17,7 @@ pub struct Entry {
     pub letters: String,
     /// The icon it shows in place of its letters, if any: an item's.
     pub icon: String,
+    pub tint: crate::icons::Tint,
     /// The level it's learned at, 0 for Attack.
     pub level: i64,
 }
@@ -43,6 +44,7 @@ pub fn entries(scene: &Scene, book: &Book) -> Vec<Entry> {
                 id: id.to_string(),
                 letters: initials(&name),
                 icon: String::new(),
+                tint: Color32::WHITE.into(),
                 name,
                 level,
             }
@@ -60,6 +62,7 @@ pub fn phone_extras(inventory: &crate::items::Inventory) -> Vec<Entry> {
             name: name.to_string(),
             letters: initials(name),
             icon: String::new(),
+            tint: Color32::WHITE.into(),
             level: 0,
         });
     let mut seen = std::collections::BTreeSet::new();
@@ -73,6 +76,7 @@ pub fn phone_extras(inventory: &crate::items::Inventory) -> Vec<Entry> {
             name: item.name.clone(),
             letters: initials(&item.name),
             icon: item.icon.clone(),
+            tint: crate::items::icon_tint(item),
             level: 0,
         })
         .collect::<Vec<_>>();
@@ -181,7 +185,7 @@ impl Spellbook {
             );
             let font = FontId::proportional(14.0);
             let color = Color32::from_gray(0xee);
-            crate::icons::paint_or_letters(painter, rect, &e.icon, Color32::WHITE, &e.letters, font, color);
+            crate::icons::paint_or_letters(painter, rect, &e.icon, e.tint, &e.letters, font, color);
             painter.rect_stroke(
                 rect,
                 CornerRadius::same(4),

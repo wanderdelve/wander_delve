@@ -909,8 +909,9 @@ pub struct SlotView {
     pub slot: usize,
     pub ability: String,
     pub letters: String,
-    /// The icon it shows in place of its letters, if any: an item's.
+    /// The icon it shows in place of its letters, if any: an item's, and the colours it's drawn in.
     pub icon: String,
+    pub tint: crate::icons::Tint,
     pub key: String,
     /// How much of its wait is still to go, 0 to 1, and its own cooldown's seconds as text.
     pub to_go: f32,
@@ -938,7 +939,10 @@ pub struct SlotView {
 pub fn with_items(views: &mut [SlotView], inventory: &crate::items::Inventory) {
     for v in views.iter_mut().filter(|v| crate::items::is_item_use(&v.ability)) {
         let (name, icon, count) = match inventory.of_use(&v.ability) {
-            Some((item, count)) => (item.name.clone(), item.icon.clone(), count),
+            Some((item, count)) => {
+                v.tint = crate::items::icon_tint(item);
+                (item.name.clone(), item.icon.clone(), count)
+            }
             // With none left, it's named by its id: `item:stock-gameplay:oat-cake` as Oat Cake.
             None => {
                 let id = v.ability.rsplit(['/', ':']).next().unwrap_or_default();
@@ -1019,6 +1023,7 @@ pub fn slot_views(
                     initials(&name)
                 },
                 icon: String::new(),
+                tint: Color32::WHITE.into(),
                 key: label(b, s),
                 to_go: if id.is_empty() {
                     0.0
@@ -1069,12 +1074,12 @@ pub fn slot_under(view: Rect, slots: &[SlotView], pos: Pos2) -> Option<(usize, u
 }
 
 /// An ability's tile as you carry it, under the pointer.
-pub fn carried(painter: &Painter, at: Pos2, icon: &str, letters: &str) {
+pub fn carried(painter: &Painter, at: Pos2, icon: &str, tint: crate::icons::Tint, letters: &str) {
     let tile = Rect::from_center_size(at, Vec2::splat(SLOT_PX));
     painter.rect_filled(tile, CornerRadius::same(4), SLOT_FILL);
     let font = FontId::proportional(14.0);
     let color = Color32::from_gray(0xee);
-    crate::icons::paint_or_letters(painter, tile, icon, Color32::WHITE, letters, font, color);
+    crate::icons::paint_or_letters(painter, tile, icon, tint, letters, font, color);
     painter.rect_stroke(
         tile,
         CornerRadius::same(4),
@@ -1100,7 +1105,7 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
         }
         let font = FontId::proportional(14.0);
         let color = Color32::from_gray(0xee);
-        crate::icons::paint_or_letters(painter, tile, &v.icon, Color32::WHITE, &v.letters, font, color);
+        crate::icons::paint_or_letters(painter, tile, &v.icon, v.tint, &v.letters, font, color);
         // A slot you can't use now is shaded: red when your target's out of reach, blue when
         // you're short of its cost, and dark when something stops it.
         let shade = match v.off {

@@ -268,6 +268,7 @@ fn an_item_on_a_bar_shows_its_icon_initials_and_how_many_you_carry() {
         ability: ability.into(),
         letters: String::new(),
         icon: String::new(),
+        tint: egui::Color32::WHITE.into(),
         key: String::new(),
         to_go: 0.0,
         count: String::new(),
@@ -285,6 +286,7 @@ fn an_item_on_a_bar_shows_its_icon_initials_and_how_many_you_carry() {
         name: "Health Potion".into(),
         r#use: "item:stock-gameplay:health-potion".into(),
         icon: "heart-bottle".into(),
+        icon_colors: vec!["#e04040".into()],
         count,
         ..Default::default()
     };
@@ -311,6 +313,8 @@ fn an_item_on_a_bar_shows_its_icon_initials_and_how_many_you_carry() {
             ("", "", None, crate::usable::Off::No),
         ]
     );
+    let red = egui::Color32::from_rgb(0xe0, 0x40, 0x40);
+    assert_eq!(views[0].tint, red.into(), "drawn in its own colour");
 }
 
 #[test]

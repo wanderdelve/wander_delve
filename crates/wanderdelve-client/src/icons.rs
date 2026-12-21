@@ -98,9 +98,34 @@ pub fn show_from(ctx: &egui::Context, set: Option<Arc<PackageSet>>, world: Optio
     });
 }
 
+/// The colours an icon's drawn in: one, or two in a gradient from its top left to its bottom right.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tint {
+    pub from: egui::Color32,
+    pub to: egui::Color32,
+}
+
+impl From<egui::Color32> for Tint {
+    fn from(color: egui::Color32) -> Self {
+        Tint {
+            from: color,
+            to: color,
+        }
+    }
+}
+
+impl Tint {
+    /// The tint `colors` say, `#rrggbb` each, one or two; none without any.
+    pub fn of(colors: &[String]) -> Option<Tint> {
+        let from = crate::look::color_of(colors.first()?);
+        let to = colors.get(1).map_or(from, |c| crate::look::color_of(c));
+        Some(Tint { from, to })
+    }
+}
+
 /// Paints icon `name` filling `rect`, tinted `tint`, if it's ready, saying whether it did. Asks
 /// for it if it hasn't been.
-pub fn paint(painter: &egui::Painter, rect: egui::Rect, name: &str, tint: egui::Color32) -> bool {
+pub fn paint(painter: &egui::Painter, rect: egui::Rect, name: &str, tint: Tint) -> bool {
     if name.is_empty() {
         return false;
     }
@@ -110,7 +135,14 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, name: &str, tint: egui::
         return false;
     };
     let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-    painter.image(texture.id(), rect, uv, tint);
+    let mut mesh = egui::Mesh::with_texture(texture.id());
+    mesh.add_rect_with_uv(rect, uv, tint.from);
+    // Its corners top left, top right, bottom left and bottom right: the far ones halfway.
+    let half = tint.from.lerp_to_gamma(tint.to, 0.5);
+    for (vertex, color) in mesh.vertices.iter_mut().zip([tint.from, half, half, tint.to]) {
+        vertex.color = color;
+    }
+    painter.add(egui::Shape::mesh(mesh));
     true
 }
 
@@ -120,7 +152,7 @@ pub fn paint_or_letters(
     painter: &egui::Painter,
     rect: egui::Rect,
     name: &str,
-    tint: egui::Color32,
+    tint: Tint,
     letters: &str,
     font: egui::FontId,
     color: egui::Color32,

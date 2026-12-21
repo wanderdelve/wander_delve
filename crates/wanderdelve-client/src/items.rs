@@ -496,6 +496,21 @@ pub fn wear_of(item: &ShownItem) -> &'static str {
 }
 
 /// An item's quality's color, as tooltips and slots show it.
+/// What a broken item's drawn in.
+pub const BROKEN: egui::Color32 = egui::Color32::from_rgb(0xe0, 0x50, 0x40);
+
+/// The colours `item`'s icon is drawn in: red when it's broken, else its own, else white, or grey
+/// for a poor item.
+pub fn icon_tint(item: &ShownItem) -> crate::icons::Tint {
+    if wear_of(item) == "broken" {
+        return BROKEN.into();
+    }
+    crate::icons::Tint::of(&item.icon_colors).unwrap_or_else(|| match item.quality.as_str() {
+        "poor" => quality_color("poor").into(),
+        _ => egui::Color32::WHITE.into(),
+    })
+}
+
 pub fn quality_color(quality: &str) -> egui::Color32 {
     match quality {
         "poor" => egui::Color32::from_rgb(0x9d, 0x9d, 0x9d),
