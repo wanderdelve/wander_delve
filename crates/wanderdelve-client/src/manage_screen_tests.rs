@@ -591,9 +591,17 @@ fn an_installed_package_s_details_link_opens_its_credits() {
     let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
     harness.get_by_label_contains("First ").click();
     testing::wait_for(&mut harness, "details");
-    // Through accessibility, as the pane may still shift while its Game's cover loads.
-    harness.get_by_label("details").click_accesskit();
-    testing::settle(&mut harness);
+    // The pane redraws while what it checks in the background comes in, and a click on a frame
+    // without the link is lost, so it's clicked till the credits open.
+    for _ in 0..50 {
+        if harness.state().titles().len() > 1 {
+            break;
+        }
+        if let Some(link) = harness.query_by_label("details") {
+            link.click_accesskit();
+        }
+        testing::settle(&mut harness);
+    }
     let titles = harness.state().titles();
     assert_eq!(titles.len(), 2, "{titles:?}");
     harness.get_by_label("It credits no one else.");
