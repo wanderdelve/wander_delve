@@ -1,7 +1,7 @@
 {
   "id": "silver-ore",
   "name": "Silver Ore",
-  "icon": "rock",
+  "icon": "ore",
   "quality": "common",
   "itemLevel": 75,
   "description": "Smelted into bars.",
@@ -9,6 +9,6 @@
   "stack": 20,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T15:29:40Z"
   }
 }

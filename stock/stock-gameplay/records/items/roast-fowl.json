@@ -1,7 +1,7 @@
 {
   "id": "roast-fowl",
   "name": "Roast Fowl",
-  "icon": "sliced-bread",
+  "icon": "roast-chicken",
   "quality": "common",
   "itemLevel": 60,
   "requiredLevel": 12,
@@ -55,6 +55,6 @@
   ],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T15:29:39Z"
   }
 }

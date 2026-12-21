@@ -3,7 +3,7 @@
   "names": ["Worn Crossbow", "Plain Crossbow", "Sturdy Crossbow", "Weathered Crossbow"],
   "slot": "twoHand",
   "weaponType": "crossbow",
-  "icon": "arrow-flights",
+  "icon": "crossbow",
   "levels": [1, 100],
   "qualities": {
     "common": 7,

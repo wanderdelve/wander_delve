@@ -1,7 +1,7 @@
 {
   "id": "mint-tea",
   "name": "Mint Tea",
-  "icon": "water-drop",
+  "icon": "teapot",
   "quality": "common",
   "itemLevel": 30,
   "requiredLevel": 6,
@@ -56,6 +56,6 @@
   ],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:38Z"
   }
 }

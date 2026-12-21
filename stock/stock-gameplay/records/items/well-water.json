@@ -1,7 +1,7 @@
 {
   "id": "well-water",
   "name": "Well Water",
-  "icon": "water-drop",
+  "icon": "water-bottle",
   "quality": "common",
   "itemLevel": 5,
   "requiredLevel": 1,
@@ -56,6 +56,6 @@
   ],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T15:29:42Z"
   }
 }

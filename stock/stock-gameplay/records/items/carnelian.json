@@ -1,13 +1,13 @@
 {
   "id": "carnelian",
   "name": "Carnelian",
-  "icon": "crystal-ball",
+  "icon": "gems",
   "quality": "uncommon",
   "itemLevel": 90,
   "price": 500,
   "stack": 20,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:35Z"
   }
 }

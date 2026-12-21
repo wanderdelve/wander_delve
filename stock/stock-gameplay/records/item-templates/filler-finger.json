@@ -2,7 +2,7 @@
   "id": "filler-finger",
   "names": ["Worn Band", "Plain Band", "Sturdy Band", "Weathered Band"],
   "slot": "finger",
-  "icon": "linked-rings",
+  "icon": "ring",
   "levels": [1, 100],
   "qualities": {
     "common": 7,

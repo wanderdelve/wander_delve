@@ -8,7 +8,7 @@
     ["#5a3a2a", "#c8b070"],
     ["#3a5a32", "#3a2a1a"]
   ],
-  "icon": "boot-stomp",
+  "icon": "boots",
   "levels": [1, 100],
   "qualities": {
     "common": 7,

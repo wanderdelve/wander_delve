@@ -8,7 +8,7 @@
     ["#2a4a6a", "#d8d0c0"],
     ["#7a2a2a", "#c8a040"]
   ],
-  "icon": "armor-vest",
+  "icon": "robe",
   "levels": [1, 100],
   "qualities": {
     "common": 7,

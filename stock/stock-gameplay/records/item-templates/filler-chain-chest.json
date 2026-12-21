@@ -8,7 +8,7 @@
     ["#8a8e94", "#2a4a6a"],
     ["#6a6e74", "#9a2a2a"]
   ],
-  "icon": "armor-vest",
+  "icon": "scale-mail",
   "levels": [1, 100],
   "qualities": {
     "common": 7,

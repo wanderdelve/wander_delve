@@ -4,13 +4,13 @@
   "slot": "chest",
   "armorType": "leather",
   "colors": ["#7a5a3a", "#2e1e10"],
-  "icon": "armor-vest",
+  "icon": "leather-vest",
   "quality": "common",
   "itemLevel": 125,
   "requiredLevel": 20,
   "price": 4900,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:37Z"
   }
 }

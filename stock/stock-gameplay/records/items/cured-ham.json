@@ -1,7 +1,7 @@
 {
   "id": "cured-ham",
   "name": "Cured Ham",
-  "icon": "sliced-bread",
+  "icon": "ham-shank",
   "quality": "common",
   "itemLevel": 125,
   "requiredLevel": 25,
@@ -55,6 +55,6 @@
   ],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:35Z"
   }
 }

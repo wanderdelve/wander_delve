@@ -3,13 +3,13 @@
   "name": "Bardiche",
   "slot": "twoHand",
   "weaponType": "polearm",
-  "icon": "thrown-spear",
+  "icon": "halberd",
   "quality": "common",
   "itemLevel": 225,
   "requiredLevel": 40,
   "price": 55000,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:34Z"
   }
 }

@@ -3,7 +3,7 @@
   "names": ["Worn Polearm", "Plain Polearm", "Sturdy Polearm", "Weathered Polearm"],
   "slot": "twoHand",
   "weaponType": "polearm",
-  "icon": "thrown-spear",
+  "icon": "halberd",
   "levels": [1, 100],
   "qualities": {
     "common": 7,

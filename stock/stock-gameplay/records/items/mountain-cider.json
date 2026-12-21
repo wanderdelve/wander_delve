@@ -1,7 +1,7 @@
 {
   "id": "mountain-cider",
   "name": "Mountain Cider",
-  "icon": "water-drop",
+  "icon": "jug",
   "quality": "common",
   "itemLevel": 90,
   "requiredLevel": 18,
@@ -56,6 +56,6 @@
   ],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:38Z"
   }
 }

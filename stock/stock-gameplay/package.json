@@ -1,7 +1,7 @@
 {
   "slug": "stock-gameplay",
   "name": "Stock gameplay",
-  "version": "1.1",
+  "version": "1.2",
   "format": 1,
   "dependencies": [
     {

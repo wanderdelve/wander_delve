@@ -4,13 +4,13 @@
   "slot": "legs",
   "armorType": "cloth",
   "colors": ["#7a3a4a", "#c8a050"],
-  "icon": "leg-armor",
+  "icon": "trousers",
   "quality": "common",
   "itemLevel": 125,
   "requiredLevel": 20,
   "price": 4900,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:35Z"
   }
 }

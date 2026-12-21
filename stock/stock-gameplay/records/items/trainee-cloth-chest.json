@@ -4,12 +4,12 @@
   "slot": "chest",
   "armorType": "cloth",
   "colors": ["#8a8578", "#5f5a4e"],
-  "icon": "armor-vest",
+  "icon": "robe",
   "quality": "common",
   "itemLevel": 5,
   "requiredLevel": 1,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T15:29:41Z"
   }
 }

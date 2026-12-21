@@ -3,13 +3,13 @@
   "name": "Arbalest",
   "slot": "twoHand",
   "weaponType": "crossbow",
-  "icon": "arrow-flights",
+  "icon": "crossbow",
   "quality": "common",
   "itemLevel": 125,
   "requiredLevel": 20,
   "price": 6600,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:34Z"
   }
 }

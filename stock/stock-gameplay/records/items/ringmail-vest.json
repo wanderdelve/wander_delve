@@ -4,13 +4,13 @@
   "slot": "chest",
   "armorType": "chain",
   "colors": ["#8b9096", "#5b5f66"],
-  "icon": "armor-vest",
+  "icon": "mail-shirt",
   "quality": "common",
   "itemLevel": 35,
   "requiredLevel": 1,
   "price": 130,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-21T15:29:39Z"
   }
 }

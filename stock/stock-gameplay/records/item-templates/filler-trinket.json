@@ -13,6 +13,7 @@
     "stamina": 2,
     "secondary": 1
   },
+  "icon": "charm",
   "$written": {
     "build": "unknown",
     "at": "2026-12-11T16:41:47Z"

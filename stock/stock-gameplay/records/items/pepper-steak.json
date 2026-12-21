@@ -1,7 +1,7 @@
 {
   "id": "pepper-steak",
   "name": "Pepper Steak",
-  "icon": "sliced-bread",
+  "icon": "steak",
   "quality": "common",
   "itemLevel": 175,
   "requiredLevel": 35,
@@ -55,6 +55,6 @@
   ],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:38Z"
   }
 }

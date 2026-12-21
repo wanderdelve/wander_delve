@@ -2,7 +2,7 @@
   "id": "filler-back",
   "names": ["Worn Cloak", "Plain Cloak", "Sturdy Cloak", "Weathered Cloak"],
   "slot": "back",
-  "icon": "cloak-dagger",
+  "icon": "cape",
   "levels": [1, 100],
   "qualities": {
     "common": 7,

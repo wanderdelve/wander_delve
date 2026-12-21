@@ -1,13 +1,13 @@
 {
   "id": "agate",
   "name": "Agate",
-  "icon": "crystal-ball",
+  "icon": "gems",
   "quality": "common",
   "itemLevel": 25,
   "price": 150,
   "stack": 20,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:47Z"
+    "at": "2026-12-21T15:29:34Z"
   }
 }
