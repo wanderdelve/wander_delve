@@ -413,6 +413,7 @@ impl Open {
         // The world's picture alone, with no interface over it, as a measurement may ask.
         let mut world_only = None;
         if let Some(view) = app.shared_mut().view.take() {
+            let ready_at = app.shared_mut().ready_at.take();
             let graphics = app.shared().options.graphics.clone();
             let step = readout.as_ref().and_then(Readout::step).cloned();
             let id = match step.as_ref().filter(|step| !step.world) {
@@ -434,6 +435,9 @@ impl Open {
             }
             let shared = app.shared_mut();
             shared.view_texture = id;
+            if let (Some([x, z]), Some(world)) = (ready_at, &self.world) {
+                shared.view_ready = Some(world.renderer.ready_around(x, z));
+            }
             if std::mem::take(&mut shared.screenshot_wanted)
                 && let Some((texture, _)) = self.world.as_ref().and_then(|w| w.picture.as_ref())
             {

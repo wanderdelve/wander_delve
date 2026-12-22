@@ -793,6 +793,23 @@ impl Pass for SlabPass {
             .any(|plate| !self.meshes.contains_key(plate) || self.coming.contains(plate))
     }
 
+    /// Whether the slabs and structures of each plate in sight one standing at (x, z) could be
+    /// among are made.
+    fn ready_around(&self, x: f64, z: f64) -> bool {
+        if self.worker.is_none() {
+            return true; // there's no ground to draw
+        }
+        let plate = |v: f64| (v / PLATE_FT).floor() as i64;
+        let (xs, zs) = (
+            plate(x - SLAB_REACH_FT)..=plate(x + SLAB_REACH_FT),
+            plate(z - SLAB_REACH_FT)..=plate(z + SLAB_REACH_FT),
+        );
+        // Those it draws: one out of sight isn't waited for.
+        xs.flat_map(|px| zs.clone().map(move |pz| (px, pz)))
+            .filter(|p| self.drawn.contains(p))
+            .all(|p| self.meshes.contains_key(&p) && !self.coming.contains(&p))
+    }
+
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.bind, &[]);

@@ -3555,3 +3555,31 @@ fn a_mark_over_a_head_shows_unless_something_nearer_hides_it() {
         assert_eq!(yellows(&mut renderer, under), 0, "{glyph:?} is hidden under it");
     }
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn the_buildings_round_where_you_stand_are_ready_once_made() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    assert!(
+        renderer.ready_around(114.0, 108.0),
+        "there's no ground to wait for"
+    );
+    renderer.ground = Some(std::sync::Arc::new(Cottage(0.0)));
+    // In the cottage.
+    let camera = Camera {
+        at: Vec3::new(114.0, 7.0, 108.0),
+        heading: 180.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let picture = Offscreen::new(&gpu, 32, 18);
+    renderer.draw(&gpu, &camera, &picture.view(), (32, 18));
+    assert!(
+        !renderer.ready_around(114.0, 108.0),
+        "its walls are still being made"
+    );
+    renderer.settle(&gpu, &camera);
+    assert!(renderer.ready_around(114.0, 108.0));
+}

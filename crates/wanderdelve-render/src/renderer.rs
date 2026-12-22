@@ -347,6 +347,12 @@ impl Renderer {
         self.lights.busy() || self.passes.iter().any(|pass| pass.busy())
     }
 
+    /// Whether what's drawn around (x, z), the place someone stands, is ready: the buildings they
+    /// might be in among it.
+    pub fn ready_around(&self, x: f64, z: f64) -> bool {
+        self.passes.iter().all(|pass| pass.ready_around(x, z))
+    }
+
     /// Waits till everything `camera` sees is ready to draw, as tools do before a picture.
     pub fn settle(&mut self, gpu: &Gpu, camera: &Camera) {
         self.prepare(gpu, camera, true);

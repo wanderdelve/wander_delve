@@ -102,6 +102,8 @@ pub struct Walking {
     eye_ft: f64,
     /// The client's clock for reports, seconds.
     clock: f64,
+    /// The world hidden as you arrive, till the buildings round you are ready.
+    pub veil: crate::veil::Veil,
 }
 
 impl Walking {
@@ -136,6 +138,7 @@ impl Walking {
             eye_ft: eye_of(height),
             // Never 0, which reports take as no time at all.
             clock: 1.0,
+            veil: crate::veil::Veil::new(std::time::Instant::now()),
         }
     }
 

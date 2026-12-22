@@ -83,6 +83,10 @@ pub trait Pass: Send {
     fn busy(&self) -> bool {
         false
     }
+    /// Whether what it draws around (x, z), the place someone stands, is ready to draw.
+    fn ready_around(&self, _x: f64, _z: f64) -> bool {
+        true
+    }
     /// Whether it's drawn with the camera in the rock under the ground.
     fn in_rock(&self) -> bool {
         false

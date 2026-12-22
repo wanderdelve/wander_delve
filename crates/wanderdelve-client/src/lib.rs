@@ -125,6 +125,7 @@ pub mod travel;
 pub mod typing;
 pub mod ui_scale;
 pub mod usable;
+pub mod veil;
 pub mod vendor;
 pub mod volume_view;
 pub mod walk_to;
@@ -359,6 +360,10 @@ pub struct Shared {
     pub view: Option<WorldView>,
     /// The picture the window last drew the world's view into, for a screen to show.
     pub view_texture: Option<egui::TextureId>,
+    /// Where a screen asks whether the world's view is ready around, (x, z), with the view it
+    /// wants drawn, and what the window said once it drew that: None where no window draws.
+    pub ready_at: Option<[f64; 2]>,
+    pub view_ready: Option<bool>,
     /// Set to have the window read back the next world's view it draws into `screenshot`.
     pub screenshot_wanted: bool,
     pub screenshot: Option<image::RgbaImage>,
@@ -428,6 +433,8 @@ impl Shared {
             shared_password: String::new(),
             view: None,
             view_texture: None,
+            ready_at: None,
+            view_ready: None,
             screenshot_wanted: false,
             screenshot: None,
             phone: cfg!(target_os = "android"),

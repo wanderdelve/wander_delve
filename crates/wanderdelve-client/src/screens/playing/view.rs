@@ -441,6 +441,21 @@ impl Session {
         self.stage.shapes.lock().expect("shapes").extend(shapes);
         let marks = crate::quest_view::marks(rect.height(), &self.scene, &self.quests, &standing, &camera);
         self.picture(shared, walking, dt, size, camera, sky, marks);
+        if walking.veil.hides(&mut shared.view_ready, Instant::now()) {
+            shared.ready_at = Some([walking.walker.at[0], walking.walker.at[2]]);
+            ui.painter().rect_filled(rect, 0.0, ui.visuals().panel_fill);
+            ui.put(rect, |ui: &mut egui::Ui| {
+                ui.centered_and_justified(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(theme::muted("Arriving…"));
+                    })
+                })
+                .response
+            });
+            ui.ctx().request_repaint();
+            return;
+        }
         match shared.view_texture {
             Some(texture) => {
                 let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
