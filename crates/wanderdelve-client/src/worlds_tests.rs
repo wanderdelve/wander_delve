@@ -48,6 +48,26 @@ fn your_name_is_kept_in_the_games_folder() {
 }
 
 #[test]
+fn the_character_you_last_entered_with_is_kept_beside_your_name() {
+    let dir = tempfile::tempdir().unwrap();
+    game_in(dir.path(), "mine", "My game");
+    let worlds = worlds_in(dir.path());
+    assert_eq!(worlds.last_character("games/mine"), None);
+    worlds.set_player_name("games/mine", "Nev").unwrap();
+    worlds.set_last_character("games/mine", 7).unwrap();
+    assert_eq!(worlds.last_character("games/mine"), Some(7));
+    assert_eq!(
+        worlds.player_name("games/mine").as_deref(),
+        Some("Nev"),
+        "it keeps your name"
+    );
+    assert!(
+        worlds.set_last_character("small-0.1", 7).is_err(),
+        "only a Game keeps it"
+    );
+}
+
+#[test]
 fn your_characters_come_from_the_games_save_file() {
     let dir = tempfile::tempdir().unwrap();
     game_in(dir.path(), "mine", "My game");

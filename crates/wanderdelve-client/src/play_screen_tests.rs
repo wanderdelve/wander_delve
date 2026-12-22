@@ -15,6 +15,7 @@ use crate::worlds::{CharacterEntry, ClassChoice, WorldDetails, WorldEntry, World
 pub struct FakeWorlds {
     pub worlds: Vec<WorldEntry>,
     pub names: Mutex<BTreeMap<String, String>>,
+    pub last: Mutex<BTreeMap<String, i64>>,
     pub characters: Vec<(String, CharacterEntry)>,
     pub details: WorldDetails,
 }
@@ -38,6 +39,15 @@ impl Worlds for FakeWorlds {
 
     fn set_player_name(&self, id: &str, name: &str) -> Result<(), String> {
         self.names.lock().unwrap().insert(id.into(), name.trim().into());
+        Ok(())
+    }
+
+    fn last_character(&self, id: &str) -> Option<i64> {
+        self.last.lock().unwrap().get(id).copied()
+    }
+
+    fn set_last_character(&self, id: &str, character: i64) -> Result<(), String> {
+        self.last.lock().unwrap().insert(id.into(), character);
         Ok(())
     }
 
@@ -135,7 +145,46 @@ fn your_name_shows_your_characters_by_class_spec_and_level() {
     testing::settle(&mut harness);
     wait_for(&mut harness, "Knight · Praesidium · level 24");
 
-    assert!(disabled(&harness, "Enter"));
+    assert!(!disabled(&harness, "Enter"), "your only character's picked");
+}
+
+#[test]
+fn the_character_you_last_entered_with_is_picked_or_else_the_first() {
+    let mut worlds = knight_world();
+    worlds.names.lock().unwrap().insert("ember".into(), "Nev".into());
+    worlds.characters.push((
+        "Nev".into(),
+        CharacterEntry {
+            id: 2,
+            class: Some("stock-gameplay:warrior".into()),
+            specialization: Some("praesidium".into()),
+            level: 3,
+        },
+    ));
+    worlds.last.lock().unwrap().insert("ember".into(), 2);
+    let worlds = Arc::new(worlds);
+    let mut shared = fileless();
+    shared.worlds = worlds.clone();
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    wait_for(&mut harness, "Emberwake");
+    harness.get_by_label("Emberwake").click();
+    testing::settle(&mut harness);
+    wait_for(&mut harness, "Knight · Praesidium · level 3");
+    harness.get_by_label("Enter").click();
+    testing::settle(&mut harness);
+    assert_eq!(
+        worlds.last.lock().unwrap().get("ember"),
+        Some(&2),
+        "it entered with the one picked"
+    );
+
+    assert_eq!(crate::screens::characters::preselect(&[], Some(2)), None);
+    let listed = [worlds.characters[0].1.clone()];
+    assert_eq!(
+        crate::screens::characters::preselect(&listed, Some(2)),
+        Some(1),
+        "the last one's gone, so the first"
+    );
 }
 
 #[test]

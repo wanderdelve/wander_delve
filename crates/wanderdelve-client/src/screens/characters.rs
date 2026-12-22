@@ -31,6 +31,13 @@ pub fn pick(
     }
 }
 
+/// Which of `characters` to have picked to begin with: the one you `last` played, or else the
+/// first.
+pub fn preselect(characters: &[CharacterEntry], last: Option<i64>) -> Option<i64> {
+    let last = last.filter(|&id| characters.iter().any(|c| c.id == id));
+    last.or_else(|| characters.first().map(|c| c.id))
+}
+
 /// The Enter button, which gives the character picked once it's clicked.
 pub fn enter(ui: &mut egui::Ui, characters: &[CharacterEntry], picked: Option<i64>) -> Option<i64> {
     let Some(character) = characters.iter().find(|c| Some(c.id) == picked) else {

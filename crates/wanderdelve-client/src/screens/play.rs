@@ -148,17 +148,21 @@ impl PlayScreen {
     /// Reads your characters from the world's save file.
     fn load_characters(&mut self, shared: &Shared) {
         let Some(id) = &self.picked else { return };
-        self.listed(shared.worlds.characters(id, self.name.trim()));
+        let last = shared.worlds.last_character(id);
+        self.listed(shared.worlds.characters(id, self.name.trim()), last);
     }
 
-    fn listed(&mut self, characters: Result<Vec<CharacterEntry>, String>) {
+    /// Takes the characters listed, keeping the one picked if it's still there, or else picking
+    /// the one you `last` played.
+    fn listed(&mut self, characters: Result<Vec<CharacterEntry>, String>, last: Option<i64>) {
         self.characters = characters;
         let still_there = self
             .characters
             .as_ref()
             .is_ok_and(|characters| characters.iter().any(|c| Some(c.id) == self.character));
         if !still_there {
-            self.character = None;
+            let characters = self.characters.as_deref().unwrap_or_default();
+            self.character = characters::preselect(characters, last);
         }
     }
 
@@ -291,7 +295,7 @@ impl PlayScreen {
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let entered = self.enter(ui, world);
+                    let entered = self.enter(ui, shared, world);
                     if !matches!(entered, Nav::Stay) {
                         nav = entered;
                     }
@@ -328,11 +332,14 @@ impl PlayScreen {
     }
 
     /// The Enter button, which plays the character picked alone.
-    fn enter(&self, ui: &mut egui::Ui, world: &WorldEntry) -> Nav {
+    fn enter(&self, ui: &mut egui::Ui, shared: &Shared, world: &WorldEntry) -> Nav {
         let characters = self.characters.as_deref().unwrap_or_default();
         let Some(character) = characters::enter(ui, characters, self.character) else {
             return Nav::Stay;
         };
+        if let Err(err) = shared.worlds.set_last_character(&world.id, character) {
+            tracing::warn!("{err}");
+        }
         let login = Login::Player {
             name: self.name.trim().to_string(),
             character,

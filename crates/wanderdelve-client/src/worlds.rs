@@ -132,6 +132,12 @@ pub trait Worlds: Send + Sync {
     /// Sets your name in a world.
     fn set_player_name(&self, id: &str, name: &str) -> Result<(), String>;
 
+    /// The character you last entered a world with, if it keeps that.
+    fn last_character(&self, id: &str) -> Option<i64>;
+
+    /// Remembers you entered a world with `character`.
+    fn set_last_character(&self, id: &str, character: i64) -> Result<(), String>;
+
     /// The characters of whoever has this name in a world.
     fn characters(&self, id: &str, name: &str) -> Result<Vec<CharacterEntry>, String>;
 
@@ -170,6 +176,14 @@ const MAX_COVER: usize = 8 << 20;
 struct Settings {
     /// Your name in this world.
     name: Option<String>,
+    /// The character you last entered it with.
+    character: Option<i64>,
+}
+
+/// Writes what you've set for the Game in `folder`.
+fn save_settings(folder: &Path, settings: &Settings) -> Result<(), String> {
+    let text = toml::to_string_pretty(settings).map_err(|err| err.to_string())?;
+    std::fs::write(folder.join("you.toml"), text).map_err(|err| err.to_string())
 }
 
 impl AppWorlds {
@@ -255,8 +269,18 @@ impl Worlds for AppWorlds {
         let mut settings = self.settings(id);
         let name = name.trim();
         settings.name = (!name.is_empty()).then(|| name.to_owned());
-        let text = toml::to_string_pretty(&settings).map_err(|err| err.to_string())?;
-        std::fs::write(folder.join("you.toml"), text).map_err(|err| err.to_string())
+        save_settings(&folder, &settings)
+    }
+
+    fn last_character(&self, id: &str) -> Option<i64> {
+        self.settings(id).character
+    }
+
+    fn set_last_character(&self, id: &str, character: i64) -> Result<(), String> {
+        let folder = self.game(id).ok_or("only a Game keeps who you played")?;
+        let mut settings = self.settings(id);
+        settings.character = Some(character);
+        save_settings(&folder, &settings)
     }
 
     fn characters(&self, id: &str, name: &str) -> Result<Vec<CharacterEntry>, String> {

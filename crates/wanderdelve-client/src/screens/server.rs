@@ -189,7 +189,11 @@ impl Screen for ServerScreen {
             let still_there =
                 matches!(&self.characters, Some(Ok(c)) if c.iter().any(|c| Some(c.id) == self.character));
             if !still_there {
-                self.character = None;
+                let listed = match &self.characters {
+                    Some(Ok(c)) => c.as_slice(),
+                    _ => &[],
+                };
+                self.character = characters::preselect(listed, None);
             }
         }
         if let Some(details) = self.reading.as_ref().and_then(Loading::take) {
