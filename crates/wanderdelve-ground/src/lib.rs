@@ -60,6 +60,8 @@ mod structures;
 #[cfg(test)]
 mod testworld;
 mod things;
+#[cfg(test)]
+mod tile_cells_tests;
 mod warm;
 
 /// A tile as drawing needs it: its corner heights, its cells' terrains and water, and its paint.
@@ -722,9 +724,10 @@ impl Ground {
     /// The cell at (x, z)'s index in its tile, and the tile.
     fn cell(x: f64, z: f64) -> (i64, i64, usize) {
         let (tx, tz) = ((x / TILE_FT).floor() as i64, (z / TILE_FT).floor() as i64);
-        let k = ((z - tz as f64 * TILE_FT) / CELL_FT).floor() as usize * TILE_CELLS
-            + ((x - tx as f64 * TILE_FT) / CELL_FT).floor() as usize;
-        (tx, tz, k)
+        // A point a hair before a tile's edge rounds onto the edge, past the tile's last cell.
+        let along =
+            |v: f64, t: i64| (((v - t as f64 * TILE_FT) / CELL_FT).floor() as usize).min(TILE_CELLS - 1);
+        (tx, tz, along(z, tz) * TILE_CELLS + along(x, tx))
     }
 
     /// The biome of the cell at (x, z) and its tags, or None off the tiles.
