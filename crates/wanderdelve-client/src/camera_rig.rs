@@ -3,7 +3,10 @@
 //! you with it, and the wheel zooms. Swung round, it drifts back behind you as soon as you move.
 //! What's between your head and it stops it short, the ground and what the ground says is in the
 //! way, so it stays on your side of a hill and out of walls: it comes in at once, and goes back out
-//! only after a moment clear, easing out.
+//! only after a moment clear, easing out. It's kept as far from walls as the corners of what it
+//! draws nearest, as though it were a ball that size: from your head it's moved off any wall
+//! nearer than that, and a line that far to each side of the way to it, and above and below, has
+//! to be clear as well.
 
 use glam::Vec3;
 use wanderdelve_ground::STEP_FT;
@@ -23,9 +26,11 @@ pub const MAX_PITCH: f64 = 1.3;
 const DRAG: f64 = 0.006;
 /// Once you move with it let go, a swung camera drifts back behind you, taking about this long.
 const SMOOTH_S: f64 = 0.35;
-/// It stops this far short of what it meets, holds in for this long clear before going back out,
-/// and eases out over about this long.
+/// It stops at least this far short of what it meets, holds in for this long clear before going
+/// back out, and eases out over about this long.
 const PAD_FT: f64 = 1.0;
+/// What it keeps clear of walls beyond the corners of what it draws nearest.
+const MARGIN_FT: f64 = 0.15;
 const HOLD_S: f64 = 0.3;
 /// Within this of where it's zoomed to, it's there, not pushed in.
 const REACHED_FT: f64 = 0.05;
@@ -163,6 +168,27 @@ fn length(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn unit(a: [f64; 3]) -> [f64; 3] {
+    let n = length(a, [0.0; 3]).max(1e-9);
+    a.map(|v| v / n)
+}
+
+/// How far the camera keeps from walls, for a view `aspect` wide over high: as far as the corners
+/// of what it draws nearest, and a little more.
+pub fn ball_ft(aspect: f32) -> f64 {
+    let t = (f64::from(FOV) / 2.0).to_radians().tan();
+    let near = f64::from(wanderdelve_render::camera::NEAR_FT);
+    near * (1.0 + t * t * (1.0 + f64::from(aspect).powi(2))).sqrt() + MARGIN_FT
+}
+
 impl Rig {
     /// One that keeps to `limits`.
     pub fn within(limits: Limits) -> Rig {
@@ -287,10 +313,12 @@ impl Rig {
         let yaw = walker.yaw + self.swung + if self.look_back { std::f64::consts::PI } else { 0.0 };
         let head = [walker.at[0], walker.at[1] + eye_ft, walker.at[2]];
         let away = self.away(yaw);
+        let ball = ball_ft(aspect);
+        let pivot = pivot(head, away, ball, ground);
         let clear = ground_clear(
-            head,
+            pivot,
             away,
-            blocked_clear(head, away, self.distance, ground),
+            swept_clear(pivot, away, self.distance, ball, ground),
             ground,
         );
         let reach = self.reach.unwrap_or(clear);
@@ -300,7 +328,7 @@ impl Rig {
         let mut at = if self.first_person() {
             head
         } else {
-            ahead(head, away, reach)
+            ahead(pivot, away, reach)
         };
         // Kept over the ground.
         if let Some(under) = ground
@@ -321,23 +349,57 @@ impl Rig {
     }
 }
 
-/// How far from `head` along `away` the camera can go, up to `distance`, before what the ground
-/// says is in the way stops it, `PAD_FT` short of that.
-fn blocked_clear(head: [f64; 3], away: [f64; 3], distance: f64, ground: &dyn WalkGround) -> f64 {
-    if !ground.blocks(head, ahead(head, away, distance)) {
-        return distance;
+/// How far from `from` along `way` a camera can go, up to `most`, before what the ground says is
+/// in the way stops it.
+fn open_ft(from: [f64; 3], way: [f64; 3], most: f64, ground: &dyn WalkGround) -> f64 {
+    if ground.passes(from, ahead(from, way, most)) {
+        return most;
     }
     // Halves the way in to where it's first stopped, to a few inches.
-    let (mut open, mut shut) = (0.0, distance);
-    while shut - open > 0.25 {
+    let (mut open, mut shut) = (0.0, most);
+    while shut - open > 0.1 {
         let middle = (open + shut) / 2.0;
-        if ground.blocks(head, ahead(head, away, middle)) {
-            shut = middle;
-        } else {
+        if ground.passes(from, ahead(from, way, middle)) {
             open = middle;
+        } else {
+            shut = middle;
         }
     }
-    (open - PAD_FT).max(open.min(1.0))
+    open
+}
+
+/// The ways square to `away`: to one side and the other, and up and down from it.
+fn across(away: [f64; 3]) -> [[f64; 3]; 4] {
+    let side = unit(cross(away, [0.0, 1.0, 0.0]));
+    let up = unit(cross(side, away));
+    [side, side.map(|v| -v), up, up.map(|v| -v)]
+}
+
+/// Where the camera's line starts: `head`, moved off any wall nearer it than `ball` across the way
+/// to the camera, `away`.
+fn pivot(head: [f64; 3], away: [f64; 3], ball: f64, ground: &dyn WalkGround) -> [f64; 3] {
+    let mut pivot = head;
+    for way in across(away) {
+        let open = open_ft(head, way, ball, ground);
+        if open < ball {
+            pivot = ahead(pivot, way, open - ball);
+        }
+    }
+    pivot
+}
+
+/// How far from `pivot` along `away` the camera can go, up to `distance`, a ball `ball` across:
+/// its line and those `ball` to each side, above and below are all clear, and it stops `ball`
+/// short of the first that meets something, or `PAD_FT` if that's more.
+fn swept_clear(pivot: [f64; 3], away: [f64; 3], distance: f64, ball: f64, ground: &dyn WalkGround) -> f64 {
+    let lines = std::iter::once([0.0; 3]).chain(across(away).map(|w| w.map(|v| v * ball)));
+    let open = lines
+        .map(|o| open_ft(ahead(pivot, o, 1.0), away, distance, ground))
+        .fold(distance, f64::min);
+    if open >= distance {
+        return distance;
+    }
+    (open - ball.max(PAD_FT)).max(open.min(1.0))
 }
 
 /// How far from `head` along `away` the camera can go, up to `distance`, with the ground not in

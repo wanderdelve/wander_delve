@@ -280,4 +280,25 @@ impl WalkGround for Footing {
         });
         walls || self.things.stops(a, b).is_some()
     }
+
+    fn passes(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        let into_rock = !self.in_rock(a) && {
+            let steps = (length(a, b) / 0.5).ceil().max(1.0) as usize;
+            (1..=steps).any(|n| {
+                let u = n as f64 / steps as f64;
+                self.in_rock([0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * u))
+            })
+        };
+        !into_rock
+            && !self.slabs.iter().any(|s| s.enters(a, b))
+            && !self
+                .structures
+                .iter()
+                .any(|s| s.enters(a, b, wanderdelve_ground::Through::Walking))
+            && self.things.stops(a, b).is_none()
+    }
+}
+
+fn length(a: [f64; 3], b: [f64; 3]) -> f64 {
+    ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt()
 }

@@ -65,7 +65,32 @@ pub fn sight_clear(
     slabs: &[&Slab],
     structures: &[PlacedStructure],
 ) -> Result<bool> {
-    if slabs.iter().any(|s| s.enters(a, b)) || structures.iter().any(|s| s.enters(a, b, Through::Sight)) {
+    line_clear(
+        a,
+        b,
+        rock,
+        solids,
+        slabs,
+        structures,
+        Through::Sight,
+        SIGHT_ENDS_FT,
+    )
+}
+
+/// Whether the line from a to b misses them all, going `through` what a structure's openings let
+/// through, with rock no nearer either end than `ends_ft` blocking it.
+#[allow(clippy::too_many_arguments)]
+fn line_clear(
+    a: [f64; 3],
+    b: [f64; 3],
+    rock: &RockAt<'_>,
+    solids: &[SightSolid],
+    slabs: &[&Slab],
+    structures: &[PlacedStructure],
+    through: Through,
+    ends_ft: f64,
+) -> Result<bool> {
+    if slabs.iter().any(|s| s.enters(a, b)) || structures.iter().any(|s| s.enters(a, b, through)) {
         return Ok(false);
     }
     let length = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
@@ -90,7 +115,7 @@ pub fn sight_clear(
             a[2] + (b[2] - a[2]) * u,
         );
         let along = u * length;
-        if along >= SIGHT_ENDS_FT && along <= length - SIGHT_ENDS_FT && rock(x, y, z)? {
+        if along >= ends_ft && along <= length - ends_ft && rock(x, y, z)? {
             return Ok(false);
         }
         if in_way.iter().any(|s| s.holds(x, y, z)) {
@@ -115,6 +140,28 @@ impl Ground {
     fn sees_by(&self, from: [f64; 3], to: [f64; 3], who: Who) -> Result<bool> {
         let a = [from[0], from[1] + SIGHT_EYE_FT, from[2]];
         let b = [to[0], to[1] + SIGHT_CHEST_FT, to[2]];
+        self.clear_by(a, b, who, Through::Sight, SIGHT_ENDS_FT)
+    }
+
+    /// Whether a camera can go along the straight line from `a` to `b`, both points it passes, not
+    /// feet: nothing a body can't pass through is in the way, glass among it, nor a dungeon's edge,
+    /// nor a cave's rock unless `a` is already in it. The ground's own is left to the camera to
+    /// rise over. What's there only for some characters isn't in the
+    /// way.
+    pub fn passes(&self, a: [f64; 3], b: [f64; 3]) -> Result<bool> {
+        self.passes_by(a, b, Who::NoOne)
+    }
+
+    /// The same for a character with `flags`, for whom what's there for it is in the way.
+    pub fn passes_for(&self, a: [f64; 3], b: [f64; 3], flags: &BTreeSet<String>) -> Result<bool> {
+        self.passes_by(a, b, Who::With(flags))
+    }
+
+    fn passes_by(&self, a: [f64; 3], b: [f64; 3], who: Who) -> Result<bool> {
+        Ok(!self.leaves_dungeon(a, b)? && self.clear_by(a, b, who, Through::Walking, 0.0)?)
+    }
+
+    fn clear_by(&self, a: [f64; 3], b: [f64; 3], who: Who, through: Through, ends_ft: f64) -> Result<bool> {
         let (mx, mz) = ((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0);
         let reach = (b[0] - a[0]).hypot(b[2] - a[2]) / 2.0;
         let plates = self.plates_near(mx, mz, reach + crate::slabs::SLAB_REACH_FT * 2.0)?;
@@ -136,14 +183,16 @@ impl Ground {
             solids.push(SightSolid { thing: t, bottom });
         }
         let structures = self.structures_near(mx, mz, reach)?;
-        sight_clear(
-            a,
-            b,
-            &|x, y, z| self.rock_at(x, y, z),
-            &solids,
-            &slabs,
-            &structures,
-        )
+        // A camera minds only a cave's rock, the ground's own being left to it to rise over, and
+        // not that it starts in, so it can get out.
+        let camera = ends_ft == 0.0;
+        let start_in_rock = camera && self.rock_at(a[0], a[1], a[2])?;
+        let rock = |x, y, z| match (camera, start_in_rock) {
+            (true, true) => Ok(false),
+            (true, false) => Ok(self.near_caves(x, z)? && self.rock_at(x, y, z)?),
+            (false, _) => self.rock_at(x, y, z),
+        };
+        line_clear(a, b, &rock, &solids, &slabs, &structures, through, ends_ft)
     }
 
     /// How high the rock, slab or structure over `from` is, when there's one within `most` ft.

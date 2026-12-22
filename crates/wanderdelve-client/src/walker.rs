@@ -42,6 +42,11 @@ pub trait WalkGround {
     fn sample(&self, x: f64, z: f64) -> Option<Sample>;
     /// Whether the straight move from a to b runs into something in the way.
     fn blocks(&self, a: [f64; 3], b: [f64; 3]) -> bool;
+    /// Whether a camera can go along the straight line from point a to point b, nothing in its way.
+    /// Where the ground can only say what a move runs into, it's that.
+    fn passes(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        !self.blocks(a, b)
+    }
 }
 
 impl WalkGround for Ground {
@@ -51,6 +56,10 @@ impl WalkGround for Ground {
 
     fn blocks(&self, a: [f64; 3], b: [f64; 3]) -> bool {
         self.enters(a, b).ok().flatten().is_some()
+    }
+
+    fn passes(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        Ground::passes(self, a, b).unwrap_or(true)
     }
 }
 
@@ -62,6 +71,14 @@ impl WalkGround for SeenBy<Arc<Ground>> {
 
     fn blocks(&self, a: [f64; 3], b: [f64; 3]) -> bool {
         self.enters(a, b).ok().flatten().is_some()
+    }
+
+    fn passes(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        match &self.flags {
+            Some(flags) => self.ground.passes_for(a, b, flags),
+            None => self.ground.passes(a, b),
+        }
+        .unwrap_or(true)
     }
 }
 

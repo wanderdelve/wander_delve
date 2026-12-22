@@ -151,3 +151,22 @@ fn arrivals_in_a_structure_stand_on_its_floor_not_its_roof() {
         }
     }
 }
+
+#[test]
+fn a_camera_passes_out_through_a_doorway_but_not_a_wall_or_glass() {
+    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [4088, 10, 100], "turn": 0});
+    let (_dir, g) = ground_with(cottage(), &[placement]);
+    // Points at head height: out through the east wall, and out through the doorway at z 124.
+    assert!(!g.passes([4116.0, 15.5, 112.0], [4124.0, 15.5, 112.0]).unwrap());
+    assert!(g.passes([4104.0, 15.5, 120.0], [4104.0, 15.5, 128.0]).unwrap());
+    // Out through a window's glass, which sight goes through.
+    let (a, b) = ([4102.0, 16.0, 97.0], [4102.0, 16.0, 103.0]);
+    assert!(!g.passes(a, b).unwrap(), "through glass");
+    assert!(!g.passes(b, a).unwrap(), "in through glass");
+    // Under the ground, away from caves, it's left to the camera to rise over.
+    let ground = g.at(4000.0, 50.0).unwrap().ground;
+    assert!(
+        g.passes([4000.0, ground - 3.0, 50.0], [4010.0, ground - 3.0, 50.0])
+            .unwrap()
+    );
+}

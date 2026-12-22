@@ -183,3 +183,43 @@ fn pushed_in_to_your_head_it_sees_from_your_eyes_till_theres_room() {
     }
     assert!(!rig.first_person());
 }
+
+#[test]
+fn it_keeps_as_far_from_a_wall_beside_it_as_the_corners_of_its_view() {
+    // You stand half a foot from a wall along z = 0.5, the camera looking along it.
+    let beside = Land {
+        height: |_, _| 0.0,
+        wall: Some(0.5),
+    };
+    let walker = Walker::new([0.0; 3], -std::f64::consts::FRAC_PI_2, &beside);
+    let aspect = 2.2;
+    let camera = Rig::default().place(0.0, &walker, 5.5, &beside, aspect);
+    let ball = crate::camera_rig::ball_ft(aspect);
+    assert!(ball > 0.8, "a wide phone's view reaches {ball} ft out");
+    assert!(
+        0.5 - camera.at.z as f64 >= ball - 1e-3,
+        "it's {} ft from the wall: {camera:?}",
+        0.5 - camera.at.z
+    );
+    assert!(camera.at.x > 15.0, "it's still behind you: {camera:?}");
+}
+
+#[test]
+fn it_stops_as_far_short_of_a_wall_it_meets_aslant_as_the_corners_of_its_view() {
+    // A wall across behind you, the camera swung to meet it aslant.
+    let wall = Land {
+        height: |_, _| 0.0,
+        wall: Some(-6.0),
+    };
+    let walker = Walker::new([0.0; 3], 0.0, &FLAT);
+    let mut rig = Rig::default();
+    rig.swung = 1.2;
+    let aspect = 2.2;
+    let camera = rig.place(0.0, &walker, 5.5, &wall, aspect);
+    let ball = crate::camera_rig::ball_ft(aspect);
+    assert!(
+        camera.at.z as f64 + 6.0 >= ball - 1e-3,
+        "it's {} ft from the wall: {camera:?}",
+        camera.at.z + 6.0
+    );
+}
