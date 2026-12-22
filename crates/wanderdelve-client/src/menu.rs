@@ -332,10 +332,11 @@ impl Menu {
     ) {
         let layout = crate::touch::Layout::in_window(ctx);
         let (middle, size) = (layout.menu, PHONE_BUTTON_PX * layout.scale);
+        // Under the windows, as the touch controls are, so one open over it covers it.
         egui::Area::new(egui::Id::unique("phone menu button"))
             .fixed_pos(middle)
             .pivot(egui::Align2::CENTER_CENTER)
-            .order(egui::Order::Foreground)
+            .order(egui::Order::Background)
             .show(ctx, |ui| {
                 let sense = egui::Sense::click();
                 let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(size), sense);

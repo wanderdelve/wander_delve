@@ -411,3 +411,36 @@ fn a_finger_held_on_a_phone_s_button_shows_the_tracker_till_it_lifts() {
     assert!(!h.state().0.tracker);
     assert!(!h.state().0.open, "a hold doesn't open the menu");
 }
+
+#[test]
+fn a_window_open_over_a_phone_s_button_covers_it() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .build_ui_state(
+            |ui, (menu, sent): &mut Shown| {
+                crate::theme::install(ui.ctx());
+                let screen = ui.ctx().content_rect();
+                sent.extend(menu.show(
+                    ui.ctx(),
+                    screen,
+                    100.0,
+                    true,
+                    |_| String::new(),
+                    |_| {},
+                    None::<fn(&mut egui::Ui)>,
+                ));
+                egui::Window::new("Bags")
+                    .fixed_pos(egui::pos2(0.0, 500.0))
+                    .fixed_size(egui::vec2(400.0, 280.0))
+                    .show(ui.ctx(), |ui| {
+                        ui.label("bags");
+                        ui.allocate_space(egui::vec2(380.0, 260.0));
+                    });
+            },
+            (Menu::default(), Vec::new()),
+        );
+    h.run();
+    let at = h.get_by_label("menu").rect().center();
+    let top = h.ctx.layer_id_at(at).map(|l| l.order);
+    assert_eq!(top, Some(egui::Order::Middle), "the window's over it");
+}
