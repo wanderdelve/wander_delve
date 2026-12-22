@@ -353,9 +353,12 @@ impl<S: CombatState> Combat<S> {
         effect.amount.min += effect.amount.share_of_trigger * ev.amount;
         effect.amount.max += effect.amount.share_of_trigger * ev.amount;
         effect.amount.share_of_trigger = 0.0;
+        // Its target is the other unit the event names, for what it lands in turn too, such as a
+        // consume's perStack.
         let ability = Arc::new(Ability {
             id: held.def.id.clone(),
             name: held.def.name.clone(),
+            target: "any".into(),
             ..Ability::default()
         });
         let mut c = Casting::new(ability, ev.other, None);

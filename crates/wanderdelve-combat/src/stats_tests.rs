@@ -5,7 +5,7 @@ use wanderdelve_rules::combat::{Resource, health_per_stamina, rating_per_point};
 
 use crate::amounts_tests::with_effects;
 use crate::fighter::shown_resource;
-use crate::harness::{Fight, status_fight};
+use crate::harness::{Fight, frost_with, status_fight};
 use crate::time::secs;
 use crate::triggers::Event;
 use crate::{DUMMY_FORGETS, QUEUE_LASTS, StatusKey};
@@ -1025,4 +1025,33 @@ fn dispel_sets_off_its_triggers() {
     f.use_(p, "clean");
     f.pass(0.05);
     assert_eq!(f.resource(p, "grit") - was, 1.0);
+}
+
+#[test]
+fn a_triggers_consume_lands_each_stacks_effect_on_the_events_target() {
+    let spend = json!({"type": "trigger", "on": "dealDamage", "abilities": ["hit"],
+        "effect": {"type": "consume", "affects": "self", "status": "pile",
+            "perStack": {"type": "damage", "affects": "target", "amount": 10}}});
+    let class = frost_with(
+        json!([
+            {"id": "pile", "name": "Pile", "stacking": "stack", "maxStacks": 3, "effects": []},
+            {"id": "watch", "name": "Watch", "effects": [spend]},
+        ]),
+        json!([
+            {"id": "pile", "name": "pile", "target": "self", "gcd": 0,
+                "effects": [{"type": "status", "affects": "self", "status": "pile"}]},
+            {"id": "watch", "name": "watch", "target": "self", "gcd": 0,
+                "effects": [{"type": "status", "affects": "self", "status": "watch"}]},
+            {"id": "hit", "name": "hit", "target": "enemy", "gcd": 0, "range": 100,
+                "effects": [{"type": "damage", "affects": "target", "school": "holy", "amount": 100}]},
+        ]),
+    );
+    let (mut f, p) = Fight::fighting_as(class);
+    f.roomy(p);
+    for id in ["watch", "pile", "pile"] {
+        f.use_(p, id);
+        f.pass(0.1);
+    }
+    // 100 from the hit, and 10 for each of the two stacks it uses up, on the dummy it hit.
+    assert_eq!(hit_for(&mut f, p), 120.0);
 }
