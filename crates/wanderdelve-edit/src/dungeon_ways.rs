@@ -80,7 +80,8 @@ impl Editing {
             let near = ground.rooms_near(s.at[0], s.at[2], ROUND_FT, SPOTS);
             let rooms = near.map_err(|e| e.to_string())?;
             let own = rooms.into_iter().filter(|r| r.structure == s.id);
-            for room in own.filter(|r| r.area >= ROOM_SQ_FT) {
+            // There's no outside in a dungeon, so nobody's meant to stand on a roof.
+            for room in own.filter(|r| r.area >= ROOM_SQ_FT && !r.roof) {
                 if room.spots.iter().any(|&at| gets_to(at)) {
                     continue;
                 }

@@ -69,6 +69,8 @@ struct PlanSlab {
     out: f64,
     edges: PlanRing,
     holes: Vec<PlanRing>,
+    /// A flat roof's: its top is outside, over the structure.
+    roof: bool,
 }
 
 impl PlanSlab {
@@ -383,6 +385,7 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
                 out: 0.0,
                 edges: PlanRing::new(area),
                 holes: holes.get(f.id.as_str()).cloned().unwrap_or_default(),
+                roof: false,
             });
         }
     }
@@ -397,6 +400,7 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
                 out: r.overhang,
                 edges: PlanRing::new(&r.outline),
                 holes: Vec::new(),
+                roof: true,
             });
         }
         for f in &shape.faces {
@@ -586,6 +590,15 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
 /// The cells from a to b along one way.
 fn cell_span(a: f64, b: f64) -> std::ops::RangeInclusive<i64> {
     (a / STRUCTURE_CELL_FT).floor() as i64..=(b / STRUCTURE_CELL_FT).floor() as i64
+}
+
+impl PreparedStructure {
+    /// Whether (x, z) at height y, in the structure's own feet, is on the top of one of its flat
+    /// roofs rather than a floor.
+    pub(crate) fn on_roof(&self, x: f64, y: f64, z: f64) -> bool {
+        let at = |s: &&PlanSlab| (s.top - y).abs() < 0.01 && s.on(x, z);
+        self.slabs.iter().filter(at).all(|s| s.roof) && self.slabs.iter().any(|s| s.roof && at(&s))
+    }
 }
 
 impl PreparedStructure {

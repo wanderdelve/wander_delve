@@ -281,6 +281,7 @@ pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
                 out,
                 edges: PlanRing::new(area),
                 holes: vec![PlanRing::new(&hole)],
+                roof: false,
             });
         }
     }
@@ -292,6 +293,7 @@ pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
             out: 0.0,
             edges: PlanRing::new(&outline),
             holes: Vec::new(),
+            roof: false,
         });
     }
     slabs

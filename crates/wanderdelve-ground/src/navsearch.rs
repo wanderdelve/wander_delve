@@ -148,7 +148,12 @@ pub struct Room {
     pub area: f64,
     /// Places in it to stand, in the middles of its biggest pieces, the biggest first.
     pub spots: Vec<[f64; 3]>,
+    /// It's on the top of a flat roof, outside.
+    pub roof: bool,
 }
+
+/// A room's pieces, each's area and middle, and whether they're all on a flat roof.
+type RoomPieces = (Vec<(f64, [f64; 3])>, bool);
 
 impl Ground {
     /// The rooms of the structures placed within `by` of continent (x, z), each with as many as
@@ -156,13 +161,17 @@ impl Ground {
     pub fn rooms_near(&self, x: f64, z: f64, by: f64, most: usize) -> Result<Vec<Room>> {
         let mut out = Vec::new();
         for ps in self.structures_near(x, z, by)? {
-            let mut rooms: std::collections::BTreeMap<i32, Vec<(f64, [f64; 3])>> = Default::default();
+            let mut rooms: std::collections::BTreeMap<i32, RoomPieces> = Default::default();
+            let prepared = ps.prepared();
             for piece in ps.mesh().pieces.iter().filter(|p| !p.doorway) {
                 let [a, b, c] = piece.corners;
                 let area = crate::navmesh::turn(a, b, c).abs() / 2.0;
-                rooms.entry(piece.room).or_default().push((area, piece.middle()));
+                let [x, y, z] = piece.middle();
+                let room = rooms.entry(piece.room).or_insert((Vec::new(), true));
+                room.0.push((area, [x, y, z]));
+                room.1 &= prepared.on_roof(x, y, z);
             }
-            for mut pieces in rooms.into_values() {
+            for (mut pieces, roof) in rooms.into_values() {
                 pieces.sort_by(|a, b| b.0.total_cmp(&a.0));
                 let spot = |&(_, [x, y, z]): &(f64, [f64; 3])| {
                     let at = ps.world(x, z);
@@ -172,6 +181,7 @@ impl Ground {
                     structure: ps.id.clone(),
                     area: pieces.iter().map(|p| p.0).sum(),
                     spots: pieces.iter().take(most).map(spot).collect(),
+                    roof,
                 });
             }
         }

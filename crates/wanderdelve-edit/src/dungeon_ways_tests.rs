@@ -143,3 +143,17 @@ fn a_dungeon_reached_only_by_a_linkstone_is_ready_once_its_connected_to_one_else
     assert_eq!((found.len(), &*found[0].why), (1, "missing"));
     drop(dir);
 }
+
+#[test]
+fn a_flat_roof_over_the_rooms_isnt_a_room_you_cant_walk_to() {
+    let (_dir, e) = cellar(|package| {
+        let mut plan = package.records.get("structures", "cellar").unwrap().clone();
+        let outline = serde_json::json!([[0, 0], [64, 0], [64, 32], [0, 32]]);
+        plan.insert(
+            "roofs".into(),
+            serde_json::json!([{"outline": outline, "y": 13, "style": "flat"}]),
+        );
+        package.records.insert("structures", "cellar", plan).unwrap();
+    });
+    assert_eq!(whys(&e), []);
+}
