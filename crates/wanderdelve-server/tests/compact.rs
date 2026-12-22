@@ -63,6 +63,16 @@ fn a_whole_package_compacts_into_its_release() {
 }
 
 #[test]
+fn a_release_among_the_packages_that_doesnt_read_is_skipped_not_a_problem() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = packages(dir.path());
+    std::fs::write(packages.join("old-0.1.2-0d365b7a.zip"), b"an older format").unwrap();
+    let done = compact(&fixture(), &packages);
+    assert_eq!(done.problems, Vec::<String>::new());
+    assert!(done.release.is_some());
+}
+
+#[test]
 fn every_problem_loading_finds_is_reported_with_where_it_is() {
     let dir = tempfile::tempdir().unwrap();
     let package = copy(dir.path());

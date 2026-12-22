@@ -40,20 +40,22 @@ pub fn compact(source: &Path, packages: &Path) -> Compacted {
         Ok(built) => built,
         Err(e) => return failed(e.to_string()),
     };
-    let problems = gathered(|problems| load(source, packages, &package, problems));
+    // Releases among the packages that don't read, such as old ones, are warned of and skipped
+    // as the game skips them, and aren't the package's problems.
+    let set = set_with(source, packages, &package.manifest);
+    let problems = gathered(|problems| match set {
+        Ok(set) => load(Arc::new(set), &package, problems),
+        Err(e) => problems.push(e),
+    });
     Compacted {
         release: problems.is_empty().then_some(built),
         problems,
     }
 }
 
-/// Loads the package as the game would, adding to `problems` what stops it loading.
-fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<String>) {
+/// Loads the package as the game would, among `set`, adding to `problems` what stops it loading.
+fn load(set: Arc<PackageSet>, package: &Package, problems: &mut Vec<String>) {
     let slug = &package.manifest.slug;
-    let set = match set_with(source, packages, &package.manifest) {
-        Ok(set) => Arc::new(set),
-        Err(e) => return problems.push(e),
-    };
     let biomes = wanderdelve_ground::biome_assets::biome_assets(&set).unwrap_or_else(|e| {
         problems.push(format!("biomes: {e}"));
         Vec::new()
