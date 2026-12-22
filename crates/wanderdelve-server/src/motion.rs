@@ -69,6 +69,10 @@ const SLIDE_FT: f64 = 30.0;
 const UNDER_FT: f64 = 2.0;
 /// Seconds off the ground before it has to be falling.
 const ALOFT_GRACE: f64 = 0.5;
+/// How far round a reported spot something that could hold the feet is looked for, before they're
+/// taken to be unheld or to have climbed too steeply. At an edge, a little disagreement across is a
+/// lot up or down, so there the client's word on whether it's standing is taken.
+const EDGE_FT: f64 = 1.0;
 
 /// A client corrected more than this many times in CORRECTION_WINDOW seconds is dropped.
 pub const MAX_CORRECTIONS: usize = 10;
@@ -464,6 +468,16 @@ impl Motion {
         if swimming && !f.deep && (!last.known || !last.deep) {
             return (f, "swam where there's no deep water".into());
         }
+        // At an edge, where something within reach holds the feet, it's standing on that.
+        if !f.on
+            && !jumping
+            && !f.deep
+            && let Some(held) = self.held_near(g, r.at, None)
+        {
+            f.stand = held;
+            f.slab = true;
+            f.on = true;
+        }
         // Off the ground without a jump, it has to be falling: from where it left the ground, as far
         // as it would have fallen from standing still, after a moment's grace.
         if !f.on && !jumping {
@@ -488,11 +502,21 @@ impl Motion {
             } else {
                 f.ground - last.ground
             };
-            if climb > max_climb() * across * 1.25 + UNDER_FT {
-                return (
-                    f,
-                    format!("climbed {climb:.0} ft in {across:.0} ft, steeper than you can walk"),
-                );
+            let steeper = |climb: f64| climb > max_climb() * across * 1.25 + UNDER_FT;
+            if steeper(climb) {
+                // At an edge, it may be standing on what's beside the spot, nearer where it was.
+                match self.held_near(g, r.at, Some(last.stand)) {
+                    Some(held) if !steeper(held - last.stand) => {
+                        f.stand = held;
+                        f.slab = true;
+                    }
+                    _ => {
+                        return (
+                            f,
+                            format!("climbed {climb:.0} ft in {across:.0} ft, steeper than you can walk"),
+                        );
+                    }
+                }
             }
             // Nor up ground whose face is too steep, however gently it slants across it.
             if last.steep && f.steep && self.steep_climb + climb > UNDER_FT {
@@ -506,6 +530,40 @@ impl Motion {
             }
         }
         (f, String::new())
+    }
+
+    /// At an edge, where within `EDGE_FT` round `at` something would hold feet at its height (a
+    /// slab, a cave's floor or the ground) and somewhere nothing would, the height of what holds
+    /// them: of those, the one nearest `toward`, or else the feet. None away from an edge.
+    fn held_near(&self, g: &dyn Terrain, at: [f64; 3], toward: Option<f64>) -> Option<f64> {
+        let y = at[1];
+        let aim = toward.unwrap_or(y);
+        let (mut best, mut unheld): (Option<f64>, bool) = (None, false);
+        for k in 0..17 {
+            let (ring, turn) = match k {
+                0 => (0.0, 0),
+                1..=8 => (EDGE_FT, k),
+                _ => (EDGE_FT / 2.0, k - 8),
+            };
+            let angle = turn as f64 * std::f64::consts::FRAC_PI_4;
+            let (x, z) = (at[0] + ring * angle.cos(), at[2] + ring * angle.sin());
+            let Ok(Some(s)) = g.at(x, z) else {
+                continue;
+            };
+            let ground = (!s.open).then_some(s.ground);
+            let mut held = false;
+            for h in s.footholds.iter().chain(&s.floors).copied().chain(ground) {
+                if h > y + SLACK_FT || y > h + SLACK_FT {
+                    continue;
+                }
+                held = true;
+                if best.is_none_or(|b| (h - aim).abs() < (b - aim).abs()) {
+                    best = Some(h);
+                }
+            }
+            unheld |= !held;
+        }
+        best.filter(|_| unheld)
     }
 
     /// Keeps a report that passed, and follows its falls and footing.
@@ -1391,5 +1449,40 @@ mod tests {
             r.want(Correct, 0.8, 11.0, 0.0, 12.0, None),
             "walked into a structure"
         );
+    }
+
+    #[test]
+    fn at_a_stairs_edge_the_client_says_whether_it_stands() {
+        // The stairs' east side is at x 29, 7 ft up at z 12. Just past it, by the server's
+        // reckoning, the client still stands on the stair, report after report.
+        let mut r = on_ground(structure_case("flanked"), 7.0);
+        (r.at[0], r.at[2]) = (27.0, 12.0);
+        r.want(Accept, 0.1, 27.0, 7.0, 12.0, still());
+        for _ in 0..12 {
+            r.want(Accept, 0.25, 29.3, 7.0, 12.0, still());
+        }
+        // Crossing back and forth over the edge is no climb.
+        for x in [28.8, 29.4, 28.9, 29.5] {
+            r.want(Accept, 0.25, x, 7.0, 12.0, still());
+        }
+    }
+
+    #[test]
+    fn away_from_an_edge_the_checks_stay_strict() {
+        // Over a foot past the stairs' side, it's floating.
+        let mut r = on_ground(structure_case("flanked"), 7.0);
+        (r.at[0], r.at[2]) = (27.0, 12.0);
+        r.want(Accept, 0.1, 27.0, 7.0, 12.0, still());
+        let mut said = Vec::new();
+        for _ in 0..8 {
+            said.push(r.report(0.25, 30.2, 7.0, 12.0, still()).1);
+        }
+        assert!(said.iter().any(|why| why.starts_with("floated")), "{said:?}");
+        // From the floor beside the stairs, up onto their side, is too steep a climb.
+        let mut r = on_ground(structure_case("flanked"), 0.0);
+        (r.at[0], r.at[2]) = (29.8, 12.0);
+        r.want(Accept, 0.1, 29.8, 0.0, 12.0, still());
+        let why = r.want(Correct, 0.25, 29.3, 7.0, 12.0, running());
+        assert!(why.starts_with("climbed") || why.starts_with("rose"), "{why}");
     }
 }
