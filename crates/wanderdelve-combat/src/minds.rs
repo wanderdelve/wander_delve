@@ -211,8 +211,9 @@ pub const REPATH_EVERY: Duration = 500 * MILLISECOND;
 /// away makes the way longer, but not the detour.
 pub const DETOUR_SPEEDUP: f64 = 4.0;
 pub const DETOUR_SLACK_FT: f64 = 8.0;
-/// How many mobs can look for a way somewhere in one tick. The rest wait, or keep to the way they
-/// had.
+/// How many wandering or patrolling mobs can look for a way somewhere in one tick. The rest wait,
+/// or keep to the way they had. A mob fighting or going home always looks, so those idling about
+/// can never keep it standing still.
 pub const PATH_SEARCHES_PER_TICK: i64 = 1;
 /// How far from home a mob wanders, when its placing doesn't say.
 pub const WANDER_FT: f64 = 30.0;
@@ -623,8 +624,11 @@ impl<S: CombatState> Combat<S> {
             self.say(m, from, yaw_was, still(), now);
             return false;
         }
-        if wants_path && ready && self.searches < PATH_SEARCHES_PER_TICK {
-            self.searches += 1;
+        let urgent = matches!(self.mode_of(m), "fight" | "home");
+        if wants_path && ready && (urgent || self.searches < PATH_SEARCHES_PER_TICK) {
+            if !urgent {
+                self.searches += 1;
+            }
             let path = path_on(g, from, to, short, PATH_FAR_FT);
             planned = true;
             let none = path.is_none();

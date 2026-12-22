@@ -347,3 +347,47 @@ fn a_miss_puts_you_in_combat() {
     f.cm.draw_in(MEAN, p, now);
     assert!(f.cm.in_combat(p, now), "not in combat after attacking the goblin");
 }
+
+#[test]
+fn a_mob_hit_by_a_bolt_from_range_comes_to_fight() {
+    let (mut f, p) = Fight::goblins(0.99);
+    f.teleport(p, "main", [100.0, 0.0, 32.0]); // 28 ft from the calm goblin
+    f.pass(0.1);
+    f.use_on(p, "bolt", CALM);
+    f.pass(4.0);
+    let goblin = f.cm.get(CALM).unwrap();
+    assert!(goblin.health < goblin.max_health, "the bolt landed");
+    let mind = f.mind(CALM);
+    assert!(
+        mind.mode == "fight" && mind.target == p,
+        "hit from range, it's {mind:?}"
+    );
+}
+
+#[test]
+fn a_fighting_mob_finds_its_way_even_when_wanderers_have_used_the_ticks_searches() {
+    use crate::minds::PATH_SEARCHES_PER_TICK;
+    let (mut f, p) = Fight::goblins(0.99);
+    f.teleport(p, "main", [100.0, 0.0, 32.0]);
+    f.pass(0.1);
+    let dt = crate::time::secs(crate::COMBAT_TICK);
+    let to = f.at(p);
+
+    // At peace, it waits its turn.
+    f.mind_mut(CALM).path = None;
+    f.cm.searches = PATH_SEARCHES_PER_TICK;
+    let now = f.now();
+    f.cm.walk(CALM, to, 10.0, 5.0, "walk", dt, now);
+    assert!(f.mind(CALM).path.is_none(), "a wanderer waits for a search");
+
+    // Fighting, it doesn't.
+    let now = f.now();
+    f.cm.harm(Some(p), CALM, 1.0, &mut Default::default(), None, now);
+    assert_eq!(f.mind(CALM).mode, "fight");
+    f.mind_mut(CALM).path = None;
+    f.cm.searches = PATH_SEARCHES_PER_TICK;
+    let from = f.at(CALM);
+    f.cm.walk(CALM, to, 10.0, 5.0, "run", dt, now);
+    assert!(f.mind(CALM).path.is_some(), "it found a way");
+    assert!(distance(f.at(CALM), to) < distance(from, to), "and set off");
+}
