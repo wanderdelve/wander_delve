@@ -158,3 +158,45 @@ fn on_a_phone_a_tap_chooses_an_ability_and_another_lets_it_go() {
         "shift's under it, so it shows the shifted bars itself"
     );
 }
+
+#[test]
+fn on_a_phone_a_held_ability_says_what_it_is_till_it_s_let_go() {
+    let (scene, book) = scene_and_book();
+    let inventory = crate::items::Inventory::default();
+    let mut h = Harness::new_ui_state(
+        move |ui, spellbook: &mut Spellbook| {
+            crate::theme::install(ui.ctx());
+            crate::phone_windows::set(ui.ctx(), true);
+            spellbook.show(ui.ctx(), &scene, &book, Some(&inventory));
+        },
+        Spellbook {
+            open: true,
+            ..Default::default()
+        },
+    );
+    h.run();
+    let at = h.get_by_label("Tile for Holy Smite").rect().center();
+    let press = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    h.event(egui::Event::PointerMoved(at));
+    h.event(press(true));
+    let mut said = Vec::new();
+    // Well past the longest press that still counts as a tap.
+    for _ in 0..12 {
+        h.step();
+        h.event(egui::Event::PointerMoved(at));
+        said.push(h.state().hovered.clone());
+    }
+    assert_eq!(
+        said.last().unwrap().as_deref(),
+        Some("smite"),
+        "it still says while held: {said:?}"
+    );
+    h.event(press(false));
+    h.run();
+    assert_eq!(h.state().chosen, None, "a hold doesn't choose it");
+}

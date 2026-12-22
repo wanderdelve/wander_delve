@@ -171,7 +171,13 @@ impl Spellbook {
                         .show(ui, |ui| {
                             for (k, e) in list.iter().enumerate() {
                                 let tile = self.tile(ui, e);
-                                if tile.hovered() && (phone.is_none() || crate::phone_windows::held(ctx)) {
+                                // A finger held past a tap stops counting as hovering, so on a
+                                // phone it's where the held finger is that counts.
+                                let under = match phone {
+                                    None => tile.hovered(),
+                                    Some(_) => tile.contains_pointer() && crate::phone_windows::held(ctx),
+                                };
+                                if under {
                                     self.hovered = Some(e.id.clone());
                                 }
                                 if tile.drag_started() {
