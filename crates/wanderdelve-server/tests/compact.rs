@@ -825,3 +825,39 @@ fn a_package_naming_an_icon_no_package_has_is_refused() {
         "its own pebble and the icons package's boots are there"
     );
 }
+
+#[test]
+fn a_dependency_naming_one_releases_version_by_anothers_hash_is_reported() {
+    use wanderdelve_source::{Dependency, Manifest, Package};
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    let base = dir.path().join("src/base");
+    Package::new(Manifest::new("base", "Base")).write(&base).unwrap();
+    let built = wanderdelve_source::release::build(&base).unwrap();
+    let hash = built.hash.clone();
+    built.write_to(&packages).unwrap();
+    let mut top = Package::new(Manifest::new("top", "Top"));
+    top.manifest.dependencies.push(Dependency {
+        slug: "base".into(),
+        version: Some("0.2".parse().unwrap()),
+        hash: Some(hash.clone()),
+    });
+    // Only a World names the very release it needs.
+    let world = serde_json::json!({"id": "top", "name": "Top"});
+    top.records
+        .insert(
+            wanderdelve_source::manifest::WORLD,
+            "top",
+            world.as_object().unwrap().clone(),
+        )
+        .unwrap();
+    let path = dir.path().join("top");
+    top.write(&path).unwrap();
+    let done = compact(&path, &packages);
+    let want = format!(
+        "package.json: it needs base 0.2 by the hash of base 0.1 ({})",
+        &hash[..8]
+    );
+    assert!(done.problems.contains(&want), "{want} in {:#?}", done.problems);
+    assert!(done.release.is_none());
+}

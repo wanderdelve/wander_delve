@@ -43,10 +43,12 @@ pub fn compact(source: &Path, packages: &Path) -> Compacted {
     // Releases among the packages that don't read, such as old ones, are warned of and skipped
     // as the game skips them, and aren't the package's problems.
     let set = set_with(source, packages, &package.manifest);
-    let problems = gathered(|problems| match set {
+    let mispinned = mispinned(&package.manifest, packages);
+    let mut problems = gathered(|problems| match set {
         Ok(set) => load(Arc::new(set), &package, problems),
         Err(e) => problems.push(e),
     });
+    problems.extend(mispinned);
     Compacted {
         release: problems.is_empty().then_some(built),
         problems,
@@ -391,6 +393,32 @@ fn set_with(
         .collect();
     paths.push(source.to_path_buf());
     PackageSet::open(&paths).map_err(|e| e.to_string())
+}
+
+/// The dependencies of `manifest` whose version and hash name different releases among those in
+/// `packages`: no release could ever meet one.
+fn mispinned(manifest: &wanderdelve_source::Manifest, packages: &Path) -> Vec<String> {
+    let installed = wanderdelve_game::installed::Packages::new(packages).list();
+    let mut out = Vec::new();
+    for need in &manifest.dependencies {
+        let (Some(version), Some(hash)) = (need.version, &need.hash) else {
+            continue;
+        };
+        let hashed = installed
+            .iter()
+            .filter(|p| p.manifest.slug == need.slug)
+            .find(|p| wanderdelve_source::release::hash_of(&p.path).is_ok_and(|h| h == *hash));
+        if let Some(found) = hashed
+            && found.manifest.version != version
+        {
+            let (slug, short) = (&need.slug, &hash[..8.min(hash.len())]);
+            out.push(format!(
+                "package.json: it needs {slug} {version} by the hash of {slug} {} ({short})",
+                found.manifest.version
+            ));
+        }
+    }
+    out
 }
 
 /// Runs `then` on this thread, giving back its problems with the warnings logged meanwhile
