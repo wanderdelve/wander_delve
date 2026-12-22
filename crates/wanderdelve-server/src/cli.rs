@@ -328,6 +328,19 @@ pub struct LoadTestArgs {
     /// The port the server it runs listens on.
     #[arg(long, env = "DELVE_GAME_PORT", default_value_t = wanderdelve_protocol::DEFAULT_PORT)]
     pub port: u16,
+    /// Milliseconds each message is held back each way between a bot and the server, as a server
+    /// far off holds them.
+    #[arg(long, default_value_t = 0)]
+    pub lag_ms: u64,
+    /// Has the bots fight with only this ability, pressing it over and over.
+    #[arg(long)]
+    pub spam: Option<String>,
+    /// How many times a second they press it.
+    #[arg(long, default_value_t = 8.0)]
+    pub spam_rate: f64,
+    /// Where to write each bot's presses and what it heard of its casts, a line each.
+    #[arg(long)]
+    pub casts: Option<PathBuf>,
 }
 
 #[derive(Debug, clap::Args)]

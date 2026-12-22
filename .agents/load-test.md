@@ -13,6 +13,14 @@ It makes a save file with a character for each bot, at `--level` (10 by default)
 
 "Settled" is the run's second half, after the ground near everyone has been made. Per player divides that by the bots still playing. The server log shows bots dropped in the last second: they've stopped reading as the run ends, and don't count.
 
+### Lag and mashing
+
+- `--lag-ms <ms>` holds each message back that long each way between the bots and the server, as a server far off does.
+- `--spam <ability>` has the bots fight with only that ability, pressing it `--spam-rate` times a second (8 by default) from a second before they think they're free, as a player mashing it does.
+- `--casts <file>` writes a line for each press a bot makes and each `used`, `queued`, `refused`, `stopped` and `hit` it hears of its own casts, with the seconds since the bots began.
+
+Mage bots mashing Bolt (2.5 s cast) start a bolt every 2.5 s with no lag, with 150 ms and with 400 ms, measured 2026-12-22.
+
 ## Results
 
 Measured on 2026-12-09, on an Apple M6 with 12 cores, against the testbed world at b7e53fe, for 90 s:

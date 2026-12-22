@@ -4,8 +4,13 @@
 //! It makes a save file with a character for each bot, serves the world from it in a child
 //! process, and has each bot enter, wander near the spawn, run at mobs it sees and fight them,
 //! and talk now and then. The bots are `wanderdelve-bots`', finding their way by the server's. Once a second it reads the server's CPU time and memory from `ps`.
+//!
+//! It can hold each message back on its way to and from the server, as a server far off does,
+//! have the bots press one ability over and over as a player mashing it does, and write down when
+//! each bot pressed and what it heard of its casts.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -42,7 +47,17 @@ pub struct LoadTest {
     pub server_log: Option<PathBuf>,
     /// Where the packages a World package depends on are, handed to the server too.
     pub packages: Option<PathBuf>,
+    /// How long each message takes each way between a bot and the server, on top of the network's.
+    pub lag: Duration,
+    /// Has the bots fight with only this ability, pressing it this many times a second while they
+    /// wait for it, or play as they would with None.
+    pub spam: Option<(String, f64)>,
+    /// Where to write each bot's presses and what it heard of its casts, or nowhere.
+    pub casts: Option<PathBuf>,
 }
+
+/// Where the bots write their presses and casts, and since when.
+type CastLog = Arc<(Instant, Mutex<std::fs::File>)>;
 
 /// What the server took while the bots played.
 #[derive(Debug, Default)]
@@ -168,12 +183,21 @@ pub async fn run(t: &LoadTest) -> anyhow::Result<Report> {
     wait_for_up(t.port).await?;
 
     let counts = Arc::new(Counts::default());
+    let casts: Option<CastLog> = match &t.casts {
+        Some(p) => Some(Arc::new((
+            Instant::now(),
+            Mutex::new(std::fs::File::create(p).context("can't make the casts' log")?),
+        ))),
+        None => None,
+    };
     let deadline = Instant::now() + Duration::from_secs(t.secs) + Duration::from_secs(5);
     let mut bots = Vec::new();
     for (i, name) in names.into_iter().enumerate() {
         let (world, counts, port) = (world.clone(), counts.clone(), t.port);
+        let (lag, spam, casts) = (t.lag, t.spam.clone(), casts.clone());
         bots.push(tokio::spawn(async move {
-            play(port, name, i, world, counts, deadline).await
+            let way = Way { lag, spam, casts };
+            play(port, name, i, world, counts, deadline, way).await
         }));
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
@@ -303,6 +327,13 @@ fn cpu_secs(time: &str) -> f64 {
         + days * 86_400.0
 }
 
+/// How a bot plays and talks to the server, past what every bot does.
+struct Way {
+    lag: Duration,
+    spam: Option<(String, f64)>,
+    casts: Option<CastLog>,
+}
+
 /// Plays one bot till the deadline: the bots' own runner, roaming near its spawn and fighting what
 /// it finds, over the WebSocket.
 async fn play(
@@ -312,27 +343,30 @@ async fn play(
     world: Arc<World>,
     counts: Arc<Counts>,
     deadline: Instant,
+    way: Way,
 ) -> anyhow::Result<()> {
+    let Way { lag, spam, casts } = way;
     let (ws, _) = tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{port}/play?name={name}"))
         .await
         .with_context(|| format!("{name} couldn't connect"))?;
     // Reading and writing go on apart, so a server slow to read never stops the bot reading.
     let (mut sink, mut stream) = ws.split();
-    let (heard_tx, heard) = tokio::sync::mpsc::unbounded_channel::<anyhow::Result<Value>>();
+    let (heard_tx, heard) = tokio::sync::mpsc::unbounded_channel::<Heard>();
     let reading = counts.clone();
     tokio::spawn(async move {
         loop {
             let m = next_text(&mut stream, &reading).await;
             let done = !matches!(m, Ok(Some(_)));
-            let _ = heard_tx.send(m.and_then(|m| m.context("disconnected")));
+            let _ = heard_tx.send((Instant::now(), m.and_then(|m| m.context("disconnected"))));
             if done {
                 return;
             }
         }
     });
-    let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<ClientMessage>();
+    let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<(Instant, ClientMessage)>();
     let writer = tokio::spawn(async move {
-        while let Some(m) = outgoing.recv().await {
+        while let Some((sent, m)) = outgoing.recv().await {
+            tokio::time::sleep_until((sent + lag).into()).await;
             let Ok(text) = serde_json::to_string(&m) else {
                 continue;
             };
@@ -344,7 +378,7 @@ async fn play(
     });
     // A runner isn't Send, so each plays on a thread of its own, a tick at a time.
     let played = tokio::task::spawn_blocking(move || {
-        let mut runner = Runner::new(Box::new(Roam::new(i, &name)?));
+        let mut runner = Runner::new(Box::new(Roam::new(i, &name, spam.as_ref())?));
         let grounds: Mutex<HashMap<String, Arc<dyn NavGround>>> = Mutex::new(HashMap::new());
         let (source, dungeons) = (world.source.clone(), world.dungeons.clone());
         runner.ground = Box::new(move |continent| {
@@ -358,10 +392,15 @@ async fn play(
         runner.class = Box::new(move |id| classes.iter().find(|c| c.id == id).cloned());
         let mut conn = Channels {
             heard,
+            waiting: VecDeque::new(),
+            lag,
             out,
             closed: None,
             counts,
             entered: false,
+            me: 0,
+            casts,
+            name: name.clone(),
         };
         let start = Instant::now();
         while Instant::now() < deadline {
@@ -379,23 +418,86 @@ async fn play(
     played
 }
 
-/// A bot's connection: what the WebSocket's reader heard, and what's to write. It counts the bot
-/// in to those playing as it enters, and out as it goes.
+/// A message the WebSocket's reader heard, and when.
+type Heard = (Instant, anyhow::Result<Value>);
+
+/// A bot's connection: what the WebSocket's reader heard, held back by `lag`, and what's to
+/// write. It counts the bot in to those playing as it enters, and out as it goes, and writes down
+/// its presses and what it hears of its casts.
 struct Channels {
-    heard: tokio::sync::mpsc::UnboundedReceiver<anyhow::Result<Value>>,
-    out: tokio::sync::mpsc::UnboundedSender<ClientMessage>,
+    heard: tokio::sync::mpsc::UnboundedReceiver<Heard>,
+    waiting: VecDeque<Heard>,
+    lag: Duration,
+    out: tokio::sync::mpsc::UnboundedSender<(Instant, ClientMessage)>,
     closed: Option<String>,
     counts: Arc<Counts>,
     entered: bool,
+    /// The bot's character, once it's welcomed.
+    me: i64,
+    casts: Option<CastLog>,
+    name: String,
+}
+
+impl Channels {
+    /// Writes down `what` happened to the bot now, if its casts are being written down.
+    fn note(&self, what: &str) {
+        let Some(log) = &self.casts else { return };
+        let (since, file) = &**log;
+        if let Ok(mut file) = file.lock() {
+            let _ = writeln!(file, "{:.3} {} {what}", since.elapsed().as_secs_f64(), self.name);
+        }
+    }
+
+    /// Writes down what the bot heard of its own casts.
+    fn hear(&mut self, m: &Value) {
+        let kind = m["type"].as_str().unwrap_or("");
+        if kind == "welcome" {
+            self.me = m["you"]["id"].as_i64().unwrap_or(0);
+        }
+        let ability = m["ability"].as_str().unwrap_or("");
+        let mine = match kind {
+            "used" | "stopped" => m["id"].as_i64() == Some(self.me),
+            "hit" => m["from"].as_i64() == Some(self.me) && !ability.is_empty(),
+            "queued" => true,
+            "refused" => !ability.is_empty(),
+            _ => false,
+        };
+        if mine {
+            let why = m["why"].as_str().unwrap_or("");
+            self.note(format!("{kind} {ability} {why}").trim_end());
+        }
+    }
 }
 
 impl Conn for Channels {
     fn read(&mut self) -> Vec<ServerMessage> {
         use tokio::sync::mpsc::error::TryRecvError;
         let mut heard = Vec::new();
-        while self.closed.is_none() {
+        loop {
             match self.heard.try_recv() {
+                Ok(h) => self.waiting.push_back(h),
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    if self.waiting.is_empty() {
+                        self.closed = Some("disconnected".into());
+                    }
+                    break;
+                }
+            }
+        }
+        while self.closed.is_none() {
+            let due = self
+                .waiting
+                .front()
+                .is_some_and(|(at, _)| at.elapsed() >= self.lag);
+            let next = if due {
+                self.waiting.pop_front().map(|(_, m)| m)
+            } else {
+                None
+            };
+            match next.ok_or(TryRecvError::Empty) {
                 Ok(Ok(m)) => {
+                    self.hear(&m);
                     match m["type"].as_str() {
                         Some("welcome") if !self.entered => {
                             self.entered = true;
@@ -418,7 +520,10 @@ impl Conn for Channels {
     }
 
     fn send(&mut self, m: ClientMessage) {
-        let _ = self.out.send(m);
+        if let ClientMessage::Use(u) = &m {
+            self.note(&format!("press {}", u.ability));
+        }
+        let _ = self.out.send((Instant::now(), m));
     }
 
     fn closed(&self) -> Option<String> {
@@ -450,8 +555,13 @@ struct Roam {
 }
 
 impl Roam {
-    fn new(bot: usize, name: &str) -> anyhow::Result<Roam> {
-        let config: Config = serde_json::from_value(json!({"notice_feet": CHASE_FT}))?;
+    /// One that fights as its class does, or with only one ability, pressing it as `spam` says.
+    fn new(bot: usize, name: &str, spam: Option<&(String, f64)>) -> anyhow::Result<Roam> {
+        let config = match spam {
+            Some((ability, rate)) => json!({"notice_feet": CHASE_FT, "abilities": [ability], "spam": rate}),
+            None => json!({"notice_feet": CHASE_FT}),
+        };
+        let config: Config = serde_json::from_value(config)?;
         Ok(Roam {
             fight: Fight::new(&config).map_err(|e| anyhow::anyhow!("{e}"))?,
             name: name.to_string(),
@@ -551,6 +661,39 @@ mod tests {
                 .contains("per player: 20.00% of a core, settled, with 2.0 playing"),
             "{r}"
         );
+    }
+
+    #[test]
+    fn a_lagging_bot_hears_nothing_till_the_lag_is_over_and_notes_its_casts() {
+        let (tx, heard) = tokio::sync::mpsc::unbounded_channel();
+        let (out, _outgoing) = tokio::sync::mpsc::unbounded_channel();
+        let path = std::env::temp_dir().join(format!("casts-{}.log", std::process::id()));
+        let mut conn = Channels {
+            heard,
+            waiting: VecDeque::new(),
+            lag: Duration::from_millis(60),
+            out,
+            closed: None,
+            counts: Arc::new(Counts::default()),
+            entered: false,
+            me: 0,
+            casts: Some(Arc::new((
+                Instant::now(),
+                Mutex::new(std::fs::File::create(&path).unwrap()),
+            ))),
+            name: "Bot".into(),
+        };
+        let welcome = json!({"type": "welcome", "you": {"id": 7}});
+        let used = json!({"type": "used", "id": 7, "ability": "bolt"});
+        tx.send((Instant::now(), Ok(welcome))).unwrap();
+        tx.send((Instant::now(), Ok(used))).unwrap();
+        assert!(conn.read().is_empty(), "still on its way");
+        std::thread::sleep(Duration::from_millis(80));
+        assert_eq!(conn.read().len(), 2);
+        assert_eq!(conn.me, 7);
+        let noted = std::fs::read_to_string(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert!(noted.trim_end().ends_with("Bot used bolt"), "{noted}");
     }
 
     #[test]

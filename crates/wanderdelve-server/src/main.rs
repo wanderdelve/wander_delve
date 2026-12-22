@@ -158,6 +158,9 @@ async fn load_test(args: LoadTestArgs) -> anyhow::Result<()> {
         server: std::env::current_exe()?,
         server_log: args.server_log,
         packages: args.packages,
+        lag: std::time::Duration::from_millis(args.lag_ms),
+        spam: args.spam.map(|ability| (ability, args.spam_rate)),
+        casts: args.casts,
     };
     let report = wanderdelve_server::load_test::run(&test).await?;
     print!("{report}");
