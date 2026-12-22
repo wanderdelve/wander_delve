@@ -170,20 +170,32 @@ impl Screen for JoinScreen {
             });
             ui.separator();
             let row = rows.iter().find(|r| Some(&r.address) == self.picked.as_ref());
-            let mut pane = |ui: &mut egui::Ui| match row {
-                Some(row) => nav = self.pane(ui, shared, row),
+            let pane = |this: &mut Self, ui: &mut egui::Ui| match row {
+                Some(row) => this.pane(ui, shared, row),
                 None => {
                     ui.add_space(40.0);
                     ui.label(theme::muted("Pick a server."));
+                    Nav::Stay
                 }
             };
             if shared.phone {
-                egui::ScrollArea::vertical()
-                    .id_salt("server pane")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| ui.vertical(&mut pane));
+                // Join stays in sight under what scrolls, over the keyboard as you type.
+                ui.vertical(|ui| {
+                    let strip = 48.0 + 2.0 * ui.spacing().item_spacing.y;
+                    egui::ScrollArea::vertical()
+                        .id_salt("server pane")
+                        .auto_shrink([false, false])
+                        .max_height((ui.available_height() - strip).max(48.0))
+                        .show(ui, |ui| nav = ui.vertical(|ui| pane(self, ui)).inner);
+                    if let Some(row) = row {
+                        let joined = ui.horizontal(|ui| self.join(ui, row)).inner;
+                        if !matches!(joined, Nav::Stay) {
+                            nav = joined;
+                        }
+                    }
+                });
             } else {
-                ui.vertical(pane);
+                nav = ui.vertical(|ui| pane(self, ui)).inner;
             }
         });
         if matches!(nav, Nav::Open(_)) {
@@ -721,7 +733,24 @@ impl JoinScreen {
                 },
             );
         }
+        if shared.phone {
+            return Nav::Stay; // Join's under the pane
+        }
         ui.add_space(12.0);
+        self.join(ui, row)
+    }
+
+    /// The Join button for the server in `row`, once it's answered, or why it can't be joined.
+    fn join(&mut self, ui: &mut egui::Ui, row: &Row) -> Nav {
+        let Some(Ok(probed)) = self.probes.get(&row.address).and_then(|p| p.last.clone()) else {
+            return Nav::Stay;
+        };
+        let name = match probed.status.name.is_empty() {
+            true => row.name.clone(),
+            false => probed.status.name.clone(),
+        };
+        let mode = probed.status.login;
+        let logs_in = mode != Mode::Trusted || !self.password.is_empty();
         let stopped = format!("Its Game is {}, so no one can join.", probed.status.state.word());
         let versions = other_version(&probed.status.version, probed.status.protocol);
         let why_not = if let Some(versions) = &versions {

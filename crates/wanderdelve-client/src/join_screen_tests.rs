@@ -200,3 +200,17 @@ fn a_server_on_another_protocol_says_both_versions_and_who_updates() {
     let older = other_version("0.0.9", PROTOCOL_VERSION - 1).unwrap();
     assert!(older.ends_with("its host needs to update it."), "{older}");
 }
+
+#[test]
+fn on_a_phone_a_known_server_s_join_stays_in_sight() {
+    let server = testing::Server::at_sea();
+    let (_dir, mut shared) = testing::fresh();
+    shared.server = Some(server.addr.clone());
+    let mut h = testing::on_a_phone(egui_kittest::Harness::builder(), JoinScreen::default(), shared);
+    testing::wait_until_shows(&mut h, "1 package");
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(851.0, 393.0));
+    let join = h
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Join")
+        .rect();
+    assert!(screen.contains_rect(join), "Join's at {join:?}");
+}
