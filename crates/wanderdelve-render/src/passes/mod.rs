@@ -83,6 +83,11 @@ pub trait Pass: Send {
     fn busy(&self) -> bool {
         false
     }
+    /// Whether it's waiting on its threads for what it would draw, which takes as long as they
+    /// take, however many frames.
+    fn reading(&self) -> bool {
+        false
+    }
     /// Whether what it draws around (x, z), the place someone stands, is ready to draw.
     fn ready_around(&self, _x: f64, _z: f64) -> bool {
         true

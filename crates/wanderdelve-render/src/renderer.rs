@@ -347,6 +347,12 @@ impl Renderer {
         self.lights.busy() || self.passes.iter().any(|pass| pass.busy())
     }
 
+    /// Whether it's waiting on threads for what it would draw, as `busy` can be for however many
+    /// frames.
+    pub fn reading(&self) -> bool {
+        self.lights.busy() || self.passes.iter().any(|pass| pass.reading())
+    }
+
     /// Whether what's drawn around (x, z), the place someone stands, is ready: the buildings they
     /// might be in among it.
     pub fn ready_around(&self, x: f64, z: f64) -> bool {

@@ -842,6 +842,12 @@ impl Pass for GroundPass {
             || self.holes.as_ref().is_some_and(HolesWorker::busy)
     }
 
+    fn reading(&self) -> bool {
+        self.far.busy()
+            || self.loader.as_ref().is_some_and(Loader::busy)
+            || self.holes.as_ref().is_some_and(HolesWorker::busy)
+    }
+
     fn draw_ahead(&self, encoder: &mut wgpu::CommandEncoder, frame: &wgpu::BindGroup) {
         self.bake.draw_light(encoder, frame);
     }

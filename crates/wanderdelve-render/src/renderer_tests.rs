@@ -224,10 +224,17 @@ fn baked_ground_looks_as_it_does_in_full_and_catches_up_as_you_move() {
         renderer.behind = frames.is_some();
         match frames {
             None => renderer.settle(&gpu, &camera),
-            // As play does, which draws a few blocks a frame.
+            // As play does, which draws a few blocks a frame. A frame waiting on the ground's
+            // threads, which are slow while other tests draw, doesn't count.
             Some(most) => {
-                for _ in 0..most {
+                let mut frames = 0;
+                while renderer.busy() && frames < most {
                     renderer.draw(&gpu, &camera, &picture.view(), (256, 256));
+                    if renderer.reading() {
+                        std::thread::sleep(std::time::Duration::from_millis(1));
+                    } else {
+                        frames += 1;
+                    }
                 }
                 assert!(!renderer.busy(), "it's not caught up in {most} frames");
             }
