@@ -186,15 +186,27 @@ impl<S: CombatState> Combat<S> {
         };
         let mut h = hit(m, on, "damage");
         let theirs = self.stats_of(on, Some(&ctx), now);
+        let mine = self.stats_of(
+            m,
+            Some(&HitContext {
+                other: on,
+                ..ctx.clone()
+            }),
+            now,
+        );
         let (Some(target), Some(mob)) = (self.units.get(&on), self.units.get(&m)) else {
             return;
         };
         let front = facing(target.body.at, target.body.yaw, mob.body.at);
         let level = crate::stealth::level_of(target);
         let (mob_level, training) = (mob.base.level, mob.mob.as_ref().is_some_and(|d| d.training));
+        // Its base damageDone scales its abilities by level, as its swing already is: only what
+        // its statuses do to that counts here.
+        let own = mob.base.damage_done;
+        let done = if own > 0.0 { mine.damage_done / own } else { 1.0 };
         if !self.avoided(on, m, &theirs, true, front, &ctx, &mut h, now) {
             let (hits, _) = mob_up(mob_level - level);
-            let mut n = theirs.taken(base, &ctx, level) * hits;
+            let mut n = theirs.taken(base * done, &ctx, level) * hits;
             let blocked = blocks(&theirs, true, front, &mut *self.roll);
             if blocked {
                 n *= 1.0 - theirs.block_share();
@@ -204,11 +216,15 @@ impl<S: CombatState> Combat<S> {
             if training {
                 n = n.min(self.units.get(&on).map_or(0.0, |v| v.health) - 1.0);
             }
-            self.harm(Some(m), on, n.max(0.0), &mut h, None, now);
+            let n = n.max(0.0);
+            self.harm(Some(m), on, n, &mut h, None, now);
             if blocked {
                 self.fire(Event::new("block", on, m).ctx(&ctx).amount(n), now);
             }
-            self.fire(Event::new("takeDamage", on, m).ctx(&ctx).amount(n), now);
+            self.show_hit(on, on, h);
+            // As a character's swing does: what the mob holds and who it hit hear of it.
+            self.damaged(m, on, n, false, &ctx, now);
+            return;
         }
         self.show_hit(on, on, h);
     }

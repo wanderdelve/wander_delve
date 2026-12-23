@@ -1091,3 +1091,34 @@ fn a_multiplier_can_follow_the_holders_level() {
         assert!(got > plain * 2.0, "{watch}: {got} ten levels on");
     }
 }
+
+/// A mob's swing goes through its own damageDone and fires dealDamage, so a status on it can
+/// weaken its swings and hear of them.
+#[test]
+fn a_mobs_swing_counts_its_statuses() {
+    let swing = |on_mob: &str| {
+        let (mut f, p) =
+            triggered(r#"[{"type":"stat","stat":"dodge","add":-3},{"type":"stat","stat":"parry","add":-3}]"#);
+        f.add_statuses(
+            p,
+            serde_json::from_str(&format!(r#"[{{"id":"weak","name":"Weak","effects":{on_mob}}}]"#)).unwrap(),
+        );
+        f.put_on(-1, "weak", p);
+        let at = f.cm.get(-1).unwrap().body.at;
+        let u = f.cm.get_mut(p).unwrap();
+        u.fighter.as_mut().unwrap().sparring = true;
+        u.body.at = [at[0], at[1], at[2] - 5.0];
+        u.body.yaw = 0.0;
+        f.set_dice(0.5);
+        let was = f.health(p);
+        f.pass(0.4);
+        (was - f.health(p), f.resource(p, "grit"))
+    };
+    let (plain, _) = swing("[]");
+    assert!(plain > 0.0, "it didn't swing");
+    let (weak, grit) = swing(&format!(
+        r#"[{{"type":"stat","stat":"damageDone","multiply":0.5}},{{"type":"trigger","on":"dealDamage",{GIVE_GRIT}}}]"#
+    ));
+    assert!((weak - plain / 2.0).abs() < 1e-6, "took {weak} of {plain}");
+    assert_eq!(grit, 1.0, "its dealDamage fired");
+}
