@@ -29,6 +29,27 @@ fn manage_lists_the_games_with_their_worlds_and_whether_they_run() {
 }
 
 #[test]
+fn a_game_whose_save_doesnt_read_shows_why_by_its_name() {
+    let dir = tempfile::tempdir().unwrap();
+    game_in(dir.path(), "mine", "Mine");
+    let folder = dir.path().join("games/mine");
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    std::fs::write(game.save(), "not a database").unwrap();
+    let row = manage::row(dir.path(), &folder);
+    assert_eq!(
+        (row.name.as_str(), row.summary().as_str()),
+        ("Mine", "Doesn't read")
+    );
+    let why = row.game.unwrap_err();
+    assert!(why.starts_with("Its save doesn't read: "), "{why}");
+    let broken = dir.path().join("games/broken");
+    std::fs::create_dir_all(&broken).unwrap();
+    std::fs::write(broken.join("game.toml"), "nonsense").unwrap();
+    let why = manage::row(dir.path(), &broken).game.unwrap_err();
+    assert!(why.starts_with("Its game.toml doesn't read: "), "{why}");
+}
+
+#[test]
 fn a_game_is_made_of_an_installed_world() {
     let dir = tempfile::tempdir().unwrap();
     let world = game_in(dir.path(), "first", "First");

@@ -17,7 +17,7 @@ pub struct GameRow {
     pub folder: PathBuf,
     /// Its name, or its folder's where it doesn't read.
     pub name: String,
-    /// The Game, or why it doesn't read.
+    /// The Game, or a sentence on why it or its save doesn't read.
     pub game: Result<Game, String>,
     pub running: bool,
     /// Each package it pins, and whether it's installed.
@@ -76,7 +76,21 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
     let installed = Packages::new(packages_dir(root));
     match Game::read_any(folder) {
         Ok((game, old_file)) => {
-            let format_upgrade = game.format_upgrade(old_file, &installed).ok().flatten();
+            let format_upgrade = match game.format_upgrade(old_file, &installed) {
+                Ok(up) => up,
+                // A save that won't read is shown, not found out later by another error.
+                Err(e) => {
+                    return GameRow {
+                        folder: folder.to_path_buf(),
+                        name: game.file.name.clone(),
+                        game: Err(format!("Its save doesn't read: {e}")),
+                        running: false,
+                        packages: Vec::new(),
+                        newer_world: None,
+                        format_upgrade: None,
+                    };
+                }
+            };
             // A release in an older format is there, to be upgraded.
             let old: Vec<&str> = format_upgrade
                 .iter()
@@ -107,7 +121,7 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
         Err(e) => GameRow {
             folder: folder.to_path_buf(),
             name: shown,
-            game: Err(e.to_string()),
+            game: Err(format!("Its game.toml doesn't read: {e}")),
             running: false,
             packages: Vec::new(),
             newer_world: None,
