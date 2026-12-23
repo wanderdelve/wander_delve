@@ -875,40 +875,48 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
         b.mail = false;
     }
     b.part = BODY_PART;
-    // Shoulder armor: a cloth mantle over both shoulders, cut as a circle round the neck: it
-    // slopes from the neck over the shoulders like a roof, then hangs straight down outside the
-    // upper arms to a trimmed hem. Otherwise a piece rides on each shoulder, with the arms.
+    // Shoulder armor: a cloth mantle over both shoulders, cut as a circle round the neck: it lies
+    // on the chest and back just outside the torso, slopes straight from the neck along the
+    // shoulders, then falls over the tops of the arms to a trimmed hem. Otherwise a piece rides on
+    // each shoulder, with the arms.
     if let Some(p) = armor.shoulders
         && p.kind == Kind::Cloth
     {
         let (sw, ua) = (shape.shoulder_width, shape.limbs[0]);
-        let width = sw + ua * 1.15;
-        let depth = (shape.torso[2][1] * bulk(chest) + shape.swell * 0.26) * 1.15 + 0.04;
+        let width = sw + ua * 1.1;
+        let swell = shape.swell * 0.24;
         let hem = j.shoulder.y - 0.3;
-        let tip = j.shoulder.y + ua * 1.05;
+        let tip = j.shoulder.y + ua * 0.9;
         let neck_y = j.head.y - 0.04;
         let tip_f = (tip - hem) / (neck_y - hem);
         let (neck_w, neck_d) = (0.24, 0.22);
+        let span = neck_y - hem;
+        // Just outside the torso, chest swell and all, at each height.
+        let lie = move |f: f32| {
+            let (_, d) = torso_r(f_of(hem + span * f).min(0.9));
+            d + swell + 0.05
+        };
         b.part = p.part;
         b.tube(
             Vec3::new(0.0, hem, 0.0),
             Vec3::new(0.0, neck_y, 0.0),
             x,
             18,
-            &[0.0, 0.1, tip_f * 0.6, tip_f, tip_f + (1.0 - tip_f) * 0.5, 1.0],
+            &[0.0, 0.08, tip_f * 0.5, tip_f, tip_f + (1.0 - tip_f) * 0.5, 1.0],
             move |f| {
                 if f <= tip_f {
-                    // The drop, flaring a little to the hem.
-                    let out = 1.0 + 0.16 * (1.0 - f / tip_f).powi(2);
-                    (width * out, depth * out)
+                    // Over the arms, flaring a little to the hem.
+                    let out = 1.0 + 0.1 * (1.0 - f / tip_f).powi(2);
+                    (width * out, lie(f))
                 } else {
-                    // The slope, a little rounded over the shoulders.
                     let t = (f - tip_f) / (1.0 - tip_f);
-                    let t = t * t * (3.0 - 2.0 * t) * 0.6 + t * 0.4;
-                    (width + (neck_w - width) * t, depth + (neck_d - depth) * t)
+                    (
+                        width + (neck_w - width) * t,
+                        lie(f).max(neck_d) + (neck_d - lie(f).max(neck_d)) * t * t,
+                    )
                 }
             },
-            move |f| if f < 0.1 { p.trim } else { p.main },
+            move |f| if f < 0.08 { p.trim } else { p.main },
             move |_| one(s3),
             false,
         );
