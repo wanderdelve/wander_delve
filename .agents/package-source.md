@@ -45,7 +45,7 @@ Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't
   "slug": "emberwake",
   "name": "Emberwake",
   "version": "0.1",
-  "format": "1.3",
+  "format": "1.4",
   "dependencies": []
 }
 ```
@@ -53,7 +53,7 @@ Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't
 - `slug` names the package everywhere: in ids from other packages (`<slug>:<id>`) and in its installed file's name. It's lowercase letters, digits and `-`, starting with a letter.
 - A package has no kind, and any package may hold anything: records, Lands and assets. A package that holds a `world` record is a World. Small packages that each hold one sort of thing, such as a System's classes or a set of objects, are easier to share and reuse, but nothing makes a package keep to one. Releases made while packages had a `kind` still have it, and it's ignored.
 - `version` is `major.minor`. A new minor version only adds to what the one before had: anything else, such as taking a thing away or changing what an id means, is a new major version.
-- `format` is the source format's version, `major.minor`, now `1.3`. A new minor only adds to the format, so an app reads every older minor of its own major as it is. A new major renames, takes away or changes something, and a package in an older major has to be upgraded before it's read. A reader refuses a format newer than its own, minor included, saying to upgrade the app. A whole number, such as `1`, is that major's `.0`, as packages from before formats had a minor give it.
+- `format` is the source format's version, `major.minor`, now `1.4`. A new minor only adds to the format, so an app reads every older minor of its own major as it is. A new major renames, takes away or changes something, and a package in an older major has to be upgraded before it's read. A reader refuses a format newer than its own, minor included, saying to upgrade the app. A whole number, such as `1`, is that major's `.0`, as packages from before formats had a minor give it.
 - Each dependency names a package it builds on by `slug`, with `version`, the lowest version it works with (it also works with later versions of the same major, since a new minor version only adds: `1.3` takes any 1.x from 1.3, and `0.2` any 0.x from 0.2), `hash`, its release zip's SHA-256 in 64 lowercase hex digits to pin exactly that release, or both. Only a World names a hash: another package that does isn't released, and its manifest can't be changed till the hash goes. A Game made from a World pins one release of each package, the newest that meets every need of it, whatever order they're listed in, and the World's hash where it gives one: where another package needs a later version than that, the Game is refused, saying which. A dependency pinned by both is pinned even when it isn't installed yet, to be supplied.
 
 ## Sets

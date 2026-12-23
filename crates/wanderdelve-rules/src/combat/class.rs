@@ -37,6 +37,8 @@ pub struct Class {
     pub mastery: Option<Mastery>,
     /// Multiplies its abilities' amounts by level, on the game's default curve.
     pub level_curve: LevelCurve,
+    /// Multiplies their heals and absorbs by level in place of level_curve. None is level_curve.
+    pub heal_curve: Option<LevelCurve>,
     /// Its auto-attack's own level curve, as an ability's is.
     pub auto_attack_curve: LevelCurve,
 }
@@ -91,6 +93,8 @@ pub struct Specialization {
     pub offhands_level: i64,
     /// Multiplies its characters' ability amounts by level, on the class's curve.
     pub level_curve: LevelCurve,
+    /// Multiplies their heals and absorbs by level in place of level_curve. None is level_curve.
+    pub heal_curve: Option<LevelCurve>,
     /// Its own mastery, in place of the class's.
     pub mastery: Option<Mastery>,
     /// The primary stat its characters use, which gear's `primary` becomes. Left out, the

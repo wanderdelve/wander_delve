@@ -56,3 +56,54 @@ fn ability_numbers_are_what_a_use_comes_to() {
     assert_eq!((ward[1].kind.as_str(), ward[1].min), ("absorb", 100.0));
     assert!(numbers(tips(""), "later001").is_empty(), "not learned yet");
 }
+
+/// What a cast heal, a periodic heal over 2 s, an absorb and a hit come to in a fight, for a
+/// class with `curves`.
+fn landed(curves: serde_json::Value) -> [f64; 4] {
+    let (mut f, p) = crate::harness::status_fight(&[
+        (
+            "regrow",
+            r#"[{"type": "periodic", "every": 1, "does": "heal", "amount": 10}]"#,
+        ),
+        ("warded", r#"[{"type": "absorb", "amount": 100}]"#),
+    ]);
+    let c = f.class_mut(p);
+    c.level_curve = serde_json::from_value(curves["levelCurve"].clone()).unwrap();
+    c.heal_curve = serde_json::from_value(curves["healCurve"].clone()).unwrap();
+    f.set_dice(0.5);
+    f.use_(p, "hit");
+    f.pass(0.5);
+    let hit = f.damage(-1);
+    let u = f.cm.get_mut(p).unwrap();
+    (u.base.max_health, u.max_health) = (10_000.0, 10_000.0);
+    f.cm.set_health(p, 1_000.0);
+    let was = f.health(p);
+    f.use_(p, "soothe");
+    f.pass(0.1);
+    let soothed = f.health(p) - was;
+    let was = f.health(p);
+    f.use_(p, "regrow");
+    f.pass(2.05);
+    let regrown = f.health(p) - was;
+    f.use_(p, "warded");
+    f.pass(0.1);
+    let warded = crate::facts::absorb_on(f.cm.get(p).unwrap());
+    [soothed, regrown, warded, hit]
+}
+
+#[test]
+fn heals_periodic_heals_and_absorbs_grow_by_the_heal_curve_and_damage_doesnt() {
+    use serde_json::json;
+    let one = landed(json!({"levelCurve": [[1, 2]], "healCurve": null}));
+    let split = landed(json!({"levelCurve": [[1, 2]], "healCurve": [[1, 3]]}));
+    assert!(one.iter().all(|n| *n > 0.0), "{one:?}");
+    for (i, what) in ["a heal", "a periodic heal", "an absorb"].iter().enumerate() {
+        assert!(
+            (split[i] / one[i] - 1.5).abs() < 0.05,
+            "{what}: {} against {}",
+            split[i],
+            one[i]
+        );
+    }
+    assert_eq!(split[3], one[3], "damage");
+}

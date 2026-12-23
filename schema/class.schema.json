@@ -213,6 +213,10 @@
       "$ref": "common.schema.json#/$defs/levelCurve",
       "description": "multiplies its abilities' amounts at the caster's level, on top of the game's default curve"
     },
+    "healCurve": {
+      "$ref": "common.schema.json#/$defs/levelCurve",
+      "description": "multiplies its heals, periodic heals and absorbs in place of levelCurve; left out, they follow levelCurve"
+    },
     "autoAttackCurve": {
       "$ref": "common.schema.json#/$defs/levelCurve",
       "description": "multiplies its auto-attack's damage at the attacker's level, as an ability's own curve does, on top of the game's, class's and specialization's"
@@ -384,6 +388,10 @@
         "levelCurve": {
           "$ref": "common.schema.json#/$defs/levelCurve",
           "description": "multiplies its characters' ability amounts at their level, on top of the class's curve"
+        },
+        "healCurve": {
+          "$ref": "common.schema.json#/$defs/levelCurve",
+          "description": "multiplies its characters' heals, periodic heals and absorbs in place of levelCurve, on top of the class's heal curve; left out, they follow levelCurve"
         },
         "primaryStat": {
           "enum": [

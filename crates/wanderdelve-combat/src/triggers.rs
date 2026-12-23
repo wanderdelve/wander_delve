@@ -366,7 +366,10 @@ impl<S: CombatState> Combat<S> {
         };
         let mut effect = (**inner).clone();
         if grows(&effect.r#type) {
-            effect.amount = effect.amount.levelled(self.level_scale_of(caster_id, held));
+            let heals = wanderdelve_rules::combat::heals(&effect.r#type, "");
+            effect.amount = effect
+                .amount
+                .levelled(self.level_scale_of(caster_id, held, heals));
         }
         effect.amount.min += effect.amount.share_of_trigger * ev.amount;
         effect.amount.max += effect.amount.share_of_trigger * ev.amount;

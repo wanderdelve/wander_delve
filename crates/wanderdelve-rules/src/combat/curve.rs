@@ -156,10 +156,27 @@ impl Class {
 
     /// level_scale with another curve as the game's own.
     pub fn level_scale_on(&self, game: &LevelCurve, spec: &str, a: Option<&Ability>, level: i64) -> f64 {
-        let mut by = game.at(level) * self.level_curve.at(level);
+        self.scale_for(game, spec, a, level, false)
+    }
+
+    /// level_scale_on for a heal or absorb when `heals`, by the class's and specialization's heal
+    /// curves where they have them.
+    pub fn scale_for(
+        &self,
+        game: &LevelCurve,
+        spec: &str,
+        a: Option<&Ability>,
+        level: i64,
+        heals: bool,
+    ) -> f64 {
+        let pick = |own: &LevelCurve, heal: &Option<LevelCurve>| match heal {
+            Some(h) if heals => h.at(level),
+            _ => own.at(level),
+        };
+        let mut by = game.at(level) * pick(&self.level_curve, &self.heal_curve);
         for s in &self.specializations {
             if s.id == spec {
-                by *= s.level_curve.at(level);
+                by *= pick(&s.level_curve, &s.heal_curve);
             }
         }
         if let Some(a) = a {
@@ -167,6 +184,13 @@ impl Class {
         }
         by
     }
+}
+
+/// Whether an effect, of `kind` and doing `does` when it's periodic, heals or shields, and so
+/// grows by the heal curves: a heal, a periodic heal, an absorb, and what a status is given, which
+/// is an absorb's size.
+pub fn heals(kind: &str, does: &str) -> bool {
+    matches!(kind, "heal" | "absorb" | "status") || (kind == "periodic" && does == "heal")
 }
 
 impl Amount {
@@ -302,6 +326,59 @@ mod tests {
             assert!(close(got, want), "{spec:?} with {}: got {got}", a.is_some());
         }
         assert_eq!(c.level_scale_on(&game, "", None, 1), 1.0, "at 1");
+    }
+
+    #[test]
+    fn heals_grow_by_the_heal_curves_where_there_are_any() {
+        let game = curve(&[(1, 2.0)]);
+        let spec = |id: &str, heal: Option<f64>| Specialization {
+            id: id.into(),
+            level_curve: curve(&[(1, 3.0)]),
+            heal_curve: heal.map(|h| curve(&[(1, h)])),
+            ..Specialization::default()
+        };
+        let c = Class {
+            level_curve: curve(&[(1, 5.0)]),
+            heal_curve: Some(curve(&[(1, 7.0)])),
+            specializations: vec![spec("own", Some(11.0)), spec("plain", None)],
+            ..Class::default()
+        };
+        for (spec, heals, want) in [
+            ("own", false, 30.0),
+            ("own", true, 154.0),
+            ("plain", true, 42.0),
+            ("", true, 14.0),
+        ] {
+            assert_eq!(
+                c.scale_for(&game, spec, None, 1, heals),
+                want,
+                "{spec:?} heals {heals}"
+            );
+        }
+        let plain = Class {
+            level_curve: curve(&[(1, 5.0)]),
+            ..Class::default()
+        };
+        assert_eq!(
+            plain.scale_for(&game, "", None, 1, true),
+            10.0,
+            "with no heal curves"
+        );
+        let read: Class = serde_json::from_str(
+            r#"{"healCurve": [[1, 4]], "specializations": [{"id": "s", "healCurve": [[1, 6]]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(read.scale_for(&game, "s", None, 1, true), 48.0, "read from JSON");
+        for (kind, does, want) in [
+            ("heal", "", true),
+            ("absorb", "", true),
+            ("status", "", true),
+            ("periodic", "heal", true),
+            ("periodic", "damage", false),
+            ("damage", "", false),
+        ] {
+            assert_eq!(heals(kind, does), want, "{kind} {does}");
+        }
     }
 
     #[test]

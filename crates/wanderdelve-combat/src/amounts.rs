@@ -85,7 +85,11 @@ impl<S: CombatState> Combat<S> {
         let mut out = amount_of(c, e, count);
         if c.status.is_none() && grows(&e.r#type) {
             // a status's trigger is levelled as it fires
-            out = out.levelled(self.level_scale(u, Some(&c.ability)));
+            out = out.levelled(self.level_scale(
+                u,
+                Some(&c.ability),
+                wanderdelve_rules::combat::heals(&e.r#type, ""),
+            ));
         }
         if e.split && count > 1 {
             out = out.grown(1.0 / count as f64);
@@ -363,7 +367,7 @@ impl<S: CombatState> Combat<S> {
                 continue;
             }
             has = true;
-            let mut amount = e.amount.levelled(self.level_scale_of(u, &held));
+            let mut amount = e.amount.levelled(self.level_scale_of(u, &held, true));
             if e.amount == Amount::default()
                 && let Some(given) = given
             {
@@ -520,8 +524,8 @@ impl<S: CombatState> Combat<S> {
     /// What a unit's ability amounts grow by at its level, for its class's own abilities: a
     /// player's by its class and specialization, and a summon's by its summoner's. Other mobs'
     /// numbers come from their level already, and an item's use or another's ability doesn't grow
-    /// with a class.
-    pub(crate) fn level_scale(&self, u: i64, a: Option<&Ability>) -> f64 {
+    /// with a class. A heal or absorb grows by the heal curves, when `heals`.
+    pub(crate) fn level_scale(&self, u: i64, a: Option<&Ability>, heals: bool) -> f64 {
         let u = self.summoned(u).map_or(u, |s| s.owner);
         let Some(f) = self.units.get(&u).and_then(|u| u.fighter.as_ref()) else {
             return 1.0;
@@ -532,12 +536,12 @@ impl<S: CombatState> Combat<S> {
         if !self.present(u) || class.ability(&a.id).is_none() {
             return 1.0;
         }
-        class.level_scale_on(&self.game_curve, &f.build.specialization, Some(a), f.level)
+        class.scale_for(&self.game_curve, &f.build.specialization, Some(a), f.level, heals)
     }
 
     /// The level scale for what a held status does: the ability that applied it's, or with none,
     /// its class and specialization's alone, as for a passive.
-    pub(crate) fn level_scale_of(&self, u: i64, held: &Held) -> f64 {
+    pub(crate) fn level_scale_of(&self, u: i64, held: &Held, heals: bool) -> f64 {
         let u = self.summoned(u).map_or(u, |s| s.owner);
         let Some(f) = self.units.get(&u).and_then(|u| u.fighter.as_ref()) else {
             return 1.0;
@@ -548,11 +552,12 @@ impl<S: CombatState> Combat<S> {
         if !self.present(u) || !held.owner.as_ref().is_some_and(|o| Arc::ptr_eq(o, class)) {
             return 1.0;
         }
-        class.level_scale_on(
+        class.scale_for(
             &self.game_curve,
             &f.build.specialization,
             class.ability(&held.ability),
             f.level,
+            heals,
         )
     }
 

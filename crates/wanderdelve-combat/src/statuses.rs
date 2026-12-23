@@ -339,7 +339,11 @@ impl<S: CombatState> Combat<S> {
         }
         let mut base = e.amount.clone();
         if e.does != "resource" {
-            base = base.levelled(self.level_scale_of(u, held));
+            base = base.levelled(self.level_scale_of(
+                u,
+                held,
+                wanderdelve_rules::combat::heals(&e.r#type, &e.does),
+            ));
         }
         let base = base.spending(held.spent);
         // A share of something or of missing health is worked out as each tick lands.

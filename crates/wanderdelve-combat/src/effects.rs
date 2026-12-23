@@ -526,7 +526,7 @@ impl<S: CombatState> Combat<S> {
         };
         let key = StatusKey::new(id, u);
         let facts = self.facts(on, u, now);
-        let scale = self.level_scale_of(u, held);
+        let scales = [false, true].map(|h| self.level_scale_of(u, held, h));
         for (i, each) in held.def.effects.iter().enumerate() {
             let period = held.def.period(each);
             if each.r#type != "periodic" || period <= 0.0 {
@@ -559,7 +559,7 @@ impl<S: CombatState> Combat<S> {
             };
             let amount = each
                 .amount
-                .levelled(scale)
+                .levelled(scales[wanderdelve_rules::combat::heals(&each.r#type, &each.does) as usize])
                 .spending(held.spent)
                 .scaled(stacks as f64);
             let (mut total, mut crit) = (0.0, false);

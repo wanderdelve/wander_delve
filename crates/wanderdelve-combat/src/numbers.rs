@@ -48,13 +48,14 @@ impl<S: CombatState> Combat<S> {
             }
         }
         c.spent = self.counted_spent(u, &c);
-        let scale = self.level_scale(u, Some(&a));
+        let scales = [false, true].map(|h| self.level_scale(u, Some(&a), h));
         for e in &a.effects {
             match e.r#type.as_str() {
                 "damage" | "heal" => {
                     let mut amount = amount_of(&c, e, 1);
                     if grows(&e.r#type) {
-                        amount = amount.levelled(scale);
+                        amount =
+                            amount.levelled(scales[wanderdelve_rules::combat::heals(&e.r#type, "") as usize]);
                     }
                     let mut ctx = HitContext {
                         schools: schools_of(&e.school, &e.schools, Some(&a)),
@@ -87,7 +88,7 @@ impl<S: CombatState> Combat<S> {
                         param: e.param.clone(),
                         ..AbilityNumber::default()
                     });
-                    out.extend(self.status_numbers(u, &a, s, duration, scale, c.spent, now));
+                    out.extend(self.status_numbers(u, &a, s, duration, scales, c.spent, now));
                 }
                 _ => {}
             }
@@ -104,7 +105,7 @@ impl<S: CombatState> Combat<S> {
         a: &Ability,
         s: &Status,
         duration: f64,
-        scale: f64,
+        scales: [f64; 2],
         spent: f64,
         now: Time,
     ) -> Vec<AbilityNumber> {
@@ -123,7 +124,10 @@ impl<S: CombatState> Combat<S> {
                     no_crit: s.no_crit,
                     ..HitContext::default()
                 };
-                let amount = e.amount.levelled(scale).spending(spent);
+                let amount = e
+                    .amount
+                    .levelled(scales[wanderdelve_rules::combat::heals(&e.r#type, &e.does) as usize])
+                    .spending(spent);
                 let on_self = e.affects.is_empty() && a.target == "self";
                 let Some(n) = self.rolled_range(u, &e.does, &amount, &ctx, on_self, now) else {
                     continue;
@@ -147,7 +151,7 @@ impl<S: CombatState> Combat<S> {
                     ..AbilityNumber::default()
                 });
             } else if e.r#type == "absorb" {
-                let mut amount = e.amount.levelled(scale);
+                let mut amount = e.amount.levelled(scales[1]);
                 if amount.max_health != 0.0 {
                     amount = amount.on(max_health);
                 }
