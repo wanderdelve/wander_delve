@@ -238,6 +238,10 @@ pub(super) fn spec_fields(m: &Rc<Made>) -> Vec<Field> {
             .none("none")
             .hint("the job it's built for in a group"),
         select("status", m.statuses.clone()).none("none").adv(""),
+        select("primaryStat", opts(&["strength", "agility", "intellect"]))
+            .label("primary stat")
+            .none("the class's first")
+            .hint("what gear's primary stat becomes for it"),
         multi("abilities", m.abilities.clone()),
         multi("offhands", opts(&offhands))
             .label("off hands")

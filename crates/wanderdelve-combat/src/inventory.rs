@@ -131,6 +131,7 @@ impl<S: CombatState> Combat<S> {
     /// comes with them.
     pub fn shown_item(&self, id: i64, at: &str, e: &Entry) -> ShownItem {
         let (it, known) = self.loot.items.resolve(e);
+        let following = it.stats.get(items::WEARER_PRIMARY).copied().unwrap_or(0.0);
         let it = it.for_wearer(&self.first_primary(id));
         let mut s = ShownItem {
             at: at.to_string(),
@@ -152,6 +153,11 @@ impl<S: CombatState> Combat<S> {
             slots: it.slots,
             ..ShownItem::default()
         };
+        if following > 0.0 {
+            s.following = following;
+            s.follows_as = self.first_primary(id);
+            s.other_primaries = self.other_primaries(id);
+        }
         if it.worth() > 0 {
             s.sell_price = sell_price(&it);
         }

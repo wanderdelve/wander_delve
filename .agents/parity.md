@@ -22,6 +22,7 @@ Messages the native client uses that the Go server doesn't have:
 - `questMarks`' `continent` and `at`, where each NPC with something for you stands, so the maps mark those out of sight.
 - `flags`, the character flags you have.
 - `shownItem`'s `iconColors`, the colours an item's icon is drawn in.
+- `shownItem`'s `following`, `followsAs` and `otherPrimaries`: how much of an item's stats follows the wearer's specialization, as which stat now, and the stats it would be for the class's other specializations.
 - `POST /reports`, an HTTP route for filing problem reports with a screenshot, which the save file keeps. The old client filed them through Rails.
 
 ## Ported differently

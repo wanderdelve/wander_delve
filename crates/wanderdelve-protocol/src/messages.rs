@@ -293,6 +293,16 @@ pub struct ShownItem {
     /// copper a vendor that repairs charges to mend what it's lost
     #[serde(default, rename = "repairCost", skip_serializing_if = "is_default")]
     pub repair_cost: i64,
+    /// for gear whose primary stat follows the wearer's specialization: the other primary stats the wearer's
+    /// class's specializations use, which it gives them at the same amount
+    #[serde(default, rename = "otherPrimaries", skip_serializing_if = "is_default")]
+    pub other_primaries: Vec<String>,
+    /// how much of its stats follows the wearer's specialization, as followsAs
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub following: f64,
+    /// the stat its following amount is for the wearer now
+    #[serde(default, rename = "followsAs", skip_serializing_if = "is_default")]
+    pub follows_as: String,
     /// how many fit in a bag slot
     #[serde(default, skip_serializing_if = "is_default")]
     pub stack: i64,

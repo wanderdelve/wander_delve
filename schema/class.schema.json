@@ -385,6 +385,14 @@
           "$ref": "common.schema.json#/$defs/levelCurve",
           "description": "multiplies its characters' ability amounts at their level, on top of the class's curve"
         },
+        "primaryStat": {
+          "enum": [
+            "strength",
+            "agility",
+            "intellect"
+          ],
+          "description": "the primary stat its characters use, which gear's primary becomes; left out, the class's first"
+        },
         "mastery": {
           "type": "object",
           "required": [

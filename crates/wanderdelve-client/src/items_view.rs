@@ -483,7 +483,12 @@ pub fn tooltip(ui: &mut egui::Ui, item: &ShownItem, level: i64) {
     );
     for line in items::item_lines(item, level) {
         let color = look_color(line.look);
-        if line.right.is_empty() {
+        if !line.aside.is_empty() {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(line.left).color(color));
+                ui.label(RichText::new(line.aside).color(theme::MUTED));
+            });
+        } else if line.right.is_empty() {
             ui.label(RichText::new(line.left).color(color));
         } else {
             ui.horizontal(|ui| {

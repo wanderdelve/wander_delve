@@ -310,13 +310,29 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
-    /// The first of a player's class's primary stats, which gear rolls for.
+    /// The primary stat a player's specialization uses, or its class's first, which gear rolls
+    /// for and gear's `primary` becomes.
     pub fn first_primary(&self, id: i64) -> String {
-        self.units
-            .get(&id)
-            .and_then(|u| u.class())
-            .and_then(|c| c.primary_stats.first().cloned())
+        let Some(f) = self.units.get(&id).and_then(|u| u.fighter.as_ref()) else {
+            return String::new();
+        };
+        f.class
+            .as_ref()
+            .map(|c| c.primary_for(&f.build))
             .unwrap_or_default()
+    }
+
+    /// The other primary stats a player's class's specializations use, past its own: what gear's
+    /// `primary` would be for them.
+    pub fn other_primaries(&self, id: i64) -> Vec<String> {
+        let Some(f) = self.units.get(&id).and_then(|u| u.fighter.as_ref()) else {
+            return Vec::new();
+        };
+        let Some(c) = f.class.as_ref() else {
+            return Vec::new();
+        };
+        let own = c.primary_for(&f.build);
+        c.spec_primaries().into_iter().filter(|p| *p != own).collect()
     }
 
     /// Rolls what one player gets from a mob, with its quest items if `quests` says to.

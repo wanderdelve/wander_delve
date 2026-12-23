@@ -24,11 +24,14 @@ pub fn item_tip(item: &wanderdelve_protocol::messages::ShownItem, level: i64) ->
     let lines = crate::items::item_lines(item, level)
         .into_iter()
         .map(|line| {
-            let text = if line.right.is_empty() {
+            let mut text = if line.right.is_empty() {
                 line.left
             } else {
                 format!("{}  {}", line.left, line.right)
             };
+            if !line.aside.is_empty() {
+                text = format!("{text} {}", line.aside);
+            }
             (text, crate::items_view::look_color(line.look))
         })
         .collect();

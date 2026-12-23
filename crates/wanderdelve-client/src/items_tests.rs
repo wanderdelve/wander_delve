@@ -97,6 +97,39 @@ fn a_weapons_tooltip_says_its_slot_damage_stats_and_worth() {
 }
 
 #[test]
+fn a_primary_that_follows_the_wearer_says_what_it_gives_the_other_specializations() {
+    let vest = ShownItem {
+        slot: "chest".into(),
+        stats: BTreeMap::from([("agility".into(), 255.0), ("stamina".into(), 90.0)]),
+        following: 255.0,
+        follows_as: "agility".into(),
+        other_primaries: vec!["intellect".into()],
+        count: 1,
+        ..item("bag:0", "Hide Vest")
+    };
+    let lines = item_lines(&vest, 60);
+    let agility = lines
+        .iter()
+        .find(|l| l.left == "+255 Agility")
+        .expect("its agility");
+    assert_eq!(agility.aside, "(255 Intellect)");
+    assert!(
+        lines
+            .iter()
+            .filter(|l| l.left != "+255 Agility")
+            .all(|l| l.aside.is_empty())
+    );
+    let alone = ShownItem {
+        other_primaries: Vec::new(),
+        ..vest
+    };
+    assert!(
+        item_lines(&alone, 60).iter().all(|l| l.aside.is_empty()),
+        "one stat for the class"
+    );
+}
+
+#[test]
 fn a_potions_tooltip_says_what_using_it_does() {
     let potion = ShownItem {
         kind: "consumable".into(),

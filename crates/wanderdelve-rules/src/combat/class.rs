@@ -93,6 +93,9 @@ pub struct Specialization {
     pub level_curve: LevelCurve,
     /// Its own mastery, in place of the class's.
     pub mastery: Option<Mastery>,
+    /// The primary stat its characters use, which gear's `primary` becomes. Left out, the
+    /// class's first.
+    pub primary_stat: String,
 }
 
 /// One choice in a talent tier.
@@ -964,6 +967,44 @@ impl Class {
         self.units.iter().any(|u| u.abilities.iter().any(|a| a == id))
     }
 
+    /// The primary stat a build uses, which gear's `primary` becomes: its specialization's, or
+    /// the class's first.
+    pub fn primary_for(&self, b: &Build) -> String {
+        self.specializations
+            .iter()
+            .find(|s| s.id == b.specialization && !s.primary_stat.is_empty())
+            .map(|s| s.primary_stat.clone())
+            .or_else(|| self.primary_stats.first().cloned())
+            .unwrap_or_default()
+    }
+
+    /// The primary stats the class's specializations use, the class's first for one that names
+    /// none, each once, in the order they come.
+    pub fn spec_primaries(&self) -> Vec<String> {
+        let first = self.primary_stats.first().cloned().unwrap_or_default();
+        let mut out: Vec<String> = Vec::new();
+        let mut all: Vec<String> = self
+            .specializations
+            .iter()
+            .map(|s| {
+                if s.primary_stat.is_empty() {
+                    first.clone()
+                } else {
+                    s.primary_stat.clone()
+                }
+            })
+            .collect();
+        if all.is_empty() {
+            all.push(first);
+        }
+        for p in all {
+            if !p.is_empty() && !out.contains(&p) {
+                out.push(p);
+            }
+        }
+        out
+    }
+
     /// The mastery a build has: its specialization's own, or the class's.
     pub fn mastery_of(&self, b: &Build) -> Option<&Mastery> {
         self.specializations
@@ -1195,6 +1236,27 @@ mod tests {
         };
         assert_eq!(held("a"), ["own"], "its own");
         assert_eq!(held("b"), ["plain"], "the class's");
+    }
+
+    #[test]
+    fn a_specialization_names_the_primary_stat_its_gear_gives() {
+        let c: Class = serde_json::from_value(serde_json::json!({
+            "id": "c", "name": "C", "primaryStats": ["agility", "intellect"],
+            "specializations": [{"id": "fang", "name": "Fang"},
+                                {"id": "life", "name": "Life", "primaryStat": "intellect"}]
+        }))
+        .unwrap();
+        let of = |spec: &str| {
+            c.primary_for(&Build {
+                specialization: spec.into(),
+                ..Build::default()
+            })
+        };
+        assert_eq!(
+            (of("fang"), of("life"), of("")),
+            ("agility".into(), "intellect".into(), "agility".into())
+        );
+        assert_eq!(c.spec_primaries(), ["agility", "intellect"]);
     }
 
     /// Not a port of a Go test: the stock classes read whole.

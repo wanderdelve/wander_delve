@@ -1041,6 +1041,21 @@
           "type": "integer",
           "description": "copper a vendor that repairs charges to mend what it's lost"
         },
+        "otherPrimaries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "for gear whose primary stat follows the wearer's specialization: the other primary stats the wearer's class's specializations use, which it gives them at the same amount"
+        },
+        "following": {
+          "type": "number",
+          "description": "how much of its stats follows the wearer's specialization, as followsAs"
+        },
+        "followsAs": {
+          "type": "string",
+          "description": "the stat its following amount is for the wearer now"
+        },
         "stack": {
           "type": "integer",
           "description": "how many fit in a bag slot"

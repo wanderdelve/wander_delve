@@ -267,6 +267,9 @@ impl<S: CombatState> Combat<S> {
         self.send(u, &m);
         self.dress(u);
         self.show_gear(u);
+        if self.present(u) {
+            self.bags_changed(u); // gear's primary stat can follow the specialization
+        }
     }
 
     /// Moves a character to a level, healed up. Experience, quests and saving it are the

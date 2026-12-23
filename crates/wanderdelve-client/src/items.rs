@@ -295,12 +295,22 @@ pub struct Line {
     pub left: String,
     pub right: String,
     pub look: Look,
+    /// Muted words just after left, as what a stat would be for the class's other
+    /// specializations.
+    pub aside: String,
 }
 
 /// What an item's tooltip says, under its name, for a character at `level`.
 pub fn item_lines(item: &ShownItem, level: i64) -> Vec<Line> {
     let mut lines = Vec::new();
-    let mut add = |left: String, right: String, look: Look| lines.push(Line { left, right, look });
+    let mut add = |left: String, right: String, look: Look| {
+        lines.push(Line {
+            left,
+            right,
+            look,
+            aside: String::new(),
+        })
+    };
     if item.lost {
         add(
             "The world no longer has what this was.".into(),
@@ -369,12 +379,13 @@ pub fn item_lines(item: &ShownItem, level: i64) -> Vec<Line> {
         .iter()
         .filter(|(k, n)| *k != "armor" && **n != 0.0)
         .collect();
+    let mut follows = String::new();
     for (key, n) in stats.iter().filter(|(k, _)| PRIMARY.contains(&k.as_str())) {
-        add(
-            format!("+{} {}", n.round(), stat_name(key)),
-            String::new(),
-            Look::Plain,
-        );
+        let left = format!("+{} {}", n.round(), stat_name(key));
+        if **key == item.follows_as && item.following > 0.0 && !item.other_primaries.is_empty() {
+            follows = left.clone();
+        }
+        add(left, String::new(), Look::Plain);
     }
     for (key, n) in stats.iter().filter(|(k, _)| !PRIMARY.contains(&k.as_str())) {
         add(
@@ -477,6 +488,17 @@ pub fn item_lines(item: &ShownItem, level: i64) -> Vec<Line> {
             String::new(),
             Look::Money,
         );
+    }
+    if !follows.is_empty() {
+        // What it'd give the class's other specializations, as it follows the wearer's.
+        let others: Vec<String> = item
+            .other_primaries
+            .iter()
+            .map(|o| format!("{} {}", item.following.round(), stat_name(o)))
+            .collect();
+        if let Some(line) = lines.iter_mut().find(|l| l.left == follows) {
+            line.aside = format!("({})", others.join(", "));
+        }
     }
     lines
 }

@@ -962,3 +962,47 @@ fn a_suit_with_a_two_hander_takes_off_what_was_in_the_off_hand() {
         );
     }
 }
+
+/// Gear's primary becomes the stat the wearer's specialization uses, and its item says what it
+/// would be for the class's others.
+#[test]
+fn gear_gives_the_primary_stat_of_the_wearers_specialization() {
+    let mut lib = gear_library();
+    lib.add_items(
+        "test",
+        vec![item(
+            json!({"id": "hide0001", "name": "Hide Vest", "quality": "uncommon", "itemLevel": 20, "slot": "chest", "armorType": "leather", "stats": {"primary": 30, "stamina": 20}}),
+        )],
+    );
+    let druid = class_of(json!({
+        "id": "drui0001", "name": "Druid", "primaryStats": ["agility", "intellect"],
+        "armor": [{"type": "leather", "level": 1}],
+        "specializations": [{"id": "fang", "name": "Fang"}, {"id": "life", "name": "Life", "primaryStat": "intellect"}]
+    }));
+    let mut f = Fight::new();
+    f.cm.set_items(Arc::new(lib));
+    let p = f.enter(1, Some(druid), 20);
+    give(&mut f, p, "hide0001", 1).unwrap();
+    move_item(&mut f, p, "bag:0", "chest");
+    let build = |spec: &str| wanderdelve_rules::combat::Build {
+        specialization: spec.into(),
+        ..Default::default()
+    };
+    let now = f.now();
+    f.cm.apply_build(p, &build("life"), now);
+    let worn = f.cm.bags(p).worn["chest"].clone();
+    let shown = f.cm.shown_item(p, "chest", &worn);
+    assert_eq!(shown.stats.get("intellect"), Some(&30.0), "{:?}", shown.stats);
+    assert_eq!((shown.follows_as.as_str(), shown.following), ("intellect", 30.0));
+    assert_eq!(shown.other_primaries, ["agility"]);
+    let intellect = f.cm.stats_of(p, None, now).intellect;
+    f.cm.apply_build(p, &build("fang"), now);
+    let shown = f.cm.shown_item(p, "chest", &worn);
+    assert_eq!(shown.stats.get("agility"), Some(&30.0), "{:?}", shown.stats);
+    assert_eq!(shown.other_primaries, ["intellect"]);
+    assert_eq!(
+        f.cm.stats_of(p, None, now).intellect,
+        intellect - 30.0,
+        "switching took it off intellect"
+    );
+}
