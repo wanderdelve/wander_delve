@@ -9,9 +9,8 @@
     "rare": 0.5
   },
   "stats": {
-    "primary": 2,
-    "stamina": 2,
-    "secondary": 1
+    "stamina": 3,
+    "secondary": 2
   },
   "icon": "gem-pendant",
   "$written": {
