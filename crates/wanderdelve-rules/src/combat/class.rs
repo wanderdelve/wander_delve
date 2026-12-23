@@ -726,6 +726,9 @@ pub struct StatusEffect {
     pub spends_stack: bool,
     pub of: String,
     pub not_on_holder: bool,
+    /// A `trigger`: only when the other unit in the event is whoever put the status on (caster)
+    /// or isn't (notCaster).
+    pub other_is: String,
     pub at_stacks: i64,
     pub at_max: bool,
     pub resets: bool,

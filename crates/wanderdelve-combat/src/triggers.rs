@@ -279,6 +279,10 @@ impl<S: CombatState> Combat<S> {
         if e.not_on_holder && ev.other == w.on {
             return false;
         }
+        let with_caster = ev.other == w.key.from;
+        if (e.other_is == "caster" && !with_caster) || (e.other_is == "notCaster" && with_caster) {
+            return false;
+        }
         if !e.resource.is_empty() && e.resource != ev.resource {
             return false;
         }

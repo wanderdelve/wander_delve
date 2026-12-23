@@ -278,6 +278,13 @@
             "type": "boolean",
             "description": "trigger: not when the event landed on the holder"
           },
+          "otherIs": {
+            "enum": [
+              "caster",
+              "notCaster"
+            ],
+            "description": "trigger: only when the other one in the event is, or isn't, whoever put the status on, as a debuffed enemy hitting its caster or someone else"
+          },
           "softCap": {
             "type": "integer",
             "minimum": 1,

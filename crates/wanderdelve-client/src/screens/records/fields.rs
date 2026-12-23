@@ -1701,6 +1701,14 @@ pub(super) fn status_effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
             .label("not on the holder")
             .show(is(&["trigger"]))
             .adv(ONLY),
+        select(
+            "otherIs",
+            crate::form::named(&[("caster", "the caster"), ("notCaster", "anyone but the caster")]),
+        )
+        .label("only with")
+        .none("anyone")
+        .show(is(&["trigger"]))
+        .adv(ONLY),
         conditions(m, "when", 2).adv(WHEN_IT),
         number("chance")
             .min(0.0)

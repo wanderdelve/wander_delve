@@ -1121,4 +1121,10 @@ fn a_mobs_swing_counts_its_statuses() {
     ));
     assert!((weak - plain / 2.0).abs() < 1e-6, "took {weak} of {plain}");
     assert_eq!(grit, 1.0, "its dealDamage fired");
+    for (other_is, want) in [("caster", 1.0), ("notCaster", 0.0)] {
+        let (_, grit) = swing(&format!(
+            r#"[{{"type":"trigger","on":"dealDamage","otherIs":"{other_is}",{GIVE_GRIT}}}]"#
+        ));
+        assert_eq!(grit, want, "otherIs {other_is}, when it hits whoever put it on");
+    }
 }
