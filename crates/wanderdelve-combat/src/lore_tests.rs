@@ -588,3 +588,18 @@ fn quests_give_flags_as_theyre_accepted_and_handed_in() {
     assert!(quest(&f, p, "kill0001").unwrap().completed);
     assert_eq!(has(&f), ["cellar", "thanked"]);
 }
+
+/// An ability can make items in its user's bags.
+#[test]
+fn an_effect_can_make_an_item() {
+    let (mut f, p) = quester();
+    f.add_abilities(
+        p,
+        serde_json::json!([{"id": "conj", "name": "Conjure", "target": "self", "gcd": 0,
+            "effects": [{"type": "makeItem", "affects": "self", "item": "pelt0001", "count": 3}]}]),
+    );
+    f.use_(p, "conj");
+    f.pass(0.1);
+    let id = f.cm.items().item_id("pelt0001").to_string();
+    assert_eq!(f.cm.bags(p).holding(&id), 3);
+}

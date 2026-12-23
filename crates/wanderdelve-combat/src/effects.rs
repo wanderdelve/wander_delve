@@ -4,6 +4,7 @@
 use wanderdelve_protocol::messages::{CooldownFromServer, HitFromServer, LockoutFromServer, ServerMessage};
 use wanderdelve_rules::combat::{Ability, Amount, Effect, HitContext, class_for, from_item, roll};
 use wanderdelve_rules::gomath::format_g;
+use wanderdelve_rules::items::Entry;
 
 use crate::combat::{Combat, Deferred, cast_of, cooldown_key, hit, live, ready_in};
 use crate::hits::{hit_of, schools_of};
@@ -109,6 +110,18 @@ impl<S: CombatState> Combat<S> {
             }
             "reveal" => {
                 self.unstealth(on, "reveal", now);
+                return;
+            }
+            "makeItem" => {
+                if self.present(on) && !e.item.is_empty() {
+                    let entry = Entry {
+                        item: self.loot.items.item_id(&e.item).to_string(),
+                        ..Entry::default()
+                    };
+                    if let Err(why) = self.give(on, &entry, e.count.max(1)) {
+                        self.refuse(u, &a.id, &why);
+                    }
+                }
                 return;
             }
             "castAbility" => {

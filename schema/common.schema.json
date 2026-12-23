@@ -1002,7 +1002,8 @@
             "extraTargets",
             "castAbility",
             "threat",
-            "reveal"
+            "reveal",
+            "makeItem"
           ]
         },
         "affects": {
@@ -1253,7 +1254,11 @@
         "count": {
           "type": "integer",
           "minimum": 1,
-          "description": "dispel: how many statuses it removes, 1 by default"
+          "description": "dispel: how many statuses it removes, 1 by default. makeItem: how many it makes, 1 by default"
+        },
+        "item": {
+          "type": "string",
+          "description": "makeItem: the item it puts in the bags of whoever it affects, a player"
         },
         "health": {
           "type": "number",

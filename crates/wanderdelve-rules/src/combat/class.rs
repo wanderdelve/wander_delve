@@ -304,7 +304,10 @@ pub struct Effect {
 
     // dispel
     pub dispels: Vec<String>,
+    /// dispel: how many it takes off. makeItem: how many it makes.
     pub count: i64,
+    /// makeItem: the item it makes.
+    pub item: String,
     pub tags: Vec<String>,
 
     /// resurrect: the percent of health it comes back with.

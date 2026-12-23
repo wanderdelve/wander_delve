@@ -719,7 +719,11 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
         )
         .label("removes")
         .show(is(&["dispel"])),
-        whole("count").label("how many").min(1.0).show(is(&["dispel"])),
+        whole("count")
+            .label("how many")
+            .min(1.0)
+            .show(is(&["dispel", "makeItem"])),
+        text("item").hint("the item's id").show(is(&["makeItem"])),
         defaulted(
             select("around", opts(&["target", "ground", "holders", "random"])).none("self"),
             "self",
