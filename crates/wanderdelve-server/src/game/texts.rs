@@ -42,13 +42,7 @@ impl Texts {
     }
 }
 
-/// The key a placed object's reading or finding is kept by, the same in every copy of a dungeon.
-pub fn object_key(continent: &str, object: &str) -> String {
-    format!(
-        "object:{}:{object}",
-        wanderdelve_world::dungeons::place_of(continent)
-    )
-}
+pub use wanderdelve_world::dungeons::object_key;
 
 impl Layer {
     /// Keeps that a player has read a readable, filed under the zone it's in, the first time.

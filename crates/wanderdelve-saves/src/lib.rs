@@ -16,7 +16,7 @@ mod mail;
 mod package_ids;
 mod records;
 mod reports;
-pub use hidden::Hidden;
+pub use hidden::{Hidden, Rematched};
 mod social;
 mod spots;
 

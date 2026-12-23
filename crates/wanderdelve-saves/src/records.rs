@@ -158,7 +158,7 @@ fn save_discovered(conn: &Connection, id: i64, location: &str) -> Result<()> {
     Ok(())
 }
 
-fn save_flag(conn: &Connection, id: i64, flag: &str, on: bool) -> Result<()> {
+pub(crate) fn save_flag(conn: &Connection, id: i64, flag: &str, on: bool) -> Result<()> {
     conn.execute(
         if on {
             "INSERT OR IGNORE INTO character_flags (character_id, flag) VALUES (?1, ?2)"
@@ -178,7 +178,7 @@ fn save_read(conn: &Connection, id: i64, r: &ReadText) -> Result<()> {
     Ok(())
 }
 
-fn save_found(conn: &Connection, id: i64, f: &FoundSecret) -> Result<()> {
+pub(crate) fn save_found(conn: &Connection, id: i64, f: &FoundSecret) -> Result<()> {
     conn.execute(
         "INSERT OR IGNORE INTO found_secrets (character_id, secret, zone) VALUES (?1, ?2, ?3)",
         params![id, f.secret, f.zone],
@@ -186,7 +186,7 @@ fn save_found(conn: &Connection, id: i64, f: &FoundSecret) -> Result<()> {
     Ok(())
 }
 
-fn save_achievement(conn: &Connection, id: i64, a: &AchievementProgress) -> Result<()> {
+pub(crate) fn save_achievement(conn: &Connection, id: i64, a: &AchievementProgress) -> Result<()> {
     conn.execute(
         "INSERT INTO achievements (character_id, achievement, count, parts, earned_at) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT (character_id, achievement) DO UPDATE SET count = excluded.count,

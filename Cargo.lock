@@ -6028,6 +6028,7 @@ dependencies = [
  "toml",
  "tracing",
  "wanderdelve-formats",
+ "wanderdelve-protocol",
  "wanderdelve-saves",
  "wanderdelve-source",
  "wanderdelve-world",

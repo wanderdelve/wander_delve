@@ -5,11 +5,16 @@
 
 use rusqlite::params;
 use serde_json::Value;
+use wanderdelve_protocol::rails::Character;
 
-use crate::{Result, Saves};
+use crate::{Result, Saves, import, records};
 
 /// The setting that names the World release a save was last matched against.
 const MATCHED_WORLD: &str = "matched_world";
+
+/// A character as matching left it, the things to hide as kind, id and value, and the hidden
+/// rows brought back.
+pub type Rematched = (Character, Vec<(String, String, Value)>, Vec<i64>);
 
 /// A thing kept out of play.
 #[derive(Debug, Clone, PartialEq)]
@@ -60,6 +65,46 @@ impl Saves {
     /// Takes a hidden thing's row away, once it's back in play.
     pub fn unhide(&self, id: i64) -> Result<()> {
         self.conn.execute("DELETE FROM hidden WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Every character's id, deleted ones too, in order.
+    pub fn character_ids(&self) -> Result<Vec<i64>> {
+        let mut q = self.conn.prepare("SELECT id FROM characters ORDER BY id")?;
+        let ids = q.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(ids)
+    }
+
+    /// Keeps characters as matching against a World left them, all at once: each whole, with
+    /// its flags, found secrets and achievements, the things to hide as kind, id and value, and
+    /// the hidden rows brought back.
+    pub fn save_matched(&mut self, matched: &[Rematched]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        for (c, hide, unhide) in matched {
+            import(&tx, c)?;
+            for table in ["character_flags", "found_secrets", "achievements"] {
+                tx.execute(&format!("DELETE FROM {table} WHERE character_id = ?1"), [c.id])?;
+            }
+            for flag in &c.flags {
+                records::save_flag(&tx, c.id, flag, true)?;
+            }
+            for f in &c.found {
+                records::save_found(&tx, c.id, f)?;
+            }
+            for a in &c.achievements {
+                records::save_achievement(&tx, c.id, a)?;
+            }
+            for (kind, thing, value) in hide {
+                tx.execute(
+                    "INSERT INTO hidden (character_id, kind, thing, value) VALUES (?1, ?2, ?3, ?4)",
+                    params![c.id, kind, thing, serde_json::to_string(value)?],
+                )?;
+            }
+            for id in unhide {
+                tx.execute("DELETE FROM hidden WHERE id = ?1", [id])?;
+            }
+        }
+        tx.commit()?;
         Ok(())
     }
 

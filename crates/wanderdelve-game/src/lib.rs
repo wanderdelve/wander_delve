@@ -16,6 +16,9 @@ pub mod bundled;
 mod game_file_tests;
 pub mod index;
 pub mod installed;
+pub mod matching;
+#[cfg(test)]
+mod matching_tests;
 mod pinning;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

@@ -334,6 +334,11 @@ pub fn place_of(key: &str) -> &str {
     key.split_once(COPY_MARK).map_or(key, |(dungeon, _)| dungeon)
 }
 
+/// The key a placed object's reading or finding is kept by, the same in every copy of a dungeon.
+pub fn object_key(continent: &str, object: &str) -> String {
+    format!("object:{}:{object}", place_of(continent))
+}
+
 /// The key of dungeon `id`'s copy for trying it out. The game's own copies are numbered from 1.
 pub fn test_copy(id: &str) -> String {
     format!("{id}{COPY_MARK}0")
