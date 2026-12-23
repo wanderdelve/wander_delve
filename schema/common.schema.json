@@ -154,7 +154,8 @@
                     "summonerMaxHealth",
                     "unitMaxHealth",
                     "maxResource",
-                    "healthSpent"
+                    "healthSpent",
+                    "weaponSpeed"
                   ]
                 },
                 "share": {

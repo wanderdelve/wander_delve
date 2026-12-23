@@ -1057,3 +1057,17 @@ fn a_triggers_consume_lands_each_stacks_effect_on_the_events_target() {
     // 100 from the hit, and 10 for each of the two stacks it uses up, on the dummy it hit.
     assert_eq!(hit_for(&mut f, p), 120.0);
 }
+
+/// A share of weaponSpeed gives as much more as the main hand weapon is slower, so what a swing
+/// gives a second evens out across weapons.
+#[test]
+fn a_share_of_weapon_speed_follows_the_main_hand() {
+    for speed in [2.0, 3.5] {
+        let (mut f, p) = triggered(
+            r#"[{"type":"trigger","on":"dealDamage","effect":{"type":"resource","affects":"self","resource":"grit","amount":{"shareOf":{"of":"weaponSpeed","share":4}}}}]"#,
+        );
+        f.cm.get_mut(p).unwrap().base.weapon.speed = speed;
+        hit_for(&mut f, p);
+        assert_eq!(f.resource(p, "grit"), 4.0 * speed, "at {speed} s");
+    }
+}
