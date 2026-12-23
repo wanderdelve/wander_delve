@@ -11,6 +11,7 @@ The game server for WanderDelve, a 3D MMO in tiled, height-mapped worlds. It's a
 - [.agents/class-sweeps.md](.agents/class-sweeps.md): ranking each damage specialization's rotations, and reading the pages.
 - [.agents/package-source.md](.agents/package-source.md): the package source format, what authors keep in git.
 - [.agents/glossary.md](.agents/glossary.md): what our words mean, creature name endings, and words to avoid.
+- [.agents/style.md](.agents/style.md): how stock objects look: proportions, colours, materials, and checking one.
 - [docs/balance.md](docs/balance.md), [docs/class-design.md](docs/class-design.md), [docs/zones.md](docs/zones.md) and [docs/structures.md](docs/structures.md): what to aim for in combat, classes, zones and buildings.
 - [README.md](README.md): what this is, and how to build and test it.
 
