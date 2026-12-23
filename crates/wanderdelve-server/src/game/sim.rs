@@ -29,6 +29,8 @@ pub struct SimSetup {
     pub seed: u64,
     /// What every continent's ground is, or None for the world's own.
     pub ground: Option<Arc<dyn NavGround>>,
+    /// Every player fights as if alone in a dungeon for one, holding its solo buffs.
+    pub alone: bool,
 }
 
 /// The game as a sim runs it.
@@ -80,6 +82,7 @@ impl SimGame {
             game = game.without_ground();
         }
         game.combat.state.arena = s.ground;
+        game.combat.state.alone = s.alone;
         SimGame { game, clock }
     }
 

@@ -278,6 +278,8 @@ pub struct FightFile {
     pub group: Vec<FightMember>,
     /// How many seconds a fight may go before it's called off (300 when 0).
     pub limit: f64,
+    /// Its one player fights as in a dungeon for one, holding the solo buffs.
+    pub alone: bool,
 }
 
 /// One mob of the pack: a creature of the world's at a level, its health and damage times what
@@ -444,6 +446,7 @@ impl FightFile {
             distance: FIGHT_DISTANCE,
             targeting: "focus".into(),
             limit: self.limit,
+            alone: self.alone,
             ..Setup::new(Arc::new(world))
         })
     }

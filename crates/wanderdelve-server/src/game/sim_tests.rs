@@ -48,6 +48,7 @@ fn sim() -> SimGame {
         world: goblins(),
         seed: 7,
         ground: None,
+        alone: false,
     })
     .without_ground()
 }
@@ -162,4 +163,28 @@ fn the_same_seed_plays_the_same_fight() {
         )
     };
     assert_eq!(run(), run());
+}
+
+#[test]
+fn a_sim_alone_has_its_player_hold_the_solo_buffs() {
+    for alone in [false, true] {
+        let mut s = SimGame::new(SimSetup {
+            world: goblins(),
+            seed: 7,
+            ground: None,
+            alone,
+        })
+        .without_ground();
+        let _conn = s.enter(frost(1, "Sim")).unwrap();
+        s.step();
+        let held = s
+            .game()
+            .combat
+            .get(1)
+            .unwrap()
+            .statuses
+            .keys()
+            .any(|k| k.id.starts_with("solo"));
+        assert_eq!(held, alone, "alone {alone}");
+    }
 }

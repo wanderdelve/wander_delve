@@ -14,6 +14,10 @@
     }
   },
   "properties": {
+    "alone": {
+      "type": "boolean",
+      "description": "Its one player fights as in a dungeon for one, holding the solo buffs."
+    },
     "name": { "type": "string", "description": "Its name in reports; its file's name when left out." },
     "about": { "type": "string", "description": "A line on what it's for." },
     "level": { "type": "integer", "minimum": 1, "description": "Everyone's level, the group's and the mobs', unless a mob says its own." },

@@ -88,6 +88,8 @@ pub struct Layer {
     pub(crate) logging: Option<Vec<Vec<u8>>>,
     /// The ground every continent has in place of its own, as a sim's arena, when there is one.
     pub(crate) arena: Option<Arc<dyn NavGround>>,
+    /// The sim's: every player is fighting alone in a dungeon for one, holding its solo buffs.
+    pub(crate) alone: bool,
 }
 
 impl Layer {
@@ -120,6 +122,7 @@ impl Layer {
             homes: Homes::default(),
             logging: None,
             arena: None,
+            alone: false,
         }
     }
 
@@ -696,10 +699,11 @@ impl CombatState for Layer {
     }
 
     fn solo(&self, id: i64) -> bool {
-        self.player(id).is_some_and(|p| {
-            let dungeon = wanderdelve_world::dungeons::place_of(&p.continent);
-            dungeon != p.continent && self.world.dungeons.get(dungeon).is_some_and(|d| d.players == 1)
-        })
+        self.alone && self.player(id).is_some()
+            || self.player(id).is_some_and(|p| {
+                let dungeon = wanderdelve_world::dungeons::place_of(&p.continent);
+                dungeon != p.continent && self.world.dungeons.get(dungeon).is_some_and(|d| d.players == 1)
+            })
     }
 
     fn save_progress(&mut self, id: i64, progress: &SavedProgress) {

@@ -82,6 +82,8 @@ pub struct Setup {
     pub targeting: String,
     /// Leaves out the crowd control units marked for it get, to compare.
     pub no_cc: bool,
+    /// Every player fights as in a dungeon for one, holding the solo buffs.
+    pub alone: bool,
     /// The radius of the round, flat arena they fight in, in feet (200 when 0, past a mob's
     /// leash from the middle). No one can walk past its edge.
     pub arena: f64,
@@ -124,6 +126,7 @@ impl Setup {
             role: String::new(),
             targeting: String::new(),
             no_cc: false,
+            alone: false,
             arena: 0.0,
             bot: BotConfig::new(),
             sloppiness: String::new(),
@@ -355,6 +358,7 @@ pub fn once(s: &Setup, seed: u64) -> Result<Run, String> {
         world: Arc::new(world),
         seed,
         ground: Some(s.ground()),
+        alone: s.alone,
     });
     if let Some(out) = &s.combat_log {
         game.log_fights(Box::new(Shared(out.clone())));

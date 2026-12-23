@@ -275,6 +275,7 @@ fn a_bot_walks_round_a_wall_and_in_by_the_door() {
         world: Arc::new(w),
         seed: 1,
         ground: Some(ground.clone()),
+        alone: false,
     });
     let mut conn = game
         .enter(Character {
