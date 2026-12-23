@@ -17,12 +17,21 @@ struct There {
     name: String,
 }
 
+/// The objects in `assets/objects` and its folders, each `file` relative to `assets/objects`.
 fn objects_there(folder: &Path) -> Result<Vec<There>> {
-    let dir = folder.join(OBJECTS);
     let mut out = vec![];
-    for entry in std::fs::read_dir(&dir).with_context(|| format!("couldn't read {}", dir.display()))? {
+    objects_in(&folder.join(OBJECTS), "", &mut out)?;
+    Ok(out)
+}
+
+fn objects_in(dir: &Path, prefix: &str, out: &mut Vec<There>) -> Result<()> {
+    for entry in std::fs::read_dir(dir).with_context(|| format!("couldn't read {}", dir.display()))? {
         let path = entry?.path();
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        if path.is_dir() {
+            objects_in(&path, &format!("{prefix}{name}/"), out)?;
+            continue;
+        }
         if !name.ends_with(".json") || name.ends_with(".object.json") {
             continue;
         }
@@ -36,12 +45,12 @@ fn objects_there(folder: &Path) -> Result<Vec<There>> {
                 .to_owned()
         };
         out.push(There {
-            file: field("file"),
+            file: format!("{prefix}{}", field("file")),
             collection: field("collection"),
             name: field("name"),
         });
     }
-    Ok(out)
+    Ok(())
 }
 
 /// Builds `only` of `collections`, or all of them, over the package in `folder`, and reports

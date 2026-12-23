@@ -17,6 +17,11 @@ fn package() -> tempfile::TempDir {
         std::fs::write(objects.join(format!("{id}.json")), meta.to_string()).unwrap();
         std::fs::write(objects.join(format!("{id}.object.json")), "{\"old\": true}\n").unwrap();
     }
+    let meadow = objects.join("meadow");
+    std::fs::create_dir_all(&meadow).unwrap();
+    let meta = json!({"name": "crate", "collection": "meadow", "file": "m1.object.json"});
+    std::fs::write(meadow.join("m1.json"), meta.to_string()).unwrap();
+    std::fs::write(meadow.join("m1.object.json"), "{\"old\": true}\n").unwrap();
     dir
 }
 
@@ -85,4 +90,17 @@ fn only_the_collections_named_are_built_and_one_with_no_recipes_is_refused() {
         .unwrap_err()
         .to_string();
     assert!(said.contains("no recipes for collection mill"), "{said}");
+}
+
+#[test]
+fn objects_in_a_folder_are_replaced_in_that_folder() {
+    let dir = package();
+    let meadow = Collection {
+        name: "meadow",
+        build: yard,
+    };
+    let report = rebuild(dir.path(), &[meadow], &[]).unwrap();
+    assert_eq!(report, json!({"meadow": {"built": 1, "left": []}}));
+    assert_eq!(read(dir.path(), "meadow/m1.object.json")["height"], json!(2.6));
+    assert!(!dir.path().join("assets/objects/m1.object.json").exists());
 }
