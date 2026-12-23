@@ -8,7 +8,7 @@ use glam::Vec3;
 use image::RgbaImage;
 use image::imageops::{FilterType, replace, resize};
 use serde_json::{Map, Value, json};
-use wanderdelve_render::characters::cast::{Cast, Kit, Stance, Unit};
+use wanderdelve_render::characters::cast::{Act, Cast, Kit, Stance, Unit};
 use wanderdelve_render::characters::figures::Figure;
 use wanderdelve_render::day_night::{CYCLE_MINUTES, MIDDAY, MIDNIGHT, sky_at};
 use wanderdelve_render::objects::{Catalogue, build::piece_surface, lofi::lofi_recipe};
@@ -124,9 +124,31 @@ pub enum Pose {
     Walk,
     Run,
     Dead,
+    /// Sitting down.
+    Sit,
+    /// Partway through an attack, a big attack or a cast, as far as it reaches.
+    Attack,
+    BigAttack,
+    Cast,
 }
 
 impl Pose {
+    /// What it's doing besides moving, partway into it.
+    fn act(self) -> Option<Act> {
+        let (role, since) = match self {
+            Pose::Attack => ("attack", 0.3),
+            Pose::BigAttack => ("bigAttack", 0.4),
+            Pose::Cast => ("cast", 0.45),
+            _ => return None,
+        };
+        Some(Act {
+            go: 1,
+            role,
+            since,
+            looped: false,
+        })
+    }
+
     /// How it's moving, and how many seconds it's been at it.
     fn stance(self) -> (Stance, f64) {
         let moving = |speed, walking| Stance {
@@ -135,7 +157,14 @@ impl Pose {
             ..Stance::default()
         };
         match self {
-            Pose::Idle => (Stance::default(), 0.3),
+            Pose::Idle | Pose::Attack | Pose::BigAttack | Pose::Cast => (Stance::default(), 0.3),
+            Pose::Sit => {
+                let sitting = Stance {
+                    sitting: true,
+                    ..Stance::default()
+                };
+                (sitting, 3.0)
+            }
             Pose::Walk => (moving(7.5, true), 0.3),
             Pose::Run => (moving(21.0, false), 0.3),
             Pose::Dead => {
@@ -268,6 +297,7 @@ struct Posed {
     look: Value,
     npc: bool,
     stance: Stance,
+    act: Option<Act>,
 }
 
 impl Posed {
@@ -283,7 +313,7 @@ impl Posed {
             at: [east, 0.0, 0.0],
             yaw: 0.0,
             stance: self.stance.clone(),
-            act: None,
+            act: self.act,
             hidden: false,
             stealthed: false,
         };
@@ -403,6 +433,7 @@ fn unit(stock: &Stock, look: Value, npc: bool, pose: Pose) -> Option<Ready> {
         look,
         npc,
         stance,
+        act: pose.act(),
     };
     let figure = posed.figure(&stock.kit, 0.0, seconds)?;
     Some(Ready {

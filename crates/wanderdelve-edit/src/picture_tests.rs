@@ -159,6 +159,19 @@ fn each_pose_moves_as_it_says() {
     assert_eq!(of(Pose::Idle), Stance::default());
     assert!(of(Pose::Walk).walking && of(Pose::Walk).speed < of(Pose::Run).speed);
     assert!(of(Pose::Dead).dead && !of(Pose::Run).walking);
+    assert!(of(Pose::Sit).sitting);
+    // Attacks and casts stand still, partway into what they do.
+    for (pose, role) in [
+        (Pose::Attack, "attack"),
+        (Pose::BigAttack, "bigAttack"),
+        (Pose::Cast, "cast"),
+    ] {
+        assert_eq!(of(pose), Stance::default());
+        let act = pose.act().unwrap();
+        assert_eq!(act.role, role);
+        assert!(act.since > 0.1 && !act.looped);
+    }
+    assert!(Pose::Walk.act().is_none());
 }
 
 #[test]
