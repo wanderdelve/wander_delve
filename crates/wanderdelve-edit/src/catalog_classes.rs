@@ -79,10 +79,11 @@ pub const RESOURCE_KINDS: [(&str, &str, &str); 4] = [
 pub const MOST_RESOURCES: usize = 3;
 
 /// A class's own fields, those that aren't its parts or talents.
-const FIELDS: [&str; 14] = [
+const FIELDS: [&str; 15] = [
     "name",
     "description",
     "levelCurve",
+    "healCurve",
     "colors",
     "primaryStats",
     "armor",

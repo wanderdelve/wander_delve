@@ -99,6 +99,29 @@ fn a_class_holds_what_it_starts_with() {
 }
 
 #[test]
+fn a_class_and_its_specializations_set_and_clear_both_level_curves() {
+    let (_dir, mut c) = package();
+    let id = c.add_class("Warden").unwrap();
+    let curves = json!({"levelCurve": [[1, 1], [60, 2]], "healCurve": [[1, 1], [60, 0.5]]});
+    let made = c.change_class(&id, &fields(curves.clone())).unwrap();
+    assert_eq!(
+        (&made["levelCurve"], &made["healCurve"]),
+        (&curves["levelCurve"], &curves["healCurve"])
+    );
+    let made = c.change_class(&id, &fields(json!({"healCurve": null}))).unwrap();
+    assert!(!made.contains_key("healCurve") && made.contains_key("levelCurve"));
+    let spec = json!({"id": "wall", "name": "Wall", "levelCurve": [[1, 2]], "healCurve": [[1, 3]]});
+    c.put_part(&id, "specializations", &spec).unwrap();
+    let class: wanderdelve_rules::combat::Class =
+        serde_json::from_value(Value::Object(c.class(&id).unwrap())).unwrap();
+    assert_eq!(
+        class.scale_for(&Default::default(), "wall", None, 1, true),
+        3.0,
+        "the spec's heal curve, over the class's level curve"
+    );
+}
+
+#[test]
 fn talent_tiers_offer_enough_to_every_specialization() {
     let talent = |id: &str, spec: Option<&str>| match spec {
         Some(s) => json!({"id": id, "name": id, "grants": [{"spec": s}]}),
