@@ -1325,7 +1325,8 @@ pub(crate) fn feet_of(scene: &Scene, c: &Character) -> glam::Vec3 {
 }
 
 /// Everyone near you's nameplate over their head: their name, and a health bar in the colour
-/// their name takes, the furthest drawn first, but those rock `hidden` (`plate_sight`).
+/// their name takes (`shows_bar`), the furthest drawn first, but those walls `hidden`
+/// (`plate_sight`).
 pub fn plates(
     painter: &Painter,
     view: Rect,
@@ -1359,7 +1360,7 @@ pub fn plates(
         } else {
             0.0
         };
-        if !c.dead && c.max_health > 0.0 {
+        if shows_bar(c, you.target) {
             painter.rect_filled(bar.expand(1.0), 0.0, Color32::from_black_alpha(217));
             painter.rect_filled(bar, 0.0, Color32::from_rgba_unmultiplied(40, 40, 40, 230));
             painter.rect_filled(
@@ -1377,6 +1378,13 @@ pub fn plates(
         };
         name_over(painter, name_at, &c.name, size, color, alpha);
     }
+}
+
+/// Whether `unit`'s nameplate has a health bar: one that's alive and has health, but a friendly
+/// NPC at full health only while it's `target`, so a town isn't strewn with bars.
+pub fn shows_bar(unit: &Character, target: i64) -> bool {
+    let unhurt_friend = unit.npc && unit.reaction == "friendly" && unit.health >= unit.max_health;
+    !unit.dead && unit.max_health > 0.0 && (!unhurt_friend || unit.id == target)
 }
 
 /// Draws a name `size` points high over the world, its foot at `at`, outlined to show on anything.

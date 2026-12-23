@@ -225,6 +225,23 @@ impl Ground {
         Ok(Some(y + low))
     }
 
+    /// Whether rock, a slab or a building stands between the points `a` and `b`: the walls,
+    /// floors and roofs, but not what their windows and doorways let you see through, nor trees
+    /// and objects, nor rock either end is in.
+    pub fn walled_between(&self, a: [f64; 3], b: [f64; 3]) -> Result<bool> {
+        let (mx, mz) = ((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0);
+        let reach = (b[0] - a[0]).hypot(b[2] - a[2]) / 2.0;
+        let plates = self.plates_near(mx, mz, reach + crate::slabs::SLAB_REACH_FT * 2.0)?;
+        let slabs: Vec<&Slab> = plates
+            .iter()
+            .flat_map(|p| &p.slabs)
+            .filter(|s| s.near(mx, mz, reach))
+            .collect();
+        let structures = self.structures_near(mx, mz, reach)?;
+        let rock = |x, y, z| self.rock_at(x, y, z);
+        Ok(!sight_clear(a, b, &rock, &[], &slabs, &structures)?)
+    }
+
     /// Whether rock, the ground's or a cave's, stands between the points `a` and `b`: what's on the
     /// ground, trees, objects and buildings, doesn't count, nor rock either end is in.
     pub fn rock_between(&self, a: [f64; 3], b: [f64; 3]) -> Result<bool> {

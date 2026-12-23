@@ -1,7 +1,7 @@
-//! Which nameplates rock hides: a unit down in a cave from someone on the ground over it, or the
-//! other way, or in another cave. Only the ground's and caves' rock counts, so plates don't flash
-//! as units pass trees, posts or buildings, and a line is looked along only when one end is under
-//! the ground, so plates out in the open cost nothing. It looks again a few times a second.
+//! Which nameplates walls hide: a unit inside a building from a camera outside it, or behind one,
+//! or down in a cave from someone on the ground over it, or the other way. Only rock, slabs and
+//! buildings count, what windows and doorways show staying shown, so plates don't flash as units
+//! pass trees or posts. It looks again a few times a second.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,12 +11,10 @@ use crate::scene::Scene;
 
 /// How often it looks again, in seconds.
 const EVERY_SECS: f64 = 0.25;
-/// How far under the ground's top a point has to be to be under it, in feet.
-const UNDER_FT: f64 = 1.0;
 /// Where a line ends on a unit, over its feet.
 const CHEST_FT: f64 = wanderdelve_ground::SIGHT_CHEST_FT;
 
-/// The plates rock hides, as last looked.
+/// The plates walls hide, as last looked.
 #[derive(Debug, Default)]
 pub struct PlateSight {
     hidden: BTreeSet<i64>,
@@ -24,7 +22,7 @@ pub struct PlateSight {
 }
 
 impl PlateSight {
-    /// The units whose plates rock hides.
+    /// The units whose plates walls hide.
     pub fn hidden(&self) -> &BTreeSet<i64> {
         &self.hidden
     }
@@ -37,7 +35,6 @@ impl PlateSight {
         }
         self.looked = Some(now);
         let target = scene.you.as_ref().map(|you| you.target).filter(|t| *t != 0);
-        let eye_under = under(ground, eye);
         let units: BTreeMap<i64, [f64; 3]> = scene
             .near
             .values()
@@ -48,23 +45,13 @@ impl PlateSight {
         self.hidden = units
             .into_iter()
             .filter(|(_, at)| {
-                (eye_under || under(ground, *at))
-                    && ground
-                        .rock_between(eye, [at[0], at[1] + CHEST_FT, at[2]])
-                        .unwrap_or(false)
+                ground
+                    .walled_between(eye, [at[0], at[1] + CHEST_FT, at[2]])
+                    .unwrap_or(false)
             })
             .map(|(id, _)| id)
             .collect();
     }
-}
-
-/// Whether `at` is under the ground's top, in a cave or the rock round it.
-fn under(ground: &Ground, at: [f64; 3]) -> bool {
-    ground
-        .height_at(at[0], at[2])
-        .ok()
-        .flatten()
-        .is_some_and(|top| at[1] < top - UNDER_FT)
 }
 
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {

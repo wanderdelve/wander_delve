@@ -427,3 +427,27 @@ fn the_xp_bar_shows_how_far_into_your_level_you_are_and_your_rested_past_it() {
     scene.hear(&ServerMessage::Xp(xp(10, 100, 0)));
     assert_eq!(scene.xp.as_ref().map(|x| x.xp), Some(10));
 }
+
+#[test]
+fn a_friendly_npc_shows_its_bar_only_once_its_hurt_or_targeted() {
+    use crate::hud::shows_bar;
+    let unit = |npc: bool, reaction: &str, health: f64| Character {
+        id: 7,
+        npc,
+        reaction: reaction.into(),
+        health,
+        max_health: 100.0,
+        ..Default::default()
+    };
+    assert!(
+        !shows_bar(&unit(true, "friendly", 100.0), 0),
+        "unhurt, a name alone"
+    );
+    assert!(shows_bar(&unit(true, "friendly", 100.0), 7), "your target");
+    assert!(shows_bar(&unit(true, "friendly", 60.0), 0), "hurt");
+    assert!(
+        shows_bar(&unit(true, "hostile", 100.0), 0),
+        "an enemy keeps its bar"
+    );
+    assert!(shows_bar(&unit(false, "", 100.0), 0), "and a player theirs");
+}

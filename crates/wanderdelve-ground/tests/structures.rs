@@ -153,6 +153,26 @@ fn arrivals_in_a_structure_stand_on_its_floor_not_its_roof() {
 }
 
 #[test]
+fn walls_stand_between_a_camera_and_someone_inside_but_doorways_and_windows_dont() {
+    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [4088, 10, 100], "turn": 0});
+    let (_dir, g) = ground_with(cottage(), &[placement]);
+    // From outside the east wall, and out through the doorway at z 124.
+    assert!(
+        g.walled_between([4124.0, 15.5, 112.0], [4110.0, 15.5, 112.0])
+            .unwrap()
+    );
+    assert!(
+        !g.walled_between([4104.0, 15.5, 134.0], [4104.0, 15.5, 118.0])
+            .unwrap()
+    );
+    // In through a window's glass.
+    assert!(
+        !g.walled_between([4102.0, 16.0, 90.0], [4102.0, 16.0, 103.0])
+            .unwrap()
+    );
+}
+
+#[test]
 fn a_camera_passes_out_through_a_doorway_but_not_a_wall_or_glass() {
     let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [4088, 10, 100], "turn": 0});
     let (_dir, g) = ground_with(cottage(), &[placement]);
