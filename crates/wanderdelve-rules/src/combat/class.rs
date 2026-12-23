@@ -107,6 +107,8 @@ pub struct Talent {
 pub struct TalentGrant {
     pub ability: String,
     pub status: String,
+    /// An ability it takes off the bar while it's taken, with nothing in its place.
+    pub removes: String,
     pub spec: String,
 }
 
@@ -901,7 +903,7 @@ impl Class {
     /// Whether a character of this level and build has an ability. The build has to be one
     /// allowed gave back.
     pub fn knows(&self, a: &Ability, level: i64, b: &Build) -> bool {
-        if !self.reaches(a, level, b) {
+        if !self.reaches(a, level, b) || self.talent_grants(b).iter().any(|g| g.removes == a.id) {
             return false;
         }
         // something you know takes its place
@@ -1125,6 +1127,24 @@ mod tests {
             e[3].status,
             e[3].radius
         );
+    }
+
+    #[test]
+    fn a_talent_can_take_an_ability_off_the_bar() {
+        let c: Class = serde_json::from_value(serde_json::json!({
+            "id": "c", "name": "C",
+            "abilities": [{"id": "wrath", "name": "Wrath"}, {"id": "light", "name": "Light"}],
+            "talents": {"15": [{"id": "one", "grants": [{"removes": "wrath"}]},
+                               {"id": "two", "grants": [{"ability": "light"}]}]}
+        }))
+        .unwrap();
+        let wrath = c.ability("wrath").unwrap();
+        let mut b = Build::default();
+        assert!(c.knows(wrath, 20, &b), "with no talent");
+        b.talents.insert("15".into(), "one".into());
+        assert!(!c.knows(wrath, 20, &b), "taken away");
+        b.talents.insert("15".into(), "two".into());
+        assert!(c.knows(wrath, 20, &b), "another talent leaves it");
     }
 
     /// Not a port of a Go test: the stock classes read whole.

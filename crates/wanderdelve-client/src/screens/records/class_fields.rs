@@ -317,6 +317,9 @@ pub(super) fn talent_fields(m: &Rc<Made>, level: i64) -> Vec<Field> {
                 vec![
                     select("status", made.statuses.clone()).none("none"),
                     select("ability", made.abilities.clone()).none("none"),
+                    select("removes", made.abilities.clone())
+                        .label("takes away")
+                        .none("none"),
                     select("spec", made.specializations.clone())
                         .label("only for")
                         .none("every specialization"),

@@ -428,6 +428,11 @@
                 "$ref": "common.schema.json#/$defs/id",
                 "x-refers": "ability"
               },
+              "removes": {
+                "$ref": "common.schema.json#/$defs/id",
+                "x-refers": "ability",
+                "description": "an ability it takes off the bar while taken, with nothing in its place"
+              },
               "spec": {
                 "type": "string",
                 "description": "only for this specialization",

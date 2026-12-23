@@ -160,6 +160,9 @@
               "ability": {
                 "refers": "ability"
               },
+              "removes": {
+                "refers": "ability"
+              },
               "spec": {
                 "refers": "specialization"
               },
