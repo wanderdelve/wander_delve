@@ -173,6 +173,11 @@ colour is its lit colour: shading darkens it, so pick it lighter than it looks i
 | shell | `#e2d8b8` | eggs |
 | sac | `#bcc48e` | egg sacs and other soft creature growths |
 | fish | `#9aa8b0` | fish |
+| violet | `#9a5ab8` | flowers and potions in purple |
+| berry | `#b02448` | berries and fruit fillings |
+| copper | `#c07a48` | copper stills and pots |
+| brick | `#b0684a` | fired brick in ovens and flues |
+| slate | `#4e545c` | slate boards and roofs |
 
 - **Three to five colours an object,** not counting stock fire's own, glow, or tiny dark marks
   (`stitching`, `iron`). Each piece takes one. A busy working thing (a forge, a cart with its load) may

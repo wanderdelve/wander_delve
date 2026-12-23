@@ -34,6 +34,9 @@ mod rebuild_tests;
 mod remains;
 #[cfg(test)]
 mod remains_tests;
+mod trades;
+#[cfg(test)]
+mod trades_tests;
 mod woodland;
 #[cfg(test)]
 mod woodland_tests;
