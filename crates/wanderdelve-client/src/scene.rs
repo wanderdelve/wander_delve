@@ -416,6 +416,16 @@ impl Scene {
                 }
             }
             ServerMessage::Stopped(m) if Some(m.id) == self.you_id() => self.casting = None,
+            ServerMessage::PushedBack(m) if Some(m.id) == self.you_id() => {
+                let now = self.now;
+                if let Some(c) = self.casting.as_mut() {
+                    if c.channel {
+                        c.length = (c.length - m.seconds).max(now - c.from);
+                    } else {
+                        c.length += m.seconds;
+                    }
+                }
+            }
             ServerMessage::Graveyards(m) => self.graveyards = m.graveyards.clone(),
             ServerMessage::ResurrectOffer(m) => self.offer = Some((m.name.clone(), self.now + m.expires_in)),
             ServerMessage::Resources(m) => {

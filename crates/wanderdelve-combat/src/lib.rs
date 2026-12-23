@@ -48,6 +48,7 @@ mod patrol;
 mod placed;
 mod places;
 pub mod professions;
+mod pushback;
 pub mod questobjects;
 pub mod quests;
 mod queue;
@@ -117,6 +118,8 @@ mod placed_tests;
 #[cfg(test)]
 mod professions_tests;
 #[cfg(test)]
+mod pushback_tests;
+#[cfg(test)]
 mod questobjects_tests;
 #[cfg(test)]
 mod queue_tests;
@@ -169,6 +172,7 @@ pub use placed::{
     stride_of,
 };
 pub use places::PlaceObjects;
+pub use pushback::{PUSHBACK_S, PUSHBACKS};
 pub use queue::{QUEUE_LASTS, QUEUE_WINDOW};
 pub use state::{CombatState, Seen};
 pub use stealth::{SHADE_HIDDEN, SHADE_SEEN, effect_of};

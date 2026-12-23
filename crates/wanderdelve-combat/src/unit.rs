@@ -500,6 +500,10 @@ pub struct Casting {
     pub resisted: BTreeMap<i64, bool>,
     /// The health it cost.
     pub health_spent: f64,
+    /// How many hits have pushed it back.
+    pub pushed: u32,
+    /// A channel hits have cut short: it ends at `ends`, before its last tick.
+    pub cut: bool,
 }
 
 impl Casting {
@@ -526,6 +530,8 @@ impl Casting {
             paid: None,
             resisted: BTreeMap::new(),
             health_spent: 0.0,
+            pushed: 0,
+            cut: false,
         }
     }
 }

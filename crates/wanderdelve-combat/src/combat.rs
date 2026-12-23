@@ -564,6 +564,8 @@ impl<S: CombatState> Combat<S> {
         };
         if !c.released && !now.before(c.release) {
             self.release(u, key, now);
+        } else if c.released && c.cut && !c.stopped && !now.before(c.ends) {
+            self.end_cut_channel(u, key, now);
         } else if c.released
             && !now.before(c.ends)
             && let Some(f) = self.units.get_mut(&u).and_then(|u| u.fighter.as_mut())

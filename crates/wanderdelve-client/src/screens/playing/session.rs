@@ -369,6 +369,7 @@ impl Session {
         match message {
             ServerMessage::Used(m) => self.stage.used(m, &self.looks, &self.scene),
             ServerMessage::Stopped(m) => self.stage.stopped(m.id, self.scene.now()),
+            ServerMessage::PushedBack(m) => self.stage.pushed(m.id, m.seconds, self.scene.now()),
             ServerMessage::Swung(m) => self.stage.swung(m.id, m.target, &self.scene, &self.sounds.swing),
             ServerMessage::AbilityNumbers(m) => {
                 self.numbers.heard(&m.ability, &m.numbers, self.scene.now());

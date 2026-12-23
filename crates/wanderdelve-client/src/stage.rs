@@ -342,6 +342,33 @@ impl Stage {
         })
     }
 
+    /// Delays what `caster`'s casting by `seconds`, as a hit pushes it back: it lets go later, and
+    /// what it holds lasts as long. A channel cut short ends with a `Stopped` instead.
+    pub fn pushed(&mut self, caster: i64, seconds: f64, now: f64) {
+        let mut ids = Vec::new();
+        for r in &mut self.runs {
+            if r.caster == caster && !r.plain && now - r.began < r.line.launch {
+                r.began += seconds;
+                ids.push(r.id);
+            }
+        }
+        for (id, ends) in &mut self.holding {
+            if ids.contains(id) {
+                *ends += seconds;
+            }
+        }
+        for a in self.acting.values_mut() {
+            if ids.contains(&a.run) {
+                a.keeps += seconds;
+            }
+        }
+        for e in &mut self.emitters {
+            if e.held_by.is_some_and(|h| ids.contains(&h)) {
+                e.length += seconds;
+            }
+        }
+    }
+
     /// Cuts short what `caster`'s casting or channelling: what it holds fades, and what it's let go
     /// already carries on.
     pub fn stopped(&mut self, caster: i64, now: f64) {

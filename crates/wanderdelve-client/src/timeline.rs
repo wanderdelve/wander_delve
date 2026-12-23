@@ -93,6 +93,8 @@ pub struct Timeline {
     pub events: Vec<Timed>,
     pub duration: f64,
     pub cast_ends: f64,
+    /// When its cast lets go.
+    pub launch: f64,
 }
 
 /// What a body does as an ability's let go, the nearest there is to its `animation`, or None for
@@ -354,5 +356,6 @@ pub fn timeline(a: &AbilityLook, distance: f64) -> Timeline {
         events,
         duration: last + AFTER_S,
         cast_ends,
+        launch,
     }
 }

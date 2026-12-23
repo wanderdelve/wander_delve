@@ -273,6 +273,43 @@ fn your_cast_bar_fills_a_channel_drains_and_stopping_ends_it() {
 }
 
 #[test]
+fn a_push_back_lengthens_your_cast_and_shortens_your_channel() {
+    use wanderdelve_protocol::messages::{Channel, PushedBackFromServer, UsedFromServer};
+    let mut scene = welcomed();
+    let push = ServerMessage::PushedBack(PushedBackFromServer { id: 1, seconds: 0.5 });
+    scene.hear(&ServerMessage::Used(UsedFromServer {
+        id: 1,
+        ability: "smite".into(),
+        cast_time: 2.0,
+        ..Default::default()
+    }));
+    scene.advance(0.5);
+    scene.hear(&push);
+    scene.hear(&push);
+    assert_eq!(scene.cast_share(), Some(1.0 / 6.0));
+    scene.advance(2.9);
+    assert!(scene.cast_share().is_some(), "ended before its pushed 3 s");
+    scene.advance(3.1);
+    scene.hear(&ServerMessage::Used(UsedFromServer {
+        id: 1,
+        ability: "drain".into(),
+        channel: Some(Channel {
+            duration: 4.0,
+            ..Default::default()
+        }),
+        ..Default::default()
+    }));
+    scene.advance(4.1);
+    scene.hear(&push);
+    scene.hear(&push);
+    let share = scene.cast_share().unwrap();
+    assert!(
+        (share - 2.0 / 3.0).abs() < 1e-5,
+        "a third through a channel cut to 3 s: {share}"
+    );
+}
+
+#[test]
 fn a_hit_leaves_who_it_lands_on_with_its_health() {
     use wanderdelve_protocol::messages::HitFromServer;
     let mut scene = welcomed();

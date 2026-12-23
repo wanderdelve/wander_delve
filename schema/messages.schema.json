@@ -471,6 +471,9 @@
           "$ref": "#/$defs/server.stopped"
         },
         {
+          "$ref": "#/$defs/server.pushedBack"
+        },
+        {
           "$ref": "#/$defs/server.refused"
         },
         {
@@ -3900,6 +3903,28 @@
       "type": "object",
       "x-go": "statusOn",
       "x-go-embed": "shownStatus"
+    },
+    "server.pushedBack": {
+      "additionalProperties": false,
+      "description": "Someone was hit while casting: their cast lets go seconds later, or their channel ends seconds sooner",
+      "properties": {
+        "type": {
+          "const": "pushedBack"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "seconds"
+      ],
+      "type": "object",
+      "x-go": "pushedBack"
     },
     "server.stopped": {
       "additionalProperties": false,

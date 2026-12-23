@@ -1646,6 +1646,16 @@ pub struct StatusOnFromServer {
     pub lasts: f64,
 }
 
+/// `server.pushedBack`: Someone was hit while casting: their cast lets go seconds later, or their channel
+/// ends seconds sooner
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PushedBackFromServer {
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub seconds: f64,
+}
+
 /// `server.stopped`: Someone's cast or channel ended early
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StoppedFromServer {
@@ -3372,6 +3382,8 @@ pub enum ServerMessage {
     Attacking(AttackingFromServer),
     #[serde(rename = "stopped")]
     Stopped(StoppedFromServer),
+    #[serde(rename = "pushedBack")]
+    PushedBack(PushedBackFromServer),
     #[serde(rename = "refused")]
     Refused(RefusedFromServer),
     #[serde(rename = "queued")]

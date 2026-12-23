@@ -138,6 +138,31 @@ fn what_a_cast_holds_lasts_the_cast_and_fades_if_it_is_cut_short() {
 }
 
 #[test]
+fn a_cast_pushed_back_holds_its_visuals_till_it_lets_go() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    scene.advance(1.0);
+    stage.used(&used("focus", 2.0), &looks(), &scene);
+    scene.advance(1.5);
+    stage.frame(&scene);
+    stage.pushed(1, 0.5, 1.5);
+    scene.advance(3.3);
+    stage.frame(&scene);
+    assert!(
+        !born(&stage, 3.05).is_empty(),
+        "the motes stopped at the cast's first end"
+    );
+    scene.advance(3.7);
+    stage.frame(&scene);
+    scene.advance(4.0);
+    stage.frame(&scene);
+    assert!(
+        born(&stage, 3.75).is_empty(),
+        "the motes went on past the pushed end"
+    );
+}
+
+#[test]
 fn an_unknown_ability_plays_nothing() {
     let scene = scene();
     let mut stage = Stage::default();

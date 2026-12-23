@@ -413,6 +413,9 @@ impl<S: CombatState> Combat<S> {
         }
         self.break_statuses(on, "damage", None);
         self.unstealth(on, "damage", now);
+        if n > 0.0 && u.is_some_and(|u| u != on) && h.ticked.is_empty() && h.environment.is_empty() {
+            self.push_back(on, now);
+        }
         let Some(v) = self.units.get(&on) else {
             return;
         };
