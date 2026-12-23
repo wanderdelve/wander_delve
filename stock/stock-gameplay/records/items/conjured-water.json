@@ -1,0 +1,70 @@
+{
+  "id": "conjured-water",
+  "name": "Conjured Water",
+  "icon": "water-flask",
+  "quality": "common",
+  "itemLevel": 1,
+  "stack": 20,
+  "consumed": true,
+  "description": "Made by a mage. Worth nothing to a vendor.",
+  "use": {
+    "name": "Drink",
+    "description": "Sit and drink, getting back all your health and mana over 10 s. Out of combat only.",
+    "icon": "water-drop",
+    "target": "self",
+    "gcd": 0,
+    "requires": [
+      {
+        "inCombat": false
+      }
+    ],
+    "effects": [
+      {
+        "type": "status",
+        "affects": "self",
+        "status": "drinking-conjured"
+      }
+    ],
+    "tags": ["food"]
+  },
+  "statuses": [
+    {
+      "id": "drinking-conjured",
+      "name": "Drinking",
+      "description": "You get back all your health and mana over 10 s while you sit and drink. Moving, acting or taking damage stops it.",
+      "icon": "water-drop",
+      "kind": "buff",
+      "duration": 10,
+      "noCrit": true,
+      "group": "drinking",
+      "pose": "sit",
+      "breaksOn": ["move", "damage", "action"],
+      "keptBy": {
+        "tags": ["food"]
+      },
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.1
+          }
+        },
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "resource",
+          "resource": "mana",
+          "amount": {
+            "shareOf": {
+              "of": "maxResource",
+              "resource": "mana",
+              "share": 0.1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

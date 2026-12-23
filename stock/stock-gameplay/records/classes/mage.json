@@ -845,40 +845,23 @@
    "school": "arcane",
    "effects": [
     {
-     "type": "heal",
+     "type": "makeItem",
      "affects": "self",
-     "amount": {
-      "maxHealth": 0.1
-     }
-    },
-    {
-     "type": "resource",
-     "affects": "self",
-     "resource": "mana",
-     "amount": {
-      "shareOf": {
-       "of": "maxResource",
-       "resource": "mana",
-       "share": 0.1
-      }
-     }
+     "item": "conjured-water",
+     "count": 10
     }
    ],
    "tags": [
     "spell",
     "utility"
    ],
-   "channel": {
-    "duration": 10,
-    "ticks": 10
-   },
    "castWhileMoving": false,
    "requires": [
     {
      "inCombat": false
     }
    ],
-   "description": "Out of combat, conjure water and drink it: over 10 s you get back all your health and mana. Moving stops it.",
+   "description": "Out of combat, conjure 10 Conjured Water. Drinking one gives back all your health and mana over 10 s.",
    "icon": "water-drop",
    "animation": "castChannel",
    "visuals": [
@@ -906,7 +889,7 @@
      "loop": true
     }
    ],
-   "notes": "Stand-in: no effect makes an item yet (format gaps 8), so it's a channel that restores health and mana. Damage breaking it isn't expressible as written; moving does."
+   "castTime": 3
   },
   {
    "id": "wardmage",
@@ -2185,8 +2168,7 @@
        91.2
       ]
      },
-     "softCap": 5,
-     "max": 5
+     "softCap": 5
     },
     {
      "type": "interrupt",
@@ -2234,7 +2216,7 @@
     ]
    ],
    "icon": "lightning-arc",
-   "description": "An instant blast of lightning that hurts up to 5 enemies within 15 ft of its target, and interrupts the target. Shares the blasts' cooldown.",
+   "description": "An instant blast of lightning that hurts enemies within 15 ft of its target, each a little less past 5, and interrupts the target. Shares the blasts' cooldown.",
    "replaces": "cutshmag",
    "animation": "cast",
    "visuals": [
@@ -2284,7 +2266,6 @@
      "pitchVariation": 0.04
     }
    ],
-   "notes": "Area damage past 5 should shrink by the square root; the engine shares by count, so it's capped at 5 here (format gaps 2).",
    "iconColors": [
     "#8098f0"
    ]
@@ -3185,13 +3166,6 @@
    "school": "shadow",
    "effects": [
     {
-     "type": "damage",
-     "affects": "self",
-     "amount": {
-      "maxHealth": 0.3
-     }
-    },
-    {
      "type": "heal",
      "affects": "target",
      "amount": {
@@ -3265,10 +3239,6 @@
    ],
    "requires": [
     {
-     "health": "self",
-     "above": 50
-    },
-    {
      "targetIs": "other"
     }
    ],
@@ -3324,9 +3294,16 @@
      "pitchVariation": 0.04
     }
    ],
-   "notes": "Stand-in: health costs aren't in the format (format gaps 6), so it damages you and needs you above 50%, which keeps you above 20%. The plan's 'takes only what's above 20%' isn't expressible. Heal sizes are shares of a same-level tank's health from the Blood model, turned into spell power by its level curve, which is read off the stock cleric's main heal. Not yet checked in a group sim.",
+   "notes": "The plan's 'takes only what's above 20%' isn't built: it's refused below 50%. Heal sizes are shares of a same-level tank's health from the Blood model, turned into spell power by its level curve, which is read off the stock cleric's main heal. Not yet checked in a group sim.",
    "iconColors": [
     "#c02838"
+   ],
+   "cost": [
+    {
+     "resource": "health",
+     "percent": 30,
+     "floor": 20
+    }
    ]
   },
   {
@@ -3797,10 +3774,6 @@
      "mastery": 0.6,
      "when": [
       {
-       "status": "selemmag",
-       "on": "self"
-      },
-      {
        "anyOf": [
         {
          "anyOf": [
@@ -3833,10 +3806,6 @@
      "mastery": 0.6,
      "when": [
       {
-       "status": "selemmag",
-       "on": "self"
-      },
-      {
        "anyOf": [
         {
          "status": "sburnmag",
@@ -3857,7 +3826,15 @@
        "on": "target"
       }
      ]
-    },
+    }
+   ],
+   "description": "Your spells do more to an enemy you've burned or chilled, and twice that to one that's both."
+  },
+  {
+   "id": "smbloodm",
+   "name": "Arcana",
+   "kind": "hidden",
+   "effects": [
     {
      "type": "stat",
      "stat": "healingDone",
@@ -3868,18 +3845,14 @@
      "mastery": 2.0,
      "when": [
       {
-       "status": "sbloodmg",
-       "on": "self"
-      },
-      {
        "health": "target",
        "below": 75
       }
      ]
     }
    ],
-   "description": "Elemental: your spells do more to an enemy you've burned or chilled, and twice that to one that's both. Blood: your heals over time heal more on allies under 75% health.",
-   "notes": "Each part is gated on its spec's status. Blood's part is sized from the heal model (twice mastery on a hurt ally's heals over time); whether the engine judges the ally's health on each tick is untested."
+   "description": "Your heals over time heal more on allies under 75% health.",
+   "notes": "Sized from the heal model (twice mastery on a hurt ally's heals over time)."
   },
   {
    "id": "sfreecrt",
@@ -4722,8 +4695,7 @@
       }
      ]
     }
-   ],
-   "notes": "The Flame Blast button stays: a talent can't take one away (format gaps 4)."
+   ]
   },
   {
    "id": "twildfmg",
@@ -4892,7 +4864,7 @@
      ]
     }
    ],
-   "notes": "Stand-in, as tuned: each Fire Sentinel gives a short burst of haste in place of starting Rising Storm, since castAbility doesn't start Rising Storm's cooldown. The Rising Storm button stays (format gaps 4)."
+   "notes": "Stand-in, as tuned: each Fire Sentinel gives a short burst of haste in place of starting Rising Storm, since castAbility doesn't start Rising Storm's cooldown."
   },
   {
    "id": "tcwardmg",
@@ -5050,9 +5022,17 @@
        "count": 5
       }
      ]
+    },
+    {
+     "type": "modify",
+     "abilities": [
+      "astepmag"
+     ],
+     "overrides": {
+      "whileControlled": true
+     }
     }
-   ],
-   "notes": "Nothing can be used while stunned or controlled yet (format gaps 3), so for now it only frees you from slows and what's left."
+   ]
   },
   {
    "id": "tcwounmg",
@@ -5171,32 +5151,21 @@
      "abilities": [
       "trnsfmag"
      ],
-     "change": "cost",
-     "multiply": 0.5
-    },
-    {
-     "type": "modify",
-     "abilities": [
-      "trnsfmag"
-     ],
-     "addEffects": [
-      {
-       "type": "damage",
-       "affects": "self",
-       "amount": {
-        "maxHealth": 0.02
+     "overrides": {
+      "cost": [
+       {
+        "resource": "mana",
+        "percent": 8.5
        },
-       "when": [
-        {
-         "health": "self",
-         "above": 26
-        }
-       ]
-      }
-     ]
+       {
+        "resource": "health",
+        "percent": 6,
+        "floor": 20
+       }
+      ]
+     }
     }
-   ],
-   "notes": "Stand-in: 2% of your health each second of the channel, 6% in all, while you're above 26% (format gaps 6)."
+   ]
   },
   {
    "id": "tfcourmg",
@@ -5479,7 +5448,7 @@
      }
     }
    ],
-   "notes": "Auto-cast stand-in (format gaps); it fires for any ally getting low, not only one with your Pulse, and the button stays (format gaps 4)."
+   "notes": "Auto-cast stand-in (format gaps); it fires for any ally getting low, not only one with your Pulse."
   }
  ],
  "units": [
@@ -5527,7 +5496,12 @@
     "sentinmg",
     "gustmage",
     "btstormm"
-   ]
+   ],
+   "mastery": {
+    "name": "Arcana",
+    "status": "smastmag",
+    "description": "Your spells do more to an enemy you've burned or chilled, and twice that to one that's both. It grows with mastery."
+   }
   },
   {
    "id": "blood",
@@ -5545,7 +5519,12 @@
     "redrnmag",
     "rheartmg",
     "sheartmg"
-   ]
+   ],
+   "mastery": {
+    "name": "Arcana",
+    "status": "smbloodm",
+    "description": "Your heals over time heal more on allies under 75% health. It grows with mastery."
+   }
   }
  ],
  "talents": {
@@ -5582,6 +5561,10 @@
     "grants": [
      {
       "status": "tkindlmg",
+      "spec": "elemental"
+     },
+     {
+      "removes": "fjoltmag",
       "spec": "elemental"
      }
     ],
@@ -5887,6 +5870,10 @@
      {
       "status": "tssentmg",
       "spec": "elemental"
+     },
+     {
+      "removes": "rstormmg",
+      "spec": "elemental"
      }
     ],
     "specializations": {
@@ -5926,6 +5913,10 @@
      {
       "status": "tsheartm",
       "spec": "blood"
+     },
+     {
+      "removes": "rheartmg",
+      "spec": "blood"
      }
     ],
     "specializations": {
@@ -5948,10 +5939,5 @@
    "level": 10
   }
  ],
- "mastery": {
-  "name": "Arcana",
-  "description": "Elemental: your spells do more to an enemy you've burned or chilled, and twice that to one that's both. Blood: your heals over time heal more on allies under 75% health.",
-  "status": "smastmag"
- },
  "notes": "Draft stock Mage, 2026-12-19. Design: plans/classes-simple-four-mage.md. Elemental's and Blood's fighting numbers are tuned in the combat sim (gen_mage.py, ele_final12); Blood's heals come from its heal model (blood_final9). Abilities marked 'not tuned' have placeholder numbers."
 }
