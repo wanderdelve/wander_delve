@@ -179,6 +179,11 @@ impl<S: CombatState> Combat<S> {
         for key in self.status_keys(m) {
             self.remove_status(m, &key);
         }
+        // It comes back to be fought afresh, its abilities ready again.
+        if let Some(f) = self.units.get_mut(&m).and_then(|u| u.fighter.as_mut()) {
+            f.cooldowns.clear();
+            f.gcd_until = Time::default();
+        }
         for u in self.player_ids() {
             if self
                 .units

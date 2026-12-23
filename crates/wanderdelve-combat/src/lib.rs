@@ -83,6 +83,8 @@ mod amounts_tests;
 #[cfg(test)]
 mod bags_tests;
 #[cfg(test)]
+mod boss_tests;
+#[cfg(test)]
 mod casting_tests;
 #[cfg(test)]
 mod combat_tests;
