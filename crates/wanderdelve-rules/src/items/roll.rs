@@ -13,13 +13,15 @@ fn quality_levels(quality: &str) -> i64 {
     }
 }
 
-/// What gear to roll: for a mob of level, of a template of slot if that's set, with a template's
-/// `primary` weight going to primary, or a primary stat at random if that's empty.
+/// What gear to roll: for a mob of level, of a template of slot and of armor or weapon type kind
+/// if those are set, with a template's `primary` weight going to primary, or a primary stat at
+/// random if that's empty.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Wanted {
     pub level: i64,
     pub slot: String,
     pub primary: String,
+    pub kind: String,
 }
 
 impl Library {
@@ -30,7 +32,10 @@ impl Library {
             .templates
             .iter()
             .filter(|(_, t)| {
-                w.level >= t.levels[0] && w.level <= t.levels[1] && (w.slot.is_empty() || w.slot == t.slot)
+                w.level >= t.levels[0]
+                    && w.level <= t.levels[1]
+                    && (w.slot.is_empty() || w.slot == t.slot)
+                    && (w.kind.is_empty() || w.kind == t.armor_type || w.kind == t.weapon_type)
             })
             .map(|(id, _)| id)
             .collect();
@@ -169,6 +174,7 @@ mod tests {
             level,
             slot: slot.into(),
             primary: primary.into(),
+            ..Wanted::default()
         }
     }
 
@@ -193,6 +199,21 @@ mod tests {
         for w in [wanted(21, "", ""), wanted(15, "oneHand", "")] {
             assert!(lib.roll(&w, &mut dice(&[])).is_none(), "{w:?} rolled something");
         }
+    }
+
+    #[test]
+    fn roll_keeps_to_the_armor_or_weapon_type_asked_for() {
+        let lib = roll_library();
+        let of = |kind: &str| {
+            let w = Wanted {
+                kind: kind.into(),
+                ..wanted(5, "", "")
+            };
+            lib.roll(&w, &mut dice(&[])).map(|e| e.rolled.unwrap().template)
+        };
+        assert_eq!(of("leather").as_deref(), Some("aaaa"));
+        assert_eq!(of("sword").as_deref(), Some("bbbb"));
+        assert_eq!(of("plate"), None, "there's no plate");
     }
 
     #[test]

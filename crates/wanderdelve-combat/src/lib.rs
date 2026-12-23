@@ -61,6 +61,7 @@ pub mod sim_heals;
 mod state;
 mod statuses;
 mod stealth;
+mod suits;
 mod summons;
 mod swings;
 mod tactics;

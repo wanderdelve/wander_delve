@@ -876,3 +876,89 @@ fn an_item_is_shown_with_its_icon_and_the_colours_it_is_drawn_in() {
         "the usual colour, the client's to pick"
     );
 }
+
+/// A template for gear at levels 1 to 20 in a slot, of an armor or weapon type.
+fn template(id: &str, slot: &str, armor: &str, weapon: &str) -> Template {
+    Template {
+        id: id.into(),
+        names: vec![format!("Rolled {id}")],
+        slot: slot.into(),
+        armor_type: armor.into(),
+        weapon_type: weapon.into(),
+        levels: [1, 20],
+        qualities: BTreeMap::from([("common".to_string(), 1.0)]),
+        stats: BTreeMap::from([("primary".to_string(), 1.0)]),
+        ..Template::default()
+    }
+}
+
+#[test]
+fn a_suit_dresses_each_slot_in_the_class_s_armor_and_weapons_keeping_what_s_better() {
+    let mut lib = gear_library();
+    lib.add_templates(
+        "test",
+        vec![
+            template("headlthr", "head", "leather", ""),
+            template("headplat", "head", "plate", ""),
+            template("chstlthr", "chest", "leather", ""),
+            template("ringring", "finger", "", ""),
+            template("swrdswrd", "oneHand", "", "sword"),
+            template("gswdgswd", "twoHand", "", "greatsword"),
+            template("shldshld", "offHand", "", "shield"),
+        ],
+    );
+    let kept = wearing(&[("head", "helm0001"), ("finger1", "ring0001")]);
+    let (mut f, p) = warrior_in(lib, kept, 10);
+    let suit = f.cm.give_suit(p, 10).unwrap();
+    let mut worn: BTreeMap<&str, &str> = suit
+        .worn
+        .iter()
+        .map(|(place, name, _)| (place.as_str(), name.as_str()))
+        .collect();
+    let sword = worn.remove("mainHand");
+    assert!(
+        matches!(sword, Some("Militia Sword" | "Rolled swrdswrd")),
+        "a sword of either sword template: {sword:?}"
+    );
+    assert_eq!(
+        worn,
+        BTreeMap::from([
+            ("head", "Rolled headlthr"),
+            ("chest", "Rolled chstlthr"),
+            ("finger1", "Old Ring"),
+            ("finger2", "Rolled ringring"),
+            ("offHand", "Rolled shldshld"),
+        ]),
+        "leather at 10, a sword and shield, and the better ring kept"
+    );
+    assert!(suit.unfit.is_empty());
+    let (has, _) = inventory(&mut f, p);
+    assert!(
+        has.values().any(|v| v.contains("Leather Cap")),
+        "what it took off is in the bags: {has:?}"
+    );
+}
+
+#[test]
+fn a_suit_with_a_two_hander_takes_off_what_was_in_the_off_hand() {
+    let mut lib = gear_library();
+    lib.add_templates("test", vec![template("gswdgswd", "twoHand", "", "greatsword")]);
+    let mut f = Fight::new();
+    f.cm.set_items(Arc::new(lib));
+    f.cm.set_bags(1, wearing(&[("mainHand", "swrd0001"), ("offHand", "shld0001")]));
+    let great = class_of(json!({
+        "id": "grtw0001", "name": "Greatswordsman", "primaryStats": ["strength"],
+        "armor": [{"type": "plate", "level": 1}], "weapons": ["greatsword"],
+    }));
+    let p = f.enter(1, Some(great), 10);
+    let suit = f.cm.give_suit(p, 10).unwrap();
+    let places: Vec<&str> = suit.worn.iter().map(|(place, _, _)| place.as_str()).collect();
+    assert_eq!(places, ["mainHand"], "{suit:?}");
+    let (has, _) = inventory(&mut f, p);
+    for old in ["Sword", "Shield"] {
+        assert!(
+            has.values().any(|v| v.contains(old)),
+            "{old} in the bags: {has:?}"
+        );
+    }
+}

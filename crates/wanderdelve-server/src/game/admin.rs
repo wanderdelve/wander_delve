@@ -24,7 +24,7 @@ pub const ADMIN_COMMANDS: &[(&str, &str)] = &[
     ),
     (
         "give",
-        "/give <item id> [count], /give gold <copper>, or /give rolled <level> [slot]",
+        "/give <item id> [count], /give gold <copper>, /give rolled <level> [slot], or /give suit [level]",
     ),
     ("level", "/level <1 to 100>"),
     ("reputation", "/reputation <faction> <points, less for a loss>"),
@@ -314,6 +314,9 @@ impl Game {
         if args.first() == Some(&"rolled") {
             return self.give_rolled(id, &args[1..]);
         }
+        if args.first() == Some(&"suit") {
+            return self.give_suit(id, &args[1..]);
+        }
         let count = match args {
             [_] => 1,
             [_, n] => n
@@ -356,6 +359,7 @@ impl Game {
             level,
             slot: args.get(1).map(|s| s.to_string()).unwrap_or_default(),
             primary: self.combat.first_primary(id),
+            ..Default::default()
         };
         let world = self.world.clone();
         let combat = &mut self.combat;
@@ -368,6 +372,40 @@ impl Game {
             "You have {}, {}, item level {}.",
             it.name, it.quality, it.item_level
         );
+        self.answer(id, "reply", &text);
+        Ok(())
+    }
+
+    /// Dresses a player in a rolled piece for each slot, at its level or the one given, and says
+    /// what it wears after.
+    fn give_suit(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let level = match args {
+            [] => self
+                .combat
+                .get(id)
+                .and_then(|u| u.fighter.as_ref())
+                .map_or(1, |f| f.level),
+            [l] => l
+                .parse::<i64>()
+                .ok()
+                .filter(|l| *l >= 1)
+                .ok_or_else(|| usage("give"))?,
+            _ => return Err(usage("give")),
+        };
+        let suit = self.combat.give_suit(id, level)?;
+        if suit.worn.is_empty() {
+            return Err(format!("The world has no gear for level {level}."));
+        }
+        let worn: Vec<String> = suit
+            .worn
+            .iter()
+            .map(|(place, name, item_level)| format!("{}: {name} ({item_level})", slot_name(place)))
+            .collect();
+        let mut text = format!("You wear, by item level, for level {level}: {}.", worn.join(", "));
+        if !suit.unfit.is_empty() {
+            let unfit = suit.unfit.join(", ");
+            text.push_str(&format!(" No room in your bags, so still worn: {unfit}."));
+        }
         self.answer(id, "reply", &text);
         Ok(())
     }
@@ -392,5 +430,26 @@ impl Game {
             ));
         }
         Ok(())
+    }
+}
+
+/// A worn place as a player reads it.
+fn slot_name(place: &str) -> &str {
+    match place {
+        "head" => "Head",
+        "neck" => "Neck",
+        "shoulders" => "Shoulders",
+        "back" => "Back",
+        "chest" => "Chest",
+        "wrists" => "Wrists",
+        "hands" => "Hands",
+        "waist" => "Waist",
+        "legs" => "Legs",
+        "feet" => "Feet",
+        "finger1" | "finger2" => "Finger",
+        "trinket1" | "trinket2" => "Trinket",
+        "mainHand" => "Main Hand",
+        "offHand" => "Off Hand",
+        other => other,
     }
 }
