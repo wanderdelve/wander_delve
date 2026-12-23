@@ -39,6 +39,10 @@ pub const ALL: &[Collection] = &[
         build: crate::sacred::build,
     },
     Collection {
+        name: "farmyard",
+        build: crate::farmyard::build,
+    },
+    Collection {
         name: "mines",
         build: crate::mines::build,
     },
