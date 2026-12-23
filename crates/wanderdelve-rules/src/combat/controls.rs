@@ -51,8 +51,12 @@ impl Ability {
 }
 
 /// Why controls stop you using an ability, or "" if they don't. Silence stops everything but
-/// physical abilities, and disarm stops physical ones in melee.
+/// physical abilities, and disarm stops physical ones in melee. One used `whileControlled` is
+/// never stopped.
 pub fn blocked(controls: &[String], a: &Ability) -> &'static str {
+    if a.while_controlled {
+        return "";
+    }
     for c in controls {
         let why = why_helpless(c);
         if !why.is_empty() {
@@ -123,6 +127,23 @@ mod tests {
                 assert_eq!(blocked(&c.controls, a), want, "{:?} on {id}", c.controls);
             }
         }
+    }
+
+    #[test]
+    fn an_ability_used_while_controlled_is_never_blocked() {
+        let a = Ability {
+            school: "holy".into(),
+            while_controlled: true,
+            ..Ability::default()
+        };
+        for c in ["stun", "fear", "silence", "disarm"] {
+            assert_eq!(blocked(&[c.to_string()], &a), "", "{c}");
+        }
+        let plain = Ability {
+            school: "holy".into(),
+            ..Ability::default()
+        };
+        assert_eq!(blocked(&["stun".to_string()], &plain), "you're stunned");
     }
 
     #[test]

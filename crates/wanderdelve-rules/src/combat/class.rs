@@ -189,6 +189,8 @@ pub struct Ability {
     pub gcd_hasted: Option<bool>,
     pub cooldown: f64,
     pub cooldown_hasted: bool,
+    /// Can be used while stunned, feared, silenced or otherwise controlled, to break free.
+    pub while_controlled: bool,
     /// Abilities with the same group share a cooldown.
     pub cooldown_group: String,
     pub charges: i64,

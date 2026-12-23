@@ -1296,6 +1296,7 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
         check("gcdHasted").label("GCD hasted").default(true).adv("casting"),
         whole("charges").min(1.0).adv("casting"),
         check("cooldownHasted").label("cooldown hasted").adv("casting"),
+        check("whileControlled").label("while controlled").adv("casting"),
         text("cooldownGroup")
             .label("cooldown group")
             .hint("abilities in one group share a cooldown")

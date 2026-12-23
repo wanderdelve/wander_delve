@@ -481,3 +481,24 @@ fn disarm_stops_swings() {
     f.pass(3.0);
     assert!(f.heard(p, &["swung"]).is_empty());
 }
+
+#[test]
+fn an_ability_used_while_controlled_breaks_a_stun() {
+    let (mut f, p) = dispelling_with(
+        json!([{"id": "daze", "name": "Daze", "kind": "debuff", "duration": 10,
+                "effects": [{"type": "control", "control": "stun"}]}]),
+        json!({"type": "dispel", "affects": "self", "dispels": ["stun"]}),
+        json!([{"id": "free", "name": "Free", "target": "self", "gcd": 0, "whileControlled": true,
+                "effects": [{"type": "dispel", "affects": "self", "dispels": ["stun"]}]}]),
+    );
+    f.put_on(p, "daze", p);
+    f.pass(0.05);
+    f.heard(p, &[]);
+    f.use_(p, "clean");
+    f.pass(0.05);
+    assert!(!f.heard(p, &["refused"]).is_empty(), "the plain one's refused");
+    assert!(f.holds(p, "daze", p));
+    f.use_(p, "free");
+    f.pass(0.05);
+    assert!(!f.holds(p, "daze", p), "it broke free");
+}

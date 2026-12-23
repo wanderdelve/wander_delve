@@ -224,6 +224,10 @@
     "cooldownHasted": {
       "type": "boolean"
     },
+    "whileControlled": {
+      "type": "boolean",
+      "description": "can be used while stunned, feared, silenced or otherwise controlled, to break free"
+    },
     "cost": {
       "type": "array",
       "items": {
