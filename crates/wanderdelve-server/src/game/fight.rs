@@ -590,6 +590,10 @@ mod tests {
             (you["class"].as_str(), you["level"].as_i64()),
             (Some("frst0001"), Some(3))
         );
+        assert_eq!(
+            you["origin"], "stock-gameplay:human",
+            "so it knows which origin's abilities it has"
+        );
         assert!(you["health"].as_f64().unwrap() > 0.0);
         assert_eq!(you["health"], you["maxHealth"]);
         let dummy = &heard[1]["characters"][0];

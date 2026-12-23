@@ -1278,6 +1278,7 @@ fn shown(p: &Player) -> Shown {
         r#move: p.mv.clone(),
         class: p.class.clone(),
         level: p.level,
+        origin: p.origin.clone(),
         ..Default::default()
     }
 }
