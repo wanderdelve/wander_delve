@@ -5932,6 +5932,7 @@ dependencies = [
  "wanderdelve-bots",
  "wanderdelve-client",
  "wanderdelve-edit",
+ "wanderdelve-formats",
  "wanderdelve-game",
  "wanderdelve-ground",
  "wanderdelve-nav",

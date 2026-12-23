@@ -59,6 +59,46 @@ fn a_running_game_is_shown_but_not_changed_and_a_missing_package_asks_for_its_zi
 }
 
 #[test]
+fn a_game_in_an_older_format_is_upgraded_and_its_old_releases_removed() {
+    let (data, shared) = fresh();
+    let old_world = wanderdelve_game::testing::old_game(data.path(), "mine", "Mine");
+    let steps = wanderdelve_game::testing::STEPS;
+    let mut harness = testing::harness(App::new(ManageScreen::with_steps(steps), shared));
+    pick(&mut harness, "Mine");
+    testing::wait_for(&mut harness, "It's in an older format: small 1.0.");
+    assert!(harness.query_by_label("in an older format").is_some());
+    click_when_ready(&mut harness, "Upgrade to this app's format");
+    testing::wait_until_shows(&mut harness, "Upgraded small 1.0 to this app's formats.");
+    assert!(
+        harness
+            .query_by_label_contains("Players need the upgraded small 1.0.")
+            .is_some()
+    );
+    assert!(
+        harness
+            .query_by_label_contains("It's in an older format")
+            .is_none()
+    );
+    assert!(old_world.is_file());
+    click_when_ready(&mut harness, "Remove the old releases");
+    testing::wait_until_shows(&mut harness, "Removed 1 old release.");
+    assert!(!old_world.exists());
+    let kept = data.path().join("games/mine/before-upgrade/game.toml");
+    assert!(kept.is_file());
+}
+
+#[test]
+fn a_game_in_an_older_format_this_app_cant_upgrade_says_why() {
+    let (data, shared) = fresh();
+    wanderdelve_game::testing::old_game(data.path(), "mine", "Mine");
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    pick(&mut harness, "Mine");
+    click_when_ready(&mut harness, "Upgrade to this app's format");
+    testing::wait_until_shows(&mut harness, "It wasn't upgraded");
+    assert!(harness.query_by_label_contains("nothing upgrades").is_some());
+}
+
+#[test]
 fn the_users_tab_bans_a_player_and_deletes_a_character() {
     let (data, shared) = fresh();
     game_in(data.path(), "mine", "Mine");
@@ -420,6 +460,28 @@ fn picture_of_deleting_a_game() {
     click(&mut h, "Delete…");
     let path = testing::pictures_dir().join("delete-game.png");
     h.render().unwrap().save(path).unwrap();
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn picture_of_upgrading_a_game_in_an_older_format() {
+    let (data, shared) = fresh();
+    wanderdelve_game::testing::old_game(data.path(), "mine", "Mine");
+    let mut screen = ManageScreen::with_game(data.path().join("games/mine"));
+    screen.steps = wanderdelve_game::testing::STEPS;
+    let builder = egui_kittest::Harness::builder().wgpu();
+    let mut h = testing::harness_from(builder, App::new(screen, shared));
+    testing::wait_for(&mut h, "It's in an older format: small 1.0.");
+    h.render()
+        .unwrap()
+        .save(testing::pictures_dir().join("older-format.png"))
+        .unwrap();
+    click_when_ready(&mut h, "Upgrade to this app's format");
+    testing::wait_until_shows(&mut h, "Upgraded small 1.0 to this app's formats.");
+    h.render()
+        .unwrap()
+        .save(testing::pictures_dir().join("older-format-upgraded.png"))
+        .unwrap();
 }
 
 #[test]

@@ -64,9 +64,8 @@ impl Packages {
         }
     }
 
-    /// The packages in `dir`, upgraded through `steps`: for tests, which have no older format
-    /// to upgrade from.
-    #[cfg(any(test, feature = "testing"))]
+    /// The packages in `dir`, upgraded through `steps`: `wanderdelve_formats::STEPS` but in
+    /// tests, which have no older format to upgrade from.
     pub fn with_steps(dir: impl Into<PathBuf>, steps: &'static [Step]) -> Packages {
         Packages {
             steps,

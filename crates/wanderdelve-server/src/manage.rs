@@ -223,6 +223,29 @@ pub fn upgrade_format_with(installed: &Packages, folder: &Path) -> Result<Format
     Ok(up)
 }
 
+/// Removes the old releases an upgrade left in data folder `root`, those in `old`, but for any a
+/// Game there is still made from: how many went.
+pub fn remove_old(root: &Path, old: &[PathBuf]) -> Result<usize, String> {
+    let _turn = turn();
+    let installed = Packages::new(packages_dir(root));
+    let games = games_dir(root);
+    let pinned: Vec<String> = wanderdelve_game::game_folders(&games)
+        .iter()
+        .filter_map(|folder| Game::read_any(folder).ok())
+        .flat_map(|(game, _)| game.file.packages.into_iter().map(|p| p.hash))
+        .collect();
+    let mut gone = 0;
+    for path in old {
+        let hash = wanderdelve_source::release::hash_of(path).map_err(|e| e.to_string())?;
+        if pinned.contains(&hash) {
+            continue;
+        }
+        installed.delete(path, &games).map_err(|e| e.to_string())?;
+        gone += 1;
+    }
+    Ok(gone)
+}
+
 /// What to tell a host whose Game's packages were upgraded: players need the new releases, which
 /// differ from the old ones by their hash though not their version.
 pub fn players_need(up: &FormatUpgrade) -> Option<String> {

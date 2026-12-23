@@ -38,6 +38,7 @@ tungstenite = { version = "0.30.0", default-features = false, features = ["hands
 wanderdelve-bots = { version = "0.1.0", path = "../wanderdelve-bots" }
 wanderdelve-edit = { version = "0.1.0", path = "../wanderdelve-edit", optional = true }
 wanderdelve-game = { version = "0.1.0", path = "../wanderdelve-game" }
+wanderdelve-formats = { version = "0.1.0", path = "../wanderdelve-formats" }
 wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
 wanderdelve-nav = { version = "0.1.0", path = "../wanderdelve-nav" }
 wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }

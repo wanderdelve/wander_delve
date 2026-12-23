@@ -55,6 +55,9 @@ type Unpacking = Loading<Result<(std::path::PathBuf, Option<String>), String>>;
 /// An upgrade being made, giving what moved.
 type Upgrading = Loading<Result<Vec<wanderdelve_game::Moved>, String>>;
 
+/// An upgrade to this app's formats being made, giving what it upgraded.
+type FormatUpgrading = Loading<Result<wanderdelve_game::FormatUpgrade, String>>;
+
 /// The Manage screen.
 pub struct ManageScreen {
     tab: Tab,
@@ -95,6 +98,14 @@ pub struct ManageScreen {
     upgrade: Option<(std::path::PathBuf, Fetched<Newest>)>,
     upgrading: Option<(std::path::PathBuf, Upgrading)>,
     upgraded: Option<(std::path::PathBuf, usize)>,
+    /// The upgrade to this app's formats under way, by the Game's folder; the last made, with
+    /// the old releases it left; and their removal, under way, then how many went.
+    format_upgrading: Option<(std::path::PathBuf, FormatUpgrading)>,
+    format_upgraded: Option<(std::path::PathBuf, wanderdelve_game::FormatUpgrade)>,
+    removing: Option<Loading<Result<usize, String>>>,
+    removed: Option<usize>,
+    /// The steps that upgrade an older package format: `wanderdelve_formats::STEPS` but in tests.
+    pub(crate) steps: &'static [wanderdelve_formats::Step],
     /// The picked remote Game's state as last shown, its World and packages, how many seconds a
     /// stop waits, and a stop or start being asked for.
     remote_state: Option<wanderdelve_protocol::status::GameState>,
@@ -133,6 +144,11 @@ impl Default for ManageScreen {
             upgrade: None,
             upgrading: None,
             upgraded: None,
+            format_upgrading: None,
+            format_upgraded: None,
+            removing: None,
+            removed: None,
+            steps: wanderdelve_formats::STEPS,
             remote_state: None,
             remote_packages: Default::default(),
             stop_in: wanderdelve_server::admin::STOP_IN,
@@ -254,6 +270,16 @@ impl ManageScreen {
     }
 
     /// Manage, open on the Game in `folder`.
+    /// Manage, upgrading older package formats through `steps`: for tests, which have no older
+    /// format to upgrade from.
+    #[cfg(test)]
+    pub fn with_steps(steps: &'static [wanderdelve_formats::Step]) -> ManageScreen {
+        ManageScreen {
+            steps,
+            ..ManageScreen::default()
+        }
+    }
+
     pub fn with_game(folder: std::path::PathBuf) -> ManageScreen {
         ManageScreen {
             pane: Pane::Game(folder),
@@ -425,7 +451,7 @@ impl ManageScreen {
             ui.label("It's running. Manage never changes a running Game: stop it first.");
             return;
         }
-        if self.upgrading(ui, &row) {
+        if self.upgrading(ui, &row) || self.format_upgrading(ui, &row) {
             return;
         }
         self.export_row(ui, shared, &row);
@@ -444,13 +470,24 @@ impl ManageScreen {
             }
         }
         ui.label(theme::section("Packages"));
-        self.upgrade_row(ui, shared, &row);
+        // A Game in an older format is upgraded to this app's before it can move to a newer World.
+        if !self.format_row(ui, shared, &row) {
+            self.upgrade_row(ui, shared, &row);
+        }
         let world = row.world().map(|p| p.slug.clone());
+        let old: Vec<std::ffi::OsString> = row
+            .format_upgrade
+            .iter()
+            .flat_map(|up| up.packages.iter())
+            .filter_map(|o| o.path.file_name().map(|n| n.to_os_string()))
+            .collect();
         for (pin, have) in &row.packages {
             ui.horizontal(|ui| {
                 let is_world = Some(&pin.slug) == world.as_ref();
                 parts::package(ui, pin, is_world, None);
-                if *have {
+                if old.contains(&pin.file_name().into()) {
+                    ui.label(theme::muted("in an older format"));
+                } else if *have {
                     ui.label(theme::muted("installed"));
                     if super::credits::details_link(ui) {
                         self.details = Some(shared.folders.packages().join(pin.file_name()));
@@ -496,6 +533,122 @@ impl ManageScreen {
         self.games = None;
         // The list is read again before this Game's shown as it is now.
         here
+    }
+
+    /// The upgrade to this app's formats under way, if there is one: nothing else shows till it's
+    /// done.
+    fn format_upgrading(&mut self, ui: &mut egui::Ui, row: &GameRow) -> bool {
+        let Some((folder, work)) = &self.format_upgrading else {
+            return false;
+        };
+        let here = *folder == row.folder;
+        match work.take() {
+            None if here => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(theme::muted("Upgrading to this app's formats…"));
+                });
+                return true;
+            }
+            None => return false,
+            Some(Ok(up)) => self.format_upgraded = Some((folder.clone(), up)),
+            Some(Err(why)) => self.problem = Some(format!("It wasn't upgraded: {why}")),
+        }
+        self.format_upgrading = None;
+        self.upgrade = None;
+        self.games = None;
+        here
+    }
+
+    /// What of the Game is in an older format, with Upgrade to bring it to this app's, and once
+    /// it's upgraded, what players need and the old releases to remove. Whether it's in an older
+    /// format still, so it can't move to a newer World yet.
+    fn format_row(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &GameRow) -> bool {
+        let done = self
+            .format_upgraded
+            .as_ref()
+            .filter(|(f, _)| *f == row.folder)
+            .map(|(_, up)| up.clone());
+        if let Some(up) = done {
+            ui.label(format!(
+                "Upgraded {up} to this app's formats. It's kept as it was in its folder, in {}.",
+                wanderdelve_game::BEFORE_UPGRADE
+            ));
+            if let Some(need) = manage::players_need(&up) {
+                ui.label(theme::muted(need));
+            }
+            self.remove_row(ui, shared, &up);
+            ui.add_space(8.0);
+        }
+        let Some(up) = &row.format_upgrade else {
+            return false;
+        };
+        ui.label(RichText::new(format!("It's in an older format: {up}.")).color(theme::ACCENT));
+        let upgrade = ui
+            .add_enabled(
+                self.format_upgrading.is_none(),
+                egui::Button::new("Upgrade to this app's format"),
+            )
+            .clicked();
+        ui.label(theme::muted(
+            "Its save and characters stay. Each package is upgraded beside the old one, and a copy of the Game as it is goes in its folder first.",
+        ));
+        if upgrade {
+            self.problem = None;
+            self.format_upgraded = None;
+            self.removed = None;
+            let (packages, folder) = (shared.folders.packages(), row.folder.clone());
+            let steps = self.steps;
+            let work = Loading::start(ui.ctx(), move || {
+                let installed = wanderdelve_game::installed::Packages::with_steps(packages, steps);
+                manage::upgrade_format_with(&installed, &folder)
+            });
+            self.format_upgrading = Some((row.folder.clone(), work));
+        }
+        ui.add_space(8.0);
+        true
+    }
+
+    /// Removing the old releases a format upgrade left, those no Game is made from any more.
+    fn remove_row(&mut self, ui: &mut egui::Ui, shared: &Shared, up: &wanderdelve_game::FormatUpgrade) {
+        if let Some(work) = &self.removing {
+            match work.take() {
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(theme::muted("Removing the old releases…"));
+                    });
+                    return;
+                }
+                Some(Ok(n)) => self.removed = Some(n),
+                Some(Err(why)) => self.problem = Some(format!("They weren't removed: {why}")),
+            }
+            self.removing = None;
+        }
+        match self.removed {
+            Some(0) => {
+                ui.label(theme::muted(
+                    "Another Game is made from the old releases, so they stay.",
+                ));
+            }
+            Some(n) => {
+                let what = if n == 1 {
+                    "1 old release".to_string()
+                } else {
+                    format!("{n} old releases")
+                };
+                ui.label(theme::muted(format!("Removed {what}.")));
+            }
+            None if up.packages.is_empty() => {}
+            None => {
+                if ui.button("Remove the old releases").clicked() {
+                    self.problem = None;
+                    let root = shared.folders.root().to_path_buf();
+                    let old: Vec<_> = up.packages.iter().map(|o| o.path.clone()).collect();
+                    self.removing = Some(Loading::start(ui.ctx(), move || manage::remove_old(&root, &old)));
+                }
+            }
+        }
     }
 
     /// What upgrading the Game would move, with Upgrade to do it, or why it can't be.

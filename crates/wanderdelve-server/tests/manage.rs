@@ -346,3 +346,29 @@ fn a_game_whose_upgraded_packages_dont_load_is_left_as_it_was() {
     assert_eq!(std::fs::read_to_string(folder.join("game.toml")).unwrap(), toml);
     assert!(!folder.join("before-upgrade").exists());
 }
+
+#[test]
+fn old_releases_go_once_no_game_is_made_from_them() {
+    use wanderdelve_game::installed::Packages;
+    use wanderdelve_game::testing::{STEPS, old_game};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let old_world = old_game(root, "mine", "Mine");
+    let other = root.join("games/other");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::copy(root.join("games/mine/game.toml"), other.join("game.toml")).unwrap();
+    let installed = Packages::with_steps(manage::packages_dir(root), STEPS);
+    let up = manage::upgrade_format_with(&installed, &root.join("games/mine")).unwrap();
+    let old: Vec<_> = up.packages.iter().map(|o| o.path.clone()).collect();
+    assert_eq!(old, std::slice::from_ref(&old_world));
+    assert_eq!(
+        manage::remove_old(root, &old).unwrap(),
+        0,
+        "the other Game's made from it"
+    );
+    assert!(old_world.is_file());
+    manage::upgrade_format_with(&installed, &other).unwrap();
+    assert_eq!(manage::remove_old(root, &old).unwrap(), 1);
+    assert!(!old_world.exists());
+    assert_eq!(installed.list().len(), 1);
+}
