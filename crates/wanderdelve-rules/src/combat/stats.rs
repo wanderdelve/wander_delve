@@ -317,10 +317,16 @@ impl Amount {
 
 /// What one of `count` units hit gets, past a soft cap.
 pub fn shared(a: &Amount, soft_cap: i64, count: i64) -> Amount {
+    a.scaled(past_cap(soft_cap, count))
+}
+
+/// The share each of `count` units hit takes past a soft cap: the square root of cap over count,
+/// so a bigger crowd still takes a little more in all. All of it within the cap.
+pub fn past_cap(soft_cap: i64, count: i64) -> f64 {
     if soft_cap > 0 && count > soft_cap {
-        return a.scaled(soft_cap as f64 / count as f64);
+        return (soft_cap as f64 / count as f64).sqrt();
     }
-    a.clone()
+    1.0
 }
 
 /// What an amount comes to for someone with these stats, and whether it crit. rng gives numbers
@@ -468,6 +474,19 @@ mod tests {
     use super::super::testutil::*;
     use super::super::*;
     use crate::items::{self, Item};
+
+    #[test]
+    fn past_its_cap_each_takes_the_square_root_of_cap_over_count() {
+        assert_eq!(past_cap(5, 5), 1.0, "within it, all");
+        assert_eq!(past_cap(5, 20), 0.5);
+        assert_eq!(past_cap(0, 20), 1.0, "no cap");
+        let ten = Amount {
+            min: 10.0,
+            max: 10.0,
+            ..Amount::default()
+        };
+        assert_eq!(shared(&ten, 4, 16).min, 5.0);
+    }
 
     #[test]
     fn stats_favor_primary_stats() {

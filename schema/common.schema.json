@@ -1274,7 +1274,7 @@
         "softCap": {
           "type": "integer",
           "minimum": 1,
-          "description": "past this many hit, those hit share this many's worth, split evenly"
+          "description": "past this many hit, each takes the square root of this many over how many were hit"
         },
         "split": {
           "type": "boolean",

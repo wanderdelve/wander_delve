@@ -277,7 +277,7 @@
           "softCap": {
             "type": "integer",
             "minimum": 1,
-            "description": "periodic: past this many hit, those hit share this many's worth"
+            "description": "periodic: past this many hit, each takes the square root of this many over how many were hit"
           },
           "perTargetHit": {
             "type": "number",

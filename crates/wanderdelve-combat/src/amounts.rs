@@ -489,10 +489,7 @@ impl<S: CombatState> Combat<S> {
         if others.is_empty() {
             return false;
         }
-        let mut share = x.share;
-        if x.soft_cap > 0 && others.len() as i64 > x.soft_cap {
-            share *= x.soft_cap as f64 / others.len() as f64;
-        }
+        let share = x.share * wanderdelve_rules::combat::past_cap(x.soft_cap, others.len() as i64);
         let schools = schools_of(&e.school, &e.schools, Some(ability));
         for other in others {
             let mut h = hit(u, other, "damage");
