@@ -136,3 +136,40 @@ fn a_forced_move_puts_whoever_it_moved_where_it_says() {
     assert_eq!((me.at, me.yaw), ([10.0, 0.0, 20.0], 1.5));
     assert_eq!(s.unit(-1).unwrap().at, [5.0, 0.0, 5.0]);
 }
+
+#[test]
+fn it_knows_what_characters_hold_as_they_come_into_view() {
+    let mut s = State::default();
+    heard(
+        &mut s,
+        2.0,
+        json!({"type": "welcome", "you": {"id": 1, "name": "Bot", "statuses": [{"status": "fang", "stacks": 1}]}, "layer": 1}),
+    );
+    heard(
+        &mut s,
+        2.0,
+        json!({"type": "snapshot", "characters": [{"id": -1, "name": "Boar", "statuses": [{"status": "chilled", "lasts": 4, "stacks": 2}]}]}),
+    );
+    heard(
+        &mut s,
+        3.0,
+        json!({"type": "appear", "character": {"id": -2, "name": "Wolf", "statuses": [{"status": "howling"}]}}),
+    );
+    assert!(s.has(1, "fang") && s.has(-1, "chilled") && s.has(-2, "howling"));
+    assert_eq!(
+        s.lasting[&1]["fang"],
+        Lasting {
+            until: 0.0,
+            lasts: 0.0,
+            stacks: 1
+        }
+    );
+    assert_eq!(
+        s.lasting[&-1]["chilled"],
+        Lasting {
+            until: 6.0,
+            lasts: 4.0,
+            stacks: 2
+        }
+    );
+}

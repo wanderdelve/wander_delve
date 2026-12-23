@@ -56,13 +56,18 @@ impl State {
     pub fn apply(&mut self, m: &ServerMessage) {
         use ServerMessage as M;
         match m {
-            M::Welcome(w) => self.me = Some(w.you.clone()),
+            M::Welcome(w) => {
+                self.seen(&w.you);
+                self.me = Some(w.you.clone());
+            }
             M::Snapshot(s) => {
                 for c in &s.characters {
+                    self.seen(c);
                     self.others.insert(c.id, c.clone());
                 }
             }
             M::Appear(a) => {
+                self.seen(&a.character);
                 self.others.insert(a.character.id, a.character.clone());
             }
             M::Vanish(v) => self.forget(v.id, true),
@@ -195,6 +200,24 @@ impl State {
 
     pub fn is_me(&self, id: i64) -> bool {
         self.me.as_ref().is_some_and(|me| me.id == id)
+    }
+
+    /// Learns the statuses a character holds as it comes into view, the ones it held from before
+    /// as well as since.
+    fn seen(&mut self, c: &Character) {
+        let now = self.now;
+        let on = self.lasting.entry(c.id).or_default();
+        for s in &c.statuses {
+            let until = if s.lasts > 0.0 { now + s.lasts } else { 0.0 };
+            on.insert(
+                s.status.clone(),
+                Lasting {
+                    stacks: s.stacks.max(1),
+                    lasts: s.lasts,
+                    until,
+                },
+            );
+        }
     }
 
     fn set_health(&mut self, id: i64, health: f64, most: f64) {
