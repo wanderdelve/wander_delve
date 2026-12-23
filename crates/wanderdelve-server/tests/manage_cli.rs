@@ -395,12 +395,23 @@ fn game_upgrade_moves_a_stopped_game_to_the_newest_world_and_keeps_its_character
     {
         let game = wanderdelve_game::Game::read(&folder).unwrap();
         let _running = game.lock().unwrap();
-        let refused = run(root, &["game", "upgrade", "mine"]).unwrap_err();
+        let refused = run(root, &["game", "upgrade", "mine", "--yes"]).unwrap_err();
         assert_eq!(refused, "the Game Mine is running");
     }
-    let said = run(root, &["game", "upgrade", "mine"]).unwrap();
+    let preview = run(root, &["game", "upgrade", "mine"]).unwrap();
+    assert_eq!(
+        preview,
+        "It would move:\n  small 0.1 to 0.2\nIts characters stay as they are.\nRun it again with --yes to upgrade it."
+    );
     assert!(
-        said.starts_with("Upgraded it:\n  small 0.1 to 0.2\nIt's kept as it was in "),
+        !folder.join("before-upgrade").exists(),
+        "a preview changes nothing"
+    );
+    let said = run(root, &["game", "upgrade", "mine", "--yes"]).unwrap();
+    assert!(
+        said.starts_with(
+            "Upgraded it:\n  small 0.1 to 0.2\nIts characters stay as they are.\nIt's kept as it was in "
+        ),
         "{said}"
     );
     let players = |folder: &std::path::Path| {
@@ -418,7 +429,7 @@ fn game_upgrade_moves_a_stopped_game_to_the_newest_world_and_keeps_its_character
 
     // The next takes the kept one's place, and only its own Games are listed.
     wanderdelve_game::testing::newer_small(root, "0.3");
-    run(root, &["game", "upgrade", "mine"]).unwrap();
+    run(root, &["game", "upgrade", "mine", "--yes"]).unwrap();
     assert_eq!((version(&folder), version(&kept)), ("0.3".into(), "0.2".into()));
     assert_eq!(
         run(root, &["game", "list"]).unwrap(),
@@ -443,6 +454,7 @@ fn game_upgrade_leaves_a_game_as_it_was_when_the_new_world_doesnt_load() {
     bytes[at] ^= 0xff;
     std::fs::write(&newer, bytes).unwrap();
     assert!(run(root, &["game", "upgrade", "mine"]).is_err());
+    assert!(run(root, &["game", "upgrade", "mine", "--yes"]).is_err());
     assert_eq!(std::fs::read_to_string(&toml).unwrap(), was);
     assert!(!root.join("games/mine/before-upgrade").exists());
 }

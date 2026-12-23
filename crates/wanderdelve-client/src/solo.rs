@@ -99,6 +99,7 @@ impl Host {
         let path = saves.to_path_buf();
         let saves =
             wanderdelve_saves::Saves::open(saves).map_err(|e| format!("couldn't open the save file: {e}"))?;
+        wanderdelve_server::manage::check_matched(&game, &saves)?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("host")

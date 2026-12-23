@@ -225,11 +225,16 @@ pub enum GameAction {
         zip: PathBuf,
     },
     /// Upgrades a stopped Game: to this app's formats, if any of it is in an older one, or else
-    /// to the newest installed version of its World and of each package that needs, keeping its
-    /// save and characters either way. A copy of it as it was goes in its `before-upgrade/`.
+    /// to the newest installed version of its World and of each package that needs. Moving to a
+    /// newer World first says what it would do to the characters, and does it only with --yes:
+    /// what the World no longer has is set aside till it has it again, and characters where it
+    /// has no place go home. A copy of it as it was goes in its `before-upgrade/`.
     Upgrade {
         /// The Game's folder in `games/`.
         game: String,
+        /// Moves it to a newer World, as it says it would.
+        #[arg(long)]
+        yes: bool,
     },
     /// Installs a release zip for one of a Game's missing packages.
     Supply {

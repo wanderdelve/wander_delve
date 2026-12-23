@@ -4,9 +4,11 @@
 //! players and characters. The app's Manage screen and the server's command line both use it. It
 //! never changes a running Game.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use wanderdelve_game::installed::{Installed, Packages};
+use wanderdelve_game::matching::{Defined, Mailing, Matched, match_save};
 use wanderdelve_game::{BEFORE_UPGRADE, FormatUpgrade, GAME_FILE, Game, Moved, Pin, SAVE_FILE, Upgrade};
 
 /// A Game on this machine, as Manage lists it.
@@ -147,31 +149,216 @@ pub fn upgrade_of(root: &Path, folder: &Path) -> Result<Option<Upgrade>, String>
     game.upgrade(&packages_dir(root)).map_err(|e| e.to_string())
 }
 
-/// Moves the Game at `folder` to the newest packages installed in data folder `root`, giving what
-/// moved. Its save stays as it is, and a copy of that and its game.toml goes in its
-/// `before-upgrade/`, in place of the last. Refused while it's running, and left as it was if the
-/// new packages don't load. It reads the whole world, so it's slow.
-pub fn upgrade(root: &Path, folder: &Path) -> Result<Vec<Moved>, String> {
+/// What moving a Game to newer packages does: the packages that move, and what matching its
+/// save against the new World does to each character it changes.
+#[derive(Debug, Clone, Default)]
+pub struct WorldUpgrade {
+    pub moved: Vec<Moved>,
+    pub matched: Vec<Matched>,
+}
+
+impl WorldUpgrade {
+    /// What it does to the characters, a line each kind of change, or none when it changes none.
+    pub fn summary(&self) -> Vec<String> {
+        let count = |f: &dyn Fn(&Matched) -> bool| self.matched.iter().filter(|m| f(m)).count();
+        let lines = [
+            (
+                count(&|m| !m.hidden.is_empty()),
+                "What the new World doesn't have set aside, till it has it again",
+            ),
+            (
+                count(&|m| !m.restored.is_empty()),
+                "What was set aside before brought back",
+            ),
+            (
+                count(&|m| !m.mapped.is_empty()),
+                "Things turned into what the World has in their place",
+            ),
+            (
+                count(&|m| m.mailed > 0),
+                "Mailed what came back, with no room for it",
+            ),
+            (
+                count(&|m| !m.dropped.is_empty()),
+                "Talent picks that don't fit dropped, to pick again",
+            ),
+            (count(&|m| m.emptied > 0), "Bar buttons emptied"),
+            (count(&|m| m.sent_home), "Sent home"),
+        ];
+        lines
+            .into_iter()
+            .filter(|(n, _)| *n > 0)
+            .map(|(n, what)| format!("{what}: {n} {}", if n == 1 { "character" } else { "characters" }))
+            .collect()
+    }
+}
+
+/// What it takes to match a save against World `world`, for a Game pinned to `pins` before.
+fn defined_for(world: &wanderdelve_world::World, pins: &[Pin]) -> Defined {
+    let had: BTreeMap<String, wanderdelve_source::manifest::Version> =
+        pins.iter().map(|p| (p.slug.clone(), p.version)).collect();
+    let mut d = Defined::of(world).after(&had);
+    d.secrets = secrets_of(world);
+    d
+}
+
+/// The secrets on each of `world`'s continents, by continent, each by the key a found one has.
+/// It reads every continent's objects, so it's slow.
+pub fn secrets_of(world: &wanderdelve_world::World) -> BTreeMap<String, BTreeSet<String>> {
+    use wanderdelve_ground::lootables::{read_lootables, read_texts};
+    let mut out = BTreeMap::new();
+    for c in &world.continents {
+        let ground = wanderdelve_ground::Ground::of(world.source.clone(), &c.key);
+        let lootables = read_lootables(world, &ground);
+        let (_, secrets) = read_texts(world, &ground, &lootables);
+        let keys = secrets
+            .iter()
+            .map(|s| wanderdelve_world::dungeons::object_key(&c.key, &s.id));
+        out.insert(c.key.clone(), keys.collect());
+    }
+    out
+}
+
+/// Who a letter of what came back with no room for it is from, and when it's sent.
+fn mailing(world: &wanderdelve_world::World) -> Mailing {
+    let now = crate::stamps::now();
+    let expires = crate::stamps::parse_stamp(&now)
+        .map(|t| crate::stamps::stamp(t.add(crate::game::LETTER_LIFETIME * wanderdelve_combat::SECOND)))
+        .unwrap_or_default();
+    Mailing {
+        from: world.name.clone(),
+        subject: "Kept for you".into(),
+        body: "This was set aside for you while the world changed.".into(),
+        sent_at: now,
+        expires_at: expires,
+    }
+}
+
+/// The World release a save matched against `game`'s World is matched against, as the save
+/// keeps it.
+pub fn matched_release(game: &Game) -> Option<String> {
+    game.world_pin().map(|p| format!("{} {}", p.slug, p.version))
+}
+
+/// Whether `saves` can run as `game`'s save: matched against its World's release, or new to it,
+/// which it's noted as matched against now. One matched against another release is refused,
+/// saying to upgrade the Game, which matches it.
+pub fn check_matched(game: &Game, saves: &wanderdelve_saves::Saves) -> Result<(), String> {
+    let Some(release) = matched_release(game) else {
+        return Ok(());
+    };
+    match saves.matched_world().map_err(|e| e.to_string())? {
+        Some(had) if had == release => Ok(()),
+        Some(had) => Err(format!(
+            "its save was last matched against {had}, not {release}: upgrade {} in Manage to match it",
+            game.file.name
+        )),
+        None => saves.set_matched_world(&release).map_err(|e| e.to_string()),
+    }
+}
+
+/// What moving the Game at `folder` to the newest packages installed in data folder `root` would
+/// do, worked out on a copy of its save. Refused when it's made of them already. It reads the
+/// whole world, so it's slow.
+pub fn upgrade_preview(root: &Path, folder: &Path) -> Result<WorldUpgrade, String> {
+    let was = Game::read(folder).map_err(|e| e.to_string())?;
+    let packages = packages_dir(root);
+    let up = newer(&was, &packages)?;
+    let world = up.game.load(&packages).map_err(|e| e.to_string())?;
+    let mut matched = Vec::new();
+    if was.save().is_file() {
+        let copy = folder.join(PREVIEW_FILE);
+        let forget = || {
+            for end in ["", "-wal", "-shm", "-journal"] {
+                let _ = std::fs::remove_file(format!("{}{end}", copy.display()));
+            }
+        };
+        forget();
+        let tried = (|| {
+            wanderdelve_saves::Saves::copy_file(was.save(), &copy)?;
+            let mut saves = wanderdelve_saves::Saves::open(&copy)?;
+            let d = defined_for(&world, &was.file.packages);
+            match_save(&mut saves, &d, &mailing(&world))
+        })();
+        forget();
+        matched = tried.map_err(|e| e.to_string())?;
+    }
+    Ok(WorldUpgrade {
+        moved: up.moved,
+        matched,
+    })
+}
+
+/// The copy of a Game's save a preview matches, in its folder, gone once it's done.
+const PREVIEW_FILE: &str = ".upgrade-preview.sqlite";
+
+fn newer(was: &Game, packages: &Path) -> Result<Upgrade, String> {
+    was.upgrade(packages)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("{} is made of the newest packages installed", was.file.name))
+}
+
+/// Moves the Game at `folder` to the newest packages installed in data folder `root`, and matches
+/// its save against the new World, as `upgrade_preview` shows: what the World no longer has is
+/// set aside, what it has again comes back, and characters where it has no place go home. A copy
+/// of its save and game.toml as they were goes in its `before-upgrade/` first, in place of the
+/// last. Refused while it's running, and left as it was if the new packages don't load or the
+/// save can't be matched. It reads the whole world, so it's slow.
+pub fn upgrade(root: &Path, folder: &Path) -> Result<WorldUpgrade, String> {
     let was = Game::read(folder).map_err(|e| e.to_string())?;
     if was.is_running() {
         return Err(wanderdelve_game::Error::Running(was.file.name).to_string());
     }
     let packages = packages_dir(root);
-    let Some(up) = was.upgrade(&packages).map_err(|e| e.to_string())? else {
-        return Err(format!(
-            "{} is made of the newest packages installed",
-            was.file.name
-        ));
-    };
-    up.game.load(&packages).map_err(|e| e.to_string())?;
-    with_stopped(folder, |game| {
+    let up = newer(&was, &packages)?;
+    let world = up.game.load(&packages).map_err(|e| e.to_string())?;
+    let matched = with_stopped(folder, |game| {
         if *game != was {
             return Err(format!("{} was changed meanwhile: try again", was.file.name));
         }
         keep_as_it_was(game)?;
-        up.game.write().map_err(|e| e.to_string())
+        let matched = match_kept(game, &up.game, &world)?;
+        up.game.write().map_err(|e| {
+            restore_save(game);
+            e.to_string()
+        })?;
+        Ok(matched)
     })?;
-    Ok(up.moved)
+    Ok(WorldUpgrade {
+        moved: up.moved,
+        matched,
+    })
+}
+
+/// Matches `game`'s save, kept as it was already, against `world`, the World of `to`, noting
+/// that it's matched against it. One it can't match is put back as it was.
+fn match_kept(game: &Game, to: &Game, world: &wanderdelve_world::World) -> Result<Vec<Matched>, String> {
+    if !game.save().is_file() {
+        return Ok(Vec::new());
+    }
+    let matched = (|| {
+        let mut saves = wanderdelve_saves::Saves::open(game.save())?;
+        let d = defined_for(world, &game.file.packages);
+        let matched = match_save(&mut saves, &d, &mailing(world))?;
+        if let Some(release) = matched_release(to) {
+            saves.set_matched_world(&release)?;
+        }
+        Ok::<_, wanderdelve_saves::Error>(matched)
+    })();
+    matched.map_err(|e| {
+        restore_save(game);
+        format!("its save couldn't be matched against the new World: {e}")
+    })
+}
+
+/// Puts `game`'s save back as `keep_as_it_was` kept it.
+fn restore_save(game: &Game) {
+    let kept = game.folder.join(BEFORE_UPGRADE).join(SAVE_FILE);
+    if kept.is_file()
+        && let Err(e) = std::fs::copy(&kept, game.save())
+    {
+        tracing::error!(err = %e, "putting a save back as it was");
+    }
 }
 
 /// Upgrades the Game at `folder` in data folder `root` to this app's formats: each release it's

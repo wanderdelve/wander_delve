@@ -71,7 +71,7 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
                 folder.display()
             )),
         },
-        GameAction::Upgrade { game } => {
+        GameAction::Upgrade { game, yes } => {
             let folder = game_folder(root, game)?;
             let kept = folder.join(wanderdelve_game::BEFORE_UPGRADE);
             if manage::row(root, &folder).format_upgrade.is_some() {
@@ -85,11 +85,17 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
                 }
                 return Ok(said);
             }
-            let moved = manage::upgrade(root, &folder)?;
-            let moved: Vec<String> = moved.iter().map(|m| format!("\n  {m}")).collect();
+            if !*yes {
+                let up = manage::upgrade_preview(root, &folder)?;
+                return Ok(format!(
+                    "{}\nRun it again with --yes to upgrade it.",
+                    upgrade_said(&up, "It would move")
+                ));
+            }
+            let up = manage::upgrade(root, &folder)?;
             Ok(format!(
-                "Upgraded it:{}\nIt's kept as it was in {}.",
-                moved.concat(),
+                "{}\nIt's kept as it was in {}.",
+                upgrade_said(&up, "Upgraded it"),
                 kept.display()
             ))
         }
@@ -99,6 +105,22 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
             Ok(format!("Supplied it. {}", manage::row(root, &folder).summary()))
         }
     }
+}
+
+/// What an upgrade moves and does to the characters, after `moves`.
+fn upgrade_said(up: &manage::WorldUpgrade, moves: &str) -> String {
+    let moved: Vec<String> = up.moved.iter().map(|m| format!("\n  {m}")).collect();
+    let mut said = format!("{moves}:{}", moved.concat());
+    match up.summary() {
+        lines if lines.is_empty() => said.push_str("\nIts characters stay as they are."),
+        lines => {
+            said.push_str("\nIts characters:");
+            for l in lines {
+                said.push_str(&format!("\n  {l}"));
+            }
+        }
+    }
+    said
 }
 
 fn list(root: &Path) -> String {

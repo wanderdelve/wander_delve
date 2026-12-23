@@ -769,7 +769,8 @@ impl ManageScreen {
                 if upgrade {
                     self.problem = None;
                     self.upgraded = None;
-                    let work = Loading::start(ui.ctx(), move || manage::upgrade(&root, &folder));
+                    let work =
+                        Loading::start(ui.ctx(), move || manage::upgrade(&root, &folder).map(|u| u.moved));
                     self.upgrading = Some((row.folder.clone(), work));
                 }
             }

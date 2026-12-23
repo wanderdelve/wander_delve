@@ -40,7 +40,7 @@ fn all() -> Defined {
         flags: set(&["met-the-hermit", "rang-the-bell"]),
         professions: [("smithing".to_string(), set(&["nails", "old-blade"]))].into(),
         factions: set(&["vale"]),
-        secrets: Some(set(&["object:north:cache"])),
+        secrets: [("north".to_string(), set(&["object:north:cache"]))].into(),
         achievements: set(&["first-steps"]),
         items: Default::default(),
         classes: Default::default(),
@@ -58,7 +58,7 @@ fn less() -> Defined {
     d.flags.remove("rang-the-bell");
     d.professions.get_mut("smithing").unwrap().remove("old-blade");
     d.factions.clear();
-    d.secrets = Some(Default::default());
+    d.secrets.insert("north".into(), Default::default());
     d.achievements.clear();
     d
 }
@@ -174,7 +174,7 @@ fn a_hidden_recipe_comes_back_only_to_its_profession() {
 fn found_secrets_are_left_as_they_are_when_the_world_s_are_unknown() {
     let mut c = ada();
     let mut d = less();
-    d.secrets = None;
+    d.secrets.clear();
     let matched = match_character(&mut c, &[], &d).matched;
     assert!(!things(&matched.hidden).contains(&"secret object:north:cache".to_string()));
     assert_eq!(c.found.len(), 1);
@@ -205,7 +205,7 @@ fn a_world_defines_its_own_and_its_packages_things() {
         d.achievements.contains("stock/coin/10000"),
         "the stock package's own"
     );
-    assert_eq!(d.secrets, None);
+    assert!(d.secrets.is_empty());
 }
 
 /// A library of these items.

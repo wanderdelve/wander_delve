@@ -45,9 +45,10 @@ pub struct Defined {
     /// Each profession, with its recipes, those left out for want of their makings too.
     pub professions: BTreeMap<String, BTreeSet<String>>,
     pub factions: BTreeSet<String>,
-    /// Each secret's key, as a found one names it, when they're known: they're in the
-    /// continents' ground, which `of` doesn't read. Unknown, found secrets are left as they are.
-    pub secrets: Option<BTreeSet<String>>,
+    /// Each place's secrets, by the key a found one names it by, for the places they're known
+    /// of: they're in the ground, which `of` doesn't read. A found secret in a place not here is
+    /// left as it is.
+    pub secrets: BTreeMap<String, BTreeSet<String>>,
     pub achievements: BTreeSet<String>,
 }
 
@@ -99,7 +100,7 @@ impl Defined {
                 })
                 .collect(),
             factions: ids(&mut world.factions.iter().map(|f| &f.id)),
-            secrets: None,
+            secrets: BTreeMap::new(),
             achievements: ids(&mut world.achievements.by_id.keys()),
         }
     }
@@ -110,6 +111,12 @@ impl Defined {
         self.upgrades
             .retain(|u| pins.get(&u.package).is_some_and(|had| u.version > *had));
         self
+    }
+
+    /// Whether the World has the secret a found one's key names, if its place's are known.
+    fn has_secret(&self, key: &str) -> Option<bool> {
+        let place = key.strip_prefix("object:")?.rsplit_once(':')?.0;
+        self.secrets.get(place).map(|s| s.contains(key))
     }
 
     /// Whether an upgrade maps a thing of `kind` by its id.
@@ -294,7 +301,7 @@ impl Matching {
             "standing" if d.factions.contains(&h.thing) => {
                 put_back(&mut c.standings, h, |s: &Standing| &s.faction)
             }
-            "secret" if d.secrets.as_ref().is_some_and(|s| s.contains(&h.thing)) => {
+            "secret" if d.has_secret(&h.thing) != Some(false) => {
                 put_back(&mut c.found, h, |f: &FoundSecret| &f.secret)
             }
             "achievement" if d.achievements.contains(&h.thing) => {
@@ -481,9 +488,12 @@ impl Matching {
             |s| &s.faction,
             |f| d.factions.contains(f),
         );
-        if let Some(secrets) = &d.secrets {
-            self.take(&mut c.found, "secret", |f| &f.secret, |s| secrets.contains(s));
-        }
+        self.take(
+            &mut c.found,
+            "secret",
+            |f| &f.secret,
+            |s| d.has_secret(s) != Some(false),
+        );
         self.take(
             &mut c.achievements,
             "achievement",

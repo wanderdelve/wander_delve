@@ -60,6 +60,7 @@ mod leaving;
 #[cfg(test)]
 mod leaving_tests;
 mod mail;
+pub(crate) use mail::LIFETIME as LETTER_LIFETIME;
 #[cfg(test)]
 mod mail_tests;
 pub mod meter;

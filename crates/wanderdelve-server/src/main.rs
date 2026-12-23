@@ -190,6 +190,8 @@ struct Serving {
     world_hash: Option<String>,
     /// A Game's lock, held while it runs.
     running: Option<wanderdelve_game::Running>,
+    /// A Game, whose save has to be matched against its World.
+    of_game: Option<wanderdelve_game::Game>,
     /// The folder a Game loads its packages from.
     packages_dir: std::path::PathBuf,
     /// Where a Game keeps what's derived from its ground, and its key.
@@ -221,6 +223,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
             packages,
             world_hash,
             running: Some(running),
+            of_game: Some(game.clone()),
             packages_dir: dir,
             derived: Some(wanderdelve_server::manage::derived_of(&game)),
         });
@@ -248,6 +251,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
         packages: Vec::new(),
         world_hash: None,
         running: None,
+        of_game: None,
         packages_dir: serve.packages.clone().unwrap_or_default(),
         derived: None,
     })
@@ -291,6 +295,9 @@ fn starter(serve: &Serve) -> wanderdelve_server::server::Starter {
     std::sync::Arc::new(move || {
         let serving = world_of(&serve).map_err(|e| format!("{e:#}"))?;
         let saves = open_saves(&serving.saves).map_err(|e| format!("{e:#}"))?;
+        if let Some(game) = &serving.of_game {
+            wanderdelve_server::manage::check_matched(game, &saves)?;
+        }
         let (state, running) = start_serving(&serve, serving, saves);
         let lock = running.ok_or("it isn't a Game")?;
         tracing::info!("started the Game again");
@@ -308,6 +315,9 @@ async fn run(mut serve: Serve) -> anyhow::Result<()> {
     let shown = serving.shown.clone();
     let packages = serving.packages_dir.clone();
     let saves = open_saves(&serving.saves)?;
+    if let Some(game) = &serving.of_game {
+        wanderdelve_server::manage::check_matched(game, &saves).map_err(anyhow::Error::msg)?;
+    }
     let tls = if serve.no_tls {
         None
     } else {

@@ -372,3 +372,118 @@ fn old_releases_go_once_no_game_is_made_from_them() {
     assert!(!old_world.exists());
     assert_eq!(installed.list().len(), 1);
 }
+
+/// Installs version `version` of a small World with these records in `root/packages/`, giving its
+/// release.
+fn small_release(
+    root: &std::path::Path,
+    version: &str,
+    records: &[(&str, &str, serde_json::Value)],
+) -> std::path::PathBuf {
+    use wanderdelve_source::{Manifest, Package};
+    let mut manifest = Manifest::new("small", "Small");
+    manifest.version = version.parse().unwrap();
+    let mut package = Package::new(manifest);
+    let settings = serde_json::json!({"name": "Small world"});
+    package
+        .records
+        .insert("world", "settings", settings.as_object().unwrap().clone())
+        .unwrap();
+    for (kind, id, record) in records {
+        package
+            .records
+            .insert(kind, id, record.as_object().unwrap().clone())
+            .unwrap();
+    }
+    let src = root.join("src").join(format!("small-{version}"));
+    package.write(&src).unwrap();
+    let release = wanderdelve_source::release::build(&src).unwrap();
+    wanderdelve_game::installed::Packages::new(manage::packages_dir(root))
+        .install(&release.bytes, None)
+        .unwrap()
+}
+
+#[test]
+fn a_game_moved_to_a_newer_world_says_what_it_does_to_its_characters_then_does_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let flag = |id: &str| serde_json::json!({"id": id, "name": id});
+    let world = small_release(
+        root,
+        "0.1",
+        &[("flags", "rang", flag("rang")), ("flags", "met", flag("met"))],
+    );
+    let folder = root.join("games/mine");
+    let game =
+        wanderdelve_game::Game::of_world(&folder, "Mine", &world, &manage::packages_dir(root)).unwrap();
+    game.write().unwrap();
+    players_in(&folder, &[("nev", "knight")]);
+    let save = folder.join("save.sqlite");
+    let id = {
+        let saves = wanderdelve_saves::Saves::open(&save).unwrap();
+        manage::check_matched(&game, &saves).unwrap();
+        assert_eq!(
+            saves.matched_world().unwrap().as_deref(),
+            Some("small 0.1"),
+            "a new save is noted as matched"
+        );
+        let id = saves.character_ids().unwrap()[0];
+        saves.save_flag(id, "rang", true).unwrap();
+        saves.save_flag(id, "met", true).unwrap();
+        id
+    };
+    small_release(
+        root,
+        "0.2",
+        &[
+            ("flags", "bell", flag("bell")),
+            (
+                "upgrades",
+                "0-2",
+                serde_json::json!({"id": "0-2", "version": "0.2", "flags": {"met": [{"flag": "bell"}]}}),
+            ),
+        ],
+    );
+
+    let preview = manage::upgrade_preview(root, &folder).unwrap();
+    assert_eq!(preview.moved[0].to_string(), "small 0.1 to 0.2");
+    assert_eq!(
+        preview.summary(),
+        [
+            "What the new World doesn't have set aside, till it has it again: 1 character",
+            "Things turned into what the World has in their place: 1 character"
+        ]
+    );
+    let saves = wanderdelve_saves::Saves::open(&save).unwrap();
+    assert_eq!(
+        saves.character(id).unwrap().unwrap().flags.len(),
+        2,
+        "a preview changes nothing"
+    );
+    assert_eq!(saves.hidden().unwrap(), []);
+    drop(saves);
+    assert!(!folder.join(".upgrade-preview.sqlite").exists());
+
+    let done = manage::upgrade(root, &folder).unwrap();
+    assert_eq!(done.summary(), preview.summary());
+    let saves = wanderdelve_saves::Saves::open(&save).unwrap();
+    assert_eq!(saves.character(id).unwrap().unwrap().flags, ["bell"]);
+    assert_eq!(saves.hidden().unwrap()[0].thing, "rang");
+    assert_eq!(saves.matched_world().unwrap().as_deref(), Some("small 0.2"));
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    manage::check_matched(&game, &saves).unwrap();
+    let kept = wanderdelve_saves::Saves::open(folder.join("before-upgrade/save.sqlite")).unwrap();
+    assert_eq!(
+        kept.character(id).unwrap().unwrap().flags.len(),
+        2,
+        "kept as it was"
+    );
+
+    saves.set_matched_world("small 0.1").unwrap();
+    let refused = manage::check_matched(&game, &saves).unwrap_err();
+    assert!(
+        refused.contains("last matched against small 0.1, not small 0.2"),
+        "{refused}"
+    );
+    assert!(refused.contains("upgrade Mine in Manage"), "{refused}");
+}
