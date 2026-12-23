@@ -220,7 +220,7 @@ fn what_isn_t_a_release_is_refused() {
             "d.zip",
             &[("package.json", &manifest("true")), (release_db::NAME, &records)],
         ),
-        "has no format",
+        "true isn't a format",
     );
     refused(
         &zip_at(

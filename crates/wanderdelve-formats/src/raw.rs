@@ -59,16 +59,8 @@ fn sql(e: rusqlite::Error) -> Error {
 
 /// A format as a manifest gives it: `major.minor`, or a whole number for a major alone.
 fn format_in(value: Option<&Value>) -> Result<Version, Error> {
-    let bad = || Error::Invalid(MANIFEST.to_string(), "has no format".to_string());
-    match value.ok_or_else(bad)? {
-        Value::Number(n) => n
-            .as_u64()
-            .and_then(|major| u32::try_from(major).ok())
-            .map(|major| Version { major, minor: 0 })
-            .ok_or_else(bad),
-        Value::String(s) => s.parse().map_err(|why| Error::Invalid(MANIFEST.to_string(), why)),
-        _ => Err(bad()),
-    }
+    let value = value.ok_or_else(|| Error::Invalid(MANIFEST.to_string(), "has no format".to_string()))?;
+    wanderdelve_source::manifest::format_in(value).map_err(|why| Error::Invalid(MANIFEST.to_string(), why))
 }
 
 /// What a release says it is, read from its manifest alone, whatever its format.

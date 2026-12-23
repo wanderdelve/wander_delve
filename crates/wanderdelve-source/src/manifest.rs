@@ -183,7 +183,7 @@ impl Manifest {
 }
 
 /// A format as a manifest gives it: `major.minor`, or a whole number for a major alone.
-fn format_in(value: &serde_json::Value) -> Result<Version, String> {
+pub fn format_in(value: &serde_json::Value) -> Result<Version, String> {
     match value {
         serde_json::Value::Number(n) => n
             .as_u64()
