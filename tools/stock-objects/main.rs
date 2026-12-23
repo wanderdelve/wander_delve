@@ -43,6 +43,9 @@ mod sacred_tests;
 mod street;
 #[cfg(test)]
 mod street_tests;
+mod tableware;
+#[cfg(test)]
+mod tableware_tests;
 mod trades;
 #[cfg(test)]
 mod trades_tests;
