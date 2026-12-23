@@ -30,7 +30,7 @@ pub const PERSON_HAIR: [&str; 6] = ["bald", "short", "long", "ponytail", "bun", 
 /// A person's body types: a man's shape, a woman's, or partway between with no chest swell.
 pub const BODY_TYPES: [&str; 3] = ["male", "andro", "female"];
 /// Beards.
-pub const BEARD: [&str; 5] = ["none", "goatee", "handlebar", "full", "long"];
+pub const BEARD: [&str; 6] = ["none", "goatee", "handlebar", "full", "long", "braided"];
 /// The face's resting expressions.
 pub const EXPRESSIONS: [&str; 5] = ["neutral", "smile", "grin", "smirk", "frown"];
 /// The lips' shapes an expression is drawn on.

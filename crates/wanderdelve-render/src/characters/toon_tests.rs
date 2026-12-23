@@ -225,6 +225,7 @@ fn every_beard_is_its_own_part_and_none_has_none() {
         assert!(beard(style) > 0, "{style}");
     }
     assert!(beard("long") > beard("full"));
+    assert!(beard("braided") > beard("full"));
 }
 
 #[test]

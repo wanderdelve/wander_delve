@@ -44,7 +44,11 @@ pub const CHOICES: [(&str, &str, &[&str]); 5] = [
         "Hair",
         &["bald", "short", "long", "ponytail", "bun", "bob"],
     ),
-    ("beard", "Beard", &["none", "goatee", "handlebar", "full", "long"]),
+    (
+        "beard",
+        "Beard",
+        &["none", "goatee", "handlebar", "full", "long", "braided"],
+    ),
     (
         "expression",
         "Expression",

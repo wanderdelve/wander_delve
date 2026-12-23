@@ -1332,6 +1332,8 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             }
         }
     };
+    // A full beard round the jaw, rising in front of the ears to meet the hair.
+    let bald = look.hair == "bald";
     let jaw = |b: &mut Build| {
         b.ball(
             hc + up * (-h * 0.27) - fwd * (h * 0.06),
@@ -1341,6 +1343,19 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             jh,
             12,
         );
+        let top = if bald { -h * 0.02 } else { h * 0.06 };
+        for s in [-1.0f32, 1.0] {
+            let low = -h * 0.2;
+            let mid = (top + low) / 2.0;
+            b.ball(
+                hc + x * (s * side(mid) * 0.93) + up * mid + fwd * (h * 0.09),
+                Vec3::new(h * 0.07, (top - low) / 2.0 + h * 0.04, h * 0.11),
+                0.0,
+                hair,
+                jh,
+                8,
+            );
+        }
     };
     match look.beard.as_str() {
         "goatee" => {
@@ -1358,6 +1373,42 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         "full" => {
             mustache(b, 0.0);
             jaw(b);
+        }
+        // A full beard with three short braids hanging from the chin, each tied off.
+        "braided" => {
+            mustache(b, 0.0);
+            jaw(b);
+            for k in [-1.0f32, 0.0, 1.0] {
+                let start = hc + x * (k * h * 0.13) + up * (-h * 0.46) + fwd * (h * (0.24 - 0.04 * k.abs()));
+                for i in 0..3 {
+                    let at = start - up * (h * 0.075 * i as f32) + fwd * (h * 0.012 * i as f32);
+                    b.ball(
+                        at,
+                        Vec3::new(h * 0.055, h * 0.05, h * 0.05),
+                        0.0,
+                        shade(hair, 1.0 - 0.06 * (i % 2) as f32),
+                        jh,
+                        8,
+                    );
+                }
+                let tie = start - up * (h * 0.21) + fwd * (h * 0.036);
+                b.ball(
+                    tie,
+                    Vec3::new(h * 0.04, h * 0.025, h * 0.04),
+                    0.0,
+                    shade(hair, 0.55),
+                    jh,
+                    6,
+                );
+                b.ball(
+                    tie - up * (h * 0.045),
+                    Vec3::new(h * 0.035, h * 0.04, h * 0.035),
+                    0.3,
+                    hair,
+                    jh,
+                    6,
+                );
+            }
         }
         "long" => {
             mustache(b, 0.0);
