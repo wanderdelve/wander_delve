@@ -82,13 +82,36 @@ fn tubes(texts: &[String], f: [f64; 3], reach: f64) -> (Value, [f64; 3], [f64; 3
     for p in all.iter_mut().flat_map(|t| &mut t.points) {
         *p = [p[0] * f[0], p[1] * f[1], p[2] * f[2], p[3] * mean(f)];
     }
+    let (packed, size, middle) = packed_round(all, reach);
+    (json!(packed), size, middle)
+}
+
+/// How far a tube set's section reaches, times its radius: past the radius at a flat-sided
+/// section's corners, and further for one wider than it's tall.
+fn section_reach(sides: Option<usize>, aspect: Option<f64>) -> f64 {
+    let corners = sides.map_or(1., |s| (std::f64::consts::PI / s as f64).cos());
+    aspect.unwrap_or(1.).max(1.) / corners
+}
+
+/// A tube set piece's tubes, given in the object's own feet, packed round the middle of their
+/// box: their strings, the box's size, and its middle, the piece's `tubes`, `size` and `at`.
+pub fn tube_set(
+    tubes: &[Tube],
+    sides: Option<usize>,
+    aspect: Option<f64>,
+) -> (Vec<String>, [f64; 3], [f64; 3]) {
+    packed_round(tubes.to_vec(), section_reach(sides, aspect))
+}
+
+/// Tubes moved to sit round the middle of their box, and packed.
+fn packed_round(mut all: Vec<Tube>, reach: f64) -> (Vec<String>, [f64; 3], [f64; 3]) {
     let middle = tubes_box(&all, reach).middle();
     for p in all.iter_mut().flat_map(|t| &mut t.points) {
         *p = [p[0] - middle[0], p[1] - middle[1], p[2] - middle[2], p[3]];
     }
     let packed: Vec<String> = all.iter().map(pack_tube).collect();
     let kept: Vec<Tube> = packed.iter().map(|t| unpack_tube(t)).collect();
-    (json!(packed), tubes_box(&kept, reach).size(), middle)
+    (packed, tubes_box(&kept, reach).size(), middle)
 }
 
 /// The box round a ball at each card's pivot reaching its far corner.
@@ -125,8 +148,7 @@ pub(crate) fn scaled(p: &Piece, raw: &Value, f: [f64; 3]) -> Option<Scaled> {
     let flowing = p.kind == "flowingSurface";
     let (size, middle) = match p.kind.as_str() {
         "tubes" | "flowingSurface" if p.tubes.is_some() => {
-            let corners = p.sides.map_or(1., |s| (std::f64::consts::PI / s as f64).cos());
-            let reach = p.aspect.unwrap_or(1.).max(1.) / corners;
+            let reach = section_reach(p.sides, p.aspect);
             let (packed, size, middle) = tubes(p.tubes.as_deref()?, f, if flowing { 1. } else { reach });
             fields.insert("tubes".into(), packed);
             (size, middle)

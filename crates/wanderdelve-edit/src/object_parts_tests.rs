@@ -191,3 +191,21 @@ fn a_piece_with_a_shape_of_its_own_has_it_scaled() {
     let p = scaled(&piece("cloud", [2., 2., 2.], smoke), [4., 4., 4.]);
     assert_eq!((&p["sizes"], &p["size"]), (&json!([2., 4.]), &json!([4, 4, 4])));
 }
+
+#[test]
+fn a_tube_set_given_in_the_objects_feet_is_packed_round_its_box() {
+    let pole = Tube {
+        parent: None,
+        points: vec![[3., 0., 1., 0.5], [3., 4., 1., 0.5]],
+    };
+    let (packed, size, at) = crate::tube_set(std::slice::from_ref(&pole), None, None);
+    assert_eq!(at, [3., 2., 1.]);
+    assert_eq!(size, [1., 4., 1.]);
+    let tube = unpack_tube(&packed[0]);
+    assert_eq!(tube.points[0], [0., -2., 0., 0.5]);
+
+    // A plank's section, flat-sided and twice as wide as it's deep, reaches past its radius.
+    let (_, size, _) = crate::tube_set(&[pole], Some(4), Some(2.));
+    assert!((size[0] - 2.83).abs() < 0.01, "{size:?}");
+    assert_eq!(size[1], 4.);
+}

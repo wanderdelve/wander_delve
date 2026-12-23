@@ -1,0 +1,40 @@
+//! Builds stock objects to the style guide (`.agents/style.md`) into an unpacked stock-objects
+//! package: each collection's recipes (`collections.rs`) make its objects, and each replaces the
+//! definition of the one there of the same collection and name, keeping its id, name, set and
+//! tags. Its footprint, height and solid are worked out as the editor works them out.
+//!
+//!   cargo run -p wanderdelve-edit --bin stock-objects -- <package folder> [collection...]
+//!
+//! With no collections named, it builds every one it has recipes for. It prints what it wrote, and
+//! what of each collection has no recipe yet. Nothing is written if any object has no match, or
+//! fails to build. Only this tool lives in wander_delve: the package is worked on unpacked, as the
+//! cluster's packages are.
+
+mod collections;
+// A kit: each collection uses the parts it needs, and some none uses yet.
+#[allow(dead_code)]
+mod kit;
+#[cfg(test)]
+mod kit_tests;
+mod rebuild;
+#[cfg(test)]
+mod rebuild_tests;
+
+use anyhow::Result;
+use clap::Parser;
+
+/// Builds stock objects to the style guide into an unpacked stock-objects package.
+#[derive(Parser)]
+struct Args {
+    /// The unpacked package's folder.
+    folder: std::path::PathBuf,
+    /// The collections to build; all those with recipes if none.
+    collections: Vec<String>,
+}
+
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let report = rebuild::rebuild(&args.folder, collections::ALL, &args.collections)?;
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    Ok(())
+}

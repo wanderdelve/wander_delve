@@ -1,0 +1,88 @@
+use super::collections::Collection;
+use super::kit::*;
+use super::rebuild::rebuild;
+use serde_json::{Value, json};
+use std::path::Path;
+
+fn package() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let objects = dir.path().join("assets/objects");
+    std::fs::create_dir_all(&objects).unwrap();
+    for (id, collection, name) in [
+        ("b1", "yard", "crate"),
+        ("b2", "yard", "barrel"),
+        ("b3", "lane", "crate"),
+    ] {
+        let meta = json!({"name": name, "tags": ["old"], "collection": collection, "file": format!("{id}.object.json")});
+        std::fs::write(objects.join(format!("{id}.json")), meta.to_string()).unwrap();
+        std::fs::write(objects.join(format!("{id}.object.json")), "{\"old\": true}\n").unwrap();
+    }
+    dir
+}
+
+fn read(dir: &Path, file: &str) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(dir.join("assets/objects").join(file)).unwrap()).unwrap()
+}
+
+fn yard() -> Vec<Made> {
+    vec![made(
+        "crate",
+        vec![cuboid([2.6, 2.6, 2.6], [0., 1.3, 0.], Paint::Wood)],
+    )]
+}
+
+fn yard_with_a_stranger() -> Vec<Made> {
+    let mut all = yard();
+    all.push(made(
+        "anvil",
+        vec![cuboid([1., 1., 1.], [0., 0.5, 0.], Paint::Steel)],
+    ));
+    all
+}
+
+const YARD: Collection = Collection {
+    name: "yard",
+    build: yard,
+};
+
+#[test]
+fn a_collection_replaces_its_objects_by_name_keeping_their_ids_and_metadata() {
+    let dir = package();
+    let report = rebuild(dir.path(), &[YARD], &[]).unwrap();
+    assert_eq!(report, json!({"yard": {"built": 1, "left": ["barrel"]}}));
+    let crate_ = read(dir.path(), "b1.object.json");
+    assert_eq!(crate_["height"], json!(2.6));
+    assert!(crate_.get("footprint").is_some() && crate_.get("solid").is_some());
+    assert_eq!(read(dir.path(), "b1.json")["tags"], json!(["old"]));
+    // Another collection's crate, and what has no recipe yet, are left as they were.
+    assert_eq!(read(dir.path(), "b3.object.json"), json!({"old": true}));
+    assert_eq!(read(dir.path(), "b2.object.json"), json!({"old": true}));
+}
+
+#[test]
+fn nothing_is_written_when_an_object_has_nothing_to_replace() {
+    let dir = package();
+    let stranger = Collection {
+        name: "yard",
+        build: yard_with_a_stranger,
+    };
+    let said = rebuild(dir.path(), &[stranger], &[]).unwrap_err().to_string();
+    assert!(said.contains("no anvil"), "{said}");
+    assert_eq!(read(dir.path(), "b1.object.json"), json!({"old": true}));
+}
+
+#[test]
+fn only_the_collections_named_are_built_and_one_with_no_recipes_is_refused() {
+    let dir = package();
+    let lane = Collection {
+        name: "lane",
+        build: yard,
+    };
+    let report = rebuild(dir.path(), &[YARD, lane], &["lane".into()]).unwrap();
+    assert_eq!(report, json!({"lane": {"built": 1, "left": []}}));
+    assert_eq!(read(dir.path(), "b1.object.json"), json!({"old": true}));
+    let said = rebuild(dir.path(), &[YARD], &["mill".into()])
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("no recipes for collection mill"), "{said}");
+}

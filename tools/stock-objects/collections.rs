@@ -1,0 +1,12 @@
+//! The collections the kit builds, a module each. A collection not listed here keeps the objects
+//! the package already has.
+
+use crate::kit::Made;
+
+/// A collection: its name, as its objects' metadata gives it, and its recipes.
+pub struct Collection {
+    pub name: &'static str,
+    pub build: fn() -> Vec<Made>,
+}
+
+pub const ALL: &[Collection] = &[];

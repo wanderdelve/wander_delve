@@ -192,6 +192,25 @@ The renderer draws every object with three looks (`passes/objects.wgsl` and `obj
 - **edges:** each flat face gets a dark line round its edge and a lighter band inside it. This is why
   detail goes in boxes: every box gets painted edges for free.
 
+## Making one
+
+Stock objects are built by `tools/stock-objects`, a recipe module a collection, with its kit
+(`kit.rs`): the colours above by name (`Paint`), the shared materials (`Material`, worn with
+`wearing`), pieces that name their paints, `tubes` for crooked long things, `wob`, `wavering` and
+`lashing` for hand-made unevenness, and `set` for variants seeded by their names. An object's
+palette is its paints in order of first use. Unpack the newest stock-objects release, then
+
+    cargo run -p wanderdelve-edit --bin stock-objects -- <folder> <collection>
+
+replaces each of the collection's objects that has a recipe, by name, keeping its id, and lists the
+ones still left in their old look.
+
+1. Say in a line what it is, how it was made, and what it's made of.
+2. Name its silhouette parts and their sizes in feet, at the proportions above.
+3. Say whether it's rustic or a craftsman's. Pick 3 to 5 colours from the table, and an accent only
+   if the real thing has one.
+4. Build the outline, then the trim. Make it crooked where it was made by hand.
+
 ## Checking one
 
 Draw it with `delvedit picture`, beside a person (`--person`), close and from afar (`--far`), by day

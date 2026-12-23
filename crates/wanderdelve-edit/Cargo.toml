@@ -14,6 +14,11 @@ workspace = true
 name = "delvedit"
 path = "src/main.rs"
 
+# Builds stock objects to the style guide into an unpacked stock-objects package.
+[[bin]]
+name = "stock-objects"
+path = "../../tools/stock-objects/main.rs"
+
 [dependencies]
 ab_glyph = "0.2.32"
 anyhow = "1.0.105"
