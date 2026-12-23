@@ -331,7 +331,7 @@ fn each_bot_plays_its_specs_rotation() {
         ],
         ..Setup::new(load_once(&world()).expect("the world"))
     };
-    assert_eq!(b.give(&mut s).expect("rotations"), "intended");
+    assert_eq!(b.give(&mut s, false).expect("rotations"), "intended");
     assert_eq!(s.bot["rotation"], "intended");
     assert_eq!(s.bot["rest_below"], 0.6);
     assert!(
@@ -345,8 +345,35 @@ fn each_bot_plays_its_specs_rotation() {
         specialization: "slumber".into(),
         ..Setup::new(load_once(&world()).expect("the world"))
     };
-    assert_eq!(b.give(&mut other).expect("rotations"), "class order");
+    assert_eq!(b.give(&mut other, false).expect("rotations"), "class order");
     assert!(other.bot.is_empty());
+}
+
+#[test]
+fn fighting_alone_a_bot_plays_its_specs_solo_rotation_and_its_group_does_not() {
+    let dir = temp_dir();
+    std::fs::create_dir_all(dir.join("stock-gameplay/rotations")).expect("a folder");
+    let warrior = r#"{"class": "stock-gameplay:warrior", "rotations": [
+      {"name": "full", "spec": "praesidium", "for": "healing", "lists": {"main": [{"use": "strikekn"}]}},
+      {"name": "alone", "spec": "praesidium", "for": "solo", "lists": {"main": [{"use": "smitekn"}]}}
+    ]}"#;
+    std::fs::write(dir.join("stock-gameplay/rotations/warrior.json"), warrior).expect("a file");
+    let mut b = Book::new(&dir.to_string_lossy(), "full");
+    let setup = || Setup {
+        class: "stock-gameplay:warrior".into(),
+        specialization: "praesidium".into(),
+        group: vec![Member {
+            class: "stock-gameplay:warrior".into(),
+            specialization: "praesidium".into(),
+            ..Member::default()
+        }],
+        ..Setup::new(load_once(&world()).expect("the world"))
+    };
+    let mut s = setup();
+    assert_eq!(b.give(&mut s, true).expect("rotations"), "alone");
+    assert_eq!(s.group[0].bot["rotation"], "full");
+    let mut s = setup();
+    assert_eq!(b.give(&mut s, false).expect("rotations"), "full");
 }
 
 #[test]

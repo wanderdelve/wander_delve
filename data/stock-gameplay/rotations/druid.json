@@ -343,6 +343,35 @@
           }
         ]
       }
+    },
+    {
+      "name": "solo",
+      "spec": "life",
+      "for": "solo",
+      "about": "Fighting alone: Green Growth and Mend on yourself when hurt, Nettle and Bramble Patch kept up on the enemy, Briar Bolt between.",
+      "lists": {
+        "main": [
+          {
+            "use": "menddrux",
+            "if": "health < 45"
+          },
+          {
+            "use": "ggrowdru",
+            "if": "!has(sggrowdr) && health < 80"
+          },
+          {
+            "use": "nettlxdr",
+            "if": "target.refreshable(snettldr)"
+          },
+          {
+            "use": "brambldr",
+            "if": "!target.has(sbrambdr)"
+          },
+          {
+            "use": "briarxdr"
+          }
+        ]
+      }
     }
   ]
 }

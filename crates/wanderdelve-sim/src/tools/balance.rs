@@ -302,7 +302,7 @@ impl Cell<'_> {
         if kind == "quest" {
             s.bot.insert("rest_below".into(), Value::from(0.6));
         }
-        row.plays = book.give(&mut s)?;
+        row.plays = book.give(&mut s, matches!(kind, "solo" | "quest"))?;
         match kind {
             "solo" => {}
             "pull3" => s.layout = Some(camp_of_three()),
@@ -419,7 +419,7 @@ impl Cell<'_> {
         if !healer.is_empty() {
             s.group.push(member(healer, "healer"));
         }
-        row.plays = book.give(&mut s)?;
+        row.plays = book.give(&mut s, false)?;
         let runs = self.runs.max(THREAT_RUNS_EACH);
         let same = many(&s, runs, 1).map_err(|e| format!("{}: {e}", row.key))?;
         let ahead = many(&s.with_damage_gear(TIER_UP), runs, 1)
@@ -854,27 +854,34 @@ impl Book {
     }
 
     /// Has the setup's character and each of its group play by their rotations, saying which
-    /// rotation its own character plays, or that it plays in class order.
-    fn give(&mut self, s: &mut Setup) -> Result<String, String> {
-        let mut with =
-            |bot: &mut wanderdelve_bots::Config, class: &str, spec: &str| -> Result<String, String> {
-                let name = self.name.clone();
-                let Some((path, f)) = self.file(class)? else {
-                    return Ok(String::new());
-                };
-                let Some(r) = f.named(spec, &name) else {
-                    return Ok(String::new());
-                };
-                bot.insert("rotation".into(), Value::from(r.name.clone()));
-                bot.insert(
-                    "rotations".into(),
-                    Value::from(path.to_string_lossy().into_owned()),
-                );
-                Ok(r.name.clone())
+    /// rotation its own character plays, or that it plays in class order. Fighting `alone`, its own
+    /// character plays its spec's solo rotation when it has one, as a healer questing does.
+    fn give(&mut self, s: &mut Setup, alone: bool) -> Result<String, String> {
+        let mut with = |bot: &mut wanderdelve_bots::Config,
+                        class: &str,
+                        spec: &str,
+                        alone: bool|
+         -> Result<String, String> {
+            let name = self.name.clone();
+            let Some((path, f)) = self.file(class)? else {
+                return Ok(String::new());
             };
-        let mine = with(&mut s.bot, &s.class.clone(), &s.specialization.clone())?;
+            let solo = alone
+                .then(|| f.for_job(spec, rotation::SOLO).into_iter().next())
+                .flatten();
+            let Some(r) = solo.or_else(|| f.named(spec, &name)) else {
+                return Ok(String::new());
+            };
+            bot.insert("rotation".into(), Value::from(r.name.clone()));
+            bot.insert(
+                "rotations".into(),
+                Value::from(path.to_string_lossy().into_owned()),
+            );
+            Ok(r.name.clone())
+        };
+        let mine = with(&mut s.bot, &s.class.clone(), &s.specialization.clone(), alone)?;
         for m in &mut s.group {
-            with(&mut m.bot, &m.class.clone(), &m.specialization.clone())?;
+            with(&mut m.bot, &m.class.clone(), &m.specialization.clone(), false)?;
         }
         Ok(if mine.is_empty() {
             "class order".into()

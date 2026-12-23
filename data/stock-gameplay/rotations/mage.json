@@ -135,6 +135,21 @@
           { "use": "trnsfmag", "if": "target.health < 85" }
         ]
       }
+    },
+    {
+      "name": "solo",
+      "spec": "blood",
+      "for": "solo",
+      "about": "Fighting alone: Pulse on yourself when hurt and Transfusion when badly hurt, Blood Spray and Snap on ready, Bolt between.",
+      "lists": {
+        "main": [
+          { "use": "trnsfmag", "if": "health < 40" },
+          { "use": "pulsemag", "if": "!has(spulsemg) && health < 80" },
+          { "use": "bsprymag" },
+          { "use": "bsnapmag" },
+          { "use": "bboltmag" }
+        ]
+      }
     }
   ]
 }
