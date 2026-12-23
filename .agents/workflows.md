@@ -160,6 +160,16 @@ cargo run -p wanderdelve-client --bin wanderdelve-bot -- --server localhost:<por
 
 After a schema in `schema/` changes, run `cargo run -p wanderdelve-codegen` to rewrite `wanderdelve-protocol`'s types. `wanderdelve-codegen`'s test fails while they're stale. If the class schema changes, `wanderdelve-rules`' `class_refs_are_current` fails until `data/stock/class-refs.json` is rewritten from it.
 
+## Changing the package format
+
+The package format's version is `FORMAT` in `wanderdelve-source`, `major.minor`. What defines it is the record schemas in `schema/` (less their descriptions), the tables of a release's records file and the manifest's fields. `the_format_moves_with_what_defines_it` fails when any of that changes and `FORMAT` hasn't moved.
+
+- A change that only adds, such as a new field, record kind or table, bumps the minor. Older releases read as they are.
+- A change that renames, takes away or changes the meaning of something bumps the major. It ships with a step in `wanderdelve-formats` (`steps.rs`) from the major before, kept for good. The step reads the release raw and keeps its own types for what it changes, never the app's.
+- A new major needs its fixture in `testdata/formats/`, named for its format. `cargo test -p wanderdelve-formats --test fixtures -- --ignored` writes it. A fixture is never changed once written.
+- Then set `FORMAT_HASH` to the new format and the hash the test gives.
+- The commit says plainly what changed, from what to what.
+
 ## Simulating damage
 
 `cargo run -p wanderdelve-combat --bin wanderdelve-sim -- config.json` works out a class's damage on the native combat engine. It reads the Go server's `cmd/sim` config, and rolls the same dice. `--help` lists its options.

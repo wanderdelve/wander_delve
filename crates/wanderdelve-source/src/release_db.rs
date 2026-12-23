@@ -34,7 +34,7 @@ pub const APPLICATION_ID: i32 = 0x5744_5243;
 /// The longest a record's JSON may be.
 const MAX_RECORD: i32 = 16 << 20;
 
-const SCHEMA: [&str; 4] = [
+pub(crate) const SCHEMA: [&str; 4] = [
     "CREATE TABLE records (kind TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, written TEXT, PRIMARY KEY (kind, id)) WITHOUT ROWID",
     "CREATE TABLE lands (land TEXT NOT NULL PRIMARY KEY, settings TEXT NOT NULL) WITHOUT ROWID",
     "CREATE TABLE land_records (land TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, written TEXT, PRIMARY KEY (land, kind, id)) WITHOUT ROWID",
@@ -43,7 +43,7 @@ const SCHEMA: [&str; 4] = [
 
 /// The tables a release with dungeons has besides. One without hasn't got them, so it opens in apps
 /// from before there were dungeons.
-const DUNGEON_SCHEMA: [&str; 2] = [
+pub(crate) const DUNGEON_SCHEMA: [&str; 2] = [
     "CREATE TABLE dungeons (dungeon TEXT NOT NULL PRIMARY KEY, settings TEXT NOT NULL) WITHOUT ROWID",
     "CREATE TABLE dungeon_records (dungeon TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, written TEXT, PRIMARY KEY (dungeon, kind, id)) WITHOUT ROWID",
 ];

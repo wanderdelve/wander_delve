@@ -36,7 +36,9 @@ pub use set::{Member, PackageSet};
 /// The version of the source format this crate reads and writes, `major.minor`. A new minor
 /// version only adds to the format, so this app reads every older minor of its major as it is. A
 /// new major version renames, takes away or changes something, and a package in an older major is
-/// upgraded to this one before it's read.
+/// upgraded to this one before it's read. Bump it whenever what defines the format changes,
+/// which `the_format_moves_with_what_defines_it` checks: the record schemas in `schema/`, the
+/// records file's tables and the manifest's fields.
 pub const FORMAT: Version = Version { major: 1, minor: 0 };
 
 /// Refused where this app can't read a package in format `format`: one newer than this app's, or
@@ -126,6 +128,101 @@ fn write_value(value: &serde_json::Value, indent: usize, out: &mut String) {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    /// The format `FORMAT_HASH` was taken in, and the hash of what defined it then.
+    const FORMAT_HASH: (&str, &str) = (
+        "1.0",
+        "a93b0c7a1545f751a67f76b4d920467488a958d8f1ffde665f44ff744f66f3da",
+    );
+
+    /// The schemas that aren't a package's: the messages client and server speak.
+    const NOT_THE_FORMAT: [&str; 2] = ["messages.schema.json", "internal-api.schema.json"];
+
+    /// A schema less what's only said about it, which doesn't change what a package may hold.
+    fn shape_of(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::Object(fields) => {
+                for said in ["description", "title", "$comment", "examples"] {
+                    fields.remove(said);
+                }
+                fields.values_mut().for_each(shape_of);
+            }
+            serde_json::Value::Array(items) => items.iter_mut().for_each(shape_of),
+            _ => {}
+        }
+    }
+
+    /// What defines the package format, as text: each record schema's shape, the records file's
+    /// tables, and the fields of a manifest that has them all.
+    fn what_defines_the_format() -> String {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schema");
+        let mut names: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|n| n.ends_with(".schema.json") && !NOT_THE_FORMAT.contains(&n.as_str()))
+            .collect();
+        names.sort();
+        let mut text = String::new();
+        for name in names {
+            let mut schema: serde_json::Value =
+                serde_json::from_slice(&std::fs::read(dir.join(&name)).unwrap()).unwrap();
+            shape_of(&mut schema);
+            text.push_str(&format!("{name}\n{schema}\n"));
+        }
+        for create in crate::release_db::SCHEMA
+            .iter()
+            .chain(&crate::release_db::DUNGEON_SCHEMA)
+        {
+            text.push_str(&format!("{create}\n"));
+        }
+        let mut manifest = crate::Manifest::new("x", "X");
+        manifest.dependencies.push(crate::Dependency {
+            slug: "y".into(),
+            version: Some(manifest.version),
+            hash: Some("a".repeat(64)),
+        });
+        manifest.holds = Some(crate::manifest::Holds {
+            dungeons: vec!["d".into()],
+            ..Default::default()
+        });
+        let mut fields = serde_json::to_value(&manifest).unwrap();
+        fields["format"] = json!("");
+        text.push_str(&fields.to_string());
+        text
+    }
+
+    #[test]
+    fn what_s_only_said_about_a_schema_leaves_its_shape() {
+        let mut said = json!({"title": "A", "description": "a", "properties": {"x": {"type": "string", "description": "b", "examples": ["c"]}}, "items": [{"$comment": "d", "type": "integer"}]});
+        shape_of(&mut said);
+        assert_eq!(
+            said,
+            json!({"properties": {"x": {"type": "string"}}, "items": [{"type": "integer"}]})
+        );
+    }
+
+    #[test]
+    fn the_format_moves_with_what_defines_it() {
+        use sha2::{Digest, Sha256};
+        let hash: String = Sha256::digest(what_defines_the_format().as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let format = super::FORMAT.to_string();
+        if hash != FORMAT_HASH.1 && format == FORMAT_HASH.0 {
+            panic!(
+                "what defines the package format changed. Bump FORMAT: its minor if the change only adds, \
+                 or its major if it renames, takes away or changes something, with a step in \
+                 wanderdelve-formats and a fixture (.agents/workflows.md). Then set FORMAT_HASH to \
+                 (\"{{new format}}\", \"{hash}\")."
+            );
+        }
+        assert_eq!(
+            (format.as_str(), hash.as_str()),
+            FORMAT_HASH,
+            "set FORMAT_HASH to (\"{format}\", \"{hash}\")"
+        );
+    }
 
     #[test]
     fn this_app_reads_its_own_major_up_to_its_own_minor() {
