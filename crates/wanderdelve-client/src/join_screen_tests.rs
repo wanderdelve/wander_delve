@@ -214,3 +214,26 @@ fn on_a_phone_a_known_server_s_join_stays_in_sight() {
         .rect();
     assert!(screen.contains_rect(join), "Join's at {join:?}");
 }
+
+#[test]
+fn without_downloads_join_names_what_you_lack_and_says_to_ask_the_host() {
+    use crate::screens::join::lacking;
+    use wanderdelve_protocol::status::Package;
+    let package = |name: &str, version: &str| Package {
+        name: name.into(),
+        version: version.into(),
+        hash: "abc".into(),
+        size: 10,
+        release: true,
+    };
+    let both = [package("stock-objects", "1.4"), package("ember", "")];
+    assert_eq!(
+        lacking(&both, false),
+        "You don't have stock-objects 1.4 and ember, and this server doesn't offer downloads: ask its host for them."
+    );
+    let three = [package("a", "1.0"), package("b", "2.1"), package("c", "0.3")];
+    assert!(lacking(&three, false).starts_with("You don't have a 1.0, b 2.1 and c 0.3, and"));
+    assert!(lacking(&both[..1], false).ends_with("ask its host for it."));
+    assert_eq!(lacking(&both, true), "You don't have everything it runs.");
+    assert_eq!(lacking(&[], false), "You don't have everything it runs.");
+}

@@ -753,12 +753,13 @@ impl JoinScreen {
         let logs_in = mode != Mode::Trusted || !self.password.is_empty();
         let stopped = format!("Its Game is {}, so no one can join.", probed.status.state.word());
         let versions = other_version(&probed.status.version, probed.status.protocol);
+        let lacking = lacking(&probed.missing().0, probed.status.downloads);
         let why_not = if let Some(versions) = &versions {
             Some(versions.as_str())
         } else if probed.status.state != GameState::Running {
             Some(stopped.as_str())
         } else if !probed.complete() {
-            Some("You don't have everything it runs.")
+            Some(lacking.as_str())
         } else if self.name.trim().is_empty() {
             Some("Say who you are.")
         } else if mode != Mode::Trusted && self.password.is_empty() {
@@ -797,6 +798,31 @@ fn into_sight(field: &egui::Response) {
     if field.gained_focus() {
         field.scroll_to_me(None);
     }
+}
+
+/// What to tell a player who hasn't got everything a server runs. Where the server offers
+/// downloads, Join offers them. Where it doesn't, its host has to share them, so each is named
+/// with its version: the very copies the server has, since an upgraded package gets a new hash.
+pub(crate) fn lacking(missing: &[Package], downloads: bool) -> String {
+    if downloads || missing.is_empty() {
+        return "You don't have everything it runs.".to_string();
+    }
+    let named: Vec<String> = missing
+        .iter()
+        .map(|p| match p.version.is_empty() {
+            true => p.name.clone(),
+            false => format!("{} {}", p.name, p.version),
+        })
+        .collect();
+    let list = match named.split_last() {
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+        None => String::new(),
+    };
+    format!(
+        "You don't have {list}, and this server doesn't offer downloads: ask its host for {}.",
+        if missing.len() == 1 { "it" } else { "them" }
+    )
 }
 
 /// What to tell a player of a server on another protocol than this app's: both versions, and
