@@ -622,7 +622,7 @@
      "affects": "enemies",
      "around": "target",
      "radius": 10,
-     "softCap": 6,
+     "softCap": 5,
      "amount": {
       "attackPower": 0.125,
       "base": [
@@ -648,7 +648,6 @@
    "cooldownGroup": "strike",
    "icon": "radial-balance",
    "description": "Hits the target and those beside it. Shares Hallowed Strike's cooldown.",
-   "notes": "Stand-in: softCap 6 stands for the rule that past 5 each hit is times the square root of 5 over the count; the engine scales by cap over count.",
    "iconColors": [
     "#f0c040"
    ],
@@ -755,7 +754,7 @@
      "type": "damage",
      "affects": "enemies",
      "radius": 12,
-     "softCap": 6,
+     "softCap": 5,
      "amount": {
       "attackPower": 0.2,
       "base": [
@@ -780,7 +779,6 @@
    "cooldown": 10,
    "icon": "linked-rings",
    "description": "Hits everything around you.",
-   "notes": "Stand-in: softCap 6 stands for the rule that past 5 each hit is times the square root of 5 over the count; the engine scales by cap over count.",
    "iconColors": [
     "#f0c040"
    ],
@@ -1071,7 +1069,7 @@
      "affects": "enemies",
      "around": "target",
      "radius": 10,
-     "softCap": 6,
+     "softCap": 5,
      "amount": {
       "attackPower": 0.45,
       "base": [
@@ -1086,7 +1084,7 @@
      "affects": "enemies",
      "around": "target",
      "radius": 10,
-     "softCap": 6,
+     "softCap": 5,
      "status": "sslowxpa"
     }
    ],
@@ -1105,7 +1103,6 @@
    "replaces": "sweeppal",
    "icon": "shield-reflect",
    "description": "Hits the target and those beside it, slowing them by 30% for 6 s. High threat.",
-   "notes": "Stand-in: softCap 6 stands for the rule that past 5 each hit is times the square root of 5 over the count; the engine scales by cap over count.",
    "iconColors": [
     "#a8c8ff"
    ],
@@ -1155,6 +1152,11 @@
    "level": 20,
    "target": "enemy",
    "effects": [
+    {
+     "type": "mark",
+     "affects": "self",
+     "duration": 4
+    },
     {
      "type": "move",
      "affects": "self",
@@ -1410,7 +1412,6 @@
    "icon": "forward-sun",
    "description": "Outpouring and Day of Wrath at once, on one cooldown. One Light talent.",
    "replaces": "outpopal",
-   "notes": "A talent can't take a button away yet, so Day of Wrath's button stays.",
    "iconColors": [
     "#f0c040"
    ],
@@ -1884,7 +1885,6 @@
     "utility"
    ],
    "cooldownGroup": "flare",
-   "notes": "Meant to work while you're stunned or controlled; the format can't allow that yet, so it works only when you can act.",
    "icon": "heraldic-sun",
    "iconColors": [
     "#ffe8a0"
@@ -1935,7 +1935,8 @@
      "volume": 0.06,
      "pitchVariation": 0.05
     }
-   ]
+   ],
+   "whileControlled": true
   },
   {
    "id": "resurpal",
@@ -2401,7 +2402,7 @@
   {
    "id": "vowxxpal",
    "name": "Vow",
-   "description": "Marks an enemy for 30 s. It's hurt over time, and damage done to it makes extra threat for you.",
+   "description": "Marks an enemy for 30 s. Each time it hits anyone but you, it's hurt and you make far more threat on it.",
    "level": 40,
    "effects": [
     {
@@ -2611,14 +2612,14 @@
   {
    "id": "turnbpal",
    "name": "Turn Back",
-   "description": "For 4 s after Rush In, leaps you back 40 ft. Turn Back talent.",
+   "description": "For 4 s after Rush In, leaps you back to where you started. Turn Back talent.",
    "level": 35,
    "effects": [
     {
      "type": "move",
      "affects": "self",
-     "kind": "leapBack",
-     "distance": 40,
+     "kind": "leap",
+     "to": "mark",
      "height": 6
     }
    ],
@@ -2633,7 +2634,6 @@
    "tags": [
     "movement"
    ],
-   "notes": "Stand-in: a fixed 40 ft leap back, since the format can't remember where you started.",
    "icon": "return-arrow",
    "iconColors": [
     "#a8c8ff"
@@ -2968,41 +2968,13 @@
       "affects": "self",
       "status": "smavstpa"
      },
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      }
-     ]
-    },
-    {
-     "type": "trigger",
-     "on": "spend",
-     "resource": "wrath",
-     "abilities": [
-      "rblowpal"
-     ],
-     "effect": {
-      "type": "status",
-      "affects": "self",
-      "status": "smavstpa"
-     },
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      }
-     ]
+     "every": 1
     },
     {
      "type": "trigger",
      "on": "dealDamage",
      "hit": "auto",
      "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
       {
        "status": "smavstpa",
        "on": "self"
@@ -3013,17 +2985,24 @@
       "affects": "self",
       "status": "smavstpa"
      }
-    },
+    }
+   ],
+   "icon": "sun",
+   "description": "Each wrath you spend adds a stack, up to 8, and your next automatic swing uses them all up to deal extra holy damage for each. Mastery makes it bigger.",
+   "notes": "A consume can't yet carry its per-stack damage to the swing's target, so Devotion's payoff status has one trigger for each stack count (at least 1 to 8 stacks) that deals the holy damage."
+  },
+  {
+   "id": "smdefnpa",
+   "name": "Devotion",
+   "kind": "hidden",
+   "icon": "sun",
+   "effects": [
     {
      "type": "stat",
      "stat": "damageTaken",
      "multiply": 1,
      "mastery": -2,
      "when": [
-      {
-       "status": "sdefenpa",
-       "on": "self"
-      },
       {
        "anyOf": [
         {
@@ -3045,10 +3024,6 @@
      "mastery": 2,
      "when": [
       {
-       "status": "sdefenpa",
-       "on": "self"
-      },
-      {
        "anyOf": [
         {
          "status": "srshldpa",
@@ -3063,9 +3038,7 @@
      ]
     }
    ],
-   "icon": "sun",
-   "description": "Avenger: each wrath you spend adds a stack, up to 8, and your next automatic swing uses them all up to deal extra holy damage for each. Defender: while Raised Shield is up you take less damage and make more threat. Mastery makes both bigger.",
-   "notes": "Stand-in: a spend trigger fires once a press, not once a point, so Righteous Blow (2 wrath) has a second trigger for its second stack. One mastery name serves both specs. A consume can't yet carry its per-stack damage to the swing's target, so the swing has one trigger for each stack count (at least 1 to 8 stacks) that deals the holy damage, and one more that uses the stacks up."
+   "description": "While Raised Shield is up you take less damage and make more threat. Mastery makes both bigger."
   },
   {
    "id": "srenewpa",
@@ -3965,7 +3938,7 @@
        "affects": "enemies",
        "around": "target",
        "radius": 10,
-       "softCap": 6,
+       "softCap": 5,
        "exceptTarget": true,
        "amount": {
         "attackPower": 0.5,
@@ -3980,8 +3953,7 @@
     }
    ],
    "icon": "sun",
-   "description": "Final Word",
-   "notes": "Stand-in: softCap 6 for the square-root area rule."
+   "description": "Final Word"
   },
   {
    "id": "tlgsenpa",
@@ -4027,8 +3999,7 @@
     }
    ],
    "icon": "sun",
-   "description": "Branding Blows",
-   "notes": "A talent can't take a button away yet, so Pronounce's button stays."
+   "description": "Branding Blows"
   },
   {
    "id": "tretlipa",
@@ -4257,8 +4228,7 @@
     }
    ],
    "icon": "sun",
-   "description": "Kept Vow",
-   "notes": "Stand-in: each hit you take from the Vowed enemy stacks 2% less damage taken, up to 5; the stacks time out rather than reset when it hits someone else."
+   "description": "Kept Vow"
   },
   {
    "id": "tstvowpa",
@@ -4280,8 +4250,7 @@
     }
    ],
    "icon": "sun",
-   "description": "Standing Vow",
-   "notes": "A talent can't take a button away yet, so Vow's button stays."
+   "description": "Standing Vow"
   },
   {
    "id": "sswr0xpa",
@@ -4731,42 +4700,10 @@
    "effects": [
     {
      "type": "stat",
-     "stat": "damageTaken",
-     "school": "holy",
-     "multiply": 0.9
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "fire",
-     "multiply": 0.9
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "nature",
-     "multiply": 0.9
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "frost",
-     "multiply": 0.9
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "shadow",
-     "multiply": 0.9
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "arcane",
-     "multiply": 0.9
+     "stat": "spellResist",
+     "add": 10
     }
-   ],
-   "notes": "Stand-in: 10% less magic damage taken, for a chance to resist a spell outright, which the format can't say yet."
+   ]
   },
   {
    "id": "scalmmpa",
@@ -4789,23 +4726,12 @@
    "kind": "buff",
    "effects": [
     {
-     "type": "trigger",
-     "on": "statusGained",
-     "chance": 0.3,
-     "effect": {
-      "type": "dispel",
-      "affects": "self",
-      "dispels": [
-       "stun",
-       "root",
-       "fear",
-       "slow"
-      ],
-      "count": 1
-     }
+     "type": "stat",
+     "stat": "controlReduction",
+     "add": 30
     }
    ],
-   "notes": "Stand-in: a 30% chance to shake off each new stun, root, fear or slow, for loss of control that ends sooner, which the format can't say yet."
+   "notes": "30% off stuns, roots, fears, slows and other loss of control."
   },
   {
    "id": "slibempa",
@@ -4855,43 +4781,12 @@
    "effects": [
     {
      "type": "stat",
-     "stat": "damageTaken",
-     "school": "holy",
-     "multiply": 0.4
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "fire",
-     "multiply": 0.4
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "nature",
-     "multiply": 0.4
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "frost",
-     "multiply": 0.4
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "shadow",
-     "multiply": 0.4
-    },
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "school": "arcane",
-     "multiply": 0.4
+     "stat": "spellResist",
+     "add": 60
     }
    ],
    "duration": 6,
-   "notes": "Stand-in: 60% less magic damage taken, for resisting most spells."
+   "notes": "60% chance to resist a spell, for resisting most spells."
   },
   {
    "id": "sfllixpa",
@@ -4970,28 +4865,43 @@
    "kind": "debuff",
    "effects": [
     {
-     "type": "periodic",
-     "every": 2,
-     "does": "damage",
-     "amount": {
-      "attackPower": 0.04,
-      "base": 5.692
-     },
-     "school": "holy"
+     "type": "trigger",
+     "on": "dealDamage",
+     "otherIs": "notCaster",
+     "effect": {
+      "type": "damage",
+      "affects": "self",
+      "school": "holy",
+      "amount": {
+       "attackPower": 0.08,
+       "base": 11.384
+      }
+     }
     },
     {
      "type": "trigger",
-     "on": "takeDamage",
+     "on": "dealDamage",
+     "otherIs": "notCaster",
      "effect": {
       "type": "threat",
       "affects": "caster",
       "multiply": 1.5
      }
+    },
+    {
+     "type": "trigger",
+     "on": "dealDamage",
+     "otherIs": "notCaster",
+     "effect": {
+      "type": "consume",
+      "affects": "caster",
+      "status": "skeptxpa"
+     }
     }
    ],
    "limit": 1,
    "duration": 30,
-   "notes": "Stand-in: mob swings don't fire their own events yet, so the Vowed enemy is hurt a little over time and damage done to it makes you threat, in place of being hurt when it hits others."
+   "notes": "Each hit it lands on anyone but you hurts it by about what the old damage over time did in 2 s, and multiplies your threat on it by 1.5. Not tuned: the sims can't value Vow."
   },
   {
    "id": "sqmerxpa",
@@ -5181,7 +5091,7 @@
        "affects": "enemies",
        "around": "target",
        "radius": 10,
-       "softCap": 6,
+       "softCap": 5,
        "amount": {
         "attackPower": 0.3,
         "base": [
@@ -5196,7 +5106,7 @@
        "affects": "enemies",
        "around": "target",
        "radius": 10,
-       "softCap": 6,
+       "softCap": 5,
        "status": "sslowxpa"
       }
      ]
@@ -5231,2591 +5141,11 @@
    ]
   },
   {
-   "id": "sdv10xpa",
-   "name": "Devotion rank",
+   "id": "sdvpayxpa",
+   "name": "Devotion payoff",
    "kind": "hidden",
    "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv15xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.22391,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv15xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.22391,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv15xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.22391,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv15xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.22391,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv15xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.22391,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv15xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.22391,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv15xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.22391,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv15xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.22391,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv15xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv20xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.17796,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv20xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.17796,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv20xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.17796,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv20xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.17796,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv20xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.17796,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv20xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.17796,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv20xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.17796,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv20xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.17796,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv20xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv25xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.14478,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv25xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.14478,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv25xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.14478,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv25xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.14478,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv25xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.14478,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv25xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.14478,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv25xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.14478,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv25xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.14478,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv25xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv30xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.12546,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv30xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.12546,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv30xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.12546,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv30xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.12546,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv30xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.12546,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv30xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.12546,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv30xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.12546,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv30xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.12546,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv30xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv35xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.11067,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv35xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.11067,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv35xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.11067,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv35xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.11067,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv35xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.11067,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv35xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.11067,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv35xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.11067,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv35xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.11067,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv35xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv40xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09906,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv40xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09906,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv40xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09906,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv40xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09906,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv40xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09906,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv40xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09906,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv40xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09906,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv40xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09906,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv40xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv45xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09036,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv45xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09036,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv45xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09036,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv45xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09036,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv45xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09036,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv45xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09036,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv45xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09036,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv45xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.09036,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv45xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv50xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.08386,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv50xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.08386,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv50xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.08386,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv50xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.08386,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv50xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.08386,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv50xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.08386,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv50xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.08386,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv50xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.08386,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv50xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv55xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07842,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv55xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07842,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv55xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07842,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv55xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07842,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv55xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07842,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv55xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07842,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv55xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07842,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv55xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07842,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv55xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
-   "effects": [
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 1
-      },
-      {
-       "not": {
-        "status": "sdv60xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07364,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 2
-      },
-      {
-       "not": {
-        "status": "sdv60xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07364,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 3
-      },
-      {
-       "not": {
-        "status": "sdv60xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07364,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 4
-      },
-      {
-       "not": {
-        "status": "sdv60xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07364,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 5
-      },
-      {
-       "not": {
-        "status": "sdv60xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07364,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 6
-      },
-      {
-       "not": {
-        "status": "sdv60xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07364,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 7
-      },
-      {
-       "not": {
-        "status": "sdv60xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07364,
-       "byMastery": 160
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "dealDamage",
-     "hit": "auto",
-     "when": [
-      {
-       "status": "savenmpa",
-       "on": "self"
-      },
-      {
-       "status": "smavstpa",
-       "on": "self",
-       "stacks": 8
-      },
-      {
-       "not": {
-        "status": "sdv60xpa",
-        "on": "self"
-       }
-      }
-     ],
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "school": "holy",
-      "amount": {
-       "attackPower": 0.07364,
-       "byMastery": 160
-      }
-     }
-    }
-   ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
-  },
-  {
-   "id": "sdv60xpa",
-   "name": "Devotion rank",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Devotion rank",
+   "description": "Devotion payoff",
    "effects": [
     {
      "type": "trigger",
@@ -7839,7 +5169,8 @@
       "amount": {
        "attackPower": 0.07,
        "byMastery": 160
-      }
+      },
+      "category": "devotion"
      }
     },
     {
@@ -7864,7 +5195,8 @@
       "amount": {
        "attackPower": 0.07,
        "byMastery": 160
-      }
+      },
+      "category": "devotion"
      }
     },
     {
@@ -7889,7 +5221,8 @@
       "amount": {
        "attackPower": 0.07,
        "byMastery": 160
-      }
+      },
+      "category": "devotion"
      }
     },
     {
@@ -7914,7 +5247,8 @@
       "amount": {
        "attackPower": 0.07,
        "byMastery": 160
-      }
+      },
+      "category": "devotion"
      }
     },
     {
@@ -7939,7 +5273,8 @@
       "amount": {
        "attackPower": 0.07,
        "byMastery": 160
-      }
+      },
+      "category": "devotion"
      }
     },
     {
@@ -7964,7 +5299,8 @@
       "amount": {
        "attackPower": 0.07,
        "byMastery": 160
-      }
+      },
+      "category": "devotion"
      }
     },
     {
@@ -7989,7 +5325,8 @@
       "amount": {
        "attackPower": 0.07,
        "byMastery": 160
-      }
+      },
+      "category": "devotion"
      }
     },
     {
@@ -8014,14 +5351,66 @@
       "amount": {
        "attackPower": 0.07,
        "byMastery": 160
-      }
+      },
+      "category": "devotion"
      }
+    },
+    {
+     "type": "stat",
+     "stat": "damageDone",
+     "category": "devotion",
+     "multiplyByLevel": [
+      [
+       10,
+       3.19871
+      ],
+      [
+       15,
+       2.54229
+      ],
+      [
+       20,
+       2.06829
+      ],
+      [
+       25,
+       1.79229
+      ],
+      [
+       30,
+       1.581
+      ],
+      [
+       35,
+       1.41514
+      ],
+      [
+       40,
+       1.29086
+      ],
+      [
+       45,
+       1.198
+      ],
+      [
+       50,
+       1.12029
+      ],
+      [
+       55,
+       1.052
+      ],
+      [
+       60,
+       1.0
+      ]
+     ]
     }
    ],
-   "notes": "Stand-in: Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases. A status's amounts follow the class curve alone, and no condition reads the level, so the payoff steps every 5 levels, exact at each."
+   "notes": "Devotion's swing payoff, sized so it stays as it was while the class curve carries the new flat bases: the multiplier along the level puts it back, as a status's amounts follow the class curve alone."
   },
   {
-   "id": "sdmc25pa",
+   "id": "sdmclvpa",
    "name": "Defender might",
    "kind": "hidden",
    "icon": "sun",
@@ -8036,205 +5425,53 @@
       "rushipal"
      ],
      "change": "damage",
-     "multiply": 0.92211,
      "when": [
       {
        "status": "sdefenpa",
        "on": "self"
       }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Defender wears less attack power than the Avenger from 25, so the flat bases, sized on the Avenger, would lift its damage. This puts it back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "sdmc30pa",
-   "name": "Defender might",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Defender might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "hstrkpal",
-      "rblowpal",
-      "swdefpal",
-      "rushipal"
      ],
-     "change": "damage",
-     "multiply": 0.9945,
-     "when": [
-      {
-       "status": "sdefenpa",
-       "on": "self"
-      }
+     "multiplyByLevel": [
+      [
+       24,
+       1.0
+      ],
+      [
+       25,
+       0.92211
+      ],
+      [
+       30,
+       0.91704
+      ],
+      [
+       35,
+       0.93921
+      ],
+      [
+       40,
+       0.93543
+      ],
+      [
+       45,
+       0.94527
+      ],
+      [
+       50,
+       0.94775
+      ],
+      [
+       55,
+       0.95219
+      ],
+      [
+       60,
+       0.95744
+      ]
      ]
     }
    ],
-   "notes": "Stand-in: the Defender wears less attack power than the Avenger from 25, so the flat bases, sized on the Avenger, would lift its damage. This puts it back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "sdmc35pa",
-   "name": "Defender might",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Defender might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "hstrkpal",
-      "rblowpal",
-      "swdefpal",
-      "rushipal"
-     ],
-     "change": "damage",
-     "multiply": 1.02418,
-     "when": [
-      {
-       "status": "sdefenpa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Defender wears less attack power than the Avenger from 25, so the flat bases, sized on the Avenger, would lift its damage. This puts it back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "sdmc40pa",
-   "name": "Defender might",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Defender might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "hstrkpal",
-      "rblowpal",
-      "swdefpal",
-      "rushipal"
-     ],
-     "change": "damage",
-     "multiply": 0.99597,
-     "when": [
-      {
-       "status": "sdefenpa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Defender wears less attack power than the Avenger from 25, so the flat bases, sized on the Avenger, would lift its damage. This puts it back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "sdmc45pa",
-   "name": "Defender might",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Defender might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "hstrkpal",
-      "rblowpal",
-      "swdefpal",
-      "rushipal"
-     ],
-     "change": "damage",
-     "multiply": 1.01052,
-     "when": [
-      {
-       "status": "sdefenpa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Defender wears less attack power than the Avenger from 25, so the flat bases, sized on the Avenger, would lift its damage. This puts it back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "sdmc50pa",
-   "name": "Defender might",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Defender might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "hstrkpal",
-      "rblowpal",
-      "swdefpal",
-      "rushipal"
-     ],
-     "change": "damage",
-     "multiply": 1.00263,
-     "when": [
-      {
-       "status": "sdefenpa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Defender wears less attack power than the Avenger from 25, so the flat bases, sized on the Avenger, would lift its damage. This puts it back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "sdmc55pa",
-   "name": "Defender might",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Defender might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "hstrkpal",
-      "rblowpal",
-      "swdefpal",
-      "rushipal"
-     ],
-     "change": "damage",
-     "multiply": 1.00468,
-     "when": [
-      {
-       "status": "sdefenpa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Defender wears less attack power than the Avenger from 25, so the flat bases, sized on the Avenger, would lift its damage. This puts it back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "sdmc60pa",
-   "name": "Defender might",
-   "kind": "hidden",
-   "icon": "sun",
-   "description": "Defender might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "hstrkpal",
-      "rblowpal",
-      "swdefpal",
-      "rushipal"
-     ],
-     "change": "damage",
-     "multiply": 1.00551,
-     "when": [
-      {
-       "status": "sdefenpa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Defender wears less attack power than the Avenger from 25, so the flat bases, sized on the Avenger, would lift its damage. This puts it back, stepping every 5 levels, since a modify can't follow the level."
+   "notes": "Stand-in: the Defender wears less attack power than the Avenger from 25, so the flat bases, sized on the Avenger, would lift its damage. This puts it back along the level."
   }
  ],
  "specializations": [
@@ -8253,7 +5490,12 @@
     "dowrapal",
     "llighpal"
    ],
-   "description": "Smites at range and burns with holy light: Smite, Sweeping Light, Pronounce and Day of Wrath."
+   "description": "Smites at range and burns with holy light: Smite, Sweeping Light, Pronounce and Day of Wrath.",
+   "mastery": {
+    "name": "Devotion",
+    "status": "smastxpa",
+    "description": "Each wrath you spend adds a stack, up to 8, and your next automatic swing uses them all up to deal extra holy damage for each. Mastery makes it bigger."
+   }
   },
   {
    "id": "defender",
@@ -8290,7 +5532,12 @@
      12,
      1.0
     ]
-   ]
+   ],
+   "mastery": {
+    "name": "Devotion",
+    "status": "smdefnpa",
+    "description": "While Raised Shield is up you take less damage and make more threat. Mastery makes both bigger."
+   }
   }
  ],
  "talents": {
@@ -8489,6 +5736,10 @@
      {
       "status": "tstsenpa",
       "spec": "avenger"
+     },
+     {
+      "removes": "sentnpal",
+      "spec": "avenger"
      }
     ],
     "specializations": {
@@ -8575,7 +5826,7 @@
       "spec": "avenger"
      },
      {
-      "ability": "onelipal",
+      "removes": "dowrapal",
       "spec": "avenger"
      }
     ],
@@ -8615,6 +5866,10 @@
     "grants": [
      {
       "status": "tstvowpa",
+      "spec": "defender"
+     },
+     {
+      "removes": "vowxxpal",
       "spec": "defender"
      }
     ],
@@ -8766,86 +6021,13 @@
    "level": 60
   },
   {
-   "status": "sdv10xpa",
+   "status": "sdvpayxpa",
    "level": 10
   },
   {
-   "status": "sdv15xpa",
-   "level": 15
-  },
-  {
-   "status": "sdv20xpa",
-   "level": 20
-  },
-  {
-   "status": "sdv25xpa",
+   "status": "sdmclvpa",
    "level": 25
-  },
-  {
-   "status": "sdv30xpa",
-   "level": 30
-  },
-  {
-   "status": "sdv35xpa",
-   "level": 35
-  },
-  {
-   "status": "sdv40xpa",
-   "level": 40
-  },
-  {
-   "status": "sdv45xpa",
-   "level": 45
-  },
-  {
-   "status": "sdv50xpa",
-   "level": 50
-  },
-  {
-   "status": "sdv55xpa",
-   "level": 55
-  },
-  {
-   "status": "sdv60xpa",
-   "level": 60
-  },
-  {
-   "status": "sdmc25pa",
-   "level": 25
-  },
-  {
-   "status": "sdmc30pa",
-   "level": 30
-  },
-  {
-   "status": "sdmc35pa",
-   "level": 35
-  },
-  {
-   "status": "sdmc40pa",
-   "level": 40
-  },
-  {
-   "status": "sdmc45pa",
-   "level": 45
-  },
-  {
-   "status": "sdmc50pa",
-   "level": 50
-  },
-  {
-   "status": "sdmc55pa",
-   "level": 55
-  },
-  {
-   "status": "sdmc60pa",
-   "level": 60
   }
  ],
- "mastery": {
-  "name": "Devotion",
-  "status": "smastxpa",
-  "description": "Avenger: each wrath you spend adds a stack, up to 8, and your next automatic swing uses them all up to deal extra holy damage for each. Defender: while Raised Shield is up you take less damage and make more threat. Mastery makes both bigger."
- },
  "notes": "Draft stock Paladin, levels 1 to 60, built from the class plan (plans/classes-simple-four-paladin.md) at the tuned numbers in the design clone's tmp/simple-four/pal_final30.json. The hidden statuses named Defender might, threat and toughness, Avenger sweep, Rush In rank, Second Smite charge and Talent rank are level ranks the tuning set. A talent can't grow by level yet, so the level 15 talents grow through Talent rank statuses given at levels that only act while you have the talent. Low levels (#561): every attack-power-alone amount has a flat base, 90% of the hit at 1 in worn gear, and the class curve keeps the amounts as they were there and sets the pace from 1 to 19 (tmp/simple-four/pw561/build.py and p3.json in the design clone). The Defender might ranks from 25 and the Devotion ranks are stand-ins for curves a status's amounts can't have."
 }
