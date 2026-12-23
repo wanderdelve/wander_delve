@@ -493,7 +493,7 @@ fn shade(c: [f32; 3], f: f32) -> [f32; 3] {
 
 /// The parts a body's corners belong to, by their places: its own, its hair, and its armor by
 /// slot.
-const PARTS: [&str; 8] = [
+const PARTS: [&str; 9] = [
     "body",
     "hair",
     "armor:head",
@@ -502,9 +502,11 @@ const PARTS: [&str; 8] = [
     "armor:hands",
     "armor:legs",
     "armor:feet",
+    "beard",
 ];
 const BODY_PART: u16 = 0;
 const HAIR_PART: u16 = 1;
+const BEARD_PART: u16 = 8;
 
 /// Armor's types, as a body builds them.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1260,6 +1262,118 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         0.5,
         shade(skin, 0.95),
     );
+    // The mouth: a line of small sunk dots along its expression's curve, thicker and tinted for
+    // full lips; a grin opens, with teeth.
+    let (thick, lip) = match look.lips.as_str() {
+        "thin" => (0.012, shade(skin, 0.35)),
+        "full" => (0.026, [skin[0] * 0.75, skin[1] * 0.42, skin[2] * 0.42]),
+        _ => (0.018, shade(skin, 0.35)),
+    };
+    let mouth_y = -h * 0.21;
+    let curve = |u: f32| -> f32 {
+        h * match look.expression.as_str() {
+            "smile" | "grin" => 0.035 * u * u,
+            "frown" => -0.03 * u * u,
+            "smirk" => 0.045 * u.max(0.0).powi(2) - 0.008 * u,
+            _ => 0.0,
+        }
+    };
+    let dots = 7;
+    for i in 0..dots {
+        let u = i as f32 / (dots - 1) as f32 * 2.0 - 1.0;
+        feature(
+            b,
+            u * h * 0.1,
+            mouth_y + curve(u),
+            Vec3::new(h * 0.032, h * thick, h * 0.02),
+            0.3,
+            lip,
+        );
+    }
+    if look.expression == "grin" {
+        feature(
+            b,
+            0.0,
+            mouth_y + h * 0.012,
+            Vec3::new(h * 0.085, h * 0.03, h * 0.022),
+            0.35,
+            shade(skin, 0.3),
+        );
+        feature(
+            b,
+            0.0,
+            mouth_y + h * 0.022,
+            Vec3::new(h * 0.07, h * 0.016, h * 0.022),
+            0.25,
+            [0.95, 0.93, 0.88],
+        );
+    }
+    // The beard, in the hair's color, round the jaw below the mouth.
+    b.part = BEARD_PART;
+    let mustache = |b: &mut Build, up_ends: f32| {
+        for s in [-1.0f32, 1.0] {
+            feature(
+                b,
+                s * h * 0.08,
+                -h * 0.155,
+                Vec3::new(h * 0.085, h * 0.032, h * 0.04),
+                0.35,
+                hair,
+            );
+            if up_ends > 0.0 {
+                feature(
+                    b,
+                    s * h * 0.17,
+                    -h * 0.14 + h * up_ends,
+                    Vec3::new(h * 0.035, h * 0.04, h * 0.035),
+                    0.3,
+                    hair,
+                );
+            }
+        }
+    };
+    let jaw = |b: &mut Build| {
+        b.ball(
+            hc + up * (-h * 0.27) - fwd * (h * 0.06),
+            Vec3::new(h * 0.46, h * 0.25, h * 0.46),
+            0.3,
+            hair,
+            jh,
+            12,
+        );
+    };
+    match look.beard.as_str() {
+        "goatee" => {
+            mustache(b, 0.0);
+            feature(
+                b,
+                0.0,
+                -h * 0.33,
+                Vec3::new(h * 0.1, h * 0.11, h * 0.07),
+                0.3,
+                hair,
+            );
+        }
+        "handlebar" => mustache(b, 0.04),
+        "full" => {
+            mustache(b, 0.0);
+            jaw(b);
+        }
+        "long" => {
+            mustache(b, 0.0);
+            jaw(b);
+            b.ball(
+                hc + up * (-h * 0.56) + fwd * (h * 0.12),
+                Vec3::new(h * 0.3, h * 0.34, h * 0.2),
+                0.5,
+                hair,
+                jh,
+                10,
+            );
+        }
+        _ => {}
+    }
+    b.part = BODY_PART;
     // A coif or a helm covers the hair; a hat sits over it.
     let covered = is(helm, Kind::Chain) || is(helm, Kind::Plate);
     if !covered {

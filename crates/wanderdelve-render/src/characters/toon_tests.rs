@@ -216,3 +216,29 @@ fn a_robe_hangs_to_the_shins() {
         .at[1] as f32;
     assert!(lowest < knee - 0.3, "{lowest} {knee}");
 }
+
+#[test]
+fn every_beard_is_its_own_part_and_none_has_none() {
+    let beard = |style: &str| in_part(&person_mesh(&look(json!({"beard": style}))), "beard").len();
+    assert_eq!(beard("none"), 0);
+    for style in ["goatee", "handlebar", "full", "long"] {
+        assert!(beard(style) > 0, "{style}");
+    }
+    assert!(beard("long") > beard("full"));
+}
+
+#[test]
+fn a_mouth_follows_its_expression_and_a_grin_shows_teeth() {
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let neutral = mesh(json!({"expression": "neutral"}));
+    let smile = mesh(json!({"expression": "smile"}));
+    let grin = mesh(json!({"expression": "grin"}));
+    assert_eq!(neutral.positions.len(), smile.positions.len());
+    assert_ne!(neutral.positions, smile.positions);
+    assert!(grin.positions.len() > smile.positions.len());
+    let white = |m: &BodyMesh| m.colors.chunks(3).any(|c| c[0] > 0.9 && c[1] > 0.9);
+    assert!(white(&grin) && !white(&smile));
+    // Full lips are tinted, thin ones aren't.
+    let full = mesh(json!({"lips": "full"}));
+    assert_ne!(full.colors, neutral.colors);
+}
