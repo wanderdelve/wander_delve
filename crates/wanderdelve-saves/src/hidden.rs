@@ -7,7 +7,8 @@ use rusqlite::params;
 use serde_json::Value;
 use wanderdelve_protocol::rails::Character;
 
-use crate::{Result, Saves, import, records};
+use crate::mail::save_letter;
+use crate::{KeptLetter, Result, Saves, import, records};
 
 /// The setting that names the World release a save was last matched against.
 const MATCHED_WORLD: &str = "matched_world";
@@ -77,8 +78,8 @@ impl Saves {
 
     /// Keeps characters as matching against a World left them, all at once: each whole, with
     /// its flags, found secrets and achievements, the things to hide as kind, id and value, and
-    /// the hidden rows brought back.
-    pub fn save_matched(&mut self, matched: &[Rematched]) -> Result<()> {
+    /// the hidden rows brought back; and letters, each new one, with id 0, given the next.
+    pub fn save_matched(&mut self, matched: &[Rematched], letters: &[KeptLetter]) -> Result<()> {
         let tx = self.conn.transaction()?;
         for (c, hide, unhide) in matched {
             import(&tx, c)?;
@@ -103,6 +104,14 @@ impl Saves {
             for id in unhide {
                 tx.execute("DELETE FROM hidden WHERE id = ?1", [id])?;
             }
+        }
+        for l in letters {
+            let mut l = l.clone();
+            if l.id == 0 {
+                l.id = tx.query_row("SELECT COALESCE(MAX(id), 0) + 1 FROM letters", [], |r| r.get(0))?;
+                l.key = format!("letter-{}", l.id);
+            }
+            save_letter(&tx, &l)?;
         }
         tx.commit()?;
         Ok(())

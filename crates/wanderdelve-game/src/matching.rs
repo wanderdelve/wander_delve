@@ -3,19 +3,29 @@
 //! defines again comes back.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use wanderdelve_protocol::rails::{
-    AchievementProgress, Character, FoundSecret, KnownProfession, QuestProgress, Standing,
+    AchievementProgress, Character, Entry, FoundSecret, KnownProfession, QuestProgress, Standing,
 };
-use wanderdelve_saves::{Hidden, Saves};
+use wanderdelve_rules::items::Library;
+use wanderdelve_saves::{Hidden, KeptLetter, Saves};
 use wanderdelve_world::World;
 
+/// The most items a letter carries, as the game's mail has it.
+pub const LETTER_ITEMS: usize = 12;
+/// How many slots a backpack has, as the game has it: a save keeps only those up to the last
+/// filled.
+pub const BACKPACK_SLOTS: usize = 20;
+
 /// The ids of everything a World defines that a character can have.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default)]
 pub struct Defined {
+    /// Its items and the templates gear is rolled from.
+    pub items: Arc<Library>,
     pub quests: BTreeSet<String>,
     pub flags: BTreeSet<String>,
     /// Each profession, with its recipes, those left out for want of their makings too.
@@ -32,6 +42,7 @@ impl Defined {
     pub fn of(world: &World) -> Defined {
         let ids = |list: &mut dyn Iterator<Item = &String>| list.cloned().collect::<BTreeSet<_>>();
         Defined {
+            items: world.items.clone(),
             quests: ids(&mut world.quests.by_id.keys()),
             flags: ids(&mut world.flags.keys()),
             professions: world
@@ -50,6 +61,26 @@ impl Defined {
             achievements: ids(&mut world.achievements.by_id.keys()),
         }
     }
+
+    /// Whether the World has the item or template an entry names. One that doesn't read as the
+    /// game's entry, which the game would drop, isn't.
+    pub fn knows(&self, e: &Entry) -> bool {
+        let mut v = serde_json::to_value(e).unwrap_or_default();
+        if e.rolled.template.is_empty()
+            && let Some(o) = v.as_object_mut()
+        {
+            o.remove("rolled");
+        }
+        serde_json::from_value(v).is_ok_and(|e| self.items.resolve(&e).1)
+    }
+}
+
+/// The id of the item or template an entry names.
+fn item_of(e: &Entry) -> String {
+    match e.item.is_empty() {
+        true => e.rolled.template.clone(),
+        false => e.item.clone(),
+    }
 }
 
 /// What matching did to one character: the kind and id of each thing hidden and brought back.
@@ -59,47 +90,60 @@ pub struct Matched {
     pub name: String,
     pub hidden: Vec<(String, String)>,
     pub restored: Vec<(String, String)>,
+    /// How many items it's mailed, with no room for them.
+    pub mailed: usize,
 }
 
 impl Matched {
     /// Whether matching changed nothing.
     pub fn is_empty(&self) -> bool {
-        self.hidden.is_empty() && self.restored.is_empty()
+        self.hidden.is_empty() && self.restored.is_empty() && self.mailed == 0
     }
 }
 
 /// A thing to keep out of play: its kind, its id and itself.
 pub type ToHide = (String, String, Value);
 
+/// What matching a character comes to: what to hide, the hidden rows to take away, what
+/// changed, and the items to mail it, with no room for them.
+#[derive(Debug, Default)]
+pub struct Outcome {
+    pub hide: Vec<ToHide>,
+    pub unhide: Vec<i64>,
+    pub matched: Matched,
+    pub mail: Vec<Entry>,
+}
+
 /// Matches character `c` against what a World defines, given what of its is hidden already: it
-/// takes out of `c` what's gone and puts back what's defined again. Gives what to hide, the
-/// hidden rows to take away, and what changed.
-pub fn match_character(
-    c: &mut Character,
-    hidden: &[Hidden],
-    d: &Defined,
-) -> (Vec<ToHide>, Vec<i64>, Matched) {
+/// takes out of `c` what's gone and puts back what's defined again. An item put back, or one in
+/// a bag that's gone, goes to the first free slot of its backpack or bags, or else the mail.
+pub fn match_character(c: &mut Character, hidden: &[Hidden], d: &Defined) -> Outcome {
     let mut m = Matching {
-        hide: Vec::new(),
-        unhide: Vec::new(),
-        matched: Matched {
-            character: c.id,
-            name: c.name.clone(),
+        out: Outcome {
+            matched: Matched {
+                character: c.id,
+                name: c.name.clone(),
+                ..Default::default()
+            },
             ..Default::default()
         },
+        placing: Vec::new(),
     };
     let id = c.id;
     for h in hidden.iter().filter(|h| h.character_id == id) {
         m.restore(c, h, d);
     }
     m.hide_gone(c, d);
-    (m.hide, m.unhide, m.matched)
+    m.hide_items(c, d);
+    m.place(c);
+    m.out.matched.mailed = m.out.mail.len();
+    m.out
 }
 
 struct Matching {
-    hide: Vec<ToHide>,
-    unhide: Vec<i64>,
-    matched: Matched,
+    out: Outcome,
+    /// Items to find room for.
+    placing: Vec<Entry>,
 }
 
 impl Matching {
@@ -150,11 +194,18 @@ impl Matching {
                 }
                 true
             }
+            "item" => match serde_json::from_value::<Entry>(h.value.clone()) {
+                Ok(e) if d.knows(&e) => {
+                    self.placing.push(e);
+                    true
+                }
+                _ => false,
+            },
             _ => false,
         };
         if back {
-            self.unhide.push(h.id);
-            self.matched.restored.push((h.kind.clone(), h.thing.clone()));
+            self.out.unhide.push(h.id);
+            self.out.matched.restored.push((h.kind.clone(), h.thing.clone()));
         }
     }
 
@@ -181,12 +232,12 @@ impl Matching {
                 if recipes.contains(&r) {
                     p.recipes.push(r);
                 } else {
-                    self.hide.push((
+                    self.out.hide.push((
                         "recipe".into(),
                         r.clone(),
                         serde_json::json!({"profession": p.id}),
                     ));
-                    self.matched.hidden.push(("recipe".into(), r));
+                    self.out.matched.hidden.push(("recipe".into(), r));
                 }
             }
         }
@@ -211,6 +262,71 @@ impl Matching {
         }
     }
 
+    /// Takes out of `c` the items the World doesn't define, wherever they are. What was in a bag
+    /// that's gone is found room for.
+    fn hide_items(&mut self, c: &mut Character, d: &Defined) {
+        for (slot, e) in std::mem::take(&mut c.equipment) {
+            if d.knows(&e) {
+                c.equipment.insert(slot, e);
+            } else {
+                self.hide_item(e);
+            }
+        }
+        for slot in &mut c.backpack {
+            self.hide_in(slot, d);
+        }
+        for b in &mut c.bags {
+            match b.take() {
+                Some(bag) if !d.knows(&bag.item) => {
+                    self.hide_item(bag.item);
+                    for e in bag.slots.into_iter().flatten() {
+                        if d.knows(&e) {
+                            self.placing.push(e);
+                        } else {
+                            self.hide_item(e);
+                        }
+                    }
+                }
+                Some(mut bag) => {
+                    for slot in &mut bag.slots {
+                        self.hide_in(slot, d);
+                    }
+                    *b = Some(bag);
+                }
+                None => {}
+            }
+        }
+    }
+
+    /// Empties a slot holding an item the World doesn't define, hiding it.
+    fn hide_in(&mut self, slot: &mut Option<Entry>, d: &Defined) {
+        if slot.as_ref().is_some_and(|e| !d.knows(e))
+            && let Some(e) = slot.take()
+        {
+            self.hide_item(e);
+        }
+    }
+
+    fn hide_item(&mut self, e: Entry) {
+        let thing = item_of(&e);
+        self.note("item", &thing, serde_json::to_value(&e).unwrap_or_default());
+    }
+
+    /// Puts each item waiting for room in the first free slot of `c`'s backpack or bags, or in
+    /// the mail.
+    fn place(&mut self, c: &mut Character) {
+        if !self.placing.is_empty() && c.backpack.len() < BACKPACK_SLOTS {
+            c.backpack.resize(BACKPACK_SLOTS, None);
+        }
+        for e in std::mem::take(&mut self.placing) {
+            let bags = c.bags.iter_mut().flatten().flat_map(|b| b.slots.iter_mut());
+            match c.backpack.iter_mut().chain(bags).find(|s| s.is_none()) {
+                Some(slot) => *slot = Some(e),
+                None => self.out.mail.push(e),
+            }
+        }
+    }
+
     /// Takes each of `list` whose id isn't `defined` out of it, to hide as a `kind`.
     fn take<T: Serialize>(
         &mut self,
@@ -230,8 +346,8 @@ impl Matching {
     }
 
     fn note(&mut self, kind: &str, thing: &str, value: Value) {
-        self.hide.push((kind.into(), thing.into(), value));
-        self.matched.hidden.push((kind.into(), thing.into()));
+        self.out.hide.push((kind.into(), thing.into(), value));
+        self.out.matched.hidden.push((kind.into(), thing.into()));
     }
 }
 
@@ -250,22 +366,70 @@ fn put_back<T: DeserializeOwned>(list: &mut Vec<T>, h: &Hidden, id: impl Fn(&T) 
     }
 }
 
-/// Matches every character in `saves` against what a World defines, all in one transaction, and
-/// gives what changed for each character that changed.
-pub fn match_save(saves: &mut Saves, d: &Defined) -> wanderdelve_saves::Result<Vec<Matched>> {
+/// Who letters of items with no room for them come from, and when they're sent and expire, as
+/// the game's stamps.
+#[derive(Debug, Clone, Default)]
+pub struct Mailing {
+    pub from: String,
+    pub subject: String,
+    pub body: String,
+    pub sent_at: String,
+    pub expires_at: String,
+}
+
+/// Matches every character in `saves` against what a World defines, and the items on letters
+/// waiting in the mail, all in one transaction. Gives what changed for each character that
+/// changed. Items with no room are mailed as `mailing` says.
+pub fn match_save(
+    saves: &mut Saves,
+    d: &Defined,
+    mailing: &Mailing,
+) -> wanderdelve_saves::Result<Vec<Matched>> {
     let hidden = saves.hidden()?;
+    let mut on_letters: BTreeMap<i64, Vec<Entry>> = BTreeMap::new();
+    let mut letters = Vec::new();
+    for mut l in saves.letters()? {
+        let (keep, gone): (Vec<Entry>, Vec<Entry>) = l.items.drain(..).partition(|e| d.knows(e));
+        l.items = keep;
+        if !gone.is_empty() {
+            on_letters.entry(l.recipient).or_default().extend(gone);
+            letters.push(l);
+        }
+    }
     let mut changed = Vec::new();
     let mut writes = Vec::new();
     for id in saves.character_ids()? {
         let Some(mut c) = saves.character(id)? else {
             continue;
         };
-        let (hide, unhide, matched) = match_character(&mut c, &hidden, d);
-        if !matched.is_empty() {
-            writes.push((c, hide, unhide));
-            changed.push(matched);
+        let mut out = match_character(&mut c, &hidden, d);
+        for e in on_letters.remove(&id).into_iter().flatten() {
+            let thing = item_of(&e);
+            out.hide.push((
+                "item".into(),
+                thing.clone(),
+                serde_json::to_value(&e).unwrap_or_default(),
+            ));
+            out.matched.hidden.push(("item".into(), thing));
         }
+        if out.matched.is_empty() {
+            continue;
+        }
+        for items in out.mail.chunks(LETTER_ITEMS) {
+            letters.push(KeptLetter {
+                from_name: mailing.from.clone(),
+                recipient: id,
+                subject: mailing.subject.clone(),
+                body: mailing.body.clone(),
+                items: items.to_vec(),
+                sent_at: mailing.sent_at.clone(),
+                expires_at: mailing.expires_at.clone(),
+                ..KeptLetter::default()
+            });
+        }
+        writes.push((c, out.hide, out.unhide));
+        changed.push(out.matched);
     }
-    saves.save_matched(&writes)?;
+    saves.save_matched(&writes, &letters)?;
     Ok(changed)
 }

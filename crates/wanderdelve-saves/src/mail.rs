@@ -89,7 +89,7 @@ impl Saves {
     }
 }
 
-fn save_letter(conn: &Connection, l: &KeptLetter) -> Result<()> {
+pub(crate) fn save_letter(conn: &Connection, l: &KeptLetter) -> Result<()> {
     conn.execute(
         "INSERT INTO letters (id, key, sender, from_name, recipient, subject, body, gold, cod, read,
             returned, payment, sent_at, expires_at)

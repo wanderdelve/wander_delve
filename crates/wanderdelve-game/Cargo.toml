@@ -16,6 +16,7 @@ wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 wanderdelve-formats = { version = "0.1.0", path = "../wanderdelve-formats" }
 wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }
 wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }
+wanderdelve-rules = { path = "../wanderdelve-rules" }
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2.0.21"
 tracing = "0.1"
@@ -28,6 +29,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 testing = []
 
 [dev-dependencies]
+wanderdelve-combat = { path = "../wanderdelve-combat" }
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source", features = ["testing"] }
 tempfile = "3.27.0"
 sha2 = "0.11.3"
