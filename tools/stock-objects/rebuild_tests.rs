@@ -104,3 +104,38 @@ fn objects_in_a_folder_are_replaced_in_that_folder() {
     assert_eq!(read(dir.path(), "meadow/m1.object.json")["height"], json!(2.6));
     assert!(!dir.path().join("assets/objects/m1.object.json").exists());
 }
+
+#[test]
+fn an_object_whose_shapes_are_kept_keeps_its_baked_geometry() {
+    let dir = package();
+    let mut old = yard()[0].definition().unwrap();
+    old.insert("height".into(), json!(9.0));
+    old.insert("footprint".into(), json!({"kept": true}));
+    old.insert("solid".into(), json!({"kept": true}));
+    let file = dir.path().join("assets/objects/b1.object.json");
+    std::fs::write(&file, Value::Object(old.clone()).to_string()).unwrap();
+    fn kept() -> Vec<Made> {
+        let mut old = yard()[0].definition().unwrap();
+        old.insert("height".into(), json!(9.0));
+        old.insert("footprint".into(), json!({"kept": true}));
+        old.insert("solid".into(), json!({"kept": true}));
+        let mut m = made("crate", vec![]);
+        for (k, v) in old {
+            m = m.with(&k, v);
+        }
+        vec![m]
+    }
+    let keeper = Collection {
+        name: "yard",
+        build: kept,
+    };
+    rebuild(dir.path(), &[keeper], &[]).unwrap();
+    let now = read(dir.path(), "b1.object.json");
+    assert_eq!(
+        (now["height"].clone(), now["solid"].clone()),
+        (json!(9.0), json!({"kept": true}))
+    );
+    // A recipe that changes its shapes has them worked out again.
+    rebuild(dir.path(), &[YARD], &[]).unwrap();
+    assert_eq!(read(dir.path(), "b1.object.json")["height"], json!(2.6));
+}

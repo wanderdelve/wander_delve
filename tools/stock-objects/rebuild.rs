@@ -85,7 +85,12 @@ pub fn rebuild(folder: &Path, collections: &[Collection], only: &[String]) -> Re
                 bail!("{} has no {} to replace", c.name, m.name);
             };
             let mut definition = m.definition().map_err(anyhow::Error::msg)?;
-            wanderdelve_edit::catalog_objects::prepare_object(&mut definition, None)
+            // What it replaces, so a recipe that keeps its shapes keeps their baked geometry.
+            let before: Option<Map<String, Value>> =
+                std::fs::read_to_string(folder.join(OBJECTS).join(&t.file))
+                    .ok()
+                    .and_then(|text| serde_json::from_str(&text).ok());
+            wanderdelve_edit::catalog_objects::prepare_object(&mut definition, before.as_ref())
                 .map_err(|e| anyhow::anyhow!("{}: {e}", m.name))?;
             writes.push((t.file.clone(), definition));
         }
