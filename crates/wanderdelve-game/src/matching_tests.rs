@@ -47,6 +47,7 @@ fn all() -> Defined {
         abilities: Default::default(),
         places: ["north".to_string()].into(),
         inns: Default::default(),
+        upgrades: Vec::new(),
     }
 }
 
@@ -512,4 +513,156 @@ fn a_character_in_a_copy_of_a_dungeon_the_world_has_stays() {
         ..ada()
     };
     assert!(match_character(&mut c, &[], &d).matched.sent_home);
+}
+
+/// An upgrade of package `package` at `version`, from JSON as a World reads it.
+fn upgrade(package: &str, version: &str, maps: serde_json::Value) -> wanderdelve_world::upgrades::Upgrades {
+    let map = |kind: &str| serde_json::from_value(maps.get(kind).cloned().unwrap_or(json!({}))).unwrap();
+    wanderdelve_world::upgrades::Upgrades {
+        package: package.into(),
+        version: version.parse().unwrap(),
+        items: map("items"),
+        quests: map("quests"),
+        flags: map("flags"),
+        recipes: map("recipes"),
+    }
+}
+
+fn pins(list: &[(&str, &str)]) -> std::collections::BTreeMap<String, wanderdelve_source::manifest::Version> {
+    list.iter()
+        .map(|(s, v)| (s.to_string(), v.parse().unwrap()))
+        .collect()
+}
+
+#[test]
+fn only_upgrades_newer_than_a_game_s_pins_apply() {
+    let mut d = all();
+    d.upgrades = vec![
+        upgrade("vale", "0.3", json!({})),
+        upgrade("vale", "0.4", json!({})),
+        upgrade("stock", "1.2", json!({})),
+        upgrade("other", "0.1", json!({})),
+    ];
+    let d = d.after(&pins(&[("vale", "0.3"), ("stock", "1.0")]));
+    let kept: Vec<_> = d
+        .upgrades
+        .iter()
+        .map(|u| format!("{} {}", u.package, u.version))
+        .collect();
+    assert_eq!(kept, ["vale 0.4", "stock 1.2"]);
+}
+
+#[test]
+fn an_upgrade_turns_an_item_into_what_it_maps_it_to() {
+    let mut c = bea();
+    c.backpack[0] = Some(Entry {
+        item: "kit:old-gem".into(),
+        count: 2,
+        ..Entry::default()
+    });
+    let mut d = with_items(&[&KIT[..], &["kit:iron-bar"]].concat());
+    d.upgrades = vec![upgrade(
+        "kit",
+        "0.4",
+        json!({"items": {
+            "kit:old-gem": [{"item": "kit:iron-bar", "count": 3}, {"gold": 500}],
+            "kit:sword": []
+        }}),
+    )];
+    let gold = c.gold;
+    let out = match_character(&mut c, &[], &d);
+    assert_eq!(
+        things(&out.matched.mapped),
+        ["item kit:sword", "item kit:old-gem"]
+    );
+    assert!(out.matched.hidden.is_empty(), "nothing mapped is hidden");
+    assert!(c.equipment.is_empty(), "an empty list means it just goes");
+    assert_eq!(
+        c.backpack[0],
+        Some(Entry {
+            item: "kit:iron-bar".into(),
+            count: 6,
+            ..Entry::default()
+        })
+    );
+    assert_eq!(c.gold, gold + 1000, "for each of the stack");
+}
+
+#[test]
+fn an_upgrade_renames_a_quest_keeping_its_progress_and_a_flag_and_a_recipe() {
+    let mut c = ada();
+    let mut d = all();
+    d.quests.insert("wolf-hunt".into());
+    d.flags.insert("bell-rung".into());
+    d.professions.get_mut("smithing").unwrap().insert("blade".into());
+    d.upgrades = vec![upgrade(
+        "vale",
+        "0.4",
+        json!({
+            "quests": {"wolves": [{"quest": "wolf-hunt"}]},
+            "flags": {"rang-the-bell": [{"flag": "bell-rung"}]},
+            "recipes": {"old-blade": [{"recipe": "blade"}]}
+        }),
+    )];
+    let out = match_character(&mut c, &[], &d);
+    assert_eq!(
+        things(&out.matched.mapped),
+        ["quest wolves", "flag rang-the-bell", "recipe old-blade"]
+    );
+    let hunt = c.quests.iter().find(|q| q.quest == "wolf-hunt").unwrap();
+    assert_eq!(hunt.objectives["kill:wolf"], 3);
+    assert!(c.flags.contains(&"bell-rung".to_string()) && !c.flags.contains(&"rang-the-bell".to_string()));
+    assert_eq!(c.professions[0].recipes, ["nails", "blade"]);
+}
+
+#[test]
+fn upgrades_apply_in_turn_and_reach_what_was_hidden_before() {
+    let mut saves = Saves::in_memory().unwrap();
+    saves.import_character(&bea()).unwrap();
+    let old = serde_json::to_value(entry("kit:old-gem")).unwrap();
+    saves.hide(8, "item", "kit:old-gem", &old).unwrap();
+    let mut d = with_items(&[&KIT[..], &["kit:iron-bar"]].concat());
+    d.upgrades = vec![
+        upgrade(
+            "kit",
+            "0.4",
+            json!({"items": {"kit:old-gem": [{"item": "kit:mid-gem"}]}}),
+        ),
+        upgrade(
+            "kit",
+            "0.5",
+            json!({"items": {"kit:mid-gem": [{"item": "kit:iron-bar"}]}}),
+        ),
+    ];
+    let matched = match_save(&mut saves, &d, &mailing()).unwrap();
+    assert_eq!(
+        things(&matched[0].mapped),
+        ["item kit:old-gem", "item kit:mid-gem"]
+    );
+    assert_eq!(saves.hidden().unwrap(), []);
+    let c = saves.character(8).unwrap().unwrap();
+    assert_eq!(c.backpack[1], Some(entry("kit:iron-bar")));
+}
+
+#[test]
+fn an_upgrade_that_gives_an_item_the_world_lacks_hides_it() {
+    let mut c = bea();
+    let mut d = with_items(&KIT);
+    d.upgrades = vec![upgrade(
+        "kit",
+        "0.4",
+        json!({"items": {"kit:bread": [{"item": "kit:cake"}]}}),
+    )];
+    let out = match_character(&mut c, &[], &d);
+    assert_eq!(things(&out.matched.hidden), ["item kit:cake"]);
+}
+
+#[test]
+fn an_item_key_can_name_an_item_by_its_id_in_its_collection() {
+    let mut c = bea();
+    c.backpack[1] = Some(entry("gems/old-gem"));
+    let mut d = with_items(&KIT);
+    d.upgrades = vec![upgrade("kit", "0.4", json!({"items": {"old-gem": []}}))];
+    let out = match_character(&mut c, &[], &d);
+    assert_eq!(things(&out.matched.mapped), ["item gems/old-gem"]);
 }

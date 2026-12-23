@@ -14,7 +14,9 @@ use wanderdelve_protocol::rails::{
 use wanderdelve_rules::combat::{Build, Class};
 use wanderdelve_rules::items::Library;
 use wanderdelve_saves::{Hidden, KeptLetter, Saves};
+use wanderdelve_source::manifest::Version;
 use wanderdelve_world::World;
+use wanderdelve_world::upgrades::{Give, Map, Upgrades};
 
 /// The most items a letter carries, as the game's mail has it.
 pub const LETTER_ITEMS: usize = 12;
@@ -35,6 +37,9 @@ pub struct Defined {
     pub places: BTreeSet<String>,
     /// Where each innkeeper stands, by its placed id: the homes a character can have.
     pub inns: BTreeMap<String, Position>,
+    /// What each release of each package changed the ids of, to apply in order: `after` keeps
+    /// those a Game hasn't had yet.
+    pub upgrades: Vec<Upgrades>,
     pub quests: BTreeSet<String>,
     pub flags: BTreeSet<String>,
     /// Each profession, with its recipes, those left out for want of their makings too.
@@ -52,6 +57,7 @@ impl Defined {
         let ids = |list: &mut dyn Iterator<Item = &String>| list.cloned().collect::<BTreeSet<_>>();
         Defined {
             items: world.items.clone(),
+            upgrades: world.upgrades.clone(),
             places: world
                 .continents
                 .iter()
@@ -98,6 +104,21 @@ impl Defined {
         }
     }
 
+    /// It with only the upgrades newer than the release of their package each of `pins` names:
+    /// those a Game pinned to them hasn't had. A package it wasn't pinned to has none.
+    pub fn after(mut self, pins: &BTreeMap<String, Version>) -> Defined {
+        self.upgrades
+            .retain(|u| pins.get(&u.package).is_some_and(|had| u.version > *had));
+        self
+    }
+
+    /// Whether an upgrade maps a thing of `kind` by its id.
+    fn mapped(&self, kind: Kind, thing: &str) -> bool {
+        self.upgrades
+            .iter()
+            .any(|u| map_of(u, kind).keys().any(|k| names(kind, k, thing)))
+    }
+
     /// Whether the World has the item or template an entry names. One that doesn't read as the
     /// game's entry, which the game would drop, isn't.
     pub fn knows(&self, e: &Entry) -> bool {
@@ -109,6 +130,41 @@ impl Defined {
         }
         serde_json::from_value(v).is_ok_and(|e| self.items.resolve(&e).1)
     }
+}
+
+/// A kind of thing an upgrade maps.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kind {
+    Item,
+    Quest,
+    Flag,
+    Recipe,
+}
+
+fn map_of(u: &Upgrades, kind: Kind) -> &Map {
+    match kind {
+        Kind::Item => &u.items,
+        Kind::Quest => &u.quests,
+        Kind::Flag => &u.flags,
+        Kind::Recipe => &u.recipes,
+    }
+}
+
+/// Whether an upgrade's key names `thing`: an item by its full id, or by the id it has in its
+/// collection.
+fn names(kind: Kind, key: &str, thing: &str) -> bool {
+    key == thing
+        || (kind == Kind::Item
+            && !key.contains(['/', ':'])
+            && thing.rsplit_once('/').is_some_and(|(_, own)| own == key))
+}
+
+/// What a map gives for `thing`, if it maps it.
+fn gives<'a>(u: &'a Upgrades, kind: Kind, thing: &str) -> Option<&'a Vec<Give>> {
+    map_of(u, kind)
+        .iter()
+        .find(|(k, _)| names(kind, k, thing))
+        .map(|(_, g)| g)
 }
 
 /// The id of the item or template an entry names.
@@ -133,6 +189,8 @@ pub struct Matched {
     pub dropped: Vec<String>,
     /// How many of its bars' buttons were emptied, their abilities or items gone.
     pub emptied: usize,
+    /// What upgrades turned into something else, by kind and old id.
+    pub mapped: Vec<(String, String)>,
     /// Whether it was where the World has no place, so it was sent where homeward takes it.
     pub sent_home: bool,
 }
@@ -146,6 +204,7 @@ impl Matched {
             && self.dropped.is_empty()
             && self.emptied == 0
             && !self.sent_home
+            && self.mapped.is_empty()
     }
 }
 
@@ -181,9 +240,10 @@ pub fn match_character(c: &mut Character, hidden: &[Hidden], d: &Defined) -> Out
     for h in hidden.iter().filter(|h| h.character_id == id) {
         m.restore(c, h, d);
     }
+    m.apply_upgrades(c, d);
     m.hide_gone(c, d);
     m.hide_items(c, d);
-    m.place(c);
+    m.place(c, d);
     m.drop_picks(c, d);
     m.empty_buttons(c, d);
     m.send_home(c, d);
@@ -202,10 +262,10 @@ impl Matching {
     /// already, as a quest taken anew, just goes.
     fn restore(&mut self, c: &mut Character, h: &Hidden, d: &Defined) {
         let back = match h.kind.as_str() {
-            "quest" if d.quests.contains(&h.thing) => {
+            "quest" if d.quests.contains(&h.thing) || d.mapped(Kind::Quest, &h.thing) => {
                 put_back(&mut c.quests, h, |q: &QuestProgress| &q.quest)
             }
-            "flag" if d.flags.contains(&h.thing) => {
+            "flag" if d.flags.contains(&h.thing) || d.mapped(Kind::Flag, &h.thing) => {
                 if !c.flags.contains(&h.thing) {
                     c.flags.push(h.thing.clone());
                 }
@@ -219,7 +279,8 @@ impl Matching {
                 let defined = d
                     .professions
                     .get(profession)
-                    .is_some_and(|r| r.contains(&h.thing));
+                    .is_some_and(|r| r.contains(&h.thing))
+                    || d.mapped(Kind::Recipe, &h.thing);
                 match c.professions.iter_mut().find(|p| p.id == profession) {
                     Some(p) if defined => {
                         if !p.recipes.contains(&h.thing) {
@@ -246,7 +307,7 @@ impl Matching {
                 true
             }
             "item" => match serde_json::from_value::<Entry>(h.value.clone()) {
-                Ok(e) if d.knows(&e) => {
+                Ok(e) if d.knows(&e) || d.mapped(Kind::Item, &item_of(&e)) => {
                     self.placing.push(e);
                     true
                 }
@@ -257,6 +318,128 @@ impl Matching {
         if back {
             self.out.unhide.push(h.id);
             self.out.matched.restored.push((h.kind.clone(), h.thing.clone()));
+        }
+    }
+
+    /// Applies each upgrade in turn: what `c` has that one maps goes, and `c` gets what it maps
+    /// it to.
+    fn apply_upgrades(&mut self, c: &mut Character, d: &Defined) {
+        for u in &d.upgrades {
+            self.upgrade_items(c, u);
+            for q in std::mem::take(&mut c.quests) {
+                let Some(gives) = gives(u, Kind::Quest, &q.quest) else {
+                    c.quests.push(q);
+                    continue;
+                };
+                self.out.matched.mapped.push(("quest".into(), q.quest.clone()));
+                for g in gives {
+                    match g {
+                        Give::Quest { quest } if !c.quests.iter().any(|p| p.quest == *quest) => {
+                            c.quests.push(QuestProgress {
+                                quest: quest.clone(),
+                                ..q.clone()
+                            })
+                        }
+                        g => self.give(c, g, 1, None),
+                    }
+                }
+            }
+            for flag in std::mem::take(&mut c.flags) {
+                match gives(u, Kind::Flag, &flag) {
+                    Some(gives) => {
+                        self.out.matched.mapped.push(("flag".into(), flag));
+                        gives.iter().for_each(|g| self.give(c, g, 1, None));
+                    }
+                    None => c.flags.push(flag),
+                }
+            }
+            for k in 0..c.professions.len() {
+                let profession = c.professions[k].id.clone();
+                for r in std::mem::take(&mut c.professions[k].recipes) {
+                    match gives(u, Kind::Recipe, &r) {
+                        Some(gives) => {
+                            self.out.matched.mapped.push(("recipe".into(), r));
+                            gives.iter().for_each(|g| self.give(c, g, 1, Some(&profession)));
+                        }
+                        None => c.professions[k].recipes.push(r),
+                    }
+                }
+            }
+        }
+    }
+
+    /// Turns the items of `c` upgrade `u` maps, wherever they are, into what it maps them to.
+    fn upgrade_items(&mut self, c: &mut Character, u: &Upgrades) {
+        let mapped = |e: &Entry| gives(u, Kind::Item, &item_of(e)).cloned();
+        let mut turned: Vec<(Entry, Vec<Give>)> = Vec::new();
+        for (slot, e) in std::mem::take(&mut c.equipment) {
+            match mapped(&e) {
+                Some(g) => turned.push((e, g)),
+                None => {
+                    c.equipment.insert(slot, e);
+                }
+            }
+        }
+        let bags = c.bags.iter_mut().flatten().flat_map(|b| b.slots.iter_mut());
+        for slot in c.backpack.iter_mut().chain(bags) {
+            if let Some(g) = slot.as_ref().and_then(mapped)
+                && let Some(e) = slot.take()
+            {
+                turned.push((e, g));
+            }
+        }
+        for b in &mut c.bags {
+            if let Some(g) = b.as_ref().and_then(|b| mapped(&b.item))
+                && let Some(bag) = b.take()
+            {
+                self.placing.extend(bag.slots.into_iter().flatten());
+                turned.push((bag.item, g));
+            }
+        }
+        for e in std::mem::take(&mut self.placing) {
+            match mapped(&e) {
+                Some(g) => turned.push((e, g)),
+                None => self.placing.push(e),
+            }
+        }
+        for (e, gives) in turned {
+            self.out.matched.mapped.push(("item".into(), item_of(&e)));
+            for g in &gives {
+                self.give(c, g, e.count.max(1), None);
+            }
+        }
+    }
+
+    /// Gives `c` one thing an upgrade maps something to, `times` over, a recipe to `profession`.
+    fn give(&mut self, c: &mut Character, g: &Give, times: i64, profession: Option<&str>) {
+        match g {
+            Give::Item { item, count } => self.placing.push(Entry {
+                item: item.clone(),
+                count: count * times,
+                ..Entry::default()
+            }),
+            Give::Gold { gold } => c.gold += gold * times,
+            Give::Quest { quest } => {
+                if !c.quests.iter().any(|q| q.quest == *quest) {
+                    c.quests.push(QuestProgress {
+                        quest: quest.clone(),
+                        ..QuestProgress::default()
+                    });
+                }
+            }
+            Give::Flag { flag } => {
+                if !c.flags.contains(flag) {
+                    c.flags.push(flag.clone());
+                }
+            }
+            Give::Recipe { recipe } => {
+                let known = profession.and_then(|p| c.professions.iter_mut().find(|k| k.id == p));
+                if let Some(p) = known
+                    && !p.recipes.contains(recipe)
+                {
+                    p.recipes.push(recipe.clone());
+                }
+            }
         }
     }
 
@@ -424,8 +607,15 @@ impl Matching {
     }
 
     /// Puts each item waiting for room in the first free slot of `c`'s backpack or bags, or in
-    /// the mail.
-    fn place(&mut self, c: &mut Character) {
+    /// the mail. One an upgrade gives that the World doesn't define is hidden.
+    fn place(&mut self, c: &mut Character, d: &Defined) {
+        for e in std::mem::take(&mut self.placing) {
+            if d.knows(&e) {
+                self.placing.push(e);
+            } else {
+                self.hide_item(e);
+            }
+        }
         if !self.placing.is_empty() && c.backpack.len() < BACKPACK_SLOTS {
             c.backpack.resize(BACKPACK_SLOTS, None);
         }
