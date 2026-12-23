@@ -264,3 +264,91 @@ fn what_isn_t_a_release_is_refused() {
     );
     assert_eq!(Raw::read(&fine).unwrap().format, version(FORMAT.major, 0));
 }
+
+#[test]
+fn a_peek_says_what_a_release_is_from_its_manifest_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, release) = released(dir.path());
+    let peeked = crate::peek(&path).unwrap();
+    assert_eq!(peeked.slug, release.manifest.slug);
+    assert_eq!(peeked.version, release.manifest.version);
+    assert_eq!(peeked.format, FORMAT);
+    assert!(crate::peek(&fixture()).is_err());
+    let records = wanderdelve_source::files::Folder::open(&path)
+        .unwrap()
+        .read(release_db::NAME)
+        .unwrap()
+        .unwrap();
+    let bare = zip_at(dir.path(), "bare.zip", &[(release_db::NAME, &records)]);
+    assert!(
+        crate::peek(&bare)
+            .unwrap_err()
+            .to_string()
+            .contains("has no package.json")
+    );
+    let unversioned = zip_at(
+        dir.path(),
+        "v.zip",
+        &[
+            ("package.json", br#"{"slug":"x","format":1}"#),
+            (release_db::NAME, &records),
+        ],
+    );
+    let e = crate::peek(&unversioned).unwrap_err().to_string();
+    assert!(e.contains("has no version"), "{e}");
+}
+
+#[test]
+fn an_upgrade_repins_what_it_s_told_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, _) = released(dir.path());
+    let raw = Raw::read(&path).unwrap();
+    let deps = raw.manifest["dependencies"].as_array().unwrap().clone();
+    let pinned = deps
+        .iter()
+        .find_map(|d| d.get("hash")?.as_str().map(str::to_string));
+    let Some(old) = pinned else {
+        // The fixture World pins nothing by hash: give it a pin to move.
+        let mut raw = raw;
+        let new_dep = json!({"slug": "stock-pinned", "hash": "a".repeat(64)});
+        raw.manifest["dependencies"].as_array_mut().unwrap().push(new_dep);
+        let pinned_path = raw.write().unwrap().write_to(&dir.path().join("pinned")).unwrap();
+        let pins = [("a".repeat(64), "b".repeat(64))].into();
+        let up = crate::upgrade_through(&pinned_path, &[], &pins).unwrap();
+        let hashes: Vec<_> = up
+            .manifest
+            .dependencies
+            .iter()
+            .filter_map(|d| d.hash.clone())
+            .collect();
+        assert_eq!(hashes, ["b".repeat(64)]);
+        return;
+    };
+    let pins = [(old, "b".repeat(64))].into();
+    let up = crate::upgrade_through(&path, &[], &pins).unwrap();
+    assert!(
+        up.manifest
+            .dependencies
+            .iter()
+            .any(|d| d.hash.as_deref() == Some(&"b".repeat(64)))
+    );
+}
+
+#[test]
+fn a_raw_release_zips_as_it_is_and_reads_back_the_same() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, _) = released(dir.path());
+    let mut raw = Raw::read(&path).unwrap();
+    raw.format = version(0, 0);
+    let old = dir.path().join("old.zip");
+    std::fs::write(&old, raw.zip_as_is().unwrap()).unwrap();
+    assert_eq!(Raw::read(&old).unwrap(), raw);
+    assert_eq!(crate::peek(&old).unwrap().format, version(0, 0));
+    assert!(upgrade(&old).is_err(), "nothing upgrades format 0");
+    let step = [Step {
+        from: 0,
+        apply: |_| Ok(()),
+    }];
+    let up = crate::upgrade_through(&old, &step, &Default::default()).unwrap();
+    assert_eq!(up.manifest.format, FORMAT);
+}

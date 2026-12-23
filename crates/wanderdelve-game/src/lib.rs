@@ -19,6 +19,8 @@ pub mod installed;
 mod pinning;
 #[cfg(feature = "testing")]
 pub mod testing;
+#[cfg(test)]
+mod upgrading_tests;
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_source::manifest::{Manifest, Version};

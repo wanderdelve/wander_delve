@@ -112,6 +112,12 @@ impl Zipped {
         Ok(self.contents.get_or_init(|| read).clone())
     }
 
+    /// Every file in the zip, by path, in order, as the zip has them: without reading its
+    /// records file, whatever format that's in.
+    pub(crate) fn names(&self) -> Vec<String> {
+        self.names.keys().cloned().collect()
+    }
+
     pub(crate) fn path(&self) -> &Path {
         &self.path
     }

@@ -71,16 +71,54 @@ fn format_in(value: Option<&Value>) -> Result<Version, Error> {
     }
 }
 
+/// What a release says it is, read from its manifest alone, whatever its format.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Peeked {
+    pub slug: String,
+    pub version: Version,
+    pub format: Version,
+}
+
+/// What the release zip at `path` says it is: its slug, version and format.
+pub fn peek(path: &Path) -> Result<Peeked, Error> {
+    let zip = Folder::open(path)?;
+    if !zip.is_release() {
+        return Err(Error::Invalid(
+            path.display().to_string(),
+            "isn't a release zip".to_string(),
+        ));
+    }
+    let bytes = zip
+        .read(MANIFEST)?
+        .ok_or_else(|| Error::Invalid(path.display().to_string(), "has no package.json".to_string()))?;
+    let manifest: Value = serde_json::from_slice(&bytes)
+        .map_err(|e| wanderdelve_source::Error::Json(MANIFEST.to_string(), e))?;
+    let field = |name: &str| {
+        manifest
+            .get(name)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| Error::Invalid(MANIFEST.to_string(), format!("has no {name}")))
+    };
+    Ok(Peeked {
+        slug: field("slug")?,
+        version: field("version")?
+            .parse()
+            .map_err(|why| Error::Invalid(MANIFEST.to_string(), why))?,
+        format: format_in(manifest.get("format"))?,
+    })
+}
+
 impl Raw {
     /// The release zip at `path`, raw.
     pub fn read(path: &Path) -> Result<Raw, Error> {
         let shown = path.display().to_string();
         let zip = Folder::open(path)?;
-        if !zip.is_release() {
+        let Some(names) = zip.zip_files() else {
             return Err(Error::Invalid(shown, "isn't a release zip".to_string()));
-        }
+        };
         let mut files = BTreeMap::new();
-        for file in zip.walk("")? {
+        for file in names {
             let bytes = zip.read(&file)?.expect("a file just listed is there");
             files.insert(file, bytes);
         }
@@ -147,6 +185,23 @@ impl Raw {
         )?)
     }
 
+    /// Its zip, as it is, in whatever format it's in: for tests, and for fixtures of an older
+    /// format. Its records file is marked as the format, a major 0 with 0.
+    pub fn zip_as_is(&self) -> Result<Vec<u8>, Error> {
+        let mut manifest = self.manifest.clone();
+        manifest.insert("format".to_string(), Value::String(self.format.to_string()));
+        let mut files: Vec<(String, Vec<u8>)> = vec![
+            (
+                MANIFEST.to_string(),
+                wanderdelve_source::pretty(&Value::Object(manifest)),
+            ),
+            (release_db::NAME.to_string(), self.records_file_as(self.format)?),
+        ];
+        files.extend(self.files.clone());
+        files.sort_by(|a, b| a.0.cmp(&b.0));
+        release::zip_of(&files).map_err(|e| Error::Invalid(self.manifest_name(), e.to_string()))
+    }
+
     /// Its package's slug, to name it by, or `package.json` if it hasn't one.
     fn manifest_name(&self) -> String {
         self.manifest
@@ -158,6 +213,11 @@ impl Raw {
 
     /// Its tables, as a records file in this app's format, to be read as one.
     fn records_file(&self) -> Result<Vec<u8>, Error> {
+        self.records_file_as(FORMAT)
+    }
+
+    /// Its tables, as a records file marked as in format `format`.
+    fn records_file_as(&self, format: Version) -> Result<Vec<u8>, Error> {
         let mut db = Connection::open_in_memory().map_err(sql)?;
         db.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
             .map_err(sql)?;
@@ -165,8 +225,11 @@ impl Raw {
             .map_err(sql)?;
         db.pragma_update(None, "application_id", release_db::APPLICATION_ID)
             .map_err(sql)?;
-        db.pragma_update(None, "user_version", release_db::user_version(FORMAT))
-            .map_err(sql)?;
+        let marked = match format.major {
+            0 => 0,
+            _ => release_db::user_version(format),
+        };
+        db.pragma_update(None, "user_version", marked).map_err(sql)?;
         let tx = db.transaction().map_err(sql)?;
         for (name, table) in &self.tables {
             tx.execute(&table.create, []).map_err(sql)?;

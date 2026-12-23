@@ -46,6 +46,12 @@ impl Folder {
         self.zip.as_ref().map(|zip| zip.contents())
     }
 
+    /// Every file in a release zip, by path, in order, its records file's contents unread; None
+    /// for a package's source folder.
+    pub fn zip_files(&self) -> Option<Vec<String>> {
+        self.zip.as_ref().map(|zip| zip.names())
+    }
+
     /// Whether it's a release zip, which can't be changed.
     pub fn is_release(&self) -> bool {
         self.zip.is_some()

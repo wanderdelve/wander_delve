@@ -7,8 +7,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use wanderdelve_formats::Step;
 use wanderdelve_source::files::Folder;
-use wanderdelve_source::manifest::Manifest;
+use wanderdelve_source::manifest::{Manifest, Version};
 use wanderdelve_source::release::hash_of;
 
 use crate::{Error, Game, Result};
@@ -20,12 +21,38 @@ pub struct Installed {
     pub path: PathBuf,
 }
 
+/// An installed release in an older major of the package format, which has to be upgraded
+/// before it's played: where it is, and what it says it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Old {
+    pub path: PathBuf,
+    pub slug: String,
+    pub version: Version,
+    pub format: Version,
+}
+
+/// A release upgraded to this app's format: where the old one is, kept till it's removed, and
+/// the new one, installed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Upgraded {
+    pub from: PathBuf,
+    pub to: Installed,
+}
+
 /// The installed packages' folder.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Packages {
     dir: PathBuf,
     /// Each release's full hash, read once: an installed release never changes.
     hashes: Arc<Mutex<HashMap<PathBuf, String>>>,
+    /// The steps that upgrade an older format: `wanderdelve_formats::STEPS` but in tests.
+    steps: &'static [Step],
+}
+
+impl std::fmt::Debug for Packages {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Packages({})", self.dir.display())
+    }
 }
 
 impl Packages {
@@ -33,7 +60,154 @@ impl Packages {
         Packages {
             dir: dir.into(),
             hashes: Arc::default(),
+            steps: wanderdelve_formats::STEPS,
         }
+    }
+
+    /// The packages in `dir`, upgraded through `steps`: for tests, which have no older format
+    /// to upgrade from.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn with_steps(dir: impl Into<PathBuf>, steps: &'static [Step]) -> Packages {
+        Packages {
+            steps,
+            ..Packages::new(dir)
+        }
+    }
+
+    /// The release zips in the folder, in order of path.
+    fn zips(&self) -> Vec<PathBuf> {
+        let Ok(dir) = std::fs::read_dir(&self.dir) else {
+            return Vec::new();
+        };
+        let mut zips: Vec<PathBuf> = dir
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "zip"))
+            .collect();
+        zips.sort();
+        zips
+    }
+
+    /// A release's full hash, read once.
+    fn hash(&self, path: &Path) -> Result<String> {
+        let known = self
+            .hashes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(path)
+            .cloned();
+        if let Some(full) = known {
+            return Ok(full);
+        }
+        let full = hash_of(path)?;
+        self.hashes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(path.to_path_buf(), full.clone());
+        Ok(full)
+    }
+
+    /// The installed releases in an older major of the format, in order of slug then version.
+    pub fn old(&self) -> Vec<Old> {
+        let mut out: Vec<Old> = self
+            .zips()
+            .into_iter()
+            .filter_map(|path| {
+                let peeked = wanderdelve_formats::peek(&path).ok()?;
+                wanderdelve_formats::needs_upgrade(peeked.format).then_some(Old {
+                    path,
+                    slug: peeked.slug,
+                    version: peeked.version,
+                    format: peeked.format,
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| (&a.slug, a.version, &a.path).cmp(&(&b.slug, b.version, &b.path)));
+        out
+    }
+
+    /// Upgrades the old release at `path` to this app's format, and first every old release it
+    /// needs that no release in this format meets: each a new release of the same version,
+    /// installed beside the old one, which is kept. A dependency pinned by hash is pinned to its
+    /// upgraded release. Every release it needs has to be installed. What was upgraded, what it
+    /// needs before it.
+    pub fn upgrade(&self, path: &Path) -> Result<Vec<Upgraded>> {
+        let mut done = Vec::new();
+        self.upgrade_into(path, &mut done, &mut Vec::new())?;
+        Ok(done)
+    }
+
+    /// Upgrades `path` as `upgrade` does, after what it needs, adding each to `done`; `within` is
+    /// the chain of releases being upgraded that led to it.
+    fn upgrade_into(
+        &self,
+        path: &Path,
+        done: &mut Vec<Upgraded>,
+        within: &mut Vec<PathBuf>,
+    ) -> Result<String> {
+        if let Some(up) = done.iter().find(|u| u.from == path) {
+            return self.hash(&up.to.path);
+        }
+        if within.iter().any(|p| p == path) {
+            return Err(Error::Invalid(format!("{} needs itself", path.display())));
+        }
+        within.push(path.to_path_buf());
+        let shown = path.display().to_string();
+        let up = |e: wanderdelve_formats::Error| Error::Invalid(format!("{shown}: {e}"));
+        let empty = std::collections::BTreeMap::new();
+        // Upgraded once to read what it needs as this app reads a manifest.
+        let first = wanderdelve_formats::upgrade_through(path, self.steps, &empty).map_err(up)?;
+        let current = self.list();
+        let old = self.old();
+        let mut pins = std::collections::BTreeMap::new();
+        for need in &first.manifest.dependencies {
+            if let Some(hash) = &need.hash {
+                let found = self
+                    .zips()
+                    .into_iter()
+                    .find(|z| self.hash(z).is_ok_and(|h| h == *hash));
+                let Some(found) = found else {
+                    return Err(Error::Missing(
+                        format!("{} {}", need.slug, &hash[..8.min(hash.len())]),
+                        self.dir.display().to_string(),
+                    ));
+                };
+                if old.iter().any(|o| o.path == found) {
+                    let new = self.upgrade_into(&found, done, within)?;
+                    pins.insert(hash.clone(), new);
+                }
+                continue;
+            }
+            if newest_fitting(&current, need)?.is_some() {
+                continue;
+            }
+            let fits =
+                |o: &&Old| o.slug == need.slug && need.version.is_none_or(|least| o.version.meets(least));
+            match old.iter().rev().find(fits) {
+                Some(o) => {
+                    self.upgrade_into(&o.path, done, within)?;
+                }
+                None => {
+                    let what = match need.version {
+                        Some(v) => format!("{} {v}", need.slug),
+                        None => need.slug.clone(),
+                    };
+                    return Err(Error::Missing(what, self.dir.display().to_string()));
+                }
+            }
+        }
+        let release = match pins.is_empty() {
+            true => first,
+            false => wanderdelve_formats::upgrade_through(path, self.steps, &pins).map_err(up)?,
+        };
+        let to = self.install(&release.bytes, Some(&release.hash))?;
+        let manifest = release.manifest.clone();
+        within.pop();
+        done.push(Upgraded {
+            from: path.to_path_buf(),
+            to: Installed { manifest, path: to },
+        });
+        Ok(release.hash)
     }
 
     /// The installed release with this hash, if there is one. Only those whose names end in

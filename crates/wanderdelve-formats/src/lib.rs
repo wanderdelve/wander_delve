@@ -17,6 +17,7 @@ mod game_file;
 mod raw;
 mod steps;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use wanderdelve_source::FORMAT;
@@ -24,7 +25,7 @@ use wanderdelve_source::manifest::Version;
 use wanderdelve_source::release::Release;
 
 pub use game_file::{GAME_FORMAT, GAME_STEPS, GameStep, game_format_of, upgrade_game_file};
-pub use raw::{Cell, Raw, Table};
+pub use raw::{Cell, Peeked, Raw, Table, peek};
 pub use steps::{STEPS, Step};
 
 #[derive(Debug, thiserror::Error)]
@@ -49,8 +50,29 @@ pub fn needs_upgrade(format: Version) -> bool {
 /// the same package at the same version. A release in this app's major comes out in this app's
 /// minor, and one newer than this app is refused.
 pub fn upgrade(path: &Path) -> Result<Release, Error> {
+    upgrade_through(path, STEPS, &BTreeMap::new())
+}
+
+/// The release zip at `path` upgraded through `steps` to this app's format, as `upgrade` does,
+/// with each dependency pinned by a hash that `pins` has a new one for pinned by that instead: a
+/// World's pins, rewritten to the upgraded releases of what it pins. `steps` is `STEPS` but in
+/// tests, which have no older format to upgrade from.
+pub fn upgrade_through(
+    path: &Path,
+    steps: &[Step],
+    pins: &BTreeMap<String, String>,
+) -> Result<Release, Error> {
     let mut raw = Raw::read(path)?;
-    steps::run(&mut raw, STEPS, FORMAT)?;
+    steps::run(&mut raw, steps, FORMAT)?;
+    // The manifest's in this app's format now, so its dependencies are as this app has them.
+    if let Some(serde_json::Value::Array(deps)) = raw.manifest.get_mut("dependencies") {
+        for dep in deps {
+            let new = dep.get("hash").and_then(|h| h.as_str()).and_then(|h| pins.get(h));
+            if let Some(new) = new {
+                dep["hash"] = serde_json::Value::String(new.clone());
+            }
+        }
+    }
     raw.write()
 }
 

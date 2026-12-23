@@ -229,7 +229,8 @@ pub fn hash_of(path: &Path) -> Result<String, Error> {
 }
 
 /// `files` zipped, in their order, each alike but for its name and bytes.
-fn zip_of(files: &[(String, Vec<u8>)]) -> zip::result::ZipResult<Vec<u8>> {
+/// A zip of `files`, in their order, made as a release's always is.
+pub fn zip_of(files: &[(String, Vec<u8>)]) -> zip::result::ZipResult<Vec<u8>> {
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
