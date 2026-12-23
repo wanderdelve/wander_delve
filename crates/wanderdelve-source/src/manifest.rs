@@ -1,7 +1,7 @@
 //! `package.json`: what a package is, which version, in which source format, and what it builds on.
 
 use crate::files::{Folder, is_name};
-use crate::{Error, FORMAT};
+use crate::{Error, FORMAT, check_format};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
@@ -17,8 +17,10 @@ pub struct Manifest {
     pub slug: String,
     pub name: String,
     pub version: Version,
-    /// The source format it's in.
-    pub format: u32,
+    /// The source format it's in. Packages from before formats had a minor say only the major,
+    /// such as `1`, which is `1.0`.
+    #[serde(deserialize_with = "format_of")]
+    pub format: Version,
     #[serde(default)]
     pub dependencies: Vec<Dependency>,
     /// What a release holds, so it can be sorted and asked of without opening its records. A
@@ -94,15 +96,14 @@ impl Manifest {
         let bytes = folder
             .read(MANIFEST)?
             .ok_or_else(|| Error::Invalid(MANIFEST.to_string(), "the package hasn't got one".to_string()))?;
-        // The format first, so a newer package says so rather than failing on a field it added.
+        // The format first, so a newer or older package says so rather than failing on a field
+        // it changed.
         let format = serde_json::from_slice::<serde_json::Value>(&bytes)
             .map_err(|e| Error::Json(MANIFEST.to_string(), e))?
             .get("format")
-            .and_then(serde_json::Value::as_u64);
-        if let Some(format) = format
-            && format > u64::from(FORMAT)
-        {
-            return Err(Error::Newer(u32::try_from(format).unwrap_or(u32::MAX)));
+            .and_then(|v| format_in(v).ok());
+        if let Some(format) = format.filter(|f| f.major > 0) {
+            check_format(format)?;
         }
         let manifest: Manifest =
             serde_json::from_slice(&bytes).map_err(|e| Error::Json(MANIFEST.to_string(), e))?;
@@ -131,9 +132,10 @@ impl Manifest {
         if self.name.trim().is_empty() {
             return bad("it has no name".to_string());
         }
-        if self.format == 0 || self.format > FORMAT {
-            return bad(format!("format {} isn't one this app reads", self.format));
+        if self.format.major == 0 {
+            return bad(format!("format {} isn't one there's been", self.format));
         }
+        check_format(self.format)?;
         for d in &self.dependencies {
             if !is_slug(&d.slug) {
                 return bad(format!("dependency {:?} isn't a slug", d.slug));
@@ -178,6 +180,23 @@ impl Manifest {
             .walk(&format!("records/{WORLD}"))
             .is_ok_and(|files| files.iter().any(|f| f.ends_with(".json")))
     }
+}
+
+/// A format as a manifest gives it: `major.minor`, or a whole number for a major alone.
+fn format_in(value: &serde_json::Value) -> Result<Version, String> {
+    match value {
+        serde_json::Value::Number(n) => n
+            .as_u64()
+            .and_then(|major| u32::try_from(major).ok())
+            .map(|major| Version { major, minor: 0 })
+            .ok_or_else(|| format!("{n} isn't a format")),
+        serde_json::Value::String(s) => s.parse(),
+        other => Err(format!("{other} isn't a format")),
+    }
+}
+
+fn format_of<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Version, D::Error> {
+    format_in(&serde_json::Value::deserialize(d)?).map_err(serde::de::Error::custom)
 }
 
 /// Lowercase letters, digits and `-`, starting with a letter.
@@ -309,10 +328,34 @@ mod tests {
         let (_dir, f) = folder();
         f.write(
             MANIFEST,
-            br#"{"slug":"x","name":"X","version":"1.0","format":2,"shiny":true}"#,
+            br#"{"slug":"x","name":"X","version":"1.0","format":"999.0","shiny":true}"#,
         )
         .unwrap();
-        assert!(matches!(Manifest::read(&f), Err(Error::Newer(2))));
+        assert!(matches!(Manifest::read(&f), Err(Error::Newer(v)) if v.major == 999));
+        let newer_minor = format!(
+            r#"{{"slug":"x","name":"X","version":"1.0","format":"{}.{}","shiny":true}}"#,
+            FORMAT.major,
+            FORMAT.minor + 1
+        );
+        f.write(MANIFEST, newer_minor.as_bytes()).unwrap();
+        assert!(matches!(Manifest::read(&f), Err(Error::Newer(_))));
+    }
+
+    #[test]
+    fn a_format_of_a_major_alone_is_its_first_minor() {
+        let (_dir, f) = folder();
+        f.write(MANIFEST, br#"{"slug":"x","name":"X","version":"1.0","format":1}"#)
+            .unwrap();
+        let m = Manifest::read(&f).unwrap();
+        assert_eq!(m.format, Version { major: 1, minor: 0 });
+        m.write(&f).unwrap();
+        let text = String::from_utf8(f.read(MANIFEST).unwrap().unwrap()).unwrap();
+        assert!(text.contains("\"format\": \"1.0\""), "{text}");
+        for bad in [r#""1""#, r#""x.y""#, "-1", "true"] {
+            let text = format!(r#"{{"slug":"x","name":"X","version":"1.0","format":{bad}}}"#);
+            f.write(MANIFEST, text.as_bytes()).unwrap();
+            assert!(Manifest::read(&f).is_err(), "{bad}");
+        }
     }
 
     #[test]

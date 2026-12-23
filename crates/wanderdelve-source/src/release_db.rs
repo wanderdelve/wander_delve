@@ -21,8 +21,9 @@ use serde_json::{Map, Value};
 use std::sync::Arc;
 
 use crate::dungeon::DUNGEONS;
+use crate::manifest::Version;
 use crate::records::{Records, Texts};
-use crate::{Error, FORMAT};
+use crate::{Error, FORMAT, check_format};
 
 /// Its name in a release zip.
 pub const NAME: &str = "records.sqlite";
@@ -244,13 +245,35 @@ fn write_spaces(
     Ok(())
 }
 
+/// The `user_version` that marks format `format`: its major in the high 16 bits, its minor in
+/// the low ones.
+fn user_version(format: Version) -> u32 {
+    (format.major << 16) | (format.minor & 0xffff)
+}
+
+/// The format a `user_version` marks. Files from before formats had a minor give only the major,
+/// below 65,536.
+fn format_of(user_version: u32) -> Version {
+    match user_version >> 16 {
+        0 => Version {
+            major: user_version,
+            minor: 0,
+        },
+        major => Version {
+            major,
+            minor: user_version & 0xffff,
+        },
+    }
+}
+
 /// The file `contents` makes.
 pub fn write(contents: &Contents) -> Result<Vec<u8>, Error> {
     let mut db = Connection::open_in_memory().map_err(sql)?;
     db.execute_batch("PRAGMA page_size = 4096").map_err(sql)?;
     db.pragma_update(None, "application_id", APPLICATION_ID)
         .map_err(sql)?;
-    db.pragma_update(None, "user_version", FORMAT).map_err(sql)?;
+    db.pragma_update(None, "user_version", user_version(FORMAT))
+        .map_err(sql)?;
     let stamp = |m: Option<&Map<String, Value>>| m.map(text);
     {
         let tx = db.transaction().map_err(sql)?;
@@ -313,9 +336,7 @@ pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
     let format: u32 = db
         .pragma_query_value(None, "user_version", |r| r.get(0))
         .map_err(sql)?;
-    if format > FORMAT {
-        return Err(Error::Newer(format));
-    }
+    check_format(format_of(format))?;
     let mut check = db.prepare("PRAGMA integrity_check").map_err(sql)?;
     let said: Vec<String> = check
         .query_map([], |r| r.get(0))
@@ -471,7 +492,7 @@ mod tests {
     use rusqlite::{Connection, MAIN_DB};
     use serde_json::{Map, Value, json};
 
-    use super::{Contents, read, write};
+    use super::{Contents, FORMAT, Version, format_of, read, user_version, write};
     use crate::Error;
 
     fn map(v: Value) -> Map<String, Value> {
@@ -591,10 +612,26 @@ mod tests {
             &altered(&bytes, "PRAGMA application_id = 1"),
             "isn't a release's records file",
         );
+        let newer = user_version(Version { major: 99, minor: 0 });
         assert!(matches!(
-            read(&altered(&bytes, "PRAGMA user_version = 99")),
-            Err(Error::Newer(99))
+            read(&altered(&bytes, &format!("PRAGMA user_version = {newer}"))),
+            Err(Error::Newer(v)) if v.major == 99
         ));
+        let newer_minor = user_version(Version {
+            minor: FORMAT.minor + 1,
+            ..FORMAT
+        });
+        assert!(matches!(
+            read(&altered(&bytes, &format!("PRAGMA user_version = {newer_minor}"))),
+            Err(Error::Newer(_))
+        ));
+        // A file from before formats had a minor reads as that major's first.
+        assert!(read(&altered(&bytes, "PRAGMA user_version = 1")).is_ok());
+        assert_eq!(format_of(1), Version { major: 1, minor: 0 });
+        assert_eq!(
+            format_of(user_version(Version { major: 3, minor: 7 })),
+            Version { major: 3, minor: 7 }
+        );
         refused(
             &altered(
                 &bytes,

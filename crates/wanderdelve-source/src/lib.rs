@@ -33,8 +33,23 @@ pub use placements::{Placement, Placements};
 pub use records::Records;
 pub use set::{Member, PackageSet};
 
-/// The version of the source format this crate reads and writes.
-pub const FORMAT: u32 = 1;
+/// The version of the source format this crate reads and writes, `major.minor`. A new minor
+/// version only adds to the format, so this app reads every older minor of its major as it is. A
+/// new major version renames, takes away or changes something, and a package in an older major is
+/// upgraded to this one before it's read.
+pub const FORMAT: Version = Version { major: 1, minor: 0 };
+
+/// Refused where this app can't read a package in format `format`: one newer than this app's, or
+/// one of an older major, which has to be upgraded first.
+pub fn check_format(format: Version) -> Result<(), Error> {
+    if format > FORMAT {
+        Err(Error::Newer(format))
+    } else if format.major < FORMAT.major {
+        Err(Error::Older(format))
+    } else {
+        Ok(())
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -55,7 +70,11 @@ pub enum Error {
     #[error(
         "the package is in source format {0}, newer than this app's {FORMAT}: upgrade the app to open it"
     )]
-    Newer(u32),
+    Newer(Version),
+    #[error(
+        "the package is in source format {0}, older than this app's {FORMAT}: upgrade the package to open it"
+    )]
+    Older(Version),
 }
 
 /// A JSON value as the source writes it: 2 spaces of indent, fields in their order, an array of plain
@@ -107,6 +126,21 @@ fn write_value(value: &serde_json::Value, indent: usize, out: &mut String) {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    #[test]
+    fn this_app_reads_its_own_major_up_to_its_own_minor() {
+        use super::{Error, FORMAT, Version, check_format};
+        let v = |major, minor| Version { major, minor };
+        assert!(check_format(FORMAT).is_ok());
+        assert!(check_format(v(FORMAT.major, 0)).is_ok());
+        let newer = v(FORMAT.major, FORMAT.minor + 1);
+        assert!(matches!(check_format(newer), Err(Error::Newer(n)) if n == newer));
+        let next = v(FORMAT.major + 1, 0);
+        assert!(matches!(check_format(next), Err(Error::Newer(_))));
+        let older = v(FORMAT.major - 1, 7);
+        assert!(matches!(check_format(older), Err(Error::Older(o)) if o == older));
+        assert!(Error::Older(older).to_string().contains("upgrade the package"));
+    }
 
     #[test]
     fn pretty_keeps_plain_arrays_on_a_line() {

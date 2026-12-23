@@ -47,8 +47,7 @@ impl Published {
 
     /// Whether it's one this app can install.
     fn reads(&self) -> bool {
-        self.manifest.format <= wanderdelve_source::FORMAT
-            && self.manifest.check().is_ok()
+        self.manifest.check().is_ok()
             && self.hash.len() == 64
             && self.hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
     }
@@ -220,7 +219,8 @@ mod tests {
     #[test]
     fn what_this_app_cant_install_is_left_out() {
         let mut newer = entry("newer", "0.1", true, &[]);
-        newer["manifest"]["format"] = (wanderdelve_source::FORMAT + 1).into();
+        let f = wanderdelve_source::FORMAT;
+        newer["manifest"]["format"] = format!("{}.{}", f.major, f.minor + 1).into();
         let mut reaching = entry("evil", "0.1", true, &[]);
         reaching["manifest"]["slug"] = "../evil".into();
         let mut unhashed = entry("unhashed", "0.1", true, &[]);
