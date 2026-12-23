@@ -20,6 +20,9 @@ mod farmyard_tests;
 mod furniture;
 #[cfg(test)]
 mod furniture_tests;
+mod goblin;
+#[cfg(test)]
+mod goblin_tests;
 mod household;
 #[cfg(test)]
 mod household_tests;
