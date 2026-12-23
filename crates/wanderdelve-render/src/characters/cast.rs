@@ -9,13 +9,14 @@ use serde_json::Value;
 use wanderdelve_source::PackageSet;
 
 use super::bodies::{Bodies, BodyDef};
-use super::body::{body_mesh, skeleton};
+use super::body::body_mesh;
 use super::clips::{Baked, Clip, Rig, Stood, above_waist, role_clips, stride_rate};
 use super::figures::{Figure, FigureMesh};
 use super::frames::{self, Roles, role};
 use super::gltf::Model;
 use super::look::Look;
 use super::recipe::resolve_recipe;
+use super::toon::is_person;
 
 /// What characters are made from: the bodies, baked clips and models the packages hold, the
 /// stock-models package's `bodies`, `clips`, `models` and `weapons` assets.
@@ -390,14 +391,25 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Dr
         let rig = frames::rig_of(&body);
         (body, rig, Some(frames::roles(&look, &kit.bodies)), Vec::new())
     } else {
-        // Only people hold things. A person is put together from the person model where the
-        // packages have one, else built.
+        // Only people and creatures on a person's skeleton hold things. A person has their own
+        // body; a creature is put together from the person model where the packages have one,
+        // else built.
         let items = super::weapons::items_from(&look, &kit.weapons);
-        let body = match kit.models.get("humanoid") {
-            Some(model) => super::assemble::put_together(model, &look, &kit.bodies),
-            None => body_mesh(&look, &kit.bodies),
+        let body = if is_person(&look) {
+            super::toon::person_mesh(&look)
+        } else {
+            match kit.models.get("humanoid") {
+                Some(model) => super::assemble::put_together(model, &look, &kit.bodies),
+                None => body_mesh(&look, &kit.bodies),
+            }
         };
-        (body, Rig::new(&skeleton(&look), &look), None, items)
+        let mut rig = Rig::new(&body.bones, &look);
+        if is_person(&look)
+            && let Some(baked) = &kit.baked
+        {
+            rig = rig.upright(baked);
+        }
+        (body, rig, None, items)
     };
     Some(Drawn {
         from: from.clone(),
