@@ -458,6 +458,115 @@ pub(super) fn picture(
     }))
 }
 
+/// How `sheet` takes its pictures.
+#[derive(clap::Args, Debug)]
+pub struct SheetArgs {
+    /// How far round from the front each is seen, degrees.
+    #[arg(long, default_value_t = 25.0, allow_hyphen_values = true)]
+    angle: f32,
+    /// How far over level each is seen from, degrees.
+    #[arg(long, default_value_t = 20.0, allow_hyphen_values = true, value_parser = tilt)]
+    tilt: f32,
+    /// Each cell's picture, WIDTHxHEIGHT.
+    #[arg(long, default_value = "320x240", value_parser = super::size)]
+    size: (u32, u32),
+    /// Objects on a page.
+    #[arg(long, default_value_t = 6, value_parser = clap::value_parser!(u32).range(1..=40))]
+    rows: u32,
+    /// Stands someone 6 ft tall beside each, for scale.
+    #[arg(long)]
+    person: bool,
+    /// Draws them as they are from afar.
+    #[arg(long)]
+    far: bool,
+}
+
+pub(super) struct Sheet<'a> {
+    pub path: &'a std::path::Path,
+    pub collection: &'a str,
+    pub before: Option<&'a std::path::Path>,
+    pub refs: Option<&'a std::path::Path>,
+    pub args: &'a SheetArgs,
+    pub out: &'a std::path::Path,
+    pub packages: &'a std::path::Path,
+}
+
+pub(super) fn sheet(s: Sheet) -> Result<Printed> {
+    use crate::catalog_definitions::Definition;
+    use crate::picture::{How, Subject, Time};
+    use crate::review_sheet::{Row, natural, page, reference};
+    let msg = anyhow::Error::msg;
+    let catalog = |path: &std::path::Path| {
+        open(path)?;
+        let mut c = crate::catalog::Catalog::open(path).map_err(msg)?;
+        c.read_among(&[s.packages.to_owned()]).map_err(msg)?;
+        anyhow::Ok(c)
+    };
+    let mut now = catalog(s.path)?;
+    let mut before = s.before.map(catalog).transpose()?;
+    let mut held = now.shelved(Definition::Object).map_err(msg)?;
+    held.retain(|h| h.collection == s.collection);
+    if held.is_empty() {
+        bail!("there are no objects in collection {}", s.collection);
+    }
+    held.sort_by_key(|h| natural(&h.name));
+    let gpu = wanderdelve_render::Gpu::headless()?;
+    let how = |time| How {
+        size: s.args.size,
+        angle: s.args.angle,
+        tilt: s.args.tilt,
+        person: s.args.person,
+        far: s.args.far,
+        time,
+        ..How::default()
+    };
+    let (midday, sunset) = (how(Time::Midday), how(Time::Sunset));
+    let draw = |c: &mut crate::catalog::Catalog, id: &str, how: &How| {
+        let subject = Subject::Defined(Definition::Object, id.to_owned());
+        let shown = crate::picture::stand(c, &[subject], how)?;
+        crate::picture::draw(&gpu, shown, how, None)
+    };
+    let (mut rows, mut unseen, mut referenced) = (vec![], vec![], 0);
+    for h in &held {
+        let refd = s.refs.and_then(|dir| reference(dir, &h.id));
+        let refd = refd.map(|f| image::open(&f).map(|i| i.to_rgba8())).transpose()?;
+        referenced += usize::from(refd.is_some());
+        let was = match &mut before {
+            Some(b) => draw(b, &h.id, &midday)
+                .map_err(|e| unseen.push(json!({"name": h.name, "why": e})))
+                .ok(),
+            None => None,
+        };
+        let name = format!("{} ({})", h.name, h.id);
+        let cells = [
+            refd,
+            was,
+            Some(draw(&mut now, &h.id, &midday).map_err(msg)?),
+            Some(draw(&mut now, &h.id, &sunset).map_err(msg)?),
+        ];
+        rows.push(Row { name, cells });
+    }
+    if let Some(folder) = s.out.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let stem = s.out.with_extension("");
+    let mut pages = vec![];
+    for (n, chunk) in (1..).zip(rows.chunks(s.args.rows as usize)) {
+        let file = std::path::PathBuf::from(format!("{}-{n}.jpg", stem.display()));
+        let picture = image::DynamicImage::ImageRgba8(page(chunk, s.args.size)).to_rgb8();
+        picture
+            .save_with_format(&file, image::ImageFormat::Jpeg)
+            .with_context(|| format!("couldn't write {}", file.display()))?;
+        pages.push(file);
+    }
+    Printed::json(&json!({
+        "pages": pages,
+        "objects": held.len(),
+        "references": referenced,
+        "notBefore": unseen,
+    }))
+}
+
 pub(super) fn validate(path: &std::path::Path, packages: &std::path::Path) -> Result<Printed> {
     open(path)?;
     let problems = wanderdelve_server::compact::compact(path, packages).problems;

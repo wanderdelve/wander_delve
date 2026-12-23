@@ -213,6 +213,7 @@ pub mod repaint;
 #[cfg(test)]
 mod repaint_tests;
 pub mod review;
+pub mod review_sheet;
 pub mod ridge;
 #[cfg(test)]
 mod ridge_tests;

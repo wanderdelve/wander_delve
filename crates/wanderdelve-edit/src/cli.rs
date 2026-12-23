@@ -43,7 +43,7 @@ use layout::{
     AreaCommand, LocationCommand, PinCommand, RegionCommand, RoadCommand, RouteCommand, WornCommand,
     ZoneCommand, area, location, pin, region, road, route, worn, zone,
 };
-use looking::{Check, check, details, get, lights, map, picture, render, skilling, validate};
+use looking::{Check, Sheet, check, details, get, lights, map, picture, render, sheet, skilling, validate};
 use packages::{DependCommand, DungeonCommand, LandCommand, WorldCommand, depend, dungeon, land, new, world};
 use placing::{
     ArrivalCommand, GraveyardCommand, LinkstoneCommand, LootCommand, ObjectCommand, PortalCommand,
@@ -180,6 +180,31 @@ pub enum Command {
         #[command(flatten)]
         how: looking::PictureArgs,
         /// Where the picture goes.
+        #[arg(long)]
+        out: PathBuf,
+        /// The installed packages it's drawn among: the newest of each it depends on.
+        #[arg(long, default_value = "packages")]
+        packages: PathBuf,
+    },
+    /// Draws a collection's objects onto review sheets, JPEGs of a few rows each: a row an
+    /// object, its name over it, and across it its reference picture, how it looked in another
+    /// copy of the package, and how it looks now at midday and at sunset. Writes `<out>-1.jpg` and
+    /// on, and prints them, and the objects the other copy couldn't draw.
+    Sheet {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// The collection whose objects are drawn.
+        collection: String,
+        /// Another copy of the package's source, such as its last release unpacked, for how they
+        /// looked before.
+        #[arg(long)]
+        before: Option<PathBuf>,
+        /// A folder of reference pictures, each `<object id>.png` or `.jpg`.
+        #[arg(long)]
+        refs: Option<PathBuf>,
+        #[command(flatten)]
+        how: looking::SheetArgs,
+        /// Where the sheets go: `farm.jpg` writes `farm-1.jpg` and on.
         #[arg(long)]
         out: PathBuf,
         /// The installed packages it's drawn among: the newest of each it depends on.
@@ -858,6 +883,23 @@ pub fn run(cli: Cli) -> Result<Printed> {
             out,
             packages,
         } => picture(&folder, &subjects, &how, &out, &packages),
+        Command::Sheet {
+            folder,
+            collection,
+            before,
+            refs,
+            how,
+            out,
+            packages,
+        } => sheet(Sheet {
+            path: &folder,
+            collection: &collection,
+            before: before.as_deref(),
+            refs: refs.as_deref(),
+            args: &how,
+            out: &out,
+            packages: &packages,
+        }),
         Command::Map {
             folder,
             from,

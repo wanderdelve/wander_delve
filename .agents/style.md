@@ -226,3 +226,10 @@ Check:
 - Is its metal pale and big enough to read?
 - Is anything machined that should be hand-made?
 - Is any big surface near black at sunset?
+
+To review a collection, draw its sheets:
+
+    delvedit sheet <folder> <collection> --before <last release, unpacked> --refs <folder> --person --out sheets/<collection>.jpg
+
+Each object gets a row: its reference, how it looked before, and how it looks now at midday and at
+sunset. A reference is `<object id>.png` or `.jpg` in the refs folder.

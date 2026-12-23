@@ -186,6 +186,30 @@ fn picture_refuses_what_it_cant_draw() {
 }
 
 #[test]
+fn sheet_refuses_a_collection_with_nothing_in_it() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let out = dir.path().join("sheets/none.jpg");
+    let said = delvedit(&["sheet", at, "nowhere", "--out", out.to_str().unwrap()]).unwrap_err();
+    assert!(
+        said.to_string().contains("no objects in collection nowhere"),
+        "{said}"
+    );
+    let rows = delvedit(&[
+        "sheet",
+        at,
+        "nowhere",
+        "--rows",
+        "0",
+        "--out",
+        out.to_str().unwrap(),
+    ])
+    .unwrap_err();
+    assert!(rows.to_string().contains("1..=40"), "{rows}");
+    assert!(!dir.path().join("sheets").exists());
+}
+
+#[test]
 #[cfg(unix)]
 #[ignore = "needs a GPU"]
 fn picture_draws_whats_asked_for_beside_a_reference() {
