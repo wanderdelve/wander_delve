@@ -43,6 +43,9 @@ mod household_tests;
 mod kit;
 #[cfg(test)]
 mod kit_tests;
+mod market;
+#[cfg(test)]
+mod market_tests;
 mod mill;
 #[cfg(test)]
 mod mill_tests;
