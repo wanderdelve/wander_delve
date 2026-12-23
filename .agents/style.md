@@ -181,7 +181,8 @@ colour is its lit colour: shading darkens it, so pick it lighter than it looks i
 | marble | `#dcd6c8` | temple columns, statues and fine tombs |
 | moss | `#6a7e34` | moss on old stone |
 | plum | `#7a2e52` | temple banners, mats and cushions |
-| teal | `#3e6a5c` | painted picture frames |
+| teal | `#3e6a5c` | painted picture frames, sea glass |
+| coral | `#d4846e` | shell lips and the pink of shells |
 
 - **Three to five colours an object,** not counting stock fire's own, glow, or tiny dark marks
   (`stitching`, `iron`). Each piece takes one. A busy working thing (a forge, a cart with its load) may

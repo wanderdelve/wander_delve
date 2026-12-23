@@ -23,6 +23,9 @@ mod furniture_tests;
 mod goblin;
 #[cfg(test)]
 mod goblin_tests;
+mod harbour;
+#[cfg(test)]
+mod harbour_tests;
 mod household;
 #[cfg(test)]
 mod household_tests;
