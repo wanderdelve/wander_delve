@@ -342,7 +342,7 @@ impl Catalog {
                     name: s(&v, "name").to_string(),
                     abilities: list(&v, "abilities").len(),
                     specializations: list(&v, "specializations").len(),
-                    problems: class_problems(&v).len(),
+                    problems: class_problems(&v).len() + self.missing_icons(&v).len(),
                 }
             })
             .collect();
@@ -357,9 +357,32 @@ impl Catalog {
             .ok_or_else(|| format!("there's no class {id}"))
     }
 
-    /// What's wrong with class `id`.
+    /// What's wrong with class `id`, with the icons it names that no package has, once it's read
+    /// among its packages.
     pub fn check_class(&self, id: &str) -> Result<Vec<String>, String> {
-        Ok(class_problems(&Value::Object(self.class(id)?)))
+        let v = Value::Object(self.class(id)?);
+        let mut out = class_problems(&v);
+        out.extend(self.missing_icons(&v));
+        Ok(out)
+    }
+
+    /// The icons class `made`'s abilities and statuses name that no package it's read among has,
+    /// as sentences. None till it's read among its packages.
+    fn missing_icons(&self, made: &Value) -> Vec<String> {
+        use wanderdelve_source::icons::Icons;
+        let Some(icons) = self.set().and_then(|set| Icons::of(set, self.slug()).ok()) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for p in icons.missing(CLASSES, made) {
+            let mut c = p.chars();
+            out.push(
+                c.next()
+                    .map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+                    + ".",
+            );
+        }
+        out
     }
 
     /// Adds a class named `name`, with nothing in it yet. Gives its id.

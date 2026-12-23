@@ -19,7 +19,10 @@ fn package() -> (tempfile::TempDir, Catalog) {
 #[test]
 fn the_stock_classes_read_with_no_problems() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stock/stock-gameplay");
-    let c = Catalog::open(&folder).unwrap();
+    let mut c = Catalog::open(&folder).unwrap();
+    // Among its packages, so an icon its classes name that no package has is a problem too.
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/packages");
+    c.read_among(&[installed]).unwrap();
     let rows = c.classes();
     assert!(rows.len() >= 4);
     for row in rows {
@@ -172,4 +175,31 @@ fn a_class_is_simulated_against_the_base_line() {
             .unwrap_err()
             .contains("no class")
     );
+}
+
+#[test]
+fn a_class_naming_an_icon_no_package_has_has_a_problem_once_read_among_its_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("vale", "Vale"));
+    let Value::Object(meta) = json!({"author": "Someone"}) else {
+        unreachable!()
+    };
+    let svg = wanderdelve_source::assets::Asset::new(meta, "boots.svg", b"<svg/>".to_vec());
+    package.assets.insert("icons", "boots", svg).unwrap();
+    package.write(dir.path()).unwrap();
+    let mut c = Catalog::open(dir.path()).unwrap();
+    let id = c.add_class("Seer").unwrap();
+    let look = json!({"id": "look", "name": "Look", "icon": "boots"});
+    let glare = json!({"id": "glare", "name": "Glare", "icon": "eye"});
+    c.put_part(&id, "abilities", &look).unwrap();
+    c.put_part(&id, "abilities", &glare).unwrap();
+    assert!(
+        c.check_class(&id).unwrap().iter().all(|p| !p.contains("icon")),
+        "unread, it can't tell"
+    );
+    c.read_among(&[]).unwrap();
+    let problems = c.check_class(&id).unwrap();
+    let icons: Vec<&String> = problems.iter().filter(|p| p.contains("icon")).collect();
+    assert_eq!(icons, vec!["Ability glare's icon eye isn't in any package here."]);
+    assert!(c.classes()[0].problems >= 1);
 }
