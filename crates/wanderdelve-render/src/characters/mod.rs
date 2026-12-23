@@ -23,6 +23,7 @@ pub mod paint;
 pub mod posed;
 mod quat;
 pub mod recipe;
+pub mod toon;
 pub mod weapons;
 
 pub use bodies::{Bodies, BodyDef};
@@ -46,5 +47,7 @@ mod figures_tests;
 mod gltf_tests;
 #[cfg(test)]
 mod recipe_tests;
+#[cfg(test)]
+mod toon_tests;
 #[cfg(test)]
 mod weapons_tests;

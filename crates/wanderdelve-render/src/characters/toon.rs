@@ -1,0 +1,982 @@
+//! A person's body: about four heads tall, lofted tubes and eggs on the person skeleton with its
+//! bones moved to the body's proportions, so the people clips play on it as they are. Its body
+//! type gives a man's shape, a woman's, or one halfway between with no chest swell, and the look's
+//! sliders move it from there. A woman's chest is one smooth swell of padding or plate over it,
+//! pushed out of the torso itself; her waist, hips, shoulders and arms carry the rest.
+
+use std::f32::consts::{PI, TAU};
+
+use glam::{Quat, Vec3};
+
+use super::body::{BodyMesh, Bone};
+use super::look::Look;
+use super::math::hex;
+use super::mesh::Paint;
+
+/// A body's proportions, in feet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shape {
+    /// The head's height.
+    pub head: f32,
+    /// How high the ankles are.
+    pub ankle: f32,
+    pub thigh: f32,
+    pub shin: f32,
+    /// How far out from the middle each hip joint is.
+    pub hip_width: f32,
+    /// From the pelvis to the lower spine, and from there to the chest.
+    pub spine: f32,
+    pub chest: f32,
+    /// How far out from the middle each shoulder joint is.
+    pub shoulder_width: f32,
+    pub upper_arm: f32,
+    pub forearm: f32,
+    pub hand: f32,
+    pub foot: f32,
+    /// Limb radii: upper arm, forearm, thigh, shin.
+    pub limbs: [f32; 4],
+    /// The torso's half-widths and half-depths: at the hips, the waist and the chest.
+    pub torso: [[f32; 2]; 3],
+    /// How tall, to the crown.
+    pub crown: f32,
+    /// How far the torso hangs below the pelvis.
+    pub low: f32,
+    /// How far the chest swells, 0 for none.
+    pub swell: f32,
+    /// How far the arms hang in toward the body, degrees.
+    pub arms_in: f32,
+}
+
+/// A man's shape.
+pub const MAN: Shape = Shape {
+    head: 1.5,
+    ankle: 0.3,
+    thigh: 1.42,
+    shin: 1.28,
+    hip_width: 0.3,
+    spine: 0.3,
+    chest: 0.45,
+    shoulder_width: 0.72,
+    upper_arm: 0.95,
+    forearm: 0.84,
+    hand: 0.42,
+    foot: 0.9,
+    limbs: [0.22, 0.2, 0.3, 0.23],
+    torso: [[0.52, 0.36], [0.48, 0.34], [0.62, 0.4]],
+    crown: 6.0,
+    low: 0.22,
+    swell: 0.0,
+    arms_in: 0.0,
+};
+
+/// A woman's shape.
+pub const WOMAN: Shape = Shape {
+    head: 1.4,
+    ankle: 0.28,
+    thigh: 1.34,
+    shin: 1.2,
+    hip_width: 0.32,
+    spine: 0.28,
+    chest: 0.4,
+    shoulder_width: 0.54,
+    upper_arm: 0.86,
+    forearm: 0.76,
+    hand: 0.34,
+    foot: 0.74,
+    limbs: [0.17, 0.15, 0.27, 0.19],
+    torso: [[0.6, 0.38], [0.36, 0.27], [0.48, 0.33]],
+    crown: 5.6,
+    low: 0.22,
+    swell: 0.35,
+    arms_in: 5.0,
+};
+
+impl Shape {
+    /// Every measure `share` of the way from this shape's to `other`'s.
+    pub fn mix(&self, other: &Shape, share: f32) -> Shape {
+        let m = |a: f32, b: f32| a + (b - a) * share;
+        let m2 = |a: [f32; 2], b: [f32; 2]| [m(a[0], b[0]), m(a[1], b[1])];
+        Shape {
+            head: m(self.head, other.head),
+            ankle: m(self.ankle, other.ankle),
+            thigh: m(self.thigh, other.thigh),
+            shin: m(self.shin, other.shin),
+            hip_width: m(self.hip_width, other.hip_width),
+            spine: m(self.spine, other.spine),
+            chest: m(self.chest, other.chest),
+            shoulder_width: m(self.shoulder_width, other.shoulder_width),
+            upper_arm: m(self.upper_arm, other.upper_arm),
+            forearm: m(self.forearm, other.forearm),
+            hand: m(self.hand, other.hand),
+            foot: m(self.foot, other.foot),
+            limbs: [0, 1, 2, 3].map(|i| m(self.limbs[i], other.limbs[i])),
+            torso: [0, 1, 2].map(|i| m2(self.torso[i], other.torso[i])),
+            crown: m(self.crown, other.crown),
+            low: m(self.low, other.low),
+            swell: m(self.swell, other.swell),
+            arms_in: m(self.arms_in, other.arms_in),
+        }
+    }
+
+    /// Every length `k` times as long.
+    fn scaled(mut self, k: f32) -> Shape {
+        for f in [
+            &mut self.head,
+            &mut self.ankle,
+            &mut self.thigh,
+            &mut self.shin,
+            &mut self.hip_width,
+            &mut self.spine,
+            &mut self.chest,
+            &mut self.shoulder_width,
+            &mut self.upper_arm,
+            &mut self.forearm,
+            &mut self.hand,
+            &mut self.foot,
+            &mut self.crown,
+            &mut self.low,
+            &mut self.swell,
+        ] {
+            *f *= k;
+        }
+        self.limbs = self.limbs.map(|r| r * k);
+        self.torso = self.torso.map(|t| t.map(|r| r * k));
+        self
+    }
+}
+
+/// How much a slider at `v`, 0 to 1, scales a measure: `low` times at 0, unchanged at 0.5 and
+/// `high` times at 1.
+fn slide(v: f64, low: f32, high: f32) -> f32 {
+    let v = v.clamp(0.0, 1.0) as f32;
+    if v < 0.5 {
+        1.0 - (1.0 - low) * (0.5 - v) * 2.0
+    } else {
+        1.0 + (high - 1.0) * (v - 0.5) * 2.0
+    }
+}
+
+/// Whether a look is a person's, built here, rather than a creature's.
+pub fn is_person(look: &Look) -> bool {
+    let body = look.body.strip_prefix("core:").unwrap_or(&look.body);
+    body.is_empty() || body == "humanoid"
+}
+
+/// A look's shape: its body type's, moved by its sliders, then grown to its height.
+pub fn shape_of(look: &Look) -> Shape {
+    let mut s = match look.body_type.as_str() {
+        "female" => WOMAN,
+        "andro" => Shape {
+            swell: 0.0,
+            ..MAN.mix(&WOMAN, 0.5)
+        },
+        _ => MAN,
+    };
+    let build = slide(look.build, 0.78, 1.25);
+    let limbs = slide(look.limbs, 0.85, 1.15);
+    s.limbs = s.limbs.map(|r| r * build * limbs);
+    s.torso = s.torso.map(|t| t.map(|r| r * build));
+    s.hand *= slide(look.build, 0.9, 1.12);
+    let shoulders = slide(look.shoulders, 0.82, 1.18);
+    s.shoulder_width *= shoulders;
+    s.torso[2][0] *= shoulders;
+    s.torso[1] = s.torso[1].map(|r| r * slide(look.waist, 0.8, 1.25));
+    let hips = slide(look.hips, 0.85, 1.18);
+    s.hip_width *= hips;
+    s.torso[0][0] *= hips;
+    let legs = slide(look.legs, 0.86, 1.14);
+    s.thigh *= legs;
+    s.shin *= legs;
+    let arms = slide(look.arms, 0.9, 1.1);
+    s.upper_arm *= arms;
+    s.forearm *= arms;
+    s.head *= slide(look.head, 0.88, 1.12);
+    s.foot *= slide(look.feet, 0.85, 1.15);
+    let crown = s.crown;
+    s.scaled(look.height as f32 / crown)
+}
+
+/// The way an upper arm and a forearm hang at rest, the left one, before they turn in.
+const UPPER_ARM: Vec3 = Vec3::new(0.12, -1.04, -0.02);
+const FOREARM: Vec3 = Vec3::new(0.08, -0.92, 0.05);
+
+/// Where each of a shape's joints rests, for the left side, mirrored for the right: the person
+/// skeleton's bones, with their parents.
+struct Joints {
+    pelvis: Vec3,
+    spine_01: Vec3,
+    spine_02: Vec3,
+    spine_03: Vec3,
+    neck: Vec3,
+    head: Vec3,
+    clavicle: Vec3,
+    shoulder: Vec3,
+    elbow: Vec3,
+    wrist: Vec3,
+    hip: Vec3,
+    knee: Vec3,
+    ankle: Vec3,
+    ball: Vec3,
+    /// The forearm's way down at rest.
+    fore: Vec3,
+}
+
+impl Joints {
+    fn of(s: &Shape) -> Joints {
+        let up = Vec3::Y;
+        let ankle_y = s.ankle;
+        let knee_y = ankle_y + s.shin;
+        let hip_y = knee_y + s.thigh;
+        // The hip joints sit a little above the pelvis's pivot, and the shoulders above the chest,
+        // each in proportion to how far out they are.
+        let pelvis = up * (hip_y - 0.665 * s.hip_width);
+        let spine_01 = pelvis + up * s.spine;
+        let spine_03 = spine_01 + up * s.chest;
+        let spine_02 = (spine_01 + spine_03) / 2.0;
+        let head = up * (s.crown - s.head * 1.03);
+        let neck = head - up * ((head.y - spine_03.y) * 0.5).min(0.25);
+        let shoulder = Vec3::new(s.shoulder_width, spine_03.y + 0.6325 * s.shoulder_width, 0.0);
+        let clavicle = Vec3::new(0.12, shoulder.y - 0.02, 0.03);
+        let inward = Quat::from_rotation_z(-s.arms_in.to_radians());
+        let (upper, fore) = (inward * UPPER_ARM.normalize(), inward * FOREARM.normalize());
+        let elbow = shoulder + upper * s.upper_arm;
+        let wrist = elbow + fore * s.forearm;
+        let hip = Vec3::new(s.hip_width, hip_y, 0.0);
+        let knee = Vec3::new(s.hip_width, knee_y, 0.03);
+        let ankle = Vec3::new(s.hip_width, ankle_y, 0.0);
+        let ball = Vec3::new(s.hip_width, 0.08, s.foot * 0.35);
+        Joints {
+            pelvis,
+            spine_01,
+            spine_02,
+            spine_03,
+            neck,
+            head,
+            clavicle,
+            shoulder,
+            elbow,
+            wrist,
+            hip,
+            knee,
+            ankle,
+            ball,
+            fore,
+        }
+    }
+}
+
+/// The bones, parents first: the trunk, then each arm and each leg, left before right.
+const BONES: [(&str, Option<&str>); 23] = [
+    ("root", None),
+    ("pelvis", Some("root")),
+    ("spine_01", Some("pelvis")),
+    ("spine_02", Some("spine_01")),
+    ("spine_03", Some("spine_02")),
+    ("neck_01", Some("spine_03")),
+    ("head", Some("neck_01")),
+    ("clavicle_l", Some("spine_03")),
+    ("upperarm_l", Some("clavicle_l")),
+    ("lowerarm_l", Some("upperarm_l")),
+    ("hand_l", Some("lowerarm_l")),
+    ("clavicle_r", Some("spine_03")),
+    ("upperarm_r", Some("clavicle_r")),
+    ("lowerarm_r", Some("upperarm_r")),
+    ("hand_r", Some("lowerarm_r")),
+    ("thigh_l", Some("pelvis")),
+    ("calf_l", Some("thigh_l")),
+    ("foot_l", Some("calf_l")),
+    ("ball_l", Some("foot_l")),
+    ("thigh_r", Some("pelvis")),
+    ("calf_r", Some("thigh_r")),
+    ("foot_r", Some("calf_r")),
+    ("ball_r", Some("foot_r")),
+];
+
+/// The skeleton of a shape, each bone at its bind position, parents first.
+pub fn skeleton_of(s: &Shape) -> Vec<Bone> {
+    let j = Joints::of(s);
+    let mirror = |v: Vec3| Vec3::new(-v.x, v.y, v.z);
+    BONES
+        .iter()
+        .map(|(name, parent)| {
+            let left = match name.trim_end_matches("_l").trim_end_matches("_r") {
+                "root" => Vec3::ZERO,
+                "pelvis" => j.pelvis,
+                "spine_01" => j.spine_01,
+                "spine_02" => j.spine_02,
+                "spine_03" => j.spine_03,
+                "neck_01" => j.neck,
+                "head" => j.head,
+                "clavicle" => j.clavicle,
+                "upperarm" => j.shoulder,
+                "lowerarm" => j.elbow,
+                "hand" => j.wrist,
+                "thigh" => j.hip,
+                "calf" => j.knee,
+                "foot" => j.ankle,
+                _ => j.ball,
+            };
+            let at = if name.ends_with("_r") { mirror(left) } else { left };
+            Bone {
+                name: name.to_string(),
+                parent: parent.map(str::to_string),
+                at: at.to_array().map(f64::from),
+            }
+        })
+        .collect()
+}
+
+/// A corner's bones and how much each carries.
+type Skin = ([u16; 4], [f32; 4]);
+
+fn one(b: u16) -> Skin {
+    ([b, 0, 0, 0], [1.0, 0.0, 0.0, 0.0])
+}
+
+fn two(a: u16, b: u16, wa: f32) -> Skin {
+    ([a, b, 0, 0], [wa, 1.0 - wa, 0.0, 0.0])
+}
+
+/// How far a tube's ring is pushed out at a fraction along it, in a direction round it.
+type Push = Box<dyn Fn(f32, Vec3) -> f32>;
+
+/// A mesh being built: each triangle's corners, its color and part, and each corner's bones.
+#[derive(Default)]
+struct Build {
+    corners: Vec<Vec3>,
+    colors: Vec<[f32; 3]>,
+    skins: Vec<Skin>,
+    parts: Vec<u16>,
+    /// The part the next faces belong to.
+    part: u16,
+    /// A push for the next tube's rings.
+    push: Option<Push>,
+}
+
+impl Build {
+    fn tri(&mut self, p: [Vec3; 3], c: [f32; 3], b: [Skin; 3]) {
+        for k in 0..3 {
+            self.corners.push(p[k]);
+            self.colors.push(c);
+            self.skins.push(b[k]);
+            self.parts.push(self.part);
+        }
+    }
+
+    /// A face wound the other way round.
+    fn flipped(&mut self, p: [Vec3; 3], c: [f32; 3], b: [Skin; 3]) {
+        self.tri([p[0], p[2], p[1]], c, [b[0], b[2], b[1]]);
+    }
+
+    /// A tube from `a` to `b`, `sides` round, with rings at the fractions `rings` along it, its
+    /// radius at each by `radius` (a half-width along `side` and a half-depth across it), each
+    /// ring following `bones(f)`.
+    #[allow(clippy::too_many_arguments)]
+    fn tube(
+        &mut self,
+        a: Vec3,
+        b: Vec3,
+        side: Vec3,
+        sides: usize,
+        rings: &[f32],
+        radius: impl Fn(f32) -> (f32, f32),
+        color: impl Fn(f32) -> [f32; 3],
+        bones: impl Fn(f32) -> Skin,
+        caps: bool,
+    ) {
+        let axis = (b - a).normalize();
+        let x = (side - axis * side.dot(axis)).normalize();
+        let z = axis.cross(x);
+        let push = self.push.take();
+        let ring = |f: f32| -> Vec<Vec3> {
+            let (rx, rz) = radius(f);
+            let c = a + (b - a) * f;
+            (0..sides)
+                .map(|k| {
+                    let ang = TAU * k as f32 / sides as f32;
+                    let p = x * (ang.cos() * rx) + z * (ang.sin() * rz);
+                    let out = push.as_ref().map_or(0.0, |push| push(f, p.normalize_or_zero()));
+                    c + p + p.normalize_or_zero() * out
+                })
+                .collect()
+        };
+        for w in rings.windows(2) {
+            let (f0, f1) = (w[0], w[1]);
+            let (r0, r1) = (ring(f0), ring(f1));
+            let (b0, b1) = (bones(f0), bones(f1));
+            let c = color((f0 + f1) / 2.0);
+            for k in 0..sides {
+                let n = (k + 1) % sides;
+                self.flipped([r0[k], r1[k], r1[n]], c, [b0, b1, b1]);
+                self.flipped([r0[k], r1[n], r0[n]], c, [b0, b1, b0]);
+            }
+        }
+        if caps {
+            for (f, first) in [(rings[0], true), (rings[rings.len() - 1], false)] {
+                let r = ring(f);
+                let mid = a + (b - a) * f;
+                let bb = bones(f);
+                let c = color(f);
+                for k in 0..sides {
+                    let n = (k + 1) % sides;
+                    if first {
+                        self.tri([mid, r[n], r[k]], c, [bb; 3]);
+                    } else {
+                        self.tri([mid, r[k], r[n]], c, [bb; 3]);
+                    }
+                }
+            }
+        }
+    }
+
+    /// An egg round `c`, with half-sizes `r` along `x`, `up` and `x × up`, narrower toward the
+    /// bottom by `taper`, all on `bone`.
+    #[allow(clippy::too_many_arguments)]
+    fn egg(
+        &mut self,
+        c: Vec3,
+        r: Vec3,
+        x: Vec3,
+        up: Vec3,
+        taper: f32,
+        color: [f32; 3],
+        bone: u16,
+        sides: usize,
+    ) {
+        let z = x.cross(up);
+        let rows = sides / 2 + 1;
+        let at = |i: usize, k: usize| -> Vec3 {
+            let v = PI * i as f32 / (rows - 1) as f32;
+            let h = TAU * k as f32 / sides as f32;
+            let y = v.cos();
+            let s = v.sin() * (1.0 - taper * (1.0 - y) / 2.0);
+            c + x * (h.cos() * s * r.x) + up * (y * r.y) + z * (h.sin() * s * r.z)
+        };
+        let b = one(bone);
+        for i in 0..rows - 1 {
+            for k in 0..sides {
+                let n = (k + 1) % sides;
+                self.tri([at(i, k), at(i + 1, n), at(i + 1, k)], color, [b; 3]);
+                self.tri([at(i, k), at(i, n), at(i + 1, n)], color, [b; 3]);
+            }
+        }
+    }
+}
+
+/// The colors a body wears that the look doesn't choose.
+const BOOTS: [f32; 3] = [0.22, 0.13, 0.08];
+const LEATHER: [f32; 3] = [0.5, 0.33, 0.19];
+
+fn shade(c: [f32; 3], f: f32) -> [f32; 3] {
+    c.map(|v| (v * f).min(1.0))
+}
+
+/// The parts a body's corners belong to, by their places.
+const PARTS: [&str; 2] = ["body", "hair"];
+const HAIR_PART: u16 = 1;
+
+/// A person's body for a look.
+pub fn person_mesh(look: &Look) -> BodyMesh {
+    let shape = shape_of(look);
+    let bones = skeleton_of(&shape);
+    let color = |slot: &str, or: [f32; 3]| -> [f32; 3] {
+        look.colors
+            .iter()
+            .find(|(k, _)| k == slot)
+            .map(|(_, h)| hex(h).map(|v| v as f32))
+            .filter(|c| c.iter().all(|v| v.is_finite()))
+            .unwrap_or(or)
+    };
+    let skin = color("skin", [0.92, 0.74, 0.6]);
+    let hair = color("hair", [0.42, 0.25, 0.12]);
+    let eyes = shade(color("eyes", [0.2, 0.15, 0.1]), 0.45);
+    let shirt = color("primary", [0.16, 0.3, 0.58]);
+    let trousers = color("secondary", [0.36, 0.25, 0.16]);
+    let steel = color("steel", [0.62, 0.64, 0.68]);
+    let b = parts(
+        &shape,
+        look,
+        Colors {
+            skin,
+            hair,
+            eyes,
+            shirt,
+            trousers,
+            steel,
+        },
+    );
+    let n = b.corners.len();
+    let mut paint_list: Vec<Paint> = Vec::new();
+    let mut paints = Vec::with_capacity(n);
+    for c in &b.colors {
+        let rgb = c.map(f64::from);
+        let i = paint_list
+            .iter()
+            .position(|p| *p == Paint::Rgb(rgb))
+            .unwrap_or_else(|| {
+                paint_list.push(Paint::Rgb(rgb));
+                paint_list.len() - 1
+            });
+        paints.push(i as u16);
+    }
+    BodyMesh {
+        bones,
+        positions: b.corners.iter().flat_map(|v| v.to_array()).collect(),
+        colors: b.colors.iter().flatten().copied().collect(),
+        skin_index: b.skins.iter().flat_map(|s| s.0).collect(),
+        skin_weight: b.skins.iter().flat_map(|s| s.1).collect(),
+        mail: vec![0.0; n],
+        scale: look.height / 6.0,
+        glow: false,
+        tinted: Vec::new(),
+        parts: b.parts,
+        part_names: PARTS.map(String::from).to_vec(),
+        paints,
+        paint_list,
+        wears: vec![0; n],
+        wear_list: Vec::new(),
+        frame_painting: None,
+    }
+}
+
+/// The look's colors a body is built in.
+struct Colors {
+    skin: [f32; 3],
+    hair: [f32; 3],
+    eyes: [f32; 3],
+    shirt: [f32; 3],
+    trousers: [f32; 3],
+    steel: [f32; 3],
+}
+
+/// A bone's place in BONES.
+fn bone(name: &str) -> u16 {
+    BONES
+        .iter()
+        .position(|(n, _)| *n == name)
+        .expect("a person's bone") as u16
+}
+
+/// The body's tubes and eggs, on its bones as they rest.
+fn parts(shape: &Shape, look: &Look, c: Colors) -> Build {
+    let j = Joints::of(shape);
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let mut b = Build::default();
+    let rings5 = [0.0, 0.2, 0.5, 0.8, 1.0];
+    let Colors {
+        skin,
+        hair,
+        eyes,
+        shirt,
+        trousers,
+        steel,
+    } = c;
+
+    // The torso: from below the pelvis to the neck, narrowing to the waist and swelling to the
+    // chest, belted at the waist.
+    let low = j.pelvis - up * shape.low;
+    let top = j.head + up * 0.05;
+    let len = top.y - low.y;
+    let f_of = |y: f32| (y - low.y) / len;
+    let (fs, fm, fc) = (f_of(j.spine_01.y), f_of(j.spine_02.y), f_of(j.spine_03.y));
+    let [hp, wa, ch] = shape.torso;
+    let torso_r = move |f: f32| -> (f32, f32) {
+        let lerp = |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        let r = if f < fs {
+            lerp([hp[0] * 0.85, hp[1] * 0.9], hp, (f / fs).min(1.0).sqrt())
+        } else if f < fc {
+            lerp(hp, wa, (f - fs) / (fc - fs))
+        } else if f < 0.9 {
+            lerp(wa, ch, ((f - fc) / (0.9 - fc)).sqrt())
+        } else {
+            lerp(ch, [ch[0] * 0.35, ch[1] * 0.45], (f - 0.9) / 0.1)
+        };
+        (r[0], r[1])
+    };
+    let (pelvis, s1, s2, s3) = (
+        bone("pelvis"),
+        bone("spine_01"),
+        bone("spine_02"),
+        bone("spine_03"),
+    );
+    let (neck, head) = (bone("neck_01"), bone("head"));
+    let torso_bones = move |f: f32| {
+        let near = |at: f32| (f - at).abs() < 0.04;
+        if f < fs * 0.8 {
+            one(pelvis)
+        } else if f < fs * 1.2 {
+            two(pelvis, s1, 0.5)
+        } else if near(fm) {
+            two(s1, s2, 0.5)
+        } else if f < fm {
+            one(s1)
+        } else if near(fc) {
+            two(s2, s3, 0.5)
+        } else if f < fc {
+            one(s2)
+        } else {
+            one(s3)
+        }
+    };
+    let mut rings: Vec<f32> = vec![0.0, fs * 0.5, fs, fm, fc, (fc + 0.9) / 2.0, 0.82, 0.9, 0.96, 1.0];
+    // The chest swell, as padding or a breastplate stands out over a woman's chest: the whole
+    // front of the upper chest, with no dip in the middle, full from its middle right up to the
+    // collarbone, rounding over into the neck above the shoulders and easing into the waist
+    // below. It wraps a little way round the sides, so it's the torso's shape, not a piece on it.
+    let mut sides = 10;
+    if shape.swell > 0.0 {
+        sides = 20;
+        let spread = 1.45f32;
+        let depth = shape.swell * 0.26;
+        let middle = j.spine_03.y - low.y + 0.3;
+        let collar = j.shoulder.y - low.y + 0.02;
+        let (below, over) = (0.5f32, 0.18f32);
+        for d in [-0.45f32, -0.3, -0.15, 0.0] {
+            rings.push(((middle + d) / len).clamp(0.0, 1.0));
+        }
+        for d in [0.0f32, 0.09, 0.18] {
+            rings.push(((collar + d) / len).clamp(0.0, 1.0));
+        }
+        let bell = |t: f32| 0.5 * (1.0 + (PI * t.clamp(0.0, 1.0)).cos());
+        b.push = Some(Box::new(move |f: f32, dir: Vec3| -> f32 {
+            let y = f * len;
+            let high = if y < middle {
+                bell((middle - y) / below)
+            } else if y < collar {
+                1.0
+            } else {
+                bell((y - collar) / over)
+            };
+            let across = bell((dir.x.atan2(dir.z) / spread).abs());
+            depth * high * across
+        }));
+    }
+    rings.sort_by(f32::total_cmp);
+    rings.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
+    b.tube(
+        low,
+        top,
+        x,
+        sides,
+        &rings,
+        torso_r,
+        move |f| if f < fs { trousers } else { shirt },
+        torso_bones,
+        true,
+    );
+    // The belt.
+    let belt_f = fs + 0.02;
+    let belt = low + up * (len * belt_f);
+    b.tube(
+        belt - up * 0.09,
+        belt + up * 0.09,
+        x,
+        10,
+        &[0.0, 1.0],
+        move |_| {
+            let (rx, rz) = torso_r(belt_f);
+            (rx * 1.08, rz * 1.1)
+        },
+        |_| LEATHER,
+        move |_| one(s1),
+        true,
+    );
+
+    // The neck.
+    b.tube(
+        j.head - up * 0.15,
+        j.head + up * 0.25,
+        x,
+        8,
+        &[0.0, 1.0],
+        |_| (0.17, 0.16),
+        |_| skin,
+        move |f| if f < 0.5 { one(neck) } else { one(head) },
+        false,
+    );
+    head_parts(&mut b, shape, look, &j, skin, hair, eyes);
+
+    let [ua, fa, th, sh] = shape.limbs;
+    for side in ["l", "r"] {
+        let s = if side == "l" { 1.0 } else { -1.0 };
+        let m = |v: Vec3| Vec3::new(v.x * s, v.y, v.z);
+        let n = |p: &str| bone(&format!("{p}_{side}"));
+        // The arm: a short sleeve, a bare forearm, a glove's cuff and a mitten.
+        let (sho, elb, wri) = (m(j.shoulder), m(j.elbow), m(j.wrist));
+        let (ju, jl, jh) = (n("upperarm"), n("lowerarm"), n("hand"));
+        b.tube(
+            sho - (elb - sho).normalize() * 0.1,
+            elb,
+            up,
+            8,
+            &rings5,
+            move |f| {
+                let r = ua * (1.0 - 0.1 * f);
+                (r, r)
+            },
+            move |f| if f < 0.55 { shirt } else { skin },
+            move |f| if f > 0.85 { two(ju, jl, 0.5) } else { one(ju) },
+            true,
+        );
+        b.tube(
+            elb,
+            wri,
+            up,
+            8,
+            &[0.0, 0.15, 0.55, 0.6, 1.0],
+            move |f| {
+                let r = if f < 0.55 {
+                    fa * (1.0 - 0.15 * f)
+                } else {
+                    fa * 1.25
+                };
+                (r, r)
+            },
+            move |f| if f < 0.57 { skin } else { LEATHER },
+            move |f| if f < 0.1 { two(ju, jl, 0.5) } else { one(jl) },
+            true,
+        );
+        let dir = m(j.fore);
+        let hr = shape.hand;
+        b.egg(
+            wri + dir * (hr * 0.55),
+            Vec3::new(hr * 0.42, hr * 0.55, hr * 0.32),
+            fwd.cross(dir).normalize(),
+            dir,
+            0.0,
+            LEATHER,
+            jh,
+            10,
+        );
+        // The shoulder pad.
+        b.egg(
+            sho + up * (ua * 0.5) + x * (s * ua * 0.2),
+            Vec3::new(ua * 1.55, ua * 1.0, ua * 1.5),
+            x,
+            up,
+            0.4,
+            steel,
+            ju,
+            10,
+        );
+        // The leg: trousers to a boot top at mid-shin, then the boot and its foot.
+        let (hip, kne, ank, ball) = (m(j.hip), m(j.knee), m(j.ankle), m(j.ball));
+        let (jt, jc, jf, jb) = (n("thigh"), n("calf"), n("foot"), n("ball"));
+        b.tube(
+            hip + up * 0.1,
+            kne,
+            x,
+            8,
+            &rings5,
+            move |f| {
+                let r = th * (1.0 - 0.2 * f);
+                (r, r)
+            },
+            |_| trousers,
+            move |f| if f > 0.85 { two(jt, jc, 0.5) } else { one(jt) },
+            true,
+        );
+        b.tube(
+            kne,
+            ank,
+            x,
+            8,
+            &[0.0, 0.15, 0.4, 0.45, 0.5, 1.0],
+            move |f| {
+                let r = if f < 0.4 {
+                    sh * (1.0 - 0.1 * f)
+                } else if f < 0.5 {
+                    sh * 1.4
+                } else {
+                    sh * 1.2
+                };
+                (r, r)
+            },
+            move |f| if f < 0.42 { trousers } else { BOOTS },
+            move |f| if f < 0.1 { two(jt, jc, 0.5) } else { one(jc) },
+            true,
+        );
+        // The foot, heel to toe, on the ground.
+        let ahead = Vec3::new(ball.x - ank.x, 0.0, ball.z - ank.z).normalize_or(fwd);
+        let fl = shape.foot;
+        let heel = Vec3::new(ank.x, 0.17, ank.z) - ahead * (fl * 0.25);
+        let tip = heel + ahead * fl;
+        b.tube(
+            heel,
+            tip,
+            x,
+            8,
+            &[0.0, 0.1, 0.35, 0.6, 0.85, 1.0],
+            move |f| {
+                let w = sh * (1.05 + 0.25 * (f * 1.6).min(1.0)) * if f > 0.85 { 0.8 } else { 1.0 };
+                let d = 0.17 * if f > 0.6 { 1.0 - (f - 0.6) * 0.8 } else { 1.0 };
+                (w, d)
+            },
+            |_| BOOTS,
+            move |f| if f < 0.6 { one(jf) } else { one(jb) },
+            true,
+        );
+    }
+    b
+}
+
+/// The head: an egg on the neck, wider at the cheeks, with its eyes, brows, nose and ears set into
+/// its surface, and its hair.
+#[allow(clippy::too_many_arguments)]
+fn head_parts(
+    b: &mut Build,
+    shape: &Shape,
+    look: &Look,
+    j: &Joints,
+    skin: [f32; 3],
+    hair: [f32; 3],
+    eyes: [f32; 3],
+) {
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let jh = bone("head");
+    let h = shape.head;
+    let hc = j.head + up * (h * 0.52);
+    let (hr, taper) = (Vec3::new(h * 0.44, h * 0.5, h * 0.46), 0.25);
+    b.egg(hc, hr, x, up, taper, skin, jh, 14);
+    // How far forward the head's surface is at `across` and `high` from its middle.
+    let front = |across: f32, high: f32| -> f32 {
+        let y = (high / hr.y).clamp(-1.0, 1.0);
+        let sv = (1.0 - y * y).sqrt() * (1.0 - taper * (1.0 - y) / 2.0);
+        let c = (across / (sv * hr.x).max(1e-6)).clamp(-1.0, 1.0);
+        hr.z * sv * (1.0 - c * c).sqrt()
+    };
+    // How far out its side is at `high`.
+    let side = |high: f32| -> f32 {
+        let y = (high / hr.y).clamp(-1.0, 1.0);
+        hr.x * (1.0 - y * y).sqrt() * (1.0 - taper * (1.0 - y) / 2.0)
+    };
+    // A feature sunk `sink` of its depth into the face.
+    let feature = |b: &mut Build, across: f32, high: f32, r: Vec3, sink: f32, color: [f32; 3]| {
+        let z = front(across, high);
+        b.egg(
+            hc + x * across + up * high + fwd * (z - r.z * sink),
+            r,
+            x,
+            up,
+            0.0,
+            color,
+            jh,
+            8,
+        );
+    };
+    let eye = slide(look.eye_size, 0.8, 1.25);
+    for s in [-1.0f32, 1.0] {
+        feature(
+            b,
+            s * h * 0.16,
+            h * 0.02,
+            Vec3::new(h * 0.05, h * 0.075, h * 0.035) * eye,
+            0.4,
+            eyes,
+        );
+        feature(
+            b,
+            s * h * 0.16,
+            h * 0.13,
+            Vec3::new(h * 0.08, h * 0.022, h * 0.03),
+            0.5,
+            hair,
+        );
+        let ear_high = -h * 0.02;
+        b.egg(
+            hc + x * (s * side(ear_high) * 0.97) + up * ear_high,
+            Vec3::new(h * 0.05, h * 0.1, h * 0.07),
+            x,
+            up,
+            0.0,
+            shade(skin, 0.92),
+            jh,
+            6,
+        );
+    }
+    feature(
+        b,
+        0.0,
+        -h * 0.09,
+        Vec3::new(h * 0.055, h * 0.08, h * 0.05),
+        0.5,
+        shade(skin, 0.95),
+    );
+    hair_parts(b, look, hc, h, hair);
+}
+
+/// A head's hair, by its style, round the head's middle `hc` for a head `h` tall.
+fn hair_parts(b: &mut Build, look: &Look, hc: Vec3, h: f32, hair: [f32; 3]) {
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let jh = bone("head");
+    if look.hair == "bald" {
+        return;
+    }
+    b.part = HAIR_PART;
+    // Every style starts from a cap over the top and back of the head.
+    b.egg(
+        hc + up * (h * 0.16) - fwd * (h * 0.12),
+        Vec3::new(h * 0.48, h * 0.42, h * 0.46),
+        x,
+        up,
+        0.0,
+        hair,
+        jh,
+        12,
+    );
+    match look.hair.as_str() {
+        "long" => b.egg(
+            hc - up * (h * 0.32) - fwd * (h * 0.22),
+            Vec3::new(h * 0.44, h * 0.62, h * 0.3),
+            x,
+            up,
+            0.2,
+            hair,
+            jh,
+            12,
+        ),
+        // Hair to the jaw all round the sides and back.
+        "bob" => b.egg(
+            hc - up * (h * 0.12) - fwd * (h * 0.14),
+            Vec3::new(h * 0.53, h * 0.44, h * 0.42),
+            x,
+            up,
+            0.1,
+            hair,
+            jh,
+            12,
+        ),
+        // A knot on the back of the crown.
+        "bun" => b.egg(
+            hc + up * (h * 0.34) - fwd * (h * 0.4),
+            Vec3::new(h * 0.26, h * 0.24, h * 0.26),
+            x,
+            up,
+            0.0,
+            hair,
+            jh,
+            10,
+        ),
+        // A tie at the back of the head and a tail hanging from it.
+        "ponytail" => {
+            let tie = hc + up * (h * 0.08) - fwd * (h * 0.5);
+            b.egg(tie, Vec3::splat(h * 0.14), x, up, 0.0, hair, jh, 8);
+            b.tube(
+                tie,
+                tie - up * (h * 0.75) - fwd * (h * 0.1),
+                x,
+                8,
+                &[0.0, 0.3, 0.7, 1.0],
+                move |f| {
+                    let r = h * (0.17 - 0.09 * f);
+                    (r, r)
+                },
+                move |_| hair,
+                move |_| one(jh),
+                true,
+            );
+        }
+        _ => {}
+    }
+    b.part = 0;
+}
