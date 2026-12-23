@@ -76,6 +76,7 @@ pub enum Paint {
     Marble,
     Moss,
     Plum,
+    Teal,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -147,6 +148,7 @@ impl Paint {
             Marble => ("#dcd6c8", "marble"),
             Moss => ("#6a7e34", "moss"),
             Plum => ("#7a2e52", "plum"),
+            Teal => ("#3e6a5c", "teal"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))

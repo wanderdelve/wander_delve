@@ -40,6 +40,9 @@ mod mines_tests;
 mod natural;
 #[cfg(test)]
 mod natural_tests;
+mod paintings;
+#[cfg(test)]
+mod paintings_tests;
 mod rebuild;
 #[cfg(test)]
 mod rebuild_tests;
