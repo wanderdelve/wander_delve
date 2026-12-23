@@ -362,7 +362,9 @@ impl<S: CombatState> Combat<S> {
         };
         if n > 0.0 && !v.smoothing_now {
             n = self.before_hit(u, on, n, h, ctx, now);
-            n = self.smooth(u, on, n, now);
+            if h.environment.is_empty() {
+                n = self.smooth(u, on, n, now); // the world's harm isn't spread
+            }
         }
         if n > 0.0
             && let Some(v) = self.units.get_mut(&on)
@@ -481,6 +483,9 @@ impl<S: CombatState> Combat<S> {
         );
         if self.units.get(&on).is_some_and(|v| v.health - n <= 0.0) {
             self.fire(Event::new("wouldDie", on, from).ctx(&hc).amount(n), now);
+        }
+        if !h.environment.is_empty() {
+            return n; // absorbs don't stop the world's harm
         }
         self.soak(on, n, &hc.schools, h, now)
     }
