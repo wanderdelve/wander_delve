@@ -45,6 +45,8 @@ fn all() -> Defined {
         items: Default::default(),
         classes: Default::default(),
         abilities: Default::default(),
+        places: ["north".to_string()].into(),
+        inns: Default::default(),
     }
 }
 
@@ -197,6 +199,7 @@ fn a_world_defines_its_own_and_its_packages_things() {
     assert!(d.flags.contains("cellar"));
     assert!(d.classes.contains_key("frst0001"));
     assert!(d.abilities.contains("homeward"), "every class's builtins");
+    assert!(!d.places.is_empty());
     assert!(
         d.achievements.contains("stock/coin/10000"),
         "the stock package's own"
@@ -448,4 +451,65 @@ fn a_button_for_an_ability_or_item_that_s_gone_goes_empty() {
     assert_eq!(out.matched.emptied, 3);
     assert_eq!(c.bars.unwrap()[0], ["strike", "sys:target", "", "", ""]);
     assert_eq!(c.phone_bars.unwrap()[0], [""]);
+}
+
+fn at(continent: &str) -> Option<wanderdelve_protocol::rails::Position> {
+    Some(wanderdelve_protocol::rails::Position {
+        continent: continent.into(),
+        at: [1.0, 2.0, 3.0],
+        yaw: 0.5,
+    })
+}
+
+#[test]
+fn a_character_where_the_world_has_no_place_goes_home() {
+    let mut d = all();
+    d.inns.insert(
+        "vale-inn".into(),
+        at("north")
+            .map(|mut p| {
+                p.at = [40.0, 5.0, 60.0];
+                p
+            })
+            .unwrap(),
+    );
+    let mut c = Character {
+        position: at("sunk"),
+        home: Some("vale-inn".into()),
+        ..ada()
+    };
+    let out = match_character(&mut c, &[], &d);
+    assert!(out.matched.sent_home);
+    assert_eq!(c.position.unwrap().at, [40.0, 5.0, 60.0]);
+
+    let mut c = Character {
+        position: at("sunk"),
+        home: Some("gone-inn".into()),
+        ..ada()
+    };
+    assert!(match_character(&mut c, &[], &d).matched.sent_home);
+    assert_eq!(c.position, None, "with no home it starts at its origin's arrival");
+}
+
+#[test]
+fn a_character_in_a_copy_of_a_dungeon_the_world_has_stays() {
+    let mut d = all();
+    d.places.insert("cellar".into());
+    let copy = wanderdelve_world::dungeons::test_copy("cellar");
+    let mut c = Character {
+        position: at(&copy),
+        ..ada()
+    };
+    assert!(match_character(&mut c, &[], &d).matched.is_empty());
+    let mut c = Character {
+        position: at("north"),
+        ..ada()
+    };
+    assert!(match_character(&mut c, &[], &d).matched.is_empty());
+    d.places.remove("cellar");
+    let mut c = Character {
+        position: at(&copy),
+        ..ada()
+    };
+    assert!(match_character(&mut c, &[], &d).matched.sent_home);
 }

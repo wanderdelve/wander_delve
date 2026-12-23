@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use wanderdelve_protocol::rails::{
-    AchievementProgress, Character, Entry, FoundSecret, KnownProfession, QuestProgress, Standing,
+    AchievementProgress, Character, Entry, FoundSecret, KnownProfession, Position, QuestProgress, Standing,
 };
 use wanderdelve_rules::combat::{Build, Class};
 use wanderdelve_rules::items::Library;
@@ -31,6 +31,10 @@ pub struct Defined {
     pub classes: BTreeMap<String, Arc<Class>>,
     /// Every ability a bar button can name: every class's, and the World's own.
     pub abilities: BTreeSet<String>,
+    /// Its continents' keys and its dungeons' ids: where a character can be.
+    pub places: BTreeSet<String>,
+    /// Where each innkeeper stands, by its placed id: the homes a character can have.
+    pub inns: BTreeMap<String, Position>,
     pub quests: BTreeSet<String>,
     pub flags: BTreeSet<String>,
     /// Each profession, with its recipes, those left out for want of their makings too.
@@ -48,6 +52,25 @@ impl Defined {
         let ids = |list: &mut dyn Iterator<Item = &String>| list.cloned().collect::<BTreeSet<_>>();
         Defined {
             items: world.items.clone(),
+            places: world
+                .continents
+                .iter()
+                .map(|c| c.key.clone())
+                .chain(world.dungeons.keys().cloned())
+                .collect(),
+            inns: world
+                .placed
+                .iter()
+                .filter(|p| p.innkeeper)
+                .map(|p| {
+                    let at = Position {
+                        continent: p.continent.clone(),
+                        at: p.at.0,
+                        yaw: 0.0,
+                    };
+                    (p.id.clone(), at)
+                })
+                .collect(),
             classes: world.classes.iter().map(|c| (c.id.clone(), c.clone())).collect(),
             abilities: world
                 .classes
@@ -110,6 +133,8 @@ pub struct Matched {
     pub dropped: Vec<String>,
     /// How many of its bars' buttons were emptied, their abilities or items gone.
     pub emptied: usize,
+    /// Whether it was where the World has no place, so it was sent where homeward takes it.
+    pub sent_home: bool,
 }
 
 impl Matched {
@@ -120,6 +145,7 @@ impl Matched {
             && self.mailed == 0
             && self.dropped.is_empty()
             && self.emptied == 0
+            && !self.sent_home
     }
 }
 
@@ -160,6 +186,7 @@ pub fn match_character(c: &mut Character, hidden: &[Hidden], d: &Defined) -> Out
     m.place(c);
     m.drop_picks(c, d);
     m.empty_buttons(c, d);
+    m.send_home(c, d);
     m.out.matched.mailed = m.out.mail.len();
     m.out
 }
@@ -330,6 +357,20 @@ impl Matching {
                 }
             }
         }
+    }
+
+    /// Sends `c` where homeward takes it if it's on a continent or in a dungeon the World hasn't
+    /// got: its home innkeeper, or with none it has, its origin's arrival, where a character with
+    /// no position starts.
+    fn send_home(&mut self, c: &mut Character, d: &Defined) {
+        let Some(at) = &c.position else { return };
+        if d.places
+            .contains(wanderdelve_world::dungeons::place_of(&at.continent))
+        {
+            return;
+        }
+        c.position = c.home.as_ref().and_then(|h| d.inns.get(h)).cloned();
+        self.out.matched.sent_home = true;
     }
 
     /// Takes out of `c` the items the World doesn't define, wherever they are. What was in a bag
