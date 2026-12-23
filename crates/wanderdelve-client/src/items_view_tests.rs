@@ -204,3 +204,18 @@ fn dragging_an_item_onto_another_place_moves_it_there() {
         [serde_json::json!({"type": "moveItem", "from": "bag:0", "to": "head"})]
     );
 }
+
+#[test]
+fn hovering_an_item_in_the_bags_or_worn_shows_its_tooltip() {
+    for name in ["Copper Ring", "Old Hat"] {
+        let mut harness = harness(Open::default());
+        harness.get_by_label(name).hover();
+        for _ in 0..30 {
+            harness.step();
+        }
+        assert!(
+            harness.query_all_by_label(name).count() > 1,
+            "{name}'s tooltip names it again"
+        );
+    }
+}

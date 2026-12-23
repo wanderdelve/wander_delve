@@ -175,6 +175,10 @@ fn in_a_phones_bags_a_hold_only_reads_and_move_to_takes_the_next_place_tapped() 
     let at = harness.get_by_label("Copper Ring").rect().center();
     touch(&mut harness, TouchPhase::Start, at);
     harness.run_steps(40);
+    assert!(
+        harness.query_all_by_label("Copper Ring").count() > 1,
+        "a hold shows its tooltip"
+    );
     touch(&mut harness, TouchPhase::End, at);
     assert!(harness.state().1.is_empty(), "a hold doesn't sell it");
 
