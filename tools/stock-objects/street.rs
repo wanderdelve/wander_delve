@@ -83,7 +83,13 @@ pub fn build() -> Vec<Made> {
 
 /// A spoked wheel `d` across and `wide` thick at `at`, its axle along x or along z: an iron tyre
 /// on a wooden rim, `spokes` spokes, a hub.
-fn spoked_wheel(d: f64, wide: f64, [x, y, z]: [f64; 3], along_x: bool, spokes: usize) -> Vec<Piece> {
+pub(crate) fn spoked_wheel(
+    d: f64,
+    wide: f64,
+    [x, y, z]: [f64; 3],
+    along_x: bool,
+    spokes: usize,
+) -> Vec<Piece> {
     let rim = d / 2. - 0.12;
     let ring: Vec<[f64; 4]> = (0..=16)
         .map(|k| {
@@ -289,7 +295,7 @@ fn crossroads_sign() -> Made {
 }
 
 /// An iron lantern hung at `at`: a cap, four corner bars round a glowing glass.
-fn lantern(at: [f64; 3]) -> Vec<Piece> {
+pub(crate) fn lantern(at: [f64; 3]) -> Vec<Piece> {
     let [x, y, z] = at;
     let mut pieces = vec![
         cone([1., 0.45, 1.], [x, y + 0.65, z], Paint::Iron),
@@ -345,7 +351,7 @@ fn drinking_fountain() -> Made {
 }
 
 /// A crate of slats `[w, h, d]` with dark battens on its corners.
-fn crate_box(size: [f64; 3], at: [f64; 3], turn: [f64; 3]) -> Vec<Piece> {
+pub(crate) fn crate_box(size: [f64; 3], at: [f64; 3], turn: [f64; 3]) -> Vec<Piece> {
     let [w, h, d] = size;
     vec![
         cuboid(size, at, Paint::LightWood)
