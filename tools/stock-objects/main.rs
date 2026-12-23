@@ -40,6 +40,9 @@ mod remains_tests;
 mod sacred;
 #[cfg(test)]
 mod sacred_tests;
+mod street;
+#[cfg(test)]
+mod street_tests;
 mod trades;
 #[cfg(test)]
 mod trades_tests;

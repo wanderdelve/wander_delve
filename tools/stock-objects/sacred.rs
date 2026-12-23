@@ -146,7 +146,7 @@ fn spun(pieces: Vec<Piece>, yaw: f64) -> Vec<Piece> {
 }
 
 /// A disc `d` across and `t` thick facing +z.
-fn disc(d: f64, t: f64, at: [f64; 3], paint: Paint) -> Piece {
+pub(crate) fn disc(d: f64, t: f64, at: [f64; 3], paint: Paint) -> Piece {
     zrod(d, t, at, paint)
 }
 
@@ -349,7 +349,7 @@ fn brazier() -> Made {
 }
 
 /// Embers rising from a fire.
-fn embers(size: [f64; 3], at: [f64; 3]) -> Piece {
+pub(crate) fn embers(size: [f64; 3], at: [f64; 3]) -> Piece {
     Piece::new("cloud", size, at, Paint::Fixed("#ff8a1e"))
         .with("puff", json!("ember"))
         .with("count", json!(5))
