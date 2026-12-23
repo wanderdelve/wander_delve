@@ -232,7 +232,12 @@ impl Game {
             }
             self.combat.state.last_mob_id -= 1;
             let id = self.combat.state.last_mob_id;
-            self.combat.add_placed(id, &p, c.clone(), None);
+            // Built for the group the dungeon is for, unless the placement says its own.
+            let built = wanderdelve_combat::ZoneGroup {
+                group_size: read.players,
+                scales_to_group: false,
+            };
+            self.combat.add_placed(id, &p, c.clone(), Some(built));
         }
         let copy = Copy {
             dungeon: dungeon.into(),

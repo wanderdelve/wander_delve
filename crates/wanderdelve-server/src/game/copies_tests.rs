@@ -27,7 +27,16 @@ pub(super) fn cellar() -> Cellar {
 }
 
 pub(super) fn cellar_with(clock: Option<Clock>) -> Cellar {
+    cellar_changed(clock, |_| {})
+}
+
+/// The cellar, its World changed by `change` before it's read.
+pub(super) fn cellar_changed(
+    clock: Option<Clock>,
+    change: impl FnOnce(&mut wanderdelve_source::Package),
+) -> Cellar {
     let mut package = testing::dungeon_world();
+    change(&mut package);
     let cellar = package.dungeons.get_mut(DUNGEON).unwrap();
     cellar.settings.insert("levels".into(), serde_json::json!([2, 3]));
     put_records(
@@ -613,4 +622,56 @@ fn in_a_copy_of_a_dungeon_for_one_a_player_holds_the_solo_buffs_and_loses_them_o
     game.settle();
     game.tick();
     assert!(solo(game).is_empty(), "kept them outside");
+}
+
+#[test]
+fn a_copys_mobs_are_built_for_the_group_its_dungeon_is_for_unless_placed_for_their_own() {
+    use wanderdelve_combat::{class_damage, class_health, creature_health};
+    let mut cellar = cellar_changed(None, |package| {
+        let cellar = package.dungeons.get_mut(DUNGEON).unwrap();
+        cellar.settings.insert("players".into(), serde_json::json!(5));
+        for (id, extra) in [
+            ("goblin0", serde_json::json!({})),
+            ("goblin1", serde_json::json!({"groupSize": 1})),
+        ] {
+            let mut spawn = cellar.records.get("spawns", id).unwrap().clone();
+            spawn.insert("creature".into(), serde_json::json!("brute"));
+            spawn.extend(extra.as_object().unwrap().clone());
+            cellar.records.insert("spawns", id, spawn).unwrap();
+        }
+        let brute = serde_json::json!({"id": "brute", "name": "Brute", "reaction": "hostile", "classification": "elite"});
+        package
+            .records
+            .insert("creatures", "brute", brute.as_object().unwrap().clone())
+            .unwrap();
+    });
+    let game = &mut cellar.game;
+    let _conn = play(game, 1, "Ada");
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    let brutes: Vec<_> = mobs(game, &key)
+        .into_iter()
+        .filter_map(|m| game.combat.get(m))
+        .filter(|u| u.body.name == "Brute")
+        .collect();
+    assert_eq!(brutes.len(), 2);
+    let c = brutes[0].mob.as_ref().unwrap().creature.clone().unwrap();
+    let mut got: Vec<(i64, f64)> = brutes
+        .iter()
+        .map(|u| {
+            (
+                u.mob.as_ref().unwrap().built,
+                u.max_health / creature_health(&c, u.body.level, 1),
+            )
+        })
+        .collect();
+    got.sort_by_key(|g| g.0);
+    assert_eq!(got[0].0, 1, "the one placed for its own group");
+    assert_eq!(got[1].0, 5, "the one built for the dungeon's");
+    let five = class_health(&c, 5) / class_health(&c, 1);
+    assert!(
+        (got[1].1 - five).abs() < 0.01 && (got[0].1 - 1.0).abs() < 0.01,
+        "{got:?}"
+    );
+    assert!(class_damage(&c, 5) > class_damage(&c, 1));
 }
