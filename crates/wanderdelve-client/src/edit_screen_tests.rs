@@ -113,13 +113,31 @@ fn leaving_without_saving_leaves_the_folder_as_it_was() {
     let mut editing = Editing::open(dir.path(), None).unwrap();
     editing.set_height((10, 10), 80);
     let mut harness = showing(editing);
-    harness.key_press(egui::Key::Escape);
-    testing::settle(&mut harness);
+    click(&mut harness, "‹ Back");
     wait_for(&mut harness, "Leave without saving?");
     click(&mut harness, "Leave without saving");
     assert!(harness.query_by_label("Edit hills · main").is_none());
     let read = Package::read(dir.path()).unwrap();
     assert_eq!(read.lands["main"].ground.height(10, 10), Some(40));
+}
+
+#[test]
+fn escape_closes_a_window_and_never_leaves() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    wait_for(&mut harness, "All ready");
+    click(&mut harness, "All ready");
+    wait_for(&mut harness, "Not ready");
+    for _ in 0..2 {
+        harness.key_press(egui::Key::Escape);
+        testing::settle(&mut harness);
+    }
+    assert!(harness.query_by_label("Not ready").is_none(), "it closed");
+    assert!(
+        harness.query_by_label("Edit hills · main").is_some()
+            && harness.query_by_label("Leave without saving?").is_none(),
+        "it's still in the editor"
+    );
 }
 
 /// A press of the left button at `at`, or its release.
@@ -497,7 +515,7 @@ fn erosion_runs_over_points_laid_or_the_whole_land_and_undoes_whole() {
     assert_ne!(worn, raised, "erosion wore the dome");
 
     click(&mut harness, "Undo (Ctrl+Z)");
-    // With the whole Land chosen, Escape is Back: the points laid don't show, so they stay.
+    // With the whole Land chosen, Escape leaves the points laid alone: they don't show.
     click(&mut harness, "Whole Land");
     for d in [
         egui::vec2(-60.0, -40.0),
@@ -509,7 +527,6 @@ fn erosion_runs_over_points_laid_or_the_whole_land_and_undoes_whole() {
     click(&mut harness, "Whole Land");
     harness.key_press(egui::Key::Escape);
     testing::settle(&mut harness);
-    click(&mut harness, "Stay");
     click(&mut harness, "Whole Land");
     assert!(!disabled(&harness, "Run"), "all three points are there");
     click(&mut harness, "Save (Ctrl+S)");

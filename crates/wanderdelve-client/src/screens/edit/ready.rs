@@ -38,7 +38,7 @@ const EYES_FT: f32 = 5.5;
 #[derive(Default)]
 pub(super) struct Readiness {
     pub(super) found: Checked<[u64; 2], Vec<Found>>,
-    open: bool,
+    pub(super) open: bool,
 }
 
 /// Text over the view by `at`, on a dark ground so it reads over anything.

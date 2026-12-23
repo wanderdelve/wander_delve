@@ -713,6 +713,23 @@ impl EditScreen {
 
     /// Escape stops what the tool's doing, or lets go of what it has, before it's Back. False when
     /// there was nothing.
+    /// Closes a window that's showing whatever the tool's doing: the list of what's not ready
+    /// first, then the tool's library or list.
+    fn window_escape(&mut self) {
+        let tool = self.brush.tool;
+        let open = [
+            (&mut self.ready.open, true),
+            (&mut self.object.library_open, tool == Tool::Object),
+            (&mut self.structure.library_open, tool == Tool::Structure),
+            (&mut self.template.library_open, tool == Tool::Template),
+            (&mut self.picks_open, tool == Tool::Climate),
+            (&mut self.uniting.listing, tool == Tool::Unit),
+        ];
+        if let Some((open, _)) = open.into_iter().find(|(open, here)| **open && *here) {
+            *open = false;
+        }
+    }
+
     fn tool_escape(&mut self) -> bool {
         // What was being dragged is left where it is, as a change of its own.
         if self.brush.tool.plans()
@@ -1138,19 +1155,11 @@ impl Screen for EditScreen {
             self.grow.take(editing);
         }
         self.picks_window(ui.ctx());
-        // Escape is Back, which asks first when there are changes not saved.
-        let mut escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
-        if escaped && self.tool_escape() {
-            escaped = false;
+        // Escape cancels what the tool's doing, or else closes a window. Only Back leaves.
+        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) && !self.tool_escape() {
+            self.window_escape();
         }
         let mut nav = self.bar(ui, &shared.folders.packages());
-        if escaped {
-            if self.editing.as_ref().is_some_and(Editing::changed) {
-                self.leaving = true;
-            } else {
-                nav = Nav::Back;
-            }
-        }
         if let Some(problem) = &self.problem {
             ui.label(theme::muted(problem.as_str()));
         }

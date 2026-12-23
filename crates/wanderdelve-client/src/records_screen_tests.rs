@@ -206,6 +206,11 @@ fn an_item_is_added_set_and_given_stats_three_ways() {
     wait_until_shows(&mut harness, "Fit to budget");
     harness.key_press(egui::Key::Escape);
     testing::settle(&mut harness);
+    assert!(
+        harness.query_by_label("Leave without saving?").is_none(),
+        "Escape never leaves"
+    );
+    press(&mut harness, "‹ Back");
     wait_for(&mut harness, "Leave without saving?");
     click(&mut harness, "Stay");
 }
@@ -960,10 +965,9 @@ fn text_still_being_typed_is_kept_by_a_click_elsewhere_saving_or_escape() {
         .click();
     testing::settle(&mut harness);
     start_typing(&mut harness, "Name", "Spelt");
-    harness.key_press(egui::Key::Escape);
-    testing::settle(&mut harness);
+    click(&mut harness, "‹ Back");
     click(&mut harness, "Save and leave");
-    assert_eq!(name(&dir), "Spelt", "Escape, which asks first");
+    assert_eq!(name(&dir), "Spelt", "Back, which asks first");
 }
 
 #[test]

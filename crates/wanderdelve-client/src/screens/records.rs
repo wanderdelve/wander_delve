@@ -330,15 +330,9 @@ impl Screen for RecordsScreen {
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         self.read_among(shared.folders.packages());
-        let escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        // Escape is taken, so it isn't Back: only Back leaves.
+        ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
         let mut nav = self.bar(ui);
-        if escaped {
-            if self.changed() {
-                self.leaving = true;
-            } else {
-                nav = Nav::Back;
-            }
-        }
         if let Err(e) = &self.catalog {
             ui.label(red(format!("couldn't open the package: {e}")));
             return nav;

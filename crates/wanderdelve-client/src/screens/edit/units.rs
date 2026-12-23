@@ -40,7 +40,7 @@ pub(super) struct Uniting {
     /// The planned NPC the next one placed is, by its id and name.
     planned: Option<(String, String)>,
     /// The list's window, open, and what it's filtered by.
-    listing: bool,
+    pub(super) listing: bool,
     filter: String,
     npcs: Option<bool>,
 }

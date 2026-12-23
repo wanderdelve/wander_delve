@@ -398,12 +398,14 @@ impl Library {
         let mut nav = Nav::Stay;
         let pending = self.draft != self.original;
         let dirty = pending || self.catalog.changed();
-        // Escape closes an open list, ends a walk or lets go of a wall begun before it's Back.
-        let escaped = !ui.ctx().any_popup_open()
+        // Escape closes an open list, ends a walk or lets go of a wall begun. Only Back leaves.
+        if !ui.ctx().any_popup_open()
             && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
             && !self.preview.escape()
-            && !self.painter.escape();
-        if ui.button("‹ Back").clicked() || escaped {
+        {
+            self.painter.escape();
+        }
+        if ui.button("‹ Back").clicked() {
             if dirty {
                 self.leaving = true;
             } else {
@@ -774,8 +776,7 @@ mod tests {
         h.run();
         assert_eq!(name(), "Boulder");
         type_in(&mut h, "Pebble");
-        h.key_press(egui::Key::Escape);
-        h.run();
+        click(&mut h, "‹ Back");
         click(&mut h, "Save and leave");
         assert_eq!(name(), "Pebble");
     }
@@ -824,8 +825,9 @@ mod tests {
         h.key_press(egui::Key::Escape);
         h.run();
         assert!(
-            h.query_by_label("Save changes before leaving?").is_some(),
-            "then it's Back"
+            h.query_by_label("Save changes before leaving?").is_none()
+                && h.query_by_label("3D view").is_some(),
+            "and never leaves"
         );
     }
 }
