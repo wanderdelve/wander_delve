@@ -1336,8 +1336,8 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     let bald = look.hair == "bald";
     let jaw = |b: &mut Build| {
         b.ball(
-            hc + up * (-h * 0.27) - fwd * (h * 0.06),
-            Vec3::new(h * 0.46, h * 0.25, h * 0.46),
+            hc + up * (-h * 0.3) + fwd * (h * 0.08),
+            Vec3::new(h * 0.46, h * 0.24, h * 0.3),
             0.3,
             hair,
             jh,
