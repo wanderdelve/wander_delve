@@ -47,14 +47,14 @@ fn or(a: &str, b: &str) -> String {
 }
 
 /// A set of typical gear for a class, build and level. A third of each uncommon or better item's
-/// budget goes to the class's first primary stat, a third to stamina, and a third to the secondary
+/// budget goes to the primary stat the build uses, a third to stamina, and a third to the secondary
 /// ratings by the focus, or a sixth each to crit and haste with none. Commons carry no stats. With
 /// no quality, it's the gear worn at the level: uncommons in as many slots as worn_greens says,
 /// and commons in the rest.
 pub fn typical_gear(class: &Class, b: &Build, level: i64, t: &Typical) -> Vec<Item> {
     let quality = or(&t.quality, "uncommon");
     let ilvl = (item_level_for(level) + t.levels).max(1);
-    let primary = class.primary_stats.first().cloned().unwrap_or_default();
+    let primary = class.primary_for(b);
     let armor = armor_for(class, level);
     let mut out: Vec<Item> = Vec::new();
     let mut add = |mut it: Item| {
@@ -89,7 +89,7 @@ pub fn typical_gear(class: &Class, b: &Build, level: i64, t: &Typical) -> Vec<It
     if two_handed {
         off = "none".to_string();
     }
-    let caster = crate::gear::casts_through_weapons(class);
+    let caster = crate::gear::casts_through_weapons(class, b);
     if !(main.is_empty() || main == "none") {
         add(Item {
             slot: if two_handed { "twoHand" } else { "mainHand" }.to_string(),

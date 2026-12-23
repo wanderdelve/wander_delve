@@ -229,8 +229,7 @@ impl<S: CombatState> Combat<S> {
         let caster = self
             .units
             .get(&id)
-            .and_then(|u| u.class())
-            .is_some_and(|c| crate::gear::casts_through_weapons(c));
+            .is_some_and(crate::gear::unit_casts_through_weapons);
         let sp = crate::gear::as_held(&it, caster).spell_power();
         if sp > 0.0 {
             *s.stats.entry("spellPower".to_string()).or_default() += sp;

@@ -257,10 +257,19 @@ pub fn armor_for(class: &Class, level: i64) -> String {
     best
 }
 
-/// Whether a class casts through its weapons: its first primary stat is intellect, so any weapon
+/// Whether a build casts through its weapons: the primary stat it uses is intellect, so any weapon
 /// it holds gives spell power in place of damage, as a wand does for anyone.
-pub fn casts_through_weapons(class: &Class) -> bool {
-    class.primary_stats.first().is_some_and(|p| p == "intellect")
+pub fn casts_through_weapons(class: &Class, b: &Build) -> bool {
+    class.primary_for(b) == "intellect"
+}
+
+/// Whether a unit casts through its weapons, by its class and build.
+pub fn unit_casts_through_weapons(u: &Unit) -> bool {
+    u.fighter.as_ref().is_some_and(|f| {
+        f.class
+            .as_ref()
+            .is_some_and(|c| casts_through_weapons(c, &f.build))
+    })
 }
 
 /// An item as a wielder holds it: a caster's weapon (casts_through_weapons) gives spell power.
@@ -275,7 +284,7 @@ pub fn as_held(it: &Item, caster: bool) -> Item {
 /// Puts gear on a unit: its stats and armor count with its statuses', and it swings its main
 /// hand weapon, unless it's a caster, whose weapons give spell power (casts_through_weapons).
 pub fn equip(u: &mut Unit, gear: &[Item]) {
-    let caster = u.class().is_some_and(|c| casts_through_weapons(c));
+    let caster = unit_casts_through_weapons(u);
     let held: Vec<Item> = gear.iter().map(|it| as_held(it, caster)).collect();
     let t = items::sum(&held);
     u.gear = t
