@@ -875,27 +875,40 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
         b.mail = false;
     }
     b.part = BODY_PART;
-    // Shoulder armor: a cloth mantle over both shoulders; otherwise a piece on each, with the arms.
+    // Shoulder armor: a cloth mantle over both shoulders, cut as a circle round the neck: it
+    // slopes from the neck over the shoulders like a roof, then hangs straight down outside the
+    // upper arms to a trimmed hem. Otherwise a piece rides on each shoulder, with the arms.
     if let Some(p) = armor.shoulders
         && p.kind == Kind::Cloth
     {
         let (sw, ua) = (shape.shoulder_width, shape.limbs[0]);
-        let depth = shape.torso[2][1] * bulk(chest) + shape.swell * 0.26;
+        let width = sw + ua * 1.15;
+        let depth = (shape.torso[2][1] * bulk(chest) + shape.swell * 0.26) * 1.15 + 0.04;
+        let hem = j.shoulder.y - 0.3;
+        let tip = j.shoulder.y + ua * 1.05;
+        let neck_y = j.head.y - 0.04;
+        let tip_f = (tip - hem) / (neck_y - hem);
+        let (neck_w, neck_d) = (0.24, 0.22);
         b.part = p.part;
         b.tube(
-            Vec3::new(0.0, j.shoulder.y - 0.32, 0.02),
-            Vec3::new(0.0, j.shoulder.y + 0.2, 0.0),
+            Vec3::new(0.0, hem, 0.0),
+            Vec3::new(0.0, neck_y, 0.0),
             x,
-            16,
-            &[0.0, 0.15, 0.4, 0.6, 0.8, 1.0],
+            18,
+            &[0.0, 0.1, tip_f * 0.6, tip_f, tip_f + (1.0 - tip_f) * 0.5, 1.0],
             move |f| {
-                // Full over the shoulders, rounding in to the neck.
-                let round = (1.0 - ((f - 0.35).max(0.0) / 0.65).powi(2)).max(0.0).sqrt();
-                let w = 0.2 + (sw + ua * 1.15 - 0.2) * round;
-                let d = 0.18 + (depth * 1.12 - 0.18) * round;
-                (w, d)
+                if f <= tip_f {
+                    // The drop, flaring a little to the hem.
+                    let out = 1.0 + 0.16 * (1.0 - f / tip_f).powi(2);
+                    (width * out, depth * out)
+                } else {
+                    // The slope, a little rounded over the shoulders.
+                    let t = (f - tip_f) / (1.0 - tip_f);
+                    let t = t * t * (3.0 - 2.0 * t) * 0.6 + t * 0.4;
+                    (width + (neck_w - width) * t, depth + (neck_d - depth) * t)
+                }
             },
-            move |f| if f < 0.2 { p.trim } else { p.main },
+            move |f| if f < 0.1 { p.trim } else { p.main },
             move |_| one(s3),
             false,
         );
@@ -997,14 +1010,25 @@ fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
     let out = x * (s * ua * 0.2);
     match p.kind {
         Kind::Cloth => {}
-        Kind::Leather => b.ball(
-            sho + up * (ua * 0.45) + out,
-            Vec3::new(ua * 1.3, ua * 0.8, ua * 1.3),
-            0.4,
-            p.main,
-            ju,
-            10,
-        ),
+        Kind::Leather => {
+            b.ball(
+                sho + up * (ua * 0.5) + out,
+                Vec3::new(ua * 1.6, ua * 0.95, ua * 1.55),
+                0.4,
+                p.main,
+                ju,
+                10,
+            );
+            // A trim strap over the top.
+            b.ball(
+                sho + up * (ua * 0.62) + out,
+                Vec3::new(ua * 1.62, ua * 0.86, ua * 0.35),
+                0.4,
+                p.trim,
+                ju,
+                10,
+            );
+        }
         Kind::Chain => {
             b.mail = true;
             b.ball(
@@ -1340,9 +1364,9 @@ fn headwear(b: &mut Build, j: &Joints, p: Piece, hc: Vec3, h: f32) {
             );
             for s in [-1.0f32, 1.0] {
                 b.ball(
-                    hc + x * (s * h * 0.4) - up * (h * 0.12) + fwd * (h * 0.1),
-                    Vec3::new(h * 0.06, h * 0.26, h * 0.22),
-                    0.3,
+                    hc + x * (s * h * 0.4) - up * (h * 0.04) + fwd * (h * 0.04),
+                    Vec3::new(h * 0.07, h * 0.3, h * 0.3),
+                    0.55,
                     p.main,
                     jh,
                     10,
