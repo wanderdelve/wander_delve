@@ -163,6 +163,63 @@
           }
         ]
       }
+    },
+    {
+      "id": "frenzy",
+      "params": {
+        "below": {
+          "name": "Under health %",
+          "default": 30,
+          "min": 1,
+          "max": 99,
+          "at": ["requires.0.below"]
+        }
+      },
+      "ability": {
+        "name": "Frenzy",
+        "description": "Once badly hurt, it goes into a frenzy and does 30% more damage till the fight ends.",
+        "target": "self",
+        "gcd": 1,
+        "requires": [
+          {
+            "health": "self",
+            "below": 30
+          },
+          {
+            "not": {
+              "status": "beast/frenzied",
+              "on": "self"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "beast/frenzied"
+          }
+        ],
+        "animation": "shout",
+        "visuals": [
+          {
+            "effect": "shield",
+            "when": "cast",
+            "colors": ["#9a2e22", "#e8c090"],
+            "on": "caster",
+            "scale": 1.2,
+            "opacity": 0.5,
+            "duration": 1
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:growl",
+            "when": "cast",
+            "volume": 0.3,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
     }
   ],
   "statuses": [
@@ -212,6 +269,20 @@
           "type": "stat",
           "stat": "movementSpeed",
           "multiply": 0.7
+        }
+      ]
+    },
+    {
+      "id": "beast/frenzied",
+      "name": "Frenzied",
+      "kind": "buff",
+      "description": "Doing 30% more damage.",
+      "duration": 0,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.3
         }
       ]
     }

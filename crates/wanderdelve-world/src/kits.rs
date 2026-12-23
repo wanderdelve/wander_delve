@@ -293,6 +293,24 @@ mod tests {
     }
 
     #[test]
+    fn a_frenzy_waits_for_the_health_its_pick_sets() {
+        for kit in ["beast", "humanoid"] {
+            let pick = AbilityPick {
+                id: format!("stock-gameplay:{kit}/frenzy"),
+                params: [("below".to_string(), 40.0)].into(),
+            };
+            let a = kit_ability(&stock_kits(), &pick).unwrap();
+            let got = serde_json::to_value(&a.requires).unwrap();
+            assert_eq!(got[0]["below"], 40.0, "{kit}: {got}");
+            assert_eq!(
+                got[1]["not"]["status"],
+                format!("stock-gameplay:{kit}/frenzied"),
+                "{kit}: {got}"
+            );
+        }
+    }
+
+    #[test]
     fn a_kits_id_is_its_name() {
         assert!(kit_id_ok("frogfolk") && kit_id_ok("a-1"));
         assert!(!kit_id_ok("Frog") && !kit_id_ok("1frog") && !kit_id_ok("") && !kit_id_ok(&"a".repeat(33)));
