@@ -239,3 +239,32 @@ fn an_amount_grows_with_the_distance_just_moved() {
         "{after} after a charge, {plain} before: 1.5 capped at 1.3"
     );
 }
+
+/// A mark notes where its user stands, and a move to the mark takes them back there once.
+#[test]
+fn a_move_can_go_back_to_a_marked_spot() {
+    let (mut f, p) = moving(json!({"kind": "blink", "to": "mark"}), "self");
+    f.add_abilities(
+        p,
+        json!([
+            {"id": "markit", "name": "Mark", "target": "self", "gcd": 0,
+             "effects": [{"type": "mark", "affects": "self", "duration": 8}]},
+            {"id": "away", "name": "Away", "target": "self", "gcd": 0,
+             "effects": [{"type": "move", "affects": "self", "kind": "blink", "distance": 20}]}
+        ]),
+    );
+    let home = at(&f, p);
+    f.use_(p, "markit");
+    f.use_(p, "away");
+    f.pass(0.1);
+    assert!(!near(at(&f, p), home), "it didn't go");
+    f.use_(p, "shift");
+    f.pass(0.5);
+    assert!(near(at(&f, p), home), "at {:?}, home {home:?}", at(&f, p));
+    f.use_(p, "away");
+    f.pass(0.1);
+    let there = at(&f, p);
+    f.use_(p, "shift");
+    f.pass(0.5);
+    assert!(near(at(&f, p), there), "a mark takes you back once");
+}

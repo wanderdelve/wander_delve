@@ -182,6 +182,9 @@ pub struct Unit {
     pub relocations: i64,
     /// How far, in feet, its last forced move took it, as a charge or a leap.
     pub last_moved: f64,
+    /// A spot a `mark` effect noted, for a move back to it: till when, where, and on which
+    /// continent.
+    pub marked: Option<(Time, [f64; 3], String)>,
 
     /// Its side of casting: every player's, and a mob's that uses abilities.
     pub fighter: Option<Fighter>,
@@ -221,6 +224,7 @@ impl Unit {
             gear: Vec::new(),
             relocations: 0,
             last_moved: 0.0,
+            marked: None,
             fighter: None,
             mob: None,
             death: Death::default(),

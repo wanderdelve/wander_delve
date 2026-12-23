@@ -700,7 +700,7 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
             .label("duration s")
             .min(0.0)
             .hint("how long it lasts")
-            .show(is(&["status", "taunt"])),
+            .show(is(&["status", "taunt", "mark"])),
         whole("stacks")
             .min(1.0)
             .hint("all of them by default")
@@ -711,7 +711,7 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
             .min(0.0)
             .show(is(&["interrupt"])),
         select("kind", schema_opts("common", &e("kind"))).show(is(&["move"])),
-        select("to", opts(&["self", "target", "ground"]))
+        select("to", opts(&["self", "target", "ground", "mark"]))
             .none("plain")
             .show(is(&["move"])),
         number("distance")

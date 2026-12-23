@@ -112,6 +112,10 @@ impl<S: CombatState> Combat<S> {
                 self.unstealth(on, "reveal", now);
                 return;
             }
+            "mark" => {
+                self.mark_spot(e, on, now);
+                return;
+            }
             "makeItem" => {
                 if self.present(on) && !e.item.is_empty() {
                     let entry = Entry {

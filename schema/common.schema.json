@@ -1022,7 +1022,8 @@
             "castAbility",
             "threat",
             "reveal",
-            "makeItem"
+            "makeItem",
+            "mark"
           ]
         },
         "affects": {
@@ -1236,9 +1237,10 @@
           "enum": [
             "self",
             "target",
-            "ground"
+            "ground",
+            "mark"
           ],
-          "description": "move: where it goes, for one that isn't plain"
+          "description": "move: where it goes, for one that isn't plain. mark is the spot a mark effect noted, once, while it lasts"
         },
         "distance": {
           "type": "number",

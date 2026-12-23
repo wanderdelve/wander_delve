@@ -75,7 +75,7 @@ impl<S: CombatState> Combat<S> {
             self.debug_line(u, format!("{}: {name} is immune", a.name));
             return;
         }
-        let Some((to, yaw)) = self.move_end(u, cast, e, on, kind) else {
+        let Some((to, yaw)) = self.move_end(u, cast, e, on, kind, now) else {
             let name = self.name_of(on);
             self.debug_line(u, format!("{}: nowhere for {name} to go", a.name));
             return;
@@ -125,6 +125,11 @@ impl<S: CombatState> Combat<S> {
             o.last_moved = distance(from, end);
         }
         self.state.relocate(on, &continent, end, &said, &said);
+        if e.to == "mark"
+            && let Some(o) = self.units.get_mut(&on)
+        {
+            o.marked = None; // a mark takes you back once
+        }
         let name = self.name_of(on);
         self.debug_line(
             u,
@@ -137,9 +142,25 @@ impl<S: CombatState> Combat<S> {
         );
     }
 
+    /// Notes where a unit stands, for a move back there within the effect's duration.
+    pub(crate) fn mark_spot(&mut self, e: &Effect, on: i64, now: Time) {
+        if let Some(o) = self.units.get_mut(&on) {
+            let lasts = if e.duration > 0.0 { e.duration } else { 10.0 };
+            o.marked = Some((now.add(seconds(lasts)), o.body.at, o.body.continent.clone()));
+        }
+    }
+
     /// Where a move means to put a character, before the ground has its say, and which way it
     /// faces after.
-    fn move_end(&self, u: i64, cast: u64, e: &Effect, on: i64, kind: MoveKind) -> Option<([f64; 3], f64)> {
+    fn move_end(
+        &self,
+        u: i64,
+        cast: u64,
+        e: &Effect,
+        on: i64,
+        kind: MoveKind,
+        now: Time,
+    ) -> Option<([f64; 3], f64)> {
         let c = self.casts.get(&cast)?;
         let o: &Unit = self.units.get(&on)?;
         let me: &Unit = self.units.get(&u)?;
@@ -188,6 +209,13 @@ impl<S: CombatState> Combat<S> {
         }
         match place.as_str() {
             "ground" => return toward(c.spot?, 0.0),
+            "mark" => {
+                let (until, at, continent) = o.marked.as_ref()?;
+                if now.after(*until) || *continent != o.body.continent {
+                    return None;
+                }
+                return toward(*at, 0.0);
+            }
             "self" => {
                 if on == u {
                     return None;
