@@ -13,7 +13,7 @@ pub mod tls;
 /// The version of the messages client and server speak. A client and server on different
 /// versions can't play together: the server refuses the client, saying which it runs. Bump it
 /// whenever `messages` changes, which `the_protocol_version_moves_with_the_messages` checks.
-pub const PROTOCOL_VERSION: u32 = 10;
+pub const PROTOCOL_VERSION: u32 = 11;
 
 /// The port a server listens on unless told otherwise, and the one an address typed without a
 /// port goes to.

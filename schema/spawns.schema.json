@@ -177,6 +177,36 @@
             },
             "description": "an innkeeper's rest area, its corners [x, z] in continent feet, where characters are resting; in place of restArea"
           },
+          "leash": {
+            "type": "object",
+            "description": "where a placed mob may fight: it gives up and goes home once it stands outside, in place of the usual 150 ft from home; its targets can be anywhere",
+            "required": ["corners"],
+            "additionalProperties": false,
+            "properties": {
+              "corners": {
+                "type": "array",
+                "minItems": 3,
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "description": "its outline's corners, [x, z] in continent feet"
+              },
+              "heights": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "the lowest and highest the mob's feet can be in it, in feet; left out, any height"
+              }
+            }
+          },
           "vendor": {
             "type": "object",
             "description": "what a placed NPC sells; an NPC with none sells nothing",

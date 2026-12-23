@@ -202,6 +202,17 @@ pub fn creature_aggro(c: &wanderdelve_world::Creature) -> f64 {
 
 /// How far from home a mob follows before it gives up.
 pub const LEASH_FT: f64 = 150.0;
+
+impl<S: CombatState> Combat<S> {
+    /// Whether a fighting mob standing at `at` is still where it may fight: inside its placement's
+    /// leash, or with none, within LEASH_FT of home. Where its target is doesn't count.
+    fn leashed(&self, m: i64, at: [f64; 3], home: [f64; 3]) -> bool {
+        match self.mob_of(m).and_then(|d| d.placing.leash.as_ref()) {
+            Some(leash) => leash.holds(at),
+            None => distance(at, home) <= LEASH_FT,
+        }
+    }
+}
 /// How far where it's going moves before it looks for a way again, and how often at most.
 pub const REPATH_FT: f64 = 8.0;
 pub const REPATH_EVERY: Duration = 500 * MILLISECOND;
@@ -321,7 +332,7 @@ impl<S: CombatState> Combat<S> {
             }
             "fight" => {
                 let t = self.target(m, now);
-                let Some(t) = t.filter(|_| distance(at, home) <= LEASH_FT) else {
+                let Some(t) = t.filter(|_| self.leashed(m, at, home)) else {
                     self.give_up(m, now);
                     return;
                 };

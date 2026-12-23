@@ -42,8 +42,8 @@ pub mod zones;
 pub use bodies::body_reach;
 pub use classes::{Origin, class_as};
 pub use creatures::{
-    Attack, Creature, Levels, Loot, LootItem, PACK_FT, Patrol, Placed, Span, Spot, StandingChange, Tactics,
-    Trains, Vendor,
+    Attack, Creature, Leash, Levels, Loot, LootItem, PACK_FT, Patrol, Placed, Span, Spot, StandingChange,
+    Tactics, Trains, Vendor,
 };
 pub use kits::{AbilityPick, Kit, Kits};
 pub use loot::{DropFrom, FixedLoot, LootBand, LootPool, LootTable, Lootable, ProfessionDrop};

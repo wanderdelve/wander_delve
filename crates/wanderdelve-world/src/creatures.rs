@@ -249,6 +249,24 @@ pub struct Patrol {
     pub pause: Span,
 }
 
+/// Where a placed mob may fight: outside it, it gives up and goes home.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Leash {
+    /// Its outline's corners, [x, z] in continent feet.
+    pub corners: Vec<[f64; 2]>,
+    /// The lowest and highest its feet can be in it, or any height.
+    pub heights: Option<[f64; 2]>,
+}
+
+impl Leash {
+    /// Whether a mob standing at `at`, [x, y, z] in feet, is inside.
+    pub fn holds(&self, at: [f64; 3]) -> bool {
+        self.heights.is_none_or(|[lo, hi]| at[1] >= lo && at[1] <= hi)
+            && crate::areas::in_polygon(&self.corners, [at[0], at[2]])
+    }
+}
+
 /// A mob or NPC placed by hand on a continent, from its spawns.json.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -287,6 +305,8 @@ pub struct Placed {
     pub wander: Option<f64>,
     /// A way it walks at peace, in place of wandering.
     pub patrol: Option<Patrol>,
+    /// Where it may fight, in place of the usual distance from home.
+    pub leash: Option<Leash>,
     /// The group it aggroes with on its continent, or "" for none: engaging one engages the others
     /// within PACK_FT of it.
     pub pack: String,
@@ -720,6 +740,30 @@ mod tests {
         assert_eq!(serde_json::to_string(&p.at).unwrap(), "[10.0,null,20.0]");
         let p: Placed = serde_json::from_str(r#"{"at":[1,2,3]}"#).unwrap();
         assert!(!p.at.on_ground() && p.at[1] == 2.0 && !p.at[0].is_nan());
+    }
+
+    #[test]
+    fn a_placements_leash_holds_what_is_inside_its_outline_and_heights() {
+        let p: Placed = serde_json::from_value(json!({"id": "boss", "creature": "ogre", "at": [5, 0, 5],
+            "leash": {"corners": [[0, 0], [10, 0], [10, 10], [0, 10]], "heights": [-2, 8]}}))
+        .unwrap();
+        let leash = p.leash.expect("a leash");
+        assert!(leash.holds([5.0, 0.0, 5.0]) && leash.holds([9.0, 8.0, 1.0]));
+        assert!(!leash.holds([11.0, 0.0, 5.0]), "outside its outline");
+        assert!(
+            !leash.holds([5.0, 9.0, 5.0]) && !leash.holds([5.0, -3.0, 5.0]),
+            "outside its heights"
+        );
+        let p: Placed = serde_json::from_value(
+            json!({"at": [0, 0, 0], "leash": {"corners": [[0, 0], [10, 0], [0, 10]]}}),
+        )
+        .unwrap();
+        assert!(
+            p.leash.expect("a leash").holds([1.0, 500.0, 1.0]),
+            "a leash with no heights holds any"
+        );
+        let p: Placed = serde_json::from_value(json!({"at": [0, 0, 0]})).unwrap();
+        assert!(p.leash.is_none());
     }
 
     #[test]

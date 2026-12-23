@@ -12,6 +12,7 @@ use crate::harness::Fight;
 use crate::minds::{AGGRO_MOST_FT, aggro_radius, creature_aggro};
 use crate::time::seconds;
 use crate::{Creature, Fighter, Mind, MobPart, Unit};
+use wanderdelve_world::Leash;
 
 const MEAN: i64 = -2;
 const CALM: i64 = -3;
@@ -390,4 +391,41 @@ fn a_fighting_mob_finds_its_way_even_when_wanderers_have_used_the_ticks_searches
     f.cm.walk(CALM, to, 10.0, 5.0, "run", dt, now);
     assert!(f.mind(CALM).path.is_some(), "it found a way");
     assert!(distance(f.at(CALM), to) < distance(from, to), "and set off");
+}
+
+/// A fighting goblin standing at `at`, held to a 40 ft square round its home with heights given,
+/// after a tick: whether it's still fighting.
+fn leashed_goblin_at(at: [f64; 3], heights: Option<[f64; 2]>) -> bool {
+    let (mut f, p) = in_the_fighting_world();
+    f.cm.get_mut(MEAN).unwrap().mob.as_mut().unwrap().placing.leash = Some(Leash {
+        corners: vec![[80.0, 120.0], [120.0, 120.0], [120.0, 160.0], [80.0, 160.0]],
+        heights,
+    });
+    f.teleport(p, "main", [100.0, 0.0, 400.0]); // far out of the room, and 260 ft from home
+    let now = f.now();
+    f.cm.draw_in(MEAN, p, now);
+    let mv = f.cm.get(MEAN).unwrap().body.mv.clone();
+    f.cm.place(MEAN, "main", at, 0.0, mv);
+    f.pass(0.1);
+    f.mind(MEAN).mode == "fight"
+}
+
+#[test]
+fn a_mob_with_a_leash_gives_up_only_when_it_stands_outside_it() {
+    assert!(
+        leashed_goblin_at([100.0, 0.0, 155.0], None),
+        "gave up inside its leash, though its target is far outside"
+    );
+    assert!(
+        !leashed_goblin_at([100.0, 0.0, 170.0], None),
+        "fought on outside its leash"
+    );
+    assert!(
+        leashed_goblin_at([100.0, 2.0, 155.0], Some([0.0, 10.0])),
+        "gave up within its heights"
+    );
+    assert!(
+        !leashed_goblin_at([100.0, 20.0, 155.0], Some([0.0, 10.0])),
+        "fought on above its heights"
+    );
 }
