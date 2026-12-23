@@ -645,6 +645,8 @@ pub struct StatusEffect {
     pub resource: String,
     pub add: f64,
     pub multiply: Option<f64>,
+    /// A `stat` or `modify`: its multiplier by the holder's level, in place of `multiply`.
+    pub multiply_by_level: LevelCurve,
     pub mastery: f64,
     pub param: String,
     pub from_stat: String,
@@ -963,6 +965,19 @@ impl Class {
     /// One of the class's statuses.
     pub fn status(&self, id: &str) -> Option<&Status> {
         self.statuses.iter().find(|s| s.id == id)
+    }
+}
+
+impl StatusEffect {
+    /// The effect as it counts for a holder of this level: its `multiplyByLevel` read there as its
+    /// `multiply`.
+    pub fn at_level(self: &Arc<Self>, level: i64) -> Arc<Self> {
+        if self.multiply_by_level.0.is_empty() {
+            return self.clone();
+        }
+        let mut e = (**self).clone();
+        e.multiply = Some(self.multiply_by_level.at(level));
+        Arc::new(e)
     }
 }
 

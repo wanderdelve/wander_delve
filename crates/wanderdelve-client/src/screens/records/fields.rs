@@ -1528,6 +1528,10 @@ pub(super) fn status_effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
         number("set").show(move |e| modify_change(e) || (t(e) == "stat" && e.contains_key("set"))),
         number("add").show(move |e| t(e) == "stat" || modify_change(e)),
         number("multiply").show(move |e| matches!(t(e).as_str(), "stat" | "size") || modify_change(e)),
+        level_curve("multiplyByLevel")
+            .label("multiply by level")
+            .show(move |e| t(e) == "stat" || modify_change(e))
+            .adv(HOW),
         {
             let m = m.clone();
             list(

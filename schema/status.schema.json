@@ -229,6 +229,10 @@
           "multiply": {
             "type": "number"
           },
+          "multiplyByLevel": {
+            "$ref": "common.schema.json#/$defs/levelCurve",
+            "description": "stat or modify: the multiplier by the holder's level, in place of multiply"
+          },
           "set": {
             "type": "number",
             "description": "modify: makes it this. Applied before `add` and `multiply`"

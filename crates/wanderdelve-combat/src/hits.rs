@@ -196,7 +196,7 @@ impl<S: CombatState> Combat<S> {
                     continue;
                 }
                 let mut m = Mod {
-                    effect: e.clone(),
+                    effect: e.at_level(u.base.level),
                     stacks: self.times_counted(v, e, held.stacks, now),
                     spent: held.spent,
                     ..Mod::default()

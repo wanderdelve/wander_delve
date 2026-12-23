@@ -337,11 +337,12 @@ impl<S: CombatState> Combat<S> {
         });
         let mut mods = Vec::new();
         let holds = self.holding(v, None, now);
+        let level = unit.base.level;
         for (_, each) in held {
             for e in &each.def.effects {
                 if e.r#type == "modify" && holds(e) {
                     mods.push(Mod {
-                        effect: e.clone(),
+                        effect: e.at_level(level),
                         stacks: self.times_counted(v, e, each.stacks, now),
                         ..Mod::default()
                     });

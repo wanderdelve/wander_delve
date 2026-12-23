@@ -1030,7 +1030,7 @@ impl<S: CombatState> Combat<S> {
                     continue;
                 }
                 mods.push(Mod {
-                    effect: Arc::new(theirs),
+                    effect: Arc::new(theirs).at_level(o.base.level),
                     stacks: self.times_counted(o.id, e, held.stacks, now),
                     spent: held.spent,
                     ..Mod::default()

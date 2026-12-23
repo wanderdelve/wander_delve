@@ -1071,3 +1071,23 @@ fn a_share_of_weapon_speed_follows_the_main_hand() {
         assert_eq!(f.resource(p, "grit"), 4.0 * speed, "at {speed} s");
     }
 }
+
+/// A stat's or a modify's multiplyByLevel reads its multiplier off the holder's level.
+#[test]
+fn a_multiplier_can_follow_the_holders_level() {
+    let (mut f, p) = triggered("[]");
+    let plain = hit_for(&mut f, p);
+    let level = f.cm.get(p).unwrap().base.level;
+    let curve = json!([[level, 1.5], [level + 10, 3.0]]);
+    for watch in [
+        json!([{"type": "stat", "stat": "damageDone", "multiplyByLevel": curve}]),
+        json!([{"type": "modify", "change": "damage", "multiplyByLevel": curve}]),
+    ] {
+        let (mut f, p) = triggered(&watch.to_string());
+        let got = hit_for(&mut f, p);
+        assert!((got - plain * 1.5).abs() < 1e-6, "{watch}: {got} for {plain}");
+        f.cm.get_mut(p).unwrap().base.level = level + 10;
+        let got = hit_for(&mut f, p);
+        assert!(got > plain * 2.0, "{watch}: {got} ten levels on");
+    }
+}
