@@ -1392,15 +1392,24 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                 0.35,
                 hair,
             );
+            // Each end sweeps out along the cheek and turns up to a fine point.
             if up_ends > 0.0 {
-                feature(
-                    b,
-                    s * h * 0.17,
-                    -h * 0.14 + h * up_ends,
-                    Vec3::new(h * 0.035, h * 0.04, h * 0.035),
-                    0.3,
-                    hair,
-                );
+                let ends = [
+                    (0.15, -0.16, 0.04),
+                    (0.2, -0.155, 0.034),
+                    (0.235, -0.135, 0.028),
+                    (0.25, -0.105, 0.022),
+                ];
+                for (across, high, r) in ends {
+                    feature(
+                        b,
+                        s * h * across,
+                        h * high,
+                        Vec3::new(h * r, h * r * 0.9, h * r),
+                        0.1,
+                        hair,
+                    );
+                }
             }
         }
     };
@@ -1785,9 +1794,10 @@ fn hair_parts(b: &mut Build, look: &Look, hc: Vec3, h: f32, hair: [f32; 3]) {
         return;
     }
     b.part = HAIR_PART;
-    // Every style starts from a cap over the top and back of the head.
+    // Every style starts from a cap over the top and back of the head, its hairline low enough
+    // on the brow to cover the crown.
     b.ball(
-        hc + up * (h * 0.16) - fwd * (h * 0.12),
+        hc + up * (h * 0.16) - fwd * (h * 0.06),
         Vec3::new(h * 0.48, h * 0.42, h * 0.46),
         0.0,
         hair,
@@ -1805,17 +1815,17 @@ fn hair_parts(b: &mut Build, look: &Look, hc: Vec3, h: f32, hair: [f32; 3]) {
         ),
         // Hair to the jaw all round the sides and back.
         "bob" => b.ball(
-            hc - up * (h * 0.12) - fwd * (h * 0.14),
-            Vec3::new(h * 0.53, h * 0.44, h * 0.42),
-            0.1,
+            hc - up * (h * 0.1) - fwd * (h * 0.1),
+            Vec3::new(h * 0.51, h * 0.4, h * 0.4),
+            0.15,
             hair,
             jh,
             12,
         ),
-        // A knot on the back of the crown.
+        // A knot high on the back of the crown, showing over it from the front.
         "bun" => b.ball(
-            hc + up * (h * 0.34) - fwd * (h * 0.4),
-            Vec3::new(h * 0.26, h * 0.24, h * 0.26),
+            hc + up * (h * 0.52) - fwd * (h * 0.28),
+            Vec3::new(h * 0.25, h * 0.22, h * 0.25),
             0.0,
             hair,
             jh,
