@@ -1,0 +1,19 @@
+{
+  "about": "A boss built for one, fought by one damage dealer holding the solo buffs, as in a dungeon for one: it should take about 75 s and leave about a third of its health.",
+  "level": 10,
+  "gear": "uncommon",
+  "limit": 300,
+  "alone": true,
+  "mobs": [
+    {
+      "creature": "stock-gameplay:bandit-lord"
+    }
+  ],
+  "group": [
+    {
+      "role": "damage",
+      "class": "stock-gameplay:warrior",
+      "spec": "destroyer"
+    }
+  ]
+}
