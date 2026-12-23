@@ -697,9 +697,16 @@ pub fn match_save(
     mailing: &Mailing,
 ) -> wanderdelve_saves::Result<Vec<Matched>> {
     let hidden = saves.hidden()?;
+    let ids = saves.character_ids()?;
     let mut on_letters: BTreeMap<i64, Vec<Entry>> = BTreeMap::new();
     let mut letters = Vec::new();
-    for mut l in saves.letters()? {
+    // Gone items come off a letter only to be hidden on its recipient. One to no character here
+    // keeps them, so they aren't lost.
+    for mut l in saves
+        .letters()?
+        .into_iter()
+        .filter(|l| ids.contains(&l.recipient))
+    {
         let (keep, gone): (Vec<Entry>, Vec<Entry>) = l.items.drain(..).partition(|e| d.knows(e));
         l.items = keep;
         if !gone.is_empty() {
@@ -709,7 +716,7 @@ pub fn match_save(
     }
     let mut changed = Vec::new();
     let mut writes = Vec::new();
-    for id in saves.character_ids()? {
+    for id in ids {
         let Some(mut c) = saves.character(id)? else {
             continue;
         };

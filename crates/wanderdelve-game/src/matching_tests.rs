@@ -666,3 +666,22 @@ fn an_item_key_can_name_an_item_by_its_id_in_its_collection() {
     let out = match_character(&mut c, &[], &d);
     assert_eq!(things(&out.matched.mapped), ["item gems/old-gem"]);
 }
+
+#[test]
+fn a_letter_to_no_character_here_keeps_the_items_the_world_lacks() {
+    let mut saves = Saves::in_memory().unwrap();
+    saves.import_character(&bea()).unwrap();
+    let letter = wanderdelve_saves::KeptLetter {
+        id: 1,
+        key: "letter-1".into(),
+        from_name: "Aldo".into(),
+        recipient: 99,
+        items: vec![entry("kit:bread"), entry("kit:old-map")],
+        ..Default::default()
+    };
+    saves.save_letters(&[letter], None).unwrap();
+    match_save(&mut saves, &with_items(&KIT), &mailing()).unwrap();
+    let letters = saves.letters().unwrap();
+    assert_eq!(letters[0].items, [entry("kit:bread"), entry("kit:old-map")]);
+    assert_eq!(saves.hidden().unwrap(), []);
+}
