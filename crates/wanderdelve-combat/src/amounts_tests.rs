@@ -1011,3 +1011,29 @@ fn a_periodic_works_out_its_amount_on_each_tick() {
         "healed {healed} at half health, want {want}"
     );
 }
+
+/// A spend trigger with `every` fires once for each time the points spent get there, so a stack a
+/// point spent.
+#[test]
+fn a_spend_trigger_fires_for_each_point_spent() {
+    let (mut f, p) = spender(json!([
+        {"id": "finish", "name": "Finish", "cost": [{"resource": "combo", "amount": 3}],
+         "effects": [dealing(1.0)]},
+        {"id": "watch", "name": "Watch", "target": "self",
+         "effects": [{"type": "status", "affects": "self", "status": "count"}]}
+    ]));
+    f.add_statuses(
+        p,
+        json!([
+            {"id": "count", "name": "Count", "effects": [{"type": "trigger", "on": "spend", "resource": "combo",
+             "every": 1, "effect": {"type": "status", "affects": "self", "status": "mark"}}]},
+            {"id": "mark", "name": "Mark", "duration": 30, "stacking": "stack", "maxStacks": 10}
+        ]),
+    );
+    f.use_(p, "watch");
+    f.pass(0.1);
+    f.use_(p, "finish");
+    f.pass(0.5);
+    let stacks = f.held(p, "mark", p).map(|h| h.stacks);
+    assert_eq!(stacks, Some(3), "a stack a point");
+}

@@ -224,9 +224,10 @@ impl<S: CombatState> Combat<S> {
             if w.e.reset_on == ev.on {
                 held.counts.remove(&w.place);
             }
-            let run = w.e.on == ev.on
-                && self.trigger_matches(&w, &held, &ev, now)
-                && self.trigger_due(&w, &mut held, &ev, now);
+            let mut times = 0;
+            if w.e.on == ev.on && self.trigger_matches(&w, &held, &ev, now) {
+                times = self.trigger_due(&w, &mut held, &ev, now);
+            }
             // Keep what the checks counted.
             match w.serial {
                 Some(serial) => {
@@ -240,7 +241,7 @@ impl<S: CombatState> Combat<S> {
                 }
                 None => ending = Some(held.clone()),
             }
-            if run {
+            for _ in 0..times {
                 self.run_trigger(&w, &held, &ev, now);
             }
         }
@@ -296,23 +297,30 @@ impl<S: CombatState> Combat<S> {
         self.holds(w.on, e, Some(&ctx), now)
     }
 
-    /// Checks what limits how often a trigger fires, and keeps its count.
-    fn trigger_due(&mut self, w: &Watcher, held: &mut Held, ev: &Event, now: Time) -> bool {
+    /// Checks what limits how often a trigger fires, and keeps its count: how many times it fires
+    /// now. With `every`, it's once for each time the count gets there, so a spend of several
+    /// points can fire it several times.
+    fn trigger_due(&mut self, w: &Watcher, held: &mut Held, ev: &Event, now: Time) -> u32 {
         let e = &w.e;
         if let Some(at) = held.fired.get(&w.place)
             && e.cooldown > 0.0
             && now.before(at.add(seconds(e.cooldown)))
         {
-            return false;
+            return 0;
         }
+        let mut times = 1;
         if e.every > 0.0 {
             let by = if ev.on == "spend" { ev.amount } else { 1.0 };
             let count = held.counts.entry(w.place).or_insert(0.0);
             *count += by;
             if *count < e.every {
-                return false;
+                return 0;
             }
-            *count -= e.every;
+            times = (*count / e.every).floor() as u32;
+            *count -= e.every * times as f64;
+            if e.cooldown > 0.0 {
+                times = 1; // a cooldown lets it fire once at most
+            }
         }
         let mut chance = e.chance;
         if chance == 0.0 && e.mastery == 0.0 {
@@ -321,19 +329,25 @@ impl<S: CombatState> Combat<S> {
         if e.mastery != 0.0 {
             chance += e.mastery * self.stats_of(w.on, None, now).mastery_percent() / 100.0;
         }
-        if chance < 1.0
-            && !chance_comes(
-                &mut *self.roll,
-                &mut held.misses,
-                w.place,
-                e.pseudo_random,
-                chance,
-            )
-        {
-            return false;
+        if chance < 1.0 {
+            let tries = times;
+            times = 0;
+            for _ in 0..tries {
+                if chance_comes(
+                    &mut *self.roll,
+                    &mut held.misses,
+                    w.place,
+                    e.pseudo_random,
+                    chance,
+                ) {
+                    times += 1;
+                }
+            }
         }
-        held.fired.insert(w.place, now);
-        true
+        if times > 0 {
+            held.fired.insert(w.place, now);
+        }
+        times
     }
 
     /// Does what a trigger does. Whoever applied the status does it.

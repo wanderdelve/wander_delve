@@ -352,7 +352,7 @@
           "every": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "periodic: seconds between ticks. trigger: it fires only on every this-many-th time, or for spend every this many points"
+            "description": "periodic: seconds between ticks. trigger: it fires only on every this-many-th time, or for spend once for every this many points, so several times for a big spend"
           },
           "resetOn": {
             "type": "string",
