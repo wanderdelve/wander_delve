@@ -9,7 +9,13 @@ pub struct Collection {
     pub build: fn() -> Vec<Made>,
 }
 
-pub const ALL: &[Collection] = &[Collection {
-    name: "natural",
-    build: crate::natural::build,
-}];
+pub const ALL: &[Collection] = &[
+    Collection {
+        name: "natural",
+        build: crate::natural::build,
+    },
+    Collection {
+        name: "mines",
+        build: crate::mines::build,
+    },
+];

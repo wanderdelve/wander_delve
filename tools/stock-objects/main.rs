@@ -16,6 +16,9 @@ mod collections;
 mod kit;
 #[cfg(test)]
 mod kit_tests;
+mod mines;
+#[cfg(test)]
+mod mines_tests;
 mod natural;
 #[cfg(test)]
 mod natural_tests;
