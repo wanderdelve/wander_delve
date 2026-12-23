@@ -253,6 +253,19 @@ pub(super) fn spec_fields(m: &Rc<Made>) -> Vec<Field> {
             })
             .adv(""),
         level_curve("levelCurve").adv(""),
+        group("mastery", {
+            let statuses = m.statuses.clone();
+            move || {
+                vec![
+                    text("name"),
+                    area("description"),
+                    select("status", statuses.clone()).none("pick one"),
+                ]
+            }
+        })
+        .label("its own mastery")
+        .collapsed()
+        .adv(""),
     ]
 }
 

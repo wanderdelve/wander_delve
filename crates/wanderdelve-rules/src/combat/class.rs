@@ -69,6 +69,8 @@ pub struct Passive {
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Mastery {
+    pub name: String,
+    pub description: String,
     pub status: String,
 }
 
@@ -89,6 +91,8 @@ pub struct Specialization {
     pub offhands_level: i64,
     /// Multiplies its characters' ability amounts by level, on the class's curve.
     pub level_curve: LevelCurve,
+    /// Its own mastery, in place of the class's.
+    pub mastery: Option<Mastery>,
 }
 
 /// One choice in a talent tier.
@@ -960,6 +964,15 @@ impl Class {
         self.units.iter().any(|u| u.abilities.iter().any(|a| a == id))
     }
 
+    /// The mastery a build has: its specialization's own, or the class's.
+    pub fn mastery_of(&self, b: &Build) -> Option<&Mastery> {
+        self.specializations
+            .iter()
+            .find(|s| s.id == b.specialization)
+            .and_then(|s| s.mastery.as_ref())
+            .or(self.mastery.as_ref())
+    }
+
     /// The ids of the statuses a character of this level and build always holds.
     pub fn held_from(&self, level: i64, b: &Build) -> Vec<String> {
         let mut out = Vec::new();
@@ -968,7 +981,7 @@ impl Class {
                 out.push(p.status.clone());
             }
         }
-        if let Some(m) = &self.mastery
+        if let Some(m) = self.mastery_of(b)
             && !m.status.is_empty()
         {
             out.push(m.status.clone());
@@ -1110,6 +1123,7 @@ mod tests {
             ],
             mastery: Some(Mastery {
                 status: "resolve".into(),
+                ..Mastery::default()
             }),
             ..Class::default()
         };
@@ -1161,6 +1175,26 @@ mod tests {
         assert!(!c.knows(wrath, 20, &b), "taken away");
         b.talents.insert("15".into(), "two".into());
         assert!(c.knows(wrath, 20, &b), "another talent leaves it");
+    }
+
+    #[test]
+    fn a_specialization_can_have_its_own_mastery() {
+        let c: Class = serde_json::from_value(serde_json::json!({
+            "id": "c", "name": "C",
+            "mastery": {"name": "Plain", "status": "plain"},
+            "specializations": [{"id": "a", "name": "A", "mastery": {"name": "Own", "status": "own"}},
+                                {"id": "b", "name": "B"}]
+        }))
+        .unwrap();
+        let held = |spec: &str| {
+            let b = Build {
+                specialization: spec.into(),
+                ..Build::default()
+            };
+            c.held_from(60, &b)
+        };
+        assert_eq!(held("a"), ["own"], "its own");
+        assert_eq!(held("b"), ["plain"], "the class's");
     }
 
     /// Not a port of a Go test: the stock classes read whole.

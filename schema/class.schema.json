@@ -384,6 +384,27 @@
         "levelCurve": {
           "$ref": "common.schema.json#/$defs/levelCurve",
           "description": "multiplies its characters' ability amounts at their level, on top of the class's curve"
+        },
+        "mastery": {
+          "type": "object",
+          "required": [
+            "name",
+            "status"
+          ],
+          "additionalProperties": false,
+          "description": "its own mastery, in place of the class's",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "status": {
+              "$ref": "common.schema.json#/$defs/id",
+              "x-refers": "status"
+            }
+          }
         }
       },
       "x-what": "A specialization"

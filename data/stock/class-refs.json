@@ -146,6 +146,16 @@
             "refers": "ability"
           }
         },
+        "mastery": {
+          "props": {
+            "status": {
+              "refers": "status"
+            }
+          },
+          "needs": [
+            "status"
+          ]
+        },
         "status": {
           "refers": "status"
         }
