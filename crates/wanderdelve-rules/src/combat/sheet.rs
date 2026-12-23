@@ -269,9 +269,14 @@ pub fn sheet(base: &Stats, primary: &[String], mods: &[Mod]) -> Stats {
     // Mastery goes first, so that what scales by it can be any stat.
     let is_mastery = picker(|e| (e.stat == "mastery").then_some("mastery"));
     change(mods, &is_mastery, &mut s);
-    shares(mods, &is_mastery, &mut s, primary, &|s: &Stats, name: &str| {
-        s.named(name, primary)
-    });
+    shares(
+        mods,
+        &is_mastery,
+        &mut s,
+        primary,
+        Some(base),
+        &|s: &Stats, name: &str| s.named(name, primary),
+    );
     let mut mastery = s.mastery_percent();
     let stage = |s: &mut Stats, gear: bool, mastery: f64| {
         let pick = picker(|e| {
@@ -285,11 +290,18 @@ pub fn sheet(base: &Stats, primary: &[String], mods: &[Mod]) -> Stats {
         // What's read is the sheet as it stands now, but the others go on changing as they're
         // written, as Go's copy of the sheet shares them.
         let read = s.clone();
-        shares(mods, &pick, s, primary, &|live: &Stats, name: &str| {
-            named_by(name, primary, |n| {
-                read.own_field(n).or_else(|| live.others.get(n).copied())
-            })
-        });
+        shares(
+            mods,
+            &pick,
+            s,
+            primary,
+            Some(base),
+            &|live: &Stats, name: &str| {
+                named_by(name, primary, |n| {
+                    read.own_field(n).or_else(|| live.others.get(n).copied())
+                })
+            },
+        );
     };
     stage(&mut s, true, mastery);
     s.attack_power += s.strength.max(s.agility) - base.strength.max(base.agility);
@@ -398,12 +410,14 @@ fn scale<T: Slots>(mods: &[Mod], pick: Pick, to: &mut T, mastery: f64) {
 }
 
 /// Adds what's worked out with `fromStat`, reading the holder's stats with `read`, which is given
-/// what's being written.
+/// what's being written. One `aboveBase` counts only what's above `base`, the holder's own stats
+/// for its level, where there's one.
 fn shares<T: Slots>(
     mods: &[Mod],
     pick: Pick,
     to: &mut T,
     primary: &[String],
+    base: Option<&Stats>,
     read: &dyn Fn(&T, &str) -> f64,
 ) {
     for m in mods {
@@ -420,7 +434,11 @@ fn shares<T: Slots>(
             };
             caster.named(&e.from_stat, primary)
         } else {
-            read(to, &e.from_stat)
+            let own = read(to, &e.from_stat);
+            match base {
+                Some(b) if e.above_base => (own - b.named(&e.from_stat, primary)).max(0.0),
+                _ => own,
+            }
         };
         let n = e.share * from * m.stacks as f64;
         *to.slot(key).expect("a slot found above") += n;
@@ -456,7 +474,7 @@ pub fn pool_of(r: &Resource, s: &Stats, primary: &[String], mods: &[Mod]) -> Poo
     let pick = picker(|e| (e.resource == r.key).then_some(e.stat.as_str()));
     change(mods, &pick, &mut out);
     scale(mods, &pick, &mut out, s.mastery_percent());
-    shares(mods, &pick, &mut out, primary, &|_: &Pool, name: &str| {
+    shares(mods, &pick, &mut out, primary, None, &|_: &Pool, name: &str| {
         s.named(name, primary)
     });
     out.regen *= 1.0 + s.haste() * haste_factor_of(r);
@@ -495,6 +513,35 @@ mod tests {
 
     use super::super::testutil::*;
     use super::super::*;
+
+    #[test]
+    fn from_stat_above_base_counts_only_what_gear_and_statuses_add() {
+        let primary = strs(&["agility"]);
+        let base = stats_for(
+            &Class {
+                primary_stats: primary.clone(),
+                ..Class::default()
+            },
+            10,
+        );
+        assert!(base.agility > 0.0, "a naked character has agility of its own");
+        let power = |above: bool| {
+            let from = format!(
+                r#"{{"type":"stat","stat":"spellPower","fromStat":"agility","share":1,"aboveBase":{above}}}"#
+            );
+            let s = sheet(
+                &base,
+                &primary,
+                &[
+                    mod_of(r#"{"type":"stat","stat":"agility","add":40}"#, 1),
+                    mod_of(&from, 1),
+                ],
+            );
+            s.spell_power - base.spell_power
+        };
+        assert_eq!(power(true), 40.0, "the gear's 40 only");
+        assert_eq!(power(false), base.agility + 40.0, "all of it");
+    }
 
     #[test]
     fn sheet_counts_what_it_holds() {

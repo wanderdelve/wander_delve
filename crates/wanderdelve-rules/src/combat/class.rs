@@ -644,6 +644,9 @@ pub struct StatusEffect {
     pub param: String,
     pub from_stat: String,
     pub share: f64,
+    /// With from_stat: only what's above the holder's own base for its level, what gear and
+    /// statuses add.
+    pub above_base: bool,
     pub of_caster: bool,
     pub caster_only: bool,
     pub hit: String,

@@ -237,6 +237,10 @@
             "description": "stat, modify: it comes to `share` of this stat of the holder",
             "type": "string"
           },
+          "aboveBase": {
+            "type": "boolean",
+            "description": "stat: fromStat counts only what's above the holder's own stat for its level, what gear and statuses add"
+          },
           "ofCaster": {
             "type": "boolean",
             "description": "stat: fromStat reads whoever applied the status"
