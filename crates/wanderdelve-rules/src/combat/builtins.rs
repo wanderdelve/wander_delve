@@ -8,7 +8,7 @@
 //!   - Ghost, which a character has while it's a ghost.
 //!   - Spirit Weakness, from coming back to life at a spirit healer.
 //!   - The solo buffs, which a character has in a dungeon for one: two of Lone Guard (toughness),
-//!     Lone Mender (healing) and Lone Blade (damage, sized apart for tanks and healers), skipping
+//!     Lone Mender (healing) and Lone Blade (damage, growing with level), skipping
 //!     the one for its own specialization's role.
 
 use std::sync::LazyLock;
@@ -26,22 +26,16 @@ pub const GHOST_ID: &str = "ghost";
 pub const WEAKNESS_ID: &str = "spiritWeakness";
 pub const SOLO_TOUGHNESS_ID: &str = "soloToughness";
 pub const SOLO_HEALING_ID: &str = "soloHealing";
-pub const SOLO_DAMAGE_TANK_ID: &str = "soloDamageTank";
-pub const SOLO_DAMAGE_HEALER_ID: &str = "soloDamageHealer";
+pub const SOLO_DAMAGE_ID: &str = "soloDamage";
 /// Every solo buff.
-pub const SOLO_IDS: [&str; 4] = [
-    SOLO_TOUGHNESS_ID,
-    SOLO_HEALING_ID,
-    SOLO_DAMAGE_TANK_ID,
-    SOLO_DAMAGE_HEALER_ID,
-];
+pub const SOLO_IDS: [&str; 3] = [SOLO_TOUGHNESS_ID, SOLO_HEALING_ID, SOLO_DAMAGE_ID];
 
 /// The solo buffs a character whose specialization has `role` gets in a dungeon for one: the two
 /// that stand in for the roles it hasn't. One with no role counts as a damage dealer.
 pub fn solo_buffs(role: &str) -> [&'static str; 2] {
     match role {
-        "tank" => [SOLO_HEALING_ID, SOLO_DAMAGE_TANK_ID],
-        "healer" => [SOLO_TOUGHNESS_ID, SOLO_DAMAGE_HEALER_ID],
+        "tank" => [SOLO_HEALING_ID, SOLO_DAMAGE_ID],
+        "healer" => [SOLO_TOUGHNESS_ID, SOLO_DAMAGE_ID],
         _ => [SOLO_TOUGHNESS_ID, SOLO_HEALING_ID],
     }
 }

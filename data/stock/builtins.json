@@ -242,9 +242,9 @@
       ]
     },
     {
-      "id": "soloDamageTank",
+      "id": "soloDamage",
       "name": "Lone Blade",
-      "description": "Alone in a dungeon built for one, you stand in for a damage dealer: you do more damage.",
+      "description": "Alone in a dungeon built for one, you stand in for a damage dealer: you do 10% more damage at level 10, growing to 40% more at 60.",
       "icon": "crossed-swords",
       "kind": "buff",
       "duration": 0,
@@ -252,22 +252,20 @@
         {
           "type": "stat",
           "stat": "damageDone",
-          "multiply": 1.5
-        }
-      ]
-    },
-    {
-      "id": "soloDamageHealer",
-      "name": "Lone Blade",
-      "description": "Alone in a dungeon built for one, you stand in for a damage dealer: you do more damage.",
-      "icon": "crossed-swords",
-      "kind": "buff",
-      "duration": 0,
-      "effects": [
-        {
-          "type": "stat",
-          "stat": "damageDone",
-          "multiply": 2.0
+          "multiplyByLevel": [
+            [
+              10,
+              1.1
+            ],
+            [
+              20,
+              1.2
+            ],
+            [
+              60,
+              1.4
+            ]
+          ]
         }
       ]
     }

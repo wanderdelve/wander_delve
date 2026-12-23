@@ -57,8 +57,8 @@ fn in_a_dungeon_for_one_you_get_the_two_buffs_for_the_roles_your_spec_hasnt() {
     );
     f.cm.state.solo.insert(p);
     for (spec, want) in [
-        ("wall", ["soloDamageTank", "soloHealing"]),
-        ("balm", ["soloDamageHealer", "soloToughness"]),
+        ("wall", ["soloDamage", "soloHealing"]),
+        ("balm", ["soloDamage", "soloToughness"]),
         ("edge", ["soloHealing", "soloToughness"]),
     ] {
         as_spec(&mut f, p, spec);
@@ -92,4 +92,17 @@ fn the_solo_buffs_toughen_and_are_never_kept() {
         "kept {:?}",
         kept.statuses.iter().map(|(id, _)| id).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn lone_blade_grows_from_a_tenth_more_damage_at_10_to_two_fifths_at_60() {
+    for (level, want) in [(10, 1.1), (20, 1.2), (60, 1.4)] {
+        let mut f = Fight::new();
+        let p = f.enter(1, Some(three_roles()), level);
+        f.cm.state.solo.insert(p);
+        as_spec(&mut f, p, "wall");
+        let now = f.now();
+        let done = f.cm.stats_of(p, None, now).damage_done;
+        assert!((done - want).abs() < 1e-9, "at {level}: {done}");
+    }
 }
