@@ -297,6 +297,28 @@ fn haste_shortens_the_gcd_and_cooldowns_as_the_ability_says() {
     assert!(got[0]["seconds"] == 5.0, "cools: {got:?}");
 }
 
+#[test]
+fn haste_shortens_a_channel_unless_it_says_no() {
+    let (mut f, p) = dispelling_with(
+        json!([{"id": "fast", "name": "Fast", "kind": "buff", "effects": [{"type": "stat", "stat": "haste", "add": 100}]}]),
+        json!({"type": "dispel", "affects": "self"}),
+        json!([
+            {"id": "flows", "name": "Flows", "target": "self", "gcd": 0, "channel": {"duration": 6, "ticks": 3}},
+            {"id": "holds", "name": "Holds", "target": "self", "gcd": 0, "channel": {"duration": 6, "ticks": 3, "hasted": false}}
+        ]),
+    );
+    f.use_(p, "mefast");
+    f.pass(0.05);
+    f.use_(p, "flows");
+    f.pass(3.5);
+    assert!(!f.casting(p), "haste halves a channel");
+    f.use_(p, "holds");
+    f.pass(3.5);
+    assert!(f.casting(p), "one that ignores haste goes on");
+    f.pass(3.0);
+    assert!(!f.casting(p), "and ends at its 6 s");
+}
+
 /// gcdHaste counts toward the global cooldown only: a status making it the holder's haste again
 /// counts haste double there.
 #[test]

@@ -374,7 +374,9 @@ impl<S: CombatState> Combat<S> {
             out.cooldown = sheet.hasted(base.cooldown);
         }
         out.cast_time = sheet.hasted(base.cast_time);
-        if let Some(ch) = &mut out.channel {
+        if let Some(ch) = &mut out.channel
+            && ch.hasted.unwrap_or(true)
+        {
             ch.duration = sheet.hasted(ch.duration);
         }
         let mut gcd = base.gcd.unwrap_or(GCD_SECONDS);

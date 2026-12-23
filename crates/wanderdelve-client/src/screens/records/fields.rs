@@ -1173,6 +1173,7 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
             vec![
                 number("duration").label("duration s").min(0.0),
                 whole("ticks").min(1.0),
+                check("hasted").default(true).adv(""),
                 group("costPerTick", move || {
                     vec![
                         select("resource", cost.resources.clone()).none("pick one"),

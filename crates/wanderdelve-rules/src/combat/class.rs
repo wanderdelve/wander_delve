@@ -227,6 +227,9 @@ pub struct Channel {
     pub ticks: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cost_per_tick: Option<Cost>,
+    /// Whether haste shortens it, as it does unless this says no.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hasted: Option<bool>,
 }
 
 /// What using an ability spends.
