@@ -883,7 +883,7 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
         && p.kind == Kind::Cloth
     {
         let (sw, ua) = (shape.shoulder_width, shape.limbs[0]);
-        let width = sw + ua * 1.1;
+        let width = sw + ua * 1.2;
         let swell = shape.swell * 0.24;
         let hem = j.shoulder.y - 0.3;
         let tip = j.shoulder.y + ua * 0.9;
@@ -894,8 +894,10 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
         // Just outside the torso, chest swell and all, at each height.
         let lie = move |f: f32| {
             let (_, d) = torso_r(f_of(hem + span * f).min(0.9));
-            d + swell + 0.05
+            d + swell + 0.03 + 0.03 * (f / tip_f).min(1.0)
         };
+        // Below the shoulders it comes back in to just outside the upper arms.
+        let snug = sw + ua + 0.04;
         b.part = p.part;
         b.tube(
             Vec3::new(0.0, hem, 0.0),
@@ -905,9 +907,9 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
             &[0.0, 0.08, tip_f * 0.5, tip_f, tip_f + (1.0 - tip_f) * 0.5, 1.0],
             move |f| {
                 if f <= tip_f {
-                    // Over the arms, flaring a little to the hem.
-                    let out = 1.0 + 0.1 * (1.0 - f / tip_f).powi(2);
-                    (width * out, lie(f))
+                    // Over the arms, curving back in toward the body to the hem.
+                    let t = 1.0 - f / tip_f;
+                    (width + (snug - width) * t * t, lie(f))
                 } else {
                     let t = (f - tip_f) / (1.0 - tip_f);
                     (
