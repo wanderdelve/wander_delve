@@ -5507,6 +5507,34 @@
    "id": "blood",
    "name": "Blood",
    "role": "healer",
+   "levelCurve": [
+    [
+     10,
+     1.0
+    ],
+    [
+     20,
+     1.15
+    ],
+    [
+     30,
+     1.3
+    ],
+    [
+     45,
+     1.2
+    ],
+    [
+     60,
+     1.15
+    ]
+   ],
+   "healCurve": [
+    [
+     1,
+     1
+    ]
+   ],
    "status": "sbloodmg",
    "description": "The healer. Heals over time do most of the work, and Transfusion keeps them going. Sacrifice trades your own health for a big heal, and keeps Bolt and Snap for fighting alone.",
    "abilities": [
