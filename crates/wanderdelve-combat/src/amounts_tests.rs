@@ -991,6 +991,38 @@ fn a_periodic_works_out_its_amount_on_each_tick() {
     f.pass(1.0);
     assert!((pool(&mut f) - full / 4.0).abs() < 1e-6, "a share of what's left");
 
+    // casterOnHolder keeps only what its caster does to its holder.
+    let (mut f, p) = consuming(
+        json!({"id": "bleed", "name": "Bleed", "kind": "debuff", "duration": 30, "effects": [
+            {"type": "store", "on": "dealDamage", "share": 0.5, "hit": "direct", "from": "casterOnHolder"}]}),
+        json!([
+            with_effects(
+                "slap",
+                json!([{"type": "damage", "affects": "self", "amount": 40}])
+            ),
+            with_effects(
+                "hit",
+                json!([{"type": "damage", "affects": "target", "amount": 40}])
+            )
+        ]),
+    );
+    f.use_(p, "put");
+    f.pass(0.1);
+    f.use_(p, "slap");
+    f.pass(0.3);
+    assert_eq!(
+        f.held(-1, "bleed", p).map(|h| h.stored),
+        Some(0.0),
+        "a hit elsewhere"
+    );
+    f.pass(1.5);
+    f.use_(p, "hit");
+    f.pass(0.3);
+    assert!(
+        f.held(-1, "bleed", p).is_some_and(|h| h.stored > 0.0),
+        "a hit on its holder"
+    );
+
     let (mut f, p) = Fight::fighting_as(frost_with(
         json!([{"id": "grow", "name": "Grow", "kind": "buff", "duration": 30, "effects": [
             {"type": "periodic", "every": 1, "does": "heal",

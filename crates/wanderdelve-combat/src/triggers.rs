@@ -430,7 +430,7 @@ impl<S: CombatState> Combat<S> {
     /// Says a unit did damage, for what's watching. `n` has already come off.
     pub(crate) fn damaged(&mut self, u: i64, on: i64, n: f64, crit: bool, ctx: &HitContext, now: Time) {
         let mine = u;
-        self.keep_share(mine, "dealDamage", n, ctx);
+        self.keep_share(mine, on, "dealDamage", n, ctx);
         let outcome = if crit { "crit" } else { "nonCrit" };
         self.fire(Event::new("dealDamage", mine, on).ctx(ctx).amount(n), now);
         self.fire(Event::new(outcome, mine, on).ctx(ctx).amount(n), now);
@@ -475,7 +475,7 @@ impl<S: CombatState> Combat<S> {
                 v.recent_healed.remove(0);
             }
         }
-        self.keep_share(u, "heal", n, ctx);
+        self.keep_share(u, on, "heal", n, ctx);
         self.heal_threat_of(u, on, n - over, ctx, now);
         self.fire(Event::new("heal", u, on).ctx(ctx).amount(n), now);
         self.fire(Event::new("healed", on, u).ctx(ctx).amount(n), now);

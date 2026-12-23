@@ -385,8 +385,8 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
-    /// Adds to what `store` effects hold, for what's just been done.
-    pub(crate) fn keep_share(&mut self, doer: i64, on: &str, n: f64, ctx: &HitContext) {
+    /// Adds to what `store` effects hold, for what doer has just done to `to`.
+    pub(crate) fn keep_share(&mut self, doer: i64, to: i64, on: &str, n: f64, ctx: &HitContext) {
         let mut adds: Vec<(i64, StatusKey, f64)> = Vec::new();
         for v in self.unit_ids() {
             let Some(unit) = self.units.get(&v) else {
@@ -401,6 +401,9 @@ impl<S: CombatState> Combat<S> {
                         continue;
                     }
                     if e.from != "holder" && key.from != doer {
+                        continue;
+                    }
+                    if e.from == "casterOnHolder" && v != to {
                         continue;
                     }
                     if !e.applies(Some(ctx), key.from) {

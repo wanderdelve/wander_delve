@@ -1894,7 +1894,7 @@ pub(super) fn status_effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
             .label("harmful statuses")
             .show(is(&["immune"]))
             .adv(OTHER),
-        select("from", opts(&["holder"]))
+        select("from", opts(&["holder", "casterOnHolder"]))
             .none("caster")
             .show(is(&["store"]))
             .adv(OTHER),

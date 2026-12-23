@@ -629,7 +629,8 @@ pub struct StatusEffect {
     pub becomes: String,
     /// A `transform`: the unit whose look it gives.
     pub into: String,
-    /// A `store`: whose doings it keeps a share of.
+    /// A `store`: whose doings it keeps a share of: the caster's (empty), the holder's, or the
+    /// caster's to the holder alone (casterOnHolder).
     pub from: String,
     /// A `gear`: armor and weapon types the holder can use as well.
     pub allows: Vec<String>,

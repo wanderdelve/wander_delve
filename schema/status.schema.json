@@ -311,9 +311,10 @@
           "from": {
             "enum": [
               "caster",
-              "holder"
+              "holder",
+              "casterOnHolder"
             ],
-            "description": "store: whose damage or healing it keeps, the caster's by default"
+            "description": "store: whose damage or healing it keeps, the caster's by default; casterOnHolder keeps only what the caster does to its holder"
           },
           "share": {
             "type": "number",
