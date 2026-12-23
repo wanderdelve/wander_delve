@@ -124,19 +124,25 @@ impl EditScreen {
         });
     }
 
-    /// The ground's height under the pointer, and the water's.
+    /// Where the pointer is on the map, across and down, and the ground's height there and the
+    /// water's.
     fn under_pointer(&self) -> String {
-        if self.indoors() {
-            return match self.under {
-                Some([_, y, _]) => format!("Height here {y:.1} ft"),
-                None => "Height here -".into(),
-            };
-        }
-        let Some([_, ground, _]) = self.under else {
-            return "Ground here -".to_string();
+        let Some([x, y, z]) = self.under else {
+            return if self.indoors() {
+                "Height here -"
+            } else {
+                "Ground here -"
+            }
+            .into();
         };
+        if self.indoors() {
+            return format!("At {x:.0}, {z:.0} · height {y:.1} ft");
+        }
         let water = self.under_water.map(|w| format!(" · water {w:.1} ft"));
-        format!("Ground here {ground:.1} ft{}", water.unwrap_or_default())
+        format!(
+            "At {x:.0}, {z:.0} · ground {y:.1} ft{}",
+            water.unwrap_or_default()
+        )
     }
 
     /// The settings of the tool chosen, such as the brush's size and strength.

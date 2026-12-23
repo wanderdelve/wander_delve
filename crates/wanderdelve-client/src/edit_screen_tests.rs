@@ -1,4 +1,4 @@
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use wanderdelve_source::land::{Chunk, Land};
 use wanderdelve_source::{Manifest, Package};
 
@@ -315,7 +315,17 @@ fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
     }
     harness.event(egui::Event::PointerMoved(at));
     testing::settle(&mut harness);
-    assert!(harness.query_by_label_contains("Ground here").is_some());
+    let node = harness.query_by_label_contains("· ground").unwrap();
+    let said = node
+        .accesskit_node()
+        .label()
+        .or(node.accesskit_node().value())
+        .unwrap();
+    let across: Vec<f64> = said["At ".len()..said.find(" ·").unwrap()]
+        .split(", ")
+        .map(|v| v.parse().unwrap())
+        .collect();
+    assert_eq!(across.len(), 2, "where it is on the map, then its height: {said}");
 
     click(&mut harness, "Fill water");
     wait_for(&mut harness, Tool::Fill.tip());
