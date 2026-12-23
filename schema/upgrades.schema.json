@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "upgrades.schema.json",
+  "title": "Upgrades",
+  "description": "What a release of its package changed the ids of, for characters to keep what they had: one record a release, in records/upgrades/. When a Game moves to a newer release, each of the package's records newer than the release the Game had applies, in order of version. Each map takes something a character has, by its old id as the package named it, to what the character gets for it. An empty list means it just goes. Only an id change needs one: a name change breaks nothing.",
+  "type": "object",
+  "required": [
+    "id",
+    "version"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9]+-[0-9]+$",
+      "description": "the version, its dot a dash, such as 0-4"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "the release of the package that made these changes, such as 0.4"
+    },
+    "items": {
+      "$ref": "#/$defs/map",
+      "description": "items, by id: for each one had, what it's given, for a stack each of its count"
+    },
+    "quests": {
+      "$ref": "#/$defs/map",
+      "description": "quests, by id: a quest it's given takes the old one's progress"
+    },
+    "flags": {
+      "$ref": "#/$defs/map",
+      "description": "flags, by id"
+    },
+    "recipes": {
+      "$ref": "#/$defs/map",
+      "description": "recipes, by id: a recipe it's given goes to the profession that knew the old one"
+    },
+    "notes": {
+      "type": "string",
+      "description": "what changed, for authors"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "map": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9_/:-]*$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/give"
+        }
+      }
+    },
+    "give": {
+      "description": "one thing it's given: an item, as many as count says, gold in copper, a quest, a flag or a recipe",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["item"],
+          "properties": {
+            "item": {"type": "string", "minLength": 1},
+            "count": {"type": "integer", "minimum": 1}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["gold"],
+          "properties": {"gold": {"type": "integer", "minimum": 1}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["quest"],
+          "properties": {"quest": {"type": "string", "minLength": 1}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["flag"],
+          "properties": {"flag": {"type": "string", "minLength": 1}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["recipe"],
+          "properties": {"recipe": {"type": "string", "minLength": 1}},
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

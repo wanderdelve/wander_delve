@@ -428,6 +428,7 @@ mod tests {
         assert_eq!(m, {
             let mut m = Manifest::new("x", "X");
             m.version = "1.0".parse().unwrap();
+            m.format = "1.0".parse().unwrap();
             m.old_kind = Some("world".to_string());
             m
         });

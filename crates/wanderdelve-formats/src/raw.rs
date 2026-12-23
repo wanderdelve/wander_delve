@@ -150,11 +150,12 @@ impl Raw {
         })
     }
 
-    /// It written as a release, which it has to be in this app's format for: its manifest with
-    /// what it holds, read afresh from what it has, and its records file written as this app
-    /// writes one, so the same contents always make the same bytes.
+    /// It written as a release in this app's format, which it has to be in this app's major for,
+    /// at this app's minor or one before, which a minor only adds to: its manifest with what it
+    /// holds, read afresh from what it has, and its records file written as this app writes one,
+    /// so the same contents always make the same bytes.
     pub fn write(self) -> Result<Release, Error> {
-        if self.format != FORMAT {
+        if self.format.major != FORMAT.major || self.format > FORMAT {
             return Err(Error::Invalid(
                 self.manifest_name(),
                 format!("is in format {}, not this app's {FORMAT}", self.format),

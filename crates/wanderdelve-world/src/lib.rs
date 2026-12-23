@@ -36,6 +36,7 @@ pub mod source;
 mod source_tests;
 #[cfg(test)]
 mod testworld;
+pub mod upgrades;
 pub mod zones;
 
 pub use bodies::body_reach;
@@ -139,6 +140,9 @@ pub struct World {
     pub daily_reset: u32,
     /// Its achievements, its own and the stock ones it doesn't turn off.
     pub achievements: achievements::Achievements,
+    /// What each release of each of its packages changed the ids of, in order of package and
+    /// version.
+    pub upgrades: Vec<upgrades::Upgrades>,
 }
 
 /// Where a character that lets go of its body goes as a ghost, and where its spirit healer stands:
@@ -621,6 +625,7 @@ impl World {
                 .map_or(DEFAULT_DAILY_RESET, |h| h as u32),
             source: source.clone(),
             achievements: achievements::Achievements::default(),
+            upgrades: upgrades::read_upgrades(&source),
         };
         w.achievements = achievements::read_achievements(&w, &source);
         for i in 0..w.placed.len() {

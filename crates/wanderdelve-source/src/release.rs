@@ -132,11 +132,12 @@ pub fn build(path: &Path) -> Result<Release, Error> {
 /// The release of a manifest, with what it holds already set, its records file's contents and
 /// every other file it keeps, by path.
 pub fn assemble(
-    manifest: Manifest,
+    mut manifest: Manifest,
     contents: &Contents,
     files: Vec<(String, Vec<u8>)>,
 ) -> Result<Release, Error> {
     manifest.check()?;
+    manifest.format = crate::FORMAT;
     let mut zipped: Vec<(String, Vec<u8>)> = vec![
         (
             MANIFEST.to_string(),
