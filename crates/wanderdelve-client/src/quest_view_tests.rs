@@ -296,6 +296,22 @@ fn an_offered_quests_rewards_only_show_till_its_handed_in() {
 }
 
 #[test]
+fn rewards_are_a_list_a_row_an_item() {
+    let mut quests = Quests::default();
+    quests.hear(&quest("ready", sword()), 0.0);
+    let h = harness(None, quests);
+    let (sword, shield) = (h.get_by_label("Sword").rect(), h.get_by_label("Shield").rect());
+    assert!(
+        shield.top() >= sword.bottom() && shield.left() == sword.left(),
+        "one under the other: {sword:?} {shield:?}"
+    );
+    assert!(
+        sword.width() > 2.0 * crate::items_view::SLOT,
+        "room for its name: {sword:?}"
+    );
+}
+
+#[test]
 fn the_logs_rewards_only_show() {
     let mut quests = Quests::default();
     quests.hear(

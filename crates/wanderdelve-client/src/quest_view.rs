@@ -10,7 +10,7 @@ use wanderdelve_protocol::messages::{
     QuestHandInFromClient, QuestObjective, QuestOpenFromClient, ShownItem,
 };
 
-use crate::items_view::{shown_cell, slot_cell};
+use crate::items_view::item_row;
 use crate::phone_windows::{self, OnPhone, Side};
 use crate::quests::{self, Quests};
 use crate::scene::Scene;
@@ -404,12 +404,8 @@ fn rewards(
     if !paid.is_empty() {
         ui.label(paid.join(", "));
     }
-    if !items.is_empty() {
-        ui.horizontal_wrapped(|ui| {
-            for item in items {
-                shown_cell(ui, item, level);
-            }
-        });
+    for item in items {
+        item_row(ui, item, false, false, level);
     }
     let mut chose = None;
     if !choice.is_empty() {
@@ -417,20 +413,18 @@ fn rewards(
             Choosing::Later => "You'll choose one:",
             Choosing::Now(_) => "Choose one:",
         }));
-        ui.horizontal_wrapped(|ui| {
-            for (k, item) in choice.iter().enumerate() {
-                match choosing {
-                    Choosing::Later => {
-                        shown_cell(ui, item, level);
-                    }
-                    Choosing::Now(picked) => {
-                        if slot_cell(ui, &item.at, Some(item), picked == Some(k), level).clicked() {
-                            chose = Some(k);
-                        }
+        for (k, item) in choice.iter().enumerate() {
+            match choosing {
+                Choosing::Later => {
+                    item_row(ui, item, false, false, level);
+                }
+                Choosing::Now(picked) => {
+                    if item_row(ui, item, picked == Some(k), true, level).clicked() {
+                        chose = Some(k);
                     }
                 }
             }
-        });
+        }
     }
     chose
 }

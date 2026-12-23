@@ -21,6 +21,8 @@ pub const SLOT: f32 = 44.0;
 
 /// How many carried slots a row of the Bags window holds.
 const ROW: usize = 8;
+/// The widest an item row is, a slot then its name.
+const ROW_PX: f32 = 320.0;
 
 /// Who's wearing it, for the Character window and what tooltips say you can't.
 #[derive(Debug, Clone, Default)]
@@ -311,11 +313,6 @@ impl ItemsWindows {
     }
 }
 
-/// An item shown only to look at, as an offered quest's rewards are: its tooltip, and no click.
-pub fn shown_cell(ui: &mut egui::Ui, item: &ShownItem, level: i64) -> egui::Response {
-    cell(ui, "", Some(item), false, level, Sense::hover())
-}
-
 /// A slot showing `item`, or the empty place: the item's icon, or its initials where it has none,
 /// and how many, in a box edged in its quality's color, red when it's broken, its tooltip on hover, labelled with its name or the place's.
 pub fn slot_cell(
@@ -332,6 +329,41 @@ pub fn slot_cell(
         Sense::click_and_drag()
     };
     cell(ui, place, item, picked, level, sense)
+}
+
+/// A row for an item: its slot, then its name in its quality's colour, a click to pick if
+/// `picks`, its tooltip on hover, as a quest's rewards list them.
+pub fn item_row(
+    ui: &mut egui::Ui,
+    item: &ShownItem,
+    picked: bool,
+    picks: bool,
+    level: i64,
+) -> egui::Response {
+    let sense = if picks { Sense::click() } else { Sense::hover() };
+    let width = ui.available_width().clamp(SLOT, ROW_PX);
+    let (row, response) = ui.allocate_exact_size(Vec2::new(width, SLOT), sense);
+    let role = if picks {
+        egui::Role::Button
+    } else {
+        egui::Role::Image
+    };
+    response.widget_info(|| egui::WidgetInfo::labeled(role, true, &item.name));
+    let painter = ui.painter_at(row);
+    if picked || response.hovered() && picks {
+        painter.rect_filled(row, 4.0, theme::PANEL_HOVER);
+    }
+    let tile = egui::Rect::from_min_size(row.min, Vec2::splat(SLOT));
+    paint_tile(&painter, tile, "", Some(item), picked, false);
+    let at = egui::pos2(tile.right() + 8.0, row.center().y);
+    let name = painter.layout(
+        item.name.clone(),
+        egui::FontId::proportional(14.0),
+        items::quality_color(&item.quality),
+        row.right() - at.x,
+    );
+    painter.galley(at - egui::vec2(0.0, name.size().y / 2.0), name, theme::TEXT);
+    response.on_hover_ui(|ui| tooltip(ui, item, level))
 }
 
 fn cell(
@@ -354,11 +386,25 @@ fn cell(
     };
     response.widget_info(|| egui::WidgetInfo::labeled(role, true, &label));
     let painter = ui.painter_at(rect);
-    let fill = if response.hovered() && sense.senses_click() {
-        theme::PANEL_HOVER
-    } else {
-        theme::PANEL
-    };
+    let hovered = response.hovered() && sense.senses_click();
+    paint_tile(&painter, rect, place, item, picked, hovered);
+    match item {
+        Some(item) => response.on_hover_ui(|ui| tooltip(ui, item, level)),
+        None => response,
+    }
+}
+
+/// A slot's box with `item` in it, or the empty place: the item's icon, or its initials where it
+/// has none, and how many, edged in its quality's colour, red when it's broken.
+fn paint_tile(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    place: &str,
+    item: Option<&ShownItem>,
+    picked: bool,
+    hovered: bool,
+) {
+    let fill = if hovered { theme::PANEL_HOVER } else { theme::PANEL };
     painter.rect_filled(rect, 4.0, fill);
     let edge = match item {
         Some(_) if picked => Stroke::new(2.0, theme::ACCENT),
@@ -376,7 +422,7 @@ fn cell(
             };
             let tint = items::icon_tint(item);
             let letters = initials(&item.name);
-            crate::icons::paint_or_letters(&painter, rect, &item.icon, tint, &letters, font.clone(), color);
+            crate::icons::paint_or_letters(painter, rect, &item.icon, tint, &letters, font.clone(), color);
             if item.count > 1 {
                 painter.text(
                     rect.right_bottom() + egui::vec2(-3.0, -2.0),
@@ -397,10 +443,6 @@ fn cell(
             );
         }
         None => {}
-    }
-    match item {
-        Some(item) => response.on_hover_ui(|ui| tooltip(ui, item, level)),
-        None => response,
     }
 }
 
