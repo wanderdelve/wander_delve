@@ -1,4 +1,4 @@
-//! Icons: the small pictures items, item templates and professions show, each a white shape on a
+//! Icons: the small pictures items, item templates, professions, abilities and statuses show, each a white shape on a
 //! clear ground in an SVG file. An icon is an asset of kind `icons` in any package, `<name>.json`
 //! naming `<name>.svg` and its author.
 //!
@@ -73,6 +73,57 @@ impl Icons {
             Some(member) => member.folder.read(&found.listed.path),
             None => Ok(None),
         }
+    }
+}
+
+/// The kinds of record whose own `icon` names an icon.
+const WITH_ICONS: [&str; 5] = ["items", "item-templates", "professions", "abilities", "statuses"];
+
+/// The kinds of record holding abilities and statuses that name icons.
+const HOLDING_ICONS: [&str; 2] = ["classes", "kits"];
+
+/// The icons a record of `kind` names, each with what names it: "" for the record itself, or
+/// `ability <id>` or `status <id>` for one it holds.
+pub fn named_by(kind: &str, record: &serde_json::Value) -> Vec<(String, String)> {
+    fn icon(v: &serde_json::Value) -> Option<&str> {
+        v.get("icon")
+            .and_then(serde_json::Value::as_str)
+            .filter(|i| !i.is_empty())
+    }
+    let mut out = Vec::new();
+    if WITH_ICONS.contains(&kind)
+        && let Some(i) = icon(record)
+    {
+        out.push((String::new(), i.to_string()));
+    }
+    if HOLDING_ICONS.contains(&kind) {
+        for (list, what) in [("abilities", "ability"), ("statuses", "status")] {
+            let parts = record.get(list).and_then(serde_json::Value::as_array);
+            for part in parts.into_iter().flatten() {
+                if let Some(i) = icon(part) {
+                    let id = part
+                        .get("id")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or_default();
+                    out.push((format!("{what} {id}"), i.to_string()));
+                }
+            }
+        }
+    }
+    out
+}
+
+impl Icons {
+    /// What of a record of `kind` names an icon this set hasn't got, as sentences.
+    pub fn missing(&self, kind: &str, record: &serde_json::Value) -> Vec<String> {
+        named_by(kind, record)
+            .into_iter()
+            .filter(|(_, icon)| self.find(icon).is_none())
+            .map(|(what, icon)| match what.as_str() {
+                "" => format!("icon {icon} isn't in any package here"),
+                _ => format!("{what}'s icon {icon} isn't in any package here"),
+            })
+            .collect()
     }
 }
 

@@ -7,7 +7,7 @@
 //! (`tracing::warn!`), naming the file; the compactor gathers those warnings as its problems. Then
 //! it checks that what each record names is there, by the schemas' `x-refers` marks
 //! (`wanderdelve_world::references`): a quest's giver, a loot table's items, a spawn's creature.
-//! An item's icon is checked apart, since a bare icon name is any package's (`wanderdelve_source::icons`).
+//! An icon is checked apart, since a bare icon name is any package's (`wanderdelve_source::icons`).
 
 mod dungeons;
 
@@ -295,11 +295,8 @@ fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
     out
 }
 
-/// The kinds of record whose `icon` names an icon.
-const WITH_ICONS: [&str; 3] = ["items", "item-templates", "professions"];
-
-/// The icons the package's items, item templates and professions name that no package of `set`
-/// has, each saying which record, or why the icons can't be listed.
+/// The icons the package's records name that no package of `set` has, each saying which record and
+/// which of its abilities or statuses, or why the icons can't be listed.
 fn unknown_icons(package: &Package, set: &PackageSet) -> Vec<String> {
     use wanderdelve_source::icons::Icons;
     let icons = match Icons::of(set, &package.manifest.slug) {
@@ -308,12 +305,12 @@ fn unknown_icons(package: &Package, set: &PackageSet) -> Vec<String> {
     };
     let mut out = Vec::new();
     each_record(package, |file, _, kind, record| {
-        let icon = record.get("icon").and_then(serde_json::Value::as_str);
-        if let Some(icon) = icon.filter(|_| WITH_ICONS.contains(&kind))
-            && icons.find(icon).is_none()
-        {
-            out.push(format!("{file}: icon {icon} isn't in any package here"));
-        }
+        out.extend(
+            icons
+                .missing(kind, record)
+                .into_iter()
+                .map(|p| format!("{file}: {p}")),
+        );
     });
     out
 }

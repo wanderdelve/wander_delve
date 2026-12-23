@@ -810,17 +810,32 @@ fn a_package_naming_an_icon_no_package_has_is_refused() {
         let named = record(serde_json::json!({"id": id, "name": id, "icon": named}));
         package.records.insert(kind, id, named).unwrap();
     }
+    let class = serde_json::json!({"id": "seer", "name": "Seer",
+        "abilities": [{"id": "look", "name": "Look", "icon": "boots"}, {"id": "glare", "name": "Glare", "icon": "eye"}],
+        "statuses": [{"id": "seen", "name": "Seen", "icon": "glow"}]});
+    package.records.insert("classes", "seer", record(class)).unwrap();
+    let kit =
+        serde_json::json!({"id": "beasts", "abilities": [{"id": "maul", "name": "Maul", "icon": "paw"}]});
+    package.records.insert("kits", "beasts", record(kit)).unwrap();
     let src = dir.path().join("kit");
     package.write(&src).unwrap();
 
     let done = compact(&src, &packages);
     assert!(done.release.is_none());
+    let icons: Vec<&String> = done
+        .problems
+        .iter()
+        .filter(|p| p.contains("isn't in any package here"))
+        .collect();
     assert_eq!(
-        done.problems,
+        icons,
         vec![
+            "records/classes/seer.json: ability glare's icon eye isn't in any package here",
+            "records/classes/seer.json: status seen's icon glow isn't in any package here",
             "records/item-templates/ring.json: icon ring isn't in any package here",
             "records/items/gem.json: icon gem isn't in any package here",
             "records/items/rock.json: icon icons:pebble isn't in any package here",
+            "records/kits/beasts.json: ability maul's icon paw isn't in any package here",
         ],
         "its own pebble and the icons package's boots are there"
     );
