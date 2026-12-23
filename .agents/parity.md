@@ -28,7 +28,7 @@ Messages the native client uses that the Go server doesn't have:
 
 ## Ported differently
 
-- People are drawn on bodies of their own, not the old client's: about four heads tall, with a body type (male, andro or female) in place of the Bust slider and six hair styles. They wear no armor or beards yet. Creatures on a person's skeleton keep the old client's bodies, and people no longer use the packages' `humanoid` model.
+- People are drawn on bodies of their own, not the old client's: about four heads tall, with a body type (male, andro or female) in place of the Bust slider and six hair styles. Their armor is built on the same tubes in its own colors, each type as the old armor reads (a cloth robe and hat, leather with a brimmed hat, chain marked as mail with a coif, plate with an open-faced helm), but every piece is worn fine: tattered and savage wait. Without shoulder armor there are no pads. They have no beards yet. Creatures on a person's skeleton keep the old client's bodies, and people no longer use the packages' `humanoid` model.
 - A patroller keeps to the floor it's placed on, in a cave, on a bridge or in a building. Go put every patroller on the ground.
 - Every character has Stealth, beside Homeward, and using it again ends it. In Go only a class or origin gave stealth.
 - A tree or object placed in a tile stands on the lowest ground round its footprint that's there. Go counted ground past the world's edge as 0, which sank one on the edge to 0.
