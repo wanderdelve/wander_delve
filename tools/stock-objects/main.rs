@@ -26,6 +26,9 @@ mod dens_tests;
 mod farmyard;
 #[cfg(test)]
 mod farmyard_tests;
+mod fort;
+#[cfg(test)]
+mod fort_tests;
 mod furniture;
 #[cfg(test)]
 mod furniture_tests;
