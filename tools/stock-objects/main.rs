@@ -67,6 +67,9 @@ mod natural_tests;
 mod paintings;
 #[cfg(test)]
 mod paintings_tests;
+mod quest;
+#[cfg(test)]
+mod quest_tests;
 mod rebuild;
 #[cfg(test)]
 mod rebuild_tests;

@@ -123,6 +123,10 @@ pub const ALL: &[Collection] = &[
         build: crate::roads::build,
     },
     Collection {
+        name: "quest",
+        build: crate::quest::build,
+    },
+    Collection {
         name: "mines",
         build: crate::mines::build,
     },
