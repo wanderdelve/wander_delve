@@ -261,6 +261,9 @@ fn level_with(g: Option<&dyn NavGround>, feet: f64, b: [f64; 3]) -> bool {
     g.is_none_or(|g| same_level(g, feet, b))
 }
 
+/// The deepest drop a wandering mob walks off, ft: a mob's step.
+const WANDER_DROP_FT: f64 = 4.0;
+
 fn straight(g: Option<&dyn NavGround>, a: [f64; 3], b: [f64; 3]) -> bool {
     g.is_none_or(|g| goes_straight(g, a, b))
 }
@@ -526,7 +529,7 @@ impl<S: CombatState> Combat<S> {
             return;
         };
         if let Some(goal) = d.mind.goal {
-            if self.walk(m, goal, WALK_FT, 0.0, "walk", dt, now) {
+            if self.stroll(m, goal, dt, now) {
                 let every = WANDER_EVERY * (1.0 + (self.roll)());
                 if let Some(d) = self.mob_mut(m) {
                     d.mind.goal = None;
@@ -562,6 +565,76 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
+    /// Takes a wandering mob straight toward a place at a walk, and says whether it's done: there,
+    /// or stopped by something in the way, a drop or the edge of the land, as it would be there.
+    /// It finds no way round.
+    pub(crate) fn stroll(&mut self, m: i64, to: [f64; 3], dt: f64, now: Time) -> bool {
+        let Some(u) = self.units.get(&m) else {
+            return false;
+        };
+        let (from, yaw_was) = (u.body.at, u.body.yaw);
+        let Some(speed) = self.pace(m, WALK_FT, now) else {
+            self.say(m, from, yaw_was, still(), now);
+            return false;
+        };
+        let ground = self.ground_for(m);
+        let g = ground.as_deref();
+        let swimming = swims(g, from);
+        let gap = horizontal(from, to);
+        if gap <= 0.01 && (!swimming || distance(from, to) <= 1.01) {
+            self.say(m, from, yaw_was, still(), now);
+            return true;
+        }
+        // While the ground on the way is still being made, it waits rather than hold up the game.
+        if g.is_some_and(|g| !g.ready(from, to)) {
+            self.say(m, from, yaw_was, still(), now);
+            return false;
+        }
+        let share = (speed * dt).min(gap) / gap.max(1e-9);
+        let mut step = [
+            from[0] + (to[0] - from[0]) * share,
+            from[1],
+            from[2] + (to[2] - from[2]) * share,
+        ];
+        if swimming {
+            step[1] += (to[1] - from[1]).max(-speed * dt).min(speed * dt);
+        }
+        let end = stop_at(g, from, step);
+        let blocked =
+            horizontal(from, end) < 0.9 * horizontal(from, step) || end[1] < from[1] - WANDER_DROP_FT;
+        if blocked {
+            self.say(m, from, yaw_was, still(), now);
+            return true;
+        }
+        let yaw = if gap < 0.01 {
+            yaw_was
+        } else {
+            (to[0] - from[0]).atan2(to[2] - from[2])
+        };
+        let walking = Move {
+            forward: 1,
+            gait: "walk".to_string(),
+            ..Move::default()
+        };
+        self.say(m, end, yaw, walking, now);
+        false
+    }
+
+    /// How fast a mob goes at `speed`, as it's slowed, or None while it's held still.
+    fn pace(&self, m: i64, mut speed: f64, now: Time) -> Option<f64> {
+        let u = self.units.get(&m)?;
+        if !u.statuses.is_empty() {
+            if holds_still(&self.controls_on(m)) {
+                return None;
+            }
+            let ms = self.stats_of(m, None, now).movement_speed;
+            if ms >= 0.0 && ms != 100.0 {
+                speed *= ms / 100.0;
+            }
+        }
+        Some(speed)
+    }
+
     /// Takes a mob toward a place at a speed, stopping `short` of it, and says whether it's there.
     /// It goes round what it can't climb or walk through, by a path it finds again as the place
     /// moves. With no way there, one on its way home is put there, one fighting gives up, and one
@@ -582,16 +655,11 @@ impl<S: CombatState> Combat<S> {
         };
         let (from, yaw_was) = (u.body.at, u.body.yaw);
         // Rooted, stunned or otherwise held, it stands where it is; slowed, it goes slower.
-        if !u.statuses.is_empty() {
-            if holds_still(&self.controls_on(m)) {
-                self.say(m, from, yaw_was, still(), now);
-                return false;
-            }
-            let ms = self.stats_of(m, None, now).movement_speed;
-            if ms >= 0.0 && ms != 100.0 {
-                speed *= ms / 100.0;
-            }
-        }
+        let Some(paced) = self.pace(m, speed, now) else {
+            self.say(m, from, yaw_was, still(), now);
+            return false;
+        };
+        speed = paced;
         let ground = self.ground_for(m);
         let g = ground.as_deref();
         // Swimming, it goes up and down too, more slowly than it runs unless it's at home in water.

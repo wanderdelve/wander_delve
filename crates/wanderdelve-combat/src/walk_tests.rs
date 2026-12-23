@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use wanderdelve_ground::{Result, Sample};
-use wanderdelve_nav::testing::{Docked, Storied, decks_world, gapped, ground_at};
+use wanderdelve_nav::testing::{Docked, Storied, decks_world, gapped, ground_at, ramped};
 use wanderdelve_nav::{NavGround, PATH_FAR_FT, RUN_FT, SWIM_FT, find_path, horizontal, stopping_at};
 
 use crate::combat::distance;
@@ -36,6 +36,49 @@ fn a_mob_walks_round_a_wall() {
     let goal = [130.0, 50.0, 0.0];
     f.walk_for(M, goal, WALK_FT, 0.0, "walk", 600);
     assert!(horizontal(f.at(M), goal) <= 0.1, "it got to {:?}", f.at(M));
+}
+
+/// Strolls a walker toward `to` as a wanderer does, for at most `ticks` ticks, and says whether it
+/// was done in them: there, or stopped.
+fn stroll_for(f: &mut Fight, to: [f64; 3], ticks: usize) -> bool {
+    let dt = crate::time::secs(crate::COMBAT_TICK);
+    for _ in 0..ticks {
+        let now = f.now();
+        if f.cm.stroll(M, to, dt, now) {
+            return true;
+        }
+        f.wait(dt);
+    }
+    false
+}
+
+#[test]
+fn a_wanderer_walks_straight_to_its_spot_without_finding_a_way() {
+    let mut f = walking_on(Arc::new(gapped()), [80.0, 50.0, 0.0]);
+    let goal = [60.0, 50.0, 20.0];
+    assert!(stroll_for(&mut f, goal, 600), "it got there");
+    assert!(horizontal(f.at(M), goal) <= 0.01, "it's at {:?}", f.at(M));
+    assert!(f.mind(M).path.is_none(), "it found no way");
+    assert_eq!(f.cm.searches, 0);
+}
+
+#[test]
+fn a_wanderer_stops_at_a_wall_rather_than_go_round() {
+    let mut f = walking_on(Arc::new(gapped()), [80.0, 50.0, 0.0]);
+    assert!(stroll_for(&mut f, [130.0, 50.0, 0.0], 600), "it stopped");
+    let at = f.at(M);
+    assert!(
+        (95.0..100.0).contains(&at[0]) && at[2] == 0.0,
+        "it stopped at {at:?}"
+    );
+}
+
+#[test]
+fn a_wanderer_stops_at_the_top_of_a_drop() {
+    let mut f = walking_on(Arc::new(ramped()), [110.0, 80.0, 50.0]);
+    assert!(stroll_for(&mut f, [70.0, 50.0, 50.0], 600), "it stopped");
+    let at = f.at(M);
+    assert!(at[0] >= 99.0 && at[1] == 80.0, "it stayed up top, at {at:?}");
 }
 
 #[test]
