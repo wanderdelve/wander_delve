@@ -61,6 +61,9 @@ mod trades_tests;
 mod village;
 #[cfg(test)]
 mod village_tests;
+mod war;
+#[cfg(test)]
+mod war_tests;
 mod woodland;
 #[cfg(test)]
 mod woodland_tests;
