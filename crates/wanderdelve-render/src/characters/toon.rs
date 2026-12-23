@@ -9,7 +9,7 @@ use std::f32::consts::{PI, TAU};
 use glam::{Quat, Vec3};
 
 use super::body::{BodyMesh, Bone};
-use super::look::Look;
+use super::look::{Look, armor_colors};
 use super::math::hex;
 use super::mesh::Paint;
 
@@ -339,18 +339,26 @@ fn two(a: u16, b: u16, wa: f32) -> Skin {
 
 /// How far a tube's ring is pushed out at a fraction along it, in a direction round it.
 type Push = Box<dyn Fn(f32, Vec3) -> f32>;
+/// Whether a tube is chain mail at a fraction along it.
+type MailAt = Box<dyn Fn(f32) -> bool>;
 
-/// A mesh being built: each triangle's corners, its color and part, and each corner's bones.
+/// A mesh being built: each triangle's corners, its color, part and whether it's mail, and each
+/// corner's bones.
 #[derive(Default)]
 struct Build {
     corners: Vec<Vec3>,
     colors: Vec<[f32; 3]>,
     skins: Vec<Skin>,
     parts: Vec<u16>,
+    mails: Vec<bool>,
     /// The part the next faces belong to.
     part: u16,
+    /// Whether the next faces are mail.
+    mail: bool,
     /// A push for the next tube's rings.
     push: Option<Push>,
+    /// Where the next tube is mail.
+    mail_at: Option<MailAt>,
 }
 
 impl Build {
@@ -360,6 +368,7 @@ impl Build {
             self.colors.push(c);
             self.skins.push(b[k]);
             self.parts.push(self.part);
+            self.mails.push(self.mail);
         }
     }
 
@@ -388,6 +397,8 @@ impl Build {
         let x = (side - axis * side.dot(axis)).normalize();
         let z = axis.cross(x);
         let push = self.push.take();
+        let mail_at = self.mail_at.take();
+        let was = self.mail;
         let ring = |f: f32| -> Vec<Vec3> {
             let (rx, rz) = radius(f);
             let c = a + (b - a) * f;
@@ -400,11 +411,13 @@ impl Build {
                 })
                 .collect()
         };
+        let mail = |f: f32| was || mail_at.as_ref().is_some_and(|m| m(f));
         for w in rings.windows(2) {
             let (f0, f1) = (w[0], w[1]);
             let (r0, r1) = (ring(f0), ring(f1));
             let (b0, b1) = (bones(f0), bones(f1));
             let c = color((f0 + f1) / 2.0);
+            self.mail = mail((f0 + f1) / 2.0);
             for k in 0..sides {
                 let n = (k + 1) % sides;
                 self.flipped([r0[k], r1[k], r1[n]], c, [b0, b1, b1]);
@@ -417,6 +430,7 @@ impl Build {
                 let mid = a + (b - a) * f;
                 let bb = bones(f);
                 let c = color(f);
+                self.mail = mail(f);
                 for k in 0..sides {
                     let n = (k + 1) % sides;
                     if first {
@@ -427,6 +441,7 @@ impl Build {
                 }
             }
         }
+        self.mail = was;
     }
 
     /// An egg round `c`, with half-sizes `r` along `x`, `up` and `x × up`, narrower toward the
@@ -461,9 +476,14 @@ impl Build {
             }
         }
     }
+
+    /// An egg in the world's own directions, up and to the left.
+    fn ball(&mut self, c: Vec3, r: Vec3, taper: f32, color: [f32; 3], bone: u16, sides: usize) {
+        self.egg(c, r, Vec3::X, Vec3::Y, taper, color, bone, sides);
+    }
 }
 
-/// The colors a body wears that the look doesn't choose.
+/// The colors a body wears that neither the look nor its armor chooses.
 const BOOTS: [f32; 3] = [0.22, 0.13, 0.08];
 const LEATHER: [f32; 3] = [0.5, 0.33, 0.19];
 
@@ -471,9 +491,108 @@ fn shade(c: [f32; 3], f: f32) -> [f32; 3] {
     c.map(|v| (v * f).min(1.0))
 }
 
-/// The parts a body's corners belong to, by their places.
-const PARTS: [&str; 2] = ["body", "hair"];
+/// The parts a body's corners belong to, by their places: its own, its hair, and its armor by
+/// slot.
+const PARTS: [&str; 8] = [
+    "body",
+    "hair",
+    "armor:head",
+    "armor:shoulders",
+    "armor:chest",
+    "armor:hands",
+    "armor:legs",
+    "armor:feet",
+];
+const BODY_PART: u16 = 0;
 const HAIR_PART: u16 = 1;
+
+/// Armor's types, as a body builds them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kind {
+    /// Soft cloth: a robe, a mantle, wraps and a soft hat.
+    Cloth,
+    /// Hide: a jerkin, pads, gloves, boots and a brimmed hat.
+    Leather,
+    /// Chain mail, marked for the mail texture: a hauberk, a coif, mittens.
+    Chain,
+    /// Steel plate: a breastplate and fauld, pauldrons, gauntlets, greaves and an open helm.
+    Plate,
+}
+
+/// A piece of armor a body wears: its type, its main and trim colors, and the part it builds.
+#[derive(Debug, Clone, Copy)]
+struct Piece {
+    kind: Kind,
+    main: [f32; 3],
+    trim: [f32; 3],
+    part: u16,
+}
+
+/// The armor a body wears, by slot.
+#[derive(Debug, Default, Clone, Copy)]
+struct Armor {
+    head: Option<Piece>,
+    shoulders: Option<Piece>,
+    chest: Option<Piece>,
+    hands: Option<Piece>,
+    legs: Option<Piece>,
+    feet: Option<Piece>,
+}
+
+impl Armor {
+    /// The armor a look wears, each piece in its own colors or else its type's.
+    fn of(look: &Look) -> Armor {
+        let piece = |slot: &str| -> Option<Piece> {
+            let p = look.armor_in(slot)?;
+            let kind = match p.kind.as_str() {
+                "cloth" => Kind::Cloth,
+                "leather" => Kind::Leather,
+                "chain" => Kind::Chain,
+                "plate" => Kind::Plate,
+                _ => return None,
+            };
+            let usual = armor_colors(&p.kind);
+            let color = |i: usize| {
+                let c = hex(&p.colors[i]).map(|v| v as f32);
+                if c.iter().all(|v| v.is_finite()) {
+                    c
+                } else {
+                    hex(usual[i]).map(|v| v as f32)
+                }
+            };
+            let part = PARTS.iter().position(|n| *n == format!("armor:{slot}"))? as u16;
+            Some(Piece {
+                kind,
+                main: color(0),
+                trim: color(1),
+                part,
+            })
+        };
+        Armor {
+            head: piece("head"),
+            shoulders: piece("shoulders"),
+            chest: piece("chest"),
+            hands: piece("hands"),
+            legs: piece("legs"),
+            feet: piece("feet"),
+        }
+    }
+}
+
+/// How much bigger than the body under it a piece of each type stands.
+fn bulk(piece: Option<Piece>) -> f32 {
+    match piece.map(|p| p.kind) {
+        None => 1.0,
+        Some(Kind::Cloth) => 1.03,
+        Some(Kind::Leather) => 1.05,
+        Some(Kind::Chain) => 1.06,
+        Some(Kind::Plate) => 1.1,
+    }
+}
+
+fn is(piece: Option<Piece>, kind: Kind) -> bool {
+    piece.is_some_and(|p| p.kind == kind)
+}
 
 /// A person's body for a look.
 pub fn person_mesh(look: &Look) -> BodyMesh {
@@ -487,24 +606,14 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
             .filter(|c| c.iter().all(|v| v.is_finite()))
             .unwrap_or(or)
     };
-    let skin = color("skin", [0.92, 0.74, 0.6]);
-    let hair = color("hair", [0.42, 0.25, 0.12]);
-    let eyes = shade(color("eyes", [0.2, 0.15, 0.1]), 0.45);
-    let shirt = color("primary", [0.16, 0.3, 0.58]);
-    let trousers = color("secondary", [0.36, 0.25, 0.16]);
-    let steel = color("steel", [0.62, 0.64, 0.68]);
-    let b = parts(
-        &shape,
-        look,
-        Colors {
-            skin,
-            hair,
-            eyes,
-            shirt,
-            trousers,
-            steel,
-        },
-    );
+    let colors = Colors {
+        skin: color("skin", [0.92, 0.74, 0.6]),
+        hair: color("hair", [0.42, 0.25, 0.12]),
+        eyes: shade(color("eyes", [0.2, 0.15, 0.1]), 0.45),
+        shirt: color("primary", [0.16, 0.3, 0.58]),
+        trousers: color("secondary", [0.36, 0.25, 0.16]),
+    };
+    let b = parts(&shape, look, &Armor::of(look), &colors);
     let n = b.corners.len();
     let mut paint_list: Vec<Paint> = Vec::new();
     let mut paints = Vec::with_capacity(n);
@@ -525,7 +634,7 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         colors: b.colors.iter().flatten().copied().collect(),
         skin_index: b.skins.iter().flat_map(|s| s.0).collect(),
         skin_weight: b.skins.iter().flat_map(|s| s.1).collect(),
-        mail: vec![0.0; n],
+        mail: b.mails.iter().map(|&m| f32::from(u8::from(m))).collect(),
         scale: look.height / 6.0,
         glow: false,
         tinted: Vec::new(),
@@ -546,7 +655,6 @@ struct Colors {
     eyes: [f32; 3],
     shirt: [f32; 3],
     trousers: [f32; 3],
-    steel: [f32; 3],
 }
 
 /// A bone's place in BONES.
@@ -557,29 +665,48 @@ fn bone(name: &str) -> u16 {
         .expect("a person's bone") as u16
 }
 
-/// The body's tubes and eggs, on its bones as they rest.
-fn parts(shape: &Shape, look: &Look, c: Colors) -> Build {
+/// The body's tubes and eggs, on its bones as they rest, in its armor.
+fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     let j = Joints::of(shape);
-    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let up = Vec3::Y;
     let mut b = Build::default();
-    let rings5 = [0.0, 0.2, 0.5, 0.8, 1.0];
-    let Colors {
-        skin,
-        hair,
-        eyes,
-        shirt,
-        trousers,
-        steel,
-    } = c;
+    torso(&mut b, shape, &j, armor, c);
+    // The neck.
+    let (neck, head) = (bone("neck_01"), bone("head"));
+    let skin = c.skin;
+    b.tube(
+        j.head - up * 0.15,
+        j.head + up * 0.25,
+        Vec3::X,
+        8,
+        &[0.0, 1.0],
+        |_| (0.17, 0.16),
+        |_| skin,
+        move |f| if f < 0.5 { one(neck) } else { one(head) },
+        false,
+    );
+    head_parts(&mut b, shape, look, &j, armor.head, c);
+    for side in ["l", "r"] {
+        arm(&mut b, shape, &j, armor, c, side);
+        leg(&mut b, shape, &j, armor, c, side);
+    }
+    b
+}
 
-    // The torso: from below the pelvis to the neck, narrowing to the waist and swelling to the
-    // chest, belted at the waist.
+/// The torso, from below the pelvis to the neck, narrowing to the waist and swelling to the
+/// chest, belted at the waist, and what the chest's armor hangs below the belt.
+fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
+    let (x, up) = (Vec3::X, Vec3::Y);
+    let chest = armor.chest;
+    let robe = is(chest, Kind::Cloth);
     let low = j.pelvis - up * shape.low;
     let top = j.head + up * 0.05;
     let len = top.y - low.y;
     let f_of = |y: f32| (y - low.y) / len;
     let (fs, fm, fc) = (f_of(j.spine_01.y), f_of(j.spine_02.y), f_of(j.spine_03.y));
     let [hp, wa, ch] = shape.torso;
+    // A chest piece stands out from the belt up, and a robe all the way down.
+    let k = bulk(chest);
     let torso_r = move |f: f32| -> (f32, f32) {
         let lerp = |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
         let r = if f < fs {
@@ -591,7 +718,8 @@ fn parts(shape: &Shape, look: &Look, c: Colors) -> Build {
         } else {
             lerp(ch, [ch[0] * 0.35, ch[1] * 0.45], (f - 0.9) / 0.1)
         };
-        (r[0], r[1])
+        let k = if f >= fs || robe { k } else { 1.0 };
+        (r[0] * k, r[1] * k)
     };
     let (pelvis, s1, s2, s3) = (
         bone("pelvis"),
@@ -599,7 +727,6 @@ fn parts(shape: &Shape, look: &Look, c: Colors) -> Build {
         bone("spine_02"),
         bone("spine_03"),
     );
-    let (neck, head) = (bone("neck_01"), bone("head"));
     let torso_bones = move |f: f32| {
         let near = |at: f32| (f - at).abs() < 0.04;
         if f < fs * 0.8 {
@@ -618,7 +745,20 @@ fn parts(shape: &Shape, look: &Look, c: Colors) -> Build {
             one(s3)
         }
     };
-    let mut rings: Vec<f32> = vec![0.0, fs * 0.5, fs, fm, fc, (fc + 0.9) / 2.0, 0.82, 0.9, 0.96, 1.0];
+    let mut rings: Vec<f32> = vec![
+        0.0,
+        fs * 0.5,
+        fs,
+        fs + 0.06,
+        fm,
+        fc,
+        (fc + 0.9) / 2.0,
+        0.82,
+        0.9,
+        0.93,
+        0.96,
+        1.0,
+    ];
     // The chest swell, as padding or a breastplate stands out over a woman's chest: the whole
     // front of the upper chest, with no dip in the middle, full from its middle right up to the
     // collarbone, rounding over into the neck above the shoulders and easing into the waist
@@ -653,6 +793,28 @@ fn parts(shape: &Shape, look: &Look, c: Colors) -> Build {
     }
     rings.sort_by(f32::total_cmp);
     rings.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
+    let below = if robe {
+        chest.map_or(c.trousers, |p| p.main)
+    } else {
+        armor.legs.map_or(c.trousers, |p| p.main)
+    };
+    let shirt = c.shirt;
+    // A jerkin's hem and collar are its trim, as are a breastplate's top and bottom edges and a
+    // robe's collar.
+    let upper = move |f: f32| match chest {
+        None => shirt,
+        Some(p) => match p.kind {
+            Kind::Leather | Kind::Plate if f < fs + 0.06 || f > 0.93 => p.trim,
+            Kind::Cloth if f > 0.93 => p.trim,
+            _ => p.main,
+        },
+    };
+    if let Some(p) = chest {
+        b.part = p.part;
+        if p.kind == Kind::Chain {
+            b.mail_at = Some(Box::new(move |f| f >= fs));
+        }
+    }
     b.tube(
         low,
         top,
@@ -660,16 +822,21 @@ fn parts(shape: &Shape, look: &Look, c: Colors) -> Build {
         sides,
         &rings,
         torso_r,
-        move |f| if f < fs { trousers } else { shirt },
+        move |f| if f < fs { below } else { upper(f) },
         torso_bones,
         true,
     );
-    // The belt.
+    // The belt, or a robe's sash.
     let belt_f = fs + 0.02;
     let belt = low + up * (len * belt_f);
+    let belt_color = match chest {
+        Some(p) if p.kind == Kind::Cloth || p.kind == Kind::Plate => p.trim,
+        _ => LEATHER,
+    };
+    let sash = if robe { 1.4 } else { 1.0 };
     b.tube(
-        belt - up * 0.09,
-        belt + up * 0.09,
+        belt - up * (0.09 * sash),
+        belt + up * (0.09 * sash),
         x,
         10,
         &[0.0, 1.0],
@@ -677,163 +844,324 @@ fn parts(shape: &Shape, look: &Look, c: Colors) -> Build {
             let (rx, rz) = torso_r(belt_f);
             (rx * 1.08, rz * 1.1)
         },
-        |_| LEATHER,
+        move |_| belt_color,
         move |_| one(s1),
         true,
     );
-
-    // The neck.
-    b.tube(
-        j.head - up * 0.15,
-        j.head + up * 0.25,
-        x,
-        8,
-        &[0.0, 1.0],
-        |_| (0.17, 0.16),
-        |_| skin,
-        move |f| if f < 0.5 { one(neck) } else { one(head) },
-        false,
-    );
-    head_parts(&mut b, shape, look, &j, skin, hair, eyes);
-
-    let [ua, fa, th, sh] = shape.limbs;
-    for side in ["l", "r"] {
-        let s = if side == "l" { 1.0 } else { -1.0 };
-        let m = |v: Vec3| Vec3::new(v.x * s, v.y, v.z);
-        let n = |p: &str| bone(&format!("{p}_{side}"));
-        // The arm: a short sleeve, a bare forearm, a glove's cuff and a mitten.
-        let (sho, elb, wri) = (m(j.shoulder), m(j.elbow), m(j.wrist));
-        let (ju, jl, jh) = (n("upperarm"), n("lowerarm"), n("hand"));
+    // Below the belt: a robe's skirt to the shins, a hauberk's mail to mid-thigh, a fauld of
+    // plate over the hips, or a jerkin's short skirt.
+    if let Some(p) = chest {
+        let (to, flare, hem) = match p.kind {
+            Kind::Cloth => (j.knee.y - shape.shin * 0.5, 0.5, 0.08),
+            Kind::Chain => (j.hip.y - shape.thigh * 0.45, 0.18, 0.0),
+            Kind::Plate => (j.hip.y - shape.thigh * 0.25, 0.25, 0.3),
+            Kind::Leather => (j.hip.y - shape.thigh * 0.15, 0.12, 0.3),
+        };
+        let (rx, rz) = torso_r(belt_f);
+        let (rx, rz) = (rx * 1.12, rz * 1.15);
+        let start = belt - up * 0.05;
+        b.mail = p.kind == Kind::Chain;
         b.tube(
-            sho - (elb - sho).normalize() * 0.1,
-            elb,
-            up,
-            8,
-            &rings5,
-            move |f| {
-                let r = ua * (1.0 - 0.1 * f);
-                (r, r)
-            },
-            move |f| if f < 0.55 { shirt } else { skin },
-            move |f| if f > 0.85 { two(ju, jl, 0.5) } else { one(ju) },
-            true,
-        );
-        b.tube(
-            elb,
-            wri,
-            up,
-            8,
-            &[0.0, 0.15, 0.55, 0.6, 1.0],
-            move |f| {
-                let r = if f < 0.55 {
-                    fa * (1.0 - 0.15 * f)
-                } else {
-                    fa * 1.25
-                };
-                (r, r)
-            },
-            move |f| if f < 0.57 { skin } else { LEATHER },
-            move |f| if f < 0.1 { two(ju, jl, 0.5) } else { one(jl) },
-            true,
-        );
-        let dir = m(j.fore);
-        let hr = shape.hand;
-        b.egg(
-            wri + dir * (hr * 0.55),
-            Vec3::new(hr * 0.42, hr * 0.55, hr * 0.32),
-            fwd.cross(dir).normalize(),
-            dir,
-            0.0,
-            LEATHER,
-            jh,
-            10,
-        );
-        // The shoulder pad.
-        b.egg(
-            sho + up * (ua * 0.5) + x * (s * ua * 0.2),
-            Vec3::new(ua * 1.55, ua * 1.0, ua * 1.5),
+            start,
+            Vec3::new(start.x, to, start.z),
             x,
-            up,
-            0.4,
-            steel,
-            ju,
-            10,
+            12,
+            &[0.0, 1.0 - hem, 1.0],
+            move |f| (rx * (1.0 + flare * f), rz * (1.0 + flare * f)),
+            move |f| if f > 1.0 - hem { p.trim } else { p.main },
+            move |_| one(pelvis),
+            false,
         );
-        // The leg: trousers to a boot top at mid-shin, then the boot and its foot.
-        let (hip, kne, ank, ball) = (m(j.hip), m(j.knee), m(j.ankle), m(j.ball));
-        let (jt, jc, jf, jb) = (n("thigh"), n("calf"), n("foot"), n("ball"));
+        b.mail = false;
+    }
+    b.part = BODY_PART;
+    // Shoulder armor: a cloth mantle over both shoulders; otherwise a piece on each, with the arms.
+    if let Some(p) = armor.shoulders
+        && p.kind == Kind::Cloth
+    {
+        let (sw, ua) = (shape.shoulder_width, shape.limbs[0]);
+        let depth = shape.torso[2][1] * bulk(chest) + shape.swell * 0.26;
+        b.part = p.part;
         b.tube(
-            hip + up * 0.1,
-            kne,
+            Vec3::new(0.0, j.shoulder.y - 0.32, 0.02),
+            Vec3::new(0.0, j.shoulder.y + 0.2, 0.0),
             x,
-            8,
-            &rings5,
+            16,
+            &[0.0, 0.15, 0.4, 0.6, 0.8, 1.0],
             move |f| {
-                let r = th * (1.0 - 0.2 * f);
-                (r, r)
-            },
-            |_| trousers,
-            move |f| if f > 0.85 { two(jt, jc, 0.5) } else { one(jt) },
-            true,
-        );
-        b.tube(
-            kne,
-            ank,
-            x,
-            8,
-            &[0.0, 0.15, 0.4, 0.45, 0.5, 1.0],
-            move |f| {
-                let r = if f < 0.4 {
-                    sh * (1.0 - 0.1 * f)
-                } else if f < 0.5 {
-                    sh * 1.4
-                } else {
-                    sh * 1.2
-                };
-                (r, r)
-            },
-            move |f| if f < 0.42 { trousers } else { BOOTS },
-            move |f| if f < 0.1 { two(jt, jc, 0.5) } else { one(jc) },
-            true,
-        );
-        // The foot, heel to toe, on the ground.
-        let ahead = Vec3::new(ball.x - ank.x, 0.0, ball.z - ank.z).normalize_or(fwd);
-        let fl = shape.foot;
-        let heel = Vec3::new(ank.x, 0.17, ank.z) - ahead * (fl * 0.25);
-        let tip = heel + ahead * fl;
-        b.tube(
-            heel,
-            tip,
-            x,
-            8,
-            &[0.0, 0.1, 0.35, 0.6, 0.85, 1.0],
-            move |f| {
-                let w = sh * (1.05 + 0.25 * (f * 1.6).min(1.0)) * if f > 0.85 { 0.8 } else { 1.0 };
-                let d = 0.17 * if f > 0.6 { 1.0 - (f - 0.6) * 0.8 } else { 1.0 };
+                // Full over the shoulders, rounding in to the neck.
+                let round = (1.0 - ((f - 0.35).max(0.0) / 0.65).powi(2)).max(0.0).sqrt();
+                let w = 0.2 + (sw + ua * 1.15 - 0.2) * round;
+                let d = 0.18 + (depth * 1.12 - 0.18) * round;
                 (w, d)
             },
-            |_| BOOTS,
-            move |f| if f < 0.6 { one(jf) } else { one(jb) },
-            true,
+            move |f| if f < 0.2 { p.trim } else { p.main },
+            move |_| one(s3),
+            false,
+        );
+        b.part = BODY_PART;
+    }
+}
+
+/// An arm: its sleeve and shoulder armor, a bare forearm, its glove's cuff and its hand.
+fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side: &str) {
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let s = if side == "l" { 1.0 } else { -1.0 };
+    let m = |v: Vec3| Vec3::new(v.x * s, v.y, v.z);
+    let n = |p: &str| bone(&format!("{p}_{side}"));
+    let [ua, fa, _, _] = shape.limbs;
+    let (sho, elb, wri) = (m(j.shoulder), m(j.elbow), m(j.wrist));
+    let (ju, jl, jh) = (n("upperarm"), n("lowerarm"), n("hand"));
+    let (chest, hands) = (armor.chest, armor.hands);
+    let sleeve = chest.map_or(c.shirt, |p| p.main);
+    let k = bulk(chest);
+    let skin = c.skin;
+    if let Some(p) = chest {
+        b.part = p.part;
+        if p.kind == Kind::Chain {
+            b.mail_at = Some(Box::new(|f| f < 0.55));
+        }
+    }
+    b.tube(
+        sho - (elb - sho).normalize() * 0.1,
+        elb,
+        up,
+        8,
+        &[0.0, 0.2, 0.5, 0.55, 0.8, 1.0],
+        move |f| {
+            let r = ua * (1.0 - 0.1 * f) * if f < 0.55 { k } else { 1.0 };
+            (r, r)
+        },
+        move |f| if f < 0.55 { sleeve } else { skin },
+        move |f| if f > 0.85 { two(ju, jl, 0.5) } else { one(ju) },
+        true,
+    );
+    b.part = BODY_PART;
+    // The glove: wraps, a leather glove, mail, or a gauntlet flaring to the forearm.
+    let (glove, cuff) = match hands {
+        None => (LEATHER, LEATHER),
+        Some(p) => match p.kind {
+            Kind::Chain => (p.main, p.main),
+            _ => (p.main, p.trim),
+        },
+    };
+    let flare = match hands.map(|p| p.kind) {
+        Some(Kind::Plate) => 0.7,
+        Some(Kind::Cloth) => -0.1,
+        _ => 0.0,
+    };
+    if let Some(p) = hands {
+        b.part = p.part;
+        if p.kind == Kind::Chain {
+            b.mail_at = Some(Box::new(|f| f > 0.57));
+        }
+    }
+    b.tube(
+        elb,
+        wri,
+        up,
+        8,
+        &[0.0, 0.15, 0.55, 0.6, 1.0],
+        move |f| {
+            let r = if f < 0.55 {
+                fa * (1.0 - 0.15 * f)
+            } else {
+                fa * (1.25 + flare * ((1.0 - f) / 0.4).clamp(0.0, 1.0))
+            };
+            (r, r)
+        },
+        move |f| if f < 0.57 { skin } else { cuff },
+        move |f| if f < 0.1 { two(ju, jl, 0.5) } else { one(jl) },
+        true,
+    );
+    let dir = m(j.fore);
+    let hr = shape.hand * if is(hands, Kind::Plate) { 1.12 } else { 1.0 };
+    b.mail = is(hands, Kind::Chain);
+    b.egg(
+        wri + dir * (hr * 0.55),
+        Vec3::new(hr * 0.42, hr * 0.55, hr * 0.32),
+        fwd.cross(dir).normalize(),
+        dir,
+        0.0,
+        glove,
+        jh,
+        10,
+    );
+    b.mail = false;
+    b.part = BODY_PART;
+    // Shoulder armor: small leather pads, a mail caplet, or a pauldron of two plates.
+    let Some(p) = armor.shoulders else {
+        return;
+    };
+    b.part = p.part;
+    let out = x * (s * ua * 0.2);
+    match p.kind {
+        Kind::Cloth => {}
+        Kind::Leather => b.ball(
+            sho + up * (ua * 0.45) + out,
+            Vec3::new(ua * 1.3, ua * 0.8, ua * 1.3),
+            0.4,
+            p.main,
+            ju,
+            10,
+        ),
+        Kind::Chain => {
+            b.mail = true;
+            b.ball(
+                sho + up * (ua * 0.3) + out,
+                Vec3::new(ua * 1.5, ua * 1.2, ua * 1.5),
+                0.4,
+                p.main,
+                ju,
+                10,
+            );
+            b.mail = false;
+        }
+        Kind::Plate => {
+            b.ball(
+                sho + up * (ua * 0.55) + out,
+                Vec3::new(ua * 1.85, ua * 1.15, ua * 1.75),
+                0.45,
+                p.main,
+                ju,
+                12,
+            );
+            b.ball(
+                sho - up * (ua * 0.45) + x * (s * ua * 0.45),
+                Vec3::new(ua * 1.45, ua * 0.75, ua * 1.45),
+                0.3,
+                p.trim,
+                ju,
+                10,
+            );
+        }
+    }
+    b.part = BODY_PART;
+}
+
+/// A leg: trousers or leg armor to a boot top at mid-shin, then the boot and its foot.
+fn leg(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side: &str) {
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let s = if side == "l" { 1.0 } else { -1.0 };
+    let m = |v: Vec3| Vec3::new(v.x * s, v.y, v.z);
+    let n = |p: &str| bone(&format!("{p}_{side}"));
+    let [_, _, th, sh] = shape.limbs;
+    let (hip, kne, ank, ball) = (m(j.hip), m(j.knee), m(j.ankle), m(j.ball));
+    let (jt, jc, jf, jb) = (n("thigh"), n("calf"), n("foot"), n("ball"));
+    let (legs, feet) = (armor.legs, armor.feet);
+    let trousers = legs.map_or(c.trousers, |p| p.main);
+    let k = bulk(legs);
+    if let Some(p) = legs {
+        b.part = p.part;
+        b.mail = p.kind == Kind::Chain;
+    }
+    b.tube(
+        hip + up * 0.1,
+        kne,
+        x,
+        8,
+        &[0.0, 0.2, 0.5, 0.8, 1.0],
+        move |f| {
+            let r = th * (1.0 - 0.2 * f) * k;
+            (r, r)
+        },
+        move |_| trousers,
+        move |f| if f > 0.85 { two(jt, jc, 0.5) } else { one(jt) },
+        true,
+    );
+    b.mail = false;
+    // A plate's knee cop.
+    if let Some(p) = legs
+        && p.kind == Kind::Plate
+    {
+        b.ball(
+            kne + fwd * (sh * 0.75),
+            Vec3::new(sh * 1.05, sh * 1.0, sh * 0.7),
+            0.0,
+            p.trim,
+            jc,
+            10,
         );
     }
-    b
+    b.part = BODY_PART;
+    // The boot: soft shoes, leather boots, mail over boots, or greaves and sabatons.
+    let (boot, cuff) = match feet {
+        None => (BOOTS, BOOTS),
+        Some(p) => match p.kind {
+            Kind::Chain => (p.main, p.main),
+            _ => (p.main, p.trim),
+        },
+    };
+    let (shaft, top) = match feet.map(|p| p.kind) {
+        Some(Kind::Plate) => (1.35, 1.5),
+        Some(Kind::Cloth) => (1.12, 1.22),
+        _ => (1.2, 1.4),
+    };
+    let feet_part = feet.map_or(BODY_PART, |p| p.part);
+    let legs_mail = is(legs, Kind::Chain);
+    let feet_mail = is(feet, Kind::Chain);
+    b.mail_at = Some(Box::new(move |f| if f < 0.42 { legs_mail } else { feet_mail }));
+    b.part = feet_part;
+    b.tube(
+        kne,
+        ank,
+        x,
+        8,
+        &[0.0, 0.15, 0.4, 0.45, 0.5, 1.0],
+        move |f| {
+            let r = if f < 0.4 {
+                sh * (1.0 - 0.1 * f) * k
+            } else if f < 0.5 {
+                sh * top
+            } else {
+                sh * shaft
+            };
+            (r, r)
+        },
+        move |f| {
+            if f < 0.42 {
+                trousers
+            } else if f < 0.5 {
+                cuff
+            } else {
+                boot
+            }
+        },
+        move |f| if f < 0.1 { two(jt, jc, 0.5) } else { one(jc) },
+        true,
+    );
+    // The foot, heel to toe, on the ground.
+    let ahead = Vec3::new(ball.x - ank.x, 0.0, ball.z - ank.z).normalize_or(fwd);
+    let fl = shape.foot;
+    let big = if is(feet, Kind::Plate) { 1.12 } else { 1.0 };
+    let heel = Vec3::new(ank.x, 0.17, ank.z) - ahead * (fl * 0.25);
+    let tip = heel + ahead * (fl * big);
+    b.mail = feet_mail;
+    b.tube(
+        heel,
+        tip,
+        x,
+        8,
+        &[0.0, 0.1, 0.35, 0.6, 0.85, 1.0],
+        move |f| {
+            let w = sh * big * (1.05 + 0.25 * (f * 1.6).min(1.0)) * if f > 0.85 { 0.8 } else { 1.0 };
+            let d = 0.17 * if f > 0.6 { 1.0 - (f - 0.6) * 0.8 } else { 1.0 };
+            (w, d)
+        },
+        move |_| boot,
+        move |f| if f < 0.6 { one(jf) } else { one(jb) },
+        true,
+    );
+    b.mail = false;
+    b.part = BODY_PART;
 }
 
 /// The head: an egg on the neck, wider at the cheeks, with its eyes, brows, nose and ears set into
-/// its surface, and its hair.
-#[allow(clippy::too_many_arguments)]
-fn head_parts(
-    b: &mut Build,
-    shape: &Shape,
-    look: &Look,
-    j: &Joints,
-    skin: [f32; 3],
-    hair: [f32; 3],
-    eyes: [f32; 3],
-) {
+/// its surface, then its hair and what it wears on it.
+fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Option<Piece>, c: &Colors) {
     let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
     let jh = bone("head");
+    let (skin, hair, eyes) = (c.skin, c.hair, c.eyes);
     let h = shape.head;
     let hc = j.head + up * (h * 0.52);
     let (hr, taper) = (Vec3::new(h * 0.44, h * 0.5, h * 0.46), 0.25);
@@ -853,11 +1181,9 @@ fn head_parts(
     // A feature sunk `sink` of its depth into the face.
     let feature = |b: &mut Build, across: f32, high: f32, r: Vec3, sink: f32, color: [f32; 3]| {
         let z = front(across, high);
-        b.egg(
+        b.ball(
             hc + x * across + up * high + fwd * (z - r.z * sink),
             r,
-            x,
-            up,
             0.0,
             color,
             jh,
@@ -883,11 +1209,9 @@ fn head_parts(
             hair,
         );
         let ear_high = -h * 0.02;
-        b.egg(
+        b.ball(
             hc + x * (s * side(ear_high) * 0.97) + up * ear_high,
             Vec3::new(h * 0.05, h * 0.1, h * 0.07),
-            x,
-            up,
             0.0,
             shade(skin, 0.92),
             jh,
@@ -902,7 +1226,138 @@ fn head_parts(
         0.5,
         shade(skin, 0.95),
     );
-    hair_parts(b, look, hc, h, hair);
+    // A coif or a helm covers the hair; a hat sits over it.
+    let covered = is(helm, Kind::Chain) || is(helm, Kind::Plate);
+    if !covered {
+        hair_parts(b, look, hc, h, hair);
+    }
+    if let Some(p) = helm {
+        b.part = p.part;
+        headwear(b, j, p, hc, h);
+        b.part = BODY_PART;
+    }
+}
+
+/// What's worn on a head `h` tall round its middle `hc`: a soft cloth hat, a brimmed leather
+/// one, a mail coif or an open-faced helm.
+fn headwear(b: &mut Build, j: &Joints, p: Piece, hc: Vec3, h: f32) {
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let (jh, s3) = (bone("head"), bone("spine_03"));
+    match p.kind {
+        Kind::Cloth => {
+            b.ball(
+                hc + up * (h * 0.3) - fwd * (h * 0.12),
+                Vec3::new(h * 0.53, h * 0.36, h * 0.53),
+                0.0,
+                p.main,
+                jh,
+                12,
+            );
+            b.tube(
+                hc + up * (h * 0.1),
+                hc + up * (h * 0.2),
+                x,
+                14,
+                &[0.0, 1.0],
+                move |_| (h * 0.5, h * 0.5),
+                move |_| p.trim,
+                move |_| one(jh),
+                false,
+            );
+        }
+        Kind::Leather => {
+            let brim = hc + up * (h * 0.16);
+            b.tube(
+                brim,
+                brim + up * (h * 0.5),
+                x,
+                12,
+                &[0.0, 0.2, 0.8, 1.0],
+                move |f| {
+                    let r = h * (0.5 - 0.1 * f);
+                    (r, r)
+                },
+                move |f| if f < 0.2 { p.trim } else { p.main },
+                move |_| one(jh),
+                true,
+            );
+            b.tube(
+                brim - up * (h * 0.025),
+                brim + up * (h * 0.025),
+                x,
+                16,
+                &[0.0, 1.0],
+                move |_| (h * 0.82, h * 0.82),
+                move |_| shade(p.main, 0.9),
+                move |_| one(jh),
+                true,
+            );
+        }
+        Kind::Chain => {
+            b.mail = true;
+            b.ball(
+                hc + up * (h * 0.06) - fwd * (h * 0.15),
+                Vec3::new(h * 0.55, h * 0.6, h * 0.54),
+                0.2,
+                p.main,
+                jh,
+                14,
+            );
+            // It hangs to the shoulders round the neck.
+            b.tube(
+                j.head + up * (h * 0.15),
+                j.head - up * 0.25,
+                x,
+                12,
+                &[0.0, 0.5, 1.0],
+                move |f| (h * (0.32 + 0.2 * f), h * (0.3 + 0.12 * f)),
+                move |_| p.main,
+                move |f| if f < 0.5 { one(jh) } else { two(jh, s3, 0.4) },
+                false,
+            );
+            b.mail = false;
+        }
+        Kind::Plate => {
+            b.ball(
+                hc + up * (h * 0.24) - fwd * (h * 0.06),
+                Vec3::new(h * 0.53, h * 0.42, h * 0.53),
+                0.0,
+                p.main,
+                jh,
+                14,
+            );
+            // A brow band, cheek guards and a guard over the back of the neck.
+            b.tube(
+                hc + up * (h * 0.12),
+                hc + up * (h * 0.22),
+                x,
+                14,
+                &[0.0, 1.0],
+                move |_| (h * 0.51, h * 0.51),
+                move |_| p.trim,
+                move |_| one(jh),
+                false,
+            );
+            for s in [-1.0f32, 1.0] {
+                b.ball(
+                    hc + x * (s * h * 0.4) - up * (h * 0.12) + fwd * (h * 0.1),
+                    Vec3::new(h * 0.06, h * 0.26, h * 0.22),
+                    0.3,
+                    p.main,
+                    jh,
+                    10,
+                );
+            }
+            b.ball(
+                hc - up * (h * 0.14) - fwd * (h * 0.32),
+                Vec3::new(h * 0.44, h * 0.32, h * 0.24),
+                0.2,
+                p.main,
+                jh,
+                12,
+            );
+        }
+    }
 }
 
 /// A head's hair, by its style, round the head's middle `hc` for a head `h` tall.
@@ -914,44 +1369,36 @@ fn hair_parts(b: &mut Build, look: &Look, hc: Vec3, h: f32, hair: [f32; 3]) {
     }
     b.part = HAIR_PART;
     // Every style starts from a cap over the top and back of the head.
-    b.egg(
+    b.ball(
         hc + up * (h * 0.16) - fwd * (h * 0.12),
         Vec3::new(h * 0.48, h * 0.42, h * 0.46),
-        x,
-        up,
         0.0,
         hair,
         jh,
         12,
     );
     match look.hair.as_str() {
-        "long" => b.egg(
+        "long" => b.ball(
             hc - up * (h * 0.32) - fwd * (h * 0.22),
             Vec3::new(h * 0.44, h * 0.62, h * 0.3),
-            x,
-            up,
             0.2,
             hair,
             jh,
             12,
         ),
         // Hair to the jaw all round the sides and back.
-        "bob" => b.egg(
+        "bob" => b.ball(
             hc - up * (h * 0.12) - fwd * (h * 0.14),
             Vec3::new(h * 0.53, h * 0.44, h * 0.42),
-            x,
-            up,
             0.1,
             hair,
             jh,
             12,
         ),
         // A knot on the back of the crown.
-        "bun" => b.egg(
+        "bun" => b.ball(
             hc + up * (h * 0.34) - fwd * (h * 0.4),
             Vec3::new(h * 0.26, h * 0.24, h * 0.26),
-            x,
-            up,
             0.0,
             hair,
             jh,
@@ -960,7 +1407,7 @@ fn hair_parts(b: &mut Build, look: &Look, hc: Vec3, h: f32, hair: [f32; 3]) {
         // A tie at the back of the head and a tail hanging from it.
         "ponytail" => {
             let tie = hc + up * (h * 0.08) - fwd * (h * 0.5);
-            b.egg(tie, Vec3::splat(h * 0.14), x, up, 0.0, hair, jh, 8);
+            b.ball(tie, Vec3::splat(h * 0.14), 0.0, hair, jh, 8);
             b.tube(
                 tie,
                 tie - up * (h * 0.75) - fwd * (h * 0.1),
@@ -978,5 +1425,5 @@ fn hair_parts(b: &mut Build, look: &Look, hc: Vec3, h: f32, hair: [f32; 3]) {
         }
         _ => {}
     }
-    b.part = 0;
+    b.part = BODY_PART;
 }

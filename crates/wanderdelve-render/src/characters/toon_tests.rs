@@ -124,3 +124,95 @@ fn people_are_people_and_creatures_are_not() {
     assert!(is_person(&look(json!({"body": "core:humanoid"}))));
     assert!(!is_person(&look(json!({"body": "orc"}))));
 }
+
+/// A look wearing `kind` in every slot, or in `slots`.
+fn armored(kind: &str, slots: &[&str]) -> serde_json::Value {
+    let armor: serde_json::Map<String, serde_json::Value> = slots
+        .iter()
+        .map(|s| {
+            (
+                (*s).to_string(),
+                json!({"type": kind, "colors": ["#102030", "#405060"]}),
+            )
+        })
+        .collect();
+    json!({"hair": "long", "armor": armor})
+}
+
+const SLOTS: [&str; 6] = ["head", "shoulders", "chest", "hands", "legs", "feet"];
+
+/// How many of a mesh's corners are in a part.
+fn in_part(mesh: &BodyMesh, part: &str) -> Vec<usize> {
+    let p = mesh.part_names.iter().position(|n| n == part).unwrap() as u16;
+    (0..mesh.parts.len()).filter(|&i| mesh.parts[i] == p).collect()
+}
+
+#[test]
+fn every_piece_of_every_type_is_built_in_its_own_colors() {
+    for kind in ["cloth", "leather", "chain", "plate"] {
+        let mesh = person_mesh(&look(armored(kind, &SLOTS)));
+        for slot in SLOTS {
+            let corners = in_part(&mesh, &format!("armor:{slot}"));
+            assert!(!corners.is_empty(), "{kind} {slot}");
+            let main = [0x10, 0x20, 0x30].map(|v| v as f32 / 255.0);
+            let trim = [0x40, 0x50, 0x60].map(|v| v as f32 / 255.0);
+            let colored = corners.iter().filter(|&&i| {
+                let c = &mesh.colors[i * 3..i * 3 + 3];
+                (0..3).all(|k| (c[k] - main[k]).abs() < 1e-3) || (0..3).all(|k| (c[k] - trim[k]).abs() < 1e-3)
+            });
+            assert!(colored.count() * 2 > corners.len(), "{kind} {slot}");
+        }
+    }
+}
+
+#[test]
+fn with_no_armor_there_are_no_shoulder_pads() {
+    let plain = person_mesh(&look(json!({"hair": "bald"})));
+    for slot in SLOTS {
+        assert!(in_part(&plain, &format!("armor:{slot}")).is_empty());
+    }
+    let padded = person_mesh(&look(
+        json!({"hair": "bald", "armor": {"shoulders": {"type": "plate", "colors": ["#a8adb5", "#c8a040"]}}}),
+    ));
+    assert!(!in_part(&padded, "armor:shoulders").is_empty());
+}
+
+#[test]
+fn only_chain_is_mail() {
+    for kind in ["cloth", "leather", "chain", "plate"] {
+        let mesh = person_mesh(&look(armored(kind, &SLOTS)));
+        let mail = mesh.mail.iter().filter(|&&m| m > 0.0).count();
+        assert_eq!(mail > 0, kind == "chain", "{kind}");
+        if kind == "chain" {
+            assert!(in_part(&mesh, "armor:chest").iter().any(|&i| mesh.mail[i] > 0.0));
+        }
+    }
+}
+
+#[test]
+fn a_coif_or_helm_covers_the_hair_and_a_hat_sits_over_it() {
+    for (kind, shows) in [
+        ("cloth", true),
+        ("leather", true),
+        ("chain", false),
+        ("plate", false),
+    ] {
+        let mesh = person_mesh(&look(armored(kind, &["head"])));
+        assert_eq!(!in_part(&mesh, "hair").is_empty(), shows, "{kind}");
+    }
+}
+
+#[test]
+fn a_robe_hangs_to_the_shins() {
+    let mesh = person_mesh(&look(armored("cloth", &["chest"])));
+    let lowest = in_part(&mesh, "armor:chest")
+        .iter()
+        .map(|&i| mesh.positions[i * 3 + 1])
+        .fold(f32::MAX, f32::min);
+    let knee = skeleton_of(&shape_of(&look(json!({}))))
+        .iter()
+        .find(|b| b.name == "calf_l")
+        .unwrap()
+        .at[1] as f32;
+    assert!(lowest < knee - 0.3, "{lowest} {knee}");
+}
