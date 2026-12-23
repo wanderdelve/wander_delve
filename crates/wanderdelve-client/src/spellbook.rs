@@ -41,11 +41,12 @@ pub fn entries(scene: &Scene, book: &Book) -> Vec<Entry> {
                 .class(&you.class)
                 .and_then(|c| c.ability(id))
                 .map_or(0, |a| a.level);
+            let (icon, tint) = book.icon(&you.class, id);
             Entry {
                 id: id.to_string(),
                 letters: initials(&name),
-                icon: String::new(),
-                tint: Color32::WHITE.into(),
+                icon,
+                tint,
                 name,
                 level,
             }

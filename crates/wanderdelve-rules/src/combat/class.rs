@@ -180,6 +180,9 @@ pub struct Ability {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// The icon it shows, by name, and the one or two colours it's drawn in.
+    pub icon: String,
+    pub icon_colors: Vec<String>,
     pub level: i64,
     pub school: String,
     pub schools: Vec<String>,
@@ -513,6 +516,9 @@ pub struct ByDistanceMoved {
 pub struct Status {
     pub id: String,
     pub name: String,
+    /// The icon it shows, by name, and the one or two colours it's drawn in.
+    pub icon: String,
+    pub icon_colors: Vec<String>,
     pub kind: String,
     pub dispel: String,
     pub tags: Vec<String>,

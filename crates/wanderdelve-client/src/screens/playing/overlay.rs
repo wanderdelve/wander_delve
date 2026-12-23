@@ -106,11 +106,10 @@ impl Session {
                         item.icon.clone(),
                         crate::items::icon_tint(item),
                     ),
-                    None => (
-                        self.book.ability(class, &c.id).0,
-                        String::new(),
-                        egui::Color32::WHITE.into(),
-                    ),
+                    None => {
+                        let (icon, tint) = self.book.icon(class, &c.id);
+                        (self.book.ability(class, &c.id).0, icon, tint)
+                    }
                 };
                 hud::carried(&tips_painter, at, &icon, tint, &hud::initials(&name));
             }

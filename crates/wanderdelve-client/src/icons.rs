@@ -105,6 +105,13 @@ pub struct Tint {
     pub to: egui::Color32,
 }
 
+/// White, as an icon that names no colours is drawn.
+impl Default for Tint {
+    fn default() -> Self {
+        egui::Color32::WHITE.into()
+    }
+}
+
 impl From<egui::Color32> for Tint {
     fn from(color: egui::Color32) -> Self {
         Tint {

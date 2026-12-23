@@ -14,6 +14,8 @@ fn book() -> Book {
                 id: "burning".into(),
                 name: "Living Flame".into(),
                 kind: "debuff".into(),
+                icon: "flame".into(),
+                icon_colors: vec!["#ff8000".into()],
                 ..Default::default()
             },
             Status {
@@ -104,6 +106,38 @@ fn a_frame_shows_its_units_name_health_absorb_and_statuses() {
     assert_eq!((burning.class.as_str(), burning.id.as_str()), ("mage", "burning"));
     assert_eq!(burning.name, "Living Flame");
     assert_eq!(burning.left, Some(6.0));
+    let orange = egui::Color32::from_rgb(0xff, 0x80, 0x00);
+    assert_eq!((burning.icon.as_str(), burning.tint), ("flame", orange.into()));
+}
+
+#[test]
+fn an_ability_shows_its_own_icon_and_colours_then_a_statuss_then_none() {
+    use wanderdelve_rules::combat::Ability;
+    let class = Class {
+        id: "mage".into(),
+        abilities: vec![Ability {
+            id: "bolt".into(),
+            icon: "lightning".into(),
+            icon_colors: vec!["#000000".into(), "#ffffff".into()],
+            ..Default::default()
+        }],
+        statuses: vec![Status {
+            id: "chill".into(),
+            icon: "snowflake".into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let book = Book::of(&[Arc::new(class)]);
+    let (icon, tint) = book.icon("mage", "bolt");
+    assert_eq!(icon, "lightning");
+    assert_eq!((tint.from, tint.to), (egui::Color32::BLACK, egui::Color32::WHITE));
+    assert_eq!(
+        book.icon("mage", "chill"),
+        ("snowflake".into(), egui::Color32::WHITE.into())
+    );
+    assert_eq!(book.icon("mage", "nothing").0, "");
+    assert_eq!(book.icon("other", "bolt").0, "");
 }
 
 #[test]
@@ -168,6 +202,7 @@ fn slots_show_what_you_know_with_their_keys_and_waits() {
                 name: "Holy Smite".into(),
                 level: 1,
                 school: "holy".into(),
+                icon: "sun".into(),
                 ..Default::default()
             },
             Ability {
@@ -212,6 +247,11 @@ fn slots_show_what_you_know_with_their_keys_and_waits() {
         ("smite", "HS", "12")
     );
     assert!(!smite.locked && smite.to_go == 0.0);
+    assert_eq!(
+        (smite.icon.as_str(), slots[2].icon.as_str()),
+        ("sun", ""),
+        "an icon where it names one"
+    );
     assert!(smite.answer.is_none() && !smite.casting);
     let heal = &slots[2];
     assert_eq!(

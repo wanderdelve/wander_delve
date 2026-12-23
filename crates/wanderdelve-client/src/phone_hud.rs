@@ -110,8 +110,8 @@ pub fn cooling<'a>(
     kept
 }
 
-/// Draws your cooldowns in their row along the bottom of `view`, each its ability's initials
-/// with the time left beside, as many as fit.
+/// Draws your cooldowns in their row along the bottom of `view`, each its ability's icon, or its
+/// initials where it has none, with the time left beside, as many as fit.
 pub fn cooldowns(painter: &Painter, view: Rect, scene: &Scene, book: &Book) {
     let Some(you) = scene.you.as_ref() else {
         return;
@@ -138,10 +138,14 @@ pub fn cooldowns(painter: &Painter, view: Rect, scene: &Scene, book: &Book) {
             egui::StrokeKind::Inside,
         );
         let name = book.ability(&you.class, &id).0;
-        painter.text(
-            icon.center(),
-            Align2::CENTER_CENTER,
-            initials(&name),
+        let (shown, tint) = book.icon(&you.class, &id);
+        let letters = initials(&name);
+        crate::icons::paint_or_letters(
+            painter,
+            icon,
+            &shown,
+            tint,
+            &letters,
             FontId::proportional(9.0),
             Color32::WHITE,
         );

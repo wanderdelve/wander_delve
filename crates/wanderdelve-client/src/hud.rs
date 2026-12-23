@@ -108,6 +108,20 @@ impl Book {
         self.status(class, id).0
     }
 
+    /// The icon an ability shows, by its class and id, or a status's where it has no such ability,
+    /// and the colours it's drawn in: its own, or white. None for one it hasn't got, which shows
+    /// its initials.
+    pub fn icon(&self, class: &str, id: &str) -> (String, crate::icons::Tint) {
+        let c = self.class(class);
+        let (icon, colors) = match (c.and_then(|c| c.ability(id)), c.and_then(|c| c.status(id))) {
+            (Some(a), _) => (&a.icon, &a.icon_colors),
+            (None, Some(s)) => (&s.icon, &s.icon_colors),
+            (None, None) => return (String::new(), Color32::WHITE.into()),
+        };
+        let tint = crate::icons::Tint::of(colors).unwrap_or_else(|| Color32::WHITE.into());
+        (icon.clone(), tint)
+    }
+
     /// A status's name and kind, by its class and id; its id, a buff, for one it hasn't got.
     pub fn status(&self, class: &str, id: &str) -> (String, String) {
         self.statuses
@@ -152,6 +166,9 @@ pub struct StatusView {
     pub name: String,
     pub left: Option<f64>,
     pub letters: String,
+    /// The icon it shows in place of its letters, and the colours it's drawn in.
+    pub icon: String,
+    pub tint: crate::icons::Tint,
     pub stacks: i64,
     pub debuff: bool,
     /// How much of its time has run, 0 to 1, for one that runs out.
@@ -197,7 +214,10 @@ pub fn frame_view(scene: &Scene, book: &Book, unit: &Character, your_level: i64)
             }
             let left = scene.left(unit.id, s);
             let run = left.map(|left| (1.0 - left / s.lasts.max(1e-9)).clamp(0.0, 1.0) as f32);
+            let (icon, tint) = book.icon(&s.class, &s.status);
             Some(StatusView {
+                icon,
+                tint,
                 class: s.class.clone(),
                 id: s.status.clone(),
                 left,
@@ -393,13 +413,8 @@ pub fn status_under(shown: &Shown, pointer: Pos2) -> Option<&StatusView> {
 /// A status's tile: its letters, a sweep over the share of its time that's run, and its stacks.
 fn draw_status(painter: &Painter, tile: Rect, s: &StatusView) {
     painter.rect_filled(tile, CornerRadius::same(3), STATUS_BACK);
-    painter.text(
-        tile.center(),
-        Align2::CENTER_CENTER,
-        &s.letters,
-        FontId::proportional(9.0),
-        Color32::WHITE,
-    );
+    let font = FontId::proportional(9.0);
+    crate::icons::paint_or_letters(painter, tile, &s.icon, s.tint, &s.letters, font, Color32::WHITE);
     if let Some(run) = s.run.filter(|r| *r > 0.0) {
         sweep(painter, tile, 0.0, run);
         edge(painter, tile, run);
@@ -1013,6 +1028,7 @@ pub fn slot_views(
                 scene.gcd
             };
             let wait = crate::bars::later([own, locked, gcd]);
+            let (icon, tint) = book.icon(&you.class, id);
             out.push(SlotView {
                 bar: b,
                 slot: s,
@@ -1022,8 +1038,8 @@ pub fn slot_views(
                 } else {
                     initials(&name)
                 },
-                icon: String::new(),
-                tint: Color32::WHITE.into(),
+                icon,
+                tint,
                 key: label(b, s),
                 to_go: if id.is_empty() {
                     0.0
