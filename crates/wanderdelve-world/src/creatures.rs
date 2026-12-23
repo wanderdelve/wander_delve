@@ -214,6 +214,19 @@ pub struct Vendor {
     pub sells: Vec<String>,
     /// Whether it mends gear. Left out, it does when it sells weapons or armor.
     pub repairs: Option<bool>,
+    /// How many times its price it asks for an item, by the id `sells` gives it. One it doesn't
+    /// list goes at its price.
+    pub markups: BTreeMap<String, f64>,
+}
+
+impl Vendor {
+    /// What it asks for `item`, whose price is `price`, before any discount.
+    pub fn price_of(&self, item: &str, price: i64) -> i64 {
+        match self.markups.get(item) {
+            Some(m) if *m > 0.0 => (price as f64 * m).round() as i64,
+            _ => price,
+        }
+    }
 }
 
 /// What a placed NPC teaches: a profession, its ranks up to the one named `up_to`, and its recipes

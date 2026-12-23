@@ -193,6 +193,14 @@
               "repairs": {
                 "type": "boolean",
                 "description": "whether it mends gear; left out, it does when it sells weapons or armor"
+              },
+              "markups": {
+                "type": "object",
+                "description": "how many times its price it asks for an item, by the id sells gives it; one left out goes at its price, and vendors pay for it as ever",
+                "additionalProperties": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
               }
             }
           },

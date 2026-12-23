@@ -20,6 +20,7 @@ Build each with [make-scene](../make-scene/SKILL.md), from its note:
 | For | Set |
 |---|---|
 | A vendor | `{"vendor": {"sells": ["stock-gameplay:ID"], "repairs": true}}` |
+| A vendor asking more for an item | `{"vendor": {"sells": ["stock-gameplay:ID"], "markups": {"stock-gameplay:ID": 3}}}`, 3 times its price |
 | A trainer | `{"trains": {"profession": "mining", "upTo": "apprentice"}}` |
 | An innkeeper | `{"innkeeper": true, "restArea": "AREA"}` |
 | Their words | `{"title": "Smith", "dialogue": "DIALOGUE"}` |

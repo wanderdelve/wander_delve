@@ -141,7 +141,8 @@ pub(crate) fn quester_in(world: QuestWorld) -> (Fight, i64) {
     shop.dialogue = "rest0001".into();
     shop.vendor = Some(Vendor {
         sells: vec!["pelt0001".into(), "ring0001".into(), "gone0001".into()],
-        repairs: None,
+        markups: [("ring0001".to_string(), 2.5)].into(),
+        ..Vendor::default()
     });
     f.cm.add_placed(SHOP, &shop, npc("shop0001", "Shopkeeper"), None);
     f.cm.set_bags(1, Bags::default());
@@ -458,6 +459,30 @@ fn buying_and_selling_at_a_vendor() {
         texts(&f.heard(p, &["log"]), "error"),
         ["You have no junk to sell."]
     );
+}
+
+#[test]
+fn a_vendor_asks_its_markup_on_an_item_and_pays_as_ever_for_it() {
+    let (mut f, p) = quester();
+    talk_to(&mut f, p, SHOP);
+    f.cm.talk_do(p, SHOP, "vendor");
+    let shop = f.heard(p, &["vendor"]);
+    let prices: Vec<&Value> = shop[0]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| &i["price"])
+        .collect();
+    assert_eq!(prices, [&json!(8), &json!(250)], "the ring at 2.5 times its 100");
+    assert_eq!(f.cm.wares_of(SHOP)[1].item.price, 250, "its list of wares too");
+    f.cm.add_gold(p, 249);
+    f.cm.buy(p, SHOP, "vendor:1", 1);
+    assert_eq!(texts(&f.heard(p, &["log"]), "error"), ["You can't afford that."]);
+    f.cm.add_gold(p, 1);
+    f.cm.buy(p, SHOP, "vendor:1", 1);
+    assert_eq!((f.cm.bags(p).holding("ring0001"), f.cm.bags(p).gold), (1, 0));
+    f.cm.sell(p, SHOP, "bag:0");
+    assert_eq!(f.cm.bags(p).gold, 25, "a quarter of its own price back");
 }
 
 #[test]

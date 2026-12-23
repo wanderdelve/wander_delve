@@ -36,6 +36,13 @@ impl<S: CombatState> Combat<S> {
         self.send(id, &ServerMessage::Vendor(m));
     }
 
+    /// What a vendor sells and asks, or nothing for one that isn't a vendor.
+    fn vendor_of(&self, npc: i64) -> wanderdelve_world::creatures::Vendor {
+        self.mob_of(npc)
+            .and_then(|d| d.placing.vendor.clone())
+            .unwrap_or_default()
+    }
+
     /// Whether a vendor mends gear: as it's marked, or else when it sells weapons or armor.
     pub(crate) fn repairs(&self, npc: i64) -> bool {
         let Some(v) = self.mob_of(npc).and_then(|d| d.placing.vendor.as_ref()) else {
@@ -52,18 +59,14 @@ impl<S: CombatState> Combat<S> {
     /// What a vendor sells as a player sees it, at vendor:0 and up. Items the world hasn't got,
     /// or without a price, are left out, keeping the others' slots.
     fn wares(&self, id: i64, npc: i64) -> Vec<wanderdelve_protocol::messages::ShownItem> {
-        let sells = self
-            .mob_of(npc)
-            .and_then(|d| d.placing.vendor.as_ref())
-            .map(|v| v.sells.clone())
-            .unwrap_or_default();
+        let vendor = self.vendor_of(npc);
         let mut out = Vec::new();
-        for (i, item) in sells.iter().enumerate() {
+        for (i, item) in vendor.sells.iter().enumerate() {
             let e = entry(item);
             let (it, known) = self.loot.items.resolve(&e);
             if known && it.price > 0 {
                 let mut s = self.shown_item(id, &format!("vendor:{i}"), &e);
-                s.price = self.price_at(id, npc, it.price);
+                s.price = self.price_at(id, npc, vendor.price_of(item, it.price));
                 out.push(s);
             }
         }
@@ -73,19 +76,16 @@ impl<S: CombatState> Combat<S> {
     /// A vendor's shop as it shows to no one in particular: each item with a price at its own
     /// vendor slot, with its stats as the item has them and the price before any discount.
     pub(crate) fn wares_of(&self, npc: i64) -> Vec<Ware> {
-        let sells = self
-            .mob_of(npc)
-            .and_then(|d| d.placing.vendor.as_ref())
-            .map(|v| v.sells.clone())
-            .unwrap_or_default();
+        let vendor = self.vendor_of(npc);
         let mut out = Vec::new();
-        for (i, item) in sells.iter().enumerate() {
+        for (i, item) in vendor.sells.iter().enumerate() {
             let e = entry(item);
             let (it, known) = self.loot.items.resolve(&e);
             if !known || it.price <= 0 {
                 continue;
             }
             let mut s = self.shown_item(NOBODY, &format!("vendor:{i}"), &e);
+            s.price = vendor.price_of(item, it.price);
             s.stats = it.stats.clone();
             let sp = it.spell_power();
             if sp > 0.0 {
@@ -149,13 +149,9 @@ impl<S: CombatState> Combat<S> {
         if !self.present(id) || !self.shop(id, npc) {
             return;
         }
-        let sells = self
-            .mob_of(npc)
-            .and_then(|d| d.placing.vendor.as_ref())
-            .map(|v| v.sells.clone())
-            .unwrap_or_default();
+        let vendor = self.vendor_of(npc);
         let n = slot.strip_prefix("vendor:").and_then(|n| n.parse::<usize>().ok());
-        let Some(item) = n.and_then(|n| sells.get(n)) else {
+        let Some(item) = n.and_then(|n| vendor.sells.get(n)) else {
             self.answer(id, "error", "They don't sell that.");
             return;
         };
@@ -172,7 +168,7 @@ impl<S: CombatState> Combat<S> {
             return;
         }
         let count = count.max(1).min(it.stack_of());
-        let cost = self.price_at(id, npc, it.price) * count;
+        let cost = self.price_at(id, npc, vendor.price_of(item, it.price)) * count;
         if self.bags(id).gold < cost {
             self.answer(id, "error", "You can't afford that.");
             return;

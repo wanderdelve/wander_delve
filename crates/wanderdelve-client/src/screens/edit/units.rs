@@ -324,10 +324,61 @@ impl EditScreen {
                     let items: Vec<&str> = t.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
                     let mut vendor = u.settings.get("vendor").cloned().unwrap_or_else(|| json!({}));
                     vendor["sells"] = json!(items);
+                    // A markup goes with the item it's on.
+                    if let Some(o) = vendor.as_object_mut() {
+                        if let Some(m) = o.get_mut("markups").and_then(Value::as_object_mut) {
+                            m.retain(|k, _| items.contains(&k.as_str()));
+                        }
+                        if o.get("markups")
+                            .and_then(Value::as_object)
+                            .is_some_and(|m| m.is_empty())
+                        {
+                            o.remove("markups");
+                        }
+                    }
                     let none = items.is_empty() && vendor.get("repairs").is_none();
                     changes.insert("vendor".into(), if none { Value::Null } else { vendor });
                 }
                 ui.end_row();
+                // What it asks for each, as a multiple of the item's price.
+                let markups = u.settings.get("vendor").and_then(|v| v.get("markups"));
+                for item in &sells {
+                    let now = markups
+                        .and_then(|m| m.get(item))
+                        .and_then(Value::as_f64)
+                        .map(|n| n.to_string())
+                        .unwrap_or_default();
+                    let label = format!("Markup on {item}");
+                    let Some(t) = self.zone_field(ui, id(&label), &label, &now, "× its price") else {
+                        ui.end_row();
+                        continue;
+                    };
+                    ui.end_row();
+                    match typed_number(&t) {
+                        Some(v) if v.as_f64().is_none_or(|n| n > 0.0) => {
+                            let mut vendor = u.settings["vendor"].clone();
+                            let mut m = vendor.get("markups").cloned().unwrap_or_else(|| json!({}));
+                            match v {
+                                Value::Null => {
+                                    m.as_object_mut().map(|m| m.remove(item));
+                                }
+                                v => m[item] = v,
+                            }
+                            let empty = m.as_object().is_none_or(|m| m.is_empty());
+                            match vendor.as_object_mut() {
+                                Some(o) if empty => {
+                                    o.remove("markups");
+                                }
+                                Some(o) => {
+                                    o.insert("markups".into(), m);
+                                }
+                                None => {}
+                            }
+                            changes.insert("vendor".into(), vendor);
+                        }
+                        _ => self.problem = Some("a markup is a number over 0, such as 2.5".into()),
+                    }
+                }
                 let trains = u.settings.get("trains");
                 let field = |k: &str| {
                     trains

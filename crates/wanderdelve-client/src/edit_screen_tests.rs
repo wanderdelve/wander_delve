@@ -2292,13 +2292,29 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
         (&tam["dialogue"], &tam["lean"]),
         (&json!("greet"), &json!("feminine"))
     );
+    retype(&mut harness, "Sells", "ruby, bread");
+    retype(&mut harness, "Markup on ruby", "2.5");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    let tam = spawns.iter().find(|s| s["npc"] == "townsman").unwrap();
+    assert_eq!(
+        tam["vendor"],
+        json!({"sells": ["ruby", "bread"], "markups": {"ruby": 2.5}})
+    );
+    retype(&mut harness, "Sells", "bread");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    let tam = spawns.iter().find(|s| s["npc"] == "townsman").unwrap();
+    assert_eq!(
+        tam["vendor"],
+        json!({"sells": ["bread"]}),
+        "its markup goes with it"
+    );
 
     harness.key_press(egui::Key::Escape);
     testing::settle(&mut harness);
     click(&mut harness, "List…");
     type_into(&mut harness, "Filter", "ta");
     assert!(harness.query_by_label_contains("Wolf").is_none(), "filtered out");
-    click(&mut harness, "Tam · 1 · innkeeper");
+    click(&mut harness, "Tam · 1 · vendor, innkeeper");
     wait_for(&mut harness, "NPC Townsman");
     harness.key_press(egui::Key::Delete);
     testing::settle(&mut harness);
