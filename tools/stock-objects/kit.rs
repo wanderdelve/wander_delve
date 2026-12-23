@@ -59,6 +59,15 @@ pub enum Paint {
     Glass,
     ClearWater,
     Ash,
+    Bone,
+    Antler,
+    Silk,
+    Char,
+    Blood,
+    Meat,
+    Shell,
+    Sac,
+    Fish,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -113,6 +122,15 @@ impl Paint {
             Glass => ("#bcd0d8", "glass"),
             ClearWater => ("#7fa8b8", "clear water"),
             Ash => ("#9a948c", "ash"),
+            Bone => ("#e0d8c0", "bone"),
+            Antler => ("#cdb894", "antler"),
+            Silk => ("#dcd8cc", "silk"),
+            Char => ("#4a3c32", "char"),
+            Blood => ("#7a2222", "blood"),
+            Meat => ("#b05a48", "meat"),
+            Shell => ("#e2d8b8", "shell"),
+            Sac => ("#bcc48e", "sac"),
+            Fish => ("#9aa8b0", "fish"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))

@@ -28,6 +28,9 @@ mod natural_tests;
 mod rebuild;
 #[cfg(test)]
 mod rebuild_tests;
+mod remains;
+#[cfg(test)]
+mod remains_tests;
 
 use anyhow::Result;
 use clap::Parser;

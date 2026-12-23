@@ -164,6 +164,15 @@ colour is its lit colour: shading darkens it, so pick it lighter than it looks i
 | glass | `#bcd0d8` | mirrors, panes, bottles |
 | clear water | `#7fa8b8` | water in a bath or a basin, seen up close |
 | ash | `#9a948c` | ash in a cold hearth |
+| bone | `#e0d8c0` | bones, skulls, ribs |
+| antler | `#cdb894` | antlers, horns, tusks, teeth |
+| silk | `#dcd8cc` | webs and cocoons (strands in `cloth`) |
+| char | `#4a3c32` | burnt timber, its broken ends in `wood` |
+| blood | `#7a2222` | blood on the ground |
+| meat | `#b05a48` | raw meat on a carcass |
+| shell | `#e2d8b8` | eggs |
+| sac | `#bcc48e` | egg sacs and other soft creature growths |
+| fish | `#9aa8b0` | fish |
 
 - **Three to five colours an object,** not counting stock fire's own, glow, or tiny dark marks
   (`stitching`, `iron`). Each piece takes one. A busy working thing (a forge, a cart with its load) may
