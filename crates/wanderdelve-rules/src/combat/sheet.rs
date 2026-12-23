@@ -389,6 +389,7 @@ const PERCENT_STATS: &[&str] = &[
     "dodge",
     "parry",
     "block",
+    "blockShare",
     "movementSpeed",
     "swimSpeed",
     "attackSpeed",
@@ -880,6 +881,7 @@ mod tests {
             &[],
             &[
                 mod_of(r#"{"type":"stat","stat":"block","mastery":2}"#, 1),
+                mod_of(r#"{"type":"stat","stat":"blockShare","add":3,"mastery":0.5}"#, 1),
                 mod_of(r#"{"type":"stat","stat":"damageDone","mastery":1}"#, 1),
                 mod_of(r#"{"type":"stat","stat":"stamina","add":10,"mastery":1}"#, 1),
                 mod_of(r#"{"type":"stat","stat":"mastery","add":10}"#, 2),
@@ -887,6 +889,7 @@ mod tests {
         );
         assert_eq!(s.mastery_percent(), 20.0, "mastery");
         assert_eq!(s.block, 40.0, "block");
+        assert_eq!(s.other("blockShare"), 13.0, "points a block stops");
         assert_eq!(s.damage_done, 1.2, "damage done");
         assert_eq!(s.stamina, 12.0, "stamina");
         let a = Amount {
