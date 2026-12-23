@@ -78,7 +78,8 @@ impl<S: CombatState> Combat<S> {
             .and_then(|u| u.fighter.as_ref())
             .and_then(|f| f.class.as_ref())
             .is_some_and(|class| class.ability(id).is_some());
-        if id == c.on_death || !known {
+        let built = self.mob_of(m).map_or(1, |d| d.built);
+        if id == c.on_death || !known || !c.has_for(id, built) {
             return false;
         }
         let Some(t_at) = self.units.get(&t).map(|u| u.body.at) else {

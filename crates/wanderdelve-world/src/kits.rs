@@ -51,10 +51,21 @@ pub type Kits = BTreeMap<String, Arc<Kit>>;
 pub struct AbilityPick {
     pub id: String,
     pub params: BTreeMap<String, f64>,
+    /// The fewest and most players it's on for, by the group size its mob is built for, either
+    /// left open; None for every size.
+    pub group_sizes: Option<[Option<i64>; 2]>,
+}
+
+impl AbilityPick {
+    /// Whether a mob built for `size` players has it.
+    pub fn on_for(&self, size: i64) -> bool {
+        self.group_sizes
+            .is_none_or(|[lo, hi]| lo.is_none_or(|lo| size >= lo) && hi.is_none_or(|hi| size <= hi))
+    }
 }
 
 impl<'de> Deserialize<'de> for AbilityPick {
-    /// Reads an id alone, or {id, params}.
+    /// Reads an id alone, or {id, params, groupSizes}.
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<AbilityPick, D::Error> {
         #[derive(Deserialize)]
         #[serde(untagged)]
@@ -65,14 +76,24 @@ impl<'de> Deserialize<'de> for AbilityPick {
                 id: String,
                 #[serde(default)]
                 params: BTreeMap<String, f64>,
+                #[serde(default, rename = "groupSizes")]
+                group_sizes: Option<[Option<i64>; 2]>,
             },
         }
         Ok(match Raw::deserialize(d)? {
             Raw::Id(id) => AbilityPick {
                 id,
-                params: BTreeMap::new(),
+                ..AbilityPick::default()
             },
-            Raw::Full { id, params } => AbilityPick { id, params },
+            Raw::Full {
+                id,
+                params,
+                group_sizes,
+            } => AbilityPick {
+                id,
+                params,
+                group_sizes,
+            },
         })
     }
 }
@@ -257,6 +278,7 @@ mod tests {
         let pick = AbilityPick {
             id: "stock-gameplay:beast/bite".into(),
             params: [("damage".to_string(), 20.0), ("cooldown".to_string(), 9999.0)].into(),
+            ..AbilityPick::default()
         };
         let a = kit_ability(&stock_kits(), &pick).unwrap();
         assert!(
@@ -298,6 +320,7 @@ mod tests {
             let pick = AbilityPick {
                 id: format!("stock-gameplay:{kit}/frenzy"),
                 params: [("below".to_string(), 40.0)].into(),
+                ..AbilityPick::default()
             };
             let a = kit_ability(&stock_kits(), &pick).unwrap();
             let got = serde_json::to_value(&a.requires).unwrap();
@@ -308,6 +331,20 @@ mod tests {
                 "{kit}: {got}"
             );
         }
+    }
+
+    #[test]
+    fn a_pick_is_on_for_the_group_sizes_its_bounds_hold() {
+        let read = |v: serde_json::Value| serde_json::from_value::<AbilityPick>(v).unwrap();
+        let any = read(serde_json::json!("beast/bite"));
+        assert!(any.on_for(1) && any.on_for(40));
+        let big = read(serde_json::json!({"id": "beast/bite", "groupSizes": [3, null]}));
+        assert!(!big.on_for(2) && big.on_for(3) && big.on_for(40));
+        let small = read(serde_json::json!({"id": "beast/bite", "groupSizes": [null, 2]}));
+        assert!(small.on_for(1) && small.on_for(2) && !small.on_for(3));
+        let some =
+            read(serde_json::json!({"id": "beast/bite", "groupSizes": [2, 4], "params": {"damage": 9}}));
+        assert!(!some.on_for(1) && some.on_for(4) && !some.on_for(5) && some.params["damage"] == 9.0);
     }
 
     #[test]

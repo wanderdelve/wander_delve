@@ -170,6 +170,16 @@
                 "additionalProperties": {
                   "type": "number"
                 }
+              },
+              "groupSizes": {
+                "description": "The fewest and most players it's on for, by the group size the mob is built for: [3, null] is 3 and up, [null, 2] is 1 to 2. Left out, it's on for every size.",
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": ["integer", "null"],
+                  "minimum": 1
+                }
               }
             }
           }

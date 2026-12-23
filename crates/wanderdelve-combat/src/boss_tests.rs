@@ -170,3 +170,24 @@ fn bosses_and_elites_grow_with_the_group_theyre_built_for() {
         );
     }
 }
+
+#[test]
+fn a_boss_uses_an_ability_only_when_built_for_a_group_its_bounds_hold() {
+    for (built, strikes) in [(1, false), (3, true)] {
+        let (mut f, p) = boss_fight();
+        let d = f.cm.get_mut(BOSS).unwrap().mob.as_mut().unwrap();
+        let mut c = (**d.creature.as_ref().unwrap()).clone();
+        c.abilities = vec![serde_json::from_value(json!({"id": "strike", "groupSizes": [3, null]})).unwrap()];
+        d.creature = Some(Arc::new(c));
+        d.built = built;
+        let now = f.now();
+        f.cm.draw_in(BOSS, p, now);
+        used(&mut f, p);
+        pass(&mut f, 0.3);
+        assert_eq!(
+            used(&mut f, p).contains(&"strike".to_string()),
+            strikes,
+            "built for {built}"
+        );
+    }
+}

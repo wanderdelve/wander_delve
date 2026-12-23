@@ -131,6 +131,17 @@ pub struct Creature {
     pub kit: Option<Arc<Class>>,
 }
 
+impl Creature {
+    /// Whether a mob of it built for `size` players has ability `id`: every one unless its pick
+    /// gives group sizes that leave `size` out.
+    pub fn has_for(&self, id: &str, size: i64) -> bool {
+        self.abilities
+            .iter()
+            .filter(|p| p.id == id)
+            .all(|p| p.on_for(size))
+    }
+}
+
 /// A level, or the lowest and highest a mob can be.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Levels(pub [i64; 2]);
