@@ -111,6 +111,8 @@ pub struct ManageScreen {
     /// last upgraded.
     old: Vec<(wanderdelve_game::installed::Old, bool)>,
     package_upgrading: Option<Loading<Result<Vec<String>, String>>>,
+    /// New Game's removing of an old release it upgraded, off the UI thread: how many went.
+    package_removing: Option<Loading<Result<usize, String>>>,
     package_upgraded: Option<Vec<String>>,
     /// The steps that upgrade an older package format: `wanderdelve_formats::STEPS` but in tests.
     pub(crate) steps: &'static [wanderdelve_formats::Step],
@@ -160,6 +162,7 @@ impl Default for ManageScreen {
             removed: None,
             old: Vec::new(),
             package_upgrading: None,
+            package_removing: None,
             package_upgraded: None,
             steps: wanderdelve_formats::STEPS,
             remote_state: None,
@@ -282,7 +285,6 @@ impl ManageScreen {
         }
     }
 
-    /// Manage, open on the Game in `folder`.
     /// Manage, upgrading older package formats through `steps`: for tests, which have no older
     /// format to upgrade from.
     #[cfg(test)]
@@ -293,6 +295,7 @@ impl ManageScreen {
         }
     }
 
+    /// Manage, open on the Game in `folder`.
     pub fn with_game(folder: std::path::PathBuf) -> ManageScreen {
         ManageScreen {
             pane: Pane::Game(folder),
@@ -400,6 +403,22 @@ impl ManageScreen {
             self.package_upgrading = None;
             self.read_worlds(shared);
         }
+        if let Some(work) = &self.package_removing {
+            match work.take() {
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(theme::muted("Removing the old release…"));
+                    });
+                    return;
+                }
+                Some(Ok(0)) => self.problem = Some("A Game is made from it, so it stays.".into()),
+                Some(Ok(_)) => {}
+                Some(Err(why)) => self.problem = Some(format!("It wasn't removed: {why}")),
+            }
+            self.package_removing = None;
+            self.read_worlds(shared);
+        }
         if let Some(done) = &self.package_upgraded {
             ui.label(format!("Upgraded {} to this app's format.", done.join(", ")));
         }
@@ -428,12 +447,11 @@ impl ManageScreen {
         if let Some(path) = remove {
             self.problem = None;
             self.package_upgraded = None;
-            match manage::remove_old(shared.folders.root(), &[path]) {
-                Ok(0) => self.problem = Some("A Game is made from it, so it stays.".into()),
-                Ok(_) => {}
-                Err(why) => self.problem = Some(format!("It wasn't removed: {why}")),
-            }
-            self.read_worlds(shared);
+            let root = shared.folders.root().to_path_buf();
+            // It reads every Game and hashes each zip, so it works off the UI thread.
+            self.package_removing = Some(Loading::start(ui.ctx(), move || {
+                manage::remove_old(&root, &[path])
+            }));
         }
         if let Some(path) = upgrade {
             self.problem = None;
@@ -523,7 +541,7 @@ impl ManageScreen {
         ui.label(theme::muted(row.summary()));
         ui.add_space(12.0);
         if let Err(why) = &row.game {
-            ui.label(theme::muted(format!("Its game.toml doesn't read: {why}")));
+            ui.label(theme::muted(why.as_str()));
             ui.add_space(8.0);
             self.delete_row(ui, shared, &row);
             parts::problem(ui, &self.problem);
