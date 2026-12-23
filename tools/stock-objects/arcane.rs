@@ -184,7 +184,7 @@ fn hoop([x, y, z]: [f64; 3], r: f64, t: f64) -> Tube {
 }
 
 /// A chain of `n` links from `from` straight down, each link `long` long.
-fn chain([x, y, z]: [f64; 3], n: usize, long: f64, t: f64) -> Vec<Tube> {
+pub(crate) fn chain([x, y, z]: [f64; 3], n: usize, long: f64, t: f64) -> Vec<Tube> {
     (0..n)
         .map(|i| {
             let cy = y - long / 2. - i as f64 * long * 0.8;
