@@ -43,6 +43,8 @@ pub struct Recorder {
     pub progress: BTreeMap<i64, crate::xp::SavedProgress>,
     /// Those resting in a rest area.
     pub resting: BTreeSet<i64>,
+    /// Those in a copy of a dungeon for one.
+    pub solo: BTreeSet<i64>,
     /// The world's level cap, when it sets one.
     pub level_cap: Option<i64>,
     /// Each mob that came back: where it is, and where it fell.
@@ -191,6 +193,10 @@ impl CombatState for Recorder {
 
     fn resting(&self, id: i64) -> bool {
         self.resting.contains(&id)
+    }
+
+    fn solo(&self, id: i64) -> bool {
+        self.solo.contains(&id)
     }
 
     fn save_progress(&mut self, id: i64, progress: &crate::xp::SavedProgress) {

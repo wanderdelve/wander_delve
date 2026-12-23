@@ -231,6 +231,10 @@ pub trait CombatState {
     fn resting(&self, _id: i64) -> bool {
         false
     }
+    /// Whether a player's in a copy of a dungeon for one, which gives it the solo buffs.
+    fn solo(&self, _id: i64) -> bool {
+        false
+    }
     /// Keeps a player's level and experience, which have changed.
     fn save_progress(&mut self, _id: i64, _progress: &SavedProgress) {}
     /// A player went up a level, which combat has done: the server's part is its quest marks,

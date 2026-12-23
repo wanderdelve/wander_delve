@@ -60,6 +60,7 @@ pub mod sharing;
 mod sight;
 pub mod sim;
 pub mod sim_heals;
+mod solo;
 mod state;
 mod statuses;
 mod stealth;
@@ -131,6 +132,8 @@ mod recovering_tests;
 mod sharing_tests;
 #[cfg(test)]
 mod sight_tests;
+#[cfg(test)]
+mod solo_tests;
 #[cfg(test)]
 mod stats_tests;
 #[cfg(test)]

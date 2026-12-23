@@ -467,6 +467,7 @@ impl Game {
         let ids: Vec<i64> = self.combat.state.by_id.keys().copied().collect();
         for id in ids {
             self.combat.show_resting(id, now);
+            self.combat.show_solo(id, now);
         }
     }
 

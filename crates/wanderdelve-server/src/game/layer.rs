@@ -695,6 +695,13 @@ impl CombatState for Layer {
             .is_some_and(|p| self.world.resting(&p.continent, p.at[0], p.at[2]))
     }
 
+    fn solo(&self, id: i64) -> bool {
+        self.player(id).is_some_and(|p| {
+            let dungeon = wanderdelve_world::dungeons::place_of(&p.continent);
+            dungeon != p.continent && self.world.dungeons.get(dungeon).is_some_and(|d| d.players == 1)
+        })
+    }
+
     fn save_progress(&mut self, id: i64, progress: &SavedProgress) {
         if let Some(saver) = &self.saver {
             saver.save_progress(

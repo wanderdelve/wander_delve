@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use wanderdelve_rules::combat::{GHOST_ID, RESTING_ID};
+use wanderdelve_rules::combat::{GHOST_ID, RESTING_ID, SOLO_IDS};
 
 use crate::combat::{Combat, live};
 use crate::state::CombatState;
@@ -31,6 +31,7 @@ pub fn keeps(id: i64, key: &StatusKey, held: &Held) -> bool {
         && key.from == id
         && key.id != RESTING_ID
         && key.id != GHOST_ID
+        && !SOLO_IDS.contains(&key.id.as_str())
         && held.effect_area.is_none()
         && held.effect_areas.is_empty()
 }

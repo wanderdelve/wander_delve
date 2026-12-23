@@ -585,3 +585,32 @@ fn one_left_in_the_test_copy_has_it_made_for_it_and_it_alone() {
     assert_eq!(game.copy_of(1, DUNGEON), Some(key));
     assert_eq!(game.copy_of(2, DUNGEON), None);
 }
+
+#[test]
+fn in_a_copy_of_a_dungeon_for_one_a_player_holds_the_solo_buffs_and_loses_them_outside() {
+    let (mut cellar, _clock) = timed();
+    let game = &mut cellar.game;
+    let _conn = play(game, 1, "Ada");
+    let solo = |game: &Game| {
+        let mut held: Vec<String> = game
+            .combat
+            .get(1)
+            .unwrap()
+            .statuses
+            .keys()
+            .filter(|k| k.id.starts_with("solo"))
+            .map(|k| k.id.clone())
+            .collect();
+        held.sort();
+        held
+    };
+    game.tick();
+    assert!(solo(game).is_empty(), "solo buffs outside");
+    go_in(game, 1).unwrap();
+    game.tick();
+    assert_eq!(solo(game), ["soloHealing", "soloToughness"], "a damage dealer's");
+    game.put(1, "main", OUTSIDE, 0.0);
+    game.settle();
+    game.tick();
+    assert!(solo(game).is_empty(), "kept them outside");
+}

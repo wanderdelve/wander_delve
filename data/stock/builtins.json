@@ -183,6 +183,93 @@
           "set": 0.75
         }
       ]
+    },
+    {
+      "id": "soloToughness",
+      "name": "Lone Guard",
+      "description": "Alone in a dungeon built for one, you stand in for a tank: you take less damage, have more health, and getting hit doesn't slow your casts.",
+      "icon": "shield",
+      "kind": "buff",
+      "duration": 0,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.8
+        },
+        {
+          "type": "stat",
+          "stat": "maxHealth",
+          "multiply": 1.2
+        },
+        {
+          "type": "immune",
+          "controls": [
+            "pushback"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "soloHealing",
+      "name": "Lone Mender",
+      "description": "Alone in a dungeon built for one, you stand in for a healer: you heal a little all the time, and a lot when you fall under 20% health, at most once a minute.",
+      "icon": "heart-plus",
+      "kind": "buff",
+      "duration": 0,
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.01
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "healthBelow",
+          "threshold": 20,
+          "cooldown": 60,
+          "effect": {
+            "type": "heal",
+            "affects": "holder",
+            "amount": {
+              "maxHealth": 0.3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "soloDamageTank",
+      "name": "Lone Blade",
+      "description": "Alone in a dungeon built for one, you stand in for a damage dealer: you do more damage.",
+      "icon": "crossed-swords",
+      "kind": "buff",
+      "duration": 0,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.5
+        }
+      ]
+    },
+    {
+      "id": "soloDamageHealer",
+      "name": "Lone Blade",
+      "description": "Alone in a dungeon built for one, you stand in for a damage dealer: you do more damage.",
+      "icon": "crossed-swords",
+      "kind": "buff",
+      "duration": 0,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 2.0
+        }
+      ]
     }
   ],
   "passives": [
