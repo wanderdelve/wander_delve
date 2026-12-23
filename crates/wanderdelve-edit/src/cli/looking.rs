@@ -371,8 +371,11 @@ pub struct PictureArgs {
     /// Each side's picture, WIDTHxHEIGHT.
     #[arg(long, default_value = "960x720", value_parser = super::size)]
     size: (u32, u32),
-    /// Draws it at midnight, not midday.
-    #[arg(long)]
+    /// When in the day it's drawn.
+    #[arg(long, value_enum, default_value_t)]
+    time: crate::picture::Time,
+    /// Draws it at midnight, as --time night.
+    #[arg(long, conflicts_with = "time")]
     night: bool,
     /// Stands someone 6 ft tall on the left, for scale.
     #[arg(long)]
@@ -421,7 +424,11 @@ pub(super) fn picture(
         tilt: args.tilt,
         zoom: args.zoom,
         angles: args.angles,
-        night: args.night,
+        time: if args.night {
+            crate::picture::Time::Night
+        } else {
+            args.time
+        },
         person: args.person,
         far: args.far,
         pose: args.pose,

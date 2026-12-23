@@ -213,8 +213,9 @@ ones still left in their old look.
 
 ## Checking one
 
-Draw it with `delvedit picture`, beside a person (`--person`), close and from afar (`--far`), by day
-and at night (`--night`), and beside its reference (`--ref`) when there is one. Where the camera hides
+Draw it with `delvedit picture`, beside a person (`--person`), close and from afar (`--far`), at
+midday and at sunset (`--time sunset`), at night too if it shines (`--time night`), and beside its
+reference (`--ref`) when there is one. Where the camera hides
 what matters (inside a boat or a pot), draw it again from higher (`--tilt`). A hole (`cut`) carves
 every piece it overlaps, its cut faces taking the hole's colour: that's how a pot shows its contents.
 Check:
@@ -224,4 +225,4 @@ Check:
 - Is it chunky but not a toy? Is it low and broad enough?
 - Is its metal pale and big enough to read?
 - Is anything machined that should be hand-made?
-- Is any big surface near black at night?
+- Is any big surface near black at sunset?

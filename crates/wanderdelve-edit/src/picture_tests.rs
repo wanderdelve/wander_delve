@@ -160,3 +160,12 @@ fn each_pose_moves_as_it_says() {
     assert!(of(Pose::Walk).walking && of(Pose::Walk).speed < of(Pose::Run).speed);
     assert!(of(Pose::Dead).dead && !of(Pose::Run).walking);
 }
+
+#[test]
+fn a_sunset_picture_has_the_sun_low_but_still_up() {
+    let sun = |t: Time| sky_at(t.cycles()).sun_dir;
+    let low = sun(Time::Sunset);
+    assert!(low.y > 0.03 && low.y < 0.25, "{low:?}");
+    assert!(sun(Time::Midday).y > 0.8);
+    assert!(sun(Time::Night).y < 0.);
+}

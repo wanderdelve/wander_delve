@@ -10,7 +10,7 @@ use image::imageops::{FilterType, replace, resize};
 use serde_json::{Map, Value, json};
 use wanderdelve_render::characters::cast::{Cast, Kit, Stance, Unit};
 use wanderdelve_render::characters::figures::Figure;
-use wanderdelve_render::day_night::{MIDNIGHT, sky_at};
+use wanderdelve_render::day_night::{CYCLE_MINUTES, MIDDAY, MIDNIGHT, sky_at};
 use wanderdelve_render::objects::{Catalogue, build::piece_surface, lofi::lofi_recipe};
 use wanderdelve_render::sky::Sky;
 use wanderdelve_render::slabs::mesh::slab_mesh;
@@ -89,6 +89,33 @@ impl std::fmt::Display for Subject {
     }
 }
 
+/// When in the day a picture's taken.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
+pub enum Time {
+    /// The sun at its highest.
+    #[default]
+    Midday,
+    /// The sun low, lighting warm and casting long shade.
+    Sunset,
+    /// Midnight, for lights.
+    Night,
+}
+
+/// Minutes into the day's cycle of the sunset picture: late in the day, its sun just clear of the
+/// horizon.
+const SUNSET_MINUTE: f64 = 76.0;
+
+impl Time {
+    /// How far through the day's cycle it is.
+    pub fn cycles(self) -> f64 {
+        match self {
+            Time::Midday => MIDDAY,
+            Time::Sunset => SUNSET_MINUTE / CYCLE_MINUTES,
+            Time::Night => MIDNIGHT,
+        }
+    }
+}
+
 /// What a unit's doing in its picture.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
 pub enum Pose {
@@ -136,7 +163,7 @@ pub struct How {
     pub zoom: f32,
     /// How many sides are on the sheet, spread evenly round from `angle`.
     pub angles: u32,
-    pub night: bool,
+    pub time: Time,
     /// Whether someone 6 ft tall stands by.
     pub person: bool,
     /// Whether objects are as they're drawn from afar.
@@ -152,7 +179,7 @@ impl Default for How {
             tilt: 20.0,
             zoom: 1.0,
             angles: 1,
-            night: false,
+            time: Time::Midday,
             person: false,
             far: false,
             pose: Pose::Idle,
@@ -533,10 +560,7 @@ pub fn draw(gpu: &Gpu, shown: Shown, how: &How, reference: Option<&RgbaImage>) -
     }
     let mut renderer = Renderer::new(gpu);
     renderer.fogged = false;
-    renderer.sky = match how.night {
-        true => Sky::at(&sky_at(MIDNIGHT)),
-        false => Sky::day(),
-    };
+    renderer.sky = Sky::at(&sky_at(how.time.cycles()));
     renderer.ground = Some(Arc::new(shown.lawn));
     renderer.figures = Some(Arc::new(Mutex::new(shown.figures)));
     let shot = Offscreen::new(gpu, w, h);
