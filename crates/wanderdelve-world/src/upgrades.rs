@@ -127,6 +127,31 @@ fn given_seen(source: &Source, slug: &str, g: Give) -> Give {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_give_with_two_things_is_refused() {
+        for raw in [
+            r#"{"item": "x", "gold": 5}"#,
+            r#"{"gold": 5, "quest": "q"}"#,
+            r#"{"item": "x", "count": 2, "flag": "f"}"#,
+            r#"{"recipe": "r", "extra": 1}"#,
+        ] {
+            assert!(serde_json::from_str::<Give>(raw).is_err(), "{raw} read");
+        }
+        let item: Give = serde_json::from_str(r#"{"item": "x", "count": 2}"#).unwrap();
+        assert_eq!(
+            item,
+            Give::Item {
+                item: "x".into(),
+                count: 2
+            }
+        );
+        assert_eq!(
+            serde_json::from_str::<Give>(r#"{"gold": 5}"#).unwrap(),
+            Give::Gold { gold: 5 }
+        );
+    }
+
     use super::*;
     use crate::testworld::TestWorld;
 
