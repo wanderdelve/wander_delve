@@ -104,6 +104,11 @@ pub struct ManageScreen {
     format_upgraded: Option<(std::path::PathBuf, wanderdelve_game::FormatUpgrade)>,
     removing: Option<Loading<Result<usize, String>>>,
     removed: Option<usize>,
+    /// The installed releases in an older format, a package's upgrade under way, and what the
+    /// last upgraded.
+    old: Vec<(wanderdelve_game::installed::Old, bool)>,
+    package_upgrading: Option<Loading<Result<Vec<String>, String>>>,
+    package_upgraded: Option<Vec<String>>,
     /// The steps that upgrade an older package format: `wanderdelve_formats::STEPS` but in tests.
     pub(crate) steps: &'static [wanderdelve_formats::Step],
     /// The picked remote Game's state as last shown, its World and packages, how many seconds a
@@ -148,6 +153,9 @@ impl Default for ManageScreen {
             format_upgraded: None,
             removing: None,
             removed: None,
+            old: Vec::new(),
+            package_upgrading: None,
+            package_upgraded: None,
             steps: wanderdelve_formats::STEPS,
             remote_state: None,
             remote_packages: Default::default(),
@@ -361,6 +369,75 @@ impl ManageScreen {
     fn read_worlds(&mut self, shared: &Shared) {
         self.worlds = manage::worlds(shared.folders.root());
         self.world = self.worlds.first().map(|w| w.path.clone());
+        self.old = manage::old_packages(&self.installed(shared));
+    }
+
+    /// The installed packages, upgraded through this screen's steps.
+    fn installed(&self, shared: &Shared) -> wanderdelve_game::installed::Packages {
+        wanderdelve_game::installed::Packages::with_steps(shared.folders.packages(), self.steps)
+    }
+
+    /// The releases installed in an older format, each with Upgrade, which upgrades it and the old
+    /// ones it needs beside them, so a Game can be made of it.
+    fn old_packages(&mut self, ui: &mut egui::Ui, shared: &Shared) {
+        if let Some(work) = &self.package_upgrading {
+            match work.take() {
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(theme::muted("Upgrading to this app's format…"));
+                    });
+                    return;
+                }
+                Some(Ok(done)) => self.package_upgraded = Some(done),
+                Some(Err(why)) => self.problem = Some(format!("It wasn't upgraded: {why}")),
+            }
+            self.package_upgrading = None;
+            self.read_worlds(shared);
+        }
+        if let Some(done) = &self.package_upgraded {
+            ui.label(format!("Upgraded {} to this app's format.", done.join(", ")));
+        }
+        if self.old.is_empty() {
+            return;
+        }
+        ui.add_space(8.0);
+        ui.label(theme::section("In an older format"));
+        let (mut upgrade, mut remove) = (None, None);
+        for (old, upgraded) in &self.old {
+            ui.horizontal(|ui| {
+                ui.label(format!("{} {}", old.slug, old.version));
+                if *upgraded {
+                    ui.label(theme::muted("upgraded"));
+                    if ui.button("Remove the old release").clicked() {
+                        remove = Some(old.path.clone());
+                    }
+                } else if ui.button("Upgrade").clicked() {
+                    upgrade = Some(old.path.clone());
+                }
+            });
+        }
+        ui.label(theme::muted(
+            "Each is upgraded beside the old one, which stays till it's removed.",
+        ));
+        if let Some(path) = remove {
+            self.problem = None;
+            self.package_upgraded = None;
+            match manage::remove_old(shared.folders.root(), &[path]) {
+                Ok(0) => self.problem = Some("A Game is made from it, so it stays.".into()),
+                Ok(_) => {}
+                Err(why) => self.problem = Some(format!("It wasn't removed: {why}")),
+            }
+            self.read_worlds(shared);
+        }
+        if let Some(path) = upgrade {
+            self.problem = None;
+            self.package_upgraded = None;
+            let installed = self.installed(shared);
+            self.package_upgrading = Some(Loading::start(ui.ctx(), move || {
+                manage::upgrade_package(&installed, &path)
+            }));
+        }
     }
 
     /// Opening a Game that Export… wrote, here or on another machine, as one of yours.
@@ -597,12 +674,8 @@ impl ManageScreen {
             self.problem = None;
             self.format_upgraded = None;
             self.removed = None;
-            let (packages, folder) = (shared.folders.packages(), row.folder.clone());
-            let steps = self.steps;
-            let work = Loading::start(ui.ctx(), move || {
-                let installed = wanderdelve_game::installed::Packages::with_steps(packages, steps);
-                manage::upgrade_format_with(&installed, &folder)
-            });
+            let (installed, folder) = (self.installed(shared), row.folder.clone());
+            let work = Loading::start(ui.ctx(), move || manage::upgrade_format_with(&installed, &folder));
             self.format_upgrading = Some((row.folder.clone(), work));
         }
         ui.add_space(8.0);
@@ -898,12 +971,14 @@ impl ManageScreen {
     fn new_pane(&mut self, ui: &mut egui::Ui, shared: &Shared) -> Nav {
         title(ui, shared, "New Game");
         ui.add_space(8.0);
+        self.old_packages(ui, shared);
         if self.worlds.is_empty() {
             ui.label(theme::muted("There are no Worlds installed."));
             ui.add_space(8.0);
             if ui.button("Get a World…").clicked() {
                 return Nav::open(super::get_worlds::GetWorlds::default());
             }
+            parts::problem(ui, &self.problem);
             return Nav::Stay;
         }
         let label = ui.label(theme::muted("Its name"));

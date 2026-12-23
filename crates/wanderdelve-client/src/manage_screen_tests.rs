@@ -88,6 +88,45 @@ fn a_game_in_an_older_format_is_upgraded_and_its_old_releases_removed() {
 }
 
 #[test]
+fn a_world_in_an_older_format_is_upgraded_to_make_a_game_of() {
+    let (data, shared) = fresh();
+    let packages = wanderdelve_game::packages_dir(data.path());
+    let src = data.path().join("src");
+    wanderdelve_game::testing::old_release(&src, &packages, "small", true, vec![]);
+    let steps = wanderdelve_game::testing::STEPS;
+    let mut harness = testing::harness(App::new(ManageScreen::with_steps(steps), shared));
+    click(&mut harness, "+ New Game");
+    testing::wait_for(&mut harness, "IN AN OLDER FORMAT");
+    assert!(harness.query_by_label("small 1.0").is_some());
+    assert!(
+        harness
+            .query_by_label_contains("There are no Worlds installed")
+            .is_some()
+    );
+    click_when_ready(&mut harness, "Upgrade");
+    testing::wait_until_shows(&mut harness, "Upgraded small 1.0 to this app's format.");
+    assert!(harness.query_by_label("upgraded").is_some());
+    click_when_ready(&mut harness, "Remove the old release");
+    assert!(harness.query_by_label("IN AN OLDER FORMAT").is_none());
+    assert!(
+        harness.query_by_label("Upgraded 1.0").is_some(),
+        "the World can be picked"
+    );
+}
+
+#[test]
+fn a_package_this_app_cant_upgrade_says_why() {
+    let (data, shared) = fresh();
+    let packages = wanderdelve_game::packages_dir(data.path());
+    let src = data.path().join("src");
+    wanderdelve_game::testing::old_release(&src, &packages, "small", true, vec![]);
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    click(&mut harness, "+ New Game");
+    click_when_ready(&mut harness, "Upgrade");
+    testing::wait_until_shows(&mut harness, "It wasn't upgraded");
+}
+
+#[test]
 fn a_game_in_an_older_format_this_app_cant_upgrade_says_why() {
     let (data, shared) = fresh();
     wanderdelve_game::testing::old_game(data.path(), "mine", "Mine");

@@ -223,6 +223,34 @@ pub fn upgrade_format_with(installed: &Packages, folder: &Path) -> Result<Format
     Ok(up)
 }
 
+/// The releases installed in `installed` in an older format, to be upgraded before they're
+/// played, each with whether it has been: whether a release of its version is installed in this
+/// app's format, so the old one can go.
+pub fn old_packages(installed: &Packages) -> Vec<(wanderdelve_game::installed::Old, bool)> {
+    let current = installed.list();
+    installed
+        .old()
+        .into_iter()
+        .map(|o| {
+            let upgraded = current
+                .iter()
+                .any(|p| p.manifest.slug == o.slug && p.manifest.version == o.version);
+            (o, upgraded)
+        })
+        .collect()
+}
+
+/// Upgrades the release in an older format at `path` among `installed`, and first each old one it
+/// needs, each a new release beside the old: what was upgraded, by slug and version.
+pub fn upgrade_package(installed: &Packages, path: &Path) -> Result<Vec<String>, String> {
+    let _turn = turn();
+    let done = installed.upgrade(path).map_err(|e| e.to_string())?;
+    Ok(done
+        .iter()
+        .map(|u| format!("{} {}", u.to.manifest.slug, u.to.manifest.version))
+        .collect())
+}
+
 /// Removes the old releases an upgrade left in data folder `root`, those in `old`, but for any a
 /// Game there is still made from: how many went.
 pub fn remove_old(root: &Path, old: &[PathBuf]) -> Result<usize, String> {
