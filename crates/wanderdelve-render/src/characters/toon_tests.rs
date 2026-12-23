@@ -281,3 +281,40 @@ fn a_skirt_follows_each_leg_more_toward_its_hem() {
         }
     }
 }
+
+#[test]
+fn the_face_sliders_shape_the_head() {
+    // The head's corners: those on the head bone below its middle, the jaw's.
+    let jaw = |v: serde_json::Value| {
+        let mesh = person_mesh(&look(v));
+        let head = mesh.bones.iter().position(|b| b.name == "head").unwrap() as u16;
+        let bottom = mesh
+            .positions
+            .chunks(3)
+            .enumerate()
+            .filter(|(i, _)| mesh.skin_index[i * 4] == head && mesh.parts[*i] == 0)
+            .map(|(_, p)| p[1])
+            .fold(f32::MAX, f32::min);
+        let wide = mesh
+            .positions
+            .chunks(3)
+            .enumerate()
+            .filter(|(i, p)| mesh.skin_index[i * 4] == head && mesh.parts[*i] == 0 && p[1] < bottom + 0.2)
+            .map(|(_, p)| p[0].abs())
+            .fold(0.0f32, f32::max);
+        (bottom, wide)
+    };
+    let plain = jaw(json!({"hair": "bald"}));
+    assert!(
+        jaw(json!({"hair": "bald", "faceLength": 1.0})).0 < plain.0,
+        "a long face reaches lower"
+    );
+    assert!(
+        jaw(json!({"hair": "bald", "jaw": 1.0})).1 > plain.1,
+        "a broad jaw is wider"
+    );
+    assert!(
+        jaw(json!({"hair": "bald", "chin": 1.0})).1 < plain.1,
+        "a pointed chin is narrower"
+    );
+}

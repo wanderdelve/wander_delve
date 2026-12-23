@@ -1227,18 +1227,24 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     let (skin, hair, eyes) = (c.skin, c.hair, c.eyes);
     let h = shape.head;
     let hc = j.head + up * (h * 0.52);
-    let (hr, taper) = (Vec3::new(h * 0.44, h * 0.5, h * 0.46), 0.25);
-    b.egg(hc, hr, x, up, taper, skin, jh, 14);
+    // A longer face is a taller egg; a broad jaw keeps the egg wide to its bottom, a narrow one
+    // and a pointed chin taper it in.
+    let long = slide(look.face_length, 0.9, 1.1);
+    let taper = (0.25 + 0.3 * (0.5 - look.jaw as f32) + 0.15 * look.chin as f32).clamp(0.0, 0.6);
+    let hr = Vec3::new(h * 0.44, h * 0.5 * long, h * 0.46);
+    // It grows down from the crown, so the top of the head stays under the hair.
+    let drop = hr.y - h * 0.5;
+    b.egg(hc - up * drop, hr, x, up, taper, skin, jh, 14);
     // How far forward the head's surface is at `across` and `high` from its middle.
     let front = |across: f32, high: f32| -> f32 {
-        let y = (high / hr.y).clamp(-1.0, 1.0);
+        let y = ((high + drop) / hr.y).clamp(-1.0, 1.0);
         let sv = (1.0 - y * y).sqrt() * (1.0 - taper * (1.0 - y) / 2.0);
         let c = (across / (sv * hr.x).max(1e-6)).clamp(-1.0, 1.0);
         hr.z * sv * (1.0 - c * c).sqrt()
     };
     // How far out its side is at `high`.
     let side = |high: f32| -> f32 {
-        let y = (high / hr.y).clamp(-1.0, 1.0);
+        let y = ((high + drop) / hr.y).clamp(-1.0, 1.0);
         hr.x * (1.0 - y * y).sqrt() * (1.0 - taper * (1.0 - y) / 2.0)
     };
     // A feature sunk `sink` of its depth into the face.
