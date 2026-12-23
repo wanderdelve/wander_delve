@@ -343,14 +343,16 @@ impl<S: CombatState> Combat<S> {
         }
         let base = base.spending(held.spent);
         // A share of something or of missing health is worked out as each tick lands.
-        let working = (base.share_of.is_some() || base.by_missing_health.is_some()).then(|| {
-            let mut c = Casting::new(Arc::new(Ability::default()), holder, None);
-            c.status = Some(StatusRef {
-                serial: held.serial,
-                stored: held.stored,
-            });
-            c
-        });
+        let working =
+            (base.share_of.is_some() || base.by_missing_health.is_some() || base.by_distance_moved.is_some())
+                .then(|| {
+                    let mut c = Casting::new(Arc::new(Ability::default()), holder, None);
+                    c.status = Some(StatusRef {
+                        serial: held.serial,
+                        stored: held.stored,
+                    });
+                    c
+                });
         if e.spends_stored
             && let Some(s) = base.share_of.as_ref().filter(|s| s.of == "stored")
         {

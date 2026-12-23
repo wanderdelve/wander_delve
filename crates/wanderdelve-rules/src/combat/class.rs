@@ -487,6 +487,15 @@ pub struct ByMissingHealth {
     pub of: String,
 }
 
+/// Grows an amount by `per_foot` for each foot its user was last moved, up to `up_to` times as
+/// much.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ByDistanceMoved {
+    pub per_foot: f64,
+    pub up_to: f64,
+}
+
 /// What the game needs of a status so far.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -806,6 +815,8 @@ pub struct Amount {
     pub minimum: Option<Box<Amount>>,
     pub maximum: Option<Box<Amount>>,
     pub by_missing_health: Option<ByMissingHealth>,
+    /// Grows with how far the user was last moved, as by a charge.
+    pub by_distance_moved: Option<ByDistanceMoved>,
 }
 
 impl Amount {
@@ -844,6 +855,7 @@ struct AmountParts {
     minimum: Option<Box<Amount>>,
     maximum: Option<Box<Amount>>,
     by_missing_health: Option<ByMissingHealth>,
+    by_distance_moved: Option<ByDistanceMoved>,
 }
 
 /// A pair of numbers as Go reads one into a [2]float64: what's past the second is dropped, and
@@ -879,6 +891,7 @@ impl<'de> Deserialize<'de> for Amount {
             a.minimum = parts.minimum;
             a.maximum = parts.maximum;
             a.by_missing_health = parts.by_missing_health;
+            a.by_distance_moved = parts.by_distance_moved;
             match v.get("base") {
                 None => return Ok(a),
                 Some(base) => b = base,

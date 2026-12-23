@@ -180,6 +180,8 @@ pub struct Unit {
     pub gear: Vec<Mod>,
     /// How many times it's been put somewhere else.
     pub relocations: i64,
+    /// How far, in feet, its last forced move took it, as a charge or a leap.
+    pub last_moved: f64,
 
     /// Its side of casting: every player's, and a mob's that uses abilities.
     pub fighter: Option<Fighter>,
@@ -218,6 +220,7 @@ impl Unit {
             primary: Vec::new(),
             gear: Vec::new(),
             relocations: 0,
+            last_moved: 0.0,
             fighter: None,
             mob: None,
             death: Death::default(),

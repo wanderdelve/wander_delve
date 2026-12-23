@@ -122,6 +122,7 @@ impl<S: CombatState> Combat<S> {
                 ..Default::default()
             };
             o.relocations += 1;
+            o.last_moved = distance(from, end);
         }
         self.state.relocate(on, &continent, end, &said, &said);
         let name = self.name_of(on);

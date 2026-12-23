@@ -211,3 +211,31 @@ fn a_move_stops_other_casts() {
     f.pass(0.05);
     assert!(!f.casting(other), "the cast went on");
 }
+
+/// An amount can grow with how far its user's last forced move took them.
+#[test]
+fn an_amount_grows_with_the_distance_just_moved() {
+    let (mut f, p) = moving(json!({"kind": "charge", "to": "target"}), "any");
+    f.add_abilities(
+        p,
+        json!([{"id": "wreck", "name": "Wreck", "target": "enemy", "gcd": 0, "range": 100,
+            "effects": [{"type": "damage", "affects": "target",
+                         "amount": {"base": 10, "byDistanceMoved": {"perFoot": 0.02, "upTo": 1.3}}}]}]),
+    );
+    f.set_dice(0.5);
+    let wreck = |f: &mut Fight| {
+        let was = f.damage(-1);
+        f.use_(p, "wreck");
+        f.pass(0.2);
+        f.damage(-1) - was
+    };
+    let plain = wreck(&mut f);
+    f.use_(p, "shift"); // 25 ft
+    f.pass(0.6);
+    assert_eq!(f.cm.get(p).unwrap().last_moved.round(), 25.0);
+    let after = wreck(&mut f);
+    assert!(
+        (after - plain * 1.3).abs() < 1e-6,
+        "{after} after a charge, {plain} before: 1.5 capped at 1.3"
+    );
+}

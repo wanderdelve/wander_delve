@@ -185,6 +185,7 @@ impl<S: CombatState> Combat<S> {
             amount = amount.on(self.units.get(&u).map_or(0.0, |v| v.max_health));
         }
         (amount.max_health, amount.share_of, amount.by_missing_health) = (0.0, None, None);
+        amount.by_distance_moved = None;
         let mut stats = self.stats_of(u, Some(ctx), now);
         let mut times = 1.0 + stats.versatility() / 100.0;
         if kind == "heal" {

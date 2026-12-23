@@ -568,6 +568,15 @@ fn amount_more(m: &Rc<Made>, deep: bool) -> Vec<Field> {
         number("shareOfTrigger").label("× what set it off").adv(SCALES),
         share_of,
         by_missing_health().adv(SCALES),
+        group("byDistanceMoved", || {
+            vec![
+                number("perFoot").label("more per foot"),
+                number("upTo").label("at most times").min(0.0),
+            ]
+        })
+        .label("grows with the distance just moved")
+        .collapsed()
+        .adv(SCALES),
     ];
     if deep {
         for (key, label) in [

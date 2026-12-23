@@ -204,6 +204,25 @@
             "byMissingHealth": {
               "$ref": "#/$defs/byMissingHealth"
             },
+            "byDistanceMoved": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "perFoot"
+              ],
+              "description": "grows with how far the user's last forced move, as a charge or a leap, took them",
+              "properties": {
+                "perFoot": {
+                  "type": "number",
+                  "description": "how much more for each foot, as a share"
+                },
+                "upTo": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "at most this many times as much"
+                }
+              }
+            },
             "perSpent": {
               "$ref": "#/$defs/amount",
               "description": "more for each point the ability spends with an `all` cost, or that the ability which applied the status spent"

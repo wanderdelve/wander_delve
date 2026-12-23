@@ -117,6 +117,15 @@ impl<S: CombatState> Combat<S> {
             a.min += n;
             a.max += n;
         }
+        if let Some(d) = a.by_distance_moved.take()
+            && let Some(me) = self.units.get(&u)
+        {
+            let mut by = 1.0 + d.per_foot * me.last_moved;
+            if d.up_to > 0.0 {
+                by = by.min(d.up_to);
+            }
+            a = a.grown(by);
+        }
         if let Some(m) = a.by_missing_health.take() {
             let mut who = on;
             match m.of.as_str() {
