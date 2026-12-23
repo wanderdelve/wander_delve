@@ -73,6 +73,14 @@ fn needs_facing(a: &Ability) -> bool {
     a.facing.unwrap_or(a.target == "enemy")
 }
 
+/// The cost that spends health, not a resource.
+pub(crate) const HEALTH: &str = "health";
+
+/// What a health cost takes: its percent of the most health, and its amount.
+fn health_cost(v: &crate::unit::Unit, cost: &Cost) -> f64 {
+    cost.amount + cost.percent / 100.0 * v.max_health
+}
+
 /// What a cost takes at least.
 pub(crate) fn cost_of(f: &Fighter, cost: &Cost) -> f64 {
     if cost.percent <= 0.0 {
@@ -599,9 +607,18 @@ impl<S: CombatState> Combat<S> {
             return String::new();
         };
         for cost in &a.cost {
-            if self.cost_counts(u, cost, target, now)
-                && f.resources.get(&cost.resource).copied().unwrap_or(0.0) < cost_of(f, cost)
-            {
+            if !self.cost_counts(u, cost, target, now) {
+                continue;
+            }
+            if cost.resource == HEALTH {
+                if let Some(v) = self.units.get(&u)
+                    && v.health - health_cost(v, cost) < (cost.floor / 100.0 * v.max_health).max(1.0)
+                {
+                    return "not enough health".into();
+                }
+                continue;
+            }
+            if f.resources.get(&cost.resource).copied().unwrap_or(0.0) < cost_of(f, cost) {
                 return format!("not enough {}", cost.resource);
             }
         }
@@ -717,6 +734,17 @@ impl<S: CombatState> Combat<S> {
         let ctx = cast_of(&a);
         for cost in &a.cost {
             if !self.cost_counts(u, cost, target, now) {
+                continue;
+            }
+            if cost.resource == HEALTH {
+                let Some(v) = self.units.get(&u) else {
+                    return;
+                };
+                let (n, health) = (health_cost(v, cost), v.health);
+                self.set_health(u, health - n);
+                if let Some(c) = self.casts.get_mut(&key) {
+                    c.health_spent += n;
+                }
                 continue;
             }
             let Some(f) = self.units.get_mut(&u).and_then(|v| v.fighter.as_mut()) else {

@@ -1201,14 +1201,24 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
     };
     let cost = {
         let m = m.clone();
+        let mut spends = (*m.resources).clone();
+        spends.push(("health".to_string(), "Health".to_string()));
+        let spends = Rc::new(spends);
         list(
             "cost",
             "cost",
             move || {
+                let health = |c: &Obj| word(c, "resource") == "health";
                 vec![
-                    select("resource", m.resources.clone()).none("pick one"),
+                    select("resource", spends.clone()).none("pick one"),
                     number("amount").min(0.0),
                     number("percent").label("or % of base").min(0.0),
+                    number("floor")
+                        .label("not below %")
+                        .min(0.0)
+                        .max(100.0)
+                        .hint("the share of your most health it can't take you below")
+                        .show(health),
                     check("all")
                         .label("spends all")
                         .hint("needs at least that much, and spends all you have")

@@ -476,7 +476,9 @@ impl Fight {
         a.cost.iter().all(|cost| {
             let most = s.max.get(&cost.resource).copied().unwrap_or(0.0);
             let need = cost.amount + cost.percent / 100.0 * most;
-            cost.resource.is_empty() || s.resources.get(&cost.resource).copied().unwrap_or(0.0) >= need
+            cost.resource.is_empty()
+                || cost.resource == "health"
+                || s.resources.get(&cost.resource).copied().unwrap_or(0.0) >= need
         })
     }
 

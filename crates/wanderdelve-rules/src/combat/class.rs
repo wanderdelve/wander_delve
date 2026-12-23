@@ -248,6 +248,10 @@ pub struct Cost {
     pub up_to: f64,
     /// Spends this each second of a channel.
     pub per_second: f64,
+    /// With resource health: the share of your most health, in percent, that it can't take you
+    /// below.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub floor: f64,
     /// It only counts while these hold.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub when: Vec<Condition>,
@@ -981,6 +985,10 @@ impl StatusEffect {
         e.multiply = Some(self.multiply_by_level.at(level));
         Arc::new(e)
     }
+}
+
+fn is_zero(n: &f64) -> bool {
+    *n == 0.0
 }
 
 #[cfg(test)]

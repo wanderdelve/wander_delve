@@ -1075,3 +1075,29 @@ fn a_modify_on_the_targets_statuses_is_judged_on_each_target() {
     f.pass(1.6);
     assert_eq!(zap(&mut f).0, plain * 2.0, "burning");
 }
+
+/// An ability can cost a share of your health, refused when it'd take you under its floor, and
+/// `shareOf: healthSpent` reads what it took.
+#[test]
+fn an_ability_can_cost_health() {
+    let (mut f, p) = spender(json!([{"id": "vein", "name": "Vein", "target": "self",
+        "cost": [{"resource": "health", "percent": 20, "floor": 50}],
+        "effects": [{"type": "resource", "affects": "self", "resource": "combo",
+                     "amount": {"shareOf": {"of": "healthSpent", "share": 0.1}}}]}]));
+    f.set_resource(p, "combo", 0.0);
+    let most = f.cm.get(p).unwrap().max_health;
+    f.cm.get_mut(p).unwrap().health = most;
+    f.use_(p, "vein");
+    f.pass(0.1);
+    assert!((f.health(p) - most * 0.8).abs() < 1e-6, "health {}", f.health(p));
+    assert!(
+        (f.resource(p, "combo") - (most * 0.02).min(10.0)).abs() < 1e-6,
+        "combo"
+    );
+    f.cm.get_mut(p).unwrap().health = most * 0.6;
+    f.heard(p, &[]);
+    f.use_(p, "vein");
+    f.pass(secs(crate::QUEUE_LASTS) + 0.05);
+    f.refusal(p, "not enough health");
+    assert!(f.health(p) >= most * 0.6, "it took nothing");
+}

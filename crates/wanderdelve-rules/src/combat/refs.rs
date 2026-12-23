@@ -44,7 +44,9 @@ pub fn reference_problems(raw: &str) -> Result<Vec<String>> {
     ] {
         has.insert(kind, ids(made.get(list), "id"));
     }
-    has.insert("resource", ids(made.get("resources"), "key"));
+    let mut resources = ids(made.get("resources"), "key");
+    resources.insert("health".to_string()); // a cost can spend health
+    has.insert("resource", resources);
     let mut problems: Vec<String> = Vec::new();
     let mut walker = Walker {
         has: &has,

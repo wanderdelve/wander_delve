@@ -185,6 +185,7 @@ impl<S: CombatState> Combat<S> {
                 total
             }
             "effect" => c.last_done,
+            "healthSpent" => c.health_spent,
             // The main hand weapon's swing time, before haste, so what a swing gives can even out
             // across weapons.
             "weaponSpeed" => self.units.get(&u).map_or(0.0, |u| u.base.hand().speed),

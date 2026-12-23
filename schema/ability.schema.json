@@ -238,11 +238,18 @@
         "properties": {
           "resource": {
             "type": "string",
-            "x-refers": "resource"
+            "x-refers": "resource",
+            "description": "a resource's key, or health to spend health"
           },
           "amount": {
             "type": "number",
             "exclusiveMinimum": 0
+          },
+          "floor": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "with resource health: the percent of your most health it can't take you below"
           },
           "percent": {
             "type": "number",

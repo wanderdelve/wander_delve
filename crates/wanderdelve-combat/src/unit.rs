@@ -491,6 +491,8 @@ pub struct Casting {
     pub paid: Option<crate::consumables::UseUp>,
     /// Whether each enemy it's landed on resisted it, rolled the first time it lands on each.
     pub resisted: BTreeMap<i64, bool>,
+    /// The health it cost.
+    pub health_spent: f64,
 }
 
 impl Casting {
@@ -516,6 +518,7 @@ impl Casting {
             last: false,
             paid: None,
             resisted: BTreeMap::new(),
+            health_spent: 0.0,
         }
     }
 }
