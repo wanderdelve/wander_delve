@@ -121,20 +121,32 @@ pub fn build(path: &Path) -> Result<Release, Error> {
         dungeons: contents.dungeons.keys().cloned().collect(),
         assets: folder.folders(DIR)?,
     });
+    let mut kept = Vec::new();
+    for file in files {
+        let bytes = folder.read(&file)?.expect("a file just listed is there");
+        kept.push((file, bytes));
+    }
+    assemble(manifest, &contents, kept)
+}
+
+/// The release of a manifest, with what it holds already set, its records file's contents and
+/// every other file it keeps, by path.
+pub fn assemble(
+    manifest: Manifest,
+    contents: &Contents,
+    files: Vec<(String, Vec<u8>)>,
+) -> Result<Release, Error> {
     manifest.check()?;
     let mut zipped: Vec<(String, Vec<u8>)> = vec![
         (
             MANIFEST.to_string(),
             crate::pretty(&serde_json::to_value(&manifest).expect("a manifest is JSON")),
         ),
-        (release_db::NAME.to_string(), release_db::write(&contents)?),
+        (release_db::NAME.to_string(), release_db::write(contents)?),
     ];
-    for file in files {
-        let bytes = folder.read(&file)?.expect("a file just listed is there");
-        zipped.push((file, bytes));
-    }
+    zipped.extend(files);
     zipped.sort_by(|a, b| a.0.cmp(&b.0));
-    let bytes = zip_of(&zipped).map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
+    let bytes = zip_of(&zipped).map_err(|e| Error::Invalid(manifest.slug.clone(), e.to_string()))?;
     let hash = hash_of_bytes(&bytes);
     Ok(Release {
         manifest,

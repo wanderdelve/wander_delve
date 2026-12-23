@@ -29,7 +29,7 @@ use crate::{Error, FORMAT, check_format};
 pub const NAME: &str = "records.sqlite";
 
 /// What marks a SQLite file as a release's records ("WDRC").
-const APPLICATION_ID: i32 = 0x5744_5243;
+pub const APPLICATION_ID: i32 = 0x5744_5243;
 
 /// The longest a record's JSON may be.
 const MAX_RECORD: i32 = 16 << 20;
@@ -247,7 +247,7 @@ fn write_spaces(
 
 /// The `user_version` that marks format `format`: its major in the high 16 bits, its minor in
 /// the low ones.
-fn user_version(format: Version) -> u32 {
+pub fn user_version(format: Version) -> u32 {
     (format.major << 16) | (format.minor & 0xffff)
 }
 
@@ -312,8 +312,10 @@ pub fn write(contents: &Contents) -> Result<Vec<u8>, Error> {
     Ok(data.to_vec())
 }
 
-/// What a release's records file holds, checked as the module says.
-pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
+/// A release's records file in `bytes`, opened as the module says and checked as far as any format
+/// of it is: its mark and its integrity. Its format is left to the caller: the format it says, and
+/// the connection.
+pub fn open_untrusted(bytes: &[u8]) -> Result<(Version, Connection), Error> {
     let bad = |why: &str| Error::Invalid(NAME.to_string(), why.to_string());
     let mut db = Connection::open_in_memory().map_err(sql)?;
     db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
@@ -336,7 +338,10 @@ pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
     let format: u32 = db
         .pragma_query_value(None, "user_version", |r| r.get(0))
         .map_err(sql)?;
-    check_format(format_of(format))?;
+    let format = format_of(format);
+    if format > FORMAT {
+        return Err(Error::Newer(format));
+    }
     let mut check = db.prepare("PRAGMA integrity_check").map_err(sql)?;
     let said: Vec<String> = check
         .query_map([], |r| r.get(0))
@@ -350,6 +355,14 @@ pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
             format!("is damaged: {}", said.join("; ")),
         ));
     }
+    Ok((format, db))
+}
+
+/// What a release's records file holds, checked as the module says.
+pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
+    let bad = |why: &str| Error::Invalid(NAME.to_string(), why.to_string());
+    let (format, db) = open_untrusted(bytes)?;
+    check_format(format)?;
     let mut schema = db
         .prepare("SELECT sql FROM sqlite_schema ORDER BY name")
         .map_err(sql)?;

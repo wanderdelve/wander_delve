@@ -6001,6 +6001,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "wanderdelve-formats"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "wanderdelve-source",
+ "workspace-hack",
+ "zip",
+]
+
+[[package]]
 name = "wanderdelve-game"
 version = "0.1.0"
 dependencies = [
