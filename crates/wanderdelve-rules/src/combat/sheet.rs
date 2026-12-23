@@ -138,6 +138,8 @@ const OTHER_STATS: &[&str] = &[
     "questGold",
     "noticed",
     "breath",
+    "spellResist",
+    "controlReduction",
 ];
 
 impl Stats {

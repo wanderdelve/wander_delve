@@ -92,6 +92,59 @@ fn immune_to_controls() {
 }
 
 #[test]
+fn spell_resist_stops_a_harmful_spell_whole_but_never_a_physical_ability() {
+    let (mut f, p) = shielded(json!([
+        {"id": "calm", "name": "Calm", "kind": "buff",
+         "effects": [{"type": "stat", "stat": "spellResist", "add": 100}]}
+    ]));
+    f.use_(p, "itcalm");
+    f.pass(0.05);
+    let was = f.damage(-1);
+    f.heard(p, &[]);
+    f.use_(p, "zapit");
+    f.pass(0.05);
+    assert_eq!(f.damage(-1), was, "the holy spell got through");
+    let got = f.heard(p, &["hit"]);
+    assert!(
+        got.len() == 1 && got[0]["avoided"] == "resist" && got[0]["missed"] == true,
+        "hits = {got:?}"
+    );
+    f.use_(p, "sick");
+    f.pass(0.05);
+    assert!(f.holds(-1, "ill", p), "a physical ability isn't resisted");
+}
+
+#[test]
+fn control_reduction_shortens_an_enemys_control_and_all_of_it_stops_it() {
+    let lasting = |cut: f64| {
+        let (mut f, p) = shielded(json!([
+            {"id": "free", "name": "Free", "kind": "buff",
+             "effects": [{"type": "stat", "stat": "controlReduction", "add": cut}]},
+            {"id": "hold", "name": "Hold", "kind": "debuff", "duration": 8,
+             "effects": [{"type": "control", "control": "root"}]},
+            {"id": "slow", "name": "Slow", "kind": "debuff", "duration": 8,
+             "effects": [{"type": "stat", "stat": "movementSpeed", "multiply": 0.5}]}
+        ]));
+        f.use_(p, "itfree");
+        f.pass(0.05);
+        f.heard(p, &[]);
+        f.use_(p, "ithold");
+        f.use_(p, "itslow");
+        f.pass(0.05);
+        let got = f.heard(p, &["hit"]);
+        let of = |id: &str| got.iter().find(|h| h["status"] == id).map(|h| h["lasts"].clone());
+        (of("hold"), of("slow"), f.holds(-1, "hold", p))
+    };
+    assert_eq!(
+        lasting(25.0),
+        (Some(json!(6.0)), Some(json!(8.0)), true),
+        "a quarter off the root, and the slow's no control"
+    );
+    let (_, _, held) = lasting(100.0);
+    assert!(!held, "all of it, and the root's never on");
+}
+
+#[test]
 fn immune_to_interrupt_and_knockback() {
     let class = frost_with(
         json!([immune(json!({"controls": ["interrupt", "knockback"]}))]),

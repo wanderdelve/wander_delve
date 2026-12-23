@@ -823,6 +823,8 @@
         "questGold",
         "noticed",
         "breath",
+        "spellResist",
+        "controlReduction",
         "resourceMax",
         "resourceRegen",
         "resourceRest",

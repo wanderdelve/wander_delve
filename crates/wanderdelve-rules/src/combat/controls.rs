@@ -41,6 +41,15 @@ impl Status {
     }
 }
 
+impl Ability {
+    /// Whether it's physical, as one of no school is, and not a spell.
+    pub fn is_physical(&self) -> bool {
+        (self.school.is_empty() && self.schools.is_empty())
+            || self.school == "physical"
+            || self.schools == ["physical"]
+    }
+}
+
 /// Why controls stop you using an ability, or "" if they don't. Silence stops everything but
 /// physical abilities, and disarm stops physical ones in melee.
 pub fn blocked(controls: &[String], a: &Ability) -> &'static str {
@@ -50,8 +59,7 @@ pub fn blocked(controls: &[String], a: &Ability) -> &'static str {
             return why;
         }
     }
-    let physical =
-        (a.school.is_empty() && a.schools.is_empty()) || a.school == "physical" || a.schools == ["physical"];
+    let physical = a.is_physical();
     if controls.iter().any(|c| c == "silence") && !physical {
         return "you're silenced";
     }

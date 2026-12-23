@@ -41,6 +41,9 @@ impl<S: CombatState> Combat<S> {
             self.by_summons(u, cast, e, on, count, now);
             return;
         }
+        if self.resists(u, cast, on, now) {
+            return;
+        }
         let Some(c) = self.casts.get(&cast) else {
             return;
         };
@@ -213,6 +216,39 @@ impl<S: CombatState> Combat<S> {
         if let Some(f) = deferred {
             f(self);
         }
+    }
+
+    /// Whether an enemy resists a spell entirely, by its `spellResist` chance, rolled the first
+    /// time the cast lands on it and kept for the rest of its effects. A resist shows once.
+    /// Physical abilities aren't resisted.
+    fn resists(&mut self, u: i64, cast: u64, on: i64, now: Time) -> bool {
+        if on == u || !self.enemies(u, on) {
+            return false;
+        }
+        let Some(c) = self.casts.get(&cast) else {
+            return false;
+        };
+        if let Some(r) = c.resisted.get(&on) {
+            return *r;
+        }
+        let a = c.ability.clone();
+        let chance = match a.is_physical() {
+            true => 0.0,
+            false => self.stats_of(on, None, now).other("spellResist") / 100.0,
+        };
+        let resisted = chance > 0.0 && (self.roll)() < chance;
+        if let Some(c) = self.casts.get_mut(&cast) {
+            c.resisted.insert(on, resisted);
+        }
+        if resisted {
+            let mut h = hit(u, on, "damage");
+            h.ability = a.id.clone();
+            h.missed = true;
+            h.avoided = "resist".to_string();
+            self.show_hit(u, on, h);
+            self.draw_in(on, u, now);
+        }
+        resisted
     }
 
     /// Takes statuses off a unit by kind, control or tag, up to `count`, oldest first. It takes

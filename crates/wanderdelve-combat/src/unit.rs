@@ -489,6 +489,8 @@ pub struct Casting {
     pub last: bool,
     /// What it spends as it lets go, for an item's use: with none left, it stops.
     pub paid: Option<crate::consumables::UseUp>,
+    /// Whether each enemy it's landed on resisted it, rolled the first time it lands on each.
+    pub resisted: BTreeMap<i64, bool>,
 }
 
 impl Casting {
@@ -513,6 +515,7 @@ impl Casting {
             extra: 0.0,
             last: false,
             paid: None,
+            resisted: BTreeMap::new(),
         }
     }
 }

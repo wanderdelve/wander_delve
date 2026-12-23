@@ -72,6 +72,16 @@ impl<S: CombatState> Combat<S> {
             return true; // stealth can't start in combat
         }
         let mut lasts = s.duration;
+        // An enemy's control on you is shorter by your controlReduction, and all of it is none.
+        if lasts > 0.0 && on != u && !s.controls().is_empty() && self.enemies(u, on) {
+            let cut = self.stats_of(on, None, now).other("controlReduction") / 100.0;
+            if cut >= 1.0 {
+                h.missed = true;
+                h.avoided = "immune".to_string();
+                return true;
+            }
+            lasts *= 1.0 - cut.max(0.0);
+        }
         let key = StatusKey::new(&s.id, u);
         let was = self.units.get(&on).and_then(|v| v.statuses.get(&key)).cloned();
         if !s.group.is_empty() {
