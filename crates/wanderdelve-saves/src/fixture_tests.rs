@@ -78,6 +78,10 @@ fn every_fixture_opens_in_this_version_with_what_it_had() {
         let c = saves.character_by_name("Ada").unwrap().expect("Ada is kept");
         assert_eq!((c.level, c.gold, c.quests.len()), (4, 250, 2), "{version}");
         assert_eq!(saves.characters_of("nev").unwrap().len(), 1, "{version}");
+        if version >= 24 {
+            assert_eq!(saves.hidden().unwrap()[0].thing, "old-sword", "{version}");
+            assert_eq!(saves.matched_world().unwrap().as_deref(), Some("fragment 0.4"));
+        }
     }
 }
 
@@ -90,6 +94,10 @@ fn make_this_version_s_fixture() {
     }
     let saves = Saves::in_memory().unwrap();
     saves.import_character(&ada()).unwrap();
+    saves
+        .hide(7, "item", "old-sword", &json!({"item": "old-sword", "count": 1}))
+        .unwrap();
+    saves.set_matched_world("fragment 0.4").unwrap();
     saves
         .create_character(&NewCharacter {
             player: "Nev".into(),

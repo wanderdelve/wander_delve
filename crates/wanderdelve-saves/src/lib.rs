@@ -8,6 +8,7 @@
 mod admin;
 #[cfg(test)]
 mod fixture_tests;
+mod hidden;
 mod kept;
 mod keys;
 mod listing;
@@ -15,6 +16,7 @@ mod mail;
 mod package_ids;
 mod records;
 mod reports;
+pub use hidden::Hidden;
 mod social;
 mod spots;
 
@@ -428,6 +430,15 @@ const MIGRATIONS: &[&str] = &[
         character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
         flag TEXT NOT NULL,
         PRIMARY KEY (character_id, flag)
+    ) STRICT;",
+    // What the Game's World no longer defines, kept out of play: a row per thing a character had,
+    // with its kind, the id it names and the thing as the game sees it, as JSON.
+    "CREATE TABLE IF NOT EXISTS hidden (
+        id INTEGER PRIMARY KEY,
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        thing TEXT NOT NULL,
+        value TEXT NOT NULL
     ) STRICT;",
 ];
 
