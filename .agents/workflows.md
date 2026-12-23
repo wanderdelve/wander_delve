@@ -170,6 +170,8 @@ The package format's version is `FORMAT` in `wanderdelve-source`, `major.minor`.
 - Then set `FORMAT_HASH` to the new format and the hash the test gives.
 - The commit says plainly what changed, from what to what.
 
+A save grows by migrations in `wanderdelve-saves`, each kept for good. A new migration needs its version's fixture in `testdata/saves/`, which `cargo test -p wanderdelve-saves fixture_tests -- --ignored` writes, and `this_save_version_has_a_fixture` fails without it. A fixture is never changed once written.
+
 ## Simulating damage
 
 `cargo run -p wanderdelve-combat --bin wanderdelve-sim -- config.json` works out a class's damage on the native combat engine. It reads the Go server's `cmd/sim` config, and rolls the same dice. `--help` lists its options.

@@ -6,6 +6,8 @@
 //! summons that stay with them, what they wear and carry and the lootable objects they've looted.
 
 mod admin;
+#[cfg(test)]
+mod fixture_tests;
 mod kept;
 mod keys;
 mod listing;
