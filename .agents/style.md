@@ -156,6 +156,9 @@ colour is its lit colour: shading darkens it, so pick it lighter than it looks i
 | food | `#c88a48` | bread, grain, cheese |
 | patch | `#a07a48` | patches on cloth, a shade off the cloth |
 | stitching | `#2a2a36` | stitches, eyes, nail heads, a slot or hole: tiny dark marks only |
+| limestone | `#a89c88` | cave formations: stalactites, stalagmites, flowstone |
+| wet stone | `#d8ccb0` | a formation's wet tips and rims |
+| rock | `#7a828c` | natural rock: boulders, rubble, a cave's roof |
 
 - **Three to five colours an object,** not counting stock fire's own, glow, or tiny dark marks
   (`stitching`, `iron`). Each piece takes one. A busy working thing (a forge, a cart with its load) may

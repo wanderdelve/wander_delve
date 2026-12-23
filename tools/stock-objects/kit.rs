@@ -51,6 +51,9 @@ pub enum Paint {
     Leaves,
     PaleLeaves,
     Soil,
+    Limestone,
+    WetStone,
+    Rock,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -97,6 +100,9 @@ impl Paint {
             Leaves => ("#5f8a3a", "leaves"),
             PaleLeaves => ("#a8c46a", "pale leaves"),
             Soil => ("#7a5a3a", "soil"),
+            Limestone => ("#a89c88", "limestone"),
+            WetStone => ("#d8ccb0", "wet stone"),
+            Rock => ("#7a828c", "rock"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))
@@ -218,6 +224,10 @@ pub fn sphere(size: [f64; 3], at: [f64; 3], paint: Paint) -> Piece {
 
 pub fn cone(size: [f64; 3], at: [f64; 3], paint: Paint) -> Piece {
     Piece::new("cone", size, at, paint)
+}
+
+pub fn dodecahedron(size: [f64; 3], at: [f64; 3], paint: Paint) -> Piece {
+    Piece::new("dodecahedron", size, at, paint)
 }
 
 pub fn pyramid(size: [f64; 3], at: [f64; 3], paint: Paint) -> Piece {
