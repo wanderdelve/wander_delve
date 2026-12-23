@@ -20,9 +20,9 @@ use serde_json::{Map, Value, json};
 use super::bodies::Bodies;
 use super::frames::native_height;
 use super::look::{
-    ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, CREST, EARS, EXPRESSIONS, FACE, FLESH, GAIT, HAIR, HANDS,
-    HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE, OFFHANDS, TAIL, TUSKS, UNARMED,
-    WEAPON_STYLES, WEAPONS, WINGS, armor_colors, held,
+    ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, EARS, EXPRESSIONS, FACE, FLESH, GAIT,
+    HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE, OFFHANDS, PERSON_HAIR, TAIL,
+    TUSKS, UNARMED, WEAPON_STYLES, WEAPONS, WINGS, armor_colors, held,
 };
 use super::math::is_hex;
 
@@ -62,8 +62,9 @@ static DEFAULT_LOOK: LazyLock<Map<String, Value>> = LazyLock::new(|| {
         "lower": "legs",
         "hands": "hands",
         "lowerArms": "none",
-        "bust": 0,
         "rear": 0.3,
+        "bust": 0,
+        "bodyType": "male",
         "hair": "short",
         "beard": "none",
         "expression": "neutral",
@@ -385,12 +386,22 @@ pub fn resolve_recipe_value(
             let v = (num(&look, key) + side * LEAN_SHIFT).clamp(0.0, 1.0);
             look.insert((*key).into(), Value::from(v));
         }
+        if !recipe.contains_key("bodyType") {
+            let body_type = if lean == "feminine" { "female" } else { "male" };
+            look.insert("bodyType".into(), Value::from(body_type));
+        }
+        // The bust no body draws now, still rolled so a seeded look fills in as it always has.
         if lean == "feminine" && !recipe.contains_key("bust") {
             look.insert("bust".into(), Value::from(0.3 + 0.5 * random()));
         }
     }
-    let lists: [(&str, &[&str]); 18] = [
+    // A look from before body types, with a bust, is a woman's.
+    if person && !recipe.contains_key("bodyType") && num(&recipe, "bust") > 0.0 {
+        look.insert("bodyType".into(), Value::from("female"));
+    }
+    let lists: [(&str, &[&str]); 19] = [
         ("hair", &HAIR),
+        ("bodyType", &BODY_TYPES),
         ("beard", &BEARD),
         ("expression", &EXPRESSIONS),
         ("lips", &LIPS),
@@ -412,6 +423,10 @@ pub fn resolve_recipe_value(
     for (key, options) in lists {
         if !text(look.get(key)).is_some_and(|v| options.contains(&v)) {
             look.insert(key.into(), DEFAULT_LOOK[key].clone());
+        }
+        // A person's body draws only its own hair styles.
+        if person && !text(look.get("hair")).is_some_and(|v| PERSON_HAIR.contains(&v)) {
+            look.insert("hair".into(), DEFAULT_LOOK["hair"].clone());
         }
     }
     if !text(look.get("weapon")).is_some_and(|v| WEAPONS.contains(&v)) {

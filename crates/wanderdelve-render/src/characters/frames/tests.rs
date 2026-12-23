@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::super::look::Look;
 use super::super::recipe::resolve_recipe_value;
-use super::super::recipe_tests::{close, fixture, lcg, near, num, sum};
+use super::super::recipe_tests::{as_now, close, fixture, lcg, near, num, sum};
 use super::{clip, clip_names, mesh, native_height, rig_of, roles};
 
 pub(in super::super) use crate::testing::creature_bodies;
@@ -31,7 +31,7 @@ pub(in super::super) fn check(skeletons: &[&str]) {
             &bodies,
             &mut lcg(case["seed"].as_u64().unwrap()),
         ));
-        if !close(&resolved, &case["look"]) {
+        if !close(&resolved, &as_now(&case["look"])) {
             fail(format!("look {resolved}, want {}", case["look"]));
         }
         let look = Look::from_value(&case["look"]);

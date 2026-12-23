@@ -25,6 +25,10 @@ pub const HAIR: [&str; 18] = [
     "branches",
     "leaves",
 ];
+/// The hair styles a person's body draws; a person's look with any other has the default.
+pub const PERSON_HAIR: [&str; 6] = ["bald", "short", "long", "ponytail", "bun", "bob"];
+/// A person's body types: a man's shape, a woman's, or partway between with no chest swell.
+pub const BODY_TYPES: [&str; 3] = ["male", "andro", "female"];
 /// Beards.
 pub const BEARD: [&str; 5] = ["none", "goatee", "handlebar", "full", "long"];
 /// The face's resting expressions.
@@ -197,6 +201,8 @@ pub struct Look {
     pub bust: f64,
     pub rear: f64,
     pub hair: String,
+    /// One of BODY_TYPES.
+    pub body_type: String,
     pub beard: String,
     pub expression: String,
     pub lips: String,
@@ -333,6 +339,7 @@ impl Look {
             bust: num("bust", 0.0),
             rear: num("rear", 0.3),
             hair: text("hair", "short"),
+            body_type: text("bodyType", "male"),
             beard: text("beard", "none"),
             expression: text("expression", "neutral"),
             lips: text("lips", "default"),

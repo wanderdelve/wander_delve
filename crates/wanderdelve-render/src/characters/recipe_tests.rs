@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::math::{hash_at, hypot, js_round, to_int32};
 use super::recipe::resolve_recipe_value;
@@ -41,6 +41,24 @@ pub(super) fn lcg(seed: u64) -> impl FnMut() -> f64 {
     }
 }
 
+/// A look as the old client picked it, as ours picks it now: with a body type, a woman's where
+/// a person rolled a bust, and a person's hair held to the styles their body draws.
+pub(super) fn as_now(old: &Value) -> Value {
+    let mut look = old.as_object().cloned().unwrap_or_default();
+    let bust = look.get("bust").and_then(Value::as_f64).unwrap_or(0.0);
+    let person = look
+        .get("body")
+        .and_then(Value::as_str)
+        .is_none_or(|b| b == "humanoid");
+    let body_type = if person && bust > 0.0 { "female" } else { "male" };
+    look.insert("bodyType".into(), Value::from(body_type));
+    let hair = look.get("hair").and_then(Value::as_str).unwrap_or("short");
+    if person && !super::look::PERSON_HAIR.contains(&hair) {
+        look.insert("hair".into(), Value::from("short"));
+    }
+    Value::Object(look)
+}
+
 /// Whether two JSON values match, numbers within a hair.
 pub(super) fn close(a: &Value, b: &Value) -> bool {
     match (a, b) {
@@ -64,7 +82,7 @@ fn recipes_resolve_to_the_looks_the_old_client_picks() {
         let mut random = lcg(case["seed"].as_u64().unwrap());
         let got = Value::Object(resolve_recipe_value(&case["recipe"], &bodies, &mut random));
         assert!(
-            close(&got, &case["look"]),
+            close(&got, &as_now(&case["look"])),
             "{}:\n got {got}\nwant {}",
             case["name"],
             case["look"]
@@ -88,4 +106,35 @@ fn numbers_follow_javascripts_rules() {
     assert_eq!(hash_at(&[3.0, -2.0], 7919 * 3 + 17 + 1), 0.8508731173351407);
     assert_eq!(hypot(&[0.3, -1.7, 2.9]), 3.374907406137241);
     assert_eq!(hypot(&[1e-3, 7.0, 0.1]), 7.000714320696139);
+}
+
+#[test]
+fn a_person_has_a_body_type() {
+    let bodies = sample_bodies();
+    let resolve = |recipe: Value| {
+        let mut random = lcg(3);
+        resolve_recipe_value(&recipe, &bodies, &mut random)
+    };
+    assert_eq!(resolve(json!({}))["bodyType"], json!("male"));
+    assert_eq!(resolve(json!({"bodyType": "andro"}))["bodyType"], json!("andro"));
+    assert_eq!(resolve(json!({"bodyType": "tall"}))["bodyType"], json!("male"));
+    // A look from before body types, with a bust, is a woman's.
+    assert_eq!(resolve(json!({"bust": 0.4}))["bodyType"], json!("female"));
+    assert_eq!(
+        resolve(json!({"bust": 0.4, "bodyType": "andro"}))["bodyType"],
+        json!("andro")
+    );
+    // A look leaning feminine is a woman's.
+    let leaning = resolve(json!({"lean": "feminine", "hair": ["short", "long"]}));
+    assert_eq!(leaning["bodyType"], json!("female"));
+}
+
+#[test]
+fn a_person_has_only_the_hair_their_body_draws() {
+    let bodies = sample_bodies();
+    let mut random = lcg(3);
+    let person = resolve_recipe_value(&json!({"hair": "mohawk"}), &bodies, &mut random);
+    assert_eq!(person["hair"], json!("short"));
+    let person = resolve_recipe_value(&json!({"hair": "bob"}), &bodies, &mut random);
+    assert_eq!(person["hair"], json!("bob"));
 }

@@ -118,7 +118,6 @@ pub(in crate::screens) fn look_fields() -> Vec<Field> {
         ("arms", "0 short to 1 long"),
         ("legs", "0 short to 1 long"),
         ("head", "0 small to 1 large"),
-        ("bust", "0 to 1"),
         ("rear", "0 flat to 1 full"),
         ("feet", "0 small to 1 large"),
     ] {
@@ -133,6 +132,7 @@ pub(in crate::screens) fn look_fields() -> Vec<Field> {
         f.push(dial(key, hint, FACE));
     }
     f.extend([
+        pick("bodyType", &look::BODY_TYPES).label("body type").adv(SIZE),
         pick("hair", &look::HAIR).adv(FACE),
         pick("beard", &look::BEARD).adv(FACE),
         pick("expression", &look::EXPRESSIONS)

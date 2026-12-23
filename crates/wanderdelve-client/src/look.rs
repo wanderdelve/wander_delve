@@ -15,7 +15,7 @@ static PERSON_BASE: LazyLock<Map<String, Value>> = LazyLock::new(|| {
 
 /// The sliders, with their labels, in the order they show. Each shows only when the body gives
 /// it a range: a person's arms, legs, head and the rest are pinned unless its origin says.
-pub const SLIDERS: [(&str, &str); 19] = [
+pub const SLIDERS: [(&str, &str); 18] = [
     ("height", "Height"),
     ("build", "Build"),
     ("limbs", "Limbs"),
@@ -23,7 +23,6 @@ pub const SLIDERS: [(&str, &str); 19] = [
     ("waist", "Waist"),
     ("hips", "Hips"),
     ("jaw", "Jaw"),
-    ("bust", "Bust"),
     ("rear", "Rear"),
     ("arms", "Arms"),
     ("legs", "Legs"),
@@ -38,27 +37,12 @@ pub const SLIDERS: [(&str, &str); 19] = [
 ];
 
 /// The choices every person has, with what they can be unless the body narrows them.
-pub const CHOICES: [(&str, &str, &[&str]); 4] = [
+pub const CHOICES: [(&str, &str, &[&str]); 5] = [
+    ("bodyType", "Body type", &["male", "andro", "female"]),
     (
         "hair",
         "Hair",
-        &[
-            "bald",
-            "short",
-            "receding",
-            "spiky",
-            "topknot",
-            "bun",
-            "ponytail",
-            "pigtails",
-            "bob",
-            "mullet",
-            "long",
-            "braids",
-            "dreadlocks",
-            "mohawk",
-            "afro",
-        ],
+        &["bald", "short", "long", "ponytail", "bun", "bob"],
     ),
     ("beard", "Beard", &["none", "goatee", "handlebar", "full", "long"]),
     (
@@ -186,7 +170,12 @@ impl BodyBase {
     /// doesn't pin it.
     pub fn choice<'a>(&'a self, key: &str, everything: &'a [&'a str]) -> Option<Vec<&'a str>> {
         match self.rule(key) {
-            Some(Rule::List(list)) => Some(list.iter().map(String::as_str).collect()),
+            Some(Rule::List(list)) => Some(
+                list.iter()
+                    .map(String::as_str)
+                    .filter(|v| everything.contains(v))
+                    .collect(),
+            ),
             Some(_) => None,
             None => Some(everything.to_vec()),
         }
@@ -259,7 +248,7 @@ impl BodyBase {
     }
 
     /// A look picked at random: sliders anywhere in their ranges, any choice the body allows
-    /// (a beard about half as often as not), and natural hair.
+    /// (a beard about half as often as not, and never on a woman), and natural hair.
     pub fn random(&self, rng: &mut fastrand::Rng) -> Map<String, Value> {
         let mut look = Map::new();
         for (key, _) in SLIDERS {
@@ -269,7 +258,8 @@ impl BodyBase {
         }
         for (key, _, everything) in CHOICES {
             if let Some(options) = self.choice(key, everything) {
-                let pick = if key == "beard" && options.contains(&"none") && rng.bool() {
+                let woman = look.get("bodyType") == Some(&json!("female"));
+                let pick = if key == "beard" && options.contains(&"none") && (woman || rng.bool()) {
                     "none"
                 } else {
                     options[rng.usize(..options.len())]
