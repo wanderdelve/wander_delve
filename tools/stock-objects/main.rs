@@ -88,6 +88,9 @@ mod village_tests;
 mod war;
 #[cfg(test)]
 mod war_tests;
+mod waterfalls;
+#[cfg(test)]
+mod waterfalls_tests;
 mod woodland;
 #[cfg(test)]
 mod woodland_tests;
