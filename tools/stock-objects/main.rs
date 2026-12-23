@@ -10,6 +10,9 @@
 //! fails to build. Only this tool lives in wander_delve: the package is worked on unpacked, as the
 //! cluster's packages are.
 
+mod arcane;
+#[cfg(test)]
+mod arcane_tests;
 mod collections;
 mod dens;
 #[cfg(test)]
