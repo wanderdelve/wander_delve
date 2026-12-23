@@ -1037,3 +1037,41 @@ fn a_spend_trigger_fires_for_each_point_spent() {
     let stacks = f.held(p, "mark", p).map(|h| h.stacks);
     assert_eq!(stacks, Some(3), "a stack a point");
 }
+
+/// A modify whose conditions ask about the target is judged on each target as its ability lands
+/// on it, so one cast does more to a burning enemy and not to another.
+#[test]
+fn a_modify_on_the_targets_statuses_is_judged_on_each_target() {
+    let (mut f, p) = consuming(
+        json!({"id": "burn", "name": "Burn", "kind": "debuff", "duration": 30}),
+        json!([with_effects(
+            "zap",
+            json!([{"type": "damage", "affects": "target", "amount": 20}])
+        )]),
+    );
+    f.add_statuses(
+        p,
+        json!([{"id": "arcana", "name": "Arcana", "effects": [
+            {"type": "modify", "change": "damage", "multiply": 2,
+             "when": [{"status": "burn", "on": "target"}]},
+            {"type": "modify", "change": "damage", "multiply": 1.5,
+             "when": [{"not": {"status": "burn", "on": "target"}}]}]}]),
+    );
+    f.set_dice(0.5);
+    let zap = |f: &mut Fight| {
+        let was = f.damage(-1);
+        f.heard(p, &[]);
+        f.use_(p, "zap");
+        f.pass(0.5);
+        let n = f.damage(-1) - was;
+        (n, f.heard(p, &["refused"]))
+    };
+    let (plain, _) = zap(&mut f);
+    assert!(plain > 0.0);
+    f.put_on(p, "arcana", p);
+    f.pass(1.6);
+    assert_eq!(zap(&mut f), (plain * 1.5, vec![]), "not burning");
+    f.use_(p, "put");
+    f.pass(1.6);
+    assert_eq!(zap(&mut f).0, plain * 2.0, "burning");
+}

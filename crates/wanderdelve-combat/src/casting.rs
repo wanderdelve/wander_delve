@@ -340,7 +340,8 @@ impl<S: CombatState> Combat<S> {
         let level = unit.base.level;
         for (_, each) in held {
             for e in &each.def.effects {
-                if e.r#type == "modify" && holds(e) {
+                // One judged on a target counts as its ability lands (target_modifiers).
+                if e.r#type == "modify" && !e.about_target() && holds(e) {
                     mods.push(Mod {
                         effect: e.at_level(level),
                         stacks: self.times_counted(v, e, each.stacks, now),
@@ -350,6 +351,43 @@ impl<S: CombatState> Combat<S> {
             }
         }
         mods.extend(self.for_summons(v, "modify", None, now)); // a summon's, from its summoner's statuses
+        mods
+    }
+
+    /// The `modify` effects judged on a target that hold for this one, about this ability, with
+    /// the holder's mastery.
+    pub(crate) fn target_modifiers(&mut self, u: i64, on: i64, a: &Ability, now: Time) -> Vec<Mod> {
+        let Some(unit) = self.units.get(&u) else {
+            return Vec::new();
+        };
+        let level = unit.base.level;
+        let mut found = Vec::new();
+        for held in unit.statuses.values() {
+            for e in &held.def.effects {
+                if e.about_target() && e.picks(a) {
+                    found.push((e.clone(), held.stacks));
+                }
+            }
+        }
+        if found.is_empty() {
+            return Vec::new();
+        }
+        let facts = self.facts(u, on, now);
+        let mastery = self.stats_of(u, None, now).mastery_percent();
+        let mut mods = Vec::new();
+        for (e, stacks) in found {
+            if wanderdelve_rules::combat::all(&e.when, &facts).is_some()
+                || (e.chance > 0.0 && (self.roll)() >= e.chance)
+            {
+                continue;
+            }
+            mods.push(Mod {
+                stacks: self.times_counted(u, &e, stacks, now),
+                effect: e.at_level(level),
+                mastery,
+                ..Mod::default()
+            });
+        }
         mods
     }
 

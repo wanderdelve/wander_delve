@@ -146,6 +146,13 @@ fn has(list: &[String], want: &str) -> bool {
 }
 
 impl Condition {
+    /// Whether it asks about the target, itself or in a part.
+    pub fn about_target(&self) -> bool {
+        self.on == "target"
+            || self.not.as_ref().is_some_and(|c| c.about_target())
+            || self.any_of.iter().any(Condition::about_target)
+    }
+
     fn reads(&self) -> bool {
         !self.health.is_empty()
             || !self.status.is_empty()

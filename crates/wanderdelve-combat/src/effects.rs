@@ -2,7 +2,7 @@
 //! consuming and extending statuses (effects.go).
 
 use wanderdelve_protocol::messages::{CooldownFromServer, HitFromServer, LockoutFromServer, ServerMessage};
-use wanderdelve_rules::combat::{Amount, Effect, HitContext, class_for, from_item, roll};
+use wanderdelve_rules::combat::{Ability, Amount, Effect, HitContext, class_for, from_item, roll};
 use wanderdelve_rules::gomath::format_g;
 
 use crate::combat::{Combat, Deferred, cast_of, cooldown_key, hit, live, ready_in};
@@ -59,6 +59,7 @@ impl<S: CombatState> Combat<S> {
                 let mut ctx = hit_of(&a, c.target, e, on, count);
                 self.crit_rules(u, e, on, &mut ctx, now);
                 let amount = self.amount_for(u, cast, e, on, count, now);
+                let amount = self.for_target(u, &a, e, on, amount, now);
                 self.strike(u, on, amount, ctx, &mut h, now);
                 if !h.missed {
                     let alive = self.units.get(&on).is_some_and(|v| v.health > 0.0);
@@ -143,6 +144,7 @@ impl<S: CombatState> Combat<S> {
                 let mut healing = hit_of(&a, c.target, e, on, count);
                 self.crit_rules(u, e, on, &mut healing, now);
                 let amount = self.amount_for(u, cast, e, on, count, now);
+                let amount = self.for_target(u, &a, e, on, amount, now);
                 let (n, crit) = self.roll_heal(u, on, &amount, &healing, now);
                 if let Some(c) = self.casts.get_mut(&cast) {
                     c.last_done = n;
@@ -216,6 +218,22 @@ impl<S: CombatState> Combat<S> {
         if let Some(f) = deferred {
             f(self);
         }
+    }
+
+    /// An effect's amount as it lands on one target, changed by the modifies judged on it.
+    fn for_target(
+        &mut self,
+        u: i64,
+        a: &Ability,
+        e: &Effect,
+        on: i64,
+        mut amount: Amount,
+        now: Time,
+    ) -> Amount {
+        for m in self.target_modifiers(u, on, a, now) {
+            e.on_target(&m, m.mastery, &mut amount);
+        }
+        amount
     }
 
     /// Whether an enemy resists a spell entirely, by its `spellResist` chance, rolled the first

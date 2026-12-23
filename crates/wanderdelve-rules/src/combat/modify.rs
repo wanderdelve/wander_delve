@@ -8,7 +8,7 @@ use std::sync::Arc;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::{Ability, Amount, Class, Cost, Effect, Mod, Status, StatusEffect, shared};
+use super::{Ability, Amount, Class, Condition, Cost, Effect, Mod, Status, StatusEffect, shared};
 use crate::gomath;
 
 /// How a `modify` changes a number, in the order they go.
@@ -297,6 +297,30 @@ impl Effect {
             "absorb" => t == "absorb",
             "resourceGain" => t == "resource",
             _ => false,
+        }
+    }
+}
+
+impl StatusEffect {
+    /// Whether a `modify` is judged on each target as its ability lands, since its conditions
+    /// ask about the target.
+    pub fn about_target(&self) -> bool {
+        self.r#type == "modify" && self.when.iter().any(Condition::about_target)
+    }
+}
+
+impl Effect {
+    /// Makes a `modify` judged on the target change this effect's amount as it lands on one, if
+    /// it changes this effect.
+    pub fn on_target(&self, m: &Mod, mastery: f64, amount: &mut Amount) {
+        let change = m.effect.change.as_str();
+        if !self.is_changed_by(change) && (self.param.is_empty() || self.param != change) {
+            return;
+        }
+        for how in HOWS {
+            if let Some(d) = edits(m, mastery, how) {
+                d.amount(amount);
+            }
         }
     }
 }
