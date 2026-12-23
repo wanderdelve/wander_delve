@@ -318,3 +318,20 @@ fn the_face_sliders_shape_the_head() {
         "a pointed chin is narrower"
     );
 }
+
+#[test]
+fn each_face_mark_and_piece_of_jewelry_is_drawn() {
+    let corners = |v: serde_json::Value| person_mesh(&look(v)).positions.len();
+    let plain = corners(json!({}));
+    for mark in ["glasses", "sideburns", "scar", "eyepatch", "warpaint"] {
+        assert!(corners(json!({"face": [mark]})) > plain, "{mark}");
+    }
+    for piece in ["earrings", "necklace", "crown"] {
+        assert!(corners(json!({"jewelry": [piece]})) > plain, "{piece}");
+    }
+    // A helm covers where a crown would sit.
+    let helm = armored("plate", &["head"]);
+    let mut crowned = helm.clone();
+    crowned["jewelry"] = json!(["crown"]);
+    assert_eq!(corners(crowned), corners(helm));
+}

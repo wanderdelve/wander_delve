@@ -627,6 +627,8 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         eyes: shade(color("eyes", [0.2, 0.15, 0.1]), 0.45),
         shirt: color("primary", [0.16, 0.3, 0.58]),
         trousers: color("secondary", [0.36, 0.25, 0.16]),
+        metal: color("metal", [0.83, 0.69, 0.31]),
+        paint: color("paint", [0.16, 0.29, 0.6]),
     };
     let b = parts(&shape, look, &Armor::of(look), &colors);
     let n = b.corners.len();
@@ -670,6 +672,8 @@ struct Colors {
     eyes: [f32; 3],
     shirt: [f32; 3],
     trousers: [f32; 3],
+    metal: [f32; 3],
+    paint: [f32; 3],
 }
 
 /// A bone's place in BONES.
@@ -685,7 +689,14 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     let j = Joints::of(shape);
     let up = Vec3::Y;
     let mut b = Build::default();
-    torso(&mut b, shape, &j, armor, c);
+    torso(
+        &mut b,
+        shape,
+        &j,
+        armor,
+        c,
+        look.jewelry.iter().any(|w| w == "necklace"),
+    );
     // The neck.
     let (neck, head) = (bone("neck_01"), bone("head"));
     let skin = c.skin;
@@ -710,7 +721,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
 
 /// The torso, from below the pelvis to the neck, narrowing to the waist and swelling to the
 /// chest, belted at the waist, and what the chest's armor hangs below the belt.
-fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
+fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, necklace: bool) {
     let (x, up) = (Vec3::X, Vec3::Y);
     let chest = armor.chest;
     let robe = is(chest, Kind::Cloth);
@@ -904,6 +915,31 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
         b.mail = false;
     }
     b.part = BODY_PART;
+    // A necklace: beads lying on the torso round the collar, dipping to its pendant on the chest.
+    if necklace {
+        let metal = c.metal;
+        let top = j.shoulder.y + 0.1;
+        let on = move |a: f32, y: f32| {
+            let (w, d) = torso_r(f_of(y));
+            let d = d + shape.swell * 0.26 * a.cos().max(0.0);
+            Vec3::new((w + 0.015) * a.sin(), y, (d + 0.015) * a.cos())
+        };
+        let beads = 22;
+        for k in 0..=beads {
+            let a = PI * (k as f32 / beads as f32 - 0.5) * 1.5;
+            let y = top - 0.18 * a.cos().max(0.0).powf(1.5);
+            b.ball(on(a, y), Vec3::splat(0.022), 0.0, metal, s3, 6);
+        }
+        let low = on(0.0, top - 0.18);
+        b.ball(
+            low + Vec3::new(0.0, -0.06, 0.02),
+            Vec3::new(0.04, 0.055, 0.025),
+            0.0,
+            metal,
+            s3,
+            6,
+        );
+    }
     // Shoulder armor: a cloth mantle over both shoulders, cut as a circle round the neck: it lies
     // on the chest and back just outside the torso, slopes straight from the neck along the
     // shoulders, then falls over the tops of the arms to a trimmed hem. Otherwise a piece rides on
@@ -1458,6 +1494,152 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         _ => {}
     }
     b.part = BODY_PART;
+    // Face markings and wear: glasses, sideburns, a scar, an eyepatch and war paint.
+    let wears = |what: &str| look.face.iter().any(|f| f == what);
+    let (eye_x, eye_y) = (h * 0.16, h * 0.02);
+    if wears("glasses") {
+        let frame = [0.12, 0.1, 0.09];
+        for s in [-1.0f32, 1.0] {
+            let at = hc + x * (s * eye_x) + up * eye_y + fwd * (front(s * eye_x, eye_y) + h * 0.015);
+            b.tube(
+                at,
+                at + fwd * (h * 0.02),
+                up,
+                10,
+                &[0.0, 1.0],
+                move |_| (h * 0.1, h * 0.085),
+                move |_| frame,
+                move |_| one(jh),
+                false,
+            );
+        }
+        let bridge = hc + up * (eye_y + h * 0.02) + fwd * (front(0.0, eye_y) + h * 0.02);
+        b.ball(
+            bridge,
+            Vec3::new(h * 0.07, h * 0.012, h * 0.012),
+            0.0,
+            frame,
+            jh,
+            6,
+        );
+    }
+    if wears("sideburns") && look.hair != "bald" {
+        for s in [-1.0f32, 1.0] {
+            let mid = -h * 0.06;
+            b.ball(
+                hc + x * (s * side(mid) * 0.95) + up * mid + fwd * (h * 0.09),
+                Vec3::new(h * 0.06, h * 0.14, h * 0.09),
+                0.0,
+                hair,
+                jh,
+                8,
+            );
+        }
+    }
+    if wears("scar") {
+        let scar = [skin[0] * 0.55, skin[1] * 0.3, skin[2] * 0.3];
+        for i in 0..5 {
+            let t = i as f32 / 4.0;
+            feature(
+                b,
+                -h * (0.08 + 0.14 * t),
+                h * (0.1 - 0.24 * t),
+                Vec3::new(h * 0.032, h * 0.032, h * 0.02),
+                0.3,
+                scar,
+            );
+        }
+    }
+    if wears("eyepatch") {
+        let patch = [0.08, 0.07, 0.06];
+        feature(
+            b,
+            -eye_x,
+            eye_y,
+            Vec3::new(h * 0.1, h * 0.09, h * 0.04),
+            0.25,
+            patch,
+        );
+        // Its strap runs round the head, rising over the brow toward the far side.
+        b.tube(
+            hc + up * (eye_y + h * 0.03) - up * (h * 0.015),
+            hc + up * (eye_y + h * 0.03) + up * (h * 0.015),
+            x,
+            16,
+            &[0.0, 1.0],
+            move |_| (side(eye_y) * 1.03, h * 0.47),
+            move |_| patch,
+            move |_| one(jh),
+            false,
+        );
+    }
+    if wears("warpaint") {
+        let paint = c.paint;
+        for s in [-1.0f32, 1.0] {
+            for k in 0..2 {
+                let y = -h * (0.06 + 0.06 * k as f32);
+                feature(
+                    b,
+                    s * h * 0.2,
+                    y,
+                    Vec3::new(h * 0.07, h * 0.016, h * 0.02),
+                    0.4,
+                    paint,
+                );
+            }
+        }
+    }
+    // Jewelry: earrings, a necklace, and a crown over the hair unless something's worn there.
+    let has = |what: &str| look.jewelry.iter().any(|j| j == what);
+    let metal = c.metal;
+    if has("earrings") {
+        for s in [-1.0f32, 1.0] {
+            let ear_high = -h * 0.02;
+            b.ball(
+                hc + x * (s * side(ear_high) * 1.02) + up * (ear_high - h * 0.13),
+                Vec3::splat(h * 0.035),
+                0.0,
+                metal,
+                jh,
+                6,
+            );
+        }
+    }
+    if has("crown") && helm.is_none() {
+        let base = hc + up * (h * 0.3);
+        b.tube(
+            base,
+            base + up * (h * 0.12),
+            x,
+            14,
+            &[0.0, 1.0],
+            move |f| (h * (0.47 + 0.02 * f), h * (0.47 + 0.02 * f)),
+            move |_| metal,
+            move |_| one(jh),
+            false,
+        );
+        b.ball(
+            base + up * (h * 0.06) + fwd * (h * 0.49),
+            Vec3::splat(h * 0.04),
+            0.0,
+            c.paint,
+            jh,
+            6,
+        );
+        // Its points round the rim.
+        for k in 0..6 {
+            let a = TAU * (k as f32 + 0.5) / 6.0;
+            let out = Vec3::new(a.sin(), 0.0, a.cos()) * (h * 0.48);
+            b.ball(
+                base + up * (h * 0.15) + out,
+                Vec3::new(h * 0.04, h * 0.06, h * 0.04),
+                0.6,
+                metal,
+                jh,
+                6,
+            );
+        }
+    }
     // A coif or a helm covers the hair; a hat sits over it.
     let covered = is(helm, Kind::Chain) || is(helm, Kind::Plate);
     if !covered {
