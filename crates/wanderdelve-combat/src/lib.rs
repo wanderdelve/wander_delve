@@ -27,6 +27,7 @@ mod durability;
 mod effect_areas;
 mod effects;
 mod facts;
+mod falls;
 mod fighter;
 pub mod fishing;
 pub mod gathering;
@@ -96,6 +97,8 @@ mod effect_areas_tests;
 #[cfg(test)]
 mod effects_tests;
 #[cfg(test)]
+mod falls_tests;
+#[cfg(test)]
 mod harness;
 #[cfg(test)]
 mod lifetimes_tests;
@@ -147,6 +150,7 @@ pub use combat::{
     REFRESH_KEEPS, RESOURCE_EVERY, SPAR_SHARE, STRIKE_DELAY, distance, facing, plain_stats, within_cone,
 };
 pub use effect_areas::{Center, EffectArea, EffectShape, RANDOM_EFFECT_AREA_FT, Reach};
+pub use falls::{DEADLY_FALL_FT, SAFE_FALL_FT, fall_share};
 pub use fighter::{Entering, REGEN_EVERY, STANDING_REGEN, enter_fight, shown_resource};
 pub use hits::{AVOID_WEAR_CHANCE, RECENT_DAMAGE_LASTS, SMOOTH_MOST, WEAR_CHANCE, smoothed_left};
 pub use minds::{

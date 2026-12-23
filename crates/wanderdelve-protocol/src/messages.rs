@@ -913,7 +913,8 @@ pub struct HitFromServer {
     pub stacks: i64,
     #[serde(default, skip_serializing_if = "is_default")]
     pub dps: f64,
-    /// what hurt it, for a hit from no one: running out of breath, or tiring in the open sea
+    /// what hurt it, for a hit from no one: running out of breath, tiring in the open sea, or landing from a
+    /// fall
     #[serde(default, skip_serializing_if = "is_default")]
     pub environment: String,
     #[serde(default)]

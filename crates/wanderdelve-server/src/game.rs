@@ -1083,6 +1083,9 @@ impl Game {
             Verdict::Accept => {}
         }
         let t = self.time();
+        if let Some(fall) = self.player_mut(id).and_then(|mut p| p.motion.last_fall.take()) {
+            self.combat.fell(id, fall.ft, t);
+        }
         if self.combat.kept_out(id, r.at, t) {
             let back = self
                 .player(id)

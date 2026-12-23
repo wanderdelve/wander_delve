@@ -122,6 +122,14 @@ fn a_hits_line_says_who_used_what_on_whom() {
         hit_line(&drown, &scene, &book),
         Some(("You're drowning, and take 6 damage.".into(), "status"))
     );
+    let fall = HitFromServer {
+        environment: "falling".into(),
+        ..drown
+    };
+    assert_eq!(
+        hit_line(&fall, &scene, &book),
+        Some(("You fall, and take 6 damage.".into(), "status"))
+    );
 }
 
 #[test]
@@ -145,14 +153,22 @@ fn a_hit_floats_its_words_over_who_it_landed_on_for_a_while() {
         ..hit("damage", 6.0)
     };
     floats.hit(&drown, &book, 1.5);
+    floats.hit(
+        &HitFromServer {
+            environment: "falling".into(),
+            ..hit("damage", 40.0)
+        },
+        &book,
+        1.5,
+    );
     let shown: Vec<(&str, bool, usize)> = floats
         .floats
         .iter()
         .map(|f| (f.text.as_str(), f.tick, f.shift))
         .collect();
-    assert_eq!(shown, [("12", false, 0), ("3", true, 1)]);
+    assert_eq!(shown, [("12", false, 0), ("3", true, 1), ("40", false, 2)]);
     floats.age(2.3);
-    assert_eq!(floats.floats.len(), 1);
+    assert_eq!(floats.floats.len(), 2);
     floats.age(3.0);
     assert!(floats.floats.is_empty());
 }

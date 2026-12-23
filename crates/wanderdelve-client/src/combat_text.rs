@@ -84,6 +84,12 @@ pub fn hit_line(hit: &HitFromServer, scene: &Scene, book: &Book) -> Option<(Stri
                 "status",
             ));
         }
+        "falling" => {
+            return Some((
+                format!("You fall, and take {} damage.", hit.amount.round()),
+                "status",
+            ));
+        }
         _ => {}
     }
     let what = if hit.ability.is_empty() {
@@ -123,8 +129,8 @@ pub struct Floats {
 impl Floats {
     /// A float for a hit, if it reads as anything, at `now`.
     pub fn hit(&mut self, hit: &HitFromServer, book: &Book, now: f64) {
-        if !hit.environment.is_empty() {
-            return;
+        if !hit.environment.is_empty() && hit.environment != "falling" {
+            return; // drowning and tiring say so in the log; a fall floats as any hit does
         }
         if let Some((text, kind)) = hit_words(hit, book) {
             let shift = self.floats.len() % 3;
