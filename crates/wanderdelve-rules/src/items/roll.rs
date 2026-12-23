@@ -13,9 +13,23 @@ fn quality_levels(quality: &str) -> i64 {
     }
 }
 
+/// Slots whose gear keeps its template's `primary` as the wearer's, so it follows their
+/// specialization: armor and backs. Gear for the other slots names a primary stat as it rolls.
+const FOLLOWS_WEARER: &[&str] = &[
+    "head",
+    "shoulders",
+    "chest",
+    "wrists",
+    "hands",
+    "waist",
+    "legs",
+    "feet",
+    "back",
+];
+
 /// What gear to roll: for a mob of level, of a template of slot and of armor or weapon type kind
 /// if those are set, with a template's `primary` weight going to primary, or a primary stat at
-/// random if that's empty.
+/// random if that's empty. Armor and backs keep `primary`, the wearer's (FOLLOWS_WEARER).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Wanted {
     pub level: i64,
@@ -53,6 +67,7 @@ impl Library {
         };
         for stat in t.stats.keys() {
             r.stats.push(match stat.as_str() {
+                "primary" if FOLLOWS_WEARER.contains(&t.slot.as_str()) => stat.clone(),
                 "primary" if !w.primary.is_empty() => w.primary.clone(),
                 "primary" => PRIMARIES[pick(dice, PRIMARIES.len())].to_string(),
                 "secondary" => SECONDARIES[pick(dice, SECONDARIES.len())].to_string(),
@@ -228,7 +243,11 @@ mod tests {
             r.template == "aaaa" && r.quality == "rare" && r.item_level == 45 && r.name == 1 && r.colors == 1,
             "rolled {r:?}"
         );
-        assert_eq!(r.stats, ["agility", "hasteRating", "stamina"]);
+        assert_eq!(
+            r.stats,
+            ["primary", "hasteRating", "stamina"],
+            "a cap's primary is its wearer's"
+        );
         let (it, ok) = lib.resolve(&e);
         assert!(
             ok && it.name == "Lower Cap" && it.colors[0] == "#333333" && it.slot == "head",
