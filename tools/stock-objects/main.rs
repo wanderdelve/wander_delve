@@ -16,6 +16,9 @@ mod arcane_tests;
 mod bandit;
 #[cfg(test)]
 mod bandit_tests;
+mod coast;
+#[cfg(test)]
+mod coast_tests;
 mod collections;
 mod dens;
 #[cfg(test)]

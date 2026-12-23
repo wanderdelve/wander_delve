@@ -122,7 +122,7 @@ pub fn build() -> Vec<Made> {
 
 /// A ring of rope or iron `r` round, its strand `t` thick, at `at`, standing up along x or
 /// lying flat.
-fn ring([x, y, z]: [f64; 3], r: f64, t: f64, upright: bool) -> Tube {
+pub(crate) fn ring([x, y, z]: [f64; 3], r: f64, t: f64, upright: bool) -> Tube {
     tube(
         (0..=16)
             .map(|i| {
@@ -139,7 +139,7 @@ fn ring([x, y, z]: [f64; 3], r: f64, t: f64, upright: bool) -> Tube {
 
 /// A coil of rope `layers` turns high, `d` across at its foot and narrowing, its strand `t`
 /// thick, a loose end trailing.
-fn coil(r: &mut Steady, layers: usize, d: f64, t: f64, [x, y, z]: [f64; 3]) -> Piece {
+pub(crate) fn coil(r: &mut Steady, layers: usize, d: f64, t: f64, [x, y, z]: [f64; 3]) -> Piece {
     let start = r.next(0., TAU);
     let steps = layers * 14;
     let mut points: Vec<[f64; 4]> = (0..=steps)
@@ -161,7 +161,7 @@ fn coil(r: &mut Steady, layers: usize, d: f64, t: f64, [x, y, z]: [f64; 3]) -> P
 }
 
 /// A keg `h` tall standing at `at`: bellied staves, two iron hoops, a head.
-fn keg([x, y, z]: [f64; 3], h: f64) -> Vec<Piece> {
+pub(crate) fn keg([x, y, z]: [f64; 3], h: f64) -> Vec<Piece> {
     vec![
         post(2., h, [x, y + h / 2., z], Paint::Wood).wearing(Material::Grain, 0.6),
         post(2.15, h * 0.5, [x, y + h / 2., z], Paint::Wood).wearing(Material::Grain, 0.6),
@@ -174,7 +174,15 @@ fn keg([x, y, z]: [f64; 3], h: f64) -> Vec<Piece> {
 /// A clinker hull's strakes: `n` overlapping planks a side from keel to gunwale, `long` long,
 /// `beam` wide and `deep` deep at its waist, rising `sheer` at its ends, its keel at `y`, or
 /// turned over with its keel `y` up.
-fn strakes(long: f64, beam: f64, deep: f64, sheer: f64, n: usize, y: f64, over: bool) -> Vec<Tube> {
+pub(crate) fn strakes(
+    long: f64,
+    beam: f64,
+    deep: f64,
+    sheer: f64,
+    n: usize,
+    y: f64,
+    over: bool,
+) -> Vec<Tube> {
     let r = deep / n as f64 * 0.8;
     let lift = |h: f64| if over { y - h } else { y + h };
     let mut out = vec![];
@@ -203,7 +211,13 @@ fn strakes(long: f64, beam: f64, deep: f64, sheer: f64, n: usize, y: f64, over: 
 
 /// One strake of a hull `[long, beam, deep, sheer]`, a fraction `f` of the way from keel to
 /// gunwale on `side`, `r` thick, its heights placed by `lift`.
-fn strake([long, beam, deep, sheer]: [f64; 4], f: f64, side: f64, r: f64, lift: &dyn Fn(f64) -> f64) -> Tube {
+pub(crate) fn strake(
+    [long, beam, deep, sheer]: [f64; 4],
+    f: f64,
+    side: f64,
+    r: f64,
+    lift: &dyn Fn(f64) -> f64,
+) -> Tube {
     let theta = f * FRAC_PI_2;
     tube(
         (0..=14)
@@ -219,7 +233,7 @@ fn strake([long, beam, deep, sheer]: [f64; 4], f: f64, side: f64, r: f64, lift: 
 }
 
 /// A hull's painted gunwale strakes, both sides, `r` thick.
-fn gunwale(hull: [f64; 4], y: f64, r: f64) -> Vec<Tube> {
+pub(crate) fn gunwale(hull: [f64; 4], y: f64, r: f64) -> Vec<Tube> {
     let lift = |h: f64| y + h;
     vec![strake(hull, 1., -1., r, &lift), strake(hull, 1., 1., r, &lift)]
 }
