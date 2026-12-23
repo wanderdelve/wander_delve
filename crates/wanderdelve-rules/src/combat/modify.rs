@@ -553,6 +553,7 @@ fn override_ability(a: &mut Ability, keys: &BTreeMap<String, Value>) {
         "animation" => animation,
         "extraTargets" => extra_targets,
         "whileCasting" => while_casting,
+        "whileControlled" => while_controlled,
         "replaces" => replaces,
         "levelCurve" => level_curve,
     });
@@ -809,7 +810,7 @@ mod tests {
             &mods_from(&[
                 r#"{"type":"modify","tag":"spender","overrides":{"school":"physical","animation":"dualAttack"}}"#,
                 r#"{"type":"modify","tag":"spender","overrides":{"school":"frost","tags":["spender","cold"]}}"#,
-                r#"{"type":"modify","tag":"spender","overrides":{"cost":null}}"#,
+                r#"{"type":"modify","tag":"spender","overrides":{"cost":null,"whileControlled":true}}"#,
                 r#"{"type":"modify","tag":"spender","addEffects":[{"type":"damage","affects":"self","amount":10}]}"#,
                 r#"{"type":"modify","tag":"spender","change":"damage","multiply":2}"#,
                 r#"{"type":"modify","tag":"spender","ignores":["cooldown","requires"]}"#,
@@ -821,7 +822,8 @@ mod tests {
             got.school == "frost"
                 && got.animation == "dualAttack"
                 && got.tags.len() == 2
-                && got.cost.is_empty(),
+                && got.cost.is_empty()
+                && got.while_controlled,
             "{got:?}"
         );
         assert!(
