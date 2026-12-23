@@ -61,7 +61,7 @@
     },
     "caster": {
       "type": "boolean",
-      "description": "a caster's weapon: it gives spell power in place of weapon damage"
+      "description": "a caster's weapon for anyone: it gives spell power in place of weapon damage. Any weapon is one for a class whose first primary stat is intellect"
     },
     "requiredLevel": {
       "type": "integer",

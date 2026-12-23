@@ -220,7 +220,12 @@ impl<S: CombatState> Combat<S> {
             s.use_text = self.makes_text(m);
             s.required_level = it.required();
         }
-        let sp = it.spell_power();
+        let caster = self
+            .units
+            .get(&id)
+            .and_then(|u| u.class())
+            .is_some_and(|c| crate::gear::casts_through_weapons(c));
+        let sp = crate::gear::as_held(&it, caster).spell_power();
         if sp > 0.0 {
             *s.stats.entry("spellPower".to_string()).or_default() += sp;
         } else if is_weapon(&it.weapon_type) {

@@ -257,10 +257,27 @@ pub fn armor_for(class: &Class, level: i64) -> String {
     best
 }
 
+/// Whether a class casts through its weapons: its first primary stat is intellect, so any weapon
+/// it holds gives spell power in place of damage, as a wand does for anyone.
+pub fn casts_through_weapons(class: &Class) -> bool {
+    class.primary_stats.first().is_some_and(|p| p == "intellect")
+}
+
+/// An item as a wielder holds it: a caster's weapon (casts_through_weapons) gives spell power.
+pub fn as_held(it: &Item, caster: bool) -> Item {
+    let mut it = it.clone();
+    if caster && items::is_weapon(&it.weapon_type) {
+        it.caster = true;
+    }
+    it
+}
+
 /// Puts gear on a unit: its stats and armor count with its statuses', and it swings its main
-/// hand weapon.
+/// hand weapon, unless it's a caster, whose weapons give spell power (casts_through_weapons).
 pub fn equip(u: &mut Unit, gear: &[Item]) {
-    let t = items::sum(gear);
+    let caster = u.class().is_some_and(|c| casts_through_weapons(c));
+    let held: Vec<Item> = gear.iter().map(|it| as_held(it, caster)).collect();
+    let t = items::sum(&held);
     u.gear = t
         .stats
         .iter()
@@ -423,6 +440,36 @@ mod tests {
     #[test]
     fn gear_is_nothing_for_a_class_that_holds_nothing() {
         assert_eq!(holds(&Class::default(), "", 20), (String::new(), String::new()));
+    }
+
+    #[test]
+    fn a_casters_weapon_gives_spell_power_in_place_of_its_swing() {
+        let staff = Item {
+            slot: "twoHand".into(),
+            weapon_type: "staff".into(),
+            quality: "common".into(),
+            item_level: 5,
+            ..Item::default()
+        };
+        let mut mage = Class {
+            primary_stats: vec!["intellect".into()],
+            ..Class::default()
+        };
+        let wearing = |class: &Class| {
+            let mut u = Unit::new(1, wanderdelve_rules::combat::plain(100.0), 100.0);
+            u.fighter = Some(crate::unit::Fighter {
+                class: Some(Arc::new(class.clone())),
+                ..crate::unit::Fighter::default()
+            });
+            equip(&mut u, std::slice::from_ref(&staff));
+            (geared(&u).spell_power - u.base.spell_power, u.base.weapon.speed)
+        };
+        let power = as_held(&staff, true).spell_power();
+        assert!(power > 0.0 && staff.spell_power() == 0.0, "{power}");
+        assert_eq!(wearing(&mage), (power, 0.0), "the mage casts through it");
+        mage.primary_stats = vec!["agility".into(), "intellect".into()];
+        let (sp, speed) = wearing(&mage);
+        assert!(sp == 0.0 && speed > 0.0, "agility first swings it: {sp} {speed}");
     }
 
     #[test]

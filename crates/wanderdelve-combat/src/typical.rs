@@ -89,8 +89,7 @@ pub fn typical_gear(class: &Class, b: &Build, level: i64, t: &Typical) -> Vec<It
     if two_handed {
         off = "none".to_string();
     }
-    // A class whose first primary stat is intellect holds caster weapons.
-    let caster = primary == "intellect";
+    let caster = crate::gear::casts_through_weapons(class);
     if !(main.is_empty() || main == "none") {
         add(Item {
             slot: if two_handed { "twoHand" } else { "mainHand" }.to_string(),

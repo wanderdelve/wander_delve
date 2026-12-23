@@ -135,7 +135,7 @@ How spiky a tank's damage taken is, not just how much (every sim report, and the
 ### Structure
 
 - **Item level means power.** The gear a character quests in is 5 item levels a character level (`wanderdelve_rules::items::item_level_for`). Quality is a band of item levels, not a multiplier: better gear has a higher item level. Epics can carry a third secondary stat; anything else carries two.
-- **One budget curve** sizes stats, weapon damage (two-handers 1.3 times) and armor: fast early, then a steady share more each item level. A caster's weapon gives spell power in place of weapon damage, sized the same.
+- **One budget curve** sizes stats, weapon damage (two-handers 1.3 times) and armor: fast early, then a steady share more each item level. A caster's weapon gives spell power in place of weapon damage, sized the same. Any weapon held by a class whose first primary stat is intellect is a caster's weapon, and a wand is one for anyone.
 - **Rating cost** follows the budget of the gear for your level, so a share of an item's budget is worth the same at every level. Below 20 a character wears fewer uncommons, so it has less from ratings.
 - **Armor's cut** grows with typical armor for the attacker's level, so each armor type cuts the same share at every level.
 - **Small base stats**, so gear carries most of a character's power at the cap.
