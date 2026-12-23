@@ -43,6 +43,8 @@ fn all() -> Defined {
         secrets: Some(set(&["object:north:cache"])),
         achievements: set(&["first-steps"]),
         items: Default::default(),
+        classes: Default::default(),
+        abilities: Default::default(),
     }
 }
 
@@ -183,10 +185,18 @@ fn a_world_defines_its_own_and_its_packages_things() {
         .records
         .insert("flags", "cellar", flag.as_object().unwrap().clone())
         .unwrap();
+    let class = json!({"id": "frst0001", "name": "Frost", "primaryStats": ["intellect"],
+        "resources": [{"key": "mana", "kind": "mana"}]});
+    world
+        .records
+        .insert("classes", "frst0001", class.as_object().unwrap().clone())
+        .unwrap();
     let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut world);
     let world = wanderdelve_world::World::read_package(set, &world.manifest.slug).unwrap();
     let d = Defined::of(&world);
     assert!(d.flags.contains("cellar"));
+    assert!(d.classes.contains_key("frst0001"));
+    assert!(d.abilities.contains("homeward"), "every class's builtins");
     assert!(
         d.achievements.contains("stock/coin/10000"),
         "the stock package's own"
@@ -348,4 +358,94 @@ fn rolled_gear_is_known_by_its_template() {
     c.backpack[1] = Some(rolled);
     let out = match_character(&mut c, &[], &all());
     assert!(things(&out.matched.hidden).contains(&"item kit:blade".to_string()));
+}
+
+/// A knight with a specialization to pick and three tiers of talents, the second needing the
+/// first's a1, or the class as a newer World has it, without `gone`.
+fn knight(specializations: &[&str], gone: &[&str]) -> Arc<wanderdelve_rules::combat::Class> {
+    let talent =
+        |id: &str, requires: &str| json!({"id": id, "requires": requires, "grants": [{"ability": "x"}]});
+    let mut talents = json!({
+        "10": [talent("a1", ""), talent("a2", "")],
+        "15": [talent("b1", "a1"), talent("b2", "a2")],
+        "20": [talent("c1", ""), talent("c2", "")]
+    });
+    for tier in talents.as_object_mut().unwrap().values_mut() {
+        tier.as_array_mut()
+            .unwrap()
+            .retain(|t| !gone.contains(&t["id"].as_str().unwrap()));
+    }
+    let specs: Vec<_> = specializations
+        .iter()
+        .map(|s| json!({"id": s, "name": s}))
+        .collect();
+    Arc::new(
+        serde_json::from_value(json!({"id": "knight", "specializations": specs, "talents": talents}))
+            .unwrap(),
+    )
+}
+
+/// Carl, a level 20 knight with a guard's picks and bars.
+fn carl() -> Character {
+    serde_json::from_value(json!({
+        "id": 9, "personaId": 5, "name": "Carl", "look": {}, "class": "knight", "level": 20,
+        "specialization": "guard", "talents": {"10": "a1", "15": "b1", "20": "c1"},
+        "bars": [["strike", "sys:target", "item:kit:gem", "old-smash", ""]],
+        "phoneBars": [["old-smash"]]
+    }))
+    .unwrap()
+}
+
+fn knights(class: Arc<wanderdelve_rules::combat::Class>) -> Defined {
+    let mut d = with_items(&KIT);
+    d.classes.insert("knight".into(), class);
+    d.abilities = ["strike".to_string(), "old-smash".to_string()].into();
+    d
+}
+
+#[test]
+fn picks_that_still_fit_are_kept() {
+    let mut c = carl();
+    let out = match_character(&mut c, &[], &knights(knight(&["guard"], &[])));
+    assert!(out.matched.is_empty(), "{:?}", out.matched);
+    assert_eq!(c, carl());
+}
+
+#[test]
+fn a_gone_talent_is_dropped_with_those_that_need_it() {
+    let mut c = carl();
+    let out = match_character(&mut c, &[], &knights(knight(&["guard"], &["a1"])));
+    assert_eq!(out.matched.dropped, ["10 a1", "15 b1"]);
+    assert_eq!(c.talents, [("20".to_string(), "c1".to_string())].into());
+    assert!(out.hide.is_empty(), "a pick is dropped, not hidden");
+}
+
+#[test]
+fn a_gone_specialization_is_dropped() {
+    let mut c = carl();
+    let out = match_character(&mut c, &[], &knights(knight(&["blade"], &[])));
+    assert_eq!(out.matched.dropped, ["specialization guard"]);
+    assert_eq!(c.specialization, None);
+}
+
+#[test]
+fn a_character_of_a_gone_class_keeps_its_picks() {
+    let mut c = carl();
+    let mut d = knights(knight(&["guard"], &[]));
+    d.classes.clear();
+    let out = match_character(&mut c, &[], &d);
+    assert!(out.matched.dropped.is_empty());
+    assert_eq!(c.talents.len(), 3);
+}
+
+#[test]
+fn a_button_for_an_ability_or_item_that_s_gone_goes_empty() {
+    let mut c = carl();
+    let mut d = knights(knight(&["guard"], &[]));
+    d.abilities.remove("old-smash");
+    d.items = library(&[]);
+    let out = match_character(&mut c, &[], &d);
+    assert_eq!(out.matched.emptied, 3);
+    assert_eq!(c.bars.unwrap()[0], ["strike", "sys:target", "", "", ""]);
+    assert_eq!(c.phone_bars.unwrap()[0], [""]);
 }

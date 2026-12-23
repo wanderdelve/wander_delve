@@ -11,6 +11,7 @@ use serde_json::Value;
 use wanderdelve_protocol::rails::{
     AchievementProgress, Character, Entry, FoundSecret, KnownProfession, QuestProgress, Standing,
 };
+use wanderdelve_rules::combat::{Build, Class};
 use wanderdelve_rules::items::Library;
 use wanderdelve_saves::{Hidden, KeptLetter, Saves};
 use wanderdelve_world::World;
@@ -26,6 +27,10 @@ pub const BACKPACK_SLOTS: usize = 20;
 pub struct Defined {
     /// Its items and the templates gear is rolled from.
     pub items: Arc<Library>,
+    /// Its classes, by id, whose specializations and talents a character picks from.
+    pub classes: BTreeMap<String, Arc<Class>>,
+    /// Every ability a bar button can name: every class's, and the World's own.
+    pub abilities: BTreeSet<String>,
     pub quests: BTreeSet<String>,
     pub flags: BTreeSet<String>,
     /// Each profession, with its recipes, those left out for want of their makings too.
@@ -43,6 +48,14 @@ impl Defined {
         let ids = |list: &mut dyn Iterator<Item = &String>| list.cloned().collect::<BTreeSet<_>>();
         Defined {
             items: world.items.clone(),
+            classes: world.classes.iter().map(|c| (c.id.clone(), c.clone())).collect(),
+            abilities: world
+                .classes
+                .iter()
+                .flat_map(|c| c.abilities.iter())
+                .chain(&world.abilities)
+                .map(|a| a.id.clone())
+                .collect(),
             quests: ids(&mut world.quests.by_id.keys()),
             flags: ids(&mut world.flags.keys()),
             professions: world
@@ -92,12 +105,21 @@ pub struct Matched {
     pub restored: Vec<(String, String)>,
     /// How many items it's mailed, with no room for them.
     pub mailed: usize,
+    /// The talents it had that don't fit now, as `tier id`, and a specialization that's gone,
+    /// which are dropped, to be picked again.
+    pub dropped: Vec<String>,
+    /// How many of its bars' buttons were emptied, their abilities or items gone.
+    pub emptied: usize,
 }
 
 impl Matched {
     /// Whether matching changed nothing.
     pub fn is_empty(&self) -> bool {
-        self.hidden.is_empty() && self.restored.is_empty() && self.mailed == 0
+        self.hidden.is_empty()
+            && self.restored.is_empty()
+            && self.mailed == 0
+            && self.dropped.is_empty()
+            && self.emptied == 0
     }
 }
 
@@ -136,6 +158,8 @@ pub fn match_character(c: &mut Character, hidden: &[Hidden], d: &Defined) -> Out
     m.hide_gone(c, d);
     m.hide_items(c, d);
     m.place(c);
+    m.drop_picks(c, d);
+    m.empty_buttons(c, d);
     m.out.matched.mailed = m.out.mail.len();
     m.out
 }
@@ -259,6 +283,52 @@ impl Matching {
         if !c.title.is_empty() && !d.achievements.contains(&c.title) {
             let title = std::mem::take(&mut c.title);
             self.note("title", &title, Value::Null);
+        }
+    }
+
+    /// Drops the specialization and talent picks of `c` that don't fit its class now, as the game
+    /// would ignore them: one whose talent is gone, or that needs one above that's gone. A
+    /// class that's gone keeps its picks.
+    fn drop_picks(&mut self, c: &mut Character, d: &Defined) {
+        let Some(class) = c.class.as_ref().and_then(|id| d.classes.get(id)) else {
+            return;
+        };
+        let had = Build {
+            specialization: c.specialization.clone().unwrap_or_default(),
+            talents: c.talents.clone(),
+        };
+        let fits = class.allowed(&had, c.level);
+        if !had.specialization.is_empty() && fits.specialization.is_empty() {
+            self.out
+                .matched
+                .dropped
+                .push(format!("specialization {}", had.specialization));
+            c.specialization = None;
+        }
+        for (tier, talent) in &had.talents {
+            if fits.talents.get(tier) != Some(talent) {
+                self.out.matched.dropped.push(format!("{tier} {talent}"));
+            }
+        }
+        c.talents = fits.talents;
+    }
+
+    /// Empties each bar button of `c` that names an ability or item's use the World doesn't
+    /// have. System actions, and any other button with a kind it doesn't know, are left be.
+    fn empty_buttons(&mut self, c: &mut Character, d: &Defined) {
+        let gone = |b: &String| match b.split_once(':') {
+            _ if b.is_empty() => false,
+            Some(("item", item)) => d.items.item(item).is_none(),
+            Some(_) => false,
+            None => !d.abilities.contains(b),
+        };
+        for bars in [&mut c.bars, &mut c.phone_bars].into_iter().flatten() {
+            for b in bars.iter_mut().flatten() {
+                if gone(b) {
+                    b.clear();
+                    self.out.matched.emptied += 1;
+                }
+            }
         }
     }
 
