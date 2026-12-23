@@ -9,7 +9,11 @@
 //! A step works on the release raw (raw.rs): its manifest's JSON, each table of its records file
 //! row by row, and every other file's bytes. It never reads the app's own types, so changing the
 //! app can't break it. Steps are kept for good.
+//!
+//! A Game's `game.toml` has a format of its own, a whole number, upgraded the same way
+//! (game_file.rs).
 
+mod game_file;
 mod raw;
 mod steps;
 
@@ -19,6 +23,7 @@ use wanderdelve_source::FORMAT;
 use wanderdelve_source::manifest::Version;
 use wanderdelve_source::release::Release;
 
+pub use game_file::{GAME_FORMAT, GAME_STEPS, GameStep, game_format_of, upgrade_game_file};
 pub use raw::{Cell, Raw, Table};
 pub use steps::{STEPS, Step};
 
@@ -30,7 +35,7 @@ pub enum Error {
     Invalid(String, String),
     #[error("nothing upgrades a package from format {0}")]
     NoStep(Version),
-    #[error("upgrading from format {0}.x: {1}")]
+    #[error("upgrading from format {0}: {1}")]
     Step(u32, String),
 }
 

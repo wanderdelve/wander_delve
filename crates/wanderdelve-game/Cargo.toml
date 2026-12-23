@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
+wanderdelve-formats = { version = "0.1.0", path = "../wanderdelve-formats" }
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2.0.21"
 tracing = "0.1"
@@ -26,3 +27,4 @@ testing = []
 
 [dev-dependencies]
 tempfile = "3.27.0"
+sha2 = "0.11.3"

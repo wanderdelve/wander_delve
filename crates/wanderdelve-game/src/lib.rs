@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub mod bundled;
+#[cfg(test)]
+mod game_file_tests;
 pub mod index;
 pub mod installed;
 mod pinning;
@@ -53,6 +55,8 @@ pub enum Error {
     Invalid(String),
     #[error("the Game {0} is running")]
     Running(String),
+    #[error("{0} is in an older format: upgrade the Game in Manage to open it")]
+    Older(String),
 }
 
 /// A Game's lock, held while it runs; let go when dropped.
@@ -67,12 +71,19 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GameFile {
+    /// The format it's in (`wanderdelve_formats::GAME_FORMAT`); 1 where it says none.
+    #[serde(default = "first_format")]
+    pub format: u32,
     pub name: String,
     /// Its World package's slug.
     pub world: String,
     /// Every package it's made from, its World among them.
     #[serde(default)]
     pub packages: Vec<Pin>,
+}
+
+fn first_format() -> u32 {
+    1
 }
 
 /// A package a Game is made from: exactly this release.
@@ -133,8 +144,27 @@ impl Game {
     pub fn read(folder: &Path) -> Result<Game> {
         let path = folder.join(GAME_FILE);
         let text = std::fs::read_to_string(&path).map_err(|e| Error::Io(path.display().to_string(), e))?;
-        let file: GameFile =
-            toml::from_str(&text).map_err(|e| Error::Toml(path.display().to_string(), e.to_string()))?;
+        let shown = || path.display().to_string();
+        let table: toml::Table = toml::from_str(&text).map_err(|e| Error::Toml(shown(), e.to_string()))?;
+        // The format first, so a newer or older file says so rather than failing on a field it
+        // changed.
+        let format =
+            wanderdelve_formats::game_format_of(&table).map_err(|e| Error::Toml(shown(), e.to_string()))?;
+        if format > wanderdelve_formats::GAME_FORMAT {
+            return Err(Error::Toml(
+                shown(),
+                format!(
+                    "is in format {format}, newer than this app's {}: upgrade the app to open it",
+                    wanderdelve_formats::GAME_FORMAT
+                ),
+            ));
+        }
+        if format < wanderdelve_formats::GAME_FORMAT {
+            return Err(Error::Older(shown()));
+        }
+        let file: GameFile = table
+            .try_into()
+            .map_err(|e| Error::Toml(shown(), e.to_string()))?;
         if !file.packages.iter().any(|p| p.slug == file.world) {
             return Err(Error::Invalid(format!(
                 "{}: its World {} isn't among its packages",
@@ -307,6 +337,7 @@ impl Game {
         Ok(Game {
             folder: folder.to_path_buf(),
             file: GameFile {
+                format: wanderdelve_formats::GAME_FORMAT,
                 name: name.to_string(),
                 world: manifest.slug,
                 packages: pins,

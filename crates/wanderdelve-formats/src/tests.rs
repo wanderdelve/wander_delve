@@ -116,7 +116,7 @@ fn a_major_nothing_upgrades_or_a_newer_format_is_refused() {
         apply: |_| Err("no such field".to_string()),
     }];
     let e = run(&mut old, &failing, version(2, 0)).unwrap_err();
-    assert_eq!(e.to_string(), "upgrading from format 1.x: no such field");
+    assert_eq!(e.to_string(), "upgrading from format 1: no such field");
     let mut newer = raw;
     newer.format = version(FORMAT.major, FORMAT.minor + 1);
     assert!(matches!(

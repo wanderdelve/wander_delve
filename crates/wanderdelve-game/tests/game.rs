@@ -235,6 +235,7 @@ fn a_running_game_is_locked_till_it_stops() {
     let game = Game {
         folder: dir.path().to_path_buf(),
         file: GameFile {
+            format: 1,
             name: "Mine".into(),
             world: "small".into(),
             packages: Vec::new(),

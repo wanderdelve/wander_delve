@@ -1,0 +1,12 @@
+name = "Trial"
+world = "fragment"
+
+[[packages]]
+slug = "fragment"
+version = "0.2"
+hash = "017cfd220dcf004bdadb129b7bb676fa6c2b32cd6e015eb099488524ab384480"
+
+[[packages]]
+slug = "stock-gameplay"
+version = "1.0"
+hash = "5621de4b160121fb49e1333a2b14d5df35955694034a95db30bfba25ffb2732c"
