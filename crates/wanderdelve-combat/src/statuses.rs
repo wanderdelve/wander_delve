@@ -22,7 +22,7 @@ use crate::state::CombatState;
 use crate::stealth::effect_of;
 use crate::time::{Time, seconds, secs};
 use crate::triggers::status_event;
-use crate::unit::{Held, StatusKey};
+use crate::unit::{Casting, Held, StatusKey, StatusRef};
 
 impl<S: CombatState> Combat<S> {
     /// A unit's status keys, in order: by id, then by who put each on (order.go's inOrder).
@@ -337,12 +337,29 @@ impl<S: CombatState> Combat<S> {
         if e.affects == "enemies" || e.affects == "allies" {
             targets = self.around(&e, u, at, continent);
         }
-        let mut amount = e.amount.clone();
+        let mut base = e.amount.clone();
         if e.does != "resource" {
-            amount = amount.levelled(self.level_scale_of(u, held));
+            base = base.levelled(self.level_scale_of(u, held));
         }
-        let amount =
-            shared(&amount.spending(held.spent), e.soft_cap, targets.len() as i64).scaled(held.stacks as f64);
+        let base = base.spending(held.spent);
+        // A share of something or of missing health is worked out as each tick lands.
+        let working = (base.share_of.is_some() || base.by_missing_health.is_some()).then(|| {
+            let mut c = Casting::new(Arc::new(Ability::default()), holder, None);
+            c.status = Some(StatusRef {
+                serial: held.serial,
+                stored: held.stored,
+            });
+            c
+        });
+        if e.spends_stored
+            && let Some(s) = base.share_of.as_ref().filter(|s| s.of == "stored")
+        {
+            let spent = s.share * held.stored * held.stacks as f64;
+            if let Some(h) = self.held_mut(holder, key) {
+                h.stored = (h.stored - spent).max(0.0);
+            }
+        }
+        let count = targets.len() as i64;
         let ctx = HitContext {
             schools: schools_of(&e.school, &e.schools, None),
             category: e.category.clone(),
@@ -353,6 +370,11 @@ impl<S: CombatState> Combat<S> {
         };
         let mut deferred: Vec<Deferred<Self>> = Vec::new();
         for &on in &targets {
+            let mut amount = base.clone();
+            if let Some(c) = &working {
+                amount = self.worked(u, c, amount, on, now);
+            }
+            let amount = shared(&amount, e.soft_cap, count).scaled(held.stacks as f64);
             let mut h = hit(u, on, &e.does);
             h.ticked = id.to_string();
             h.class = held.class.clone();

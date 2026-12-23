@@ -300,6 +300,10 @@
             "type": "number",
             "description": "periodic: heals the caster by this share of what it does"
           },
+          "spendsStored": {
+            "type": "boolean",
+            "description": "periodic: takes what its shareOf stored comes to each tick out of the stored pool"
+          },
           "from": {
             "enum": [
               "caster",

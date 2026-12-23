@@ -4,6 +4,7 @@
 use serde_json::{Value, json};
 use wanderdelve_protocol::messages::HitFromServer;
 
+use crate::bags_tests::in_a_fight;
 use crate::effects_tests::dispelling_with;
 use crate::harness::{Fight, class_of, frost, frost_with};
 use crate::time::secs;
@@ -951,5 +952,62 @@ fn a_player_counts_as_a_humanoid() {
             "you can't use that on a humanoid",
             "you can't use that on an elemental"
         ]
+    );
+}
+
+/// A periodic's amount is worked out as each tick lands: more on a hurt holder by
+/// byMissingHealth, and a share of what's stored that it can spend down.
+#[test]
+fn a_periodic_works_out_its_amount_on_each_tick() {
+    let (mut f, p) = consuming(
+        json!({"id": "bleed", "name": "Bleed", "kind": "debuff", "duration": 30, "effects": [
+            {"type": "store", "on": "dealDamage", "share": 0.5, "hit": "direct"},
+            {"type": "periodic", "every": 1, "does": "damage", "spendsStored": true,
+             "amount": {"shareOf": {"of": "stored", "share": 0.5}}}]}),
+        json!([with_effects(
+            "slap",
+            json!([{"type": "damage", "affects": "target", "amount": 40}])
+        )]),
+    );
+    f.use_(p, "put");
+    f.pass(0.1);
+    f.use_(p, "slap");
+    f.pass(0.3);
+    let pool = |f: &mut Fight| f.held(-1, "bleed", p).map_or(0.0, |h| h.stored);
+    let full = pool(&mut f);
+    assert!(full > 0.0, "nothing stored");
+    let was = f.damage(-1);
+    f.pass(1.0);
+    let ticked = f.damage(-1) - was;
+    assert!(
+        (pool(&mut f) - full / 2.0).abs() < 1e-6,
+        "spent {} of {full}",
+        full - pool(&mut f)
+    );
+    assert!(
+        ticked > 0.0 && ticked <= full / 2.0 + 1e-6,
+        "ticked {ticked} of {full}"
+    );
+    f.pass(1.0);
+    assert!((pool(&mut f) - full / 4.0).abs() < 1e-6, "a share of what's left");
+
+    let (mut f, p) = Fight::fighting_as(frost_with(
+        json!([{"id": "grow", "name": "Grow", "kind": "buff", "duration": 30, "effects": [
+            {"type": "periodic", "every": 1, "does": "heal",
+             "amount": {"maxHealth": 0.1, "byMissingHealth": {"upTo": 3}}}]}]),
+        json!([{"id": "grow", "name": "Grow", "target": "self", "gcd": 0,
+                "effects": [{"type": "status", "affects": "self", "status": "grow"}]}]),
+    ));
+    in_a_fight(&mut f, p);
+    let most = f.cm.get(p).unwrap().max_health;
+    f.cm.get_mut(p).unwrap().health = most / 2.0;
+    f.heard(p, &[]);
+    f.use_(p, "grow");
+    f.pass(1.2);
+    let healed = f.health(p) - most / 2.0;
+    let want = most * 0.1 * 2.0;
+    assert!(
+        (healed - want).abs() < 1.0,
+        "healed {healed} at half health, want {want}"
     );
 }

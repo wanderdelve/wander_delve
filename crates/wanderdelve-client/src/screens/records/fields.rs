@@ -1758,6 +1758,10 @@ pub(super) fn status_effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
             .hint("heals the caster by this share of what it does")
             .show(is(&["periodic"]))
             .adv(HOW),
+        check("spendsStored")
+            .label("spends what's stored")
+            .show(is(&["periodic"]))
+            .adv(HOW),
         whole("max")
             .label("at most")
             .min(1.0)

@@ -685,6 +685,8 @@ pub struct StatusEffect {
     pub max: i64,
     pub soft_cap: i64,
     pub drain: f64,
+    /// Takes what its `shareOf: stored` comes to each tick out of the status's stored pool.
+    pub spends_stored: bool,
 
     // A `trigger`.
     pub on: String,
