@@ -19,6 +19,9 @@ mod bandit_tests;
 mod cave_mouths;
 #[cfg(test)]
 mod cave_mouths_tests;
+mod clutter;
+#[cfg(test)]
+mod clutter_tests;
 mod coast;
 #[cfg(test)]
 mod coast_tests;

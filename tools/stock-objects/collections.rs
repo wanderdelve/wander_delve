@@ -127,6 +127,10 @@ pub const ALL: &[Collection] = &[
         build: crate::quest::build,
     },
     Collection {
+        name: "clutter",
+        build: crate::clutter::build,
+    },
+    Collection {
         name: "mines",
         build: crate::mines::build,
     },
