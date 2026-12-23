@@ -46,6 +46,7 @@ fn unit_of(scene: &Scene, c: &Character, you: i64, state: Vec<String>) -> Unit {
                 .collect(),
         ),
         classification: String::new(),
+        attacking: None,
     }
 }
 

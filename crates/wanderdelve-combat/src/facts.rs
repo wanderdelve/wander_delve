@@ -235,7 +235,14 @@ pub(crate) fn unit_of(
         state,
         ends: Some(ends),
         classification: String::new(),
+        attacking: Some(String::new()),
     };
+    if let Some(m) = v.mob.as_ref()
+        && m.mind.mode == "fight"
+        && m.mind.target != 0
+    {
+        out.attacking = Some(if m.mind.target == reader { "you" } else { "other" }.to_string());
+    }
     if let Some(c) = v.mob.as_ref().and_then(|m| m.creature.as_ref()) {
         out.classification = if c.classification.is_empty() {
             "normal".to_string()

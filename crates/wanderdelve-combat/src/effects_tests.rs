@@ -502,3 +502,41 @@ fn an_ability_used_while_controlled_breaks_a_stun() {
     f.pass(0.05);
     assert!(!f.holds(p, "daze", p), "it broke free");
 }
+
+/// An area can pick the enemies attacking the ability's target, and a condition can ask whom an
+/// enemy's attacking.
+#[test]
+fn whom_an_enemy_is_attacking() {
+    let class = frost_with(
+        json!([]),
+        json!([
+            {"id": "side", "name": "Side", "target": "any", "gcd": 0, "range": 100,
+             "effects": [{"type": "damage", "affects": "enemies", "radius": 100, "attacking": "target", "amount": 10}]},
+            {"id": "pull", "name": "Pull", "target": "enemy", "gcd": 0, "range": 100,
+             "effects": [{"type": "damage", "affects": "target", "amount": 10,
+                          "when": [{"attacking": "other", "on": "target"}]}]}
+        ]),
+    );
+    let (mut f, p) = Fight::fighting_as(class.clone());
+    let ally = f.enter(2, Some(class), 1);
+    let at = f.cm.get(-1).unwrap().body.at;
+    f.cm.add_dummy(-2, "main", [at[0] + 3.0, at[1], at[2]]);
+    for (m, on) in [(-1, ally), (-2, p)] {
+        let mind = &mut f.cm.get_mut(m).unwrap().mob.as_mut().unwrap().mind;
+        mind.mode = "fight".into();
+        mind.target = on;
+    }
+    f.tick();
+    let (one, two) = (f.damage(-1), f.damage(-2));
+    f.use_on(p, "side", ally);
+    f.pass(0.5);
+    assert!(f.damage(-1) > one, "the one on the ally");
+    assert_eq!(f.damage(-2), two, "not the one on me");
+    let (one, two) = (f.damage(-1), f.damage(-2));
+    f.use_on(p, "pull", -2);
+    f.pass(0.5);
+    assert_eq!(f.damage(-2), two, "it's on me");
+    f.use_on(p, "pull", -1);
+    f.pass(0.5);
+    assert!(f.damage(-1) > one, "it's on someone else");
+}

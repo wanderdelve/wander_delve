@@ -57,6 +57,9 @@ pub struct Condition {
     #[serde(serialize_with = "nil_vec")]
     pub near_units: Vec<String>,
     pub within: f64,
+    /// Holds while a mob is attacking you, someone other than you, anyone, or no one: you,
+    /// other, anyone or none.
+    pub attacking: String,
 }
 
 /// What conditions ask about someone.
@@ -74,6 +77,9 @@ pub struct Unit {
     pub ends: Option<BTreeMap<String, f64>>,
     /// A mob's, normal when its creature says none, and empty for a player.
     pub classification: String,
+    /// Whom a mob is attacking: you, other, or "" for no one. None when it isn't known, as on the
+    /// client, and then a condition on it holds.
+    pub attacking: Option<String>,
 }
 
 /// How much of a resource someone has.
@@ -177,6 +183,7 @@ impl Condition {
             || !self.near_units.is_empty()
             || !self.classification.is_empty()
             || !self.ready.is_empty()
+            || !self.attacking.is_empty()
     }
 
     /// Whether a condition holds.
@@ -268,6 +275,15 @@ impl Condition {
         }
         if !c.state.is_empty() {
             return who.is_some_and(|w| has(&w.state, &c.state));
+        }
+        if !c.attacking.is_empty() {
+            return who.is_some_and(|w| {
+                w.attacking.as_ref().is_none_or(|a| match c.attacking.as_str() {
+                    "anyone" => !a.is_empty(),
+                    "none" => a.is_empty(),
+                    want => a == want,
+                })
+            });
         }
         if !c.classification.is_empty() {
             return who

@@ -335,6 +335,8 @@ pub struct Effect {
     pub others: f64,
     pub prefers: String,
     pub holding: Vec<String>,
+    /// With affects enemies: only those attacking this, "target" for the ability's target.
+    pub attacking: String,
     pub except_target: bool,
     pub per_count: Option<PerCount>,
     #[serde(skip)]

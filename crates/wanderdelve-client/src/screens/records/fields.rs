@@ -188,11 +188,12 @@ fn plain_condition(kind: &str) -> Option<Value> {
         "outcome" => json!("crit"),
         "targetHealthBelowMine" => json!(true),
         "wielding" => json!("shield"),
+        "attacking" => json!("other"),
         _ => return None,
     })
 }
 
-const PLAIN_KINDS: [&str; 16] = [
+const PLAIN_KINDS: [&str; 17] = [
     "state",
     "position",
     "since",
@@ -209,6 +210,7 @@ const PLAIN_KINDS: [&str; 16] = [
     "group",
     "wielding",
     "ready",
+    "attacking",
 ];
 
 /// A condition as the form edits it, with the `kind` the format leaves implicit.
@@ -361,6 +363,7 @@ fn simple_condition_fields(m: &Rc<Made>, nests: bool) -> Vec<Field> {
         select("targetIs", cond("6/properties/targetIs/enum"))
             .label("used on")
             .show(kind_is(&["targetIs"])),
+        select("attacking", opts(&["you", "other", "anyone", "none"])).show(kind_is(&["attacking"])),
         whole("stacks")
             .label("at stacks")
             .min(1.0)
@@ -384,6 +387,7 @@ fn simple_condition_fields(m: &Rc<Made>, nests: bool) -> Vec<Field> {
             "state",
             "group",
             "classification",
+            "attacking",
         ])),
         check("yes")
             .label("true")
@@ -435,6 +439,7 @@ fn more_condition_kinds(nests: bool) -> Opts {
         ("group", "a status group"),
         ("wielding", "what you wield"),
         ("ready", "an ability ready"),
+        ("attacking", "whom a mob attacks"),
     ];
     if nests {
         kinds.extend([("anyOf", "any of"), ("not", "not")]);
@@ -802,6 +807,11 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
             .adv(WHO),
         multi("holding", m.statuses.clone())
             .hint("only those holding one of these from you")
+            .show(spread)
+            .adv(WHO),
+        select("attacking", opts(&["target"]))
+            .label("only attacking")
+            .none("anyone")
             .show(spread)
             .adv(WHO),
         multi("creatureTypes", creature_types()).label("only on").adv(WHO),

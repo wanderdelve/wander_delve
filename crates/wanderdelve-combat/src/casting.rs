@@ -1056,6 +1056,9 @@ impl<S: CombatState> Combat<S> {
         if e.except_target {
             a.except = c.target;
         }
+        if e.attacking == "target" {
+            a.attacking = if c.target == 0 { i64::MIN } else { c.target }; // with no target, no one
+        }
         self.in_effect_area(&a)
     }
 

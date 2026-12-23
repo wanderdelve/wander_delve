@@ -720,6 +720,30 @@
               "description": "this ability of yours has a charge, waiting on no cooldown"
             }
           }
+        },
+        {
+          "type": "object",
+          "required": [
+            "attacking"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "attacking": {
+              "enum": [
+                "you",
+                "other",
+                "anyone",
+                "none"
+              ],
+              "description": "whom a mob is attacking: you, someone other than you, anyone or no one"
+            },
+            "on": {
+              "enum": [
+                "self",
+                "target"
+              ]
+            }
+          }
         }
       ]
     },
@@ -1011,6 +1035,10 @@
             "x-refers": "status"
           },
           "description": "with affects enemies or allies: only those holding one of these statuses from you, wherever they are"
+        },
+        "attacking": {
+          "const": "target",
+          "description": "with affects enemies: only those attacking the ability's target"
         },
         "radius": {
           "type": "number",

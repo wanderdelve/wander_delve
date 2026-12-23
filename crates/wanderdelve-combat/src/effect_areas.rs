@@ -89,6 +89,8 @@ pub struct EffectShape {
     pub foe: bool,
     /// Only those holding one of these from `from`, wherever they are.
     pub holding: Vec<String>,
+    /// Only mobs attacking this unit, if it's not 0.
+    pub attacking: i64,
 }
 
 /// A unit an effect area reaches, and how far it is from the effect area's middle.
@@ -657,6 +659,13 @@ impl<S: CombatState> Combat<S> {
                 continue;
             };
             if u.body.continent != a.continent || !self.on_side(a, v) || !a.counts(u) {
+                continue;
+            }
+            if a.attacking != 0
+                && u.mob
+                    .as_ref()
+                    .is_none_or(|m| m.mind.mode != "fight" || m.mind.target != a.attacking)
+            {
                 continue;
             }
             let (gap, mut ok) = a.reaches(u.body.at, reach_of(Some(u)));
