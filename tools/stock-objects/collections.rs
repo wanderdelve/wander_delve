@@ -55,6 +55,10 @@ pub const ALL: &[Collection] = &[
         build: crate::tableware::build,
     },
     Collection {
+        name: "dens",
+        build: crate::dens::build,
+    },
+    Collection {
         name: "mines",
         build: crate::mines::build,
     },

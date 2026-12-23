@@ -11,6 +11,9 @@
 //! cluster's packages are.
 
 mod collections;
+mod dens;
+#[cfg(test)]
+mod dens_tests;
 mod farmyard;
 #[cfg(test)]
 mod farmyard_tests;
