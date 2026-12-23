@@ -1,5 +1,5 @@
 //! A fixture save for each save version from 23 on, in `testdata/saves/`, named for its version:
-//! `<version>.sqlite`. Each is kept as it was made, for good, and opened here, which runs every
+//! `<version>.sqlite`. Each is kept as it was made, for good, and upgraded here through every
 //! migration since.
 //!
 //! A new migration needs its version's fixture, which `cargo test -p wanderdelve-saves
@@ -61,6 +61,14 @@ fn every_fixture_opens_in_this_version_with_what_it_had() {
     for (version, path) in each() {
         let copy = dir.path().join(format!("{version}.sqlite"));
         std::fs::copy(&path, &copy).unwrap();
+        let older = version < MIGRATIONS.len();
+        assert_eq!(Saves::needs_upgrade(&copy).unwrap(), older, "{version}");
+        if older {
+            assert!(matches!(Saves::open(&copy), Err(crate::Error::Older { .. })));
+        }
+        let ran = Saves::upgrade(&copy).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        assert_eq!(ran, MIGRATIONS.len() - version);
+        assert!(!Saves::needs_upgrade(&copy).unwrap());
         let saves = Saves::open(&copy).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let have: i64 = saves
             .conn

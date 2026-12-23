@@ -173,7 +173,7 @@ The package format's version is `FORMAT` in `wanderdelve-source`, `major.minor`.
 
 A Game's `game.toml` has a format of its own, `GAME_FORMAT` in `wanderdelve-formats`, a whole number. `the_game_file_format_moves_with_its_fields` fails when its fields change and it hasn't moved. Each new format ships with a step from the one before (`game_file.rs`) and a fixture `testdata/games/<format>.toml`, kept for good.
 
-A save grows by migrations in `wanderdelve-saves`, each kept for good. A new migration needs its version's fixture in `testdata/saves/`, which `cargo test -p wanderdelve-saves fixture_tests -- --ignored` writes, and `this_save_version_has_a_fixture` fails without it. A fixture is never changed once written.
+A save grows by migrations in `wanderdelve-saves`, each kept for good. A new save gets them all as it's made, but an older one isn't opened till Manage upgrades it (`Saves::upgrade`). A new migration needs its version's fixture in `testdata/saves/`, which `cargo test -p wanderdelve-saves fixture_tests -- --ignored` writes, and `this_save_version_has_a_fixture` fails without it. A fixture is never changed once written.
 
 ## Simulating damage
 

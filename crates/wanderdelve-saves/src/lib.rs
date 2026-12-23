@@ -40,6 +40,10 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error("the save file is from a newer server: it has {have} migrations, this server knows {know}")]
     Newer { have: usize, know: usize },
+    #[error(
+        "the save file is from an older server: it has {have} migrations, this server knows {know}. Upgrade its Game in Manage to open it"
+    )]
+    Older { have: usize, know: usize },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -478,8 +482,47 @@ impl Saves {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         package_ids::register(&conn)?;
         let mut saves = Saves { conn };
+        // A new file has no migrations yet, and gets them all. One that has some but not all
+        // is upgraded only in Manage, which keeps it as it was first.
+        let have = saves.version()?;
+        if have > 0 && have < MIGRATIONS.len() {
+            return Err(Error::Older {
+                have,
+                know: MIGRATIONS.len(),
+            });
+        }
         saves.migrate()?;
         Ok(saves)
+    }
+
+    /// Upgrades the save file at `path` to this version, running every migration it hasn't had:
+    /// how many ran. Manage does this, once it's kept the file as it was. One from a newer server
+    /// is refused.
+    pub fn upgrade(path: impl AsRef<Path>) -> Result<usize> {
+        let conn = Connection::open(path)?;
+        package_ids::register(&conn)?;
+        let mut saves = Saves { conn };
+        let have = saves.version()?;
+        saves.migrate()?;
+        Ok(MIGRATIONS.len() - have)
+    }
+
+    /// Whether the save file at `path` is from an older server, and has to be upgraded before
+    /// it's opened. A new or missing file isn't.
+    pub fn needs_upgrade(path: impl AsRef<Path>) -> Result<bool> {
+        if !path.as_ref().exists() {
+            return Ok(false);
+        }
+        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let have: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let have = usize::try_from(have).unwrap_or(usize::MAX);
+        Ok(have > 0 && have < MIGRATIONS.len())
+    }
+
+    /// How many migrations the file's had.
+    fn version(&self) -> Result<usize> {
+        let have: i64 = self.conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        Ok(usize::try_from(have).unwrap_or(usize::MAX))
     }
 
     fn migrate(&mut self) -> Result<()> {
@@ -1652,6 +1695,7 @@ mod tests {
             .unwrap();
         rewind_to(&saves, "CREATE TEMP TABLE moved");
         drop(saves);
+        Saves::upgrade(&path).unwrap();
         let saves = Saves::open(&path).unwrap();
         let persona = PLAYER_PERSONAS + player;
         assert_eq!(saves.character(id).unwrap().unwrap().persona_id, persona);
@@ -1687,6 +1731,7 @@ mod tests {
             .unwrap();
         rewind_to(&saves, "CREATE TABLE players");
         drop(saves);
+        Saves::upgrade(&path).unwrap();
         let saves = Saves::open(&path).unwrap();
         assert_eq!(saves.player_name(3).unwrap().as_deref(), Some("Nev"));
         assert_eq!(saves.to_play("nev", 7).unwrap().unwrap().name, "Nev");
@@ -1989,5 +2034,30 @@ mod tests {
         conn.pragma_update(None, "user_version", 999).unwrap();
         drop(conn);
         assert!(matches!(Saves::open(&path), Err(Error::Newer { have: 999, .. })));
+        assert!(Saves::upgrade(&path).is_err());
+    }
+
+    #[test]
+    fn a_file_from_an_older_server_opens_only_once_it_s_upgraded() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("saves.sqlite");
+        assert!(!Saves::needs_upgrade(&path).unwrap(), "a new file isn't old");
+        let saves = Saves::open(&path).unwrap();
+        // As a file from before players were kept, as rails_accounts_become_players_by_handle has it.
+        saves
+            .conn
+            .execute_batch("DROP TABLE invites; DROP TABLE settings; DROP TABLE players;")
+            .unwrap();
+        saves.import_character(&ada()).unwrap();
+        rewind_to(&saves, "CREATE TABLE players");
+        drop(saves);
+        assert!(Saves::needs_upgrade(&path).unwrap());
+        let e = Saves::open(&path).err().unwrap();
+        assert!(matches!(e, Error::Older { .. }));
+        assert!(e.to_string().contains("Upgrade its Game in Manage"), "{e}");
+        assert!(Saves::upgrade(&path).unwrap() > 0);
+        assert!(!Saves::needs_upgrade(&path).unwrap());
+        assert_eq!(Saves::upgrade(&path).unwrap(), 0);
+        assert!(Saves::open(&path).unwrap().character(7).unwrap().is_some());
     }
 }
