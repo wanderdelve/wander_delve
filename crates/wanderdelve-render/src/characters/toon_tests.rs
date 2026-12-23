@@ -243,3 +243,41 @@ fn a_mouth_follows_its_expression_and_a_grin_shows_teeth() {
     let full = mesh(json!({"lips": "full"}));
     assert_ne!(full.colors, neutral.colors);
 }
+
+#[test]
+fn a_skirt_follows_each_leg_more_toward_its_hem() {
+    let mesh = person_mesh(&look(armored("cloth", &["chest"])));
+    let names: Vec<&str> = mesh.bones.iter().map(|b| b.name.as_str()).collect();
+    let thigh = |side: &str| names.iter().position(|n| *n == format!("thigh_{side}")).unwrap() as u16;
+    let on = |i: usize, b: u16| -> f32 {
+        (0..4)
+            .filter(|&k| mesh.skin_index[i * 4 + k] == b)
+            .map(|k| mesh.skin_weight[i * 4 + k])
+            .sum()
+    };
+    let skirt: Vec<usize> = in_part(&mesh, "armor:chest")
+        .into_iter()
+        .filter(|&i| on(i, thigh("l")) + on(i, thigh("r")) > 0.0)
+        .collect();
+    assert!(!skirt.is_empty());
+    // The lowest corners carry the most of their legs, the left side the left leg's.
+    let y = |i: usize| mesh.positions[i * 3 + 1];
+    let lowest = skirt
+        .iter()
+        .copied()
+        .min_by(|&a, &b| y(a).total_cmp(&y(b)))
+        .unwrap();
+    let highest = skirt
+        .iter()
+        .copied()
+        .max_by(|&a, &b| y(a).total_cmp(&y(b)))
+        .unwrap();
+    let leg = |i: usize| on(i, thigh("l")) + on(i, thigh("r"));
+    assert!(leg(lowest) > leg(highest));
+    for &i in &skirt {
+        let x = mesh.positions[i * 3];
+        if x > 0.2 {
+            assert!(on(i, thigh("l")) >= on(i, thigh("r")));
+        }
+    }
+}

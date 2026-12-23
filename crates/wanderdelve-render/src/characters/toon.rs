@@ -341,6 +341,8 @@ fn two(a: u16, b: u16, wa: f32) -> Skin {
 type Push = Box<dyn Fn(f32, Vec3) -> f32>;
 /// Whether a tube is chain mail at a fraction along it.
 type MailAt = Box<dyn Fn(f32) -> bool>;
+/// The bones a tube's corner follows, at a fraction along it and a direction round it.
+type SkinAt = Box<dyn Fn(f32, Vec3) -> Skin>;
 
 /// A mesh being built: each triangle's corners, its color, part and whether it's mail, and each
 /// corner's bones.
@@ -359,6 +361,8 @@ struct Build {
     push: Option<Push>,
     /// Where the next tube is mail.
     mail_at: Option<MailAt>,
+    /// The bones each of the next tube's corners follows, in place of its ring's.
+    skin_at: Option<SkinAt>,
 }
 
 impl Build {
@@ -398,7 +402,12 @@ impl Build {
         let z = axis.cross(x);
         let push = self.push.take();
         let mail_at = self.mail_at.take();
+        let skin_at = self.skin_at.take();
         let was = self.mail;
+        let dir = |k: usize| {
+            let ang = TAU * k as f32 / sides as f32;
+            x * ang.cos() + z * ang.sin()
+        };
         let ring = |f: f32| -> Vec<Vec3> {
             let (rx, rz) = radius(f);
             let c = a + (b - a) * f;
@@ -411,17 +420,21 @@ impl Build {
                 })
                 .collect()
         };
+        let skin = |f: f32, k: usize| match &skin_at {
+            Some(at) => at(f, dir(k)),
+            None => bones(f),
+        };
         let mail = |f: f32| was || mail_at.as_ref().is_some_and(|m| m(f));
         for w in rings.windows(2) {
             let (f0, f1) = (w[0], w[1]);
             let (r0, r1) = (ring(f0), ring(f1));
-            let (b0, b1) = (bones(f0), bones(f1));
             let c = color((f0 + f1) / 2.0);
             self.mail = mail((f0 + f1) / 2.0);
             for k in 0..sides {
                 let n = (k + 1) % sides;
-                self.flipped([r0[k], r1[k], r1[n]], c, [b0, b1, b1]);
-                self.flipped([r0[k], r1[n], r0[n]], c, [b0, b1, b0]);
+                let (b0k, b1k, b0n, b1n) = (skin(f0, k), skin(f1, k), skin(f0, n), skin(f1, n));
+                self.flipped([r0[k], r1[k], r1[n]], c, [b0k, b1k, b1n]);
+                self.flipped([r0[k], r1[n], r0[n]], c, [b0k, b1n, b0n]);
             }
         }
         if caps {
@@ -434,9 +447,9 @@ impl Build {
                 for k in 0..sides {
                     let n = (k + 1) % sides;
                     if first {
-                        self.tri([mid, r[n], r[k]], c, [bb; 3]);
+                        self.tri([mid, r[n], r[k]], c, [bb, skin(f, n), skin(f, k)]);
                     } else {
-                        self.tri([mid, r[k], r[n]], c, [bb; 3]);
+                        self.tri([mid, r[k], r[n]], c, [bb, skin(f, k), skin(f, n)]);
                     }
                 }
             }
@@ -863,12 +876,26 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
         let (rx, rz) = (rx * 1.12, rz * 1.15);
         let start = belt - up * 0.05;
         b.mail = p.kind == Kind::Chain;
+        // Each side follows its leg more toward the hem, as a skirt is weighted to the thighs, so
+        // a stride or a lunge carries it along rather than coming out through it.
+        let (tl, tr) = (bone("thigh_l"), bone("thigh_r"));
+        let reach = if p.kind == Kind::Plate { 0.5 } else { 0.7 };
+        b.skin_at = Some(Box::new(move |f: f32, dir: Vec3| {
+            let leg = reach * f.clamp(0.0, 1.0);
+            let left = ((dir.x + 0.7) / 1.4).clamp(0.0, 1.0);
+            (
+                [pelvis, tl, tr, 0],
+                [1.0 - leg, leg * left, leg * (1.0 - left), 0.0],
+            )
+        }));
+        let mut rings: Vec<f32> = vec![0.0, 0.25, 0.5, 0.75, 1.0 - hem, 1.0];
+        rings.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
         b.tube(
             start,
             Vec3::new(start.x, to, start.z),
             x,
-            12,
-            &[0.0, 1.0 - hem, 1.0],
+            16,
+            &rings,
             move |f| (rx * (1.0 + flare * f), rz * (1.0 + flare * f)),
             move |f| if f > 1.0 - hem { p.trim } else { p.main },
             move |_| one(pelvis),
