@@ -168,6 +168,7 @@ The package format's version is `FORMAT` in `wanderdelve-source`, `major.minor`.
 - A change that renames, takes away or changes the meaning of something bumps the major. It ships with a step in `wanderdelve-formats` (`steps.rs`) from the major before, kept for good. The step reads the release raw and keeps its own types for what it changes, never the app's.
 - A new major needs its fixture in `testdata/formats/`, named for its format. `cargo test -p wanderdelve-formats --test fixtures -- --ignored` writes it. A fixture is never changed once written.
 - Then set `FORMAT_HASH` to the new format and the hash the test gives.
+- Any bump, minor or major, bumps `PROTOCOL_VERSION` too, so apps on different formats don't join each other. `the_protocol_moves_with_the_package_format` checks it, and fails on any bump of either till its `FORMAT_PROTOCOL` is set to the new pair.
 - The commit says plainly what changed, from what to what.
 
 A save grows by migrations in `wanderdelve-saves`, each kept for good. A new migration needs its version's fixture in `testdata/saves/`, which `cargo test -p wanderdelve-saves fixture_tests -- --ignored` writes, and `this_save_version_has_a_fixture` fails without it. A fixture is never changed once written.

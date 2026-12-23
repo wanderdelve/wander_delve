@@ -83,7 +83,7 @@ mod tests {
             .collect();
         assert_eq!(
             hash, MESSAGES_HASH,
-            "the messages changed: bump PROTOCOL_VERSION, and set MESSAGES_HASH to {hash}"
+            "the messages changed: bump PROTOCOL_VERSION, set MESSAGES_HASH to {hash}, and set FORMAT_PROTOCOL in wanderdelve-formats/tests/protocol.rs to the new version"
         );
     }
 }

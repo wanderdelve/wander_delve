@@ -18,5 +18,6 @@ thiserror = "2.0.21"
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }
 tempfile = "3.27.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
