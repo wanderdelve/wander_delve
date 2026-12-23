@@ -68,6 +68,8 @@ pub enum Paint {
     Shell,
     Sac,
     Fish,
+    Violet,
+    Berry,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -131,6 +133,8 @@ impl Paint {
             Shell => ("#e2d8b8", "shell"),
             Sac => ("#bcc48e", "sac"),
             Fish => ("#9aa8b0", "fish"),
+            Violet => ("#9a5ab8", "violet"),
+            Berry => ("#b02448", "berry"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))

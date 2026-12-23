@@ -72,7 +72,7 @@ fn yawed([x, z]: [f64; 2], yaw: f64) -> [f64; 2] {
 }
 
 /// A long bone `long` and `d` across lying at `at`, turned `yaw`: a shaft with a knob at each end.
-fn bone(long: f64, d: f64, [x, y, z]: [f64; 3], yaw: f64) -> Vec<Piece> {
+pub(crate) fn bone(long: f64, d: f64, [x, y, z]: [f64; 3], yaw: f64) -> Vec<Piece> {
     let [ex, ez] = yawed([long / 2., 0.], yaw);
     let knob = [d * 2., d * 1.7, d * 2.];
     vec![
@@ -83,7 +83,7 @@ fn bone(long: f64, d: f64, [x, y, z]: [f64; 3], yaw: f64) -> Vec<Piece> {
 }
 
 /// A spot within `reach` of the middle, more of them near it.
-fn scatter(r: &mut Steady, reach: f64) -> [f64; 2] {
+pub(crate) fn scatter(r: &mut Steady, reach: f64) -> [f64; 2] {
     let a = r.next(0., TAU);
     let out = reach * r.next(0.15, 1.).sqrt();
     [a.cos() * out, a.sin() * out]
@@ -100,7 +100,7 @@ fn loose_bones(r: &mut Steady, n: usize) -> Vec<Piece> {
 }
 
 /// A skull at `at` facing `yaw`: its dome, a jaw under its front and two dark sockets.
-fn skull(s: f64, [x, y, z]: [f64; 3], yaw: f64) -> Vec<Piece> {
+pub(crate) fn skull(s: f64, [x, y, z]: [f64; 3], yaw: f64) -> Vec<Piece> {
     let front = |f: f64, side: f64| {
         let [dx, dz] = yawed([side * s, f * s], yaw);
         [x + dx, z + dz]
@@ -115,7 +115,7 @@ fn skull(s: f64, [x, y, z]: [f64; 3], yaw: f64) -> Vec<Piece> {
     for side in [-0.2, 0.2] {
         let [ex, ez] = front(0.42, side);
         pieces.push(sphere(
-            [s * 0.24, s * 0.22, s * 0.16],
+            [s * 0.24, s * 0.22, (s * 0.16).max(0.1)],
             [ex, y + s * 0.05, ez],
             Paint::Stitching,
         ));
