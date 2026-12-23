@@ -224,9 +224,9 @@ pub enum GameAction {
         /// The export's zip.
         zip: PathBuf,
     },
-    /// Moves a stopped Game to the newest installed version of its World and of each package that
-    /// needs, keeping its save and characters. A copy of it as it was goes in its
-    /// `before-upgrade/`.
+    /// Upgrades a stopped Game: to this app's formats, if any of it is in an older one, or else
+    /// to the newest installed version of its World and of each package that needs, keeping its
+    /// save and characters either way. A copy of it as it was goes in its `before-upgrade/`.
     Upgrade {
         /// The Game's folder in `games/`.
         game: String,

@@ -73,9 +73,20 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
         },
         GameAction::Upgrade { game } => {
             let folder = game_folder(root, game)?;
+            let kept = folder.join(wanderdelve_game::BEFORE_UPGRADE);
+            if manage::row(root, &folder).format_upgrade.is_some() {
+                let up = manage::upgrade_format(root, &folder)?;
+                let mut said = format!(
+                    "Upgraded {up} to this app's formats.\nIt's kept as it was in {}.",
+                    kept.display()
+                );
+                if let Some(need) = manage::players_need(&up) {
+                    said.push_str(&format!("\n{need}"));
+                }
+                return Ok(said);
+            }
             let moved = manage::upgrade(root, &folder)?;
             let moved: Vec<String> = moved.iter().map(|m| format!("\n  {m}")).collect();
-            let kept = folder.join(wanderdelve_game::BEFORE_UPGRADE);
             Ok(format!(
                 "Upgraded it:{}\nIt's kept as it was in {}.",
                 moved.concat(),
@@ -108,6 +119,9 @@ fn list(root: &Path) -> String {
             1 => out.push_str(" · missing 1 package"),
             n => out.push_str(&format!(" · missing {n} packages")),
         }
+        if row.format_upgrade.is_some() {
+            out.push_str(" · in an older format");
+        }
         out.push('\n');
     }
     out.trim_end().to_string()
@@ -118,6 +132,9 @@ fn show(root: &Path, folder: &Path) -> String {
     let mut out = format!("{}\n{}\n{}", row.name, folder.display(), row.summary());
     if let Err(why) = &row.game {
         out.push_str(&format!("\n{why}"));
+    }
+    if let Some(up) = &row.format_upgrade {
+        out.push_str(&format!("\nIn an older format: upgrade it to upgrade {up}."));
     }
     for (pin, have) in &row.packages {
         let state = if *have { "installed" } else { "MISSING" };

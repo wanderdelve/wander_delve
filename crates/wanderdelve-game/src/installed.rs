@@ -126,6 +126,15 @@ impl Packages {
         out
     }
 
+    /// The installed release in an older format with this hash, if there is one.
+    pub fn old_with_hash(&self, hash: &str) -> Option<Old> {
+        let short = hash.get(..8)?;
+        let ending = format!("-{short}.zip");
+        self.old().into_iter().find(|o| {
+            o.path.to_string_lossy().ends_with(&ending) && self.hash(&o.path).is_ok_and(|h| h == hash)
+        })
+    }
+
     /// Upgrades the old release at `path` to this app's format, and first every old release it
     /// needs that no release in this format meets: each a new release of the same version,
     /// installed beside the old one, which is kept. A dependency pinned by hash is pinned to its

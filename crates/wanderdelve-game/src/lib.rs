@@ -17,7 +17,7 @@ mod game_file_tests;
 pub mod index;
 pub mod installed;
 mod pinning;
-#[cfg(feature = "testing")]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;
 #[cfg(test)]
 mod upgrading_tests;
@@ -27,6 +27,8 @@ use wanderdelve_source::manifest::{Manifest, Version};
 use wanderdelve_source::release::hash_of;
 use wanderdelve_source::{PackageSet, files::Folder};
 use wanderdelve_world::World;
+
+pub use wanderdelve_formats::GAME_FORMAT;
 
 /// A Game's settings file, in its folder.
 pub const GAME_FILE: &str = "game.toml";
@@ -134,6 +136,36 @@ pub struct Upgrade {
     pub moved: Vec<Moved>,
 }
 
+/// What upgrading a Game to this app's formats would upgrade. Nothing's written.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FormatUpgrade {
+    /// Its game.toml is in an older format.
+    pub game_file: bool,
+    /// The releases it's made from that are in an older format.
+    pub packages: Vec<installed::Old>,
+    /// Its save is from an older server.
+    pub save: bool,
+}
+
+impl std::fmt::Display for FormatUpgrade {
+    /// What's upgraded, as a list: "its game.toml, small 0.1, kit 1.0 and its save".
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut parts: Vec<String> = Vec::new();
+        if self.game_file {
+            parts.push(format!("its {GAME_FILE}"));
+        }
+        parts.extend(self.packages.iter().map(|o| format!("{} {}", o.slug, o.version)));
+        if self.save {
+            parts.push("its save".into());
+        }
+        match parts.split_last() {
+            Some((last, [])) => write!(f, "{last}"),
+            Some((last, rest)) => write!(f, "{} and {last}", rest.join(", ")),
+            None => Ok(()),
+        }
+    }
+}
+
 /// A Game, in its folder.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Game {
@@ -178,6 +210,55 @@ impl Game {
             folder: folder.to_path_buf(),
             file,
         })
+    }
+
+    /// The Game in folder `folder`, its game.toml upgraded in memory if it's in an older format,
+    /// and whether it was. One newer than this app is refused, as `read` refuses it.
+    pub fn read_any(folder: &Path) -> Result<(Game, bool)> {
+        let path = folder.join(GAME_FILE);
+        let shown = || path.display().to_string();
+        let text = std::fs::read_to_string(&path).map_err(|e| Error::Io(shown(), e))?;
+        let table: toml::Table = toml::from_str(&text).map_err(|e| Error::Toml(shown(), e.to_string()))?;
+        let format =
+            wanderdelve_formats::game_format_of(&table).map_err(|e| Error::Toml(shown(), e.to_string()))?;
+        if format >= wanderdelve_formats::GAME_FORMAT {
+            return Ok((Game::read(folder)?, false));
+        }
+        let table =
+            wanderdelve_formats::upgrade_game_file(table).map_err(|e| Error::Toml(shown(), e.to_string()))?;
+        let file: GameFile = table
+            .try_into()
+            .map_err(|e| Error::Toml(shown(), e.to_string()))?;
+        Ok((
+            Game {
+                folder: folder.to_path_buf(),
+                file,
+            },
+            true,
+        ))
+    }
+
+    /// What upgrading it to this app's formats would upgrade, given whether its game.toml is in
+    /// an older one (from `read_any`), or None if it's in this app's already.
+    pub fn format_upgrade(
+        &self,
+        game_file: bool,
+        packages: &installed::Packages,
+    ) -> Result<Option<FormatUpgrade>> {
+        let old: Vec<installed::Old> = self
+            .file
+            .packages
+            .iter()
+            .filter_map(|pin| packages.old_with_hash(&pin.hash))
+            .collect();
+        let save = wanderdelve_saves::Saves::needs_upgrade(self.save())
+            .map_err(|e| Error::Invalid(format!("{}: {e}", self.save().display())))?;
+        let up = FormatUpgrade {
+            game_file,
+            packages: old,
+            save,
+        };
+        Ok((up.game_file || up.save || !up.packages.is_empty()).then_some(up))
     }
 
     /// Writes its `game.toml`, making its folder.

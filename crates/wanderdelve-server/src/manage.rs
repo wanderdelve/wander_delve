@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use wanderdelve_game::installed::{Installed, Packages};
-use wanderdelve_game::{BEFORE_UPGRADE, GAME_FILE, Game, Moved, Pin, SAVE_FILE, Upgrade};
+use wanderdelve_game::{BEFORE_UPGRADE, FormatUpgrade, GAME_FILE, Game, Moved, Pin, SAVE_FILE, Upgrade};
 
 /// A Game on this machine, as Manage lists it.
 #[derive(Debug, Clone)]
@@ -22,6 +22,8 @@ pub struct GameRow {
     pub packages: Vec<(Pin, bool)>,
     /// A newer version of its World that's installed, for it to be upgraded to.
     pub newer_world: Option<wanderdelve_source::manifest::Version>,
+    /// What of it is in an older format, to be upgraded before it's played.
+    pub format_upgrade: Option<FormatUpgrade>,
 }
 
 impl GameRow {
@@ -69,17 +71,37 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    match Game::read(folder) {
-        Ok(game) => GameRow {
-            folder: folder.to_path_buf(),
-            name: game.file.name.clone(),
-            running: game.is_running(),
-            packages: game.pins_installed(&packages_dir(root)),
-            newer_world: game
-                .newer_world(&packages_dir(root))
-                .map(|newer| newer.manifest.version),
-            game: Ok(game),
-        },
+    let installed = Packages::new(packages_dir(root));
+    match Game::read_any(folder) {
+        Ok((game, old_file)) => {
+            let format_upgrade = game.format_upgrade(old_file, &installed).ok().flatten();
+            // A release in an older format is there, to be upgraded.
+            let old: Vec<&str> = format_upgrade
+                .iter()
+                .flat_map(|up| up.packages.iter())
+                .filter_map(|o| game.file.packages.iter().find(|p| p.slug == o.slug))
+                .map(|p| p.hash.as_str())
+                .collect();
+            let packages = game
+                .pins_installed(installed.dir())
+                .into_iter()
+                .map(|(pin, have)| {
+                    let have = have || old.contains(&pin.hash.as_str());
+                    (pin, have)
+                })
+                .collect();
+            GameRow {
+                folder: folder.to_path_buf(),
+                name: game.file.name.clone(),
+                running: game.is_running(),
+                packages,
+                newer_world: game
+                    .newer_world(installed.dir())
+                    .map(|newer| newer.manifest.version),
+                format_upgrade,
+                game: Ok(game),
+            }
+        }
         Err(e) => GameRow {
             folder: folder.to_path_buf(),
             name: shown,
@@ -87,6 +109,7 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
             running: false,
             packages: Vec::new(),
             newer_world: None,
+            format_upgrade: None,
         },
     }
 }
@@ -151,6 +174,72 @@ pub fn upgrade(root: &Path, folder: &Path) -> Result<Vec<Moved>, String> {
     Ok(up.moved)
 }
 
+/// Upgrades the Game at `folder` in data folder `root` to this app's formats: each release it's
+/// made from that's in an older one, and what that needs (each a new release beside the old,
+/// which stays), its game.toml, pinned to the new releases, and its save. A copy of its game.toml
+/// and save as they were goes in its `before-upgrade/` first, in place of the last. Refused while
+/// it's running, and left as it was if the upgraded packages don't load. Gives what it upgraded.
+pub fn upgrade_format(root: &Path, folder: &Path) -> Result<FormatUpgrade, String> {
+    upgrade_format_with(&Packages::new(packages_dir(root)), folder)
+}
+
+/// As `upgrade_format`, with the packages in `installed`, which give the steps from older formats.
+pub fn upgrade_format_with(installed: &Packages, folder: &Path) -> Result<FormatUpgrade, String> {
+    let _turn = turn();
+    let (was, old_file) = Game::read_any(folder).map_err(|e| e.to_string())?;
+    let _running = was.lock().map_err(|e| e.to_string())?;
+    let Some(up) = was
+        .format_upgrade(old_file, installed)
+        .map_err(|e| e.to_string())?
+    else {
+        return Err(format!("{} is in this app's formats already", was.file.name));
+    };
+    let mut game = was.clone();
+    game.file.format = wanderdelve_game::GAME_FORMAT;
+    // The packages first: each is a new release beside the old, so nothing's lost if a later
+    // step fails.
+    for old in &up.packages {
+        let done = installed.upgrade(&old.path).map_err(|e| e.to_string())?;
+        let new = done
+            .iter()
+            .find(|u| u.from == old.path)
+            .ok_or_else(|| format!("{} wasn't upgraded", old.path.display()))?;
+        let hash = wanderdelve_source::release::hash_of(&new.to.path).map_err(|e| e.to_string())?;
+        for pin in game.file.packages.iter_mut().filter(|p| p.slug == old.slug) {
+            pin.hash = hash.clone();
+        }
+    }
+    game.load(installed.dir()).map_err(|e| e.to_string())?;
+    keep_as_it_was(&was)?;
+    if up.save
+        && let Err(e) = wanderdelve_saves::Saves::upgrade(game.save())
+    {
+        // Put the save back as it was, from the copy just kept.
+        let kept = was.folder.join(BEFORE_UPGRADE).join(SAVE_FILE);
+        let _ = std::fs::copy(&kept, game.save());
+        return Err(format!("its save wasn't upgraded: {e}"));
+    }
+    game.write().map_err(|e| e.to_string())?;
+    Ok(up)
+}
+
+/// What to tell a host whose Game's packages were upgraded: players need the new releases, which
+/// differ from the old ones by their hash though not their version.
+pub fn players_need(up: &FormatUpgrade) -> Option<String> {
+    let new: Vec<String> = up
+        .packages
+        .iter()
+        .map(|o| format!("{} {}", o.slug, o.version))
+        .collect();
+    if new.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "Players need the upgraded {}. A server that offers downloads hands them out; otherwise share the new zips from the packages folder.",
+        new.join(", ")
+    ))
+}
+
 /// Copies a stopped Game's game.toml and save into its `before-upgrade/`.
 fn keep_as_it_was(game: &Game) -> Result<(), String> {
     let kept = game.folder.join(BEFORE_UPGRADE);
@@ -161,10 +250,9 @@ fn keep_as_it_was(game: &Game) -> Result<(), String> {
     }
     std::fs::create_dir_all(&part).map_err(io)?;
     std::fs::copy(game.folder.join(GAME_FILE), part.join(GAME_FILE)).map_err(io)?;
-    // Looking mustn't make a save where there's none.
+    // Looking mustn't make a save where there's none, and the copy is as it was, however old.
     if game.save().is_file() {
-        let saves = wanderdelve_saves::Saves::open(game.save()).map_err(|e| e.to_string())?;
-        saves.copy_to(&part.join(SAVE_FILE)).map_err(|e| e.to_string())?;
+        wanderdelve_saves::Saves::copy_file(game.save(), &part.join(SAVE_FILE)).map_err(|e| e.to_string())?;
     }
     if kept.exists() {
         std::fs::remove_dir_all(&kept).map_err(io)?;

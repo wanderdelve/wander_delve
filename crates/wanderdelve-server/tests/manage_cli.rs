@@ -446,3 +446,21 @@ fn game_upgrade_leaves_a_game_as_it_was_when_the_new_world_doesnt_load() {
     assert_eq!(std::fs::read_to_string(&toml).unwrap(), was);
     assert!(!root.join("games/mine/before-upgrade").exists());
 }
+
+#[test]
+fn a_game_in_an_older_format_says_so_and_upgrade_tries_its_format_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    wanderdelve_game::testing::old_game(root, "mine", "Mine");
+    let listed = run(root, &["game", "list"]).unwrap();
+    assert!(listed.ends_with("· in an older format"), "{listed}");
+    let shown = run(root, &["game", "show", "mine"]).unwrap();
+    assert!(
+        shown.contains("In an older format: upgrade it to upgrade small 1.0."),
+        "{shown}"
+    );
+    // There's no older format this app upgrades yet, so the made-up one isn't.
+    let refused = run(root, &["game", "upgrade", "mine"]).unwrap_err();
+    assert!(refused.contains("nothing upgrades"), "{refused}");
+    assert!(!root.join("games/mine/before-upgrade").exists());
+}

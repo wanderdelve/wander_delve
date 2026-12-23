@@ -1,65 +1,13 @@
 //! Upgrading installed releases in an older format. There's no older major of the format yet,
 //! so these make releases in a made-up major 0 and upgrade them through a step from it.
 
-use std::path::{Path, PathBuf};
-
-use serde_json::json;
-use wanderdelve_formats::{Raw, Step};
-use wanderdelve_source::manifest::{Dependency, Manifest, Version};
-use wanderdelve_source::package::Package;
-use wanderdelve_source::release::{self, hash_of_bytes};
+use wanderdelve_source::manifest::Version;
 
 use crate::installed::Packages;
-
-/// A step from the made-up major 0 that marks what it upgrades.
-const STEPS: &[Step] = &[Step {
-    from: 0,
-    apply: |raw| {
-        raw.manifest.insert("name".into(), json!("Upgraded"));
-        Ok(())
-    },
-}];
-
-/// A package `slug` at version 1.0 needing `needs`, a World if `world`, released in major 0 into
-/// folder `packages`: where it went, and its hash.
-fn old_release(
-    dir: &Path,
-    packages: &Path,
-    slug: &str,
-    world: bool,
-    needs: Vec<Dependency>,
-) -> (PathBuf, String) {
-    let mut manifest = Manifest::new(slug, slug);
-    manifest.version = "1.0".parse().unwrap();
-    manifest.dependencies = needs;
-    let mut package = Package::new(manifest);
-    let record = json!({"name": slug}).as_object().unwrap().clone();
-    let kind = if world { "world" } else { "lore" };
-    package.records.insert(kind, "settings", record).unwrap();
-    let source = dir.join(format!("{slug}-source"));
-    package.write(&source).unwrap();
-    let built = release::build(&source).unwrap();
-    let built_at = built.write_to(&dir.join("built")).unwrap();
-    let mut raw = Raw::read(&built_at).unwrap();
-    raw.format = Version { major: 0, minor: 0 };
-    let bytes = raw.zip_as_is().unwrap();
-    let hash = hash_of_bytes(&bytes);
-    std::fs::create_dir_all(packages).unwrap();
-    let path = packages.join(release::file_name(slug, raw_version(), &hash));
-    std::fs::write(&path, bytes).unwrap();
-    (path, hash)
-}
+use crate::testing::{STEPS, needs, old_release};
 
 fn raw_version() -> Version {
     "1.0".parse().unwrap()
-}
-
-fn needs(slug: &str, hash: Option<&str>) -> Dependency {
-    Dependency {
-        slug: slug.into(),
-        version: hash.is_none().then(raw_version),
-        hash: hash.map(str::to_string),
-    }
 }
 
 #[test]

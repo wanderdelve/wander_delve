@@ -14,6 +14,7 @@ workspace = true
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 wanderdelve-formats = { version = "0.1.0", path = "../wanderdelve-formats" }
+wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2.0.21"
 tracing = "0.1"

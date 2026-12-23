@@ -519,6 +519,14 @@ impl Saves {
         Ok(have > 0 && have < MIGRATIONS.len())
     }
 
+    /// Copies the save file at `from` to `to`, which mustn't be there yet, as one file however
+    /// much of it is still in its write-ahead log, as it is: an older one isn't upgraded.
+    pub fn copy_file(from: impl AsRef<Path>, to: &Path) -> Result<()> {
+        let conn = Connection::open_with_flags(from, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        conn.execute("VACUUM INTO ?1", [to.to_string_lossy().as_ref()])?;
+        Ok(())
+    }
+
     /// How many migrations the file's had.
     fn version(&self) -> Result<usize> {
         let have: i64 = self.conn.pragma_query_value(None, "user_version", |r| r.get(0))?;

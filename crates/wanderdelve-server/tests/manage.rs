@@ -271,3 +271,78 @@ fn a_stopped_games_invites_are_made_listed_and_revoked_till_claimed() {
         "a revoked code lets no one in"
     );
 }
+
+#[test]
+fn a_game_in_an_older_format_is_upgraded_with_its_packages_and_kept_as_it_was() {
+    use wanderdelve_game::installed::Packages;
+    use wanderdelve_game::testing::{STEPS, old_game};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let old_world = old_game(root, "mine", "Mine");
+    let folder = root.join("games/mine");
+    drop(wanderdelve_saves::Saves::open(folder.join("save.sqlite")).unwrap());
+    let toml = std::fs::read_to_string(folder.join("game.toml")).unwrap();
+
+    let row = manage::row(root, &folder);
+    let up = row.format_upgrade.clone().expect("it's in an older format");
+    assert_eq!(up.to_string(), "small 1.0");
+    assert!(!up.game_file && !up.save);
+    assert_eq!(row.missing(), 0, "an old release is there, to be upgraded");
+    assert_eq!(
+        manage::players_need(&up).unwrap().split('.').next().unwrap(),
+        "Players need the upgraded small 1"
+    );
+
+    let installed = Packages::with_steps(manage::packages_dir(root), STEPS);
+    {
+        let game = wanderdelve_game::Game::read(&folder).unwrap();
+        let _running = game.lock().unwrap();
+        let refused = manage::upgrade_format_with(&installed, &folder).unwrap_err();
+        assert_eq!(refused, "the Game Mine is running");
+    }
+    let done = manage::upgrade_format_with(&installed, &folder).unwrap();
+    assert_eq!(done, up);
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    let pin = game.world_pin().unwrap();
+    let new = installed
+        .list()
+        .into_iter()
+        .find(|p| p.manifest.slug == "small")
+        .unwrap();
+    assert_eq!(pin.hash, wanderdelve_source::release::hash_of(&new.path).unwrap());
+    assert_eq!(pin.version.to_string(), "1.0", "the version's kept");
+    assert!(old_world.is_file(), "the old release stays till it's removed");
+    let kept = folder.join("before-upgrade");
+    assert_eq!(std::fs::read_to_string(kept.join("game.toml")).unwrap(), toml);
+    assert!(kept.join("save.sqlite").is_file());
+    assert!(manage::row(root, &folder).format_upgrade.is_none());
+    let again = manage::upgrade_format_with(&installed, &folder).unwrap_err();
+    assert_eq!(again, "Mine is in this app's formats already");
+}
+
+#[test]
+fn a_game_whose_upgraded_packages_dont_load_is_left_as_it_was() {
+    use wanderdelve_formats::Step;
+    use wanderdelve_game::installed::Packages;
+    use wanderdelve_game::testing::old_game;
+    const BREAKS: &[Step] = &[Step {
+        from: 0,
+        apply: |raw| {
+            raw.manifest.remove("dependencies");
+            raw.manifest.insert(
+                "dependencies".into(),
+                serde_json::json!([{"slug": "gone", "version": "1.0"}]),
+            );
+            Ok(())
+        },
+    }];
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    old_game(root, "mine", "Mine");
+    let folder = root.join("games/mine");
+    let toml = std::fs::read_to_string(folder.join("game.toml")).unwrap();
+    let installed = Packages::with_steps(manage::packages_dir(root), BREAKS);
+    assert!(manage::upgrade_format_with(&installed, &folder).is_err());
+    assert_eq!(std::fs::read_to_string(folder.join("game.toml")).unwrap(), toml);
+    assert!(!folder.join("before-upgrade").exists());
+}
