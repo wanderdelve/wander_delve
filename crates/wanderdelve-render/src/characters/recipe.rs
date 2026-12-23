@@ -310,7 +310,9 @@ pub fn resolve_recipe_value(
                     for (part, color) in parts {
                         let picked = pick(color, None, lean, random);
                         let defaults = DEFAULT_LOOK["colors"].as_object().unwrap();
-                        if defaults.contains_key(part) && is_color(&picked) {
+                        // An other eye is only there when it's picked: heterochromia.
+                        let known = defaults.contains_key(part) || part == "otherEye";
+                        if known && is_color(&picked) {
                             look["colors"]
                                 .as_object_mut()
                                 .unwrap()

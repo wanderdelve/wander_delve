@@ -625,6 +625,8 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         skin: color("skin", [0.92, 0.74, 0.6]),
         hair: color("hair", [0.42, 0.25, 0.12]),
         eyes: shade(color("eyes", [0.2, 0.15, 0.1]), 0.45),
+        // Heterochromia: the left eye another color, where the look gives one.
+        other_eye: shade(color("otherEye", color("eyes", [0.2, 0.15, 0.1])), 0.45),
         shirt: color("primary", [0.16, 0.3, 0.58]),
         trousers: color("secondary", [0.36, 0.25, 0.16]),
         metal: color("metal", [0.83, 0.69, 0.31]),
@@ -670,6 +672,7 @@ struct Colors {
     skin: [f32; 3],
     hair: [f32; 3],
     eyes: [f32; 3],
+    other_eye: [f32; 3],
     shirt: [f32; 3],
     trousers: [f32; 3],
     metal: [f32; 3],
@@ -1303,7 +1306,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             h * 0.02,
             Vec3::new(h * 0.05, h * 0.075, h * 0.035) * eye,
             0.4,
-            eyes,
+            if s > 0.0 { c.other_eye } else { eyes },
         );
         feature(
             b,

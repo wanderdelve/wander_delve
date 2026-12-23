@@ -101,6 +101,19 @@ pub const COLORS: [(&str, &str, &[&str]); 5] = [
     ("secondary", "Trousers", &CLOTH),
 ];
 
+/// The color slot of an eye unlike the other, left out of a look whose eyes match.
+pub const OTHER_EYE: &str = "otherEye";
+
+/// Gives the other eye `swatch`, or matches it to the first again where that's the first's color.
+pub fn set_other_eye(colors: &mut Map<String, Value>, swatch: &str) {
+    let first = colors.get("eyes").and_then(Value::as_str).unwrap_or_default();
+    if swatch.eq_ignore_ascii_case(first) {
+        colors.remove(OTHER_EYE);
+    } else {
+        colors.insert(OTHER_EYE.into(), json!(swatch));
+    }
+}
+
 /// A rule for one setting.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Rule {
@@ -222,6 +235,18 @@ impl BodyBase {
         for (part, rule) in &self.colors {
             let value = within(colors.get(part), rule);
             colors.insert(part.clone(), value);
+        }
+        // The other eye keeps to the eyes' rule, and goes where that makes it match.
+        if let (Some(other), Some(rule)) = (colors.get(OTHER_EYE).cloned(), self.colors.get("eyes")) {
+            colors.insert(OTHER_EYE.into(), within(Some(&other), rule));
+        }
+        if colors
+            .get(OTHER_EYE)
+            .and_then(Value::as_str)
+            .map(str::to_lowercase)
+            == colors.get("eyes").and_then(Value::as_str).map(str::to_lowercase)
+        {
+            colors.remove(OTHER_EYE);
         }
         out.insert("colors".into(), Value::Object(colors));
         out

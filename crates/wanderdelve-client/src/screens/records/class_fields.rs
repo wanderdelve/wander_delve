@@ -69,6 +69,7 @@ fn look_colors() -> Field {
             "skin",
             "hair",
             "eyes",
+            "otherEye",
             "primary",
             "secondary",
             "metal",

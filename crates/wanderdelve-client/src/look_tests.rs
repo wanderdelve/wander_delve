@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use crate::look::{BodyBase, CHOICES, COLORS, Rule, SLIDERS};
+use crate::look::{BodyBase, CHOICES, COLORS, OTHER_EYE, Rule, SLIDERS, set_other_eye};
 
 fn origin_look(json: &str) -> Map<String, Value> {
     let origin: Value = serde_json::from_str(json).unwrap();
@@ -103,4 +103,32 @@ fn a_plain_look_is_the_middle_of_its_body() {
     assert_eq!(look["height"], json!(5.88));
     assert_eq!(look["hair"], json!("bald"));
     assert_eq!(look["nose"], json!("human"));
+}
+
+#[test]
+fn an_other_eye_is_kept_only_while_it_differs() {
+    let mut colors = json!({"eyes": "#3a5a7a"}).as_object().cloned().unwrap();
+    set_other_eye(&mut colors, "#6b4a2a");
+    assert_eq!(colors[OTHER_EYE], "#6b4a2a");
+    set_other_eye(&mut colors, "#3A5A7A");
+    assert!(colors.get(OTHER_EYE).is_none(), "matched again");
+}
+
+#[test]
+fn an_other_eye_keeps_to_the_eyes_rule() {
+    let base = BodyBase::of(
+        &json!({"colors": {"eyes": ["#3a5a7a", "#6b4a2a"]}})
+            .as_object()
+            .cloned()
+            .unwrap(),
+    );
+    let look = |other: &str| {
+        let look = json!({"colors": {"eyes": "#3a5a7a", "otherEye": other}});
+        base.within(look.as_object().unwrap())["colors"].clone()
+    };
+    assert_eq!(look("#6b4a2a")[OTHER_EYE], "#6b4a2a");
+    // One the rule doesn't list becomes its first, the same as the eyes, so it goes.
+    assert!(look("#ff00ff").get(OTHER_EYE).is_none());
+    // Looks don't get one unless it's picked.
+    assert!(human().plain()["colors"].get(OTHER_EYE).is_none());
 }

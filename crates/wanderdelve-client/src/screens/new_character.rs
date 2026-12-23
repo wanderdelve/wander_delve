@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_protocol::create::NewCharacter;
 
 use crate::loading::Loading;
-use crate::look::{BodyBase, CHOICES, COLORS, PARTS, SLIDERS, color_of};
+use crate::look::{BodyBase, CHOICES, COLORS, OTHER_EYE, PARTS, SLIDERS, color_of, set_other_eye};
 use crate::net;
 use crate::screen::{Nav, Screen};
 use crate::screens::server::Joined;
@@ -460,10 +460,43 @@ impl LookStep {
                             && let Some(colors) = self.look.get_mut("colors").and_then(Value::as_object_mut)
                         {
                             colors.insert(part.into(), json!(swatch));
+                            // An other eye the same as the first is no other eye.
+                            if colors.get(OTHER_EYE) == colors.get("eyes") {
+                                colors.remove(OTHER_EYE);
+                            }
                         }
                     }
                 });
             }
+            if part == "eyes" {
+                self.other_eye(ui, &swatches, swatch_px);
+            }
+        }
+    }
+
+    /// The other eye's swatches: the first eye's color until another's picked, for heterochromia.
+    /// Picking the first eye's color matches them again.
+    fn other_eye(&mut self, ui: &mut egui::Ui, swatches: &[String], swatch_px: f32) {
+        ui.label(theme::muted("Other eye"));
+        let colors = &self.look["colors"];
+        let current = colors[OTHER_EYE]
+            .as_str()
+            .or(colors["eyes"].as_str())
+            .unwrap_or_default()
+            .to_owned();
+        for row in swatches.chunks(10) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                for swatch in row {
+                    if swatch_button(ui, swatch, swatch_px, swatch.eq_ignore_ascii_case(&current))
+                        .on_hover_text(format!("Other eye {swatch}"))
+                        .clicked()
+                        && let Some(colors) = self.look.get_mut("colors").and_then(Value::as_object_mut)
+                    {
+                        set_other_eye(colors, swatch);
+                    }
+                }
+            });
         }
     }
 }

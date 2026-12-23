@@ -2,6 +2,7 @@ use serde_json::json;
 
 use super::body::BodyMesh;
 use super::look::Look;
+use super::mesh::Paint;
 use super::toon::{MAN, WOMAN, is_person, person_mesh, shape_of, skeleton_of};
 
 fn look(v: serde_json::Value) -> Look {
@@ -334,4 +335,27 @@ fn each_face_mark_and_piece_of_jewelry_is_drawn() {
     let mut crowned = helm.clone();
     crowned["jewelry"] = json!(["crown"]);
     assert_eq!(corners(crowned), corners(helm));
+}
+
+#[test]
+fn an_other_eye_color_shows_in_one_eye_only() {
+    let colors = |v: serde_json::Value| {
+        let mesh = person_mesh(&look(v));
+        let mut seen: Vec<[u32; 3]> = mesh
+            .paint_list
+            .iter()
+            .filter_map(|p| match p {
+                Paint::Rgb(c) => Some(c.map(|v| (v * 1000.0) as u32)),
+                _ => None,
+            })
+            .collect();
+        seen.sort();
+        seen.dedup();
+        seen
+    };
+    let one = colors(json!({"colors": {"eyes": "#3a5a7a"}}));
+    let same = colors(json!({"colors": {"eyes": "#3a5a7a", "otherEye": "#3a5a7a"}}));
+    let two = colors(json!({"colors": {"eyes": "#3a5a7a", "otherEye": "#6b4a2a"}}));
+    assert_eq!(same, one);
+    assert_eq!(two.len(), one.len() + 1);
 }

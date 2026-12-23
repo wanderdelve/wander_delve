@@ -138,3 +138,15 @@ fn a_person_has_only_the_hair_their_body_draws() {
     let person = resolve_recipe_value(&json!({"hair": "bob"}), &bodies, &mut random);
     assert_eq!(person["hair"], json!("bob"));
 }
+
+#[test]
+fn an_other_eye_color_is_kept_when_given_and_not_added_otherwise() {
+    let bodies = sample_bodies();
+    let mut random = lcg(3);
+    let mut filled = |v: Value| resolve_recipe_value(&v, &bodies, &mut random)["colors"].clone();
+    assert_eq!(
+        filled(json!({"colors": {"otherEye": "#6b4a2a"}}))["otherEye"],
+        "#6b4a2a"
+    );
+    assert!(filled(json!({})).get("otherEye").is_none());
+}
