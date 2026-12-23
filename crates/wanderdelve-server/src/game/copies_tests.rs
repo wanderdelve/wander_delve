@@ -399,32 +399,22 @@ fn a_body_left_in_a_copy_thats_cleared_is_at_the_door() {
 }
 
 #[test]
-fn a_player_makes_at_most_five_copies_an_hour_and_is_told_how_long_till_the_next() {
+fn a_player_can_start_as_many_new_copies_as_they_like() {
     let (mut cellar, clock) = timed();
     let game = &mut cellar.game;
-    let _conns = [play(game, 1, "Ada"), play(game, 2, "Bo")];
-    let out = |game: &mut Game| {
+    let _conn = play(game, 1, "Ada");
+    let mut keys = Vec::new();
+    for _ in 0..8 {
+        go_in(game, 1).unwrap();
         let key = place(game, 1);
         game.put(1, "main", OUTSIDE, 0.0);
         game.settle();
-        key
-    };
-    for _ in 0..5 {
-        go_in(game, 1).unwrap();
-        let key = out(game);
-        go_in(game, 1).unwrap();
-        out(game);
         game.clear_copy(&key);
+        keys.push(key);
         pass(game, &clock, 60);
     }
-    let why = "You've started 5 new dungeons in the last hour. You can start another in";
-    assert_eq!(go_in(game, 1), Err(format!("{why} 55 minutes.")));
-    assert!(game.copies.list.is_empty());
-    go_in(game, 2).unwrap();
-    pass(game, &clock, 54 * 60);
-    assert_eq!(go_in(game, 1), Err(format!("{why} a minute.")));
-    pass(game, &clock, 60);
-    go_in(game, 1).unwrap();
+    keys.dedup();
+    assert_eq!(keys.len(), 8, "a new copy each time: {keys:?}");
 }
 
 /// The seconds each cooldown Homeward was said to have, and what the log said.

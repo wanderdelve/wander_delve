@@ -24,11 +24,7 @@ use wanderdelve_world::linkstones::Linkstone;
 use super::Game;
 
 /// How long a copy is kept with no one in it, in seconds.
-pub const KEPT_EMPTY: f64 = 30.0 * 60.0;
-
-/// How many copies a player can make in any hour.
-pub const COPIES_AN_HOUR: usize = 5;
-const HOUR: f64 = 3600.0;
+pub const KEPT_EMPTY: f64 = 3.0 * 3600.0;
 
 /// How long someone in a copy that isn't theirs any more has to get out, in seconds.
 pub const GET_OUT_WITHIN: f64 = 60.0;
@@ -62,8 +58,6 @@ pub(crate) struct Place {
 pub(crate) struct Copies {
     pub(crate) places: BTreeMap<String, Place>,
     pub(crate) list: BTreeMap<String, Copy>,
-    /// When each player made its copies in the last hour, by the clock, by account.
-    made: BTreeMap<i64, Vec<f64>>,
     /// Those in a copy that isn't theirs any more, and when they're sent home, by the clock.
     leaving: BTreeMap<i64, f64>,
     /// The last copy's number.
@@ -184,14 +178,6 @@ impl super::layer::Layer {
     }
 }
 
-/// Whom the copies a character makes count with: its account, or itself with no account.
-fn counts_with(id: i64, account: i64) -> i64 {
-    match account {
-        0 => -id,
-        account => account,
-    }
-}
-
 impl Game {
     /// Takes in the way each character most recently came into a dungeon, and its return stone, from
     /// the save file.
@@ -306,25 +292,23 @@ impl Game {
     /// Why a player can't go into a dungeon now, or None when it can.
     pub(super) fn kept_from(&self, id: i64, dungeon: &str) -> Option<String> {
         let level = self.player(id)?.level;
-        self.kept_out(id, level, self.copies_count_with(id), dungeon)
+        self.kept_out(id, level, dungeon)
     }
 
-    /// The same for a character at `level` whose copies count with `account`, in the game or not.
-    fn kept_out(&self, id: i64, level: i64, account: i64, dungeon: &str) -> Option<String> {
+    /// The same for a character at `level`, in the game or not.
+    fn kept_out(&self, id: i64, level: i64, dungeon: &str) -> Option<String> {
         let read = self.world.dungeons.get(dungeon)?;
         let lowest = read.levels[0];
         // One without a class has no level yet, which counts as the first.
         if level.max(1) < lowest {
             return Some(format!("You need to be level {lowest} to enter {}.", read.name));
         }
-        let Some(key) = self.copy_of(id, dungeon) else {
-            return self.too_many_copies(account);
-        };
+        let key = self.copy_of(id, dungeon)?;
         let full = self.no_room(&key, id)?;
         match self.copies.list.get(&key)?.owner {
             Owner::Party(_) => Some(full),
             // With no party to leave, it'd have a copy of its own.
-            Owner::People(_) => self.too_many_copies(account),
+            Owner::People(_) => None,
         }
     }
 
@@ -356,9 +340,7 @@ impl Game {
         if let Some(why) = self.kept_from(id, dungeon) {
             return Err(why);
         }
-        let key = self
-            .copy_for(id, self.copies_count_with(id), dungeon)
-            .ok_or(NO_WAY)?;
+        let key = self.copy_for(id, dungeon).ok_or(NO_WAY)?;
         self.combat.state.came_in.insert(id, came_in.clone());
         if let Some(saver) = self.saver() {
             saver.save_came_in(id, came_in);
@@ -369,7 +351,7 @@ impl Game {
     }
 
     /// The key of the copy of a dungeon a character goes into, made if there's none.
-    fn copy_for(&mut self, id: i64, account: i64, dungeon: &str) -> Option<String> {
+    fn copy_for(&mut self, id: i64, dungeon: &str) -> Option<String> {
         let mut mine = self.copy_of(id, dungeon);
         // With no party to leave, one that can't fit in a copy shared since a party ended has its own.
         if let Some(key) = &mine
@@ -383,7 +365,6 @@ impl Game {
         Some(match mine {
             Some(key) => key,
             None => {
-                self.count_copy(account);
                 let party = self.combat.state.parties.of.get(&id).copied();
                 let owner = party.map_or_else(|| Owner::People([id].into()), Owner::Party);
                 self.make_copy(dungeon, owner)?
@@ -552,37 +533,6 @@ impl Game {
         }
     }
 
-    /// Whom a player's copies count with.
-    fn copies_count_with(&self, id: i64) -> i64 {
-        counts_with(id, self.social.people.get(&id).map_or(0, |p| p.user_id))
-    }
-
-    /// Counts a copy about to be made with `account`.
-    fn count_copy(&mut self, account: i64) {
-        let now = self.seconds();
-        let made = self.copies.made.entry(account).or_default();
-        made.retain(|at| now - at < HOUR);
-        made.push(now);
-    }
-
-    /// How long until `account` can make another copy, as its player's told, or None when it can now.
-    fn too_many_copies(&self, account: i64) -> Option<String> {
-        let now = self.seconds();
-        let made = self.copies.made.get(&account)?;
-        let mut recent = made.iter().filter(|at| now - **at < HOUR);
-        let first = recent.next()?;
-        if 1 + recent.count() < COPIES_AN_HOUR {
-            return None;
-        }
-        let minutes = match ((first + HOUR - now) / 60.0).ceil() as i64 {
-            1 => "a minute".to_string(),
-            n => format!("{n} minutes"),
-        };
-        Some(format!(
-            "You've started {COPIES_AN_HOUR} new dungeons in the last hour. You can start another in {minutes}."
-        ))
-    }
-
     /// Outside the portal a character most recently came into a dungeon by.
     fn door_of(&self, id: i64) -> Option<Position> {
         self.combat.state.door_of(id)
@@ -614,15 +564,14 @@ impl Game {
         let left = c.position.as_ref()?;
         let came_in = self.combat.state.came_in.get(&c.id)?.clone();
         let dungeon = &came_in.dungeon;
-        let account = counts_with(c.id, c.user_id);
         if place_of(&left.continent) != dungeon
             || self.player(c.id).is_some()
             || self.combat.state.way_in(&came_in, dungeon).is_none()
-            || self.kept_out(c.id, c.level, account, dungeon).is_some()
+            || self.kept_out(c.id, c.level, dungeon).is_some()
         {
             return None;
         }
-        let key = self.copy_for(c.id, account, dungeon)?;
+        let key = self.copy_for(c.id, dungeon)?;
         self.moved_on(c.id, &key, dungeon);
         self.combat.state.way_in(&came_in, &key)
     }
