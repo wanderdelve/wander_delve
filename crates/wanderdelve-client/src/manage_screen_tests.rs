@@ -198,11 +198,25 @@ fn a_newer_world_shows_in_play_and_manage_offers_the_upgrade() {
     click(&mut harness, "Manage…");
     assert_eq!(harness.state().titles().last(), Some(&"Manage"));
     testing::wait_for(&mut harness, "  small 0.1 to 0.2");
+    click(&mut harness, "Upgrade…");
+    testing::wait_until_shows(&mut harness, "Its characters stay as they are.");
+    click(&mut harness, "Cancel");
+    assert!(
+        harness
+            .query_by_label("Its characters stay as they are.")
+            .is_none()
+    );
+    assert!(
+        !data.path().join("games/mine/before-upgrade").exists(),
+        "a preview changes nothing"
+    );
+    click(&mut harness, "Upgrade…");
+    testing::wait_until_shows(&mut harness, "Upgrading it moves:");
     click(&mut harness, "Upgrade");
     testing::wait_until_shows(&mut harness, "Upgraded 1 package.");
     testing::wait_until_shows(&mut harness, "World small 0.2");
     assert!(
-        harness.query_by_label("Upgrade").is_none(),
+        harness.query_by_label("Upgrade…").is_none(),
         "there's nothing newer"
     );
     let kept = data.path().join("games/mine/before-upgrade/game.toml");
@@ -706,4 +720,90 @@ fn an_installed_package_s_details_link_opens_its_credits() {
     let titles = harness.state().titles();
     assert_eq!(titles.len(), 2, "{titles:?}");
     harness.get_by_label("It credits no one else.");
+}
+
+/// A Game "mine" of a small World with flag "rang", whose one character has it, and a newer
+/// release of the World without it, installed.
+fn game_whose_newer_world_lacks_a_flag(root: &std::path::Path) -> std::path::PathBuf {
+    use wanderdelve_source::{Manifest, Package};
+    let release = |version: &str, flags: &[&str]| {
+        let mut manifest = Manifest::new("small", "Small");
+        manifest.version = version.parse().unwrap();
+        let mut package = Package::new(manifest);
+        let settings = serde_json::json!({"name": "Small world"});
+        package
+            .records
+            .insert("world", "settings", settings.as_object().unwrap().clone())
+            .unwrap();
+        for flag in flags {
+            let record = serde_json::json!({"id": flag, "name": flag});
+            package
+                .records
+                .insert("flags", flag, record.as_object().unwrap().clone())
+                .unwrap();
+        }
+        let src = root.join("src").join(format!("small-{version}"));
+        package.write(&src).unwrap();
+        let built = wanderdelve_source::release::build(&src).unwrap();
+        wanderdelve_game::installed::Packages::new(crate::manage::packages_dir(root))
+            .install(&built.bytes, None)
+            .unwrap()
+    };
+    let world = release("0.1", &["rang"]);
+    let folder = root.join("games/mine");
+    wanderdelve_game::Game::of_world(&folder, "Mine", &world, &crate::manage::packages_dir(root))
+        .unwrap()
+        .write()
+        .unwrap();
+    let saves = wanderdelve_saves::Saves::open(folder.join("save.sqlite")).unwrap();
+    let id = saves
+        .create_character(&wanderdelve_protocol::create::NewCharacter {
+            player: "Ada".into(),
+            origin: "stock-gameplay:human".into(),
+            class: "knight".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    saves.save_flag(id, "rang", true).unwrap();
+    release("0.2", &[]);
+    folder
+}
+
+const SET_ASIDE: &str = "  What the new World doesn't have set aside, till it has it again: 1 character";
+
+#[test]
+fn upgrading_says_what_it_does_to_the_characters_before_it_does_it() {
+    let (data, shared) = fresh();
+    let folder = game_whose_newer_world_lacks_a_flag(data.path());
+    let mut harness = testing::harness(App::new(ManageScreen::with_game(folder.clone()), shared));
+    click_when_ready(&mut harness, "Upgrade…");
+    testing::wait_until_shows(&mut harness, SET_ASIDE);
+    let saves = wanderdelve_saves::Saves::open(folder.join("save.sqlite")).unwrap();
+    assert_eq!(
+        saves.hidden().unwrap(),
+        [],
+        "nothing's set aside till it's confirmed"
+    );
+    click(&mut harness, "Upgrade");
+    testing::wait_until_shows(&mut harness, "Upgraded 1 package.");
+    assert!(
+        harness.query_by_label(SET_ASIDE).is_some(),
+        "what it did stays shown"
+    );
+    assert_eq!(saves.hidden().unwrap()[0].thing, "rang");
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn picture_of_confirming_an_upgrade() {
+    let (data, shared) = fresh();
+    let folder = game_whose_newer_world_lacks_a_flag(data.path());
+    let builder = egui_kittest::Harness::builder().wgpu();
+    let mut h = testing::harness_from(builder, App::new(ManageScreen::with_game(folder), shared));
+    click_when_ready(&mut h, "Upgrade…");
+    testing::wait_until_shows(&mut h, SET_ASIDE);
+    h.render()
+        .unwrap()
+        .save(testing::pictures_dir().join("confirm-upgrade.png"))
+        .unwrap();
 }

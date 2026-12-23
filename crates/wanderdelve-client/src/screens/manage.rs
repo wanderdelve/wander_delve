@@ -52,8 +52,8 @@ type Newest = Result<Option<wanderdelve_game::Upgrade>, String>;
 /// An exported Game being opened, giving its folder and who you are in it, if only one's played it.
 type Unpacking = Loading<Result<(std::path::PathBuf, Option<String>), String>>;
 
-/// An upgrade being made, giving what moved.
-type Upgrading = Loading<Result<Vec<wanderdelve_game::Moved>, String>>;
+/// An upgrade being worked out or made, giving what it moves and does to the characters.
+type Upgrading = Loading<Result<manage::WorldUpgrade, String>>;
 
 /// An upgrade to this app's formats being made, giving what it upgraded.
 type FormatUpgrading = Loading<Result<wanderdelve_game::FormatUpgrade, String>>;
@@ -93,11 +93,14 @@ pub struct ManageScreen {
     /// The exported Game picked to open, till it's begun, and it being opened.
     export: Option<std::path::PathBuf>,
     unpacking: Option<Unpacking>,
-    /// What upgrading the picked Game would move, by its folder; the upgrade under way; and the
-    /// Game last upgraded, with how many packages moved.
+    /// What upgrading the picked Game would move, by its folder; what it would do to the
+    /// characters, being worked out and then to confirm; the upgrade under way; and the Game last
+    /// upgraded, with what it did.
     upgrade: Option<(std::path::PathBuf, Fetched<Newest>)>,
+    previewing: Option<(std::path::PathBuf, Upgrading)>,
+    preview: Option<(std::path::PathBuf, manage::WorldUpgrade)>,
     upgrading: Option<(std::path::PathBuf, Upgrading)>,
-    upgraded: Option<(std::path::PathBuf, usize)>,
+    upgraded: Option<(std::path::PathBuf, manage::WorldUpgrade)>,
     /// The upgrade to this app's formats under way, by the Game's folder; the last made, with
     /// the old releases it left; and their removal, under way, then how many went.
     format_upgrading: Option<(std::path::PathBuf, FormatUpgrading)>,
@@ -147,6 +150,8 @@ impl Default for ManageScreen {
             export: None,
             unpacking: None,
             upgrade: None,
+            previewing: None,
+            preview: None,
             upgrading: None,
             upgraded: None,
             format_upgrading: None,
@@ -602,7 +607,7 @@ impl ManageScreen {
                 return true;
             }
             None => return false,
-            Some(Ok(moved)) => self.upgraded = Some((folder.clone(), moved.len())),
+            Some(Ok(done)) => self.upgraded = Some((folder.clone(), done)),
             Some(Err(why)) => self.problem = Some(format!("It wasn't upgraded: {why}")),
         }
         self.upgrading = None;
@@ -724,10 +729,12 @@ impl ManageScreen {
         }
     }
 
-    /// What upgrading the Game would move, with Upgrade to do it, or why it can't be.
+    /// What upgrading the Game would move, with Upgrade… to see what it does to the characters,
+    /// and then Upgrade to do it; or why it can't be.
     fn upgrade_row(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &GameRow) {
-        if let Some((_, n)) = self.upgraded.as_ref().filter(|(folder, _)| *folder == row.folder) {
-            let packages = if *n == 1 {
+        if let Some((_, done)) = self.upgraded.as_ref().filter(|(folder, _)| *folder == row.folder) {
+            let n = done.moved.len();
+            let packages = if n == 1 {
                 "1 package".into()
             } else {
                 format!("{n} packages")
@@ -736,6 +743,13 @@ impl ManageScreen {
                 "Upgraded {packages}. It's kept as it was in its folder, in {}.",
                 wanderdelve_game::BEFORE_UPGRADE
             ));
+            for line in done.summary() {
+                ui.label(format!("  {line}"));
+            }
+        }
+        if self.confirm_row(ui, shared, row) {
+            ui.add_space(8.0);
+            return;
         }
         let (root, folder) = (shared.folders.root().to_path_buf(), row.folder.clone());
         if self.upgrade.as_ref().is_none_or(|(of, _)| *of != row.folder) {
@@ -760,22 +774,80 @@ impl ManageScreen {
                 for moved in &up.moved {
                     ui.label(format!("  {moved}"));
                 }
-                let upgrade = ui
-                    .add_enabled(self.upgrading.is_none(), egui::Button::new("Upgrade"))
+                let look = ui
+                    .add_enabled(self.upgrading.is_none(), egui::Button::new("Upgrade…"))
                     .clicked();
                 ui.label(theme::muted(
-                    "Its save and characters stay. A copy of the Game as it is goes in its folder first.",
+                    "First it says what it does to the characters, for you to confirm.",
                 ));
-                if upgrade {
+                if look {
                     self.problem = None;
                     self.upgraded = None;
-                    let work =
-                        Loading::start(ui.ctx(), move || manage::upgrade(&root, &folder).map(|u| u.moved));
-                    self.upgrading = Some((row.folder.clone(), work));
+                    let work = Loading::start(ui.ctx(), move || manage::upgrade_preview(&root, &folder));
+                    self.previewing = Some((row.folder.clone(), work));
                 }
             }
         }
         ui.add_space(8.0);
+    }
+
+    /// What upgrading the Game does to its characters, being worked out or worked out, with
+    /// Upgrade to do it and Cancel. Whether it showed.
+    fn confirm_row(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &GameRow) -> bool {
+        if let Some((folder, work)) = &self.previewing
+            && *folder == row.folder
+        {
+            match work.take() {
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(theme::muted(
+                            "Working out what it does to the characters… It reads the whole world.",
+                        ));
+                    });
+                    return true;
+                }
+                Some(Ok(up)) => self.preview = Some((folder.clone(), up)),
+                Some(Err(why)) => self.problem = Some(format!("It can't be upgraded: {why}")),
+            }
+            self.previewing = None;
+        }
+        let Some((_, up)) = self.preview.as_ref().filter(|(folder, _)| *folder == row.folder) else {
+            return false;
+        };
+        ui.label(RichText::new("Upgrading it moves:").color(theme::ACCENT));
+        for moved in &up.moved {
+            ui.label(format!("  {moved}"));
+        }
+        match up.summary() {
+            lines if lines.is_empty() => {
+                ui.label("Its characters stay as they are.");
+            }
+            lines => {
+                ui.label("And for its characters:");
+                for line in lines {
+                    ui.label(format!("  {line}"));
+                }
+                ui.label(theme::muted(
+                    "What's set aside comes back once a later release of the World has it again.",
+                ));
+            }
+        }
+        let (upgrade, cancel) = ui
+            .horizontal(|ui| (ui.button("Upgrade").clicked(), ui.button("Cancel").clicked()))
+            .inner;
+        ui.label(theme::muted(
+            "A copy of the Game as it is goes in its folder first.",
+        ));
+        if upgrade {
+            let (root, folder) = (shared.folders.root().to_path_buf(), row.folder.clone());
+            let work = Loading::start(ui.ctx(), move || manage::upgrade(&root, &folder));
+            self.upgrading = Some((row.folder.clone(), work));
+        }
+        if upgrade || cancel {
+            self.preview = None;
+        }
+        true
     }
 
     /// A stopped Game's tabs, to pick between.
@@ -1019,6 +1091,7 @@ impl ManageScreen {
     fn forget_users(&mut self) {
         self.upgrade = None;
         self.upgraded = None;
+        self.preview = None;
         self.users.forget();
         self.player = None;
         self.characters.forget();
