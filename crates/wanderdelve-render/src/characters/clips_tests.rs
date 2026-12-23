@@ -88,3 +88,35 @@ fn a_body_at_rest_is_unmoved() {
         );
     }
 }
+
+#[test]
+fn an_upright_rig_stands_straight_in_the_idle_and_its_legs_move_as_before() {
+    use super::toon::{shape_of, skeleton_of};
+    let baked = sample_clips();
+    let look = Look::default();
+    let bones = skeleton_of(&shape_of(&look));
+    let leaning = Rig::new(&bones, &look);
+    let upright = Rig::new(&bones, &look).upright(&baked);
+    let idle = leaning.clip(&baked, "Idle_Loop").unwrap();
+    // How far a bone's matrix turns its way up from straight up, in degrees.
+    let tilt = |m: &[f32; 16]| {
+        glam::Vec3::new(m[4], m[5], m[6])
+            .normalize()
+            .angle_between(glam::Vec3::Y)
+            .to_degrees()
+    };
+    let at = |name: &str| bones.iter().position(|b| b.name == name).unwrap();
+    let (lean, up) = (leaning.pose(Some(&idle), 0.0), upright.pose(Some(&idle), 0.0));
+    assert!(tilt(&lean[at("head")]) > 5.0, "the clips lean");
+    for bone in ["pelvis", "spine_03", "head"] {
+        assert!(tilt(&up[at(bone)]) < 0.5, "{bone}: {}", tilt(&up[at(bone)]));
+    }
+    // A leg turns in the world as the clip turns it.
+    let walk = leaning.clip(&baked, "Walk_Loop").unwrap();
+    for t in [0.0, 0.3, 0.6] {
+        let (a, b) = (leaning.pose(Some(&walk), t), upright.pose(Some(&walk), t));
+        let calf = at("calf_l");
+        let turn = |m: &[f32; 16]| glam::Mat4::from_cols_array(m).to_scale_rotation_translation().1;
+        assert!(turn(&a[calf]).angle_between(turn(&b[calf])) < 1e-3, "at {t}");
+    }
+}

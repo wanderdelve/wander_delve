@@ -195,7 +195,15 @@ pub struct Rig {
     pub scale: f64,
     /// Whether its small wings fold against its back.
     folded: bool,
+    /// For a rig that stands up straight, each trunk bone's turn in the world as the idle clip
+    /// starts, undone: the people clips lean, and these bodies stand straight in the idle.
+    upright: Vec<Option<DQuat>>,
 }
+
+/// The trunk's bones and the head, which a rig that stands up straight turns from the idle.
+const TRUNK: [&str; 6] = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"];
+/// The clip a person stands in.
+const IDLE: &str = "Idle_Loop";
 
 /// How a rig's bones stand against their parents: each one's turn, place and stretch.
 #[derive(Debug, Clone)]
@@ -268,7 +276,38 @@ impl Rig {
             offsets,
             scale,
             folded: false,
+            upright: Vec::new(),
         }
+    }
+
+    /// The rig standing up straight: its trunk and head turned from where `baked`'s idle starts,
+    /// not from where they rest, so it stands straight in the idle and leans only as clips move
+    /// from it. Every other bone turns in the world as the clip turns it.
+    pub fn upright(mut self, baked: &Baked) -> Rig {
+        let Some(idle) = self.clip(baked, IDLE) else {
+            return self;
+        };
+        let world = self.world_turns(&self.stood(Some(&idle), 0.0).turns);
+        self.upright = self
+            .bones
+            .iter()
+            .zip(world)
+            .map(|(b, w)| TRUNK.contains(&b.name.as_str()).then(|| w.inverse()))
+            .collect();
+        self
+    }
+
+    /// Each bone's turn in the world, from each one's turn against its parent.
+    fn world_turns(&self, turns: &[DQuat]) -> Vec<DQuat> {
+        let mut world: Vec<DQuat> = Vec::with_capacity(turns.len());
+        for (i, turn) in turns.iter().enumerate() {
+            let w = match self.parents[i] {
+                Some(p) => world[p] * *turn,
+                None => *turn,
+            };
+            world.push(w);
+        }
+        world
     }
 
     /// Where a bone rests against its parent.
@@ -427,11 +466,31 @@ impl Rig {
                 }
             }
         }
+        if !self.upright.is_empty() {
+            turns = self.stood_up(&turns);
+        }
         Stood {
             turns,
             places,
             stretches,
         }
+    }
+
+    /// Each bone's turn against its parent with the trunk turned from the idle's start, and every
+    /// other bone turned in the world as before.
+    fn stood_up(&self, turns: &[DQuat]) -> Vec<DQuat> {
+        let world: Vec<DQuat> = self
+            .world_turns(turns)
+            .into_iter()
+            .zip(&self.upright)
+            .map(|(w, up)| up.map_or(w, |up| w * up))
+            .collect();
+        (0..turns.len())
+            .map(|i| match self.parents[i] {
+                Some(p) => (world[p].inverse() * world[i]).normalize(),
+                None => world[i],
+            })
+            .collect()
     }
 
     /// Each bone's skinning matrix, column by column, with its bones standing as `stood`.
