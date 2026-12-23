@@ -79,20 +79,20 @@ pub fn build() -> Vec<Made> {
 }
 
 /// Where `[x, z]` goes when turned `yaw` degrees about up, as a piece's turn turns it.
-fn yawed([x, z]: [f64; 2], yaw: f64) -> [f64; 2] {
+pub(crate) fn yawed([x, z]: [f64; 2], yaw: f64) -> [f64; 2] {
     let (s, c) = yaw.to_radians().sin_cos();
     [x * c + z * s, -x * s + z * c]
 }
 
 /// A piece standing at bearing `a` degrees round the middle (0 along +x, 90 along +z), its top
 /// leaning `t` degrees in toward the middle.
-fn aimed(p: Piece, a: f64, t: f64) -> Piece {
+pub(crate) fn aimed(p: Piece, a: f64, t: f64) -> Piece {
     p.turned([-a, 0., t])
 }
 
 /// A leg of round timber `d` across, from `rb` out from the middle on the floor up to `rt` out at
 /// height `h`, at bearing `a`.
-fn splayed(d: f64, h: f64, [rb, rt]: [f64; 2], a: f64, paint: Paint) -> Piece {
+pub(crate) fn splayed(d: f64, h: f64, [rb, rt]: [f64; 2], a: f64, paint: Paint) -> Piece {
     let lean = (rb - rt).atan2(h).to_degrees();
     let long = h.hypot(rb - rt);
     let mid = (rb + rt) / 2.;
@@ -101,7 +101,7 @@ fn splayed(d: f64, h: f64, [rb, rt]: [f64; 2], a: f64, paint: Paint) -> Piece {
 }
 
 /// Four square legs `t` thick under a `w` by `d` top, `h` tall, set in `inset` from its edges.
-fn legs([w, d]: [f64; 2], h: f64, t: f64, inset: f64, paint: Paint) -> Vec<Piece> {
+pub(crate) fn legs([w, d]: [f64; 2], h: f64, t: f64, inset: f64, paint: Paint) -> Vec<Piece> {
     let (x, z) = (w / 2. - inset - t / 2., d / 2. - inset - t / 2.);
     [[-x, -z], [x, -z], [-x, z], [x, z]]
         .map(|[x, z]| cuboid([t, h, t], [x, h / 2., z], paint))
@@ -120,7 +120,7 @@ fn rocker(x: f64, long: f64, rise: f64, paint: Paint) -> Piece {
 }
 
 #[derive(Clone, Copy)]
-enum Bed {
+pub(crate) enum Bed {
     Plain,
     FourPoster,
     Bunk,
@@ -129,7 +129,7 @@ enum Bed {
 /// A bed `w` wide and `l` long, its head at -z: a frame on corner posts, a mattress, a blanket over
 /// its foot and pillows at its head. A four-poster's posts carry a canopy; a bunk is two beds on
 /// tall posts with a ladder.
-fn bed(name: &str, [w, l]: [f64; 2], kind: Bed) -> Made {
+pub(crate) fn bed(name: &str, [w, l]: [f64; 2], kind: Bed) -> Made {
     let (frame, cover) = match kind {
         Bed::Plain => (Paint::RedWood, Paint::Fabric),
         Bed::FourPoster => (Paint::RedWood, Paint::Blue),
@@ -437,14 +437,14 @@ fn throne() -> Made {
 }
 
 #[derive(Clone, Copy)]
-enum Legs {
+pub(crate) enum Legs {
     Square(f64),
     Pedestal,
 }
 
 /// A table `w` by `d` and `high`: a planked top over an apron, on square legs joined by a stretcher,
 /// or a round one on a pedestal with crossed feet.
-fn table(name: &str, [w, d]: [f64; 2], high: f64, legs_of: Legs) -> Made {
+pub(crate) fn table(name: &str, [w, d]: [f64; 2], high: f64, legs_of: Legs) -> Made {
     let top = 0.3;
     let mut pieces = vec![];
     match legs_of {
@@ -560,14 +560,14 @@ fn roll_top_desk() -> Made {
 }
 
 #[derive(Clone, Copy)]
-enum Front {
+pub(crate) enum Front {
     Drawers(usize),
     Doors(usize),
 }
 
 /// A cupboard `w` wide, `h` tall and `d` deep, its front at +z: a red wood body on a dark plinth
 /// under a broader dark top, its front drawers or doors in honey wood with brass knobs.
-fn cupboard(name: &str, [w, h, d]: [f64; 3], front: Front) -> Made {
+pub(crate) fn cupboard(name: &str, [w, h, d]: [f64; 3], front: Front) -> Made {
     let plinth = (h * 0.08).clamp(0.2, 0.35);
     let cap = (h * 0.06).clamp(0.2, 0.35);
     let body = h - plinth - cap;
@@ -621,14 +621,14 @@ fn cupboard(name: &str, [w, h, d]: [f64; 3], front: Front) -> Made {
 }
 
 #[derive(Clone, Copy)]
-enum Lid {
+pub(crate) enum Lid {
     Flat,
     Round,
 }
 
 /// A chest `w` wide, `h` to its lid, `d` deep: a body of boards, a lid a little broader, flat or
 /// rounded, two worn iron bands over it, caps on its top corners and a lock at its front.
-fn chest(name: &str, [w, h, d]: [f64; 3], lid: Lid, body: Paint) -> Made {
+pub(crate) fn chest(name: &str, [w, h, d]: [f64; 3], lid: Lid, body: Paint) -> Made {
     let mut pieces = vec![cuboid([w, h, d], [0., h / 2., 0.], body).wearing(Material::Boards, 1.2)];
     pieces.push(match lid {
         Lid::Flat => cuboid([w + 0.1, 0.3, d + 0.1], [0., h + 0.15, 0.], body),
@@ -662,7 +662,7 @@ fn chest(name: &str, [w, h, d]: [f64; 3], lid: Lid, body: Paint) -> Made {
 /// Shelves `w` wide and `h` tall with `spaces` between their boards, their back at -z: red wood
 /// sides and boards on a dark back, under a broader top. With a stream, its rows are filled with
 /// books of a few cloths, the last one leaning; the top row stays bare on a tall one.
-fn shelves(name: &str, w: f64, h: f64, spaces: usize, books: Option<&mut Steady>) -> Made {
+pub(crate) fn shelves(name: &str, w: f64, h: f64, spaces: usize, books: Option<&mut Steady>) -> Made {
     let mut pieces = vec![
         cuboid([w - 0.2, h - 0.2, 0.12], [0., h / 2., -0.55], Paint::DarkWood),
         cuboid(
@@ -733,7 +733,7 @@ fn wall_shelf() -> Made {
 
 /// A rug `w` by `d`: a field of one cloth in a rope border, a gold lozenge in its middle, corners
 /// marked, and fringes at its short ends. A long one has a row of lozenges.
-fn rug(name: &str, [w, d]: [f64; 2], field: Paint) -> Made {
+pub(crate) fn rug(name: &str, [w, d]: [f64; 2], field: Paint) -> Made {
     let long_z = d > w;
     let mut pieces = vec![
         cuboid([w, 0.1, d], [0., 0.03, 0.], Paint::Rope),

@@ -460,6 +460,22 @@ impl Made {
         self.with("lowBlocking", json!(true))
     }
 
+    /// The same with each `from` paint swapped for its `to`, all at once.
+    pub fn recoloured(mut self, swaps: &[(Paint, Paint)]) -> Made {
+        let swap = |p: Paint| swaps.iter().find(|(from, _)| *from == p).map_or(p, |&(_, to)| to);
+        for piece in &mut self.pieces {
+            piece.paint = swap(piece.paint);
+        }
+        self.first = self.first.iter().map(|&p| swap(p)).collect();
+        self
+    }
+
+    /// The same under another name.
+    pub fn named(mut self, name: &str) -> Made {
+        self.name = name.into();
+        self
+    }
+
     /// It's rebuilt crude from afar.
     pub fn lofi(self) -> Made {
         self.with("lofi", json!(true))

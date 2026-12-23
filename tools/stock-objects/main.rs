@@ -11,10 +11,13 @@
 //! cluster's packages are.
 
 mod collections;
-// A kit: each collection uses the parts it needs, and some none uses yet.
 mod furniture;
 #[cfg(test)]
 mod furniture_tests;
+mod household;
+#[cfg(test)]
+mod household_tests;
+// A kit: each collection uses the parts it needs, and some none uses yet.
 #[allow(dead_code)]
 mod kit;
 #[cfg(test)]
