@@ -12,6 +12,9 @@
 
 mod collections;
 // A kit: each collection uses the parts it needs, and some none uses yet.
+mod furniture;
+#[cfg(test)]
+mod furniture_tests;
 #[allow(dead_code)]
 mod kit;
 #[cfg(test)]

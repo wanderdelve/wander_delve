@@ -54,6 +54,11 @@ pub enum Paint {
     Limestone,
     WetStone,
     Rock,
+    Fabric,
+    Fur,
+    Glass,
+    ClearWater,
+    Ash,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -103,6 +108,11 @@ impl Paint {
             Limestone => ("#a89c88", "limestone"),
             WetStone => ("#d8ccb0", "wet stone"),
             Rock => ("#7a828c", "rock"),
+            Fabric => ("#b04a38", "fabric"),
+            Fur => ("#a08060", "fur"),
+            Glass => ("#bcd0d8", "glass"),
+            ClearWater => ("#7fa8b8", "clear water"),
+            Ash => ("#9a948c", "ash"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))
@@ -289,6 +299,26 @@ pub fn tubes(all: &[Tube], paint: Paint, section: Section) -> Piece {
         piece = piece.with("aspect", json!(aspect));
     }
     piece
+}
+
+/// Stock fire: a flowing `flame` surface of tongues, its tubes packed as the fires collection
+/// has them, each tongue flickering on its own.
+pub fn flame(
+    size: [f64; 3],
+    at: [f64; 3],
+    hex: &'static str,
+    ramp: u32,
+    sway: f64,
+    speed: f64,
+    tongues: &[&str],
+) -> Piece {
+    Piece::new("flowingSurface", size, at, Paint::Fixed(hex))
+        .with("surface", json!("flame"))
+        .with("ramp", json!(ramp))
+        .with("dissolve", json!({"end": 0.55, "edges": 0.7}))
+        .with("sway", json!({"reach": sway}))
+        .with("speed", json!(speed))
+        .with("tubes", json!(tongues))
 }
 
 /// One tube through `points`, growing from none.

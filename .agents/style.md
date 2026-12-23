@@ -159,6 +159,11 @@ colour is its lit colour: shading darkens it, so pick it lighter than it looks i
 | limestone | `#a89c88` | cave formations: stalactites, stalagmites, flowstone |
 | wet stone | `#d8ccb0` | a formation's wet tips and rims |
 | rock | `#7a828c` | natural rock: boulders, rubble, a cave's roof |
+| fabric | `#b04a38` | blankets, cushions, upholstery, rugs |
+| fur | `#a08060` | hides and fur rugs (patches in `leather`) |
+| glass | `#bcd0d8` | mirrors, panes, bottles |
+| clear water | `#7fa8b8` | water in a bath or a basin, seen up close |
+| ash | `#9a948c` | ash in a cold hearth |
 
 - **Three to five colours an object,** not counting stock fire's own, glow, or tiny dark marks
   (`stitching`, `iron`). Each piece takes one. A busy working thing (a forge, a cart with its load) may
