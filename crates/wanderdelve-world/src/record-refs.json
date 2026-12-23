@@ -173,6 +173,16 @@
               "refers": "ability"
             }
           },
+          "mastery": {
+            "props": {
+              "status": {
+                "refers": "status"
+              }
+            },
+            "needs": [
+              "status"
+            ]
+          },
           "status": {
             "refers": "status"
           }
@@ -185,6 +195,9 @@
             "items": {
               "props": {
                 "ability": {
+                  "refers": "ability"
+                },
+                "removes": {
                   "refers": "ability"
                 },
                 "spec": {
