@@ -140,3 +140,33 @@ fn a_boss_is_pulled_frenzies_low_resets_on_a_wipe_and_drops_its_loot() {
         bag.items
     );
 }
+
+#[test]
+fn bosses_and_elites_grow_with_the_group_theyre_built_for() {
+    use crate::{class_damage, class_health};
+    let of = |classification: &str| {
+        let mut c = goblin("gobl0001", "Goblin", "hostile");
+        c.classification = classification.into();
+        c
+    };
+    let (boss, elite) = (of("boss"), of("elite"));
+    for (size, want) in [
+        (1, (6.0, 1.5)),
+        (3, (8.0, 2.0)),
+        (5, (10.0, 2.5)),
+        (7, (14.0, 2.5)),
+    ] {
+        assert_eq!(
+            (class_health(&boss, size), class_damage(&boss, size)),
+            want,
+            "a boss for {size}"
+        );
+    }
+    for (size, want) in [(1, (3.0, 3.0)), (5, (9.0, 5.0)), (7, (12.0, 5.0))] {
+        assert_eq!(
+            (class_health(&elite, size), class_damage(&elite, size)),
+            want,
+            "an elite for {size}"
+        );
+    }
+}

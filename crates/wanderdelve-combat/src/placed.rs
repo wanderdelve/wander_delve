@@ -38,7 +38,6 @@ fn class_shares(classification: &str) -> (f64, f64) {
     match classification {
         "trivial" => (0.5, 0.5),
         "elite" => (3.0, 3.0),
-        "boss" => (10.0, 2.5),
         _ => (0.0, 0.0),
     }
 }
@@ -57,25 +56,44 @@ const RARE_SHARES: (f64, f64) = (1.4, 1.2);
 const ELITE_SHARES: [(f64, f64, f64); 4] =
     [(1.0, 3.0, 3.0), (2.0, 4.0, 5.0), (3.0, 6.0, 5.0), (5.0, 9.0, 5.0)];
 
+/// What a boss's health and damage are times a normal mob's, by how many players it's built for.
+/// Alone, it's about the median of the classic five-player dungeons' bosses, 6 times the health,
+/// with the damage a lone player holding the solo buffs comes through with a third of its health
+/// left (plans/first-dungeon.md). Five keeps the old flat shares until groups get their own fit.
+const BOSS_SHARES: [(f64, f64, f64); 2] = [(1.0, 6.0, BOSS_ALONE_DAMAGE), (5.0, 10.0, 2.5)];
+const BOSS_ALONE_DAMAGE: f64 = 1.5;
+
 fn elite_share(size: f64) -> (f64, f64) {
+    sized_share(&ELITE_SHARES, size, 1.5)
+}
+
+fn boss_share(size: f64) -> (f64, f64) {
+    sized_share(&BOSS_SHARES, size, 2.0)
+}
+
+/// Health and damage shares from a table of (size, health, damage), in a straight line between
+/// its sizes, and past its last, health growing by `past` a player.
+fn sized_share(table: &[(f64, f64, f64)], size: f64, past: f64) -> (f64, f64) {
     let size = size.max(1.0);
-    for i in 1..ELITE_SHARES.len() {
-        let (a, b) = (ELITE_SHARES[i - 1], ELITE_SHARES[i]);
+    for i in 1..table.len() {
+        let (a, b) = (table[i - 1], table[i]);
         if size <= b.0 {
             let t = (size - a.0) / (b.0 - a.0);
             return (a.1 + t * (b.1 - a.1), a.2 + t * (b.2 - a.2));
         }
     }
-    let last = ELITE_SHARES[ELITE_SHARES.len() - 1];
-    (last.1 + 1.5 * (size - last.0), last.2)
+    let last = table[table.len() - 1];
+    (last.1 + past * (size - last.0), last.2)
 }
 
 /// What a creature's classification, and its being rare, multiply a normal mob's health by, for a
-/// group of `size` players: only an elite's depends on it.
+/// group of `size` players: an elite's and a boss's depend on it.
 pub fn class_health(c: &Creature, size: i64) -> f64 {
     let mut n = share_of(class_shares(&c.classification).0);
-    if c.classification == "elite" {
-        n = elite_share(size as f64).0;
+    match c.classification.as_str() {
+        "elite" => n = elite_share(size as f64).0,
+        "boss" => n = boss_share(size as f64).0,
+        _ => {}
     }
     if c.rare {
         n *= RARE_SHARES.0;
@@ -86,8 +104,10 @@ pub fn class_health(c: &Creature, size: i64) -> f64 {
 /// And its damage.
 pub fn class_damage(c: &Creature, size: i64) -> f64 {
     let mut n = share_of(class_shares(&c.classification).1);
-    if c.classification == "elite" {
-        n = elite_share(size as f64).1;
+    match c.classification.as_str() {
+        "elite" => n = elite_share(size as f64).1,
+        "boss" => n = boss_share(size as f64).1,
+        _ => {}
     }
     if c.rare {
         n *= RARE_SHARES.1;
