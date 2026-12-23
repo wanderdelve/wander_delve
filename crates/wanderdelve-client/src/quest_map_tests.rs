@@ -100,11 +100,13 @@ fn hovering_a_mark_or_area_names_its_quest() {
     assert!(!inside(&square, pos2(15.0, 5.0)));
     let quests = [
         Shown {
+            id: String::new(),
             name: "Area".into(),
             areas: vec![vec![[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]]],
             spots: Vec::new(),
         },
         Shown {
+            id: String::new(),
             name: "Spot".into(),
             areas: Vec::new(),
             spots: vec![([50.0, 58.0], true)],

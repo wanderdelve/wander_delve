@@ -18,6 +18,7 @@ const SPOT_PX: f32 = 14.0;
 /// each spot ready or not.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shown {
+    pub id: String,
     pub name: String,
     pub areas: Vec<Vec<[f64; 2]>>,
     pub spots: Vec<([f64; 2], bool)>,
@@ -77,6 +78,7 @@ pub fn shown(q: &QuestEntry, continent: &str) -> Option<Shown> {
         (areas, spots)
     };
     (!areas.is_empty() || !spots.is_empty()).then(|| Shown {
+        id: q.id.clone(),
         name: q.name.clone(),
         areas,
         spots,

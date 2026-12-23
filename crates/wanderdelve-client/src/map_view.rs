@@ -630,13 +630,29 @@ impl Marks {
                 zone?.holds(m.at[0], m.at[1]).then_some((glyph, color, m.at))
             });
         let givers = near.values().copied().chain(further).collect();
+        // A quest ready to hand in to an NPC in sight is marked where the NPC is, not again where
+        // it's handed in.
+        let handed_in_near: std::collections::BTreeSet<&str> = near
+            .keys()
+            .filter_map(|id| quests.marks.get(id))
+            .flat_map(|m| &m.quests)
+            .filter(|q| q.state == "ready")
+            .map(|q| q.id.as_str())
+            .collect();
+        let mut shown = crate::quest_map::on_map(&quests.log, crate::quest_view::TRACKED, picked, continent);
+        for q in &mut shown {
+            if handed_in_near.contains(q.id.as_str()) {
+                q.spots.clear();
+            }
+        }
+        shown.retain(|q| !q.areas.is_empty() || !q.spots.is_empty());
         Marks {
             at,
             yaw,
             party,
             pins: Vec::new(),
             givers,
-            quests: crate::quest_map::on_map(&quests.log, crate::quest_view::TRACKED, picked, continent),
+            quests: shown,
         }
     }
 

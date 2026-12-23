@@ -58,6 +58,7 @@ fn harness(maps: Maps) -> Harness<'static, Shown> {
                     pins: vec![("Your body".into(), [5.0, 5.0])],
                     givers: vec![("!", egui::Color32::YELLOW, [3.0, 3.0])],
                     quests: vec![crate::quest_map::Shown {
+                        id: "herbs".into(),
                         name: "Herbs".into(),
                         areas: vec![
                             vec![[0.0, 0.0], [40.0, 0.0], [20.0, 30.0]],
@@ -418,4 +419,60 @@ fn the_quick_map_shows_round_you_till_any_touch() {
     });
     h.run();
     assert!(!h.state().quick);
+}
+
+#[test]
+fn a_quest_ready_to_hand_in_to_an_npc_in_sight_is_marked_once_where_the_npc_is() {
+    use wanderdelve_protocol::messages::{
+        Character, NpcQuest, QuestEntry, QuestMap, QuestMapSpot, QuestMark,
+    };
+    let mut quests = crate::quests::Quests::default();
+    for id in ["near", "far"] {
+        quests.log.push(QuestEntry {
+            id: id.into(),
+            name: id.into(),
+            ready: true,
+            map: QuestMap {
+                spots: vec![QuestMapSpot {
+                    continent: "main".into(),
+                    at: vec![40.0, 0.0],
+                    kind: "turnIn".into(),
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+    }
+    let ready = NpcQuest {
+        id: "near".into(),
+        name: "near".into(),
+        state: "ready".into(),
+    };
+    let mark = QuestMark {
+        npc: 3,
+        mark: "ready".into(),
+        quests: vec![ready],
+        ..Default::default()
+    };
+    quests.marks.insert(3, mark);
+    let mut scene = crate::scene::Scene::default();
+    let marks = Marks::of(&scene, "main", [0.0, 0.0], 0.0, &quests, None, None);
+    let spotted: Vec<&str> = marks.quests.iter().map(|q| q.name.as_str()).collect();
+    assert_eq!(
+        spotted,
+        ["near", "far"],
+        "out of sight, both show where they're handed in"
+    );
+    // It's walked a little way off its spot.
+    let npc = Character {
+        id: 3,
+        at: [45.0, 0.0, 3.0],
+        ..Default::default()
+    };
+    scene.near.insert(3, npc);
+    let marks = Marks::of(&scene, "main", [0.0, 0.0], 0.0, &quests, None, None);
+    let givers: Vec<_> = marks.givers.iter().map(|(glyph, _, at)| (*glyph, *at)).collect();
+    assert_eq!(givers, vec![("?", [45.0, 3.0])], "the NPC, where it stands");
+    let spotted: Vec<&str> = marks.quests.iter().map(|q| q.name.as_str()).collect();
+    assert_eq!(spotted, ["far"], "and not again where it's handed in");
 }
