@@ -73,6 +73,9 @@ mod rebuild_tests;
 mod remains;
 #[cfg(test)]
 mod remains_tests;
+mod roads;
+#[cfg(test)]
+mod roads_tests;
 mod ruins;
 #[cfg(test)]
 mod ruins_tests;
