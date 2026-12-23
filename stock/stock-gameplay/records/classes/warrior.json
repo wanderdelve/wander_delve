@@ -1069,7 +1069,36 @@
        70.43,
        86.09
       ]
-     }
+     },
+     "when": [
+      {
+       "not": {
+        "status": "srunstwa",
+        "on": "self"
+       }
+      }
+     ]
+    },
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.55,
+      "base": [
+       70.43,
+       86.09
+      ],
+      "byDistanceMoved": {
+       "perFoot": 0.004,
+       "upTo": 1.3
+      }
+     },
+     "when": [
+      {
+       "status": "srunstwa",
+       "on": "self"
+      }
+     ]
     },
     {
      "type": "resource",
@@ -2509,11 +2538,6 @@
      "type": "status",
      "affects": "target",
      "status": "sdisarwa"
-    },
-    {
-     "type": "status",
-     "affects": "self",
-     "status": "sdisstnd"
     }
    ],
    "tags": [
@@ -2643,7 +2667,7 @@
        40.69
       ]
      },
-     "softCap": 6
+     "softCap": 5
     },
     {
      "type": "damage",
@@ -2661,7 +2685,7 @@
        "targetsHitAtLeast": 4
       }
      ],
-     "softCap": 6
+     "softCap": 5
     }
    ],
    "tags": [
@@ -2692,7 +2716,6 @@
    ],
    "icon": "spinning-sword",
    "description": "Hits everything within 12 ft, and again when it hits four or more. Costs 15 rage. 8 s cooldown.",
-   "notes": "Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2).",
    "animation": "spinningAttack",
    "visuals": [
     {
@@ -2765,7 +2788,7 @@
        54.78
       ]
      },
-     "softCap": 6
+     "softCap": 5
     },
     {
      "type": "status",
@@ -2988,7 +3011,6 @@
    ],
    "icon": "earth-crack",
    "description": "Pounds the ground, hitting everything within 10 ft and slowing their swings by 5% for 12 s. 10 s cooldown.",
-   "notes": "Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2).",
    "animation": "groundSlam",
    "visuals": [
     {
@@ -3071,7 +3093,7 @@
        86.09
       ]
      },
-     "softCap": 6
+     "softCap": 5
     },
     {
      "type": "resource",
@@ -3151,7 +3173,7 @@
      0.22
     ]
    ],
-   "notes": "Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2). Rage as Charge's.",
+   "notes": "Rage as Charge's.",
    "description": "Jump to a spot 10 to 75 ft away, hitting everything within 10 ft where you land. Builds rage as Charge does. 15 s cooldown.",
    "icon": "jump-across",
    "animation": "none",
@@ -3253,13 +3275,14 @@
      "type": "taunt",
      "affects": "enemies",
      "around": "target",
-     "radius": 15,
+     "radius": 60,
      "duration": 3,
      "when": [
       {
        "targetIs": "ally"
       }
-     ]
+     ],
+     "attacking": "target"
     },
     {
      "type": "status",
@@ -3301,8 +3324,7 @@
      0.22
     ]
    ],
-   "notes": "Taunts the enemies within 15 ft of the ally, since nothing can ask whom an enemy is attacking (format gap 9).",
-   "description": "Rush to an enemy or ally 25 to 75 ft away. On an enemy, you hit and stun it. On an ally, enemies within 15 ft of it attack you for 3 s. 15 s cooldown.",
+   "description": "Rush to an enemy or ally 25 to 75 ft away. On an enemy, you hit and stun it. On an ally, everything attacking it attacks you for 3 s. 15 s cooldown.",
    "icon": "shield-reflect",
    "animation": "none",
    "visuals": [
@@ -3370,7 +3392,6 @@
    "tags": [
     "utility"
    ],
-   "notes": "Can't be used while stunned or feared yet: everything is blocked while you're helpless (format gap 3). It still ends slows and roots.",
    "description": "Ends stuns, fears, roots and slows on you. 2 min cooldown.",
    "icon": "breaking-chain",
    "animation": "castSelf",
@@ -3412,7 +3433,8 @@
      "volume": 0.06,
      "pitchVariation": 0.05
     }
-   ]
+   ],
+   "whileControlled": true
   },
   {
    "id": "haymawar",
@@ -3866,7 +3888,8 @@
    ],
    "channel": {
     "duration": 6,
-    "ticks": 6
+    "ticks": 6,
+    "hasted": false
    },
    "cooldown": 300,
    "tags": [
@@ -3946,7 +3969,12 @@
       "type": "resource",
       "affects": "self",
       "resource": "rage",
-      "amount": 8
+      "amount": {
+       "shareOf": {
+        "of": "weaponSpeed",
+        "share": 2.3529
+       }
+      }
      },
      "when": [
       {
@@ -3963,7 +3991,12 @@
       "type": "resource",
       "affects": "self",
       "resource": "rage",
-      "amount": 7
+      "amount": {
+       "shareOf": {
+        "of": "weaponSpeed",
+        "share": 2.6923
+       }
+      }
      },
      "when": [
       {
@@ -4002,7 +4035,7 @@
     }
    ],
    "icon": "broadsword",
-   "notes": "Swing rage by specialization, 8 for Destroyer's two-handers and 7 for Protector's one-handers, since rage can't go by weapon speed (format gap 13). Block's rage comes once a Block (a 6 s trigger cooldown, as long as Block lasts), a fixed 5 against its 10 cost."
+   "notes": "Swing rage goes by the weapon's swing time, sized so a two-hander (3.4 s) gives the Destroyer 8 and a one-hander (2.6 s) gives the Protector 7. Block's rage comes once a Block (a 6 s trigger cooldown, as long as Block lasts), a fixed 5 against its 10 cost."
   },
   {
    "id": "scritxwa",
@@ -4040,42 +4073,29 @@
      "mastery": 1.18,
      "when": [
       {
-       "status": "sdestrwa",
-       "on": "self"
-      },
-      {
        "status": "soutfwar",
        "on": "target"
       }
      ]
+    }
+   ],
+   "icon": "broadsword"
+  },
+  {
+   "id": "smprotwa",
+   "name": "Might",
+   "kind": "hidden",
+   "icon": "broadsword",
+   "effects": [
+    {
+     "type": "stat",
+     "stat": "blockShare",
+     "add": 2.8,
+     "mastery": 2.8
     },
     {
      "type": "trigger",
      "on": "block",
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ],
-     "effect": {
-      "type": "heal",
-      "affects": "self",
-      "amount": {
-       "shareOfTrigger": 0.04,
-       "byMastery": 100
-      }
-     }
-    },
-    {
-     "type": "trigger",
-     "on": "block",
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ],
      "effect": {
       "type": "status",
       "affects": "self",
@@ -4086,12 +4106,6 @@
      "type": "trigger",
      "on": "dealDamage",
      "hit": "auto",
-     "when": [
-      {
-       "status": "smswngwa",
-       "on": "self"
-      }
-     ],
      "effect": {
       "type": "consume",
       "affects": "self",
@@ -4099,8 +4113,7 @@
      }
     }
    ],
-   "icon": "broadsword",
-   "notes": "Each spec's part asks for its spec status. Protector's blocks stopping more is a heal of a mastery-grown share of each blocked hit, since how much a block stops is fixed in the engine (30%) and no stat changes it. No part of it gives rage."
+   "notes": "Blocks stop 2.8 points more for each point of mastery and 2.8 more besides, as much as the heal of 4% of each blocked hit by mastery the sims tuned. No part of it gives rage."
   },
   {
    "id": "smswngwa",
@@ -4195,14 +4208,18 @@
      "type": "trigger",
      "on": "dealDamage",
      "hit": "melee",
-     "effect": {
-      "type": "damage",
-      "affects": "target",
-      "category": "bleed",
-      "school": "physical",
-      "amount": {
-       "shareOfTrigger": 0.176
+     "when": [
+      {
+       "not": {
+        "status": "topenwxx",
+        "on": "self"
+       }
       }
+     ],
+     "effect": {
+      "type": "status",
+      "affects": "target",
+      "status": "sserblwa"
      }
     },
     {
@@ -4216,20 +4233,78 @@
       }
      ],
      "effect": {
-      "type": "damage",
+      "type": "status",
       "affects": "target",
-      "category": "bleed",
-      "school": "physical",
-      "amount": {
-       "shareOfTrigger": 0.106
-      }
+      "status": "sserowwa"
      }
     }
    ],
    "duration": 15,
    "icon": "serrated-slash",
    "description": "Your melee hits make enemies bleed.",
-   "notes": "Each melee hit bleeds 17.6% of its damage at once (28.2% with Open Wounds), in place of the bleed pool, which the engine can't hold yet (format gap 1). The plan's 40% and 64% are trimmed to 0.44 of themselves, since damage landing at once did 7% more in a 60 s fight at 60. Trimmed, it matches the tuned pool (1.59 of the base line). Put back to 40% when the pool is built."
+   "notes": "Each melee hit adds 40% of its damage to the enemy's bleed pool (64% with Open Wounds), which deals a sixth of what's left each second, for up to 20 s after the last hit. The hit that first puts the pool on an enemy isn't counted."
+  },
+  {
+   "id": "sserblwa",
+   "name": "Serrated Bleed",
+   "kind": "debuff",
+   "duration": 20,
+   "icon": "serrated-slash",
+   "description": "Bleeding a sixth of what its pool holds each second.",
+   "effects": [
+    {
+     "type": "store",
+     "on": "dealDamage",
+     "hit": "melee",
+     "share": 0.4,
+     "from": "casterOnHolder"
+    },
+    {
+     "type": "periodic",
+     "every": 1,
+     "does": "damage",
+     "school": "physical",
+     "category": "bleed",
+     "spendsStored": true,
+     "amount": {
+      "shareOf": {
+       "of": "stored",
+       "share": 0.16667
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "sserowwa",
+   "name": "Serrated Bleed",
+   "kind": "debuff",
+   "duration": 20,
+   "icon": "serrated-slash",
+   "description": "Bleeding a sixth of what its pool holds each second.",
+   "effects": [
+    {
+     "type": "store",
+     "on": "dealDamage",
+     "hit": "melee",
+     "share": 0.64,
+     "from": "casterOnHolder"
+    },
+    {
+     "type": "periodic",
+     "every": 1,
+     "does": "damage",
+     "school": "physical",
+     "category": "bleed",
+     "spendsStored": true,
+     "amount": {
+      "shareOf": {
+       "of": "stored",
+       "share": 0.16667
+      }
+     }
+    }
+   ]
   },
   {
    "id": "sprotewa",
@@ -4276,22 +4351,6 @@
    "description": "Taking 40% less damage."
   },
   {
-   "id": "sdisstnd",
-   "name": "Disarm stand-in",
-   "kind": "buff",
-   "effects": [
-    {
-     "type": "stat",
-     "stat": "damageTaken",
-     "multiply": 0.8
-    }
-   ],
-   "duration": 6,
-   "icon": "drop-weapon",
-   "description": "Taking 20% less damage while your enemy is disarmed.",
-   "notes": "The Protector's own 20% less damage taken, the sim's stand-in for Disarm on an enemy that can't be disarmed (format gap 5)."
-  },
-  {
    "id": "sdisarwa",
    "name": "Disarmed",
    "kind": "debuff",
@@ -4305,7 +4364,7 @@
    "duration": 6,
    "icon": "drop-weapon",
    "description": "Can't make melee attacks.",
-   "notes": "Stands in for a real disarm, which mob swings skip: the mob does 20% less damage (format gap 5)."
+   "notes": "Stands in for a real disarm: the enemy does 20% less damage, to anyone."
   },
   {
    "id": "sparrywa",
@@ -4666,13 +4725,13 @@
       "attackPower": 0.08574999999999999,
       "base": 12.201
      },
-     "softCap": 6
+     "softCap": 5
     }
    ],
    "duration": 3,
    "icon": "earth-crack",
    "description": "The ground will shake again.",
-   "notes": "Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2). Hits where its enemies are 3 s later, not the spot you stood."
+   "notes": "Hits where its enemies are 3 s later, not the spot you stood."
   },
   {
    "id": "sexposed",
@@ -4901,11 +4960,15 @@
      "abilities": [
       "tauntwar"
      ],
-     "cooldown": 20
+     "when": [
+      {
+       "attacking": "other",
+       "on": "target"
+      }
+     ]
     }
    ],
-   "icon": "broadsword",
-   "notes": "Fires on any Taunt, with its own 20 s cooldown, since nothing can ask whether the enemy was on someone else (format gap 9)."
+   "icon": "broadsword"
   },
   {
    "id": "ttwobird",
@@ -5072,7 +5135,7 @@
     }
    ],
    "icon": "broadsword",
-   "notes": "Its extra bleed is in Serrated Blades' own status."
+   "notes": "Its larger pool is in Serrated Blades' own status."
   },
   {
    "id": "trestlxx",
@@ -5187,12 +5250,12 @@
         93.91
        ]
       },
-      "softCap": 6
+      "softCap": 5
      }
     }
    ],
    "icon": "broadsword",
-   "notes": "Hits for a flat amount, not more for damage taken: not yet built. Area damage past 5 enemies shrinks by 6 over the count, not the square root the plan asks (format gap 2)."
+   "notes": "Hits for a flat amount, not more for damage taken: not yet built."
   },
   {
    "id": "sknockwa",
@@ -5303,8 +5366,7 @@
    ],
    "icon": "defensive-wall",
    "description": "Taking 50% less damage.",
-   "duration": 6,
-   "notes": "Each tick gives the full 6 s, so a hasted channel doesn't cut it short (format gap 12)."
+   "duration": 6
   },
   {
    "id": "tdoublec",
@@ -5330,16 +5392,11 @@
    "kind": "buff",
    "effects": [
     {
-     "type": "modify",
-     "abilities": [
-      "wreckwar"
-     ],
-     "change": "damage",
-     "multiply": 1.2
+     "type": "none"
     }
    ],
    "icon": "sprint",
-   "description": "Your next Wreck hits 20% harder.",
+   "description": "Your next Wreck hits harder for how far you just moved, up to 30% at 75 ft.",
    "duration": 10,
    "consumedBy": {
     "abilities": [
@@ -5366,8 +5423,7 @@
      }
     }
    ],
-   "icon": "broadsword",
-   "notes": "A flat 20% on the next Wreck after any Charge, since nothing measures distance moved (format gap 10)."
+   "icon": "broadsword"
   },
   {
    "id": "sreflxwa",
@@ -5385,7 +5441,7 @@
    "duration": 5
   },
   {
-   "id": "spm10xwa",
+   "id": "spmlvxwa",
    "name": "Protector might",
    "kind": "hidden",
    "icon": "shield-bash",
@@ -5398,266 +5454,61 @@
       "cleavwar"
      ],
      "change": "damage",
-     "multiply": 0.89416,
      "when": [
       {
        "status": "sprotewa",
        "on": "self"
       }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm15xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
      ],
-     "change": "damage",
-     "multiply": 1.03532,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
+     "multiplyByLevel": [
+      [
+       10,
+       0.89416
+      ],
+      [
+       15,
+       0.92574
+      ],
+      [
+       20,
+       0.93495
+      ],
+      [
+       25,
+       0.92211
+      ],
+      [
+       30,
+       0.91704
+      ],
+      [
+       35,
+       0.93921
+      ],
+      [
+       40,
+       0.93542
+      ],
+      [
+       45,
+       0.94526
+      ],
+      [
+       50,
+       0.94775
+      ],
+      [
+       55,
+       0.95219
+      ],
+      [
+       60,
+       0.95743
+      ]
      ]
     }
    ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm20xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
-     ],
-     "change": "damage",
-     "multiply": 1.00995,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm25xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
-     ],
-     "change": "damage",
-     "multiply": 0.98626,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm30xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
-     ],
-     "change": "damage",
-     "multiply": 0.9945,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm35xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
-     ],
-     "change": "damage",
-     "multiply": 1.02418,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm40xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
-     ],
-     "change": "damage",
-     "multiply": 0.99597,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm45xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
-     ],
-     "change": "damage",
-     "multiply": 1.01052,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm50xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
-     ],
-     "change": "damage",
-     "multiply": 1.00263,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm55xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
-     ],
-     "change": "damage",
-     "multiply": 1.00468,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
-  },
-  {
-   "id": "spm60xwa",
-   "name": "Protector might",
-   "kind": "hidden",
-   "icon": "shield-bash",
-   "description": "Protector might",
-   "effects": [
-    {
-     "type": "modify",
-     "abilities": [
-      "jabxxwar",
-      "cleavwar"
-     ],
-     "change": "damage",
-     "multiply": 1.00551,
-     "when": [
-      {
-       "status": "sprotewa",
-       "on": "self"
-      }
-     ]
-    }
-   ],
-   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back along the level."
   }
  ],
  "specializations": [
@@ -5677,7 +5528,12 @@
     "warpawar",
     "gritwar"
    ],
-   "description": "Damage. Swings a two-handed weapon for big hits, with short bursts and bleeds."
+   "description": "Damage. Swings a two-handed weapon for big hits, with short bursts and bleeds.",
+   "mastery": {
+    "name": "Might",
+    "status": "smastxwa",
+    "description": "You do more damage to an Outflanked enemy. It grows with mastery."
+   }
   },
   {
    "id": "protector",
@@ -5722,7 +5578,12 @@
      20,
      1.0
     ]
-   ]
+   ],
+   "mastery": {
+    "name": "Might",
+    "status": "smprotwa",
+    "description": "Your blocks stop more of each hit, and each block makes your next automatic swing hit harder. Both grow with mastery."
+   }
   }
  ],
  "talents": {
@@ -6069,55 +5930,10 @@
    "level": 60
   },
   {
-   "status": "spm10xwa",
+   "status": "spmlvxwa",
    "level": 10
-  },
-  {
-   "status": "spm15xwa",
-   "level": 15
-  },
-  {
-   "status": "spm20xwa",
-   "level": 20
-  },
-  {
-   "status": "spm25xwa",
-   "level": 25
-  },
-  {
-   "status": "spm30xwa",
-   "level": 30
-  },
-  {
-   "status": "spm35xwa",
-   "level": 35
-  },
-  {
-   "status": "spm40xwa",
-   "level": 40
-  },
-  {
-   "status": "spm45xwa",
-   "level": 45
-  },
-  {
-   "status": "spm50xwa",
-   "level": 50
-  },
-  {
-   "status": "spm55xwa",
-   "level": 55
-  },
-  {
-   "status": "spm60xwa",
-   "level": 60
   }
  ],
- "mastery": {
-  "name": "Might",
-  "status": "smastxwa",
-  "description": "Destroyer: you do more damage to an Outflanked enemy. Protector: your blocks stop more of each hit, and each block makes your next automatic swing hit harder. All of it grows with mastery."
- },
  "tags": [
   "martial"
  ],
