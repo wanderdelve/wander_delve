@@ -1593,7 +1593,7 @@
    "school": "physical",
    "cooldown": 8,
    "gcd": 0,
-   "icon": "beckon",
+   "icon": "pointing",
    "description": "Makes an enemy up to 75 ft away attack you for 4 s. 8 s cooldown.",
    "animation": "shout",
    "visuals": [
@@ -2608,7 +2608,7 @@
    ],
    "notes": "Not in the tuning sim: a defensive, so it doesn't change damage.",
    "description": "You take 30% less damage for 8 s. 90 s cooldown.",
-   "icon": "grit",
+   "icon": "front-teeth",
    "animation": "castSelf",
    "visuals": [
     {
@@ -5305,7 +5305,7 @@
      "multiply": 0.7
     }
    ],
-   "icon": "grit",
+   "icon": "front-teeth",
    "description": "Taking 30% less damage.",
    "duration": 8
   },
