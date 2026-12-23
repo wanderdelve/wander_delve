@@ -40,54 +40,486 @@
  "offhands": [],
  "levelCurve": [
   [
+   1,
+   0.53934
+  ],
+  [
+   2,
+   0.45035
+  ],
+  [
+   3,
+   0.40719
+  ],
+  [
+   4,
+   0.40584
+  ],
+  [
+   5,
+   0.4261
+  ],
+  [
+   6,
+   0.45699
+  ],
+  [
+   7,
+   0.49711
+  ],
+  [
+   8,
+   0.54609
+  ],
+  [
+   9,
+   0.61002
+  ],
+  [
    10,
-   0.8074
+   0.1803
+  ],
+  [
+   11,
+   0.20363
+  ],
+  [
+   12,
+   0.22108
+  ],
+  [
+   13,
+   0.24255
+  ],
+  [
+   14,
+   0.2677
+  ],
+  [
+   15,
+   0.28323
+  ],
+  [
+   16,
+   0.28343
+  ],
+  [
+   17,
+   0.28215
+  ],
+  [
+   18,
+   0.27954
+  ],
+  [
+   19,
+   0.28101
   ],
   [
    20,
-   0.7991
+   0.27596
+  ],
+  [
+   21,
+   0.2859
+  ],
+  [
+   22,
+   0.29823
+  ],
+  [
+   23,
+   0.30587
+  ],
+  [
+   24,
+   0.3197
+  ],
+  [
+   25,
+   0.32901
+  ],
+  [
+   26,
+   0.34046
+  ],
+  [
+   27,
+   0.34949
+  ],
+  [
+   28,
+   0.36229
+  ],
+  [
+   29,
+   0.37476
   ],
   [
    30,
-   0.852
+   0.38492
+  ],
+  [
+   31,
+   0.39754
+  ],
+  [
+   32,
+   0.40806
+  ],
+  [
+   33,
+   0.41649
+  ],
+  [
+   34,
+   0.42337
+  ],
+  [
+   35,
+   0.43755
+  ],
+  [
+   36,
+   0.44827
+  ],
+  [
+   37,
+   0.45589
+  ],
+  [
+   38,
+   0.46728
+  ],
+  [
+   39,
+   0.47728
   ],
   [
    40,
-   0.8818
+   0.48795
+  ],
+  [
+   41,
+   0.48307
+  ],
+  [
+   42,
+   0.48208
+  ],
+  [
+   43,
+   0.47807
+  ],
+  [
+   44,
+   0.47149
+  ],
+  [
+   45,
+   0.46633
+  ],
+  [
+   46,
+   0.45964
+  ],
+  [
+   47,
+   0.45565
+  ],
+  [
+   48,
+   0.44873
+  ],
+  [
+   49,
+   0.44388
   ],
   [
    50,
-   0.6825
+   0.43515
+  ],
+  [
+   51,
+   0.43905
+  ],
+  [
+   52,
+   0.43963
+  ],
+  [
+   53,
+   0.44062
+  ],
+  [
+   54,
+   0.4433
+  ],
+  [
+   55,
+   0.44562
+  ],
+  [
+   56,
+   0.44698
+  ],
+  [
+   57,
+   0.44936
+  ],
+  [
+   58,
+   0.45051
+  ],
+  [
+   59,
+   0.45018
   ],
   [
    60,
-   0.6301
+   0.45008
   ]
  ],
  "autoAttackCurve": [
   [
+   1,
+   1.05684
+  ],
+  [
+   2,
+   1.26568
+  ],
+  [
+   3,
+   1.39985
+  ],
+  [
+   4,
+   1.40451
+  ],
+  [
+   5,
+   1.33771
+  ],
+  [
+   6,
+   1.24729
+  ],
+  [
+   7,
+   1.14664
+  ],
+  [
+   8,
+   1.04379
+  ],
+  [
+   9,
+   0.9344
+  ],
+  [
    10,
-   0.7059697795392618
+   3.16142
+  ],
+  [
+   11,
+   2.79921
+  ],
+  [
+   12,
+   2.57832
+  ],
+  [
+   13,
+   2.35007
+  ],
+  [
+   14,
+   2.12932
+  ],
+  [
+   15,
+   2.01252
+  ],
+  [
+   16,
+   2.01115
+  ],
+  [
+   17,
+   2.02026
+  ],
+  [
+   18,
+   2.0391
+  ],
+  [
+   19,
+   2.02842
   ],
   [
    20,
-   0.7133024652734326
+   2.0655
+  ],
+  [
+   21,
+   1.99444
+  ],
+  [
+   22,
+   1.91254
+  ],
+  [
+   23,
+   1.86513
+  ],
+  [
+   24,
+   1.78466
+  ],
+  [
+   25,
+   1.73427
+  ],
+  [
+   26,
+   1.67585
+  ],
+  [
+   27,
+   1.63234
+  ],
+  [
+   28,
+   1.57437
+  ],
+  [
+   29,
+   1.52152
   ],
   [
    30,
-   0.6690140845070423
+   1.48083
+  ],
+  [
+   31,
+   1.43396
+  ],
+  [
+   32,
+   1.3971
+  ],
+  [
+   33,
+   1.36891
+  ],
+  [
+   34,
+   1.34673
+  ],
+  [
+   35,
+   1.30308
+  ],
+  [
+   36,
+   1.27191
+  ],
+  [
+   37,
+   1.25062
+  ],
+  [
+   38,
+   1.22006
+  ],
+  [
+   39,
+   1.19439
   ],
   [
    40,
-   0.646405080517124
+   1.16814
+  ],
+  [
+   41,
+   1.18695
+  ],
+  [
+   42,
+   1.19485
+  ],
+  [
+   43,
+   1.20882
+  ],
+  [
+   44,
+   1.22807
+  ],
+  [
+   45,
+   1.24248
+  ],
+  [
+   46,
+   1.25974
+  ],
+  [
+   47,
+   1.26829
+  ],
+  [
+   48,
+   1.28365
+  ],
+  [
+   49,
+   1.29177
   ],
   [
    50,
-   0.8351648351648351
+   1.3099
+  ],
+  [
+   51,
+   1.29902
+  ],
+  [
+   52,
+   1.29787
+  ],
+  [
+   53,
+   1.29536
+  ],
+  [
+   54,
+   1.28778
+  ],
+  [
+   55,
+   1.28117
+  ],
+  [
+   56,
+   1.27717
+  ],
+  [
+   57,
+   1.27017
+  ],
+  [
+   58,
+   1.26653
+  ],
+  [
+   59,
+   1.26688
   ],
   [
    60,
-   0.9046183145532455
+   1.26643
   ]
  ],
  "startingGear": {
@@ -104,7 +536,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 0.2
+      "attackPower": 0.2,
+      "base": [
+       25.61,
+       31.3
+      ]
      }
     }
    ],
@@ -192,7 +628,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 0.15
+      "attackPower": 0.15,
+      "base": [
+       19.21,
+       23.48
+      ]
      }
     },
     {
@@ -281,7 +721,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 0.55
+      "attackPower": 0.55,
+      "base": [
+       70.43,
+       86.09
+      ]
      }
     },
     {
@@ -438,7 +882,11 @@
      "radius": 10,
      "max": 3,
      "amount": {
-      "attackPower": 0.22
+      "attackPower": 0.22,
+      "base": [
+       28.17,
+       34.43
+      ]
      }
     },
     {
@@ -448,7 +896,11 @@
      "radius": 10,
      "max": 3,
      "amount": {
-      "attackPower": 0.22
+      "attackPower": 0.22,
+      "base": [
+       28.17,
+       34.43
+      ]
      },
      "when": [
       {
@@ -612,7 +1064,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 0.55
+      "attackPower": 0.55,
+      "base": [
+       70.43,
+       86.09
+      ]
      }
     },
     {
@@ -719,7 +1175,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 0.25
+      "attackPower": 0.25,
+      "base": [
+       32.02,
+       39.13
+      ]
      }
     },
     {
@@ -812,7 +1272,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 0.22
+      "attackPower": 0.22,
+      "base": [
+       28.17,
+       34.43
+      ]
      }
     }
    ],
@@ -835,16 +1299,208 @@
    ],
    "levelCurve": [
     [
+     10,
+     0.89416
+    ],
+    [
+     11,
+     0.89312
+    ],
+    [
+     12,
+     0.93724
+    ],
+    [
+     13,
+     0.93325
+    ],
+    [
+     14,
+     0.90465
+    ],
+    [
+     15,
+     0.92574
+    ],
+    [
+     16,
+     0.93823
+    ],
+    [
+     17,
+     0.92202
+    ],
+    [
+     18,
+     0.92227
+    ],
+    [
+     19,
+     0.9252
+    ],
+    [
+     20,
+     0.93496
+    ],
+    [
+     21,
+     0.92551
+    ],
+    [
+     22,
+     0.91766
+    ],
+    [
+     23,
+     0.92533
+    ],
+    [
+     24,
+     0.92055
+    ],
+    [
+     25,
+     0.92211
+    ],
+    [
+     26,
+     0.92316
+    ],
+    [
+     27,
+     0.92459
+    ],
+    [
+     28,
+     0.92801
+    ],
+    [
+     29,
+     0.9256
+    ],
+    [
+     30,
+     0.91703
+    ],
+    [
+     31,
+     0.92737
+    ],
+    [
+     32,
+     0.93027
+    ],
+    [
+     33,
+     0.92827
+    ],
+    [
+     34,
+     0.92952
+    ],
+    [
+     35,
+     0.93921
+    ],
+    [
+     36,
+     0.93441
+    ],
+    [
+     37,
+     0.93698
+    ],
+    [
+     38,
+     0.9343
+    ],
+    [
+     39,
+     0.93761
+    ],
+    [
      40,
-     1
+     0.93542
+    ],
+    [
+     41,
+     0.95113
+    ],
+    [
+     42,
+     0.96257
+    ],
+    [
+     43,
+     0.97006
+    ],
+    [
+     44,
+     0.97962
+    ],
+    [
+     45,
+     0.99253
+    ],
+    [
+     46,
+     1.00309
+    ],
+    [
+     47,
+     1.01064
+    ],
+    [
+     48,
+     1.02116
+    ],
+    [
+     49,
+     1.03196
     ],
     [
      50,
-     1.1
+     1.04253
+    ],
+    [
+     51,
+     1.06607
+    ],
+    [
+     52,
+     1.08961
+    ],
+    [
+     53,
+     1.11692
+    ],
+    [
+     54,
+     1.14078
+    ],
+    [
+     55,
+     1.16643
+    ],
+    [
+     56,
+     1.19047
+    ],
+    [
+     57,
+     1.21664
+    ],
+    [
+     58,
+     1.24235
+    ],
+    [
+     59,
+     1.26587
     ],
     [
      60,
-     1.35
+     1.29253
     ]
    ],
    "icon": "shield-bash",
@@ -942,7 +1598,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 0.4
+      "attackPower": 0.4,
+      "base": [
+       51.22,
+       62.61
+      ]
      }
     },
     {
@@ -960,31 +1620,207 @@
    "levelCurve": [
     [
      10,
-     1.277
+     1.14185
+    ],
+    [
+     11,
+     1.19334
+    ],
+    [
+     12,
+     1.30772
+    ],
+    [
+     13,
+     1.35734
+    ],
+    [
+     14,
+     1.36925
     ],
     [
      15,
-     1.5727
+     1.45592
+    ],
+    [
+     16,
+     1.47518
+    ],
+    [
+     17,
+     1.44933
+    ],
+    [
+     18,
+     1.44934
+    ],
+    [
+     19,
+     1.45358
     ],
     [
      20,
-     1.5707
+     1.46854
+    ],
+    [
+     21,
+     1.41273
+    ],
+    [
+     22,
+     1.36014
+    ],
+    [
+     23,
+     1.33055
+    ],
+    [
+     24,
+     1.28294
+    ],
+    [
+     25,
+     1.2443
+    ],
+    [
+     26,
+     1.20485
+    ],
+    [
+     27,
+     1.1658
+    ],
+    [
+     28,
+     1.12903
+    ],
+    [
+     29,
+     1.08514
     ],
     [
      30,
-     1.1281
+     1.03451
+    ],
+    [
+     31,
+     1.03903
+    ],
+    [
+     32,
+     1.03512
+    ],
+    [
+     33,
+     1.02574
+    ],
+    [
+     34,
+     1.01996
+    ],
+    [
+     35,
+     1.02337
+    ],
+    [
+     36,
+     1.01093
+    ],
+    [
+     37,
+     1.0065
+    ],
+    [
+     38,
+     0.99643
+    ],
+    [
+     39,
+     0.99274
     ],
     [
      40,
-     1.0511
+     0.98322
+    ],
+    [
+     41,
+     1.03795
+    ],
+    [
+     42,
+     1.08834
+    ],
+    [
+     43,
+     1.13428
+    ],
+    [
+     44,
+     1.18257
+    ],
+    [
+     45,
+     1.23504
+    ],
+    [
+     46,
+     1.28475
+    ],
+    [
+     47,
+     1.33058
+    ],
+    [
+     48,
+     1.38029
+    ],
+    [
+     49,
+     1.43045
     ],
     [
      50,
-     1.562
+     1.48039
+    ],
+    [
+     51,
+     1.46103
+    ],
+    [
+     52,
+     1.4417
+    ],
+    [
+     53,
+     1.42719
+    ],
+    [
+     54,
+     1.4081
+    ],
+    [
+     55,
+     1.39114
+    ],
+    [
+     56,
+     1.37218
+    ],
+    [
+     57,
+     1.35558
+    ],
+    [
+     58,
+     1.3383
+    ],
+    [
+     59,
+     1.31861
     ],
     [
      60,
-     1.36
+     1.30211
     ]
    ],
    "icon": "boot-kick",
@@ -1315,7 +2151,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 0.9
+      "attackPower": 0.9,
+      "base": [
+       115.25,
+       140.87
+      ]
      }
     }
    ],
@@ -1797,7 +2637,11 @@
      "affects": "enemies",
      "radius": 12,
      "amount": {
-      "attackPower": 0.26
+      "attackPower": 0.26,
+      "base": [
+       33.3,
+       40.69
+      ]
      },
      "softCap": 6
     },
@@ -1806,7 +2650,11 @@
      "affects": "enemies",
      "radius": 12,
      "amount": {
-      "attackPower": 0.3
+      "attackPower": 0.3,
+      "base": [
+       38.42,
+       46.96
+      ]
      },
      "when": [
       {
@@ -1911,7 +2759,11 @@
      "affects": "enemies",
      "radius": 10,
      "amount": {
-      "attackPower": 0.35
+      "attackPower": 0.35,
+      "base": [
+       44.82,
+       54.78
+      ]
      },
      "softCap": 6
     },
@@ -1931,31 +2783,207 @@
    "levelCurve": [
     [
      10,
-     1.277
+     1.14185
+    ],
+    [
+     11,
+     1.19334
+    ],
+    [
+     12,
+     1.30772
+    ],
+    [
+     13,
+     1.35734
+    ],
+    [
+     14,
+     1.36925
     ],
     [
      15,
-     1.5727
+     1.45592
+    ],
+    [
+     16,
+     1.47518
+    ],
+    [
+     17,
+     1.44933
+    ],
+    [
+     18,
+     1.44934
+    ],
+    [
+     19,
+     1.45358
     ],
     [
      20,
-     1.5707
+     1.46854
+    ],
+    [
+     21,
+     1.41273
+    ],
+    [
+     22,
+     1.36014
+    ],
+    [
+     23,
+     1.33055
+    ],
+    [
+     24,
+     1.28294
+    ],
+    [
+     25,
+     1.2443
+    ],
+    [
+     26,
+     1.20485
+    ],
+    [
+     27,
+     1.1658
+    ],
+    [
+     28,
+     1.12903
+    ],
+    [
+     29,
+     1.08514
     ],
     [
      30,
-     1.1281
+     1.03451
+    ],
+    [
+     31,
+     1.03903
+    ],
+    [
+     32,
+     1.03512
+    ],
+    [
+     33,
+     1.02574
+    ],
+    [
+     34,
+     1.01996
+    ],
+    [
+     35,
+     1.02337
+    ],
+    [
+     36,
+     1.01093
+    ],
+    [
+     37,
+     1.0065
+    ],
+    [
+     38,
+     0.99643
+    ],
+    [
+     39,
+     0.99274
     ],
     [
      40,
-     1.0511
+     0.98322
+    ],
+    [
+     41,
+     1.03795
+    ],
+    [
+     42,
+     1.08834
+    ],
+    [
+     43,
+     1.13428
+    ],
+    [
+     44,
+     1.18257
+    ],
+    [
+     45,
+     1.23504
+    ],
+    [
+     46,
+     1.28475
+    ],
+    [
+     47,
+     1.33058
+    ],
+    [
+     48,
+     1.38029
+    ],
+    [
+     49,
+     1.43045
     ],
     [
      50,
-     1.562
+     1.48039
+    ],
+    [
+     51,
+     1.46103
+    ],
+    [
+     52,
+     1.4417
+    ],
+    [
+     53,
+     1.42719
+    ],
+    [
+     54,
+     1.4081
+    ],
+    [
+     55,
+     1.39114
+    ],
+    [
+     56,
+     1.37218
+    ],
+    [
+     57,
+     1.35558
+    ],
+    [
+     58,
+     1.3383
+    ],
+    [
+     59,
+     1.31861
     ],
     [
      60,
-     1.36
+     1.30211
     ]
    ],
    "icon": "earth-crack",
@@ -2037,7 +3065,11 @@
      "around": "ground",
      "radius": 10,
      "amount": {
-      "attackPower": 0.55
+      "attackPower": 0.55,
+      "base": [
+       70.43,
+       86.09
+      ]
      },
      "softCap": 6
     },
@@ -2195,7 +3227,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 0.55
+      "attackPower": 0.55,
+      "base": [
+       70.43,
+       86.09
+      ]
      },
      "when": [
       {
@@ -2388,7 +3424,11 @@
      "type": "damage",
      "affects": "target",
      "amount": {
-      "attackPower": 1.0
+      "attackPower": 1.0,
+      "base": [
+       128.06,
+       156.52
+      ]
      }
     }
    ],
@@ -3325,7 +4365,11 @@
       "type": "damage",
       "affects": "target",
       "amount": {
-       "attackPower": 0.05
+       "attackPower": 0.05,
+       "base": [
+        6.4,
+        7.83
+       ]
       }
      }
     }
@@ -3619,7 +4663,8 @@
      "does": "damage",
      "school": "physical",
      "amount": {
-      "attackPower": 0.08574999999999999
+      "attackPower": 0.08574999999999999,
+      "base": 12.201
      },
      "softCap": 6
     }
@@ -3820,7 +4865,11 @@
         "type": "damage",
         "affects": "target",
         "amount": {
-         "attackPower": 0.4
+         "attackPower": 0.4,
+         "base": [
+          51.22,
+          62.61
+         ]
         }
        },
        {
@@ -4132,7 +5181,11 @@
       "affects": "enemies",
       "radius": 10,
       "amount": {
-       "attackPower": 0.6
+       "attackPower": 0.6,
+       "base": [
+        76.84,
+        93.91
+       ]
       },
       "softCap": 6
      }
@@ -4330,6 +5383,281 @@
    "icon": "stone-block",
    "description": "Taking 40% less damage.",
    "duration": 5
+  },
+  {
+   "id": "spm10xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 0.89416,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm15xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 1.03532,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm20xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 1.00995,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm25xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 0.98626,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm30xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 0.9945,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm35xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 1.02418,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm40xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 0.99597,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm45xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 1.01052,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm50xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 1.00263,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm55xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 1.00468,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
+  },
+  {
+   "id": "spm60xwa",
+   "name": "Protector might",
+   "kind": "hidden",
+   "icon": "shield-bash",
+   "description": "Protector might",
+   "effects": [
+    {
+     "type": "modify",
+     "abilities": [
+      "jabxxwar",
+      "cleavwar"
+     ],
+     "change": "damage",
+     "multiply": 1.00551,
+     "when": [
+      {
+       "status": "sprotewa",
+       "on": "self"
+      }
+     ]
+    }
+   ],
+   "notes": "Stand-in: the Protector wears less attack power than the Destroyer, so the flat bases, sized on the Destroyer, would lift its Jab and Cleaving Slash. This puts them back, stepping every 5 levels, since a modify can't follow the level."
   }
  ],
  "specializations": [
@@ -4372,7 +5700,29 @@
    "offhands": [
     "shield"
    ],
-   "description": "The tank. Holds a shield, takes the hits, and keeps enemies on itself."
+   "description": "The tank. Holds a shield, takes the hits, and keeps enemies on itself.",
+   "levelCurve": [
+    [
+     10,
+     0.94
+    ],
+    [
+     12,
+     0.854
+    ],
+    [
+     15,
+     0.815
+    ],
+    [
+     18,
+     0.935
+    ],
+    [
+     20,
+     1.0
+    ]
+   ]
   }
  ],
  "talents": {
@@ -4716,6 +6066,50 @@
   },
   {
    "status": "swarpkwa",
+   "level": 60
+  },
+  {
+   "status": "spm10xwa",
+   "level": 10
+  },
+  {
+   "status": "spm15xwa",
+   "level": 15
+  },
+  {
+   "status": "spm20xwa",
+   "level": 20
+  },
+  {
+   "status": "spm25xwa",
+   "level": 25
+  },
+  {
+   "status": "spm30xwa",
+   "level": 30
+  },
+  {
+   "status": "spm35xwa",
+   "level": 35
+  },
+  {
+   "status": "spm40xwa",
+   "level": 40
+  },
+  {
+   "status": "spm45xwa",
+   "level": 45
+  },
+  {
+   "status": "spm50xwa",
+   "level": 50
+  },
+  {
+   "status": "spm55xwa",
+   "level": 55
+  },
+  {
+   "status": "spm60xwa",
    "level": 60
   }
  ],

@@ -5,7 +5,7 @@
       "name": "full",
       "spec": "elemental",
       "for": "damage",
-      "about": "Every cooldown on time, Ice Spear whenever it's free or sure to crit, Flame Blast to keep the burn up, both other blasts, Fireball between.",
+      "about": "Every cooldown on time, Ice Spear whenever it's free or sure to crit, Flame Blast to keep the burn up, both other blasts, Fireball between. Before 10, Snap when ready and Bolt.",
       "lists": {
         "main": [
           { "use": "btstormm" },
@@ -21,7 +21,9 @@
           { "use": "frjoltmg" },
           { "use": "shjoltmg" },
           { "use": "fireball" },
-          { "use": "ispearmg" }
+          { "use": "ispearmg" },
+          { "use": "bsnapmag" },
+          { "use": "bboltmag" }
         ]
       }
     },
@@ -29,7 +31,7 @@
       "name": "reduced",
       "spec": "elemental",
       "for": "damage",
-      "about": "Rising Storm and the Sentinel, Ice Spear when it's free or sure to crit, Flame Blast for the burn, Frost Blast, Fireball between.",
+      "about": "Rising Storm and the Sentinel, Ice Spear when it's free or sure to crit, Flame Blast for the burn, Frost Blast, Fireball between. Before 10, Snap when ready and Bolt.",
       "lists": {
         "main": [
           { "use": "rstormmg" },
@@ -41,7 +43,9 @@
           { "use": "fjoltmag", "if": "target.refreshable(sburnmag)" },
           { "use": "frjoltmg" },
           { "use": "fireball" },
-          { "use": "ispearmg" }
+          { "use": "ispearmg" },
+          { "use": "bsnapmag" },
+          { "use": "bboltmag" }
         ]
       }
     },
@@ -49,13 +53,15 @@
       "name": "lean",
       "spec": "elemental",
       "for": "damage",
-      "about": "Rising Storm and the Sentinel when ready, Flame Blast when ready, Fireball otherwise.",
+      "about": "Rising Storm and the Sentinel when ready, Flame Blast when ready, Fireball otherwise. Before 10, Snap when ready and Bolt.",
       "lists": {
         "main": [
           { "use": "rstormmg" },
           { "use": "sentinmg" },
           { "use": "fjoltmag" },
-          { "use": "fireball" }
+          { "use": "fireball" },
+          { "use": "bsnapmag" },
+          { "use": "bboltmag" }
         ]
       }
     },
@@ -63,7 +69,7 @@
       "name": "pack",
       "spec": "elemental",
       "for": "aoe",
-      "about": "Bright Moment and Rising Storm, Shatter and Shocking Blast on the pack, free Ice Spears, Forked Bolt between.",
+      "about": "Bright Moment and Rising Storm, Shatter and Shocking Blast on the pack, free Ice Spears, Forked Bolt between. Before 10, Snap when ready and Bolt.",
       "lists": {
         "main": [
           { "use": "bmomentm" },
@@ -75,7 +81,9 @@
           { "use": "ispearmg", "if": "has(sinstspm)" },
           { "use": "forkmage" },
           { "use": "fjoltmag", "if": "target.refreshable(sburnmag)" },
-          { "use": "ispearmg" }
+          { "use": "ispearmg" },
+          { "use": "bsnapmag" },
+          { "use": "bboltmag" }
         ]
       }
     },

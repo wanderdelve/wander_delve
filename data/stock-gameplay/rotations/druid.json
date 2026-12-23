@@ -5,9 +5,22 @@
       "name": "full",
       "spec": "fang",
       "for": "damage",
-      "about": "Opens with Lunge from stealth, cooldowns on ready, Blood Scent once Bleed Out is on, Bleed Out and Tear kept up, Bite at 5 points, Scratch saved for 80 energy or Frenzy.",
+      "about": "Opens with Lunge from stealth, cooldowns on ready, Blood Scent once Bleed Out is on, Bleed Out and Tear kept up, Bite at 5 points, Scratch saved for 80 energy or Frenzy. Before 10, Nettle kept up and Briar Bolt.",
       "lists": {
         "main": [
+          {
+            "call": "fang",
+            "if": "has(sfangxdr)"
+          },
+          {
+            "use": "nettlxdr",
+            "if": "target.refreshable(snettldr)"
+          },
+          {
+            "use": "briarxdr"
+          }
+        ],
+        "fang": [
           {
             "use": "redmndru"
           },
@@ -52,9 +65,22 @@
       "name": "reduced",
       "spec": "fang",
       "for": "damage",
-      "about": "Full play without Lunge, Blood Scent or saving energy: Bleed Out and Tear kept up, Bite at 5 points, Scratch otherwise.",
+      "about": "Full play without Lunge, Blood Scent or saving energy: Bleed Out and Tear kept up, Bite at 5 points, Scratch otherwise. Before 10, Nettle kept up and Briar Bolt.",
       "lists": {
         "main": [
+          {
+            "call": "fang",
+            "if": "has(sfangxdr)"
+          },
+          {
+            "use": "nettlxdr",
+            "if": "target.refreshable(snettldr)"
+          },
+          {
+            "use": "briarxdr"
+          }
+        ],
+        "fang": [
           {
             "use": "redmndru"
           },
@@ -90,9 +116,22 @@
       "name": "lean",
       "spec": "fang",
       "for": "damage",
-      "about": "Tear kept up, Bite at 5 points, Bleed Out only right after a Tear, and Ripping Spin or Scratch to build; cooldowns on ready.",
+      "about": "Tear kept up, Bite at 5 points, Bleed Out only right after a Tear, and Ripping Spin or Scratch to build; cooldowns on ready. Before 10, Nettle kept up and Briar Bolt.",
       "lists": {
         "main": [
+          {
+            "call": "fang",
+            "if": "has(sfangxdr)"
+          },
+          {
+            "use": "nettlxdr",
+            "if": "target.refreshable(snettldr)"
+          },
+          {
+            "use": "briarxdr"
+          }
+        ],
+        "fang": [
           {
             "use": "redmndru"
           },
@@ -127,9 +166,22 @@
       "name": "pack",
       "spec": "fang",
       "for": "aoe",
-      "about": "Ripping Spin builds, Bleed Out spreads to the pack at 5 points, Bite otherwise; cooldowns on ready.",
+      "about": "Ripping Spin builds, Bleed Out spreads to the pack at 5 points, Bite otherwise; cooldowns on ready. Before 10, Nettle kept up and Briar Bolt.",
       "lists": {
         "main": [
+          {
+            "call": "fang",
+            "if": "has(sfangxdr)"
+          },
+          {
+            "use": "nettlxdr",
+            "if": "target.refreshable(snettldr)"
+          },
+          {
+            "use": "briarxdr"
+          }
+        ],
+        "fang": [
           {
             "use": "redmndru"
           },
