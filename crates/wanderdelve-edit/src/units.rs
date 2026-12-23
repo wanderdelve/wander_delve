@@ -100,6 +100,12 @@ impl Unit {
             .unwrap_or_default()
     }
 
+    /// Where it may fight, or None when it has no leash or one that isn't an outline and
+    /// heights.
+    pub fn leash(&self) -> Option<wanderdelve_world::Leash> {
+        serde_json::from_value(self.settings.get("leash")?.clone()).ok()
+    }
+
     /// Its rest area's corners, an innkeeper's, or none.
     pub fn rest(&self) -> Vec<[f64; 2]> {
         self.settings
@@ -379,6 +385,21 @@ impl Editing {
                 u.id
             ));
         }
+        if u.settings.contains_key("leash") {
+            let leash = u.leash().unwrap_or_default();
+            if !is_shape(&leash.corners) {
+                return Some(format!(
+                    "{} has a leash that isn't a shape: 3 corners or more, edges not crossing",
+                    u.id
+                ));
+            }
+            if leash.heights.is_some_and(|[lo, hi]| lo > hi) {
+                return Some(format!(
+                    "{} has a leash whose lowest height is over its highest",
+                    u.id
+                ));
+            }
+        }
         if u.settings.contains_key("patrol") && u.patrol_points().len() < 2 {
             return Some(format!("{} has a patrol of fewer than 2 points", u.id));
         }
@@ -576,6 +597,19 @@ impl Editing {
             out.push(problem(code, why));
         }
         let (x, y, z) = u.at;
+        if let Some(leash) = u.leash().filter(|l| is_shape(&l.corners)) {
+            let height = y.or_else(|| self.terrain.height_at(x, z));
+            let held = match height {
+                Some(y) => leash.holds([x, y, z]),
+                None => wanderdelve_world::areas::in_polygon(&leash.corners, [x, z]),
+            };
+            if !held {
+                out.push(problem(
+                    "leash",
+                    "it stands where its own leash would send it home",
+                ));
+            }
+        }
         let kind = self.unit_kind(u.is_npc(), u.kind());
         if let Some(ground) = self.terrain.height_at(x, z) {
             let water = self.terrain.water_at(x, z);

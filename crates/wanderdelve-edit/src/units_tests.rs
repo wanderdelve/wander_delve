@@ -149,6 +149,47 @@ fn an_npc_sells_trains_and_keeps_an_inn_with_a_rest_area() {
 }
 
 #[test]
+fn a_mobs_leash_is_a_shape_with_heights_the_right_way_up_and_stays_put_when_it_moves() {
+    let (_dir, mut editing) = open();
+    let u = editing.place_unit(&wolf(), &[100.0, 200.0], 0.0).unwrap();
+    let ids = vec![u.id.clone()];
+    let leash = fields(
+        json!({"leash": {"corners": [[80, 180], [120, 180], [120, 220], [80, 220]], "heights": [0, 30]}}),
+    );
+    let [held] = editing.change_units(&ids, &leash).unwrap().try_into().unwrap();
+    assert_eq!(held.leash().unwrap().corners.len(), 4);
+    assert!(
+        editing.unit_problems(&held).is_empty(),
+        "{:?}",
+        editing.unit_problems(&held)
+    );
+    for (bad, says) in [
+        (json!({"leash": {"corners": [[0, 0], [10, 10]]}}), "isn't a shape"),
+        (
+            json!({"leash": {"corners": [[80, 180], [120, 180], [100, 220]], "heights": [30, 0]}}),
+            "lowest height",
+        ),
+    ] {
+        let err = editing.change_units(&ids, &fields(bad)).unwrap_err();
+        assert!(err.contains(says), "{err}");
+    }
+    let [moved] = editing
+        .move_units(&ids, [50.0, 0.0, 0.0], 0.0)
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!(moved.leash(), held.leash(), "the leash stays where the room is");
+    let codes: Vec<&str> = editing.unit_problems(&moved).iter().map(|p| p.code).collect();
+    assert_eq!(codes, ["leash"]);
+    let low = fields(
+        json!({"leash": {"corners": [[130, 180], [170, 180], [170, 220], [130, 220]], "heights": [-20, 0]}}),
+    );
+    let [low] = editing.change_units(&ids, &low).unwrap().try_into().unwrap();
+    let codes: Vec<&str> = editing.unit_problems(&low).iter().map(|p| p.code).collect();
+    assert_eq!(codes, ["leash"], "standing on ground over its heights");
+}
+
+#[test]
 fn units_move_and_turn_together_with_their_patrols() {
     let (_dir, mut editing) = open();
     let a = editing.place_unit(&wolf(), &[100.0, 100.0], 0.0).unwrap();

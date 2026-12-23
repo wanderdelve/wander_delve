@@ -95,6 +95,7 @@ A join is a piece you walk through from one network into another, or from a buil
 - `caveDress` puts stones or timbers round a mouth that suit its style and slope. Run it last, since moving the entrance means dressing it again.
 - Place objects at heights of their own, just over the floor: `delvedit object place $W --kind stock-objects:ID --at 8600,3180 --y 16`. Light the way on and the things worth seeing, and leave corners dark.
 - Place mobs with `unit place` and a `--y`. Spawn areas scatter over the ground above, so they don't reach a cave.
+- Hold a boss to its room with a leash: `delvedit unit change $W --id ID --set '{"leash": {"corners": [[X, Z], ...], "heights": [LOW, HIGH]}}' --packages $P`. Once the boss stands outside it, it goes home and heals, wherever its target is. Leave out `heights` for any height. Without a leash, a mob gives up 150 ft from home. Moving the boss leaves the leash where it is, and `unit check` points out a boss standing outside its own.
 
 ## Change it
 
