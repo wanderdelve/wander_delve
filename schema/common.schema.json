@@ -825,6 +825,7 @@
         "breath",
         "spellResist",
         "controlReduction",
+        "blockShare",
         "resourceMax",
         "resourceRegen",
         "resourceRest",

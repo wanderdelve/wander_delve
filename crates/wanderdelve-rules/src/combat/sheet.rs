@@ -140,6 +140,7 @@ const OTHER_STATS: &[&str] = &[
     "breath",
     "spellResist",
     "controlReduction",
+    "blockShare",
 ];
 
 impl Stats {

@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use wanderdelve_protocol::messages::HitFromServer;
 use wanderdelve_rules::combat::{
-    Ability, Amount, BLOCK_SHARE, Effect, HitContext, Mod, Stats, StatusEffect, attack_roll, blocks,
-    describe_amount, mob_up, roll, sheet, with_crit_rules,
+    Ability, Amount, Effect, HitContext, Mod, Stats, StatusEffect, attack_roll, blocks, describe_amount,
+    mob_up, roll, sheet, with_crit_rules,
 };
 use wanderdelve_rules::gomath::format_g;
 
@@ -90,6 +90,7 @@ impl<S: CombatState> Combat<S> {
         now: Time,
     ) {
         let mut blocked = false;
+        let mut block_share = 0.0;
         if on != u {
             self.attacked(u, now);
             let theirs = self.stats_of(on, Some(&with_other(&ctx, u)), now);
@@ -101,6 +102,7 @@ impl<S: CombatState> Combat<S> {
                 return;
             }
             blocked = blocks(&theirs, melee, front, &mut *self.roll);
+            block_share = theirs.block_share();
         }
         if self.immune_to_damage(on, &ctx.schools, now) {
             h.missed = true;
@@ -111,7 +113,7 @@ impl<S: CombatState> Combat<S> {
         let (mut n, crit) = self.roll_damage(u, on, &amount, &ctx, now);
         h.crit = crit;
         if blocked {
-            n *= 1.0 - BLOCK_SHARE;
+            n *= 1.0 - block_share;
             h.blocked = true;
         }
         let soaked = self.soak(on, n, &ctx.schools, h, now);

@@ -27,6 +27,12 @@ pub fn rating_per_point(level: i64) -> f64 {
 }
 
 impl Stats {
+    /// What a block takes off a hit: BLOCK_SHARE and the holder's `blockShare` in points, all of
+    /// it at most.
+    pub fn block_share(&self) -> f64 {
+        (BLOCK_SHARE + self.other("blockShare") / 100.0).clamp(0.0, 1.0)
+    }
+
     /// A stat that only sheet works out, like armor or a rating.
     pub fn other(&self, name: &str) -> f64 {
         self.others.get(name).copied().unwrap_or(0.0)

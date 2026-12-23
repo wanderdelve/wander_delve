@@ -867,13 +867,15 @@ fn trigger_watching_the_caster() {
 #[test]
 fn sparring_and_the_attack_table() {
     let give = GIVE_GRIT;
-    for (stat, on, roll, took) in [
-        ("dodge", "dodge", 0.1, 0.0),
-        ("parry", "parry", 0.1, 0.0),
-        ("block", "block", 0.5, 2.75 * 0.7),
+    for (stat, on, roll, took, more) in [
+        ("dodge", "dodge", 0.1, 0.0, 0.0),
+        ("parry", "parry", 0.1, 0.0, 0.0),
+        ("block", "block", 0.5, 2.75 * 0.7, 0.0),
+        // blockShare adds points to what a block stops.
+        ("block", "block", 0.5, 2.75 * 0.5, 20.0),
     ] {
         let (mut f, p) = triggered(&format!(
-            r#"[{{"type":"stat","stat":"dodge","add":-3}},{{"type":"stat","stat":"parry","add":-3}},{{"type":"stat","stat":"{stat}","add":100}},{{"type":"trigger","on":"{on}",{give}}}]"#
+            r#"[{{"type":"stat","stat":"dodge","add":-3}},{{"type":"stat","stat":"parry","add":-3}},{{"type":"stat","stat":"{stat}","add":100}},{{"type":"stat","stat":"blockShare","add":{more}}},{{"type":"trigger","on":"{on}",{give}}}]"#
         ));
         let at = f.cm.get(-1).unwrap().body.at;
         let u = f.cm.get_mut(p).unwrap();

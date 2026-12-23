@@ -6,7 +6,7 @@
 //! (mobs.go's dies and comeBack). A summon that dies goes (summons.rs).
 
 use wanderdelve_protocol::messages::{DiedFromServer, Move, ServerMessage, SwungFromServer};
-use wanderdelve_rules::combat::{BLOCK_SHARE, HitContext, SWING_SECONDS, blocks, can_swing, mob_up};
+use wanderdelve_rules::combat::{HitContext, SWING_SECONDS, blocks, can_swing, mob_up};
 
 use crate::combat::{Combat, DUMMY_FORGETS, Run, SPAR_SHARE, STRIKE_DELAY, distance, facing, hit};
 use crate::facts::melee_reach;
@@ -197,7 +197,7 @@ impl<S: CombatState> Combat<S> {
             let mut n = theirs.taken(base, &ctx, level) * hits;
             let blocked = blocks(&theirs, true, front, &mut *self.roll);
             if blocked {
-                n *= 1.0 - BLOCK_SHARE;
+                n *= 1.0 - theirs.block_share();
                 h.blocked = true;
             }
             n = self.soak(on, n, &ctx.schools, &mut h, now);
