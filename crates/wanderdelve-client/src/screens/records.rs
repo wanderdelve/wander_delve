@@ -21,6 +21,7 @@ mod factions;
 mod fields;
 mod flags;
 mod items;
+mod kits;
 mod loot;
 mod lore;
 mod origins;
@@ -38,12 +39,13 @@ pub(super) enum Tab {
     Origins,
     Professions,
     Classes,
+    Kits,
     Lore,
     Achievements,
 }
 
 impl Tab {
-    const ALL: [Tab; 10] = [
+    const ALL: [Tab; 11] = [
         Tab::Items,
         Tab::Loot,
         Tab::Dialogues,
@@ -52,6 +54,7 @@ impl Tab {
         Tab::Origins,
         Tab::Professions,
         Tab::Classes,
+        Tab::Kits,
         Tab::Lore,
         Tab::Achievements,
     ];
@@ -66,6 +69,7 @@ impl Tab {
             Tab::Origins => "Origins",
             Tab::Professions => "Professions",
             Tab::Classes => "Classes",
+            Tab::Kits => "Creature abilities",
             Tab::Lore => "Lore",
             Tab::Achievements => "Achievements",
         }
@@ -91,6 +95,7 @@ pub struct RecordsScreen {
     origins: origins::Origins,
     professions: professions::Professions,
     classes: classes::Classes,
+    kits: kits::Kits,
     lore: lore::Lore,
     achievements: achievements::Achievements,
     /// How many times its records have changed, undone and redone among them, and been saved.
@@ -104,7 +109,16 @@ pub struct RecordsScreen {
     staged: Option<Vec<String>>,
 }
 
-/// How a caster looks on the stage.
+/// An ability to play on the stage: the tab's own words for which it is, the ability, the
+/// statuses it may put on, and how its caster looks, if not as a person.
+pub(super) struct Staged {
+    pub key: Vec<String>,
+    pub ability: serde_json::Value,
+    pub statuses: Vec<serde_json::Value>,
+    pub look: Option<serde_json::Value>,
+}
+
+/// How a caster looks on the stage, but for a creature's.
 static CASTER_LOOK: std::sync::LazyLock<serde_json::Value> =
     std::sync::LazyLock::new(|| serde_json::json!({"body": "human"}));
 
@@ -134,6 +148,7 @@ impl RecordsScreen {
             professions: Default::default(),
             classes: Default::default(),
             lore: Default::default(),
+            kits: Default::default(),
             achievements: Default::default(),
             edits: 0,
             saves: 0,
@@ -238,20 +253,14 @@ impl RecordsScreen {
         egui::CentralPanel::default().show(ui, |ui| form(self, ui));
     }
 
-    /// The stage, over a form, playing `ability` as it's changed with `statuses` to hand. `key`
-    /// says which it is, and a new one starts the stage afresh.
-    fn ability_stage(
-        &mut self,
-        ui: &mut egui::Ui,
-        shared: &mut Shared,
-        key: Vec<String>,
-        ability: &serde_json::Value,
-        statuses: &[serde_json::Value],
-    ) {
-        if self.staged.as_ref() != Some(&key) {
+    /// The stage, over a form, playing what's `staged` as it's changed. A new one starts the
+    /// stage afresh.
+    fn ability_stage(&mut self, ui: &mut egui::Ui, shared: &mut Shared, staged: Staged) {
+        if self.staged.as_ref() != Some(&staged.key) {
             self.stage = AbilityStage::default();
-            self.staged = Some(key);
+            self.staged = Some(staged.key);
         }
+        let look = staged.look.as_ref().unwrap_or(&CASTER_LOOK);
         let pool;
         let set = match self.catalog.as_ref().ok().and_then(|c| c.set()) {
             Some(set) => set,
@@ -264,7 +273,7 @@ impl RecordsScreen {
         egui::CollapsingHeader::new("Stage")
             .default_open(true)
             .show(ui, |ui| {
-                stage.show(ui, shared, ability, &CASTER_LOOK, statuses, set)
+                stage.show(ui, shared, &staged.ability, look, &staged.statuses, set)
             });
         ui.separator();
     }
@@ -277,12 +286,12 @@ impl RecordsScreen {
         shared: &mut Shared,
         name: &'static str,
         list: impl FnOnce(&mut Self, &mut egui::Ui),
-        staged: impl FnOnce(&mut Self) -> Option<(Vec<String>, serde_json::Value, Vec<serde_json::Value>)>,
+        staged: impl FnOnce(&mut Self) -> Option<Staged>,
         form: impl FnOnce(&mut Self, &mut egui::Ui),
     ) {
         self.sides(ui, name, list, |records, ui| {
-            if let Some((key, ability, statuses)) = staged(records) {
-                records.ability_stage(ui, shared, key, &ability, &statuses);
+            if let Some(staged) = staged(records) {
+                records.ability_stage(ui, shared, staged);
             }
             egui::ScrollArea::vertical().show(ui, |ui| form(records, ui));
         });
@@ -411,6 +420,7 @@ impl Screen for RecordsScreen {
             Tab::Origins => self.origin_tab(ui),
             Tab::Professions => self.profession_tab(ui, shared),
             Tab::Classes => self.class_tab(ui, shared),
+            Tab::Kits => self.kit_tab(ui, shared),
             Tab::Lore => self.lore_tab(ui),
             Tab::Achievements => self.achievement_tab(ui),
         }

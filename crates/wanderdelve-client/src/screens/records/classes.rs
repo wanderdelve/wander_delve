@@ -76,7 +76,7 @@ impl RecordsScreen {
 
     /// The ability opened to edit, if one is: its class and id, the ability as it is now, and
     /// its class's statuses, whose auras it may show.
-    fn staged(&mut self) -> Option<(Vec<String>, Value, Vec<Value>)> {
+    fn staged(&mut self) -> Option<super::Staged> {
         let class_id = self.classes.picked.as_ref()?;
         let (list, id) = self.classes.open.as_ref()?;
         if list != "abilities" {
@@ -93,7 +93,12 @@ impl RecordsScreen {
         let ability = of("abilities")
             .into_iter()
             .find(|a| a.get("id").and_then(Value::as_str) == Some(id))?;
-        Some((vec![class_id.clone(), id.clone()], ability, of("statuses")))
+        Some(super::Staged {
+            key: vec![class_id.clone(), id.clone()],
+            ability,
+            statuses: of("statuses"),
+            look: None,
+        })
     }
 
     fn class_list(&mut self, ui: &mut egui::Ui) {

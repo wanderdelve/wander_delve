@@ -52,7 +52,7 @@ impl RecordsScreen {
     }
 
     /// The ability the item entry open casts, if it's one that casts one.
-    fn profession_staged(&mut self) -> Option<(Vec<String>, Value, Vec<Value>)> {
+    fn profession_staged(&mut self) -> Option<super::Staged> {
         let name = self.professions.picked.clone()?;
         let (list, id) = self.professions.open.clone()?;
         if list != "items" {

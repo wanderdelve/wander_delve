@@ -1110,3 +1110,69 @@ fn an_item_a_profession_makes_plays_what_it_casts_on_the_stage() {
     press(&mut harness, "Edit tonic");
     assert!(harness.query_by_label("Play").is_some());
 }
+
+#[test]
+fn a_kit_gets_abilities_with_parameters_that_play_cast_by_a_creature_that_picks_them() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Creature abilities");
+    retype(&mut harness, "New kit", "Beasts");
+    click(&mut harness, "Add kit");
+    press(&mut harness, "Add to abilities");
+    assert!(harness.query_by_label("Play").is_some(), "the new ability plays");
+    retype_last(&mut harness, "Name", "Bite");
+    press(&mut harness, "Add parameter");
+    retype_last(&mut harness, "Key", "damage");
+    retype_last(&mut harness, "Least", "1");
+    let kit = saved(&mut harness, &dir, "kits")[0].clone();
+    assert_eq!(kit["id"], json!("beasts"));
+    let bite = &kit["abilities"][0];
+    assert_eq!(bite["ability"]["name"], json!("Bite"));
+    assert_eq!(bite["params"]["damage"]["min"], json!(1));
+    assert!(bite["params"]["damage"].get("key").is_none(), "kept by key");
+    press(&mut harness, "statuses (0)");
+    assert!(harness.query_by_label("Play").is_none(), "statuses don't play");
+    press(&mut harness, "Add to statuses");
+    retype_last(&mut harness, "Name", "Bleeding");
+    assert_eq!(
+        saved(&mut harness, &dir, "kits")[0]["statuses"][0]["name"],
+        json!("Bleeding")
+    );
+
+    // A creature that picks it lends its look, and keeps it from going unasked.
+    let mut read = Package::read(dir.path()).unwrap();
+    let id = bite["id"].as_str().unwrap();
+    let wolf = json!({"id": "wolf", "look": {"body": "wolf"}, "abilities": [format!("beasts/{id}")]});
+    read.records
+        .insert("creatures", "wolf", wolf.as_object().unwrap().clone())
+        .unwrap();
+    read.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Creature abilities");
+    click(&mut harness, "beasts · kit");
+    press(&mut harness, &format!("Edit {id}"));
+    assert!(harness.query_by_label("Play").is_some());
+    press(&mut harness, &format!("Take away {id}"));
+    wait_until_shows(&mut harness, "wolf pick it, and would lose it.");
+    click(&mut harness, "Take it away anyway");
+    assert_eq!(saved(&mut harness, &dir, "kits")[0]["abilities"], json!([]));
+}
+
+#[test]
+fn a_creature_ability_of_its_own_is_added_set_played_and_removed() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Creature abilities");
+    retype(&mut harness, "New ability", "Tail Swipe");
+    click(&mut harness, "Add ability");
+    assert!(harness.query_by_label("Play").is_some());
+    retype(&mut harness, "Cooldown s", "8");
+    let swipe = saved(&mut harness, &dir, "abilities")[0].clone();
+    assert_eq!(
+        (&swipe["name"], &swipe["cooldown"]),
+        (&json!("Tail Swipe"), &json!(8))
+    );
+    press(&mut harness, "Remove ability");
+    assert!(saved(&mut harness, &dir, "abilities").is_empty());
+    assert!(harness.query_by_label("Play").is_none());
+}

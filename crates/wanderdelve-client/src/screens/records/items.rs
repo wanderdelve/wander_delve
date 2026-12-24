@@ -66,10 +66,7 @@ fn mode_name(mode: Mode) -> &'static str {
 }
 
 /// The ability `item` casts, if it casts one, with its statuses, and its words for the stage.
-pub(super) fn item_ability(
-    item: &Map<String, Value>,
-    key: Vec<String>,
-) -> Option<(Vec<String>, Value, Vec<Value>)> {
+pub(super) fn item_ability(item: &Map<String, Value>, key: Vec<String>) -> Option<super::Staged> {
     let ability = item
         .get("use")
         .filter(|u| u.as_object().is_some_and(|u| !u.is_empty()))?;
@@ -78,7 +75,12 @@ pub(super) fn item_ability(
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    Some((key, ability.clone(), statuses))
+    Some(super::Staged {
+        key,
+        ability: ability.clone(),
+        statuses,
+        look: None,
+    })
 }
 
 impl RecordsScreen {
@@ -144,7 +146,7 @@ impl RecordsScreen {
     }
 
     /// The ability the item picked casts, if it casts one.
-    fn item_staged(&mut self) -> Option<(Vec<String>, Value, Vec<Value>)> {
+    fn item_staged(&mut self) -> Option<super::Staged> {
         let id = self.items.picked.clone()?;
         let item = self.catalog.as_ref().ok()?.item(&id).ok()?;
         item_ability(&item, vec!["item".into(), id])

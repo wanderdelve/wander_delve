@@ -153,7 +153,7 @@ fn the_camera_frames_both_from_the_side() {
 }
 
 /// Pictures of the stage as an ability plays, in `pictures_dir`: its `ability_json` in STAGE_ABILITY (a bolt
-/// if unset) at the seconds in STAGE_AT, with bodies from the packages in DELVE_PACKAGES.
+/// if unset), cast by one looking as STAGE_LOOK has it, at the seconds in STAGE_AT, with bodies from the packages in DELVE_PACKAGES.
 #[test]
 #[ignore = "needs a GPU and packages; run by hand to look the stage over"]
 fn pictures_of_an_ability_playing() {
@@ -168,7 +168,9 @@ fn pictures_of_an_ability_playing() {
     let dir = crate::testing::pictures_dir();
     let gpu = Gpu::headless().unwrap();
     let mut stage = AbilityStage::default();
-    let caster = json!({"body": "human"});
+    let caster: Value = std::env::var("STAGE_LOOK")
+        .map(|path| serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap())
+        .unwrap_or_else(|_| json!({"body": "human"}));
     let mut t = 0.0;
     let times: Vec<f64> = std::env::var("STAGE_AT").map_or(vec![0.3, 0.9, 1.4, 1.8], |s| {
         s.split(',').map(|t| t.trim().parse().unwrap()).collect()
