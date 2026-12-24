@@ -87,13 +87,16 @@ fn typed_number(typed: &str) -> Option<Value> {
     if t.is_empty() {
         return Some(Value::Null);
     }
-    crate::form::number_in(t).map(|n| {
-        if n.fract() == 0.0 {
-            json!(n as i64)
-        } else {
-            json!(n)
-        }
-    })
+    crate::form::number_in(t).map(whole)
+}
+
+/// A number as JSON, whole ones without a point.
+fn whole(n: f64) -> Value {
+    if n.fract() == 0.0 {
+        json!(n as i64)
+    } else {
+        json!(n)
+    }
 }
 
 impl Uniting {
@@ -718,6 +721,55 @@ impl EditScreen {
                 }
             }
         }
+        if let Some(leash) = leash {
+            self.leash_heights(ui, u, leash.heights);
+        }
+    }
+
+    /// The lowest and highest its feet may be in its leash region. Blank is any height, and the
+    /// first one typed has the other start at the height it stands at.
+    fn leash_heights(&mut self, ui: &mut egui::Ui, u: &Unit, heights: Option<[f64; 2]>) {
+        let shown = |k: usize| heights.map(|h| h[k].to_string()).unwrap_or_default();
+        let sides = [("Lowest", "low"), ("Highest", "high")];
+        let typed = ui
+            .horizontal(|ui| {
+                let mut typed = None;
+                for (k, (label, key)) in sides.iter().enumerate() {
+                    let field = egui::Id::unique(("unit", "leash", *key));
+                    if let Some(t) = self.zone_field(ui, field, label, &shown(k), "ft") {
+                        typed = Some((k, t));
+                    }
+                }
+                typed
+            })
+            .inner;
+        let Some((k, t)) = typed else {
+            return;
+        };
+        let Some(v) = typed_number(&t) else {
+            self.problem = Some(format!("{} is a height in feet", sides[k].0.to_lowercase()));
+            return;
+        };
+        let kept = match v.as_f64() {
+            None => Value::Null,
+            Some(h) => {
+                let (x, y, z) = u.at;
+                let stands = y
+                    .or_else(|| self.editing.as_ref().and_then(|e| e.terrain().height_at(x, z)))
+                    .unwrap_or(h);
+                let mut pair = heights.unwrap_or([stands; 2]);
+                pair[k] = h;
+                json!(pair.map(whole))
+            }
+        };
+        let mut leash = u.settings["leash"].clone();
+        leash["heights"] = kept;
+        if leash["heights"].is_null()
+            && let Some(m) = leash.as_object_mut()
+        {
+            m.remove("heights");
+        }
+        self.change_unit(&u.id, &Map::from_iter([("leash".into(), leash)]));
     }
 
     fn change_unit(&mut self, id: &str, changes: &Map<String, Value>) {

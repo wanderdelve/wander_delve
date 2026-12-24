@@ -1976,7 +1976,11 @@ fn retype(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str)
     harness.get_by_label(label).click();
     testing::settle(harness);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
-    harness.get_by_label(label).type_text(text);
+    if text.is_empty() {
+        harness.key_press(egui::Key::Backspace);
+    } else {
+        harness.get_by_label(label).type_text(text);
+    }
     harness.key_press(egui::Key::Tab);
     testing::settle(harness);
 }
@@ -2280,6 +2284,21 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     }
     click(&mut harness, "Keep leash region");
     let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns[0]["leash"]["corners"].as_array().unwrap().len(), 4);
+    retype(&mut harness, "Lowest", "-1000");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    let stands = spawns[0]["leash"]["heights"][1].as_f64().unwrap();
+    assert!(stands > -1000.0, "the other starts where it stands: {stands}");
+    retype(&mut harness, "Highest", "1000");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns[0]["leash"]["heights"], json!([-1000, 1000]));
+    retype(&mut harness, "Lowest", "2000");
+    wait_until_shows(&mut harness, "lowest height is over its highest");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns[0]["leash"]["heights"], json!([-1000, 1000]), "refused");
+    retype(&mut harness, "Highest", "");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert!(spawns[0]["leash"].get("heights").is_none(), "any height");
     assert_eq!(spawns[0]["leash"]["corners"].as_array().unwrap().len(), 4);
     click(&mut harness, "Clear leash region");
     let spawns = records_saved(&mut harness, &dir, "spawns");
