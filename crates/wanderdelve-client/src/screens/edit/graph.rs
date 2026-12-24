@@ -1,6 +1,7 @@
 //! The Graph tool, in a dungeon: its graph drawn in place of the 3D view, laid out as `delvedit
 //! graph picture` lays it out. A click in a section adds a space to it, a click on a space or a path
-//! picks it, and a drag from one space to another joins them by a path. A route is drawn by clicking
+//! picks it, and a drag from one space to another joins them by a path. A drag from anywhere
+//! else pans the graph, and the wheel zooms it. A route is drawn by clicking
 //! its spaces in order. The panel lists the sections and routes, adds them, and sets what's picked.
 
 use egui::{Color32, Id, Pos2, Rect, Stroke, vec2};
@@ -34,7 +35,30 @@ pub(super) struct Graphing {
     /// A route being drawn: its spaces so far, and the name typed for it.
     pub drawing: Option<Vec<String>>,
     pub new_route: String,
+    /// How the graph's zoomed and panned.
+    pub look: Look,
 }
+
+/// How far the graph is zoomed from fitting the view, and panned from its middle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Look {
+    pub zoom: f32,
+    pub pan: egui::Vec2,
+}
+
+impl Default for Look {
+    fn default() -> Look {
+        Look {
+            zoom: 1.0,
+            pan: egui::Vec2::ZERO,
+        }
+    }
+}
+
+/// How much a point of wheel zooms.
+const WHEEL_ZOOM: f32 = 1.002;
+/// The nearest and farthest it zooms, from fitting the view.
+const ZOOMS: (f32, f32) = (0.5, 8.0);
 
 impl Graphing {
     /// Stops drawing a route, or lets go of what's picked. False when there was neither.
@@ -106,13 +130,25 @@ pub(super) struct Fit {
 }
 
 impl Fit {
-    pub fn of(laid: &Laid, rect: Rect) -> Fit {
-        let (w, h) = (laid.width.max(1) as f32, laid.height.max(1) as f32);
-        let scale = (rect.width() / w).min(rect.height() / h).min(1.0);
-        let used = vec2(w, h) * scale;
+    /// The graph fit into `rect`, scaled down to fit but not up, then zoomed and panned by `look`.
+    pub fn of(laid: &Laid, rect: Rect, look: Look) -> Fit {
+        let size = vec2(laid.width.max(1) as f32, laid.height.max(1) as f32);
+        let scale = (rect.width() / size.x).min(rect.height() / size.y).min(1.0) * look.zoom;
         Fit {
-            origin: rect.center() - used / 2.0,
+            origin: rect.center() - size * scale / 2.0 + look.pan,
             scale,
+        }
+    }
+
+    /// `look` zoomed by `by` round the point at `p` on screen, so what's under it stays there.
+    pub fn zoom_at(laid: &Laid, rect: Rect, look: Look, p: Pos2, by: f32) -> Look {
+        let zoom = (look.zoom * by).clamp(ZOOMS.0, ZOOMS.1);
+        let before = Fit::of(laid, rect, look);
+        let at = before.graph(p);
+        let after = Fit::of(laid, rect, Look { zoom, ..look });
+        Look {
+            zoom,
+            pan: look.pan + (p - after.screen(at)),
         }
     }
 
@@ -171,11 +207,21 @@ impl EditScreen {
         let rect = ui.available_rect_before_wrap();
         self.view_rect = Some(rect);
         let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
-        let fit = Fit::of(&laid, rect);
+        let fit = Fit::of(&laid, rect, self.graphing.look);
         if response.drag_started()
             && let Some(p) = ui.input(|i| i.pointer.press_origin())
         {
             self.graphing.from = space_at(&graph, &laid, fit.graph(p));
+        }
+        if response.dragged() && self.graphing.from.is_none() {
+            self.graphing.look.pan += response.drag_delta();
+        }
+        if let Some(p) = response.hover_pos() {
+            let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+            let by = WHEEL_ZOOM.powf(scroll) * pinch;
+            if by != 1.0 {
+                self.graphing.look = Fit::zoom_at(&laid, rect, self.graphing.look, p, by);
+            }
         }
         if response.drag_stopped()
             && let Some(from) = self.graphing.from.take()
@@ -197,7 +243,7 @@ impl EditScreen {
         let Some((graph, laid)) = self.graph_laid() else {
             return;
         };
-        let fit = Fit::of(&laid, rect);
+        let fit = Fit::of(&laid, rect, self.graphing.look);
         ui.shrink_clip_rect(rect);
         let painter = ui.painter();
         painter.rect_filled(rect, 0.0, theme::BACKGROUND);
@@ -213,6 +259,19 @@ impl EditScreen {
         {
             painter.line_segment([fit.screen(*at), to], Stroke::new(2.0, PICKED));
         }
+        if self.graphing.look != Look::default() {
+            let corner = Rect::from_min_size(rect.right_top() + vec2(-80.0, 10.0), vec2(70.0, 24.0));
+            let fits = ui.put(corner, egui::Button::new("Fit"));
+            if fits.on_hover_text("Show the whole graph").clicked() {
+                self.graphing.look = Look::default();
+            }
+        }
+    }
+
+    /// How the graph's laid out pixels sit in the view now.
+    #[cfg(test)]
+    pub(super) fn graph_fit(&self, laid: &Laid) -> Option<Fit> {
+        Some(Fit::of(laid, self.view_rect?, self.graphing.look))
     }
 
     fn draw_graph(&self, painter: &egui::Painter, graph: &Graph, laid: &Laid, fit: Fit) {

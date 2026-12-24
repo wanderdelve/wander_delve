@@ -46,7 +46,7 @@ pub(in crate::screens::edit) fn cellar(
 pub(in crate::screens::edit) fn click_graph(h: &mut Window, at: [f32; 2]) {
     let screen = &h.state().0;
     let (_, laid) = screen.graph_laid().unwrap();
-    let fit = Fit::of(&laid, screen.view_rect.unwrap());
+    let fit = screen.graph_fit(&laid).unwrap();
     let pos = fit.screen(at);
     h.event(egui::Event::PointerMoved(pos));
     h.run_ok();
@@ -166,7 +166,7 @@ fn a_click_in_a_section_adds_a_space_and_its_settings_change_it() {
 fn drag_graph(h: &mut Window, from: [f32; 2], to: [f32; 2]) {
     let screen = &h.state().0;
     let (_, laid) = screen.graph_laid().unwrap();
-    let fit = Fit::of(&laid, screen.view_rect.unwrap());
+    let fit = screen.graph_fit(&laid).unwrap();
     let (a, b) = (fit.screen(from), fit.screen(to));
     let button = |pos, pressed| egui::Event::PointerButton {
         pos,
@@ -281,4 +281,54 @@ fn a_route_is_drawn_by_clicking_its_spaces_in_order() {
     press(&mut h, "Straight through");
     press(&mut h, "Remove");
     assert!(graph(&h).routes.is_empty());
+}
+
+#[test]
+fn the_wheel_zooms_round_the_pointer_a_drag_off_the_spaces_pans_and_fit_shows_it_all() {
+    let (_dir, mut h) = cellar(Harness::builder());
+    three_spaces(&mut h);
+    let fit_of = |h: &Window| {
+        let (_, laid) = h.state().0.graph_laid().unwrap();
+        h.state().0.graph_fit(&laid).unwrap()
+    };
+    let at = middle(&h, "new-space");
+    let p = fit_of(&h).screen(at);
+    let before = fit_of(&h).scale;
+    h.event(egui::Event::PointerMoved(p));
+    h.run_ok();
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, 200.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_ok();
+    let fit = fit_of(&h);
+    assert!(fit.scale > before * 1.3, "{} from {before}", fit.scale);
+    assert!(
+        fit.screen(at).distance(p) < 1.0,
+        "what's under the pointer stays there"
+    );
+
+    // A drag that starts off the spaces moves the graph with it, and adds no path.
+    let [x, y] = in_section(&h, 0);
+    let start = fit_of(&h).screen([x - 60.0, y]);
+    let was = fit_of(&h).screen(at);
+    let from = fit.graph(start);
+    drag_graph(&mut h, from, fit.graph(start + egui::vec2(-40.0, 30.0)));
+    let moved = fit_of(&h).screen(at) - was;
+    assert!((moved - egui::vec2(-40.0, 30.0)).length() < 1.0, "{moved:?}");
+    assert!(graph(&h).paths.is_empty());
+
+    // Clicks still land where they're drawn.
+    let at = middle(&h, "new-space-2");
+    click_graph(&mut h, at);
+    assert_eq!(
+        h.state().0.graphing.picked,
+        Some(Picked::Space("new-space-2".into()))
+    );
+    press(&mut h, "Fit");
+    assert_eq!(h.state().0.graphing.look, Look::default());
+    assert!(h.query_by_label("Fit").is_none(), "only while zoomed or panned");
 }

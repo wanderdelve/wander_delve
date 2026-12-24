@@ -368,7 +368,7 @@ impl Tool {
                 "Click to add a portal's end, or one to pick it  ·  drag it to move, its handle to face  ·  you come out 4 ft in front of it  ·  Delete takes away"
             }
             Tool::Graph => {
-                "Click in a section to add a space, or on a space or path to pick it  ·  drag from one space to another to join them by a path"
+                "Click in a section to add a space, or on a space or path to pick it  ·  drag from one space to another to join them by a path  ·  drag elsewhere to pan, scroll to zoom"
             }
             Tool::Linkstone => {
                 "Click to add a Linkstone, or one to pick it  ·  drag it to move, its handle to face  ·  Delete takes away"
