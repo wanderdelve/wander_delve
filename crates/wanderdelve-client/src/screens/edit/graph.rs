@@ -1,9 +1,10 @@
 //! The Graph tool, in a dungeon: its graph drawn in place of the 3D view, laid out as `delvedit
-//! graph picture` lays it out. A click in a section adds a space to it, and a click on a space picks
-//! it. The panel lists the sections, adds them, and sets what's picked.
+//! graph picture` lays it out. A click in a section adds a space to it, a click on a space or a path
+//! picks it, and a drag from one space to another joins them by a path. A route is drawn by clicking
+//! its spaces in order. The panel lists the sections and routes, adds them, and sets what's picked.
 
 use egui::{Color32, Id, Pos2, Rect, Stroke, vec2};
-use wanderdelve_edit::graph::{Graph, SectionChange, SpaceChange, SpaceKind};
+use wanderdelve_edit::graph::{Graph, PathChange, RouteChange, SectionChange, SpaceChange, SpaceKind};
 use wanderdelve_edit::graph_picture::{Laid, layout};
 
 use super::super::widgets::Typing;
@@ -17,6 +18,8 @@ use crate::theme;
 pub(super) enum Picked {
     Section(String),
     Space(String),
+    Path(String),
+    Route(String),
 }
 
 #[derive(Default)]
@@ -26,14 +29,56 @@ pub(super) struct Graphing {
     typing: Typing,
     /// The name typed for a new section.
     new_section: String,
+    /// The space a drag to join it to another started on.
+    pub from: Option<String>,
+    /// A route being drawn: its spaces so far, and the name typed for it.
+    pub drawing: Option<Vec<String>>,
+    pub new_route: String,
 }
 
 impl Graphing {
-    /// Lets go of what's picked. False when nothing was.
+    /// Stops drawing a route, or lets go of what's picked. False when there was neither.
     pub fn escape(&mut self) -> bool {
         self.typing.clear();
+        self.from = None;
+        if self.drawing.take().is_some() {
+            return true;
+        }
         self.picked.take().is_some()
     }
+}
+
+/// Each route's colour, in turn, as the picture has them.
+const ROUTES: [Color32; 6] = [
+    Color32::from_rgb(70, 150, 230),
+    Color32::from_rgb(230, 130, 60),
+    Color32::from_rgb(80, 190, 120),
+    Color32::from_rgb(180, 110, 210),
+    Color32::from_rgb(225, 80, 110),
+    Color32::from_rgb(50, 190, 200),
+];
+
+/// How near a path's line a click picks it, in points.
+const NEAR_LINE: f32 = 6.0;
+
+/// How far `p` is from the segment `a`-`b`.
+fn off_segment(p: Pos2, [a, b]: [Pos2; 2]) -> f32 {
+    let ab = b - a;
+    let t = ((p - a).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
+    p.distance(a + ab * t)
+}
+
+/// The path whose line passes within a few points of `p`, on screen.
+pub(super) fn path_at(graph: &Graph, laid: &Laid, fit: Fit, p: Pos2) -> Option<String> {
+    let line = |id: &String| laid.spaces.get(id).map(|at| fit.screen(*at));
+    let near = graph.paths.iter().filter_map(|path| {
+        let ends = [line(&path.between[0])?, line(&path.between[1])?];
+        Some((off_segment(p, ends), path))
+    });
+    let best = near
+        .filter(|(d, _)| *d <= NEAR_LINE)
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    best.map(|(_, p)| p.id.clone())
 }
 
 const SECTION_FILLS: [Color32; 2] = [
@@ -125,12 +170,29 @@ impl EditScreen {
         };
         let rect = ui.available_rect_before_wrap();
         self.view_rect = Some(rect);
-        let response = ui.allocate_rect(rect, egui::Sense::click());
+        let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
         let fit = Fit::of(&laid, rect);
+        if response.drag_started()
+            && let Some(p) = ui.input(|i| i.pointer.press_origin())
+        {
+            self.graphing.from = space_at(&graph, &laid, fit.graph(p));
+        }
+        if response.drag_stopped()
+            && let Some(from) = self.graphing.from.take()
+            && let Some(p) = response.interact_pointer_pos()
+            && let Some(to) = space_at(&graph, &laid, fit.graph(p)).filter(|to| *to != from)
+            && let Some(editing) = &mut self.editing
+        {
+            let added = editing.add_graph_path(&from, &to, &PathChange::default());
+            if let Ok(path) = &added {
+                self.graphing.picked = Some(Picked::Path(path.id.clone()));
+            }
+            self.keep(added);
+        }
         if response.clicked()
             && let Some(p) = response.interact_pointer_pos()
         {
-            self.graph_click(&graph, &laid, fit.graph(p));
+            self.graph_click(&graph, &laid, fit, p);
         }
         let Some((graph, laid)) = self.graph_laid() else {
             return;
@@ -145,6 +207,12 @@ impl EditScreen {
             return;
         }
         self.draw_graph(painter, &graph, &laid, fit);
+        let pointer = ui.input(|i| i.pointer.latest_pos());
+        if let (Some(from), Some(to)) = (self.graphing.from.as_ref(), pointer)
+            && let Some(at) = laid.spaces.get(from)
+        {
+            painter.line_segment([fit.screen(*at), to], Stroke::new(2.0, PICKED));
+        }
     }
 
     fn draw_graph(&self, painter: &egui::Painter, graph: &Graph, laid: &Laid, fit: Fit) {
@@ -173,12 +241,39 @@ impl EditScreen {
                 continue;
             };
             let line = [fit.screen(*a), fit.screen(*b)];
+            let stroke = match picked == Some(&Picked::Path(p.id.clone())) {
+                true => Stroke::new(4.0, PICKED),
+                false => Stroke::new(2.0, LINE),
+            };
             match p.gate {
-                true => painter.extend(egui::Shape::dashed_line(&line, Stroke::new(2.0, LINE), 7.0, 6.0)),
+                true => painter.extend(egui::Shape::dashed_line(&line, stroke, 7.0, 6.0)),
                 false => {
-                    painter.line_segment(line, Stroke::new(2.0, LINE));
+                    painter.line_segment(line, stroke);
                 }
             }
+        }
+        let count = graph.routes.len() as f32;
+        let drawn = self.graphing.drawing.as_ref().map(|spaces| (None, spaces));
+        let routes = graph
+            .routes
+            .iter()
+            .enumerate()
+            .map(|(i, r)| (Some((i, r)), &r.spaces));
+        for (route, spaces) in routes.chain(drawn) {
+            let (color, shift, wide) = match route {
+                Some((i, r)) => {
+                    let wide = picked == Some(&Picked::Route(r.id.clone()));
+                    let shift = (i as f32 - (count - 1.0) / 2.0) * 5.0;
+                    (ROUTES[i % ROUTES.len()], shift, if wide { 6.0 } else { 3.0 })
+                }
+                None => (PICKED, 0.0, 4.0),
+            };
+            let points: Vec<Pos2> = spaces
+                .iter()
+                .filter_map(|id| laid.spaces.get(id))
+                .map(|at| fit.screen(*at) + vec2(shift, shift))
+                .collect();
+            painter.add(egui::Shape::line(points, Stroke::new(wide, color)));
         }
         for s in &graph.spaces {
             let Some(b) = laid.space_box(&s.id) else { continue };
@@ -211,12 +306,35 @@ impl EditScreen {
         }
     }
 
-    /// A click at `at` in the graph: on a space picks it, elsewhere in a section adds a space there,
-    /// and outside them lets go of what's picked.
-    fn graph_click(&mut self, graph: &Graph, laid: &Laid, at: [f32; 2]) {
+    /// A click at `p` on the view. While a route's drawn, one on a space adds it to the route.
+    /// Otherwise one on a space or a path picks it, one elsewhere in a section adds a space there,
+    /// and one outside them lets go of what's picked.
+    fn graph_click(&mut self, graph: &Graph, laid: &Laid, fit: Fit, p: Pos2) {
         self.graphing.typing.clear();
-        if let Some(space) = space_at(graph, laid, at) {
+        let at = fit.graph(p);
+        let space = space_at(graph, laid, at);
+        if let Some(drawing) = &mut self.graphing.drawing {
+            let Some(space) = space else { return };
+            let last = drawing.last().cloned();
+            let joined = |l: &String| graph.paths.iter().any(|p| p.joins(l, &space));
+            match last {
+                Some(l) if l == space => {}
+                Some(l) if !joined(&l) => {
+                    self.problem = Some(format!("There's no path from {l} to {space}."))
+                }
+                _ => {
+                    drawing.push(space);
+                    self.problem = None;
+                }
+            }
+            return;
+        }
+        if let Some(space) = space {
             self.graphing.picked = Some(Picked::Space(space));
+            return;
+        }
+        if let Some(path) = path_at(graph, laid, fit, p) {
+            self.graphing.picked = Some(Picked::Path(path));
             return;
         }
         let Some(section) = section_at(graph, laid, at) else {
@@ -267,10 +385,178 @@ impl EditScreen {
                 self.keep(added);
             }
         }
+        self.route_list(ui, &graph);
         match self.graphing.picked.clone() {
             Some(Picked::Section(id)) => self.section_settings(ui, &graph, &id),
             Some(Picked::Space(id)) => self.space_settings(ui, &graph, &id),
+            Some(Picked::Path(id)) => self.path_settings(ui, &graph, &id),
+            Some(Picked::Route(id)) => self.route_settings(ui, &graph, &id),
             None => {}
+        }
+    }
+
+    /// The routes, and drawing a new one.
+    fn route_list(&mut self, ui: &mut egui::Ui, graph: &Graph) {
+        next_row(ui);
+        ui.separator();
+        next_row(ui);
+        ui.label(theme::section("Routes"));
+        for r in &graph.routes {
+            next_row(ui);
+            let picked = Some(Picked::Route(r.id.clone()));
+            let now = self.graphing.picked == picked;
+            if ui.selectable_label(now, &r.name).clicked() {
+                self.graphing.typing.clear();
+                self.graphing.picked = picked;
+            }
+        }
+        next_row(ui);
+        let Some(drawing) = self.graphing.drawing.clone() else {
+            let draws = ui
+                .button("Draw a route")
+                .on_hover_text("Then click its spaces in order");
+            if draws.clicked() {
+                self.graphing.drawing = Some(Vec::new());
+                self.graphing.picked = None;
+            }
+            return;
+        };
+        let names: Vec<&str> = drawing
+            .iter()
+            .map(|id| graph.space(id).map_or(id.as_str(), |s| s.name.as_str()))
+            .collect();
+        ui.label(match names.is_empty() {
+            true => "Click the route's first space".to_string(),
+            false => names.join(" > "),
+        });
+        next_row(ui);
+        let field = egui::TextEdit::singleline(&mut self.graphing.new_route)
+            .hint_text("the route's name")
+            .desired_width(180.0);
+        ui.add(field);
+        let ready = drawing.len() >= 2 && !self.graphing.new_route.trim().is_empty();
+        next_row(ui);
+        if ui.add_enabled(ready, egui::Button::new("Add route")).clicked() {
+            let name = std::mem::take(&mut self.graphing.new_route);
+            let added = self
+                .editing
+                .as_mut()
+                .map(|e| e.add_graph_route(&name, &drawing, &RouteChange::default()));
+            if let Some(added) = added {
+                if let Ok(r) = &added {
+                    self.graphing.picked = Some(Picked::Route(r.id.clone()));
+                }
+                if self.keep(added) {
+                    self.graphing.drawing = None;
+                }
+            }
+        }
+        if ui.button("Cancel").clicked() {
+            self.graphing.drawing = None;
+        }
+    }
+
+    /// Path `id`'s ends, gate and note, and taking it away.
+    fn path_settings(&mut self, ui: &mut egui::Ui, graph: &Graph, id: &str) {
+        let Some(p) = graph.paths.iter().find(|p| p.id == id).cloned() else {
+            return;
+        };
+        let name = |s: &String| graph.space(s).map_or(s.clone(), |s| s.name.clone());
+        next_row(ui);
+        ui.separator();
+        next_row(ui);
+        ui.label(theme::section("Path"));
+        next_row(ui);
+        ui.label(format!(
+            "Between {} and {}",
+            name(&p.between[0]),
+            name(&p.between[1])
+        ));
+        let mut change = PathChange::default();
+        next_row(ui);
+        let mut gate = p.gate;
+        let check = ui.checkbox(&mut gate, "Gated");
+        if check
+            .on_hover_text("It starts out not traversable, as behind a portcullis or a locked door")
+            .changed()
+        {
+            change.gate = Some(gate);
+        }
+        next_row(ui);
+        let note = p.note.clone().unwrap_or_default();
+        let typing = &mut self.graphing.typing;
+        change.note = typing.field(ui, Id::unique(("path note", id)), "Note", &note, "", (300.0, 3));
+        next_row(ui);
+        if ui
+            .button("Remove")
+            .on_hover_text("A route that goes by it is left broken there")
+            .clicked()
+        {
+            let done = self.editing.as_mut().map(|e| e.remove_graph_path(id));
+            if let Some(done) = done
+                && self.keep(done)
+            {
+                self.graphing.picked = None;
+            }
+            return;
+        }
+        if change != PathChange::default()
+            && let Some(editing) = &mut self.editing
+        {
+            let done = editing.change_graph_path(id, &change);
+            self.keep(done);
+        }
+    }
+
+    /// Route `id`'s name, note and spaces, where it's broken, and taking it away.
+    fn route_settings(&mut self, ui: &mut egui::Ui, graph: &Graph, id: &str) {
+        let Some(r) = graph.routes.iter().find(|r| r.id == id).cloned() else {
+            return;
+        };
+        next_row(ui);
+        ui.separator();
+        next_row(ui);
+        ui.label(theme::section("Route"));
+        let mut change = RouteChange::default();
+        next_row(ui);
+        let typing = &mut self.graphing.typing;
+        change.name = typing.field(
+            ui,
+            Id::unique(("route name", id)),
+            "Name",
+            &r.name,
+            "",
+            (200.0, 1),
+        );
+        next_row(ui);
+        let note = r.note.clone().unwrap_or_default();
+        change.note = typing.field(ui, Id::unique(("route note", id)), "Note", &note, "", (300.0, 3));
+        next_row(ui);
+        let names: Vec<String> = r
+            .spaces
+            .iter()
+            .map(|s| graph.space(s).map_or(s.clone(), |s| s.name.clone()))
+            .collect();
+        ui.label(names.join(" > "));
+        for [a, b] in graph.breaks(&r) {
+            next_row(ui);
+            ui.label(theme::muted(format!("Broken: no path from {a} to {b}")));
+        }
+        next_row(ui);
+        if ui.button("Remove").clicked() {
+            let done = self.editing.as_mut().map(|e| e.remove_graph_route(id));
+            if let Some(done) = done
+                && self.keep(done)
+            {
+                self.graphing.picked = None;
+            }
+            return;
+        }
+        if change != RouteChange::default()
+            && let Some(editing) = &mut self.editing
+        {
+            let done = editing.change_graph_route(id, &change);
+            self.keep(done);
         }
     }
 

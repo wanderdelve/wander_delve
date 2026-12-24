@@ -50,6 +50,8 @@ pub(in crate::screens::edit) fn click_graph(h: &mut Window, at: [f32; 2]) {
     let pos = fit.screen(at);
     h.event(egui::Event::PointerMoved(pos));
     h.run_ok();
+    // One step between, since run_ok steps on while the dungeon loads, and a press that long
+    // isn't a click.
     for pressed in [true, false] {
         h.event(egui::Event::PointerButton {
             pos,
@@ -57,8 +59,9 @@ pub(in crate::screens::edit) fn click_graph(h: &mut Window, at: [f32; 2]) {
             pressed,
             modifiers: egui::Modifiers::NONE,
         });
-        h.run_ok();
+        h.step();
     }
+    h.run_ok();
 }
 
 pub(in crate::screens::edit) fn graph(h: &Window) -> Graph {
@@ -81,6 +84,10 @@ fn the_graph_is_only_a_dungeons_and_takes_the_views_place() {
     assert_eq!(h.state().0.brush.tool, Tool::Graph);
     assert!(h.query_by_label_contains("No sections yet").is_some());
     assert!(h.query_by_label("Level").is_none());
+    assert!(
+        h.query_by_label(super::super::you::HINT).is_none(),
+        "nothing to fly over"
+    );
 }
 
 #[test]
@@ -135,12 +142,10 @@ fn a_click_in_a_section_adds_a_space_and_its_settings_change_it() {
         );
     }
 
-    h.get_by_label("Kind").click();
-    h.run_ok();
+    press(&mut h, "Kind");
     press(&mut h, "boss");
     assert_eq!(graph(&h).spaces[0].kind, SpaceKind::Boss);
-    h.get_by_label("Section").click();
-    h.run_ok();
+    press(&mut h, "Section");
     press(&mut h, "Tower");
     assert_eq!(graph(&h).section_of("new-space").unwrap().id, "tower");
 
@@ -155,4 +160,125 @@ fn a_click_in_a_section_adds_a_space_and_its_settings_change_it() {
     );
     press(&mut h, "Remove");
     assert!(graph(&h).spaces.is_empty());
+}
+
+/// Drags the graph's view from `from` to `to`, in the layout's pixels.
+fn drag_graph(h: &mut Window, from: [f32; 2], to: [f32; 2]) {
+    let screen = &h.state().0;
+    let (_, laid) = screen.graph_laid().unwrap();
+    let fit = Fit::of(&laid, screen.view_rect.unwrap());
+    let (a, b) = (fit.screen(from), fit.screen(to));
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    h.event(egui::Event::PointerMoved(a));
+    h.run_ok();
+    h.event(button(a, true));
+    h.step();
+    for n in 1..=8 {
+        h.event(egui::Event::PointerMoved(a + (b - a) * (n as f32 / 8.0)));
+        h.step();
+    }
+    h.event(button(b, false));
+    h.run_ok();
+}
+
+/// A section with three spaces added by clicks: hall, then yard, then keep.
+fn three_spaces(h: &mut Window) {
+    press(h, "Graph");
+    h.state_mut().0.graphing.new_section = "Main floor".into();
+    h.run_ok();
+    press(h, "Add section");
+    // Apart, so no two clicks make a double-click.
+    for n in 0..3 {
+        let [x, y] = in_section(h, 0);
+        click_graph(h, [x + (n as f32 - 1.0) * 60.0, y]);
+    }
+}
+
+fn middle(h: &Window, id: &str) -> [f32; 2] {
+    h.state().0.graph_laid().unwrap().1.spaces[id]
+}
+
+#[test]
+fn a_drag_between_spaces_joins_them_and_a_click_on_the_path_picks_it() {
+    let (_dir, mut h) = cellar(Harness::builder());
+    three_spaces(&mut h);
+    let ids: Vec<String> = graph(&h).spaces.iter().map(|s| s.id.clone()).collect();
+    assert_eq!(ids, ["new-space", "new-space-2", "new-space-3"]);
+    let (a, b) = (middle(&h, "new-space"), middle(&h, "new-space-2"));
+    drag_graph(&mut h, a, b);
+    let g = graph(&h);
+    assert_eq!(g.paths.len(), 1, "{:?}", h.state().0.problem);
+    let id = g.paths[0].id.clone();
+    assert_eq!(h.state().0.graphing.picked, Some(Picked::Path(id.clone())));
+    press(&mut h, "Gated");
+    assert!(graph(&h).paths[0].gate);
+
+    h.state_mut().0.graphing.picked = None;
+    // The path's middle, once the spaces have moved to rows of their own.
+    let (a, b) = (middle(&h, "new-space"), middle(&h, "new-space-2"));
+    click_graph(&mut h, [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]);
+    assert_eq!(h.state().0.graphing.picked, Some(Picked::Path(id)));
+    press(&mut h, "Remove");
+    assert!(graph(&h).paths.is_empty());
+}
+
+#[test]
+fn a_route_is_drawn_by_clicking_its_spaces_in_order() {
+    let (_dir, mut h) = cellar(Harness::builder());
+    three_spaces(&mut h);
+    let (a, b, _) = (
+        middle(&h, "new-space"),
+        middle(&h, "new-space-2"),
+        middle(&h, "new-space-3"),
+    );
+    drag_graph(&mut h, a, b);
+    let (b, c) = (middle(&h, "new-space-2"), middle(&h, "new-space-3"));
+    drag_graph(&mut h, b, c);
+    assert_eq!(graph(&h).paths.len(), 2);
+
+    press(&mut h, "Draw a route");
+    for id in ["new-space", "new-space-3"] {
+        let at = middle(&h, id);
+        click_graph(&mut h, at);
+    }
+    assert!(
+        h.state()
+            .0
+            .problem
+            .as_deref()
+            .is_some_and(|p| p.contains("no path"))
+    );
+    assert_eq!(
+        h.state().0.graphing.drawing.as_ref().unwrap().len(),
+        1,
+        "not joined, so not added"
+    );
+    for id in ["new-space-2", "new-space-3"] {
+        let at = middle(&h, id);
+        click_graph(&mut h, at);
+    }
+    h.state_mut().0.graphing.new_route = "Straight through".into();
+    h.run_ok();
+    press(&mut h, "Add route");
+    let g = graph(&h);
+    assert_eq!(g.routes.len(), 1);
+    assert_eq!(g.routes[0].spaces, ["new-space", "new-space-2", "new-space-3"]);
+    assert_eq!(h.state().0.graphing.drawing, None);
+    assert_eq!(
+        h.state().0.graphing.picked,
+        Some(Picked::Route("straight-through".into()))
+    );
+    assert!(h.query_by_label("New space > New space > New space").is_some());
+
+    press(&mut h, "Draw a route");
+    assert!(h.state_mut().0.tool_escape(), "Escape stops drawing it");
+    assert_eq!(h.state().0.graphing.drawing, None);
+    press(&mut h, "Straight through");
+    press(&mut h, "Remove");
+    assert!(graph(&h).routes.is_empty());
 }

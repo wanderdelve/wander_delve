@@ -130,6 +130,9 @@ impl EditScreen {
     /// Where the pointer is on the map, across and down, and the ground's height there and the
     /// water's.
     fn under_pointer(&self) -> String {
+        if self.brush.tool == Tool::Graph {
+            return String::new();
+        }
         let Some([x, y, z]) = self.under else {
             return if self.indoors() {
                 "Height here -"

@@ -1180,7 +1180,8 @@ impl Screen for EditScreen {
                 ui.label("Opening the Land…");
             });
         }
-        if self.editing.is_some() {
+        // The graph's view isn't flown over.
+        if self.editing.is_some() && self.brush.tool != Tool::Graph {
             let in_rock = self.within() == Within::Rock;
             ui.label(theme::muted(if in_rock { you::ROCK_HINT } else { you::HINT }));
         }
