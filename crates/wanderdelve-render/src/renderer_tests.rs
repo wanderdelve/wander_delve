@@ -1396,6 +1396,97 @@ impl crate::ground::TileSource for Dungeon {
     }
 }
 
+/// The dungeon room alone, as a dungeon's ground is: no ground, and no outside.
+struct Walled;
+
+impl crate::ground::TileSource for Walled {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn has_outside(&self) -> bool {
+        false
+    }
+    fn plate_structures(
+        &self,
+        px: i64,
+        pz: i64,
+    ) -> Vec<(
+        wanderdelve_ground::Placement,
+        std::sync::Arc<wanderdelve_ground::Structure>,
+    )> {
+        Dungeon(false).plate_structures(px, pz)
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_dungeon_is_dark_round_its_structures_or_has_a_sky_over_scenery() {
+    use crate::scenery::{Backdrop, Scenery};
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Walled));
+    // Out past the room, looking at it over what's round it.
+    let camera = Camera {
+        at: Vec3::new(115.0, 20.0, 40.0),
+        heading: 0.0,
+        tilt: -8.0,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    let mut draw = |backdrop: Option<Backdrop>, name: &str| {
+        renderer.backdrop = backdrop;
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image
+    };
+    let dark = draw(None, "dungeon-dark");
+    let plain = draw(
+        Some(Backdrop {
+            scenery: Scenery::Plain,
+            extent: [100.0, 100.0, 130.0, 124.0],
+            foot_ft: 0.0,
+        }),
+        "dungeon-plain",
+    );
+    let bright = |p: [u8; 4]| u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2]);
+    let (sky, ground) = ((160, 5), (20, 170));
+    for at in [sky, ground] {
+        assert!(bright(dark.get_pixel(at.0, at.1).0) < 60, "dark round it");
+    }
+    let [r, _, b, _] = plain.get_pixel(sky.0, sky.1).0;
+    assert!(b > r && bright([r, 0, b, 0]) > 150, "a sky over it: {r} {b}");
+    let [r, g, b, _] = plain.get_pixel(ground.0, ground.1).0;
+    assert!(g > b && g > 40, "a plain under it: {r} {g} {b}");
+    // At its own times of day, darker by night.
+    let backdrop = renderer.backdrop;
+    let mut at = |time, name: &str| {
+        renderer.sky = crate::sky::Sky::at(&crate::day_night::sky_at(
+            crate::day_night::at_time(time).unwrap(),
+        ));
+        renderer.backdrop = backdrop;
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image
+    };
+    use wanderdelve_world::dungeons::SkyTime;
+    let noon = at(SkyTime::Noon, "dungeon-noon");
+    at(SkyTime::Dawn, "dungeon-dawn");
+    at(SkyTime::Dusk, "dungeon-dusk");
+    let midnight = at(SkyTime::Midnight, "dungeon-midnight");
+    let ground_of = |image: &image::RgbaImage| bright(image.get_pixel(ground.0, ground.1).0);
+    assert!(ground_of(&midnight) < ground_of(&noon), "darker by night");
+}
+
 #[test]
 #[ignore = "needs a GPU"]
 fn draws_the_marks_a_structures_theme_scatters() {

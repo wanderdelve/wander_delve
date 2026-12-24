@@ -17,6 +17,7 @@ pub mod moving;
 pub mod objects;
 pub mod overhead;
 pub mod particles;
+pub mod scenery;
 pub mod sea;
 pub mod shapes;
 pub mod sky;
@@ -63,6 +64,8 @@ pub struct Prepare<'a> {
     pub figures: Option<&'a crate::characters::figures::SharedFigures>,
     /// The light through caves' air, and a key that changes when it does.
     pub caves_light: (&'a std::sync::Arc<Vec<crate::lighting::window::CaveShine>>, u64),
+    /// The scenery round a dungeon under its sky, or None for none.
+    pub backdrop: Option<&'a crate::scenery::Backdrop>,
     /// The frame's time for making what's drawn.
     pub budget: &'a mut Budget,
     /// When it's drawn, in seconds on the frame's clock; or None while settling for a picture,

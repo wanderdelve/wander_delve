@@ -579,6 +579,7 @@ impl Open {
         world.renderer.placed_lights = step.placed_lights;
         world.renderer.object_reach_ft = step.object_reach_ft;
         world.renderer.sky = view.sky;
+        world.renderer.backdrop = view.backdrop;
         world.renderer.fogged = view.fogged;
         world.renderer.behind = view.behind;
         let same = match (&world.renderer.ground, &view.ground) {

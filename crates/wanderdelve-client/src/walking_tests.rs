@@ -45,3 +45,30 @@ fn a_step_however_long_stops_at_a_portal_s_surface_open_or_shut() {
         assert_eq!(walking.refused().as_deref(), shut, "only a shut one says why");
     }
 }
+
+#[test]
+fn a_dungeon_under_a_sky_has_scenery_round_its_structures_and_one_in_the_dark_none() {
+    use wanderdelve_world::dungeons::{Scenery, SkyKind};
+    let mut package = wanderdelve_source::testing::dungeon_world();
+    let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+    let source = Arc::new(wanderdelve_world::source::Source::package(set, &package.manifest.slug).unwrap());
+    let mut dungeon = wanderdelve_world::dungeons::dungeons_in(&source)
+        .into_values()
+        .next()
+        .unwrap();
+    let ground = Arc::new(Ground::of_dungeon(source.clone(), &dungeon).unwrap());
+    let land = Walking::new(
+        Arc::new(Ground::of(source, "main")),
+        &Character::default(),
+        "main",
+    );
+    assert_eq!(land.backdrop(), None, "a Land has its own");
+    dungeon.sky.scenery = Scenery::Mountains;
+    let mut inside = Walking::new(ground, &Character::default(), &dungeon.id);
+    inside.dungeon = Some(dungeon.clone());
+    let backdrop = inside.backdrop().expect("a sky over it");
+    assert_eq!(backdrop.scenery, Scenery::Mountains);
+    assert!(backdrop.inner_ft() > 10.0, "round its structures: {backdrop:?}");
+    inside.dungeon.as_mut().unwrap().sky.kind = SkyKind::Black;
+    assert_eq!(inside.backdrop(), None, "in the dark");
+}

@@ -166,6 +166,20 @@ impl Walking {
         }
     }
 
+    /// The scenery round the dungeon you're in, under its sky, or None on a Land or where it's dark.
+    pub fn backdrop(&self) -> Option<wanderdelve_render::scenery::Backdrop> {
+        let dungeon = self.dungeon.as_ref()?;
+        if dungeon.sky.kind == wanderdelve_world::dungeons::SkyKind::Black {
+            return None;
+        }
+        let [x0, z0, x1, z1, foot] = self.ground.dungeon_extent()?;
+        Some(wanderdelve_render::scenery::Backdrop {
+            scenery: dungeon.sky.scenery,
+            extent: [x0, z0, x1, z1].map(|v| v as f32),
+            foot_ft: foot as f32,
+        })
+    }
+
     /// Where your body is, while you're a ghost.
     pub fn body(&self, scene: &crate::scene::Scene) -> Option<crate::death::Body> {
         crate::death::body(scene, &self.continent, &self.portals, self.walker.at)

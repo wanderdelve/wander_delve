@@ -340,6 +340,7 @@ impl LookStep {
             sky: Sky::day(),
             fogged: true,
             sight_ft: None,
+            backdrop: None,
             behind: false,
             within: Default::default(),
             ground: None,

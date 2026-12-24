@@ -21,6 +21,7 @@ pub mod offscreen;
 pub mod particles;
 pub mod passes;
 pub mod renderer;
+pub mod scenery;
 pub mod settings;
 pub mod shapes;
 pub mod sky;

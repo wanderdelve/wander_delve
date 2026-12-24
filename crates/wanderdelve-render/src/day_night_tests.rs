@@ -99,3 +99,29 @@ fn a_place_with_no_outside_is_lit_the_same_at_every_hour() {
     assert!(noon.sky_light.1 > 0.5, "enough light to see by");
     assert_eq!(noon.ghost, 0.5, "a ghost still sees it grey");
 }
+
+#[test]
+fn a_dungeons_times_of_day_fall_in_their_parts_of_the_day_under_a_full_moon() {
+    use crate::day_night::{at_time, darkness, moon_age, phase_at, sky_at};
+    use wanderdelve_world::dungeons::SkyTime;
+    assert_eq!(at_time(SkyTime::World), None, "the World's own runs");
+    let phase = |t| phase_at(at_time(t).unwrap()).0;
+    assert_eq!(phase(SkyTime::Dawn), "dawn");
+    assert_eq!(phase(SkyTime::Dusk), "dusk");
+    assert_eq!(phase(SkyTime::Midnight), "night");
+    for t in [SkyTime::Morning, SkyTime::Noon, SkyTime::Afternoon] {
+        assert_eq!(darkness(at_time(t).unwrap()), 0.0, "{t:?} is day");
+    }
+    let sun = |t| sky_at(at_time(t).unwrap()).sun_dir;
+    let (morning, noon, afternoon) = (sun(SkyTime::Morning), sun(SkyTime::Noon), sun(SkyTime::Afternoon));
+    assert!(
+        noon.y > morning.y && noon.y > afternoon.y,
+        "the sun's highest at noon"
+    );
+    assert!(
+        morning.x * afternoon.x < 0.0,
+        "east in the morning, west after noon"
+    );
+    let age = moon_age(at_time(SkyTime::Midnight).unwrap());
+    assert!((age - 0.5).abs() < 0.05, "full at midnight: {age}");
+}

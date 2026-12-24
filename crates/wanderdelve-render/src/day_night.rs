@@ -26,6 +26,25 @@ const SUNSET: f64 = 12.0 + 62.0 + 12.0 / 2.0;
 pub const MIDDAY: f64 = (SUNRISE + SUNSET) / 2.0 / CYCLE_MINUTES;
 pub const MIDNIGHT: f64 = (12.0 + 62.0 + 12.0 + 12.0) / CYCLE_MINUTES;
 
+/// The moment one of a dungeon's times of day stands for, in cycles, on a day the moon's full; None
+/// for the World's own, which runs.
+pub fn at_time(time: wanderdelve_world::dungeons::SkyTime) -> Option<f64> {
+    use wanderdelve_world::dungeons::SkyTime;
+    let minute = match time {
+        SkyTime::World => return None,
+        SkyTime::Dawn => SUNRISE + 1.5,
+        SkyTime::Morning => 24.0,
+        SkyTime::Noon => MIDDAY * CYCLE_MINUTES,
+        SkyTime::Afternoon => 60.0,
+        SkyTime::Dusk => SUNSET - 1.0,
+        SkyTime::Midnight => MIDNIGHT * CYCLE_MINUTES,
+    };
+    Some(FULL_MOON_DAY + minute / CYCLE_MINUTES)
+}
+
+/// A day the moon's full on.
+const FULL_MOON_DAY: f64 = 3.0;
+
 /// The part of the day at `cycles`, and how far through it, 0 to 1.
 pub fn phase_at(cycles: f64) -> (&'static str, f64) {
     let mut minute = cycles.rem_euclid(1.0) * CYCLE_MINUTES;

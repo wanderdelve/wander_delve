@@ -351,6 +351,7 @@ impl AbilityStage {
             sky: Sky::day(),
             fogged: false,
             sight_ft: None,
+            backdrop: None,
             behind: false,
             within: Default::default(),
             ground: Some(self.lawn.clone()),

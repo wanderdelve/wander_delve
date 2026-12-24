@@ -111,6 +111,33 @@ impl Ground {
         })
     }
 
+    /// The box round a dungeon's structures, across the ground, x0, z0, x1, z1, and the foot of the
+    /// lowest; None for a Land or a dungeon with none. What's seen round it stands past it.
+    pub fn dungeon_extent(&self) -> Option<[f64; 5]> {
+        self.dungeon.as_ref()?;
+        let own = self.own_structures().ok()?;
+        let mut out: Option<[f64; 5]> = None;
+        for ps in own.iter() {
+            let [x0, y0, z0, x1, _, z1] = ps.prepared().bounds();
+            if !(x0.is_finite() && x1.is_finite()) {
+                continue;
+            }
+            for (x, z) in [(x0, z0), (x1, z0), (x0, z1), (x1, z1)] {
+                let (wx, wz) = ps.world(x, z);
+                let foot = y0 + ps.at()[1];
+                let e = out.get_or_insert([wx, wz, wx, wz, foot]);
+                *e = [
+                    e[0].min(wx),
+                    e[1].min(wz),
+                    e[2].max(wx),
+                    e[3].max(wz),
+                    e[4].min(foot),
+                ];
+            }
+        }
+        out
+    }
+
     /// Whether a move from a to b leaves a dungeon's structures for the outside.
     pub(crate) fn leaves_dungeon(&self, a: [f64; 3], b: [f64; 3]) -> Result<bool> {
         if self.dungeon.is_none() {

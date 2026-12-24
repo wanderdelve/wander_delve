@@ -414,11 +414,17 @@ impl Session {
         if let Some(you) = self.scene.you.as_ref() {
             self.scene.shown.insert(you.id, walking.walker.at);
         }
-        // Everyone sees the same sky: the server's time of day, run on by this clock.
-        let cycles = self
+        // Everyone sees the same sky: the server's time of day, run on by this clock, or the time a
+        // dungeon keeps.
+        let world_time = self
             .day
             .as_ref()
             .map(|(clock, said)| clock.cycles(self.moment().duration_since(*said).as_secs_f64()));
+        let cycles = walking
+            .dungeon
+            .as_ref()
+            .and_then(|d| wanderdelve_render::day_night::at_time(d.sky.time))
+            .or(world_time);
         self.show_icons(ui.ctx(), shared);
         // Nothing's heard, nor the music begun, till the sounds are listed.
         if self.heard(shared) {
@@ -945,6 +951,7 @@ impl Session {
             .yours
             .set(self.objects.shown(&self.crafts.nodes), self.objects.out());
         let timed = wanderdelve_render::timing::part("the world's objects and ground");
+        let backdrop = walking.backdrop();
         let drawn = walking.drawn.get_or_insert_with(|| {
             Arc::new(wanderdelve_render::objects::WithObjects {
                 inner: walking.ground.clone(),
@@ -963,6 +970,7 @@ impl Session {
             sky,
             fogged: true,
             sight_ft: walking.dungeon.as_ref().and_then(|d| d.sight_ft),
+            backdrop,
             behind: true,
             within: Default::default(),
             ground: Some(drawn.clone()),

@@ -48,6 +48,8 @@ pub struct Renderer {
     /// What the camera's in.
     pub within: Within,
     pub sky: Sky,
+    /// The scenery round a dungeon under a sky, or None: a dungeon without is in the dark.
+    pub backdrop: Option<crate::scenery::Backdrop>,
     /// Where the ground comes from, or None for none.
     pub ground: Option<Shared>,
     /// Ability effects' particles, or None for none.
@@ -170,6 +172,7 @@ impl Renderer {
             behind: false,
             within: Within::Air,
             sky,
+            backdrop: None,
             ground: None,
             particles: None,
             shapes: None,
@@ -237,6 +240,7 @@ impl Renderer {
             Box::new(ClutterPass::new(context)),
             // After the slabs' lids, which hide it inside boats.
             Box::new(SeaPass::new(context)),
+            Box::new(crate::passes::scenery::SceneryPass::new(context)),
             Box::new(GroundPass::new(context, paint)),
             // After the water, which waterfalls and foam show over.
             Box::new(MovingPass::new(context, moving)),
@@ -334,6 +338,7 @@ impl Renderer {
             marks: &self.marks,
             figures: self.figures.as_ref(),
             caves_light: (&self.lights.caves, self.lights.caves_key),
+            backdrop: self.backdrop.as_ref(),
             budget: &mut self.budget,
         };
         for each in &mut self.passes {
@@ -378,8 +383,10 @@ impl Renderer {
         self.prepare(gpu, camera, false);
         let seconds = self.seconds();
         let outside = self.ground.as_ref().is_none_or(|g| g.has_outside());
-        let murk = self.within.murk().or((!outside).then_some(crate::frame::NOWHERE));
-        let nowhere = (!outside).then(|| self.sky.nowhere());
+        // A dungeon with no sky over it is dark, and lit the same at every hour.
+        let dark = !outside && self.backdrop.is_none();
+        let murk = self.within.murk().or(dark.then_some(crate::frame::NOWHERE));
+        let nowhere = dark.then(|| self.sky.nowhere());
         let sky = nowhere.as_ref().unwrap_or(&self.sky);
         let uniforms = FrameUniforms::new(camera, murk, self.fog(), sky, seconds);
         gpu.queue
@@ -437,6 +444,7 @@ impl Renderer {
             let cut = !self.settings.clutter && name == "clutter";
             (self.within != Within::Rock || each.in_rock())
                 && (outside || name != "sea")
+                && (self.backdrop.is_some() || name != "scenery")
                 && !self.left_out.contains(&name)
                 && !cut
         };

@@ -894,6 +894,7 @@ impl EditScreen {
             sky: self.sky(),
             fogged: self.fogged,
             sight_ft: None,
+            backdrop: None,
             behind: false,
             within: self.within(),
             ground: self

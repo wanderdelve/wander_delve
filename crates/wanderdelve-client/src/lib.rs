@@ -401,6 +401,8 @@ pub struct WorldView {
     pub fogged: bool,
     /// How far you see there, in feet, where it's less than the options say.
     pub sight_ft: Option<f64>,
+    /// The scenery round a dungeon under its sky, or None.
+    pub backdrop: Option<wanderdelve_render::scenery::Backdrop>,
     /// Whether work no frame should wait on is done behind, as in play (`Renderer::behind`).
     pub behind: bool,
     /// What the camera's in.

@@ -132,3 +132,16 @@ fn a_copys_key_gives_its_dungeons_ground_and_a_continents_its_own() {
     assert_eq!(ids("cellar~1800000000000"), own);
     assert_ne!(ids("main"), own);
 }
+
+#[test]
+fn a_dungeons_extent_is_the_box_round_its_structures_from_the_lowest_foot() {
+    let (_dir, land, dungeon) = grounds();
+    assert_eq!(land.dungeon_extent(), None, "a Land has none");
+    let [x0, z0, x1, z1, foot] = dungeon.dungeon_extent().expect("its cottage");
+    assert!(
+        x0 <= 100.0 && x1 > 100.0 && z0 <= 100.0 && z1 > 100.0,
+        "{x0} {z0} {x1} {z1}"
+    );
+    assert!(x1 - x0 < 100.0 && z1 - z0 < 100.0, "a cottage's size");
+    assert!((foot - 10.0).abs() <= 2.0, "at the cottage's foot: {foot}");
+}
