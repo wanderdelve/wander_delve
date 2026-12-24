@@ -634,16 +634,16 @@ impl Touch {
     }
 
     /// Draws the controls, the registers labelled by `named(bar, slot)`, the name of what a
-    /// phone's bar holds there, "" for nothing, and ringed by `rings(bar)`, how much is to go of
-    /// each wait to show round the register firing `bar`, innermost first. While you arrange the
-    /// bars, `held` is the slot you've tapped to move.
+    /// phone's bar holds there, "" for nothing, and ringed and flashed by `waits(bar)`, what the
+    /// register firing `bar` shows of its waits. While you arrange the bars, `held` is the slot
+    /// you've tapped to move.
     pub fn draw(
         &self,
         painter: &egui::Painter,
         layout: &Layout,
         swimming: bool,
         named: impl Fn(usize, usize) -> String,
-        rings: impl Fn(usize) -> Vec<f32>,
+        waits: impl Fn(usize) -> crate::phone_hud::RegisterWaits,
         held: Option<(usize, usize)>,
     ) {
         let k = layout.scale;
@@ -695,9 +695,13 @@ impl Touch {
             };
             painter.circle(*at, REGISTER_RADIUS * k, fill, Stroke::new(2.0 * k, edge));
             if !self.binding {
-                for (n, share) in rings(bar).into_iter().enumerate() {
+                let shown = waits(bar);
+                for (n, share) in shown.rings.into_iter().enumerate() {
                     let radius = (REGISTER_RADIUS + WAIT_RING_OUT + n as f32 * WAIT_RING_STEP) * k;
                     wait_ring(painter, *at, radius, share, k);
+                }
+                if let Some(t) = shown.flash {
+                    ready_flash(painter, *at, t, k);
                 }
             }
             let width = 2.0 * (REGISTER_RADIUS - 6.0) * k;
@@ -840,6 +844,20 @@ fn wait_ring(painter: &egui::Painter, middle: Pos2, radius: f32, share: f32, k: 
         .collect();
     let left = Stroke::new(WAIT_RING_W * k, Color32::from_white_alpha(215));
     painter.add(egui::Shape::line(points, left));
+}
+
+/// How far past a register's rim its flash spreads as a wait ends.
+const FLASH_OUT: f32 = 12.0;
+
+/// A register's flash as a wait ends, `t` of the way through: its face lit and a bright ring
+/// spreading out from its rim, both fading.
+fn ready_flash(painter: &egui::Painter, middle: Pos2, t: f32, k: f32) {
+    let fade = (1.0 - t).clamp(0.0, 1.0);
+    let glow = Color32::from_rgba_unmultiplied(255, 240, 200, (110.0 * fade) as u8);
+    painter.circle_filled(middle, REGISTER_RADIUS * k, glow);
+    let ring = Color32::from_rgba_unmultiplied(255, 244, 214, (235.0 * fade) as u8);
+    let radius = (REGISTER_RADIUS + FLASH_OUT * t) * k;
+    painter.circle_stroke(middle, radius, Stroke::new((3.0 - 2.0 * t) * k, ring));
 }
 
 /// Where a flick `role` is doing is measured from: the middle of a register, or where a finger

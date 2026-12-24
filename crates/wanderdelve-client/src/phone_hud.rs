@@ -114,12 +114,27 @@ pub fn cooling<'a>(
 const RINGS: usize = 2;
 const RING_SECS: f64 = 60.0;
 
-/// The rings round a register whose bar holds `ids`: each of its two soonest ready waits, its
-/// ability's own or its school's lockout, under a minute left, soonest first, as its share of a
-/// minute, so a full ring is a minute to go. The global cooldown is left out, as it holds them all alike.
-pub fn register_rings(ids: &[String], scene: &Scene, book: &Book) -> Vec<f32> {
+/// How long a register flashes as one of its waits ends, and how long a wait has to be to flash
+/// as it ends, so that waits no longer than the global cooldown don't flash every time.
+const FLASH_SECS: f64 = 0.5;
+const FLASH_LEAST_SECS: f64 = 1.5;
+
+/// What a register shows of its bar's waits.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RegisterWaits {
+    /// Its rings, innermost first: each wait's share of a minute.
+    pub rings: Vec<f32>,
+    /// How far through its flash it is, 0 to 1, while a wait has just ended.
+    pub flash: Option<f32>,
+}
+
+/// What a register whose bar holds `ids` shows of its waits: its two soonest ready, its ability's
+/// own or its school's lockout, under a minute left, soonest first, each as its share of a minute,
+/// so a full ring is a minute to go; and a flash as one ends. The global cooldown is left out, as
+/// it holds them all alike.
+pub fn register_waits(ids: &[String], scene: &Scene, book: &Book) -> RegisterWaits {
     let class = scene.you.as_ref().map_or("", |you| you.class.as_str());
-    rings_of(
+    waits_of(
         ids,
         |id| {
             let own = scene.cooldowns.get(id).copied().unwrap_or_default();
@@ -131,26 +146,33 @@ pub fn register_rings(ids: &[String], scene: &Scene, book: &Book) -> Vec<f32> {
     )
 }
 
-/// What `register_rings` shows, each of `ids` waiting `wait(id)`, at `now`.
-pub fn rings_of(ids: &[String], wait: impl Fn(&str) -> crate::bars::Wait, now: f64) -> Vec<f32> {
+/// What `register_waits` shows, each of `ids` waiting `wait(id)`, at `now`.
+pub fn waits_of(ids: &[String], wait: impl Fn(&str) -> crate::bars::Wait, now: f64) -> RegisterWaits {
     let mut seen: Vec<&str> = Vec::new();
     let mut waits: Vec<crate::bars::Wait> = Vec::new();
+    let mut ended: Option<f64> = None;
     for id in ids.iter().filter(|id| !id.is_empty()) {
         if seen.contains(&id.as_str()) {
             continue;
         }
         seen.push(id);
         let w = wait(id);
+        let since = now - w.1;
         if w.1 > now && w.1 - now < RING_SECS {
             waits.push(w);
+        } else if (0.0..FLASH_SECS).contains(&since) && w.1 - w.0 > FLASH_LEAST_SECS {
+            ended = Some(ended.map_or(since, |e: f64| e.min(since)));
         }
     }
     waits.sort_by(|a, b| a.1.total_cmp(&b.1));
-    waits
-        .into_iter()
-        .take(RINGS)
-        .map(|w| ((w.1 - now) / RING_SECS) as f32)
-        .collect()
+    RegisterWaits {
+        rings: waits
+            .into_iter()
+            .take(RINGS)
+            .map(|w| ((w.1 - now) / RING_SECS) as f32)
+            .collect(),
+        flash: ended.map(|since| (since / FLASH_SECS) as f32),
+    }
 }
 
 /// Draws your cooldowns in their row along the bottom of `view`, each its ability's icon, or its

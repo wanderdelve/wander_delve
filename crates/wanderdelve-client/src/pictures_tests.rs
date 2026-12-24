@@ -607,11 +607,15 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                     fingers.feed(&events, &layout, false, false, 0.0, |_| false);
                 }
                 let named = |_: usize, _: usize| String::from("Flash Heal");
-                // The first register's two soonest waits ringed round it, the second's one.
-                let rings = |b: usize| match b {
-                    0 => vec![0.3, 0.75],
-                    1 => vec![0.6],
-                    _ => Vec::new(),
+                // The first register's two soonest waits ringed round it, the second's one, and the
+                // third flashing as one ends.
+                let rings = |b: usize| crate::phone_hud::RegisterWaits {
+                    rings: match b {
+                        0 => vec![0.3, 0.75],
+                        1 => vec![0.6],
+                        _ => Vec::new(),
+                    },
+                    flash: (b == 2).then_some(0.3),
                 };
                 fingers.draw(ui.painter(), &layout, false, named, rings, None);
                 return;
@@ -1235,7 +1239,7 @@ fn pictures_of_the_phone_controls() {
                 touch(3, TouchPhase::Start, layout.stick + vec2(10.0, -40.0)),
             ];
             fingers.feed(&events, &layout, true, false, 0.0, |_| false);
-            fingers.draw(ui.painter(), &layout, true, named, |_| Vec::new(), None);
+            fingers.draw(ui.painter(), &layout, true, named, |_| Default::default(), None);
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the controls");
@@ -1257,7 +1261,14 @@ fn pictures_of_arranging_a_phone_s_bars() {
             let layout = crate::touch::Layout::on(rect, 1.0);
             let mut fingers = crate::touch::Touch::default();
             fingers.binding = true;
-            fingers.draw(ui.painter(), &layout, false, named, |_| Vec::new(), Some((1, 4)));
+            fingers.draw(
+                ui.painter(),
+                &layout,
+                false,
+                named,
+                |_| Default::default(),
+                Some((1, 4)),
+            );
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the controls");
@@ -1284,7 +1295,7 @@ fn phone_picture(name: &str, mut show: impl FnMut(&egui::Context) + 'static) {
                 &layout,
                 false,
                 |_, _| String::new(),
-                |_| Vec::new(),
+                |_| Default::default(),
                 None,
             );
             show(ui.ctx());

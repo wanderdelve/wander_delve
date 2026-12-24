@@ -218,7 +218,7 @@ impl Session {
                 },
                 |b| {
                     let ids = bars.get(b).map_or(&[][..], Vec::as_slice);
-                    crate::phone_hud::register_rings(ids, &self.scene, book)
+                    crate::phone_hud::register_waits(ids, &self.scene, book)
                 },
                 self.bind_held,
             );

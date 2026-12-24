@@ -36,19 +36,26 @@ fn a_register_rings_its_two_soonest_ready_waits_under_a_minute() {
     let ids: Vec<String> = ["", "bolt", "long", "shield", "nova", "nova", "done", "heal"]
         .map(String::from)
         .into();
-    let rings = super::rings_of(&ids, wait, 15.0);
+    let at = |now| super::waits_of(&ids, wait, now);
     // Nova, 5 s to go, then shield's 10, as shares of a minute; bolt is third; long is past a
     // minute.
-    assert_eq!(rings, [5.0 / 60.0, 10.0 / 60.0]);
-    assert!(
-        super::rings_of(&ids, wait, 200.0).is_empty(),
-        "none under a minute"
-    );
-    assert_eq!(
-        super::rings_of(&ids, wait, 241.0).len(),
-        1,
-        "long, under a minute left"
-    );
+    assert_eq!(at(15.0).rings, [5.0 / 60.0, 10.0 / 60.0]);
+    assert!(at(200.0).rings.is_empty(), "none under a minute");
+    assert_eq!(at(241.0).rings.len(), 1, "long, under a minute left");
+}
+
+#[test]
+fn a_register_flashes_a_moment_as_a_wait_ends_but_not_for_one_as_short_as_the_global() {
+    let waits: HashMap<&str, crate::bars::Wait> = [("nova", (10.0, 20.0)), ("quick", (28.5, 30.0))]
+        .into_iter()
+        .collect();
+    let wait = |id: &str| waits.get(id).copied().unwrap_or_default();
+    let ids: Vec<String> = ["nova", "quick", "heal"].map(String::from).into();
+    let at = |now| super::waits_of(&ids, wait, now).flash;
+    assert_eq!(at(19.9), None, "still waiting");
+    assert_eq!(at(20.25), Some(0.5), "halfway through its flash");
+    assert_eq!(at(20.6), None, "over");
+    assert_eq!(at(30.1), None, "a wait a global cooldown long");
 }
 
 #[test]
