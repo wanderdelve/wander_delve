@@ -14,12 +14,9 @@ use std::f64::consts::PI;
 use super::super::bodies::Bodies;
 use super::super::body::BodyMesh;
 use super::super::look::Look;
-use super::super::math::{V3, add, js_round, lerp, mul};
-use super::super::mesh::{Bones, MeshOut, PathOpts, Ring, TubeOpts, bone};
+use super::super::math::{add, js_round, mul};
 use super::super::paint::Painter;
-use super::{
-    Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, index_of, joint, mirrored, scaled, shape_of, tag,
-};
+use super::{Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, joint, mirrored, shape_of};
 
 /// The areas its faces are tagged with, in named groups.
 const AREA_GROUPS: &[(&str, &[&str])] = &[(
@@ -31,7 +28,6 @@ const BODY: [&str; 10] = [
     "body_01", "body_02", "body_03", "body_04", "body_05", "body_06", "body_07", "body_08", "body_09",
     "body_10",
 ];
-const NECK: [&str; 3] = ["neck_01", "neck_02", "neck_03"];
 
 /// A look's species: its body's shape, or a snake's.
 fn serpent_of(look: &Look, bodies: &Bodies) -> Option<Shape> {
@@ -105,385 +101,26 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let r = sp.n("r", f64::NAN);
     let s = look.height / tall_of(&sp);
     let canonical = mirrored(&joints(&sp), 1.0);
-    let index = index_of(&canonical);
-    let at = |name: &str| canonical[index[name]].at;
     let build = 0.8 + 0.4 * look.build;
     let big = sp.n("head", f64::NAN) * (0.8 + 0.4 * look.head);
-    let (scales, belly, mark, dark) = (tag("scales"), tag("belly"), tag("markings"), tag("dark"));
-    let mut out = MeshOut::painted(
-        index.clone(),
-        Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s),
-    );
-
-    // The body, tail tip to the back of the head, a ring at each joint and between: a point
-    // between two joints follows the first; one at a joint is shared with its parent.
-    let chain = |names: &[&str]| {
-        let mut rows: Vec<(V3, Bones, f64)> = vec![(at(names[0]), bone(names[0]), 0.0)];
-        for i in 1..names.len() {
-            rows.push((
-                lerp(at(names[i - 1]), at(names[i]), 0.5),
-                bone(names[i - 1]),
-                i as f64 - 0.5,
-            ));
-            rows.push((
-                at(names[i]),
-                vec![(names[i - 1].to_string(), 0.5), (names[i].to_string(), 0.5)],
-                i as f64,
-            ));
-        }
-        rows
+    let shape = crate::characters::toon::beast::serpent::SerpentShape {
+        r: r as f32,
+        build: build as f32,
+        big: big as f32,
+        markings: sp.text("markings").unwrap_or("").to_string(),
+        hood: sp.truthy("hood"),
+        legs: sp.truthy("legs"),
+        fangs: sp.truthy("fangs"),
+        fin: sp.truthy("fin"),
+        wings: sp.truthy("wings"),
+        crest: sp.truthy("crest"),
+        maw: sp.truthy("maw"),
+        s,
     };
-    let mut back_names = vec!["pelvis"];
-    back_names.extend(BODY);
-    back_names.push("tail_end");
-    let mut back = chain(&back_names);
-    back.reverse();
-    let mut front_names = vec!["pelvis"];
-    front_names.extend(NECK);
-    front_names.push("head");
-    let front = chain(&front_names);
-    // The body's radius at a place along it: k joints behind the pelvis (negative) or ahead of it.
-    let radius = |k: f64| {
-        r * if k >= 0.0 {
-            1.0 - 0.08 * k
-        } else if k > -4.0 {
-            1.0
-        } else {
-            (1.0 - (-k - 4.0) / 7.5).max(0.08)
-        }
-    };
-    let rows: Vec<(V3, Bones, f64)> = back
-        .into_iter()
-        .map(|(p, b, k)| (p, b, -k))
-        .chain(front.into_iter().skip(1))
-        .collect();
-    let markings = sp.text("markings").map(str::to_string);
-    let none_marked = !sp.truthy("markings") || markings.as_deref() == Some("none");
-    let pattern = |band: usize, angle: f64| {
-        let a = angle.abs();
-        if a < 1.0 {
-            return belly.clone();
-        }
-        if a < 1.7 {
-            return scales.clone();
-        }
-        match markings.as_deref() {
-            Some("bands") => {
-                return if band % 4 < 2 {
-                    mark.clone()
-                } else {
-                    scales.clone()
-                };
-            }
-            Some("rings") => {
-                return if band % 2 == 1 {
-                    scales.shade_clamped(0.82)
-                } else {
-                    scales.clone()
-                };
-            }
-            _ => {}
-        }
-        if none_marked {
-            return if a > 2.4 { mark.clone() } else { scales.clone() };
-        }
-        if (band.is_multiple_of(3) && a > 2.3) || (band % 3 == 1 && a > 1.9 && a < 2.6) {
-            mark.clone()
-        } else {
-            scales.clone()
-        }
-    };
-    let points: Vec<V3> = rows.iter().map(|(p, _, _)| *p).collect();
-    let radii: Vec<f64> = rows.iter().map(|(_, _, k)| radius(*k) * build).collect();
-    out.path(
-        &points,
-        &radii,
-        10,
-        &pattern,
-        &|i| rows[i].1.clone(),
-        &PathOpts::carried(),
-    );
-
-    // The head: a wedge, wide behind and flat, the jaw under it on its own bone.
-    let face = [0.0, -0.15, 1.0];
-    let head_at = at("head");
-    let hp = |x: f64, dy: f64, dz: f64| add(head_at, mul(add([x, dy, 0.0], mul(face, dz)), big));
-    let ring = |dz: f64, dy: f64, rx: f64, rz: f64, bones: Bones| {
-        Ring::new(hp(0.0, dy, dz), face, rx * big, rz * big, bones)
-    };
-    let skull: Vec<Ring> = [
-        [-0.3, 0.0, 0.28, 0.24],
-        [0.0, 0.03, 0.42, 0.24],
-        [0.35, 0.02, 0.38, 0.2],
-        [0.7, -0.01, 0.27, 0.14],
-        [0.95, -0.04, 0.16, 0.09],
-    ]
-    .iter()
-    .map(|&[dz, dy, rx, rz]| ring(dz, dy, rx, rz, bone("head")))
-    .collect();
-    if sp.truthy("maw") {
-        // A round mouth facing ahead, ringed with teeth pointing in, dark within.
-        let mouth: Vec<Ring> = [[-0.3, 0.55], [0.1, 0.62], [0.4, 0.66], [0.5, 0.6]]
-            .iter()
-            .map(|&[dz, rx]| Ring::new(hp(0.0, 0.0, dz), face, rx * big, rx * big, bone("head")))
-            .collect();
-        out.tube(
-            &mouth,
-            14,
-            &|band, _| {
-                if band == 2 {
-                    scales.shade_clamped(0.75)
-                } else {
-                    scales.clone()
-                }
-            },
-            &TubeOpts {
-                open: true,
-                ..TubeOpts::default()
-            },
-        );
-        out.gem(hp(0.0, 0.0, 0.3), 0.5 * big, &dark, &bone("head"));
-        for k in 0..12 {
-            let a = (k as f64 / 12.0) * TAU;
-            let (x, y) = (a.cos(), a.sin());
-            out.path(
-                &[hp(x * 0.55, y * 0.55, 0.45), hp(x * 0.3, y * 0.3, 0.55)],
-                &[0.07 * big, 0.005 * big],
-                4,
-                &|_, _| tag("teeth"),
-                &|_| bone("jaw"),
-                &PathOpts::capped(),
-            );
-        }
-    } else {
-        out.tube(
-            &skull,
-            10,
-            &|band, angle| {
-                if angle.abs() < 1.0 {
-                    belly.clone()
-                } else if band == 1 && angle.abs() > 2.4 {
-                    mark.clone()
-                } else {
-                    scales.clone()
-                }
-            },
-            &TubeOpts {
-                end_color: Some(scales.shade_clamped(0.7)),
-                ..TubeOpts::default()
-            },
-        );
-        let jaw: Vec<Ring> = [
-            [-0.05, -0.12, 0.36, 0.1],
-            [0.45, -0.15, 0.3, 0.08],
-            [0.88, -0.14, 0.15, 0.05],
-        ]
-        .iter()
-        .map(|&[dz, dy, rx, rz]| ring(dz, dy, rx, rz, bone("jaw")))
-        .collect();
-        out.tube(
-            &jaw,
-            8,
-            &|_, angle| {
-                if angle.abs() < 1.4 {
-                    belly.clone()
-                } else {
-                    scales.clone()
-                }
-            },
-            &TubeOpts::default(),
-        );
-        for side in [-1.0, 1.0] {
-            out.gem(
-                hp(side * 0.34, 0.1, 0.35),
-                0.07 * big,
-                &tag("eyes"),
-                &bone("head"),
-            );
-            out.gem(hp(side * 0.37, 0.1, 0.37), 0.03 * big, &dark, &bone("head"));
-            out.path(
-                &[hp(side * 0.13, -0.1, 0.75), hp(side * 0.13, -0.3, 0.72)],
-                &[0.035 * big, 0.004 * big],
-                4,
-                &|_, _| tag("teeth"),
-                &|_| bone("head"),
-                &PathOpts::capped(),
-            );
-            // A centipede's fangs curl forward and in under its head.
-            if sp.truthy("fangs") {
-                out.path(
-                    &[
-                        hp(side * 0.3, -0.2, 0.1),
-                        hp(side * 0.42, -0.3, 0.55),
-                        hp(side * 0.15, -0.32, 0.95),
-                    ],
-                    &[0.08, 0.05, 0.005].map(|r| r * big),
-                    5,
-                    &|_, _| mark.clone(),
-                    &|_| bone("jaw"),
-                    &PathOpts::carried(),
-                );
-            }
-        }
-    }
-    if sp.truthy("crest") {
-        // Feathers swept back from the crown.
-        for [x, len] in [[0.0, 1.1], [-0.15, 0.85], [0.15, 0.85]] {
-            out.path(
-                &[
-                    hp(x, 0.2, 0.1),
-                    hp(x * 1.5, 0.55, -0.35 * len),
-                    hp(x * 2.0, 0.6, -0.9 * len),
-                ],
-                &[0.08, 0.06, 0.01].map(|r| r * big),
-                5,
-                &|_, _| mark.clone(),
-                &|_| bone("head"),
-                &PathOpts::carried(),
-            );
-        }
-    }
-    if sp.truthy("legs") {
-        // Short legs out and down from each joint, banded, the last pairs smaller.
-        for i in 0..10 {
-            for side in ["l", "r"] {
-                let x = if side == "l" { 1.0 } else { -1.0 };
-                let name = format!("leg_{i}_{side}");
-                let hip = at(&name);
-                let k = 1.0 - 0.05 * i as f64;
-                let knee = add(hip, [x * r * 1.1 * k, r * 0.5, 0.1]);
-                let foot = [hip[0] + x * r * 1.7 * k, 0.0, hip[2] + 0.3];
-                out.path(
-                    &[hip, knee, foot],
-                    &[0.11, 0.08, 0.02].map(|v| v * k),
-                    5,
-                    &|band, _| if band > 0 { mark.clone() } else { scales.clone() },
-                    &|_| bone(&name),
-                    &PathOpts::capped(),
-                );
-            }
-        }
-    }
-    if sp.truthy("fin") {
-        // A low fin along the back, from behind the head to the tail, both faces drawn.
-        let mut along = vec!["neck_01", "pelvis"];
-        along.extend(BODY);
-        for i in 0..along.len() - 1 {
-            let (a, b) = (at(along[i]), at(along[i + 1]));
-            let h = |n: f64| r * (0.9 - 0.05 * n);
-            let corners = [
-                add(a, [0.0, h(0.0) * 0.9, 0.0]),
-                add(b, [0.0, h(0.0) * 0.9, 0.0]),
-                add(b, [0.0, h(0.0) + h(i as f64 + 1.0), 0.0]),
-                add(a, [0.0, h(0.0) + h(i as f64), 0.0]),
-            ];
-            let (ba, bb) = (bone(along[i]), bone(along[i + 1]));
-            let inside = add(a, [3.0, 0.0, 0.0]);
-            for toward in [false, true] {
-                out.face(
-                    [corners[0], corners[1], corners[2]],
-                    &mark,
-                    &ba,
-                    inside,
-                    Some([&ba, &bb, &bb]),
-                    toward,
-                );
-                out.face(
-                    [corners[0], corners[2], corners[3]],
-                    &mark,
-                    &ba,
-                    inside,
-                    Some([&ba, &bb, &ba]),
-                    toward,
-                );
-            }
-        }
-    }
-    if sp.truthy("wings") {
-        // Feathered wings: the arm, with long feathers fanning back from it, both faces drawn.
-        for side in ["l", "r"] {
-            let x = if side == "l" { 1.0 } else { -1.0 };
-            let (one, two) = (format!("wing_01_{side}"), format!("wing_02_{side}"));
-            let (sh, w) = (at(&one), at(&two));
-            let tip = add(w, [x * 2.4, 0.4, -0.6]);
-            out.path(
-                &[sh, w, tip],
-                &[0.12, 0.08, 0.02],
-                6,
-                &|_, _| scales.clone(),
-                &|i| bone(if i > 0 { &two } else { &one }),
-                &PathOpts::carried(),
-            );
-            for k in 0..9 {
-                let t = k as f64 / 8.0;
-                let root = if t < 0.5 {
-                    lerp(tip, w, t * 2.0)
-                } else {
-                    lerp(w, sh, (t - 0.5) * 2.0)
-                };
-                let end = add(root, [x * (0.9 - 0.8 * t), -0.3 - 0.4 * t, -2.8 + 0.8 * t]);
-                let wide = [0.0, 0.3, 0.0];
-                let b = bone(if t < 0.5 { &two } else { &one });
-                let color = if k % 2 == 1 { &mark } else { &belly };
-                let inside = add(root, [0.0, 6.0, 0.0]);
-                for toward in [false, true] {
-                    out.face(
-                        [root, add(lerp(root, end, 0.5), wide), end],
-                        color,
-                        &b,
-                        inside,
-                        None,
-                        toward,
-                    );
-                    out.face(
-                        [root, end, add(lerp(root, end, 0.5), mul(wide, -1.0))],
-                        color,
-                        &b,
-                        inside,
-                        None,
-                        toward,
-                    );
-                }
-            }
-        }
-    }
-
-    // A hood: a flap each side of the upper neck, spread, both faces drawn.
-    if sp.truthy("hood") {
-        let (n2, n3, h) = (at("neck_02"), at("neck_03"), at("head"));
-        for x in [-1.0, 1.0] {
-            let edge: [(V3, Bones); 5] = [
-                (lerp(n2, n3, 0.1), bone("neck_02")),
-                (
-                    add(lerp(n2, n3, 0.3), [x * 0.9 * r * 2.2, 0.0, -0.1]),
-                    bone("neck_02"),
-                ),
-                (
-                    add(lerp(n3, h, 0.1), [x * 1.0 * r * 2.2, 0.0, -0.05]),
-                    bone("neck_03"),
-                ),
-                (
-                    add(lerp(n3, h, 0.6), [x * 0.6 * r * 2.2, 0.0, 0.0]),
-                    bone("neck_03"),
-                ),
-                (
-                    lerp(n3, h, 0.85),
-                    vec![("neck_03".to_string(), 0.5), ("head".to_string(), 0.5)],
-                ),
-            ];
-            let behind = add(lerp(n2, h, 0.5), [0.0, 0.0, -3.0]);
-            for i in 1..edge.len() - 1 {
-                let corners = [&edge[0], &edge[i], &edge[i + 1]];
-                let points = corners.map(|(p, _)| *p);
-                let weights = [&corners[0].1, &corners[1].1, &corners[2].1];
-                out.face(points, &scales, &corners[0].1, behind, Some(weights), false);
-                let color = if i == 2 { &mark } else { &belly };
-                out.face(points, color, &corners[0].1, behind, Some(weights), true);
-            }
-        }
-    }
-
-    Some(scaled(out, &canonical, s, false))
+    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
+    Some(crate::characters::toon::beast::serpent::mesh(
+        &shape, &painter, &canonical,
+    ))
 }
 
 /// The body's bones bent side to side in a wave running back down it, at phase `u`, each `lag`
@@ -767,6 +404,6 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
 
 #[cfg(test)]
 #[test]
-fn serpents_are_built_and_posed_as_the_old_client_did() {
-    super::tests::check(&["serpent"]);
+fn every_serpents_body_is_sound_in_every_coloration() {
+    super::tests::check_rebuilt(&["serpent"]);
 }
