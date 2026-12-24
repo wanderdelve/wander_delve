@@ -79,3 +79,108 @@ fn a_ladder_too_long_too_flat_or_with_nowhere_at_its_top_isnt() {
     assert!(of(30.0).contains(&"flat"), "{whys:?}");
     assert!(of(10.0).contains(&"long"), "{whys:?}");
 }
+
+#[test]
+fn a_ladder_reaching_a_top_leans_toward_it_with_its_front_away_fitting_whole_segments() {
+    use crate::ladders::{Reach, reaching};
+    let back = reaching(2.0, [0.0, 10.0, 0.0], [0.0, 20.0, -2.0]).unwrap();
+    let length = 104f64.sqrt();
+    assert_eq!(
+        back,
+        Reach {
+            turn: 0.0,
+            tilt: -11.3099,
+            segments: 5,
+            scale: (length / 10.0 * 100.0).round() / 100.0
+        }
+    );
+    let east = reaching(2.0, [0.0, 10.0, 0.0], [3.0, 20.0, 0.0]).unwrap();
+    assert_eq!(
+        (east.turn, east.segments),
+        (270.0, 5),
+        "facing west, away from it"
+    );
+    assert_eq!(
+        reaching(2.0, [0.0; 3], [0.0, 9.0, 0.0]).unwrap().segments,
+        5,
+        "4.5 rounds up"
+    );
+    assert!(
+        reaching(2.0, [0.0, 10.0, 0.0], [0.0, 5.0, 0.0])
+            .unwrap_err()
+            .contains("higher")
+    );
+    assert!(
+        reaching(2.0, [0.0; 3], [0.0, 300.0, 0.0])
+            .unwrap_err()
+            .contains("longer than 256")
+    );
+}
+
+#[test]
+fn a_ladder_placed_to_reach_a_ledge_is_ready_and_keeps_its_own_spots() {
+    let (_d, mut e) = with(&[]);
+    let mut p = ladder(127.0, 1, 0.0);
+    p.spots = Some(e.ladder_spots(&p, Some([0.0, 0.0, 3.0]), None).unwrap());
+    let placed = e.place_ladder(p, [100.0, 20.0, 126.0]).unwrap();
+    assert_eq!((placed.segments, placed.turn), (5, 0.0));
+    assert!(placed.tilt < -5.0 && placed.tilt > -6.5, "{}", placed.tilt);
+    assert_eq!(placed.spots.unwrap().foot, [0.0, 0.0, 3.0]);
+    assert_eq!(placed.spots.unwrap().top, [0.0, 0.0, -2.0], "its kind's");
+    assert_eq!(whys(&e), []);
+    let post = Placement::new("block", 0.0, 0.0);
+    assert!(
+        e.place_ladder(post, [0.0, 20.0, 0.0])
+            .unwrap_err()
+            .contains("isn't a ladder")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn delvedit_places_a_ladder_to_reach_a_ledge_and_changes_its_spots() {
+    use crate::cli_tests::{delvedit, test_packages};
+    let (d, _) = with(&[]);
+    let packages = test_packages(d.path());
+    let (land, packages) = (d.path().join("bare"), packages.to_str().unwrap().to_string());
+    let land = land.to_str().unwrap();
+    let placed = delvedit(&[
+        "object",
+        "place",
+        land,
+        "--kind",
+        "ladder",
+        "--at",
+        "100,127",
+        "--reach",
+        "100,20,126",
+        "--top",
+        "0,0,-2.5",
+        "--packages",
+        &packages,
+    ])
+    .unwrap();
+    assert_eq!(placed["segments"], 5, "{placed}");
+    assert_eq!(
+        placed["spots"],
+        json!({"foot": [0.0, 0.0, 2.5], "top": [0.0, 0.0, -2.5]})
+    );
+    let change = r#"{"spots": "as-kind"}"#;
+    let changed = delvedit(&[
+        "object",
+        "change",
+        land,
+        "--pick",
+        "100,127",
+        change,
+        "--packages",
+        &packages,
+    ])
+    .unwrap();
+    assert_eq!(changed[0].get("spots"), None, "{changed}");
+    let why = delvedit(&[
+        "object", "place", land, "--kind", "ladder", "--at", "0,0", "--top", "1,2",
+    ])
+    .unwrap_err();
+    assert!(why.to_string().contains("X,Y,Z"), "{why}");
+}

@@ -15,6 +15,8 @@ pub enum ObjectCommand {
     Place {
         #[command(flatten)]
         land: OnLand,
+        #[command(flatten)]
+        among: Among,
         /// Its kind: another package's object, `<slug>:<id>`, or by bare id one of the package's.
         #[arg(long)]
         kind: String,
@@ -43,6 +45,18 @@ pub enum ObjectCommand {
         /// On the ground, how far over it, -8 to 7.75 ft.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         lift: f64,
+        /// For a ladder, where its top reaches, X,Y,Z in feet: it's turned, leant, given as many
+        /// segments as come nearest and scaled a little to fit, in place of --turn, --tilt,
+        /// --segments and --scale. Its front, where climbers stand, faces away from its lean.
+        #[arg(long, value_parser = point, allow_hyphen_values = true)]
+        reach: Option<[f64; 3]>,
+        /// For a ladder, where it puts you at its foot, X,Y,Z feet from its foot in its own axes at
+        /// its scale: Y up, Z out its front. Its kind's spot if left out.
+        #[arg(long, value_parser = point, allow_hyphen_values = true)]
+        foot: Option<[f64; 3]>,
+        /// For a ladder, where it puts you at its top, X,Y,Z feet from its top, as --foot.
+        #[arg(long, value_parser = point, allow_hyphen_values = true)]
+        top: Option<[f64; 3]>,
     },
     /// Lists the objects within a radius of a point, nearest first. Changes nothing.
     Near {
@@ -86,7 +100,8 @@ pub enum ObjectCommand {
         #[arg(long = "pick", value_parser = place, allow_hyphen_values = true, required = true)]
         picks: Vec<[f64; 2]>,
         /// The change, as JSON: any of `scale`, `lift`, `tilt` and `spin` (degrees, as `place`
-        /// takes them), `segments`, `blocking` (none, low, full or as-kind),
+        /// takes them), `segments`, a ladder's `spots` ({"foot": [x, y, z], "top": [x, y, z]} as
+        /// `place` takes them, or as-kind), `blocking` (none, low, full or as-kind),
         /// `night` (true, false or as-kind), `keepHeight` and `settings`, whose `label`, `text`,
         /// `look`, `inLibrary`, `set`, `loot`, `secret`, `present`, `texts` and `colors` are set, or
         /// taken away by null. `text` is what it says when it's read. `texts` is what's written on
@@ -810,6 +825,18 @@ pub(super) fn surface(text: &str) -> Result<Value, String> {
     }
 }
 
+/// A point given as X,Y,Z, in feet.
+pub(super) fn point(text: &str) -> Result<[f64; 3], String> {
+    let parts: Vec<f64> = text
+        .split(',')
+        .map(|v| v.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
+        .collect::<Option<_>>()
+        .ok_or("give a point as X,Y,Z in feet")?;
+    parts
+        .try_into()
+        .map_err(|_| "give a point as X,Y,Z in feet".to_string())
+}
+
 /// A turn given as YAW,PITCH,ROLL.
 pub(super) fn turn3(text: &str) -> Result<[f64; 3], String> {
     let parts: Vec<f64> = text
@@ -889,6 +916,7 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
     match command {
         ObjectCommand::Place {
             land,
+            among,
             kind,
             at,
             y,
@@ -898,8 +926,16 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
             scale,
             segments,
             lift,
+            reach,
+            foot,
+            top,
         } => {
-            let mut editing = editing(&land)?;
+            let ladder = reach.is_some() || foot.is_some() || top.is_some();
+            let mut editing = if ladder {
+                opened_among(&land, &among)?
+            } else {
+                editing(&land)?
+            };
             let mut p = Placement::new(&kind, at[0], at[1]);
             if let Some(y) = y {
                 p.at = vec![at[0], y, at[1]];
@@ -908,7 +944,14 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
             p.tilt = crate::placing::ten_thousandth(tilt);
             p.spin = crate::placing::ten_thousandth(clockwise::degrees(spin)) % 360.0;
             p.segments = segments;
-            let placed = editing.place_object(p).map_err(anyhow::Error::msg)?;
+            if foot.is_some() || top.is_some() {
+                p.spots = Some(editing.ladder_spots(&p, foot, top).map_err(anyhow::Error::msg)?);
+            }
+            let placed = match reach {
+                Some(top) => editing.place_ladder(p, top),
+                None => editing.place_object(p),
+            }
+            .map_err(anyhow::Error::msg)?;
             saved(editing, clockwise::objects(serde_json::to_value(placed)?))
         }
         ObjectCommand::Near { land, at, radius } => {

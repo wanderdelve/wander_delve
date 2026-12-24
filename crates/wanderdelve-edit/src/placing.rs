@@ -47,6 +47,8 @@ pub struct Change {
     pub spin: Option<f64>,
     /// How many segments of a repeating kind it has, 1 to 256.
     pub segments: Option<u16>,
+    /// A ladder's own spots, or `as-kind` for its kind's.
+    pub spots: Option<OwnOr<wanderdelve_source::placements::Spots>>,
     /// Its own blocking, or `as-kind` for its kind's.
     pub blocking: Option<OwnOr<Blocking>>,
     /// Whether its light shines only at night, or `as-kind` for as its kind says.
@@ -456,6 +458,12 @@ impl Editing {
             }
             if let Some(segments) = change.segments {
                 p.segments = segments;
+            }
+            if let Some(spots) = change.spots {
+                p.spots = match spots {
+                    OwnOr::Own(s) => Some(s),
+                    OwnOr::AsKind => None,
+                };
             }
             if let Some(blocking) = change.blocking {
                 p.blocking = match blocking {
