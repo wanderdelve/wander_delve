@@ -138,3 +138,25 @@ fn blocked_in_a_room() {
     let shut = g.shut.by.lock().unwrap().clone();
     assert!(shut.is_empty(), "closed {shut:?}");
 }
+
+/// A corridor 240 ft long and 24 wide, open at neither end.
+const NAV_CORRIDOR: &str = r#"{"id": "stru0001", "floors": [{"id": "g", "height": 10,
+    "areas": [[[0, 0], [240, 0], [240, 24], [0, 24]]],
+    "walls": [
+        {"from": [0, 0], "to": [240, 0]}, {"from": [240, 0], "to": [240, 24]},
+        {"from": [240, 24], "to": [0, 24]}, {"from": [0, 24], "to": [0, 0]}]}]}"#;
+
+/// A way the length of a long corridor finds its way past a crate nearly across it at the far
+/// end, however much of the corridor the search round it has to look over.
+#[test]
+fn goes_round_furniture_at_the_end_of_a_long_corridor() {
+    let (_dir, g) = nav_hall_world_with(NAV_CORRIDOR, &[nav_crate(670.0, 452.0, 3.0, 16.0)]);
+    let floor = height_at_fixture(460.0, 450.0);
+    // past the fixture's tree at (467.5, 454.5)
+    let (from, to) = ([480.0, floor, 452.0], [678.0, floor, 452.0]);
+    let (way, inside) = g.way_inside(from, to, 1.0).unwrap();
+    assert!(inside, "not inside");
+    let way = way.expect("no way round");
+    assert_eq!(*way.last().unwrap(), to);
+    assert!(way.len() > 1, "goes straight through it: {way:?}");
+}

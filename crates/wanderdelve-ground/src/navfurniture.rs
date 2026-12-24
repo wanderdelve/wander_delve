@@ -15,8 +15,10 @@ use crate::{Ground, Result};
 
 /// The fine grid's cells.
 const NAV_FURN_FT: f64 = 1.0;
-/// The most cells a search round furniture looks at.
+/// The most cells a search round furniture looks at, at least,
 const NAV_FURN_WORK: usize = 4000;
+/// and at most, however much of the rooms it crosses there is: as many cells as they cover.
+const NAV_FURN_MOST_WORK: usize = 64000;
 /// How closely a line is looked along for things in the way.
 const NAV_FURN_LOOK: f64 = 0.25;
 /// The most doorways closed for one way before it gives up.
@@ -299,8 +301,10 @@ impl Ground {
             rank: horizontal3(a, b),
             node: 0,
         }]);
+        let covered = ((x1 - x0) / NAV_FURN_FT + 1.0) * ((z1 - z0) / NAV_FURN_FT + 1.0);
+        let most = (covered as usize).clamp(NAV_FURN_WORK, NAV_FURN_MOST_WORK);
         let mut work = 0;
-        while work < NAV_FURN_WORK {
+        while work < most {
             let Some(Ranked { node: n, .. }) = open.pop() else {
                 break;
             };
