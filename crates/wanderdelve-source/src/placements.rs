@@ -41,6 +41,9 @@ pub struct Placement {
     /// put that many times, a step apart.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub segments: u16,
+    /// For a ladder, where you're put at each end, in place of its kind's spots.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spots: Option<Spots>,
     /// Placed by hand, so tools that fill an area leave it alone.
     #[serde(default, skip_serializing_if = "is_false")]
     pub by_hand: bool,
@@ -113,6 +116,27 @@ fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
 
+/// Where a ladder puts you at each end, in its own axes at its scale: `foot` from its foot, `top`
+/// from its top, past its last segment. You're put on the standable ground nearest each.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Spots {
+    pub foot: [f64; 3],
+    pub top: [f64; 3],
+}
+
+/// How far from its end a ladder's spot can be, feet, each way.
+pub const SPOT_REACH_FT: f64 = 32.0;
+
+impl Spots {
+    /// What's wrong with them, or None.
+    pub fn problem(&self) -> Option<String> {
+        let within = |v: &[f64; 3]| v.iter().all(|c| c.is_finite() && c.abs() <= SPOT_REACH_FT);
+        (!within(&self.foot) || !within(&self.top))
+            .then(|| format!("its spots aren't within {SPOT_REACH_FT} ft of its ends"))
+    }
+}
+
 /// The most segments a placement can have.
 pub const MOST_SEGMENTS: u16 = 256;
 
@@ -140,6 +164,7 @@ impl Placement {
             spin: 0.0,
             scale: 1.0,
             segments: 1,
+            spots: None,
             by_hand: false,
             blocking: None,
             id: None,
@@ -203,6 +228,9 @@ impl Placement {
                 "its segments {} aren't 1 to {MOST_SEGMENTS}",
                 self.segments
             ));
+        }
+        if let Some(problem) = self.spots.as_ref().and_then(Spots::problem) {
+            return Err(problem);
         }
         match (&self.id, &self.settings) {
             (Some(id), Some(_)) if is_word(id) => Ok(()),
@@ -395,11 +423,15 @@ mod tests {
         lifted.lift = -1.5;
         lifted.scale = 1.2311444133449163;
         lifted.segments = 12;
+        lifted.spots = Some(Spots {
+            foot: [0.0, 0.0, -2.5],
+            top: [0.0, 1.0, 2.0],
+        });
         let bytes = write_lines(&[chair.clone(), lifted.clone()]);
         let text = String::from_utf8(bytes.clone()).unwrap();
         assert_eq!(
             text,
-            "{\"kind\":\"stock-objects:b0mt8cr7\",\"at\":[12034.25,18220.5],\"lift\":-1.5,\"turn\":90.0,\"tilt\":-12.5,\"spin\":270.0,\"scale\":1.2311444133449163,\"segments\":12}\n\
+            "{\"kind\":\"stock-objects:b0mt8cr7\",\"at\":[12034.25,18220.5],\"lift\":-1.5,\"turn\":90.0,\"tilt\":-12.5,\"spin\":270.0,\"scale\":1.2311444133449163,\"segments\":12,\"spots\":{\"foot\":[0.0,0.0,-2.5],\"top\":[0.0,1.0,2.0]}}\n\
              {\"kind\":\"bfur0035\",\"at\":[12040.0,61.5,18226.0],\"turn\":0.0,\"scale\":1.0,\"byHand\":true,\"blocking\":\"low\",\"id\":\"objpfz92\",\"settings\":{\"template\":\"bfur0035\",\"plain\":false}}\n"
         );
         assert_eq!(read_lines(&bytes, "x").unwrap(), vec![lifted, chair]);
@@ -461,6 +493,20 @@ mod tests {
             },
             Placement {
                 segments: 257,
+                ..ok.clone()
+            },
+            Placement {
+                spots: Some(Spots {
+                    foot: [0.0, 0.0, -40.0],
+                    top: [0.0; 3],
+                }),
+                ..ok.clone()
+            },
+            Placement {
+                spots: Some(Spots {
+                    foot: [0.0; 3],
+                    top: [f64::NAN, 0.0, 0.0],
+                }),
                 ..ok.clone()
             },
             Placement {

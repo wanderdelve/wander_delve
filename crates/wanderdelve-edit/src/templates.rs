@@ -83,6 +83,9 @@ pub struct TemplateObject {
     /// How many segments of a repeating kind it has.
     #[serde(default = "one_segment", skip_serializing_if = "is_one_segment")]
     pub segments: u16,
+    /// For a ladder, where it puts you at each end, in place of its kind's spots.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spots: Option<wanderdelve_source::placements::Spots>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colors: Option<Vec<Option<String>>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -476,6 +479,7 @@ impl Editing {
                 p.spin = degrees(o.spin).rem_euclid(360.0);
                 p.scale = o.scale;
                 p.segments = o.segments.max(1);
+                p.spots = o.spots;
                 let mut settings = Map::new();
                 if let Some(c) = &o.colors {
                     settings.insert("colors".into(), serde_json::to_value(c).expect("colors"));
@@ -586,6 +590,7 @@ impl Editing {
                 spin: p.spin.to_radians(),
                 scale: p.scale,
                 segments: p.segments,
+                spots: p.spots,
                 colors: setting("colors").and_then(|c| serde_json::from_value(c).ok()),
                 texts: setting("texts").and_then(|t| t.as_object().cloned()),
                 light: setting("light").and_then(|l| l.as_object().cloned()),

@@ -66,6 +66,16 @@
       "maxItems": 3,
       "description": "for a repeating object, as a fence or a ladder, feet [x, y, z] from one segment to the next: a placement says how many segments it has, its pieces marked repeat each put once a segment, a step further each time. Not repeating when absent"
     },
+    "ladder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["foot", "top"],
+      "properties": {
+        "foot": {"type": "array", "items": {"type": "number", "minimum": -32, "maximum": 32}, "minItems": 3, "maxItems": 3, "description": "feet [x, y, z] from its foot, in its own axes at its scale"},
+        "top": {"type": "array", "items": {"type": "number", "minimum": -32, "maximum": 32}, "minItems": 3, "maxItems": 3, "description": "feet [x, y, z] from its top, past its last segment, in its own axes at its scale"}
+      },
+      "description": "a ladder: climbed by using it, which puts you on the standable ground nearest the spot at its other end. A placement may give spots of its own"
+    },
     "lie": {
       "const": true,
       "description": "true for clutter that lies along the ground's slope where it grows, as a patch of leaves or a pebble does; it stands upright when absent"

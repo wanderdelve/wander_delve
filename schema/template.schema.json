@@ -80,6 +80,16 @@
             "type": "number",
             "description": "radians about its own upright axis, as built; 0 when left out"
           },
+          "spots": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["foot", "top"],
+            "properties": {
+              "foot": {"type": "array", "items": {"type": "number", "minimum": -32, "maximum": 32}, "minItems": 3, "maxItems": 3, "description": "feet [x, y, z] from its foot, in its own axes at its scale"},
+              "top": {"type": "array", "items": {"type": "number", "minimum": -32, "maximum": 32}, "minItems": 3, "maxItems": 3, "description": "feet [x, y, z] from its top, past its last segment, in its own axes at its scale"}
+            },
+            "description": "for a ladder, where it puts you at each end, in place of its kind's spots"
+          },
           "segments": {
             "type": "integer",
             "minimum": 1,

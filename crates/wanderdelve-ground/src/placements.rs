@@ -28,6 +28,8 @@ pub struct Placement {
     pub scale: f64,
     /// How many segments of a repeating kind it has; 0 is taken as 1.
     pub segments: u16,
+    /// For a ladder, where it puts you at each end, in place of its kind's spots.
+    pub spots: Option<wanderdelve_source::placements::Spots>,
     /// Placed by hand, so tools that fill an area leave it alone.
     pub hand: bool,
     /// y is its height, not how far it stands over the ground.

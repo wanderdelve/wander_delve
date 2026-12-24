@@ -28,6 +28,8 @@ pub struct KindEntry {
     pub size: Option<[f64; 2]>,
     /// For a repeating kind, feet from one segment to the next.
     pub step: Option<[f64; 3]>,
+    /// For a ladder, where it puts you at each end unless a placement says otherwise.
+    pub ladder: Option<wanderdelve_source::placements::Spots>,
     /// The solid its recipe gives, worked out the first time it's asked for.
     #[serde(skip)]
     worked: OnceLock<Option<Arc<ObjectSolid>>>,

@@ -50,6 +50,33 @@ fn a_repeating_object_s_step_is_a_quarter_foot_to_128_ft_and_its_solid_repeats_t
 }
 
 #[test]
+fn a_ladder_gives_its_spots_near_its_ends() {
+    use crate::{catalog_definitions::Definition::Object, catalog_items_tests::catalog, testing::fields};
+    let (_dir, mut c) = catalog();
+    let ladder = |spots: serde_json::Value| {
+        fields(
+            json!({"palette":[{"color":"#806040"}],"step":[0,2,0],"ladder":spots,
+            "pieces":[{"type":"box","at":[0,1,0],"turn":[0,0,0],"size":[3,0.4,0.4],"color":0,"repeat":"each"}]}),
+        )
+    };
+    let made = c
+        .add_definition(
+            Object,
+            "Ladder",
+            &ladder(json!({"foot": [0, 0, -2.5], "top": [0, 0, 2]})),
+        )
+        .unwrap();
+    assert_eq!(made["ladder"]["top"], json!([0, 0, 2]));
+    for (spots, said) in [
+        (json!({"foot": [0, 0, -40], "top": [0, 0, 2]}), "within 32 ft"),
+        (json!({"foot": [0, 0, -2]}), "foot and top spots"),
+    ] {
+        let e = c.add_definition(Object, "Ladder", &ladder(spots)).unwrap_err();
+        assert!(e.contains(said), "{e}");
+    }
+}
+
+#[test]
 fn objects_bake_separate_posts_and_reject_invalid_changes() {
     use crate::{catalog_definitions::Definition::Object, catalog_items_tests::catalog, testing::fields};
     let (dir, mut c) = catalog();

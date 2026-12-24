@@ -198,6 +198,13 @@ pub fn prepare_object(r: &mut Fields, before: Option<&Fields>) -> Result<(), Str
     {
         return Err("a repeating object's step is a quarter foot to 128 ft".into());
     }
+    if let Some(ladder) = r.get("ladder") {
+        let spots: wanderdelve_source::placements::Spots = serde_json::from_value(ladder.clone())
+            .map_err(|e| format!("a ladder gives its foot and top spots: {e}"))?;
+        if let Some(problem) = spots.problem() {
+            return Err(problem);
+        }
+    }
     // A metadata, palette or lighting edit leaves existing baked geometry alone.
     let keys = [
         "pieces",

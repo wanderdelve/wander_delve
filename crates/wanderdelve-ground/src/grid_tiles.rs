@@ -195,6 +195,7 @@ pub(crate) fn placement_of(p: &wanderdelve_source::Placement) -> Placement {
         spin: p.spin.to_radians(),
         scale: p.scale,
         segments: p.segments,
+        spots: p.spots,
         hand: p.by_hand,
         absolute,
         y,
