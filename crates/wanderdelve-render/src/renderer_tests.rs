@@ -1551,6 +1551,8 @@ impl crate::ground::TileSource for LampLawn {
             kind: "lamp".into(),
             at: [100.0, 0.0, 100.0],
             yaw: 0.0,
+            tilt: 0.0,
+            spin: 0.0,
             scale: 1.0,
             height: 1.0,
             looks: None,
@@ -1709,6 +1711,8 @@ impl crate::ground::TileSource for LampCrate {
                 kind: "crate".into(),
                 at: [104.0, 0.0, 106.0],
                 yaw: 0.0,
+                tilt: 0.0,
+                spin: 0.0,
                 scale: 1.0,
                 height: 3.0,
                 looks: None,
@@ -1874,6 +1878,8 @@ impl crate::ground::tiles::TileSource for CaveLamp {
                 kind: "crate".into(),
                 at: [550.0, -20.0, 455.0],
                 yaw: 0.0,
+                tilt: 0.0,
+                spin: 0.0,
                 scale: 1.0,
                 height: 3.0,
                 looks: None,
@@ -1886,6 +1892,8 @@ impl crate::ground::tiles::TileSource for CaveLamp {
                 kind: "lamp".into(),
                 at,
                 yaw: 0.0,
+                tilt: 0.0,
+                spin: 0.0,
                 scale: 1.0,
                 height: 8.0,
                 looks: None,
@@ -2590,6 +2598,8 @@ impl crate::ground::TileSource for RangedBoxes {
             kind: kind.into(),
             at: [x, 0.0, z],
             yaw: 0.0,
+            tilt: 0.0,
+            spin: 0.0,
             scale: 1.0,
             height: 1.0,
             looks: None,
@@ -2679,6 +2689,8 @@ impl crate::ground::TileSource for Tufts {
                 kind: "tuft".into(),
                 at: [98.0 + f64::from(i), 0.0, 100.0 + f64::from(j)],
                 yaw: f64::from(i * 3 + j),
+                tilt: 0.0,
+                spin: 0.0,
                 scale: 1.0,
                 height: 1.0,
                 looks: None,
@@ -2763,6 +2775,8 @@ impl crate::ground::TileSource for GhostLawn {
             kind: "box".into(),
             at: [100.0, 0.0, 100.0],
             yaw: 0.0,
+            tilt: 0.0,
+            spin: 0.0,
             scale: 1.0,
             height: 4.0,
             looks: None,
@@ -2923,6 +2937,8 @@ impl crate::ground::TileSource for Standing {
             kind: "thing".into(),
             at: [100.0, 0.0, 100.0],
             yaw: 0.0,
+            tilt: 0.0,
+            spin: 0.0,
             scale: 1.0,
             height: 8.0,
             looks: None,
@@ -3281,6 +3297,8 @@ impl crate::ground::TileSource for Block {
             kind: "block".into(),
             at: [100.0, 0.0, 100.0],
             yaw: 0.0,
+            tilt: 0.0,
+            spin: 0.0,
             scale: 1.0,
             height: 60.0,
             looks: None,
@@ -3589,4 +3607,83 @@ fn the_buildings_round_where_you_stand_are_ready_once_made() {
     );
     renderer.settle(&gpu, &camera);
     assert!(renderer.ready_around(114.0, 108.0));
+}
+
+/// A flat lawn at height 0, with a red post 20 ft tall standing at (100, 100), tilted `0` radians.
+struct PostLawn(f64);
+
+impl crate::ground::TileSource for PostLawn {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        if (tx, tz) != (0, 0) {
+            return Vec::new();
+        }
+        vec![crate::ground::tiles::PlacedObject {
+            kind: "post".into(),
+            at: [100.0, 0.0, 100.0],
+            tilt: self.0,
+            scale: 1.0,
+            height: 20.0,
+            ..Default::default()
+        }]
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        let post = br##"{"palette": [{"color": "#ff0000"}], "pieces": [{"type": "box", "size": [1, 20, 1], "at": [0, 10, 0]}]}"##;
+        (kind == "post").then(|| std::sync::Arc::new(crate::objects::recipe::Recipe::parse(post).unwrap()))
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_tilted_object_is_drawn_leaning() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(100.0, 60.0, 100.0),
+        heading: 0.0,
+        tilt: -89.9,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    // How many pixels are the post's red, and how far their middle is from the picture's.
+    let draw = |tilt: f64, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(PostLawn(tilt)));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 128, 128);
+        renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        let red: Vec<(f64, f64)> = image
+            .enumerate_pixels()
+            .filter(|(_, _, p)| {
+                let [r, g, b, _] = p.0.map(f64::from);
+                r > 60.0 && r > 1.6 * g && r > 1.6 * b
+            })
+            .map(|(x, y, _)| (f64::from(x), f64::from(y)))
+            .collect();
+        let n = red.len() as f64;
+        let (mx, my) = red
+            .iter()
+            .fold((0.0, 0.0), |(a, b), (x, y)| (a + x / n, b + y / n));
+        (red.len(), (mx - 64.0).hypot(my - 64.0))
+    };
+    let (upright, upright_off) = draw(0.0, "post-upright");
+    let (leaning, leaning_off) = draw(60f64.to_radians(), "post-leaning");
+    assert!(upright > 0 && leaning > 0, "{upright} and {leaning} red pixels");
+    assert!(
+        upright_off < 4.0,
+        "upright, seen from above, it's in the middle: {upright_off}"
+    );
+    assert!(
+        leaning > upright * 3,
+        "leaning, it's seen along its length: {leaning} to {upright}"
+    );
+    assert!(leaning_off > 8.0, "and off to the side it leans: {leaning_off}");
 }

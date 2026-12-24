@@ -238,6 +238,8 @@ impl Made {
             kind: kind.to_owned(),
             at,
             yaw,
+            tilt: 0.0,
+            spin: 0.0,
             scale,
             height,
             looks: None,

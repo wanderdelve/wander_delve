@@ -30,7 +30,8 @@ struct PuffIn {
     @location(9) look: u32,
     // Each copy's, as objects.wgsl has them.
     @location(3) foot: vec3<f32>,
-    @location(4) yaw: f32,
+    // Its yaw, tilt and spin; smoke goes by its yaw alone, rising straight up as it leans.
+    @location(4) turn: vec3<f32>,
     @location(5) tint: vec3<f32>,
     @location(6) scale: f32,
     @location(7) reach: vec3<f32>,
@@ -64,7 +65,7 @@ fn vs(@builtin(vertex_index) index: u32, in: PuffIn) -> PuffOut {
     let p = mix(in.start_at, in.end_at, life) + in.sway_a.xyz * cos(angle) + in.sway_b.xyz * sin(angle);
     let shown = fade(in.foot, in.reach);
     let size = in.scale * select(0.0, 1.0, shown > 0.0);
-    let middle = in.foot + turned(p * size, in.yaw);
+    let middle = in.foot + turned(p * size, in.turn.x);
     // Square to the camera, whose right and up are the first rows of its matrix.
     let m = frame.view_projection;
     let right = normalize(vec3<f32>(m[0].x, m[1].x, m[2].x));

@@ -151,6 +151,8 @@ impl Tiles {
             kind,
             at: [p.x(), stand.foot, p.z()],
             yaw: p.turn.to_radians(),
+            tilt: p.tilt.to_radians(),
+            spin: p.spin.to_radians(),
             scale: stand.scale,
             looks,
             night,

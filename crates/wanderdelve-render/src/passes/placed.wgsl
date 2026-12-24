@@ -10,6 +10,15 @@ fn turned(p: vec3<f32>, yaw: f32) -> vec3<f32> {
     return vec3<f32>(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
 }
 
+// `p` turned as a copy is, by its `turn`: its spin (z) about its own up, then its tilt (y) about
+// its own x, leaning its front (+z) over, then its yaw (x) about up, as the ground's solids turn.
+fn leaned(p: vec3<f32>, turn: vec3<f32>) -> vec3<f32> {
+    let spun = turned(p, turn.z);
+    let c = cos(turn.y);
+    let s = sin(turn.y);
+    return turned(vec3<f32>(spun.x, spun.y * c - spun.z * s, spun.y * s + spun.z * c), turn.x);
+}
+
 // How much a copy standing at `foot` shows, 0 to 1: how much is left of it as it goes at the end
 // of its reach, then how much of it's still held back before its start, where its reach from where
 // it's drawn is more than 0. Its whole rendition goes just as its lo-fi one stops being held back.

@@ -111,6 +111,9 @@ pub(crate) fn swatch(palette: u32, slots: &[[u32; 2]]) -> [u32; 3] {
 pub struct Copy {
     pub foot: [f32; 3],
     pub yaw: f32,
+    /// Its tilt, leaning forward about its own x, and its spin about its own up, radians: read
+    /// with its yaw as one attribute.
+    pub lean: [f32; 2],
     pub tint: [f32; 3],
     pub scale: f32,
     /// How far from the camera it's drawn: it fades in over the FADE_FT before `from`, where
@@ -129,7 +132,7 @@ pub struct Copy {
 impl Copy {
     /// Where the shaders that draw copies read each of its fields.
     pub(crate) const ATTRIBUTES: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
-        3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32x3,
+        3 => Float32x3, 4 => Float32x3, 5 => Float32x3, 6 => Float32, 7 => Float32x3,
         11 => Float32x4, 12 => Float32x4, 13 => Float32x4, 15 => Uint32
     ];
 }
@@ -452,6 +455,7 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
         let copy = Copy {
             foot: [x as f32, y as f32, z as f32],
             yaw: placed.yaw as f32,
+            lean: [placed.tilt as f32, placed.spin as f32],
             tint: copy_tint(x, z, recipe.color_vary).as_vec3().to_array(),
             scale: placed.scale as f32,
             own: (own_roll(x, z, OWN_SALT) * 4294967296.0) as u32,

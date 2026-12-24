@@ -119,7 +119,7 @@ pub use platemesh::{MeshEntry, MeshPiece, MeshSpot, MeshStep};
 pub use sample::{SWIM_DEPTH, Sample, Stand, max_climb, mob_climb};
 pub use sight::{RockAt, SIGHT_CHEST_FT, SightSolid, sight_clear};
 pub use slabs::{SLAB_REACH_FT, Slab};
-pub use solids::{ObjectSolid, PlacedSolid, SightCut, SolidBody, SolidPlacement, SolidRecipe};
+pub use solids::{ObjectSolid, PlacedSolid, SightCut, SolidBody, SolidPlacement, SolidRecipe, turned};
 pub use structures::{
     BalconyEdge, HullSize, LowerWay, PLINTH_EDGE_FT, PlanEdge, PlinthStep, RoofEnd, RoofFace, RoofShape,
     STAIR_STEP_FT, STRUCTURE_THICKNESS_FT, SlopeFlight, SlopeShape, SlopeStep, StiltPosts, StructureLooks,

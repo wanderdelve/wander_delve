@@ -43,7 +43,7 @@ struct FlowIn {
     @location(9) own: vec2<u32>,
     // Each copy's, as objects.wgsl has them.
     @location(3) foot: vec3<f32>,
-    @location(4) yaw: f32,
+    @location(4) turn: vec3<f32>,
     @location(5) tint: vec3<f32>,
     @location(6) scale: f32,
     @location(7) reach: vec3<f32>,
@@ -92,11 +92,11 @@ fn vs(in: FlowIn) -> FlowOut {
         * sin((in.slide.y - in.slide.z * frame.drift.z) * 0.45 + across * 0.3)
         * (0.6 + 0.4 * sin(across * 0.17 + in.slide.y * 0.11));
     let shown = fade(in.foot, in.reach);
-    let at = in.foot + turned(p * in.scale * select(0.0, 1.0, shown > 0.0), in.yaw);
+    let at = in.foot + leaned(p * in.scale * select(0.0, 1.0, shown > 0.0), in.turn);
     var out: FlowOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
-    out.normal = turned(in.normal, in.yaw);
+    out.normal = leaned(in.normal, in.turn);
     out.color = mix(look.color.rgb, look.ramp.rgb, along) * in.tint;
     out.over_color = look.over_color.rgb * in.tint;
     out.slide = in.slide;

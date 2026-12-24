@@ -392,6 +392,8 @@ impl crate::ground::tiles::TileSource for Placed {
             kind: kind.into(),
             at: [x, 2.0, 10.0],
             yaw: 0.5,
+            tilt: 0.0,
+            spin: 0.0,
             scale,
             height,
             looks: None,

@@ -27,6 +27,8 @@ pub fn built_in(placement: &Placement, plan: &Structure, slug: &str) -> Vec<Plac
                 kind: qualify(slug, &o.kind),
                 at: [at[0] + x * c - z * s, at[1] + f.y + o.up, at[2] + x * s + z * c],
                 yaw: o.yaw - turn,
+                tilt: o.tilt,
+                spin: o.spin,
                 scale: if o.scale > 0.0 { o.scale } else { 1.0 },
                 height: o.height.unwrap_or(0.0),
                 looks: (!o.colors.is_empty()).then(|| {

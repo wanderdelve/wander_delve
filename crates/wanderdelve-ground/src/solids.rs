@@ -962,6 +962,19 @@ pub struct SolidPlacement {
     pub ceiling: Option<f64>,
 }
 
+/// Point `p`, in an object's feet, turned as the object is: by `spin` about its own up, then `tilt`
+/// about its own x, leaning its front (+z) over, then `yaw` about the world's up (radians each), as
+/// its solid and its drawing turn it.
+pub fn turned(p: Vec3, yaw: f64, tilt: f64, spin: f64) -> Vec3 {
+    let m = turn_of(&SolidPlacement {
+        yaw,
+        tilt,
+        spin,
+        ..Default::default()
+    });
+    m.map(|row| row[0] * p[0] + row[1] * p[1] + row[2] * p[2])
+}
+
 /// A placement's turn, as rows: spin about up, tilt about x, pitch about z, then yaw about up.
 fn turn_of(at: &SolidPlacement) -> [Vec3; 3] {
     let about_up = |a: f64| {

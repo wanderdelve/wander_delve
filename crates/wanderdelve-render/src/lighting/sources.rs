@@ -81,12 +81,13 @@ impl Source {
     }
 }
 
-/// Where a point `at` of an object's light is, in continent feet, for the object at (x, z) turned
-/// by `yaw` radians and scaled by `scale`, standing at height y.
-pub fn light_point(at: [f64; 3], x: f64, z: f64, yaw: f64, scale: f64, y: f64) -> [f64; 3] {
-    let [px, py, pz] = at.map(|v| v * scale);
-    let (c, s) = (yaw.cos(), yaw.sin());
-    [x + px * c + pz * s, y + py, z - px * s + pz * c]
+/// Where a point `at` of an object's light is, in continent feet, for `object` standing where it
+/// does, turned and scaled as it is.
+pub fn light_point(at: [f64; 3], object: &PlacedObject) -> [f64; 3] {
+    let [px, py, pz] = wanderdelve_ground::turned(at, object.yaw, object.tilt, object.spin);
+    let [x, y, z] = object.at;
+    let s = object.scale;
+    [x + px * s, y + py * s, z + pz * s]
 }
 
 /// Which flicker pattern a light at (x, z) plays.
@@ -101,11 +102,10 @@ pub fn variant_at(motion: Motion, x: f64, z: f64) -> i64 {
 /// lights setting, 1 as built).
 pub fn sources_of(object: &PlacedObject, light: &Light, reach: f64) -> Vec<Source> {
     let night = object.night.unwrap_or(light.night);
-    let [x, y, z] = object.at;
     std::iter::once(&light.at)
         .chain(&light.also)
         .map(|&p| {
-            let at = light_point(p, x, z, object.yaw, object.scale, y);
+            let at = light_point(p, object);
             Source {
                 at,
                 radius: light.radius * object.scale * reach,

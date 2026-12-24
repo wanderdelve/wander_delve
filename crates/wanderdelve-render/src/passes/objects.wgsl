@@ -37,10 +37,10 @@ struct ObjectIn {
     @location(10) uv: vec2<f32>,
     // Its palette colour, and where its ranges start in `ranges` and how many, 0 for none.
     @location(14) swatch: vec3<u32>,
-    // Each copy's: where its foot stands, its turn about up, its tint, its scale, and how far
+    // Each copy's: where its foot stands, its turn (its yaw about up, tilt and spin), its tint, its scale, and how far
     // from the camera it's drawn: from where (if more than 0), and where it fades away.
     @location(3) foot: vec3<f32>,
-    @location(4) yaw: f32,
+    @location(4) turn: vec3<f32>,
     @location(5) tint: vec3<f32>,
     @location(6) scale: f32,
     @location(7) reach: vec3<f32>,
@@ -104,7 +104,7 @@ fn picked(swatch: vec3<u32>, own: u32) -> vec3<f32> {
 
 @vertex
 fn vs(in: ObjectIn) -> ObjectOut {
-    let at = in.foot + turned(in.at * in.scale, in.yaw);
+    let at = in.foot + leaned(in.at * in.scale, in.turn);
     var out: ObjectOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
@@ -113,7 +113,7 @@ fn vs(in: ObjectIn) -> ObjectOut {
         color *= picked(in.swatch, in.own);
     }
     out.color = color * in.tint;
-    out.normal = turned(in.normal, in.yaw);
+    out.normal = leaned(in.normal, in.turn);
     out.edge_dist = in.edge_dist;
     out.edge_on = in.edge_on;
     out.uv = in.uv;

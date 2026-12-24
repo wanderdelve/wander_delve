@@ -222,11 +222,15 @@ pub trait TileSource {
 
 /// A tree or object placed in a tile: its kind, where its foot stands, its turn about up in
 /// radians, its scale, and its kind's height.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlacedObject {
     pub kind: String,
     pub at: [f64; 3],
     pub yaw: f64,
+    /// Radians it leans forward about its own x, after its spin, before its yaw.
+    pub tilt: f64,
+    /// Radians about its own up, as built.
+    pub spin: f64,
     pub scale: f64,
     pub height: f64,
     /// How its placement says it looks beyond its kind: its colours and its signs' wording; None
@@ -244,6 +248,8 @@ impl From<wanderdelve_ground::Thing> for PlacedObject {
         PlacedObject {
             at: [t.x, t.bottom, t.z],
             yaw: t.yaw,
+            tilt: t.tilt,
+            spin: t.spin,
             scale: t.scale,
             // The kind's own height: the ground's is already scaled.
             height: t.height / t.scale_or_one(),

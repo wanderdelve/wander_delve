@@ -47,6 +47,8 @@ impl TileSource for Braziers {
             kind: BRAZIER.into(),
             at: [x, 0.0, 100.0],
             yaw: 0.0,
+            tilt: 0.0,
+            spin: 0.0,
             scale: 1.0,
             height: 9.2,
             looks: None,

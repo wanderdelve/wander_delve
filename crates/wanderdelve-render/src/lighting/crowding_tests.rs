@@ -39,6 +39,8 @@ impl TileSource for Lamps {
                 kind: format!("lamp-{k}"),
                 at: [x, 40.0, z],
                 yaw: 0.0,
+                tilt: 0.0,
+                spin: 0.0,
                 scale: 1.0,
                 height: 8.0,
                 looks: None,

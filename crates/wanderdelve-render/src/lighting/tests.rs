@@ -1,4 +1,4 @@
-use super::sources::{Light, sources_of};
+use super::sources::{Light, light_point, sources_of};
 use crate::ground::tiles::PlacedObject;
 
 /// Whether a fixture's face is the lining of slab 3's hole. Slabs have no holes now, so the slab
@@ -24,6 +24,8 @@ fn placed_lights_shine_from_where_the_old_client_puts_them() {
             kind: "lamp".into(),
             at: [f(&o["at"][0]), f(&case["y"]), f(&o["at"][1])],
             yaw: f(&o["yaw"]),
+            tilt: 0.0,
+            spin: 0.0,
             scale: f(&o["scale"]),
             height: 1.0,
             looks: None,
@@ -55,6 +57,8 @@ fn a_placements_own_night_setting_wins_over_its_kinds() {
         kind: "lamp".into(),
         at: [0.0; 3],
         yaw: 0.0,
+        tilt: 0.0,
+        spin: 0.0,
         scale: 2.0,
         height: 1.0,
         looks: None,
@@ -423,6 +427,8 @@ impl crate::ground::tiles::TileSource for Lamps {
                 kind: "lamp".into(),
                 at,
                 yaw: 0.0,
+                tilt: 0.0,
+                spin: 0.0,
                 scale: 1.0,
                 height: 8.0,
                 looks: None,
@@ -1280,4 +1286,31 @@ fn a_lamp_shines_where_a_slab_was_once_its_tile_has_changed() {
     assert_eq!(lit(&mut work), 0, "kept, as nothing near it has changed");
     work.forget(&[(0, 0)]);
     assert!(lit(&mut work) > 0);
+}
+
+#[test]
+fn a_tilted_lamps_light_leans_with_it() {
+    let lamp = |tilt: f64, spin: f64| PlacedObject {
+        kind: "lamp".into(),
+        at: [100.0, 10.0, 100.0],
+        tilt,
+        spin,
+        scale: 2.0,
+        ..Default::default()
+    };
+    let near = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).all(|(p, q)| (p - q).abs() < 1e-9);
+    // 5 ft up as built, at twice its size: 10 ft up, or leaning 90° forward, 10 ft out along +z.
+    assert!(near(
+        light_point([0.0, 5.0, 0.0], &lamp(0.0, 0.0)),
+        [100.0, 20.0, 100.0]
+    ));
+    assert!(near(
+        light_point([0.0, 5.0, 0.0], &lamp(std::f64::consts::FRAC_PI_2, 0.0)),
+        [100.0, 10.0, 110.0]
+    ));
+    // Spun a half turn, a point 1 ft in front goes behind.
+    assert!(near(
+        light_point([0.0, 0.0, 1.0], &lamp(0.0, std::f64::consts::PI)),
+        [100.0, 10.0, 98.0]
+    ));
 }

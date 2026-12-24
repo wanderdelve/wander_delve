@@ -87,6 +87,8 @@ impl EditScreen {
                     kind,
                     at: [p.x(), y, p.z()],
                     yaw: p.turn.to_radians(),
+                    tilt: p.tilt.to_radians(),
+                    spin: p.spin.to_radians(),
                     scale: p.scale,
                     height,
                     looks,
