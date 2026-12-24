@@ -12,6 +12,8 @@ struct SlabIn {
     @location(4) light: u32,
     @location(5) spot: vec2<f32>,
     @location(6) day: vec2<f32>,
+    @location(7) edge: vec4<f32>,
+    @location(8) edge_on: f32,
 }
 
 struct SlabOut {
@@ -23,7 +25,12 @@ struct SlabOut {
     @location(4) @interpolate(flat) light: u32,
     @location(5) spot: vec2<f32>,
     @location(6) day: vec2<f32>,
+    @location(7) edge: vec4<f32>,
+    @location(8) @interpolate(flat) edge_on: f32,
 }
+
+// How far in from a face's edge its paint reaches, at most, as on objects (objects.wgsl).
+const EDGE_FT: f32 = 0.22;
 
 @vertex
 fn vs(in: SlabIn) -> SlabOut {
@@ -36,12 +43,32 @@ fn vs(in: SlabIn) -> SlabOut {
     out.light = in.light;
     out.spot = in.spot;
     out.day = in.day;
+    out.edge = in.edge;
+    out.edge_on = in.edge_on;
     return out;
+}
+
+// A face's edges as objects paint theirs: a dark line round it and a lighter band inside it, and
+// its sides lighter up toward their head, as if lit from above.
+fn edged(in: SlabOut) -> f32 {
+    if in.edge_on <= 0.0 {
+        return 1.0;
+    }
+    let e = in.edge;
+    let d = min(min(e.x, e.y), min(e.z, e.w));
+    let rim = min(EDGE_FT, 0.3 * min(e.x + e.y, e.z + e.w));
+    let line = 1.0 - smoothstep(0.0, rim * 0.35, d);
+    let band = smoothstep(rim * 0.25, rim * 0.5, d) * (1.0 - smoothstep(rim * 0.6, rim, d));
+    var k = mix(1.0, 0.5, line) * (1.0 + 0.14 * band);
+    if in.edge_on > 0.75 {
+        k *= mix(0.8, 1.06, clamp(e.z / max(e.z + e.w, 0.001), 0.0, 1.0));
+    }
+    return k;
 }
 
 @fragment
 fn fs(in: SlabOut) -> @location(0) vec4<f32> {
-    let albedo = textureSample(pictures, repeat, in.uv, in.layer).rgb;
+    let albedo = textureSample(pictures, repeat, in.uv, in.layer).rgb * edged(in);
     let placed = face_placed_light(in.light, in.spot, in.at);
     let shaded = to_srgb(lit_inside(albedo, normalize(in.normal), in.day.x, in.day.y) + albedo * placed);
     return vec4<f32>(fogged(shaded, in.at), 1.0);

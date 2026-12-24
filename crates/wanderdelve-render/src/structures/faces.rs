@@ -12,7 +12,7 @@
 use serde_json::Value;
 
 use crate::lighting::faces::Face;
-use crate::slabs::mesh::{SlabVertex, V3, add, cross, dot, scale, sub, triangle};
+use crate::slabs::mesh::{SlabVertex, V3, add, cross, dot, edge_planes, scale, sub, triangle};
 use crate::structures::ambient::Ambient;
 use crate::structures::daylight::{Daylight, day_at};
 
@@ -234,6 +234,23 @@ impl Faces {
         }
     }
 
+    pub fn settle_edges(&mut self) {
+        let mut all: Vec<SlabVertex> = self
+            .parts
+            .iter()
+            .flat_map(|p| p.corners.iter().copied())
+            .collect();
+        edge_planes(&mut all);
+        let mut from = all.into_iter();
+        for part in &mut self.parts {
+            for corner in &mut part.corners {
+                *corner = from.next().expect("as many corners");
+            }
+        }
+    }
+
+    /// Turns each corner's place along its light face's axes into its place on the face's grid
+    /// of spots, as `Face::spot_of` has it.
     pub fn settle_spots(&mut self) {
         let grids: Vec<Face> = self.lights.iter().map(|f| f.face(0, &|p| p, &|w| w)).collect();
         for part in &mut self.parts {

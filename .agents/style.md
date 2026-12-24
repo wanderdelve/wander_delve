@@ -222,6 +222,10 @@ The renderer draws every object with three looks (`passes/objects.wgsl` and `obj
 - **edges:** each flat face gets a dark line round its edge and a lighter band inside it. This is why
   detail goes in boxes: every box gets painted edges for free.
 
+Slabs and structures get the shade and edges too (`passes/slabs.wgsl`). A structure's edges are its
+planes': a wall's ends, foot and head, a roof's rims and each piece of trim, not where a wall was cut
+round its openings.
+
 ## Making one
 
 Stock objects are built by `tools/stock-objects`, a recipe module a collection, with its kit

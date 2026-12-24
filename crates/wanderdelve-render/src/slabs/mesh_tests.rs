@@ -1,7 +1,7 @@
 use serde_json::json;
 use wanderdelve_ground::Slab;
 
-use super::mesh::{SlabVertex, slab_mesh};
+use super::mesh::{SlabVertex, edge_planes, slab_mesh};
 
 fn mesh(slab: serde_json::Value) -> Vec<SlabVertex> {
     let slab = Slab::read(slab).unwrap();
@@ -101,4 +101,44 @@ fn a_slabs_corners_point_at_their_spots_on_their_faces_in_the_light_atlas() {
     let mut plain = Vec::new();
     slab_mesh(&slab, 3, 2.0, None, &mut plain);
     assert!(plain.iter().all(|v| v.light == 0), "no key, no light");
+}
+
+/// A triangle's corners at `at`, all facing `normal`.
+fn tri(at: [[f32; 3]; 3], normal: [f32; 3]) -> Vec<SlabVertex> {
+    at.iter()
+        .map(|&at| SlabVertex {
+            at,
+            normal,
+            ..Default::default()
+        })
+        .collect()
+}
+
+#[test]
+fn a_wall_built_in_pieces_is_edged_as_one_plane_and_its_sides_lit_from_above() {
+    // A wall 10 ft long and 8 high facing +z, in two pieces either side of x = 4.
+    let out = [0.0, 0.0, 1.0];
+    let mut corners = [
+        tri([[0., 0., 0.], [4., 0., 0.], [4., 8., 0.]], out),
+        tri([[4., 0., 0.], [10., 0., 0.], [10., 8., 0.]], out),
+        // A floor, and a curved piece lit smooth.
+        tri([[0., 0., 0.], [2., 0., 0.], [0., 0., -2.]], [0.0, 1.0, 0.0]),
+        tri([[0., 0., 5.], [1., 0., 5.], [0., 1., 5.]], out),
+    ]
+    .concat();
+    corners[11].normal = [0.0, 0.6, 0.8];
+    edge_planes(&mut corners);
+    // The corner at x = 4, its foot: 4 from the wall's left end, 6 from its right, at its foot.
+    let mid = corners[1];
+    assert_eq!(mid.edge_on, 1.0);
+    let [a, b, c, d] = mid.edge;
+    assert!(
+        (a + b - 10.0).abs() < 1e-4 && (a.min(b) - 4.0).abs() < 1e-4,
+        "{:?}",
+        mid.edge
+    );
+    assert_eq!([c, d], [0.0, 8.0]);
+    // The floor is edged as a top, the smooth piece not at all.
+    assert_eq!(corners[6].edge_on, 0.5);
+    assert!(corners[9..].iter().all(|c| c.edge_on == 0.0));
 }

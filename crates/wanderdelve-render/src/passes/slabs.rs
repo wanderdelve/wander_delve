@@ -19,7 +19,7 @@ use crate::lighting::atlas::face_key;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use crate::slabs::lids::ship_lid;
-use crate::slabs::mesh::{SlabVertex, slab_mesh};
+use crate::slabs::mesh::{SlabVertex, edge_planes, slab_mesh};
 use crate::slabs::pictures::Picture;
 use crate::slabs::stairs::stairs_mesh;
 use crate::slabs::surfaces::{SIDE, Surface};
@@ -166,6 +166,7 @@ fn make(
         }
         let surface = Surface::read(&slab.surface);
         let treads = wearing(&surface, &mut made);
+        let first = made.corners.len();
         if slab.kind.as_deref() == Some("stairs") {
             let risers = match &slab.risers {
                 None => Some(treads),
@@ -184,6 +185,7 @@ fn make(
         } else {
             slab_mesh(&slab, treads.0, treads.1, lit, &mut made.corners);
         }
+        edge_planes(&mut made.corners[first..]);
     }
     let structures: Vec<GhostStructure> = match ghosts {
         true => source.ghost_structures(),
@@ -417,7 +419,7 @@ impl SlabPass {
                         step_mode: wgpu::VertexStepMode::Vertex,
                         attributes: &wgpu::vertex_attr_array![
                             0 => Float32x3, 1 => Uint32, 2 => Float32x3, 3 => Float32x2,
-                            4 => Uint32, 5 => Float32x2, 6 => Float32x2
+                            4 => Uint32, 5 => Float32x2, 6 => Float32x2, 7 => Float32x4, 8 => Float32
                         ],
                     })],
                 },

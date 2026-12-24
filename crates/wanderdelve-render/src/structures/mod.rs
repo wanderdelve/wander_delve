@@ -251,6 +251,7 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
     }
     faces.settle_day(day.as_ref(), &Ambient::of(structure));
     faces.settle_spots();
+    faces.settle_edges();
     faces
 }
 
@@ -267,6 +268,7 @@ pub fn footings(
         |x: f64, z: f64| ground(at[0] + x * cos - z * sin, at[2] + x * sin + z * cos).map(|h| h - at[1]);
     let mut faces = Faces::default();
     footings::footing_faces(&mut faces, s, &height_at);
+    faces.settle_edges();
     faces
 }
 
@@ -302,6 +304,8 @@ pub fn place(
             },
             spot: v.spot,
             day: v.day,
+            edge: v.edge,
+            edge_on: v.edge_on,
         });
     }
 }
