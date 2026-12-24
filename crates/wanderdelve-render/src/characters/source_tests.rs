@@ -71,6 +71,11 @@ fn a_creatures_source_is_in_meters_with_unit_normals_and_whole_weights() {
     assert_eq!(doc.animations().count(), model.clips.len(), "its own clips");
     assert_eq!(s.meta["license"], "CC0-1.0");
     assert_eq!(s.meta["family"], "canine");
+    let walk = |v: &Value| v["Walk_Loop"]["speed"].as_f64().unwrap();
+    assert!(
+        (walk(&s.meta["game"]["clips"]) - walk(&model.extras["clips"]) * 0.3048).abs() < 1e-6,
+        "clip speeds in meters a second"
+    );
     assert!(
         (s.meta["height"].as_f64().unwrap() - model.extras["height"].as_f64().unwrap() * 0.3048).abs() < 1e-6
     );

@@ -512,9 +512,20 @@ fn meta(body: &str, bodies: &Bodies, model: &Model, colorations: &[Coloration]) 
             "painter": e["painter"],
             "options": e["options"],
             "joints": in_meters(&e["joints"]),
-            "clips": e["clips"],
+            "clips": per_second(&e["clips"], f64::from(METERS)),
         },
     })
+}
+
+/// Clip notes `clips` with each clip's speed times `by`, from feet a second to meters or back.
+pub(super) fn per_second(clips: &Value, by: f64) -> Value {
+    let mut out = clips.clone();
+    for note in out.as_object_mut().into_iter().flat_map(|o| o.values_mut()) {
+        if let Some(speed) = note["speed"].as_f64() {
+            note["speed"] = json!((speed * by * 1e9).round() / 1e9);
+        }
+    }
+    out
 }
 
 /// Writes every creature's source files into folder `out`, and the manifest listing them, giving

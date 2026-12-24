@@ -16,6 +16,7 @@ pub mod figures;
 pub mod frames;
 pub mod gltf;
 pub mod head;
+pub mod import;
 pub mod look;
 pub mod math;
 pub mod mesh;
@@ -46,6 +47,8 @@ mod export_tests;
 mod figures_tests;
 #[cfg(test)]
 mod gltf_tests;
+#[cfg(test)]
+mod import_tests;
 #[cfg(test)]
 mod paint_tests;
 #[cfg(test)]

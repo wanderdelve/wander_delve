@@ -418,22 +418,16 @@ pub fn write(m: &Model) -> Vec<u8> {
     out
 }
 
-fn extras_of(raw: &gltf::json::Extras) -> anyhow::Result<Value> {
+pub(super) fn extras_of(raw: &gltf::json::Extras) -> anyhow::Result<Value> {
     Ok(match raw {
         Some(raw) => serde_json::from_str(raw.get())?,
         None => Value::Null,
     })
 }
 
-/// The model a `.glb` file's bytes hold, as `write` writes them.
-pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
-    let file = gltf::Gltf::from_slice(bytes).context("reading the glTF")?;
-    let blob = file
-        .blob
-        .as_deref()
-        .ok_or_else(|| anyhow!("it has no binary chunk"))?;
-    let data = |b: gltf::Buffer| (b.index() == 0).then_some(blob);
-    let doc = &file.document;
+/// A file's skeleton: its skin's bones, each at its place in the body, and each bone's place in
+/// the skeleton by its node.
+pub(super) fn skeleton(doc: &gltf::Document) -> anyhow::Result<(Vec<Bone>, HashMap<usize, usize>)> {
     let skin = doc.skins().next().ok_or_else(|| anyhow!("it has no skin"))?;
     let joints: Vec<gltf::Node> = skin.joints().collect();
     let place: HashMap<usize, usize> = joints.iter().enumerate().map(|(i, n)| (n.index(), i)).collect();
@@ -476,6 +470,57 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
             bail!("its skeleton loops");
         }
     }
+    Ok((bones, place))
+}
+
+/// A file's clips, by bone of the skeleton `place` gives each node's place in, `n` bones long.
+pub(super) fn clips(
+    doc: &gltf::Document,
+    blob: &[u8],
+    place: &HashMap<usize, usize>,
+    n: usize,
+) -> Vec<Sampled> {
+    let data = |b: gltf::Buffer| (b.index() == 0).then_some(blob);
+    let mut clips = Vec::new();
+    for anim in doc.animations() {
+        let mut clip = Sampled {
+            name: anim.name().unwrap_or_default().to_string(),
+            translations: vec![Vec::new(); n],
+            rotations: vec![Vec::new(); n],
+            scales: vec![Vec::new(); n],
+            ..Sampled::default()
+        };
+        for channel in anim.channels() {
+            let Some(&bone) = place.get(&channel.target().node().index()) else {
+                continue;
+            };
+            let reader = channel.reader(data);
+            if clip.times.is_empty() {
+                clip.times = reader.read_inputs().map(|i| i.collect()).unwrap_or_default();
+            }
+            use gltf::animation::util::ReadOutputs;
+            match reader.read_outputs() {
+                Some(ReadOutputs::Translations(t)) => clip.translations[bone] = t.collect(),
+                Some(ReadOutputs::Rotations(r)) => clip.rotations[bone] = r.into_f32().collect(),
+                Some(ReadOutputs::Scales(s)) => clip.scales[bone] = s.collect(),
+                _ => {}
+            }
+        }
+        clips.push(clip);
+    }
+    clips
+}
+
+/// The model a `.glb` file's bytes hold, as `write` writes them.
+pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
+    let file = gltf::Gltf::from_slice(bytes).context("reading the glTF")?;
+    let blob = file
+        .blob
+        .as_deref()
+        .ok_or_else(|| anyhow!("it has no binary chunk"))?;
+    let data = |b: gltf::Buffer| (b.index() == 0).then_some(blob);
+    let doc = &file.document;
+    let (bones, place) = skeleton(doc)?;
     let shown: Vec<usize> = doc
         .default_scene()
         .into_iter()
@@ -577,34 +622,7 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
             part.targets[t] = moves;
         }
     }
-    let mut clips = Vec::new();
-    for anim in doc.animations() {
-        let n = bones.len();
-        let mut clip = Sampled {
-            name: anim.name().unwrap_or_default().to_string(),
-            translations: vec![Vec::new(); n],
-            rotations: vec![Vec::new(); n],
-            scales: vec![Vec::new(); n],
-            ..Sampled::default()
-        };
-        for channel in anim.channels() {
-            let Some(&bone) = place.get(&channel.target().node().index()) else {
-                continue;
-            };
-            let reader = channel.reader(data);
-            if clip.times.is_empty() {
-                clip.times = reader.read_inputs().map(|i| i.collect()).unwrap_or_default();
-            }
-            use gltf::animation::util::ReadOutputs;
-            match reader.read_outputs() {
-                Some(ReadOutputs::Translations(t)) => clip.translations[bone] = t.collect(),
-                Some(ReadOutputs::Rotations(r)) => clip.rotations[bone] = r.into_f32().collect(),
-                Some(ReadOutputs::Scales(s)) => clip.scales[bone] = s.collect(),
-                _ => {}
-            }
-        }
-        clips.push(clip);
-    }
+    let clips = clips(doc, blob, &place, bones.len());
     Ok(Model {
         bones,
         targets,

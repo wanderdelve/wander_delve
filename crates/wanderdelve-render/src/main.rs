@@ -72,6 +72,16 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Makes package models from model source files, as `sources` writes them: each body the
+    /// source folder's `manifest.json` lists becomes `models/<body>.glb` in folder `out`, with a
+    /// `.json` beside it.
+    Import {
+        /// The model source folder, such as the model source repository.
+        from: PathBuf,
+        /// A package's `assets` folder.
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 fn settings(text: &str) -> Result<Settings, String> {
@@ -120,6 +130,11 @@ fn main() -> anyhow::Result<()> {
             let kit = Kit::read(&set)?;
             let written = source::write_all(&kit.bodies, &out)?;
             println!("{} models in {}", written, out.display());
+            Ok(())
+        }
+        Command::Import { from, out } => {
+            let written = wanderdelve_render::characters::import::write_all(&from, &out)?;
+            println!("{} models in {}", written.len(), out.join("models").display());
             Ok(())
         }
         Command::Views {
