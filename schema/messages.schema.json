@@ -3235,7 +3235,7 @@
     },
     "ladderSpot": {
       "additionalProperties": false,
-      "description": "A ladder: its key for useObject, and where its foot's and its top's middles are",
+      "description": "A ladder: its key for useObject, where its foot's and its top's middles are, and the way its front faces, where climbers stand, radians about up",
       "properties": {
         "key": {
           "type": "string"
@@ -3245,12 +3245,16 @@
         },
         "top": {
           "$ref": "#/$defs/point"
+        },
+        "yaw": {
+          "type": "number"
         }
       },
       "required": [
         "key",
         "foot",
-        "top"
+        "top",
+        "yaw"
       ],
       "type": "object",
       "x-go": "ladderSpot"

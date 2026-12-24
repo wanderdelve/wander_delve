@@ -7,8 +7,8 @@ use std::collections::BTreeSet;
 
 use wanderdelve_ground::ObjectPlacement;
 use wanderdelve_protocol::messages::{
-    DialogueFromServer, GatherNode, NpcQuest, PoolObject, QuestObject, ReadTextFromServer, ReadableSpot,
-    ServerMessage,
+    DialogueFromServer, GatherNode, LadderSpot, NpcQuest, PoolObject, QuestObject, ReadTextFromServer,
+    ReadableSpot, ServerMessage,
 };
 use wanderdelve_render::objects::yours::Out;
 
@@ -24,6 +24,9 @@ pub struct Objects {
     pub quest: Vec<QuestObject>,
     pub pooled: Vec<PoolObject>,
     pub readables: Vec<ReadableSpot>,
+    pub ladders: Vec<LadderSpot>,
+    /// Who's climbing one.
+    pub climbs: crate::climbs::Climbs,
     /// The character flags you have, which placed objects can be there for or not.
     pub flags: BTreeSet<String>,
     /// The object showing you its quests.
@@ -44,6 +47,7 @@ impl Objects {
             ServerMessage::Welcome(_) => self.flags.clear(),
             ServerMessage::Flags(m) => self.flags = m.flags.iter().cloned().collect(),
             ServerMessage::Readables(m) => self.readables = m.readables.clone(),
+            ServerMessage::Ladders(m) => self.ladders = m.ladders.clone(),
             ServerMessage::Dialogue(m) if !m.object.is_empty() => self.open = Some(m.clone()),
             ServerMessage::DialogueEnd(m) if m.npc == 0 => self.open = None,
             ServerMessage::ReadText(m) => {

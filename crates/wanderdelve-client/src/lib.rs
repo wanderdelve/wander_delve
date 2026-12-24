@@ -18,6 +18,7 @@ pub mod cast;
 pub mod character_keys;
 pub mod chat_filter;
 pub mod clickables;
+pub mod climbs;
 pub mod combat_text;
 pub mod cursors;
 pub mod cutouts;
@@ -156,6 +157,8 @@ mod cast_tests;
 mod character_keys_tests;
 #[cfg(test)]
 mod clickables_tests;
+#[cfg(test)]
+mod climbs_tests;
 #[cfg(test)]
 mod combat_text_tests;
 #[cfg(test)]

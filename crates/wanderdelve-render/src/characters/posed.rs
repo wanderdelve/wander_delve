@@ -35,7 +35,7 @@ const UP: V3 = [0.0, 1.0, 0.0];
 const IN_HAND: V3 = [0.0, -0.3, 0.02];
 
 /// The names of every hand-posed clip.
-pub const POSED: [&str; 25] = [
+pub const POSED: [&str; 26] = [
     "Run_Fwd_Loop",
     "Run_Left_Loop",
     "Run_Right_Loop",
@@ -61,6 +61,7 @@ pub const POSED: [&str; 25] = [
     "Pray",
     "Battle_Cry",
     "Bow_Aim_Loop",
+    "Climb_Loop",
 ];
 
 /// The walker's turning speed, in radians a second, at which the turning gaits step round.
@@ -492,6 +493,26 @@ fn crouched() -> Pose {
             ("upperarm_r", [-0.5, 0.0, -0.1]),
             ("lowerarm_l", [-0.5, 0.0, 0.0]),
             ("lowerarm_r", [-0.5, 0.0, 0.0]),
+        ],
+        ..Pose::default()
+    }
+}
+
+/// On a ladder just ahead, gripping its rails: the right hand high and the left foot up for
+/// `right_up`, or the other way about. The pelvis rises a little as the higher foot pushes.
+fn climbing(right_up: bool) -> Pose {
+    let side = if right_up { 1.0 } else { -1.0 };
+    let (high, low) = (7.2, 5.9);
+    let (hand_r, hand_l) = if right_up { (high, low) } else { (low, high) };
+    let (foot_l, foot_r) = if right_up { (1.1, 0.32) } else { (0.32, 1.1) };
+    Pose {
+        pelvis: Some([0.0, -0.1 + 0.05 * side, 0.2]),
+        feet: feet([0.35, foot_l, 0.6], [-0.35, foot_r, 0.6]),
+        knees: vec![("foot_l", [0.3, 0.2, 1.0]), ("foot_r", [-0.3, 0.2, 1.0])],
+        bones: vec![("spine_01", [-0.06, 0.0, 0.0]), ("head", [0.2, 0.0, 0.0])],
+        reach: vec![
+            ("hand_l", wrist([0.8, hand_l, 0.9], [0.8, -0.5, -0.2])),
+            ("hand_r", wrist([-0.8, hand_r, 0.9], [-0.8, -0.5, -0.2])),
         ],
         ..Pose::default()
     }
@@ -1173,6 +1194,12 @@ fn keys(name: &str) -> Option<Vec<(f64, Pose)>> {
         // Going down on one knee, and staying there.
         "Kneel_Yield" => vec![(0.0, standing()), (0.45, crouched()), (1.0, kneeling())],
         "Sit_Ground_Idle_Loop" => vec![(0.0, sitting()), (2.0, breath()), (4.0, sitting())],
+        // A rung a step, each hand going up with the other foot.
+        "Climb_Loop" => vec![
+            (0.0, climbing(true)),
+            (0.5, climbing(false)),
+            (1.0, climbing(true)),
+        ],
         "Sit_Ground_Exit" => vec![(0.0, sitting()), (0.5, crouched()), (1.1, standing())],
         "TwoHand_Idle_Loop" => vec![(0.0, ready(false)), (1.5, ready(true)), (3.0, ready(false))],
         // A melee hit lands 0.3 s in, so each swing gets there by then.

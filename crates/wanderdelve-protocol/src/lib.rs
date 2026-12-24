@@ -69,7 +69,7 @@ mod tests {
     use sha2::{Digest, Sha256};
 
     /// The messages' hash at PROTOCOL_VERSION, their comments left out.
-    const MESSAGES_HASH: &str = "b6101adda4e9e746d0bdeaab0095bcc3fbf6119064d03856c767bec869d31f87";
+    const MESSAGES_HASH: &str = "52b26ca5cacb4ac4a559df043c406c30d7ba8bf2716c95e919eb6db1e7f2a689";
 
     #[test]
     fn the_protocol_version_moves_with_the_messages() {

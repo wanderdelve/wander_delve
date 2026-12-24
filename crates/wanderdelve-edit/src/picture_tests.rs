@@ -178,6 +178,7 @@ fn each_pose_moves_as_it_says() {
     assert!(of(Pose::Walk).walking && of(Pose::Walk).speed < of(Pose::Run).speed);
     assert!(of(Pose::Dead).dead && !of(Pose::Run).walking);
     assert!(of(Pose::Sit).sitting);
+    assert!(of(Pose::Climb).climbing);
     // Attacks and casts stand still, partway into what they do.
     for (pose, role) in [
         (Pose::Attack, "attack"),

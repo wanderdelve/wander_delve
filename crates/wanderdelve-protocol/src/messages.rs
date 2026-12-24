@@ -1339,7 +1339,8 @@ pub struct ReadableSpot {
     pub at: [f64; 2],
 }
 
-/// `ladderSpot`: A ladder: its key for useObject, and where its foot's and its top's middles are
+/// `ladderSpot`: A ladder: its key for useObject, where its foot's and its top's middles are, and the way its
+/// front faces, where climbers stand, radians about up
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LadderSpot {
     #[serde(default)]
@@ -1348,6 +1349,8 @@ pub struct LadderSpot {
     pub foot: [f64; 3],
     #[serde(default)]
     pub top: [f64; 3],
+    #[serde(default)]
+    pub yaw: f64,
 }
 
 /// `secretSpot`: A secret placed object: its id, where it stands, its height when it has one, as in a cave or

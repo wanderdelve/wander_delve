@@ -44,6 +44,7 @@ impl Game {
                     key: l.key.clone(),
                     foot: l.foot,
                     top: l.top,
+                    yaw: l.facing,
                 })
                 .collect(),
         };

@@ -1,5 +1,5 @@
 //! What in the world a right-click uses: the objects for your quests, readables, lootable
-//! objects, gathering nodes, mailboxes, Linkstones and your bobber, as the old client's `play/questObjects.js` and those
+//! objects, gathering nodes, mailboxes, Linkstones, ladders and your bobber, as the old client's `play/questObjects.js` and those
 //! beside it have them. The pointer over one says what a right-click does and whether you're near
 //! enough, with its label by it.
 
@@ -26,6 +26,8 @@ const CLICK_FT: f64 = 200.0;
 const SHOW_FT: f64 = 450.0;
 /// How tall one is taken to be where the ground has no object for it.
 const PLAIN_FT: f64 = 3.0;
+/// How near a ladder's foot or top you climb it from, in feet, as the server has it.
+pub const LADDER_REACH_FT: f64 = 8.0;
 
 /// What a right-click on one does.
 #[derive(Debug, Clone, PartialEq)]
@@ -150,6 +152,17 @@ pub fn clickables(
             ..one(does, Kind::Use, "Travel".into(), [x, z], crate::travel::REACH_FT)
         }
     });
+    // Across the ground from its middle, a ladder's reached from as near either end.
+    let ladders = objects.ladders.iter().map(|l| {
+        let (low, high) = (l.foot[1].min(l.top[1]), l.foot[1].max(l.top[1]));
+        let middle = [(l.foot[0] + l.top[0]) / 2.0, (l.foot[2] + l.top[2]) / 2.0];
+        let half = (l.top[0] - l.foot[0]).hypot(l.top[2] - l.foot[2]) / 2.0;
+        let does = Does::Use(l.key.clone());
+        Clickable {
+            stands: Stands::Other(low, high - low),
+            ..one(does, Kind::Use, "Climb".into(), middle, LADDER_REACH_FT + half)
+        }
+    });
     let bobber = crafts.fishing.iter().filter_map(|f| {
         let [x, y, z] = f.at?;
         let words = if f.bite { "Reel in: a bite!" } else { "Reel in" };
@@ -165,6 +178,7 @@ pub fn clickables(
         .chain(nodes)
         .chain(mailboxes)
         .chain(stones)
+        .chain(ladders)
         .collect()
 }
 

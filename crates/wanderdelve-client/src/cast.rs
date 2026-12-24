@@ -7,6 +7,7 @@ use wanderdelve_render::Camera;
 use wanderdelve_render::characters::cast::{Stance, Unit, Way};
 
 use crate::footsteps::Body;
+use crate::objects::Objects;
 use crate::scene::Scene;
 use crate::stage::Stage;
 use crate::walker::{Gait, Walker};
@@ -37,6 +38,7 @@ pub fn your_stance(w: &Walker) -> Stance {
         sitting: w.sitting,
         turning: m.turn,
         dead: w.dead,
+        climbing: false,
     }
 }
 
@@ -51,6 +53,7 @@ pub fn their_stance(mv: &Move, airborne: bool, dead: bool) -> Stance {
         sitting: mv.sit,
         turning: mv.turn,
         dead,
+        climbing: false,
     }
 }
 
@@ -59,8 +62,9 @@ fn stealthed(c: &Character) -> bool {
     c.stealth == "seen"
 }
 
-/// You and everyone near you, as drawn now, doing what `stage` has them doing.
-pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit<'a>> {
+/// You and everyone near you, as drawn now, doing what `stage` has them doing, and those
+/// climbing on the ladder they climb, of `objects`.
+pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage, objects: &Objects) -> Vec<Unit<'a>> {
     let w = &walking.walker;
     let you = scene.you.as_ref().map(|you| Unit {
         id: you.id,
@@ -90,7 +94,14 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
             stealthed: stealthed(c),
         })
     });
-    you.into_iter().chain(others).collect()
+    let now = scene.now();
+    let on_ladder = |mut u: Unit<'a>| {
+        if let Some((at, yaw)) = objects.climbs.drawn(u.id, &objects.ladders, now) {
+            (u.at, u.yaw, u.stance.climbing) = (at, yaw, true);
+        }
+        u
+    };
+    you.into_iter().chain(others).map(on_ladder).collect()
 }
 
 /// How far past the screen's sides someone still counts as in view, in degrees, so those about
