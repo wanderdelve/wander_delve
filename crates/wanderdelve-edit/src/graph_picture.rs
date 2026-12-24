@@ -28,8 +28,9 @@ const ROUTES: [Color; 6] = [
     [20, 140, 150],
 ];
 
-const BOX_W: f32 = 184.0;
-const BOX_H: f32 = 50.0;
+/// A space's box, in pixels.
+pub const BOX_W: f32 = 184.0;
+pub const BOX_H: f32 = 50.0;
 const GAP_X: f32 = 26.0;
 const GAP_Y: f32 = 46.0;
 const PAD: f32 = 18.0;
@@ -112,14 +113,28 @@ pub fn layers(graph: &Graph, section: &str) -> (usize, Vec<Vec<String>>) {
     (first, rows)
 }
 
-/// Where everything goes, in pixels.
-struct Laid {
-    width: u32,
-    height: u32,
-    /// Each section's box, [left, top, right, bottom].
-    sections: Vec<[f32; 4]>,
+/// Where everything in a graph goes, in pixels from its top left.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Laid {
+    pub width: u32,
+    pub height: u32,
+    /// Each section's box, [left, top, right, bottom], in the graph's order.
+    pub sections: Vec<[f32; 4]>,
     /// Each space's box's middle.
-    spaces: BTreeMap<String, [f32; 2]>,
+    pub spaces: BTreeMap<String, [f32; 2]>,
+}
+
+impl Laid {
+    /// Space `id`'s box, [left, top, right, bottom].
+    pub fn space_box(&self, id: &str) -> Option<[f32; 4]> {
+        let [x, y] = self.spaces.get(id)?;
+        Some([x - BOX_W / 2.0, y - BOX_H / 2.0, x + BOX_W / 2.0, y + BOX_H / 2.0])
+    }
+}
+
+/// Where `graph`'s sections and spaces go, as the picture draws them.
+pub fn layout(graph: &Graph) -> Laid {
+    lay_out(graph, 0.0)
 }
 
 /// Each section's rows placed side by side, the spaces in each row in the order given.
@@ -323,10 +338,9 @@ pub fn picture(graph: &Graph, name: &str) -> RgbaImage {
         }
     }
     for space in &graph.spaces {
-        let Some([x, y]) = laid.spaces.get(&space.id) else {
+        let Some(rect) = laid.space_box(&space.id) else {
             continue;
         };
-        let rect = [x - BOX_W / 2.0, y - BOX_H / 2.0, x + BOX_W / 2.0, y + BOX_H / 2.0];
         c.rect(rect, fill(space.kind));
         c.frame(rect, INK, 2.0);
         let name = c.fitted(&space.name, 15.0, BOX_W - 16.0);

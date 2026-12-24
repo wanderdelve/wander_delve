@@ -1,7 +1,7 @@
 use serde_json::Map;
 
 use crate::graph::{Graph, Path, Route, Section, Space, SpaceKind};
-use crate::graph_picture::{layers, picture};
+use crate::graph_picture::{layers, layout, picture};
 
 fn space(id: &str, kind: SpaceKind) -> Space {
     Space {
@@ -131,4 +131,25 @@ fn the_picture_has_a_box_for_each_space_coloured_by_its_kind() {
     assert!(!colours.contains(&[243, 223, 162]), "no event spaces");
     let empty = picture(&Graph::default(), "Nothing yet");
     assert!(empty.width() >= 320);
+}
+
+#[test]
+fn the_layout_keeps_each_space_in_its_sections_box_and_none_overlap() {
+    let g = castle();
+    let laid = layout(&g);
+    for (s, [l, t, r, b]) in g.sections.iter().zip(&laid.sections) {
+        for id in &s.spaces {
+            let [a, c, d, e] = laid.space_box(id).unwrap();
+            assert!(a >= *l && c >= *t && d <= *r && e <= *b, "{id} in {}", s.id);
+        }
+    }
+    let boxes: Vec<[f32; 4]> = g.spaces.iter().map(|s| laid.space_box(&s.id).unwrap()).collect();
+    for (i, a) in boxes.iter().enumerate() {
+        for b in &boxes[i + 1..] {
+            let apart = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
+            assert!(apart, "{a:?} {b:?}");
+        }
+    }
+    assert!(laid.space_box("attic").is_none());
+    assert!(laid.width > 0 && laid.height > 0);
 }
