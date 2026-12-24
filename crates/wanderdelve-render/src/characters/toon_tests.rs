@@ -238,8 +238,9 @@ fn a_mouth_follows_its_expression_and_a_grin_shows_teeth() {
     assert_eq!(neutral.positions.len(), smile.positions.len());
     assert_ne!(neutral.positions, smile.positions);
     assert!(grin.positions.len() > smile.positions.len());
-    let white = |m: &BodyMesh| m.colors.chunks(3).any(|c| c[0] > 0.9 && c[1] > 0.9);
-    assert!(white(&grin) && !white(&smile));
+    // The eyes' catchlights are white too, so teeth show as more white.
+    let white = |m: &BodyMesh| m.colors.chunks(3).filter(|c| c[0] > 0.9 && c[1] > 0.9).count();
+    assert!(white(&grin) > white(&smile));
     // Full lips are tinted, thin ones aren't.
     let full = mesh(json!({"lips": "full"}));
     assert_ne!(full.colors, neutral.colors);

@@ -1300,13 +1300,21 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     };
     let eye = slide(look.eye_size, 0.8, 1.25);
     for s in [-1.0f32, 1.0] {
+        let iris = if s > 0.0 { c.other_eye } else { eyes };
+        let (ex, ey) = (s * h * 0.16, h * 0.02);
+        let er = Vec3::new(h * 0.05, h * 0.075, h * 0.035) * eye;
+        // A dark rim round a colored iris, a dark pupil in it, and a white catchlight up and out.
+        let dark = [0.05, 0.04, 0.04];
+        feature(b, ex, ey, er * Vec3::new(1.18, 1.14, 1.0), 0.55, dark);
+        feature(b, ex, ey, er, 0.4, iris);
+        feature(b, ex, ey, er * Vec3::new(0.6, 0.6, 1.0), 0.15, dark);
         feature(
             b,
-            s * h * 0.16,
-            h * 0.02,
-            Vec3::new(h * 0.05, h * 0.075, h * 0.035) * eye,
-            0.4,
-            if s > 0.0 { c.other_eye } else { eyes },
+            ex + s * er.x * 0.3,
+            ey + er.y * 0.4,
+            er * 0.3,
+            -1.9,
+            [0.97, 0.97, 0.95],
         );
         feature(
             b,
