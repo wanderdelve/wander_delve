@@ -1,14 +1,13 @@
 //! Package models made from model source files, as `source` writes them: each body's `.glb` and
 //! the `.json` beside it read back into the model `gltf::write` writes into a package.
 //!
-//! - Meters become feet again, and the morph targets go back to 16 bits as package models have
+//! - Meters become feet again, the body kept at its true size, and the morph targets go back to 16 bits as package models have
 //!   them.
 //! - A face's paint is its material's extras, its tone the material's times its corners' grey. A
 //!   face of the `fixed` material is painted its corners' own color.
 //! - Only the materials' own coloration is read: the game paints each coloration from its body.
 //! - A serpent's laid-out spine comes back from its two UV sets.
-//! - The `.json`'s `game` holds the rest of the model's extras, its clips' speeds in meters a
-//!   second.
+//! - The `.json`'s `game` holds the rest of the model's extras.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -18,7 +17,7 @@ use serde_json::{Map, Value, json};
 
 use super::export::SLIDERS;
 use super::gltf::{Model, Part, clips, extras_of, skeleton};
-use super::source::{METERS, per_second};
+use super::source::METERS;
 
 /// A meter in feet.
 fn feet(v: f32) -> f32 {
@@ -218,7 +217,7 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             "wears": lists.wears,
             "options": game["options"],
             "joints": joints,
-            "clips": per_second(&game["clips"], 1.0 / f64::from(METERS)),
+            "clips": game["clips"],
             "uneven": [],
         }),
     })

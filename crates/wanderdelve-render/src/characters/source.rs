@@ -1,7 +1,8 @@
 //! Creatures as model source files: plain glTF 2.0 any tool reads, from which our package models
 //! are made. Each body is a `.glb` and a `.json` beside it.
 //!
-//! - Units are meters, +y up, the body facing +z, as glTF has them.
+//! - Units are meters, +y up, the body facing +z, as glTF has them. Each body is at its true
+//!   size, as the game stands it before drawing small ones bigger.
 //! - Bone `i` is node `i`, resting unturned at its place against its parent's, as in our own
 //!   models; parts are meshes skinned to them, with smoothed normals.
 //! - A face's paint is its material: one for each area, and for each mark a body draws of its own
@@ -355,9 +356,65 @@ fn glb(doc: &Value, mut bin: Vec<u8>) -> Vec<u8> {
     out
 }
 
-/// Body `body`'s source files, built as the game builds it.
+/// `model` grown `k` times over: its bones, corners, moves, clips and sizes.
+pub(super) fn grow(model: &mut Model, k: f64) {
+    let kf = k as f32;
+    for b in &mut model.bones {
+        b.at = b.at.map(|v| v * k);
+    }
+    for p in &mut model.parts {
+        for v in p
+            .positions
+            .iter_mut()
+            .chain(&mut p.pattern_at)
+            .chain(p.targets.iter_mut().flatten())
+        {
+            *v *= kf;
+        }
+    }
+    for c in &mut model.clips {
+        for at in c.translations.iter_mut().flatten() {
+            *at = at.map(|v| v * kf);
+        }
+    }
+    let e = &mut model.extras;
+    for key in ["height", "scale"] {
+        if let Some(v) = e[key].as_f64() {
+            e[key] = json!(v * k);
+        }
+    }
+    for list in e["scaleMoves"].as_array_mut().into_iter().flatten() {
+        *list = json!(list.as_f64().unwrap_or(0.0) * k);
+    }
+    for moves in e["joints"]
+        .as_object_mut()
+        .into_iter()
+        .flat_map(|o| o.values_mut())
+    {
+        for m in moves.as_array_mut().into_iter().flatten() {
+            for v in m.as_array_mut().into_iter().flatten() {
+                *v = json!(v.as_f64().unwrap_or(0.0) * k);
+            }
+        }
+    }
+}
+
+/// How many times bigger body `body` stands in the game than `model` of it: its own size against
+/// the size its frame is drawn at. Creatures smaller than a person are drawn bigger still in the
+/// game, so they read from afar; that's left out.
+pub(super) fn true_size(body: &str, bodies: &Bodies, model: &Model) -> f64 {
+    let own = bodies.get(body).and_then(|b| b.scale).unwrap_or(1.0);
+    match model.extras["scale"].as_f64().filter(|s| *s > 0.0) {
+        Some(drawn) => own / drawn,
+        None => 1.0,
+    }
+}
+
+/// Body `body`'s source files, built as the game builds it, at its true size.
 pub fn source(body: &str, bodies: &Bodies) -> Source {
-    let model = export(body, bodies, &[], None);
+    let mut model = export(body, bodies, &[], None);
+    let k = true_size(body, bodies, &model);
+    grow(&mut model, k);
     let extras = &model.extras;
     let frame: Option<FramePainting> = extras["painter"].as_object().map(|p| {
         (
@@ -513,20 +570,9 @@ fn meta(body: &str, bodies: &Bodies, model: &Model, colorations: &[Coloration]) 
             "painter": e["painter"],
             "options": e["options"],
             "joints": in_meters(&e["joints"]),
-            "clips": per_second(&e["clips"], f64::from(METERS)),
+            "clips": e["clips"],
         },
     })
-}
-
-/// Clip notes `clips` with each clip's speed times `by`, from feet a second to meters or back.
-pub(super) fn per_second(clips: &Value, by: f64) -> Value {
-    let mut out = clips.clone();
-    for note in out.as_object_mut().into_iter().flat_map(|o| o.values_mut()) {
-        if let Some(speed) = note["speed"].as_f64() {
-            note["speed"] = json!((speed * by * 1e9).round() / 1e9);
-        }
-    }
-    out
 }
 
 /// Writes every creature's source files into folder `out`, and the manifest listing them, giving

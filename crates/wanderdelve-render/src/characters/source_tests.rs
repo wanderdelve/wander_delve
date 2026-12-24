@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use super::export::export;
-use super::source::{METERS, source, write};
+use super::source::{METERS, grow, source, true_size, write};
 use crate::testing::creature_bodies;
 
 /// A source file read back: the glTF crate's document, its JSON as written (the crate leaves out
@@ -27,7 +27,9 @@ fn srgb(v: f32) -> f32 {
 fn a_creatures_source_is_in_meters_with_unit_normals_and_whole_weights() {
     let bodies = creature_bodies();
     let s = source("wolf", &bodies);
-    let model = export("wolf", &bodies, &[], None);
+    let mut model = export("wolf", &bodies, &[], None);
+    let k = true_size("wolf", &bodies, &model);
+    grow(&mut model, k);
     let (doc, json, blob) = opened(&s.glb);
     let data = |b: gltf::Buffer| (b.index() == 0).then_some(blob.as_slice());
     let tallest = |ys: &mut dyn Iterator<Item = f32>| ys.fold(f32::MIN, f32::max);
@@ -71,11 +73,6 @@ fn a_creatures_source_is_in_meters_with_unit_normals_and_whole_weights() {
     assert_eq!(doc.animations().count(), model.clips.len(), "its own clips");
     assert_eq!(s.meta["license"], "CC0-1.0");
     assert_eq!(s.meta["family"], "canine");
-    let walk = |v: &Value| v["Walk_Loop"]["speed"].as_f64().unwrap();
-    assert!(
-        (walk(&s.meta["game"]["clips"]) - walk(&model.extras["clips"]) * 0.3048).abs() < 1e-6,
-        "clip speeds in meters a second"
-    );
     assert!(
         (s.meta["height"].as_f64().unwrap() - model.extras["height"].as_f64().unwrap() * 0.3048).abs() < 1e-6
     );
@@ -284,4 +281,20 @@ fn every_creatures_source_is_written_by_its_family_with_a_manifest() {
                 .starts_with(&format!("models/{}/", m["family"].as_str().unwrap()))
         );
     }
+}
+
+#[test]
+fn each_creature_stands_at_its_true_size() {
+    let bodies = creature_bodies();
+    let height = |name: &str| source(name, &bodies).meta["height"].as_f64().unwrap();
+    let (owl, wolf, dragon) = (height("owl"), height("wolf"), height("dragon"));
+    assert!(
+        owl < 0.9 && owl < wolf && wolf < dragon,
+        "{owl} {wolf} {dragon} m"
+    );
+    // The game's own size of it: its frame's native height times its body's scale.
+    let model = export("wolf", &bodies, &[], None);
+    let native = model.extras["height"].as_f64().unwrap() / model.extras["scale"].as_f64().unwrap();
+    let want = native * bodies.get("wolf").unwrap().scale.unwrap() * f64::from(METERS);
+    assert!((wolf - want).abs() < 1e-6, "{wolf} m, not {want}");
 }

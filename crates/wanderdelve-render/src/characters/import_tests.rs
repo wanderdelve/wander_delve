@@ -6,7 +6,7 @@ use super::export::export;
 use super::gltf::{Model, read, write};
 use super::import::{import, write_all};
 use super::look::Look;
-use super::source::{self, source};
+use super::source::{self, grow, source, true_size};
 use crate::testing::creature_bodies;
 
 /// The creatures read back: ones of many kinds, with marks of their own, a laid-out spine and
@@ -82,7 +82,9 @@ fn paints(m: &Model) -> Vec<String> {
 fn a_package_model_made_from_a_source_file_puts_a_creature_together_as_the_builder_did() {
     let bodies = creature_bodies();
     for name in SOME {
-        let built = export(name, &bodies, &[], None);
+        let mut built = export(name, &bodies, &[], None);
+        let k = true_size(name, &bodies, &built);
+        grow(&mut built, k);
         let s = source(name, &bodies);
         let made = read(&write(&import(&s.glb, &s.meta).unwrap())).unwrap();
         assert_eq!(made.targets, built.targets, "{name}");
@@ -161,7 +163,9 @@ fn a_package_model_made_from_a_source_file_puts_a_creature_together_as_the_build
 #[test]
 fn a_serpents_laid_out_spine_comes_back_where_it_was() {
     let bodies = creature_bodies();
-    let built = export("snake", &bodies, &[], None);
+    let mut built = export("snake", &bodies, &[], None);
+    let k = true_size("snake", &bodies, &built);
+    grow(&mut built, k);
     let s = source("snake", &bodies);
     let made = import(&s.glb, &s.meta).unwrap();
     let corners = |m: &Model| -> Vec<[f32; 6]> {
