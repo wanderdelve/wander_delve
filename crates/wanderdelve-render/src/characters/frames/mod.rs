@@ -327,6 +327,7 @@ pub fn scaled(out: MeshOut, canonical: &[Bone], s: f64, glow: bool) -> BodyMesh 
         mail: out.marks.iter().map(|&v| v as f32).collect(),
         scale: s,
         glow,
+        glows: Vec::new(),
         tinted: out.tinted,
         parts: out.parts,
         part_names: out.part_names,

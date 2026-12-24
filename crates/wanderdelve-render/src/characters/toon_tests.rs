@@ -3,7 +3,7 @@ use serde_json::json;
 use super::body::BodyMesh;
 use super::look::Look;
 use super::mesh::Paint;
-use super::toon::{MAN, WOMAN, is_person, person_mesh, shape_of, skeleton_of};
+use super::toon::{MAN, WOMAN, colored, is_person, person_mesh, shape_of, skeleton_of};
 
 fn look(v: serde_json::Value) -> Look {
     Look::from_value(&v)
@@ -426,4 +426,77 @@ fn wear_leaves_the_skin_alone() {
     let (worn, fine) = (count(&person_mesh(&look(worn))), count(&person_mesh(&look(fine))));
     assert!(fine > 0);
     assert_eq!(worn, fine);
+}
+
+/// A creature's look on the person skeleton: an orc, say, with `more` over it.
+fn creature(more: serde_json::Value) -> serde_json::Value {
+    let mut v = json!({"body": "orc", "hair": "bald"});
+    for (k, x) in more.as_object().unwrap() {
+        v[k] = x.clone();
+    }
+    v
+}
+
+#[test]
+fn a_monster_has_glowing_slit_eyes_and_a_smaller_head_and_a_person_neither() {
+    let person = person_mesh(&look(json!({"hair": "bald"})));
+    let monster = person_mesh(&look(creature(json!({}))));
+    assert!(!person.glows.iter().any(|g| *g));
+    assert!(monster.glows.iter().any(|g| *g));
+    assert_eq!(monster.glows.len(), monster.positions.len() / 3);
+    assert!(shape_of(&look(creature(json!({})))).head < shape_of(&look(json!({}))).head);
+}
+
+#[test]
+fn ears_noses_and_tusks_take_their_shapes() {
+    // How far out to the side a head's corners reach.
+    let wide = |v: serde_json::Value| {
+        let mesh = person_mesh(&look(v));
+        let head = mesh.bones.iter().position(|b| b.name == "head").unwrap() as u16;
+        (0..mesh.positions.len() / 3)
+            .filter(|&i| mesh.skin_index[i * 4] == head)
+            .map(|i| mesh.positions[i * 3].abs())
+            .fold(0.0f32, f32::max)
+    };
+    let round = wide(creature(json!({"ears": "round"})));
+    assert!(wide(creature(json!({"ears": "pointed"}))) > round);
+    assert!(wide(creature(json!({"ears": "long"}))) > wide(creature(json!({"ears": "pointed"}))));
+    let corners = |v: serde_json::Value| person_mesh(&look(v)).positions.len();
+    assert!(corners(creature(json!({"tusks": "small"}))) > corners(creature(json!({"tusks": "none"}))));
+    assert!(corners(creature(json!({"nose": "long"}))) > corners(creature(json!({"nose": "human"}))));
+}
+
+#[test]
+fn a_creature_with_a_bust_has_a_womans_shape() {
+    let her = shape_of(&look(creature(json!({"bust": 0.4}))));
+    let him = shape_of(&look(creature(json!({}))));
+    assert!(her.swell > him.swell);
+}
+
+#[test]
+fn a_creature_wears_its_bodys_coloration_and_its_paints_over_it() {
+    use super::bodies::{Bodies, BodyDef};
+    let mut bodies = Bodies::new();
+    bodies.insert(
+        "orc",
+        BodyDef::from_value(&json!({
+            "skeleton": "humanoid",
+            "patterns": {"standard": {"areas": {"skin": "skin", "eyes": "glow"}}},
+            "colorations": [
+                {"name": "pale", "pattern": "standard", "colors": {"skin": "#a0b090", "glow": "#ff2010"}},
+                {"name": "dark", "pattern": "standard", "colors": {"skin": "#304020", "glow": "#20ff10"}}
+            ]
+        })),
+    );
+    let color = |l: &Look, slot: &str| l.colors.iter().find(|(k, _)| k == slot).map(|(_, v)| v.clone());
+    let dark = colored(&look(creature(json!({"coloration": "dark"}))), &bodies);
+    assert_eq!(color(&dark, "skin").as_deref(), Some("#304020"));
+    assert_eq!(color(&dark, "eyes").as_deref(), Some("#20ff10"));
+    let painted = colored(
+        &look(creature(
+            json!({"coloration": "dark", "paints": {"skin": "#112233"}}),
+        )),
+        &bodies,
+    );
+    assert_eq!(color(&painted, "skin").as_deref(), Some("#112233"));
 }

@@ -162,9 +162,46 @@ pub fn is_person(look: &Look) -> bool {
     body.is_empty() || body == "humanoid"
 }
 
+/// A look with its body's coloration put into its colors: each of the coloration's colors on
+/// the slot its pattern paints with it, then the look's own paints over them.
+pub fn colored(look: &Look, bodies: &super::bodies::Bodies) -> Look {
+    let mut out = look.clone();
+    let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
+    let mut put = |slot: &str, hex: &str| match out.colors.iter_mut().find(|(k, _)| k == slot) {
+        Some((_, v)) => *v = hex.to_string(),
+        None => out.colors.push((slot.to_string(), hex.to_string())),
+    };
+    if let Some(body) = bodies.get(name) {
+        let picked = body
+            .colorations
+            .iter()
+            .find(|c| c["name"].as_str() == look.coloration.as_deref())
+            .or(body.colorations.first());
+        if let Some(picked) = picked {
+            let pattern = picked["pattern"].as_str().and_then(|p| body.patterns.get(p));
+            for slot in ["skin", "hair", "eyes", "horn", "leaf"] {
+                // The color a pattern paints a slot's area with, by name, or the slot's own name.
+                let by = pattern
+                    .and_then(|p| p["areas"].get(slot))
+                    .map_or(slot, |a| a.as_str().or(a["color"].as_str()).unwrap_or(slot));
+                if let Some(hex) = picked["colors"][by].as_str() {
+                    put(slot, hex);
+                }
+            }
+        }
+    }
+    for (slot, hex) in &look.paints {
+        put(slot, hex);
+    }
+    out
+}
+
 /// A look's shape: its body type's, moved by its sliders, then grown to its height.
 pub fn shape_of(look: &Look) -> Shape {
-    let mut s = match look.body_type.as_str() {
+    // A creature's bust, from before body types, makes it a woman.
+    let female = look.body_type == "female" || (!is_person(look) && look.bust > 0.0);
+    let body_type = if female { "female" } else { look.body_type.as_str() };
+    let mut s = match body_type {
         "female" => WOMAN,
         "andro" => Shape {
             swell: 0.0,
@@ -191,6 +228,10 @@ pub fn shape_of(look: &Look) -> Shape {
     s.upper_arm *= arms;
     s.forearm *= arms;
     s.head *= slide(look.head, 0.88, 1.12);
+    // A monster's head is smaller, so it doesn't read cute.
+    if !is_person(look) {
+        s.head *= 0.84;
+    }
     s.foot *= slide(look.feet, 0.85, 1.15);
     let crown = s.crown;
     s.scaled(look.height as f32 / crown)
@@ -369,6 +410,10 @@ struct Build {
     bare: [f32; 3],
     /// Whether the next faces are left unworn, as a savage piece's bone spikes are.
     plain: bool,
+    /// Whether each corner shines by itself.
+    glows: Vec<bool>,
+    /// Whether the next faces shine by themselves, as a monster's eyes do.
+    glowing: bool,
 }
 
 /// How a piece of armor is worn: fine, tattered (faded, patched, holed, its hems torn) or savage
@@ -437,6 +482,7 @@ impl Build {
             self.skins.push(b[k]);
             self.parts.push(self.part);
             self.mails.push(self.mail);
+            self.glows.push(self.glowing);
         }
     }
 
@@ -742,6 +788,7 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         trousers: color("secondary", [0.36, 0.25, 0.16]),
         metal: color("metal", [0.83, 0.69, 0.31]),
         paint: color("paint", [0.16, 0.29, 0.6]),
+        horn: color("horn", [0.85, 0.8, 0.69]),
     };
     let b = parts(&shape, look, &Armor::of(look), &colors);
     let n = b.corners.len();
@@ -767,6 +814,7 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         mail: b.mails.iter().map(|&m| f32::from(u8::from(m))).collect(),
         scale: look.height / 6.0,
         glow: false,
+        glows: b.glows,
         tinted: Vec::new(),
         parts: b.parts,
         part_names: PARTS.map(String::from).to_vec(),
@@ -788,6 +836,7 @@ struct Colors {
     trousers: [f32; 3],
     metal: [f32; 3],
     paint: [f32; 3],
+    horn: [f32; 3],
 }
 
 /// A bone's place in BONES.
@@ -1431,49 +1480,79 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         );
     };
     let eye = slide(look.eye_size, 0.8, 1.25);
+    let monster = !is_person(look);
+    // Something egg-shaped on the face, its long way turned `tilt` up toward its outer end.
+    let slanted =
+        |b: &mut Build, s: f32, across: f32, high: f32, r: Vec3, tilt: f32, sink: f32, color: [f32; 3]| {
+            let along = (x * tilt.cos() + up * (s * tilt.sin())).normalize();
+            let z = front(across, high);
+            b.egg(
+                hc + x * across + up * high + fwd * (z - r.z * sink),
+                r,
+                along,
+                fwd.cross(along).normalize() * -1.0,
+                0.0,
+                color,
+                jh,
+                8,
+            );
+        };
     for s in [-1.0f32, 1.0] {
         let iris = if s > 0.0 { c.other_eye } else { eyes };
         let (ex, ey) = (s * h * 0.16, h * 0.02);
-        let er = Vec3::new(h * 0.05, h * 0.075, h * 0.035) * eye;
-        // A dark rim round a colored iris, a dark pupil in it, and a white catchlight up and out.
-        let dark = [0.05, 0.04, 0.04];
-        feature(b, ex, ey, er * Vec3::new(1.18, 1.14, 1.0), 0.55, dark);
-        feature(b, ex, ey, er, 0.4, iris);
-        feature(b, ex, ey, er * Vec3::new(0.6, 0.6, 1.0), 0.15, dark);
-        feature(
-            b,
-            ex + s * er.x * 0.3,
-            ey + er.y * 0.4,
-            er * 0.3,
-            -1.9,
-            [0.97, 0.97, 0.95],
-        );
-        feature(
-            b,
-            s * h * 0.16,
-            h * 0.13,
-            Vec3::new(h * 0.08, h * 0.022, h * 0.03),
-            0.5,
-            hair,
-        );
-        let ear_high = -h * 0.02;
-        b.ball(
-            hc + x * (s * side(ear_high) * 0.97) + up * ear_high,
-            Vec3::new(h * 0.05, h * 0.1, h * 0.07),
-            0.0,
-            shade(skin, 0.92),
-            jh,
-            6,
-        );
+        if monster {
+            // A narrow slit glowing in a dark socket, slanting up and out under a heavy brow.
+            let er = Vec3::new(h * 0.075, h * 0.024, h * 0.03) * eye;
+            slanted(
+                b,
+                s,
+                ex,
+                ey,
+                er * Vec3::new(1.35, 2.2, 1.0),
+                0.3,
+                0.55,
+                shade(skin, 0.3),
+            );
+            b.glowing = true;
+            slanted(b, s, ex, ey, er, 0.3, 0.25, glow_of(iris));
+            b.glowing = false;
+            slanted(
+                b,
+                s,
+                s * h * 0.15,
+                h * 0.1,
+                Vec3::new(h * 0.13, h * 0.045, h * 0.06),
+                0.35,
+                0.3,
+                shade(skin, 0.88),
+            );
+        } else {
+            let er = Vec3::new(h * 0.05, h * 0.075, h * 0.035) * eye;
+            // A dark rim round a colored iris, a dark pupil in it, and a white catchlight up and out.
+            let dark = [0.05, 0.04, 0.04];
+            feature(b, ex, ey, er * Vec3::new(1.18, 1.14, 1.0), 0.55, dark);
+            feature(b, ex, ey, er, 0.4, iris);
+            feature(b, ex, ey, er * Vec3::new(0.6, 0.6, 1.0), 0.15, dark);
+            feature(
+                b,
+                ex + s * er.x * 0.3,
+                ey + er.y * 0.4,
+                er * 0.3,
+                -1.9,
+                [0.97, 0.97, 0.95],
+            );
+            feature(
+                b,
+                s * h * 0.16,
+                h * 0.13,
+                Vec3::new(h * 0.08, h * 0.022, h * 0.03),
+                0.5,
+                hair,
+            );
+        }
+        ear(b, look, hc, h, s, side(-h * 0.02), shade(skin, 0.92));
     }
-    feature(
-        b,
-        0.0,
-        -h * 0.09,
-        Vec3::new(h * 0.055, h * 0.08, h * 0.05),
-        0.5,
-        shade(skin, 0.95),
-    );
+    nose(b, look, &feature, h, shade(skin, 0.95));
     // The mouth: a line of small sunk dots along its expression's curve, thicker and tinted for
     // full lips; a grin opens, with teeth.
     let (thick, lip) = match look.lips.as_str() {
@@ -1519,6 +1598,21 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             0.25,
             [0.95, 0.93, 0.88],
         );
+    }
+    // Tusks rise from the lower jaw past the corners of the mouth.
+    let tusk = match look.tusks.as_str() {
+        "small" => 0.11,
+        "large" => 0.2,
+        _ => 0.0,
+    };
+    if tusk > 0.0 {
+        let ivory = c.horn;
+        for s in [-1.0f32, 1.0] {
+            let (across, high) = (s * h * 0.12, mouth_y - h * 0.03);
+            let base = hc + x * across + up * high + fwd * (front(across, high) - h * 0.02);
+            let tip = base + (up * 1.0 + fwd * 0.35 + x * (s * 0.25)).normalize() * (h * tusk);
+            cone(b, base, tip, h * tusk * 0.28, h * tusk * 0.28, ivory, jh);
+        }
     }
     // The beard, in the hair's color, round the jaw below the mouth.
     b.part = BEARD_PART;
@@ -1934,6 +2028,88 @@ fn headwear(b: &mut Build, j: &Joints, p: Piece, hc: Vec3, h: f32) {
 }
 
 /// A head's hair, by its style, round the head's middle `hc` for a head `h` tall.
+/// Puts something on the face: across and up from the head's middle, its radii, how far it's
+/// sunk into the face and its color.
+type Feature<'a> = dyn Fn(&mut Build, f32, f32, Vec3, f32, [f32; 3]) + 'a;
+
+/// A color as it glows: brightened toward white, so it reads lit in the dark.
+fn glow_of(c: [f32; 3]) -> [f32; 3] {
+    c.map(|v| (v * 1.4 + 0.25).min(1.0))
+}
+
+/// A tapering shape from `base` to a point at `tip`, `w` wide and `d` deep at its root.
+fn cone(b: &mut Build, base: Vec3, tip: Vec3, w: f32, d: f32, color: [f32; 3], bone: u16) {
+    let dir = (tip - base).normalize();
+    let side = if dir.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+    b.tube(
+        base,
+        tip,
+        side,
+        6,
+        &[0.0, 0.5, 1.0],
+        move |f| (w * (1.0 - f) + 0.003, d * (1.0 - f) + 0.003),
+        move |_| color,
+        move |_| one(bone),
+        true,
+    );
+}
+
+/// An ear on side `s` of a head `h` tall round `hc`, its side `out` from the middle: round, a
+/// point up and back (pointed, peaked, tipped), a long point out to the side and back (long,
+/// swept, leaf, lofty, trailing), or a bear's round ear high on the head.
+fn ear(b: &mut Build, look: &Look, hc: Vec3, h: f32, s: f32, out: f32, color: [f32; 3]) {
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let jh = bone("head");
+    let root = hc + x * (s * out * 0.97) + up * (-h * 0.02);
+    let point = |len: f32, way: Vec3| (root, root + way.normalize() * (h * len));
+    let (base, tip) = match look.ears.as_str() {
+        "pointed" | "peaked" | "tipped" => point(0.3, x * s * 0.6 + up * 1.0 - fwd * 0.5),
+        "long" | "swept" | "leaf" | "lofty" | "trailing" => point(0.55, x * s * 1.0 + up * 0.35 - fwd * 0.45),
+        "bear" => {
+            let at = hc + x * (s * h * 0.3) + up * (h * 0.42) - fwd * (h * 0.05);
+            b.ball(at, Vec3::new(h * 0.12, h * 0.12, h * 0.06), 0.0, color, jh, 8);
+            return;
+        }
+        _ => {
+            b.ball(root, Vec3::new(h * 0.05, h * 0.1, h * 0.07), 0.0, color, jh, 6);
+            return;
+        }
+    };
+    cone(b, base, tip, h * 0.09, h * 0.035, color, jh);
+}
+
+/// The nose, between the eyes and the mouth: a person's, a broad flat one, a long hooked one, a
+/// bulbous one or a large one.
+fn nose(b: &mut Build, look: &Look, feature: &Feature, h: f32, color: [f32; 3]) {
+    let r = match look.nose.as_str() {
+        "broad" => Vec3::new(h * 0.1, h * 0.065, h * 0.045),
+        "bulbous" => Vec3::new(h * 0.08, h * 0.08, h * 0.075),
+        "large" => Vec3::new(h * 0.07, h * 0.1, h * 0.065),
+        "long" => Vec3::new(h * 0.05, h * 0.07, h * 0.06),
+        _ => Vec3::new(h * 0.055, h * 0.08, h * 0.05),
+    };
+    feature(b, 0.0, -h * 0.09, r, 0.5, color);
+    // A long nose reaches on out and down to a hooked tip.
+    if look.nose == "long" {
+        feature(
+            b,
+            0.0,
+            -h * 0.13,
+            Vec3::new(h * 0.045, h * 0.05, h * 0.06),
+            -1.2,
+            color,
+        );
+        feature(
+            b,
+            0.0,
+            -h * 0.16,
+            Vec3::new(h * 0.035, h * 0.035, h * 0.04),
+            -2.0,
+            color,
+        );
+    }
+}
+
 fn hair_parts(b: &mut Build, look: &Look, hc: Vec3, h: f32, hair: [f32; 3]) {
     let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
     let jh = bone("head");

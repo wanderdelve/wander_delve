@@ -130,6 +130,9 @@ pub struct BodyMesh {
     pub mail: Vec<f32>,
     pub scale: f64,
     pub glow: bool,
+    /// The corners that shine by themselves, as a monster's eyes do, by their place; none where
+    /// it's empty.
+    pub glows: Vec<bool>,
     /// The corners colored from the skin, darkened, for lips and scars, that the old client left
     /// with no color, by their place.
     pub tinted: Vec<usize>,
@@ -1073,6 +1076,7 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
         mail: out.marks.iter().map(|&v| v as f32).collect(),
         scale,
         glow: false,
+        glows: Vec::new(),
         tinted: out.tinted,
         parts: out.parts,
         part_names: out.part_names,

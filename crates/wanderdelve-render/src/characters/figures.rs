@@ -54,7 +54,7 @@ impl FigureMesh {
                 weights: [0, 1, 2, 3].map(|k| body.skin_weight[i * 4 + k]),
                 mail: body.mail[i],
                 normal: normals[i],
-                glow: f32::from(u8::from(body.glow)),
+                glow: f32::from(u8::from(body.glow || body.glows.get(i).copied().unwrap_or(false))),
             })
             .collect();
         let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);

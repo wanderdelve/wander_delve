@@ -230,6 +230,7 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         mail: Vec::new(),
         scale: 1.0,
         glow: x["glow"].as_bool().unwrap_or(false),
+        glows: Vec::new(),
         tinted: Vec::new(),
         parts: Vec::new(),
         part_names: Vec::new(),
