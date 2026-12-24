@@ -112,3 +112,35 @@ fn walking_off_ends_the_shop() {
     shop.hear(&ServerMessage::DialogueEnd(DialogueEndFromServer { npc: 5 }));
     assert_eq!(shop.npc(), None);
 }
+
+#[test]
+fn on_a_phone_the_shop_opens_on_the_left_and_the_bags_on_the_right() {
+    use crate::items_view::{ItemsWindows, Open, Wearer};
+    let mut shop = Shop::default();
+    shop.hear(&goods());
+    let mut windows = ItemsWindows::default();
+    windows.bags_open = true;
+    let target = vendor([10.0, 0.0, 0.0]);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1600.0, 740.0))
+        .build_ui(move |ui| {
+            let ctx = ui.ctx().clone();
+            crate::theme::install(&ctx);
+            crate::phone_windows::set(&ctx, true);
+            shop.show(&ctx, &carrying(), Some(&target), 1);
+            let wearer = Wearer {
+                name: "Nev".into(),
+                level: 3,
+                class: "Knight".into(),
+            };
+            let open = Open {
+                shop: Some(5),
+                mail: false,
+            };
+            windows.show(&ctx, &carrying(), &wearer, 9, open);
+        });
+    harness.run();
+    let shop = harness.get_by_label("Hilde's shop").rect();
+    let bags = harness.get_by_label("Bags").rect();
+    assert!(shop.right() < bags.left(), "shop {shop:?}, bags {bags:?}");
+}

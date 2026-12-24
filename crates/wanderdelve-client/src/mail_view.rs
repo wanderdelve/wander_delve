@@ -98,7 +98,7 @@ impl MailWindow {
         egui::Window::new("Mail")
             .open(&mut open)
             .default_size([460.0, 440.0])
-            .on_phone(ctx, Side::Right)
+            .on_phone(ctx, Side::Left)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     for (tab, name) in [(Tab::Inbox, "Inbox"), (Tab::Send, "Write")] {

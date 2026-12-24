@@ -67,7 +67,7 @@ impl Shop {
             .open(&mut shown)
             .resizable(false)
             .default_pos([40.0, 160.0])
-            .on_phone(ctx, Side::Right)
+            .on_phone(ctx, Side::Left)
             .show(ctx, |ui| {
                 ui.label(RichText::new(title).strong());
                 ui.horizontal(|ui| {

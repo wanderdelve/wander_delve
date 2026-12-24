@@ -76,7 +76,7 @@ impl ItemsWindows {
             egui::Window::new("Character")
                 .open(&mut shown)
                 .resizable(false)
-                .on_phone(ctx, if self.bags_open { Side::Right } else { Side::Middle })
+                .on_phone(ctx, if self.bags_open { Side::Left } else { Side::Middle })
                 .show(ctx, |ui| self.character(ui, inv, wearer, open, &mut send));
             self.character_open = shown;
         }
@@ -85,7 +85,7 @@ impl ItemsWindows {
             egui::Window::new("Bags")
                 .open(&mut shown)
                 .resizable(false)
-                .on_phone(ctx, Side::Left)
+                .on_phone(ctx, Side::Right)
                 .show(ctx, |ui| self.bags(ui, inv, wearer, target, open, &mut send));
             self.bags_open = shown;
         }
