@@ -299,3 +299,21 @@ fn a_round_floor_with_a_round_hole_is_a_plan_that_reads() {
         "two corners with no curve"
     );
 }
+
+#[test]
+fn a_walkable_hole_stays_floor_as_it_s_walked_and_is_written_out_clear() {
+    let f = drawn(vec![
+        add([0, 0, 30, 30]),
+        json!({"op": "hole", "rect": [10, 10, 14, 14], "walkable": true}),
+    ]);
+    assert!(f["holes"].as_array().is_none_or(Vec::is_empty), "{}", f["holes"]);
+    assert!(near(total(&f), 120.), "no walls round it");
+    let clear = f["clear"].as_array().unwrap();
+    assert_eq!(clear.len(), 1);
+    assert_eq!(clear[0].as_array().unwrap().len(), 4);
+    let plain = drawn(vec![add([0, 0, 30, 30])]);
+    assert!(
+        plain.get("clear").is_none(),
+        "a floor with none says nothing of it"
+    );
+}

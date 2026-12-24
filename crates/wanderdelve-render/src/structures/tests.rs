@@ -922,3 +922,21 @@ fn a_leaf_lifts_its_trims_own_colour_keeping_its_tile() {
     );
     assert_eq!(super::openings::leaf_of(&json!(null)), json!("woodgrain"));
 }
+
+#[test]
+fn a_floor_is_drawn_open_where_it_s_clear() {
+    let s: Structure = crate::structures::themes::stock_worn(
+        serde_json::from_value(json!({
+            "theme": "brick",
+            "floors": [{"id": "g", "y": 0, "height": 10, "areas": [[[0, 0], [10, 0], [10, 10], [0, 10]]],
+                "clear": [[[2, 2], [5, 2], [5, 5], [2, 5]]]}]
+        }))
+        .unwrap(),
+    );
+    let faces = build(&s);
+    assert!(hits(&faces, [3.5, 1.0, 3.5], [3.5, -2.0, 3.5]).is_empty());
+    assert!(
+        !hits(&faces, [7.5, 1.0, 7.5], [7.5, -2.0, 7.5]).is_empty(),
+        "drawn round it"
+    );
+}

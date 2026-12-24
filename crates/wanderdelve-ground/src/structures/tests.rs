@@ -304,3 +304,21 @@ fn a_tilted_object_in_a_structure_stands_in_the_way_where_it_leans() {
     );
     assert!(!crosses(&leaning, 8.0), "not behind");
 }
+
+#[test]
+fn a_floor_is_walked_on_where_it_s_clear() {
+    let s = structure(&serde_json::json!({
+        "theme": "brick",
+        "floors": [{"id": "g", "y": 0, "height": 10, "areas": [[[0, 0], [10, 0], [10, 10], [0, 10]]]},
+            {"id": "u", "y": 12, "height": 10, "areas": [[[0, 0], [10, 0], [10, 10], [0, 10]]],
+            "clear": [[[2, 2], [5, 2], [5, 5], [2, 5]]]}]
+    }));
+    let p = placed(&s, [0.0, 0.0, 0.0], 0.0);
+    let up = |x: f64, z: f64| {
+        p.footholds(x, z, max_climb())
+            .into_iter()
+            .fold(f64::MIN, f64::max)
+    };
+    assert_eq!(up(3.5, 3.5), up(7.5, 7.5), "no one falls through it");
+    assert!(up(3.5, 3.5) > 10.0);
+}

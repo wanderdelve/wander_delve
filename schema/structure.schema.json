@@ -331,6 +331,13 @@
           },
           "description": "outlines inside its areas with no floor: a courtyard, a stairwell"
         },
+        "clear": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cutOutline"
+          },
+          "description": "outlines of its areas drawn open but walked on as floor, that objects such as a ladder poke up through; the builder writes them from its walkable holes"
+        },
         "pieces": {
           "type": "array",
           "items": {
@@ -1179,6 +1186,10 @@
         "rail": {
           "const": true,
           "description": "a hole's: the builder keeps a rail line round it"
+        },
+        "walkable": {
+          "const": true,
+          "description": "a hole's: drawn open but walked on as floor, so objects such as a ladder poke up through it and no one falls down it; the builder keeps it in the floor's areas and writes it to its clear"
         }
       },
       "oneOf": [

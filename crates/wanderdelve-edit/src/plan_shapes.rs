@@ -188,7 +188,7 @@ fn outline_of(ring: &[Point], circles: &[Circle], snap: impl Fn(Point) -> Point)
 }
 
 /// The areas and holes `pieces` write out: the adds less the cuts, in order, and the holes out of
-/// what's left last. A ship's floor is cut to the room `within` its hull.
+/// what's left last, but those walked on as floor. A ship's floor is cut to the room `within` its hull.
 pub fn shaped(pieces: &[Value], within: Option<&Within>) -> Result<(Vec<Outline>, Vec<Outline>), String> {
     let (mut shape, mut holes): (Vec<Ring>, Vec<Ring>) = Default::default();
     let mut circles = vec![];
@@ -201,6 +201,8 @@ pub fn shaped(pieces: &[Value], within: Option<&Within>) -> Result<(Vec<Outline>
             circles.push(read::<Circle>(c)?);
         }
         match piece["op"].as_str() {
+            // Walked on as floor, it's no hole in the areas.
+            Some("hole") if walkable(piece) => {}
             Some("hole") => holes.push(points),
             Some("cut") => shape = rings(&difference(&shape, &[points])),
             Some("add") => {
@@ -389,6 +391,28 @@ fn made_of_pieces(floor: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
+/// The outlines of the walkable holes among `pieces`: drawn open, but walked on as floor.
+fn clear_of(pieces: &[Value], within: Option<&Within>) -> Result<Vec<Outline>, String> {
+    let walkable: Vec<Value> = pieces
+        .iter()
+        .filter(|p| walkable(p))
+        .map(|p| {
+            let mut solid = p.clone();
+            solid["op"] = json!("add");
+            solid
+        })
+        .collect();
+    if walkable.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(shaped(&walkable, within)?.0)
+}
+
+/// Whether floor piece `p` is a hole walked on as floor.
+fn walkable(p: &Value) -> bool {
+    p["op"] == "hole" && p["walkable"] == true
+}
+
 /// Writes out a floor's areas, holes and walls from its pieces and lines. One with no pieces keeps
 /// the areas it has, and one with no lines its walls.
 pub fn write_out(floor: &mut Value, within: Option<&Within>) -> Result<(), String> {
@@ -406,6 +430,7 @@ pub fn write_out(floor: &mut Value, within: Option<&Within>) -> Result<(), Strin
         };
         floor["areas"] = json!(as_json(areas));
         set(floor, "holes", as_json(holes));
+        set(floor, "clear", as_json(clear_of(list(floor, "pieces"), within)?));
     }
     if floor["lines"].is_array() {
         floor["walls"] = json!(walls_of(list(floor, "lines"), list(floor, "walls"))?);

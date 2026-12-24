@@ -73,6 +73,9 @@ pub struct StructureFloor {
     pub areas: Vec<Vec<Vec<f64>>>,
     #[serde(deserialize_with = "null_default")]
     pub holes: Vec<Vec<Vec<f64>>>,
+    /// Outlines of its areas drawn open but walked on as floor, that objects poke up through.
+    #[serde(deserialize_with = "null_default")]
+    pub clear: Vec<Vec<Vec<f64>>>,
     #[serde(deserialize_with = "null_default")]
     pub walls: Vec<StructureWall>,
     #[serde(deserialize_with = "null_default")]

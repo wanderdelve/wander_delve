@@ -69,12 +69,21 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
             },
         )
     };
-    // Each floor's holes: its own, a courtyard's or a stairwell's, and those its stairs, ramps
-    // and drops cut.
+    // Each floor's holes: its own, a courtyard's or a stairwell's, those walked on as floor that
+    // objects poke through, and those its stairs, ramps and drops cut.
     let mut holes: HashMap<&str, Vec<Vec<[f64; 2]>>> = structure
         .floors
         .iter()
-        .map(|f| (f.id.as_str(), f.holes.iter().map(|h| outline_points(h)).collect()))
+        .map(|f| {
+            (
+                f.id.as_str(),
+                f.holes
+                    .iter()
+                    .chain(&f.clear)
+                    .map(|h| outline_points(h))
+                    .collect(),
+            )
+        })
         .collect();
     for c in &structure.connections {
         if c.kind == "drop" {
