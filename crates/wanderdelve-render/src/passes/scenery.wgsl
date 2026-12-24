@@ -21,6 +21,11 @@ const PLAIN: u32 = 0u;
 const MOUNTAINS: u32 = 1u;
 const PINE_MOUNTAINS: u32 = 2u;
 const DEEP_FOREST: u32 = 3u;
+const TINY_ISLAND: u32 = 4u;
+const SPACE_ROCK: u32 = 5u;
+// How far under the foot of the structures the island's sea lies.
+const SEA_BELOW_FT: f32 = 3.0;
+const SEA = vec3<f32>(0.1804, 0.3765, 0.5490);
 
 struct Scenery {
     // x, z of its middle; how far the structures reach from it; the foot of the lowest.
@@ -34,6 +39,8 @@ struct Scenery {
 struct Out {
     @builtin(position) clip: vec4<f32>,
     @location(0) at: vec3<f32>,
+    // 1 for the island's sea, drawn as a second layer of the grid.
+    @location(1) @interpolate(flat) sea: u32,
 }
 
 // How far out ring `i` is: the first ones under the structures, then wider and wider apart.
@@ -109,12 +116,43 @@ fn height(x: f32, z: f32, out: f32) -> f32 {
             let rise = risen(out, inner + 120.0, 700.0);
             return foot + rise * (rolling(p / 900.0) * 220.0 + 110.0);
         }
+        case TINY_ISLAND: {
+            // Its grass round the structures, a beach down into the sea, then the deep.
+            let shore = inner + 60.0 + rolling(p / 90.0) * 25.0;
+            let beach = smoothstep(shore, shore + 90.0, out) * 9.0;
+            let deep = smoothstep(shore + 90.0, shore + 500.0, out) * 60.0;
+            return foot - beach - deep;
+        }
         default: { return foot; }
     }
 }
 
+// How wide the space rock's top is, round the structures.
+fn rock_ft() -> f32 {
+    return max(scenery.place.z, 16.0) + 35.0;
+}
+
+// The space rock's grid: its first rings across its flat top, and the rest down its jagged underside
+// to a point far under it.
+fn rock_at(ring: u32, angle: f32) -> vec3<f32> {
+    let top = rock_ft();
+    let foot = scenery.place.w - 0.5;
+    let u = f32(ring) / f32(RINGS);
+    let round = vec2<f32>(cos(angle), sin(angle));
+    let middle = scenery.place.xy;
+    if u <= 0.3 {
+        let out = top * u / 0.3;
+        return vec3<f32>(middle.x + round.x * out, foot, middle.y + round.y * out);
+    }
+    let t = (u - 0.3) / 0.7;
+    let rough = noise(round * 3.0 + vec2<f32>(t * 4.0, 0.0)) * 0.3 + noise(round * 9.0 + t * 11.0) * 0.12;
+    let out = top * (1.0 - pow(t, 0.75)) * (1.0 + rough);
+    let down = top * 1.7 * pow(t, 0.8) * (0.85 + 0.3 * noise(round * 5.0 + 2.0)) + 3.0 * smoothstep(0.0, 0.05, t);
+    return vec3<f32>(middle.x + round.x * out, foot - down, middle.y + round.y * out);
+}
+
 @vertex
-fn vs(@builtin(vertex_index) v: u32) -> Out {
+fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) layer: u32) -> Out {
     let corners = array<vec2<u32>, 6>(
         vec2<u32>(0u, 0u), vec2<u32>(1u, 0u), vec2<u32>(0u, 1u),
         vec2<u32>(0u, 1u), vec2<u32>(1u, 0u), vec2<u32>(1u, 1u),
@@ -127,10 +165,16 @@ fn vs(@builtin(vertex_index) v: u32) -> Out {
     let out_ft = ring_ft(ring);
     let x = scenery.place.x + cos(angle) * out_ft;
     let z = scenery.place.y + sin(angle) * out_ft;
-    let at = vec3<f32>(x, height(x, z, out_ft), z);
+    var at = vec3<f32>(x, height(x, z, out_ft), z);
+    if layer == 1u {
+        at.y = scenery.place.w - SEA_BELOW_FT;
+    } else if scenery.kind.x == SPACE_ROCK {
+        at = rock_at(ring, angle);
+    }
     var o: Out;
     o.clip = frame.view_projection * vec4<f32>(at, 1.0);
     o.at = at;
+    o.sea = layer;
     return o;
 }
 
@@ -138,6 +182,9 @@ const GRASS = vec3<f32>(0.42, 0.47, 0.30);
 const DARK_GRASS = vec3<f32>(0.30, 0.38, 0.22);
 const ROCK = vec3<f32>(0.47, 0.45, 0.42);
 const SNOW = vec3<f32>(0.90, 0.92, 0.95);
+const SAND = vec3<f32>(0.80, 0.74, 0.56);
+const EARTH = vec3<f32>(0.55, 0.46, 0.35);
+const DARK_ROCK = vec3<f32>(0.46, 0.43, 0.42);
 
 // Its colour, sRGB, at `at`, its face turned `up` from level, 1 flat.
 fn color(at: vec3<f32>, up: f32) -> vec3<f32> {
@@ -152,6 +199,14 @@ fn color(at: vec3<f32>, up: f32) -> vec3<f32> {
             return mix(c, SNOW, snow);
         }
         case DEEP_FOREST: { return DARK_GRASS; }
+        case TINY_ISLAND: {
+            return mix(GRASS, SAND, smoothstep(-0.8, -2.0, above));
+        }
+        case SPACE_ROCK: {
+            let under = smoothstep(-1.0, -4.0, above);
+            let deep = smoothstep(0.0, -rock_ft() * 1.5, above);
+            return mix(GRASS, mix(EARTH, DARK_ROCK, deep), under);
+        }
         default: { return GRASS; }
     }
 }
@@ -170,10 +225,10 @@ fn distant(color: vec3<f32>, at: vec3<f32>) -> vec3<f32> {
     return mix(near, sky, haze * (1.0 - frame.fog.z));
 }
 
-// A face's way up, worked out from how its place changes across the screen.
+// A face's way out toward the camera, worked out from how its place changes across the screen.
 fn face(at: vec3<f32>) -> vec3<f32> {
     var normal = normalize(cross(dpdx(at), dpdy(at)));
-    if normal.y < 0.0 {
+    if dot(normal, frame.camera.xyz - at) < 0.0 {
         normal = -normal;
     }
     return normal;
@@ -182,6 +237,10 @@ fn face(at: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fs(in: Out) -> @location(0) vec4<f32> {
     // Faceted, each face lit by which way it looks.
+    if in.sea == 1u {
+        let shaded = to_srgb(lit(to_linear(SEA), vec3<f32>(0.0, 1.0, 0.0)));
+        return vec4<f32>(distant(shaded, in.at), 1.0);
+    }
     let normal = face(in.at);
     let shaded = to_srgb(lit(to_linear(color(in.at, normal.y)), normal));
     return vec4<f32>(distant(shaded, in.at), 1.0);

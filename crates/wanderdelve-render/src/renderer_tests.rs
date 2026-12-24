@@ -1539,6 +1539,33 @@ fn a_dungeons_mountains_and_forests_rise_round_it_past_where_its_plain_is_flat()
         let image = draw(scenery);
         assert!(over(&image) > 1000, "{scenery:?} stands up over the horizon");
     }
+    // The island in its sea: blue round it, under the horizon.
+    let island = draw(Scenery::TinyIsland);
+    let [r, _, b, _] = island.get_pixel(160, 110).0;
+    assert!(b > r + 20, "the sea round it: {r} {b}");
+    // The space rock: under its edge, only the sky.
+    let rock = draw(Scenery::SpaceRock);
+    let [r, g, b, _] = rock.get_pixel(160, 150).0;
+    assert!(b > g && b > r, "the sky under its edge: {r} {g} {b}");
+    // Seen from off it, a rock under the room.
+    let off = Camera {
+        at: Vec3::new(260.0, -10.0, 112.0),
+        heading: 270.0,
+        tilt: -6.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &off);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &off, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image
+            .save(format!("{dir}/scenery-space-rock-from-off.png"))
+            .unwrap();
+    }
+    let [r, g, b, _] = image.get_pixel(160, 110).0;
+    assert!(r >= b, "rock, not sky, under the room: {r} {g} {b}");
 }
 
 #[test]

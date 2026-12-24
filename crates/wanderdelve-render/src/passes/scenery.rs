@@ -21,8 +21,9 @@ struct Uniform {
 pub struct SceneryPass {
     pipeline: wgpu::RenderPipeline,
     trees: wgpu::RenderPipeline,
-    /// Whether the scenery has trees.
+    /// Whether the scenery has trees, and a sea round it.
     wooded: bool,
+    sea: bool,
     uniform: wgpu::Buffer,
     bind: wgpu::BindGroup,
 }
@@ -117,6 +118,7 @@ impl SceneryPass {
             pipeline,
             trees,
             wooded: false,
+            sea: false,
             uniform,
             bind,
         }
@@ -131,6 +133,7 @@ impl Pass for SceneryPass {
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
         let Some(b) = prepare.backdrop else {
             self.wooded = false;
+            self.sea = false;
             return;
         };
         let [x, z] = b.middle();
@@ -143,12 +146,14 @@ impl Pass for SceneryPass {
             .queue
             .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
         self.wooded = matches!(b.scenery, Scenery::PineMountains | Scenery::DeepForest);
+        self.sea = b.scenery == Scenery::TinyIsland;
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.bind, &[]);
-        pass.draw(0..VERTICES, 0..1);
+        // The island's sea is the grid again, flat, over the sand it sinks under.
+        pass.draw(0..VERTICES, 0..if self.sea { 2 } else { 1 });
         if self.wooded {
             pass.set_pipeline(&self.trees);
             pass.draw(0..TREE_VERTICES, 0..TREES);
