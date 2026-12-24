@@ -15,7 +15,7 @@ static PERSON_BASE: LazyLock<Map<String, Value>> = LazyLock::new(|| {
 
 /// The sliders, with their labels, in the order they show. Each shows only when the body gives
 /// it a range: a person's arms, legs, head and the rest are pinned unless its origin says.
-pub const SLIDERS: [(&str, &str); 18] = [
+pub const SLIDERS: [(&str, &str); 17] = [
     ("height", "Height"),
     ("build", "Build"),
     ("limbs", "Limbs"),
@@ -23,7 +23,6 @@ pub const SLIDERS: [(&str, &str); 18] = [
     ("waist", "Waist"),
     ("hips", "Hips"),
     ("jaw", "Jaw"),
-    ("rear", "Rear"),
     ("arms", "Arms"),
     ("legs", "Legs"),
     ("head", "Head"),

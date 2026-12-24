@@ -144,3 +144,14 @@ fn random_eyes_are_natural_and_the_stranger_colors_are_offered() {
         assert!(eyes[..10].contains(&picked), "{picked}");
     }
 }
+
+#[test]
+fn a_person_has_no_slider_their_body_does_not_draw() {
+    let shown: Vec<&str> = SLIDERS
+        .iter()
+        .map(|(key, _)| *key)
+        .filter(|key| human().slider(key).is_some())
+        .collect();
+    assert!(!shown.contains(&"rear"), "{shown:?}");
+    assert!(shown.contains(&"hips"));
+}
