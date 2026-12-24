@@ -37,8 +37,9 @@ fn a_register_rings_its_two_soonest_ready_waits_under_a_minute() {
         .map(String::from)
         .into();
     let rings = super::rings_of(&ids, wait, 15.0);
-    // Nova, half its wait to go, then shield; bolt is a third, past two; long is past a minute.
-    assert_eq!(rings, [0.5, 0.4]);
+    // Nova, 5 s to go, then shield's 10, as shares of a minute; bolt is third; long is past a
+    // minute.
+    assert_eq!(rings, [5.0 / 60.0, 10.0 / 60.0]);
     assert!(
         super::rings_of(&ids, wait, 200.0).is_empty(),
         "none under a minute"

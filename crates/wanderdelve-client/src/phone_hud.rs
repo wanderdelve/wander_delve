@@ -114,9 +114,9 @@ pub fn cooling<'a>(
 const RINGS: usize = 2;
 const RING_SECS: f64 = 60.0;
 
-/// The rings round a register whose bar holds `ids`: how much is still to go of each of its two
-/// soonest ready waits, its ability's own or its school's lockout, under a minute left, soonest
-/// first. The global cooldown is left out, as it holds them all alike.
+/// The rings round a register whose bar holds `ids`: each of its two soonest ready waits, its
+/// ability's own or its school's lockout, under a minute left, soonest first, as its share of a
+/// minute, so a full ring is a minute to go. The global cooldown is left out, as it holds them all alike.
 pub fn register_rings(ids: &[String], scene: &Scene, book: &Book) -> Vec<f32> {
     let class = scene.you.as_ref().map_or("", |you| you.class.as_str());
     rings_of(
@@ -149,7 +149,7 @@ pub fn rings_of(ids: &[String], wait: impl Fn(&str) -> crate::bars::Wait, now: f
     waits
         .into_iter()
         .take(RINGS)
-        .map(|w| crate::bars::to_go(w, now))
+        .map(|w| ((w.1 - now) / RING_SECS) as f32)
         .collect()
 }
 
