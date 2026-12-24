@@ -1034,3 +1034,46 @@ fn a_flag_is_added_with_notes_and_asks_before_going_if_a_quest_gives_it() {
     click(&mut harness, "Remove anyway");
     assert!(saved(&mut harness, &dir, "flags").is_empty());
 }
+
+#[test]
+fn an_ability_opened_plays_on_its_stage_and_closing_it_puts_the_stage_away() {
+    let dir = package();
+    let mut read = Package::read(dir.path()).unwrap();
+    let bolt = json!({"id": "bolt", "name": "Bolt", "target": "enemy", "range": 30, "castTime": 1,
+        "visuals": [{"effect": "glow", "when": "cast"}]});
+    let mage = json!({"id": "mage", "name": "Mage", "abilities": [bolt]});
+    read.records
+        .insert("classes", "mage", mage.as_object().unwrap().clone())
+        .unwrap();
+    read.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Classes");
+    harness
+        .query_all_by_label_contains("Mage ·")
+        .next()
+        .unwrap()
+        .click();
+    testing::settle(&mut harness);
+    assert!(
+        harness.query_by_label("Play").is_none(),
+        "no stage till an ability's open"
+    );
+    press(&mut harness, "Edit bolt");
+    assert!(harness.query_by_label("Play").is_some() && harness.query_by_label("Loop").is_some());
+    let view = harness
+        .state()
+        .shared()
+        .view
+        .as_ref()
+        .expect("the stage asks for the world's view");
+    assert!(
+        view.particles.is_some() && view.figures.is_some(),
+        "it draws as play does"
+    );
+    let shapes = view.shapes.as_ref().unwrap().lock().unwrap();
+    assert!(!shapes.is_empty(), "its cast glow shows");
+    drop(shapes);
+    press(&mut harness, "Close bolt");
+    assert!(harness.query_by_label("Play").is_none());
+    assert!(harness.state().shared().view.is_none());
+}

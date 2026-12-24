@@ -349,7 +349,7 @@ impl Screen for RecordsScreen {
             Tab::Flags => self.flag_tab(ui),
             Tab::Origins => self.origin_tab(ui),
             Tab::Professions => self.profession_tab(ui),
-            Tab::Classes => self.class_tab(ui),
+            Tab::Classes => self.class_tab(ui, shared),
             Tab::Lore => self.lore_tab(ui),
             Tab::Achievements => self.achievement_tab(ui),
         }
