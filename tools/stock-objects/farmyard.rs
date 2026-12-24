@@ -98,6 +98,26 @@ pub fn build() -> Vec<Made> {
     for m in set(NAME, "rail fence", 24, |r, k| rail_fence(r, FENCES[k - 1])) {
         all.push(m.first(&[Paint::Weathered]).see_through());
     }
+    for m in set(NAME, "long rail fence", 2, |_, k| long_rail_fence(k == 2)) {
+        all.push(
+            m.first(&[Paint::Weathered, Paint::PaleWood])
+                .repeating([BAY_FT, 0., 0.])
+                .see_through(),
+        );
+    }
+    for m in set(NAME, "long stone wall", 2, |_, k| long_stone_wall(k == 2)) {
+        all.push(
+            m.first(&[Paint::Stone, Paint::LightStone])
+                .repeating([LENGTH_FT, 0., 0.]),
+        );
+    }
+    for m in set(NAME, "ladder", 2, |_, k| ladder(k == 2)) {
+        all.push(
+            m.first(&[Paint::Weathered, Paint::PaleWood])
+                .repeating([0., RUNG_FT, 0.])
+                .see_through(),
+        );
+    }
     for m in set(NAME, "wheat", 4, |r, k| wheat(r, [3.37, 3.39, 3.37, 3.38][k - 1])) {
         all.push(crop(m, &[Paint::Straw, Paint::Gold]));
     }
@@ -802,6 +822,102 @@ fn rail_fence(r: &mut Steady, (w, h, middle): (f64, f64, bool)) -> Vec<Piece> {
         .turned([r.next(-6., 6.), 0., slope])
         .wearing(Material::Grain, 3.),
     );
+    pieces
+}
+
+/// How far apart a long rail fence's posts are.
+const BAY_FT: f64 = 8.;
+/// How long each length of a low stone wall is.
+const LENGTH_FT: f64 = 6.;
+/// How far apart a ladder's rungs are.
+const RUNG_FT: f64 = 2.;
+
+/// A post-and-rail fence running east from its first post, a bay 8 ft long each segment: two rails
+/// and the post at their far end. A wobbly one's posts lean and its rails waver.
+fn long_rail_fence(wobbly: bool) -> Vec<Piece> {
+    let lean = |seed: f64| if wobbly { wob(seed) * 2.5 } else { 0. };
+    let post = |x: f64, seed: f64| {
+        let turn = [
+            if wobbly { wob(seed + 7.) * 25. } else { 0. },
+            lean(seed),
+            lean(seed + 3.),
+        ];
+        [
+            cuboid([0.6, 3.8, 0.6], [x, 1.9, 0.], Paint::Weathered)
+                .turned(turn)
+                .wearing(Material::Grain, 1.5),
+            pyramid([0.66, 0.35, 0.66], [x, 3.97, 0.], Paint::Weathered).turned(turn),
+        ]
+    };
+    let mut pieces: Vec<Piece> = post(0., 1.).into_iter().collect();
+    pieces.extend(post(BAY_FT, 2.).into_iter().map(Piece::each));
+    for (k, y) in [1.5, 3.0].into_iter().enumerate() {
+        let (from, to) = ([0.25, y, 0.], [BAY_FT - 0.25, y, 0.]);
+        let rail = if wobbly {
+            let to = [to[0], y + wob(k as f64 + 11.) * 0.15, 0.];
+            tubes(
+                &[tube(wavering(from, to, 4, 0.12, 0.22, k as f64 * 5.))],
+                Paint::PaleWood,
+                Section::plank(1.6),
+            )
+        } else {
+            cuboid([BAY_FT - 0.5, 0.45, 0.3], [BAY_FT / 2., y, 0.], Paint::PaleWood)
+        };
+        pieces.push(rail.wearing(Material::Grain, 3.).each());
+    }
+    pieces
+}
+
+/// A dry stone wall running east, 6 ft a length: a footing wider than its body, and coping stones
+/// on top. A wobbly one's coping stones sit uneven.
+fn long_stone_wall(wobbly: bool) -> Vec<Piece> {
+    let mut pieces = vec![
+        cuboid([LENGTH_FT, 0.4, 2.4], [LENGTH_FT / 2., 0.2, 0.], Paint::Stone).each(),
+        cuboid([LENGTH_FT, 1.6, 2.0], [LENGTH_FT / 2., 1.2, 0.], Paint::Stone)
+            .wearing(Material::Stone, 2.)
+            .each(),
+    ];
+    let mut x = 0.;
+    for (k, w) in [2.2, 1.7, 2.1].into_iter().enumerate() {
+        let seed = k as f64 * 3. + 20.;
+        let (tilt, up, off) = if wobbly {
+            (wob(seed) * 3., wob(seed + 1.) * 0.08, wob(seed + 2.) * 0.1)
+        } else {
+            (0., 0., 0.)
+        };
+        pieces.push(
+            cuboid(
+                [w - 0.05, 0.55, 2.3],
+                [x + w / 2., 2.27 + up, off],
+                Paint::LightStone,
+            )
+            .turned([0., 0., tilt])
+            .each(),
+        );
+        x += w;
+    }
+    pieces
+}
+
+/// A ladder of chunky rails and round rungs, a rung 2 ft up each segment, the rails' tops standing
+/// past the last. A wobbly one's rungs sit askew, lashed on with rope.
+fn ladder(wobbly: bool) -> Vec<Piece> {
+    let mut pieces = vec![];
+    for x in [-1.55, 1.55] {
+        pieces.push(
+            cuboid([0.45, RUNG_FT, 0.4], [x, RUNG_FT / 2., 0.], Paint::Weathered)
+                .wearing(Material::Grain, 1.5)
+                .each(),
+        );
+        pieces.push(cuboid([0.45, 1.0, 0.4], [x, RUNG_FT + 0.5, 0.], Paint::Weathered).at_end());
+        pieces.push(pyramid([0.5, 0.3, 0.45], [x, RUNG_FT + 1.15, 0.], Paint::Weathered).at_end());
+        if wobbly {
+            let lashed = lashing([x, 0.], 0.24, [RUNG_FT / 2. - 0.2, RUNG_FT / 2. + 0.25], 2., 0.06);
+            pieces.push(tubes(&[tube(lashed)], Paint::Rope, Section::POLE).each());
+        }
+    }
+    let tip = if wobbly { 3. } else { 0. };
+    pieces.push(rod(0.4, 3.5, [0., RUNG_FT / 2., 0.], Paint::PaleWood, 0., tip).each());
     pieces
 }
 

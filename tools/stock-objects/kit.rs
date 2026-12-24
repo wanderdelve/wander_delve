@@ -248,6 +248,16 @@ impl Piece {
         self
     }
 
+    /// In a repeating object, put once a segment, a step further each time.
+    pub fn each(self) -> Piece {
+        self.with("repeat", json!("each"))
+    }
+
+    /// In a repeating object, put once past the last segment: as it is for one segment.
+    pub fn at_end(self) -> Piece {
+        self.with("repeat", json!("end"))
+    }
+
     /// Swung `deg` degrees about the z axis through (px, py), as a tipped tub's parts are.
     pub fn tipped(mut self, deg: f64, [px, py]: [f64; 2]) -> Piece {
         let (s, c) = deg.to_radians().sin_cos();
@@ -463,6 +473,11 @@ impl Made {
     pub fn with(mut self, key: &str, value: Value) -> Made {
         self.fields.insert(key.into(), value);
         self
+    }
+
+    /// It repeats, its segments `step` feet apart, as many as a placement says.
+    pub fn repeating(self, step: [f64; 3]) -> Made {
+        self.with("step", json!(step))
     }
 
     /// Characters walk through it.

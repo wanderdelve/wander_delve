@@ -2,7 +2,7 @@ use super::farmyard::build;
 use std::collections::BTreeMap;
 
 /// Every object in the collection, and its old height.
-const OLD: [(&str, f64); 81] = [
+const OLD: [(&str, f64); 87] = [
     ("apple crate", 1.8),
     ("beanpoles 1", 6.0),
     ("beanpoles 2", 6.0),
@@ -33,7 +33,13 @@ const OLD: [(&str, f64); 81] = [
     ("hay piles 3", 2.37),
     ("hay piles 4", 2.89),
     ("hen roost", 4.63),
+    ("ladder 1", 3.3),
+    ("ladder 2", 3.3),
     ("large waterwheel", 24.7),
+    ("long rail fence 1", 4.15),
+    ("long rail fence 2", 4.15),
+    ("long stone wall 1", 2.55),
+    ("long stone wall 2", 2.55),
     ("milk cans", 2.55),
     ("millstones", 9.0),
     ("nesting boxes", 6.1),
