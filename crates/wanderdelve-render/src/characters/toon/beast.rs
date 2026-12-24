@@ -52,6 +52,7 @@ pub mod bat;
 pub mod bird;
 pub mod crawler;
 pub mod dragon;
+pub mod eyeshaug;
 pub mod fish;
 pub mod serpent;
 pub mod strider;

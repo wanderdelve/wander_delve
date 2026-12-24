@@ -1,22 +1,19 @@
-//! Eyeshaugs, a port of the old client's `character/eyeshaug.js`: a great round body hovering
-//! above the ground, one huge eye on its front, a fanged mouth beneath it, and eye stalks writhing
-//! from its crown, each with a small eye at its tip. The `body` bone carries the sphere and the
-//! eye; the `jaw` bone opens the mouth; each stalk is two bones, `stalk_N` from the crown and
-//! `stalk_N_tip`.
+//! Eyeshaugs: a floating ball with a dozen eyes set in it and tentacles hanging beneath like a
+//! jellyfish's. The `body` bone carries the ball and its eyes; the tentacles hang from six
+//! stalks round the underside, each two bones, `stalk_N` and `stalk_N_tip` below it. A `jaw`
+//! bone is kept for the clips that once opened a mouth, and `mouth` marks where effects come
+//! from.
 //!
 //! A look gives its height (to its crown, hovering), build (rounder or smaller) and its
-//! coloration. Shapes are in the eyeshaug's own units, a body 1 across, scaled so its highest
-//! point is at the look's height. It faces +z.
-
-use std::f64::consts::PI;
+//! coloration. Shapes are in the eyeshaug's own units, a body 1 across, scaled so its crown is
+//! at the look's height. It faces +z.
 
 use super::super::bodies::Bodies;
 use super::super::body::BodyMesh;
 use super::super::look::Look;
-use super::super::math::{V3, add, js_round, lerp, mul};
-use super::super::mesh::{Bones, MeshOut, PathOpts, Ring, TubeOpts, bone};
+use super::super::math::{V3, add};
 use super::super::paint::Painter;
-use super::{Joint, Pose, Posed, Roles, TAU, ease, hump, index_of, joint, mirrored, scaled, tag, top_of};
+use super::{Joint, Pose, Posed, Roles, TAU, ease, hump, joint, mirrored};
 
 /// The areas its faces are tagged with, in named groups.
 const AREA_GROUPS: &[(&str, &[&str])] = &[(
@@ -24,28 +21,21 @@ const AREA_GROUPS: &[(&str, &[&str])] = &[(
     &["hide", "mouth", "eyes", "eyeWhites", "dark", "teeth"],
 )];
 
-const HOVER: f64 = 1.2;
+/// Its centre's height, floating over its tentacles, and its radius.
+const HOVER: f64 = 1.75;
 const R: f64 = 0.5;
 
-/// The stalks' roots on the crown and their tips: [x, z] on the sphere, the tip [x, y, z] above.
-const STALKS: [([f64; 2], V3); 6] = [
-    ([0.22, 0.12], [0.55, 0.75, 0.35]),
-    ([-0.22, 0.12], [-0.55, 0.75, 0.35]),
-    ([0.3, -0.12], [0.8, 0.6, -0.2]),
-    ([-0.3, -0.12], [-0.8, 0.6, -0.2]),
-    ([0.08, -0.2], [0.25, 0.9, -0.45]),
-    ([-0.08, -0.2], [-0.25, 0.9, -0.45]),
-];
+/// How many stalks the tentacles hang from, evenly round the underside.
+const STALKS: usize = 6;
 
-/// `Math.sign`.
-fn sign(x: f64) -> f64 {
-    if x > 0.0 {
-        1.0
-    } else if x < 0.0 {
-        -1.0
-    } else {
-        x
-    }
+/// Which side a stalk `x` across is on: 1 left, -1 right, 0 in the middle.
+fn side_of(x: f64) -> f64 {
+    if x.abs() < 1e-6 { 0.0 } else { x.signum() }
+}
+
+/// How far round the underside stalk `i` is, from the front.
+fn stalk_angle(i: usize) -> f64 {
+    TAU * i as f64 / STALKS as f64
 }
 
 fn joints() -> Vec<Joint> {
@@ -57,14 +47,16 @@ fn joints() -> Vec<Joint> {
         joint("jaw", Some("body"), add(c, [0.0, -0.2, 0.3])),
         joint("mouth", Some("body"), add(c, [0.0, 0.0, R])),
     ];
-    for (i, ([x, z], tip)) in STALKS.iter().enumerate() {
-        let root = add(c, [*x, (R * R - x * x - z * z).sqrt() - 0.02, *z]);
+    for i in 0..STALKS {
+        let (sx, sz) = (stalk_angle(i).sin(), stalk_angle(i).cos());
+        let rr = 0.3;
+        let root = add(c, [sx * rr, -(R * R - rr * rr).sqrt() + 0.03, sz * rr]);
         let name = format!("stalk_{i}");
         out.push(joint(name.clone(), Some("body"), root));
         out.push(joint(
             format!("stalk_{i}_tip"),
             Some(&name),
-            add(lerp(root, add(c, *tip), 0.55), [0.0, 0.08, 0.0]),
+            add(root, [sx * 0.06, -0.4, sz * 0.06]),
         ));
     }
     out
@@ -73,176 +65,30 @@ fn joints() -> Vec<Joint> {
 /// The mesh of a look.
 pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let canonical = mirrored(&joints(), 1.0);
-    let index = index_of(&canonical);
-    let at = |name: &str| canonical[index[name]].at;
-    let big = 0.85 + 0.3 * look.build;
-    let (hide, inner, iris) = (tag("hide"), tag("mouth"), tag("eyes"));
-    let (white, dark, tooth) = (tag("eyeWhites"), tag("dark"), tag("teeth"));
-    let mut out = MeshOut::painted(index.clone(), Painter::for_frame(look, bodies, AREA_GROUPS, 1.0));
-    let c = at("body");
-    let r = R * big;
-    let bb = bone("body");
-
-    // The body: a sphere, mottled, its belly paler.
-    let rows = 10;
-    let rings: Vec<Ring> = (0..=rows)
-        .map(|i| {
-            let a = (PI * i as f64) / rows as f64;
-            let w = (r * a.sin()).max(0.01);
-            Ring::new(
-                add(c, [0.0, -r * a.cos(), 0.0]),
-                [0.0, 1.0, 0.0],
-                w,
-                w,
-                bb.clone(),
-            )
-        })
-        .collect();
-    out.tube(
-        &rings,
-        14,
-        &|band, angle| {
-            if band < 3 {
-                hide.shade_clamped(1.2)
-            } else if (band as f64 * 3.0 + js_round(angle * 3.0)) % 7.0 == 0.0 {
-                hide.shade_clamped(0.75)
-            } else {
-                hide.clone()
-            }
-        },
-        &TubeOpts::default(),
-    );
-    // The great eye: a white bulging out of the front, a ring of lid round it, the iris and pupil.
-    let front = |k: f64, dy: f64| add(c, [0.0, dy * r, r * k]);
-    let widths = [0.5, 0.48, 0.36, 0.12];
-    let eye: Vec<Ring> = [0.75, 0.9, 1.02, 1.08]
-        .iter()
-        .enumerate()
-        .map(|(i, &k)| {
-            Ring::new(
-                front(k, 0.08),
-                [0.0, 0.0, 1.0],
-                r * widths[i],
-                r * widths[i],
-                bb.clone(),
-            )
-        })
-        .collect();
-    out.tube(&eye, 12, &|_, _| white.clone(), &TubeOpts::default());
-    let lids = [0.6, 0.56, 0.5];
-    let lid: Vec<Ring> = [0.72, 0.86, 0.9]
-        .iter()
-        .enumerate()
-        .map(|(i, &k)| {
-            Ring::new(
-                front(k, 0.08),
-                [0.0, 0.0, 1.0],
-                r * lids[i],
-                r * lids[i] * 0.95,
-                bb.clone(),
-            )
-        })
-        .collect();
-    out.tube(
-        &lid,
-        12,
-        &|_, _| hide.shade_clamped(0.8),
-        &TubeOpts {
-            cap_start: false,
-            cap_end: false,
-            ..TubeOpts::default()
-        },
-    );
-    out.gem(front(1.05, 0.08), 0.2 * r, &iris, &bb);
-    out.gem(front(1.22, 0.08), 0.1 * r, &dark, &bb);
-    // The mouth: a wide dark gape beneath the eye, the lower lip on the jaw, teeth along both.
-    let j = at("jaw");
-    let mouth: Vec<Ring> = [-0.6, -0.3, 0.0, 0.3, 0.6]
-        .iter()
-        .map(|&x: &f64| {
-            Ring::new(
-                add(
-                    j,
-                    [
-                        x * r,
-                        -0.05 * r * (1.0 - x * x),
-                        0.42 * r * (1.0 - x * x * 0.8).sqrt(),
-                    ],
-                ),
-                [1.0, 0.0, 0.0],
-                0.12 * r,
-                0.1 * r,
-                bone("jaw"),
-            )
-        })
-        .collect();
-    out.tube(&mouth, 6, &|_, _| inner.clone(), &TubeOpts::default());
-    for i in 0..9 {
-        let x = (i as f64 / 8.0 - 0.5) * 1.1;
-        let z = 0.5 * r * (1.0 - x * x * 0.8).sqrt();
-        let top = add(c, [x * r, -0.33 * r, z]);
-        out.path(
-            &[top, add(top, [0.0, -0.1 * r, 0.02])],
-            &[0.035 * r, 0.004],
-            3,
-            &|_, _| tooth.clone(),
-            &|_| bb.clone(),
-            &PathOpts::capped(),
-        );
-        let low = add(j, [x * r, 0.02, z * 0.95]);
-        out.path(
-            &[low, add(low, [0.0, 0.08 * r, 0.02])],
-            &[0.03 * r, 0.004],
-            3,
-            &|_, _| tooth.clone(),
-            &|_| bone("jaw"),
-            &PathOpts::capped(),
-        );
-    }
-    // The stalks, thin and ringed, curling up to small eyes.
-    for (i, (_, tip)) in STALKS.iter().enumerate() {
-        let (stalk, tip_bone) = (format!("stalk_{i}"), format!("stalk_{i}_tip"));
-        let (a, b) = (at(&stalk), at(&tip_bone));
-        let end = add(c, mul(*tip, big));
-        let tip_bones: Bones = bone(&tip_bone);
-        out.path(
-            &[a, lerp(a, b, 0.5), b, lerp(b, end, 0.6), end],
-            &[0.07, 0.06, 0.05, 0.045, 0.04].map(|v| v * r * 2.0),
-            6,
-            &|band, _| {
-                if band % 2 == 1 {
-                    hide.shade_clamped(0.85)
-                } else {
-                    hide.clone()
-                }
-            },
-            &|k| if k < 2 { bone(&stalk) } else { bone(&tip_bone) },
-            &PathOpts::capped(),
-        );
-        out.gem(end, 0.09 * r * 2.0, &white, &tip_bones);
-        out.gem(
-            add(end, mul(add(end, mul(c, -1.0)), 0.06)),
-            0.05 * r * 2.0,
-            &iris,
-            &tip_bones,
-        );
-    }
-
-    // Scaled so its highest point is at the look's height.
-    let s = look.height / top_of(&out);
-    Some(scaled(out, &canonical, s, false))
+    let r = R * (0.85 + 0.3 * look.build);
+    let shape = crate::characters::toon::beast::eyeshaug::EyeshaugShape {
+        hover: HOVER as f32,
+        r: r as f32,
+        stalks: (0..STALKS).map(|i| stalk_angle(i) as f32).collect(),
+        s: look.height / (HOVER + r),
+    };
+    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
+    Some(crate::characters::toon::beast::eyeshaug::mesh(
+        &shape, &painter, &canonical,
+    ))
 }
 
 /// The stalks writhing at time `t`, `amount` radians, or all pointed ahead by `aim`.
 fn writhe(q: &mut Pose, t: f64, amount: f64, aim: f64) {
-    for (i, ([x, _], _)) in STALKS.iter().enumerate() {
+    for i in 0..STALKS {
+        let x = stalk_angle(i).sin();
         let p = 1.3 * i as f64;
         q.turn(
             &format!("stalk_{i}"),
             [
                 amount * (TAU * t * 0.7 + p).sin() + 0.9 * aim,
                 amount * (TAU * t * 0.5 + p).sin(),
-                amount * (TAU * t * 0.6 + p).cos() + 0.4 * aim * sign(*x),
+                amount * (TAU * t * 0.6 + p).cos() + 0.4 * aim * side_of(x),
             ],
         );
         q.turn(
@@ -339,8 +185,9 @@ pub fn clips(_look: &Look, _bodies: &Bodies) -> Vec<Posed> {
             let droop = ease((u - 0.3) / 0.6);
             let shake = hump(u, 0.0, 0.1, 0.25, 0.4) * (TAU * u * 10.0).sin();
             let mut q = Pose::default();
-            for (i, ([x, _], _)) in STALKS.iter().enumerate() {
-                let side = sign(if *x != 0.0 { *x } else { 1.0 });
+            for i in 0..STALKS {
+                let x = stalk_angle(i).sin();
+                let side = if side_of(x) == 0.0 { 1.0 } else { side_of(x) };
                 q.turn(&format!("stalk_{i}"), [0.3 * shake, 0.0, 1.2 * droop * side]);
                 q.turn(&format!("stalk_{i}_tip"), [0.0, 0.0, 0.8 * droop * side]);
             }
@@ -372,6 +219,6 @@ pub fn roles(_look: &Look, _bodies: &Bodies) -> Roles {
 
 #[cfg(test)]
 #[test]
-fn eyeshaugs_are_built_and_posed_as_the_old_client_did() {
-    super::tests::check(&["eyeshaug"]);
+fn every_eyeshaugs_body_is_sound_in_every_coloration() {
+    super::tests::check_rebuilt(&["eyeshaug"]);
 }
