@@ -509,6 +509,7 @@ fn meta(body: &str, bodies: &Bodies, model: &Model, colorations: &[Coloration]) 
             "scale": e["scale"],
             "scaleMoves": e["scaleMoves"],
             "glow": e["glow"],
+            "shaderMarks": e["shaderMarks"],
             "painter": e["painter"],
             "options": e["options"],
             "joints": in_meters(&e["joints"]),

@@ -148,3 +148,75 @@ fn a_creature_put_together_from_its_model_is_shaped_and_painted_as_built() {
     let bodies = super::frames::tests::creature_bodies();
     put_together_as_built(&["chimera", "hydra", "slime"], &bodies);
 }
+
+#[test]
+fn a_new_body_put_together_from_its_model_is_painted_and_marked_as_built_in_every_coloration() {
+    // A canine, a striped cat, an owl with its face disc, a serpent laid out along its spine and
+    // banded or plain by coloration, a barred fish, a turtle's plates, a bird's lifted iris, a bat
+    // and the eyeshaug.
+    let bodies = super::frames::tests::creature_bodies();
+    for body in [
+        "wolf",
+        "tiger",
+        "owl",
+        "snake",
+        "barracuda",
+        "turtle",
+        "crow",
+        "bat",
+        "eyeshaug",
+    ] {
+        let model = read(&write(&export(body, &bodies, &[], None))).unwrap();
+        assert_eq!(model.extras["shaderMarks"], true, "{body}");
+        let colorations: Vec<String> = bodies
+            .get(body)
+            .unwrap()
+            .colorations
+            .iter()
+            .filter_map(|c| c["name"].as_str().map(str::to_string))
+            .collect();
+        assert!(!colorations.is_empty(), "{body}");
+        for coloration in &colorations {
+            for raw in [
+                json!({"body": body, "coloration": coloration}),
+                json!({"body": body, "coloration": coloration, "height": 3.0}),
+            ] {
+                let look = Look::from_value(&raw);
+                let want = super::frames::mesh(&look, &bodies).unwrap();
+                let got = person(&model, &look, &bodies);
+                assert_eq!(got.positions.len(), want.positions.len(), "{raw}");
+                let off = off_by(&got.positions, &want.positions);
+                assert!(off < 1e-3, "{raw}: off by {off} ft");
+                let off = got
+                    .colors
+                    .iter()
+                    .zip(&want.colors)
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f32::max);
+                assert!(off < 1e-3, "{raw}: colored off by {off}");
+                assert_eq!(got.patterns.is_empty(), want.patterns.is_empty(), "{raw}: marks");
+                for (c, (a, b)) in got.patterns.iter().zip(&want.patterns).enumerate() {
+                    for k in 0..2 {
+                        // Colors and styles exactly; the numbers sized to the body within a step.
+                        assert_eq!(a[k][0], b[k][0], "{raw}: corner {c}'s mark {k}");
+                        for i in 1..4 {
+                            let near = |x: u32, y: u32| {
+                                ((x & 0xffff) as i32 - (y & 0xffff) as i32).abs() <= 1
+                                    && ((x >> 16) as i32 - (y >> 16) as i32).abs() <= 1
+                            };
+                            assert!(near(a[k][i], b[k][i]), "{raw}: corner {c}'s mark {k}");
+                        }
+                    }
+                }
+                assert_eq!(got.pattern_at.len(), want.pattern_at.len(), "{raw}: laid out");
+                let off = got
+                    .pattern_at
+                    .iter()
+                    .zip(&want.pattern_at)
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f32::max);
+                assert!(off < 1e-3, "{raw}: laid out off by {off} ft");
+            }
+        }
+    }
+}

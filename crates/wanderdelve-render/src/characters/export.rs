@@ -15,7 +15,9 @@
 //! - Clips are sampled from the plain look's rig 30 times a second. A bone a clip leaves where it
 //!   rests has no channel for it; a bone only an option adds rests through every clip. Each
 //!   clip's speed, and when it breathes, are in the model's extras under `clips`.
-//! - The model's extras also hold its paints and wears, that the corners point into.
+//! - The model's extras also hold its paints and wears, that the corners point into, and whether
+//!   its paints' marks are the shader's to draw (`shaderMarks`): its paints' notes say which,
+//!   besides the coloration's own.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -535,6 +537,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
             "scale": plain.scale,
             "scaleMoves": plain_ends.iter().map(|e| e.scale - plain.scale).collect::<Vec<_>>(),
             "glow": plain.glow,
+            "shaderMarks": frames::rebuilt(body, bodies),
             "painter": plain.frame_painting.as_ref().map(|(groups, unit)| json!({"groups": groups, "unit": unit})),
             "paints": g.paints.iter().map(paint_value).collect::<Vec<_>>(),
             "wears": g.wears.iter().map(wear_value).collect::<Vec<_>>(),

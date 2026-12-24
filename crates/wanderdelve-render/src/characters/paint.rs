@@ -348,6 +348,19 @@ pub struct ShaderMark {
     pub seed: f64,
 }
 
+/// An iris color `c` lifted as `lift` says where it's near black, so its pupil shows: to a deep
+/// brown (`brown`) or a bird's yellow (`yellow`).
+pub fn lifted(c: [f32; 3], lift: Option<&str>) -> [f32; 3] {
+    if c.iter().fold(0.0f32, |m, v| m.max(*v)) >= 0.25 {
+        return c;
+    }
+    match lift {
+        Some("brown") => [c[0] * 0.4 + 0.3, c[1] * 0.4 + 0.18, c[2] * 0.4 + 0.1],
+        Some("yellow") => [0.95, 0.75, 0.15],
+        _ => c,
+    }
+}
+
 /// The shader's styles of mark, by kind, the first of each its default.
 pub const SPOT_STYLES: [&str; 4] = ["round", "rosette", "dapple", "reticulated"];
 pub const PATCH_STYLES: [&str; 3] = ["piebald", "mottled", "splash"];

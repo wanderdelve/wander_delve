@@ -1,6 +1,7 @@
 //! A person or creature put together from the glTF model `export` writes, for a look: the plain
 //! parts with the variants of the options it picks, moved by its sliders, sized to its height,
-//! then painted and worn as the builder paints and wears them.
+//! then painted and worn as the builder paints and wears them. A new body's model has its marks
+//! drawn by the shader, as its builder has them, its serpent laid out along its spine.
 
 use std::collections::BTreeMap;
 
@@ -13,7 +14,7 @@ use super::gltf::Model;
 use super::look::Look;
 use super::math::{V3, hash_at, js_min, middle};
 use super::mesh::{Paint, Wear, dent, worn};
-use super::paint::Painter;
+use super::paint::{Painter, ShaderMark, lifted};
 
 /// Whether `look` picks option `key` `value`.
 pub fn picks(look: &Look, key: &str, value: &str) -> bool {
@@ -181,12 +182,10 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
             }
         })
         .collect();
-    let paints: Vec<Paint> = x["paints"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(paint_of)
-        .collect();
+    let notes: Vec<Value> = x["paints"].as_array().cloned().unwrap_or_default();
+    let paints: Vec<Paint> = notes.iter().map(paint_of).collect();
+    // Whether the shader draws the paints' marks, as the new bodies' builders have it.
+    let shaded = x["shaderMarks"].as_bool().unwrap_or(false);
     let wears: Vec<Wear> = x["wears"].as_array().into_iter().flatten().map(wear_of).collect();
     // A person's bones are its look's own skeleton's, in its order, where the model has them
     // moved: the order its rig poses them in. A creature's rig is made from its mesh's.
@@ -221,6 +220,10 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
             .sum::<f64>();
     let scale = plain_scale * s;
     let painted_at = if frame.is_some() { scale } else { 1.0 };
+    // A laid-out spine's places, at the model's own size, grown as the body is.
+    let laid_out = model.parts.iter().any(|p| p.shown && !p.pattern_at.is_empty());
+    let laid_at = scale / x["scale"].as_f64().filter(|v| *v > 0.0).unwrap_or(1.0);
+    let mut patterns: Vec<[[u32; 4]; 2]> = Vec::new();
     let mut out = BodyMesh {
         bones,
         positions: Vec::new(),
@@ -276,8 +279,17 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
                 paint = Paint::Area("skin".into(), *tone);
             }
             let mid = middle(&corners);
+            let note = notes.get(part.paints[c0] as usize).unwrap_or(&Value::Null);
+            let mut marks = Vec::new();
+            let mut kept = false;
             let mut rgb = match &paint {
                 Paint::Rgb(c) => *c,
+                Paint::Area(a, tone) if shaded => {
+                    let (rgb, found, name) = marked(&painter, a, *tone, note, mid);
+                    kept = !found.is_empty() || matches!(name, "eyes" | "pupils");
+                    marks = found;
+                    rgb
+                }
                 Paint::Area(a, tone) => painter.paint(a, *tone, mid),
                 Paint::Tinted(a, shares) => {
                     let c = painter.paint(a, 1.0, mid);
@@ -294,9 +306,10 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
                 _ => None,
             };
             let wear = own.or(flesh_wear.as_ref()).filter(|w| {
-                w.only
-                    .as_ref()
-                    .is_none_or(|only| area.is_some_and(|a| only.iter().any(|o| o == a)))
+                !kept
+                    && w.only
+                        .as_ref()
+                        .is_none_or(|only| area.is_some_and(|a| only.iter().any(|o| o == a)))
             });
             let mut uncolored = matches!(paint, Paint::Tinted(..));
             if let Some(wear) = wear {
@@ -320,6 +333,16 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
                 out.skin_weight.extend_from_slice(&part.weights[c * 4..c * 4 + 4]);
                 out.mail.push(part.mail.get(c).copied().unwrap_or(0.0));
                 out.parts.push(label);
+                if shaded {
+                    patterns.push([0, 1].map(|k| marks.get(k).map_or([0; 4], |m| m.packed(scale))));
+                }
+                if laid_out {
+                    let laid = match part.pattern_at.get(c * 3..c * 3 + 3) {
+                        Some(p) => [0, 1, 2].map(|i| (f64::from(p[i]) * laid_at) as f32),
+                        None => q.map(|v| (v * painted_at) as f32),
+                    };
+                    out.pattern_at.extend(laid);
+                }
             }
         }
     }
@@ -331,6 +354,51 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
             .find(|b| b.name == "pelvis")
             .map_or(1.0, |b| b.at[1] / 3.15),
     };
+    if patterns.iter().any(|p| *p != [[0; 4]; 2]) {
+        out.patterns = patterns;
+    }
     out.frame_painting = frame;
     out
+}
+
+/// A face's color in area `area` at `tone` where its paint's note is `note`, in the shader's
+/// marks' terms: its plain area where the coloration patches that, the marks the shader draws
+/// over it (its note's own first, two at most), and its color under them, a near-black iris
+/// lifted. Gives back the color, the marks and the area it's painted in.
+fn marked<'a>(
+    painter: &Painter,
+    area: &'a str,
+    tone: f64,
+    note: &'a Value,
+    mid: V3,
+) -> (V3, Vec<ShaderMark>, &'a str) {
+    let name = match note["plain"].as_str() {
+        Some(plain) if painter.shader_marks_of(plain).iter().any(|m| m.style >= 5) => plain,
+        _ => area,
+    };
+    let mut found = if note["only"].as_bool().unwrap_or(false) {
+        Vec::new()
+    } else {
+        painter.shader_marks_of(name)
+    };
+    for (i, m) in note["marks"].as_array().into_iter().flatten().enumerate() {
+        let num = |k: &str| m[k].as_f64().unwrap_or(0.0);
+        let color = painter.paint_marked(m["area"].as_str().unwrap_or(area), num("tone"), [0.0; 3], false);
+        let mark = ShaderMark {
+            style: m["style"].as_u64().unwrap_or(0) as u32,
+            color,
+            scale: num("scale"),
+            a: num("a"),
+            b: num("b"),
+            seed: num("seed"),
+        };
+        found.insert(i.min(found.len()), mark);
+    }
+    found.truncate(2);
+    let mut rgb = painter.paint_marked(name, tone, mid, found.is_empty());
+    if name == "eyes" {
+        let c = lifted(rgb.map(|v| v as f32), note["lift"].as_str());
+        rgb = c.map(f64::from);
+    }
+    (rgb, found, name)
 }

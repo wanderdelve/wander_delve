@@ -212,6 +212,7 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             "scale": game["scale"],
             "scaleMoves": game["scaleMoves"],
             "glow": game["glow"],
+            "shaderMarks": game["shaderMarks"],
             "painter": game["painter"],
             "paints": lists.paints,
             "wears": lists.wears,

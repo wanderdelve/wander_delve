@@ -383,10 +383,11 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Dr
     let look = resolve_recipe(from, &kit.bodies, &mut random);
     let (body, rig, roles, items) = if frames::frame_of_look(&look, &kit.bodies).is_some() {
         let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
-        // The rebuilt animals are built here until their packages carry models of the new
-        // bodies; the kit's models of them are the old client's.
+        // A rebuilt animal is built here unless its package carries a model of its new body,
+        // whose marks the shader draws; older packages' models of it are the old client's.
         let rebuilt = frames::rebuilt(name, &kit.bodies);
-        let body = match kit.models.get(name).filter(|_| !rebuilt) {
+        let model = kit.models.get(name);
+        let body = match model.filter(|m| !rebuilt || m.extras["shaderMarks"] == true) {
             Some(model) => super::assemble::put_together(model, &look, &kit.bodies),
             None => frames::mesh(&look, &kit.bodies)?,
         };

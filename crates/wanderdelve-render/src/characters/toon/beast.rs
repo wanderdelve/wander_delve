@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::super::body::{BodyMesh, Bone};
 use super::super::look::Look;
 use super::super::mesh::{Paint, Wear};
-use super::super::paint::{Painter, ShaderMark};
+use super::super::paint::{Painter, ShaderMark, lifted};
 use super::{Build, one, two};
 
 /// What the frame knows of a species, in its own feet (back height `h`).
@@ -2627,6 +2627,9 @@ impl Coat {
         if let Some(plain) = self.plain {
             note.insert("plain".into(), plain.into());
         }
+        if let Some(lift) = self.lift.name() {
+            note.insert("lift".into(), lift.into());
+        }
         if note.is_empty() {
             Value::Null
         } else {
@@ -2643,6 +2646,17 @@ pub(super) enum Lift {
     Yellow,
 }
 
+impl Lift {
+    /// Its name as a model's paint notes it, none for none.
+    fn name(self) -> Option<&'static str> {
+        match self {
+            Lift::None => None,
+            Lift::Brown => Some("brown"),
+            Lift::Yellow => Some("yellow"),
+        }
+    }
+}
+
 /// A mark a body draws of its own, in an area of the coloration's color at a tone.
 #[derive(Clone, PartialEq)]
 pub(super) struct Added {
@@ -2655,7 +2669,7 @@ pub(super) struct Added {
     pub seed: f64,
 }
 
-/// The area and tone a face was painted in.
+/// The area and tone of a face's coat, and its note.
 type Painted = (&'static str, f64, Value);
 
 /// Paints each face as its coat says, in the painter's coloration: its color, its flesh's wear
@@ -2683,7 +2697,7 @@ fn put_on(
             Some(plain) if painter.shader_marks_of(plain).iter().any(|m| m.style >= 5) => plain,
             _ => area,
         };
-        painted[t] = Some((name, tone, coat.note()));
+        painted[t] = Some((area, tone, coat.note()));
         let mut found = if coat.only_added {
             Vec::new()
         } else {
@@ -2708,12 +2722,8 @@ fn put_on(
         let mut c = painter
             .paint_marked(name, tone, mid.to_array().map(f64::from), !spotted)
             .map(|v| v as f32);
-        if name == "eyes" && c.iter().fold(0.0f32, |m, v| m.max(*v)) < 0.25 {
-            match coat.lift {
-                Lift::Brown => c = [c[0] * 0.4 + 0.3, c[1] * 0.4 + 0.18, c[2] * 0.4 + 0.1],
-                Lift::Yellow => c = [0.95, 0.75, 0.15],
-                Lift::None => {}
-            }
+        if name == "eyes" {
+            c = lifted(c, coat.lift.name());
         }
         // A flesh's wear: its colors by a hash of the face, its corners jittered. Spotted areas
         // keep their ground color clean under the spots.
