@@ -28,6 +28,9 @@ pub mod grid_tiles;
 mod grid_tiles_tests;
 pub mod joins;
 mod kinds;
+pub mod ladders;
+#[cfg(test)]
+mod ladders_tests;
 pub mod lootables;
 pub mod mouths;
 mod navfurniture;

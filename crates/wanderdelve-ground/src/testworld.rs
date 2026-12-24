@@ -70,6 +70,8 @@ pub(crate) struct Object {
     pub(crate) scale: f64,
     /// How many segments, 0 for one.
     pub(crate) segments: u16,
+    /// For a ladder, where it puts you at each end, in place of its kind's.
+    pub(crate) spots: Option<wanderdelve_source::placements::Spots>,
     /// With settings of its own, its id, 8 characters, and its settings' JSON.
     pub(crate) id: String,
     pub(crate) settings: String,
@@ -88,6 +90,7 @@ impl Object {
         p.spin = self.spin;
         p.scale = if self.scale == 0.0 { 1.0 } else { self.scale };
         p.segments = self.segments.max(1);
+        p.spots = self.spots;
         p.by_hand = true;
         if !self.id.is_empty() {
             p.id = Some(self.id.clone());
