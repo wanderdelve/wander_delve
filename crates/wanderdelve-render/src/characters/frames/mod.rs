@@ -74,7 +74,7 @@ pub fn frame_of(skeleton: &str) -> Option<Frame> {
 /// animal family, but not the many-headed hydra or the chimera, the slimes or the creatures on a
 /// person's skeleton.
 pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
-    const FAMILIES: [&str; 7] = [
+    const FAMILIES: [&str; 8] = [
         "canine",
         "feline",
         "ursine",
@@ -82,6 +82,7 @@ pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
         "lizard",
         "pachyderm",
         "bird",
+        "crawler",
     ];
     let name = name.strip_prefix("core:").unwrap_or(name);
     bodies
