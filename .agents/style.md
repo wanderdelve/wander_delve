@@ -112,6 +112,9 @@ A big flat face or a big cylinder may wear a shared tiling material, tinted by i
   shade varies): grain `bigrain0`, across `biacros0`, boards `biboard0`, planks `biplank0`, blocks
   `biblock0`, stone `bistone0`, rock `birock00`, burlap `biburlp0`, thatch `bithtch0`, shingles
   `bishngl0`, and also bricks `bibrick0` and cobbles `bicobbl0`.
+- Slabs and structure themes wear the same images, as a surface's `tile` over its `color`
+  (`{"color": "#7c8794", "tile": {"image": "biblock0", "every": 4, "jitter": 0.12}}`), so buildings
+  match the objects round them.
 
 ## Colour
 

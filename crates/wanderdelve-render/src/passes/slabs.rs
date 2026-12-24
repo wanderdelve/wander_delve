@@ -130,7 +130,7 @@ fn make(
     // A surface's layer, as an index into the plate's keys, and the feet its picture spans.
     let mut wearing = |surface: &Surface, made: &mut Made| -> (u32, f64) {
         let key = surface.key();
-        let picture = surface.picture();
+        let picture = surface.picture(&|id| source.object_image(id));
         let feet = picture.feet;
         let local = made.keys.iter().position(|k| *k == key).unwrap_or_else(|| {
             made.keys.push(key.clone());
