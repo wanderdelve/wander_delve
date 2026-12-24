@@ -295,7 +295,19 @@ impl Editing {
                 Some((r, h)) => (r.max(0.5), h.max(1.0)),
                 None => (1.0, 4.0),
             };
-            let Some(t) = cylinder_hit(from, along, [p.x(), stand.foot, p.z()], reach, height) else {
+            let foot = [p.x(), stand.foot, p.z()];
+            // A tilted or spun one is met in its own axes, the ray turned back as it's turned.
+            let (from, along, foot) = if p.tilt == 0.0 && p.spin == 0.0 {
+                (from, along, foot)
+            } else {
+                let back = |v: [f64; 3]| {
+                    let (yaw, tilt, spin) = (p.turn.to_radians(), p.tilt.to_radians(), p.spin.to_radians());
+                    wanderdelve_ground::turned(v, -spin, -tilt, -yaw)
+                };
+                let off = [0, 1, 2].map(|k| from[k] - foot[k]);
+                (back(off), back(along), [0.0; 3])
+            };
+            let Some(t) = cylinder_hit(from, along, foot, reach, height) else {
                 continue;
             };
             if t <= within && best.as_ref().is_none_or(|b| t < b.1) {

@@ -189,6 +189,30 @@ fn a_group_is_placed_whole_or_not_at_all_with_ids_of_its_own() {
 }
 
 #[test]
+fn a_tipped_object_is_met_where_it_lies() {
+    let (_dir, mut editing) = open();
+    let upright = editing.place_object(rock(100.0, 100.0)).unwrap();
+    let mut tipped = rock(300.0, 100.0);
+    tipped.tilt = 90.0;
+    let tipped = editing.place_object(tipped).unwrap();
+    // Upright it's 4 ft tall and 1 ft round; tipped forward it lies along +z, 1 ft high.
+    let mut down = |x: f64, z: f64| {
+        editing
+            .object_hit([x, 50.0, z], [0.0, -1.0, 0.0], 1000.0)
+            .map(|h| h.0)
+    };
+    assert_eq!(down(300.0, 103.0), Some(tipped.clone()), "along where it lies");
+    assert_eq!(down(100.0, 103.0), None);
+    let mut across = |x: f64| {
+        editing
+            .object_hit([x - 50.0, 13.0, 100.0], [1.0, 0.0, 0.0], 1000.0)
+            .map(|h| h.0)
+    };
+    assert_eq!(across(100.0), Some(upright), "3 ft up its side");
+    assert_eq!(across(300.0), None, "over it, lying down");
+}
+
+#[test]
 fn the_object_a_ray_meets_first_is_found() {
     let (_dir, mut editing) = open();
     let near = editing.place_object(rock(100.0, 100.0)).unwrap();

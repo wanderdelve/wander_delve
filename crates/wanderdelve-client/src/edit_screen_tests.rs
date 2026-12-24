@@ -1037,20 +1037,21 @@ fn a_box_picks_every_object_in_it_and_shift_click_takes_one_back() {
 fn an_arrow_handle_moves_whats_picked_along_it_and_turning_freely_turns_by_64ths() {
     let (dir, mut harness, posts) = two_posts();
     let before = saved(&mut harness, &dir);
-    hold(&mut harness, posts[1]);
+    // The left-hand post is clear of the picked window in the top right.
+    hold(&mut harness, posts[0]);
     wait_for(&mut harness, "1 picked");
     // East's to the left, the view looking north.
-    let arrow = posts[1] - egui::vec2(30.0, 0.0);
+    let arrow = posts[0] - egui::vec2(30.0, 0.0);
     drag(&mut harness, arrow, arrow - egui::vec2(40.0, 0.0));
     let after = saved(&mut harness, &dir);
     assert!(
-        after[1].x() > before[1].x(),
+        after[0].x() > before[0].x(),
         "{:?} to {:?}",
-        before[1].at,
-        after[1].at
+        before[0].at,
+        after[0].at
     );
-    assert_eq!((after[1].z(), after[1].turn), (before[1].z(), before[1].turn));
-    assert_eq!(after[0], before[0]);
+    assert_eq!((after[0].z(), after[0].turn), (before[0].z(), before[0].turn));
+    assert_eq!(after[1], before[1]);
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(saved(&mut harness, &dir), before, "the drag undoes whole");
     hold(&mut harness, posts[1]);
@@ -1100,6 +1101,37 @@ fn what_s_copied_pastes_a_click_each_till_escape() {
     assert_eq!(saved(&mut harness, &dir).len(), 6, "Escape stopped pasting");
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(saved(&mut harness, &dir).len(), 4, "each paste undoes alone");
+}
+
+#[test]
+fn one_object_picked_tilts_and_spins_clockwise_each_to_undo() {
+    let (dir, mut harness, posts) = two_posts();
+    hold(&mut harness, posts[1]);
+    wait_for(&mut harness, "Picked object");
+    click(&mut harness, "Tilt and spin");
+    let nudge = |harness: &mut egui_kittest::Harness<'_, App>, label: &str| {
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::Slider, label)
+            .focus();
+        testing::settle(harness);
+        harness.key_press(egui::Key::ArrowRight);
+        testing::settle(harness);
+    };
+    nudge(&mut harness, "Tilt");
+    let tilt = saved(&mut harness, &dir)[1].tilt;
+    assert!(tilt > 0.0, "leaning forward: {tilt}");
+    nudge(&mut harness, "Spin");
+    let p = saved(&mut harness, &dir)[1].clone();
+    assert!(
+        p.spin > 180.0 && p.spin < 360.0,
+        "a little clockwise, kept counterclockwise: {}",
+        p.spin
+    );
+    assert_eq!(p.tilt, tilt);
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(saved(&mut harness, &dir)[1].spin, 0.0);
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(saved(&mut harness, &dir)[1].tilt, 0.0);
 }
 
 #[test]
@@ -2621,6 +2653,12 @@ fn an_object_is_there_for_those_without_a_flag_and_then_for_all_again() {
     wait_for(&mut harness, "Picked object");
     click(&mut harness, "Who it's there for");
     let mut check = |n: usize| {
+        harness
+            .query_all_by_label("Cellar")
+            .nth(n)
+            .unwrap()
+            .scroll_to_me();
+        testing::settle(&mut harness);
         harness.query_all_by_label("Cellar").nth(n).unwrap().click();
         testing::settle(&mut harness);
         let all = saved(&mut harness, &dir);

@@ -1,4 +1,4 @@
-//! The Pick tool's window of settings for what's picked: for one object its id, size, label, the
+//! The Pick tool's window of settings for what's picked: for one object its id, size, tilt, spin, label, the
 //! text read by clicking it, how it blocks, whether its light shines only at night and whether it
 //! keeps its height, and which characters it's there for; for several, how they block. Each change is one to undo, a run of typing or
 //! a slider's drag as one.
@@ -30,6 +30,13 @@ pub(super) struct Draft {
 /// What a blocking's called, or its kind's.
 /// What the table list says for none.
 const NO_TABLE: &str = "none, its items only";
+
+/// Degrees counted the other way round, 0 up to 360: a placement's counterclockwise spin as the
+/// editor shows it, clockwise, and back.
+fn clockwise(deg: f64) -> f64 {
+    let turned = (-deg).rem_euclid(360.0);
+    if turned >= 360.0 - 1e-9 { 0.0 } else { turned }
+}
 
 fn blocking_name(blocking: Option<Blocking>) -> &'static str {
     match blocking {
@@ -306,6 +313,9 @@ impl EditScreen {
         {
             editing.end_stroke();
         }
+        egui::CollapsingHeader::new("Tilt and spin")
+            .default_open(p.tilt != 0.0 || p.spin != 0.0)
+            .show(ui, |ui| self.lean_settings(ui, &p));
         self.blocking_setting(ui);
         let kinds_night = self
             .catalogue
@@ -342,6 +352,53 @@ impl EditScreen {
             .default_open(has_loot)
             .show(ui, |ui| self.loot_settings(ui));
         self.secret_settings(ui);
+    }
+
+    /// One object's tilt, leaning forward the way it faces, and its spin about its own upright,
+    /// clockwise from above as the editor counts every turn. A drag is one change to undo.
+    fn lean_settings(&mut self, ui: &mut egui::Ui, p: &Placement) {
+        let mut tilt = p.tilt;
+        let tilted = ui
+            .add(
+                egui::Slider::new(&mut tilt, -180.0..=180.0)
+                    .suffix("°")
+                    .fixed_decimals(1)
+                    .text("Tilt"),
+            )
+            .on_hover_text("How far it leans forward, the way it faces; back for less than 0");
+        let mut spin = clockwise(p.spin);
+        let spun = ui
+            .add(
+                egui::Slider::new(&mut spin, 0.0..=359.9)
+                    .suffix("°")
+                    .fixed_decimals(1)
+                    .text("Spin"),
+            )
+            .on_hover_text("How far it's turned clockwise about its own upright, before it leans");
+        for (slider, change) in [
+            (
+                &tilted,
+                Change {
+                    tilt: Some(tilt),
+                    ..Change::default()
+                },
+            ),
+            (
+                &spun,
+                Change {
+                    spin: Some(clockwise(spin)),
+                    ..Change::default()
+                },
+            ),
+        ] {
+            if slider.changed() {
+                self.change_picked(&change, !slider.dragged());
+            } else if slider.drag_stopped()
+                && let Some(editing) = &mut self.editing
+            {
+                editing.end_stroke();
+            }
+        }
     }
 
     /// Which characters one object's there for, by the flags they have.
