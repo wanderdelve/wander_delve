@@ -51,6 +51,7 @@ fn a_selection_becomes_a_template_from_an_anchor_on_the_cell_grid_and_is_saved()
     ));
     lamp.tilt = -30.0;
     lamp.spin = 90.0;
+    lamp.segments = 7;
     let objects = editing.place_objects(vec![lamp, rock(140.0, 120.0)]).unwrap();
     let hut = editing
         .place_structure("cott0001", &[120.0, 140.0], 90.0)
@@ -83,6 +84,7 @@ fn a_selection_becomes_a_template_from_an_anchor_on_the_cell_grid_and_is_saved()
         ((-30.0f64).to_radians(), 90.0f64.to_radians())
     );
     assert_eq!((t.objects[1].tilt, t.objects[1].spin), (0.0, 0.0));
+    assert_eq!((t.objects[0].segments, t.objects[1].segments), (7, 1));
     assert_eq!(t.structures[0].at, [8.0, 0.0, 28.0]);
     assert_eq!(t.structures[0].turn, 90.0);
     assert_eq!(t.slabs[0]["at"], json!([-22.0, 2.0, -22.0]));
@@ -131,6 +133,7 @@ fn a_template_stamps_whole_turned_about_its_anchor_or_not_at_all_and_undoes() {
             tilt: 0.25,
             spin: -std::f64::consts::FRAC_PI_2,
             scale: 1.0,
+            segments: 5,
             ..TemplateObject::default()
         }],
         structures: vec![crate::templates::TemplateStructure {
@@ -163,6 +166,7 @@ fn a_template_stamps_whole_turned_about_its_anchor_or_not_at_all_and_undoes() {
         (14.3239, 270.0),
         "tilt and spin go to degrees, and turning it about the anchor leaves them"
     );
+    assert_eq!(stamped.objects[0].segments, 5);
     assert_eq!(
         stamped.objects[0].settings.as_ref().unwrap()["template"],
         "inn00001"

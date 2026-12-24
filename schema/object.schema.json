@@ -59,6 +59,13 @@
       "maxItems": 2,
       "description": "the least and most each placed copy's size is times its placement's, [min, max], picked by where it stands so it's the same every time; drawing, walking and sight all take it. Copies are as placed when absent"
     },
+    "step": {
+      "type": "array",
+      "items": {"type": "number"},
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "for a repeating object, as a fence or a ladder, feet [x, y, z] from one segment to the next: a placement says how many segments it has, its pieces marked repeat each put once a segment, a step further each time. Not repeating when absent"
+    },
     "lie": {
       "const": true,
       "description": "true for clutter that lies along the ground's slope where it grows, as a patch of leaves or a pebble does; it stands upright when absent"
@@ -512,6 +519,10 @@
           "cut": {
             "type": "boolean",
             "description": "a hole, taken out of the other pieces"
+          },
+          "repeat": {
+            "enum": ["each", "end"],
+            "description": "in a repeating object, each for a piece put once a segment, a step further each time, as a rung with its stretch of rails; end for one put once past the last segment, as an end post. It stays where it is when absent"
           },
           "blocks": {
             "type": "boolean",

@@ -80,6 +80,12 @@
             "type": "number",
             "description": "radians about its own upright axis, as built; 0 when left out"
           },
+          "segments": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256,
+            "description": "how many segments of a repeating kind it has; 1 when left out"
+          },
           "scale": {
             "type": "number",
             "exclusiveMinimum": 0

@@ -189,6 +189,12 @@ pub fn prepare_object(r: &mut Fields, before: Option<&Fields>) -> Result<(), Str
             return Err(format!("invalid shape, size or palette index on piece {i}"));
         }
     }
+    // A step with no piece repeated, or a piece marked without a step, just doesn't repeat.
+    if let Some(step) = recipe.step
+        && !(0.25..=128.).contains(&step.iter().map(|v| v * v).sum::<f64>().sqrt())
+    {
+        return Err("a repeating object's step is a quarter foot to 128 ft".into());
+    }
     // A metadata, palette or lighting edit leaves existing baked geometry alone.
     let keys = [
         "pieces",

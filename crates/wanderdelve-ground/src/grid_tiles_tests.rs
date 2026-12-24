@@ -32,6 +32,7 @@ fn a_chunks_cells_make_its_tiles() {
     oak.turn = 90.0;
     oak.tilt = 45.0;
     oak.spin = 180.0;
+    oak.segments = 3;
     oak.lift = 1.5;
     oak.by_hand = true;
     oak.blocking = Some(wanderdelve_source::placements::Blocking::Low);
@@ -75,6 +76,7 @@ fn a_chunks_cells_make_its_tiles() {
     assert!((oak.tilt - std::f64::consts::FRAC_PI_4).abs() < 1e-9);
     assert!((oak.spin - std::f64::consts::PI).abs() < 1e-9);
     assert_eq!((t0.placed[0].tilt, t0.placed[0].spin), (0.0, 0.0));
+    assert_eq!((oak.segments, t0.placed[0].segments), (3, 1));
     assert!(!oak.absolute && oak.y == 1.5 && oak.hand);
     assert_eq!(oak.blocking, Some(Blocking::Low));
     assert_eq!(

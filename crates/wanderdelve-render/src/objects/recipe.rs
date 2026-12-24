@@ -79,9 +79,22 @@ pub struct Piece {
     /// How a cloud looks and moves, as `objects/clouds.rs` reads it, in the piece's own fields.
     #[serde(flatten)]
     pub cloud: super::clouds::Cloud,
+    /// In a repeating object, whether it's put once a segment or once past the last; None for one
+    /// that stays where it is.
+    pub repeat: Option<Repeat>,
     /// Built crude, with fewer sides round, as in a lo-fi rendition.
     #[serde(skip)]
     pub crude: bool,
+}
+
+/// How a repeating object's piece is put for its segments.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Repeat {
+    /// Once a segment, a step further each time.
+    Each,
+    /// Once, past the last segment: where it is for one, a step further for each more.
+    End,
 }
 
 /// A repeating image a piece wears over it: the image, how many feet a copy covers each way, and
@@ -118,6 +131,8 @@ pub struct Recipe {
     /// Where it's grown as clutter, it lies along the ground's slope, not upright.
     #[serde(default)]
     pub lie: bool,
+    /// For a repeating object, feet from one segment to the next.
+    pub step: Option<[f64; 3]>,
 }
 
 impl Recipe {

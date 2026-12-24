@@ -80,6 +80,9 @@ pub struct TemplateObject {
     pub spin: f64,
     #[serde(default = "one")]
     pub scale: f64,
+    /// How many segments of a repeating kind it has.
+    #[serde(default = "one_segment", skip_serializing_if = "is_one_segment")]
+    pub segments: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colors: Option<Vec<Option<String>>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -90,6 +93,14 @@ pub struct TemplateObject {
 
 fn one() -> f64 {
     1.0
+}
+
+fn one_segment() -> u16 {
+    1
+}
+
+fn is_one_segment(v: &u16) -> bool {
+    *v == 1
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -464,6 +475,7 @@ impl Editing {
                 p.tilt = degrees(o.tilt);
                 p.spin = degrees(o.spin).rem_euclid(360.0);
                 p.scale = o.scale;
+                p.segments = o.segments.max(1);
                 let mut settings = Map::new();
                 if let Some(c) = &o.colors {
                     settings.insert("colors".into(), serde_json::to_value(c).expect("colors"));
@@ -573,6 +585,7 @@ impl Editing {
                 tilt: p.tilt.to_radians(),
                 spin: p.spin.to_radians(),
                 scale: p.scale,
+                segments: p.segments,
                 colors: setting("colors").and_then(|c| serde_json::from_value(c).ok()),
                 texts: setting("texts").and_then(|t| t.as_object().cloned()),
                 light: setting("light").and_then(|l| l.as_object().cloned()),

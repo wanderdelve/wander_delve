@@ -163,6 +163,7 @@ Then the flows: a `u32` count, then each flowing water chunk's index, a `u32`, a
 - `turn`: degrees counterclockwise from above, in 64ths of a turn (5.625°). A placed structure's `turn` goes clockwise, so `delvedit` and the editor count every turn and facing clockwise and turn the others about as they read and show them.
 - `tilt`: degrees it leans about its own side-to-side axis, forward (the way it faces) for more than 0 and back for less, -180 to 180, left out for 0.
 - `spin`: degrees counterclockwise about its own upright axis, 0 to under 360, left out for 0. An object is spun as built, then tilted, then turned, so turning it never changes how it leans. A template's and a structure's objects take `tilt` and `spin` the same way, in radians like their `yaw`.
+- `segments`: how many segments a repeating object has, such as a fence's panels or a ladder's rungs, 1 to 256, left out for 1. Its kind's `step` is how far each segment is from the one before; its pieces marked `repeat: "each"` are put once a segment, and those marked `"end"` once past the last. A template's objects take `segments` the same way.
 - `scale`: a factor of its kind's size as built, a quarter to 5.
 - `byHand`: `true` where it was placed by hand, so tools that fill an area leave it alone.
 - `blocking`: `none`, `low` or `full`, where it overrides its kind's.

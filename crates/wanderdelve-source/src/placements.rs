@@ -37,6 +37,10 @@ pub struct Placement {
     pub spin: f64,
     /// A factor of its kind's size as built.
     pub scale: f64,
+    /// How many segments of a repeating kind it has, 1 to 256: its kind's repeated pieces are
+    /// put that many times, a step apart.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub segments: u16,
     /// Placed by hand, so tools that fill an area leave it alone.
     #[serde(default, skip_serializing_if = "is_false")]
     pub by_hand: bool,
@@ -109,6 +113,17 @@ fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
 
+/// The most segments a placement can have.
+pub const MOST_SEGMENTS: u16 = 256;
+
+fn one() -> u16 {
+    1
+}
+
+fn is_one(v: &u16) -> bool {
+    *v == 1
+}
+
 fn is_false(v: &bool) -> bool {
     !*v
 }
@@ -124,6 +139,7 @@ impl Placement {
             tilt: 0.0,
             spin: 0.0,
             scale: 1.0,
+            segments: 1,
             by_hand: false,
             blocking: None,
             id: None,
@@ -181,6 +197,12 @@ impl Placement {
         }
         if !self.scale.is_finite() || !(0.25..=5.0).contains(&self.scale) {
             return Err(format!("its scale {} isn't a quarter to 5", self.scale));
+        }
+        if !(1..=MOST_SEGMENTS).contains(&self.segments) {
+            return Err(format!(
+                "its segments {} aren't 1 to {MOST_SEGMENTS}",
+                self.segments
+            ));
         }
         match (&self.id, &self.settings) {
             (Some(id), Some(_)) if is_word(id) => Ok(()),
@@ -372,11 +394,12 @@ mod tests {
         lifted.spin = 270.0;
         lifted.lift = -1.5;
         lifted.scale = 1.2311444133449163;
+        lifted.segments = 12;
         let bytes = write_lines(&[chair.clone(), lifted.clone()]);
         let text = String::from_utf8(bytes.clone()).unwrap();
         assert_eq!(
             text,
-            "{\"kind\":\"stock-objects:b0mt8cr7\",\"at\":[12034.25,18220.5],\"lift\":-1.5,\"turn\":90.0,\"tilt\":-12.5,\"spin\":270.0,\"scale\":1.2311444133449163}\n\
+            "{\"kind\":\"stock-objects:b0mt8cr7\",\"at\":[12034.25,18220.5],\"lift\":-1.5,\"turn\":90.0,\"tilt\":-12.5,\"spin\":270.0,\"scale\":1.2311444133449163,\"segments\":12}\n\
              {\"kind\":\"bfur0035\",\"at\":[12040.0,61.5,18226.0],\"turn\":0.0,\"scale\":1.0,\"byHand\":true,\"blocking\":\"low\",\"id\":\"objpfz92\",\"settings\":{\"template\":\"bfur0035\",\"plain\":false}}\n"
         );
         assert_eq!(read_lines(&bytes, "x").unwrap(), vec![lifted, chair]);
@@ -430,6 +453,14 @@ mod tests {
             },
             Placement {
                 spin: 360.0,
+                ..ok.clone()
+            },
+            Placement {
+                segments: 0,
+                ..ok.clone()
+            },
+            Placement {
+                segments: 257,
                 ..ok.clone()
             },
             Placement {

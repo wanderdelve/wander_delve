@@ -369,6 +369,7 @@ fn blank(key: &str, s: &Value, n: usize) -> Value {
         }
         ("areas" | "holes", "array") => json!([blank(key, &s["items"], 0)]),
         ("size", "array") => json!([1, 1]),
+        ("step", "array") => json!([0, 4, 0]),
         ("color", "string") => json!("#ffffff"),
         (_, "object") => {
             let mut obj = json!({});

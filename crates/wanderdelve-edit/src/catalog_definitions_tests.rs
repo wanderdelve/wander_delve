@@ -23,6 +23,30 @@ fn removing_an_unused_swatch_keeps_the_pieces_colour() {
 }
 
 #[test]
+fn a_repeating_object_s_step_is_a_quarter_foot_to_128_ft() {
+    use crate::{catalog_definitions::Definition::Object, catalog_items_tests::catalog, testing::fields};
+    let (_dir, mut c) = catalog();
+    let rung = |repeat: &str| json!({"type":"box","at":[0,2,0],"turn":[0,0,0],"size":[3,0.5,0.5],"color":0,"repeat":repeat});
+    let ladder = |step: serde_json::Value, repeat: &str| {
+        fields(json!({"palette":[{"color":"#806040"}],"step":step,"pieces":[rung(repeat)]}))
+    };
+    assert!(
+        c.add_definition(Object, "Ladder", &ladder(json!([0, 4.5, 0]), "each"))
+            .is_ok()
+    );
+    assert!(
+        c.add_definition(Object, "Ladder", &ladder(json!([0, 4.5, 0]), "end"))
+            .is_ok()
+    );
+    for step in [json!([0, 0, 0]), json!([0, 200, 0]), json!([0, 0.1, 0.1])] {
+        let e = c
+            .add_definition(Object, "Ladder", &ladder(step, "each"))
+            .unwrap_err();
+        assert!(e.contains("a quarter foot to 128 ft"), "{e}");
+    }
+}
+
+#[test]
 fn objects_bake_separate_posts_and_reject_invalid_changes() {
     use crate::{catalog_definitions::Definition::Object, catalog_items_tests::catalog, testing::fields};
     let (dir, mut c) = catalog();
