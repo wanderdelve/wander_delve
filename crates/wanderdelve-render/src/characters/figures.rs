@@ -22,10 +22,13 @@ pub struct FigureVertex {
     /// 32-bit, as 16-bit vertex integers read wrong on some phones' GPUs.
     pub bones: [u32; 4],
     pub weights: [f32; 4],
-    pub mail: f32,
+    /// 1 on chain mail, then 1 where it shines by itself, its color the same in any light.
+    pub flags: [f32; 2],
     pub normal: [f32; 3],
-    /// 1 where it shines by itself, its color the same in any light.
-    pub glow: f32,
+    /// Two marks the shader draws over it, packed (style 0 for none).
+    pub marks: [[u32; 4]; 2],
+    /// Where its marks are drawn from: where it rests, or a serpent's body laid out straight.
+    pub pattern_at: [f32; 3],
 }
 
 /// A body's mesh, made once for every figure of its look, and an id the renderer keeps it by.
@@ -52,9 +55,18 @@ impl FigureMesh {
                 color: [0, 1, 2].map(|k| linear(body.colors[i * 3 + k])),
                 bones: [0, 1, 2, 3].map(|k| u32::from(body.skin_index[i * 4 + k])),
                 weights: [0, 1, 2, 3].map(|k| body.skin_weight[i * 4 + k]),
-                mail: body.mail[i],
+                flags: [
+                    body.mail[i],
+                    f32::from(u8::from(body.glow || body.glows.get(i).copied().unwrap_or(false))),
+                ],
                 normal: normals[i],
-                glow: f32::from(u8::from(body.glow || body.glows.get(i).copied().unwrap_or(false))),
+                marks: body.patterns.get(i).copied().unwrap_or([[0; 4]; 2]),
+                pattern_at: [0, 1, 2].map(|k| {
+                    body.pattern_at
+                        .get(i * 3 + k)
+                        .copied()
+                        .unwrap_or(body.positions[i * 3 + k])
+                }),
             })
             .collect();
         let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
@@ -104,9 +116,10 @@ impl FigureMesh {
                     color: [0, 1, 2].map(|k| linear(item.colors[i * 3 + k] as f32)),
                     bones: [bone as u32, 0, 0, 0],
                     weights: [1.0, 0.0, 0.0, 0.0],
-                    mail: 0.0,
+                    flags: [0.0, 0.0],
                     normal: normals[i],
-                    glow: 0.0,
+                    marks: [[0; 4]; 2],
+                    pattern_at: [0, 1, 2].map(|k| positions[i * 3 + k]),
                 }));
         }
         mesh

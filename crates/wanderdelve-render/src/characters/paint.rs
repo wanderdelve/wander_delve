@@ -266,12 +266,54 @@ impl Painter {
         }
     }
 
+    /// Whether the coloration names `area`, itself or by a group holding it.
+    pub fn names(&self, area: &str) -> bool {
+        self.rules.get(area).is_some_and(|r| !r.is_null())
+            || self.holding.iter().any(|(g, areas)| {
+                areas.iter().any(|a| a == area) && self.rules.get(g).is_some_and(|r| !r.is_null())
+            })
+    }
+
     /// The color for an area at `tone`, on a face whose middle is `at`.
     pub fn paint(&self, area: &str, given: f64, at: V3) -> V3 {
+        self.paint_marked(area, given, at, true)
+    }
+
+    /// An area's first two spots, patches or stripes, for the shader to draw over each other.
+    pub fn shader_marks_of(&self, area: &str) -> Vec<ShaderMark> {
+        let r = self.rule(area);
+        r.marks
+            .iter()
+            .filter(|m| shader_kind(m).is_some())
+            .take(2)
+            .enumerate()
+            .filter_map(|(i, m)| {
+                ShaderMark::of(
+                    m,
+                    self.color_of(m.get("color").and_then(Value::as_str)),
+                    self.unit,
+                    self.seed + 101 * i as i64,
+                )
+            })
+            .collect()
+    }
+
+    /// Paints an area as `paint` does, but leaves the mark the shader draws off when `all` is
+    /// false.
+    pub fn paint_marked(&self, area: &str, given: f64, at: V3, all: bool) -> V3 {
         let r = self.rule(area);
         let mut color = self.color_of(r.color.as_deref());
         let mut tone = r.tone * given;
         for mark in &r.marks {
+            if !all
+                && r.marks
+                    .iter()
+                    .filter(|m| shader_kind(m).is_some())
+                    .take(2)
+                    .any(|m| std::ptr::eq(m, mark))
+            {
+                continue;
+            }
             if !marked(mark, at, self.unit, self.seed) {
                 continue;
             }
@@ -284,6 +326,112 @@ impl Painter {
         color.map(|v| js_min(v * tone, 1.0))
     }
 }
+
+/// A mark the character shader draws over faces, as its corners carry it: its style's number,
+/// its color, its scale (how far apart its spots, how wide a stripe and its gap, or how big a
+/// patch, in the frame's feet), two numbers by style, and the seed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShaderMark {
+    pub style: u32,
+    pub color: V3,
+    pub scale: f64,
+    pub a: f64,
+    pub b: f64,
+    pub seed: f64,
+}
+
+/// The shader's styles of mark, by kind, the first of each its default.
+pub const SPOT_STYLES: [&str; 4] = ["round", "rosette", "dapple", "reticulated"];
+pub const PATCH_STYLES: [&str; 3] = ["piebald", "mottled", "splash"];
+pub const STRIPE_STYLES: [&str; 5] = ["tiger", "mackerel", "bands", "brindle", "dorsal"];
+
+/// A mark's style's number for the shader: spots 1-4, patches 5-7, stripes 8-12. None for a
+/// mark the shader doesn't draw.
+fn shader_kind(mark: &Value) -> Option<u32> {
+    let (styles, first): (&[&str], u32) = match mark.get("kind").and_then(Value::as_str)? {
+        "spots" => (&SPOT_STYLES, 1),
+        "patches" => (&PATCH_STYLES, 5),
+        "stripes" => (&STRIPE_STYLES, 8),
+        _ => return None,
+    };
+    let style = mark.get("style").and_then(Value::as_str).unwrap_or(styles[0]);
+    Some(first + styles.iter().position(|s| *s == style).unwrap_or(0) as u32)
+}
+
+impl ShaderMark {
+    /// Packed for a corner, at `s` times the frame's size: its color and style as four bytes,
+    /// its scale in feet, its two numbers as sixteen-bit fractions, and its seed.
+    pub fn packed(&self, s: f64) -> [u32; 4] {
+        let byte = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
+        let [r, g, b] = self.color;
+        let color = byte(r) | (byte(g) << 8) | (byte(b) << 16) | (self.style.min(255) << 24);
+        let halves = sixteenth(self.a) | (sixteenth(self.b) << 16);
+        [
+            color,
+            ((self.scale * s) as f32).to_bits(),
+            halves,
+            self.seed as u32,
+        ]
+    }
+
+    fn of(mark: &Value, color: V3, unit: f64, seed: i64) -> Option<ShaderMark> {
+        let style = shader_kind(mark)?;
+        let num = |key: &str| mark.get(key).and_then(Value::as_f64);
+        let across = match mark.get("across").and_then(Value::as_str) {
+            Some("horizontal") => 1.0,
+            Some("diagonal") => 2.0,
+            _ => 0.0,
+        };
+        let seed = (seed % 997) as f64;
+        Some(match style {
+            1..=4 => {
+                // Spots: `size` across, their places a little further apart; `amount` covered.
+                let size = num("size").unwrap_or(0.08) * unit;
+                let amount = num("amount").unwrap_or(0.3);
+                ShaderMark {
+                    style,
+                    color,
+                    scale: size * 1.4,
+                    a: (amount * 2.0).min(0.95),
+                    b: 0.0,
+                    seed,
+                }
+            }
+            5..=7 => {
+                let size = num("size").unwrap_or(0.3) * unit;
+                ShaderMark {
+                    style,
+                    color,
+                    scale: size,
+                    a: num("amount").unwrap_or(0.45),
+                    b: 0.0,
+                    seed,
+                }
+            }
+            _ => {
+                let width = num("width").unwrap_or(0.05);
+                let gap = num("gap").or(num("width")).unwrap_or(0.05);
+                ShaderMark {
+                    style,
+                    color,
+                    scale: (width + gap) * unit,
+                    a: width / (width + gap),
+                    // How much breaks off, and which way it runs.
+                    b: num("break").unwrap_or(0.0).min(0.9) + across * 10.0,
+                    seed,
+                }
+            }
+        })
+    }
+}
+
+/// `v` as a sixteen-bit fraction of `MARK_RANGE`, which every GPU unpacks.
+fn sixteenth(v: f64) -> u32 {
+    ((v / MARK_RANGE).clamp(0.0, 1.0) * 65535.0).round() as u32
+}
+
+/// The largest of a mark's two numbers the shader gets back.
+const MARK_RANGE: f64 = 32.0;
 
 /// Whether a mark falls on a face at `at`. Sizes are shares of the body's size.
 /// - speckled: single faces, `amount` of them (0-1).

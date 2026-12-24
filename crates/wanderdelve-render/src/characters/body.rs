@@ -128,6 +128,12 @@ pub struct BodyMesh {
     pub skin_index: Vec<u16>,
     pub skin_weight: Vec<f32>,
     pub mail: Vec<f32>,
+    /// Up to two marks the shader draws over a corner's faces, by its place, each packed as
+    /// `ShaderMark::packed` gives it; none where it's empty.
+    pub patterns: Vec<[[u32; 4]; 2]>,
+    /// Where each corner sits for the shader's marks, three numbers a corner, when that isn't
+    /// where it rests: a serpent's body laid out straight along its spine, so bands ring it.
+    pub pattern_at: Vec<f32>,
     pub scale: f64,
     pub glow: bool,
     /// The corners that shine by themselves, as a monster's eyes do, by their place; none where
@@ -1074,6 +1080,8 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
         skin_index: out.skin_index,
         skin_weight,
         mail: out.marks.iter().map(|&v| v as f32).collect(),
+        patterns: Vec::new(),
+        pattern_at: Vec::new(),
         scale,
         glow: false,
         glows: Vec::new(),

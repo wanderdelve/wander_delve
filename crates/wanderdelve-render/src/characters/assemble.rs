@@ -228,6 +228,8 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         skin_index: Vec::new(),
         skin_weight: Vec::new(),
         mail: Vec::new(),
+        patterns: Vec::new(),
+        pattern_at: Vec::new(),
         scale: 1.0,
         glow: x["glow"].as_bool().unwrap_or(false),
         glows: Vec::new(),

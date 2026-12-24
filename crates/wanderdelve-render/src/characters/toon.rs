@@ -829,6 +829,8 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         wears: vec![0; n],
         wear_list: Vec::new(),
         frame_painting: None,
+        patterns: Vec::new(),
+        pattern_at: Vec::new(),
     }
 }
 

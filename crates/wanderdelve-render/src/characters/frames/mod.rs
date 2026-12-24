@@ -336,6 +336,8 @@ pub fn scaled(out: MeshOut, canonical: &[Bone], s: f64, glow: bool) -> BodyMesh 
         wears: out.wears,
         wear_list: out.wear_list,
         frame_painting: out.frame_painting,
+        patterns: Vec::new(),
+        pattern_at: Vec::new(),
     }
 }
 

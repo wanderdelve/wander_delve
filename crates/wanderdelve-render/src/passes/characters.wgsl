@@ -35,10 +35,16 @@ struct FigureIn {
     @location(1) color: vec3<f32>,
     @location(2) bone_ids: vec4<u32>,
     @location(3) weights: vec4<f32>,
-    @location(4) mail: f32,
+    // 1 on chain mail, then 1 where it glows.
+    @location(4) flags: vec2<f32>,
     @location(5) normal: vec3<f32>,
     // 1 where it shines by itself.
-    @location(13) glow: f32,
+    // Two marks the shader draws over it, packed: color and style as bytes, scale in feet, two
+    // numbers by style as half floats, and a seed.
+    @location(13) mark_a: vec4<u32>,
+    @location(14) mark_b: vec4<u32>,
+    // Where its marks are drawn from: where it rests, or a serpent laid out straight.
+    @location(15) pattern_at: vec3<f32>,
     // The figure's first bone among all this frame's.
     @location(6) first: u32,
     // How much of the day reaches it, its middle and its foot.
@@ -65,6 +71,8 @@ struct FigureOut {
     @location(8) glow: f32,
     // Where it is from the camera, which tells two pixels apart up close far out on a continent.
     @location(9) from_camera: vec3<f32>,
+    @location(10) @interpolate(flat) mark_a: vec4<u32>,
+    @location(11) @interpolate(flat) mark_b: vec4<u32>,
 }
 
 @vertex
@@ -78,9 +86,11 @@ fn vs(in: FigureIn) -> FigureOut {
     out.at = at;
     out.from_camera = at - frame.camera.xyz;
     out.color = in.color;
-    out.mail = in.mail;
-    out.glow = in.glow;
-    out.rest = in.at;
+    out.mail = in.flags.x;
+    out.glow = in.flags.y;
+    out.rest = in.pattern_at;
+    out.mark_a = in.mark_a;
+    out.mark_b = in.mark_b;
     out.smooth_normal = (skin * vec4<f32>(in.normal, 0.0)).xyz;
     out.day = in.day;
     let light = thing_light(in.cave_a, in.cave_b, in.cave_way, in.middle, in.foot, in.day);
@@ -119,8 +129,212 @@ fn mail_rings(uv: vec2<f32>) -> f32 {
     return v;
 }
 
+// A hash of a lattice cell, three numbers from 0 to 1.
+fn cell_hash(c: vec3<i32>) -> vec3<f32> {
+    var v = vec3<u32>(bitcast<vec3<u32>>(c)) * 1664525u + 1013904223u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    v ^= v >> vec3<u32>(16u);
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    return vec3<f32>(v & vec3<u32>(0xffffu)) / 65535.0;
+}
+
+// Smooth value noise at `p`, from 0 to 1.
+fn noise(p: vec3<f32>) -> f32 {
+    let i = vec3<i32>(floor(p));
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let n000 = cell_hash(i).x;
+    let n100 = cell_hash(i + vec3<i32>(1, 0, 0)).x;
+    let n010 = cell_hash(i + vec3<i32>(0, 1, 0)).x;
+    let n110 = cell_hash(i + vec3<i32>(1, 1, 0)).x;
+    let n001 = cell_hash(i + vec3<i32>(0, 0, 1)).x;
+    let n101 = cell_hash(i + vec3<i32>(1, 0, 1)).x;
+    let n011 = cell_hash(i + vec3<i32>(0, 1, 1)).x;
+    let n111 = cell_hash(i + vec3<i32>(1, 1, 1)).x;
+    return mix(
+        mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
+        mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y),
+        u.z,
+    );
+}
+
+// Three octaves of noise, from about 0 to 1.
+fn fbm(p: vec3<f32>) -> f32 {
+    return 0.55 * noise(p) + 0.3 * noise(p * 2.03 + 17.0) + 0.15 * noise(p * 4.1 + 31.0);
+}
+
+// A mask's edge smoothed over about a pixel: 1 inside where `field` is below 0.
+fn inside(field: f32) -> f32 {
+    let edge = max(fwidth(field), 0.01);
+    return 1.0 - smoothstep(-edge, edge, field);
+}
+
+// The nearest and second nearest distances to cell middles, and the nearest's hash, over the
+// 27 cells round `q`; `cover` of the cells hold a place.
+struct Cells {
+    f1: f32,
+    f2: f32,
+    h: vec3<f32>,
+    toward: vec3<f32>,
+}
+
+fn cells(q: vec3<f32>, cover: f32) -> Cells {
+    let home = vec3<i32>(floor(q));
+    var out = Cells(1.0e3, 1.0e3, vec3<f32>(0.0), vec3<f32>(0.0));
+    for (var dx = -1; dx <= 1; dx++) {
+        for (var dy = -1; dy <= 1; dy++) {
+            for (var dz = -1; dz <= 1; dz++) {
+                let c = home + vec3<i32>(dx, dy, dz);
+                let h = cell_hash(c);
+                if fract(h.x * 7.31 + h.y * 3.17) >= cover {
+                    continue;
+                }
+                let middle = vec3<f32>(c) + 0.25 + 0.5 * h;
+                let d = length(q - middle);
+                if d < out.f1 {
+                    out.f2 = out.f1;
+                    out.f1 = d;
+                    out.h = h;
+                    out.toward = q - middle;
+                } else if d < out.f2 {
+                    out.f2 = d;
+                }
+            }
+        }
+    }
+    return out;
+}
+
+// How much of the mark's color goes on at rest point `p` (0 to 1), and how far it is blurred
+// to its average where it's smaller than pixels. Styles: spots 1 round, 2 rosette, 3 dapple,
+// 4 reticulated; patches 5 piebald, 6 mottled, 7 splash; stripes 8 tiger, 9 mackerel,
+// 10 bands, 11 brindle, 12 dorsal.
+fn marked(p_in: vec3<f32>, scale: f32, by: vec4<f32>, up: f32) -> f32 {
+    let style = u32(by.x + 0.5);
+    let p = p_in + cell_hash(vec3<i32>(i32(by.w), 7, 13)) * 97.0;
+    let q = p / scale;
+    let blur = length(fwidth(q));
+    let far = smoothstep(0.25, 0.6, blur);
+    var m = 0.0;
+    var average = 0.3;
+    switch style {
+        case 1u: {
+            let c = cells(q, by.y);
+            m = inside(c.f1 - (0.3 + 0.14 * c.h.z));
+            average = by.y * 0.4;
+        }
+        case 2u: {
+            // A broken dark ring round a tinted middle.
+            let c = cells(q, by.y);
+            let r = 0.4 + 0.1 * c.h.z;
+            let a = atan2(c.toward.y, c.toward.z + c.toward.x);
+            let broken = step(0.42, noise(vec3<f32>(a * 1.6, c.h.x * 9.0, c.h.y * 9.0)));
+            let ring = inside(abs(c.f1 - r * 0.78) - r * 0.2) * broken;
+            m = max(ring, 0.3 * inside(c.f1 - r * 0.6));
+            average = by.y * 0.35;
+        }
+        case 3u: {
+            // Soft pale spots of many sizes.
+            let c = cells(q, min(by.y * 1.4, 0.98));
+            m = 1.0 - smoothstep(0.12 + 0.2 * c.h.z, 0.3 + 0.2 * c.h.z, c.f1);
+            m *= 0.85;
+            average = by.y * 0.4;
+        }
+        case 4u: {
+            // Patches packed close, parted by narrow lines of the ground color.
+            let c = cells(q * 0.8, 1.0);
+            m = 1.0 - inside(c.f2 - c.f1 - 0.2);
+            average = 0.75;
+        }
+        case 5u, 7u: {
+            var w = q;
+            if style == 7u {
+                // A splash runs down the sides in great sweeps.
+                w = vec3<f32>(q.x * 0.6, q.y * 0.45, q.z * 0.8);
+            }
+            let n = fbm(w + 0.4 * vec3<f32>(noise(w * 1.7), noise(w * 1.7 + 5.0), 0.0));
+            m = inside(0.5 + (0.5 - by.y) * 0.55 - n);
+            average = by.y;
+        }
+        case 6u: {
+            let n = fbm(q * 2.2) + 0.25 * noise(q * 9.0);
+            m = inside(0.62 + (0.5 - by.y) * 0.5 - n);
+            average = by.y * 0.8;
+        }
+        case 8u, 9u, 10u, 11u: {
+            let across = floor(by.z / 10.0);
+            let broken = by.z - across * 10.0;
+            var along = q.z;
+            var other = q.y;
+            if across == 1.0 {
+                along = q.y;
+                other = q.z;
+            } else if across == 2.0 {
+                along = q.z + q.y;
+                other = q.x;
+            }
+            var width = by.y;
+            var u = along;
+            if style == 8u {
+                // Tiger: bands warped, thick and thin, tapering off and breaking, forking.
+                // Low along the body and high across it, so bands lean and bend, and thin out
+                // toward the belly.
+                u += 1.4 * (fbm(vec3<f32>(q.x * 0.5, other * 0.35, along * 0.25)) - 0.5) * 2.0;
+                width *= (0.45 + 1.1 * fbm(q * 0.6 + 3.0)) * (0.55 + 0.45 * smoothstep(-0.6, 0.6, up));
+            } else if style == 9u {
+                // Mackerel: fine close stripes, gently waving.
+                u = along * 1.7 + 0.3 * sin(other * 2.6 + q.x * 1.3);
+                width *= 0.7;
+            } else if style == 11u {
+                // Brindle: many fine faint streaks.
+                u = along * 2.6 + 1.2 * (fbm(q * 1.3) - 0.5) * 2.0;
+                width *= 0.9 + 0.6 * noise(q * 4.0);
+            }
+            let band = floor(u);
+            let into = u - band;
+            var on = inside(abs(into - 0.5) - width * 0.5);
+            if broken > 0.0 && noise(vec3<f32>(band * 3.1, other * 1.3, q.x)) < broken * 1.4 {
+                on = 0.0;
+            }
+            if style == 11u {
+                on *= 0.55;
+            }
+            m = on;
+            average = width * select(0.8, 0.45, style == 11u);
+        }
+        case 12u: {
+            // One stripe down the middle of the back.
+            m = inside(abs(p_in.x) / scale - by.y * 1.5) * smoothstep(0.1, 0.5, up);
+            average = 0.0;
+        }
+        default: {}
+    }
+    return mix(m, average, far);
+}
+
+// `color` with a packed mark drawn over it at rest point `p`.
+fn with_mark(color: vec3<f32>, mark: vec4<u32>, p: vec3<f32>, up: f32) -> vec3<f32> {
+    let bytes = unpack4x8unorm(mark.x);
+    let style = round(bytes.w * 255.0);
+    let scale = bitcast<f32>(mark.y);
+    if style < 0.5 || scale <= 0.0 {
+        return color;
+    }
+    // Two sixteen-bit fractions of 32, as the client packs them.
+    let ab = unpack2x16unorm(mark.z) * 32.0;
+    let tint = pow(bytes.rgb, vec3<f32>(2.2));
+    return mix(color, tint, marked(p, scale, vec4<f32>(style, ab.x, ab.y, f32(mark.w)), up));
+}
+
 fn drawn(in: FigureOut) -> vec4<f32> {
     var color = in.color;
+    let up = normalize(in.smooth_normal).y;
+    color = with_mark(color, in.mark_a, in.rest, up);
+    color = with_mark(color, in.mark_b, in.rest, up);
     if in.mail > 0.5 {
         let facing = abs(normalize(cross(dpdx(in.rest), dpdy(in.rest))));
         var uv = in.rest.xy;

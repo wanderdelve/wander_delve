@@ -46,6 +46,8 @@ mod figures_tests;
 #[cfg(test)]
 mod gltf_tests;
 #[cfg(test)]
+mod paint_tests;
+#[cfg(test)]
 mod recipe_tests;
 #[cfg(test)]
 mod toon_tests;
