@@ -51,6 +51,7 @@ pub fn leg_factor(look: &Look) -> f64 {
 pub mod bird;
 pub mod crawler;
 pub mod serpent;
+pub mod strider;
 
 /// The areas faces are tagged with, the frame's own; KEEP keeps the color it was built in.
 const AREAS: [&str; 55] = [

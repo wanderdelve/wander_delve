@@ -15,13 +15,9 @@
 use super::super::bodies::Bodies;
 use super::super::body::BodyMesh;
 use super::super::look::Look;
-use super::super::math::{V3, add, js_round, lerp};
-use super::super::mesh::{Bones, MeshOut, Paint, PathOpts, Ring, TubeOpts, bone};
+use super::super::math::add;
 use super::super::paint::Painter;
-use super::{
-    Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, index_of, joint, mirrored, scaled, shape_of, tag,
-    top_of,
-};
+use super::{Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, joint, mirrored, shape_of};
 
 /// The areas its faces are tagged with, in named groups.
 const AREA_GROUPS: &[(&str, &[&str])] = &[(
@@ -135,351 +131,27 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let feathered = shape.truthy("feathered");
     let beak = shape.truthy("beak");
     let canonical = mirrored(&joints(&sp), 1.0);
-    let index = index_of(&canonical);
-    let at = |name: &str| canonical[index[name]].at;
     let build = 0.85 + 0.3 * look.build;
     let big = 0.85 + 0.3 * look.head;
-    let (hide, mark, claw, dark) = (tag("hide"), tag("markings"), tag("claws"), tag("dark"));
-    let pale = hide.shade_clamped(1.35);
-    let tooth = tag("teeth");
-    let eyes = tag("eyes");
-    let mut out = MeshOut::painted(index.clone(), Painter::for_frame(look, bodies, AREA_GROUPS, 1.0));
-    let (p, c, n, h) = (at("pelvis"), at("spine_01"), at("neck"), at("head"));
-    let w = sp.fat * build;
-    // A flat piece seen from both sides, fanned from its first corner.
-    let flat = |out: &mut MeshOut, corners: &[(V3, Bones)], color: &Paint, side: V3| {
-        for i in 1..corners.len() - 1 {
-            let tri = [&corners[0], &corners[i], &corners[i + 1]];
-            for toward in [false, true] {
-                out.face(
-                    tri.map(|c| c.0),
-                    color,
-                    &tri[0].1,
-                    add(tri[0].0, side),
-                    Some([&tri[0].1, &tri[1].1, &tri[2].1]),
-                    toward,
-                );
-            }
-        }
+    let shape = crate::characters::toon::beast::strider::StriderShape {
+        fat: sp.fat as f32,
+        hip: sp.hip as f32,
+        head: sp.head as f32,
+        skull: sp.skull as f32,
+        build: build as f32,
+        big: big as f32,
+        arms: if sp.arms.is_nan() { 0.0 } else { sp.arms as f32 },
+        beak,
+        feathered,
+        sickle: shape.truthy("sickle"),
+        crest: shape.truthy("crest"),
+        stripes: shape.truthy("stripes"),
+        height: look.height as f32,
     };
-
-    // Tail tip to the shoulders in one piece, pale beneath, striped across the back. A feathered
-    // body is round, its tail a short tuft.
-    let underside = |angle: f64| angle.abs() < 1.1;
-    let stripes = shape.truthy("stripes");
-    let coat = |band: usize, angle: f64| {
-        if underside(angle) {
-            if feathered { mark.clone() } else { pale.clone() }
-        } else if stripes && band % 2 == 1 && angle.abs() > 2.0 {
-            mark.clone()
-        } else {
-            hide.clone()
-        }
-    };
-    let tail_at: Vec<V3> = TAIL.iter().map(|t| at(t)).collect();
-    let tip = add(tail_at[3], [0.0, -0.05, -sp.tail / 4.0]);
-    let ring_at = |center: V3, r: f64, bones: Bones, ry: f64| {
-        Ring::new(center, [0.0, 0.0, 1.0], r * w, r * w * ry, bones)
-    };
-    let deep = if feathered { 1.15 } else { 1.1 };
-    let fe = |a: f64, z: f64| if feathered { a } else { z };
-    let rings = vec![
-        ring_at(tip, 0.04, bone("tail_04"), 1.0),
-        ring_at(tail_at[3], fe(0.2, 0.18), bone("tail_04"), 1.0),
-        ring_at(tail_at[2], fe(0.4, 0.3), bone("tail_03"), 1.0),
-        ring_at(tail_at[1], fe(0.65, 0.45), bone("tail_02"), 1.0),
-        ring_at(tail_at[0], fe(0.9, 0.7), bone("tail_01"), 1.0),
-        ring_at(add(p, [0.0, 0.0, -sp.body * 0.1]), 0.95, bone("pelvis"), deep),
-        ring_at(
-            lerp(p, c, 0.5),
-            1.0,
-            vec![("pelvis".into(), 0.5), ("spine_01".into(), 0.5)],
-            deep,
-        ),
-        ring_at(c, 0.92, bone("spine_01"), deep),
-        ring_at(
-            lerp(c, n, 0.6),
-            0.65,
-            vec![("spine_01".into(), 0.5), ("neck".into(), 0.5)],
-            1.0,
-        ),
-    ];
-    out.tube(&rings, 12, &coat, &TubeOpts::default());
-    // The neck, up and forward to the head.
-    let nr = if beak { 0.18 } else { 0.42 };
-    let neck_bones = [
-        bone("spine_01"),
-        bone("neck"),
-        vec![("neck".into(), 0.5), ("head".into(), 0.5)],
-        bone("head"),
-    ];
-    out.path(
-        &[
-            lerp(c, n, 0.5),
-            n,
-            lerp(n, h, 0.5),
-            add(h, [0.0, 0.0, -sp.skull * 0.4]),
-        ],
-        &[w * 0.6, w * nr * 1.3, w * nr, sp.skull * 0.8 * big],
-        10,
-        &|_, _| hide.clone(),
-        &|i| neck_bones[i].clone(),
-        &PathOpts::capped(),
-    );
-
-    // The head: a long skull tapering to the snout, the lower jaw beneath it; or a bird's small
-    // round head and beak.
-    let hb = bone("head");
-    let jb = bone("jaw");
-    let l = sp.head * big;
-    let k = sp.skull * big;
-    if beak {
-        let rings: Vec<Ring> = [-0.8, -0.3, 0.2, 0.7]
-            .iter()
-            .map(|&z: &f64| {
-                let r = k * (1.0 - z * z * 0.8).sqrt();
-                Ring::new(add(h, [0.0, 0.0, z * k]), [0.0, 0.0, 1.0], r, r, hb.clone())
-            })
-            .collect();
-        out.tube(&rings, 8, &|_, _| hide.clone(), &TubeOpts::default());
-        out.path(
-            &[
-                add(h, [0.0, 0.0, k * 0.6]),
-                add(h, [0.0, -0.04, l * 1.4]),
-                add(h, [0.0, -0.12, l * 2.2]),
-            ],
-            &[0.09 * big, 0.06 * big, 0.01],
-            6,
-            &|_, _| claw.clone(),
-            &|_| hb.clone(),
-            &PathOpts::capped(),
-        );
-        let lower = claw.shade_clamped(0.85);
-        out.path(
-            &[add(h, [0.0, -0.08, k * 0.5]), add(h, [0.0, -0.15, l * 1.9])],
-            &[0.06 * big, 0.01],
-            5,
-            &|_, _| lower.clone(),
-            &|_| jb.clone(),
-            &PathOpts::capped(),
-        );
-        for x in [-1.0, 1.0] {
-            out.gem(add(h, [x * k * 0.75, 0.05, k * 0.2]), 0.05 * big, &eyes, &hb);
-        }
-        // A plume of feathers rising from the crown.
-        for x in [-0.05, 0.05] {
-            out.path(
-                &[
-                    add(h, [x, k * 0.8, -k * 0.2]),
-                    add(h, [x * 4.0, k * 1.6, -k * 2.4]),
-                ],
-                &[0.06, 0.01],
-                4,
-                &|_, _| mark.clone(),
-                &|_| hb.clone(),
-                &PathOpts::capped(),
-            );
-        }
-    } else {
-        let skull_ring = |z: f64, rx: f64, ry: f64, dy: f64| {
-            Ring::new(
-                add(h, [0.0, dy * k, z * l]),
-                [0.0, 0.0, 1.0],
-                rx * k,
-                ry * k,
-                hb.clone(),
-            )
-        };
-        let rings = vec![
-            skull_ring(-0.25, 0.4, 0.4, 0.05),
-            skull_ring(-0.1, 0.85, 0.95, 0.1),
-            skull_ring(0.2, 0.8, 0.85, 0.05),
-            skull_ring(0.6, 0.55, 0.55, -0.1),
-            skull_ring(0.95, 0.35, 0.32, -0.25),
-            skull_ring(1.02, 0.15, 0.12, -0.3),
-        ];
-        out.tube(
-            &rings,
-            10,
-            &|_, angle| {
-                if underside(angle) {
-                    pale.clone()
-                } else {
-                    hide.clone()
-                }
-            },
-            &TubeOpts::default(),
-        );
-        let jaw_ring = |z: f64, rx: f64, ry: f64, dy: f64| {
-            Ring::new(
-                add(h, [0.0, dy * k, z * l]),
-                [0.0, 0.0, 1.0],
-                rx * k,
-                ry * k,
-                jb.clone(),
-            )
-        };
-        let rings = vec![
-            jaw_ring(-0.05, 0.6, 0.35, -0.6),
-            jaw_ring(0.4, 0.5, 0.25, -0.7),
-            jaw_ring(0.9, 0.28, 0.15, -0.65),
-        ];
-        out.tube(&rings, 8, &|_, _| pale.clone(), &TubeOpts::default());
-        // Teeth down the upper jaw and up the lower.
-        let count = js_round(4.0 + 3.0 * sp.head);
-        let brow = hide.shade_clamped(0.8);
-        for x in [-1.0, 1.0] {
-            let mut i = 0.0;
-            while i < count {
-                let z = 0.25 + (0.7 * i) / count;
-                let half = (0.75 - 0.45 * z).max(0.2);
-                let top = add(h, [x * half * k, (-0.3 - 0.2 * z) * k, z * l]);
-                out.path(
-                    &[top, add(top, [0.0, -0.2 * k, 0.02])],
-                    &[0.05 * k, 0.005],
-                    3,
-                    &|_, _| tooth.clone(),
-                    &|_| hb.clone(),
-                    &PathOpts::capped(),
-                );
-                let low = add(h, [x * half * 0.85 * k, (-0.55 - 0.15 * z) * k, z * l]);
-                out.path(
-                    &[low, add(low, [0.0, 0.15 * k, 0.02])],
-                    &[0.04 * k, 0.005],
-                    3,
-                    &|_, _| tooth.clone(),
-                    &|_| jb.clone(),
-                    &PathOpts::capped(),
-                );
-                i += 1.0;
-            }
-            out.gem(add(h, [x * 0.6 * k, 0.4 * k, 0.05 * l]), 0.12 * k, &eyes, &hb);
-            out.path(
-                &[
-                    add(h, [x * 0.45 * k, 0.6 * k, -0.08 * l]),
-                    add(h, [x * 0.55 * k, 0.65 * k, 0.15 * l]),
-                ],
-                &[0.1 * k, 0.04 * k],
-                4,
-                &|_, _| brow.clone(),
-                &|_| hb.clone(),
-                &PathOpts::capped(),
-            );
-        }
-        if shape.truthy("crest") {
-            for i in 0..5 {
-                let i = f64::from(i);
-                flat(
-                    &mut out,
-                    &[
-                        (add(h, [0.0, k * 0.75, (0.2 - 0.18 * i) * l]), hb.clone()),
-                        (add(h, [0.0, k * 1.3, (0.05 - 0.18 * i) * l]), hb.clone()),
-                        (add(h, [0.0, k * 0.7, (0.02 - 0.18 * i) * l]), hb.clone()),
-                    ],
-                    &claw,
-                    [1.0, 0.0, 0.0],
-                );
-            }
-        }
-    }
-
-    let arms = sp.arms != 0.0 && !sp.arms.is_nan();
-    for side in ["l", "r"] {
-        let x = if side == "l" { 1.0 } else { -1.0 };
-        let bn = |name: &str| bone(&format!("{name}_{side}"));
-        let at_n = |name: &str| at(&format!("{name}_{side}"));
-        // An arm, a small clawed hand.
-        if arms {
-            let (a, hd) = (at_n("arm"), at_n("hand"));
-            let arm_bones = [bn("arm"), bn("arm"), bn("hand")];
-            out.path(
-                &[a, lerp(a, hd, 0.5), hd],
-                &[0.1, 0.07, 0.05].map(|v| (v * w) / 0.36),
-                6,
-                &|_, _| hide.clone(),
-                &|i| arm_bones[i].clone(),
-                &PathOpts::capped(),
-            );
-            for spread in [-0.05, 0.05, 0.12] {
-                out.path(
-                    &[hd, add(hd, [x * spread, -0.08, 0.1 * sp.arms * 2.0])],
-                    &[0.03 * w * 2.0, 0.004],
-                    4,
-                    &|_, _| claw.clone(),
-                    &|_| bn("hand"),
-                    &PathOpts::capped(),
-                );
-            }
-        }
-        // A leg: a thick thigh forward to the knee, the shin back to the ankle, the long foot down
-        // to the toes.
-        let (t, kn, a, f) = (at_n("thigh"), at_n("shin"), at_n("ankle"), at_n("foot"));
-        let leg_r = if feathered { 0.4 } else { 1.0 };
-        let thigh_bones = [bone("pelvis"), bn("thigh"), bn("shin")];
-        out.path(
-            &[add(t, [0.0, 0.15 * sp.hip, -0.1]), t, kn],
-            &[0.55 * w * leg_r, 0.5 * w * leg_r, 0.26 * w * leg_r],
-            8,
-            &|_, _| hide.clone(),
-            &|i| thigh_bones[i].clone(),
-            &PathOpts::capped(),
-        );
-        let lower = if feathered { claw.clone() } else { hide.clone() };
-        let shin_bones = [bn("shin"), bn("ankle")];
-        out.path(
-            &[kn, a],
-            &[0.24 * w * leg_r, 0.14 * w * leg_r],
-            6,
-            &|_, _| lower.clone(),
-            &|i| shin_bones[i].clone(),
-            &PathOpts::capped(),
-        );
-        let foot_bones = [bn("ankle"), bn("foot")];
-        out.path(
-            &[a, f],
-            &[0.13 * w * leg_r, 0.1 * w * leg_r],
-            6,
-            &|_, _| lower.clone(),
-            &|i| foot_bones[i].clone(),
-            &PathOpts::capped(),
-        );
-        let toe_len = sp.hip * 0.28;
-        let nail = if feathered { dark.clone() } else { claw.clone() };
-        for [tx, tz] in [[0.35, 0.85], [0.0, 1.0], [-0.35, 0.85]] {
-            let toe = add(f, [tx * toe_len * 0.6, -0.02, tz * toe_len]);
-            out.path(
-                &[f, toe],
-                &[0.07 * w, 0.04 * w],
-                4,
-                &|_, _| lower.clone(),
-                &|_| bn("foot"),
-                &PathOpts::capped(),
-            );
-            out.path(
-                &[toe, add(toe, [0.0, -0.02, 0.07 * sp.hip])],
-                &[0.035 * w, 0.004],
-                4,
-                &|_, _| nail.clone(),
-                &|_| bn("foot"),
-                &PathOpts::capped(),
-            );
-        }
-        if shape.truthy("sickle") {
-            let root = add(f, [x * 0.05, 0.05, toe_len * 0.35]);
-            out.path(
-                &[root, add(root, [0.0, 0.14, 0.12]), add(root, [0.0, 0.08, 0.26])],
-                &[0.04, 0.03, 0.004],
-                4,
-                &|_, _| claw.clone(),
-                &|_| bn("foot"),
-                &PathOpts::capped(),
-            );
-        }
-    }
-
-    // Scaled so its highest point is at the look's height.
-    let s = look.height / top_of(&out);
-    Some(scaled(out, &canonical, s, false))
+    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
+    Some(crate::characters::toon::beast::strider::mesh(
+        &shape, &painter, &canonical,
+    ))
 }
 
 /// The tail swaying side to side at phase `u`, each segment lagging, lifted by `lift`.
@@ -712,6 +384,6 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
 
 #[cfg(test)]
 #[test]
-fn striders_are_built_and_posed_as_the_old_client_did() {
-    super::tests::check(&["strider"]);
+fn every_striders_body_is_sound_in_every_coloration() {
+    super::tests::check_rebuilt(&["strider"]);
 }
