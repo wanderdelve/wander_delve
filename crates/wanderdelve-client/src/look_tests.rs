@@ -132,3 +132,15 @@ fn an_other_eye_keeps_to_the_eyes_rule() {
     // Looks don't get one unless it's picked.
     assert!(human().plain()["colors"].get(OTHER_EYE).is_none());
 }
+
+#[test]
+fn random_eyes_are_natural_and_the_stranger_colors_are_offered() {
+    let eyes = COLORS.iter().find(|(part, _, _)| *part == "eyes").unwrap().2;
+    assert!(eyes.len() > 10, "a row of stranger colors after the natural ones");
+    let mut rng = fastrand::Rng::with_seed(7);
+    for _ in 0..200 {
+        let look = human().random(&mut rng);
+        let picked = look["colors"]["eyes"].as_str().unwrap();
+        assert!(eyes[..10].contains(&picked), "{picked}");
+    }
+}

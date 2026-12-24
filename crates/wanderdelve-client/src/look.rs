@@ -82,10 +82,14 @@ const HAIR_COLORS: [&str; 30] = [
 ];
 /// The hair colors a random look has: natural ones, not dyed.
 const NATURAL_HAIR: usize = 20;
-const EYES: [&str; 10] = [
+/// Eye colors: a row of natural ones, then a row of lighter and stranger ones.
+const EYES: [&str; 20] = [
     "#3a5a7a", "#5a7a9a", "#7a9ab8", "#4a6a3a", "#6a8a4a", "#8a8a4a", "#9a8a5a", "#6b4a2a", "#141414",
-    "#6a7a7a",
+    "#6a7a7a", "#a8b0b4", "#d0d4d8", "#d87a9a", "#f0b0c8", "#40c040", "#a0e040", "#8a5ac0", "#c03030",
+    "#e0a020", "#70d0e0",
 ];
+/// How many of the eye colors a random look picks from: the natural ones.
+const NATURAL_EYES: usize = 10;
 const CLOTH: [&str; 20] = [
     "#7a3b2e", "#9a3a3a", "#6b2a2a", "#c07a30", "#b8a040", "#6b5a3a", "#8a7a5a", "#a08060", "#c8c0a8",
     "#e8e0d0", "#3e5a32", "#6a8a4a", "#2a5a5a", "#3a6a8a", "#2e4a6b", "#5a3a6b", "#7a4a6a", "#5a5a5a",
@@ -303,10 +307,10 @@ impl BodyBase {
         }
         let mut colors = Map::new();
         for (part, _, palette) in COLORS {
-            let palette = if part == "hair" {
-                &palette[..NATURAL_HAIR]
-            } else {
-                palette
+            let palette = match part {
+                "hair" => &palette[..NATURAL_HAIR],
+                "eyes" => &palette[..NATURAL_EYES],
+                _ => palette,
             };
             if let Some(swatches) = self.palette(part, palette) {
                 colors.insert(part.into(), json!(swatches[rng.usize(..swatches.len())]));
