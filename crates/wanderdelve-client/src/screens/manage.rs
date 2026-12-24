@@ -6,6 +6,8 @@
 use egui::{RichText, Vec2};
 use wanderdelve_game::installed::Installed;
 
+mod upgrading;
+
 use super::manage_parts as parts;
 use super::manage_remote::RemoteGames;
 use super::manage_target::Target;
@@ -46,17 +48,8 @@ enum PickedFor {
     Supplying(std::path::PathBuf),
 }
 
-/// What an upgrade would move, None for nothing, or why it can't be made.
-type Newest = Result<Option<wanderdelve_game::Upgrade>, String>;
-
 /// An exported Game being opened, giving its folder and who you are in it, if only one's played it.
 type Unpacking = Loading<Result<(std::path::PathBuf, Option<String>), String>>;
-
-/// An upgrade being worked out or made, giving what it moves and does to the characters.
-type Upgrading = Loading<Result<manage::WorldUpgrade, String>>;
-
-/// An upgrade to this app's formats being made, giving what it upgraded.
-type FormatUpgrading = Loading<Result<wanderdelve_game::FormatUpgrade, String>>;
 
 /// The Manage screen.
 pub struct ManageScreen {
@@ -93,29 +86,9 @@ pub struct ManageScreen {
     /// The exported Game picked to open, till it's begun, and it being opened.
     export: Option<std::path::PathBuf>,
     unpacking: Option<Unpacking>,
-    /// What upgrading the picked Game would move, by its folder; what it would do to the
-    /// characters, being worked out and then to confirm; the upgrade under way; and the Game last
-    /// upgraded, with what it did.
-    upgrade: Option<(std::path::PathBuf, Fetched<Newest>)>,
-    previewing: Option<(std::path::PathBuf, Upgrading)>,
-    preview: Option<(std::path::PathBuf, manage::WorldUpgrade)>,
-    upgrading: Option<(std::path::PathBuf, Upgrading)>,
-    upgraded: Option<(std::path::PathBuf, manage::WorldUpgrade)>,
-    /// The upgrade to this app's formats under way, by the Game's folder; the last made, with
-    /// the old releases it left; and their removal, under way, then how many went.
-    format_upgrading: Option<(std::path::PathBuf, FormatUpgrading)>,
-    format_upgraded: Option<(std::path::PathBuf, wanderdelve_game::FormatUpgrade)>,
-    removing: Option<Loading<Result<usize, String>>>,
-    removed: Option<usize>,
-    /// The installed releases in an older format, a package's upgrade under way, and what the
-    /// last upgraded.
-    old: Vec<(wanderdelve_game::installed::Old, bool)>,
-    package_upgrading: Option<Loading<Result<Vec<String>, String>>>,
-    /// New Game's removing of an old release it upgraded, off the UI thread: how many went.
-    package_removing: Option<Loading<Result<usize, String>>>,
-    package_upgraded: Option<Vec<String>>,
-    /// The steps that upgrade an older package format: `wanderdelve_formats::STEPS` but in tests.
-    pub(crate) steps: &'static [wanderdelve_formats::Step],
+    /// The upgrades: of the picked Game to a newer World or this app's formats, and of old
+    /// releases.
+    pub(crate) up: upgrading::Upgrades,
     /// The picked remote Game's state as last shown, its World and packages, how many seconds a
     /// stop waits, and a stop or start being asked for.
     remote_state: Option<wanderdelve_protocol::status::GameState>,
@@ -151,20 +124,7 @@ impl Default for ManageScreen {
             picking: None,
             export: None,
             unpacking: None,
-            upgrade: None,
-            previewing: None,
-            preview: None,
-            upgrading: None,
-            upgraded: None,
-            format_upgrading: None,
-            format_upgraded: None,
-            removing: None,
-            removed: None,
-            old: Vec::new(),
-            package_upgrading: None,
-            package_removing: None,
-            package_upgraded: None,
-            steps: wanderdelve_formats::STEPS,
+            up: Default::default(),
             remote_state: None,
             remote_packages: Default::default(),
             stop_in: wanderdelve_server::admin::STOP_IN,
@@ -225,6 +185,14 @@ impl Screen for ManageScreen {
     }
 }
 
+/// A spinner, with `text` beside it, saying what's under way.
+fn spinning(ui: &mut egui::Ui, text: &str) {
+    ui.horizontal(|ui| {
+        ui.spinner();
+        ui.label(theme::muted(text));
+    });
+}
+
 /// How wide the Games' list is on a phone.
 const PHONE_LIST: f32 = 270.0;
 
@@ -279,7 +247,7 @@ impl ManageScreen {
             PickedFor::Opening => self.export = Some(zip),
             PickedFor::Supplying(folder) => {
                 self.problem = manage::supply(shared.folders.root(), &folder, &zip).err();
-                self.upgrade = None;
+                self.up.upgrade = None;
                 self.games = Some(manage::games(shared.folders.root()));
             }
         }
@@ -289,10 +257,9 @@ impl ManageScreen {
     /// format to upgrade from.
     #[cfg(test)]
     pub fn with_steps(steps: &'static [wanderdelve_formats::Step]) -> ManageScreen {
-        ManageScreen {
-            steps,
-            ..ManageScreen::default()
-        }
+        let mut screen = ManageScreen::default();
+        screen.up.steps = steps;
+        screen
     }
 
     /// Manage, open on the Game in `folder`.
@@ -377,90 +344,7 @@ impl ManageScreen {
     fn read_worlds(&mut self, shared: &Shared) {
         self.worlds = manage::worlds(shared.folders.root());
         self.world = self.worlds.first().map(|w| w.path.clone());
-        self.old = manage::old_packages(&self.installed(shared));
-    }
-
-    /// The installed packages, upgraded through this screen's steps.
-    fn installed(&self, shared: &Shared) -> wanderdelve_game::installed::Packages {
-        wanderdelve_game::installed::Packages::with_steps(shared.folders.packages(), self.steps)
-    }
-
-    /// The releases installed in an older format, each with Upgrade, which upgrades it and the old
-    /// ones it needs beside them, so a Game can be made of it.
-    fn old_packages(&mut self, ui: &mut egui::Ui, shared: &Shared) {
-        if let Some(work) = &self.package_upgrading {
-            match work.take() {
-                None => {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(theme::muted("Upgrading to this app's format…"));
-                    });
-                    return;
-                }
-                Some(Ok(done)) => self.package_upgraded = Some(done),
-                Some(Err(why)) => self.problem = Some(format!("It wasn't upgraded: {why}")),
-            }
-            self.package_upgrading = None;
-            self.read_worlds(shared);
-        }
-        if let Some(work) = &self.package_removing {
-            match work.take() {
-                None => {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(theme::muted("Removing the old release…"));
-                    });
-                    return;
-                }
-                Some(Ok(0)) => self.problem = Some("A Game is made from it, so it stays.".into()),
-                Some(Ok(_)) => {}
-                Some(Err(why)) => self.problem = Some(format!("It wasn't removed: {why}")),
-            }
-            self.package_removing = None;
-            self.read_worlds(shared);
-        }
-        if let Some(done) = &self.package_upgraded {
-            ui.label(format!("Upgraded {} to this app's format.", done.join(", ")));
-        }
-        if self.old.is_empty() {
-            return;
-        }
-        ui.add_space(8.0);
-        ui.label(theme::section("In an older format"));
-        let (mut upgrade, mut remove) = (None, None);
-        for (old, upgraded) in &self.old {
-            ui.horizontal(|ui| {
-                ui.label(old.to_string());
-                if *upgraded {
-                    ui.label(theme::muted("upgraded"));
-                    if ui.button("Remove the old release").clicked() {
-                        remove = Some(old.path.clone());
-                    }
-                } else if ui.button("Upgrade").clicked() {
-                    upgrade = Some(old.path.clone());
-                }
-            });
-        }
-        ui.label(theme::muted(
-            "Each is upgraded beside the old one, which stays till it's removed.",
-        ));
-        if let Some(path) = remove {
-            self.problem = None;
-            self.package_upgraded = None;
-            let root = shared.folders.root().to_path_buf();
-            // It reads every Game and hashes each zip, so it works off the UI thread.
-            self.package_removing = Some(Loading::start(ui.ctx(), move || {
-                manage::remove_old(&root, &[path])
-            }));
-        }
-        if let Some(path) = upgrade {
-            self.problem = None;
-            self.package_upgraded = None;
-            let installed = self.installed(shared);
-            self.package_upgrading = Some(Loading::start(ui.ctx(), move || {
-                manage::upgrade_package(&installed, &path)
-            }));
-        }
+        self.up.old = manage::old_packages(&self.installed(shared));
     }
 
     /// Opening a Game that Export… wrote, here or on another machine, as one of yours.
@@ -473,10 +357,7 @@ impl ManageScreen {
         ));
         ui.add_space(12.0);
         if self.unpacking.is_some() {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(theme::muted("Opening…"));
-            });
+            spinning(ui, "Opening…");
             return;
         }
         let idle = self.picking.is_none();
@@ -606,266 +487,6 @@ impl ManageScreen {
             });
         }
         parts::problem(ui, &self.problem);
-    }
-
-    /// The upgrade under way, if there is one: nothing else shows till it's done.
-    fn upgrading(&mut self, ui: &mut egui::Ui, row: &GameRow) -> bool {
-        let Some((folder, work)) = &self.upgrading else {
-            return false;
-        };
-        let here = *folder == row.folder;
-        match work.take() {
-            None if here => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(theme::muted(
-                        "Upgrading… It reads the whole world first, to check it.",
-                    ));
-                });
-                return true;
-            }
-            None => return false,
-            Some(Ok(done)) => self.upgraded = Some((folder.clone(), done)),
-            Some(Err(why)) => self.problem = Some(format!("It wasn't upgraded: {why}")),
-        }
-        self.upgrading = None;
-        self.upgrade = None;
-        self.games = None;
-        // The list is read again before this Game's shown as it is now.
-        here
-    }
-
-    /// The upgrade to this app's formats under way, if there is one: nothing else shows till it's
-    /// done.
-    fn format_upgrading(&mut self, ui: &mut egui::Ui, row: &GameRow) -> bool {
-        let Some((folder, work)) = &self.format_upgrading else {
-            return false;
-        };
-        let here = *folder == row.folder;
-        match work.take() {
-            None if here => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(theme::muted("Upgrading to this app's formats…"));
-                });
-                return true;
-            }
-            None => return false,
-            Some(Ok(up)) => self.format_upgraded = Some((folder.clone(), up)),
-            Some(Err(why)) => self.problem = Some(format!("It wasn't upgraded: {why}")),
-        }
-        self.format_upgrading = None;
-        self.upgrade = None;
-        self.games = None;
-        here
-    }
-
-    /// What of the Game is in an older format, with Upgrade to bring it to this app's, and once
-    /// it's upgraded, what players need and the old releases to remove. Whether it's in an older
-    /// format still, so it can't move to a newer World yet.
-    fn format_row(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &GameRow) -> bool {
-        let done = self
-            .format_upgraded
-            .as_ref()
-            .filter(|(f, _)| *f == row.folder)
-            .map(|(_, up)| up.clone());
-        if let Some(up) = done {
-            ui.label(format!(
-                "Upgraded {up} to this app's formats. It's kept as it was in its folder, in {}.",
-                wanderdelve_game::BEFORE_UPGRADE
-            ));
-            if let Some(need) = manage::players_need(&up) {
-                ui.label(theme::muted(need));
-            }
-            self.remove_row(ui, shared, &up);
-            ui.add_space(8.0);
-        }
-        let Some(up) = &row.format_upgrade else {
-            return false;
-        };
-        ui.label(RichText::new(format!("It's in an older format: {up}.")).color(theme::ACCENT));
-        let upgrade = ui
-            .add_enabled(
-                self.format_upgrading.is_none(),
-                egui::Button::new("Upgrade to this app's format"),
-            )
-            .clicked();
-        ui.label(theme::muted(
-            "Its save and characters stay. Each package is upgraded beside the old one, and a copy of the Game as it is goes in its folder first.",
-        ));
-        if upgrade {
-            self.problem = None;
-            self.format_upgraded = None;
-            self.removed = None;
-            let (installed, folder) = (self.installed(shared), row.folder.clone());
-            let work = Loading::start(ui.ctx(), move || manage::upgrade_format_with(&installed, &folder));
-            self.format_upgrading = Some((row.folder.clone(), work));
-        }
-        ui.add_space(8.0);
-        true
-    }
-
-    /// Removing the old releases a format upgrade left, those no Game is made from any more.
-    fn remove_row(&mut self, ui: &mut egui::Ui, shared: &Shared, up: &wanderdelve_game::FormatUpgrade) {
-        if let Some(work) = &self.removing {
-            match work.take() {
-                None => {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(theme::muted("Removing the old releases…"));
-                    });
-                    return;
-                }
-                Some(Ok(n)) => self.removed = Some(n),
-                Some(Err(why)) => self.problem = Some(format!("They weren't removed: {why}")),
-            }
-            self.removing = None;
-        }
-        match self.removed {
-            Some(0) => {
-                ui.label(theme::muted(
-                    "Another Game is made from the old releases, so they stay.",
-                ));
-            }
-            Some(n) => {
-                let what = if n == 1 {
-                    "1 old release".to_string()
-                } else {
-                    format!("{n} old releases")
-                };
-                ui.label(theme::muted(format!("Removed {what}.")));
-            }
-            None if up.packages.is_empty() => {}
-            None => {
-                if ui.button("Remove the old releases").clicked() {
-                    self.problem = None;
-                    let root = shared.folders.root().to_path_buf();
-                    let old: Vec<_> = up.packages.iter().map(|o| o.path.clone()).collect();
-                    self.removing = Some(Loading::start(ui.ctx(), move || manage::remove_old(&root, &old)));
-                }
-            }
-        }
-    }
-
-    /// What upgrading the Game would move, with Upgrade… to see what it does to the characters,
-    /// and then Upgrade to do it; or why it can't be.
-    fn upgrade_row(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &GameRow) {
-        if let Some((_, done)) = self.upgraded.as_ref().filter(|(folder, _)| *folder == row.folder) {
-            let n = done.moved.len();
-            let packages = if n == 1 {
-                "1 package".into()
-            } else {
-                format!("{n} packages")
-            };
-            ui.label(format!(
-                "Upgraded {packages}. It's kept as it was in its folder, in {}.",
-                wanderdelve_game::BEFORE_UPGRADE
-            ));
-            for line in done.summary() {
-                ui.label(format!("  {line}"));
-            }
-        }
-        if self.confirm_row(ui, shared, row) {
-            ui.add_space(8.0);
-            return;
-        }
-        let (root, folder) = (shared.folders.root().to_path_buf(), row.folder.clone());
-        if self.upgrade.as_ref().is_none_or(|(of, _)| *of != row.folder) {
-            self.upgrade = Some((row.folder.clone(), Fetched::default()));
-        }
-        let Some((_, found)) = &mut self.upgrade else {
-            return;
-        };
-        let asked = (root.clone(), folder.clone());
-        match found.get(ui.ctx(), move || manage::upgrade_of(&asked.0, &asked.1)) {
-            None => {
-                ui.label(theme::muted("Looking for newer packages…"));
-            }
-            Some(Ok(None)) => {}
-            // What's missing is told beside it, with how to supply it.
-            Some(Err(_)) if row.missing() > 0 => {}
-            Some(Err(why)) => {
-                ui.label(theme::muted(format!("It can't be upgraded: {why}.")));
-            }
-            Some(Ok(Some(up))) => {
-                ui.label(RichText::new("Newer packages are installed:").color(theme::ACCENT));
-                for moved in &up.moved {
-                    ui.label(format!("  {moved}"));
-                }
-                let look = ui
-                    .add_enabled(self.upgrading.is_none(), egui::Button::new("Upgrade…"))
-                    .clicked();
-                ui.label(theme::muted(
-                    "First it says what it does to the characters, for you to confirm.",
-                ));
-                if look {
-                    self.problem = None;
-                    self.upgraded = None;
-                    let work = Loading::start(ui.ctx(), move || manage::upgrade_preview(&root, &folder));
-                    self.previewing = Some((row.folder.clone(), work));
-                }
-            }
-        }
-        ui.add_space(8.0);
-    }
-
-    /// What upgrading the Game does to its characters, being worked out or worked out, with
-    /// Upgrade to do it and Cancel. Whether it showed.
-    fn confirm_row(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &GameRow) -> bool {
-        if let Some((folder, work)) = &self.previewing
-            && *folder == row.folder
-        {
-            match work.take() {
-                None => {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(theme::muted(
-                            "Working out what it does to the characters… It reads the whole world.",
-                        ));
-                    });
-                    return true;
-                }
-                Some(Ok(up)) => self.preview = Some((folder.clone(), up)),
-                Some(Err(why)) => self.problem = Some(format!("It can't be upgraded: {why}")),
-            }
-            self.previewing = None;
-        }
-        let Some((_, up)) = self.preview.as_ref().filter(|(folder, _)| *folder == row.folder) else {
-            return false;
-        };
-        ui.label(RichText::new("Upgrading it moves:").color(theme::ACCENT));
-        for moved in &up.moved {
-            ui.label(format!("  {moved}"));
-        }
-        match up.summary() {
-            lines if lines.is_empty() => {
-                ui.label("Its characters stay as they are.");
-            }
-            lines => {
-                ui.label("And for its characters:");
-                for line in lines {
-                    ui.label(format!("  {line}"));
-                }
-                ui.label(theme::muted(
-                    "What's set aside comes back once a later release of the World has it again.",
-                ));
-            }
-        }
-        let (upgrade, cancel) = ui
-            .horizontal(|ui| (ui.button("Upgrade").clicked(), ui.button("Cancel").clicked()))
-            .inner;
-        ui.label(theme::muted(
-            "A copy of the Game as it is goes in its folder first.",
-        ));
-        if upgrade {
-            let (root, folder) = (shared.folders.root().to_path_buf(), row.folder.clone());
-            let work = Loading::start(ui.ctx(), move || manage::upgrade(&root, &folder));
-            self.upgrading = Some((row.folder.clone(), work));
-        }
-        if upgrade || cancel {
-            self.preview = None;
-        }
-        true
     }
 
     /// A stopped Game's tabs, to pick between.
@@ -1107,9 +728,9 @@ impl ManageScreen {
     }
 
     fn forget_users(&mut self) {
-        self.upgrade = None;
-        self.upgraded = None;
-        self.preview = None;
+        self.up.upgrade = None;
+        self.up.upgraded = None;
+        self.up.preview = None;
         self.users.forget();
         self.player = None;
         self.characters.forget();

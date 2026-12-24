@@ -521,7 +521,7 @@ fn picture_of_upgrading_a_game_in_an_older_format() {
     let (data, shared) = fresh();
     wanderdelve_game::testing::old_game(data.path(), "mine", "Mine");
     let mut screen = ManageScreen::with_game(data.path().join("games/mine"));
-    screen.steps = wanderdelve_game::testing::STEPS;
+    screen.up.steps = wanderdelve_game::testing::STEPS;
     let builder = egui_kittest::Harness::builder().wgpu();
     let mut h = testing::harness_from(builder, App::new(screen, shared));
     testing::wait_for(&mut h, "It's in an older format: small 1.0.");
