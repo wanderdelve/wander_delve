@@ -13,20 +13,14 @@
 //! [out, down, back]; bars: dark bars down the back.
 
 use std::f64::consts::PI;
-use std::rc::Rc;
 
 use serde_json::Value;
 
 use super::super::bodies::Bodies;
 use super::super::body::BodyMesh;
 use super::super::look::Look;
-use super::super::math::{V3, add, js_round};
-use super::super::mesh::{Bones, MeshOut, Paint, PathOpts, Ring, TubeOpts, bone};
 use super::super::paint::Painter;
-use super::{
-    Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, index_of, joint, mirrored, scaled, shape_is, shape_of,
-    tag,
-};
+use super::{Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, joint, mirrored, shape_is, shape_of};
 
 /// The areas its faces are tagged with, in named groups.
 const AREA_GROUPS: &[(&str, &[&str])] =
@@ -36,7 +30,6 @@ const AREA_GROUPS: &[(&str, &[&str])] =
 const SWIM: f64 = 2.2;
 const RAY_SWIM: f64 = 1.6;
 
-const BACK: [&str; 6] = ["pelvis", "spine_01", "tail_01", "tail_02", "tail_03", "tail_end"];
 const RAY_TAIL: [&str; 4] = ["tail_01", "tail_02", "tail_03", "tail_end"];
 
 const SKELETONS: &[&str] = &["fish", "ray"];
@@ -122,489 +115,64 @@ fn size_of(sp: &Shape) -> f64 {
     if sp.family == "ray" { 6.0 } else { 10.0 }
 }
 
-/// What the bodies share while being built: the mesh, the bones' places and the build.
-struct Build<'a> {
-    out: MeshOut,
-    at: &'a dyn Fn(&str) -> V3,
-    build: f64,
-}
-
-impl Build<'_> {
-    /// A flat fin, both faces drawn, its corners each on their own bones.
-    fn fin(&mut self, corners: &[(V3, Bones)], color: &Paint, side: V3) {
-        for i in 1..corners.len() - 1 {
-            let tri = [&corners[0], &corners[i], &corners[i + 1]];
-            let inside = add(tri[0].0, side);
-            for toward in [false, true] {
-                self.out.face(
-                    [tri[0].0, tri[1].0, tri[2].0],
-                    color,
-                    &tri[0].1,
-                    inside,
-                    Some([&tri[0].1, &tri[1].1, &tri[2].1]),
-                    toward,
-                );
-            }
-        }
-    }
-}
-
 /// The mesh of a look, scaled from its species' size to its height.
 pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let sp = fish_of(look, bodies)?;
     let s = look.height / size_of(&sp);
     let canonical = mirrored(&joints(&sp), 1.0);
-    let index = index_of(&canonical);
-    let at = |name: &str| canonical[index[name]].at;
-    let out = MeshOut::painted(
-        index.clone(),
-        Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s),
-    );
-    let mut b = Build {
-        out,
-        at: &at,
-        build: 0.8 + 0.4 * look.build,
-    };
-    if sp.truthy("turtle") {
-        turtle_body(&mut b);
-    } else if sp.family == "ray" {
-        ray_body(&mut b);
-    } else {
-        fish_body(&sp, &mut b);
+    let build = (0.8 + 0.4 * look.build) as f32;
+    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
+    if sp.family == "ray" {
+        let shape = crate::characters::toon::beast::fish::RayShape {
+            turtle: sp.truthy("turtle"),
+            build,
+            swim: RAY_SWIM as f32,
+            s,
+        };
+        return Some(crate::characters::toon::beast::fish::ray_mesh(
+            &shape, &painter, &canonical,
+        ));
     }
-    Some(scaled(b.out, &canonical, s, false))
-}
-
-fn fish_body(sp: &Shape, b: &mut Build) {
-    let (back, belly, fins, dark) = (tag("back"), tag("belly"), tag("fins"), tag("dark"));
-    let at = b.at;
-    let build = b.build;
-    let z = |name: &str| at(name)[2];
-    // The bones a point along the body follows: half and half at a joint, the bone in front of it
-    // alone halfway along.
-    let chain: Vec<(&str, f64)> = BACK.iter().map(|&n| (n, z(n))).collect();
-    let bones_at = |zz: f64| -> Bones {
-        let (head, pelvis) = (z("head"), z("pelvis"));
-        if zz >= head {
-            let k = ((zz - head) / 0.8).min(1.0);
-            return vec![("head".into(), 0.5 + 0.5 * k), ("pelvis".into(), 0.5 - 0.5 * k)];
-        }
-        if zz >= pelvis {
-            let t = (zz - pelvis) / (head - pelvis);
-            return if t < 0.5 {
-                bone("pelvis")
-            } else {
-                vec![("pelvis".into(), 1.5 - t), ("head".into(), t - 0.5)]
-            };
-        }
-        let i = chain
+    let four = |key: &str| -> Vec<[f32; 4]> {
+        rows(&sp, key)
             .iter()
-            .enumerate()
-            .position(|(j, &(_, jz))| jz >= zz && zz > chain.get(j + 1).map_or(f64::NEG_INFINITY, |c| c.1))
-            .unwrap_or(0);
-        let ((a, za), (bn, zb)) = (chain[i], chain[(i + 1).min(chain.len() - 1)]);
-        let t = if zb == za { 0.0 } else { (za - zz) / (za - zb) };
-        if t < 0.5 {
-            return if i > 0 {
-                vec![(chain[i - 1].0.into(), 0.5 - t), (a.into(), 0.5 + t)]
-            } else {
-                bone(a)
-            };
-        }
-        vec![(a.into(), 1.5 - t), (bn.into(), t - 0.5)]
+            .map(|r| [0, 1, 2, 3].map(|i| r.get(i).copied().unwrap_or(0.0) as f32))
+            .collect()
     };
-    let y = SWIM;
-    let sp_rings = rows(sp, "rings");
-    // Tail to nose, so a ring's angle 0 is underneath.
-    let rings: Vec<Ring> = sp_rings
-        .iter()
-        .rev()
-        .map(|r| {
-            Ring::new(
-                [0.0, y + r[3], r[0]],
-                [0.0, 0.0, 1.0],
-                r[1] * build,
-                r[2] * build,
-                bones_at(r[0]),
-            )
-        })
-        .collect();
-    let bars = sp.truthy("bars");
-    let barred = |i: usize| bars && i % 2 == 1 && rings[i].center[2] < 3.0;
-    b.out.tube(
-        &rings,
-        12,
-        &|i, angle| {
-            let a = angle.abs();
-            if a < 1.3 {
-                return belly.clone();
-            }
-            if barred(i) && a > 1.9 {
-                back.shade_clamped(0.55)
-            } else {
-                back.clone()
-            }
-        },
-        &TubeOpts::default(),
-    );
-    let sp_jaw = rows(sp, "jaw");
-    let jaw: Vec<Ring> = sp_jaw
-        .iter()
-        .map(|r| {
-            Ring::new(
-                [0.0, y + r[3], r[0]],
-                [0.0, 0.0, 1.0],
-                r[1] * build,
-                r[2] * build,
-                bone("jaw"),
-            )
-        })
-        .collect();
-    b.out.tube(
-        &jaw,
-        8,
-        &|_, angle| {
-            if angle.abs() < 1.6 {
-                belly.clone()
-            } else {
-                belly.shade_clamped(0.8)
-            }
-        },
-        &TubeOpts::default(),
-    );
-    // Teeth: down from under the snout, up from the jaw.
-    let tooth = tag("teeth");
-    let (jaw_from, jaw_to) = (&sp_jaw[0], &sp_jaw[sp_jaw.len() - 1]);
-    for k in 0..=4 {
-        let t = 0.15 + 0.17 * f64::from(k);
-        let [zz, half, dy] = [0, 1, 3].map(|n| jaw_from[n] + (jaw_to[n] - jaw_from[n]) * t);
-        for x in [-half * build * 0.8, half * build * 0.8] {
-            b.out.path(
-                &[[x, y + dy + 0.12, zz], [x, y + dy - 0.06, zz + 0.03]],
-                &[0.05, 0.004],
-                4,
-                &|_, _| tooth.clone(),
-                &|_| bone("head"),
-                &PathOpts::capped(),
-            );
-            b.out.path(
-                &[
-                    [x * 0.9, y + dy + 0.02, zz + 0.08],
-                    [x * 0.9, y + dy + 0.18, zz + 0.1],
-                ],
-                &[0.04, 0.004],
-                4,
-                &|_, _| tooth.clone(),
-                &|_| bone("jaw"),
-                &PathOpts::capped(),
-            );
-        }
-    }
-    // Gill slits, a row of dark lines down each side behind the head.
-    if sp.truthy("gills") {
-        for x in [-1.0, 1.0] {
-            for zz in [2.25, 2.45, 2.65, 2.85] {
-                b.out.path(
-                    &[
-                        [x * 0.8 * build, y - 0.32, zz],
-                        [x * 0.82 * build, y + 0.22, zz + 0.04],
-                    ],
-                    &[0.035, 0.035],
-                    4,
-                    &|_, _| dark.clone(),
-                    &|_| bones_at(zz),
-                    &PathOpts::capped(),
-                );
-            }
-        }
-    }
-    let front = sp_rings.iter().find(|r| r[0] < 4.2).unwrap_or(&sp_rings[2]);
-    for x in [-1.0, 1.0] {
-        let eye = [x * front[1] * build * 0.92, y + 0.12, front[0] + 0.15];
-        b.out.gem(eye, 0.09, &tag("eyes"), &bone("head"));
-    }
-    // Fins on the back, each a triangle swept back.
-    let top_at = |zz: f64| y + sp_rings.iter().find(|r| r[0] <= zz).map_or(0.2, |r| r[2]) * build - 0.05;
-    for d in rows(sp, "dorsal") {
-        let (from, to, tall, sweep) = (d[0], d[1], d[2], d[3]);
-        b.fin(
-            &[
-                ([0.0, top_at(from), from], bones_at(from)),
-                ([0.0, top_at(from) + tall, to - sweep * 0.2], bones_at(to)),
-                ([0.0, top_at(to), to], bones_at(to)),
-            ],
-            &fins,
-            [1.0, 0.0, 0.0],
-        );
-    }
-    // The tail fin, on the tail's last bone.
-    let root = at("tail_end");
     let caudal = sp
         .get("caudal")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let pair = |i: usize, k: usize| {
-        caudal
-            .get(i)
-            .and_then(|r| r.get(k))
-            .and_then(Value::as_f64)
-            .unwrap_or(f64::NAN)
+    let pair = |i: usize| {
+        [0, 1].map(|k| {
+            caudal
+                .get(i)
+                .and_then(|r| r.get(k))
+                .and_then(Value::as_f64)
+                .unwrap_or(1.0) as f32
+        })
     };
-    let (up_y, up_z, down_y, down_z) = (pair(0, 0), pair(0, 1), pair(1, 0), pair(1, 1));
-    let notch = caudal.get(2).and_then(Value::as_f64).unwrap_or(f64::NAN);
-    let tail = bone("tail_end");
-    let half = || vec![("tail_03".to_string(), 0.5), ("tail_end".to_string(), 0.5)];
-    b.fin(
-        &[
-            (add(root, [0.0, 0.0, 0.3]), bone("tail_03")),
-            (add(root, [0.0, 0.22, 0.1]), half()),
-            (add(root, [0.0, up_y, -up_z]), tail.clone()),
-            (add(root, [0.0, (up_y + down_y) * 0.1, -notch]), tail.clone()),
-            (add(root, [0.0, down_y, -down_z]), tail.clone()),
-            (add(root, [0.0, -0.2, 0.1]), half()),
-        ],
-        &fins,
-        [1.0, 0.0, 0.0],
-    );
-    // Side fins, out and down from under the chest.
-    let pectoral = sp.nums("pectoral");
-    let (out_, down, back_) = (pectoral[0], pectoral[1], pectoral[2]);
-    for side in ["l", "r"] {
-        let x = if side == "l" { 1.0 } else { -1.0 };
-        let name = format!("fin_{side}");
-        let base = at(&name);
-        let fb = bone(&name);
-        b.fin(
-            &[
-                (add(base, [0.0, 0.0, 0.35]), fb.clone()),
-                (add(base, [x * out_, -down, -back_]), fb.clone()),
-                (add(base, [0.0, -0.02, -0.45]), fb.clone()),
-            ],
-            &fins,
-            [0.0, 1.0, 0.0],
-        );
-    }
-    // Small fins under the tail.
-    for x in [-1.0, 1.0] {
-        b.fin(
-            &[
-                ([x * 0.2, y - 0.4, -2.2], bones_at(-2.2)),
-                ([x * 0.55, y - 0.75, -2.9], bones_at(-2.6)),
-                ([x * 0.15, y - 0.3, -2.8], bones_at(-2.8)),
-            ],
-            &fins,
-            [0.0, 1.0, 0.0],
-        );
-    }
-}
-
-/// A ray: a flat disk, raised in the middle, wide wings each side, and a long thin tail with a
-/// barb on it.
-fn ray_body(b: &mut Build) {
-    let (back, belly, mark) = (tag("back"), tag("belly"), tag("fins"));
-    let at = b.at;
-    let build = b.build;
-    let y = RAY_SWIM;
-    // The left edge, nose round to the back, in [x, z]; the right mirrors it.
-    let edge: [[f64; 2]; 9] = [
-        [0.0, 1.6],
-        [0.8, 1.3],
-        [1.8, 0.75],
-        [2.6, 0.15],
-        [3.0, -0.3],
-        [2.5, -0.75],
-        [1.5, -1.15],
-        [0.6, -1.45],
-        [0.0, -1.55],
-    ];
-    let mut outline: Vec<[f64; 2]> = edge.to_vec();
-    outline.extend(edge[1..edge.len() - 1].iter().rev().map(|&[x, z]| [-x, z]));
-    let bones_at = |x: f64| -> Bones {
-        let side = if x >= 0.0 { "l" } else { "r" };
-        let a = x.abs();
-        let w1 = format!("wing_01_{side}");
-        let w2 = format!("wing_02_{side}");
-        if a < 0.6 {
-            bone("pelvis")
-        } else if a < 1.2 {
-            vec![("pelvis".into(), (1.2 - a) / 0.6), (w1, (a - 0.6) / 0.6)]
-        } else if a < 1.8 {
-            vec![(w1, 1.0)]
-        } else if a < 2.3 {
-            vec![(w1, (2.3 - a) / 0.5), (w2, (a - 1.8) / 0.5)]
-        } else {
-            vec![(w2, 1.0)]
-        }
+    let pec = sp.nums("pectoral");
+    let shape = crate::characters::toon::beast::fish::FishShape {
+        rings: four("rings"),
+        jaw: four("jaw"),
+        dorsal: four("dorsal"),
+        caudal: (
+            pair(0),
+            pair(1),
+            caudal.get(2).and_then(Value::as_f64).unwrap_or(0.5) as f32,
+        ),
+        pectoral: [0, 1, 2].map(|i| pec.get(i).copied().unwrap_or(0.5) as f32),
+        gills: sp.truthy("gills"),
+        bars: sp.truthy("bars"),
+        build,
+        swim: SWIM as f32,
+        s,
     };
-    let thick = 0.32 * build;
-    let layer = |k: f64, up: f64| -> Vec<(V3, Bones)> {
-        outline
-            .iter()
-            .map(|&[x, z]| ([x * k, y + up, z * k], bones_at(x * k)))
-            .collect()
-    };
-    for (up, color) in [(1.0, &back), (-1.0, &belly)] {
-        let rim = layer(1.0, 0.0);
-        let mid = layer(0.5, up * thick * 0.75);
-        let top: (V3, Bones) = ([0.0, y + up * thick, 0.0], bone("pelvis"));
-        let inside = [0.0, y - up * 2.0, 0.0];
-        let n = outline.len();
-        for i in 0..n {
-            let j = (i + 1) % n;
-            b.out.face(
-                [rim[i].0, rim[j].0, mid[j].0],
-                color,
-                &rim[i].1,
-                inside,
-                Some([&rim[i].1, &rim[j].1, &mid[j].1]),
-                false,
-            );
-            b.out.face(
-                [rim[i].0, mid[j].0, mid[i].0],
-                color,
-                &rim[i].1,
-                inside,
-                Some([&rim[i].1, &mid[j].1, &mid[i].1]),
-                false,
-            );
-            b.out.face(
-                [mid[i].0, mid[j].0, top.0],
-                color,
-                &mid[i].1,
-                inside,
-                Some([&mid[i].1, &mid[j].1, &top.1]),
-                false,
-            );
-        }
-    }
-    // Eyes up on top toward the front.
-    for x in [-1.0, 1.0] {
-        b.out.gem(
-            [x * 0.35, y + thick * 0.85, 0.75],
-            0.09,
-            &tag("eyes"),
-            &bone("head"),
-        );
-    }
-    // The tail, thin and long, a barb partway down it.
-    let names = ["pelvis", "tail_01", "tail_02", "tail_03", "tail_end"];
-    let mut points = vec![[0.0, y, -1.2]];
-    points.extend(RAY_TAIL.iter().map(|&n| at(n)));
-    b.out.path(
-        &points,
-        &[0.22, 0.14, 0.09, 0.05, 0.015].map(|r| r * build),
-        6,
-        &|_, _| back.shade_clamped(0.85),
-        &|i| vec![(names[i.saturating_sub(1)].into(), 0.5), (names[i].into(), 0.5)],
-        &PathOpts::carried(),
-    );
-    let barb = at("tail_02");
-    b.out.path(
-        &[
-            add(barb, [0.0, 0.08, 0.3]),
-            add(barb, [0.0, 0.14, -0.5]),
-            add(barb, [0.0, 0.18, -0.9]),
-        ],
-        &[0.06, 0.04, 0.005],
-        5,
-        &|_, _| mark.clone(),
-        &|_| bone("tail_02"),
-        &PathOpts::capped(),
-    );
-}
-
-/// A sea turtle: a domed shell in plates, pale beneath, a head on a short neck, long front
-/// flippers on the wing bones and short back ones.
-fn turtle_body(b: &mut Build) {
-    let (back, belly, mark) = (tag("back"), tag("belly"), tag("fins"));
-    let at = b.at;
-    let build = b.build;
-    let y = RAY_SWIM;
-    let shell: Vec<Ring> = [
-        [-1.45, 0.25, 0.12],
-        [-1.2, 0.95, 0.42],
-        [-0.6, 1.25, 0.6],
-        [0.2, 1.3, 0.62],
-        [0.9, 1.05, 0.5],
-        [1.3, 0.6, 0.3],
-        [1.45, 0.15, 0.08],
-    ]
-    .iter()
-    .map(|&[z, rx, rz]| Ring {
-        push: Some(Rc::new(move |angle: f64| {
-            -angle.cos().max(0.0) * rz * build * 0.55
-        })),
-        ..Ring::new(
-            [0.0, y + 0.05, z],
-            [0.0, 0.0, 1.0],
-            rx * build,
-            rz * build,
-            bone("pelvis"),
-        )
-    })
-    .collect();
-    b.out.tube(
-        &shell,
-        14,
-        &|band, angle| {
-            if angle.abs() < 1.2 {
-                belly.clone()
-            } else if (band as f64 + js_round(angle * 2.0)) % 2.0 != 0.0 {
-                mark.clone()
-            } else {
-                back.clone()
-            }
-        },
-        &TubeOpts::default(),
-    );
-    let skin = back.shade_clamped(1.15);
-    b.out.path(
-        &[
-            [0.0, y, 1.1],
-            [0.0, y + 0.03, 1.5],
-            [0.0, y + 0.08, 1.9],
-            [0.0, y + 0.06, 2.25],
-        ],
-        &[0.26, 0.24, 0.27, 0.1].map(|r| r * build),
-        8,
-        &|_, _| skin.clone(),
-        &|_| bone("head"),
-        &PathOpts::capped(),
-    );
-    for x in [-1.0, 1.0] {
-        b.out.gem(
-            [x * 0.2 * build, y + 0.16, 1.95],
-            0.06,
-            &tag("eyes"),
-            &bone("head"),
-        );
-    }
-    for side in ["l", "r"] {
-        let x = if side == "l" { 1.0 } else { -1.0 };
-        let (sh, wr) = (at(&format!("wing_01_{side}")), at(&format!("wing_02_{side}")));
-        let wb = |n: u32| bone(&format!("wing_0{n}_{side}"));
-        b.fin(
-            &[
-                (add(sh, [0.0, 0.0, 0.3]), wb(1)),
-                (add(wr, [0.0, 0.0, 0.25]), wb(2)),
-                (add(wr, [x * 1.8, -0.05, -0.9]), wb(2)),
-                (add(wr, [0.0, 0.0, -0.35]), wb(2)),
-                (add(sh, [0.0, 0.0, -0.35]), wb(1)),
-            ],
-            &skin,
-            [0.0, 1.0, 0.0],
-        );
-        b.fin(
-            &[
-                ([x * 0.7, y, -0.9], bone("pelvis")),
-                ([x * 1.5, y - 0.05, -1.6], bone("tail_01")),
-                ([x * 0.4, y, -1.35], bone("pelvis")),
-            ],
-            &skin,
-            [0.0, 1.0, 0.0],
-        );
-    }
+    Some(crate::characters::toon::beast::fish::mesh(
+        &shape, &painter, &canonical,
+    ))
 }
 
 /// The body bent side to side in a wave running back to the tail, at phase `u`.
@@ -927,6 +495,6 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
 
 #[cfg(test)]
 #[test]
-fn fish_and_rays_are_built_and_posed_as_the_old_client_did() {
-    super::tests::check(&["fish", "ray"]);
+fn every_fish_and_rays_body_is_sound_in_every_coloration() {
+    super::tests::check_rebuilt(&["fish", "ray"]);
 }

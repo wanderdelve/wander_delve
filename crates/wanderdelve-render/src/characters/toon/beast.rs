@@ -50,6 +50,7 @@ pub fn leg_factor(look: &Look) -> f64 {
 
 pub mod bird;
 pub mod crawler;
+pub mod fish;
 pub mod serpent;
 pub mod strider;
 
