@@ -262,3 +262,54 @@ fn a_step_stopped_at_a_portal_s_surface_or_standing_there_touches_it() {
     );
     assert!(!end.touches([100.0, 30.0, 52.0], [100.0, 30.0, 51.1]), "over it");
 }
+
+#[test]
+fn a_dungeons_sky_is_plain_in_the_afternoon_over_a_plain_unless_it_says_and_a_name_unknown_is_the_usual() {
+    use crate::dungeons::{DungeonSky, Scenery, SkyKind, SkyTime, dungeons_in};
+    let sky_of = |sky: Option<Value>| {
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let dungeon = package.dungeons.values_mut().next().unwrap();
+        if let Some(sky) = sky {
+            dungeon.settings.insert("sky".into(), sky);
+        }
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = Source::package(set, &package.manifest.slug).unwrap();
+        dungeons_in(&source).into_values().next().unwrap().sky
+    };
+    let sky = |kind, time| DungeonSky {
+        kind,
+        time,
+        scenery: Scenery::Plain,
+    };
+    assert_eq!(sky_of(None), sky(SkyKind::Plain, SkyTime::Afternoon));
+    assert_eq!(
+        sky_of(Some(json!({"scenery": "pine-mountains"}))).scenery,
+        Scenery::PineMountains
+    );
+    assert_eq!(
+        sky_of(Some(json!({"scenery": "volcano"}))).scenery,
+        Scenery::Plain
+    );
+    for (scenery, name) in Scenery::ALL {
+        assert_eq!(scenery.name(), name);
+    }
+    assert_eq!(
+        sky_of(Some(json!({"kind": "black", "time": "dusk"}))),
+        sky(SkyKind::Black, SkyTime::Dusk)
+    );
+    assert_eq!(
+        sky_of(Some(json!({"time": "world"}))),
+        sky(SkyKind::Plain, SkyTime::World)
+    );
+    assert_eq!(
+        sky_of(Some(json!({"kind": "astral", "time": "teatime"}))),
+        sky(SkyKind::Plain, SkyTime::Afternoon),
+        "one from a newer game"
+    );
+    for (kind, name) in SkyKind::ALL {
+        assert_eq!(kind.name(), name);
+    }
+    for (time, name) in SkyTime::ALL {
+        assert_eq!(time.name(), name);
+    }
+}

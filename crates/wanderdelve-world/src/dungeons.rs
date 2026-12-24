@@ -20,6 +20,8 @@ pub struct Dungeon {
     pub players: i64,
     /// How far you see in it, in feet, where it's less than your own setting.
     pub sight_ft: Option<f64>,
+    /// What's seen over it and round it.
+    pub sky: DungeonSky,
     /// The ways in and out of it.
     pub ways: Vec<Way>,
     /// The mobs and NPCs placed in it, each one's continent the dungeon's id.
@@ -227,6 +229,144 @@ pub struct WorldEnd {
     pub end: End,
 }
 
+/// What's seen over a dungeon and round it: a kind of sky at a time of day, over scenery that
+/// fades into it, or the dark. A plain sky in the afternoon over a plain unless its `dungeon.json`
+/// says.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+pub struct DungeonSky {
+    #[serde(default)]
+    pub kind: SkyKind,
+    #[serde(default)]
+    pub time: SkyTime,
+    #[serde(default)]
+    pub scenery: Scenery,
+}
+
+/// What's seen round a dungeon under its sky, out to where it fades into it. None of it is walked.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(from = "String")]
+pub enum Scenery {
+    /// Flat ground.
+    #[default]
+    Plain,
+    /// Bare peaks rising round it.
+    Mountains,
+    /// Peaks with pines up their lower slopes.
+    PineMountains,
+    /// Hills under thick forest.
+    DeepForest,
+    /// A little island in the sea.
+    TinyIsland,
+    /// A rock adrift in space.
+    SpaceRock,
+}
+
+impl Scenery {
+    /// The sceneries, in order, and what a dungeon's file calls each.
+    pub const ALL: [(Scenery, &str); 6] = [
+        (Scenery::Plain, "plain"),
+        (Scenery::Mountains, "mountains"),
+        (Scenery::PineMountains, "pine-mountains"),
+        (Scenery::DeepForest, "deep-forest"),
+        (Scenery::TinyIsland, "tiny-island"),
+        (Scenery::SpaceRock, "space-rock"),
+    ];
+
+    /// What a dungeon's file calls it.
+    pub fn name(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(k, _)| *k == self)
+            .map_or("plain", |(_, n)| n)
+    }
+}
+
+impl From<String> for Scenery {
+    fn from(name: String) -> Scenery {
+        Self::ALL
+            .iter()
+            .find(|(_, n)| *n == name)
+            .map_or_else(Scenery::default, |(k, _)| *k)
+    }
+}
+
+/// A kind of sky over a dungeon. One this game doesn't know of, a newer one's, is a plain one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(from = "String")]
+pub enum SkyKind {
+    /// A Land's sky, over a plain fading into it.
+    #[default]
+    Plain,
+    /// Nothing: the dark, past its structures.
+    Black,
+}
+
+/// The time of day over a dungeon: one of a few, or the World's own as it runs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(from = "String")]
+pub enum SkyTime {
+    World,
+    Dawn,
+    Morning,
+    Noon,
+    #[default]
+    Afternoon,
+    Dusk,
+    Midnight,
+}
+
+impl SkyKind {
+    /// The kinds, in order, and what a dungeon's file calls each.
+    pub const ALL: [(SkyKind, &str); 2] = [(SkyKind::Plain, "plain"), (SkyKind::Black, "black")];
+
+    /// What a dungeon's file calls it.
+    pub fn name(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(k, _)| *k == self)
+            .map_or("plain", |(_, n)| n)
+    }
+}
+
+impl From<String> for SkyKind {
+    fn from(name: String) -> SkyKind {
+        Self::ALL
+            .iter()
+            .find(|(_, n)| *n == name)
+            .map_or_else(SkyKind::default, |(k, _)| *k)
+    }
+}
+
+impl SkyTime {
+    /// The times, in order, and what a dungeon's file calls each.
+    pub const ALL: [(SkyTime, &str); 7] = [
+        (SkyTime::World, "world"),
+        (SkyTime::Dawn, "dawn"),
+        (SkyTime::Morning, "morning"),
+        (SkyTime::Noon, "noon"),
+        (SkyTime::Afternoon, "afternoon"),
+        (SkyTime::Dusk, "dusk"),
+        (SkyTime::Midnight, "midnight"),
+    ];
+
+    /// What a dungeon's file calls it.
+    pub fn name(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(t, _)| *t == self)
+            .map_or("afternoon", |(_, n)| n)
+    }
+}
+
+impl From<String> for SkyTime {
+    fn from(name: String) -> SkyTime {
+        Self::ALL
+            .iter()
+            .find(|(_, n)| *n == name)
+            .map_or_else(SkyTime::default, |(t, _)| *t)
+    }
+}
+
 /// A dungeon's `dungeon.json`.
 #[derive(Deserialize)]
 struct Kept {
@@ -235,6 +375,8 @@ struct Kept {
     levels: [i64; 2],
     players: i64,
     sight: Option<f64>,
+    #[serde(default)]
+    sky: DungeonSky,
 }
 
 /// The kind of records a Land's and a dungeon's portals are, each one end.
@@ -393,6 +535,7 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 ],
                 players: kept.players,
                 sight_ft: kept.sight,
+                sky: kept.sky,
                 ways: Vec::new(),
                 placed: Vec::new(),
             },
