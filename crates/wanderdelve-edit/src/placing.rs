@@ -41,6 +41,10 @@ pub struct Change {
     pub scale: Option<f64>,
     /// On the ground, how far over it, ft.
     pub lift: Option<f64>,
+    /// Degrees it leans forward, the way it faces, about its own side-to-side axis, -180 to 180.
+    pub tilt: Option<f64>,
+    /// Degrees counterclockwise about its own upright axis, as built.
+    pub spin: Option<f64>,
     /// Its own blocking, or `as-kind` for its kind's.
     pub blocking: Option<OwnOr<Blocking>>,
     /// Whether its light shines only at night, or `as-kind` for as its kind says.
@@ -69,6 +73,11 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for OwnOr<T> {
             .map(OwnOr::Own)
             .map_err(serde::de::Error::custom)
     }
+}
+
+/// Degrees `v` to a ten-thousandth.
+pub(crate) fn ten_thousandth(v: f64) -> f64 {
+    (v * 1e4).round() / 1e4
 }
 
 /// `v` in quarter feet.
@@ -409,6 +418,12 @@ impl Editing {
             }
             if let Some(lift) = change.lift {
                 p.lift = quarter(lift);
+            }
+            if let Some(tilt) = change.tilt {
+                p.tilt = ten_thousandth(tilt);
+            }
+            if let Some(spin) = change.spin {
+                p.spin = ten_thousandth(spin.rem_euclid(360.0)) % 360.0;
             }
             if let Some(blocking) = change.blocking {
                 p.blocking = match blocking {

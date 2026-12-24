@@ -55,6 +55,7 @@ delvedit object place $W --kind stock-objects:ID --at 830,655 --turn 20
 - A placing that would overlap another structure is refused. Move it and try again.
 - `objectsInside` lists things poking into the walls. Clear or move them.
 - To put something indoors or on a table, give `object place` a `--y`. `details` gives a floor's height.
+- To lean or tip something over, give `object place` a `--tilt`, degrees forward the way it faces, and a `--spin` about its own upright: a fallen log, a post leaning on a wall, a cart on its side. `object change` sets them later.
 - Give each yard what its people use: a woodpile by a door, nets by a boat, tools at a forge. Group props in threes and fours, at different turns, and leave the ways through clear.
 - Every light should have a reason to be there.
 

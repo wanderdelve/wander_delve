@@ -94,6 +94,70 @@ fn object_change_sets_a_signs_words_and_colors() {
 /// Every turn the commands take and print goes clockwise from above, whichever way the Land keeps
 /// it: a structure's that way, an object's, a slab's, a unit's and an arrival's the other.
 #[test]
+fn an_object_is_placed_and_changed_tilted_and_spun_its_spin_clockwise() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let run = |args: &[&str]| delvedit(&[&args[..2], &[f], &args[2..]].concat());
+    let place = [
+        "object",
+        "place",
+        "--kind",
+        "stock-objects:rock",
+        "--at",
+        "100,200",
+    ];
+    let placed = run(&[&place[..], &["--tilt", "-20", "--spin", "30"]].concat()).unwrap();
+    assert_eq!((&placed["tilt"], &placed["spin"]), (&json!(-20.0), &json!(30.0)));
+    let kept = || {
+        Package::read(dir.path()).unwrap().lands["main"]
+            .placements
+            .all()
+            .next()
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(
+        (kept().tilt, kept().spin),
+        (-20.0, 330.0),
+        "kept counterclockwise"
+    );
+
+    let moved = run(&["object", "move", "--pick", "100,200", "--turn", "45"]).unwrap();
+    assert_eq!(
+        (&moved[0]["tilt"], &moved[0]["spin"]),
+        (&json!(-20.0), &json!(30.0)),
+        "turning leaves them"
+    );
+    let changed = run(&[
+        "object",
+        "change",
+        "--pick",
+        "100,200",
+        r#"{"tilt": 15.5, "spin": 90}"#,
+    ])
+    .unwrap();
+    assert_eq!(
+        (&changed[0]["tilt"], &changed[0]["spin"]),
+        (&json!(15.5), &json!(90.0))
+    );
+    assert_eq!((kept().tilt, kept().spin), (15.5, 270.0));
+    let refused = run(&["object", "change", "--pick", "100,200", r#"{"tilt": 200}"#]).unwrap_err();
+    assert!(refused.to_string().contains("tilt"), "{refused}");
+    let upright = run(&[
+        "object",
+        "change",
+        "--pick",
+        "100,200",
+        r#"{"tilt": 0, "spin": 0}"#,
+    ])
+    .unwrap();
+    assert!(
+        upright[0].get("tilt").is_none() && upright[0].get("spin").is_none(),
+        "left out at 0"
+    );
+}
+
+#[test]
 fn turns_go_clockwise_from_above_for_everything_placed() {
     let dir = hills();
     let mut package = Package::read(dir.path()).unwrap();

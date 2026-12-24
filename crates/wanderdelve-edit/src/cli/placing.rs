@@ -27,6 +27,12 @@ pub enum ObjectCommand {
         /// Degrees clockwise from above, kept to 64ths of a turn.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         turn: f64,
+        /// Degrees it leans forward, the way it faces, -180 to 180; back for less than 0.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        tilt: f64,
+        /// Degrees clockwise about its own upright axis, as built, before it's tilted and turned.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        spin: f64,
         /// A factor of its kind's size, a quarter to 5.
         #[arg(long, default_value_t = 1.0)]
         scale: f64,
@@ -75,7 +81,8 @@ pub enum ObjectCommand {
         /// An object to change, X,Z. Give one or more.
         #[arg(long = "pick", value_parser = place, allow_hyphen_values = true, required = true)]
         picks: Vec<[f64; 2]>,
-        /// The change, as JSON: any of `scale`, `lift`, `blocking` (none, low, full or as-kind),
+        /// The change, as JSON: any of `scale`, `lift`, `tilt` and `spin` (degrees, as `place`
+        /// takes them), `blocking` (none, low, full or as-kind),
         /// `night` (true, false or as-kind), `keepHeight` and `settings`, whose `label`, `text`,
         /// `look`, `inLibrary`, `set`, `loot`, `secret`, `present`, `texts` and `colors` are set, or
         /// taken away by null. `text` is what it says when it's read. `texts` is what's written on
@@ -882,6 +889,8 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
             at,
             y,
             turn,
+            tilt,
+            spin,
             scale,
             lift,
         } => {
@@ -891,6 +900,8 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
                 p.at = vec![at[0], y, at[1]];
             }
             (p.turn, p.scale, p.lift) = (clockwise::degrees(turn), scale, lift);
+            p.tilt = crate::placing::ten_thousandth(tilt);
+            p.spin = crate::placing::ten_thousandth(clockwise::degrees(spin)) % 360.0;
             let placed = editing.place_object(p).map_err(anyhow::Error::msg)?;
             saved(editing, clockwise::objects(serde_json::to_value(placed)?))
         }
@@ -921,8 +932,9 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
             picks,
             change,
         } => {
-            let change: crate::placing::Change =
+            let mut change: crate::placing::Change =
                 serde_json::from_str(&change).context("the change isn't one")?;
+            change.spin = change.spin.map(clockwise::degrees);
             let mut editing = opened_among(&land, &among)?;
             let picked = picked(&editing, &picks)?;
             let changed = editing

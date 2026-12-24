@@ -34,9 +34,12 @@ fn number(o: &mut Map<String, Value>, key: &str, f: impl Fn(f64) -> f64) {
     }
 }
 
-/// Placed objects as they're printed: their turns clockwise.
+/// Placed objects as they're printed: their turns and spins clockwise.
 pub(super) fn objects(mut v: Value) -> Value {
-    each(&mut v, &|o| number(o, "turn", degrees));
+    each(&mut v, &|o| {
+        number(o, "turn", degrees);
+        number(o, "spin", degrees);
+    });
     v
 }
 
