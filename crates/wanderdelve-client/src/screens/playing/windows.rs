@@ -393,6 +393,22 @@ impl Session {
         None
     }
 
+    /// Closes the windows open, as a click outside them does, but for chat, which a click on
+    /// the world leaves down. Gives whether there were any.
+    pub(super) fn close_from_outside(&mut self) -> bool {
+        if self.picking_pet_spot {
+            return false;
+        }
+        let chat = self.chat_open;
+        self.chat_open = false;
+        let open = self.windows(false) > 0;
+        if open {
+            self.windows(true);
+        }
+        self.chat_open = chat;
+        open
+    }
+
     /// How many of the windows are open, closing them all if `close`. Closing a talk's window or
     /// the crafting window tells the server. Every window is here once, so it's counted and
     /// closed alike.

@@ -950,6 +950,34 @@ fn j_opens_your_library() {
 }
 
 #[test]
+fn a_click_on_the_world_closes_the_windows_open_over_it() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior_in(quiet_warriors_world());
+    harness.key_press(egui::Key::B);
+    run_until(&mut harness, "opened the bags", |h| {
+        h.query_by_label("Sort").is_some()
+    });
+    let view = harness.get_by_label("World view").rect();
+    // Clear of the bags, which open on the left.
+    let at = view.right_center() - egui::vec2(view.width() / 4.0, 0.0);
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    // Moved and pressed in one frame is a drag, which turns the camera.
+    harness.event(egui::Event::PointerMoved(at));
+    harness.step();
+    harness.event(button(true));
+    harness.step();
+    harness.event(button(false));
+    run_until(&mut harness, "closed the bags", |h| {
+        h.query_by_label("Sort").is_none()
+    });
+    leave(&mut harness);
+}
+
+#[test]
 fn escape_opens_the_menu_closes_windows_and_logging_off_can_be_called_off() {
     let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_warrior_in(quiet_warriors_world());
     harness.key_press(egui::Key::Escape);

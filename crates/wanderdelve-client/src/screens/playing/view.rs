@@ -252,11 +252,20 @@ impl Session {
             pick = Some(picked);
         }
         self.targets(&pressed, &shown, &mut pick);
+        // A click on the world, clear of the bars and frames, closes the windows open over it, and
+        // does nothing else.
+        let outside = response
+            .interact_pointer_pos()
+            .filter(|pos| response.clicked() && !(phone && layout.covers(*pos, swimming)))
+            .filter(|pos| !self.slots.iter().any(|(r, _)| r.contains(*pos)))
+            .filter(|pos| !self.party_frames.targets.iter().any(|(r, _)| r.contains(*pos)))
+            .filter(|pos| hud::status_under(&self.party_frames, *pos).is_none());
+        let clicked = response.clicked() && !(outside.is_some() && self.close_from_outside());
         // On a phone a tap on a status says what it does, and a tap on something you can use
         // uses it, as a right-click does.
         let tap = response
             .interact_pointer_pos()
-            .filter(|pos| phone && response.clicked() && !layout.covers(*pos, swimming));
+            .filter(|pos| phone && clicked && !layout.covers(*pos, swimming));
         let tapped_status = tap.and_then(|pos| hud::status_under(&self.party_frames, pos));
         let tapped_thing = tap
             .filter(|_| tapped_status.is_none())
@@ -275,7 +284,7 @@ impl Session {
         } else if let Some(thing) = tapped_thing {
             let near = thing.near(walking.walker.at);
             self.use_thing(shared, &thing.clickable.does, near);
-        } else if response.clicked()
+        } else if clicked
             && let Some(pos) = response.interact_pointer_pos()
             && !(phone && layout.covers(pos, swimming))
             && let Some(picked) = self.click(shared, rect, pos, walking, &shown, &mut uses)
