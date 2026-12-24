@@ -969,3 +969,14 @@ fn a_themes_ceiling_is_the_underside_of_its_floors_and_flat_roofs() {
     let plain = crate::structures::themes::plain_theme();
     assert_eq!(plain.ceiling(), &plain.floor, "a theme with none is its floor's");
 }
+
+#[test]
+fn rails_are_wood_whatever_a_themes_trim_unless_it_gives_its_own() {
+    use super::edges::{rail_surface, trim_surface};
+    let theme = |v: Value| -> super::themes::Theme { serde_json::from_value(v).unwrap() };
+    let keep = theme(json!({"trim": {"surface": "stone"}}));
+    assert_eq!(rail_surface(&keep), json!("woodgrain"));
+    assert_eq!(trim_surface(&keep), json!("stone"));
+    let iron = theme(json!({"trim": {"surface": "stone"}, "rail": "iron"}));
+    assert_eq!(rail_surface(&iron), json!("iron"));
+}

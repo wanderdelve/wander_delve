@@ -10,7 +10,7 @@ use wanderdelve_ground::{
     stands_on_ground, stilt_posts,
 };
 
-use crate::structures::edges::rail_surface;
+use crate::structures::edges::trim_surface;
 use crate::structures::faces::Faces;
 use crate::structures::shapes::{Polygon, difference, intersection, prism, rings};
 use crate::structures::themes::theme_in;
@@ -103,7 +103,7 @@ impl Under {
 pub fn footing_faces(faces: &mut Faces, s: &Structure, height_at: &dyn Fn(f64, f64) -> Option<f64>) {
     let outside = theme_in(s.looks, &s.theme);
     if let Some(stilts) = stilt_posts(s) {
-        let surface = rail_surface(outside);
+        let surface = trim_surface(outside);
         let h = stilts.half;
         for &[x, z] in &stilts.posts {
             let corners = vec![[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]];

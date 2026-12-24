@@ -31,6 +31,8 @@ pub struct Theme {
     pub foundation: Value,
     /// What the undersides of its floors and flat roofs wear: when none, a floor's own and a roof's.
     pub ceiling: Option<Value>,
+    /// What its rails wear: wood when none.
+    pub rail: Option<Value>,
     pub trim: Trim,
     /// The styles its doorways and archways, and its windows and slits, wear.
     pub door: String,

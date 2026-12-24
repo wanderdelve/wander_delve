@@ -89,13 +89,17 @@
           "$ref": "#/$defs/surface",
           "description": "the undersides of its floors and flat roofs, over its rooms; its floor's if none"
         },
+        "rail": {
+          "$ref": "#/$defs/surface",
+          "description": "its rails', along stairs, balconies and floors' edges; wood if none"
+        },
         "trim": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "surface": {
               "$ref": "#/$defs/surface",
-              "description": "the corners', beams', sills', frames' and rails'"
+              "description": "the corners', beams', sills' and frames'"
             },
             "corners": {
               "type": "boolean",

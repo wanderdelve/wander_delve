@@ -42,7 +42,7 @@ use crate::slabs::mesh::SlabVertex;
 use crate::structures::ambient::Ambient;
 use crate::structures::cuts::{Recipes, holes_of};
 use crate::structures::daylight::{Daylight, day_at};
-use crate::structures::edges::{edge_faces, rail_runs, rail_surface};
+use crate::structures::edges::{edge_faces, rail_runs, trim_surface};
 use crate::structures::faces::{Faces, Part};
 use crate::structures::fixtures::fixture_faces;
 use crate::structures::hulls::hull_faces;
@@ -171,7 +171,7 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
             holes: &object_holes,
             day: day.as_ref(),
         };
-        let trim = rail_surface(outside);
+        let trim = trim_surface(outside);
         trim_faces(&mut faces, &cx, &walls, &lines, floor.y == ground_y);
         for (k, wall) in walls.iter().enumerate() {
             wall_faces(&mut faces, &cx, wall, &lines[k], &joins[k]);

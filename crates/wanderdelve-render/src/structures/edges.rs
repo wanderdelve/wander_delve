@@ -16,8 +16,8 @@ const RAIL_BAR_FT: f64 = 0.25;
 const RAIL_POST_FT: f64 = 0.3;
 /// How far apart its posts are, at most.
 const RAIL_GAP_FT: f64 = 4.0;
-/// What a rail wears where its theme's trim gives nothing.
-const RAIL_SURFACE: &str = "woodgrain";
+/// What a rail, and trim where its theme gives none, wear.
+const WOOD: &str = "woodgrain";
 
 /// A box along edge `e`, as far either side of it as it's thick and as far past each end, from
 /// `bottom` up to `top`.
@@ -42,13 +42,14 @@ fn bar(faces: &mut Faces, surface: &Value, e: &BalconyEdge, bottom: f64, top: f6
     prism(faces, surface, &[vec![ring]], top, top - bottom);
 }
 
-/// What a theme's rails wear.
+/// What a theme's rails wear: their own surface, wood where it gives none, whatever its trim's.
 pub fn rail_surface(theme: &Theme) -> Value {
-    theme
-        .trim
-        .surface
-        .clone()
-        .unwrap_or_else(|| Value::from(RAIL_SURFACE))
+    theme.rail.clone().unwrap_or_else(|| Value::from(WOOD))
+}
+
+/// What a theme's trim and stilts wear: its trim's surface, wood where it gives none.
+pub fn trim_surface(theme: &Theme) -> Value {
+    theme.trim.surface.clone().unwrap_or_else(|| Value::from(WOOD))
 }
 
 /// A balcony's edge in the structure's outside theme.
