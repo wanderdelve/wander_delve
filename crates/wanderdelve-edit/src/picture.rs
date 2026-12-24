@@ -385,12 +385,22 @@ fn ready(c: &mut Catalog, stock: &Stock, subject: &Subject, pose: Pose) -> Resul
     let none = format!("no {subject} in {} or the packages it needs", c.slug());
     let what = match what {
         Definition::Object => {
-            let record = Value::Object(c.built_object(id)?);
+            // `<id>*<n>` draws a repeating object of n segments.
+            let (id, segments) = match id.rsplit_once('*').map(|(i, n)| (i, n.parse::<u16>())) {
+                Some((i, Ok(n))) if (1..=wanderdelve_source::placements::MOST_SEGMENTS).contains(&n) => {
+                    (i, n)
+                }
+                _ => (id, 1),
+            };
+            let record = crate::lawn::repeated(&Value::Object(c.built_object(id)?), segments);
             let recipe = serde_json::from_value(record.clone()).map_err(|e| format!("{subject}: {e}"))?;
             if stock.far && lofi_recipe(&recipe).is_none() {
                 return Err(format!("nothing of {subject} is left to draw from afar"));
             }
-            let kind = wanderdelve_source::names::qualify(c.slug(), id);
+            let mut kind = wanderdelve_source::names::qualify(c.slug(), id);
+            if segments > 1 {
+                kind = format!("{kind}*{segments}");
+            }
             made.object(&kind, &record, at, 0.0, 1.0)?;
             What::Object(kind, record)
         }

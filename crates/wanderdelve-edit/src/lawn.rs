@@ -210,7 +210,8 @@ impl Made {
         std::mem::take(&mut self.solids)
     }
 
-    /// Stands object `record` at `at`, known by `kind`.
+    /// Stands object `record` at `at`, known by `kind`. A repeating one stands as `repeated` makes
+    /// it.
     pub fn object(
         &mut self,
         kind: &str,
@@ -381,6 +382,53 @@ impl Made {
 
 fn num(v: &Value) -> f64 {
     v.as_f64().unwrap_or_default()
+}
+
+/// Object definition `record` with `segments` segments: its pieces repeated a step apart as a
+/// placement's would be, its height raised by each step up past the first, and its footprint's
+/// rect grown to hold every segment, for framing. As it is for one, or for an object without a step.
+pub fn repeated(record: &Value, segments: u16) -> Value {
+    let Some(step) = record["step"]
+        .as_array()
+        .map(|s| s.iter().map(num).collect::<Vec<f64>>())
+    else {
+        return record.clone();
+    };
+    if segments <= 1 || step.len() != 3 {
+        return record.clone();
+    }
+    let n = usize::from(segments);
+    let moved = |p: &Value, k: usize| {
+        let mut p = p.clone();
+        if let Some(at) = p["at"].as_array_mut() {
+            for (v, by) in at.iter_mut().zip(&step) {
+                *v = serde_json::json!(num(v) + by * k as f64);
+            }
+        }
+        p
+    };
+    let pieces: Vec<Value> = record["pieces"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|p| match p["repeat"].as_str() {
+            Some("each") => (0..n).map(|k| moved(p, k)).collect(),
+            Some("end") => vec![moved(p, n - 1)],
+            _ => vec![p.clone()],
+        })
+        .collect();
+    let mut out = record.clone();
+    out["pieces"] = Value::Array(pieces);
+    let more = (n - 1) as f64;
+    out["height"] = serde_json::json!(num(&record["height"]) + step[1].max(0.0) * more);
+    let far = 2.0 * step[0].hypot(step[2]) * more;
+    let f = &record["footprint"];
+    let wide = [&f["rect"][0], &f["rect"][1], &f["circle"]]
+        .map(num)
+        .into_iter()
+        .fold(0.5, f64::max);
+    out["footprint"] = serde_json::json!({"rect": [wide + far, wide + far]});
+    out
 }
 
 #[cfg(test)]

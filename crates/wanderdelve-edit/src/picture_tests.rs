@@ -105,6 +105,24 @@ fn a_subject_is_a_kind_and_an_id_or_a_look_file() {
 }
 
 #[test]
+fn a_repeating_object_is_drawn_with_its_segments() {
+    let ladder = serde_json::json!({"height": 5.8, "step": [0, 4.5, 0], "footprint": {"rect": [3.6, 0.45]},
+        "pieces": [{"at": [0, 2.4, 0], "repeat": "each"}, {"at": [0, 5, 0], "repeat": "end"}, {"at": [0, 0, 0]}]});
+    let four = crate::lawn::repeated(&ladder, 4);
+    let ys: Vec<f64> = four["pieces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["at"][1].as_f64().unwrap())
+        .collect();
+    assert_eq!(ys, [2.4, 6.9, 11.4, 15.9, 18.5, 0.0]);
+    assert_eq!(four["height"], 19.3);
+    assert_eq!(crate::lawn::repeated(&ladder, 1), ladder);
+    let still = serde_json::json!({"height": 2, "pieces": [{"at": [0, 1, 0], "repeat": "each"}]});
+    assert_eq!(crate::lawn::repeated(&still, 4), still, "no step, no segments");
+}
+
+#[test]
 fn a_row_stands_in_order_about_its_middle_with_room_between() {
     assert_eq!(row(&[bounds(2.0, 1.0), bounds(4.0, 1.0)]), [-2.75, 1.75]);
     // Wide things stand farther apart.

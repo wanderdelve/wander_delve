@@ -174,7 +174,8 @@ pub enum Command {
         folder: PathBuf,
         /// What to draw, left to right: `object:`, `structure:`, `template:`, `creature:` or `npc:`
         /// and an id, such as `object:barrel` or `object:stock-objects:barrel`, or `character:` and
-        /// a JSON file of a player character's look.
+        /// a JSON file of a player character's look. A repeating object takes how many segments
+        /// after a `*`, such as `object:fence*5`.
         #[arg(required = true)]
         subjects: Vec<crate::picture::Subject>,
         #[command(flatten)]
