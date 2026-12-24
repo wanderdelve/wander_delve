@@ -1,0 +1,559 @@
+//! Creatures as model source files: plain glTF 2.0 any tool reads, from which our package models
+//! are made. Each body is a `.glb` and a `.json` beside it.
+//!
+//! - Units are meters, +y up, the body facing +z, as glTF has them.
+//! - Bone `i` is node `i`, resting unturned at its place against its parent's, as in our own
+//!   models; parts are meshes skinned to them, with smoothed normals.
+//! - A face's paint is its material: one for each area, and for each mark a body draws of its own
+//!   over an area. A material's color is its area's at its brightest tone there, the tone in its
+//!   extras; the corners' colors hold each face's tone below that, as linear grey. A face built in
+//!   a color of its own has the white material `fixed`, its color in its corners.
+//! - Each coloration is a material variant (`KHR_materials_variants`), its record and its
+//!   pattern's rules in the variant's extras. The first is the materials' own.
+//! - Sliders are morph targets, `<slider>_lo` and `<slider>_hi`, named in each mesh's extras
+//!   under `targetNames`, as tools read them. Options are meshes named `part|key=value`, left out
+//!   of the scene.
+//! - A serpent's corners carry where they'd sit were it laid out straight along its spine, for its
+//!   marks: across and along in `TEXCOORD_0`, up in `TEXCOORD_1`.
+//! - Each body carries its own clips.
+//! - The `.json` holds what glTF has no place for: the body's family, height, licence and credits,
+//!   and what our models need besides, such as how sliders move its bones.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value, json};
+
+use super::bodies::Bodies;
+use super::export::export;
+use super::figures::smooth_normals;
+use super::gltf::{Binary, Model, Part};
+use super::look::Look;
+use super::paint::{FramePainting, Painter};
+
+/// Feet in a meter's terms.
+pub const METERS: f32 = 0.3048;
+
+/// The licence every source file is under.
+pub const LICENSE: &str = "CC0-1.0";
+
+/// A body's source files: its `.glb` and the `.json` beside it.
+pub struct Source {
+    pub glb: Vec<u8>,
+    pub meta: Value,
+}
+
+/// A coloration's name and the painter for it.
+struct Coloration {
+    name: String,
+    record: Value,
+    painter: Painter,
+}
+
+/// The colorations of `body`, each with its painter, or one plain one where it has none.
+fn colorations(body: &str, bodies: &Bodies, frame: Option<&FramePainting>) -> Vec<Coloration> {
+    let painter = |raw: Value| {
+        let look = Look::from_value(&raw);
+        match frame {
+            Some(f) => Painter::for_frame_painting(&look, bodies, f),
+            None => Painter::for_look(&look, bodies),
+        }
+    };
+    let Some(b) = bodies.get(body) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Coloration> = b
+        .colorations
+        .iter()
+        .filter_map(|c| {
+            let name = c["name"].as_str()?.to_string();
+            let mut record = c.clone();
+            if let Some(pattern) = c["pattern"].as_str().and_then(|p| b.patterns.get(p)) {
+                record["rules"] = pattern.clone();
+            }
+            let painter = painter(json!({"body": body, "coloration": name}));
+            Some(Coloration {
+                name,
+                record,
+                painter,
+            })
+        })
+        .collect();
+    if out.is_empty() {
+        out.push(Coloration {
+            name: "plain".into(),
+            record: json!({"name": "plain"}),
+            painter: painter(json!({"body": body})),
+        });
+    }
+    out
+}
+
+/// What a material stands for: a paint of the model's, its tone left out, and the wear on it.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Key {
+    paint: String,
+    wear: u16,
+}
+
+/// The paint a model's paint list holds at `i`, without its tone, as a key.
+fn key_of(paints: &[Value], i: u16, wear: u16) -> Key {
+    let mut p = paints.get(i as usize).cloned().unwrap_or(Value::Null);
+    let fixed = p.get("rgb").is_some();
+    if let Some(o) = p.as_object_mut() {
+        o.remove("tone");
+    }
+    Key {
+        paint: if fixed { "fixed".into() } else { p.to_string() },
+        wear,
+    }
+}
+
+/// A material: its name, its color and its extras.
+fn material(name: &str, rgb: [f64; 3], extras: Value) -> Value {
+    let linear = |v: f64| f64::from(linear(v as f32));
+    json!({
+        "name": name,
+        "pbrMetallicRoughness": {
+            "baseColorFactor": [linear(rgb[0]), linear(rgb[1]), linear(rgb[2]), 1.0],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.85,
+        },
+        "extras": extras,
+    })
+}
+
+/// An sRGB channel as linear light, as glTF has colors.
+fn linear(v: f32) -> f32 {
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// The materials of a model and, for each of its keys, which material each coloration shows.
+struct Materials {
+    list: Vec<Value>,
+    by_key: BTreeMap<Key, Vec<usize>>,
+    /// Each key's brightest tone, which its material shows.
+    tops: BTreeMap<Key, f64>,
+}
+
+fn materials(model: &Model, paints: &[Value], wears: &[Value], colorations: &[Coloration]) -> Materials {
+    let mut tops: BTreeMap<Key, f64> = BTreeMap::new();
+    let mut first: BTreeMap<Key, Value> = BTreeMap::new();
+    for part in &model.parts {
+        for c in 0..part.paints.len() {
+            let wear = part.wears.get(c).copied().unwrap_or(0);
+            let key = key_of(paints, part.paints[c], wear);
+            let paint = &paints[part.paints[c] as usize];
+            let tone = paint["tone"].as_f64().unwrap_or(1.0);
+            let top = tops.entry(key.clone()).or_insert(0.0);
+            *top = top.max(tone);
+            first.entry(key).or_insert_with(|| paint.clone());
+        }
+    }
+    let mut list: Vec<Value> = Vec::new();
+    let mut by_key = BTreeMap::new();
+    for (key, paint) in &first {
+        let top = tops[key];
+        let area = paint["area"].as_str().unwrap_or("fixed");
+        let mut extras = paint.clone();
+        if let Some(o) = extras.as_object_mut() {
+            o.remove("rgb");
+            o.insert("tone".into(), json!(top));
+            if key.wear > 0 {
+                o.insert("wear".into(), wears[key.wear as usize - 1].clone());
+            }
+        }
+        let mut chosen = Vec::new();
+        for (v, c) in colorations.iter().enumerate() {
+            let rgb = if key.paint == "fixed" {
+                [1.0; 3]
+            } else {
+                // Where the coloration patches the plain area, the faces go plain.
+                let plain = paint["plain"]
+                    .as_str()
+                    .filter(|p| c.painter.shader_marks_of(p).iter().any(|m| m.style >= 5));
+                c.painter.base(plain.unwrap_or(area), top)
+            };
+            let name = match (key.paint == "fixed", v) {
+                (true, _) => "fixed".to_string(),
+                (false, 0) => area.to_string(),
+                (false, _) => format!("{area} ({})", c.name),
+            };
+            let m = material(
+                &name,
+                rgb,
+                if key.paint == "fixed" {
+                    Value::Null
+                } else {
+                    extras.clone()
+                },
+            );
+            let same = |x: &Value| {
+                x["pbrMetallicRoughness"] == m["pbrMetallicRoughness"] && x["extras"] == m["extras"]
+            };
+            let at = match list.iter().position(same) {
+                Some(at) => at,
+                None => {
+                    list.push(m);
+                    list.len() - 1
+                }
+            };
+            chosen.push(at);
+        }
+        by_key.insert(key.clone(), chosen);
+    }
+    Materials { list, by_key, tops }
+}
+
+/// The JSON for a mesh of `part`: one primitive per material, each with its corners' normals,
+/// tones, bones and moves, in meters.
+fn mesh(bin: &mut Binary, model: &Model, part: &Part, paints: &[Value], mats: &Materials) -> Value {
+    let corners = part.positions.len() / 3;
+    let normals = smooth_normals(&part.positions);
+    let moving: Vec<usize> = (0..part.targets.len())
+        .filter(|&t| part.targets[t].iter().any(|v| v.abs() > 1e-6))
+        .collect();
+    // Faces by material, in order.
+    let mut faces: BTreeMap<Key, Vec<usize>> = BTreeMap::new();
+    for f in 0..corners / 3 {
+        let c = f * 3;
+        let wear = part.wears.get(c).copied().unwrap_or(0);
+        faces
+            .entry(key_of(paints, part.paints[c], wear))
+            .or_default()
+            .push(f);
+    }
+    let mut primitives = Vec::new();
+    for (key, faces) in &faces {
+        let cs: Vec<usize> = faces.iter().flat_map(|f| [f * 3, f * 3 + 1, f * 3 + 2]).collect();
+        let three = |v: &[f32], scale: f32| -> Vec<f32> {
+            cs.iter()
+                .flat_map(|&c| [0, 1, 2].map(|k| v[c * 3 + k] * scale))
+                .collect()
+        };
+        let tones: Vec<f32> = cs
+            .iter()
+            .flat_map(|&c| {
+                let paint = &paints[part.paints[c] as usize];
+                if key.paint == "fixed" {
+                    [0, 1, 2].map(|k| part.colors[c * 3 + k])
+                } else if let Some(tint) = paint["tint"].as_array() {
+                    [0, 1, 2].map(|k| linear(tint[k].as_f64().unwrap_or(1.0) as f32))
+                } else {
+                    let tone = paint["tone"].as_f64().unwrap_or(1.0) / mats.tops[key].max(1e-9);
+                    [linear(tone as f32); 3]
+                }
+            })
+            .collect();
+        let normals: Vec<f32> = cs.iter().flat_map(|&c| normals[c]).collect();
+        let (joints, weights) = skins(part, &cs);
+        let mut attributes = json!({
+            "POSITION": bin.floats(&three(&part.positions, METERS), 3, true),
+            "NORMAL": bin.floats(&normals, 3, false),
+            "COLOR_0": bin.floats(&tones, 3, false),
+            "JOINTS_0": bin.joints(&joints),
+            "WEIGHTS_0": bin.floats(&weights, 4, false),
+        });
+        if !part.pattern_at.is_empty() {
+            let laid = three(&part.pattern_at, METERS);
+            let across_along: Vec<f32> = laid.chunks(3).flat_map(|p| [p[0], p[2]]).collect();
+            let up: Vec<f32> = laid.chunks(3).flat_map(|p| [p[1], 0.0]).collect();
+            attributes["TEXCOORD_0"] = json!(bin.floats(&across_along, 2, false));
+            attributes["TEXCOORD_1"] = json!(bin.floats(&up, 2, false));
+        }
+        let targets: Vec<Value> = moving
+            .iter()
+            .map(|&t| json!({"POSITION": bin.floats(&three(&part.targets[t], METERS), 3, true)}))
+            .collect();
+        let chosen = &mats.by_key[key];
+        let mut by_material: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for (v, &m) in chosen.iter().enumerate() {
+            by_material.entry(m).or_default().push(v);
+        }
+        let mappings: Vec<Value> = by_material
+            .iter()
+            .map(|(m, vs)| json!({"material": m, "variants": vs}))
+            .collect();
+        for a in attributes.as_object().into_iter().flat_map(|a| a.values()) {
+            bin.for_vertices(a);
+        }
+        for t in &targets {
+            bin.for_vertices(&t["POSITION"]);
+        }
+        let mut primitive = json!({"attributes": attributes, "material": chosen[0]});
+        if !targets.is_empty() {
+            primitive["targets"] = json!(targets);
+        }
+        if !chosen.is_empty() {
+            primitive["extensions"] = json!({"KHR_materials_variants": {"mappings": mappings}});
+        }
+        primitives.push(primitive);
+    }
+    let mut out = json!({"name": part.name, "primitives": primitives});
+    if !moving.is_empty() {
+        out["weights"] = json!(vec![0.0; moving.len()]);
+        out["extras"] = json!({"targetNames": moving.iter().map(|&t| &model.targets[t]).collect::<Vec<_>>()});
+    }
+    if let Some(o) = part.extras.as_object() {
+        for (k, v) in o {
+            out["extras"][k] = v.clone();
+        }
+    }
+    out
+}
+
+/// The bones and weights of corners `cs` of `part`, as glTF has them: a bone named twice at a
+/// corner once, its weights added, and a bone with no weight given as the first.
+fn skins(part: &Part, cs: &[usize]) -> (Vec<u16>, Vec<f32>) {
+    let (mut joints, mut weights) = (Vec::with_capacity(cs.len() * 4), Vec::with_capacity(cs.len() * 4));
+    for &c in cs {
+        let mut j = [0u16; 4];
+        let mut w = [0.0f32; 4];
+        let mut n = 0;
+        for k in 0..4 {
+            let (bone, weight) = (part.joints[c * 4 + k], part.weights[c * 4 + k]);
+            if weight <= 0.0 {
+                continue;
+            }
+            match j[..n].iter().position(|&b| b == bone) {
+                Some(at) => w[at] += weight,
+                None => {
+                    (j[n], w[n]) = (bone, weight);
+                    n += 1;
+                }
+            }
+        }
+        let total: f32 = w.iter().sum::<f32>().max(1e-9);
+        joints.extend(j);
+        weights.extend(w.map(|v| v / total));
+    }
+    (joints, weights)
+}
+
+/// `doc` and `bin` as a `.glb` file's bytes.
+fn glb(doc: &Value, mut bin: Vec<u8>) -> Vec<u8> {
+    let mut text = serde_json::to_vec(doc).expect("JSON writes");
+    while !text.len().is_multiple_of(4) {
+        text.push(b' ');
+    }
+    while !bin.len().is_multiple_of(4) {
+        bin.push(0);
+    }
+    let mut out = Vec::with_capacity(28 + text.len() + bin.len());
+    out.extend(b"glTF");
+    out.extend(2u32.to_le_bytes());
+    out.extend(((12 + 8 + text.len() + 8 + bin.len()) as u32).to_le_bytes());
+    out.extend((text.len() as u32).to_le_bytes());
+    out.extend(b"JSON");
+    out.extend(&text);
+    out.extend((bin.len() as u32).to_le_bytes());
+    out.extend(b"BIN\0");
+    out.extend(&bin);
+    out
+}
+
+/// Body `body`'s source files, built as the game builds it.
+pub fn source(body: &str, bodies: &Bodies) -> Source {
+    let model = export(body, bodies, &[], None);
+    let extras = &model.extras;
+    let frame: Option<FramePainting> = extras["painter"].as_object().map(|p| {
+        (
+            serde_json::from_value(p["groups"].clone()).unwrap_or_default(),
+            p["unit"].as_f64().unwrap_or(1.0),
+        )
+    });
+    let colorations = colorations(body, bodies, frame.as_ref());
+    let paints: Vec<Value> = extras["paints"].as_array().cloned().unwrap_or_default();
+    let wears: Vec<Value> = extras["wears"].as_array().cloned().unwrap_or_default();
+    let mats = materials(&model, &paints, &wears, &colorations);
+    let mut bin = Binary::default();
+    let index: BTreeMap<&str, usize> = model
+        .bones
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.name.as_str(), i))
+        .collect();
+    let parent = |i: usize| {
+        model.bones[i]
+            .parent
+            .as_deref()
+            .and_then(|p| index.get(p).copied())
+    };
+    let meters = |v: f64| v as f32 * METERS;
+    let mut nodes: Vec<Value> = (0..model.bones.len())
+        .map(|i| {
+            let base = parent(i).map_or([0.0; 3], |p| model.bones[p].at);
+            let at = [0, 1, 2].map(|k| meters(model.bones[i].at[k] - base[k]));
+            json!({"name": model.bones[i].name, "translation": at})
+        })
+        .collect();
+    for i in 0..model.bones.len() {
+        if let Some(p) = parent(i) {
+            let children = nodes[p]
+                .as_object_mut()
+                .expect("a node")
+                .entry("children")
+                .or_insert_with(|| json!([]));
+            children.as_array_mut().expect("a list").push(json!(i));
+        }
+    }
+    let unbind: Vec<f32> = model
+        .bones
+        .iter()
+        .flat_map(|b| {
+            let mut m = [0.0f32; 16];
+            for i in 0..4 {
+                m[i * 5] = 1.0;
+            }
+            for i in 0..3 {
+                m[12 + i] = -meters(b.at[i]);
+            }
+            m
+        })
+        .collect();
+    let unbind = bin.floats(&unbind, 16, false);
+    let mut scene: Vec<usize> = (0..model.bones.len()).filter(|&i| parent(i).is_none()).collect();
+    let mut meshes = Vec::new();
+    for part in &model.parts {
+        meshes.push(mesh(&mut bin, &model, part, &paints, &mats));
+        nodes.push(json!({"name": part.name, "mesh": meshes.len() - 1, "skin": 0}));
+        if part.shown {
+            scene.push(nodes.len() - 1);
+        }
+    }
+    let mut animations = Vec::new();
+    for clip in &model.clips {
+        let input = bin.floats(&clip.times, 1, true);
+        let (mut samplers, mut channels) = (Vec::new(), Vec::new());
+        let mut channel = |output: usize, node: usize, path: &str| {
+            samplers.push(json!({"input": input, "output": output, "interpolation": "LINEAR"}));
+            channels.push(json!({"sampler": samplers.len() - 1, "target": {"node": node, "path": path}}));
+        };
+        for bone in 0..model.bones.len() {
+            if !clip.translations[bone].is_empty() {
+                let at: Vec<f32> = clip.translations[bone]
+                    .iter()
+                    .flatten()
+                    .map(|v| v * METERS)
+                    .collect();
+                channel(bin.floats(&at, 3, false), bone, "translation");
+            }
+            if !clip.rotations[bone].is_empty() {
+                let turns: Vec<f32> = clip.rotations[bone].iter().flatten().copied().collect();
+                channel(bin.floats(&turns, 4, false), bone, "rotation");
+            }
+            if !clip.scales[bone].is_empty() {
+                let sizes: Vec<f32> = clip.scales[bone].iter().flatten().copied().collect();
+                channel(bin.floats(&sizes, 3, false), bone, "scale");
+            }
+        }
+        animations.push(json!({"name": clip.name, "samplers": samplers, "channels": channels}));
+    }
+    let variants: Vec<Value> = colorations
+        .iter()
+        .map(|c| json!({"name": c.name, "extras": c.record}))
+        .collect();
+    let mut doc = json!({
+        "asset": {"version": "2.0", "generator": "wanderdelve", "copyright": format!("{LICENSE}: no rights reserved")},
+        "extensionsUsed": ["KHR_materials_variants"],
+        "extensions": {"KHR_materials_variants": {"variants": variants}},
+        "scene": 0,
+        "scenes": [{"name": body, "nodes": scene}],
+        "nodes": nodes,
+        "meshes": meshes,
+        "materials": mats.list,
+        "skins": [{"joints": (0..model.bones.len()).collect::<Vec<_>>(), "inverseBindMatrices": unbind}],
+    });
+    if !animations.is_empty() {
+        doc["animations"] = json!(animations);
+    }
+    doc["buffers"] = json!([{"byteLength": bin.bytes.len()}]);
+    doc["bufferViews"] = json!(bin.views);
+    doc["accessors"] = json!(bin.accessors);
+    Source {
+        glb: glb(&doc, bin.bytes),
+        meta: meta(body, bodies, &model, &colorations),
+    }
+}
+
+/// The `.json` beside a body's `.glb`.
+fn meta(body: &str, bodies: &Bodies, model: &Model, colorations: &[Coloration]) -> Value {
+    let e = &model.extras;
+    let family = bodies.get(body).map_or("", |b| b.skeleton.as_str());
+    let in_meters = |v: &Value| -> Value {
+        let moves: Map<String, Value> = v
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, list)| {
+                let list: Vec<[f64; 3]> = serde_json::from_value(list.clone()).unwrap_or_default();
+                let list: Vec<[f64; 3]> = list.iter().map(|m| m.map(|v| v * f64::from(METERS))).collect();
+                (k.clone(), json!(list))
+            })
+            .collect();
+        Value::Object(moves)
+    };
+    json!({
+        "name": body,
+        "family": family,
+        "file": format!("{body}.glb"),
+        "license": LICENSE,
+        "credits": [{"what": "shape, paint and clips", "by": "WanderDelve's creature builder"}],
+        "height": e["height"].as_f64().map(|h| h * f64::from(METERS)),
+        "colorations": colorations.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),
+        "game": {
+            "sliders": e["sliders"],
+            "scale": e["scale"],
+            "scaleMoves": e["scaleMoves"],
+            "glow": e["glow"],
+            "painter": e["painter"],
+            "options": e["options"],
+            "joints": in_meters(&e["joints"]),
+            "clips": e["clips"],
+        },
+    })
+}
+
+/// Writes every creature's source files into folder `out`, and the manifest listing them, giving
+/// back how many there are. People are left out: they aren't monsters.
+pub fn write_all(bodies: &Bodies, out: &std::path::Path) -> anyhow::Result<usize> {
+    let names: Vec<&str> = bodies.iter().map(|(n, _)| n).collect();
+    write(bodies, &names, out)
+}
+
+/// Writes the source files of creatures `names` into folder `out`, and the manifest listing them,
+/// giving back how many there are. People are left out.
+pub fn write(bodies: &Bodies, names: &[&str], out: &std::path::Path) -> anyhow::Result<usize> {
+    use anyhow::Context;
+    let mut listed = Vec::new();
+    for &name in names {
+        let Some(body) = bodies.get(name).filter(|b| b.skeleton != "humanoid") else {
+            continue;
+        };
+        let folder = out.join("models").join(&body.skeleton);
+        std::fs::create_dir_all(&folder)?;
+        let s = source(name, bodies);
+        let path = folder.join(format!("{name}.glb"));
+        std::fs::write(&path, &s.glb).with_context(|| format!("writing {}", path.display()))?;
+        std::fs::write(
+            folder.join(format!("{name}.json")),
+            serde_json::to_string_pretty(&s.meta)? + "\n",
+        )?;
+        listed.push(json!({
+            "name": name,
+            "family": body.skeleton,
+            "model": format!("models/{}/{name}.glb", body.skeleton),
+            "meta": format!("models/{}/{name}.json", body.skeleton),
+            "colorations": s.meta["colorations"],
+        }));
+    }
+    let manifest = json!({"license": LICENSE, "units": "meters", "models": listed});
+    std::fs::write(
+        out.join("manifest.json"),
+        serde_json::to_string_pretty(&manifest)? + "\n",
+    )?;
+    Ok(listed.len())
+}

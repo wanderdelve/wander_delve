@@ -67,21 +67,21 @@ pub struct Sampled {
     pub scales: Vec<Vec<[f32; 3]>>,
 }
 
-const FLOAT: u32 = 5126;
+pub(super) const FLOAT: u32 = 5126;
 const UNSIGNED_SHORT: u32 = 5123;
 const SHORT: u32 = 5122;
 const UNSIGNED_BYTE: u32 = 5121;
 
 /// What a file's binary chunk holds as it's written: its bytes, views and accessors.
 #[derive(Default)]
-struct Binary {
-    bytes: Vec<u8>,
-    views: Vec<Value>,
-    accessors: Vec<Value>,
+pub(super) struct Binary {
+    pub(super) bytes: Vec<u8>,
+    pub(super) views: Vec<Value>,
+    pub(super) accessors: Vec<Value>,
 }
 
 impl Binary {
-    fn view(&mut self, bytes: &[u8]) -> usize {
+    pub(super) fn view(&mut self, bytes: &[u8]) -> usize {
         while !self.bytes.len().is_multiple_of(4) {
             self.bytes.push(0);
         }
@@ -91,9 +91,19 @@ impl Binary {
         self.views.len() - 1
     }
 
+    /// Marks the view under accessor `a` as holding vertex data.
+    pub(super) fn for_vertices(&mut self, a: &Value) {
+        let view = a
+            .as_u64()
+            .and_then(|a| self.accessors[a as usize]["bufferView"].as_u64());
+        if let Some(v) = view {
+            self.views[v as usize]["target"] = json!(34962);
+        }
+    }
+
     /// An accessor of floats, `width` to an element (1, 3, 4 or 16), with its bounds where glTF
     /// asks for them.
-    fn floats(&mut self, values: &[f32], width: usize, bounds: bool) -> usize {
+    pub(super) fn floats(&mut self, values: &[f32], width: usize, bounds: bool) -> usize {
         let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
         let view = self.view(&bytes);
         let mut accessor = json!({
@@ -123,7 +133,7 @@ impl Binary {
     /// Three-number moves as normalized shorts, giving the accessor and the scale to multiply
     /// them by. Only the corners that move are written, as a sparse accessor, where that's
     /// smaller; otherwise each is padded to eight bytes, as glTF wants vertex data.
-    fn moves(&mut self, values: &[f32]) -> (usize, f32) {
+    pub(super) fn moves(&mut self, values: &[f32]) -> (usize, f32) {
         let scale = values.iter().fold(0.0f32, |m, v| m.max(v.abs())).max(1e-9);
         let q = |v: f32| ((v / scale) * 32767.0).round() as i16;
         let shorts: Vec<[i16; 3]> = values.chunks(3).map(|e| [q(e[0]), q(e[1]), q(e[2])]).collect();
@@ -177,7 +187,7 @@ impl Binary {
     }
 
     /// Colors, 0 to 1, as bytes with an opaque alpha.
-    fn colors(&mut self, values: &[f32]) -> usize {
+    pub(super) fn colors(&mut self, values: &[f32]) -> usize {
         let bytes: Vec<u8> = values
             .chunks(3)
             .flat_map(|c| [c[0], c[1], c[2], 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8))
@@ -194,7 +204,7 @@ impl Binary {
     }
 
     /// Bones by place, four to a corner: bytes where every place fits in one.
-    fn joints(&mut self, values: &[u16]) -> usize {
+    pub(super) fn joints(&mut self, values: &[u16]) -> usize {
         if values.iter().any(|&j| j > 255) {
             return self.shorts(values, 4);
         }
@@ -210,7 +220,7 @@ impl Binary {
     }
 
     /// Weights, four to a corner, as normalized shorts each corner's adding up to one exactly.
-    fn weights(&mut self, values: &[f32]) -> usize {
+    pub(super) fn weights(&mut self, values: &[f32]) -> usize {
         let shorts: Vec<u16> = values
             .chunks(4)
             .flat_map(|w| {
@@ -226,7 +236,7 @@ impl Binary {
         accessor
     }
 
-    fn shorts(&mut self, values: &[u16], width: usize) -> usize {
+    pub(super) fn shorts(&mut self, values: &[u16], width: usize) -> usize {
         let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
         let view = self.view(&bytes);
         self.accessors.push(json!({

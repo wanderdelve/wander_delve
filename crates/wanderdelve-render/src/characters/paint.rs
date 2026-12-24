@@ -266,6 +266,14 @@ impl Painter {
         }
     }
 
+    /// An area's own color at `tone`, its marks and shading left off: what a material of the
+    /// area shows.
+    pub fn base(&self, area: &str, tone: f64) -> V3 {
+        let r = self.rule(area);
+        self.color_of(r.color.as_deref())
+            .map(|v| js_min(v * r.tone * tone, 1.0))
+    }
+
     /// Whether the coloration names `area`, itself or by a group holding it.
     pub fn names(&self, area: &str) -> bool {
         self.rules.get(area).is_some_and(|r| !r.is_null())

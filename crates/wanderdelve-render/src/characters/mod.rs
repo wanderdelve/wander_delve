@@ -23,6 +23,7 @@ pub mod paint;
 pub mod posed;
 mod quat;
 pub mod recipe;
+pub mod source;
 pub mod toon;
 pub mod weapons;
 
@@ -49,6 +50,8 @@ mod gltf_tests;
 mod paint_tests;
 #[cfg(test)]
 mod recipe_tests;
+#[cfg(test)]
+mod source_tests;
 #[cfg(test)]
 mod toon_tests;
 #[cfg(test)]

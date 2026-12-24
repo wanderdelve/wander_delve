@@ -62,6 +62,16 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Writes every creature as model source files: plain glTF in meters, with its colorations
+    /// as material variants, into `models/<family>/<body>.glb` with a `.json` beside each, and a
+    /// `manifest.json` listing them.
+    Sources {
+        /// The packages whose bodies are written, folders or zips; later ones win.
+        packages: Vec<PathBuf>,
+        /// Where the files go, such as the model source repository.
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 fn settings(text: &str) -> Result<Settings, String> {
@@ -102,6 +112,14 @@ fn main() -> anyhow::Result<()> {
                 bytes as f64 / 1e6,
                 out.display()
             );
+            Ok(())
+        }
+        Command::Sources { packages, out } => {
+            use wanderdelve_render::characters::{cast::Kit, source};
+            let set = wanderdelve_source::PackageSet::open(&packages)?;
+            let kit = Kit::read(&set)?;
+            let written = source::write_all(&kit.bodies, &out)?;
+            println!("{} models in {}", written, out.display());
             Ok(())
         }
         Command::Views {
