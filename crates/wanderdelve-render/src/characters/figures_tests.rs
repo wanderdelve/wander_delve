@@ -37,3 +37,31 @@ fn a_figure_is_placed_and_turned_in_the_world() {
     let p = m.transform_point3(glam::Vec3::new(0.0, 0.0, 1.0));
     assert!((p - glam::Vec3::new(10.0, 2.0, -6.0)).length() < 1e-5, "{p}");
 }
+
+#[test]
+fn a_corners_normal_is_a_unit_one_where_faces_cancel_out_or_have_no_size() {
+    // Two faces back to back, cancelling out, and a face with no size.
+    let positions: Vec<f32> = [
+        [0.0, 0.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [0.0, 2.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 2.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [5.0, 5.0, 5.0],
+        [5.0, 5.0, 5.0],
+        [5.0, 5.0, 5.0],
+    ]
+    .concat();
+    let normals = super::figures::smooth_normals(&positions);
+    for n in &normals {
+        let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        assert!((length - 1.0).abs() < 1e-5, "{n:?}");
+    }
+    assert_eq!(
+        normals[0],
+        [0.0, 0.0, 1.0],
+        "its own face's, cancelled by the face behind it"
+    );
+    assert_eq!(normals[6], [0.0, 1.0, 0.0], "up, for a face with no size");
+}

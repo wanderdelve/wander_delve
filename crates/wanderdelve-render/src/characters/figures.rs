@@ -128,7 +128,7 @@ impl FigureMesh {
 
 /// Each corner's normal, as the average of the faces meeting where it is, weighted by their areas,
 /// corners nearer than a thousandth of a foot being one (characterMesh.js's smoothNormals).
-fn smooth_normals(positions: &[f32]) -> Vec<[f32; 3]> {
+pub(super) fn smooth_normals(positions: &[f32]) -> Vec<[f32; 3]> {
     let corners = positions.len() / 3;
     let mut places: std::collections::HashMap<[i64; 3], usize> = std::collections::HashMap::new();
     let which: Vec<usize> = (0..corners)
@@ -157,10 +157,16 @@ fn smooth_normals(positions: &[f32]) -> Vec<[f32; 3]> {
         .map(|c| {
             let s = sums[which[c]];
             let length = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt();
+            // Where the faces meeting there cancel out, its own face's, and up for a face with
+            // no size.
+            let f = faces[c];
+            let own = (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
             let n = if length > 1e-12 {
                 s.map(|v| v / length)
+            } else if own > 1e-12 {
+                f.map(|v| v / own)
             } else {
-                faces[c]
+                [0.0, 1.0, 0.0]
             };
             n.map(|v| v as f32)
         })
