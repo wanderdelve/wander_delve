@@ -1,8 +1,7 @@
-//! Climbing a ladder: a use that takes a few seconds, seen on the ladder climbing, which moving or
-//! being hurt stops, and which puts the climber at the ladder's other end, facing away from it.
+//! Climbing a ladder: a use that takes a few seconds, which moving or being hurt stops, and which puts the climber at the ladder's other end, facing away from it.
 //! Mobs don't climb after it.
 
-use wanderdelve_protocol::messages::{ClimbingFromServer, ObjectUsingFromServer, ServerMessage};
+use wanderdelve_protocol::messages::{ObjectUsingFromServer, ServerMessage};
 
 use crate::combat::Combat;
 use crate::lore::Using;
@@ -47,19 +46,6 @@ impl<S: CombatState> Combat<S> {
             time: CLIMB_S,
         };
         self.send(id, &ServerMessage::ObjectUsing(m));
-        self.tell_climbing(id, key, climb.up, CLIMB_S);
-    }
-
-    /// Tells player `id` and those near that it's climbing ladder `key` for `seconds`, or has
-    /// stopped, for 0.
-    pub(crate) fn tell_climbing(&mut self, id: i64, key: &str, up: bool, seconds: f64) {
-        let m = ClimbingFromServer {
-            id,
-            key: key.to_string(),
-            up,
-            seconds,
-        };
-        self.tell_of(id, &ServerMessage::Climbing(m));
     }
 
     /// Puts player `id` where its climb took it.

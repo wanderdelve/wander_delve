@@ -24,7 +24,7 @@ Messages the native client uses that the Go server doesn't have:
 - `shownItem`'s `iconColors`, the colours an item's icon is drawn in.
 - `shownItem`'s `following`, `followsAs` and `otherPrimaries`: how much of an item's stats follows the wearer's specialization, as which stat now, and the stats it would be for the class's other specializations.
 - `pushedBack`, a hit pushing back someone's cast or cutting their channel short. Go had no pushback.
-- `ladders`, where the ladders on your continent are, and `climbing`, someone near starting or stopping a climb. Go had no ladders.
+- `ladders`, where the ladders on your continent are. Go had no ladders.
 - `POST /reports`, an HTTP route for filing problem reports with a screenshot, which the save file keeps. The old client filed them through Rails.
 
 ## Ported differently

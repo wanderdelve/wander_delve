@@ -25,8 +25,6 @@ pub struct Objects {
     pub pooled: Vec<PoolObject>,
     pub readables: Vec<ReadableSpot>,
     pub ladders: Vec<LadderSpot>,
-    /// Who's climbing one.
-    pub climbs: crate::climbs::Climbs,
     /// The character flags you have, which placed objects can be there for or not.
     pub flags: BTreeSet<String>,
     /// The object showing you its quests.

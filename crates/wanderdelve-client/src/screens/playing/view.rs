@@ -915,7 +915,7 @@ impl Session {
         let kit = crate::packages::kit(&packages);
         let figures = {
             let _timed = wanderdelve_render::timing::part("bodies");
-            let mut units = crate::cast::units(&self.scene, walking, &self.stage, &self.objects);
+            let mut units = crate::cast::units(&self.scene, walking, &self.stage);
             let yours = self.scene.you.as_ref().map(|you| you.id);
             crate::cast::by_need(&mut units, yours, &camera);
             let mut cast = std::mem::take(&mut walking.cast);

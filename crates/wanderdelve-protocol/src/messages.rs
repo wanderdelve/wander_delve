@@ -1106,20 +1106,6 @@ pub struct LaddersFromServer {
     pub ladders: Vec<LadderSpot>,
 }
 
-/// `server.climbing`: Someone near you, or you, started climbing ladder `key`, up from its foot or down from
-/// its top, for `seconds`, seen on it at the end they start from; or stopped, `seconds` being 0
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ClimbingFromServer {
-    #[serde(default)]
-    pub id: i64,
-    #[serde(default)]
-    pub key: String,
-    #[serde(default)]
-    pub up: bool,
-    #[serde(default)]
-    pub seconds: f64,
-}
-
 /// `server.lootables`: As you enter or change continent, in a world with lootable placed objects, those on
 /// your continent: each `{ key, at }`, `at` being `[x, z]`. Clicking one sends `openLoot` with its key,
 /// loot:<object id>. Whether it holds anything for you now, the server says as you open it
@@ -1339,8 +1325,7 @@ pub struct ReadableSpot {
     pub at: [f64; 2],
 }
 
-/// `ladderSpot`: A ladder: its key for useObject, where its foot's and its top's middles are, and the way its
-/// front faces, where climbers stand, radians about up
+/// `ladderSpot`: A ladder: its key for useObject, and where its foot's and its top's middles are
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LadderSpot {
     #[serde(default)]
@@ -1349,8 +1334,6 @@ pub struct LadderSpot {
     pub foot: [f64; 3],
     #[serde(default)]
     pub top: [f64; 3],
-    #[serde(default)]
-    pub yaw: f64,
 }
 
 /// `secretSpot`: A secret placed object: its id, where it stands, its height when it has one, as in a cave or
@@ -3500,8 +3483,6 @@ pub enum ServerMessage {
     Readables(ReadablesFromServer),
     #[serde(rename = "ladders")]
     Ladders(LaddersFromServer),
-    #[serde(rename = "climbing")]
-    Climbing(ClimbingFromServer),
     #[serde(rename = "lootables")]
     Lootables(LootablesFromServer),
     #[serde(rename = "secrets")]

@@ -97,8 +97,6 @@ pub struct Stance {
     pub sitting: bool,
     pub turning: i64,
     pub dead: bool,
-    /// On a ladder, climbing it.
-    pub climbing: bool,
 }
 
 /// Which way a unit moves against the way it faces.
@@ -581,8 +579,6 @@ impl Drawn {
                 },
                 false,
             )
-        } else if stance.climbing {
-            ("Climb_Loop", false)
         } else if stance.airborne {
             ("Jump_Loop", false)
         } else if stance.speed > 0.0 {

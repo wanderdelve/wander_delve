@@ -26,27 +26,27 @@ fn at(f: &Fight, p: i64) -> [f64; 3] {
 
 #[test]
 fn a_climb_puts_you_at_the_ladder_s_other_end_facing_away_after_3_s() {
-    let (mut f, p, other) = climbing();
-    let using = f.heard(p, &["objectUsing", "climbing"]);
-    assert_eq!(using[0]["label"], "Climbing");
+    let (mut f, p, _) = climbing();
+    let using = f.heard(p, &["objectUsing"]);
     assert_eq!(
-        (using[1]["key"].as_str(), using[1]["up"].as_bool()),
-        (Some("ladder:up"), Some(true))
+        (using[0]["label"].as_str(), using[0]["time"].as_f64()),
+        (Some("Climbing"), Some(CLIMB_S))
     );
-    assert_eq!(using[1]["seconds"], CLIMB_S);
-    assert_eq!(f.heard(other, &["climbing"]).len(), 1, "those near see it climb");
     let from = at(&f, p);
     f.pass(CLIMB_S - 0.2);
     assert_eq!(at(&f, p), from, "it's still climbing");
     f.pass(0.3);
     assert_eq!(at(&f, p), TOP.to);
     assert_eq!(f.cm.get(p).unwrap().body.yaw, TOP.yaw);
-    let heard = f.heard(p, &["climbing", "teleport"]);
+    let heard = f.heard(p, &["objectUsing", "teleport"]);
     let kinds: Vec<_> = heard
         .iter()
-        .map(|m| (m["type"].as_str(), m["seconds"].as_f64()))
+        .map(|m| (m["type"].as_str(), m["time"].as_f64()))
         .collect();
-    assert_eq!(kinds, [(Some("climbing"), Some(0.0)), (Some("teleport"), None)]);
+    assert_eq!(
+        kinds,
+        [(Some("objectUsing"), Some(0.0)), (Some("teleport"), None)]
+    );
 }
 
 #[test]
@@ -55,6 +55,7 @@ fn being_hurt_or_moving_stops_a_climb_where_it_began() {
         let (mut f, p, other) = climbing();
         let from = at(&f, p);
         f.pass(CLIMB_S / 2.0);
+        f.heard(p, &[]);
         if hurt {
             let now = f.now();
             f.cm.harm(Some(other), p, 1.0, &mut hit(other, p, "damage"), None, now);
@@ -63,7 +64,7 @@ fn being_hurt_or_moving_stops_a_climb_where_it_began() {
         }
         f.pass(CLIMB_S);
         assert_eq!(at(&f, p), from, "hurt {hurt}");
-        let stopped = f.heard(other, &["climbing"]);
-        assert_eq!(stopped.last().unwrap()["seconds"], 0.0, "hurt {hurt}");
+        let stopped = f.heard(p, &["objectUsing"]);
+        assert_eq!(stopped.last().unwrap()["time"], 0.0, "hurt {hurt}");
     }
 }

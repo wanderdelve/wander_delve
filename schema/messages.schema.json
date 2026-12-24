@@ -590,9 +590,7 @@
         {
           "$ref": "#/$defs/server.ladders"
         },
-        {
-          "$ref": "#/$defs/server.climbing"
-        },
+
         {
           "$ref": "#/$defs/server.lootables"
         },
@@ -2713,36 +2711,6 @@
       "type": "object",
       "x-go": "laddersMessage"
     },
-    "server.climbing": {
-      "additionalProperties": false,
-      "description": "Someone near you, or you, started climbing ladder `key`, up from its foot or down from its top, for `seconds`, seen on it at the end they start from; or stopped, `seconds` being 0",
-      "properties": {
-        "type": {
-          "const": "climbing"
-        },
-        "id": {
-          "type": "integer"
-        },
-        "key": {
-          "type": "string"
-        },
-        "up": {
-          "type": "boolean"
-        },
-        "seconds": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "type",
-        "id",
-        "key",
-        "up",
-        "seconds"
-      ],
-      "type": "object",
-      "x-go": "climbing"
-    },
     "server.lootables": {
       "additionalProperties": false,
       "description": "As you enter or change continent, in a world with lootable placed objects, those on your continent: each `{ key, at }`, `at` being `[x, z]`. Clicking one sends `openLoot` with its key, loot:<object id>. Whether it holds anything for you now, the server says as you open it",
@@ -3235,7 +3203,7 @@
     },
     "ladderSpot": {
       "additionalProperties": false,
-      "description": "A ladder: its key for useObject, where its foot's and its top's middles are, and the way its front faces, where climbers stand, radians about up",
+      "description": "A ladder: its key for useObject, and where its foot's and its top's middles are",
       "properties": {
         "key": {
           "type": "string"
@@ -3245,16 +3213,12 @@
         },
         "top": {
           "$ref": "#/$defs/point"
-        },
-        "yaw": {
-          "type": "number"
         }
       },
       "required": [
         "key",
         "foot",
-        "top",
-        "yaw"
+        "top"
       ],
       "type": "object",
       "x-go": "ladderSpot"

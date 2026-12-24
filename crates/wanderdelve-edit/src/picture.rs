@@ -126,8 +126,6 @@ pub enum Pose {
     Dead,
     /// Sitting down.
     Sit,
-    /// Climbing a ladder just ahead of it.
-    Climb,
     /// Partway through an attack, a big attack or a cast, as far as it reaches.
     Attack,
     BigAttack,
@@ -166,13 +164,6 @@ impl Pose {
                     ..Stance::default()
                 };
                 (sitting, 3.0)
-            }
-            Pose::Climb => {
-                let climbing = Stance {
-                    climbing: true,
-                    ..Stance::default()
-                };
-                (climbing, 0.3)
             }
             Pose::Walk => (moving(7.5, true), 0.3),
             Pose::Run => (moving(21.0, false), 0.3),

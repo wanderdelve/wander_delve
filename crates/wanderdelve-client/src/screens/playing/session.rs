@@ -349,7 +349,6 @@ impl Session {
         self.maps.hear(message);
         self.records.hear(message, self.scene.now());
         self.objects.hear(message);
-        self.objects.climbs.hear(message, self.scene.now());
         self.secrets.hear(message);
         self.library.hear(message);
         self.travel.hear(message);

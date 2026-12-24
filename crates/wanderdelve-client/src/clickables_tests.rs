@@ -5,12 +5,12 @@ use std::sync::Arc;
 use wanderdelve_ground::Ground;
 use wanderdelve_nav::SeenBy;
 use wanderdelve_protocol::messages::{
-    FishingFromServer, GatherNode, LootableSpot, Mailbox, PoolObject, QuestObject, ReadableSpot,
+    FishingFromServer, GatherNode, LadderSpot, LootableSpot, Mailbox, PoolObject, QuestObject, ReadableSpot,
     ShownProfession,
 };
 use wanderdelve_render::Camera;
 
-use crate::clickables::{Clickable, Does, Seats, Standing, Stands, clickables, under};
+use crate::clickables::{Clickable, Does, LADDER_REACH_FT, Seats, Standing, Stands, clickables, under};
 use crate::cursors::Kind;
 use crate::loot::Loot;
 use crate::mail::Mail;
@@ -318,4 +318,35 @@ fn an_object_with_quests_for_you_has_their_mark_not_a_glow() {
     );
     let marks: Vec<(bool, Option<&str>)> = all.iter().map(|c| (c.glows, c.mark.as_deref())).collect();
     assert_eq!(marks, [(false, Some("offer")), (true, None)]);
+}
+
+/// A 10 ft ladder leant 2 ft north.
+fn ladder() -> LadderSpot {
+    LadderSpot {
+        key: "ladder:a".into(),
+        foot: [100.0, 10.0, 100.0],
+        top: [100.0, 20.0, 98.0],
+    }
+}
+
+#[test]
+fn a_ladder_is_climbed_by_a_right_click_from_near_either_end() {
+    let objects = Objects {
+        ladders: vec![ladder()],
+        ..Default::default()
+    };
+    let all = clickables(
+        &objects,
+        &Crafts::default(),
+        &Loot::default(),
+        &Mail::default(),
+        &[],
+    );
+    let l = &all[0];
+    assert_eq!(
+        (&l.does, l.pointer, l.words.as_str()),
+        (&Does::Use("ladder:a".into()), Some(Kind::Use), "Climb")
+    );
+    assert_eq!((l.at, l.reach), ([100.0, 99.0], LADDER_REACH_FT + 1.0));
+    assert_eq!(l.stands, Stands::Other(10.0, 10.0));
 }

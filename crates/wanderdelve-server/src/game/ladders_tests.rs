@@ -94,8 +94,8 @@ fn a_player_is_told_where_the_ladders_are_and_climbs_one_up_and_back_down() {
     assert_eq!(ladders[0]["ladders"][0]["key"], key, "{:?}", ladders[0]);
     let started = c.says(json!({"type": "useObject", "key": key}));
     assert_eq!(
-        of(&started, "climbing").first().map(|m| m["up"].clone()),
-        Some(json!(true)),
+        of(&started, "objectUsing")[0]["label"],
+        "Climbing",
         "{started:?} at {:?}",
         c.at()
     );
@@ -111,7 +111,7 @@ fn a_player_is_told_where_the_ladders_are_and_climbs_one_up_and_back_down() {
     let yaw = c.cellar.game.player(1).unwrap().yaw;
     assert!(yaw.cos() < -0.9, "facing away from the ladder, south: {yaw}");
     let down = c.says(json!({"type": "useObject", "key": key}));
-    assert_eq!(of(&down, "climbing")[0]["up"], false, "{down:?}");
+    assert_eq!(of(&down, "objectUsing")[0]["label"], "Climbing", "{down:?}");
     c.pass(4);
     let foot = c.at();
     assert!(

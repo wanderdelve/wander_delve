@@ -383,11 +383,8 @@ impl<S: CombatState> Combat<S> {
 
     /// Stops what a player's using, if anything.
     pub fn stop_using(&mut self, id: i64) {
-        let Some(was) = self.lore_mut(id).using.take() else {
+        if self.lore_mut(id).using.take().is_none() {
             return;
-        };
-        if let Some(climb) = was.climb {
-            self.tell_climbing(id, &was.key, climb.up, 0.0);
         }
         let m = ObjectUsingFromServer {
             label: String::new(),
