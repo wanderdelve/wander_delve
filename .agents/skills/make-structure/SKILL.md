@@ -40,6 +40,7 @@ Read a plan close to yours before you draw. Copying one and changing it is the s
 
 - Feet from the anchor: x east, z south, y up. The anchor is the main entrance, on the ground floor's south edge, so the building reaches north, to negative z.
 - A floor is shaped by `pieces`, each `{"op": "add", "rect": [x0, z0, x1, z1]}`, or `cut` or `hole`, or a `circle` or `outline`. Its `lines` are its walls, and each wall in `walls` holds `openings`: doorway, archway, window, slit or gap, `along` feet from the wall's start. A window with `translucent` lets light through and nothing be seen through it, and with `shines`, a color, it gives off that light by itself, day and night. Dungeons' windows are these, since there's nothing outside them.
+- A `hole` with `"walkable": true` is drawn open but walked on as floor: put one where a ladder climbs up through a floor, so it shows through and no one falls down it.
 - `connections` are the stairs, ramps and drops between floors. `roofs` cover outlines: gable, hip, shed, cone, dome, flat or balcony.
 - `theme` sets what it's made of, for the whole structure, a floor or a room.
 

@@ -401,16 +401,27 @@ impl Drawing {
             }
         });
         if was == "hole" {
-            let mut rail = piece["rail"] == true;
-            if ui.checkbox(&mut rail, "Rail round it").changed() {
-                self.shape(plan, |f| {
-                    let piece = &mut f["pieces"][k];
-                    if rail {
-                        piece["rail"] = json!(true);
-                    } else if let Some(o) = piece.as_object_mut() {
-                        o.remove("rail");
-                    }
-                });
+            let flags = [
+                ("rail", "Rail round it", "A rail stops walkers at its edge"),
+                (
+                    "walkable",
+                    "Walkable",
+                    "Drawn open but walked on as floor, so a ladder pokes up through it and no one falls",
+                ),
+            ];
+            let had = flags.map(|(key, _, _)| piece[key] == true);
+            for ((key, name, hover), had) in flags.into_iter().zip(had) {
+                let mut on = had;
+                if ui.checkbox(&mut on, name).on_hover_text(hover).changed() {
+                    self.shape(plan, |f| {
+                        let piece = &mut f["pieces"][k];
+                        if on {
+                            piece[key] = json!(true);
+                        } else if let Some(o) = piece.as_object_mut() {
+                            o.remove(key);
+                        }
+                    });
+                }
             }
         }
         if op != was {
@@ -421,6 +432,7 @@ impl Drawing {
                     && let Some(o) = piece.as_object_mut()
                 {
                     o.remove("rail");
+                    o.remove("walkable");
                 }
             });
         }

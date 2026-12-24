@@ -430,6 +430,22 @@ fn a_hole_is_cut_with_a_rail_round_it() {
 }
 
 #[test]
+fn a_walkable_hole_stays_floor_and_is_written_out_clear() {
+    let (_dir, mut h) = window();
+    press(&mut h, "Rectangle");
+    press(&mut h, "Hole");
+    drag(&mut h, [-4., -12.], [0., -8.]);
+    press(&mut h, "Walkable");
+    let f = floor(&h);
+    assert_eq!(f["pieces"][1]["walkable"], true);
+    assert_eq!(count(&f, "holes"), 0, "walked on as floor");
+    assert_eq!(count(&f, "clear"), 1);
+    press(&mut h, "Walkable");
+    let f = floor(&h);
+    assert_eq!((count(&f, "holes"), count(&f, "clear")), (1, 0));
+}
+
+#[test]
 fn problems_are_listed_gone_to_and_dismissed() {
     let (_dir, mut h) = window();
     press(&mut h, "Wall");
