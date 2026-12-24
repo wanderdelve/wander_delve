@@ -111,10 +111,12 @@ fn ground_placed_light(at: vec3<f32>) -> vec3<f32> {
     return placed_light(a, b, at, lights.focus.w);
 }
 
-// The placed lights' light at `at` on slab face `key`, at `spot` on its grid of spots. Linear.
-fn face_placed_light(key: u32, spot: vec2<f32>, at: vec3<f32>) -> vec3<f32> {
+// The placed lights' light at `at` on slab face `key`, at `spot` on its grid of spots, `day` of
+// the day reaching it: the day dims them only as much as it gets in. Linear.
+fn face_placed_light(key: u32, spot: vec2<f32>, at: vec3<f32>, day: f32) -> vec3<f32> {
+    let dim = mix(1.0, lights.focus.w, clamp(day, 0.0, 1.0));
     if lights.grid.w < 0.5 {
-        return least_light(lights.focus.w);
+        return least_light(dim);
     }
     if key == 0u {
         return vec3<f32>(0.0);
@@ -130,7 +132,7 @@ fn face_placed_light(key: u32, spot: vec2<f32>, at: vec3<f32>) -> vec3<f32> {
             let uv = (block + 0.5 + spot) / vec2<f32>(textureDimensions(face_light));
             let a = textureSampleLevel(face_light, light_sampler, uv, 0, 0.0);
             let b = textureSampleLevel(face_light, light_sampler, uv, 1, 0.0);
-            return placed_light(a, b, at, lights.focus.w);
+            return placed_light(a, b, at, dim);
         }
     }
     return vec3<f32>(0.0);
@@ -151,12 +153,13 @@ fn air_level(uv: vec2<f32>, k: i32) -> array<vec4<f32>, 3> {
     return array<vec4<f32>, 3>(a, b, vec4<f32>((w.rgb * 2.0 - 1.0) * w.a, 0.0));
 }
 
-// The placed lights' light at `at`, on something standing at `foot`: from the levels over the
-// ground either side of its height over its foot. Linear.
-fn air_placed_light(at: vec3<f32>, foot: vec3<f32>) -> AirLight {
+// The placed lights' light at `at`, on something standing at `foot` with `day` of the day
+// reaching it: from the levels over the ground either side of its height over its foot. Linear.
+fn air_placed_light(at: vec3<f32>, foot: vec3<f32>, day: f32) -> AirLight {
     var out: AirLight;
+    let dim = mix(1.0, lights.focus.w, clamp(day, 0.0, 1.0));
     if lights.grid.w < 0.5 {
-        out.light = least_light(lights.focus.w);
+        out.light = least_light(dim);
         return out;
     }
     let uv = window_uv(foot.xz);
@@ -171,21 +174,22 @@ fn air_placed_light(at: vec3<f32>, foot: vec3<f32>) -> AirLight {
     let t = clamp((up - AIR_FT[k]) / (AIR_FT[k + 1] - AIR_FT[k]), 0.0, 1.0);
     let low = air_level(uv, k);
     let high = air_level(uv, k + 1);
-    out.light = placed_light(mix(low[0], high[0], t), mix(low[1], high[1], t), at, lights.focus.w);
+    out.light = placed_light(mix(low[0], high[0], t), mix(low[1], high[1], t), at, dim);
     out.way = mix(low[2].xyz, high[2].xyz, t);
     return out;
 }
 
 // The light on a thing at `at` standing at `foot`: in a cave (cave_way.w over 0), the light
-// through the cave's air its instance carries, never dimmed by the day; else the air's light.
-fn thing_light(cave_a: vec4<f32>, cave_b: vec4<f32>, cave_way: vec4<f32>, at: vec3<f32>, foot: vec3<f32>) -> AirLight {
+// through the cave's air its instance carries, never dimmed by the day; else the air's light, as
+// much as `day` of the day reaches it.
+fn thing_light(cave_a: vec4<f32>, cave_b: vec4<f32>, cave_way: vec4<f32>, at: vec3<f32>, foot: vec3<f32>, day: f32) -> AirLight {
     if cave_way.w > 0.0 {
         var out: AirLight;
         out.light = placed_light(cave_a, cave_b, at, 1.0);
         out.way = cave_way.xyz;
         return out;
     }
-    return air_placed_light(at, foot);
+    return air_placed_light(at, foot, day);
 }
 
 // How much of the air's light a face turned to `normal` takes: less turned from the lights, so a

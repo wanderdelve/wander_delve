@@ -77,7 +77,7 @@ fn vs(@builtin(vertex_index) index: u32, in: PuffIn) -> PuffOut {
     out.at = at;
     out.color = look.color.rgb * in.tint;
     out.corner = corner;
-    out.placed = thing_light(in.cave_a, in.cave_b, in.cave_way, middle, in.foot).light;
+    out.placed = thing_light(in.cave_a, in.cave_b, in.cave_way, middle, in.foot, 1.0).light;
     out.fade = shown * smoothstep(0.0, FADE_IN, life) * (1.0 - smoothstep(1.0 - FADE_OUT, 1.0, life));
     out.look = in.look;
     return out;

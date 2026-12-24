@@ -117,7 +117,7 @@ fn vs(in: ObjectIn) -> ObjectOut {
     out.edge_dist = in.edge_dist;
     out.edge_on = in.edge_on;
     out.uv = in.uv;
-    let light = thing_light(in.cave_a, in.cave_b, in.cave_way, at, in.foot);
+    let light = thing_light(in.cave_a, in.cave_b, in.cave_way, at, in.foot, 1.0);
     out.placed = light.light;
     out.way = light.way;
     out.fades = fades(in.foot, in.reach);

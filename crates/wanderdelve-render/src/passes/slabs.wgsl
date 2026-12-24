@@ -69,7 +69,7 @@ fn edged(in: SlabOut) -> f32 {
 @fragment
 fn fs(in: SlabOut) -> @location(0) vec4<f32> {
     let albedo = textureSample(pictures, repeat, in.uv, in.layer).rgb * edged(in);
-    let placed = face_placed_light(in.light, in.spot, in.at);
+    let placed = face_placed_light(in.light, in.spot, in.at, in.day.x);
     let shaded = to_srgb(lit_inside(albedo, normalize(in.normal), in.day.x, in.day.y) + albedo * placed);
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }
@@ -82,7 +82,7 @@ fn fs_marks(in: SlabOut) -> @location(0) vec4<f32> {
     if picture.a < 0.04 {
         discard;
     }
-    let placed = face_placed_light(in.light, in.spot, in.at);
+    let placed = face_placed_light(in.light, in.spot, in.at, in.day.x);
     let shaded = to_srgb(lit_inside(picture.rgb, normalize(in.normal), in.day.x, in.day.y) + picture.rgb * placed);
     return vec4<f32>(fogged(shaded, in.at), picture.a);
 }
@@ -93,7 +93,7 @@ fn fs_marks(in: SlabOut) -> @location(0) vec4<f32> {
 fn fs_panes(in: SlabOut) -> @location(0) vec4<f32> {
     let glass = textureSample(pictures, repeat, vec2<f32>(in.uv.x, 1.0 - in.uv.y), in.layer).rgb;
     let outside = (frame.sky_above.rgb + frame.sun.rgb * 0.5 + frame.moon.rgb * 0.5) / 3.14159265;
-    let placed = face_placed_light(in.light, in.spot, in.at);
+    let placed = face_placed_light(in.light, in.spot, in.at, in.day.x);
     let shaded = to_srgb(glass * (outside + in.normal + placed * 0.5));
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }

@@ -83,7 +83,7 @@ fn vs(in: FigureIn) -> FigureOut {
     out.rest = in.at;
     out.smooth_normal = (skin * vec4<f32>(in.normal, 0.0)).xyz;
     out.day = in.day;
-    let light = thing_light(in.cave_a, in.cave_b, in.cave_way, in.middle, in.foot);
+    let light = thing_light(in.cave_a, in.cave_b, in.cave_way, in.middle, in.foot, in.day);
     out.placed = light.light;
     out.way = light.way;
     return out;

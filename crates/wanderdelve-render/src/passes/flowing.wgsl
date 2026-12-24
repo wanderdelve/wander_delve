@@ -101,7 +101,7 @@ fn vs(in: FlowIn) -> FlowOut {
     out.over_color = look.over_color.rgb * in.tint;
     out.slide = in.slide;
     out.mask = in.mask;
-    let light = thing_light(in.cave_a, in.cave_b, in.cave_way, at, in.foot);
+    let light = thing_light(in.cave_a, in.cave_b, in.cave_way, at, in.foot, 1.0);
     out.placed = light.light;
     out.way = light.way;
     out.look = in.own.y;
