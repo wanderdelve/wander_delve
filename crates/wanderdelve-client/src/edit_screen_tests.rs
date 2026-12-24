@@ -2274,6 +2274,17 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
         "from where it stands"
     );
 
+    click(&mut harness, "Draw leash region");
+    for (x, y) in [(-120.0, -50.0), (-20.0, -50.0), (-20.0, 50.0), (-120.0, 50.0)] {
+        hold(&mut harness, m + egui::vec2(x, y));
+    }
+    click(&mut harness, "Keep leash region");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns[0]["leash"]["corners"].as_array().unwrap().len(), 4);
+    click(&mut harness, "Clear leash region");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert!(spawns[0].get("leash").is_none(), "cleared");
+
     harness.key_press(egui::Key::Escape);
     testing::settle(&mut harness);
     type_into(&mut harness, "Kind", "towns");

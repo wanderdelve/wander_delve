@@ -84,7 +84,7 @@ impl EditScreen {
             Tool::Linkstone => thing(markers::under(&self.linkstone_markers(), px, &view).is_some()),
             Tool::Place => thing(markers::under(&self.place_markers(), px, &view).is_some()),
             Tool::Unit => thing(match &self.uniting.adding {
-                Some(Adding::Rest(polygon)) => polygon.grabs(&view, px),
+                Some(Adding::Rest(polygon) | Adding::Leash(polygon)) => polygon.grabs(&view, px),
                 Some(Adding::Patrol) => false,
                 None => markers::under(&self.unit_markers(), px, &view).is_some(),
             }),

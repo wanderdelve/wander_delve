@@ -2,7 +2,7 @@
 //! with one, each facing the way its handle points. A click on the ground places the kind chosen,
 //! a click on one picks it, dragging one moves it, and its handle turns it. The one picked's window
 //! sets what the old editor's mob and NPC panels did, and trainers; a mob's patrol is laid by
-//! clicks, and an innkeeper's rest area drawn as a polygon. A list that filters jumps to each.
+//! clicks, an innkeeper's rest area and a mob's leash region drawn as polygons. A list that filters jumps to each.
 
 use super::tool_panel::next_row;
 use serde_json::{Map, Value, json};
@@ -25,6 +25,24 @@ const MOST_KINDS: usize = 8;
 pub(super) enum Adding {
     Patrol,
     Rest(Polygon),
+    Leash(Polygon),
+}
+
+impl Adding {
+    /// The outline being drawn, for a rest area or a leash.
+    fn polygon_mut(&mut self) -> Option<&mut Polygon> {
+        match self {
+            Adding::Rest(p) | Adding::Leash(p) => Some(p),
+            Adding::Patrol => None,
+        }
+    }
+
+    fn polygon(&self) -> Option<&Polygon> {
+        match self {
+            Adding::Rest(p) | Adding::Leash(p) => Some(p),
+            Adding::Patrol => None,
+        }
+    }
 }
 
 /// The Units tool's state.
@@ -445,6 +463,8 @@ impl EditScreen {
             self.rest_area(ui, u);
         } else {
             self.patrol(ui, u);
+            ui.separator();
+            self.leash(ui, u);
         }
         ui.separator();
         if ui.button("Remove").clicked() {
@@ -656,6 +676,50 @@ impl EditScreen {
         }
     }
 
+    /// A mob's leash region: drawing its outline, keeping it with the heights it had, and
+    /// clearing it.
+    fn leash(&mut self, ui: &mut egui::Ui, u: &Unit) {
+        let leash = u.leash();
+        ui.label(match &leash {
+            None => "No leash region: it gives up 150 ft from home".to_string(),
+            Some(l) => format!("A leash region of {} corners", l.corners.len()),
+        });
+        match &self.uniting.adding {
+            Some(Adding::Leash(polygon)) => {
+                let ring = polygon.ring();
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(ring.is_some(), egui::Button::new("Keep leash region"))
+                        .clicked()
+                        && let Some(ring) = ring
+                    {
+                        self.uniting.adding = None;
+                        let mut kept = u.settings.get("leash").cloned().unwrap_or_else(|| json!({}));
+                        kept["corners"] = json!(ring);
+                        self.change_unit(&u.id, &Map::from_iter([("leash".into(), kept)]));
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.uniting.adding = None;
+                    }
+                });
+            }
+            _ => {
+                if ui
+                    .button("Draw leash region")
+                    .on_hover_text(
+                        "Click its corners on the ground, then keep it. It gives up once it stands outside.",
+                    )
+                    .clicked()
+                {
+                    self.uniting.adding = Some(Adding::Leash(Polygon::default()));
+                }
+                if leash.is_some() && ui.button("Clear leash region").clicked() {
+                    self.change_unit(&u.id, &Map::from_iter([("leash".into(), Value::Null)]));
+                }
+            }
+        }
+    }
+
     fn change_unit(&mut self, id: &str, changes: &Map<String, Value>) {
         let Some(editing) = &mut self.editing else {
             return;
@@ -684,9 +748,10 @@ impl EditScreen {
         }
     }
 
-    /// Escape stops laying a patrol or drawing a rest area, then lets the unit picked go.
+    /// Escape stops laying a patrol or drawing a rest area or leash, then lets the unit picked
+    /// go.
     pub(super) fn unit_escape(&mut self) -> bool {
-        if let Some(Adding::Rest(p)) = &mut self.uniting.adding
+        if let Some(p) = self.uniting.adding.as_mut().and_then(Adding::polygon_mut)
             && p.take_last()
         {
             return true;
@@ -707,10 +772,10 @@ impl EditScreen {
         };
         let ground = pointer.spot();
         let view = Seen::of(camera, rect, editing);
-        // Laying a patrol or drawing a rest area takes the clicks first.
+        // Laying a patrol or drawing a rest area or leash takes the clicks first.
         if let Some(adding) = &mut self.uniting.adding {
             match adding {
-                Adding::Rest(polygon) => {
+                Adding::Rest(polygon) | Adding::Leash(polygon) => {
                     pointer.lay(polygon, &view);
                 }
                 Adding::Patrol => {
@@ -887,7 +952,7 @@ impl EditScreen {
                 }
             }
         }
-        if let Some(Adding::Rest(polygon)) = &self.uniting.adding {
+        if let Some(polygon) = self.uniting.adding.as_ref().and_then(Adding::polygon) {
             polygon.draw(painter, &view, pointer, PICKED);
         }
     }
