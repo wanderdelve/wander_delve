@@ -52,7 +52,7 @@ fn lying_dead_you_can_release_your_spirit_in_time() {
     let mut scene = dying("dead", None);
     scene.advance(30.0);
     let shown = panel(&scene, [0.0; 3]).unwrap();
-    assert!(shown.release && !shown.resurrect);
+    assert!(shown.release && !shown.quiet());
     assert_eq!(shown.line, "You died. You'll release your spirit in 1:00.");
 }
 
@@ -60,10 +60,10 @@ fn lying_dead_you_can_release_your_spirit_in_time() {
 fn a_ghost_comes_back_near_its_body_or_by_a_spirit_healer() {
     let scene = dying("ghost", Some([100.0, 0.0, 0.0]));
     let far = panel(&scene, [300.0, 0.0, 0.0]).unwrap();
-    assert!(far.resurrect && !far.can_resurrect && !far.healer && !far.release);
+    assert!(far.quiet(), "nothing to do away from its body");
     assert_eq!(far.line, "Your body is 200 ft away.");
     let near = panel(&scene, [10.0, 0.0, 0.0]).unwrap();
-    assert!(near.can_resurrect);
+    assert!(near.can_resurrect && !near.quiet());
     assert!(panel(&scene, [490.0, 0.0, 0.0]).unwrap().healer);
 }
 

@@ -72,16 +72,24 @@ fn lies(body: [f64; 3], at: [f64; 3]) -> String {
     format!("Your body is {across} ft away and {off}.")
 }
 
-/// What the death panel shows: its line, and which buttons show and work.
+/// What the death panel shows: its line, and which buttons show.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Panel {
     pub line: String,
     pub release: bool,
-    pub resurrect: bool,
+    /// Near your body, as a ghost, so you can come back to life there.
     pub can_resurrect: bool,
     pub healer: bool,
     /// The line for an offer to bring you back, while one stands.
     pub offer: Option<String>,
+}
+
+impl Panel {
+    /// Whether there's nothing to do in it, as for a ghost away from its body and any healer:
+    /// then it's only a line saying where your body is.
+    pub fn quiet(&self) -> bool {
+        !self.release && !self.can_resurrect && !self.healer && self.offer.is_none()
+    }
 }
 
 /// The death panel for you standing at `at`, your body being at `body`, or None while you're alive.
@@ -92,7 +100,6 @@ pub fn panel(scene: &Scene, at: [f64; 3], body: Option<&Body>) -> Option<Panel> 
     }
     let mut out = Panel {
         release: death.state == "dead",
-        resurrect: death.state == "ghost",
         offer: scene
             .offer
             .as_ref()

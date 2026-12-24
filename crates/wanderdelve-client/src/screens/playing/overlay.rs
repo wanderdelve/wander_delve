@@ -390,23 +390,32 @@ pub(super) fn death_panel(
     column: Option<&f32>,
 ) -> Vec<ClientMessage> {
     let mut asks = Vec::new();
-    let area = egui::Area::new(egui::Id::unique("death"));
+    let area = egui::Area::new(egui::Id::unique("death")).interactable(!panel.quiet());
     crate::phone_hud::placed(area, view, column, |a| {
         a.fixed_pos(view.center_top() + Vec2::new(-170.0, 90.0))
     })
     .show(ui.ctx(), |ui| {
-        egui::Frame::popup(ui.style()).show(ui, |ui| {
+        // With nothing to do, it's only its line, small and plain, over the world.
+        let frame = if panel.quiet() {
+            egui::Frame::new()
+                .fill(egui::Color32::from_black_alpha(120))
+                .corner_radius(4.0)
+                .inner_margin(4.0)
+        } else {
+            egui::Frame::popup(ui.style())
+        };
+        frame.show(ui, |ui| {
             ui.set_width(340.0);
             ui.vertical_centered(|ui| {
+                if panel.quiet() {
+                    ui.label(egui::RichText::new(&panel.line).small());
+                    return;
+                }
                 ui.label(&panel.line);
                 if panel.release && ui.button("Release spirit").clicked() {
                     asks.push(ClientMessage::Release(ReleaseFromClient {}));
                 }
-                if panel.resurrect
-                    && ui
-                        .add_enabled(panel.can_resurrect, egui::Button::new("Resurrect"))
-                        .clicked()
-                {
+                if panel.can_resurrect && ui.button("Resurrect").clicked() {
                     asks.push(ClientMessage::Resurrect(ResurrectFromClient { healer: false }));
                 }
                 if panel.healer && ui.button("Resurrect here, weakened").clicked() {
