@@ -407,7 +407,7 @@ impl<S: CombatState> Combat<S> {
                     // hurt, so it stopped
                 } else if due && let Some(climb) = using.climb {
                     self.stop_using(id);
-                    self.finish_climb(id, climb);
+                    self.finish_climb(id, &using.key, climb);
                 } else if due && using.gather {
                     self.stop_using(id);
                     self.finish_gather(id, &using.key);

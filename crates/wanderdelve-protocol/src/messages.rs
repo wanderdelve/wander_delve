@@ -1099,15 +1099,16 @@ pub struct ReadablesFromServer {
 /// `server.ladders`: As you enter or change continent, in a world with ladders, those on your continent: each
 /// `{ key, foot, top }`, its foot's middle and its top's. Clicking one sends `useObject` with its key,
 /// `ladder:<placement id or where it stands>`, which climbs it from the end you're within 8 ft of to the
-/// other, in 3 seconds
+/// other, in a second
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LaddersFromServer {
     #[serde(default)]
     pub ladders: Vec<LadderSpot>,
 }
 
-/// `server.climbing`: Someone near you, or you, started climbing a ladder, `key`, from its foot or its top,
-/// for `seconds`, or stopped, `seconds` being 0
+/// `server.climbing`: Someone near you, or you, is climbing ladder `key`, up from its foot or down from its
+/// top, in place for `seconds`: at the end they start from, and again at the other once they're there; or
+/// stopped, `seconds` being 0
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ClimbingFromServer {
     #[serde(default)]

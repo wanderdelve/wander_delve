@@ -99,9 +99,6 @@ fn a_player_is_told_where_the_ladders_are_and_climbs_one_up_and_back_down() {
         "{started:?} at {:?}",
         c.at()
     );
-    let from = c.at();
-    c.pass(2);
-    assert_eq!(c.at(), from, "still climbing");
     c.pass(2);
     let top = c.at();
     assert!(
@@ -112,7 +109,7 @@ fn a_player_is_told_where_the_ladders_are_and_climbs_one_up_and_back_down() {
     assert!(yaw.cos() < -0.9, "facing away from the ladder, south: {yaw}");
     let down = c.says(json!({"type": "useObject", "key": key}));
     assert_eq!(of(&down, "climbing")[0]["up"], false, "{down:?}");
-    c.pass(4);
+    c.pass(2);
     let foot = c.at();
     assert!(
         (foot[1] - 10.0).abs() < 0.5 && foot[2] > 298.0,

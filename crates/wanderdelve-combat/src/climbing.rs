@@ -1,5 +1,6 @@
-//! Climbing a ladder: a use that takes a few seconds, which moving or being hurt stops, and which
-//! puts the climber at the ladder's other end, facing away from it. Mobs don't climb after it.
+//! Climbing a ladder: a use that takes a second, which moving or being hurt stops, and which puts
+//! the climber at the ladder's other end, facing away from it, where it's seen climbing a second
+//! more. Mobs don't climb after it.
 
 use wanderdelve_protocol::messages::{ClimbingFromServer, ObjectUsingFromServer, ServerMessage};
 
@@ -9,7 +10,9 @@ use crate::state::CombatState;
 use crate::time::seconds;
 
 /// How long a climb takes, seconds, however long the ladder.
-pub const CLIMB_S: f64 = 3.0;
+pub const CLIMB_S: f64 = 1.0;
+/// How long a climber's seen climbing at the other end, seconds, once it's there.
+pub const ARRIVE_S: f64 = 1.0;
 
 /// Where a climb puts the climber, and which way it faces then: `up` from the foot to the top.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -61,13 +64,14 @@ impl<S: CombatState> Combat<S> {
         self.tell_of(id, &ServerMessage::Climbing(m));
     }
 
-    /// Puts player `id` where its climb took it.
-    pub(crate) fn finish_climb(&mut self, id: i64, climb: Climb) {
+    /// Puts player `id` where its climb of ladder `key` took it, seen climbing there a moment.
+    pub(crate) fn finish_climb(&mut self, id: i64, key: &str, climb: Climb) {
         let Some(u) = self.units.get_mut(&id) else {
             return;
         };
         u.body.yaw = climb.yaw;
         let continent = u.body.continent.clone();
         self.teleport(id, &continent, climb.to);
+        self.tell_climbing(id, key, climb.up, ARRIVE_S);
     }
 }

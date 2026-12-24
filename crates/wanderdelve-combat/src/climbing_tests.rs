@@ -1,6 +1,7 @@
-//! Climbing a ladder: it takes 3 s, then puts you at the other end, unless you're hurt or move.
+//! Climbing a ladder: it takes 1 s, then puts you at the other end, climbing a second more there,
+//! unless you're hurt or move.
 
-use crate::climbing::{CLIMB_S, Climb};
+use crate::climbing::{ARRIVE_S, CLIMB_S, Climb};
 use crate::combat::hit;
 use crate::harness::Fight;
 
@@ -25,7 +26,7 @@ fn at(f: &Fight, p: i64) -> [f64; 3] {
 }
 
 #[test]
-fn a_climb_puts_you_at_the_ladder_s_other_end_facing_away_after_3_s() {
+fn a_climb_puts_you_at_the_ladder_s_other_end_facing_away_still_climbing() {
     let (mut f, p, other) = climbing();
     let using = f.heard(p, &["objectUsing", "climbing"]);
     assert_eq!(using[0]["label"], "Climbing");
@@ -42,9 +43,17 @@ fn a_climb_puts_you_at_the_ladder_s_other_end_facing_away_after_3_s() {
     assert_eq!(at(&f, p), TOP.to);
     assert_eq!(f.cm.get(p).unwrap().body.yaw, TOP.yaw);
     let heard = f.heard(p, &["climbing", "teleport"]);
+    let kinds: Vec<_> = heard
+        .iter()
+        .map(|m| (m["type"].as_str(), m["seconds"].as_f64()))
+        .collect();
     assert_eq!(
-        (heard[0]["seconds"].as_f64(), heard[1]["type"].as_str()),
-        (Some(0.0), Some("teleport"))
+        kinds,
+        [
+            (Some("climbing"), Some(0.0)),
+            (Some("teleport"), None),
+            (Some("climbing"), Some(ARRIVE_S))
+        ]
     );
 }
 
@@ -53,7 +62,7 @@ fn being_hurt_or_moving_stops_a_climb_where_it_began() {
     for hurt in [true, false] {
         let (mut f, p, other) = climbing();
         let from = at(&f, p);
-        f.pass(1.0);
+        f.pass(CLIMB_S / 2.0);
         if hurt {
             let now = f.now();
             f.cm.harm(Some(other), p, 1.0, &mut hit(other, p, "damage"), None, now);
