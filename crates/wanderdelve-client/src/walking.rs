@@ -246,7 +246,7 @@ impl Walking {
         let from = self.walker.at;
         let footing = self.footing();
         self.walker.step(dt, &controls, &footing);
-        self.stop_at_shut(from);
+        self.stop_at_portals(from);
         crate::portals::pass(&mut self.portals, dt);
         self.ahead.follow(self.walker.at[0], self.walker.at[2]);
         self.rig.follow(dt, self.walker.motion.speed > 0.0);
@@ -254,14 +254,19 @@ impl Walking {
         self.reporter.next(&self.walker, &controls, self.clock * 1000.0)
     }
 
-    /// Stops you at the surface of a portal that's shut, having walked from `from`.
-    fn stop_at_shut(&mut self, from: [f64; 3]) {
+    /// Stops you at the surface of a portal you walk into, having walked from `from`, however fast,
+    /// and says so to the server at once, which takes you through. One that's shut says why.
+    pub(crate) fn stop_at_portals(&mut self, from: [f64; 3]) {
         let to = self.walker.at;
-        let into = |p: &crate::portals::Portal| Some((p.end.stops(from, to)?, p.shut.clone()?));
-        let Some((at, why)) = self.portals.iter().find_map(into) else {
+        let into = |p: &crate::portals::Portal| Some((p.end.stops(from, to)?, p.shut.clone()));
+        let Some((at, shut)) = self.portals.iter().find_map(into) else {
             return;
         };
         self.walker.at = at;
+        self.reporter.report_soon();
+        let Some(why) = shut else {
+            return;
+        };
         let last = std::mem::replace(&mut self.stopped.0, self.clock);
         if self.clock - last >= TRIES_AGAIN {
             self.stopped.1 = Some(why);

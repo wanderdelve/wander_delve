@@ -145,6 +145,10 @@ pub const CLEAR_FT: f64 = 4.0;
 /// How near a portal your middle comes as you go into it, in feet.
 const INTO_FT: f64 = 1.0;
 
+/// How near its surface a step coming up to a portal has to end to go into it, in feet: past
+/// where walking into it stops you.
+const TOUCH_FT: f64 = 0.25;
+
 /// How far under a portal's foot or over its top you can be and still go through it, in feet, as
 /// where the ground slopes or you jump.
 const OVER_FT: f64 = 3.0;
@@ -166,8 +170,8 @@ impl End {
         [x + CLEAR_FT * self.yaw.sin(), y, z + CLEAR_FT * self.yaw.cos()]
     }
 
-    /// Where a step from `from` to `to` stops when it goes into this and it's shut: at its surface,
-    /// as far along it as the step went. None for a step that doesn't.
+    /// Where a step from `from` to `to` stops when it goes into this: at its surface, as far along
+    /// it as the step went, so no one runs through it. None for a step that doesn't.
     pub fn stops(&self, from: [f64; 3], to: [f64; 3]) -> Option<[f64; 3]> {
         if !self.goes_in(from, to) {
             return None;
@@ -178,6 +182,23 @@ impl End {
         let ahead = (to[0] - self.at[0]) * sin + (to[2] - self.at[2]) * cos;
         let back = INTO_FT + SHORT_FT - ahead;
         Some([to[0] + back * sin, to[1], to[2] + back * cos])
+    }
+
+    /// Whether a step to `to`, from in front of it at `from`, comes up to its surface or goes into
+    /// it, or stays at its surface: walking into it stops you there.
+    pub fn touches(&self, from: [f64; 3], to: [f64; 3]) -> bool {
+        let (sin, cos) = self.yaw.sin_cos();
+        let ahead = |p: [f64; 3]| (p[0] - self.at[0]) * sin + (p[2] - self.at[2]) * cos - INTO_FT;
+        let (was, is) = (ahead(from), ahead(to));
+        if was <= 0.0 {
+            return false; // from behind it
+        }
+        if is <= 0.0 {
+            return self.goes_in(from, to);
+        }
+        let side = (to[0] - self.at[0]) * cos - (to[2] - self.at[2]) * sin;
+        let up = to[1] - self.at[1];
+        is <= TOUCH_FT && side.abs() <= self.width / 2.0 && (-OVER_FT..=self.height + OVER_FT).contains(&up)
     }
 
     /// Whether a step from `from` to `to`, the feet's places, goes into it, from its front.

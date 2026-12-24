@@ -181,7 +181,7 @@ impl Game {
             } in &d.ways
             {
                 let end = if within { inside } else { &world.end };
-                if (within || world.land == key) && end.goes_in(from, to) {
+                if (within || world.land == key) && end.touches(from, to) {
                     return Some(Into {
                         dungeon: d.id.clone(),
                         way: id.clone(),

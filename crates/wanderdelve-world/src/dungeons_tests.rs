@@ -236,3 +236,29 @@ fn a_portal_has_a_pattern_and_a_color_or_the_other_ends_or_its_dungeons_usual_on
     assert_eq!(usual(2), party);
     assert!(solo[1] > solo[0] && party[2] > party[1] && raid[0] > raid[2]);
 }
+
+#[test]
+fn a_step_stopped_at_a_portal_s_surface_or_standing_there_touches_it() {
+    let end = End::new([100.0, 10.0, 50.0], 0.0);
+    let stopped = end.stops([100.0, 10.0, 60.0], [100.0, 10.0, 40.0]).unwrap();
+    assert!(
+        end.touches([100.0, 10.0, 60.0], stopped),
+        "walked into, however far the step"
+    );
+    assert!(end.touches(stopped, stopped), "standing there");
+    assert!(end.touches([100.0, 10.0, 52.0], [100.0, 10.0, 50.5]), "gone into");
+    assert!(!end.touches(stopped, [100.0, 10.0, 53.0]), "backing off");
+    assert!(
+        !end.touches([100.0, 10.0, 54.0], [100.0, 10.0, 52.0]),
+        "short of it"
+    );
+    assert!(
+        !end.touches([105.0, 10.0, 52.0], [105.0, 10.0, 51.1]),
+        "beside it"
+    );
+    assert!(
+        !end.touches([100.0, 10.0, 48.0], [100.0, 10.0, 51.1]),
+        "from behind"
+    );
+    assert!(!end.touches([100.0, 30.0, 52.0], [100.0, 30.0, 51.1]), "over it");
+}

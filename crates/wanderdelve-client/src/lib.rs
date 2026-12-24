@@ -314,6 +314,8 @@ mod walk_to_tests;
 #[cfg(test)]
 mod walker_tests;
 #[cfg(test)]
+mod walking_tests;
+#[cfg(test)]
 mod world_sounds_tests;
 #[cfg(test)]
 mod worlds_tests;
