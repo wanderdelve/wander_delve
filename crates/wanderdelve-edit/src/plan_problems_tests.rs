@@ -144,6 +144,44 @@ fn doors_onto_nothing_walls_off_the_floor_and_rooms_over_each_other_are_found() 
 }
 
 #[test]
+fn a_light_out_in_the_open_floor_is_found() {
+    let mut p = house();
+    let lit = |p: &mut Value, l: Value| p["floors"][0]["lights"] = json!([l]);
+    // The hall's walls run round [-20, -40] to [20, 0]; its middle's [0, -20].
+    lit(
+        &mut p,
+        json!({"kind": "sconce", "at": [-19.5, -30], "up": 7, "yaw": 90}),
+    );
+    assert_eq!(texts(&p), Vec::<String>::new(), "on the west wall");
+    lit(&mut p, json!({"kind": "brazier", "at": [-6, -4], "up": 0}));
+    assert_eq!(texts(&p), Vec::<String>::new(), "beside the doorway");
+    lit(&mut p, json!({"kind": "chandelier", "at": [0, -25], "up": 9}));
+    assert_eq!(texts(&p), Vec::<String>::new(), "hung in the middle");
+
+    lit(&mut p, json!({"kind": "sconce", "at": [0, -25], "up": 7}));
+    only(&p, "A sconce on floor hall isn't on a wall");
+    lit(&mut p, json!({"kind": "brazier", "at": [0, -25], "up": 0}));
+    let found = only(&p, "A brazier on floor hall stands out in the open floor");
+    assert_eq!(found.at, Some([0., -25.]));
+
+    // On the loft, only the hall's west wall rises past it, 30 ft tall, and a sconce hangs on it.
+    let mut p = house();
+    let walls = p["floors"][1]["walls"].as_array_mut().unwrap();
+    walls.retain(|w| w["from"][0] != -20 || w["to"][0] != -20);
+    let hall = p["floors"][0]["walls"].as_array_mut().unwrap();
+    let west = hall
+        .iter_mut()
+        .find(|w| w["from"][0] == -20 && w["to"][0] == -20)
+        .unwrap();
+    west["height"] = json!(30);
+    p["floors"][1]["lights"] = json!([{"kind": "sconce", "at": [-19.5, -30], "up": 7, "yaw": 90}]);
+    let found = texts(&p);
+    assert!(found.iter().all(|t| !t.contains("sconce")), "{found:?}");
+    p["floors"][1]["lights"][0]["up"] = json!(20);
+    only(&p, "A sconce on floor loft isn't on a wall");
+}
+
+#[test]
 fn doors_that_swing_into_walls_or_barely_open_are_found() {
     let mut p = house();
     // The opening's wall, and its leaf as the builder writes one out.

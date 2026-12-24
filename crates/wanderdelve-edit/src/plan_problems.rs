@@ -239,14 +239,19 @@ fn warnings(plan: &Value, looks: Option<&'static StructureLooks>, recipes: Recip
             );
         }
         for l in list(f, "lights") {
-            if let Some(at) = point(&l["at"]).filter(|at| !on_area(f, *at)) {
-                let kind = l["kind"].as_str().unwrap_or("light");
+            let Some(at) = point(&l["at"]) else {
+                continue;
+            };
+            let kind = l["kind"].as_str().unwrap_or("light");
+            if !on_area(f, at) {
                 warn(
                     format!("A {kind} on floor {name} isn't over the floor."),
                     f,
                     None,
                     Some(at),
                 );
+            } else if let Some(text) = light_out_in_the_open(plan, f, l, kind, at) {
+                warn(format!("A {kind} on floor {name} {text}."), f, None, Some(at));
             }
         }
         for (later, older, at) in room_overlaps(f) {
@@ -427,6 +432,51 @@ fn leaf_trouble(f: &Value) -> Vec<(usize, usize, String, Option<Point>)> {
         }
     }
     out
+}
+
+/// How far from a wall's line a sconce on its face can be,
+const SCONCE_REACH_FT: f64 = 3.;
+/// and a brazier standing by it or beside its doorway.
+const BRAZIER_REACH_FT: f64 = 8.;
+
+/// What's wrong with where light `l`, of `kind` at `at`, stands on floor `f`, if it's out in the
+/// open: a sconce off every wall at its height, whichever floor's it is, or a brazier far from
+/// them, as if scattered across the floor. Chandeliers and lamps hang anywhere, and candles stand
+/// on furniture.
+fn light_out_in_the_open(plan: &Value, f: &Value, l: &Value, kind: &str, at: Point) -> Option<&'static str> {
+    let reach = match kind {
+        "sconce" => SCONCE_REACH_FT,
+        "brazier" => BRAZIER_REACH_FT,
+        _ => return None,
+    };
+    let y = num(f, "y") + num(l, "up");
+    let walls = list(plan, "floors").iter().flat_map(|g| {
+        let (bottom, height) = (num(g, "y"), num(g, "height"));
+        let standing = move |w: &&Value| {
+            let top = bottom + w["height"].as_f64().unwrap_or(height);
+            w["rail"] != true && bottom <= y + 0.5 && y <= top
+        };
+        list(g, "walls").iter().filter(standing)
+    });
+    let near = walls
+        .flat_map(|w| stretches(w, 0., wall_length(w)))
+        .any(|[a, b]| to_segment(at, a, b) <= reach);
+    if near {
+        return None;
+    }
+    Some(if kind == "sconce" {
+        "isn't on a wall. Hang it on a wall's face"
+    } else {
+        "stands out in the open floor. Set it by a wall or beside a doorway"
+    })
+}
+
+/// How far `p` is from the line from `a` to `b`.
+fn to_segment(p: Point, a: Point, b: Point) -> f64 {
+    let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+    let l2 = (dx * dx + dz * dz).max(1e-12);
+    let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2).clamp(0., 1.);
+    (p[0] - a[0] - dx * t).hypot(p[1] - a[1] - dz * t)
 }
 
 /// A wall from `from` to `to` ft along it, as straight lines.
