@@ -126,7 +126,8 @@ impl Scene {
         continent: &str,
         how: Drawing,
     ) -> anyhow::Result<Scene> {
-        let ground = std::sync::Arc::new(wanderdelve_ground::Ground::of(world.source.clone(), continent));
+        let place = wanderdelve_ground::Ground::of_place(world.source.clone(), &world.dungeons, continent);
+        let ground = std::sync::Arc::new(place);
         let mut renderer = crate::Renderer::drawing(gpu, how.settings);
         renderer.fogged = how.fogged;
         if how.night {

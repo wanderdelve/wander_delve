@@ -29,7 +29,7 @@ enum Command {
         /// The pictures' size, WIDTHxHEIGHT.
         #[arg(long, default_value = "1280x720", value_parser = size)]
         size: (u32, u32),
-        /// The continent, or the world's first.
+        /// The continent or dungeon, or the world's first continent.
         #[arg(long)]
         continent: Option<String>,
         /// Leaves the fog out.
