@@ -391,7 +391,7 @@ fn game_upgrade_moves_a_stopped_game_to_the_newest_world_and_keeps_its_character
     assert_eq!(none, "Mine is made of the newest packages installed");
     assert!(!folder.join("before-upgrade").exists());
 
-    wanderdelve_game::testing::newer_small(root, "0.2");
+    wanderdelve_game::testing::newer_small(root, "0.2", &[]);
     {
         let game = wanderdelve_game::Game::read(&folder).unwrap();
         let _running = game.lock().unwrap();
@@ -428,7 +428,7 @@ fn game_upgrade_moves_a_stopped_game_to_the_newest_world_and_keeps_its_character
     assert_eq!((version(&folder), version(&kept)), ("0.2".into(), "0.1".into()));
 
     // The next takes the kept one's place, and only its own Games are listed.
-    wanderdelve_game::testing::newer_small(root, "0.3");
+    wanderdelve_game::testing::newer_small(root, "0.3", &[]);
     run(root, &["game", "upgrade", "mine", "--yes"]).unwrap();
     assert_eq!((version(&folder), version(&kept)), ("0.3".into(), "0.2".into()));
     assert_eq!(
@@ -444,7 +444,7 @@ fn game_upgrade_leaves_a_game_as_it_was_when_the_new_world_doesnt_load() {
     game_in(root, "mine", "Mine");
     let toml = root.join("games/mine/game.toml");
     let was = std::fs::read_to_string(&toml).unwrap();
-    let newer = wanderdelve_game::testing::newer_small(root, "0.2");
+    let newer = wanderdelve_game::testing::newer_small(root, "0.2", &[]);
     let mut bytes = wanderdelve_game::testing::take_away(&newer);
     // Its manifest reads, but its records don't.
     let at = bytes

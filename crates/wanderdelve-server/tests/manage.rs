@@ -394,42 +394,12 @@ fn old_releases_go_once_no_game_is_made_from_them() {
     assert_eq!(installed.list().len(), 1);
 }
 
-/// Installs version `version` of a small World with these records in `root/packages/`, giving its
-/// release.
-fn small_release(
-    root: &std::path::Path,
-    version: &str,
-    records: &[(&str, &str, serde_json::Value)],
-) -> std::path::PathBuf {
-    use wanderdelve_source::{Manifest, Package};
-    let mut manifest = Manifest::new("small", "Small");
-    manifest.version = version.parse().unwrap();
-    let mut package = Package::new(manifest);
-    let settings = serde_json::json!({"name": "Small world"});
-    package
-        .records
-        .insert("world", "settings", settings.as_object().unwrap().clone())
-        .unwrap();
-    for (kind, id, record) in records {
-        package
-            .records
-            .insert(kind, id, record.as_object().unwrap().clone())
-            .unwrap();
-    }
-    let src = root.join("src").join(format!("small-{version}"));
-    package.write(&src).unwrap();
-    let release = wanderdelve_source::release::build(&src).unwrap();
-    wanderdelve_game::installed::Packages::new(manage::packages_dir(root))
-        .install(&release.bytes, None)
-        .unwrap()
-}
-
 #[test]
 fn a_game_moved_to_a_newer_world_says_what_it_does_to_its_characters_then_does_it() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let flag = |id: &str| serde_json::json!({"id": id, "name": id});
-    let world = small_release(
+    let world = wanderdelve_game::testing::newer_small(
         root,
         "0.1",
         &[("flags", "rang", flag("rang")), ("flags", "met", flag("met"))],
@@ -453,7 +423,7 @@ fn a_game_moved_to_a_newer_world_says_what_it_does_to_its_characters_then_does_i
         saves.save_flag(id, "met", true).unwrap();
         id
     };
-    small_release(
+    wanderdelve_game::testing::newer_small(
         root,
         "0.2",
         &[

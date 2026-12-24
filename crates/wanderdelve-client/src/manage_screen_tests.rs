@@ -725,29 +725,12 @@ fn an_installed_package_s_details_link_opens_its_credits() {
 /// A Game "mine" of a small World with flag "rang", whose one character has it, and a newer
 /// release of the World without it, installed.
 fn game_whose_newer_world_lacks_a_flag(root: &std::path::Path) -> std::path::PathBuf {
-    use wanderdelve_source::{Manifest, Package};
     let release = |version: &str, flags: &[&str]| {
-        let mut manifest = Manifest::new("small", "Small");
-        manifest.version = version.parse().unwrap();
-        let mut package = Package::new(manifest);
-        let settings = serde_json::json!({"name": "Small world"});
-        package
-            .records
-            .insert("world", "settings", settings.as_object().unwrap().clone())
-            .unwrap();
-        for flag in flags {
-            let record = serde_json::json!({"id": flag, "name": flag});
-            package
-                .records
-                .insert("flags", flag, record.as_object().unwrap().clone())
-                .unwrap();
-        }
-        let src = root.join("src").join(format!("small-{version}"));
-        package.write(&src).unwrap();
-        let built = wanderdelve_source::release::build(&src).unwrap();
-        wanderdelve_game::installed::Packages::new(crate::manage::packages_dir(root))
-            .install(&built.bytes, None)
-            .unwrap()
+        let flags: Vec<_> = flags
+            .iter()
+            .map(|flag| ("flags", *flag, serde_json::json!({"id": flag, "name": flag})))
+            .collect();
+        wanderdelve_game::testing::newer_small(root, version, &flags)
     };
     let world = release("0.1", &["rang"]);
     let folder = root.join("games/mine");

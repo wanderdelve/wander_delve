@@ -35,16 +35,17 @@ pub fn small_game(root: &Path, folder: &str, name: &str, cover: Option<&[u8]>) -
 }
 
 /// Installs version `version` of the small World `small_game` makes Games of in `root/packages/`,
-/// giving its release.
-pub fn newer_small(root: &Path, version: &str) -> PathBuf {
+/// with `records` among its records, each a kind, an id and a JSON object, giving its release.
+pub fn newer_small(root: &Path, version: &str, records: &[(&str, &str, serde_json::Value)]) -> PathBuf {
     use wanderdelve_source::{Manifest, Package};
     let mut manifest = Manifest::new("small", "Small");
     manifest.version = version.parse().unwrap();
     let mut package = Package::new(manifest);
-    let serde_json::Value::Object(settings) = serde_json::json!({"name": "Small world"}) else {
-        unreachable!()
-    };
-    package.records.insert("world", "settings", settings).unwrap();
+    let settings = ("world", "settings", json!({"name": "Small world"}));
+    for (kind, id, record) in std::iter::once(&settings).chain(records) {
+        let record = record.as_object().expect("a record is a JSON object").clone();
+        package.records.insert(kind, id, record).unwrap();
+    }
     let src = root.join("src").join(format!("small-{version}"));
     package.write(&src).unwrap();
     let release = wanderdelve_source::release::build(&src).unwrap();

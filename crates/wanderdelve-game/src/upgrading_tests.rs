@@ -6,10 +6,6 @@ use wanderdelve_source::manifest::Version;
 use crate::installed::Packages;
 use crate::testing::{STEPS, needs, old_release};
 
-fn raw_version() -> Version {
-    "1.0".parse().unwrap()
-}
-
 #[test]
 fn old_releases_are_listed_and_left_out_of_play() {
     let dir = tempfile::tempdir().unwrap();
@@ -46,7 +42,11 @@ fn upgrading_a_world_upgrades_what_it_pins_first_and_repins_it() {
     assert_eq!(done[0].from, kit);
     assert_eq!(done[1].from, sounds);
     for up in &done {
-        assert_eq!(up.to.manifest.version, raw_version(), "the version's kept");
+        assert_eq!(
+            up.to.manifest.version,
+            crate::testing::version_1(),
+            "the version's kept"
+        );
         assert_eq!(up.to.manifest.name, "Upgraded", "the step ran");
         assert_eq!(up.to.manifest.format, wanderdelve_source::FORMAT);
     }

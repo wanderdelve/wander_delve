@@ -414,9 +414,7 @@ pub fn upgrade_format_with(installed: &Packages, folder: &Path) -> Result<Format
     if up.save
         && let Err(e) = wanderdelve_saves::Saves::upgrade(game.save())
     {
-        // Put the save back as it was, from the copy just kept.
-        let kept = was.folder.join(BEFORE_UPGRADE).join(SAVE_FILE);
-        let _ = std::fs::copy(&kept, game.save());
+        restore_save(was);
         return Err(format!("its save wasn't upgraded: {e}"));
     }
     game.write().map_err(|e| e.to_string())?;
