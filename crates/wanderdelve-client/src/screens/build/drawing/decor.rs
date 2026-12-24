@@ -37,7 +37,18 @@ fn turned(o: &Value) -> f64 {
     (-number_at(o, "yaw").to_degrees()).rem_euclid(360.).round() % 360.
 }
 
-/// Turn and scale, for an object placed or to be.
+/// Radians `key` of an object, or taken away at 0.
+fn set_angle(o: &mut Value, key: &str, radians: f64) {
+    match o.as_object_mut() {
+        Some(fields) if radians == 0.0 => {
+            fields.remove(key);
+        }
+        _ => o[key] = yaw(radians),
+    }
+}
+
+/// Turn, tilt, spin and scale, for an object placed or to be. Its tilt leans it forward the way it
+/// faces, and its spin turns it clockwise about its own upright, before it leans.
 fn fit_panel(ui: &mut egui::Ui, o: &mut Value) {
     let was = turned(o);
     let mut turn = amount(ui, "Turned", was, 0.0..=359., "°");
@@ -46,6 +57,14 @@ fn fit_panel(ui: &mut egui::Ui, o: &mut Value) {
     }
     if let Some(turn) = turn {
         o["yaw"] = yaw((-turn).to_radians());
+    }
+    let tilt = number_at(o, "tilt").to_degrees();
+    if let Some(tilt) = amount(ui, "Tilted", (tilt * 100.).round() / 100., -180.0..=180., "°") {
+        set_angle(o, "tilt", tilt.to_radians());
+    }
+    let spun = (-number_at(o, "spin").to_degrees()).rem_euclid(360.);
+    if let Some(spin) = amount(ui, "Spun", (spun * 100.).round() / 100. % 360., 0.0..=359.99, "°") {
+        set_angle(o, "spin", (-spin).rem_euclid(360.).to_radians());
     }
     let scale = o["scale"].as_f64().unwrap_or(1.);
     if let Some(scale) = amount(ui, "Scale", scale, 0.25..=5., "×") {

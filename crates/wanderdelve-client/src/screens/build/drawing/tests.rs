@@ -489,6 +489,10 @@ fn objects_are_chosen_stood_against_walls_turned_and_dragged() {
     assert_eq!(first["at"], json!([0, -10]));
     assert_eq!(first["yaw"], -1.571, "faces west");
     assert_eq!(first["footprint"]["rect"], json!([4.0, 2.0]));
+    assert!(
+        first.get("tilt").is_none() && first.get("spin").is_none(),
+        "upright"
+    );
 
     click(&mut h, [5., -18.8]);
     let second = object(&h, 1);
@@ -505,6 +509,27 @@ fn objects_are_chosen_stood_against_walls_turned_and_dragged() {
     assert_eq!(drawing(&h).picked, Some(Part::Object(0)));
     drag(&mut h, [2., -7.], [3., -6.]);
     assert_eq!(object(&h, 0)["at"], json!([3, -6]), "it drags again");
+    let retype = |h: &mut Window, label: &str, text: &str| {
+        h.get_by_label(label).scroll_to_me();
+        h.run();
+        h.get_by_label(label).click();
+        h.run();
+        h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+        h.get_by_label(label).type_text(text);
+        h.run();
+        h.key_press(Key::Enter);
+        h.run();
+    };
+    retype(&mut h, "Tilted", "30");
+    retype(&mut h, "Spun", "90");
+    let tipped = object(&h, 0);
+    assert_eq!(tipped["tilt"], 0.524, "leaning forward 30°");
+    assert_eq!(
+        tipped["spin"], 4.712,
+        "a quarter clockwise, kept counterclockwise"
+    );
+    retype(&mut h, "Tilted", "0");
+    assert!(object(&h, 0).get("tilt").is_none(), "taken away upright");
     drag(&mut h, [3., -6.], [2., -7.]);
     click(&mut h, [2., -7.]);
     assert_eq!(drawing(&h).picked, None, "past it, where no piece is");
