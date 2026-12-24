@@ -1,9 +1,13 @@
 //! Checking the ladders placed on a Land or in a dungeon: not too long or too flat, and with
 //! somewhere to stand at each end.
 
+use std::f64::consts::TAU;
+
+use wanderdelve_ground::KindEntry;
 use wanderdelve_ground::ladders::{LEAST_LADDER_STEEPNESS, LONGEST_LADDER_FT, Ladder};
+use wanderdelve_ground::turned;
 use wanderdelve_nav::ladder_landing;
-use wanderdelve_source::placements::{MOST_SEGMENTS, Placement, Spots};
+use wanderdelve_source::placements::{MOST_SEGMENTS, Placement, Spots, TURN_STEP};
 
 use crate::Editing;
 use crate::ready::Found;
@@ -17,6 +21,32 @@ pub struct Reach {
     pub tilt: f64,
     pub segments: u16,
     pub scale: f64,
+}
+
+/// Where a placed ladder stands and puts climbers, in the Land's feet: its foot's middle and its
+/// top's, past its last segment, and its spot by each.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ends {
+    pub foot: [f64; 3],
+    pub top: [f64; 3],
+    pub foot_spot: [f64; 3],
+    pub top_spot: [f64; 3],
+}
+
+/// What placing a ladder needs of its kind: how far up each segment goes, as built, and where it
+/// puts climbers.
+struct LadderKind {
+    step: [f64; 3],
+    spots: Spots,
+}
+
+impl LadderKind {
+    fn of(entry: &KindEntry, spots: Spots) -> LadderKind {
+        LadderKind {
+            step: entry.step.unwrap_or([0.0, entry.height, 0.0]),
+            spots,
+        }
+    }
 }
 
 /// The least and most a ladder's scaled to fit a whole number of segments.
@@ -56,23 +86,80 @@ pub fn reaching(step: f64, foot: [f64; 3], top: [f64; 3]) -> Result<Reach, Strin
 impl Editing {
     /// Places ladder `p` from where it stands up to `top`, as `reaching` says, its spots its
     /// kind's unless it has its own. Gives it as placed.
-    pub fn place_ladder(&mut self, mut p: Placement, top: [f64; 3]) -> Result<Placement, String> {
-        let objects = self.objects()?;
-        let key = self.kind_key(&p.kind);
-        let kind = objects
-            .entry(&key)
-            .ok_or_else(|| format!("no package has {}", p.kind))?;
-        if kind.ladder.is_none() {
-            return Err(format!("{} isn't a ladder", p.kind));
-        }
-        let step = kind
-            .step
-            .map_or(kind.height, |s| (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt());
-        let ground = || self.terrain.height_at(p.x(), p.z()).map(|y| y + p.lift);
-        let foot_y = p.y().or_else(ground).ok_or("there's no ground under its foot")?;
-        let r = reaching(step, [p.x(), foot_y, p.z()], top)?;
-        (p.turn, p.tilt, p.segments, p.scale) = (r.turn, r.tilt, r.segments, r.scale);
+    pub fn place_ladder(&mut self, p: Placement, top: [f64; 3]) -> Result<Placement, String> {
+        let p = self.ladder_reaching(p, top)?;
         self.place_object(p)
+    }
+
+    /// Ladder `p` stood from where it is up to `top`, as `reaching` says, unplaced: as the
+    /// editor shows it while its top's being chosen.
+    pub fn ladder_reaching(&mut self, mut p: Placement, top: [f64; 3]) -> Result<Placement, String> {
+        let kind = self.ladder_kind(&p.kind)?;
+        let s = kind.step;
+        let r = reaching(
+            (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt(),
+            self.ladder_foot(&p)?,
+            top,
+        )?;
+        (p.turn, p.tilt, p.segments, p.scale) = (r.turn, r.tilt, r.segments, r.scale);
+        Ok(p)
+    }
+
+    /// Whether object kind `kind`, as a placement names it, is a ladder. No kind is till the
+    /// packages are read.
+    pub fn is_ladder(&mut self, kind: &str) -> bool {
+        self.ladder_kind(kind).is_ok()
+    }
+
+    /// Ladder kind `kind`, as a placement names it.
+    fn ladder_kind(&mut self, kind: &str) -> Result<LadderKind, String> {
+        let objects = self.objects()?;
+        let entry = objects
+            .entry(&self.kind_key(kind))
+            .ok_or_else(|| format!("no package has {kind}"))?;
+        let spots = entry.ladder.ok_or_else(|| format!("{kind} isn't a ladder"))?;
+        Ok(LadderKind::of(entry, spots))
+    }
+
+    /// Where ladder `p`'s foot's middle is: at its own height, or on the ground under it.
+    fn ladder_foot(&self, p: &Placement) -> Result<[f64; 3], String> {
+        let ground = || self.terrain.height_at(p.x(), p.z()).map(|y| y + p.lift);
+        let y = p.y().or_else(ground).ok_or("there's no ground under its foot")?;
+        Ok([p.x(), y, p.z()])
+    }
+
+    /// Where ladder `p` stands and puts climbers, as the ground stands it.
+    pub fn ladder_ends(&mut self, p: &Placement) -> Result<Ends, String> {
+        let kind = self.ladder_kind(&p.kind)?;
+        let spots = p.spots.unwrap_or(kind.spots);
+        let foot = self.ladder_foot(p)?;
+        let segments = f64::from(p.segments.max(1));
+        let up = kind.step.map(|v| v * segments);
+        let from = |at: [f64; 3], by: [f64; 3]| {
+            let turned = own_to_land(p, by);
+            [0, 1, 2].map(|k| at[k] + turned[k])
+        };
+        let top = from(foot, up);
+        Ok(Ends {
+            foot,
+            top,
+            foot_spot: from(foot, spots.foot),
+            top_spot: from(top, spots.top),
+        })
+    }
+
+    /// The spot by ladder `p`'s top, or its foot, that puts climbers at `at`, in the Land's feet:
+    /// in its own axes at its scale, to a hundredth of a foot, as its `spots` keep it.
+    pub fn ladder_spot_for(&mut self, p: &Placement, top: bool, at: [f64; 3]) -> Result<[f64; 3], String> {
+        let ends = self.ladder_ends(p)?;
+        let end = if top { ends.top } else { ends.foot };
+        let d = [0, 1, 2].map(|k| at[k] - end[k]);
+        // Its axes as the Land has them: a turn's inverse is its transpose.
+        let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| own_to_land(p, e));
+        Ok(axes.map(|a| {
+            let along = (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) / (p.scale * p.scale);
+            (along * 100.0).round() / 100.0
+        }))
     }
 
     /// Object kind `kind` as the packages' objects are keyed, `<slug>:<id>`: a bare id is the
@@ -160,4 +247,16 @@ fn found(l: &Ladder, why: &str, say: String, fix: &str) -> Found {
         spots: vec![l.foot, l.top],
         ..Found::default()
     }
+}
+
+/// `by`, in placement `p`'s own axes at its size, as the Land has it: spun, tilted and turned as
+/// the ground stands it.
+fn own_to_land(p: &Placement, by: [f64; 3]) -> [f64; 3] {
+    let yaw = (p.turn / TURN_STEP).round() / 64.0 * TAU;
+    turned(
+        by.map(|v| v * p.scale),
+        yaw,
+        p.tilt.to_radians(),
+        p.spin.to_radians(),
+    )
 }

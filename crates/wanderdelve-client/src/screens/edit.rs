@@ -915,7 +915,8 @@ impl EditScreen {
         self.ghosts.clear();
         self.ghost_structures.clear();
         self.ghost_slabs.clear();
-        self.place_object(hit, input.pressed);
+        let ground = input.ground.map(|g| [g.x, g.y, g.z].map(f64::from));
+        self.place_object(hit, ground, input.pressed);
         self.place_structure(hit, input.pressed);
         self.place_template(hit, input.pressed);
         self.pick_input(camera, rect, input);

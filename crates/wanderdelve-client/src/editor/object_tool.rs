@@ -29,6 +29,8 @@ pub struct ObjectTool {
     next: f64,
     /// Whether the library's open.
     pub library_open: bool,
+    /// A ladder's foot, clicked, while the top it reaches is chosen.
+    pub foot: Option<Placement>,
     rolls: Rolls,
 }
 
@@ -44,6 +46,7 @@ impl Default for ObjectTool {
             turn: 0.0,
             next: 1.0,
             library_open: false,
+            foot: None,
             rolls: Rolls::default(),
         };
         tool.turn = tool.rolled_turn();
@@ -59,7 +62,7 @@ impl ObjectTool {
     /// Chooses kind `kind` to place, at its own size, as the old editor did.
     pub fn arm(&mut self, kind: &str) {
         self.kind = Some(kind.to_string());
-        (self.scale, self.vary) = (1.0, false);
+        (self.scale, self.vary, self.foot) = (1.0, false, None);
         self.resized();
     }
 
@@ -111,6 +114,7 @@ impl ObjectTool {
     /// `variants`, gives way to another of its set at random, and a turn's rolled for the next
     /// where they're turned at random.
     pub fn placed(&mut self, variants: &[String]) {
+        self.foot = None;
         let Some(kind) = self.kind.clone() else {
             return;
         };

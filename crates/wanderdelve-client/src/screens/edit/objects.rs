@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use egui::{Key, Modifiers};
 use wanderdelve_edit::growing::Objects;
+use wanderdelve_source::placements::Placement;
 
 use super::EditScreen;
 use super::overlay::{strip, turn_keys};
@@ -96,6 +97,12 @@ impl EditScreen {
         ui.toggle_value(&mut self.object.library_open, "Library…")
             .on_hover_text("Every object the packages have, by collection");
         next_row(ui);
+        if self.placing_ladder() {
+            self.ladder_tools(ui);
+            next_row(ui);
+            self.grid_tools(ui);
+            return;
+        }
         let tool = &mut self.object;
         let mut changed = slider(
             ui,
@@ -207,10 +214,46 @@ impl EditScreen {
         }
     }
 
+    /// Whether the kind the Object tool places is a ladder, stood by its foot and its top.
+    fn placing_ladder(&mut self) -> bool {
+        match (&self.object.kind, &mut self.editing) {
+            (Some(kind), Some(editing)) => editing.is_ladder(kind),
+            _ => false,
+        }
+    }
+
+    /// A ladder's settings: what to click next, and starting again once its foot's down.
+    fn ladder_tools(&mut self, ui: &mut egui::Ui) {
+        match self.object.foot {
+            None => {
+                ui.label("Click where its foot stands, then the top it reaches");
+            }
+            Some(_) => {
+                ui.label("Click the top it reaches");
+                if ui
+                    .button("Start again")
+                    .on_hover_text("Choose its foot again")
+                    .clicked()
+                {
+                    self.object.foot = None;
+                }
+            }
+        }
+    }
+
     /// Shows the ghost of what the Object tool would place over the ground at `hit`, and places it
-    /// on a `click` there. Other tools show no ghost.
-    pub(super) fn place_object(&mut self, hit: Option<[f64; 2]>, click: bool) {
+    /// on a `click` there. A ladder takes two: its foot, then the top it reaches, at `ground`
+    /// under the pointer, its ghost reaching there between them. Other tools show no ghost.
+    pub(super) fn place_object(&mut self, hit: Option<[f64; 2]>, ground: Option<[f64; 3]>, click: bool) {
         let usable = self.brush.tool == Tool::Object && !self.busy();
+        let ladder = usable && self.placing_ladder();
+        if !ladder {
+            self.object.foot = None;
+        }
+        if let (true, Some(foot)) = (ladder, self.object.foot.clone()) {
+            self.reach_ladder(foot, ground, click);
+            return;
+        }
         let own = self
             .editing
             .as_ref()
@@ -229,7 +272,38 @@ impl EditScreen {
         let (true, Some(p), Some(editing)) = (click, ghost, self.editing.as_mut()) else {
             return;
         };
+        if ladder {
+            self.object.foot = Some(p);
+            return;
+        }
         let done = editing.place_object(p);
+        self.placed_object(done);
+    }
+
+    /// Shows the ladder whose foot is `foot` reaching up to the snapped `ground` under the pointer,
+    /// and places it so on a `click`.
+    fn reach_ladder(&mut self, foot: Placement, ground: Option<[f64; 3]>, click: bool) {
+        let top = ground.map(|[x, y, z]| {
+            let [x, z] = self.grid.snap([x, z]);
+            [x, self.floor_under().unwrap_or(y), z]
+        });
+        let Some(editing) = self.editing.as_mut() else {
+            return;
+        };
+        let reaching = top.map(|top| (top, editing.ladder_reaching(foot.clone(), top)));
+        match &reaching {
+            Some((_, Ok(shown))) => self.ghosts.push(shown.clone()),
+            _ => self.ghosts.push(foot.clone()),
+        }
+        if let (true, Some((top, _))) = (click, reaching) {
+            let done = editing.place_ladder(foot, top);
+            self.placed_object(done);
+        }
+    }
+
+    /// After placing `done`: the strip and the next one's size and turn as the Object tool rolls
+    /// them, or the problem shown.
+    fn placed_object(&mut self, done: Result<Placement, String>) {
         if self.keep(done) {
             let kind = self.object.kind.clone().unwrap_or_default();
             let variants = self.objects.as_ref().map(|o| o.variants(&kind).to_vec());
@@ -237,3 +311,6 @@ impl EditScreen {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

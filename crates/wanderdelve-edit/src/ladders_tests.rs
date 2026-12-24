@@ -184,3 +184,44 @@ fn delvedit_places_a_ladder_to_reach_a_ledge_and_changes_its_spots() {
     .unwrap_err();
     assert!(why.to_string().contains("X,Y,Z"), "{why}");
 }
+
+#[test]
+fn a_ladder_s_ends_are_where_the_ground_stands_it_and_a_spot_dragged_there_puts_climbers_there() {
+    let mut p = ladder(127.0, 5, -5.7);
+    (p.turn, p.spin, p.scale) = (45.0, 10.0, 1.2);
+    let (_d, mut e) = with(&[p.clone()]);
+    let ends = e.ladder_ends(&p).unwrap();
+    let (ground, _) = e.ground_as_edited().unwrap();
+    let l = &ground.ladders().unwrap()[0];
+    for (ours, its) in [
+        (ends.foot, l.foot),
+        (ends.top, l.top),
+        (ends.foot_spot, l.foot_spot),
+        (ends.top_spot, l.top_spot),
+    ] {
+        assert!(
+            (0..3).all(|k| (ours[k] - its[k]).abs() < 1e-9),
+            "{ours:?} {its:?}"
+        );
+    }
+    let at = [ends.top[0] + 1.0, ends.top[1] + 0.5, ends.top[2] - 2.0];
+    let spot = e.ladder_spot_for(&p, true, at).unwrap();
+    p.spots = Some(e.ladder_spots(&p, None, Some(spot)).unwrap());
+    let moved = e.ladder_ends(&p).unwrap().top_spot;
+    assert!(
+        (0..3).all(|k| (moved[k] - at[k]).abs() < 0.02),
+        "{moved:?} {at:?}"
+    );
+    assert!(e.is_ladder("ladder") && !e.is_ladder("block") && !e.is_ladder("nothing"));
+}
+
+#[test]
+fn a_ladder_reaching_a_top_is_shown_without_being_placed() {
+    let (_d, mut e) = with(&[]);
+    let shown = e
+        .ladder_reaching(ladder(127.0, 1, 0.0), [100.0, 20.0, 126.0])
+        .unwrap();
+    assert_eq!(shown.segments, 5);
+    assert_eq!(whys(&e), []);
+    assert!(e.objects_near([100.0, 127.0], 2.0).is_empty(), "nothing's placed");
+}
