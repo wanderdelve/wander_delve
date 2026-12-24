@@ -1,4 +1,4 @@
-//! The Pick tool's window of settings for what's picked: for one object its id, size, tilt, spin, label, the
+//! The Pick tool's window of settings for what's picked: for one object its id, size, segments, tilt, spin, label, the
 //! text read by clicking it, how it blocks, whether its light shines only at night and whether it
 //! keeps its height, and which characters it's there for; for several, how they block. Each change is one to undo, a run of typing or
 //! a slider's drag as one.
@@ -313,6 +313,14 @@ impl EditScreen {
         {
             editing.end_stroke();
         }
+        let repeats = self
+            .objects
+            .as_ref()
+            .and_then(|o| o.entry(&kind))
+            .is_some_and(|k| k.step.is_some());
+        if repeats {
+            self.segments_setting(ui, &p);
+        }
         egui::CollapsingHeader::new("Tilt and spin")
             .default_open(p.tilt != 0.0 || p.spin != 0.0)
             .show(ui, |ui| self.lean_settings(ui, &p));
@@ -352,6 +360,31 @@ impl EditScreen {
             .default_open(has_loot)
             .show(ui, |ui| self.loot_settings(ui));
         self.secret_settings(ui);
+    }
+
+    /// How many segments one repeating object has, as a fence's panels or a ladder's rungs. A
+    /// drag is one change to undo.
+    fn segments_setting(&mut self, ui: &mut egui::Ui, p: &Placement) {
+        let mut segments = p.segments;
+        let most = wanderdelve_source::placements::MOST_SEGMENTS;
+        let slider = ui
+            .add(
+                egui::Slider::new(&mut segments, 1..=most)
+                    .logarithmic(true)
+                    .text("Segments"),
+            )
+            .on_hover_text("How many times it repeats, as a fence's panels or a ladder's rungs");
+        if slider.changed() {
+            let change = Change {
+                segments: Some(segments),
+                ..Change::default()
+            };
+            self.change_picked(&change, !slider.dragged());
+        } else if slider.drag_stopped()
+            && let Some(editing) = &mut self.editing
+        {
+            editing.end_stroke();
+        }
     }
 
     /// One object's tilt, leaning forward the way it faces, and its spin about its own upright,

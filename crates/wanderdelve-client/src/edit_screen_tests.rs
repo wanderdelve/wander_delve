@@ -1104,6 +1104,45 @@ fn what_s_copied_pastes_a_click_each_till_escape() {
 }
 
 #[test]
+fn a_repeating_object_picked_takes_its_segments_to_undo() {
+    let (dir, mut harness, posts) = two_posts_on({
+        let (dir, _) = with_objects();
+        let fence = serde_json::json!({"footprint": {"circle": 1.0}, "height": 6, "step": [4, 0, 0],
+            "palette": [{"color": "#806040"}],
+            "pieces": [{"type": "box", "size": [4, 3, 0.25], "at": [2, 2, 0], "turn": [0, 0, 0], "repeat": "each"}]});
+        let installed = dir.path().join("installed");
+        std::fs::write(
+            installed.join("bio/assets/objects/post.object.json"),
+            fence.to_string(),
+        )
+        .unwrap();
+        let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();
+        editing.read_biomes(&[installed]).unwrap();
+        (dir, editing)
+    });
+    hold(&mut harness, posts[1]);
+    wait_for(&mut harness, "Picked object");
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Slider, "Segments")
+        .focus();
+    testing::settle(&mut harness);
+    harness.key_press(egui::Key::ArrowRight);
+    testing::settle(&mut harness);
+    let longer = saved(&mut harness, &dir)[1].segments;
+    assert!(longer > 1, "{longer}");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(saved(&mut harness, &dir)[1].segments, 1);
+}
+
+#[test]
+fn an_object_that_doesn_t_repeat_has_no_segments() {
+    let (_dir, mut harness, posts) = two_posts();
+    hold(&mut harness, posts[1]);
+    wait_for(&mut harness, "Picked object");
+    assert!(harness.query_by_label("Segments").is_none());
+}
+
+#[test]
 fn one_object_picked_tilts_and_spins_clockwise_each_to_undo() {
     let (dir, mut harness, posts) = two_posts();
     hold(&mut harness, posts[1]);

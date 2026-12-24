@@ -298,8 +298,15 @@ impl Editing {
                 None => (1.0, 4.0),
             };
             let foot = [p.x(), stand.foot, p.z()];
-            // A tilted or spun one is met in its own axes, the ray turned back as it's turned.
-            let (from, along, foot) = if p.tilt == 0.0 && p.spin == 0.0 {
+            // A repeating one is met at any of its segments, each a step further in its own axes.
+            let step = objects
+                .entry(&stand.kind)
+                .and_then(|k| k.step)
+                .filter(|_| p.segments > 1)
+                .map(|s| s.map(|v| v * stand.scale));
+            // A tilted, spun or repeating one is met in its own axes, the ray turned back as it's
+            // turned.
+            let (from, along, foot) = if p.tilt == 0.0 && p.spin == 0.0 && step.is_none() {
                 (from, along, foot)
             } else {
                 let back = |v: [f64; 3]| {
@@ -309,7 +316,15 @@ impl Editing {
                 let off = [0, 1, 2].map(|k| from[k] - foot[k]);
                 (back(off), back(along), [0.0; 3])
             };
-            let Some(t) = cylinder_hit(from, along, foot, reach, height) else {
+            let segments = if step.is_some() { p.segments } else { 1 };
+            let step = step.unwrap_or_default();
+            let Some(t) = (0..segments)
+                .filter_map(|k| {
+                    let at = [0, 1, 2].map(|i| foot[i] + step[i] * f64::from(k));
+                    cylinder_hit(from, along, at, reach, height)
+                })
+                .min_by(f64::total_cmp)
+            else {
                 continue;
             };
             if t <= within && best.as_ref().is_none_or(|b| t < b.1) {

@@ -189,6 +189,34 @@ fn a_group_is_placed_whole_or_not_at_all_with_ids_of_its_own() {
 }
 
 #[test]
+fn a_repeating_object_is_met_at_any_of_its_segments() {
+    let (dir, installed) = crate::surface_tests::package();
+    let objects = installed.join("bio/assets/objects");
+    std::fs::create_dir_all(&objects).unwrap();
+    std::fs::write(
+        objects.join("fence001.json"),
+        r#"{"name": "fence", "file": "fence001.object.json"}"#,
+    )
+    .unwrap();
+    let fence = json!({"footprint": {"rect": [1, 1]}, "height": 4, "step": [4, 0, 0]});
+    std::fs::write(objects.join("fence001.object.json"), fence.to_string()).unwrap();
+    let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    let mut long = Placement::new("bio:fence001", 100.0, 100.0);
+    long.segments = 5;
+    let long = editing.place_object(long).unwrap();
+    let mut down = |x: f64| {
+        editing
+            .object_hit([x, 50.0, 100.0], [0.0, -1.0, 0.0], 1000.0)
+            .map(|h| h.0)
+    };
+    assert_eq!(down(100.0), Some(long.clone()), "its first segment");
+    assert_eq!(down(116.0), Some(long.clone()), "its last");
+    assert_eq!(down(110.0), None, "between them");
+    assert_eq!(down(124.0), None, "past its end");
+}
+
+#[test]
 fn a_tipped_object_is_met_where_it_lies() {
     let (_dir, mut editing) = open();
     let upright = editing.place_object(rock(100.0, 100.0)).unwrap();
