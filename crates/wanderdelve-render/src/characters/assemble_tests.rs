@@ -143,8 +143,8 @@ fn at_the_plain_sliders_a_worn_person_is_worn_as_built() {
 
 #[test]
 fn a_creature_put_together_from_its_model_is_shaped_and_painted_as_built() {
-    // A four-legged beast, the chimera's extra heads, the coalhound's flesh and a dragon's wings;
-    // every creature is the integration test's.
+    // The chimera's extra heads, the hydra's many, and a slime; every creature still on the old
+    // client's bodies is the integration test's.
     let bodies = super::frames::tests::creature_bodies();
-    put_together_as_built(&["wolf", "chimera", "coalhound", "dragon"], &bodies);
+    put_together_as_built(&["chimera", "hydra", "slime"], &bodies);
 }

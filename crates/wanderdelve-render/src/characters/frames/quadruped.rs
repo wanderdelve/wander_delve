@@ -71,6 +71,7 @@ const SKULL_TOP: f64 = 0.32;
 struct Species {
     family: String,
     h: f64,
+    full_h: f64,
     l: f64,
     w: f64,
     neck: [f64; 2],
@@ -108,6 +109,7 @@ impl Species {
         Self {
             family: sp.family.clone(),
             h: sp.n("H", f64::NAN),
+            full_h: sp.n("H", f64::NAN),
             l: sp.n("L", f64::NAN),
             w: sp.n("w", f64::NAN),
             neck: pair("neck"),
@@ -160,7 +162,39 @@ impl Species {
 
 /// A look's species, or a wolf's where its body isn't four-legged.
 fn species_of(look: &Look, bodies: &Bodies) -> Option<Species> {
-    shape_of(bodies, &look.body, FAMILIES, "wolf").map(Species::of)
+    let mut sp = shape_of(bodies, &look.body, FAMILIES, "wolf").map(Species::of)?;
+    // The new bodies' animals stand on shorter legs, but a lizard's sprawl and keep their length.
+    if toon_built(&sp) && !sp.is("lizard") {
+        sp.full_h = sp.h;
+        sp.h *= crate::characters::toon::beast::leg_factor(look);
+        // Small hoofed animals carry their heads lower, on shorter necks.
+        if matches!(look.body.as_str(), "deer" | "goat" | "sheep") {
+            sp.neck[0] *= 0.75;
+        }
+        // A rabbit sits low, its legs tucked; a sheep's are short under its fleece.
+        if matches!(look.body.as_str(), "rabbit") {
+            sp.h *= 0.8;
+        }
+        if matches!(look.body.as_str(), "sheep") {
+            sp.h *= 0.9;
+        }
+        // A rodent runs low, its legs mostly hidden under the body.
+        if matches!(look.body.as_str(), "rat" | "squirrel") {
+            sp.h *= 0.85;
+            sp.l *= 0.78;
+        }
+    }
+    // A shelled animal's neck is short, curving out from under the shell.
+    if toon_built(&sp) && sp.has("shell") {
+        sp.neck = [sp.neck[0] * 0.6, sp.neck[1] * 0.7];
+    }
+    Some(sp)
+}
+
+/// Whether a species is built of the new bodies' parts: all but the many-headed and the
+/// chimera, which keep the old client's bodies.
+fn toon_built(sp: &Species) -> bool {
+    !sp.has("heads") && !sp.has("chimera")
 }
 
 /// A point on the head, [up, forward] from its joint for a head of size 1, the face tipped down
@@ -314,28 +348,49 @@ fn joints(sp: &Species) -> Vec<Joint> {
         let r = 0.75 * (sp.l / 2.3) * (sp.limb / 1.25) * sp.reach.unwrap_or(1.0);
         // A turtle's legs come out from under its shell, the elbows and knees low.
         let shell = sp.has("shell");
-        let knee = if shell { 0.5 * h } else { h - 0.12 * k };
-        legs([
-            (
-                "upperarm_l",
-                "spine_03",
-                [w, if shell { 0.6 * h } else { h - 0.1 * k }, cz - 0.05],
-            ),
-            ("lowerarm_l", "upperarm_l", [w + r, knee, cz + 0.02]),
-            ("hand_l", "lowerarm_l", [w + 1.6 * r, 0.08 * k, cz + 0.12]),
-            (
-                "thigh_l",
-                "pelvis",
-                [w, if shell { 0.6 * h } else { h - 0.08 * k }, hz],
-            ),
-            (
-                "calf_l",
-                "thigh_l",
-                [w + 1.1 * r, if shell { knee } else { h - 0.1 * k }, hz + 0.08],
-            ),
-            ("foot_l", "calf_l", [w + 1.7 * r, 0.08 * k, hz - 0.05]),
-            ("ball_l", "foot_l", [w + 1.8 * r, 0.04 * k, hz + 0.12]),
-        ]);
+        let mut knee = if shell { 0.5 * h } else { h - 0.12 * k };
+        // SPIKE: the new bodies' lizards have short stout legs, the elbows and knees out only a
+        // little and level with the belly.
+        let toon = toon_built(sp);
+        let r = if toon { r * 0.45 } else { r };
+        if toon && !shell {
+            knee = 0.45 * h;
+        }
+        // SPIKE: a frog sits, its front legs straight under its chest and its long hind legs
+        // folded beside it, the knees forward and the feet flat back under the hips.
+        if toon && sp.has("hop") {
+            legs([
+                ("upperarm_l", "spine_03", [w * 0.6, 0.6 * h, cz - 0.15 * l]),
+                ("lowerarm_l", "upperarm_l", [w * 0.8, 0.3 * h, cz - 0.08 * l]),
+                ("hand_l", "lowerarm_l", [w * 0.85, 0.05 * h, cz + 0.02 * l]),
+                ("thigh_l", "pelvis", [w * 0.8, 0.5 * h, hz + 0.12 * l]),
+                ("calf_l", "thigh_l", [w * 1.2, 0.55 * h, hz + 0.5 * l]),
+                ("foot_l", "calf_l", [w * 1.05, 0.12 * h, hz + 0.15 * l]),
+                ("ball_l", "foot_l", [w * 1.2, 0.03 * h, hz + 0.6 * l]),
+            ]);
+        } else {
+            legs([
+                (
+                    "upperarm_l",
+                    "spine_03",
+                    [w, if shell { 0.6 * h } else { h - 0.1 * k }, cz - 0.05],
+                ),
+                ("lowerarm_l", "upperarm_l", [w + r, knee, cz + 0.02]),
+                ("hand_l", "lowerarm_l", [w + 1.6 * r, 0.08 * k, cz + 0.12]),
+                (
+                    "thigh_l",
+                    "pelvis",
+                    [w, if shell { 0.6 * h } else { h - 0.08 * k }, hz],
+                ),
+                (
+                    "calf_l",
+                    "thigh_l",
+                    [w + 1.1 * r, if shell { knee } else { h - 0.1 * k }, hz + 0.08],
+                ),
+                ("foot_l", "calf_l", [w + 1.7 * r, 0.08 * k, hz - 0.05]),
+                ("ball_l", "foot_l", [w + 1.8 * r, 0.04 * k, hz + 0.12]),
+            ]);
+        }
     } else if sp.is("ursine") {
         legs([
             ("upperarm_l", "spine_03", [w, h - 0.25 * k, cz + 0.05]),
@@ -437,6 +492,73 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let sp = species_of(look, bodies)?;
     let s = look.height / tall_of(&sp);
     let canonical = mirrored(&joints(&sp), 1.0);
+    if toon_built(&sp) {
+        let flags = [
+            "mane",
+            "antlers",
+            "tusks",
+            "snout",
+            "ruff",
+            "tuft",
+            "trunk",
+            "ivory",
+            "noseHorn",
+            "crest",
+            "knuckles",
+            "laugh",
+            "cap",
+            "shell",
+            "hop",
+            "beak",
+            "feathered",
+            "beard",
+            "wool",
+            "shaggy",
+        ]
+        .into_iter()
+        .filter(|f| sp.has(f))
+        .chain(
+            sp.shell
+                .as_ref()
+                .and_then(|v| v.as_str())
+                .filter(|v| *v == "high")
+                .map(|_| "shellHigh"),
+        )
+        .chain(
+            sp.ivory
+                .as_ref()
+                .and_then(|v| v.as_str())
+                .filter(|v| *v == "curved")
+                .map(|_| "ivoryCurved"),
+        )
+        .collect();
+        let shape = crate::characters::toon::beast::BeastShape {
+            family: sp.family.clone(),
+            body: look.body.strip_prefix("core:").unwrap_or(&look.body).to_string(),
+            k0: (sp.full_h / 2.05) as f32,
+            h: sp.h as f32,
+            l: sp.l as f32,
+            head: sp.head as f32,
+            muzzle: sp.muzzle as f32,
+            pitch: sp.pitch as f32,
+            girth: sp.girth.map(|g| g as f32),
+            neck_girth: sp.neck_girth as f32,
+            limb: sp.limb as f32,
+            hump: sp.hump_on().unwrap_or(0.0) as f32,
+            jaw: sp.jaw_on().unwrap_or(1.0) as f32,
+            ears: sp.ears.clone(),
+            tail: sp.tail.clone(),
+            feet: sp.feet.clone(),
+            horns: sp.horns.clone(),
+            flags,
+        };
+        let painter = Painter::for_frame(look, bodies, AREA_GROUPS, tall_of(&sp));
+        // Fire, molten rock, fungus and the like mark every face but the eyes.
+        let wear = flesh_wear_of(&look.flesh, look.height / 6.0 / s);
+        return Some(crate::characters::toon::beast::mesh(
+            &shape, &painter, &canonical, s, wear,
+        ));
+    }
     let index = index_of(&canonical);
     let at = |name: &str| canonical[index[name]].at;
     let mid = |a: &str, b: &str| lerp(at(a), at(b), 0.5);
@@ -2724,4 +2846,10 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
 #[test]
 fn four_legged_bodies_are_built_and_posed_as_the_old_client_did() {
     super::tests::check(&["canine", "feline", "ursine", "hoofed", "lizard", "pachyderm"]);
+}
+
+#[cfg(test)]
+#[test]
+fn every_four_legged_body_is_sound_in_every_coloration() {
+    super::tests::check_rebuilt(&["canine", "feline", "ursine", "hoofed", "lizard", "pachyderm"]);
 }

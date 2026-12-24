@@ -13,6 +13,7 @@ use super::look::{Look, armor_colors};
 use super::math::{hash_at, hex};
 use super::mesh::Paint;
 
+pub mod beast;
 mod extras;
 
 /// A body's proportions, in feet.
@@ -818,6 +819,8 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         skin_index: b.skins.iter().flat_map(|s| s.0).collect(),
         skin_weight: b.skins.iter().flat_map(|s| s.1).collect(),
         mail: b.mails.iter().map(|&m| f32::from(u8::from(m))).collect(),
+        patterns: Vec::new(),
+        pattern_at: Vec::new(),
         scale: look.height / 6.0,
         glow: false,
         glows: b.glows,
@@ -829,8 +832,6 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         wears: vec![0; n],
         wear_list: Vec::new(),
         frame_painting: None,
-        patterns: Vec::new(),
-        pattern_at: Vec::new(),
     }
 }
 

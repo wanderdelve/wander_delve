@@ -1,7 +1,9 @@
 //! Frames held to the old client's: testdata/character-frames.json, made by running the old
 //! client's frames under node (`$CLUSTER_ROOT/tmp/stock-packages/frames.mjs`), holds for each
 //! case a recipe and the look it resolves to, the body's own height, the mesh summed and sampled,
-//! its roles' clips, its clips, and its bones' skinning matrices through them.
+//! its roles' clips, its clips, and its bones' skinning matrices through them. The rebuilt
+//! animals are held to what a body must be instead, as the old client's bodies are no longer
+//! theirs.
 
 use serde_json::Value;
 
@@ -21,6 +23,11 @@ pub(in super::super) fn check(skeletons: &[&str]) {
     let mut checked = 0;
     for case in frames["cases"].as_array().unwrap() {
         if !skeletons.contains(&case["skeleton"].as_str().unwrap()) {
+            continue;
+        }
+        // A chimera keeps the old client's body, but its goat and snake heads are the new ones'.
+        let body = case["look"]["body"].as_str().unwrap_or("");
+        if super::rebuilt(body, &bodies) || body.ends_with("chimera") {
             continue;
         }
         checked += 1;
@@ -203,6 +210,99 @@ pub(in super::super) fn check(skeletons: &[&str]) {
     assert!(
         failures.is_empty(),
         "{} differences:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+/// Holds every rebuilt body on `skeletons` to what a body must be, in each of its colorations:
+/// it builds, its corners are where they can be drawn and skinned to bones it has, every face is
+/// painted from an area its coloration names, nothing of it is under the ground, and every
+/// role's clip poses it.
+pub(in super::super) fn check_rebuilt(skeletons: &[&str]) {
+    let bodies = creature_bodies();
+    let mut failures = Vec::new();
+    let mut checked = 0;
+    for (name, body) in bodies.iter() {
+        if !skeletons.contains(&body.skeleton.as_str()) || !super::rebuilt(name, &bodies) {
+            continue;
+        }
+        let colorations: Vec<&str> = body
+            .colorations
+            .iter()
+            .filter_map(|c| c["name"].as_str())
+            .collect();
+        for coloration in colorations {
+            checked += 1;
+            let look = Look::from_value(&serde_json::json!({"body": name, "coloration": coloration}));
+            let mut fail = |what: String| failures.push(format!("{name} {coloration}: {what}"));
+            let Some(mesh) = mesh(&look, &bodies) else {
+                fail("no mesh".into());
+                continue;
+            };
+            let n = mesh.positions.len() / 3;
+            if n == 0 || n % 3 != 0 || mesh.positions.iter().any(|v| !v.is_finite()) {
+                fail(format!("{n} corners, or some not finite"));
+                continue;
+            }
+            for c in 0..n {
+                let weight: f32 = mesh.skin_weight[c * 4..c * 4 + 4].iter().sum();
+                let bones_ok = mesh.skin_index[c * 4..c * 4 + 4]
+                    .iter()
+                    .all(|&b| (b as usize) < mesh.bones.len());
+                if (weight - 1.0).abs() > 1e-3 || !bones_ok {
+                    fail(format!(
+                        "corner {c} skinned {:?} {:?}",
+                        &mesh.skin_index[c * 4..c * 4 + 4],
+                        &mesh.skin_weight[c * 4..c * 4 + 4]
+                    ));
+                    break;
+                }
+            }
+            // The painter's grey is what an area no coloration names comes out as.
+            if let Some(c) = mesh
+                .colors
+                .chunks(3)
+                .position(|c| c.iter().all(|v| (v - 0.5).abs() < 1e-6))
+            {
+                fail(format!(
+                    "corner {c} is the grey of an area its coloration doesn't name"
+                ));
+            }
+            // A belly may sink a little into the ground, but no more than a twentieth of its
+            // longest side: a snake or a crocodile lies low, so its height is no measure.
+            let mut sides = [[f32::MAX, f32::MIN]; 3];
+            for p in mesh.positions.chunks(3) {
+                for k in 0..3 {
+                    sides[k] = [sides[k][0].min(p[k]), sides[k][1].max(p[k])];
+                }
+            }
+            let longest = sides.map(|[a, b]| b - a).into_iter().fold(0.0, f32::max);
+            if sides[1][0] < -0.05 * longest {
+                fail(format!(
+                    "{:.2} of its length under the ground",
+                    -sides[1][0] / longest
+                ));
+            }
+            let rig = rig_of(&mesh);
+            for (role, clip_name) in roles(&look, &bodies) {
+                let Some(clip_name) = clip_name else { continue };
+                let Some(c) = clip(&look, &bodies, &rig, clip_name) else {
+                    fail(format!("no {clip_name} for {role}"));
+                    continue;
+                };
+                for t in [0.0, 0.5 * c.duration, c.duration - 1e-3] {
+                    if rig.pose(Some(&c), t).iter().flatten().any(|v| !v.is_finite()) {
+                        fail(format!("{clip_name} at {t} isn't finite"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 0, "no rebuilt bodies on {skeletons:?}");
+    assert!(
+        failures.is_empty(),
+        "{} failures:\n{}",
         failures.len(),
         failures.join("\n")
     );

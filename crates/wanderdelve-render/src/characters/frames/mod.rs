@@ -70,6 +70,18 @@ pub fn frame_of(skeleton: &str) -> Option<Frame> {
     })
 }
 
+/// Whether body `name` is built of the new bodies' parts rather than the old client's: every
+/// animal family, but not the many-headed hydra or the chimera, the slimes or the creatures on a
+/// person's skeleton.
+pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
+    const FAMILIES: [&str; 6] = ["canine", "feline", "ursine", "hoofed", "lizard", "pachyderm"];
+    let name = name.strip_prefix("core:").unwrap_or(name);
+    bodies
+        .get(name)
+        .is_some_and(|b| FAMILIES.contains(&b.skeleton.as_str()))
+        && !["hydra", "chimera"].contains(&name)
+}
+
 /// The frame a look's body is built by, if it isn't a humanoid's.
 pub fn frame_of_look(look: &Look, bodies: &Bodies) -> Option<Frame> {
     frame_of(&bodies.get(&look.body)?.skeleton)
@@ -325,6 +337,8 @@ pub fn scaled(out: MeshOut, canonical: &[Bone], s: f64, glow: bool) -> BodyMesh 
         skin_index: out.skin_index,
         skin_weight: out.skin_weight.iter().map(|&v| v as f32).collect(),
         mail: out.marks.iter().map(|&v| v as f32).collect(),
+        patterns: Vec::new(),
+        pattern_at: Vec::new(),
         scale: s,
         glow,
         glows: Vec::new(),
@@ -336,8 +350,6 @@ pub fn scaled(out: MeshOut, canonical: &[Bone], s: f64, glow: bool) -> BodyMesh 
         wears: out.wears,
         wear_list: out.wear_list,
         frame_painting: out.frame_painting,
-        patterns: Vec::new(),
-        pattern_at: Vec::new(),
     }
 }
 
