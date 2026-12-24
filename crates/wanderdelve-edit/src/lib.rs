@@ -35,6 +35,9 @@ mod catalog_flags_tests;
 pub mod catalog_items;
 #[cfg(test)]
 mod catalog_items_tests;
+pub mod catalog_kits;
+#[cfg(test)]
+mod catalog_kits_tests;
 pub mod catalog_lore;
 #[cfg(test)]
 mod catalog_lore_tests;
