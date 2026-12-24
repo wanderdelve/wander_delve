@@ -7,7 +7,8 @@
 //!   a plain look shows are in the scene, so a viewer shows one whole body.
 //! - Each corner carries its paint (`_PAINT`, a place in the model's paint list), its wear
 //!   (`_WEAR`, one more than a place in the model's wear list, 0 for none) and whether it's chain
-//!   mail (`_MAIL`) besides its position, color, bones and weights.
+//!   mail (`_MAIL`) besides its position, color, bones and weights; on a serpent, where it sits
+//!   with the body laid out straight along its spine (`_PATTERN`), for its marks.
 //! - Colors are linear, as glTF has them.
 //! - Morph targets are 16-bit: normalized shorts, each target's own scale (its largest move) in its
 //!   mesh's extras under `targetScales`, so a mesh's moves are the shorts times its scale. Viewers
@@ -47,6 +48,9 @@ pub struct Part {
     pub paints: Vec<u16>,
     pub wears: Vec<u16>,
     pub mail: Vec<f32>,
+    /// Where each corner's marks are drawn from, three numbers a corner, where that isn't where
+    /// it rests; empty where it is.
+    pub pattern_at: Vec<f32>,
     /// Each morph target's moves of its corners, in the order of the model's targets.
     pub targets: Vec<Vec<f32>>,
 }
@@ -309,6 +313,9 @@ pub fn write(m: &Model) -> Vec<u8> {
         if !part.mail.is_empty() {
             attributes["_MAIL"] = json!(bin.floats(&part.mail, 1, false));
         }
+        if !part.pattern_at.is_empty() {
+            attributes["_PATTERN"] = json!(bin.floats(&part.pattern_at, 3, false));
+        }
         // Only the targets that move the part, named in its extras.
         let moving: Vec<usize> = (0..part.targets.len())
             .filter(|&t| part.targets[t].iter().any(|v| v.abs() > 1e-6))
@@ -502,9 +509,19 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
             })
         };
         let (paints, wears) = (shorts("PAINT")?, shorts("WEAR")?);
-        let mail = match custom("MAIL") {
-            Some(a) => gltf::accessor::Iter::<f32>::new(a, data)
-                .ok_or_else(|| anyhow!("unreadable _MAIL"))?
+        let floats = |name: &str| -> anyhow::Result<Vec<f32>> {
+            Ok(match custom(name) {
+                Some(a) => gltf::accessor::Iter::<f32>::new(a, data)
+                    .ok_or_else(|| anyhow!("unreadable _{name}"))?
+                    .collect(),
+                None => Vec::new(),
+            })
+        };
+        let mail = floats("MAIL")?;
+        let pattern_at: Vec<f32> = match custom("PATTERN") {
+            Some(a) => gltf::accessor::Iter::<[f32; 3]>::new(a, data)
+                .ok_or_else(|| anyhow!("unreadable _PATTERN"))?
+                .flatten()
                 .collect(),
             None => Vec::new(),
         };
@@ -528,6 +545,7 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
             paints,
             wears,
             mail,
+            pattern_at,
             targets: Vec::new(),
         });
         let part = parts.last_mut().expect("just pushed");

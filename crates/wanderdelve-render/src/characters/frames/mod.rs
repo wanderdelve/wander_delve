@@ -363,6 +363,7 @@ pub fn scaled(out: MeshOut, canonical: &[Bone], s: f64, glow: bool) -> BodyMesh 
         part_names: out.part_names,
         paints: out.paints,
         paint_list: out.paint_list,
+        paint_notes: Vec::new(),
         wears: out.wears,
         wear_list: out.wear_list,
         frame_painting: out.frame_painting,

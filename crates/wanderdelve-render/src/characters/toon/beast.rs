@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::f32::consts::PI;
 
 use glam::Vec3;
+use serde_json::Value;
 
 use super::super::body::{BodyMesh, Bone};
 use super::super::look::Look;
@@ -2604,6 +2605,34 @@ impl Coat {
             or: None,
         }
     }
+
+    /// What a model's paint carries of the coat besides its area and tone: the marks it draws
+    /// of its own, whether they stand alone, and the area it goes plain in. Null for none.
+    fn note(&self) -> Value {
+        let mut note = serde_json::Map::new();
+        if !self.added.is_empty() {
+            let marks: Vec<Value> = self
+                .added
+                .iter()
+                .map(|m| {
+                    serde_json::json!({"style": m.style, "area": m.area, "tone": m.tone, "scale": m.scale,
+                        "a": m.a, "b": m.b, "seed": m.seed})
+                })
+                .collect();
+            note.insert("marks".into(), marks.into());
+        }
+        if self.only_added {
+            note.insert("only".into(), true.into());
+        }
+        if let Some(plain) = self.plain {
+            note.insert("plain".into(), plain.into());
+        }
+        if note.is_empty() {
+            Value::Null
+        } else {
+            Value::Object(note)
+        }
+    }
 }
 
 /// What a near-black iris becomes: left as it is, a deep brown, or a bird's yellow.
@@ -2627,7 +2656,7 @@ pub(super) struct Added {
 }
 
 /// The area and tone a face was painted in.
-type Painted = (&'static str, f64);
+type Painted = (&'static str, f64, Value);
 
 /// Paints each face as its coat says, in the painter's coloration: its color, its flesh's wear
 /// where it has one, and the marks the shader draws over it. Gives back each face's marks, and
@@ -2654,7 +2683,7 @@ fn put_on(
             Some(plain) if painter.shader_marks_of(plain).iter().any(|m| m.style >= 5) => plain,
             _ => area,
         };
-        painted[t] = Some((name, tone));
+        painted[t] = Some((name, tone, coat.note()));
         let mut found = if coat.only_added {
             Vec::new()
         } else {
@@ -2752,16 +2781,20 @@ fn finish(
     let n = b.corners.len();
     // Each face's paint: its coat's area at its tone, or the color it was built in.
     let mut paint_list: Vec<Paint> = Vec::new();
+    let mut paint_notes: Vec<Value> = Vec::new();
     let mut paints = Vec::with_capacity(n);
     for (i, c) in b.colors.iter().enumerate() {
-        let paint = match painted.get(i / 3).copied().flatten() {
-            Some((area, tone)) => Paint::Area(area.to_string(), tone),
-            None => Paint::Rgb(c.map(f64::from)),
+        let (paint, note) = match painted.get(i / 3).cloned().flatten() {
+            Some((area, tone, note)) => (Paint::Area(area.to_string(), tone), note),
+            None => (Paint::Rgb(c.map(f64::from)), Value::Null),
         };
-        let k = paint_list.iter().position(|p| *p == paint).unwrap_or_else(|| {
-            paint_list.push(paint.clone());
-            paint_list.len() - 1
-        });
+        let k = (0..paint_list.len())
+            .find(|&k| paint_list[k] == paint && paint_notes[k] == note)
+            .unwrap_or_else(|| {
+                paint_list.push(paint.clone());
+                paint_notes.push(note);
+                paint_list.len() - 1
+            });
         paints.push(k as u16);
     }
     BodyMesh {
@@ -2790,6 +2823,11 @@ fn finish(
         parts: vec![0; n],
         part_names: vec!["body".into()],
         paints,
+        paint_notes: if paint_notes.iter().all(Value::is_null) {
+            Vec::new()
+        } else {
+            paint_notes
+        },
         paint_list,
         wears,
         wear_list,

@@ -150,6 +150,10 @@ pub struct BodyMesh {
     /// needs.
     pub paints: Vec<u16>,
     pub paint_list: Vec<super::mesh::Paint>,
+    /// What a paint in `paint_list` carries besides its area and tone, by place: the marks a body
+    /// draws of its own, as a fish's bars, and an area to paint plain where the coloration
+    /// patches it. Null for none, and empty where no paint carries anything.
+    pub paint_notes: Vec<serde_json::Value>,
     pub wears: Vec<u16>,
     pub wear_list: Vec<super::mesh::Wear>,
     /// For a creature on a frame, what its painter was made from besides the look.
@@ -1090,6 +1094,7 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
         part_names: out.part_names,
         paints: out.paints,
         paint_list: out.paint_list,
+        paint_notes: Vec::new(),
         wears: out.wears,
         wear_list: out.wear_list,
         frame_painting: None,

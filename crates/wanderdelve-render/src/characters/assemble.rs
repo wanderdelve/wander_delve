@@ -238,6 +238,7 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         part_names: Vec::new(),
         paints: Vec::new(),
         paint_list: Vec::new(),
+        paint_notes: Vec::new(),
         wears: Vec::new(),
         wear_list: Vec::new(),
         frame_painting: None,

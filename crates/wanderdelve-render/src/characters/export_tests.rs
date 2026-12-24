@@ -250,3 +250,29 @@ fn every_model_is_written_into_its_folder() {
     assert_eq!(wolf.extras["body"], "wolf");
     assert!(wolf.clips.len() > 3);
 }
+
+#[test]
+fn a_models_paints_carry_the_marks_a_body_draws_and_the_area_it_goes_plain_in() {
+    let bodies = crate::testing::creature_bodies();
+    let paints = |body: &str| {
+        export(body, &bodies, &[], None).extras["paints"]
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    let barred = paints("barracuda")
+        .into_iter()
+        .find(|p| p["marks"].is_array())
+        .expect("its bars");
+    assert_eq!(barred["area"], "back");
+    assert_eq!(barred["marks"][0]["area"], "back");
+    assert!(
+        paints("snake").iter().any(|p| p["plain"] == "scales"),
+        "markings that go plain"
+    );
+    assert!(
+        paints("wolf")
+            .iter()
+            .all(|p| p["marks"].is_null() && p["plain"].is_null())
+    );
+}

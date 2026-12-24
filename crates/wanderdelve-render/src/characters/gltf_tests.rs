@@ -29,6 +29,12 @@ fn a_model_reads_back_as_it_was_written() {
         paints: vec![0, 1, 1],
         wears: vec![0, 0, 1],
         mail: vec![0.0, 1.0, 0.0],
+        // Laid out along a spine, on the part the marks are drawn from elsewhere.
+        pattern_at: if shown {
+            vec![0.0, 0.0, 0.0, 0.5, 0.0, 1.0, 0.0, 0.5, 2.0]
+        } else {
+            Vec::new()
+        },
         targets: vec![vec![0.1; 9], vec![-0.2; 9]],
     };
     let model = Model {

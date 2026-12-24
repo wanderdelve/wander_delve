@@ -161,9 +161,10 @@ struct Piece {
     colors: Vec<f32>,
     joints: Vec<String>,
     weights: Vec<f32>,
-    paints: Vec<Paint>,
+    paints: Vec<(Paint, Value)>,
     wears: Vec<Option<Wear>>,
     mail: Vec<f32>,
+    pattern_at: Vec<f32>,
 }
 
 fn pieces(m: &BodyMesh) -> BTreeMap<String, Piece> {
@@ -179,6 +180,7 @@ fn pieces(m: &BodyMesh) -> BTreeMap<String, Piece> {
                 paints: Vec::new(),
                 wears: Vec::new(),
                 mail: Vec::new(),
+                pattern_at: Vec::new(),
             });
         p.positions.extend_from_slice(&m.positions[c * 3..c * 3 + 3]);
         p.colors.extend_from_slice(&m.colors[c * 3..c * 3 + 3]);
@@ -187,7 +189,12 @@ fn pieces(m: &BodyMesh) -> BTreeMap<String, Piece> {
                 .push(m.bones[m.skin_index[c * 4 + k] as usize].name.clone());
         }
         p.weights.extend_from_slice(&m.skin_weight[c * 4..c * 4 + 4]);
-        p.paints.push(m.paint_list[m.paints[c] as usize].clone());
+        let paint = m.paints[c] as usize;
+        let note = m.paint_notes.get(paint).cloned().unwrap_or(Value::Null);
+        p.paints.push((m.paint_list[paint].clone(), note));
+        if !m.pattern_at.is_empty() {
+            p.pattern_at.extend_from_slice(&m.pattern_at[c * 3..c * 3 + 3]);
+        }
         p.wears.push(match m.wears[c] {
             0 => None,
             w => Some(m.wear_list[w as usize - 1].clone()),
@@ -214,13 +221,17 @@ fn linear(v: f32) -> f32 {
     }
 }
 
-/// A paint as the model's extras hold it.
-pub fn paint_value(p: &Paint) -> Value {
-    match p {
+/// A paint as the model's extras hold it, with what its note says besides.
+pub fn paint_value((p, note): &(Paint, Value)) -> Value {
+    let mut out = match p {
         Paint::Rgb(c) => json!({"rgb": c}),
         Paint::Area(a, tone) => json!({"area": a, "tone": tone}),
         Paint::Tinted(a, shares) => json!({"area": a, "tint": shares}),
+    };
+    for (k, v) in note.as_object().into_iter().flatten() {
+        out[k] = v.clone();
     }
+    out
 }
 
 /// A wear as the model's extras hold it.
@@ -241,7 +252,7 @@ struct Gathered {
     bone_at: HashMap<String, usize>,
     /// Each bone's move at each target, from the first build that has it.
     joints: Vec<Vec<[f64; 3]>>,
-    paints: Vec<Paint>,
+    paints: Vec<(Paint, Value)>,
     wears: Vec<Wear>,
     /// The parts some slider build gave other corners, with the slider: it doesn't move them.
     uneven: Vec<String>,
@@ -269,7 +280,7 @@ impl Gathered {
         }
     }
 
-    fn paint(&mut self, p: &Paint) -> u16 {
+    fn paint(&mut self, p: &(Paint, Value)) -> u16 {
         match self.paints.iter().position(|x| x == p) {
             Some(i) => i as u16,
             None => {
@@ -333,6 +344,7 @@ impl Gathered {
             paints: piece.paints.iter().map(|p| self.paint(p)).collect(),
             wears: piece.wears.iter().map(|w| self.wear(w)).collect(),
             mail: piece.mail.clone(),
+            pattern_at: piece.pattern_at.clone(),
             targets,
         }
     }
@@ -577,7 +589,7 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
         })
         .collect();
     let paints: Vec<u16> = (0..corners)
-        .map(|c| g.paint(&mesh.paint_list[mesh.paints[c] as usize].clone()))
+        .map(|c| g.paint(&(mesh.paint_list[mesh.paints[c] as usize].clone(), Value::Null)))
         .collect();
     let wears: Vec<u16> = (0..corners)
         .map(|c| match mesh.wears[c] {
@@ -596,6 +608,7 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
         paints,
         wears,
         mail: mesh.marks.iter().map(|&v| v as f32).collect(),
+        pattern_at: Vec::new(),
         targets: Vec::new(),
     };
     let mut places = Map::new();

@@ -829,6 +829,7 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         part_names: PARTS.map(String::from).to_vec(),
         paints,
         paint_list,
+        paint_notes: Vec::new(),
         wears: vec![0; n],
         wear_list: Vec::new(),
         frame_painting: None,
