@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_source::dungeon::{DUNGEONS, Dungeon};
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::land::Land;
-use wanderdelve_world::dungeons::ground_name;
+use wanderdelve_world::dungeons::{DungeonSky, Scenery, SkyKind, SkyTime, ground_name};
 
 use crate::Editing;
 use crate::packages::slug_for;
@@ -39,6 +39,8 @@ pub struct DungeonRow {
     /// How far you see in it, ft, where it's less than your own setting.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sight: Option<f64>,
+    /// What's seen over it and round it.
+    pub sky: DungeonSky,
 }
 
 /// What to set of a dungeon: each part given.
@@ -49,6 +51,10 @@ pub struct DungeonChange {
     pub players: Option<i64>,
     /// None in it goes back to seeing as far as your own setting.
     pub sight: Option<Option<f64>>,
+    /// Its kind of sky, time of day and scenery.
+    pub sky_kind: Option<SkyKind>,
+    pub time: Option<SkyTime>,
+    pub scenery: Option<Scenery>,
 }
 
 impl DungeonChange {
@@ -82,6 +88,18 @@ impl DungeonChange {
             }
             Some(_) => return Err("You see over 0 ft in a dungeon.".into()),
         }
+        if self.sky_kind.is_some() || self.time.is_some() || self.scenery.is_some() {
+            let mut sky = sky_of(settings);
+            sky.kind = self.sky_kind.unwrap_or(sky.kind);
+            sky.time = self.time.unwrap_or(sky.time);
+            sky.scenery = self.scenery.unwrap_or(sky.scenery);
+            // As it is unless it says is left unsaid.
+            if sky == DungeonSky::default() {
+                settings.remove("sky");
+            } else {
+                settings.insert("sky".into(), json!(sky));
+            }
+        }
         Ok(())
     }
 }
@@ -99,8 +117,17 @@ impl DungeonRow {
             levels: serde_json::from_value(levels).unwrap_or([1, 1]),
             players: settings.get("players").and_then(Value::as_i64).unwrap_or(1),
             sight: settings.get("sight").and_then(Value::as_f64),
+            sky: sky_of(settings),
         }
     }
+}
+
+/// What a dungeon's settings say is seen over it and round it.
+fn sky_of(settings: &Map<String, Value>) -> DungeonSky {
+    settings
+        .get("sky")
+        .and_then(|s| serde_json::from_value(s.clone()).ok())
+        .unwrap_or_default()
 }
 
 /// Dungeon `id`'s settings, or that there's none.
@@ -139,7 +166,7 @@ pub fn new_dungeon(folder: &Path, name: &str, change: &DungeonChange) -> Result<
         name: Some(name.into()),
         levels: Some([1, 1]),
         players: Some(1),
-        sight: None,
+        ..Default::default()
     };
     usual.set(&mut dungeon.settings)?;
     change.set(&mut dungeon.settings)?;

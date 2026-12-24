@@ -116,6 +116,21 @@ fn a_dungeon_is_added_set_up_opened_and_removed() {
     wait_for(&mut h, "Levels 1 to 4 · for up to 5");
     assert_eq!(read()["the-old-cellar"].settings["sight"], 300.0);
 
+    press(&mut h, "Settings");
+    h.get_by_label("Time of day").click();
+    testing::settle(&mut h);
+    click(&mut h, "Dusk");
+    h.get_by_label("Scenery").click();
+    testing::settle(&mut h);
+    click(&mut h, "Tiny island");
+    press(&mut h, "Save settings");
+    wait_for(&mut h, "Levels 1 to 4 · for up to 5");
+    let sky = &read()["the-old-cellar"].settings["sky"];
+    assert_eq!(
+        (&sky["time"], &sky["scenery"]),
+        (&"dusk".into(), &"tiny-island".into())
+    );
+
     h.get_by_role_and_label(Role::Button, "The Old Cellar").click();
     testing::wait_until(&mut h, "Level", "went as the editor opened", |h| {
         h.query_by_label("Level").is_some()

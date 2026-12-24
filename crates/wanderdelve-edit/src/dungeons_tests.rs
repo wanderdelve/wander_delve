@@ -13,7 +13,8 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
     let id = "the-old-cellar";
     assert_eq!(
         made,
-        json!({"id": id, "name": "The Old Cellar", "levels": [1, 1], "players": 1})
+        json!({"id": id, "name": "The Old Cellar", "levels": [1, 1], "players": 1,
+            "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}})
     );
     let again = delvedit(&["dungeon", "add", f, "--name", "The old cellar"]);
     assert!(again.is_err(), "there's one already");
@@ -37,7 +38,8 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
         "--sight",
         "300",
     ]);
-    let want = json!({"id": id, "name": "Cellar", "levels": [10, 12], "players": 5, "sight": 300.0});
+    let want = json!({"id": id, "name": "Cellar", "levels": [10, 12], "players": 5, "sight": 300.0,
+        "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}});
     assert_eq!(changed.unwrap(), want);
     for bad in [
         ["--levels", "0,2"],
@@ -45,11 +47,28 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
         ["--players", "0"],
         ["--sight", "nan"],
         ["--name", " "],
+        ["--sky", "astral"],
+        ["--time", "teatime"],
+        ["--scenery", "volcano"],
     ] {
         assert!(change(&bad).is_err(), "{bad:?}");
     }
     assert_eq!(delvedit(&["dungeon", "list", f]).unwrap(), json!([want]));
     assert!(change(&["--sight", "0"]).unwrap().get("sight").is_none());
+    let sky = change(&["--time", "dusk", "--scenery", "pine-mountains"]).unwrap();
+    assert_eq!(
+        sky["sky"],
+        json!({"kind": "plain", "time": "dusk", "scenery": "pine-mountains"})
+    );
+    let dark = change(&["--sky", "black"]).unwrap();
+    assert_eq!(dark["sky"]["time"], "dusk", "the rest kept");
+    let read = || Package::read(dir.path()).unwrap().dungeons[id].settings.clone();
+    assert_eq!(read()["sky"]["kind"], "black");
+    change(&["--sky", "plain", "--time", "afternoon", "--scenery", "plain"]).unwrap();
+    assert!(
+        read().get("sky").is_none(),
+        "as it is unless it says, it's left unsaid"
+    );
 
     delvedit(&["dungeon", "remove", f, "--id", id]).unwrap();
     assert_eq!(delvedit(&["dungeon", "list", f]).unwrap(), json!([]));

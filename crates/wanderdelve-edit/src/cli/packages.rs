@@ -9,6 +9,7 @@ use clap::Subcommand;
 use serde_json::json;
 use std::path::PathBuf;
 use wanderdelve_source::manifest::Version;
+use wanderdelve_world::dungeons::{Scenery, SkyKind, SkyTime};
 
 /// What `world` does.
 #[derive(Subcommand, Debug)]
@@ -191,6 +192,28 @@ pub struct DungeonSettings {
     /// How far you see in it, feet, where it's less than your own setting. 0 for as far as that.
     #[arg(long)]
     sight: Option<f64>,
+    /// Its kind of sky: plain, or black for the dark with nothing round it.
+    #[arg(long, value_parser = named(&SkyKind::ALL))]
+    sky: Option<SkyKind>,
+    /// Its time of day: dawn, morning, noon, afternoon, dusk, midnight, or world for the World's own.
+    #[arg(long, value_parser = named(&SkyTime::ALL))]
+    time: Option<SkyTime>,
+    /// What stands round it under its sky: plain, mountains, pine-mountains, deep-forest, tiny-island
+    /// or space-rock.
+    #[arg(long, value_parser = named(&Scenery::ALL))]
+    scenery: Option<Scenery>,
+}
+
+/// Reads one of `all` by its name, refusing any other.
+fn named<T: Copy + Send + Sync + 'static>(
+    all: &'static [(T, &'static str)],
+) -> impl Fn(&str) -> std::result::Result<T, String> + Clone {
+    move |s: &str| {
+        all.iter().find(|(_, n)| *n == s).map(|(t, _)| *t).ok_or_else(|| {
+            let names: Vec<&str> = all.iter().map(|(_, n)| *n).collect();
+            format!("one of {}", names.join(", "))
+        })
+    }
 }
 
 impl DungeonSettings {
@@ -200,6 +223,9 @@ impl DungeonSettings {
             levels: self.levels.map(|l| l.map(i64::from)),
             players: self.players,
             sight: self.sight.map(|ft| (ft != 0.0).then_some(ft)),
+            sky_kind: self.sky,
+            time: self.time,
+            scenery: self.scenery,
         }
     }
 }

@@ -1,7 +1,8 @@
-//! A package's dungeons on its page: each opens in the editor, and its name, levels, players and how
-//! far you see are set here, as a new one's are.
+//! A package's dungeons on its page: each opens in the editor, and its name, levels, players, how
+//! far you see and what's seen over it and round it are set here, as a new one's are.
 
 use wanderdelve_edit::dungeons::{DungeonChange, DungeonRow, change_dungeon, new_dungeon, remove_dungeon};
+use wanderdelve_world::dungeons::{DungeonSky, Scenery, SkyKind, SkyTime};
 
 use super::{PackageScreen, TILE_HEIGHT};
 use crate::screens::build::parts::{self, Tile};
@@ -22,6 +23,7 @@ pub(super) struct DungeonForm {
     levels: [i64; 2],
     players: i64,
     sight: Option<f64>,
+    sky: DungeonSky,
     /// Taking it away has been asked for once.
     removing: bool,
 }
@@ -34,9 +36,30 @@ impl Default for DungeonForm {
             levels: [1, 1],
             players: 1,
             sight: None,
+            sky: DungeonSky::default(),
             removing: false,
         }
     }
+}
+
+/// Each of `all` with its name as a picker shows it: "pine-mountains" as "Pine mountains", and the
+/// World's own time as "The World's".
+fn named<T: Copy>(all: &[(T, &str)]) -> Vec<(T, String)> {
+    all.iter()
+        .map(|(t, name)| {
+            let shown = match *name {
+                "world" => "The World's".to_string(),
+                _ => {
+                    let words = name.replace('-', " ");
+                    let mut chars = words.chars();
+                    chars
+                        .next()
+                        .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+                }
+            };
+            (*t, shown)
+        })
+        .collect()
 }
 
 /// What was clicked in the form.
@@ -58,6 +81,7 @@ impl DungeonForm {
             levels: row.levels,
             players: row.players,
             sight: row.sight,
+            sky: row.sky,
             removing: false,
         }
     }
@@ -68,6 +92,9 @@ impl DungeonForm {
             levels: Some(self.levels),
             players: Some(self.players),
             sight: Some(self.sight),
+            sky_kind: Some(self.sky.kind),
+            time: Some(self.sky.time),
+            scenery: Some(self.sky.scenery),
         }
     }
 
@@ -103,6 +130,21 @@ impl DungeonForm {
                 let drag = egui::DragValue::new(ft).range(SIGHT_RANGE_FT).suffix(" ft");
                 ui.add(drag).labelled_by(limit.id);
             }
+        });
+        ui.horizontal_wrapped(|ui| {
+            let sky = &mut self.sky;
+            let label = ui
+                .label("Sky")
+                .on_hover_text("Black is the dark, with nothing round it");
+            theme::choice(ui, label.id, &mut sky.kind, named(&SkyKind::ALL));
+            let label = ui.label("Time of day");
+            theme::choice(ui, label.id, &mut sky.time, named(&SkyTime::ALL));
+            ui.add_enabled_ui(sky.kind != SkyKind::Black, |ui| {
+                let label = ui
+                    .label("Scenery")
+                    .on_hover_text("What stands round it under its sky, never walked");
+                theme::choice(ui, label.id, &mut sky.scenery, named(&Scenery::ALL));
+            });
         });
         ui.horizontal(|ui| {
             let ready = !self.name.trim().is_empty();

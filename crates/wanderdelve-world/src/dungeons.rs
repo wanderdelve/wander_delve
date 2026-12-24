@@ -232,7 +232,7 @@ pub struct WorldEnd {
 /// What's seen over a dungeon and round it: a kind of sky at a time of day, over scenery that
 /// fades into it, or the dark. A plain sky in the afternoon over a plain unless its `dungeon.json`
 /// says.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
 pub struct DungeonSky {
     #[serde(default)]
     pub kind: SkyKind,
@@ -243,8 +243,8 @@ pub struct DungeonSky {
 }
 
 /// What's seen round a dungeon under its sky, out to where it fades into it. None of it is walked.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(from = "String")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(from = "String", into = "&'static str")]
 pub enum Scenery {
     /// Flat ground.
     #[default]
@@ -281,6 +281,12 @@ impl Scenery {
     }
 }
 
+impl From<Scenery> for &'static str {
+    fn from(s: Scenery) -> &'static str {
+        s.name()
+    }
+}
+
 impl From<String> for Scenery {
     fn from(name: String) -> Scenery {
         Self::ALL
@@ -291,8 +297,8 @@ impl From<String> for Scenery {
 }
 
 /// A kind of sky over a dungeon. One this game doesn't know of, a newer one's, is a plain one.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(from = "String")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(from = "String", into = "&'static str")]
 pub enum SkyKind {
     /// A Land's sky, over a plain fading into it.
     #[default]
@@ -302,8 +308,8 @@ pub enum SkyKind {
 }
 
 /// The time of day over a dungeon: one of a few, or the World's own as it runs.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(from = "String")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(from = "String", into = "&'static str")]
 pub enum SkyTime {
     World,
     Dawn,
@@ -325,6 +331,12 @@ impl SkyKind {
             .iter()
             .find(|(k, _)| *k == self)
             .map_or("plain", |(_, n)| n)
+    }
+}
+
+impl From<SkyKind> for &'static str {
+    fn from(k: SkyKind) -> &'static str {
+        k.name()
     }
 }
 
@@ -355,6 +367,12 @@ impl SkyTime {
             .iter()
             .find(|(t, _)| *t == self)
             .map_or("afternoon", |(_, n)| n)
+    }
+}
+
+impl From<SkyTime> for &'static str {
+    fn from(t: SkyTime) -> &'static str {
+        t.name()
     }
 }
 
