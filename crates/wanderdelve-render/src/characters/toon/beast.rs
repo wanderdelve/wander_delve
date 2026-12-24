@@ -48,6 +48,7 @@ pub fn leg_factor(look: &Look) -> f64 {
     0.7 + 0.3 * look.legs.clamp(0.0, 1.0)
 }
 
+pub mod bat;
 pub mod bird;
 pub mod crawler;
 pub mod dragon;
