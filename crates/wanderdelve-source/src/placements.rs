@@ -26,8 +26,15 @@ pub struct Placement {
     /// On the ground, how far over it it stands, feet, -8 to 7.75.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub lift: f64,
-    /// Degrees, in 64ths of a turn.
+    /// Its facing: degrees about the world's vertical, in 64ths of a turn.
     pub turn: f64,
+    /// Degrees it leans, about its own side-to-side axis: forward, toward where it faces, for more
+    /// than 0, back for less. Applied after its spin, before its facing.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub tilt: f64,
+    /// Degrees about its own upright axis, as built, before it's tilted and faced.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub spin: f64,
     /// A factor of its kind's size as built.
     pub scale: f64,
     /// Placed by hand, so tools that fill an area leave it alone.
@@ -114,6 +121,8 @@ impl Placement {
             at: vec![x, z],
             lift: 0.0,
             turn: 0.0,
+            tilt: 0.0,
+            spin: 0.0,
             scale: 1.0,
             by_hand: false,
             blocking: None,
@@ -163,6 +172,12 @@ impl Placement {
         }
         if !(0.0..360.0).contains(&self.turn) || (self.turn / TURN_STEP).fract() != 0.0 {
             return Err(format!("its turn {} isn't 64ths of a turn", self.turn));
+        }
+        if !(-180.0..=180.0).contains(&self.tilt) {
+            return Err(format!("its tilt {} isn't -180 to 180 degrees", self.tilt));
+        }
+        if !(0.0..360.0).contains(&self.spin) {
+            return Err(format!("its spin {} isn't 0 to under 360 degrees", self.spin));
         }
         if !self.scale.is_finite() || !(0.25..=5.0).contains(&self.scale) {
             return Err(format!("its scale {} isn't a quarter to 5", self.scale));
@@ -353,13 +368,15 @@ mod tests {
         );
         let mut lifted = tree(12034.25, 18220.5);
         lifted.turn = 90.0;
+        lifted.tilt = -12.5;
+        lifted.spin = 270.0;
         lifted.lift = -1.5;
         lifted.scale = 1.2311444133449163;
         let bytes = write_lines(&[chair.clone(), lifted.clone()]);
         let text = String::from_utf8(bytes.clone()).unwrap();
         assert_eq!(
             text,
-            "{\"kind\":\"stock-objects:b0mt8cr7\",\"at\":[12034.25,18220.5],\"lift\":-1.5,\"turn\":90.0,\"scale\":1.2311444133449163}\n\
+            "{\"kind\":\"stock-objects:b0mt8cr7\",\"at\":[12034.25,18220.5],\"lift\":-1.5,\"turn\":90.0,\"tilt\":-12.5,\"spin\":270.0,\"scale\":1.2311444133449163}\n\
              {\"kind\":\"bfur0035\",\"at\":[12040.0,61.5,18226.0],\"turn\":0.0,\"scale\":1.0,\"byHand\":true,\"blocking\":\"low\",\"id\":\"objpfz92\",\"settings\":{\"template\":\"bfur0035\",\"plain\":false}}\n"
         );
         assert_eq!(read_lines(&bytes, "x").unwrap(), vec![lifted, chair]);
@@ -401,6 +418,22 @@ mod tests {
             },
             Placement {
                 turn: 1.0,
+                ..ok.clone()
+            },
+            Placement {
+                tilt: 181.0,
+                ..ok.clone()
+            },
+            Placement {
+                tilt: f64::NAN,
+                ..ok.clone()
+            },
+            Placement {
+                spin: 360.0,
+                ..ok.clone()
+            },
+            Placement {
+                spin: -1.0,
                 ..ok.clone()
             },
             Placement {

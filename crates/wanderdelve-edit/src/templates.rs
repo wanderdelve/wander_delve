@@ -69,9 +69,15 @@ pub struct TemplateObject {
     /// Feet up from the anchor; without it, it stands on the ground.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y: Option<f64>,
-    /// Radians.
+    /// Radians it's turned about the vertical.
     #[serde(default)]
     pub yaw: f64,
+    /// Radians it leans forward about its own side-to-side axis, after its spin, before its yaw.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub tilt: f64,
+    /// Radians about its own upright axis, as built.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub spin: f64,
     #[serde(default = "one")]
     pub scale: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -84,6 +90,15 @@ pub struct TemplateObject {
 
 fn one() -> f64 {
     1.0
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
+/// Radians as a placement's degrees, to a ten-thousandth.
+fn degrees(radians: f64) -> f64 {
+    (radians.to_degrees() * 1e4).round() / 1e4
 }
 
 /// A structure a template places.
@@ -446,6 +461,8 @@ impl Editing {
                     p.at = vec![p.x(), round(up + y), p.z()];
                 }
                 p.turn = (o.yaw + turn.to_radians()).to_degrees();
+                p.tilt = degrees(o.tilt);
+                p.spin = degrees(o.spin).rem_euclid(360.0);
                 p.scale = o.scale;
                 let mut settings = Map::new();
                 if let Some(c) = &o.colors {
@@ -553,6 +570,8 @@ impl Editing {
                 at: [round(p.x() - ax), round(p.z() - az)],
                 y,
                 yaw: p.turn.to_radians(),
+                tilt: p.tilt.to_radians(),
+                spin: p.spin.to_radians(),
                 scale: p.scale,
                 colors: setting("colors").and_then(|c| serde_json::from_value(c).ok()),
                 texts: setting("texts").and_then(|t| t.as_object().cloned()),

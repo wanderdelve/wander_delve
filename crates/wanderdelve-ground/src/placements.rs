@@ -19,8 +19,12 @@ pub struct Placement {
     /// Continent feet.
     pub x: f64,
     pub z: f64,
-    /// Radians.
+    /// Its facing, radians about the world's vertical.
     pub yaw: f64,
+    /// Radians it leans forward about its own side-to-side axis, after its spin, before its yaw.
+    pub tilt: f64,
+    /// Radians about its own upright axis, as built.
+    pub spin: f64,
     pub scale: f64,
     /// Placed by hand, so tools that fill an area leave it alone.
     pub hand: bool,

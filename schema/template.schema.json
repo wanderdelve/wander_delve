@@ -72,6 +72,14 @@
             "type": "number",
             "description": "radians"
           },
+          "tilt": {
+            "type": "number",
+            "description": "radians it leans forward, toward where it faces, about its own side-to-side axis, after its spin and before its yaw; 0 when left out"
+          },
+          "spin": {
+            "type": "number",
+            "description": "radians about its own upright axis, as built; 0 when left out"
+          },
           "scale": {
             "type": "number",
             "exclusiveMinimum": 0

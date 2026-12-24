@@ -30,6 +30,8 @@ fn a_chunks_cells_make_its_tiles() {
         .insert((64 * CELLS + 65) as u32, [1 + 2 * 16 + 3 * 256; 16]);
     let mut oak = wanderdelve_source::Placement::new("oak", 4096.0 * 2.0 + 520.0, 100.0);
     oak.turn = 90.0;
+    oak.tilt = 45.0;
+    oak.spin = 180.0;
     oak.lift = 1.5;
     oak.by_hand = true;
     oak.blocking = Some(wanderdelve_source::placements::Blocking::Low);
@@ -70,6 +72,9 @@ fn a_chunks_cells_make_its_tiles() {
     let oak = &t1.placed[0];
     assert_eq!(oak.kind, "oak");
     assert!((oak.yaw - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+    assert!((oak.tilt - std::f64::consts::FRAC_PI_4).abs() < 1e-9);
+    assert!((oak.spin - std::f64::consts::PI).abs() < 1e-9);
+    assert_eq!((t0.placed[0].tilt, t0.placed[0].spin), (0.0, 0.0));
     assert!(!oak.absolute && oak.y == 1.5 && oak.hand);
     assert_eq!(oak.blocking, Some(Blocking::Low));
     assert_eq!(

@@ -132,7 +132,12 @@ pub struct StructureObject {
     pub kind: String,
     pub at: [f64; 2],
     pub up: f64,
+    /// Radians it's turned about the vertical.
     pub yaw: f64,
+    /// Radians it leans forward about its own side-to-side axis, after its spin, before its yaw.
+    pub tilt: f64,
+    /// Radians about its own upright axis, as built.
+    pub spin: f64,
     pub scale: f64,
     /// Its own colours, in place of its kind's `param` ones.
     #[serde(deserialize_with = "null_default")]
