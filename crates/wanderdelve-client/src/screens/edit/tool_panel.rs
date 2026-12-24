@@ -73,7 +73,10 @@ impl EditScreen {
         // As tall as a name and its padding, and no taller.
         spacing.interact_size.y = 0.0;
         let indoors = self.indoors();
-        let shown = |tool: &Tool| !indoors || tool.indoors();
+        let shown = |tool: &Tool| match indoors {
+            true => tool.indoors(),
+            false => !tool.dungeon_only(),
+        };
         let groups = Tool::GROUPS
             .into_iter()
             .filter(|(_, tools)| tools.iter().any(shown));
@@ -112,7 +115,7 @@ impl EditScreen {
 
     /// In a dungeon, the height things go at where there's no floor to point at.
     fn level_row(&mut self, ui: &mut egui::Ui) {
-        if !self.indoors() || self.brush.tool == Tool::Pick {
+        if !self.indoors() || matches!(self.brush.tool, Tool::Pick | Tool::Graph) {
             return;
         }
         ui.horizontal(|ui| {
@@ -166,6 +169,7 @@ impl EditScreen {
             Tool::Graveyard | Tool::Arrival => self.marker_tools(ui),
             Tool::Portal => self.portal_tools(ui),
             Tool::Linkstone => self.linkstone_tools(ui),
+            Tool::Graph => self.graph_tools(ui),
             Tool::Gather => self.gather_tools(ui),
             Tool::Zone => self.zone_tools(ui),
             Tool::Location => self.location_tools(ui),

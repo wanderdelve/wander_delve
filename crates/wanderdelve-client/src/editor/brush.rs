@@ -38,6 +38,8 @@ pub enum Tool {
     Arrival,
     Portal,
     Linkstone,
+    /// A dungeon's graph: its sections, spaces, paths and routes.
+    Graph,
     Gather,
     Zone,
     Location,
@@ -77,7 +79,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 59] = [
+    pub const ALL: [Tool; 60] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -107,6 +109,7 @@ impl Tool {
         Tool::Arrival,
         Tool::Portal,
         Tool::Linkstone,
+        Tool::Graph,
         Tool::Gather,
         Tool::Zone,
         Tool::Location,
@@ -144,6 +147,7 @@ impl Tool {
         (
             "Plan",
             &[
+                Tool::Graph,
                 Tool::Zone,
                 Tool::Location,
                 Tool::Area,
@@ -240,7 +244,13 @@ impl Tool {
                 | Tool::Portal
                 | Tool::Linkstone
                 | Tool::Measure
+                | Tool::Graph
         )
+    }
+
+    /// Whether it works only in a dungeon.
+    pub fn dungeon_only(self) -> bool {
+        self == Tool::Graph
     }
 
     pub fn name(self) -> &'static str {
@@ -274,6 +284,7 @@ impl Tool {
             Tool::Arrival => "Arrivals",
             Tool::Portal => "Portals",
             Tool::Linkstone => "Linkstones",
+            Tool::Graph => "Graph",
             Tool::Gather => "Gathering",
             Tool::Zone => "Zones",
             Tool::Location => "Locations",
@@ -356,6 +367,7 @@ impl Tool {
             Tool::Portal => {
                 "Click to add a portal's end, or one to pick it  ·  drag it to move, its handle to face  ·  you come out 4 ft in front of it  ·  Delete takes away"
             }
+            Tool::Graph => "Click in a section to add a space, or on one to pick it",
             Tool::Linkstone => {
                 "Click to add a Linkstone, or one to pick it  ·  drag it to move, its handle to face  ·  Delete takes away"
             }
@@ -622,6 +634,7 @@ impl Brush {
             | Tool::Arrival
             | Tool::Portal
             | Tool::Linkstone
+            | Tool::Graph
             | Tool::Gather
             | Tool::Zone
             | Tool::Location

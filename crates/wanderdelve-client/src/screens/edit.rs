@@ -179,6 +179,8 @@ pub struct EditScreen {
     marking: crate::editor::markers::Markers,
     portaling: portals::Portaling,
     linking: linkstones::Linking,
+    /// The Graph tool's state.
+    graphing: graph::Graphing,
     marker_name: Option<String>,
     /// The Gathering tool's state.
     gathering: gathering::Gathering,
@@ -265,6 +267,7 @@ mod finds;
 mod flow;
 mod gathering;
 mod grabs;
+mod graph;
 mod ground;
 mod ladder_spots;
 mod lights;
@@ -418,6 +421,7 @@ impl EditScreen {
             marking: Default::default(),
             portaling: Default::default(),
             linking: Default::default(),
+            graphing: Default::default(),
             marker_name: None,
             gathering: Default::default(),
             zoning: Default::default(),
@@ -750,6 +754,7 @@ impl EditScreen {
             Tool::Graveyard | Tool::Arrival => self.marking.picked.take().is_some(),
             Tool::Portal => self.portaling.markers.picked.take().is_some(),
             Tool::Linkstone => self.linking.markers.picked.take().is_some(),
+            Tool::Graph => self.graphing.escape(),
             Tool::Zone => self.zoning.escape(),
             Tool::SpawnArea => self.spawn_escape(),
             Tool::Area | Tool::Worn => self.outlined_escape(),
@@ -1205,7 +1210,11 @@ impl Screen for EditScreen {
         self.water_window(ui.ctx());
         self.cave_window(ui.ctx());
         self.keys(ui);
-        self.view(ui, shared);
+        // A dungeon's graph takes the view's place.
+        match self.brush.tool == Tool::Graph && self.indoors() {
+            true => self.graph_view(ui),
+            false => self.view(ui, shared),
+        }
         let records = self.ask_to_save_first(ui.ctx());
         if !matches!(records, Nav::Stay) {
             nav = records;
