@@ -386,7 +386,12 @@ pub fn drawn_kind(kind: &str, looks: Option<&Looks>) -> String {
         .iter()
         .map(|(name, text)| format!("{name}={text}"))
         .collect();
-    format!("{kind}~{}~{}", looks.colors.join(","), texts.join(";"))
+    let segments = if looks.segments > 1 {
+        format!("~{}", looks.segments)
+    } else {
+        String::new()
+    };
+    format!("{kind}~{}~{}{segments}", looks.colors.join(","), texts.join(";"))
 }
 
 /// What a tile's objects are: its copies of each kind there's anything to draw of, and the meshes
@@ -416,6 +421,10 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
             continue;
         };
         let looks = placed.looks.as_deref();
+        let recipe = match looks.map_or(1, |l| l.segments) {
+            0 | 1 => recipe,
+            n => std::sync::Arc::new(recipe.repeated(n)),
+        };
         let mut drawn = |kind: String, recipe: Option<&Recipe>| {
             *built.entry(kind.clone()).or_insert_with(|| {
                 let (parts, images) = recipe.map(|r| parts(source, &kind, r, looks)).unwrap_or_default();

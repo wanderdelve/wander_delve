@@ -53,12 +53,14 @@ pub fn placement_blocking(p: &Placement, kind: Option<&SolidRecipe>) -> Blocking
     }
 }
 
-/// How a placement's settings say it looks beyond its kind: its palette parameters' colours,
-/// "#rrggbb" each in order, and its signs' wording, by each sign's name.
+/// How a placement says it looks beyond its kind: its palette parameters' colours, "#rrggbb" each
+/// in order, and its signs' wording, by each sign's name, as its settings say; and how many
+/// segments of a repeating kind it has, 0 or 1 for one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct Looks {
     pub colors: Vec<String>,
     pub texts: BTreeMap<String, String>,
+    pub segments: u16,
 }
 
 impl Placement {
@@ -79,7 +81,12 @@ impl Placement {
     /// How its settings say it looks, or None where they say nothing of it. What isn't a string
     /// is left out.
     pub fn looks(&self) -> Option<Looks> {
-        let settings: serde_json::Value = serde_json::from_str(self.settings.as_deref()?).ok()?;
+        let segments = self.segments;
+        let settings: serde_json::Value = self
+            .settings
+            .as_deref()
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or_default();
         let colors: Vec<String> = settings["colors"]
             .as_array()
             .into_iter()
@@ -92,7 +99,11 @@ impl Placement {
             .flatten()
             .filter_map(|(name, text)| Some((name.clone(), text.as_str()?.to_string())))
             .collect();
-        (!colors.is_empty() || !texts.is_empty()).then_some(Looks { colors, texts })
+        (!colors.is_empty() || !texts.is_empty() || segments > 1).then_some(Looks {
+            colors,
+            texts,
+            segments,
+        })
     }
 }
 
@@ -132,5 +143,19 @@ mod tests {
             placement_blocking(&own(Some(Blocking::None)), Some(&recipe(false, false))),
             Blocking::None
         );
+    }
+
+    #[test]
+    fn a_placement_of_more_than_one_segment_looks_its_own() {
+        let segments = |n, settings: Option<&str>| Placement {
+            segments: n,
+            settings: settings.map(String::from),
+            ..Default::default()
+        };
+        assert_eq!(segments(1, None).looks(), None);
+        assert_eq!(segments(3, None).looks().unwrap().segments, 3);
+        let red = segments(4, Some(r##"{"colors": ["#aa2020"]}"##)).looks().unwrap();
+        assert_eq!((red.colors, red.segments), (vec!["#aa2020".to_string()], 4));
+        assert_eq!(segments(1, Some("not json")).looks(), None);
     }
 }

@@ -416,11 +416,25 @@ impl crate::ground::tiles::TileSource for Placed {
         if (tx, tz) == (5, 0) {
             return vec![at("bvill014", 1.0, 1.0, 6.0)];
         }
+        if (tx, tz) == (8, 0) {
+            let long = wanderdelve_ground::Looks {
+                segments: 3,
+                ..Default::default()
+            };
+            return vec![
+                at("fence", 1.0, 1.0, 4.0),
+                crate::ground::tiles::PlacedObject {
+                    looks: Some(std::sync::Arc::new(long)),
+                    ..at("fence", 9.0, 1.0, 4.0)
+                },
+            ];
+        }
         if (tx, tz) == (6, 0) {
             let looks = |colors: &[&str], east: &str| {
                 Some(std::sync::Arc::new(wanderdelve_ground::Looks {
                     colors: colors.iter().map(|c| c.to_string()).collect(),
                     texts: [("east".to_string(), east.to_string())].into_iter().collect(),
+                    segments: 0,
                 }))
             };
             let red = looks(&["#aa2020"], "OAKBY");
@@ -946,6 +960,42 @@ fn signs_show_their_words_in_their_ink() {
         assert_eq!(sign.levels, [layout.rgba([0, 0, 0])], "{}", text.text);
     }
     assert_eq!(made.pictures.len(), 2);
+}
+
+/// A fence: a post where it starts, a panel each segment, and an end post past the last.
+fn fence() -> super::recipe::Recipe {
+    super::recipe::Recipe::parse(
+        br##"{"palette": [{"color": "#806040"}], "step": [4, 0, 0], "pieces": [
+            {"type": "box", "size": [0.5, 4, 0.5], "at": [0, 2, 0], "turn": [0, 0, 0]},
+            {"type": "box", "size": [4, 1, 0.25], "at": [2, 2, 0], "turn": [0, 0, 0], "repeat": "each"},
+            {"type": "box", "size": [0.5, 4, 0.5], "at": [4, 2, 0], "turn": [0, 0, 0], "repeat": "end"}]}"##,
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_repeating_object_puts_its_pieces_a_step_apart_each_segment_and_its_end_past_the_last() {
+    let fence = fence();
+    let at = |r: &super::recipe::Recipe| r.pieces.iter().map(|p| p.at[0]).collect::<Vec<_>>();
+    assert_eq!(at(&fence.repeated(1)), [0.0, 2.0, 4.0], "as it is");
+    assert_eq!(at(&fence.repeated(0)), [0.0, 2.0, 4.0], "as for one");
+    assert_eq!(at(&fence.repeated(3)), [0.0, 2.0, 6.0, 10.0, 12.0]);
+    let still = super::recipe::Recipe {
+        step: None,
+        ..fence.clone()
+    };
+    assert_eq!(at(&still.repeated(3)), [0.0, 2.0, 4.0], "no step, no repeats");
+
+    let mut recipes = std::collections::HashMap::new();
+    recipes.insert("fence".to_string(), std::sync::Arc::new(fence));
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
+    let made = crate::passes::objects::make(&source, (8, 0), &mut Default::default());
+    let corners = |kind: &str| {
+        let parts = &made.meshes.iter().find(|(k, _)| k == kind).unwrap().1;
+        parts.iter().map(|p| p.corners.len()).sum::<usize>()
+    };
+    // A box is 36 corners: three pieces for one segment, five for three.
+    assert_eq!((corners("fence"), corners("fence~~~3")), (3 * 36, 5 * 36));
 }
 
 #[test]

@@ -140,6 +140,36 @@ impl Recipe {
         serde_json::from_slice(bytes)
     }
 
+    /// It with `segments` segments: each piece marked to repeat each segment put that many times,
+    /// a step further each time, and each marked for the end put a step further for each segment
+    /// past the first. As it is without a step.
+    pub fn repeated(&self, segments: u16) -> Recipe {
+        let Some(step) = self.step else {
+            return self.clone();
+        };
+        let n = usize::from(segments.max(1));
+        let moved = |p: &Piece, k: usize| {
+            let mut p = p.clone();
+            for (at, by) in p.at.iter_mut().zip(step) {
+                *at += by * k as f64;
+            }
+            p
+        };
+        let pieces = self
+            .pieces
+            .iter()
+            .flat_map(|p| match p.repeat {
+                None => vec![p.clone()],
+                Some(Repeat::Each) => (0..n).map(|k| moved(p, k)).collect(),
+                Some(Repeat::End) => vec![moved(p, n - 1)],
+            })
+            .collect();
+        Recipe {
+            pieces,
+            ..self.clone()
+        }
+    }
+
     /// Its palette's colours, the `param` ones taken in turn from `params` where it has them.
     pub fn colors<'a>(&'a self, params: &'a [String]) -> Vec<&'a str> {
         let mut n = 0;
