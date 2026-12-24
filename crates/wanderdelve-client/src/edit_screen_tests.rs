@@ -2296,6 +2296,8 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     wait_until_shows(&mut harness, "lowest height is over its highest");
     let spawns = records_saved(&mut harness, &dir, "spawns");
     assert_eq!(spawns[0]["leash"]["heights"], json!([-1000, 1000]), "refused");
+    retype(&mut harness, "Lowest", "900");
+    wait_until_shows(&mut harness, "its own leash would send it home");
     retype(&mut harness, "Highest", "");
     let spawns = records_saved(&mut harness, &dir, "spawns");
     assert!(spawns[0]["leash"].get("heights").is_none(), "any height");

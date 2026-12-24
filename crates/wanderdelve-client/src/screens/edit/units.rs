@@ -18,6 +18,7 @@ use crate::editor::view::View;
 
 const MOB: egui::Color32 = egui::Color32::from_rgb(240, 150, 90);
 const PATROL: egui::Color32 = egui::Color32::from_rgb(200, 200, 255);
+const LEASH: egui::Color32 = egui::Color32::from_rgb(255, 210, 80);
 /// The most kinds suggested under what's typed.
 const MOST_KINDS: usize = 8;
 
@@ -902,8 +903,8 @@ impl EditScreen {
         }
     }
 
-    /// The mobs and NPCs over the view, the one picked's patrol and rest area, and red where
-    /// something's wrong.
+    /// The mobs and NPCs over the view, the one picked's patrol, rest area and leash region, and
+    /// red where something's wrong, as a mob standing outside its own leash.
     pub(super) fn draw_units(
         &mut self,
         painter: &egui::Painter,
@@ -1001,6 +1002,12 @@ impl EditScreen {
             for k in 0..rest.len() {
                 if let (Some(a), Some(b)) = (view.spot(rest[k]), view.spot(rest[(k + 1) % rest.len()])) {
                     painter.line_segment([a, b], egui::Stroke::new(2.0, NPC));
+                }
+            }
+            let leash = u.leash().map(|l| l.corners).unwrap_or_default();
+            for k in 0..leash.len() {
+                if let (Some(a), Some(b)) = (view.spot(leash[k]), view.spot(leash[(k + 1) % leash.len()])) {
+                    painter.line_segment([a, b], egui::Stroke::new(2.0, LEASH));
                 }
             }
         }
