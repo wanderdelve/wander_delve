@@ -12,6 +12,9 @@ mod finds_tests;
 mod flow;
 #[cfg(test)]
 mod flow_tests;
+mod graph;
+#[cfg(test)]
+mod graph_tests;
 mod ground;
 #[cfg(test)]
 mod ground_tests;
@@ -38,6 +41,7 @@ mod surface;
 mod surface_tests;
 
 use definitions::DefinitionCommand;
+use graph::GraphCommand;
 use ground::{WaterCommand, apply_op, erode, run_ops, water};
 use layout::{
     AreaCommand, LocationCommand, PinCommand, RegionCommand, RoadCommand, RouteCommand, WornCommand,
@@ -500,6 +504,11 @@ pub enum Command {
     /// lists, changes and removes them.
     #[command(subcommand)]
     Portal(PortalCommand),
+    /// Designs a dungeon's graph, the first stage of building one: its sections in order, the spaces in
+    /// each, the paths that join spaces and the routes drawn through them. Each command needs
+    /// --dungeon.
+    #[command(subcommand)]
+    Graph(GraphCommand),
     /// Places Linkstones, the glowing spheres you travel between, on a Land or in a dungeon, connects
     /// them to each other, and lists, changes and removes them.
     #[command(subcommand)]
@@ -1129,6 +1138,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Arrival(c) => arrival(c),
         Command::Dungeon(c) => dungeon(c),
         Command::Portal(c) => portal(c),
+        Command::Graph(c) => graph::graph(c),
         Command::Linkstone(c) => linkstone(c),
         Command::Loot(c) => loot(c),
         Command::SpawnArea(c) => spawn_area(c),

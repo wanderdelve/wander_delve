@@ -613,3 +613,118 @@ impl Editing {
         out
     }
 }
+
+/// `n` and `one` or its plural, as "1 space" or "3 spaces".
+fn counted(n: usize, one: &str) -> String {
+    match n {
+        1 => format!("1 {one}"),
+        _ => format!("{n} {one}s"),
+    }
+}
+
+/// `graph` as an outline to read, for the dungeon called `name`: its sections in order, each space
+/// with the paths that start from it, which are listed once, under the first of their two spaces,
+/// and then its routes, with where each is broken.
+pub fn outline(graph: &Graph, name: &str) -> String {
+    let mut out = format!(
+        "{name}: {}, {}, {}, {}\n",
+        counted(graph.sections.len(), "section"),
+        counted(graph.spaces.len(), "space"),
+        counted(graph.paths.len(), "path"),
+        counted(graph.routes.len(), "route"),
+    );
+    let called = |id: &str| match graph.space(id) {
+        Some(s) => format!("{} ({id})", s.name),
+        None => format!("{id}, which isn't a space"),
+    };
+    let mut order: Vec<&str> = graph
+        .sections
+        .iter()
+        .flat_map(|s| s.spaces.iter().map(String::as_str))
+        .collect();
+    let homeless = graph.spaces.iter().filter(|s| graph.section_of(&s.id).is_none());
+    order.extend(homeless.map(|s| s.id.as_str()));
+    let place = |id: &str| order.iter().position(|o| *o == id).unwrap_or(usize::MAX);
+    let space_lines = |out: &mut String, id: &str| {
+        let Some(s) = graph.space(id) else {
+            out.push_str(&format!("   - {id}, which isn't a space\n"));
+            return;
+        };
+        let mut line = format!("   - {} ({}), {}", s.name, s.id, s.kind.name());
+        if s.encounters > 0 {
+            line.push_str(&format!(", {}", counted(s.encounters as usize, "encounter")));
+        }
+        if let Some(note) = &s.note {
+            line.push_str(&format!(": {note}"));
+        }
+        out.push_str(&line);
+        out.push('\n');
+        let home = graph.section_of(id).map(|s| s.id.as_str());
+        for p in &graph.paths {
+            let Some(other) = p.other(id) else { continue };
+            if place(other) < place(id) || (place(other) == place(id) && p.between[0] != id) {
+                continue;
+            }
+            let mut line = format!("       to {}", called(other));
+            let theirs = graph.section_of(other);
+            if theirs.map(|s| s.id.as_str()) != home {
+                let name = theirs.map(|s| s.name.as_str()).unwrap_or("no section");
+                line.push_str(&format!(" in {name}"));
+            }
+            if p.gate {
+                line.push_str(", gated");
+            }
+            if let Some(note) = &p.note {
+                line.push_str(&format!(": {note}"));
+            }
+            out.push_str(&line);
+            out.push('\n');
+        }
+    };
+    for section in &graph.sections {
+        out.push_str(&format!(
+            "\n{}. {} ({})\n",
+            section.order, section.name, section.id
+        ));
+        if let Some(note) = &section.note {
+            out.push_str(&format!("   {note}\n"));
+        }
+        for id in &section.spaces {
+            space_lines(&mut out, id);
+        }
+    }
+    let homeless: Vec<&Space> = graph
+        .spaces
+        .iter()
+        .filter(|s| graph.section_of(&s.id).is_none())
+        .collect();
+    if !homeless.is_empty() {
+        out.push_str("\nIn no section\n");
+        for s in homeless {
+            space_lines(&mut out, &s.id);
+        }
+    }
+    if !graph.routes.is_empty() {
+        out.push_str("\nRoutes\n");
+    }
+    for route in &graph.routes {
+        let names: Vec<String> = route
+            .spaces
+            .iter()
+            .map(|id| graph.space(id).map_or(id.clone(), |s| s.name.clone()))
+            .collect();
+        out.push_str(&format!(
+            "   - {} ({}): {}\n",
+            route.name,
+            route.id,
+            names.join(" > ")
+        ));
+        if let Some(note) = &route.note {
+            out.push_str(&format!("       {note}\n"));
+        }
+        for [a, b] in graph.breaks(route) {
+            out.push_str(&format!("       broken: no path from {a} to {b}\n"));
+        }
+    }
+    out
+}

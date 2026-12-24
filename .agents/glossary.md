@@ -31,6 +31,14 @@
 - **Breadcrumb:** a quest that sends you to another.
 - **Secret:** an object a player finds once, off the ways quests take.
 
+## Designing a dungeon
+
+- **Graph:** a dungeon's first design stage, its sections, spaces, paths and routes.
+- **Section:** a part of a dungeon, holding spaces in order.
+- **Space:** a place a group might stand: a room, a clearing, a ledge or a cavern. Not "room", which is a structure's.
+- **Path:** what joins two spaces in a graph. **Gated:** a path that starts out not traversable.
+- **Route:** a way through a graph that's meant, its spaces in order. A dungeon has no main route unless it has only one.
+
 ## Caves
 
 - **Network:** a named set of connected caves.

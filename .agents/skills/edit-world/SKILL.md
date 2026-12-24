@@ -98,6 +98,7 @@ Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air
 | Creatures and NPCs, placed | `unit`, `spawn-area`, `npc-plan place` |
 | Where characters start, and ghosts go | `arrival`, `graveyard` |
 | Dungeons | `dungeon add`, `change`, `list` and `remove`. Place things in one with `--dungeon <id>` in place of `--land`, each with its `--y` |
+| A dungeon's graph, its first design stage | `graph section`, `graph space`, `graph path` and `graph route`, each `add`, `change` and `remove`, all with `--dungeon`; `graph show` prints it as an outline |
 | Ways into a dungeon | `portal add` once on a Land and once with `--dungeon`, both with the same `--name`; `portal list`, `change` and `remove` |
 | Linkstones, the glowing spheres you travel between | `linkstone add --name`, on a Land or with `--dungeon`, then `linkstone connect --id --to NAME`; `--title` is what players see it called, and `--arrive` the way they face there; `linkstone list`, `change`, `disconnect` and `remove` |
 | Outlines that quests and inns name | `area`, below |
@@ -172,7 +173,7 @@ delvedit worn add $W --point 820,600 --point 900,600 --point 900,680 --point 820
 | Command | What it finds |
 |---|---|
 | `validate $W --packages $P` | Anything that would stop the package being built |
-| `check ready $W --packages $P` | What can't work as it is: roads, units, caves you can't leave, joins you can't walk through, portals and Linkstones joined to nothing, a dungeon's rooms and mobs you can't walk to (`--dungeon ID`), mobs that could attack you where a portal or Linkstone brings you, broken lore links, origins that can't be played |
+| `check ready $W --packages $P` | What can't work as it is: roads, units, caves you can't leave, joins you can't walk through, portals and Linkstones joined to nothing, a dungeon's rooms and mobs you can't walk to and its graph's broken routes (`--dungeon ID`), mobs that could attack you where a portal or Linkstone brings you, broken lore links, origins that can't be played |
 | `review $W --zone ID --packages $P` | What's wrong in a zone, each with what to do about it. With `--show` it lists its hubs and mobs as they're judged, and with `--professions` whether each profession can level there |
 | `zone check $W --id ID` | A zone's size, hubs and camps against [zone sizes](../../../docs/zones.md), and its neighbours |
 | `check hubs $W --zone ID` | Hubs that can see each other over the ground |
