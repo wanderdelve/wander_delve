@@ -121,6 +121,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("sky", source(include_str!("sky.wgsl"))),
         ("skyline", source(include_str!("skyline.wgsl"))),
         ("sea", source(include_str!("sea.wgsl"))),
+        ("scenery", source(include_str!("scenery.wgsl"))),
         ("ground", source(include_str!("ground.wgsl"))),
         ("far ground", source(include_str!("far.wgsl"))),
         ("caves", source(include_str!("caves.wgsl"))),

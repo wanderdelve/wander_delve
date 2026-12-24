@@ -5,7 +5,10 @@ use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
 use crate::scenery::Scenery;
 
 /// The rings and parts round each the shader draws: two triangles a part.
-const VERTICES: u32 = 64 * 128 * 6;
+const VERTICES: u32 = 96 * 256 * 6;
+/// The trees the shader puts, and each one's corners: two triangles a side.
+const TREES: u32 = 12000;
+const TREE_VERTICES: u32 = 7 * 8 * 3;
 
 /// The scenery as the shader reads it.
 #[repr(C)]
@@ -17,8 +20,54 @@ struct Uniform {
 
 pub struct SceneryPass {
     pipeline: wgpu::RenderPipeline,
+    trees: wgpu::RenderPipeline,
+    /// Whether the scenery has trees.
+    wooded: bool,
     uniform: wgpu::Buffer,
     bind: wgpu::BindGroup,
+}
+
+/// The pipeline drawing with the shader's vertex and fragment `entries`.
+fn make(
+    device: &wgpu::Device,
+    context: &Context<'_>,
+    layout: &wgpu::PipelineLayout,
+    module: &wgpu::ShaderModule,
+    entries: (&str, &str),
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("scenery"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some(entries.0),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(entries.1),
+            compilation_options: Default::default(),
+            targets: &[Some(COLOR_FORMAT.into())],
+        }),
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: context.samples,
+            ..Default::default()
+        },
+        multiview_mask: None,
+        cache: context.cache,
+    })
 }
 
 /// Which a scenery is, as the shader numbers them.
@@ -62,41 +111,12 @@ impl SceneryPass {
             bind_group_layouts: &[Some(context.frame_layout), Some(&uniform_layout)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("scenery"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(COLOR_FORMAT.into())],
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: context.samples,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: context.cache,
-        });
+        let pipeline = make(device, context, &layout, &module, ("vs", "fs"));
+        let trees = make(device, context, &layout, &module, ("vs_trees", "fs_trees"));
         SceneryPass {
             pipeline,
+            trees,
+            wooded: false,
             uniform,
             bind,
         }
@@ -110,6 +130,7 @@ impl Pass for SceneryPass {
 
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
         let Some(b) = prepare.backdrop else {
+            self.wooded = false;
             return;
         };
         let [x, z] = b.middle();
@@ -121,11 +142,16 @@ impl Pass for SceneryPass {
             .gpu
             .queue
             .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
+        self.wooded = matches!(b.scenery, Scenery::PineMountains | Scenery::DeepForest);
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.bind, &[]);
         pass.draw(0..VERTICES, 0..1);
+        if self.wooded {
+            pass.set_pipeline(&self.trees);
+            pass.draw(0..TREE_VERTICES, 0..TREES);
+        }
     }
 }

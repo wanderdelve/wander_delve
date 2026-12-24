@@ -1489,6 +1489,60 @@ fn a_dungeon_is_dark_round_its_structures_or_has_a_sky_over_scenery() {
 
 #[test]
 #[ignore = "needs a GPU"]
+fn a_dungeons_mountains_and_forests_rise_round_it_past_where_its_plain_is_flat() {
+    use crate::scenery::{Backdrop, Scenery};
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Walled));
+    renderer.sky = crate::sky::Sky::at(&crate::day_night::sky_at(
+        crate::day_night::at_time(wanderdelve_world::dungeons::SkyTime::Afternoon).unwrap(),
+    ));
+    // On its roof, looking out over what's round it.
+    let camera = Camera {
+        at: Vec3::new(115.0, 40.0, 112.0),
+        heading: 200.0,
+        tilt: 2.0,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    let mut draw = |scenery: Scenery| {
+        renderer.backdrop = Some(Backdrop {
+            scenery,
+            extent: [100.0, 100.0, 130.0, 124.0],
+            foot_ft: 0.0,
+        });
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image
+                .save(format!("{dir}/scenery-{}.png", scenery.name()))
+                .unwrap();
+        }
+        image
+    };
+    let plain = draw(Scenery::Plain);
+    // How many of the pixels over the plain's horizon aren't the plain's sky.
+    let over = |image: &image::RgbaImage| {
+        let mut n = 0;
+        for y in 50..95 {
+            for x in 0..320 {
+                let (a, b) = (image.get_pixel(x, y).0, plain.get_pixel(x, y).0);
+                let gap: i32 = (0..3).map(|k| (i32::from(a[k]) - i32::from(b[k])).abs()).sum();
+                n += i32::from(gap > 30);
+            }
+        }
+        n
+    };
+    for scenery in [Scenery::Mountains, Scenery::PineMountains, Scenery::DeepForest] {
+        let image = draw(scenery);
+        assert!(over(&image) > 1000, "{scenery:?} stands up over the horizon");
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
 fn draws_the_marks_a_structures_theme_scatters() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
