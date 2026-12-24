@@ -36,6 +36,10 @@ pub enum ObjectCommand {
         /// A factor of its kind's size, a quarter to 5.
         #[arg(long, default_value_t = 1.0)]
         scale: f64,
+        /// How many segments a repeating kind has, as a fence's panels or a ladder's rungs, 1 to
+        /// 256.
+        #[arg(long, default_value_t = 1)]
+        segments: u16,
         /// On the ground, how far over it, -8 to 7.75 ft.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         lift: f64,
@@ -82,7 +86,7 @@ pub enum ObjectCommand {
         #[arg(long = "pick", value_parser = place, allow_hyphen_values = true, required = true)]
         picks: Vec<[f64; 2]>,
         /// The change, as JSON: any of `scale`, `lift`, `tilt` and `spin` (degrees, as `place`
-        /// takes them), `blocking` (none, low, full or as-kind),
+        /// takes them), `segments`, `blocking` (none, low, full or as-kind),
         /// `night` (true, false or as-kind), `keepHeight` and `settings`, whose `label`, `text`,
         /// `look`, `inLibrary`, `set`, `loot`, `secret`, `present`, `texts` and `colors` are set, or
         /// taken away by null. `text` is what it says when it's read. `texts` is what's written on
@@ -892,6 +896,7 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
             tilt,
             spin,
             scale,
+            segments,
             lift,
         } => {
             let mut editing = editing(&land)?;
@@ -902,6 +907,7 @@ pub(super) fn object(command: ObjectCommand) -> Result<Printed> {
             (p.turn, p.scale, p.lift) = (clockwise::degrees(turn), scale, lift);
             p.tilt = crate::placing::ten_thousandth(tilt);
             p.spin = crate::placing::ten_thousandth(clockwise::degrees(spin)) % 360.0;
+            p.segments = segments;
             let placed = editing.place_object(p).map_err(anyhow::Error::msg)?;
             saved(editing, clockwise::objects(serde_json::to_value(placed)?))
         }

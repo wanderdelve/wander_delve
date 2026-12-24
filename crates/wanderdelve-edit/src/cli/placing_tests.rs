@@ -91,8 +91,6 @@ fn object_change_sets_a_signs_words_and_colors() {
     assert!(gone[0].get("settings").is_none());
 }
 
-/// Every turn the commands take and print goes clockwise from above, whichever way the Land keeps
-/// it: a structure's that way, an object's, a slab's, a unit's and an arrival's the other.
 #[test]
 fn an_object_is_placed_and_changed_tilted_and_spun_its_spin_clockwise() {
     let dir = hills();
@@ -157,6 +155,31 @@ fn an_object_is_placed_and_changed_tilted_and_spun_its_spin_clockwise() {
     );
 }
 
+#[test]
+fn a_repeating_object_is_placed_and_changed_by_its_segments() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let run = |args: &[&str]| delvedit(&[&args[..2], &[f], &args[2..]].concat());
+    let placed = run(&[
+        "object",
+        "place",
+        "--kind",
+        "stock-objects:rock",
+        "--at",
+        "100,200",
+        "--segments",
+        "12",
+    ])
+    .unwrap();
+    assert_eq!(placed["segments"], 12);
+    let changed = run(&["object", "change", "--pick", "100,200", r#"{"segments": 1}"#]).unwrap();
+    assert!(changed[0].get("segments").is_none(), "left out at 1");
+    let refused = run(&["object", "change", "--pick", "100,200", r#"{"segments": 300}"#]).unwrap_err();
+    assert!(refused.to_string().contains("segments"), "{refused}");
+}
+
+/// Every turn the commands take and print goes clockwise from above, whichever way the Land keeps
+/// it: a structure's that way, an object's, a slab's, a unit's and an arrival's the other.
 #[test]
 fn turns_go_clockwise_from_above_for_everything_placed() {
     let dir = hills();

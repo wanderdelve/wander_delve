@@ -45,6 +45,8 @@ pub struct Change {
     pub tilt: Option<f64>,
     /// Degrees counterclockwise about its own upright axis, as built.
     pub spin: Option<f64>,
+    /// How many segments of a repeating kind it has, 1 to 256.
+    pub segments: Option<u16>,
     /// Its own blocking, or `as-kind` for its kind's.
     pub blocking: Option<OwnOr<Blocking>>,
     /// Whether its light shines only at night, or `as-kind` for as its kind says.
@@ -436,6 +438,9 @@ impl Editing {
             }
             if let Some(spin) = change.spin {
                 p.spin = ten_thousandth(spin.rem_euclid(360.0)) % 360.0;
+            }
+            if let Some(segments) = change.segments {
+                p.segments = segments;
             }
             if let Some(blocking) = change.blocking {
                 p.blocking = match blocking {
