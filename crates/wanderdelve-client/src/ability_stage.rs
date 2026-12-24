@@ -206,8 +206,10 @@ impl AbilityStage {
         self.scene.hear(&ServerMessage::Snapshot(SnapshotFromServer {
             characters: vec![caster, target.clone()],
         }));
+        // An item's has no id of its own.
+        let id = if look.id.is_empty() { "ability" } else { &look.id };
         let mut held = ability.clone();
-        held["id"] = json!(look.id);
+        held["id"] = json!(id);
         self.looks = Looks::of(&[json!({"id": OWNER, "abilities": [held], "statuses": statuses})]);
         let (target_id, spot) = match look.target.as_str() {
             "self" => (CASTER, None),
@@ -218,7 +220,7 @@ impl AbilityStage {
         let used = UsedFromServer {
             id: CASTER,
             class: OWNER.into(),
-            ability: look.id.clone(),
+            ability: id.to_string(),
             target: target_id,
             spot,
             cast_time: look.cast_time,

@@ -111,8 +111,16 @@ fn an_item_casts_an_ability_and_puts_on_statuses_set_in_their_forms() {
     retype(&mut harness, "New item", "Potion");
     click(&mut harness, "Add item");
     wait_until_shows(&mut harness, "Budget ");
+    assert!(
+        harness.query_by_label("Play").is_none(),
+        "no stage till it casts something"
+    );
     press(&mut harness, "Ability it casts");
     retype_last(&mut harness, "Name", "Quaff");
+    assert!(
+        harness.query_by_label("Play").is_some(),
+        "the stage plays what it casts"
+    );
     press_last(&mut harness, "Target");
     click(&mut harness, "self");
     press(&mut harness, "Add effect");
@@ -1076,4 +1084,29 @@ fn an_ability_opened_plays_on_its_stage_and_closing_it_puts_the_stage_away() {
     press(&mut harness, "Close bolt");
     assert!(harness.query_by_label("Play").is_none());
     assert!(harness.state().shared().view.is_none());
+}
+
+#[test]
+fn an_item_a_profession_makes_plays_what_it_casts_on_the_stage() {
+    let dir = package();
+    let mut read = Package::read(dir.path()).unwrap();
+    let tonic = json!({"id": "tonic", "name": "Tonic", "use": {"name": "Sip", "target": "self"}});
+    let brewing = json!({"name": "Brewing", "items": [tonic, {"id": "cup", "name": "Cup"}]});
+    read.records
+        .insert("professions", "brewing", brewing.as_object().unwrap().clone())
+        .unwrap();
+    read.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Professions");
+    harness
+        .query_all_by_label_contains("Brewing ·")
+        .next()
+        .unwrap()
+        .click();
+    testing::settle(&mut harness);
+    press(&mut harness, "items (2)");
+    press(&mut harness, "Edit cup");
+    assert!(harness.query_by_label("Play").is_none(), "a cup casts nothing");
+    press(&mut harness, "Edit tonic");
+    assert!(harness.query_by_label("Play").is_some());
 }

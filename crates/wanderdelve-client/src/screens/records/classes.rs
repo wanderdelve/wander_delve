@@ -15,7 +15,6 @@ use super::RecordsScreen;
 use super::class_fields::{class_fields, part_fields, talent_fields};
 use super::fields::Made;
 use crate::Shared;
-use crate::ability_stage::AbilityStage;
 use crate::form;
 use crate::loading::Loading;
 use crate::screens::widgets::{ask, count, new_named, pick, red};
@@ -38,14 +37,7 @@ pub(super) struct Classes {
     sim_spec: String,
     simulating: Option<Loading<Result<SimReport, String>>>,
     report: Option<Result<SimReport, String>>,
-    /// The stage playing the ability opened, and which class's and ability it is.
-    stage: AbilityStage,
-    staged: Option<(String, String)>,
 }
-
-/// How a class's caster looks on the stage.
-static CASTER_LOOK: std::sync::LazyLock<Value> =
-    std::sync::LazyLock::new(|| serde_json::json!({"body": "human"}));
 
 /// A part its class still names, or a class an origin opens, asked about before it's taken away.
 struct Removing {
@@ -71,16 +63,20 @@ impl RecordsScreen {
             self.classes.simulating = None;
             self.classes.report = Some(report);
         }
-        self.sides(ui, "class list", Self::class_list, |records, ui| {
-            records.class_stage(ui, shared);
-            egui::ScrollArea::vertical().show(ui, |ui| records.class_form(ui));
-        });
+        self.staged_sides(
+            ui,
+            shared,
+            "class list",
+            Self::class_list,
+            Self::staged,
+            Self::class_form,
+        );
         self.class_removing(ui.ctx());
     }
 
     /// The ability opened to edit, if one is: its class and id, the ability as it is now, and
     /// its class's statuses, whose auras it may show.
-    fn staged(&self) -> Option<((String, String), Value, Vec<Value>)> {
+    fn staged(&mut self) -> Option<(Vec<String>, Value, Vec<Value>)> {
         let class_id = self.classes.picked.as_ref()?;
         let (list, id) = self.classes.open.as_ref()?;
         if list != "abilities" {
@@ -97,33 +93,7 @@ impl RecordsScreen {
         let ability = of("abilities")
             .into_iter()
             .find(|a| a.get("id").and_then(Value::as_str) == Some(id))?;
-        Some(((class_id.clone(), id.clone()), ability, of("statuses")))
-    }
-
-    /// The stage over the form while an ability's open, playing it as it's changed.
-    fn class_stage(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
-        let Some((key, ability, statuses)) = self.staged() else {
-            return;
-        };
-        if self.classes.staged.as_ref() != Some(&key) {
-            self.classes.stage = AbilityStage::default();
-            self.classes.staged = Some(key);
-        }
-        let pool;
-        let set = match self.catalog.as_ref().ok().and_then(|c| c.set()) {
-            Some(set) => set,
-            None => {
-                pool = crate::packages::pool(&crate::packages::folder(&shared.folders.packages()));
-                &pool
-            }
-        };
-        let stage = &mut self.classes.stage;
-        egui::CollapsingHeader::new("Stage")
-            .default_open(true)
-            .show(ui, |ui| {
-                stage.show(ui, shared, &ability, &CASTER_LOOK, &statuses, set)
-            });
-        ui.separator();
+        Some((vec![class_id.clone(), id.clone()], ability, of("statuses")))
     }
 
     fn class_list(&mut self, ui: &mut egui::Ui) {

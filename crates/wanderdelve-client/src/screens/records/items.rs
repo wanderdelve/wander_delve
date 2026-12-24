@@ -65,9 +65,32 @@ fn mode_name(mode: Mode) -> &'static str {
     }
 }
 
+/// The ability `item` casts, if it casts one, with its statuses, and its words for the stage.
+pub(super) fn item_ability(
+    item: &Map<String, Value>,
+    key: Vec<String>,
+) -> Option<(Vec<String>, Value, Vec<Value>)> {
+    let ability = item
+        .get("use")
+        .filter(|u| u.as_object().is_some_and(|u| !u.is_empty()))?;
+    let statuses = item
+        .get("statuses")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    Some((key, ability.clone(), statuses))
+}
+
 impl RecordsScreen {
-    pub(super) fn items_tab(&mut self, ui: &mut egui::Ui) {
-        self.scrolled_sides(ui, "items list", Self::item_list, Self::item_form);
+    pub(super) fn items_tab(&mut self, ui: &mut egui::Ui, shared: &mut crate::Shared) {
+        self.staged_sides(
+            ui,
+            shared,
+            "items list",
+            Self::item_list,
+            Self::item_staged,
+            Self::item_form,
+        );
         self.remove_asking(ui.ctx());
     }
 
@@ -118,6 +141,13 @@ impl RecordsScreen {
         };
         let done = c.change_item(id, &fields).map(drop);
         self.finish(done);
+    }
+
+    /// The ability the item picked casts, if it casts one.
+    fn item_staged(&mut self) -> Option<(Vec<String>, Value, Vec<Value>)> {
+        let id = self.items.picked.clone()?;
+        let item = self.catalog.as_ref().ok()?.item(&id).ok()?;
+        item_ability(&item, vec!["item".into(), id])
     }
 
     fn item_form(&mut self, ui: &mut egui::Ui) {

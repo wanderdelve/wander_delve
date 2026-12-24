@@ -7,6 +7,7 @@ use egui::{Key, Modifiers};
 use wanderdelve_edit::catalog::Catalog;
 
 use crate::Shared;
+use crate::ability_stage::AbilityStage;
 use crate::screen::{Nav, Screen};
 use crate::screens::widgets::{Leaving, Typing, ask_to_leave, red};
 use crate::theme;
@@ -97,7 +98,15 @@ pub struct RecordsScreen {
     saves: u64,
     /// The folder of packages it's read among, once read.
     packages: Option<PathBuf>,
+    /// The stage playing the ability open on a tab, and what it's playing: the tab's own words
+    /// for which record and ability it is.
+    stage: AbilityStage,
+    staged: Option<Vec<String>>,
 }
+
+/// How a caster looks on the stage.
+static CASTER_LOOK: std::sync::LazyLock<serde_json::Value> =
+    std::sync::LazyLock::new(|| serde_json::json!({"body": "human"}));
 
 impl RecordsScreen {
     /// The records of the package in `folder`.
@@ -129,6 +138,8 @@ impl RecordsScreen {
             edits: 0,
             saves: 0,
             packages: None,
+            stage: AbilityStage::default(),
+            staged: None,
         }
     }
 
@@ -225,6 +236,56 @@ impl RecordsScreen {
             .default_size(280.0)
             .show(ui, |ui| list(self, ui));
         egui::CentralPanel::default().show(ui, |ui| form(self, ui));
+    }
+
+    /// The stage, over a form, playing `ability` as it's changed with `statuses` to hand. `key`
+    /// says which it is, and a new one starts the stage afresh.
+    fn ability_stage(
+        &mut self,
+        ui: &mut egui::Ui,
+        shared: &mut Shared,
+        key: Vec<String>,
+        ability: &serde_json::Value,
+        statuses: &[serde_json::Value],
+    ) {
+        if self.staged.as_ref() != Some(&key) {
+            self.stage = AbilityStage::default();
+            self.staged = Some(key);
+        }
+        let pool;
+        let set = match self.catalog.as_ref().ok().and_then(|c| c.set()) {
+            Some(set) => set,
+            None => {
+                pool = crate::packages::pool(&crate::packages::folder(&shared.folders.packages()));
+                &pool
+            }
+        };
+        let stage = &mut self.stage;
+        egui::CollapsingHeader::new("Stage")
+            .default_open(true)
+            .show(ui, |ui| {
+                stage.show(ui, shared, ability, &CASTER_LOOK, statuses, set)
+            });
+        ui.separator();
+    }
+
+    /// Lists on the left and what's picked on the right, with the stage over it, standing still,
+    /// while `staged` gives an ability, and the rest scrolling where it's long.
+    fn staged_sides(
+        &mut self,
+        ui: &mut egui::Ui,
+        shared: &mut Shared,
+        name: &'static str,
+        list: impl FnOnce(&mut Self, &mut egui::Ui),
+        staged: impl FnOnce(&mut Self) -> Option<(Vec<String>, serde_json::Value, Vec<serde_json::Value>)>,
+        form: impl FnOnce(&mut Self, &mut egui::Ui),
+    ) {
+        self.sides(ui, name, list, |records, ui| {
+            if let Some((key, ability, statuses)) = staged(records) {
+                records.ability_stage(ui, shared, key, &ability, &statuses);
+            }
+            egui::ScrollArea::vertical().show(ui, |ui| form(records, ui));
+        });
     }
 
     /// The same, what's picked scrolling where it's long.
@@ -342,13 +403,13 @@ impl Screen for RecordsScreen {
         }
         ui.separator();
         match self.tab {
-            Tab::Items => self.items_tab(ui),
+            Tab::Items => self.items_tab(ui, shared),
             Tab::Loot => self.loot_tab(ui),
             Tab::Dialogues => self.dialogue_tab(ui),
             Tab::Factions => self.faction_tab(ui),
             Tab::Flags => self.flag_tab(ui),
             Tab::Origins => self.origin_tab(ui),
-            Tab::Professions => self.profession_tab(ui),
+            Tab::Professions => self.profession_tab(ui, shared),
             Tab::Classes => self.class_tab(ui, shared),
             Tab::Lore => self.lore_tab(ui),
             Tab::Achievements => self.achievement_tab(ui),

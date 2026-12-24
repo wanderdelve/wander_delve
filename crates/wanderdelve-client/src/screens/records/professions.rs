@@ -40,13 +40,33 @@ fn summary(e: &Value) -> String {
 }
 
 impl RecordsScreen {
-    pub(super) fn profession_tab(&mut self, ui: &mut egui::Ui) {
-        self.scrolled_sides(
+    pub(super) fn profession_tab(&mut self, ui: &mut egui::Ui, shared: &mut crate::Shared) {
+        self.staged_sides(
             ui,
+            shared,
             "profession list",
             Self::profession_list,
+            Self::profession_staged,
             Self::profession_form,
         );
+    }
+
+    /// The ability the item entry open casts, if it's one that casts one.
+    fn profession_staged(&mut self) -> Option<(Vec<String>, Value, Vec<Value>)> {
+        let name = self.professions.picked.clone()?;
+        let (list, id) = self.professions.open.clone()?;
+        if list != "items" {
+            return None;
+        }
+        let p = self.catalog.as_mut().ok()?.profession(&name).ok()?;
+        let entry = p
+            .get("items")?
+            .as_array()?
+            .iter()
+            .find(|e| e.get("id").and_then(Value::as_str) == Some(&id))?
+            .as_object()?
+            .clone();
+        super::items::item_ability(&entry, vec!["profession".into(), name, id])
     }
 
     fn profession_list(&mut self, ui: &mut egui::Ui) {
