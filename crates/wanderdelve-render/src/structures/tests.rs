@@ -940,3 +940,32 @@ fn a_floor_is_drawn_open_where_it_s_clear() {
         "drawn round it"
     );
 }
+
+#[test]
+fn a_themes_ceiling_is_the_underside_of_its_floors_and_flat_roofs() {
+    let mut looks = wanderdelve_ground::StructureLooks::default();
+    let vault = json!({"id": "vault", "floor": "flagstones", "ceiling": "plaster"});
+    looks.themes.insert("stock-objects:vault".into(), vault);
+    let looks: &'static _ = Box::leak(Box::new(looks));
+    let mut s: Structure = serde_json::from_value(json!({
+        "id": "box", "theme": "stock-objects:vault", "floors": [
+            {"id": "ground", "y": 0, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]]},
+            {"id": "upper", "y": 10, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]]}
+        ],
+        "roofs": [{"style": "flat", "y": 20, "outline": [[0, 0], [20, 0], [20, 16], [0, 16]]}]
+    }))
+    .unwrap();
+    s.wear(Some(looks));
+    let faces = build(&s);
+    let up = |y0: f64, y1: f64| hits(&faces, [5.3, y0, 8.1], [5.3, y1, 8.1]);
+    assert_eq!(
+        up(5.0, 9.99),
+        vec![json!("plaster")],
+        "the upper floor's underside"
+    );
+    assert_eq!(up(15.0, 9.999), vec![json!("flagstones")], "and its top");
+    assert_eq!(up(15.0, 20.001), vec![json!("plaster")], "the roof's underside");
+
+    let plain = crate::structures::themes::plain_theme();
+    assert_eq!(plain.ceiling(), &plain.floor, "a theme with none is its floor's");
+}

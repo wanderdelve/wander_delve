@@ -160,6 +160,18 @@ pub fn prism_fine(
     depth: f64,
     fine: Option<&dyn Fn(f64, f64) -> f64>,
 ) {
+    slab_fine(faces, [surface, surface], polygons, top, depth, fine);
+}
+
+/// prism_fine, its underside wearing `under`: a floor's slab over a ceiling.
+pub fn slab_fine(
+    faces: &mut Faces,
+    [surface, under]: [&Value; 2],
+    polygons: &[Polygon],
+    top: f64,
+    depth: f64,
+    fine: Option<&dyn Fn(f64, f64) -> f64>,
+) {
     let bottom = top - depth;
     for rings in polygons {
         if rings.is_empty() || rings[0].len() < 3 {
@@ -176,8 +188,9 @@ pub fn prism_fine(
                     _ => cut.push(p),
                 }
             }
+            let worn = if up > 0.0 { surface } else { under };
             for p in cut {
-                faces.tri(surface, p.map(|[x, z]| [x, y, z]), p, [0.0, up, 0.0]);
+                faces.tri(worn, p.map(|[x, z]| [x, y, z]), p, [0.0, up, 0.0]);
             }
             faces.end_face();
         }

@@ -49,7 +49,7 @@ use crate::structures::hulls::hull_faces;
 use crate::structures::marks::{glass_faces, slab_mark_faces, slab_scatter, wall_mark_faces, wall_marks};
 use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
 use crate::structures::roofs::sloped_roof_faces;
-use crate::structures::shapes::{difference, intersection, prism, prism_fine, rings};
+use crate::structures::shapes::{difference, intersection, rings, slab_fine};
 use crate::structures::slopes::{flight_faces, step_faces};
 use crate::structures::themes::{opening_style, theme_in};
 use crate::structures::trim::trim_faces;
@@ -141,7 +141,8 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
             let later: Vec<Vec<[f64; 2]>> = rooms[..k].iter().map(|r| r.points.clone()).collect();
             let own = rings(&difference(std::slice::from_ref(&room.points), &later));
             let piece = intersection(&rings(&polygons), &own);
-            prism_fine(&mut faces, &theme.floor, &piece, floor.y, depth, Some(&day_on));
+            let worn = [&theme.floor, theme.ceiling()];
+            slab_fine(&mut faces, worn, &piece, floor.y, depth, Some(&day_on));
             themed.extend(own);
         }
         let rest = if themed.is_empty() {
@@ -149,7 +150,8 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
         } else {
             difference(&rings(&polygons), &themed)
         };
-        prism_fine(&mut faces, &inside.floor, &rest, floor.y, depth, Some(&day_on));
+        let worn = [&inside.floor, inside.ceiling()];
+        slab_fine(&mut faces, worn, &rest, floor.y, depth, Some(&day_on));
         // Rails along a floor's edges are drawn as balconies' are, and walls join without them.
         for rail in floor.walls.iter().filter(|w| w.rail) {
             for e in rail_runs(structure, floor, rail) {
@@ -237,12 +239,15 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
             } else {
                 &outside.roof
             });
-            prism(
+            // Its underside's the top floor's ceiling, where its theme gives one.
+            let under = top_theme.ceiling.as_ref().unwrap_or(surface);
+            slab_fine(
                 &mut faces,
-                surface,
+                [surface, under],
                 &[vec![ring]],
                 roof.y + shape.thickness,
                 shape.thickness,
+                None,
             );
             for e in balcony_edges(roof, structure) {
                 edge_faces(&mut faces, &e, outside);

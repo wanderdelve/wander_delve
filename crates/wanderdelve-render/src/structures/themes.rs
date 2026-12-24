@@ -29,6 +29,8 @@ pub struct Theme {
     pub stairs: Value,
     pub ramp: Value,
     pub foundation: Value,
+    /// What the undersides of its floors and flat roofs wear: when none, a floor's own and a roof's.
+    pub ceiling: Option<Value>,
     pub trim: Trim,
     /// The styles its doorways and archways, and its windows and slits, wear.
     pub door: String,
@@ -37,6 +39,13 @@ pub struct Theme {
     /// The looks a World's theme came from, whose opening styles its openings wear.
     #[serde(skip)]
     pub looks: Option<&'static StructureLooks>,
+}
+
+impl Theme {
+    /// What the undersides of its floors and flat roofs wear.
+    pub fn ceiling(&self) -> &Value {
+        self.ceiling.as_ref().unwrap_or(&self.floor)
+    }
 }
 
 /// The marks a theme scatters on each surface it's worn on: each kind's density, marks per 100 sq

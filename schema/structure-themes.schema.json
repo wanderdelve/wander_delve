@@ -85,6 +85,10 @@
           "$ref": "#/$defs/surface",
           "description": "the foundation down to the ground, and cellar walls' outsides"
         },
+        "ceiling": {
+          "$ref": "#/$defs/surface",
+          "description": "the undersides of its floors and flat roofs, over its rooms; its floor's if none"
+        },
         "trim": {
           "type": "object",
           "additionalProperties": false,
