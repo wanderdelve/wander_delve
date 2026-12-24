@@ -58,11 +58,7 @@ pub(crate) fn build_nav_mesh(p: &PreparedStructure) -> NavMesh {
     for s in nav_surfaces(p) {
         let (mut cuts, mut doors);
         if let Some(sl) = s.floor.slope {
-            // Walls that stop a walker at either end, and no doorways on its own.
-            let (low, _) = nav_wall_cuts(&p.walls, sl.low);
-            let (high, _) = nav_wall_cuts(&p.walls, sl.low + sl.rise);
-            cuts = low;
-            cuts.extend(high);
+            cuts = slope_wall_cuts(&p.walls, &sl);
             doors = Paths::new();
         } else {
             (cuts, doors) = nav_wall_cuts(&p.walls, s.floor.top);
@@ -211,6 +207,47 @@ fn nav_wall_cuts(walls: &[PlanWall], y: f64) -> (Paths, Paths) {
     }
     (out, doors)
 }
+
+/// The parts of the walls that stop a walker on a flight or ramp, and no doorways of its own: each
+/// wall as it stops one at either end, but only along the stretch of it where the walker's body, at
+/// the slope's height there, reaches the wall. A rail round the stairwell in the floor above, over
+/// its foot, is far over the head of one starting up it.
+fn slope_wall_cuts(walls: &[PlanWall], sl: &NavSlope) -> Paths {
+    let body = [BODY_HEIGHTS[0], BODY_HEIGHTS[BODY_HEIGHTS.len() - 1]];
+    // How far along it the walker stands at height y.
+    let along = |y: f64| (y - sl.low) / sl.rise * sl.run;
+    let at = |u: f64| [sl.foot[0] + sl.way[0] * u, sl.foot[1] + sl.way[1] * u];
+    let mut out = Paths::new();
+    for w in walls {
+        let from = 0f64.max(along(w.bottom - body[1]));
+        let to = sl.run.min(along(w.top - body[0]));
+        if to - from <= NAV_TOUCH_FT {
+            continue;
+        }
+        let one = std::slice::from_ref(w);
+        let (mut cut, _) = nav_wall_cuts(one, sl.low);
+        cut.extend(nav_wall_cuts(one, sl.low + sl.rise).0);
+        if cut.is_empty() {
+            continue;
+        }
+        // Past the stretch's ends by a wall's thickness, and wide enough for any wall beside it.
+        let reach = w.half + NAV_TOUCH_FT;
+        let (a, b) = (
+            if from <= 0.0 { from - reach } else { from },
+            if to >= sl.run { to + reach } else { to },
+        );
+        let span = vec![nav_path(&ring_points(&PlanRing::new(&strip(
+            at(a),
+            at(b),
+            SLOPE_SPAN_FT,
+        ))))];
+        out.extend(nav_intersection(&cut, &span));
+    }
+    out
+}
+
+/// How wide the stretch along a slope a wall's cut is kept in is: far wider than any flight.
+const SLOPE_SPAN_FT: f64 = 400.0;
 
 /// The stretches along something `length` long that none of the open ones cover.
 fn solid_stretches(length: f64, open: &mut [[f64; 2]]) -> Vec<[f64; 2]> {

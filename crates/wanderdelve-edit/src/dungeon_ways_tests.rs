@@ -157,3 +157,19 @@ fn a_flat_roof_over_the_rooms_isnt_a_room_you_cant_walk_to() {
     });
     assert_eq!(whys(&e), []);
 }
+
+#[test]
+fn a_room_up_a_flight_of_stairs_is_walked_to() {
+    let (_dir, e) = cellar(|package| {
+        let mut plan = package.records.get("structures", "cellar").unwrap().clone();
+        plan["floors"].as_array_mut().unwrap().push(serde_json::json!({
+            "id": "loft", "y": 13, "height": 10, "areas": [[[0, 0], [32, 0], [32, 32], [0, 32]]],
+            "walls": [{"from": [0, 0], "to": [32, 0]}, {"from": [32, 0], "to": [32, 32]},
+                {"from": [32, 32], "to": [0, 32]}, {"from": [0, 32], "to": [0, 0]}]}));
+        let stairs = serde_json::json!([{"kind": "stairs", "lower": "ground", "upper": "loft",
+            "foot": [12, 26], "head": [12, 8], "width": 5, "rail": true}]);
+        plan.insert("connections".into(), stairs);
+        package.records.insert("structures", "cellar", plan).unwrap();
+    });
+    assert_eq!(whys(&e), []);
+}
