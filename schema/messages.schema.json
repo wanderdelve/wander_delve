@@ -588,6 +588,12 @@
           "$ref": "#/$defs/server.readables"
         },
         {
+          "$ref": "#/$defs/server.ladders"
+        },
+        {
+          "$ref": "#/$defs/server.climbing"
+        },
+        {
           "$ref": "#/$defs/server.lootables"
         },
         {
@@ -2686,6 +2692,57 @@
       "type": "object",
       "x-go": "readablesMessage"
     },
+    "server.ladders": {
+      "additionalProperties": false,
+      "description": "As you enter or change continent, in a world with ladders, those on your continent: each `{ key, foot, top }`, its foot's middle and its top's. Clicking one sends `useObject` with its key, `ladder:<placement id or where it stands>`, which climbs it from the end you're within 8 ft of to the other, in 3 seconds",
+      "properties": {
+        "type": {
+          "const": "ladders"
+        },
+        "ladders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ladderSpot"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "ladders"
+      ],
+      "type": "object",
+      "x-go": "laddersMessage"
+    },
+    "server.climbing": {
+      "additionalProperties": false,
+      "description": "Someone near you, or you, started climbing a ladder, `key`, from its foot or its top, for `seconds`, or stopped, `seconds` being 0",
+      "properties": {
+        "type": {
+          "const": "climbing"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "key": {
+          "type": "string"
+        },
+        "up": {
+          "type": "boolean"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "key",
+        "up",
+        "seconds"
+      ],
+      "type": "object",
+      "x-go": "climbing"
+    },
     "server.lootables": {
       "additionalProperties": false,
       "description": "As you enter or change continent, in a world with lootable placed objects, those on your continent: each `{ key, at }`, `at` being `[x, z]`. Clicking one sends `openLoot` with its key, loot:<object id>. Whether it holds anything for you now, the server says as you open it",
@@ -3175,6 +3232,28 @@
       ],
       "type": "object",
       "x-go": "readableSpot"
+    },
+    "ladderSpot": {
+      "additionalProperties": false,
+      "description": "A ladder: its key for useObject, and where its foot's and its top's middles are",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "foot": {
+          "$ref": "#/$defs/point"
+        },
+        "top": {
+          "$ref": "#/$defs/point"
+        }
+      },
+      "required": [
+        "key",
+        "foot",
+        "top"
+      ],
+      "type": "object",
+      "x-go": "ladderSpot"
     },
     "secretSpot": {
       "additionalProperties": false,

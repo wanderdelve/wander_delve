@@ -215,6 +215,8 @@ pub struct Using {
     /// most it's had since it began.
     pub gather: bool,
     pub health: f64,
+    /// It's climbing a ladder, which being hurt stops too, and where that puts it.
+    pub climb: Option<crate::climbing::Climb>,
 }
 
 /// What the world's people know of a player.

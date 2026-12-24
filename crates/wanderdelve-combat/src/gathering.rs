@@ -452,7 +452,12 @@ impl<S: CombatState> Combat<S> {
     /// so only a fall below the best since it began counts. It says whether it stopped it.
     pub(crate) fn check_gather(&mut self, id: i64) -> bool {
         let health = self.units.get(&id).map_or(0.0, |u| u.health);
-        let Some(u) = self.lore_mut(id).using.as_mut().filter(|u| u.gather) else {
+        let Some(u) = self
+            .lore_mut(id)
+            .using
+            .as_mut()
+            .filter(|u| u.gather || u.climb.is_some())
+        else {
             return false;
         };
         if health > u.health {

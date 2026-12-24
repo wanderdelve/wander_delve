@@ -597,6 +597,7 @@ impl Game {
             self.send(id, &m);
         }
         self.greet_texts(id);
+        self.greet_ladders(id);
         self.combat.send_nodes(id);
         self.check_zone(id);
     }

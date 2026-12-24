@@ -55,6 +55,9 @@ mod home_tests;
 mod keeping;
 #[cfg(test)]
 mod keeping_tests;
+mod ladders;
+#[cfg(test)]
+mod ladders_tests;
 mod layer;
 mod leaving;
 #[cfg(test)]
@@ -881,6 +884,7 @@ impl Game {
         self.social_enter(&social);
         self.greet_mail(id);
         self.greet_texts(id);
+        self.greet_ladders(id);
         self.greet_home(id);
         self.start_achievements(id, &c.achievements, &c.achievements_version);
         self.settle();
@@ -984,6 +988,9 @@ impl Game {
             ClientMessage::Travel(m) => self.travel(id, &m.from, &m.to),
             ClientMessage::UseObject(m) if m.key.starts_with(texts::READABLE_PREFIX) => {
                 self.read_object(id, &m.key)
+            }
+            ClientMessage::UseObject(m) if m.key.starts_with(wanderdelve_ground::ladders::LADDER_PREFIX) => {
+                self.use_ladder(id, &m.key)
             }
             ClientMessage::Library(_) => self.send_library(id),
             ClientMessage::LogOff(_) => self.log_off(id),

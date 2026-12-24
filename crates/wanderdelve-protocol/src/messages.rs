@@ -1096,6 +1096,30 @@ pub struct ReadablesFromServer {
     pub readables: Vec<ReadableSpot>,
 }
 
+/// `server.ladders`: As you enter or change continent, in a world with ladders, those on your continent: each
+/// `{ key, foot, top }`, its foot's middle and its top's. Clicking one sends `useObject` with its key,
+/// `ladder:<placement id or where it stands>`, which climbs it from the end you're within 8 ft of to the
+/// other, in 3 seconds
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LaddersFromServer {
+    #[serde(default)]
+    pub ladders: Vec<LadderSpot>,
+}
+
+/// `server.climbing`: Someone near you, or you, started climbing a ladder, `key`, from its foot or its top,
+/// for `seconds`, or stopped, `seconds` being 0
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ClimbingFromServer {
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub up: bool,
+    #[serde(default)]
+    pub seconds: f64,
+}
+
 /// `server.lootables`: As you enter or change continent, in a world with lootable placed objects, those on
 /// your continent: each `{ key, at }`, `at` being `[x, z]`. Clicking one sends `openLoot` with its key,
 /// loot:<object id>. Whether it holds anything for you now, the server says as you open it
@@ -1313,6 +1337,17 @@ pub struct ReadableSpot {
     pub key: String,
     #[serde(default)]
     pub at: [f64; 2],
+}
+
+/// `ladderSpot`: A ladder: its key for useObject, and where its foot's and its top's middles are
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LadderSpot {
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub foot: [f64; 3],
+    #[serde(default)]
+    pub top: [f64; 3],
 }
 
 /// `secretSpot`: A secret placed object: its id, where it stands, its height when it has one, as in a cave or
@@ -3460,6 +3495,10 @@ pub enum ServerMessage {
     ReadText(ReadTextFromServer),
     #[serde(rename = "readables")]
     Readables(ReadablesFromServer),
+    #[serde(rename = "ladders")]
+    Ladders(LaddersFromServer),
+    #[serde(rename = "climbing")]
+    Climbing(ClimbingFromServer),
     #[serde(rename = "lootables")]
     Lootables(LootablesFromServer),
     #[serde(rename = "secrets")]

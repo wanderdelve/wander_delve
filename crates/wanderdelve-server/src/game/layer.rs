@@ -73,6 +73,8 @@ pub struct Layer {
     pub(crate) mail: super::mail::Mail,
     /// The readable placed objects and secrets.
     pub(crate) texts: super::texts::Texts,
+    /// The ladders in each place, by its key.
+    pub(crate) ladders: std::collections::BTreeMap<String, Vec<wanderdelve_ground::ladders::Ladder>>,
     /// Where each character stands with the achievements, and what's waiting to be counted.
     pub(crate) achievers: super::achievements::Achievers,
     /// The way each character most recently came into a dungeon.
@@ -115,6 +117,7 @@ impl Layer {
             parties: super::parties::Parties::default(),
             mail: super::mail::Mail::default(),
             texts: super::texts::Texts::default(),
+            ladders: Default::default(),
             achievers: super::achievements::Achievers::default(),
             came_in: Default::default(),
             return_stones: Default::default(),
