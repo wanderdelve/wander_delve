@@ -1,6 +1,10 @@
 //! The game app's screens: the start screen, Play, Options and the rest, drawn with egui. The
 //! `wanderdelve` binary puts them in a window.
 
+#[cfg(feature = "editor")]
+pub mod ability_stage;
+#[cfg(all(test, feature = "editor"))]
+mod ability_stage_tests;
 pub mod ahead;
 pub mod app;
 pub mod arrange;
