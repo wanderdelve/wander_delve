@@ -96,8 +96,7 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
             let old: Vec<&str> = format_upgrade
                 .iter()
                 .flat_map(|up| up.packages.iter())
-                .filter_map(|o| game.file.packages.iter().find(|p| p.slug == o.slug))
-                .map(|p| p.hash.as_str())
+                .map(|o| o.hash.as_str())
                 .collect();
             let packages = game
                 .pins_installed(installed.dir())
@@ -404,9 +403,8 @@ pub fn upgrade_format_with(installed: &Packages, folder: &Path) -> Result<Format
             .iter()
             .find(|u| u.from == old.path)
             .ok_or_else(|| format!("{} wasn't upgraded", old.path.display()))?;
-        let hash = wanderdelve_source::release::hash_of(&new.to.path).map_err(|e| e.to_string())?;
-        for pin in game.file.packages.iter_mut().filter(|p| p.slug == old.slug) {
-            pin.hash = hash.clone();
+        for pin in game.file.packages.iter_mut().filter(|p| p.hash == old.hash) {
+            pin.hash = new.hash.clone();
         }
     }
     game.load(installed.dir()).map_err(|e| e.to_string())?;
@@ -432,7 +430,7 @@ pub fn old_packages(installed: &Packages) -> Vec<(wanderdelve_game::installed::O
         .map(|o| {
             let upgraded = current
                 .iter()
-                .any(|p| p.manifest.slug == o.slug && p.manifest.version == o.version);
+                .any(|p| p.manifest.slug == o.peeked.slug && p.manifest.version == o.peeked.version);
             (o, upgraded)
         })
         .collect()
@@ -443,10 +441,7 @@ pub fn old_packages(installed: &Packages) -> Vec<(wanderdelve_game::installed::O
 pub fn upgrade_package(installed: &Packages, path: &Path) -> Result<Vec<String>, String> {
     let _turn = turn();
     let done = installed.upgrade(path).map_err(|e| e.to_string())?;
-    Ok(done
-        .iter()
-        .map(|u| format!("{} {}", u.to.manifest.slug, u.to.manifest.version))
-        .collect())
+    Ok(done.iter().map(|u| u.to_string()).collect())
 }
 
 /// Removes the old releases an upgrade left in data folder `root`, those in `old`, but for any a
@@ -475,11 +470,7 @@ pub fn remove_old(root: &Path, old: &[PathBuf]) -> Result<usize, String> {
 /// What to tell a host whose Game's packages were upgraded: players need the new releases, which
 /// differ from the old ones by their hash though not their version.
 pub fn players_need(up: &FormatUpgrade) -> Option<String> {
-    let new: Vec<String> = up
-        .packages
-        .iter()
-        .map(|o| format!("{} {}", o.slug, o.version))
-        .collect();
+    let new: Vec<String> = up.packages.iter().map(|o| o.to_string()).collect();
     if new.is_empty() {
         return None;
     }

@@ -7,9 +7,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use wanderdelve_formats::Step;
+use wanderdelve_formats::{Peeked, Step};
 use wanderdelve_source::files::Folder;
-use wanderdelve_source::manifest::{Manifest, Version};
+use wanderdelve_source::manifest::Manifest;
 use wanderdelve_source::release::hash_of;
 
 use crate::{Error, Game, Result};
@@ -22,21 +22,34 @@ pub struct Installed {
 }
 
 /// An installed release in an older major of the package format, which has to be upgraded
-/// before it's played: where it is, and what it says it is.
+/// before it's played: where it is, its hash, and what it says it is. It shows as its slug and
+/// version.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Old {
     pub path: PathBuf,
-    pub slug: String,
-    pub version: Version,
-    pub format: Version,
+    pub hash: String,
+    pub peeked: Peeked,
+}
+
+impl std::fmt::Display for Old {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} {}", self.peeked.slug, self.peeked.version)
+    }
 }
 
 /// A release upgraded to this app's format: where the old one is, kept till it's removed, and
-/// the new one, installed.
+/// the new one, installed, with its hash. It shows as its slug and version.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Upgraded {
     pub from: PathBuf,
     pub to: Installed,
+    pub hash: String,
+}
+
+impl std::fmt::Display for Upgraded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} {}", self.to.manifest.slug, self.to.manifest.version)
+    }
 }
 
 /// The installed packages' folder.
@@ -106,32 +119,44 @@ impl Packages {
         Ok(full)
     }
 
+    /// The installed releases with this hash: those whose names end in its first 8 digits, and
+    /// whose bytes hash to it, each read just once.
+    fn with_hash(&self, hash: &str) -> Vec<PathBuf> {
+        let Some(short) = hash.get(..8) else {
+            return Vec::new();
+        };
+        let ending = format!("-{short}.zip");
+        self.zips()
+            .into_iter()
+            .filter(|p| {
+                p.file_name()
+                    .is_some_and(|n| n.to_string_lossy().ends_with(&ending))
+            })
+            .filter(|p| self.hash(p).is_ok_and(|h| h == hash))
+            .collect()
+    }
+
+    /// The release at `path` if it's in an older major of the format.
+    fn old_at(&self, path: PathBuf) -> Option<Old> {
+        let peeked = wanderdelve_formats::peek(&path).ok()?;
+        if !wanderdelve_formats::needs_upgrade(peeked.format) {
+            return None;
+        }
+        let hash = self.hash(&path).ok()?;
+        Some(Old { path, hash, peeked })
+    }
+
     /// The installed releases in an older major of the format, in order of slug then version.
     pub fn old(&self) -> Vec<Old> {
-        let mut out: Vec<Old> = self
-            .zips()
-            .into_iter()
-            .filter_map(|path| {
-                let peeked = wanderdelve_formats::peek(&path).ok()?;
-                wanderdelve_formats::needs_upgrade(peeked.format).then_some(Old {
-                    path,
-                    slug: peeked.slug,
-                    version: peeked.version,
-                    format: peeked.format,
-                })
-            })
-            .collect();
-        out.sort_by(|a, b| (&a.slug, a.version, &a.path).cmp(&(&b.slug, b.version, &b.path)));
+        let mut out: Vec<Old> = self.zips().into_iter().filter_map(|p| self.old_at(p)).collect();
+        let key = |o: &Old| (o.peeked.slug.clone(), o.peeked.version, o.path.clone());
+        out.sort_by_key(key);
         out
     }
 
     /// The installed release in an older format with this hash, if there is one.
     pub fn old_with_hash(&self, hash: &str) -> Option<Old> {
-        let short = hash.get(..8)?;
-        let ending = format!("-{short}.zip");
-        self.old().into_iter().find(|o| {
-            o.path.to_string_lossy().ends_with(&ending) && self.hash(&o.path).is_ok_and(|h| h == hash)
-        })
+        self.with_hash(hash).into_iter().find_map(|p| self.old_at(p))
     }
 
     /// Upgrades the old release at `path` to this app's format, and first every old release it
@@ -154,7 +179,7 @@ impl Packages {
         within: &mut Vec<PathBuf>,
     ) -> Result<String> {
         if let Some(up) = done.iter().find(|u| u.from == path) {
-            return self.hash(&up.to.path);
+            return Ok(up.hash.clone());
         }
         if within.iter().any(|p| p == path) {
             return Err(Error::Invalid(format!("{} needs itself", path.display())));
@@ -170,10 +195,7 @@ impl Packages {
         let mut pins = std::collections::BTreeMap::new();
         for need in &first.manifest.dependencies {
             if let Some(hash) = &need.hash {
-                let found = self
-                    .zips()
-                    .into_iter()
-                    .find(|z| self.hash(z).is_ok_and(|h| h == *hash));
+                let found = self.with_hash(hash).into_iter().next();
                 let Some(found) = found else {
                     return Err(Error::Missing(
                         format!("{} {}", need.slug, &hash[..8.min(hash.len())]),
@@ -189,8 +211,9 @@ impl Packages {
             if newest_fitting(&current, need)?.is_some() {
                 continue;
             }
-            let fits =
-                |o: &&Old| o.slug == need.slug && need.version.is_none_or(|least| o.version.meets(least));
+            let fits = |o: &&Old| {
+                o.peeked.slug == need.slug && need.version.is_none_or(|least| o.peeked.version.meets(least))
+            };
             match old.iter().rev().find(fits) {
                 Some(o) => {
                     self.upgrade_into(&o.path, done, within)?;
@@ -214,50 +237,17 @@ impl Packages {
         done.push(Upgraded {
             from: path.to_path_buf(),
             to: Installed { manifest, path: to },
+            hash: release.hash.clone(),
         });
         Ok(release.hash)
     }
 
-    /// The installed release with this hash, if there is one. Only those whose names end in
-    /// the hash's first 8 digits are read, and each just once.
+    /// The installed release with this hash, if there is one.
     pub fn by_hash(&self, hash: &str) -> Option<Installed> {
-        let short = hash.get(..8)?;
-        let ending = format!("-{short}.zip");
-        let dir = std::fs::read_dir(&self.dir).ok()?;
-        let mut candidates: Vec<PathBuf> = dir
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                p.file_name()
-                    .is_some_and(|n| n.to_string_lossy().ends_with(&ending))
-            })
-            .collect();
-        candidates.sort();
-        for path in candidates {
-            let known = self
-                .hashes
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .get(&path)
-                .cloned();
-            let full = match known {
-                Some(full) => full,
-                None => {
-                    let Ok(full) = hash_of(&path) else { continue };
-                    self.hashes
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .insert(path.clone(), full.clone());
-                    full
-                }
-            };
-            if full == hash
-                && let Ok(manifest) = Folder::open(&path).and_then(|f| Manifest::read(&f))
-            {
-                return Some(Installed { manifest, path });
-            }
-        }
-        None
+        self.with_hash(hash).into_iter().find_map(|path| {
+            let manifest = Folder::open(&path).and_then(|f| Manifest::read(&f)).ok()?;
+            Some(Installed { manifest, path })
+        })
     }
 
     pub fn dir(&self) -> &Path {
@@ -312,13 +302,9 @@ impl Packages {
     /// The installed packages, in order of slug then version; those that don't read are left
     /// out, with a warning.
     pub fn list(&self) -> Vec<Installed> {
-        let Ok(dir) = std::fs::read_dir(&self.dir) else {
-            return Vec::new();
-        };
-        let mut out: Vec<Installed> = dir
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|e| e == "zip"))
+        let mut out: Vec<Installed> = self
+            .zips()
+            .into_iter()
             .filter_map(
                 |path| match Folder::open(&path).and_then(|f| Manifest::read(&f)) {
                     Ok(manifest) => Some(Installed { manifest, path }),

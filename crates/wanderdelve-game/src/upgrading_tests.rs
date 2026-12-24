@@ -10,16 +10,23 @@ use crate::testing::{STEPS, needs, old_release};
 fn old_releases_are_listed_and_left_out_of_play() {
     let dir = tempfile::tempdir().unwrap();
     let packages = dir.path().join("packages");
-    let (kit, _) = old_release(dir.path(), &packages, "kit", false, vec![]);
+    let (kit, hash) = old_release(dir.path(), &packages, "kit", false, vec![]);
     let installed = Packages::with_steps(&packages, STEPS);
     let old = installed.old();
     assert_eq!(old.len(), 1);
     assert_eq!(
-        (old[0].path.as_path(), old[0].slug.as_str()),
-        (kit.as_path(), "kit")
+        (old[0].path.as_path(), old[0].hash.as_str(), old[0].to_string()),
+        (kit.as_path(), hash.as_str(), "kit 1.0".to_string())
     );
-    assert_eq!(old[0].format, Version { major: 0, minor: 0 });
+    assert_eq!(old[0].peeked.format, Version { major: 0, minor: 0 });
+    assert_eq!(installed.old_with_hash(&hash), Some(old[0].clone()));
+    assert_eq!(installed.old_with_hash(&format!("{}0", &hash[..8])), None);
     assert!(installed.list().is_empty());
+    assert_eq!(
+        installed.by_hash(&hash),
+        None,
+        "an old release isn't one this app reads"
+    );
 }
 
 #[test]
@@ -51,6 +58,12 @@ fn upgrading_a_world_upgrades_what_it_pins_first_and_repins_it() {
         assert_eq!(up.to.manifest.format, wanderdelve_source::FORMAT);
     }
     let new_kit = wanderdelve_source::release::hash_of(&done[0].to.path).unwrap();
+    assert_eq!(done[0].hash, new_kit);
+    assert_eq!(done[0].to_string(), "kit 1.0");
+    assert_eq!(
+        installed.by_hash(&new_kit).map(|i| i.path),
+        Some(done[0].to.path.clone())
+    );
     let pin = done[2]
         .to
         .manifest

@@ -157,7 +157,7 @@ impl std::fmt::Display for FormatUpgrade {
         if self.game_file {
             parts.push(format!("its {GAME_FILE}"));
         }
-        parts.extend(self.packages.iter().map(|o| format!("{} {}", o.slug, o.version)));
+        parts.extend(self.packages.iter().map(|o| o.to_string()));
         if self.save {
             parts.push("its save".into());
         }

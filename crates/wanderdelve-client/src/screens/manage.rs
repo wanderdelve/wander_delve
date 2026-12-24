@@ -430,7 +430,7 @@ impl ManageScreen {
         let (mut upgrade, mut remove) = (None, None);
         for (old, upgraded) in &self.old {
             ui.horizontal(|ui| {
-                ui.label(format!("{} {}", old.slug, old.version));
+                ui.label(old.to_string());
                 if *upgraded {
                     ui.label(theme::muted("upgraded"));
                     if ui.button("Remove the old release").clicked() {
@@ -575,17 +575,17 @@ impl ManageScreen {
             self.upgrade_row(ui, shared, &row);
         }
         let world = row.world().map(|p| p.slug.clone());
-        let old: Vec<std::ffi::OsString> = row
+        let old: Vec<&str> = row
             .format_upgrade
             .iter()
             .flat_map(|up| up.packages.iter())
-            .filter_map(|o| o.path.file_name().map(|n| n.to_os_string()))
+            .map(|o| o.hash.as_str())
             .collect();
         for (pin, have) in &row.packages {
             ui.horizontal(|ui| {
                 let is_world = Some(&pin.slug) == world.as_ref();
                 parts::package(ui, pin, is_world, None);
-                if old.contains(&pin.file_name().into()) {
+                if old.contains(&pin.hash.as_str()) {
                     ui.label(theme::muted("in an older format"));
                 } else if *have {
                     ui.label(theme::muted("installed"));
