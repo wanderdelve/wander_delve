@@ -8,14 +8,23 @@ Buildings in the game are about twice the size of real ones. A character is 6 ft
 |---|---|---|
 | A story, floor to floor | 9 to 10 | 13 to 16 in houses and inns, 18 to 22 in halls and keeps |
 | A big room, floor to ceiling or beams | 9 to 12 | 18 to 30 |
-| An outside door | 3 × 7 | 8-10 wide × 10-13 high |
-| A big doorway: an inn's, a keep's gate, a church's | 4-6 × 8 | 10-14 wide × 12-20 high |
-| An inside door | 3 × 7 | 6 wide × 9 high |
+| A way through, on a path people walk and fight along | 3 × 7 | 16-24 wide × 20-28 high |
+| An outside door | 3 × 7 | 10-14 wide × 14-18 high |
+| A big doorway: an inn's, a keep's gate, a church's | 4-6 × 8 | 16-24 wide × 20-26 high |
+| A small door into a side room | 3 × 7 | 6-8 wide × 9-11 high |
 | A window | 3 × 4 | 4 × 6, its sill 4 up |
 | Stairs between areas | 4 wide, 37° | 10 to 16 wide, plus a foot for each rail, 35° to 48° |
 | Stairs in a cottage, or a secret way up | 3 wide, 37° | 5 or 6 wide, 35° to 48° |
 
 A one-story house runs 12 to 14 ft to its eaves. Under a gable roof, its room opens up to the ridge, 20 ft or more.
+
+## Doorways, stairs and lights
+
+- **Ways through are far larger than life.** A doorway or archway on a real path is wide and tall enough to see and fight through, whatever the story's height. An archway with no leaf suits most of them.
+- **Small doors are for side rooms.** A door you can't see or fight through leads only to a little room off the way, mostly for flavour.
+- **Stairs stand against walls,** in a corner where one fits, rather than out in a room. A flight along a wall needs a rail only on its open side, and one in a corner needs less. Keep rails to the fewest the stairs need.
+- **Lights hang on walls or stand by doorways:** sconces on the walls, one each side of a doorway and every 40 ft or so between, braziers beside a hearth or a way through. Never set them out in rows across a floor.
+- **Darkness is colour and contrast, not black.** A dark room keeps enough light to see by, cold and dim, with light pooled round its torches.
 
 ## Footprints
 

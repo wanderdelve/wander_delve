@@ -47,12 +47,14 @@ Read a plan close to yours before you draw. Copying one and changing it is the s
 ### What works
 
 - Stories 13 to 16 ft apart in houses, 18 to 22 in halls. Stairs 5 or 6 ft wide in a house, at 35 to 48°.
+- Ways through far larger than life, 16 to 24 ft wide, archways where they need no door. Small doors only into side rooms ([docs/structures.md](../../../docs/structures.md)).
+- Stairs against a wall, in a corner where one fits, so they need few rails.
 - Corners on whole feet, and an opening inside one wall segment.
 - A landing past the head of each stair, and 4 ft clear at its foot.
 - A door has floor at its height on both sides. One that swings into a wall takes `door`'s `side`, `hinge` or `open`.
 - Fixtures, such as a hearth, altar or bar, go in the plan as its floors' `objects`. Furniture goes in a template.
 - An object that reaches into a wall cuts through it, as a fireplace should. Keep the rest clear of the walls.
-- Light a room with sconces on its walls, or with chandeliers and lamps where there's a ceiling or beam to hang them from. A candle needs an altar, a table or a ledge of the plan's own under it. Stand candles on furniture as objects, in the template.
+- Light a room with sconces on its walls, one each side of a doorway and every 40 ft or so between, never in rows across the floor, or with chandeliers and lamps where there's a ceiling or beam to hang them from. A candle needs an altar, a table or a ledge of the plan's own under it. Stand candles on furniture as objects, in the template.
 - Porches, yards and roof walks are `rooms` with an open theme, so they get no indoor light.
 - Shops stay plain: bare counters and shelves, so one serves any trade.
 - A ship has `"kind": "ship"` and a `hull`, its anchor the middle of the waterline and its bow to the east. Decks are 14 ft apart.
