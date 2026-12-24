@@ -139,6 +139,15 @@ Routes
     let records = delvedit(&["graph", "show", f, "--dungeon", "cellar", "--json"]).unwrap();
     assert_eq!(records["sections"][0]["spaces"][0], "gatehouse");
 
+    let png = dir.path().join("graph.png");
+    let p = png.to_str().unwrap();
+    let drawn = delvedit(&["graph", "picture", f, "--dungeon", "cellar", "--out", p]).unwrap();
+    assert!(drawn["width"].as_u64().unwrap() > 400, "{drawn}");
+    assert_eq!(
+        image::open(&png).unwrap().width() as u64,
+        drawn["width"].as_u64().unwrap()
+    );
+
     graph("path", "remove", &["--id", "great-hall-library"]).unwrap();
     let shown = text(&["graph", "show", f, "--dungeon", "cellar"]);
     assert!(

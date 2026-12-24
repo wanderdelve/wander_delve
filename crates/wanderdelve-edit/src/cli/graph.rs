@@ -19,6 +19,16 @@ pub enum GraphCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Draws the dungeon's graph as a PNG: a box for each section, side by side in order, holding its
+    /// spaces, coloured by kind, with the paths between them, dashed where gated, and a colour for
+    /// each route. Prints where it went and its size. Changes nothing.
+    Picture {
+        #[command(flatten)]
+        land: OnLand,
+        /// The PNG to write.
+        #[arg(long)]
+        out: std::path::PathBuf,
+    },
     /// Sections, which hold spaces in order.
     #[command(subcommand)]
     Section(SectionCommand),
@@ -238,6 +248,14 @@ pub(super) fn graph(command: GraphCommand) -> Result<Printed> {
                     wanting: false,
                 }),
             }
+        }
+        GraphCommand::Picture { land, out } => {
+            let editing = editing(&land)?;
+            let graph = editing.graph().map_err(msg)?;
+            let image = crate::graph_picture::picture(&graph, editing.place_name());
+            image.save(&out)?;
+            let (width, height) = image.dimensions();
+            Printed::json(&json!({ "out": out, "width": width, "height": height }))
         }
         GraphCommand::Section(c) => section(c),
         GraphCommand::Space(c) => space(c),

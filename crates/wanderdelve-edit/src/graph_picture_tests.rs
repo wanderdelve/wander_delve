@@ -1,0 +1,134 @@
+use serde_json::Map;
+
+use crate::graph::{Graph, Path, Route, Section, Space, SpaceKind};
+use crate::graph_picture::{layers, picture};
+
+fn space(id: &str, kind: SpaceKind) -> Space {
+    Space {
+        id: id.into(),
+        name: id.to_uppercase(),
+        kind,
+        encounters: 2,
+        note: None,
+        rest: Map::new(),
+    }
+}
+
+fn path(a: &str, b: &str, gate: bool) -> Path {
+    Path {
+        id: format!("{a}-{b}"),
+        between: [a.into(), b.into()],
+        gate,
+        note: None,
+        rest: Map::new(),
+    }
+}
+
+fn section(id: &str, order: u32, spaces: &[&str]) -> Section {
+    Section {
+        id: id.into(),
+        name: id.into(),
+        order,
+        spaces: spaces.iter().map(|s| s.to_string()).collect(),
+        note: None,
+        rest: Map::new(),
+    }
+}
+
+/// Two sections: a hall that forks round a yard to a keep, and a tower above it.
+fn castle() -> Graph {
+    let plain = SpaceKind::Plain;
+    Graph {
+        sections: vec![
+            section("floor", 1, &["gate", "yard", "barracks", "keep", "kitchen"]),
+            section("tower", 2, &["library", "study"]),
+        ],
+        spaces: vec![
+            space("gate", plain),
+            space("yard", plain),
+            space("barracks", plain),
+            space("keep", SpaceKind::Boss),
+            space("kitchen", SpaceKind::Rest),
+            space("library", plain),
+            space("study", SpaceKind::Boss),
+        ],
+        paths: vec![
+            path("gate", "yard", true),
+            path("gate", "barracks", false),
+            path("barracks", "keep", false),
+            path("yard", "keep", false),
+            path("keep", "kitchen", false),
+            path("keep", "library", false),
+            path("library", "study", false),
+        ],
+        routes: vec![Route {
+            id: "up".into(),
+            name: "Up".into(),
+            spaces: ["gate", "barracks", "keep", "library", "study"]
+                .map(String::from)
+                .to_vec(),
+            note: None,
+            rest: Map::new(),
+        }],
+    }
+}
+
+#[test]
+fn spaces_go_in_rows_by_how_far_they_are_from_the_dungeons_first() {
+    let g = castle();
+    let (first, rows) = layers(&g, "floor");
+    assert_eq!(first, 0);
+    let rows: Vec<Vec<&str>> = rows
+        .iter()
+        .map(|r| r.iter().map(String::as_str).collect())
+        .collect();
+    assert_eq!(rows.len(), 4);
+    assert_eq!(rows[0], ["gate"]);
+    assert_eq!(rows[1].len(), 2, "the fork sits side by side: {rows:?}");
+    assert_eq!(
+        (rows[2].as_slice(), rows[3].as_slice()),
+        (&["keep"][..], &["kitchen"][..])
+    );
+    let tower = layers(&g, "tower");
+    let below = (3, vec![vec!["library".to_string()], vec!["study".to_string()]]);
+    assert_eq!(
+        tower, below,
+        "the tower starts a row below the keep it's reached from"
+    );
+    assert!(layers(&g, "attic").1.is_empty());
+}
+
+#[test]
+fn a_space_joined_to_nothing_starts_from_its_sections_first_row() {
+    let mut g = castle();
+    g.sections[1].spaces.push("crypt".into());
+    g.spaces.push(space("crypt", SpaceKind::Event));
+    let (first, tower) = layers(&g, "tower");
+    assert_eq!(
+        (first, tower[0].as_slice()),
+        (3, &["library".to_string(), "crypt".to_string()][..])
+    );
+}
+
+#[test]
+fn the_picture_has_a_box_for_each_space_coloured_by_its_kind() {
+    let g = castle();
+    let image = picture(&g, "The castle");
+    assert!(
+        image.width() > 600 && image.height() > 300,
+        "{}x{}",
+        image.width(),
+        image.height()
+    );
+    let colours: std::collections::BTreeSet<[u8; 3]> =
+        image.pixels().map(|p| [p.0[0], p.0[1], p.0[2]]).collect();
+    for wanted in [[242, 196, 189], [201, 228, 197], [36, 110, 185]] {
+        assert!(
+            colours.contains(&wanted),
+            "{wanted:?}: a boss, a rest and the route"
+        );
+    }
+    assert!(!colours.contains(&[243, 223, 162]), "no event spaces");
+    let empty = picture(&Graph::default(), "Nothing yet");
+    assert!(empty.width() >= 320);
+}

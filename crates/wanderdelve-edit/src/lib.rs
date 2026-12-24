@@ -121,6 +121,9 @@ pub mod gathering;
 #[cfg(test)]
 mod gathering_tests;
 pub mod graph;
+pub mod graph_picture;
+#[cfg(test)]
+mod graph_picture_tests;
 #[cfg(test)]
 mod graph_tests;
 pub mod graveyards;

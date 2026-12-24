@@ -98,7 +98,7 @@ Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air
 | Creatures and NPCs, placed | `unit`, `spawn-area`, `npc-plan place` |
 | Where characters start, and ghosts go | `arrival`, `graveyard` |
 | Dungeons | `dungeon add`, `change`, `list` and `remove`. Place things in one with `--dungeon <id>` in place of `--land`, each with its `--y` |
-| A dungeon's graph, its first design stage | `graph section`, `graph space`, `graph path` and `graph route`, each `add`, `change` and `remove`, all with `--dungeon`; `graph show` prints it as an outline |
+| A dungeon's graph, its first design stage | `graph section`, `graph space`, `graph path` and `graph route`, each `add`, `change` and `remove`, all with `--dungeon`; `graph show` prints it as an outline, and `graph picture --out FILE.png` draws it |
 | Ways into a dungeon | `portal add` once on a Land and once with `--dungeon`, both with the same `--name`; `portal list`, `change` and `remove` |
 | Linkstones, the glowing spheres you travel between | `linkstone add --name`, on a Land or with `--dungeon`, then `linkstone connect --id --to NAME`; `--title` is what players see it called, and `--arrive` the way they face there; `linkstone list`, `change`, `disconnect` and `remove` |
 | Outlines that quests and inns name | `area`, below |
