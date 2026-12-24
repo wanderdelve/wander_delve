@@ -113,6 +113,8 @@ pub struct FrameUniforms {
     pub drift: Vec4,
     /// What's seen in place of the sky, sRGB, w 1 where there's any.
     pub murk: Vec4,
+    /// x how far colors go grey and pale, as a ghost sees them; yzw unused.
+    pub look: Vec4,
 }
 
 impl FrameUniforms {
@@ -138,6 +140,7 @@ impl FrameUniforms {
             clouds: sky.clouds.extend(CLOUD_COVER),
             drift: Vec4::new(CLOUD_WIND[0] * seconds, CLOUD_WIND[1] * seconds, seconds, 0.0),
             murk: murk.map_or(Vec4::ZERO, |c| c.extend(1.0)),
+            look: Vec4::new(sky.ghost, 0.0, 0.0, 0.0),
         }
     }
 }

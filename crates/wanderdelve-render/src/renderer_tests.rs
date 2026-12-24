@@ -488,6 +488,48 @@ fn by_night_the_ground_darkens_and_greys_under_the_full_moon() {
 
 #[test]
 #[ignore = "needs a GPU"]
+fn a_ghost_sees_the_ground_and_sky_grey_and_pale() {
+    use crate::day_night::{MIDDAY, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Lawn));
+    let camera = Camera {
+        at: Vec3::new(100.0, 6.0, 100.0),
+        heading: 30.0,
+        tilt: 10.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let mut draw = |ghost: f32, name: &str| {
+        renderer.sky = Sky {
+            ghost,
+            ..Sky::at(&sky_at(3.0 + MIDDAY))
+        };
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image
+    };
+    let alive = draw(0.0, "alive");
+    let ghost = draw(0.85, "ghost");
+    // How far a pixel's colour is from grey.
+    let colour = |p: [u8; 4]| {
+        let [r, g, b] = [p[0], p[1], p[2]].map(i32::from);
+        r.max(g).max(b) - r.min(g).min(b)
+    };
+    for (what, at) in [("the lawn", (160, 175)), ("the sky", (160, 10))] {
+        let (was, is) = (alive.get_pixel(at.0, at.1).0, ghost.get_pixel(at.0, at.1).0);
+        assert!(colour(is) * 2 < colour(was), "{what}: {is:?} vs {was:?}");
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
 fn clouds_drift_across_the_sky_overhead() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);

@@ -57,6 +57,9 @@ fn log_placed(walking: &Walking, you: Option<&wanderdelve_protocol::messages::Ch
 /// How long an alert shows near the top of the screen, in seconds.
 const ALERT_S: f64 = 4.0;
 
+/// How far a ghost's world goes grey and pale.
+const GHOST_GREY: f32 = 0.85;
+
 impl Session {
     /// Plays a frame in the view `rect`, you `walking` in it: steering, targeting and using
     /// abilities, what you hear, the world's picture, and the HUD over it.
@@ -422,7 +425,11 @@ impl Session {
             let _timed = wanderdelve_render::timing::part("sounds");
             self.sounds(shared, walking, &camera, (dt, since), cycles);
         }
-        let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
+        let mut sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
+        // A ghost sees the world grey and pale, so it knows it's one.
+        if self.scene.death.as_ref().is_some_and(|(d, _)| d.state == "ghost") {
+            sky.ghost = GHOST_GREY;
+        }
         let motes = crate::node_lights::motes(&standing, &camera, self.scene.now());
         let off_bodies =
             crate::motes::off_bodies(&self.loot.bodies, &self.scene.shown, &camera, self.scene.now());

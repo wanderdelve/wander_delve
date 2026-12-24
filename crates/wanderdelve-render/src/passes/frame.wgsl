@@ -19,6 +19,7 @@ struct Frame {
     clouds: vec4<f32>,
     drift: vec4<f32>,
     murk: vec4<f32>,
+    look: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -220,7 +221,14 @@ fn sky_color(dir: vec3<f32>) -> vec3<f32> {
 fn graded(color: vec3<f32>) -> vec3<f32> {
     let luma = dot(color, vec3<f32>(0.3, 0.59, 0.11));
     let moonlit = vec3<f32>(0.7843, 0.8784, 1.0);
-    return mix(color, luma * moonlit, frame.sky_misc.z * (1.0 - smoothstep(0.4, 0.8, luma)));
+    return ghostly(mix(color, luma * moonlit, frame.sky_misc.z * (1.0 - smoothstep(0.4, 0.8, luma))));
+}
+
+// `color`, sRGB, gone grey and pale with a cold cast as far as a ghost sees it so.
+fn ghostly(color: vec3<f32>) -> vec3<f32> {
+    let luma = dot(color, vec3<f32>(0.3, 0.59, 0.11));
+    let pale = mix(vec3<f32>(luma), vec3<f32>(0.78, 0.84, 0.9), 0.3) * vec3<f32>(0.92, 0.97, 1.05);
+    return mix(color, pale, frame.look.x);
 }
 
 // `color`, of something at `place` in the world, faded into the sky behind it by the fog.

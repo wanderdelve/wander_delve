@@ -44,6 +44,8 @@ pub struct Sky {
     pub turn: f32,
     /// How dark it is, 0 by day to 1 at night, as placed lights take it.
     pub darkness: f32,
+    /// How far the world goes grey and pale, as a ghost sees it, 0 to 1.
+    pub ghost: f32,
 }
 
 impl Sky {
@@ -101,6 +103,7 @@ impl Sky {
             grade: (0.65 - 0.12 * near_full) * (1.0 - daylight),
             turn: at.turn as f32,
             darkness: at.darkness as f32,
+            ghost: 0.0,
         }
     }
 

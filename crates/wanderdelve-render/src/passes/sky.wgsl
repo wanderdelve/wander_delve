@@ -41,7 +41,7 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     let up = max(dir.y, 0.0);
     var color = sky_color(dir);
     if frame.murk.w > 0.0 {
-        return vec4<f32>(color, 1.0);
+        return vec4<f32>(ghostly(color), 1.0);
     }
     let sun_up = frame.sky_misc.x;
     let stars = frame.sky_misc.y;
@@ -87,5 +87,5 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     let disc = smoothstep(SUN_COS - 0.00004, SUN_COS + 0.00004, to_sun) * sun_up;
     color = mix(color, vec3<f32>(1.0, 0.9647, 0.8784), disc * (1.0 - cloud * 0.8));
     color = mix(color, cloud_color, cloud * 0.9);
-    return vec4<f32>(color, 1.0);
+    return vec4<f32>(ghostly(color), 1.0);
 }
