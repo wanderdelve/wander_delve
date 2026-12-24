@@ -16,12 +16,10 @@ fn fence(solid: bool) -> serde_json::Value {
         }
         p
     };
-    // Walking looks every half foot, so a panel as thin as a quarter foot stops it only by its
-    // footprint.
     let panel =
-        json!({"type": "box", "size": [4, 3, 0.6], "at": [2, 2, 0], "turn": [0, 0, 0], "repeat": "each"});
+        json!({"type": "box", "size": [4, 3, 0.25], "at": [2, 2, 0], "turn": [0, 0, 0], "repeat": "each"});
     let mut kind = json!({
-        "footprint": {"outlines": [[[-0.25, -0.3], [4.25, -0.3], [4.25, 0.3], [-0.25, 0.3]]]},
+        "footprint": {"outlines": [[[-0.25, -0.25], [4.25, -0.25], [4.25, 0.25], [-0.25, 0.25]]]},
         "height": 4,
         "step": [4, 0, 0],
     });
@@ -78,7 +76,7 @@ fn a_kind_s_solid_footprint_and_height_go_with_its_segments() {
     let entry: KindEntry = serde_json::from_value(fence(true)).unwrap();
     assert_eq!(entry.footprint_of(1), entry.footprint);
     assert_eq!(entry.footprint_of(3).outlines.len(), 3);
-    assert_eq!(entry.footprint_of(3).outlines[2][1], [12.25, -0.3]);
+    assert_eq!(entry.footprint_of(3).outlines[2][1], [12.25, -0.25]);
     assert!(std::sync::Arc::ptr_eq(
         &entry.solid_of(1).unwrap(),
         &entry.solid().unwrap()
@@ -89,6 +87,11 @@ fn a_kind_s_solid_footprint_and_height_go_with_its_segments() {
         "worked out once"
     );
     assert!(three.reach > entry.solid().unwrap().reach + 7.0);
+    assert!(
+        (three.thinnest - 0.25).abs() < 1e-9,
+        "its panels: {}",
+        three.thinnest
+    );
 
     let mut ladder = fence(true);
     ladder["step"] = json!([0, 4.5, 0]);

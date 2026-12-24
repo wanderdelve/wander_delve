@@ -500,9 +500,19 @@ impl Thing {
     }
 
     /// Whether the move from a to b runs into it, its bottom at `bottom`, looked at every half
-    /// foot. One starting in it can walk out.
+    /// foot, or finer for a solid with a part thinner than a foot, so it's never stepped through.
+    /// One starting in it can walk out.
     pub(crate) fn stops(&self, bottom: f64, a: [f64; 3], b: [f64; 3]) -> bool {
-        let steps = ((b[0] - a[0]).hypot(b[2] - a[2]) / 0.5).ceil() as usize;
+        let thin = self
+            .solid
+            .as_ref()
+            .map_or(0.0, |s| s.thinnest * self.scale_or_one());
+        let look = if thin > 0.0 {
+            (thin / 2.0).clamp(0.05, 0.5)
+        } else {
+            0.5
+        };
+        let steps = ((b[0] - a[0]).hypot(b[2] - a[2]) / look).ceil() as usize;
         let along = |u: f64| [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * u);
         let mut on_the_way = (1..=steps).map(|n| along(n as f64 / steps as f64));
         let Some(solid) = &self.solid else {

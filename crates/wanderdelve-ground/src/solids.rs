@@ -177,7 +177,33 @@ pub struct ObjectSolid {
     pub(crate) parts: Vec<Convex>,
     cuts: Vec<Convex>,
     pub reach: f64,
+    /// How thin its thinnest part walked into is across, the narrowest way round, in its own feet:
+    /// a move is looked along finely enough not to step through it. 0 for one with none.
+    pub thinnest: f64,
     sight_cuts: Vec<SightCut>,
+}
+
+/// How thin the thinnest of `parts` walkers are stopped by is, across: the least of each one's
+/// width along each of its faces' normals that leans more across than up, as a wall's or a
+/// panel's does. 0 for none.
+fn thinnest_of(parts: &[Convex]) -> f64 {
+    parts
+        .iter()
+        .filter(|p| p.walk)
+        .flat_map(|p| {
+            p.planes.iter().filter(|n| n[1].abs() < 0.7).map(|n| {
+                let along = |v: &Vec3| n[0] * v[0] + n[1] * v[1] + n[2] * v[2];
+                let (lo, hi) = p
+                    .vertices
+                    .iter()
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+                        (lo.min(along(v)), hi.max(along(v)))
+                    });
+                hi - lo
+            })
+        })
+        .filter(|w| w.is_finite())
+        .fold(0.0, |least: f64, w| if least == 0.0 { w } else { least.min(w) })
 }
 
 fn scale3(a: Vec3, s: f64) -> Vec3 {
@@ -644,6 +670,7 @@ impl ObjectSolid {
             shape.sight = true;
             s.parts.push(shape);
         }
+        s.thinnest = thinnest_of(&s.parts);
         s.reach = s
             .parts
             .iter()
@@ -711,6 +738,7 @@ impl ObjectSolid {
                 .collect();
         }
         s.cuts = cuts;
+        s.thinnest = thinnest_of(&s.parts);
         s.reach = s
             .parts
             .iter()
