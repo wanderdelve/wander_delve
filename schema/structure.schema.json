@@ -572,7 +572,7 @@
             "dim",
             "lit"
           ],
-          "description": "how much of the sky's light a spot inside it the day doesn't reach keeps: pitch-dark none, dark 5%, dim 15% (the default) or lit 45%; more where it's open to outside"
+          "description": "how much of the sky's light a spot inside it the day doesn't reach keeps: pitch-dark none, dark 20%, dim 35% (the default) or lit 60%; more where it's open to outside"
         }
       }
     },

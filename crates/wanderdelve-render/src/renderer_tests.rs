@@ -2329,7 +2329,7 @@ fn a_character_indoors_takes_less_of_the_day() {
         MIDDAY,
         "figure-open",
     );
-    assert!(open[0] > roofed[0] + 20, "{open:?} vs {roofed:?}");
+    assert!(open[0] > roofed[0] + 12, "{open:?} vs {roofed:?}");
     // Its mesh copied and the cottage's day worked out behind, it's drawn the same once ready.
     let behind = figure_picture(
         &gpu,

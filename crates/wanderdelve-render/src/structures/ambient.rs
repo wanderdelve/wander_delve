@@ -15,8 +15,8 @@ use wanderdelve_ground::{PlanEdge, Structure, StructureFloor, outline_points, sl
 use super::walls::in_polygon;
 
 /// The sky's share each ambient level keeps.
-pub const AMBIENTS: [(&str, f64); 4] = [("pitch-dark", 0.0), ("dark", 0.05), ("dim", 0.15), ("lit", 0.45)];
-pub const AMBIENT_DEFAULT: f64 = 0.15;
+pub const AMBIENTS: [(&str, f64); 4] = [("pitch-dark", 0.0), ("dark", 0.2), ("dim", 0.35), ("lit", 0.6)];
+pub const AMBIENT_DEFAULT: f64 = 0.35;
 /// A stretch of a room's outer edge this long with no wall makes it outdoors.
 pub const OPEN_SIDE_FT: f64 = 8.0;
 /// How near the edge a wall stands to close it.

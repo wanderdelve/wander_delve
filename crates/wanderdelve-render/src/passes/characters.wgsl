@@ -28,7 +28,7 @@ const RIM_GONE_FT: f32 = 10.0;
 // How wide a row of mail's rings is, in feet.
 const MAIL_TILE_FT: f32 = 0.35;
 // The share of the sky's light a structure keeps where the day doesn't reach.
-const INDOOR_SKY: f32 = 0.15;
+const INDOOR_SKY: f32 = 0.35;
 
 struct FigureIn {
     @location(0) at: vec3<f32>,

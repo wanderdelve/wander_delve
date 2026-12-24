@@ -674,7 +674,7 @@ fn a_cottages_floor_inside_is_out_of_the_day_and_its_roof_and_walls_outside_in_i
         floor.iter().map(|c| c.day).collect::<Vec<_>>()
     );
     assert!(
-        floor.iter().all(|c| (c.day[1] - 0.15).abs() < 1e-6),
+        floor.iter().all(|c| (c.day[1] - 0.35).abs() < 1e-6),
         "a dim room's sky share"
     );
     // The highest corners facing up are the roof's top, under the open sky.

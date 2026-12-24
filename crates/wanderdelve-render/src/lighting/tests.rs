@@ -939,7 +939,7 @@ fn the_skys_light_spills_into_a_structures_darker_rooms_shining_with_the_day() {
     );
     assert_eq!(
         (doorway.radius, doorway.strength, doorway.color.as_str()),
-        (18.0, 2.13, "#dde6f2")
+        (18.0, 1.63, "#dde6f2")
     );
     let entry = Entry {
         index: 1,
