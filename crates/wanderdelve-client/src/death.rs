@@ -119,7 +119,7 @@ pub fn panel(scene: &Scene, at: [f64; 3], body: Option<&Body>) -> Option<Panel> 
             match body {
                 Some(Body::Here(b)) => lies(*b, at),
                 Some(Body::Through { door, name }) => format!(
-                    "Your body is in {name}. Its portal is {} ft away.",
+                    "Your body is in {name}. Walk into its portal, {} ft away, to come back to life.",
                     flat(*door, at).round()
                 ),
                 Some(Body::Away) => "Your body is far away.".into(),

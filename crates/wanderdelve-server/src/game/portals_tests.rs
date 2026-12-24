@@ -212,7 +212,7 @@ fn body(walks: &Walks, w: &Walker) -> (String, [f64; 3]) {
 }
 
 #[test]
-fn dying_inside_you_run_back_from_the_graveyard_nearest_the_door_as_a_ghost() {
+fn dying_inside_you_run_back_from_the_graveyard_nearest_the_door_and_come_back_to_life_there() {
     let mut walks = Walks::new();
     let (mut ada, bo) = (walks.play(1, "Ada"), walks.play(2, "Bo"));
     join(&mut walks.cellar.game, 1, 2);
@@ -250,10 +250,10 @@ fn dying_inside_you_run_back_from_the_graveyard_nearest_the_door_as_a_ghost() {
         walks.step(&ada, z);
     }
     assert_eq!(walks.at(&ada), (DUNGEON.into(), IN), "a ghost goes in too");
-    walks.cellar.game.combat.resurrect_for(1, false);
-    walks.cellar.game.settle();
-    assert!(!walks.cellar.game.combat.fallen(1), "back at its body");
-    assert_eq!(walks.at(&ada).0, DUNGEON);
+    assert!(
+        !walks.cellar.game.combat.fallen(1),
+        "and comes back to life at the door"
+    );
 }
 
 #[test]
@@ -315,4 +315,32 @@ fn each_app_is_told_which_portals_wont_have_its_player_as_that_changes() {
     let shut = told(&mut walks, &mut bo);
     let why = shut[0]["shut"][0]["why"].as_str().unwrap();
     assert!(why.contains("level 2"), "{why}");
+}
+
+#[test]
+fn a_ghost_walking_into_the_dungeon_its_body_lies_in_comes_back_to_life_at_the_door() {
+    let mut walks = Walks::new();
+    let ada = walks.play(1, "Ada");
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    walks.step(&ada, 126.0);
+    walks.step(&ada, 125.0);
+    assert_eq!(walks.at(&ada).0, DUNGEON, "in");
+    die(&mut walks, &ada);
+    assert_eq!(walks.at(&ada).0, "main", "out at a graveyard");
+    let game = &mut walks.cellar.game;
+    game.put(1, "main", OUT, 0.0);
+    game.settle();
+    *walks.clock.lock().unwrap() += 5.0;
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    assert_eq!(walks.at(&ada), (DUNGEON.into(), IN), "at the door, inside");
+    let game = &walks.cellar.game;
+    assert!(!game.combat.fallen(1), "alive again");
+    assert!(
+        game.player(1).unwrap().corpse.is_none(),
+        "with no body left lying"
+    );
 }

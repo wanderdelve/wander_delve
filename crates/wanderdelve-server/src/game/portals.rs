@@ -2,6 +2,7 @@
 //! accepts, so no one asks to go through; a portal that won't have a player stops it at its surface.
 //! Each app's told which portals won't have its player and why, so it says so itself.
 
+use wanderdelve_combat::death::Corpse;
 use wanderdelve_protocol::messages::{CorrectFromServer, PortalsFromServer, ServerMessage, ShutPortal};
 use wanderdelve_world::dungeons::{End, Way, place_of};
 
@@ -66,12 +67,33 @@ impl Game {
                 true
             }
             Some(_) => false,
-            None => self.enter_dungeon(id, &into.dungeon, &into.way).is_ok(),
+            None => {
+                let entered = self.enter_dungeon(id, &into.dungeon, &into.way).is_ok();
+                if entered {
+                    self.come_back_at_the_door(id);
+                }
+                entered
+            }
         };
         if !through {
             self.stop_at_portal(id);
         }
         true
+    }
+
+    /// Brings a ghost that's just come into the copy its body lies in back to life where it stands,
+    /// at the door, its body with it, so it doesn't run through the dungeon for it.
+    fn come_back_at_the_door(&mut self, id: i64) {
+        let Some(u) = self.combat.get(id) else {
+            return;
+        };
+        let (continent, at) = (u.body.continent.clone(), u.body.at);
+        let ghost = u.death.state == wanderdelve_combat::death::Life::Ghost;
+        if !ghost || u.death.corpse.as_ref().is_none_or(|c| c.continent != continent) {
+            return;
+        }
+        self.combat.move_corpse(id, Corpse { continent, at });
+        self.combat.resurrect_for(id, false);
     }
 
     /// Keeps a player where it stands, in front of a portal that won't have it. Its app stops it

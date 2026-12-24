@@ -143,7 +143,7 @@ fn a_ghost_outside_is_shown_the_portal_to_its_body() {
     let (outside, found) = shown("main", &portals);
     assert_eq!(
         outside.line,
-        "Your body is in The Cellar. Its portal is 300 ft away."
+        "Your body is in The Cellar. Walk into its portal, 300 ft away, to come back to life."
     );
     assert!(
         !outside.can_resurrect,
