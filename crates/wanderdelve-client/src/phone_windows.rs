@@ -107,6 +107,11 @@ pub fn part(ctx: &Context, side: Side) -> Rect {
         Side::Right => part.min.x = part.center().x + GAP / 2.0,
         Side::ByBars => part.max.x = part.max.x.min(layout.slot(0, 0).left() - GAP),
     }
+    // The chat button's drawn over windows, so one reaching under it starts below it.
+    let chat = layout.chat_button();
+    if part.intersects(chat) {
+        part.min.y = part.min.y.max(chat.bottom() + GAP);
+    }
     part
 }
 

@@ -104,6 +104,15 @@ fn windows_keep_clear_of_the_controls_and_the_screens_edges() {
             assert!(right.right() <= SCREEN.x - crate::touch::SIDE);
             assert!(left.bottom() <= SCREEN.y - EDGE);
             assert!(part(ui.ctx(), Side::ByBars).right() < layout.slot(0, 0).left());
+            let chat = layout.chat_button();
+            for side in [Side::Middle, Side::Left, Side::Right, Side::ByBars] {
+                let part = part(ui.ctx(), side);
+                assert!(
+                    !part.intersects(chat),
+                    "{side:?} {part:?} under the chat button {chat:?}"
+                );
+            }
+            assert!(right.top() > chat.bottom(), "the right one starts below it");
         },
     );
     out.textures_delta.clear();
@@ -187,7 +196,9 @@ fn in_a_phones_bags_a_hold_only_reads_and_move_to_takes_the_next_place_tapped() 
     harness.get_by_label("Move to…").click();
     harness.run_steps(3);
     assert!(harness.query_by_label("Tap where it goes.").is_some());
-    harness.get_all_by_label("Empty slot").nth(2).unwrap().click();
+    // The last, which shows however far the bags have scrolled.
+    let empty = harness.get_all_by_label("Empty slot").count();
+    harness.get_all_by_label("Empty slot").last().unwrap().click();
     harness.run_steps(3);
     let sent: Vec<_> = harness
         .state()
@@ -198,7 +209,7 @@ fn in_a_phones_bags_a_hold_only_reads_and_move_to_takes_the_next_place_tapped() 
     assert_eq!(sent.len(), 1, "{sent:?}");
     assert_eq!(
         (&sent[0]["from"], &sent[0]["to"]),
-        (&"bag:0".into(), &"bag:3".into())
+        (&"bag:0".into(), &format!("bag:{empty}").into())
     );
     assert!(harness.query_by_label("Tap where it goes.").is_none());
 }

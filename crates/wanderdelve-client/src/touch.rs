@@ -194,11 +194,17 @@ impl Layout {
         for at in &mut self.registers {
             clear(at, REGISTER_RADIUS);
         }
-        let chat = Rect::from_min_max(
-            pos2(self.top_right() - CHAT_W * s, self.corner.y + 8.0),
-            pos2(self.top_right(), self.corner.y + 8.0 + CHAT_H),
-        );
+        let chat = self.chat_button();
         self.corner.x += crate::cutouts::clearing(cutouts, screen, chat).x;
+    }
+
+    /// About where the chat button is, in the top right corner, which windows keep below.
+    pub fn chat_button(&self) -> Rect {
+        let s = self.scale;
+        Rect::from_min_max(
+            pos2(self.top_right() - CHAT_W * s, self.corner.y + 8.0),
+            pos2(self.top_right(), self.corner.y + 8.0 + CHAT_H * s),
+        )
     }
 
     /// How far right what's touched along the top can reach, clear of the back swipe.
