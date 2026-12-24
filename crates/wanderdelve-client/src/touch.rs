@@ -634,14 +634,16 @@ impl Touch {
     }
 
     /// Draws the controls, the registers labelled by `named(bar, slot)`, the name of what a
-    /// phone's bar holds there, "" for nothing. While you arrange the bars, `held` is the slot
-    /// you've tapped to move.
+    /// phone's bar holds there, "" for nothing, and ringed by `rings(bar)`, how much is to go of
+    /// each wait to show round the register firing `bar`, innermost first. While you arrange the
+    /// bars, `held` is the slot you've tapped to move.
     pub fn draw(
         &self,
         painter: &egui::Painter,
         layout: &Layout,
         swimming: bool,
         named: impl Fn(usize, usize) -> String,
+        rings: impl Fn(usize) -> Vec<f32>,
         held: Option<(usize, usize)>,
     ) {
         let k = layout.scale;
@@ -692,6 +694,12 @@ impl Touch {
                 (false, false) => (dark, Color32::from_white_alpha(140)),
             };
             painter.circle(*at, REGISTER_RADIUS * k, fill, Stroke::new(2.0 * k, edge));
+            if !self.binding {
+                for (n, share) in rings(bar).into_iter().enumerate() {
+                    let radius = (REGISTER_RADIUS + WAIT_RING_OUT + n as f32 * WAIT_RING_STEP) * k;
+                    wait_ring(painter, *at, radius, share, k);
+                }
+            }
             let width = 2.0 * (REGISTER_RADIUS - 6.0) * k;
             small(
                 painter,
@@ -809,6 +817,29 @@ fn small(painter: &egui::Painter, middle: Pos2, text: String, width: f32, size: 
     job.halign = egui::Align::Center;
     let galley = painter.layout_job(job);
     painter.galley(middle - vec2(0.0, galley.size().y / 2.0), galley, color);
+}
+
+/// How far out past a register its first wait's ring goes, how far apart its rings are, and
+/// how thick they are.
+const WAIT_RING_OUT: f32 = 3.5;
+const WAIT_RING_STEP: f32 = 3.0;
+const WAIT_RING_W: f32 = 1.5;
+
+/// A wait's ring round `middle`: a faint track, and over it what's still to go, `share` of the
+/// way round clockwise from the top, shrinking back to it.
+fn wait_ring(painter: &egui::Painter, middle: Pos2, radius: f32, share: f32, k: f32) {
+    let track = Stroke::new(WAIT_RING_W * k, Color32::from_white_alpha(40));
+    painter.circle_stroke(middle, radius, track);
+    let steps = (64.0 * share).ceil().max(2.0) as usize;
+    let turn = std::f32::consts::TAU * share;
+    let points: Vec<Pos2> = (0..=steps)
+        .map(|i| {
+            let a = turn * i as f32 / steps as f32;
+            middle + Vec2::new(a.sin(), -a.cos()) * radius
+        })
+        .collect();
+    let left = Stroke::new(WAIT_RING_W * k, Color32::from_white_alpha(215));
+    painter.add(egui::Shape::line(points, left));
 }
 
 /// Where a flick `role` is doing is measured from: the middle of a register, or where a finger

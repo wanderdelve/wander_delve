@@ -22,6 +22,35 @@ fn cooldowns_show_soonest_ready_first_those_ending_together_as_one() {
 }
 
 #[test]
+fn a_register_rings_its_two_soonest_ready_waits_under_a_minute() {
+    let waits: HashMap<&str, crate::bars::Wait> = [
+        ("bolt", (0.0, 30.0)),
+        ("nova", (10.0, 20.0)),
+        ("shield", (0.0, 25.0)),
+        ("long", (0.0, 300.0)),
+        ("done", (0.0, 5.0)),
+    ]
+    .into_iter()
+    .collect();
+    let wait = |id: &str| waits.get(id).copied().unwrap_or_default();
+    let ids: Vec<String> = ["", "bolt", "long", "shield", "nova", "nova", "done", "heal"]
+        .map(String::from)
+        .into();
+    let rings = super::rings_of(&ids, wait, 15.0);
+    // Nova, half its wait to go, then shield; bolt is a third, past two; long is past a minute.
+    assert_eq!(rings, [0.5, 0.4]);
+    assert!(
+        super::rings_of(&ids, wait, 200.0).is_empty(),
+        "none under a minute"
+    );
+    assert_eq!(
+        super::rings_of(&ids, wait, 241.0).len(),
+        1,
+        "long, under a minute left"
+    );
+}
+
+#[test]
 fn the_rows_keep_clear_of_the_controls_and_the_frames() {
     let view = Rect::from_min_size(pos2(0.0, 0.0), vec2(851.0, 393.0));
     assert_eq!(your_strip(view), (pos2(256.0, 365.0), 655.0));

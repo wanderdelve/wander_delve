@@ -110,6 +110,49 @@ pub fn cooling<'a>(
     kept
 }
 
+/// The most rings round a register, and how long a wait can be and still show as one.
+const RINGS: usize = 2;
+const RING_SECS: f64 = 60.0;
+
+/// The rings round a register whose bar holds `ids`: how much is still to go of each of its two
+/// soonest ready waits, its ability's own or its school's lockout, under a minute left, soonest
+/// first. The global cooldown is left out, as it holds them all alike.
+pub fn register_rings(ids: &[String], scene: &Scene, book: &Book) -> Vec<f32> {
+    let class = scene.you.as_ref().map_or("", |you| you.class.as_str());
+    rings_of(
+        ids,
+        |id| {
+            let own = scene.cooldowns.get(id).copied().unwrap_or_default();
+            let (_, schools) = book.ability(class, id);
+            let locked = schools.iter().filter_map(|s| scene.lockouts.get(s).copied());
+            crate::bars::later(std::iter::once(own).chain(locked))
+        },
+        scene.now(),
+    )
+}
+
+/// What `register_rings` shows, each of `ids` waiting `wait(id)`, at `now`.
+pub fn rings_of(ids: &[String], wait: impl Fn(&str) -> crate::bars::Wait, now: f64) -> Vec<f32> {
+    let mut seen: Vec<&str> = Vec::new();
+    let mut waits: Vec<crate::bars::Wait> = Vec::new();
+    for id in ids.iter().filter(|id| !id.is_empty()) {
+        if seen.contains(&id.as_str()) {
+            continue;
+        }
+        seen.push(id);
+        let w = wait(id);
+        if w.1 > now && w.1 - now < RING_SECS {
+            waits.push(w);
+        }
+    }
+    waits.sort_by(|a, b| a.1.total_cmp(&b.1));
+    waits
+        .into_iter()
+        .take(RINGS)
+        .map(|w| crate::bars::to_go(w, now))
+        .collect()
+}
+
 /// Draws your cooldowns in their row along the bottom of `view`, each its ability's icon, or its
 /// initials where it has none, with the time left beside, as many as fit.
 pub fn cooldowns(painter: &Painter, view: Rect, scene: &Scene, book: &Book) {
