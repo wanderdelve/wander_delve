@@ -9,6 +9,13 @@ use crate::{Ground, KindEntry, Result, Thing, turned};
 /// What a ladder's key starts with, before its placement's id or where it stands.
 pub const LADDER_PREFIX: &str = "ladder:";
 
+/// The least a ladder puts you from its foot's or its top's middle, feet, so you stand clear of it.
+pub const LADDER_CLEAR_FT: f64 = 1.5;
+/// The longest a ladder can be, feet, from foot to top.
+pub const LONGEST_LADDER_FT: f64 = 256.0;
+/// The least steep a ladder can stand, degrees from level: any flatter is a slope to walk.
+pub const LEAST_LADDER_STEEPNESS: f64 = 51.0;
+
 /// A ladder as it stands, in continent feet.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ladder {

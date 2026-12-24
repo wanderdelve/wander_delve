@@ -23,7 +23,7 @@ use crate::roads::Why;
 /// Something wrong, to list, go to and draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Found {
-    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, dungeon, room, lore, origin, or in a zone's review also
+    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, lore, origin, or in a zone's review also
     /// hub, quest or object.
     pub kind: &'static str,
     pub id: String,
@@ -55,6 +55,7 @@ impl Editing {
             let mut out = self.units_not_ready();
             out.extend(self.portals_not_ready());
             out.extend(self.linkstones_not_ready());
+            out.extend(self.ladders_not_ready()?);
             out.extend(self.dungeon_not_ready()?);
             out.extend(self.arrivals_not_ready()?);
             return Ok(out);
@@ -66,6 +67,7 @@ impl Editing {
         out.extend(self.zones_not_ready());
         out.extend(self.portals_not_ready());
         out.extend(self.linkstones_not_ready());
+        out.extend(self.ladders_not_ready()?);
         out.extend(self.arrivals_not_ready()?);
         Ok(out)
     }

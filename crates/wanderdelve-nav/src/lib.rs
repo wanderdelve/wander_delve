@@ -8,6 +8,7 @@
 //! is, and which a walker's own ground wraps (StrideGround, KeptGround), as the Go server's
 //! strideGround and keptGround wrap its Ground.
 
+mod clearing;
 mod ground;
 mod heap;
 mod moves;
@@ -25,6 +26,7 @@ mod pathtemplates_tests;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
+pub use clearing::{clear_place, ladder_landing};
 pub use ground::{
     Keeper, KeptGround, KeptThing, MeshGround, NavGround, SeenBy, StrideGround, StructureGround, Wrap,
 };

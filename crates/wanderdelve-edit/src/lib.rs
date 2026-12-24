@@ -136,6 +136,9 @@ pub mod images;
 #[cfg(test)]
 mod images_tests;
 pub mod json;
+pub mod ladders;
+#[cfg(test)]
+mod ladders_tests;
 mod land_rows;
 pub mod lawn;
 #[cfg(test)]

@@ -2,7 +2,7 @@
 //! out by. Everything's checked again as it goes: where it stands, what the stone's connected to and
 //! whether it can go at all.
 
-use wanderdelve_nav::{NavGround, reaches, standing_on};
+use wanderdelve_nav::NavGround;
 use wanderdelve_protocol::messages::{LinkPlace, LinkstoneFromServer, ServerMessage};
 use wanderdelve_protocol::rails::Position;
 use wanderdelve_saves::CameIn;
@@ -18,45 +18,11 @@ pub const LINKSTONE_PREFIX: &str = "linkstone:";
 pub const LINKSTONE_REACH_FT: f64 = 18.0;
 /// The nearest anyone comes out to a Linkstone's middle, in feet, clear of any holder.
 const NEAREST_FT: f64 = 4.0;
-/// How much nearer the stone each place that's tried is, in feet, and how many ways round it.
-const NEARER_FT: f64 = 0.5;
-const WAYS_ROUND: i32 = 16;
 
-/// Where one who'd come out at `want`, round a stone at `stone`, can stand on `g`: there, or else as near
-/// there toward the stone as it can walk to from by the stone and back, or else the same on another
-/// side of it. `want` itself where there's nowhere.
+/// Where one who'd come out at `want`, round a stone at `stone`, can stand on `g` (clear_place),
+/// or `want` itself where there's nowhere.
 fn clear_place(g: &dyn NavGround, stone: [f64; 3], want: [f64; 3]) -> [f64; 3] {
-    let (dx, dz) = (want[0] - stone[0], want[2] - stone[2]);
-    let (far, way) = (dx.hypot(dz).max(NEAREST_FT), dx.atan2(dz));
-    let spot = |way: f64, far: f64| -> Option<[f64; 3]> {
-        let (x, z) = (stone[0] + far * way.sin(), stone[2] + far * way.cos());
-        let s = g.at(x, z).ok()??;
-        Some([x, standing_on(g, &s, stone[1]), z])
-    };
-    for n in 0..WAYS_ROUND {
-        // This way, then a little to each side in turn, round to the far side.
-        let side = f64::from((n + 1) / 2) * if n % 2 == 0 { 1.0 } else { -1.0 };
-        let way = way + side * std::f64::consts::TAU / f64::from(WAYS_ROUND);
-        // It's told from a wall by a step out from there being clear.
-        let Some((near, out)) = spot(way, NEAREST_FT).zip(spot(way, NEAREST_FT + NEARER_FT)) else {
-            continue;
-        };
-        if !reaches(g, near, out) || !reaches(g, out, near) {
-            continue;
-        }
-        let mut at = far;
-        while at > NEAREST_FT {
-            if let Some(p) = spot(way, at)
-                && reaches(g, near, p)
-                && reaches(g, p, near)
-            {
-                return p;
-            }
-            at -= NEARER_FT;
-        }
-        return near;
-    }
-    want
+    wanderdelve_nav::clear_place(g, stone, want, NEAREST_FT).unwrap_or(want)
 }
 
 /// A dungeon's levels and how many it's for, as the list shows them.

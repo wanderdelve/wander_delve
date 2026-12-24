@@ -97,6 +97,23 @@ fn haunts(ground: &Ground, u: &Unit, home: [f64; 3]) -> Vec<[f64; 3]> {
 }
 
 impl Editing {
+    /// The Land's or dungeon's ground as it's edited, as the game would walk it, and the dungeon's
+    /// settings in a dungeon.
+    pub(crate) fn ground_as_edited(
+        &self,
+    ) -> Result<(Ground, Option<wanderdelve_world::dungeons::Dungeon>), String> {
+        let source = Arc::new(self.source_as_edited()?);
+        let dungeon = match self.dungeon() {
+            Some(id) => wanderdelve_world::dungeons::dungeons_in(&source).remove(id),
+            None => None,
+        };
+        let ground = match &dungeon {
+            Some(d) => Ground::of_dungeon(source, d).ok_or("the dungeon has no ground")?,
+            None => Ground::of(source, self.land()),
+        };
+        Ok((ground, dungeon))
+    }
+
     /// The place that's open as the game reads it, its records as they stand and the rest as it's saved.
     pub(crate) fn source_as_edited(&self) -> Result<Source, String> {
         let set = self.surface.as_ref().and_then(|s| s.set.clone());
@@ -130,15 +147,7 @@ impl Editing {
         if !joined && self.stones_arrived_at().is_empty() {
             return Ok(Vec::new());
         }
-        let source = Arc::new(self.source_as_edited()?);
-        let dungeon = match self.dungeon() {
-            Some(id) => wanderdelve_world::dungeons::dungeons_in(&source).remove(id),
-            None => None,
-        };
-        let ground = match &dungeon {
-            Some(d) => Ground::of_dungeon(source, d).ok_or("the dungeon has no ground")?,
-            None => Ground::of(source, self.land()),
-        };
+        let (ground, dungeon) = self.ground_as_edited()?;
         let lowest = dungeon.map(|d| d.levels[0]);
         let arrivals = self.arriving(&ground);
         let mut out = Vec::new();
