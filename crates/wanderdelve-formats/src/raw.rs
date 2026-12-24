@@ -13,7 +13,7 @@ use rusqlite::types::ValueRef;
 use rusqlite::{Connection, MAIN_DB};
 use serde_json::{Map, Value};
 use wanderdelve_source::files::Folder;
-use wanderdelve_source::manifest::{Holds, MANIFEST, Manifest, Version};
+use wanderdelve_source::manifest::{MANIFEST, Manifest, Version};
 use wanderdelve_source::release::{self, Release};
 use wanderdelve_source::{FORMAT, assets, release_db};
 
@@ -157,7 +157,7 @@ impl Raw {
         let mut manifest = self.manifest.clone();
         manifest.insert("format".to_string(), Value::String(FORMAT.to_string()));
         manifest.remove("holds");
-        let mut manifest: Manifest = serde_json::from_value(Value::Object(manifest))
+        let manifest: Manifest = serde_json::from_value(Value::Object(manifest))
             .map_err(|e| wanderdelve_source::Error::Json(MANIFEST.to_string(), e))?;
         let asset_kinds: BTreeSet<String> = self
             .files
@@ -165,15 +165,10 @@ impl Raw {
             .filter_map(|f| f.strip_prefix(&format!("{}/", assets::DIR)))
             .filter_map(|f| f.split_once('/').map(|(kind, _)| kind.to_string()))
             .collect();
-        manifest.holds = Some(Holds {
-            records: contents.records.kinds().map(str::to_string).collect(),
-            lands: contents.lands.keys().cloned().collect(),
-            dungeons: contents.dungeons.keys().cloned().collect(),
-            assets: asset_kinds.into_iter().collect(),
-        });
         Ok(release::assemble(
             manifest,
             &contents,
+            asset_kinds.into_iter().collect(),
             self.files.into_iter().collect(),
         )?)
     }

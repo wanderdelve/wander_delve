@@ -67,7 +67,7 @@ pub fn build(path: &Path) -> Result<Release, Error> {
             "is a release already".into(),
         ));
     }
-    let mut manifest = Manifest::read(&folder)?;
+    let manifest = Manifest::read(&folder)?;
     let mut contents = Contents {
         records: Records::read(&folder, "records")?,
         ..Contents::default()
@@ -115,27 +115,29 @@ pub fn build(path: &Path) -> Result<Release, Error> {
             contents.assets.insert((kind.clone(), asset.id), asset.meta);
         }
     }
-    manifest.holds = Some(Holds {
-        records: contents.records.kinds().map(str::to_string).collect(),
-        lands: contents.lands.keys().cloned().collect(),
-        dungeons: contents.dungeons.keys().cloned().collect(),
-        assets: folder.folders(DIR)?,
-    });
+    let asset_kinds = folder.folders(DIR)?;
     let mut kept = Vec::new();
     for file in files {
         let bytes = folder.read(&file)?.expect("a file just listed is there");
         kept.push((file, bytes));
     }
-    assemble(manifest, &contents, kept)
+    assemble(manifest, &contents, asset_kinds, kept)
 }
 
-/// The release of a manifest, with what it holds already set, its records file's contents and
-/// every other file it keeps, by path.
+/// The release of a manifest, its records file's contents, the kinds of its assets and every
+/// other file it keeps, by path. Its manifest says what it holds, read from those.
 pub fn assemble(
     mut manifest: Manifest,
     contents: &Contents,
+    asset_kinds: Vec<String>,
     files: Vec<(String, Vec<u8>)>,
 ) -> Result<Release, Error> {
+    manifest.holds = Some(Holds {
+        records: contents.records.kinds().map(str::to_string).collect(),
+        lands: contents.lands.keys().cloned().collect(),
+        dungeons: contents.dungeons.keys().cloned().collect(),
+        assets: asset_kinds,
+    });
     manifest.check()?;
     manifest.format = crate::FORMAT;
     let mut zipped: Vec<(String, Vec<u8>)> = vec![
