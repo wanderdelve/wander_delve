@@ -160,3 +160,23 @@ fn goes_round_furniture_at_the_end_of_a_long_corridor() {
     assert_eq!(*way.last().unwrap(), to);
     assert!(way.len() > 1, "goes straight through it: {way:?}");
 }
+
+/// A way ending near a long crate, but not against it, never cuts the crate's corner.
+#[test]
+fn a_way_ending_near_a_long_crate_goes_round_its_corner() {
+    let (_dir, g) = nav_hall_world_with(NAV_HALL, &[nav_crate(450.0, 450.0, 3.0, 10.0)]);
+    let floor = height_at_fixture(460.0, 450.0);
+    let from = [440.0, floor, 450.0];
+    for (x, z) in [
+        (453.0, 450.0),
+        (454.0, 452.0),
+        (455.0, 456.0),
+        (453.5, 446.0),
+        (458.0, 452.0),
+    ] {
+        let to = [x, floor, z];
+        let (way, _) = g.way_inside(from, to, 1.0).unwrap();
+        let way = way.unwrap_or_else(|| panic!("a way round to {to:?}"));
+        nav_clear(&g, from, &way, 1.0);
+    }
+}

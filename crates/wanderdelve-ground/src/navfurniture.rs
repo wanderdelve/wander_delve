@@ -338,7 +338,7 @@ impl Ground {
                     ) else {
                         continue;
                     };
-                    if nav_blocked(&things, at, pt, 0.0) {
+                    if nav_blocked(&things, at, pt, radius) {
                         continue;
                     }
                     let next_cost = cost + horizontal3(at, pt);
