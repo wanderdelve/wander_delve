@@ -13,6 +13,8 @@ use super::look::{Look, armor_colors};
 use super::math::{hash_at, hex};
 use super::mesh::Paint;
 
+mod extras;
+
 /// A body's proportions, in feet.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shape {
@@ -769,7 +771,10 @@ fn is(piece: Option<Piece>, kind: Kind) -> bool {
 /// A person's body for a look.
 pub fn person_mesh(look: &Look) -> BodyMesh {
     let shape = shape_of(look);
-    let bones = skeleton_of(&shape);
+    let mut bones = skeleton_of(&shape);
+    let k = look.height as f32 / 6.0;
+    let extra = extras::bones(look, &Joints::of(&shape), k);
+    bones.extend(extra.iter().cloned());
     let color = |slot: &str, or: [f32; 3]| -> [f32; 3] {
         look.colors
             .iter()
@@ -790,7 +795,8 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         paint: color("paint", [0.16, 0.29, 0.6]),
         horn: color("horn", [0.85, 0.8, 0.69]),
     };
-    let b = parts(&shape, look, &Armor::of(look), &colors);
+    let mut b = parts(&shape, look, &Armor::of(look), &colors);
+    extras::build(&mut b, look, &Joints::of(&shape), k, &colors, &extra);
     let n = b.corners.len();
     let mut paint_list: Vec<Paint> = Vec::new();
     let mut paints = Vec::with_capacity(n);

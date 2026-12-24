@@ -540,3 +540,46 @@ fn every_kind_of_horn_is_drawn_and_reaches_above_or_beside_the_head() {
         assert!(reach > bare.1 * 0.99, "{kind}");
     }
 }
+
+#[test]
+fn a_tail_and_wings_hang_on_bones_of_their_own() {
+    let mesh = person_mesh(&look(creature(json!({"tail": "reptile", "wings": "bat"}))));
+    let names: Vec<&str> = mesh.bones.iter().map(|b| b.name.as_str()).collect();
+    for bone in [
+        "tail_01",
+        "tail_05",
+        "wing_01_l",
+        "wing_03_l",
+        "wing_01_r",
+        "wing_03_r",
+    ] {
+        assert!(names.contains(&bone), "{bone}");
+    }
+    // Every extra bone carries some corners.
+    for (i, name) in names.iter().enumerate().skip(23) {
+        assert!(mesh.skin_index.iter().any(|&b| b as usize == i), "{name}");
+    }
+    // Parents come before their bones, as the rig needs.
+    for (i, b) in mesh.bones.iter().enumerate() {
+        if let Some(p) = &b.parent {
+            assert!(names[..i].contains(&p.as_str()), "{}", b.name);
+        }
+    }
+    let plain = person_mesh(&look(creature(json!({}))));
+    assert_eq!(plain.bones.len(), 23);
+    for kind in ["thin", "tuft", "bushy"] {
+        assert!(
+            person_mesh(&look(creature(json!({"tail": kind}))))
+                .positions
+                .len()
+                > plain.positions.len(),
+            "{kind}"
+        );
+    }
+    assert!(
+        person_mesh(&look(creature(json!({"wings": "feather"}))))
+            .positions
+            .len()
+            > plain.positions.len()
+    );
+}
