@@ -8,6 +8,7 @@
 //! - A zone has no locations, so play's map fogs it whole.
 //! - A portal's end isn't joined to one other.
 //! - A dungeon has no way in, or has a room, mob or NPC you can't walk to from any.
+//! - A dungeon's graph has a route that goes between two spaces no path joins.
 //!
 //! And of the package, whatever its Land: a note, a lore entry or something shown to players names
 //! a lore entry there isn't, or shows one changed since it was checked against it, and the World's
@@ -48,8 +49,8 @@ pub struct Found {
 
 impl Editing {
     /// What on the Land isn't ready: its roads, units, caves, their joins, zones, portals and
-    /// Linkstones, in that order. Of a dungeon, its units, portals and Linkstones, and the ways
-    /// through it. Last come the mobs that could attack players where they arrive.
+    /// Linkstones, in that order. Of a dungeon, its units, portals and Linkstones, the ways
+    /// through it and its graph's broken routes. Last come the mobs that could attack players where they arrive.
     pub fn not_ready(&mut self) -> Result<Vec<Found>, String> {
         if self.dungeon().is_some() {
             let mut out = self.units_not_ready();
@@ -57,6 +58,7 @@ impl Editing {
             out.extend(self.linkstones_not_ready());
             out.extend(self.ladders_not_ready()?);
             out.extend(self.dungeon_not_ready()?);
+            out.extend(self.graph_not_ready());
             out.extend(self.arrivals_not_ready()?);
             return Ok(out);
         }

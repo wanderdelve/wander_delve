@@ -15,12 +15,16 @@ use crate::Editing;
 use crate::packages::slug_for;
 
 /// The kinds of records a dungeon keeps.
-const KINDS: [&str; 5] = [
+const KINDS: [&str; 9] = [
     crate::building::KIND,
     crate::templates::SLABS,
     crate::units::KIND,
     crate::portals::KIND,
     crate::linkstones::KIND,
+    crate::graph::SECTIONS,
+    crate::graph::SPACES,
+    crate::graph::PATHS,
+    crate::graph::ROUTES,
 ];
 
 /// A dungeon's settings, and its id.

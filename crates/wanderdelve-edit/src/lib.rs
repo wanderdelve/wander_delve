@@ -120,6 +120,9 @@ mod gather_fill_tests;
 pub mod gathering;
 #[cfg(test)]
 mod gathering_tests;
+pub mod graph;
+#[cfg(test)]
+mod graph_tests;
 pub mod graveyards;
 #[cfg(test)]
 mod graveyards_tests;
