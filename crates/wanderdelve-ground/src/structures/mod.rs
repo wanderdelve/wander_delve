@@ -320,17 +320,22 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
             let (Some(footprint), Some(height)) = (&o.footprint, o.height) else {
                 continue;
             };
-            p.objects.push(Thing {
-                kind: o.kind.clone(),
-                x: o.at[0],
-                z: o.at[1],
-                yaw: o.yaw,
-                scale: o.scale,
-                y: f.y + o.up,
-                footprint: footprint.clone(),
-                height,
-                ..Default::default()
-            });
+            p.objects.push(
+                Thing {
+                    kind: o.kind.clone(),
+                    x: o.at[0],
+                    z: o.at[1],
+                    yaw: o.yaw,
+                    tilt: o.tilt,
+                    spin: o.spin,
+                    scale: o.scale,
+                    y: f.y + o.up,
+                    footprint: footprint.clone(),
+                    height,
+                    ..Default::default()
+                }
+                .upright_spin_in_yaw(),
+            );
         }
     }
     let mut floors: HashMap<&str, &StructureFloor> = HashMap::new();

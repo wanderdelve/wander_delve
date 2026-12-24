@@ -299,7 +299,7 @@ impl Ground {
     ) -> Result<Vec<Thing>> {
         let mut out = Vec::new();
         let near = |t: &Thing| {
-            let r = t.footprint.reach();
+            let r = t.reach();
             (t.x - x).abs() <= by + r && (t.z - z).abs() <= by + r
         };
         // A tile's things stand in it, but can reach into the next, and an object can stand up to
@@ -369,7 +369,7 @@ impl Ground {
     ) -> Result<()> {
         for t in self.things_around(x, z, 0.0, who, |t, _| t.solid.is_some())? {
             let Some(solid) = &t.solid else { continue };
-            if (t.x - x).hypot(t.z - z) > solid.reach * t.scale_or_one() {
+            if (t.x - x).hypot(t.z - z) > t.leaning(solid.reach * t.scale_or_one()) {
                 continue;
             }
             let bottom = self.thing_bottom(&t)?;
@@ -407,6 +407,8 @@ impl Thing {
             x: p.x,
             z: p.z,
             yaw: p.yaw,
+            tilt: p.tilt,
+            spin: p.spin,
             scale,
             footprint: kind.footprint.scaled(scale),
             height: kind.height * scale,
@@ -419,6 +421,7 @@ impl Thing {
             night: p.night_light(),
             ..Default::default()
         }
+        .upright_spin_in_yaw()
     }
 
     /// How a package's placement `p` says it looks beyond its kind, and whether its light shines only
@@ -513,6 +516,8 @@ impl Thing {
                 y: bottom,
                 z: self.z,
                 yaw: self.yaw,
+                tilt: self.tilt,
+                spin: self.spin,
                 scale: self.scale,
                 through: self.blocking == Blocking::None,
                 ceiling: (self.blocking == Blocking::Low && self.seated).then_some(self.ceiling),

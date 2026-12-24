@@ -85,6 +85,8 @@ impl Ground {
                 y: bottom,
                 z: th.z,
                 yaw: th.yaw,
+                tilt: th.tilt,
+                spin: th.spin,
                 scale: th.scale_or_one(),
                 ..Default::default()
             },

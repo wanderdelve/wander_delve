@@ -880,8 +880,9 @@ fn joined_spans(mut list: Vec<SolidSpan>) -> Vec<SolidSpan> {
     out
 }
 
-/// Where an object's solid stands: at (x, z), its bottom at y, turned by yaw about up and pitch
-/// about its own z (radians), at scale.
+/// Where an object's solid stands: at (x, z), its bottom at y, at scale, turned (radians) by spin
+/// about its own up, then tilt about its own x, leaning its front (+z) down for more than 0, then
+/// pitch about its own z, as the old editor's objects took it, then yaw about the world's up.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SolidPlacement {
     pub x: f64,
@@ -889,11 +890,29 @@ pub struct SolidPlacement {
     pub z: f64,
     pub yaw: f64,
     pub pitch: f64,
+    pub tilt: f64,
+    pub spin: f64,
     pub scale: f64,
     /// Nothing of it is in a walker's way or stood on. Sight goes by all of it.
     pub through: bool,
     /// The height over which nothing is (a low-blocking object's, low_ceiling).
     pub ceiling: Option<f64>,
+}
+
+/// A placement's turn, as rows: spin about up, tilt about x, pitch about z, then yaw about up.
+fn turn_of(at: &SolidPlacement) -> [Vec3; 3] {
+    let about_up = |a: f64| {
+        let (c, s) = (a.cos(), a.sin());
+        [[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]]
+    };
+    let (ct, st) = (at.tilt.cos(), at.tilt.sin());
+    let tilt = [[1.0, 0.0, 0.0], [0.0, ct, -st], [0.0, st, ct]];
+    let (cp, sp) = (at.pitch.cos(), at.pitch.sin());
+    let pitch = [[cp, -sp, 0.0], [sp, cp, 0.0], [0.0, 0.0, 1.0]];
+    let times = |a: [Vec3; 3], b: [Vec3; 3]| {
+        [0, 1, 2].map(|i| [0, 1, 2].map(|j| a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j]))
+    };
+    times(about_up(at.yaw), times(pitch, times(tilt, about_up(at.spin))))
 }
 
 /// An upright cylinder, a walker's body, in continent feet.
@@ -910,12 +929,11 @@ pub struct SolidBody {
 pub struct PlacedSolid<'a> {
     solid: &'a ObjectSolid,
     pub(crate) at: SolidPlacement,
-    cy: f64,
-    sy: f64,
-    cp: f64,
-    sp: f64,
+    /// Its turn: a way in its feet as the world has it, by rows.
+    turn: [Vec3; 3],
     up: Vec3,
-    pitched: bool,
+    /// Turned other than about the world's up, so its faces' steepness isn't as built.
+    tipped: bool,
     /// The ceiling as a plane in its feet.
     ceiling: Option<[f64; 4]>,
 }
@@ -928,28 +946,23 @@ impl<'a> PlacedSolid<'a> {
         let mut ps = PlacedSolid {
             solid,
             at,
-            cy: at.yaw.cos(),
-            sy: at.yaw.sin(),
-            cp: at.pitch.cos(),
-            sp: at.pitch.sin(),
+            turn: turn_of(&at),
             up: [0.0; 3],
-            pitched: at.pitch != 0.0,
+            tipped: at.pitch != 0.0 || at.tilt != 0.0,
             ceiling: None,
         };
         ps.up = ps.inward([0.0, 1.0, 0.0]);
-        ps.ceiling = at.ceiling.map(|c| [ps.sp, ps.cp, 0.0, (c - at.y) / at.scale]);
+        // The plane at the ceiling's height, in its feet: facing the world's up, turned in.
+        let up = ps.turn[1];
+        ps.ceiling = at.ceiling.map(|c| [up[0], up[1], up[2], (c - at.y) / at.scale]);
         ps
     }
 
-    /// A way into the object's feet: unturned by yaw, then by pitch, then shrunk by its scale.
+    /// A way into the object's feet: unturned, then shrunk by its scale.
     fn inward(&self, v: Vec3) -> Vec3 {
-        let (ux, uz) = (v[0] * self.cy - v[2] * self.sy, v[0] * self.sy + v[2] * self.cy);
+        let m = &self.turn;
         let s = self.at.scale;
-        [
-            (ux * self.cp + v[1] * self.sp) / s,
-            (-ux * self.sp + v[1] * self.cp) / s,
-            uz / s,
-        ]
+        [0, 1, 2].map(|k| (m[0][k] * v[0] + m[1][k] * v[1] + m[2][k] * v[2]) / s)
     }
 
     fn local(&self, p: Vec3) -> Vec3 {
@@ -958,12 +971,11 @@ impl<'a> PlacedSolid<'a> {
 
     /// A normal in the object's feet turned as it stands.
     pub(crate) fn outward(&self, n: Vec3) -> Vec3 {
-        let (px, py) = (n[0] * self.cp - n[1] * self.sp, n[0] * self.sp + n[1] * self.cp);
-        [px * self.cy + n[2] * self.sy, py, -px * self.sy + n[2] * self.cy]
+        self.turn.map(|row| row[0] * n[0] + row[1] * n[1] + row[2] * n[2])
     }
 
     fn across(&self, n: Vec3) -> f64 {
-        if self.pitched {
+        if self.tipped {
             across_share(self.outward(n))
         } else {
             across_share(n)
@@ -1217,6 +1229,7 @@ mod tests {
                     scale: p.scale,
                     ceiling: p.ceiling,
                     through: p.walks == Some(false),
+                    ..Default::default()
                 },
             );
             let name = format!("case {n}: {}", c.object);

@@ -263,6 +263,7 @@ impl Ground {
             if th.blocking == Blocking::Low {
                 th.ceiling = low_ceiling(th.x, th.z, reach, th.bottom, None)?;
             }
+            let reach = th.leaning(reach);
             let k = inside.things.len();
             for cell in cells_over(th.x - reach, th.z - reach, th.x + reach, th.z + reach) {
                 inside.cells.entry(cell).or_default().push(k);

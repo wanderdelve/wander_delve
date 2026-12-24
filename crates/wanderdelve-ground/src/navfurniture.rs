@@ -63,7 +63,7 @@ static NAV_ROUND: LazyLock<[[f64; 2]; 8]> = LazyLock::new(|| {
 
 /// Whether a walker of the radius standing at (x, z) is in the thing.
 fn nav_touches(t: &Thing, x: f64, z: f64, radius: f64) -> bool {
-    let reach = t.footprint.reach();
+    let reach = t.reach();
     if (t.x - x).abs() > reach + radius || (t.z - z).abs() > reach + radius {
         return false;
     }

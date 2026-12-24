@@ -149,6 +149,10 @@ pub struct Thing {
     pub x: f64,
     pub z: f64,
     pub yaw: f64,
+    /// Radians it leans forward about its own x, after its spin, before its yaw.
+    pub tilt: f64,
+    /// Radians about its own up, as built.
+    pub spin: f64,
     pub footprint: Footprint,
     pub height: f64,
     pub scale: f64,
@@ -281,6 +285,31 @@ impl Thing {
     pub fn scale_or_one(&self) -> f64 {
         if self.scale == 0.0 { 1.0 } else { self.scale }
     }
+
+    /// How far from its middle, across the ground, any of it can be: its footprint's reach.
+    pub fn reach(&self) -> f64 {
+        self.leaning(self.footprint.reach())
+    }
+
+    /// A reach `flat` worked out as it would stand upright, or for one tilted, as far as its
+    /// footprint, its solid and its height could put any of it, whichever way it leans.
+    pub fn leaning(&self, flat: f64) -> f64 {
+        if self.tilt == 0.0 {
+            return flat;
+        }
+        let solid = self.solid.as_ref().map_or(0.0, |s| s.reach * self.scale_or_one());
+        flat.max(solid).max(self.footprint.reach()).hypot(self.height)
+    }
+
+    /// Itself with a spin that turns it only about the world's up, as it stands upright, put in its
+    /// yaw, so a footprint turned by yaw alone stands as it does.
+    pub fn upright_spin_in_yaw(mut self) -> Thing {
+        if self.tilt == 0.0 && self.spin != 0.0 {
+            self.yaw += self.spin;
+            self.spin = 0.0;
+        }
+        self
+    }
 }
 
 /// How wide the squares are that ThingBins sorts things into.
@@ -309,7 +338,7 @@ impl ThingBins {
         }
         let (mut x0, mut z0, mut x1, mut z1) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
         for t in &things {
-            let r = t.footprint.reach();
+            let r = t.reach();
             x0 = x0.min(bin_of(t.x - r));
             z0 = z0.min(bin_of(t.z - r));
             x1 = x1.max(bin_of(t.x + r));
@@ -318,7 +347,7 @@ impl ThingBins {
         let (wide, deep) = (x1 - x0 + 1, z1 - z0 + 1);
         let mut bins = vec![Vec::new(); (wide * deep) as usize];
         for (i, t) in things.iter().enumerate() {
-            let r = t.footprint.reach();
+            let r = t.reach();
             for bz in bin_of(t.z - r) - z0..=bin_of(t.z + r) - z0 {
                 for bx in bin_of(t.x - r) - x0..=bin_of(t.x + r) - x0 {
                     bins[(bz * wide + bx) as usize].push(i as u32);

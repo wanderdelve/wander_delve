@@ -64,6 +64,9 @@ pub(crate) struct Object {
     pub(crate) y: Option<f64>,
     /// Radians.
     pub(crate) yaw: f64,
+    /// Degrees, as a placement has them.
+    pub(crate) tilt: f64,
+    pub(crate) spin: f64,
     pub(crate) scale: f64,
     /// With settings of its own, its id, 8 characters, and its settings' JSON.
     pub(crate) id: String,
@@ -79,6 +82,8 @@ impl Object {
         }
         let steps = (self.yaw.to_degrees() / wanderdelve_source::placements::TURN_STEP).round();
         p.turn = steps.rem_euclid(64.0) * wanderdelve_source::placements::TURN_STEP;
+        p.tilt = self.tilt;
+        p.spin = self.spin;
         p.scale = if self.scale == 0.0 { 1.0 } else { self.scale };
         p.by_hand = true;
         if !self.id.is_empty() {

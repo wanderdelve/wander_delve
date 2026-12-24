@@ -62,6 +62,8 @@ mod testworld;
 mod things;
 #[cfg(test)]
 mod tile_cells_tests;
+#[cfg(test)]
+mod tilts_tests;
 mod warm;
 
 /// A tile as drawing needs it: its corner heights, its cells' terrains and water, and its paint.
