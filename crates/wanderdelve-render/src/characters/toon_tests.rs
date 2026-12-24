@@ -520,3 +520,23 @@ fn every_muzzle_reaches_out_past_the_face() {
     let glowing = |v: serde_json::Value| person_mesh(&look(v)).glows.iter().filter(|g| **g).count();
     assert!(glowing(creature(json!({"muzzle": "insect"}))) > glowing(creature(json!({}))));
 }
+
+#[test]
+fn every_kind_of_horn_is_drawn_and_reaches_above_or_beside_the_head() {
+    let top = |v: serde_json::Value| {
+        let mesh = person_mesh(&look(v));
+        let corners = mesh.positions.len();
+        let reach = mesh
+            .positions
+            .chunks(3)
+            .map(|p| p[1].max(p[0].abs() * 3.0))
+            .fold(f32::MIN, f32::max);
+        (corners, reach)
+    };
+    let bare = top(creature(json!({"horns": "none"})));
+    for kind in ["small", "bull", "ram", "swept", "antennae", "antlers"] {
+        let (corners, reach) = top(creature(json!({"horns": kind})));
+        assert!(corners > bare.0, "{kind}");
+        assert!(reach > bare.1 * 0.99, "{kind}");
+    }
+}

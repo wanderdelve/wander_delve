@@ -1584,6 +1584,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         }
         ear(b, look, hc, h, s, side(-h * 0.02), shade(skin, 0.92));
     }
+    horns(b, look, hc, h, c.horn);
     if let Some(m) = &snout {
         muzzle_parts(b, m, hc, hr.z, h, skin);
     } else {
@@ -2363,6 +2364,155 @@ fn muzzle_parts(b: &mut Build, m: &Muzzle, hc: Vec3, depth: f32, h: f32, skin: [
         }
     }
     tip
+}
+
+/// A tapering chain through `points`, `r0` round at the first and `r1` at the last, a ball at
+/// each joint so its bends don't open.
+fn chain(b: &mut Build, points: &[Vec3], r0: f32, r1: f32, color: [f32; 3], bone: u16) {
+    let n = points.len() - 1;
+    let r = |i: usize| r0 + (r1 - r0) * i as f32 / n as f32;
+    for i in 0..n {
+        let (a, z) = (points[i], points[i + 1]);
+        let dir = (z - a).normalize();
+        let side = if dir.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+        let (ra, rz) = (r(i), r(i + 1));
+        b.tube(
+            a,
+            z,
+            side,
+            6,
+            &[0.0, 1.0],
+            move |f| {
+                let w = ra + (rz - ra) * f;
+                (w, w)
+            },
+            move |_| color,
+            move |_| one(bone),
+            i + 1 == n,
+        );
+        if i > 0 {
+            b.ball(a, Vec3::splat(ra), 0.0, color, bone, 6);
+        }
+    }
+}
+
+/// Horns on a head `h` tall round `hc`: short points, long ones swept back, a bull's out and up,
+/// a ram's curled round beside the head, antennae, or branching antlers.
+fn horns(b: &mut Build, look: &Look, hc: Vec3, h: f32, color: [f32; 3]) {
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let jh = bone("head");
+    for s in [-1.0f32, 1.0] {
+        let side = x * s;
+        // Where each kind grows from, on the top of the head toward the front.
+        let top = hc + side * (h * 0.2) + up * (h * 0.36) + fwd * (h * 0.12);
+        let p = |v: Vec3| top + v * h;
+        match look.horns.as_str() {
+            "small" => chain(
+                b,
+                &[
+                    top,
+                    p(side * 0.06 + up * 0.12 - fwd * 0.04),
+                    p(side * 0.08 + up * 0.2 - fwd * 0.1),
+                ],
+                h * 0.06,
+                h * 0.01,
+                color,
+                jh,
+            ),
+            "swept" => chain(
+                b,
+                &[
+                    top,
+                    p(side * 0.06 + up * 0.16 - fwd * 0.1),
+                    p(side * 0.12 + up * 0.26 - fwd * 0.3),
+                    p(side * 0.16 + up * 0.28 - fwd * 0.52),
+                ],
+                h * 0.08,
+                h * 0.012,
+                color,
+                jh,
+            ),
+            "bull" => {
+                let root = hc + side * (h * 0.36) + up * (h * 0.26);
+                let q = |v: Vec3| root + v * h;
+                chain(
+                    b,
+                    &[
+                        root,
+                        q(side * 0.2 + up * 0.02),
+                        q(side * 0.36 + up * 0.12 + fwd * 0.04),
+                        q(side * 0.42 + up * 0.3 + fwd * 0.1),
+                    ],
+                    h * 0.09,
+                    h * 0.012,
+                    color,
+                    jh,
+                );
+            }
+            "ram" => {
+                // From over the ear round behind it, down and forward again past the cheek.
+                let root = hc + side * (h * 0.32) + up * (h * 0.3);
+                let mid = hc + side * (h * 0.52) - up * (h * 0.02) - fwd * (h * 0.04);
+                let r = h * 0.26;
+                let points: Vec<Vec3> = (0..8)
+                    .map(|i| {
+                        let a = 1.2 - i as f32 * 0.78;
+                        let rr = r * (1.0 - i as f32 * 0.07);
+                        mid + up * (a.sin() * rr) - fwd * (a.cos() * rr) + side * (h * 0.02 * i as f32)
+                    })
+                    .collect();
+                b.ball(root, Vec3::splat(h * 0.1), 0.0, color, jh, 8);
+                chain(
+                    b,
+                    &[&[root][..], &points[..]].concat(),
+                    h * 0.1,
+                    h * 0.03,
+                    color,
+                    jh,
+                );
+            }
+            "antennae" => {
+                let root = hc + side * (h * 0.12) + up * (h * 0.38) + fwd * (h * 0.2);
+                let q = |v: Vec3| root + v * h;
+                let tip = q(side * 0.16 + up * 0.36 + fwd * 0.18);
+                chain(
+                    b,
+                    &[root, q(side * 0.06 + up * 0.22 + fwd * 0.02), tip],
+                    h * 0.025,
+                    h * 0.012,
+                    color,
+                    jh,
+                );
+                b.ball(tip, Vec3::splat(h * 0.04), 0.0, color, jh, 6);
+            }
+            "antlers" => {
+                let q = |v: Vec3| top + v * h;
+                let beam = [
+                    top,
+                    q(side * 0.14 + up * 0.18 - fwd * 0.06),
+                    q(side * 0.3 + up * 0.34 - fwd * 0.12),
+                    q(side * 0.4 + up * 0.56 - fwd * 0.1),
+                ];
+                chain(b, &beam, h * 0.05, h * 0.015, color, jh);
+                // Tines forward and up off the beam.
+                for (i, len) in [(1usize, 0.2f32), (2, 0.22)] {
+                    let at = beam[i];
+                    chain(
+                        b,
+                        &[
+                            at,
+                            at + (up * 0.8 + fwd * 0.6 + side * 0.1).normalize() * (h * len),
+                        ],
+                        h * 0.03,
+                        h * 0.01,
+                        color,
+                        jh,
+                    );
+                }
+            }
+            _ => return,
+        }
+    }
 }
 
 fn hair_parts(b: &mut Build, look: &Look, hc: Vec3, h: f32, hair: [f32; 3]) {
