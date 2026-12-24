@@ -1,7 +1,8 @@
 //! Kinds: the sizes of built objects, which the game server can't work out from their pieces, as
 //! a package's object definitions keep them.
 
-use std::sync::{Arc, OnceLock};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::Deserialize;
 
@@ -25,9 +26,15 @@ pub struct KindEntry {
     pub solid: Option<SolidRecipe>,
     /// The least and most each copy's size is times its placement's, picked by where it stands.
     pub size: Option<[f64; 2]>,
+    /// For a repeating kind, feet from one segment to the next.
+    pub step: Option<[f64; 3]>,
     /// The solid its recipe gives, worked out the first time it's asked for.
     #[serde(skip)]
     worked: OnceLock<Option<Arc<ObjectSolid>>>,
+    /// Its solids of more than one segment, by how many, each worked out the first time it's asked
+    /// for.
+    #[serde(skip)]
+    repeats: Mutex<HashMap<u16, Option<Arc<ObjectSolid>>>>,
 }
 
 impl KindEntry {
@@ -49,6 +56,43 @@ impl KindEntry {
         self.worked
             .get_or_init(|| self.solid.as_ref().map(|r| Arc::new(ObjectSolid::from_recipe(r))))
             .clone()
+    }
+
+    /// Its step, for a kind that repeats with `segments` more than one.
+    fn stepped(&self, segments: u16) -> Option<[f64; 3]> {
+        self.step.filter(|_| segments > 1)
+    }
+
+    /// The solid a copy of `segments` segments has, None for one without.
+    pub fn solid_of(&self, segments: u16) -> Option<Arc<ObjectSolid>> {
+        let Some(step) = self.stepped(segments) else {
+            return self.solid();
+        };
+        let mut repeats = self
+            .repeats
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        repeats
+            .entry(segments)
+            .or_insert_with(|| {
+                let recipe = self.solid.as_ref()?.repeated(step, segments);
+                Some(Arc::new(ObjectSolid::from_recipe(&recipe)))
+            })
+            .clone()
+    }
+
+    /// The footprint a copy of `segments` segments has at scale 1.
+    pub fn footprint_of(&self, segments: u16) -> Footprint {
+        match self.stepped(segments) {
+            Some(step) => self.footprint.repeated(step, segments),
+            None => self.footprint.clone(),
+        }
+    }
+
+    /// How tall a copy of `segments` segments is at scale 1: taller by each step up past the first.
+    pub fn height_of(&self, segments: u16) -> f64 {
+        let up = self.stepped(segments).map_or(0.0, |[_, y, _]| y.max(0.0));
+        self.height + up * f64::from(segments.max(1) - 1)
     }
 }
 

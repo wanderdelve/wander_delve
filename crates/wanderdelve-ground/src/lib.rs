@@ -51,6 +51,8 @@ pub mod road_cells;
 #[cfg(test)]
 mod road_cells_tests;
 mod sample;
+#[cfg(test)]
+mod segments_tests;
 mod sight;
 mod slabmesh;
 mod slabs;

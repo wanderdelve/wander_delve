@@ -46,6 +46,47 @@ impl Footprint {
         }
     }
 
+    /// It for `segments` segments `step` apart, in its own axes: a copy of it each step, as
+    /// outlines, or an open one reaching as far as its last copy does.
+    pub fn repeated(&self, step: [f64; 3], segments: u16) -> Footprint {
+        let n = segments.max(1);
+        let far = step[0].hypot(step[2]) * f64::from(n - 1);
+        if self.open > 0.0 {
+            return Footprint {
+                open: self.open + far,
+                ..Footprint::default()
+            };
+        }
+        let rings: Vec<Vec<[f64; 2]>> = if self.circle > 0.0 {
+            let r = self.circle;
+            vec![
+                (0..12)
+                    .map(|k| {
+                        let a = std::f64::consts::TAU * f64::from(k) / 12.0;
+                        [r * a.cos(), r * a.sin()]
+                    })
+                    .collect(),
+            ]
+        } else if self.rect.len() == 2 {
+            let (w, d) = (self.rect[0] / 2.0, self.rect[1] / 2.0);
+            vec![vec![[-w, -d], [w, -d], [w, d], [-w, d]]]
+        } else {
+            self.outlines.clone()
+        };
+        let outlines = (0..n)
+            .flat_map(|k| {
+                let by = [step[0] * f64::from(k), step[2] * f64::from(k)];
+                rings
+                    .iter()
+                    .map(move |ring| ring.iter().map(|p| [p[0] + by[0], p[1] + by[1]]).collect())
+            })
+            .collect();
+        Footprint {
+            outlines,
+            ..Footprint::default()
+        }
+    }
+
     /// How far the footprint's edge is from the object's middle, the farther way for one longer
     /// than it is wide, for how near you have to be to use it.
     pub fn edge(&self) -> f64 {
@@ -95,6 +136,32 @@ impl Footprint {
 }
 
 /// Whether (u, v), in an object's own axes, is inside one of its outlines by more than `by` feet.
+/// Whether a convex ring is too thin for looking every half foot with leeway to find a walker
+/// in it, as a rect thing's `crosses` has it: under four leeways across, its narrowest way.
+fn thin(ring: &[[f64; 2]]) -> bool {
+    let n = ring.len();
+    n >= 2
+        && (0..n).any(|i| {
+            let (a, b) = (ring[i], ring[(i + 1) % n]);
+            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+            let l = dx.hypot(dz);
+            l > 0.0
+                && ring
+                    .iter()
+                    .all(|p| ((p[0] - a[0]) * dz - (p[1] - a[1]) * dx).abs() / l < 4.0 * LEEWAY)
+        })
+}
+
+/// Whether the line from a to b meets any of the ring's edges.
+fn meets_ring(ring: &[[f64; 2]], a: [f64; 2], b: [f64; 2]) -> bool {
+    let side =
+        |p: [f64; 2], q: [f64; 2], r: [f64; 2]| (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    (0..ring.len()).any(|i| {
+        let (p, q) = (ring[i], ring[(i + 1) % ring.len()]);
+        side(a, b, p) * side(a, b, q) <= 0.0 && side(p, q, a) * side(p, q, b) <= 0.0
+    })
+}
+
 pub fn in_outlines(rings: &[Vec<[f64; 2]>], u: f64, v: f64, by: f64) -> bool {
     if !rings.iter().any(|ring| in_ring(ring, u, v)) {
         return false;
@@ -243,9 +310,6 @@ impl Thing {
     /// leeway in from its ends but only a quarter of its thickness in from its faces, counts.
     pub fn crosses(&self, ax: f64, az: f64, bx: f64, bz: f64) -> bool {
         let f = &self.footprint;
-        if f.open > 0.0 || f.rect.len() != 2 || f.rect[0].min(f.rect[1]) >= 4.0 * LEEWAY {
-            return false;
-        }
         let (c, s) = (self.yaw.cos(), -self.yaw.sin());
         let local = |x: f64, z: f64| {
             (
@@ -255,6 +319,19 @@ impl Thing {
         };
         let (u0, v0) = local(ax, az);
         let (u1, v1) = local(bx, bz);
+        if f.open > 0.0 {
+            return false;
+        }
+        // A repeating fence's panels are thin outlines: the move crosses one by meeting its edge.
+        if f.rect.len() != 2 {
+            return f
+                .outlines
+                .iter()
+                .any(|ring| thin(ring) && !in_ring(ring, u0, v0) && meets_ring(ring, [u0, v0], [u1, v1]));
+        }
+        if f.rect[0].min(f.rect[1]) >= 4.0 * LEEWAY {
+            return false;
+        }
         let within = |w: f64| (w / 4.0).max(w / 2.0 - LEEWAY);
         // One standing in it already, put there, can walk out.
         if u0.abs() < within(f.rect[0]) && v0.abs() < within(f.rect[1]) {

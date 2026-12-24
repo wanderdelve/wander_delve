@@ -140,6 +140,9 @@ fn shape(recipe: &Recipe, r: &Fields) -> Result<(Value, f64, Value), String> {
         } else if p.kind != "cards" {
             add(&bounds);
         }
+        if let Some(repeat) = raw.get("repeat") {
+            piece["repeat"] = repeat.clone();
+        }
         pieces.push(piece);
     }
     let mut solid = json!({"pieces":pieces});

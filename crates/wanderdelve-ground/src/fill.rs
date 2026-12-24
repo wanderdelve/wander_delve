@@ -412,9 +412,10 @@ pub(crate) fn tilted_footprint(
 
 impl Thing {
     /// What placement `p` of an object of `kind` is: its footprint and height at its scale, its
-    /// placement's times its kind's size where it stands.
+    /// placement's times its kind's size where it stands, for as many segments as it has.
     fn of(p: &Placement, kind: &KindEntry) -> Thing {
         let scale = p.scale * kind.size_at(p.x, p.z);
+        let (footprint, height) = (kind.footprint_of(p.segments), kind.height_of(p.segments));
         Thing {
             kind: p.kind.clone(),
             x: p.x,
@@ -423,14 +424,14 @@ impl Thing {
             tilt: p.tilt,
             spin: p.spin,
             scale,
-            footprint: kind.footprint.scaled(scale),
-            height: kind.height * scale,
+            footprint: footprint.scaled(scale),
+            height: height * scale,
             y: if p.absolute { p.y } else { 0.0 },
             lift: if p.absolute { 0.0 } else { p.y },
             absolute: p.absolute,
             solid: kind
-                .solid()
-                .or_else(|| tilted_footprint(p.tilt, &kind.footprint, kind.height)),
+                .solid_of(p.segments)
+                .or_else(|| tilted_footprint(p.tilt, &footprint, height)),
             blocking: placement_blocking(p, kind.solid.as_ref()),
             looks: p.looks().map(Arc::new),
             night: p.night_light(),

@@ -44,6 +44,20 @@ pub struct SolidPiece {
     #[serde(default)]
     pub sides: usize,
     pub aspect: Option<f64>,
+    /// In a repeating object, whether it's put once a segment or once past the last; None for one
+    /// that stays where it is.
+    #[serde(default)]
+    pub repeat: Option<Repeat>,
+}
+
+/// How a repeating object's piece is put for its segments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Repeat {
+    /// Once a segment, a step further each time.
+    Each,
+    /// Once, past the last segment: where it is for one, a step further for each more.
+    End,
 }
 
 /// What a kind's solid is worked out from.
@@ -60,6 +74,32 @@ pub struct SolidRecipe {
     pub blocks_sight: Option<bool>,
     #[serde(default)]
     pub sight_cuts: Vec<SightCut>,
+}
+
+impl SolidRecipe {
+    /// It with `segments` segments `step` apart: each piece marked to repeat each segment put that
+    /// many times, a step further each time, and each marked for the end a step further for each
+    /// segment past the first. Its sight cuts stay as they are.
+    pub fn repeated(&self, step: Vec3, segments: u16) -> SolidRecipe {
+        let n = usize::from(segments.max(1));
+        let moved = |p: &SolidPiece, k: usize| SolidPiece {
+            at: add3(p.at, step.map(|v| v * k as f64)),
+            ..p.clone()
+        };
+        let pieces = self
+            .pieces
+            .iter()
+            .flat_map(|p| match p.repeat {
+                None => vec![p.clone()],
+                Some(Repeat::Each) => (0..n).map(|k| moved(p, k)).collect(),
+                Some(Repeat::End) => vec![moved(p, n - 1)],
+            })
+            .collect();
+        SolidRecipe {
+            pieces,
+            ..self.clone()
+        }
+    }
 }
 
 /// A sight cut as line of sight tests it (client/src/world/sightCut.js keeps the same rules): an

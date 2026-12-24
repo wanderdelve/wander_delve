@@ -23,16 +23,19 @@ fn removing_an_unused_swatch_keeps_the_pieces_colour() {
 }
 
 #[test]
-fn a_repeating_object_s_step_is_a_quarter_foot_to_128_ft() {
+fn a_repeating_object_s_step_is_a_quarter_foot_to_128_ft_and_its_solid_repeats_too() {
     use crate::{catalog_definitions::Definition::Object, catalog_items_tests::catalog, testing::fields};
     let (_dir, mut c) = catalog();
     let rung = |repeat: &str| json!({"type":"box","at":[0,2,0],"turn":[0,0,0],"size":[3,0.5,0.5],"color":0,"repeat":repeat});
     let ladder = |step: serde_json::Value, repeat: &str| {
         fields(json!({"palette":[{"color":"#806040"}],"step":step,"pieces":[rung(repeat)]}))
     };
-    assert!(
-        c.add_definition(Object, "Ladder", &ladder(json!([0, 4.5, 0]), "each"))
-            .is_ok()
+    let made = c
+        .add_definition(Object, "Ladder", &ladder(json!([0, 4.5, 0]), "each"))
+        .unwrap();
+    assert_eq!(
+        made["solid"]["pieces"][0]["repeat"], "each",
+        "its solid repeats as it does"
     );
     assert!(
         c.add_definition(Object, "Ladder", &ladder(json!([0, 4.5, 0]), "end"))
