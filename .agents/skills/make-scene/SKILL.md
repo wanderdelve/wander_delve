@@ -57,6 +57,7 @@ delvedit object place $W --kind stock-objects:ID --at 830,655 --turn 20
 - To put something indoors or on a table, give `object place` a `--y`. `details` gives a floor's height.
 - To lean or tip something over, give `object place` a `--tilt`, degrees forward the way it faces, and a `--spin` about its own upright: a fallen log, a post leaning on a wall, a cart on its side. `object change` sets them later.
 - A fence, a low wall or a ladder repeats a segment: give `object place` a `--segments` for how many panels, lengths or rungs. `object change` takes `segments` too.
+- Stand a ladder with `object place --reach X,Y,Z`, the top it reaches, from its foot at `--at`. It faces away from its lean, so climbers stand out from the wall. `--foot` and `--top` move where it puts climbers. `check ready` flags one with nowhere to stand by an end.
 - Give each yard what its people use: a woodpile by a door, nets by a boat, tools at a forge. Group props in threes and fours, at different turns, and leave the ways through clear.
 - Every light should have a reason to be there.
 

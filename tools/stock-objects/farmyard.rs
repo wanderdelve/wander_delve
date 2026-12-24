@@ -115,6 +115,7 @@ pub fn build() -> Vec<Made> {
         all.push(
             m.first(&[Paint::Weathered, Paint::PaleWood])
                 .repeating([0., RUNG_FT, 0.])
+                .ladder([0., 0., 2.5], [0., 0., -2.])
                 .see_through(),
         );
     }

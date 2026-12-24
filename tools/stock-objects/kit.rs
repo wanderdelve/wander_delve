@@ -475,6 +475,12 @@ impl Made {
         self
     }
 
+    /// It's a ladder, putting climbers `foot` from its foot and `top` from its top, in its own
+    /// axes: its front, where they stand, is +z.
+    pub fn ladder(self, foot: [f64; 3], top: [f64; 3]) -> Made {
+        self.with("ladder", json!({"foot": foot, "top": top}))
+    }
+
     /// It repeats, its segments `step` feet apart, as many as a placement says.
     pub fn repeating(self, step: [f64; 3]) -> Made {
         self.with("step", json!(step))
