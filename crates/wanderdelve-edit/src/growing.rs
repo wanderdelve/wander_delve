@@ -164,10 +164,11 @@ impl Objects {
         let (of, id) = wanderdelve_source::names::split(slug, &p.kind);
         let kind = format!("{of}:{id}");
         let scale = self.scale_of(&kind, p);
-        let known = self
-            .entries
-            .get(&kind)
-            .map(|k| (k.footprint.scaled(scale), k.height * scale));
+        let known = self.entries.get(&kind).map(|k| {
+            // A repeating one rises by its step each segment past its first.
+            let rise = k.step.map_or(0.0, |s| s[1].max(0.0)) * f64::from(p.segments.max(1) - 1);
+            (k.footprint.scaled(scale), (k.height + rise) * scale)
+        });
         let foot = match p.y() {
             Some(y) => y,
             None => {

@@ -10,12 +10,13 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use wanderdelve_ground::{
-    OVERLAP_SQFT, Structure, StructureCover, StructureLooks, hull_keel, place, prepare, structure_cover,
-    structure_overlap,
+    OVERLAP_SQFT, Structure, StructureCover, StructureLooks, hull_keel, outline_points, place, prepare,
+    structure_cover, structure_overlap,
 };
 use wanderdelve_source::placements::Placement;
 use wanderdelve_source::records::Records;
 
+use crate::slab_shapes::in_polygon;
 use crate::{Editing, ids};
 
 /// The Land records placed structures are.
@@ -279,10 +280,26 @@ impl Editing {
 
     /// The objects placed poking into structure placement `p`'s walls, floors or roofs, as the
     /// old editor drew red: each looked at round its footprint's reach, less INSET_FT, every
-    /// STEP_FT round and LEVEL_FT up. Objects the packages haven't got are left out.
+    /// STEP_FT round and LEVEL_FT up. Where a floor's clear, objects poke up through it, as a
+    /// ladder does. Objects the packages haven't got are left out.
     pub fn objects_inside(&mut self, p: &StructurePlacement) -> Result<Vec<Placement>, String> {
         let plan = self.plan(&p.structure)?;
         let placed = place(Arc::new(prepare(&plan)), p.at, p.turn);
+        let clear: Vec<(Vec<[f64; 2]>, f64, f64)> = plan
+            .floors
+            .iter()
+            .flat_map(|f| {
+                let (top, bottom) = (f.y, f.y - plan.floor_thickness(f));
+                f.clear.iter().map(move |c| (outline_points(c), bottom, top))
+            })
+            .collect();
+        let in_clear = |pt: [f64; 3]| {
+            let [x, y, z] = placed.local3(pt);
+            const EDGE_FT: f64 = 0.01;
+            clear.iter().any(|(ring, bottom, top)| {
+                (bottom - EDGE_FT..=top + EDGE_FT).contains(&y) && in_polygon(ring, [x, z])
+            })
+        };
         let Some((_, far)) = placed.sphere() else {
             return Ok(Vec::new());
         };
@@ -317,9 +334,9 @@ impl Editing {
             let levels = 1.max(((height - inset * 2.0) / LEVEL_FT).ceil() as usize);
             let pokes = (0..=levels).any(|l| {
                 let y = foot + inset + (height - inset * 2.0) * l as f64 / levels as f64;
-                spots
-                    .iter()
-                    .any(|&[x, z]| placed.solid_at([x, y, z], wanderdelve_ground::Through::Walking))
+                spots.iter().any(|&[x, z]| {
+                    !in_clear([x, y, z]) && placed.solid_at([x, y, z], wanderdelve_ground::Through::Walking)
+                })
             });
             if pokes {
                 out.push(o);

@@ -225,3 +225,41 @@ fn a_ladder_reaching_a_top_is_shown_without_being_placed() {
     assert_eq!(whys(&e), []);
     assert!(e.objects_near([100.0, 127.0], 2.0).is_empty(), "nothing's placed");
 }
+
+/// A loft over a 20 ft square room at (200, 200) to (220, 220), its floor 12 ft up with a clear
+/// hole 4 ft square at (208, 208), and a ladder up through it from the room's floor.
+fn up_through_a_loft(walkable: bool) -> (tempfile::TempDir, Editing, Placement) {
+    let (d, mut e) = with(&[]);
+    let room = json!([[0, 0], [20, 0], [20, 20], [0, 20]]);
+    let well = json!([[8, 8], [12, 8], [12, 12], [8, 12]]);
+    let loft = match walkable {
+        true => json!({"id": "u", "y": 12, "height": 10, "areas": [room], "clear": [well]}),
+        false => json!({"id": "u", "y": 12, "height": 10, "areas": [room]}),
+    };
+    let loft =
+        json!({"theme": "brick", "floors": [{"id": "g", "y": 0, "height": 12, "areas": [room]}, loft]});
+    let fields = crate::testing::fields(loft);
+    e.package.records.insert("structures", "loft", fields).unwrap();
+    e.place_structure("loft", &[200.0, 200.0], 0.0).unwrap();
+    let mut foot = Placement::new("ladder", 210.0, 211.0);
+    foot.by_hand = true;
+    foot.at = vec![210.0, 10.0, 211.0];
+    let ladder = e.place_ladder(foot, [210.0, 22.0, 209.0]).unwrap();
+    (d, e, ladder)
+}
+
+#[test]
+fn a_ladder_up_through_a_loft_s_clear_floor_pokes_into_nothing_and_can_be_climbed() {
+    let (_d, mut e, ladder) = up_through_a_loft(true);
+    let loft = e.structures_near([210.0, 210.0], 30.0).remove(0);
+    assert_eq!(e.objects_inside(&loft).unwrap(), []);
+    assert_eq!(whys(&e), [], "somewhere to stand at each end");
+    let (_d, mut e, _) = up_through_a_loft(false);
+    let loft = e.structures_near([210.0, 210.0], 30.0).remove(0);
+    assert_eq!(
+        e.objects_inside(&loft).unwrap().len(),
+        1,
+        "through a solid floor it pokes into it"
+    );
+    assert!(ladder.segments >= 5);
+}
