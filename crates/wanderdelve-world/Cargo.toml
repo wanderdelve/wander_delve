@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+wanderdelve-protocol = { path = "../wanderdelve-protocol" }
 wanderdelve-rules = { path = "../wanderdelve-rules" }
 wanderdelve-source = { path = "../wanderdelve-source" }
 serde = { version = "1.0.229", features = ["derive"] }

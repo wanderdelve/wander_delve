@@ -11,12 +11,13 @@ use serde_json::Value;
 use wanderdelve_protocol::rails::{
     AchievementProgress, Character, Entry, FoundSecret, KnownProfession, Position, QuestProgress, Standing,
 };
+use wanderdelve_protocol::things::ThingKind;
 use wanderdelve_rules::combat::{Build, Class};
 use wanderdelve_rules::items::Library;
-use wanderdelve_saves::{Hidden, KeptLetter, Saves};
+use wanderdelve_saves::{Hidden, HiddenThing, KeptLetter, Rematched, Saves};
 use wanderdelve_source::manifest::Version;
 use wanderdelve_world::World;
-use wanderdelve_world::upgrades::{Give, Map, Upgrades};
+use wanderdelve_world::upgrades::{Give, Upgrades};
 
 /// The most items a letter carries, as the game's mail has it.
 pub const LETTER_ITEMS: usize = 12;
@@ -120,10 +121,11 @@ impl Defined {
     }
 
     /// Whether an upgrade maps a thing of `kind` by its id.
-    fn mapped(&self, kind: Kind, thing: &str) -> bool {
-        self.upgrades
-            .iter()
-            .any(|u| map_of(u, kind).keys().any(|k| names(kind, k, thing)))
+    fn mapped(&self, kind: ThingKind, thing: &str) -> bool {
+        self.upgrades.iter().any(|u| {
+            u.map(kind)
+                .is_some_and(|m| m.keys().any(|k| names(kind, k, thing)))
+        })
     }
 
     /// Whether the World has the item or template an entry names. One that doesn't read as the
@@ -139,36 +141,18 @@ impl Defined {
     }
 }
 
-/// A kind of thing an upgrade maps.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Kind {
-    Item,
-    Quest,
-    Flag,
-    Recipe,
-}
-
-fn map_of(u: &Upgrades, kind: Kind) -> &Map {
-    match kind {
-        Kind::Item => &u.items,
-        Kind::Quest => &u.quests,
-        Kind::Flag => &u.flags,
-        Kind::Recipe => &u.recipes,
-    }
-}
-
 /// Whether an upgrade's key names `thing`: an item by its full id, or by the id it has in its
 /// collection.
-fn names(kind: Kind, key: &str, thing: &str) -> bool {
+fn names(kind: ThingKind, key: &str, thing: &str) -> bool {
     key == thing
-        || (kind == Kind::Item
+        || (kind == ThingKind::Item
             && !key.contains(['/', ':'])
             && thing.rsplit_once('/').is_some_and(|(_, own)| own == key))
 }
 
 /// What a map gives for `thing`, if it maps it.
-fn gives<'a>(u: &'a Upgrades, kind: Kind, thing: &str) -> Option<&'a Vec<Give>> {
-    map_of(u, kind)
+fn gives<'a>(u: &'a Upgrades, kind: ThingKind, thing: &str) -> Option<&'a Vec<Give>> {
+    u.map(kind)?
         .iter()
         .find(|(k, _)| names(kind, k, thing))
         .map(|(_, g)| g)
@@ -187,8 +171,8 @@ fn item_of(e: &Entry) -> String {
 pub struct Matched {
     pub character: i64,
     pub name: String,
-    pub hidden: Vec<(String, String)>,
-    pub restored: Vec<(String, String)>,
+    pub hidden: Vec<(ThingKind, String)>,
+    pub restored: Vec<(ThingKind, String)>,
     /// How many items it's mailed, with no room for them.
     pub mailed: usize,
     /// The talents it had that don't fit now, as `tier id`, and a specialization that's gone,
@@ -197,7 +181,7 @@ pub struct Matched {
     /// How many of its bars' buttons were emptied, their abilities or items gone.
     pub emptied: usize,
     /// What upgrades turned into something else, by kind and old id.
-    pub mapped: Vec<(String, String)>,
+    pub mapped: Vec<(ThingKind, String)>,
     /// Whether it was where the World has no place, so it was sent where homeward takes it.
     pub sent_home: bool,
 }
@@ -215,17 +199,29 @@ impl Matched {
     }
 }
 
-/// A thing to keep out of play: its kind, its id and itself.
-pub type ToHide = (String, String, Value);
-
 /// What matching a character comes to: what to hide, the hidden rows to take away, what
 /// changed, and the items to mail it, with no room for them.
 #[derive(Debug, Default)]
 pub struct Outcome {
-    pub hide: Vec<ToHide>,
+    pub hide: Vec<HiddenThing>,
     pub unhide: Vec<i64>,
     pub matched: Matched,
     pub mail: Vec<Entry>,
+}
+
+impl Outcome {
+    /// Hides thing `thing` of kind `kind`, the game's `value` for it, noting it was hidden.
+    fn note(&mut self, kind: ThingKind, thing: &str, value: Value) {
+        self.matched.hidden.push((kind, thing.into()));
+        let thing = thing.into();
+        self.hide.push(HiddenThing { kind, thing, value });
+    }
+
+    /// Hides item `e`, by the id of the item or template it names.
+    fn hide_item(&mut self, e: Entry) {
+        let value = serde_json::to_value(&e).unwrap_or_default();
+        self.note(ThingKind::Item, &item_of(&e), value);
+    }
 }
 
 /// Matches character `c` against what a World defines, given what of its is hidden already: it
@@ -268,26 +264,26 @@ impl Matching {
     /// Puts hidden thing `h` back into `c` if the World defines it again. One `c` has again
     /// already, as a quest taken anew, just goes.
     fn restore(&mut self, c: &mut Character, h: &Hidden, d: &Defined) {
-        let back = match h.kind.as_str() {
-            "quest" if d.quests.contains(&h.thing) || d.mapped(Kind::Quest, &h.thing) => {
+        let back = match h.kind {
+            ThingKind::Quest if d.quests.contains(&h.thing) || d.mapped(ThingKind::Quest, &h.thing) => {
                 put_back(&mut c.quests, h, |q: &QuestProgress| &q.quest)
             }
-            "flag" if d.flags.contains(&h.thing) || d.mapped(Kind::Flag, &h.thing) => {
+            ThingKind::Flag if d.flags.contains(&h.thing) || d.mapped(ThingKind::Flag, &h.thing) => {
                 if !c.flags.contains(&h.thing) {
                     c.flags.push(h.thing.clone());
                 }
                 true
             }
-            "profession" if d.professions.contains_key(&h.thing) => {
+            ThingKind::Profession if d.professions.contains_key(&h.thing) => {
                 put_back(&mut c.professions, h, |p: &KnownProfession| &p.id)
             }
-            "recipe" => {
+            ThingKind::Recipe => {
                 let profession = h.value["profession"].as_str().unwrap_or_default();
                 let defined = d
                     .professions
                     .get(profession)
                     .is_some_and(|r| r.contains(&h.thing))
-                    || d.mapped(Kind::Recipe, &h.thing);
+                    || d.mapped(ThingKind::Recipe, &h.thing);
                 match c.professions.iter_mut().find(|p| p.id == profession) {
                     Some(p) if defined => {
                         if !p.recipes.contains(&h.thing) {
@@ -298,23 +294,23 @@ impl Matching {
                     _ => false,
                 }
             }
-            "standing" if d.factions.contains(&h.thing) => {
+            ThingKind::Standing if d.factions.contains(&h.thing) => {
                 put_back(&mut c.standings, h, |s: &Standing| &s.faction)
             }
-            "secret" if d.has_secret(&h.thing) != Some(false) => {
+            ThingKind::Secret if d.has_secret(&h.thing) != Some(false) => {
                 put_back(&mut c.found, h, |f: &FoundSecret| &f.secret)
             }
-            "achievement" if d.achievements.contains(&h.thing) => {
+            ThingKind::Achievement if d.achievements.contains(&h.thing) => {
                 put_back(&mut c.achievements, h, |a: &AchievementProgress| &a.id)
             }
-            "title" if d.achievements.contains(&h.thing) => {
+            ThingKind::Title if d.achievements.contains(&h.thing) => {
                 if c.title.is_empty() {
                     c.title = h.thing.clone();
                 }
                 true
             }
-            "item" => match serde_json::from_value::<Entry>(h.value.clone()) {
-                Ok(e) if d.knows(&e) || d.mapped(Kind::Item, &item_of(&e)) => {
+            ThingKind::Item => match serde_json::from_value::<Entry>(h.value.clone()) {
+                Ok(e) if d.knows(&e) || d.mapped(ThingKind::Item, &item_of(&e)) => {
                     self.placing.push(e);
                     true
                 }
@@ -324,7 +320,7 @@ impl Matching {
         };
         if back {
             self.out.unhide.push(h.id);
-            self.out.matched.restored.push((h.kind.clone(), h.thing.clone()));
+            self.out.matched.restored.push((h.kind, h.thing.clone()));
         }
     }
 
@@ -334,11 +330,11 @@ impl Matching {
         for u in &d.upgrades {
             self.upgrade_items(c, u);
             for q in std::mem::take(&mut c.quests) {
-                let Some(gives) = gives(u, Kind::Quest, &q.quest) else {
+                let Some(gives) = gives(u, ThingKind::Quest, &q.quest) else {
                     c.quests.push(q);
                     continue;
                 };
-                self.out.matched.mapped.push(("quest".into(), q.quest.clone()));
+                self.out.matched.mapped.push((ThingKind::Quest, q.quest.clone()));
                 for g in gives {
                     match g {
                         Give::Quest { quest } if !c.quests.iter().any(|p| p.quest == *quest) => {
@@ -352,9 +348,9 @@ impl Matching {
                 }
             }
             for flag in std::mem::take(&mut c.flags) {
-                match gives(u, Kind::Flag, &flag) {
+                match gives(u, ThingKind::Flag, &flag) {
                     Some(gives) => {
-                        self.out.matched.mapped.push(("flag".into(), flag));
+                        self.out.matched.mapped.push((ThingKind::Flag, flag));
                         gives.iter().for_each(|g| self.give(c, g, 1, None));
                     }
                     None => c.flags.push(flag),
@@ -363,9 +359,9 @@ impl Matching {
             for k in 0..c.professions.len() {
                 let profession = c.professions[k].id.clone();
                 for r in std::mem::take(&mut c.professions[k].recipes) {
-                    match gives(u, Kind::Recipe, &r) {
+                    match gives(u, ThingKind::Recipe, &r) {
                         Some(gives) => {
-                            self.out.matched.mapped.push(("recipe".into(), r));
+                            self.out.matched.mapped.push((ThingKind::Recipe, r));
                             gives.iter().for_each(|g| self.give(c, g, 1, Some(&profession)));
                         }
                         None => c.professions[k].recipes.push(r),
@@ -377,7 +373,7 @@ impl Matching {
 
     /// Turns the items of `c` upgrade `u` maps, wherever they are, into what it maps them to.
     fn upgrade_items(&mut self, c: &mut Character, u: &Upgrades) {
-        let mapped = |e: &Entry| gives(u, Kind::Item, &item_of(e)).cloned();
+        let mapped = |e: &Entry| gives(u, ThingKind::Item, &item_of(e)).cloned();
         let mut turned: Vec<(Entry, Vec<Give>)> = Vec::new();
         for (slot, e) in std::mem::take(&mut c.equipment) {
             match mapped(&e) {
@@ -410,7 +406,7 @@ impl Matching {
             }
         }
         for (e, gives) in turned {
-            self.out.matched.mapped.push(("item".into(), item_of(&e)));
+            self.out.matched.mapped.push((ThingKind::Item, item_of(&e)));
             for g in &gives {
                 self.give(c, g, e.count.max(1), None);
             }
@@ -452,18 +448,23 @@ impl Matching {
 
     /// Takes out of `c` whatever the World doesn't define.
     fn hide_gone(&mut self, c: &mut Character, d: &Defined) {
-        self.take(&mut c.quests, "quest", |q| &q.quest, |q| d.quests.contains(q));
+        self.take(
+            &mut c.quests,
+            ThingKind::Quest,
+            |q| &q.quest,
+            |q| d.quests.contains(q),
+        );
         let flags = std::mem::take(&mut c.flags);
         for flag in flags {
             if d.flags.contains(&flag) {
                 c.flags.push(flag);
             } else {
-                self.note("flag", &flag, Value::Bool(true));
+                self.out.note(ThingKind::Flag, &flag, Value::Bool(true));
             }
         }
         self.take(
             &mut c.professions,
-            "profession",
+            ThingKind::Profession,
             |p| &p.id,
             |p| d.professions.contains_key(p),
         );
@@ -473,36 +474,32 @@ impl Matching {
                 if recipes.contains(&r) {
                     p.recipes.push(r);
                 } else {
-                    self.out.hide.push((
-                        "recipe".into(),
-                        r.clone(),
-                        serde_json::json!({"profession": p.id}),
-                    ));
-                    self.out.matched.hidden.push(("recipe".into(), r));
+                    let value = serde_json::json!({"profession": p.id});
+                    self.out.note(ThingKind::Recipe, &r, value);
                 }
             }
         }
         self.take(
             &mut c.standings,
-            "standing",
+            ThingKind::Standing,
             |s| &s.faction,
             |f| d.factions.contains(f),
         );
         self.take(
             &mut c.found,
-            "secret",
+            ThingKind::Secret,
             |f| &f.secret,
             |s| d.has_secret(s) != Some(false),
         );
         self.take(
             &mut c.achievements,
-            "achievement",
+            ThingKind::Achievement,
             |a| &a.id,
             |a| d.achievements.contains(a),
         );
         if !c.title.is_empty() && !d.achievements.contains(&c.title) {
             let title = std::mem::take(&mut c.title);
-            self.note("title", &title, Value::Null);
+            self.out.note(ThingKind::Title, &title, Value::Null);
         }
     }
 
@@ -573,7 +570,7 @@ impl Matching {
             if d.knows(&e) {
                 c.equipment.insert(slot, e);
             } else {
-                self.hide_item(e);
+                self.out.hide_item(e);
             }
         }
         for slot in &mut c.backpack {
@@ -582,12 +579,12 @@ impl Matching {
         for b in &mut c.bags {
             match b.take() {
                 Some(bag) if !d.knows(&bag.item) => {
-                    self.hide_item(bag.item);
+                    self.out.hide_item(bag.item);
                     for e in bag.slots.into_iter().flatten() {
                         if d.knows(&e) {
                             self.placing.push(e);
                         } else {
-                            self.hide_item(e);
+                            self.out.hide_item(e);
                         }
                     }
                 }
@@ -607,13 +604,8 @@ impl Matching {
         if slot.as_ref().is_some_and(|e| !d.knows(e))
             && let Some(e) = slot.take()
         {
-            self.hide_item(e);
+            self.out.hide_item(e);
         }
-    }
-
-    fn hide_item(&mut self, e: Entry) {
-        let thing = item_of(&e);
-        self.note("item", &thing, serde_json::to_value(&e).unwrap_or_default());
     }
 
     /// Puts each item waiting for room in the first free slot of `c`'s backpack or bags, or in
@@ -623,7 +615,7 @@ impl Matching {
             if d.knows(&e) {
                 self.placing.push(e);
             } else {
-                self.hide_item(e);
+                self.out.hide_item(e);
             }
         }
         if !self.placing.is_empty() && c.backpack.len() < BACKPACK_SLOTS {
@@ -642,7 +634,7 @@ impl Matching {
     fn take<T: Serialize>(
         &mut self,
         list: &mut Vec<T>,
-        kind: &str,
+        kind: ThingKind,
         id: impl Fn(&T) -> &String,
         defined: impl Fn(&String) -> bool,
     ) {
@@ -651,14 +643,10 @@ impl Matching {
                 list.push(t);
             } else {
                 let thing = id(&t).clone();
-                self.note(kind, &thing, serde_json::to_value(&t).unwrap_or_default());
+                self.out
+                    .note(kind, &thing, serde_json::to_value(&t).unwrap_or_default());
             }
         }
-    }
-
-    fn note(&mut self, kind: &str, thing: &str, value: Value) {
-        self.out.hide.push((kind.into(), thing.into(), value));
-        self.out.matched.hidden.push((kind.into(), thing.into()));
     }
 }
 
@@ -722,13 +710,7 @@ pub fn match_save(
         };
         let mut out = match_character(&mut c, &hidden, d);
         for e in on_letters.remove(&id).into_iter().flatten() {
-            let thing = item_of(&e);
-            out.hide.push((
-                "item".into(),
-                thing.clone(),
-                serde_json::to_value(&e).unwrap_or_default(),
-            ));
-            out.matched.hidden.push(("item".into(), thing));
+            out.hide_item(e);
         }
         if out.matched.is_empty() {
             continue;
@@ -745,7 +727,11 @@ pub fn match_save(
                 ..KeptLetter::default()
             });
         }
-        writes.push((c, out.hide, out.unhide));
+        writes.push(Rematched {
+            character: c,
+            hide: out.hide,
+            unhide: out.unhide,
+        });
         changed.push(out.matched);
     }
     saves.save_matched(&writes, &letters)?;

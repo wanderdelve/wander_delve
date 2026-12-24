@@ -2,8 +2,9 @@ use std::sync::Arc;
 
 use serde_json::json;
 use wanderdelve_protocol::rails::{Character, Entry};
+use wanderdelve_protocol::things::ThingKind;
 use wanderdelve_rules::items::{Item, Library};
-use wanderdelve_saves::Saves;
+use wanderdelve_saves::{HiddenThing, Saves};
 
 use crate::matching::{Defined, Mailing, match_character, match_save};
 
@@ -63,7 +64,15 @@ fn less() -> Defined {
     d
 }
 
-fn things(list: &[(String, String)]) -> Vec<String> {
+fn hidden_item(thing: &str, value: serde_json::Value) -> HiddenThing {
+    HiddenThing {
+        kind: ThingKind::Item,
+        thing: thing.into(),
+        value,
+    }
+}
+
+fn things(list: &[(ThingKind, String)]) -> Vec<String> {
     list.iter()
         .map(|(kind, thing)| format!("{kind} {thing}"))
         .collect()
@@ -96,10 +105,10 @@ fn what_the_world_lacks_is_taken_out_and_hidden() {
     );
     assert_eq!(hide.len(), matched.hidden.len());
     assert_eq!(
-        hide[0].2["objectives"]["kill:wolf"], 3,
+        hide[0].value["objectives"]["kill:wolf"], 3,
         "a quest is kept with its progress"
     );
-    assert_eq!(hide[2].2["profession"], "smithing");
+    assert_eq!(hide[2].value["profession"], "smithing");
     assert_eq!(c.quests.len(), 1);
     assert_eq!(c.flags, ["met-the-hermit"]);
     assert_eq!(c.professions[0].recipes, ["nails"]);
@@ -115,7 +124,7 @@ fn a_gone_profession_is_hidden_whole_with_its_recipes() {
     let out = match_character(&mut c, &[], &d);
     let (hide, matched) = (out.hide, out.matched);
     assert_eq!(things(&matched.hidden), ["profession smithing"]);
-    assert_eq!(hide[0].2["recipes"], json!(["nails", "old-blade"]));
+    assert_eq!(hide[0].value["recipes"], json!(["nails", "old-blade"]));
     assert!(c.professions.is_empty());
 }
 
@@ -256,7 +265,7 @@ fn items_the_world_lacks_are_hidden_wherever_they_are() {
         things(&out.matched.hidden),
         ["item kit:sword", "item kit:bread", "item kit:gem"]
     );
-    assert_eq!(out.hide[1].2["count"], 3, "a stack is kept whole");
+    assert_eq!(out.hide[1].value["count"], 3, "a stack is kept whole");
     assert!(c.equipment.is_empty());
     assert_eq!(c.backpack, [None, None]);
     assert_eq!(c.bags[0].as_ref().unwrap().slots, [None, None]);
@@ -278,7 +287,7 @@ fn an_item_back_in_the_world_goes_to_a_free_slot_or_the_mail() {
     saves.import_character(&bea()).unwrap();
     for item in ["kit:ring", "kit:cloak", "kit:boots"] {
         saves
-            .hide(8, "item", item, &serde_json::to_value(entry(item)).unwrap())
+            .hide(8, &hidden_item(item, serde_json::to_value(entry(item)).unwrap()))
             .unwrap();
     }
     let mut d = with_items(&KIT);
@@ -292,9 +301,7 @@ fn an_item_back_in_the_world_goes_to_a_free_slot_or_the_mail() {
     saves
         .hide(
             8,
-            "item",
-            "kit:axe",
-            &serde_json::to_value(entry("kit:axe")).unwrap(),
+            &hidden_item("kit:axe", serde_json::to_value(entry("kit:axe")).unwrap()),
         )
         .unwrap();
     let matched = match_save(&mut saves, &d, &mailing()).unwrap();
@@ -620,7 +627,7 @@ fn upgrades_apply_in_turn_and_reach_what_was_hidden_before() {
     let mut saves = Saves::in_memory().unwrap();
     saves.import_character(&bea()).unwrap();
     let old = serde_json::to_value(entry("kit:old-gem")).unwrap();
-    saves.hide(8, "item", "kit:old-gem", &old).unwrap();
+    saves.hide(8, &hidden_item("kit:old-gem", old)).unwrap();
     let mut d = with_items(&[&KIT[..], &["kit:iron-bar"]].concat());
     d.upgrades = vec![
         upgrade(

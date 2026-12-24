@@ -95,7 +95,14 @@ fn make_this_version_s_fixture() {
     let saves = Saves::in_memory().unwrap();
     saves.import_character(&ada()).unwrap();
     saves
-        .hide(7, "item", "old-sword", &json!({"item": "old-sword", "count": 1}))
+        .hide(
+            7,
+            &crate::HiddenThing {
+                kind: wanderdelve_protocol::things::ThingKind::Item,
+                thing: "old-sword".into(),
+                value: json!({"item": "old-sword", "count": 1}),
+            },
+        )
         .unwrap();
     saves.set_matched_world("fragment 0.4").unwrap();
     saves

@@ -8,6 +8,7 @@ pub mod login;
 pub mod messages;
 pub mod rails;
 pub mod status;
+pub mod things;
 pub mod tls;
 
 /// The version of the messages client and server speak. A client and server on different

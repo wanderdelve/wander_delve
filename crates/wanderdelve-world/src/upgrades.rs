@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
+use wanderdelve_protocol::things::ThingKind;
 use wanderdelve_source::manifest::Version;
 
 use crate::source::Source;
@@ -49,6 +50,19 @@ pub struct Upgrades {
     pub quests: Map,
     pub flags: Map,
     pub recipes: Map,
+}
+
+impl Upgrades {
+    /// Its map of things of `kind`, if it maps that kind: items, quests, flags and recipes.
+    pub fn map(&self, kind: ThingKind) -> Option<&Map> {
+        match kind {
+            ThingKind::Item => Some(&self.items),
+            ThingKind::Quest => Some(&self.quests),
+            ThingKind::Flag => Some(&self.flags),
+            ThingKind::Recipe => Some(&self.recipes),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -127,6 +141,33 @@ fn given_seen(source: &Source, slug: &str, g: Give) -> Give {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn an_upgrade_maps_items_quests_flags_and_recipes_by_kind() {
+        use wanderdelve_protocol::things::ThingKind;
+        let map = |id: &str| Map::from([(id.to_string(), vec![Give::Gold { gold: 1 }])]);
+        let u = Upgrades {
+            package: "p".into(),
+            version: "1.0".parse().unwrap(),
+            items: map("i"),
+            quests: map("q"),
+            flags: map("f"),
+            recipes: map("r"),
+        };
+        let mapped: Vec<(ThingKind, String)> = ThingKind::ALL
+            .into_iter()
+            .filter_map(|k| Some((k, u.map(k)?.keys().next()?.clone())))
+            .collect();
+        assert_eq!(
+            mapped,
+            [
+                (ThingKind::Item, "i".into()),
+                (ThingKind::Quest, "q".into()),
+                (ThingKind::Flag, "f".into()),
+                (ThingKind::Recipe, "r".into()),
+            ]
+        );
+    }
 
     #[test]
     fn a_give_with_two_things_is_refused() {

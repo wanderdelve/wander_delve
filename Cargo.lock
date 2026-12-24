@@ -6215,6 +6215,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
+ "wanderdelve-protocol",
  "wanderdelve-rules",
  "wanderdelve-source",
  "workspace-hack",
