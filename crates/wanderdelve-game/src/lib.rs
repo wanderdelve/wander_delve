@@ -176,92 +176,83 @@ pub struct Game {
     pub file: GameFile,
 }
 
+/// A Game read in whatever format its game.toml is in (`Game::read_any`), upgraded in memory.
+#[derive(Debug, Clone)]
+pub struct AnyFormat {
+    pub game: Game,
+    /// Whether its game.toml is in an older format, to be written again in this app's.
+    pub older_file: bool,
+}
+
+impl AnyFormat {
+    /// What upgrading it to this app's formats would upgrade, or None if it's in this app's
+    /// already.
+    pub fn format_upgrade(&self, packages: &installed::Packages) -> Result<Option<FormatUpgrade>> {
+        let game = &self.game;
+        let old: Vec<installed::Old> = game
+            .file
+            .packages
+            .iter()
+            .filter_map(|pin| packages.old_with_hash(&pin.hash))
+            .collect();
+        let save = wanderdelve_saves::Saves::needs_upgrade(game.save())
+            .map_err(|e| Error::Invalid(format!("{}: {e}", game.save().display())))?;
+        let up = FormatUpgrade {
+            game_file: self.older_file,
+            packages: old,
+            save,
+        };
+        Ok((up.game_file || up.save || !up.packages.is_empty()).then_some(up))
+    }
+}
+
 impl Game {
-    /// The Game in folder `folder`.
+    /// The Game in folder `folder`. One whose game.toml is in an older format is refused, to be
+    /// upgraded first (`read_any`).
     pub fn read(folder: &Path) -> Result<Game> {
+        Game::reading(folder, false).map(|read| read.game)
+    }
+
+    /// The Game in folder `folder`, its game.toml upgraded in memory if it's in an older format,
+    /// and whether it was. One newer than this app is refused, as `read` refuses it.
+    pub fn read_any(folder: &Path) -> Result<AnyFormat> {
+        Game::reading(folder, true)
+    }
+
+    /// Reads, parses and checks the format of the game.toml in `folder`, refusing one newer than
+    /// this app's. One in an older format is upgraded in memory when `upgrade`, and refused when
+    /// not.
+    fn reading(folder: &Path, upgrade: bool) -> Result<AnyFormat> {
         let path = folder.join(GAME_FILE);
-        let text = std::fs::read_to_string(&path).map_err(|e| Error::Io(path.display().to_string(), e))?;
         let shown = || path.display().to_string();
+        let text = std::fs::read_to_string(&path).map_err(|e| Error::Io(shown(), e))?;
         let table: toml::Table = toml::from_str(&text).map_err(|e| Error::Toml(shown(), e.to_string()))?;
         // The format first, so a newer or older file says so rather than failing on a field it
         // changed.
         let format =
             wanderdelve_formats::game_format_of(&table).map_err(|e| Error::Toml(shown(), e.to_string()))?;
-        if format > wanderdelve_formats::GAME_FORMAT {
-            return Err(Error::Toml(
-                shown(),
-                format!(
-                    "is in format {format}, newer than this app's {}: upgrade the app to open it",
-                    wanderdelve_formats::GAME_FORMAT
-                ),
-            ));
-        }
-        if format < wanderdelve_formats::GAME_FORMAT {
+        let older_file = format < wanderdelve_formats::GAME_FORMAT;
+        if older_file && !upgrade {
             return Err(Error::Older(shown()));
         }
+        // Upgrading says when it's newer than this app, and does nothing to one in its format.
+        let table =
+            wanderdelve_formats::upgrade_game_file(table).map_err(|e| Error::Toml(shown(), e.to_string()))?;
         let file: GameFile = table
             .try_into()
             .map_err(|e| Error::Toml(shown(), e.to_string()))?;
-        if !file.packages.iter().any(|p| p.slug == file.world) {
+        if !older_file && !file.packages.iter().any(|p| p.slug == file.world) {
             return Err(Error::Invalid(format!(
                 "{}: its World {} isn't among its packages",
                 path.display(),
                 file.world
             )));
         }
-        Ok(Game {
+        let game = Game {
             folder: folder.to_path_buf(),
             file,
-        })
-    }
-
-    /// The Game in folder `folder`, its game.toml upgraded in memory if it's in an older format,
-    /// and whether it was. One newer than this app is refused, as `read` refuses it.
-    pub fn read_any(folder: &Path) -> Result<(Game, bool)> {
-        let path = folder.join(GAME_FILE);
-        let shown = || path.display().to_string();
-        let text = std::fs::read_to_string(&path).map_err(|e| Error::Io(shown(), e))?;
-        let table: toml::Table = toml::from_str(&text).map_err(|e| Error::Toml(shown(), e.to_string()))?;
-        let format =
-            wanderdelve_formats::game_format_of(&table).map_err(|e| Error::Toml(shown(), e.to_string()))?;
-        if format >= wanderdelve_formats::GAME_FORMAT {
-            return Ok((Game::read(folder)?, false));
-        }
-        let table =
-            wanderdelve_formats::upgrade_game_file(table).map_err(|e| Error::Toml(shown(), e.to_string()))?;
-        let file: GameFile = table
-            .try_into()
-            .map_err(|e| Error::Toml(shown(), e.to_string()))?;
-        Ok((
-            Game {
-                folder: folder.to_path_buf(),
-                file,
-            },
-            true,
-        ))
-    }
-
-    /// What upgrading it to this app's formats would upgrade, given whether its game.toml is in
-    /// an older one (from `read_any`), or None if it's in this app's already.
-    pub fn format_upgrade(
-        &self,
-        game_file: bool,
-        packages: &installed::Packages,
-    ) -> Result<Option<FormatUpgrade>> {
-        let old: Vec<installed::Old> = self
-            .file
-            .packages
-            .iter()
-            .filter_map(|pin| packages.old_with_hash(&pin.hash))
-            .collect();
-        let save = wanderdelve_saves::Saves::needs_upgrade(self.save())
-            .map_err(|e| Error::Invalid(format!("{}: {e}", self.save().display())))?;
-        let up = FormatUpgrade {
-            game_file,
-            packages: old,
-            save,
         };
-        Ok((up.game_file || up.save || !up.packages.is_empty()).then_some(up))
+        Ok(AnyFormat { game, older_file })
     }
 
     /// Writes its `game.toml`, making its folder.

@@ -93,10 +93,17 @@ fn a_game_file_of_another_format_says_which_way_to_upgrade() {
     let write = |text: &str| std::fs::write(dir.path().join(crate::GAME_FILE), text).unwrap();
     let body = std::fs::read_to_string(fixtures().join("1.toml")).unwrap();
     write(&format!("format = {}\n{body}", GAME_FORMAT + 1));
-    let e = Game::read(dir.path()).unwrap_err().to_string();
-    assert!(e.contains("upgrade the app"), "{e}");
+    for e in [
+        Game::read(dir.path()).unwrap_err().to_string(),
+        Game::read_any(dir.path()).unwrap_err().to_string(),
+    ] {
+        assert!(e.contains("upgrade the app"), "{e}");
+    }
     write(&format!("format = 0\n{body}"));
-    assert!(Game::read(dir.path()).is_err());
+    assert!(Game::read(dir.path()).is_err() && Game::read_any(dir.path()).is_err());
     write(&body);
     assert_eq!(Game::read(dir.path()).unwrap().file.format, 1);
+    let read = Game::read_any(dir.path()).unwrap();
+    assert!(!read.older_file, "it's in this app's format");
+    assert_eq!(read.game, Game::read(dir.path()).unwrap());
 }

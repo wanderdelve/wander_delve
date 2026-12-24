@@ -75,14 +75,14 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
         .unwrap_or_default();
     let installed = Packages::new(packages_dir(root));
     match Game::read_any(folder) {
-        Ok((game, old_file)) => {
-            let format_upgrade = match game.format_upgrade(old_file, &installed) {
+        Ok(read) => {
+            let format_upgrade = match read.format_upgrade(&installed) {
                 Ok(up) => up,
                 // A save that won't read is shown, not found out later by another error.
                 Err(e) => {
                     return GameRow {
                         folder: folder.to_path_buf(),
-                        name: game.file.name.clone(),
+                        name: read.game.file.name.clone(),
                         game: Err(format!("Its save doesn't read: {e}")),
                         running: false,
                         packages: Vec::new(),
@@ -91,6 +91,7 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
                     };
                 }
             };
+            let game = read.game;
             // A release in an older format is there, to be upgraded.
             let old: Vec<&str> = format_upgrade
                 .iter()
@@ -387,12 +388,10 @@ pub fn upgrade_format(root: &Path, folder: &Path) -> Result<FormatUpgrade, Strin
 /// As `upgrade_format`, with the packages in `installed`, which give the steps from older formats.
 pub fn upgrade_format_with(installed: &Packages, folder: &Path) -> Result<FormatUpgrade, String> {
     let _turn = turn();
-    let (was, old_file) = Game::read_any(folder).map_err(|e| e.to_string())?;
+    let read = Game::read_any(folder).map_err(|e| e.to_string())?;
+    let was = &read.game;
     let _running = was.lock().map_err(|e| e.to_string())?;
-    let Some(up) = was
-        .format_upgrade(old_file, installed)
-        .map_err(|e| e.to_string())?
-    else {
+    let Some(up) = read.format_upgrade(installed).map_err(|e| e.to_string())? else {
         return Err(format!("{} is in this app's formats already", was.file.name));
     };
     let mut game = was.clone();
@@ -411,7 +410,7 @@ pub fn upgrade_format_with(installed: &Packages, folder: &Path) -> Result<Format
         }
     }
     game.load(installed.dir()).map_err(|e| e.to_string())?;
-    keep_as_it_was(&was)?;
+    keep_as_it_was(was)?;
     if up.save
         && let Err(e) = wanderdelve_saves::Saves::upgrade(game.save())
     {
@@ -461,7 +460,7 @@ pub fn remove_old(root: &Path, old: &[PathBuf]) -> Result<usize, String> {
     let pinned: Vec<String> = wanderdelve_game::game_folders(&games)
         .iter()
         .filter_map(|folder| Game::read_any(folder).ok())
-        .flat_map(|(game, _)| game.file.packages.into_iter().map(|p| p.hash))
+        .flat_map(|read| read.game.file.packages.into_iter().map(|p| p.hash))
         .collect();
     let mut gone = 0;
     for path in old {
