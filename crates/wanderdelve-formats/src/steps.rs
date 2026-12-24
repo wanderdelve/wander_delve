@@ -9,12 +9,37 @@
 
 use wanderdelve_source::manifest::Version;
 
+/// What a package's steps upgrade, as errors name it.
+pub(crate) const PACKAGE: &str = "a package";
+
 use crate::{Error, Raw};
 
-/// A step from major `from` of the package format to `from + 1`.
-pub struct Step {
+/// A step from major `from` of a format to `from + 1`, on what's upgraded: a package's release,
+/// read raw, unless it says otherwise, as `game.toml`'s table does.
+pub struct Step<T = Raw> {
     pub from: u32,
-    pub apply: fn(&mut Raw) -> Result<(), String>,
+    pub apply: fn(&mut T) -> Result<(), String>,
+}
+
+/// Runs the steps in `steps` on `it`, `what` in major `from`, one major at a time up to `to`,
+/// with `now_in` saying each major it comes to, so the next step sees it in that major. One no
+/// step upgrades is refused, saying what it was.
+pub(crate) fn run_majors<T>(
+    it: &mut T,
+    steps: &[Step<T>],
+    what: &'static str,
+    (from, to): (u32, u32),
+    now_in: fn(&mut T, u32),
+) -> Result<(), Error> {
+    for major in from..to {
+        let step = steps
+            .iter()
+            .find(|s| s.from == major)
+            .ok_or(Error::NoStep(what, major))?;
+        (step.apply)(it).map_err(|why| Error::Step(what, major, why))?;
+        now_in(it, major + 1);
+    }
+    Ok(())
 }
 
 /// Every step there is, in order of `from`. None yet: format 1 is the first.
@@ -27,17 +52,9 @@ pub(crate) fn run(raw: &mut Raw, steps: &[Step], to: Version) -> Result<(), Erro
     if raw.format > to {
         return Err(wanderdelve_source::Error::Newer(raw.format).into());
     }
-    while raw.format.major < to.major {
-        let from = raw.format.major;
-        let step = steps
-            .iter()
-            .find(|s| s.from == from)
-            .ok_or(Error::NoStep(raw.format))?;
-        (step.apply)(raw).map_err(|why| Error::Step(from, why))?;
-        raw.format = Version {
-            major: from + 1,
-            minor: 0,
-        };
+    if raw.format.major < to.major {
+        let now_in = |raw: &mut Raw, major| raw.format = Version { major, minor: 0 };
+        run_majors(raw, steps, PACKAGE, (raw.format.major, to.major), now_in)?;
     }
     raw.format = to;
     Ok(())

@@ -76,7 +76,7 @@ fn steps_run_one_major_at_a_time_in_order() {
     let (path, _) = released(dir.path());
     let mut raw = Raw::read(&path).unwrap();
     raw.format = version(1, 4);
-    let steps = [
+    let steps: [Step; 2] = [
         Step {
             from: 2,
             apply: |raw| {
@@ -110,13 +110,16 @@ fn a_major_nothing_upgrades_or_a_newer_format_is_refused() {
         from: 2,
         apply: |_| Ok(()),
     }];
-    assert!(matches!(run(&mut old, &skips, version(3, 0)), Err(Error::NoStep(v)) if v == version(1, 0)));
+    assert!(matches!(
+        run(&mut old, &skips, version(3, 0)),
+        Err(Error::NoStep("a package", 1))
+    ));
     let failing = [Step {
         from: 1,
         apply: |_| Err("no such field".to_string()),
     }];
     let e = run(&mut old, &failing, version(2, 0)).unwrap_err();
-    assert_eq!(e.to_string(), "upgrading from format 1: no such field");
+    assert_eq!(e.to_string(), "upgrading a package from format 1: no such field");
     let mut newer = raw;
     newer.format = version(FORMAT.major, FORMAT.minor + 1);
     assert!(matches!(

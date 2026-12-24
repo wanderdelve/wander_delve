@@ -11,10 +11,15 @@ use crate::Error;
 /// `the_game_file_format_moves_with_its_fields` in wanderdelve-game checks.
 pub const GAME_FORMAT: u32 = 1;
 
-/// A step from format `from` of `game.toml` to `from + 1`.
-pub struct GameStep {
-    pub from: u32,
-    pub apply: fn(&mut toml::Table) -> Result<(), String>,
+/// A step from format `from` of `game.toml` to `from + 1`, on its table.
+pub type GameStep = crate::Step<toml::Table>;
+
+/// What game.toml's steps upgrade, as errors name it.
+const GAME_FILE: &str = "game.toml";
+
+/// That game.toml is wrong, and why.
+fn invalid(why: String) -> Error {
+    Error::Invalid(GAME_FILE.into(), why)
 }
 
 /// Every step there is, in order of `from`. None yet: format 1 is the first.
@@ -25,12 +30,9 @@ pub fn game_format_of(table: &toml::Table) -> Result<u32, Error> {
     match table.get("format") {
         None => Ok(1),
         Some(toml::Value::Integer(n)) if *n >= 1 => {
-            u32::try_from(*n).map_err(|_| Error::Invalid("game.toml".into(), format!("format {n} isn't one")))
+            u32::try_from(*n).map_err(|_| invalid(format!("format {n} isn't one")))
         }
-        Some(other) => Err(Error::Invalid(
-            "game.toml".into(),
-            format!("format {other} isn't one"),
-        )),
+        Some(other) => Err(invalid(format!("format {other} isn't one"))),
     }
 }
 
@@ -45,21 +47,16 @@ pub(crate) fn run_game_steps(
     steps: &[GameStep],
     to: u32,
 ) -> Result<toml::Table, Error> {
-    let mut format = game_format_of(&table)?;
+    let format = game_format_of(&table)?;
     if format > to {
-        return Err(Error::Invalid(
-            "game.toml".into(),
-            format!("is in format {format}, newer than this app's {to}: upgrade the app to open it"),
-        ));
+        return Err(invalid(format!(
+            "is in format {format}, newer than this app's {to}: upgrade the app to open it"
+        )));
     }
-    while format < to {
-        let step = steps
-            .iter()
-            .find(|s| s.from == format)
-            .ok_or_else(|| Error::Invalid("game.toml".into(), format!("nothing upgrades format {format}")))?;
-        (step.apply)(&mut table).map_err(|why| Error::Step(format, why))?;
-        format += 1;
-    }
+    let now_in = |t: &mut toml::Table, major| {
+        t.insert("format".into(), toml::Value::Integer(i64::from(major)));
+    };
+    crate::steps::run_majors(&mut table, steps, GAME_FILE, (format, to), now_in)?;
     table.insert("format".into(), toml::Value::Integer(i64::from(to)));
     Ok(table)
 }
@@ -108,7 +105,7 @@ mod tests {
         assert_eq!(up["name"].as_str(), Some("x"));
         assert_eq!(up["format"].as_integer(), Some(3));
         let e = run_game_steps(table("format = 1"), &steps, 3).unwrap_err();
-        assert_eq!(e.to_string(), "upgrading from format 1: no label");
+        assert_eq!(e.to_string(), "upgrading game.toml from format 1: no label");
         assert!(run_game_steps(table("format = 1"), &[], 2).is_err());
         let newer = run_game_steps(table("format = 9"), &[], 3)
             .unwrap_err()

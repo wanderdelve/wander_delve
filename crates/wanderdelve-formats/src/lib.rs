@@ -34,10 +34,12 @@ pub enum Error {
     Source(#[from] wanderdelve_source::Error),
     #[error("{0}: {1}")]
     Invalid(String, String),
-    #[error("nothing upgrades a package from format {0}")]
-    NoStep(Version),
-    #[error("upgrading from format {0}: {1}")]
-    Step(u32, String),
+    /// What has no step upgrading it, a package or game.toml, from the major it's in.
+    #[error("nothing upgrades {0} from format {1}")]
+    NoStep(&'static str, u32),
+    /// What failed to upgrade, from the major it was in, and why.
+    #[error("upgrading {0} from format {1}: {2}")]
+    Step(&'static str, u32, String),
 }
 
 /// Whether a package in format `format` has to be upgraded before this app reads it: whether it's
