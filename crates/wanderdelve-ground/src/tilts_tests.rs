@@ -43,15 +43,22 @@ fn blocked_at(g: &Ground, z: f64) -> bool {
 
 #[test]
 fn a_tilted_post_stands_in_the_way_where_it_leans() {
-    let (_d, upright) = with_box([1.0, 20.0, 1.0], 0.0, 0.0, true);
+    for solid in [true, false] {
+        tilted_post(solid);
+    }
+}
+
+/// A post with a solid of its own, or with only a footprint, which tilted becomes one.
+fn tilted_post(solid: bool) {
+    let (_d, upright) = with_box([1.0, 20.0, 1.0], 0.0, 0.0, solid);
     assert!(blocked_at(&upright, 100.0));
     assert!(!blocked_at(&upright, 104.0) && !blocked_at(&upright, 96.0));
 
     // Leaning 60° forward, toward +z, it's over the ground 4 ft out by a walker's waist.
-    let (_d, forward) = with_box([1.0, 20.0, 1.0], 60.0, 0.0, true);
+    let (_d, forward) = with_box([1.0, 20.0, 1.0], 60.0, 0.0, solid);
     assert!(blocked_at(&forward, 104.0), "where it leans");
     assert!(!blocked_at(&forward, 96.0), "not behind");
-    let (_d, back) = with_box([1.0, 20.0, 1.0], -60.0, 0.0, true);
+    let (_d, back) = with_box([1.0, 20.0, 1.0], -60.0, 0.0, solid);
     assert!(blocked_at(&back, 96.0) && !blocked_at(&back, 104.0));
     // A line across where it leans, 2.3 ft up 4 ft out, as sight and the camera go, meets it.
     let across = ([90.0, 12.3, 104.0], [110.0, 12.3, 104.0]);

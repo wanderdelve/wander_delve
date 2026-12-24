@@ -279,3 +279,28 @@ fn whats_over_a_spot_is_its_highest_floor_or_roof() {
     let empty = prepare(&Structure::default());
     assert_eq!(empty.bounds()[0], f64::INFINITY);
 }
+
+#[test]
+fn a_tilted_object_in_a_structure_stands_in_the_way_where_it_leans() {
+    let file = testdata();
+    let with_post = |tilt: f64| {
+        let mut s = file["structures"]["cottage"].clone();
+        let post = serde_json::json!({"type": "post", "at": [8, 12], "yaw": 0, "tilt": tilt,
+            "scale": 1, "footprint": {"rect": [1, 1]}, "height": 20});
+        s["floors"][0]["objects"] = serde_json::json!([post]);
+        placed(&structure(&s), [0.0, 0.0, 0.0], 0.0)
+    };
+    // Walking along x past it, z ft from the structure's anchor; the post stands at z 12.
+    let crosses = |p: &PlacedStructure, z: f64| {
+        let t = p.objects().next().expect("the post");
+        t.stops(t.y, [3.0, t.y, z], [13.0, t.y, z])
+    };
+    let (upright, leaning) = (with_post(0.0), with_post(60f64.to_radians()));
+    assert!(crosses(&upright, 12.0), "at its foot");
+    assert!(!crosses(&upright, 16.0) && !crosses(&upright, 18.0));
+    assert!(
+        crosses(&leaning, 16.0) && crosses(&leaning, 18.0),
+        "where it leans"
+    );
+    assert!(!crosses(&leaning, 8.0), "not behind");
+}

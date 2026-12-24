@@ -293,7 +293,7 @@ fn nav_points(path: &Path) -> Vec<Point> {
 
 /// Cuts an outline with holes into triangles, or says it can't: None where poly2tri gives up, as
 /// it does on holes that touch.
-fn triangulate(outline: Vec<Point>, holes: Vec<Vec<Point>>) -> Option<Vec<[[f64; 2]; 3]>> {
+pub(crate) fn triangulate(outline: Vec<Point>, holes: Vec<Vec<Point>>) -> Option<Vec<[[f64; 2]; 3]>> {
     if outline.len() < 3 {
         return Some(Vec::new());
     }

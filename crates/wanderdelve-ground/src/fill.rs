@@ -397,6 +397,19 @@ pub fn lowest_round(x: f64, z: f64, reach: f64, ground: &GroundAt) -> Result<Opt
     Ok(low.is_finite().then_some(low))
 }
 
+/// For a tilted object without a solid, its footprint pushed up its height as one, so it stands
+/// in the way as it leans; None for one upright, which its footprint does as well and sooner.
+pub(crate) fn tilted_footprint(
+    tilt: f64,
+    footprint: &crate::things::Footprint,
+    height: f64,
+) -> Option<Arc<crate::solids::ObjectSolid>> {
+    (tilt != 0.0)
+        .then(|| crate::solids::ObjectSolid::from_footprint(footprint, height))
+        .flatten()
+        .map(Arc::new)
+}
+
 impl Thing {
     /// What placement `p` of an object of `kind` is: its footprint and height at its scale, its
     /// placement's times its kind's size where it stands.
@@ -415,7 +428,9 @@ impl Thing {
             y: if p.absolute { p.y } else { 0.0 },
             lift: if p.absolute { 0.0 } else { p.y },
             absolute: p.absolute,
-            solid: kind.solid(),
+            solid: kind
+                .solid()
+                .or_else(|| tilted_footprint(p.tilt, &kind.footprint, kind.height)),
             blocking: placement_blocking(p, kind.solid.as_ref()),
             looks: p.looks().map(Arc::new),
             night: p.night_light(),

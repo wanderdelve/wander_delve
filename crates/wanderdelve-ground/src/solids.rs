@@ -202,6 +202,15 @@ fn from_normals(vertices: Vec<Vec3>, normals: &[Vec3]) -> Convex {
     }
 }
 
+/// Whether the corners, in order round, turn the same way at every one.
+fn convex(corners: &[[f64; 2]]) -> bool {
+    let n = corners.len();
+    let turns: Vec<f64> = (0..n)
+        .map(|i| crate::navmesh::turn(corners[i], corners[(i + 1) % n], corners[(i + 2) % n]))
+        .collect();
+    turns.iter().all(|&t| t >= 0.0) || turns.iter().all(|&t| t <= 0.0)
+}
+
 /// A prism, or a tapered one, between two rings of corners in order round; a ring of one corner is
 /// a point.
 fn between(bottom: &[Vec3], top: &[Vec3]) -> Convex {
@@ -549,6 +558,60 @@ fn boxes_overlap(a: &[Vec3; 2], b: &[Vec3; 2]) -> bool {
 
 impl ObjectSolid {
     /// The solid a recipe gives.
+    /// A footprint pushed straight up `height` feet, for an object without a solid of its own
+    /// that's tilted, so it stands in the way as it leans: a circle as a 12-sided prism, a rect as a
+    /// box, and each outline as a prism, or where it's concave, one for each of its triangles. None
+    /// for an open footprint, which blocks nothing, or one with no shape.
+    pub fn from_footprint(f: &crate::things::Footprint, height: f64) -> Option<ObjectSolid> {
+        if f.open > 0.0 || height <= 0.0 {
+            return None;
+        }
+        let prism = |corners: &[[f64; 2]]| {
+            let at = |y: f64| corners.iter().map(|c| [c[0], y, c[1]]).collect::<Vec<Vec3>>();
+            between(&at(0.0), &at(height))
+        };
+        let mut shapes = Vec::new();
+        if f.circle > 0.0 {
+            shapes.push(between(
+                &ring(SHAPE_SIDES, f.circle, 0.0),
+                &ring(SHAPE_SIDES, f.circle, height),
+            ));
+        } else if f.rect.len() == 2 {
+            let (w, d) = (f.rect[0] / 2.0, f.rect[1] / 2.0);
+            shapes.push(prism(&[[-w, -d], [w, -d], [w, d], [-w, d]]));
+        } else {
+            for outline in f.outlines.iter().filter(|o| o.len() >= 3) {
+                if convex(outline) {
+                    shapes.push(prism(outline));
+                    continue;
+                }
+                let points = outline
+                    .iter()
+                    .map(|c| poly2tri_rs::Point::new(c[0], c[1]))
+                    .collect();
+                for tri in crate::navmesh::triangulate(points, Vec::new()).unwrap_or_default() {
+                    shapes.push(prism(&tri));
+                }
+            }
+        }
+        if shapes.is_empty() {
+            return None;
+        }
+        let mut s = ObjectSolid::default();
+        for mut shape in shapes {
+            shape.bounds = bounds_of(&shape.vertices);
+            shape.walk = true;
+            shape.sight = true;
+            s.parts.push(shape);
+        }
+        s.reach = s
+            .parts
+            .iter()
+            .flat_map(|p| &p.vertices)
+            .fold(0.0, |r: f64, v| r.max(v[0].hypot(v[2])));
+        Some(s)
+    }
+
     pub fn from_recipe(recipe: &SolidRecipe) -> ObjectSolid {
         let walks = !recipe.walk_through;
         let sees = recipe.blocks_sight.unwrap_or(true);
@@ -1136,6 +1199,59 @@ impl<'a> PlacedSolid<'a> {
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    #[test]
+    fn a_footprint_pushed_up_keeps_its_shape_notches_and_all() {
+        use crate::things::Footprint;
+        // An L: 10 ft square less its north-east quarter.
+        let l = Footprint {
+            outlines: vec![vec![
+                [-5.0, -5.0],
+                [5.0, -5.0],
+                [5.0, 0.0],
+                [0.0, 0.0],
+                [0.0, 5.0],
+                [-5.0, 5.0],
+            ]],
+            ..Footprint::default()
+        };
+        let solid = ObjectSolid::from_footprint(&l, 3.0).unwrap();
+        assert!(solid.parts.len() >= 2, "cut into triangles");
+        let placed = PlacedSolid::new(
+            &solid,
+            SolidPlacement {
+                scale: 1.0,
+                ..Default::default()
+            },
+        );
+        let top = |x, z| placed.footholds(x, z, 1.0);
+        assert_eq!(top(-2.5, 2.5), vec![3.0]);
+        assert_eq!(top(2.5, -2.5), vec![3.0]);
+        assert!(top(2.5, 2.5).is_empty(), "the notch stays open");
+
+        let circle = Footprint {
+            circle: 2.0,
+            ..Footprint::default()
+        };
+        let solid = ObjectSolid::from_footprint(&circle, 4.0).unwrap();
+        assert!((solid.reach - 2.0).abs() < 1e-9);
+        let rect = Footprint {
+            rect: vec![6.0, 2.0],
+            ..Footprint::default()
+        };
+        let solid = ObjectSolid::from_footprint(&rect, 4.0).unwrap();
+        assert!((solid.reach - 3f64.hypot(1.0)).abs() < 1e-9);
+        let open = Footprint {
+            open: 3.0,
+            circle: 3.0,
+            ..Footprint::default()
+        };
+        assert!(
+            ObjectSolid::from_footprint(&open, 4.0).is_none(),
+            "an open one blocks nothing"
+        );
+        assert!(ObjectSolid::from_footprint(&Footprint::default(), 4.0).is_none());
+    }
 
     #[derive(Deserialize)]
     struct Body {
