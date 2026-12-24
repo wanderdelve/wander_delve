@@ -19,12 +19,9 @@ use std::f64::consts::PI;
 use super::super::bodies::Bodies;
 use super::super::body::BodyMesh;
 use super::super::look::Look;
-use super::super::math::{V3, add, lerp, mul};
-use super::super::mesh::{Bones, MeshOut, Paint, PathOpts, Ring, TubeOpts, bone};
+use super::super::math::{V3, add, mul};
 use super::super::paint::Painter;
-use super::{
-    Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, index_of, joint, mirrored, scaled, shape_of, tag,
-};
+use super::{Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, joint, mirrored, shape_of};
 
 /// The areas its faces are tagged with, in named groups.
 const AREA_GROUPS: &[(&str, &[&str])] = &[(
@@ -116,422 +113,41 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let sp = shape(look, bodies)?;
     let s = look.height / top_of(&sp);
     let canonical = mirrored(&joints(&sp), 1.0);
-    let index = index_of(&canonical);
-    let at = |name: &str| canonical[index[name]].at;
-    let build = 0.85 + 0.3 * look.build;
-    let big = 0.8 + 0.4 * look.head;
-    let (plume, belly, horn, dark) = (tag("plumage"), tag("belly"), tag("beak"), tag("dark"));
-    let red = tag("comb");
-    let mut out = MeshOut::painted(
-        index.clone(),
-        Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s),
-    );
-    let d = along(&sp);
-    let (p, n, h) = (at("pelvis"), at("neck"), at("head"));
-    let (tilt, body, fat, span, chord) = (
-        sp.n("tilt", f64::NAN),
-        sp.n("body", f64::NAN),
-        sp.n("fat", f64::NAN),
-        sp.n("span", f64::NAN),
-        sp.n("chord", f64::NAN),
-    );
-    let (bald, white_head, disk, flipper) = (
-        sp.truthy("bald"),
-        sp.truthy("whiteHead"),
-        sp.truthy("disk"),
-        sp.truthy("flipper"),
-    );
-    // A flat piece seen from both sides, fanned from its first corner.
-    let flat = |out: &mut MeshOut, corners: &[(V3, Bones)], color: &Paint, side: V3| {
-        for i in 1..corners.len() - 1 {
-            let tri = [&corners[0], &corners[i], &corners[i + 1]];
-            for toward in [false, true] {
-                out.face(
-                    tri.map(|c| c.0),
-                    color,
-                    &tri[0].1,
-                    add(tri[0].0, side),
-                    Some([&tri[0].1, &tri[1].1, &tri[2].1]),
-                    toward,
-                );
-            }
+    let mut flags: Vec<&'static str> = Vec::new();
+    for f in [
+        "bald",
+        "ruff",
+        "whiteHead",
+        "disk",
+        "tufts",
+        "comb",
+        "plume",
+        "flipper",
+        "flightless",
+        "feathered",
+    ] {
+        if sp.truthy(f) {
+            flags.push(f);
         }
+    }
+    let n = |k: &str| sp.n(k, 0.0) as f32;
+    let shape = crate::characters::toon::beast::bird::BirdShape {
+        tilt: n("tilt"),
+        body: n("body"),
+        fat: n("fat") * (0.85 + 0.3 * look.build as f32),
+        neck: n("neck"),
+        span: n("span"),
+        chord: n("chord"),
+        fingers: n("fingers") as usize,
+        beak: sp.text("beak").unwrap_or("short").to_string(),
+        beak_length: beak_length(&sp) as f32,
+        head: 0.8 + 0.4 * look.head as f32,
+        flags,
     };
-
-    // The body, tail end to the neck, paler beneath.
-    let w = fat * build;
-    let ring =
-        |k: f64, r: f64, bones: Bones| Ring::new(add(p, mul(d, body * k)), d, w * r, w * r * 0.95, bones);
-    let underside = |angle: f64| angle.abs() < 1.2;
-    let rings = vec![
-        ring(-0.5, 0.12, bone("pelvis")),
-        ring(-0.35, 0.6, bone("pelvis")),
-        ring(-0.1, 0.95, bone("pelvis")),
-        ring(0.25, 1.0, vec![("pelvis".into(), 0.5), ("spine_01".into(), 0.5)]),
-        ring(0.55, 0.92, bone("spine_01")),
-        ring(0.78, 0.7, bone("spine_01")),
-        ring(0.9, 0.45, vec![("spine_01".into(), 0.5), ("neck".into(), 0.5)]),
-    ];
-    out.tube(
-        &rings,
-        12,
-        &|_, angle| {
-            if underside(angle) {
-                if bald || white_head {
-                    plume.shade_clamped(1.15)
-                } else {
-                    belly.clone()
-                }
-            } else {
-                plume.clone()
-            }
-        },
-        &TubeOpts::default(),
-    );
-    // The neck up to the head.
-    let neck_color = if white_head {
-        belly.clone()
-    } else if bald {
-        belly.shade_clamped(0.95)
-    } else {
-        plume.clone()
-    };
-    let nr = if bald { 0.13 } else { 0.22 };
-    let neck_bones = [
-        bone("neck"),
-        vec![("neck".into(), 0.5), ("head".into(), 0.5)],
-        bone("head"),
-    ];
-    out.path(
-        &[n, lerp(n, h, 0.5), h],
-        &[w * 0.45, nr * big, 0.2 * big],
-        8,
-        &|_, _| neck_color.clone(),
-        &|i| neck_bones[i].clone(),
-        &PathOpts::capped(),
-    );
-    if sp.truthy("ruff") {
-        let mut rings: Vec<Ring> = [0.3, 0.6, 0.9]
-            .iter()
-            .enumerate()
-            .map(|(i, &k)| {
-                let r = w * k * 0.9 + 0.05;
-                Ring::new(
-                    lerp(n, h, 0.1 + 0.08 * i as f64),
-                    [0.0, 1.0, 0.2],
-                    r,
-                    r,
-                    bone("neck"),
-                )
-            })
-            .collect();
-        rings.reverse();
-        let ruff = plume.shade_clamped(1.6);
-        out.tube(&rings, 10, &|_, _| ruff.clone(), &TubeOpts::default());
-    }
-
-    // The head, round, the beak forward of it, the lower half on the jaw.
-    let head_color = if white_head || bald {
-        belly.clone()
-    } else {
-        plume.clone()
-    };
-    let r = HEAD * big;
-    let hb = bone("head");
-    let rings: Vec<Ring> = [-0.9, -0.5, 0.0, 0.5, 0.9]
-        .iter()
-        .map(|&k: &f64| {
-            let round = (1.0 - k * k).sqrt();
-            Ring::new(
-                add(h, [0.0, 0.0, k * r]),
-                [0.0, 0.0, 1.0],
-                r * round * if disk { 1.15 } else { 1.0 },
-                r * round,
-                hb.clone(),
-            )
-        })
-        .collect();
-    out.tube(
-        &rings,
-        10,
-        &|band, _| {
-            if disk && band == 3 {
-                belly.clone()
-            } else {
-                head_color.clone()
-            }
-        },
-        &TubeOpts::default(),
-    );
-    let bl = beak_length(&sp);
-    let hook = sp.text("beak") == Some("hook");
-    let beak_base = add(h, [0.0, -0.04, r * 0.75]);
-    let tip = add(h, [0.0, if hook { -0.16 } else { -0.07 }, r + bl]);
-    let top: Vec<V3> = if hook {
-        vec![
-            beak_base,
-            add(beak_base, [0.0, 0.02, bl * 0.6]),
-            add(beak_base, [0.0, -0.02, bl * 0.95]),
-            tip,
-        ]
-    } else {
-        vec![beak_base, lerp(beak_base, tip, 0.5), tip]
-    };
-    let radii: Vec<f64> = (0..top.len())
-        .map(|i| if i == top.len() - 1 { 0.01 } else { 0.11 * (1.0 - i as f64 / top.len() as f64) } * big)
-        .collect();
-    out.path(
-        &top,
-        &radii,
-        6,
-        &|_, _| horn.clone(),
-        &|_| hb.clone(),
-        &PathOpts::capped(),
-    );
-    let jaw_base = add(h, [0.0, -0.1, r * 0.75]);
-    let lower = horn.shade_clamped(0.85);
-    out.path(
-        &[jaw_base, add(jaw_base, [0.0, -0.01, bl * 0.75])],
-        &[0.07 * big, 0.01],
-        5,
-        &|_, _| lower.clone(),
-        &|_| bone("jaw"),
-        &PathOpts::capped(),
-    );
-    // Eyes: on the sides, an owl's big and forward in a pale disk.
-    for x in [-1.0, 1.0] {
-        if disk {
-            out.gem(
-                add(h, [x * 0.14 * big, 0.04, r * 0.88]),
-                0.09 * big,
-                &tag("eyes"),
-                &hb,
-            );
-            out.gem(
-                add(h, [x * 0.14 * big, 0.04, r * 0.88 + 0.06]),
-                0.04 * big,
-                &dark,
-                &hb,
-            );
-        } else {
-            out.gem(
-                add(h, [x * r * 0.78, 0.06, r * 0.45]),
-                0.05 * big,
-                &tag("eyes"),
-                &hb,
-            );
-        }
-        if sp.truthy("tufts") {
-            flat(
-                &mut out,
-                &[
-                    (add(h, [x * 0.12, r * 0.8, 0.0]), hb.clone()),
-                    (add(h, [x * 0.3, r * 1.45, -0.05]), hb.clone()),
-                    (add(h, [x * 0.24, r * 0.7, -0.1]), hb.clone()),
-                ],
-                &plume,
-                [0.0, 0.0, -1.0],
-            );
-        }
-    }
-    if sp.truthy("comb") {
-        for i in 0..4 {
-            let i = f64::from(i);
-            out.gem(
-                add(h, [0.0, r * (0.95 + 0.1 * (i * 1.3).sin()), r * (0.6 - 0.35 * i)]),
-                0.09 * big,
-                &red,
-                &hb,
-            );
-        }
-        out.gem(
-            add(h, [0.0, -0.2 * big, r * 0.75]),
-            0.08 * big,
-            &red,
-            &bone("jaw"),
-        );
-    }
-
-    // The tail: a fan behind, or a chicken's plumes rising.
-    let t = at("tail");
-    let tb = bone("tail");
-    let back = [0.0, -(0.45f64.min(tilt.sin())), -1.0];
-    let tail_end = add(t, mul(back, 0.5 + 0.2 * if span > 3.0 { 1.0 } else { 0.0 }));
-    if sp.truthy("plume") {
-        let color = plume.shade_clamped(0.6);
-        for x in [-0.12, 0.0, 0.12] {
-            out.path(
-                &[
-                    t,
-                    add(t, [x, 0.5, -0.35]),
-                    add(t, [x * 1.5, 0.75, -0.75]),
-                    add(t, [x * 2.0, 0.55, -1.05]),
-                ],
-                &[0.12, 0.1, 0.07, 0.02],
-                5,
-                &|_, _| color.clone(),
-                &|_| tb.clone(),
-                &PathOpts::capped(),
-            );
-        }
-    } else if !flipper {
-        flat(
-            &mut out,
-            &[
-                (add(t, [0.15 * w, 0.0, 0.0]), tb.clone()),
-                (add(tail_end, [0.32 * w, 0.0, 0.0]), tb.clone()),
-                (add(tail_end, [0.0, 0.0, -0.08]), tb.clone()),
-                (add(tail_end, [-0.32 * w, 0.0, 0.0]), tb.clone()),
-                (add(t, [-0.15 * w, 0.0, 0.0]), tb.clone()),
-            ],
-            &plume.shade_clamped(0.85),
-            [0.0, -1.0, 0.0],
-        );
-    }
-
-    let fingers = sp.n("fingers", 0.0);
-    for side in ["l", "r"] {
-        let x = if side == "l" { 1.0 } else { -1.0 };
-        let bn = |name: &str| bone(&format!("{name}_{side}"));
-        let at_n = |name: &str| at(&format!("{name}_{side}"));
-        // The wing: its leading edge along the bones, feathers back from it, the tip splayed into
-        // fingers or swept to a point. A flipper is narrow.
-        let (ws, we, ww) = (at_n("wing_01"), at_n("wing_02"), at_n("wing_03"));
-        let end = add(ws, [x * span, 0.0, -chord * 0.25]);
-        let top = plume.shade_clamped(0.95);
-        let pinion = plume.shade_clamped(0.72);
-        let wing_bones = [bn("wing_01"), bn("wing_02"), bn("wing_03"), bn("wing_03")];
-        out.path(
-            &[ws, we, ww, end],
-            &[0.12, 0.09, 0.07, 0.02].map(|v| v * build),
-            5,
-            &|_, _| top.clone(),
-            &|i| wing_bones[i].clone(),
-            &PathOpts::capped(),
-        );
-        flat(
-            &mut out,
-            &[
-                (ws, bn("wing_01")),
-                (we, bn("wing_02")),
-                (ww, bn("wing_03")),
-                (add(ww, [0.0, 0.0, -chord]), bn("wing_03")),
-                (add(we, [0.0, 0.0, -chord]), bn("wing_02")),
-                (add(ws, [0.0, 0.0, -chord * 0.85]), bn("wing_01")),
-            ],
-            &top,
-            [0.0, -1.0, 0.0],
-        );
-        if fingers != 0.0 && !fingers.is_nan() {
-            let mut i = 0.0;
-            while i < fingers {
-                let f = i / (fingers - 1.0);
-                let root = add(ww, [0.0, 0.0, -chord * (0.1 + 0.85 * f)]);
-                let finger_tip = add(
-                    ww,
-                    [x * (span * 0.4 + 0.15 - 0.35 * f), 0.0, -chord * (0.25 + 0.9 * f)],
-                );
-                let half = 0.08 + 0.04 * (1.0 - f);
-                flat(
-                    &mut out,
-                    &[
-                        (add(root, [0.0, 0.0, half]), bn("wing_03")),
-                        (finger_tip, bn("wing_03")),
-                        (add(root, [0.0, 0.0, -half]), bn("wing_03")),
-                    ],
-                    &pinion,
-                    [0.0, -1.0, 0.0],
-                );
-                i += 1.0;
-            }
-        } else {
-            flat(
-                &mut out,
-                &[
-                    (ww, bn("wing_03")),
-                    (end, bn("wing_03")),
-                    (
-                        add(
-                            lerp(ww, end, 0.45),
-                            [0.0, 0.0, -chord * if flipper { 0.4 } else { 0.9 }],
-                        ),
-                        bn("wing_03"),
-                    ),
-                    (add(ww, [0.0, 0.0, -chord]), bn("wing_03")),
-                ],
-                if flipper { &top } else { &pinion },
-                [0.0, -1.0, 0.0],
-            );
-        }
-
-        // A leg: a feathered drumstick down to the ankle, a scaly shank, toes forward and one back.
-        let (th, sh, ft) = (at_n("thigh"), at_n("shin"), at_n("foot"));
-        let feathered = sp.truthy("feathered");
-        let thigh_color = if feathered {
-            plume.clone()
-        } else {
-            plume.shade_clamped(0.9)
-        };
-        let leg_bones = [bn("thigh"), bn("shin")];
-        out.path(
-            &[th, sh],
-            &[0.17 * build, 0.08 * build],
-            6,
-            &|_, _| thigh_color.clone(),
-            &|i| leg_bones[i].clone(),
-            &PathOpts::capped(),
-        );
-        let shank_color = if feathered {
-            plume.shade_clamped(1.1)
-        } else {
-            horn.clone()
-        };
-        let shank_bones = [bn("shin"), bn("foot")];
-        out.path(
-            &[sh, ft],
-            &[0.055 * build, 0.045 * build],
-            5,
-            &|_, _| shank_color.clone(),
-            &|i| shank_bones[i].clone(),
-            &PathOpts::capped(),
-        );
-        let talon = hook || disk;
-        if flipper {
-            flat(
-                &mut out,
-                &[
-                    (ft, bn("foot")),
-                    (add(ft, [0.18, -0.03, 0.3]), bn("foot")),
-                    (add(ft, [-0.18, -0.03, 0.3]), bn("foot")),
-                ],
-                &horn,
-                [0.0, 1.0, 0.0],
-            );
-        } else {
-            for [tx, tz] in [[0.15, 0.32], [0.0, 0.38], [-0.15, 0.32], [0.0, -0.18]] {
-                let toe = add(ft, [tx * build, -0.04, tz * build]);
-                out.path(
-                    &[ft, toe],
-                    &[0.04 * build, 0.025 * build],
-                    4,
-                    &|_, _| horn.clone(),
-                    &|_| bn("foot"),
-                    &PathOpts::capped(),
-                );
-                if talon {
-                    out.path(
-                        &[toe, add(toe, [0.0, -0.03, if tz > 0.0 { 0.07 } else { -0.07 }])],
-                        &[0.025, 0.004],
-                        4,
-                        &|_, _| dark.clone(),
-                        &|_| bn("foot"),
-                        &PathOpts::capped(),
-                    );
-                }
-            }
-        }
-    }
-    Some(scaled(out, &canonical, s, false))
+    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
+    Some(crate::characters::toon::beast::bird::mesh(
+        &shape, &painter, &canonical, s,
+    ))
 }
 
 /// The wings folded back along the body by `k` (0 spread, 1 folded): turned down, then back, the
@@ -831,6 +447,6 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
 
 #[cfg(test)]
 #[test]
-fn birds_are_built_and_posed_as_the_old_client_did() {
-    super::tests::check(&["bird"]);
+fn every_birds_body_is_sound_in_every_coloration() {
+    super::tests::check_rebuilt(&["bird"]);
 }

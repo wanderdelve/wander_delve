@@ -48,6 +48,8 @@ pub fn leg_factor(look: &Look) -> f64 {
     0.7 + 0.3 * look.legs.clamp(0.0, 1.0)
 }
 
+pub mod bird;
+
 /// The areas faces are tagged with, the frame's own; KEEP keeps the color it was built in.
 const AREAS: [&str; 55] = [
     "keep", "coat", "back", "belly", "face", "crown", "muzzle", "jaw", "nose", "ears", "legs", "shins",
@@ -2597,11 +2599,12 @@ impl Coat {
     }
 }
 
-/// What a near-black iris becomes: left as it is, or a deep brown.
+/// What a near-black iris becomes: left as it is, a deep brown, or a bird's yellow.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Lift {
     None,
     Brown,
+    Yellow,
 }
 
 /// A mark a body draws of its own, in an area of the coloration's color at a tone.
@@ -2672,6 +2675,7 @@ fn put_on(
         if name == "eyes" && c.iter().fold(0.0f32, |m, v| m.max(*v)) < 0.25 {
             match coat.lift {
                 Lift::Brown => c = [c[0] * 0.4 + 0.3, c[1] * 0.4 + 0.18, c[2] * 0.4 + 0.1],
+                Lift::Yellow => c = [0.95, 0.75, 0.15],
                 Lift::None => {}
             }
         }
