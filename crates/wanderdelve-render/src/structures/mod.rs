@@ -201,7 +201,7 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
             let wall = &floor.walls[w];
             opening_style(&wall.openings[n], cx.wall_theme(wall))
         };
-        leaf_faces(&mut faces, structure, floor, &style_at);
+        leaf_faces(&mut faces, structure, floor, &style_at, &trim);
     }
     let marks = slab_scatter(
         structure,

@@ -14,31 +14,34 @@ use crate::structures::walls::Line;
 
 const EPS: f64 = 1e-9;
 /// How far trim stands out from a wall's face.
-pub const PROUD_FT: f64 = 0.15;
+pub const PROUD_FT: f64 = 0.3;
 /// How wide a frame is round an opening, and how far it reaches into it.
-pub const FRAME_FT: f64 = 0.4;
+pub const FRAME_FT: f64 = 0.6;
 const LINING_FT: f64 = 0.05;
 /// A colonnade's columns' sides, and their radius at most.
 const COLUMN_SIDES: usize = 10;
 const COLUMN_FT: f64 = 0.7;
 /// How wide a mullion or transom is, about how wide each light between mullions is, and how tall a
 /// window is past which it gets a transom too.
-const MULLION_FT: f64 = 0.3;
+const MULLION_FT: f64 = 0.35;
 const LIGHT_FT: f64 = 2.0;
 const TRANSOM_OVER_FT: f64 = 5.0;
 /// A lattice's squares, and its laths' width.
 const LATTICE_FT: f64 = 0.5;
-const LATH_FT: f64 = 0.08;
+const LATH_FT: f64 = 0.12;
 /// How thick a shutter is.
-const SHUTTER_FT: f64 = 0.12;
-/// What a door's leaf wears, and an iron-bound one's bands and a portcullis.
+const SHUTTER_FT: f64 = 0.2;
+/// What a door's leaf wears when its theme's trim gives nothing, and an iron-bound one's bands
+/// and a portcullis.
 const LEAF_SURFACE: &str = "woodgrain";
 const BAND_SURFACE: &str = "ironPlate";
+/// How far toward white a leaf's colour is from its trim's, so it stands out from its frame.
+const LEAF_LIFT: f64 = 0.18;
 /// How thick a door's leaf is.
-const LEAF_FT: f64 = 0.2;
+const LEAF_FT: f64 = 0.3;
 /// How tall a leaf's battens and bands are, and how far they stand off it.
-const BATTEN_FT: f64 = 0.3;
-const BATTEN_OUT_FT: f64 = 0.05;
+const BATTEN_FT: f64 = 0.4;
+const BATTEN_OUT_FT: f64 = 0.1;
 /// How far a raised portcullis hangs below its head's sides, and its bars' thickness and spacing.
 const PORTCULLIS_FT: f64 = 1.5;
 const PORTCULLIS_BAR_FT: f64 = 0.15;
@@ -350,7 +353,7 @@ pub fn window_faces(
             }
             along(faces, trim, line, (s0, s1), (in0, out1), low, top);
             // A batten across it, high and low, standing off it a little.
-            let out2 = out1 + out_sign * 0.06;
+            let out2 = out1 + out_sign * BATTEN_OUT_FT;
             for y in [low + (top - low) * 0.2, low + (top - low) * 0.8] {
                 along(
                     faces,
@@ -358,8 +361,8 @@ pub fn window_faces(
                     line,
                     (s0 + 0.1, s1 - 0.1),
                     (out1, out2),
-                    y - 0.15,
-                    y + 0.15,
+                    y - BATTEN_FT / 2.0,
+                    y + BATTEN_FT / 2.0,
                 );
             }
         }
@@ -401,6 +404,42 @@ pub fn portcullis_faces(faces: &mut Faces, w: &InWall<'_>, o: &StructureOpening,
     }
 }
 
+/// What a door's leaf wears: its theme's trim a shade lighter, so it stands out from its frame, a
+/// preset's own colour lifted, or LEAF_SURFACE for trim it can't read.
+pub fn leaf_of(trim: &Value) -> Value {
+    let lift = |rgb: [f64; 3]| {
+        let byte = |v: f64| ((v + (1.0 - v) * LEAF_LIFT).clamp(0.0, 1.0) * 255.0).round() as u8;
+        let [r, g, b] = rgb.map(byte);
+        Value::from(format!("#{r:02x}{g:02x}{b:02x}"))
+    };
+    let preset_color = |name: &str| {
+        crate::slabs::pictures::preset_index(name)
+            .and_then(|i| crate::slabs::pictures::rgb_of(crate::slabs::pictures::PRESETS[i].1))
+    };
+    match trim {
+        Value::String(name) => match preset_color(name) {
+            Some(rgb) => serde_json::json!({"preset": name, "color": lift(rgb)}),
+            None => Value::from(LEAF_SURFACE),
+        },
+        Value::Object(o) => {
+            let own = o
+                .get("color")
+                .and_then(Value::as_str)
+                .and_then(crate::slabs::pictures::rgb_of);
+            let rgb = own.or_else(|| o.get("preset").and_then(Value::as_str).and_then(preset_color));
+            match rgb {
+                Some(rgb) => {
+                    let mut out = o.clone();
+                    out.insert("color".into(), lift(rgb));
+                    Value::Object(out)
+                }
+                None => Value::from(LEAF_SURFACE),
+            }
+        }
+        _ => Value::from(LEAF_SURFACE),
+    }
+}
+
 /// The leaves of floor `floor`'s doors, as written out on its `doors`, each shaped to its opening's
 /// head where it would shut into it: a plank door's with battens across it high and low, an
 /// iron-bound one's with iron bands; a double door's are plank. `style_at(w, n)` is the style of
@@ -410,8 +449,9 @@ pub fn leaf_faces(
     structure: &Structure,
     floor: &StructureFloor,
     style_at: &dyn Fn(usize, usize) -> &'static Style,
+    trim: &Value,
 ) {
-    let (leaf_surface, band_surface) = (Value::from(LEAF_SURFACE), Value::from(BAND_SURFACE));
+    let (leaf_surface, band_surface) = (leaf_of(trim), Value::from(BAND_SURFACE));
     let mut seen: Vec<([usize; 2], usize)> = Vec::new();
     for leaf in &floor.doors {
         let Some([wi, n]) = leaf.opening else {

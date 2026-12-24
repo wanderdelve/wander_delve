@@ -66,7 +66,8 @@ fn a_wall_is_solid_but_for_its_openings() {
     assert_eq!(hits(&faces, [6.3, 7.1, -2.0], [6.3, 7.1, 2.0]).len(), 2);
     // The south wall's doorway, 12 to 20 ft along from its east end, 11 ft high.
     assert!(hits(&faces, [16.0, 5.0, 22.0], [16.0, 5.0, 26.0]).is_empty());
-    assert_eq!(hits(&faces, [16.3, 12.1, 22.0], [16.3, 12.1, 24.6]).len(), 2);
+    // Over its head's frame and under the beam along the wall's top.
+    assert_eq!(hits(&faces, [16.3, 11.8, 22.0], [16.3, 11.8, 24.6]).len(), 2);
 }
 
 #[test]
@@ -165,7 +166,7 @@ fn a_gable_roof_slopes_to_its_ridge_over_its_overhang_with_end_walls() {
     let thatch = json!("thatch");
     // Over the middle, and over the 2 ft overhang: its top and its underside.
     assert_eq!(
-        hits(&faces, [20.3, 40.0, 12.1], [20.3, 22.0, 12.1]),
+        hits(&faces, [20.3, 40.0, 12.1], [20.3, 22.5, 12.1]),
         vec![thatch.clone(), thatch.clone()]
     );
     assert_eq!(
@@ -189,7 +190,7 @@ fn a_roof_wears_its_own_surface_over_its_themes() {
     plan.roofs[0].surface = Some(json!("slateTiles"));
     let faces = build(&plan);
     assert_eq!(
-        hits(&faces, [20.3, 40.0, 12.1], [20.3, 22.0, 12.1]),
+        hits(&faces, [20.3, 40.0, 12.1], [20.3, 22.5, 12.1]),
         vec![json!("slateTiles"), json!("slateTiles")]
     );
 }
@@ -436,7 +437,9 @@ fn a_doors_leaves_hang_where_its_floor_writes_them() {
         .unwrap(),
     ];
     let faces = build(&s);
-    let wood = json!("woodgrain");
+    // The leaf wears the theme's trim a shade lighter than its frame.
+    let wood = super::openings::leaf_of(&json!("woodgrain"));
+    assert_eq!(wood, json!({"preset": "woodgrain", "color": "#9f8062"}));
     assert_eq!(
         hits(&faces, [16.3, 5.1, 22.0], [16.3, 5.1, 24.6]),
         vec![wood.clone(), wood]
@@ -908,4 +911,14 @@ fn scattered_marks_keep_clear_of_those_put_on_the_wall() {
         }
     }
     assert!(scattered > 0);
+}
+
+#[test]
+fn a_leaf_lifts_its_trims_own_colour_keeping_its_tile() {
+    let tiled = json!({"color": "#000000", "tile": {"image": "grain", "every": 2.5, "jitter": 0.15}});
+    assert_eq!(
+        super::openings::leaf_of(&tiled),
+        json!({"color": "#2e2e2e", "tile": {"image": "grain", "every": 2.5, "jitter": 0.15}})
+    );
+    assert_eq!(super::openings::leaf_of(&json!(null)), json!("woodgrain"));
 }

@@ -18,11 +18,11 @@ use crate::structures::walls::{Line, WallContext, left_of};
 
 const EPS: f64 = 1e-9;
 /// How deep a beam is, at a wall's top.
-const BEAM_FT: f64 = 0.75;
+const BEAM_FT: f64 = 1.0;
 /// How high a base course reaches over its floor.
 const BASE_FT: f64 = 1.5;
 /// How deep a sill is under its window.
-const SILL_FT: f64 = 0.3;
+const SILL_FT: f64 = 0.45;
 /// How high a baseboard reaches, where a chair rail runs and how deep a crown moulding is, and how
 /// far inside trim stands out from a wall's face.
 const BASEBOARD_FT: f64 = 0.6;
@@ -175,7 +175,7 @@ pub fn trim_faces(
                         (o.along - FRAME_FT).max(0.0),
                         (o.along + o.width + FRAME_FT).min(line.length),
                     );
-                    let offs = (-sign * (half - 0.05), sign * (half + PROUD_FT + 0.1));
+                    let offs = (-sign * (half - 0.05), sign * (half + PROUD_FT + 0.15));
                     along(faces, &surface, line, span, offs, low - SILL_FT, low);
                 }
             }
