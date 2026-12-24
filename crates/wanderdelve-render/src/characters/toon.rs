@@ -1481,6 +1481,9 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     };
     let eye = slide(look.eye_size, 0.8, 1.25);
     let monster = !is_person(look);
+    let snout = muzzle_of(&look.muzzle);
+    let compound = snout.as_ref().is_some_and(|m| m.compound);
+    let bulging = snout.as_ref().is_some_and(|m| m.bulging);
     // Something egg-shaped on the face, its long way turned `tilt` up toward its outer end.
     let slanted =
         |b: &mut Build, s: f32, across: f32, high: f32, r: Vec3, tilt: f32, sink: f32, color: [f32; 3]| {
@@ -1500,7 +1503,36 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     for s in [-1.0f32, 1.0] {
         let iris = if s > 0.0 { c.other_eye } else { eyes };
         let (ex, ey) = (s * h * 0.16, h * 0.02);
-        if monster {
+        if compound {
+            // Great glowing compound eyes on the sides of the head.
+            b.glowing = true;
+            let at = hc + x * (s * h * 0.36) + up * (h * 0.06) + fwd * (h * 0.2);
+            b.ball(
+                at,
+                Vec3::new(h * 0.13, h * 0.17, h * 0.15),
+                0.0,
+                glow_of(iris),
+                jh,
+                10,
+            );
+            b.glowing = false;
+        } else if bulging {
+            // Eyes bulging up from the top of the head, each a slit glowing on its front.
+            let at = hc + x * (s * h * 0.2) + up * (h * 0.4) + fwd * (h * 0.18);
+            b.ball(at, Vec3::splat(h * 0.13), 0.0, skin, jh, 10);
+            b.glowing = true;
+            b.egg(
+                at + fwd * (h * 0.11),
+                Vec3::new(h * 0.07, h * 0.025, h * 0.03),
+                x,
+                up,
+                0.0,
+                glow_of(iris),
+                jh,
+                8,
+            );
+            b.glowing = false;
+        } else if monster {
             // A narrow slit glowing in a dark socket, slanting up and out under a heavy brow.
             let er = Vec3::new(h * 0.075, h * 0.024, h * 0.03) * eye;
             slanted(
@@ -1552,52 +1584,59 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         }
         ear(b, look, hc, h, s, side(-h * 0.02), shade(skin, 0.92));
     }
-    nose(b, look, &feature, h, shade(skin, 0.95));
-    // The mouth: a line of small sunk dots along its expression's curve, thicker and tinted for
-    // full lips; a grin opens, with teeth.
-    let (thick, lip) = match look.lips.as_str() {
-        "thin" => (0.012, shade(skin, 0.35)),
-        "full" => (0.026, [skin[0] * 0.75, skin[1] * 0.42, skin[2] * 0.42]),
-        _ => (0.018, shade(skin, 0.35)),
-    };
-    let mouth_y = -h * 0.21;
-    let curve = |u: f32| -> f32 {
-        h * match look.expression.as_str() {
-            "smile" | "grin" => 0.035 * u * u,
-            "frown" => -0.03 * u * u,
-            "smirk" => 0.045 * u.max(0.0).powi(2) - 0.008 * u,
-            _ => 0.0,
-        }
-    };
-    let dots = 7;
-    for i in 0..dots {
-        let u = i as f32 / (dots - 1) as f32 * 2.0 - 1.0;
-        feature(
-            b,
-            u * h * 0.1,
-            mouth_y + curve(u),
-            Vec3::new(h * 0.032, h * thick, h * 0.02),
-            0.3,
-            lip,
-        );
+    if let Some(m) = &snout {
+        muzzle_parts(b, m, hc, hr.z, h, skin);
+    } else {
+        nose(b, look, &feature, h, shade(skin, 0.95));
     }
-    if look.expression == "grin" {
-        feature(
-            b,
-            0.0,
-            mouth_y + h * 0.012,
-            Vec3::new(h * 0.085, h * 0.03, h * 0.022),
-            0.35,
-            shade(skin, 0.3),
-        );
-        feature(
-            b,
-            0.0,
-            mouth_y + h * 0.022,
-            Vec3::new(h * 0.07, h * 0.016, h * 0.022),
-            0.25,
-            [0.95, 0.93, 0.88],
-        );
+    // A snout has its own mouth.
+    let mouth_y = -h * 0.21;
+    if snout.is_none() {
+        // The mouth: a line of small sunk dots along its expression's curve, thicker and tinted for
+        // full lips; a grin opens, with teeth.
+        let (thick, lip) = match look.lips.as_str() {
+            "thin" => (0.012, shade(skin, 0.35)),
+            "full" => (0.026, [skin[0] * 0.75, skin[1] * 0.42, skin[2] * 0.42]),
+            _ => (0.018, shade(skin, 0.35)),
+        };
+        let curve = |u: f32| -> f32 {
+            h * match look.expression.as_str() {
+                "smile" | "grin" => 0.035 * u * u,
+                "frown" => -0.03 * u * u,
+                "smirk" => 0.045 * u.max(0.0).powi(2) - 0.008 * u,
+                _ => 0.0,
+            }
+        };
+        let dots = 7;
+        for i in 0..dots {
+            let u = i as f32 / (dots - 1) as f32 * 2.0 - 1.0;
+            feature(
+                b,
+                u * h * 0.1,
+                mouth_y + curve(u),
+                Vec3::new(h * 0.032, h * thick, h * 0.02),
+                0.3,
+                lip,
+            );
+        }
+        if look.expression == "grin" {
+            feature(
+                b,
+                0.0,
+                mouth_y + h * 0.012,
+                Vec3::new(h * 0.085, h * 0.03, h * 0.022),
+                0.35,
+                shade(skin, 0.3),
+            );
+            feature(
+                b,
+                0.0,
+                mouth_y + h * 0.022,
+                Vec3::new(h * 0.07, h * 0.016, h * 0.022),
+                0.25,
+                [0.95, 0.93, 0.88],
+            );
+        }
     }
     // Tusks rise from the lower jaw past the corners of the mouth.
     let tusk = match look.tusks.as_str() {
@@ -1609,7 +1648,11 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         let ivory = c.horn;
         for s in [-1.0f32, 1.0] {
             let (across, high) = (s * h * 0.12, mouth_y - h * 0.03);
-            let base = hc + x * across + up * high + fwd * (front(across, high) - h * 0.02);
+            // A snout's tusks come out of the sides of its jaw.
+            let base = match &snout {
+                Some(_) => hc + x * (s * h * 0.2) - up * (h * 0.24) + fwd * (hr.z * 1.6),
+                None => hc + x * across + up * high + fwd * (front(across, high) - h * 0.02),
+            };
             let tip = base + (up * 1.0 + fwd * 0.35 + x * (s * 0.25)).normalize() * (h * tusk);
             cone(b, base, tip, h * tusk * 0.28, h * tusk * 0.28, ivory, jh);
         }
@@ -2108,6 +2151,218 @@ fn nose(b: &mut Build, look: &Look, feature: &Feature, h: f32, color: [f32; 3]) 
             color,
         );
     }
+}
+
+/// A snout out from the middle of the face, as the old client shapes them: rings of [forward,
+/// up, across, deep] for its upper part and its lower jaw, in the old head's units (a quarter of
+/// its depth from the middle to the face), whether it shows fangs, its nose (`dark` at the tip,
+/// `pad` flat over the end), and whether it has mandibles, compound eyes at the sides, or eyes
+/// bulging from the top of the head.
+struct Muzzle {
+    upper: &'static [[f32; 4]],
+    lower: &'static [[f32; 4]],
+    teeth: bool,
+    nose: &'static str,
+    mandibles: bool,
+    compound: bool,
+    bulging: bool,
+}
+
+const fn snout(upper: &'static [[f32; 4]], lower: &'static [[f32; 4]]) -> Muzzle {
+    Muzzle {
+        upper,
+        lower,
+        teeth: false,
+        nose: "",
+        mandibles: false,
+        compound: false,
+        bulging: false,
+    }
+}
+
+fn muzzle_of(kind: &str) -> Option<Muzzle> {
+    Some(match kind {
+        "canine" => Muzzle {
+            teeth: true,
+            nose: "dark",
+            ..snout(
+                &[
+                    [0.25, 0.23, 0.25, 0.21],
+                    [0.5, 0.2, 0.2, 0.16],
+                    [0.74, 0.17, 0.14, 0.11],
+                    [0.88, 0.17, 0.09, 0.08],
+                ],
+                &[[0.25, 0.05, 0.2, 0.08], [0.75, 0.06, 0.1, 0.05]],
+            )
+        },
+        "reptile" | "dragon" => Muzzle {
+            teeth: true,
+            ..snout(
+                &[
+                    [0.25, 0.21, 0.24, 0.15],
+                    [0.52, 0.17, 0.19, 0.11],
+                    [0.8, 0.14, 0.14, 0.08],
+                    [0.95, 0.13, 0.09, 0.05],
+                ],
+                &[[0.25, 0.06, 0.2, 0.08], [0.88, 0.07, 0.09, 0.04]],
+            )
+        },
+        "bovine" => Muzzle {
+            nose: "pad",
+            ..snout(
+                &[
+                    [0.25, 0.18, 0.27, 0.24],
+                    [0.42, 0.14, 0.26, 0.2],
+                    [0.58, 0.11, 0.22, 0.16],
+                ],
+                &[[0.25, 0.0, 0.18, 0.08], [0.48, 0.0, 0.14, 0.06]],
+            )
+        },
+        "frog" => Muzzle {
+            bulging: true,
+            ..snout(
+                &[
+                    [0.2, 0.16, 0.38, 0.15],
+                    [0.4, 0.14, 0.33, 0.11],
+                    [0.54, 0.13, 0.22, 0.07],
+                ],
+                &[[0.2, 0.04, 0.36, 0.08], [0.5, 0.06, 0.24, 0.05]],
+            )
+        },
+        "boar" => Muzzle {
+            nose: "pad",
+            ..snout(
+                &[
+                    [0.25, 0.2, 0.27, 0.22],
+                    [0.45, 0.16, 0.22, 0.18],
+                    [0.62, 0.14, 0.17, 0.15],
+                    [0.7, 0.14, 0.15, 0.14],
+                ],
+                &[[0.25, 0.02, 0.18, 0.08], [0.55, 0.04, 0.12, 0.05]],
+            )
+        },
+        "bear" => Muzzle {
+            teeth: true,
+            nose: "dark",
+            ..snout(
+                &[
+                    [0.25, 0.22, 0.28, 0.23],
+                    [0.45, 0.19, 0.21, 0.17],
+                    [0.6, 0.17, 0.14, 0.12],
+                    [0.68, 0.17, 0.1, 0.09],
+                ],
+                &[[0.25, 0.04, 0.2, 0.08], [0.6, 0.06, 0.11, 0.05]],
+            )
+        },
+        "insect" => Muzzle {
+            mandibles: true,
+            compound: true,
+            ..snout(
+                &[[0.2, 0.2, 0.2, 0.16], [0.34, 0.16, 0.13, 0.1]],
+                &[[0.2, 0.04, 0.14, 0.06], [0.3, 0.05, 0.1, 0.04]],
+            )
+        },
+        _ => return None,
+    })
+}
+
+/// A muzzle on a head `h` tall round `hc`, `depth` from its middle to the face: its snout and
+/// jaw, fangs, nose and mandibles. Returns where its tip is.
+fn muzzle_parts(b: &mut Build, m: &Muzzle, hc: Vec3, depth: f32, h: f32, skin: [f32; 3]) -> Vec3 {
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let jh = bone("head");
+    // The old head's units, and the height of its middle above its joint in them.
+    // Our heads are bigger for their bodies than the old client's, so its snouts are scaled
+    // down to suit them, and set lower, under the eyes.
+    let k = 0.62 * depth / 0.25;
+    let root = depth * 0.35;
+    let at = |r: [f32; 4]| hc + fwd * (root + r[0] * k) + up * ((r[1] - 0.27) * k - h * 0.1);
+    let part = |b: &mut Build, rings: &'static [[f32; 4]], color: [f32; 3]| {
+        let (a, z) = (at(rings[0]), at(rings[rings.len() - 1]));
+        let span = (rings[rings.len() - 1][0] - rings[0][0]).max(1e-3);
+        let fs: Vec<f32> = rings.iter().map(|r| (r[0] - rings[0][0]) / span).collect();
+        let radius = move |f: f32| {
+            let i = fs.iter().rposition(|&g| g <= f).unwrap_or(0).min(rings.len() - 2);
+            let (f0, f1) = (fs[i], fs[i + 1]);
+            let t = ((f - f0) / (f1 - f0).max(1e-6)).clamp(0.0, 1.0);
+            let lerp = |j: usize| (rings[i][j] + (rings[i + 1][j] - rings[i][j]) * t) * k;
+            (lerp(2), lerp(3))
+        };
+        let fs2: Vec<f32> = rings.iter().map(|r| (r[0] - rings[0][0]) / span).collect();
+        b.tube(a, z, x, 10, &fs2, radius, move |_| color, move |_| one(jh), true);
+    };
+    part(b, m.upper, shade(skin, 0.97));
+    part(b, m.lower, shade(skin, 0.85));
+    let last = m.upper[m.upper.len() - 1];
+    let tip = at(last) + fwd * (last[3] * k * 0.6);
+    // Fangs down from the upper jaw's edge, near its end.
+    if m.teeth {
+        for s in [-1.0f32, 1.0] {
+            let r = m.upper[m.upper.len() - 2];
+            let base = at(r) + x * (s * r[2] * k * 0.6) - up * (r[3] * k * 0.7);
+            cone(
+                b,
+                base,
+                base - up * (h * 0.09) + fwd * (h * 0.01),
+                h * 0.025,
+                h * 0.025,
+                [0.94, 0.92, 0.85],
+                jh,
+            );
+        }
+    }
+    match m.nose {
+        "dark" => b.ball(
+            at(last) + up * (last[3] * k * 0.6) + fwd * (last[3] * k * 0.4),
+            Vec3::new(last[2] * k * 0.8, last[3] * k * 0.55, last[3] * k * 0.5),
+            0.0,
+            [0.08, 0.06, 0.06],
+            jh,
+            8,
+        ),
+        "pad" => {
+            let pad = at(last) + fwd * (last[3] * k * 0.2);
+            b.ball(
+                pad,
+                Vec3::new(last[2] * k * 0.95, last[3] * k * 0.85, last[3] * k * 0.45),
+                0.0,
+                shade(skin, 0.75),
+                jh,
+                10,
+            );
+            for s in [-1.0f32, 1.0] {
+                b.ball(
+                    pad + x * (s * last[2] * k * 0.4) + fwd * (last[3] * k * 0.35),
+                    Vec3::splat(last[3] * k * 0.18),
+                    0.0,
+                    [0.1, 0.07, 0.07],
+                    jh,
+                    6,
+                );
+            }
+        }
+        _ => {}
+    }
+    // Mandibles: a pair of hooks from the sides of the mouth, curving forward and in.
+    if m.mandibles {
+        for s in [-1.0f32, 1.0] {
+            let r = m.lower[0];
+            let root = at(r) + x * (s * r[2] * k);
+            let mid = root + fwd * (h * 0.15) + x * (s * h * 0.06);
+            cone(b, root, mid, h * 0.05, h * 0.04, shade(skin, 0.6), jh);
+            b.ball(mid, Vec3::splat(h * 0.035), 0.0, shade(skin, 0.6), jh, 6);
+            cone(
+                b,
+                mid,
+                mid + fwd * (h * 0.08) - x * (s * h * 0.1),
+                h * 0.035,
+                h * 0.03,
+                shade(skin, 0.6),
+                jh,
+            );
+        }
+    }
+    tip
 }
 
 fn hair_parts(b: &mut Build, look: &Look, hc: Vec3, h: f32, hair: [f32; 3]) {

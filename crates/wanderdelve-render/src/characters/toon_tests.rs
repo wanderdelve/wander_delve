@@ -500,3 +500,23 @@ fn a_creature_wears_its_bodys_coloration_and_its_paints_over_it() {
     );
     assert_eq!(color(&painted, "skin").as_deref(), Some("#112233"));
 }
+
+#[test]
+fn every_muzzle_reaches_out_past_the_face() {
+    // How far forward a head's corners reach.
+    let reach = |v: serde_json::Value| {
+        let mesh = person_mesh(&look(v));
+        let head = mesh.bones.iter().position(|b| b.name == "head").unwrap() as u16;
+        (0..mesh.positions.len() / 3)
+            .filter(|&i| mesh.skin_index[i * 4] == head)
+            .map(|i| mesh.positions[i * 3 + 2])
+            .fold(f32::MIN, f32::max)
+    };
+    let face = reach(creature(json!({"muzzle": "none"})));
+    for kind in ["canine", "reptile", "bovine", "frog", "boar", "bear", "insect"] {
+        assert!(reach(creature(json!({"muzzle": kind}))) > face, "{kind}");
+    }
+    // An insect's great eyes glow more than a slit does.
+    let glowing = |v: serde_json::Value| person_mesh(&look(v)).glows.iter().filter(|g| **g).count();
+    assert!(glowing(creature(json!({"muzzle": "insect"}))) > glowing(creature(json!({}))));
+}
