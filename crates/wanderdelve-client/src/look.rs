@@ -82,9 +82,9 @@ const HAIR_COLORS: [&str; 30] = [
 ];
 /// The hair colors a random look has: natural ones, not dyed.
 const NATURAL_HAIR: usize = 20;
-const EYES: [&str; 10] = [
+const EYES: [&str; 11] = [
     "#3a5a7a", "#5a7a9a", "#7a9ab8", "#4a6a3a", "#6a8a4a", "#8a8a4a", "#9a8a5a", "#6b4a2a", "#3a2a1a",
-    "#6a7a7a",
+    "#6a7a7a", "#141414",
 ];
 const CLOTH: [&str; 20] = [
     "#7a3b2e", "#9a3a3a", "#6b2a2a", "#c07a30", "#b8a040", "#6b5a3a", "#8a7a5a", "#a08060", "#c8c0a8",

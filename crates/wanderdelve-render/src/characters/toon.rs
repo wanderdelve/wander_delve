@@ -624,9 +624,9 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
     let colors = Colors {
         skin: color("skin", [0.92, 0.74, 0.6]),
         hair: color("hair", [0.42, 0.25, 0.12]),
-        eyes: shade(color("eyes", [0.2, 0.15, 0.1]), 0.45),
+        eyes: shade(color("eyes", [0.2, 0.15, 0.1]), 0.75),
         // Heterochromia: the left eye another color, where the look gives one.
-        other_eye: shade(color("otherEye", color("eyes", [0.2, 0.15, 0.1])), 0.45),
+        other_eye: shade(color("otherEye", color("eyes", [0.2, 0.15, 0.1])), 0.75),
         shirt: color("primary", [0.16, 0.3, 0.58]),
         trousers: color("secondary", [0.36, 0.25, 0.16]),
         metal: color("metal", [0.83, 0.69, 0.31]),
