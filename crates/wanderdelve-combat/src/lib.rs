@@ -156,7 +156,7 @@ mod water_tests;
 #[cfg(test)]
 mod xp_tests;
 
-pub use climbing::{ARRIVE_S, CLIMB_S, Climb};
+pub use climbing::{CLIMB_S, Climb};
 pub use combat::{
     CANT_SEE, COMBAT_TICK, Combat, DUMMY_FORGETS, DUMMY_HEALTH, DUMMY_RESET_IDLE, MAX_CAST_DEPTH,
     REFRESH_KEEPS, RESOURCE_EVERY, SPAR_SHARE, STRIKE_DELAY, distance, facing, plain_stats, within_cone,

@@ -1,7 +1,6 @@
-//! Climbing a ladder: it takes 1 s, then puts you at the other end, climbing a second more there,
-//! unless you're hurt or move.
+//! Climbing a ladder: it takes 3 s, then puts you at the other end, unless you're hurt or move.
 
-use crate::climbing::{ARRIVE_S, CLIMB_S, Climb};
+use crate::climbing::{CLIMB_S, Climb};
 use crate::combat::hit;
 use crate::harness::Fight;
 
@@ -26,7 +25,7 @@ fn at(f: &Fight, p: i64) -> [f64; 3] {
 }
 
 #[test]
-fn a_climb_puts_you_at_the_ladder_s_other_end_facing_away_still_climbing() {
+fn a_climb_puts_you_at_the_ladder_s_other_end_facing_away_after_3_s() {
     let (mut f, p, other) = climbing();
     let using = f.heard(p, &["objectUsing", "climbing"]);
     assert_eq!(using[0]["label"], "Climbing");
@@ -47,14 +46,7 @@ fn a_climb_puts_you_at_the_ladder_s_other_end_facing_away_still_climbing() {
         .iter()
         .map(|m| (m["type"].as_str(), m["seconds"].as_f64()))
         .collect();
-    assert_eq!(
-        kinds,
-        [
-            (Some("climbing"), Some(0.0)),
-            (Some("teleport"), None),
-            (Some("climbing"), Some(ARRIVE_S))
-        ]
-    );
+    assert_eq!(kinds, [(Some("climbing"), Some(0.0)), (Some("teleport"), None)]);
 }
 
 #[test]

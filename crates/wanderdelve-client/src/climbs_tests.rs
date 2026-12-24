@@ -1,4 +1,4 @@
-//! Climbers climbing in place, and ladders as right-click targets.
+//! Climbers drawn on their ladders, and ladders as right-click targets.
 
 use wanderdelve_protocol::messages::{ClimbingFromServer, LadderSpot, ServerMessage};
 
@@ -29,16 +29,35 @@ fn climbing(id: i64, up: bool, seconds: f64) -> ServerMessage {
     })
 }
 
+fn near(a: [f64; 3], b: [f64; 3]) -> bool {
+    (0..3).all(|k| (a[k] - b[k]).abs() < 1e-9)
+}
+
 #[test]
-fn a_climber_climbs_in_place_for_as_long_as_the_server_says_or_till_it_stops() {
+fn a_climber_s_drawn_on_the_ladder_at_the_end_it_starts_from_facing_it_till_it_s_done() {
     let mut climbs = Climbs::default();
-    climbs.hear(&climbing(7, true, 1.0), 50.0);
-    assert!(climbs.climbing(7, 50.9));
-    assert!(!climbs.climbing(7, 51.1), "done");
-    assert!(!climbs.climbing(8, 50.5), "never climbing");
-    climbs.hear(&climbing(7, true, 1.0), 52.0);
-    climbs.hear(&climbing(7, true, 0.0), 52.5);
-    assert!(!climbs.climbing(7, 52.6), "it stopped");
+    let ladders = [ladder()];
+    let length = 104f64.sqrt();
+    let on = |u: f64| [100.0, 10.0 + 10.0 * u, 100.0 - 2.0 * u + 1.1];
+    climbs.hear(&climbing(7, true, 3.0), 50.0);
+    let (at, yaw) = climbs.drawn(7, &ladders, 51.0).unwrap();
+    assert!(
+        near(at, on(0.3 / length)),
+        "at its foot, 1.1 ft out in front: {at:?}"
+    );
+    assert!((yaw - std::f64::consts::PI).abs() < 1e-9, "facing it, north");
+    assert_eq!(climbs.drawn(7, &ladders, 52.9).unwrap().0, at, "it stays there");
+    assert_eq!(climbs.drawn(7, &ladders, 53.1), None, "done");
+    climbs.hear(&climbing(8, false, 3.0), 50.0);
+    assert!(
+        near(climbs.drawn(8, &ladders, 51.0).unwrap().0, on(1.0 - 4.5 / length)),
+        "below its top"
+    );
+    climbs.hear(&climbing(8, false, 0.0), 51.5);
+    assert_eq!(climbs.drawn(8, &ladders, 51.5), None, "it stopped");
+    assert_eq!(climbs.drawn(9, &ladders, 51.5), None, "never climbing");
+    climbs.hear(&climbing(9, true, 3.0), 50.0);
+    assert_eq!(climbs.drawn(9, &[], 51.0), None, "a ladder it isn't told of");
 }
 
 #[test]

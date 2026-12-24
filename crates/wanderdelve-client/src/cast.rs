@@ -62,8 +62,8 @@ fn stealthed(c: &Character) -> bool {
     c.stealth == "seen"
 }
 
-/// You and everyone near you, as drawn now, doing what `stage` has them doing, and climbing
-/// where `objects` says they are.
+/// You and everyone near you, as drawn now, doing what `stage` has them doing, and those
+/// climbing on the ladder they climb, of `objects`.
 pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage, objects: &Objects) -> Vec<Unit<'a>> {
     let w = &walking.walker;
     let you = scene.you.as_ref().map(|you| Unit {
@@ -95,9 +95,10 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage, objects: &O
         })
     });
     let now = scene.now();
-    // One climbing climbs in place, till it moves.
     let on_ladder = |mut u: Unit<'a>| {
-        u.stance.climbing = u.stance.speed == 0.0 && objects.climbs.climbing(u.id, now);
+        if let Some((at, yaw)) = objects.climbs.drawn(u.id, &objects.ladders, now) {
+            (u.at, u.yaw, u.stance.climbing) = (at, yaw, true);
+        }
         u
     };
     you.into_iter().chain(others).map(on_ladder).collect()
