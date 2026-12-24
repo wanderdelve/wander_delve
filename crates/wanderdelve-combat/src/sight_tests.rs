@@ -15,7 +15,7 @@ use crate::time::{SECOND, seconds};
 use crate::{CANT_SEE, DUMMY_FORGETS, DUMMY_HEALTH, MobPart, Unit, Use};
 
 /// Open ground no one sees across (sight_test.go's wall).
-struct Walled;
+pub(crate) struct Walled;
 
 impl NavGround for Walled {
     fn at(&self, _: f64, _: f64) -> Result<Option<Sample>> {

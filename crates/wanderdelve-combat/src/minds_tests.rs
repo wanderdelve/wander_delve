@@ -429,3 +429,32 @@ fn a_mob_with_a_leash_gives_up_only_when_it_stands_outside_it() {
         "fought on above its heights"
     );
 }
+
+/// The calm goblin as an archer, shooting from 90 ft, fighting the player 28 ft off, and whether
+/// it's come nearer them after a few seconds, with a wall between them or with none.
+fn archer_closes_in(walled: bool) -> bool {
+    let (mut f, p) = Fight::goblins(0.99);
+    change_creature(&mut f, CALM, |c| c.attack.range.feet = 90.0);
+    f.teleport(p, "main", [100.0, 0.0, 32.0]);
+    f.pass(0.1);
+    let now = f.now();
+    f.cm.harm(Some(p), CALM, 1.0, &mut Default::default(), None, now);
+    if walled {
+        f.cm.state
+            .grounds
+            .insert("main".into(), Arc::new(crate::sight_tests::Walled));
+    }
+    let from = distance(f.at(CALM), f.at(p));
+    f.pass(3.0);
+    assert_eq!(f.mind(CALM).mode, "fight");
+    distance(f.at(CALM), f.at(p)) < from - 5.0
+}
+
+#[test]
+fn an_archer_comes_round_what_hides_its_target_and_stands_off_while_it_sees_them() {
+    assert!(archer_closes_in(true), "it waited where it can't see them");
+    assert!(
+        !archer_closes_in(false),
+        "it came in though it could shoot from there"
+    );
+}

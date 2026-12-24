@@ -14,6 +14,7 @@ use wanderdelve_rules::combat::{can_swing, holds_still};
 use wanderdelve_world::{Creature, PACK_FT};
 
 use crate::combat::{Combat, distance};
+use crate::facts::melee_reach;
 use crate::patrol::WALK_FT;
 use crate::placed::{MOB_SWING, creature_health, creature_swing, reaction_of};
 use crate::state::CombatState;
@@ -359,9 +360,13 @@ impl<S: CombatState> Combat<S> {
                     }
                 }
                 let reach = self.reach_to(m, t);
-                if distance(at, t_at) > reach {
+                // One that shoots from range comes round what's between them till it sees them.
+                let melee = melee_reach(self.units.get(&m), self.units.get(&t));
+                let hidden = reach > melee && !self.sees_to(m, t_at);
+                if distance(at, t_at) > reach || hidden {
                     let from = at;
-                    self.walk(m, t_at, RUN_FT * speed_of(&c), reach * 0.8, "run", dt, now);
+                    let stop = if hidden { melee * 0.8 } else { reach * 0.8 };
+                    self.walk(m, t_at, RUN_FT * speed_of(&c), stop, "run", dt, now);
                     if self.mode_of(m) == "fight" && self.detoured(m, t, from, now) {
                         self.give_up(m, now);
                     }
