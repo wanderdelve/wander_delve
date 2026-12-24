@@ -187,6 +187,8 @@ pub struct FrameView {
     pub statuses: Vec<StatusView>,
     /// A line under its bar, such as who it's fighting, "" for none.
     pub under: String,
+    /// Its main resource's share and colour, under its health, for your own frame.
+    pub resource: Option<(f32, Color32)>,
 }
 
 /// Unit `unit`'s frame, `your_level` yours, its statuses' names from `book`.
@@ -241,7 +243,27 @@ pub fn frame_view(scene: &Scene, book: &Book, unit: &Character, your_level: i64)
         },
         statuses,
         under: String::new(),
+        resource: None,
     }
+}
+
+/// Your main resource, the first of your class's that isn't points, as party frames show
+/// others': how full it is and its colour.
+pub fn your_resource(scene: &Scene, book: &Book) -> Option<(f32, Color32)> {
+    let you = scene.you.as_ref()?;
+    let class = book.class(&you.class)?;
+    let main = class
+        .resources_for(&scene.build.specialization)
+        .into_iter()
+        .find(|r| r.kind != "points")?;
+    let have = scene.resources.get(&main.key).copied().unwrap_or_default();
+    let most = scene.max_resources.get(&main.key).copied().unwrap_or_default();
+    let share = if most > 0.0 {
+        (have / most).clamp(0.0, 1.0) as f32
+    } else {
+        0.0
+    };
+    Some((share, resource_color(&main.kind)))
 }
 
 /// How the unit frames look: boxed, with numbers on their bars, or minimal, with no box, smaller
@@ -314,6 +336,11 @@ impl FrameLook {
     fn name_h(&self) -> f32 {
         self.name_px + 5.0
     }
+
+    /// How tall a frame's resource bar is: a third of its health's, or 4 at least.
+    fn resource_h(&self) -> f32 {
+        (self.health_h / 3.0).max(4.0)
+    }
 }
 
 /// How far under a frame's bar the line under it sits, and its text's size.
@@ -333,7 +360,15 @@ fn frame_height(view: &FrameView, look: &FrameLook) -> f32 {
         + rows as f32 * (STATUS_PX + 3.0)
         + if rows > 0 { 1.0 } else { 0.0 }
         + if view.under.is_empty() { 0.0 } else { UNDER_H }
+        + if view.resource.is_some() {
+            RESOURCE_GAP + look.resource_h()
+        } else {
+            0.0
+        }
 }
+
+/// The gap between a frame's health and its resource under it.
+const RESOURCE_GAP: f32 = 2.0;
 
 /// Draws a frame with its top left at `at`, and gives the rect it covers and each of its
 /// statuses' tiles.
@@ -371,6 +406,16 @@ pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView, look: &FrameLoo
         );
     }
     let mut top = bar.bottom();
+    if let Some((share, color)) = view.resource {
+        let back = Rect::from_min_size(
+            pos2(bar.left(), top + RESOURCE_GAP),
+            vec2(bar.width(), look.resource_h()),
+        );
+        painter.rect_filled(back, CornerRadius::same(2), HEALTH_BACK);
+        let fill = Rect::from_min_size(back.min, vec2(back.width() * share, back.height()));
+        painter.rect_filled(fill, CornerRadius::same(2), color);
+        top = back.bottom();
+    }
     if !view.under.is_empty() {
         let at = pos2(inner.left(), top + 2.0);
         let grey = Color32::from_gray(0xc8);
@@ -771,7 +816,9 @@ pub fn frames(
         view.left() + GAP
     };
     let mut at = pos2(left, view.top() + GAP);
-    let mut shown = vec![frame_view(scene, book, you, you.level)];
+    let mut yours = frame_view(scene, book, you, you.level);
+    yours.resource = your_resource(scene, book);
+    let mut shown = vec![yours];
     if let Some(target) = scene.unit(you.target).filter(|_| you.target != 0) {
         let mut view = frame_view(scene, book, target, you.level);
         let tot = scene.unit(target.target).filter(|_| target.target != 0);

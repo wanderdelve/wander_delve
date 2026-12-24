@@ -321,11 +321,15 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             max_health: 140.0,
             absorb: 20.0,
             target: -5,
+            class: "cleric".into(),
             statuses: vec![status("Ward of Light", 1, 30.0), status("Fortitude", 1, 0.0)],
             ..Default::default()
         },
         ..Default::default()
     }));
+    // Your mana, two thirds full.
+    scene.resources.insert("mana".into(), 80.0);
+    scene.max_resources.insert("mana".into(), 120.0);
     scene.hear(&ServerMessage::Snapshot(SnapshotFromServer {
         characters: vec![
             Character {
@@ -474,7 +478,16 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
         },
     ));
     scene.advance(0.5);
-    let book = crate::hud::Book::default();
+    let cleric = wanderdelve_rules::combat::Class {
+        id: "cleric".into(),
+        resources: vec![wanderdelve_rules::combat::Resource {
+            key: "mana".into(),
+            kind: "mana".into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let book = crate::hud::Book::of(&[std::sync::Arc::new(cleric)]);
     let mut log = crate::log::Log::default();
     log.add("You're in Mirefen now.", "status", "");
     log.add("Bob says: anyone seen the lurker?", "say", "Bob");

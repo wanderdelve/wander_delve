@@ -491,3 +491,58 @@ fn a_friendly_npc_shows_its_bar_only_once_its_hurt_or_targeted() {
     );
     assert!(shows_bar(&unit(false, "", 100.0), 0), "and a player theirs");
 }
+
+#[test]
+fn your_frame_shows_your_main_resource_under_your_health() {
+    use wanderdelve_rules::combat::Resource;
+    let resource = |key: &str, kind: &str| Resource {
+        key: key.into(),
+        kind: kind.into(),
+        ..Default::default()
+    };
+    let class = Class {
+        id: "mage".into(),
+        resources: vec![resource("charges", "points"), resource("mana", "mana")],
+        ..Default::default()
+    };
+    let book = Book::of(&[Arc::new(class)]);
+    let mut scene = Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: Character {
+            id: 1,
+            name: "Ada".into(),
+            class: "mage".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    scene.resources.insert("mana".into(), 30.0);
+    scene.max_resources.insert("mana".into(), 120.0);
+    let (share, color) = crate::hud::your_resource(&scene, &book).expect("points are passed over");
+    assert_eq!(share, 0.25);
+    assert_eq!(color, egui::Color32::from_rgb(0x3b, 0x6f, 0xd8));
+    assert!(
+        crate::hud::your_resource(&scene, &self::book()).is_none(),
+        "a class with none"
+    );
+
+    let mut view = frame_view(&scene, &book, scene.you.as_ref().unwrap(), 4);
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(Default::default(), |ui| {
+        let painter = egui::Painter::new(
+            ui.ctx().clone(),
+            egui::LayerId::background(),
+            egui::Rect::EVERYTHING,
+        );
+        let look = crate::hud::FrameLook::MINIMAL;
+        let (plain, _) = crate::hud::draw_frame(&painter, egui::Pos2::ZERO, &view, &look);
+        view.resource = Some((share, color));
+        let (taller, _) = crate::hud::draw_frame(&painter, egui::Pos2::ZERO, &view, &look);
+        assert_eq!(
+            taller.height() - plain.height(),
+            6.0,
+            "a bar 4 tall, 2 under its health"
+        );
+    });
+    out.textures_delta.clear();
+}
