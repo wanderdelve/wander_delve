@@ -229,6 +229,8 @@ pub struct EditScreen {
         Vec<wanderdelve_source::placements::Placement>,
     )>,
     moving: Option<pick::Moving>,
+    /// The picked ladder's spot being dragged: by its top, or by its foot.
+    spot_held: Option<bool>,
     /// The handles that move and turn what's picked, and whether things turn freely.
     handles: Handles,
     /// What was last copied, as a template, and while it's being pasted, its turn.
@@ -264,6 +266,7 @@ mod flow;
 mod gathering;
 mod grabs;
 mod ground;
+mod ladder_spots;
 mod lights;
 mod linkstones;
 mod locations;
@@ -444,6 +447,7 @@ impl EditScreen {
             reaches: Default::default(),
             inside: None,
             moving: None,
+            spot_held: None,
             handles: Handles::default(),
             copied: None,
             pasting: None,
@@ -965,6 +969,7 @@ impl EditScreen {
             _ => self.draw_biomes(ui.painter(), &view, pointer),
         }
         self.draw_pick_box(ui.painter());
+        self.draw_ladder_spots(ui.painter(), camera, rect);
         self.draw_slab_lines(ui.painter(), camera, rect);
         self.draw_markers(ui.painter(), camera, rect);
         self.draw_ends(ui.painter(), camera, rect);

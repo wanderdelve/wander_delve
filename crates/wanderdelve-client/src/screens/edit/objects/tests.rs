@@ -8,7 +8,7 @@ use crate::screens::edit::EditScreen;
 
 /// The Object tool armed with a ladder, on a flat Land at 10 ft: a ladder's kind has a rung each
 /// 2 ft up.
-fn placing_a_ladder() -> (tempfile::TempDir, EditScreen) {
+pub(in crate::screens::edit) fn placing_a_ladder() -> (tempfile::TempDir, EditScreen) {
     let mut world = bare();
     world
         .lands

@@ -181,6 +181,9 @@ impl EditScreen {
         let Some(at) = pointer.at else {
             return;
         };
+        if self.ladder_spot_input(camera, rect, pointer) {
+            return;
+        }
         if pointer.pressed && self.press_handle(camera, rect, at) {
             return;
         }

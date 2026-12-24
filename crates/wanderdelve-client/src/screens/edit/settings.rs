@@ -49,7 +49,7 @@ fn blocking_name(blocking: Option<Blocking>) -> &'static str {
 
 impl EditScreen {
     /// Makes `change` to what's picked, kept as one change to undo once `done`.
-    fn change_picked(&mut self, change: &Change, done: bool) {
+    pub(super) fn change_picked(&mut self, change: &Change, done: bool) {
         let Some(editing) = &mut self.editing else {
             return;
         };
