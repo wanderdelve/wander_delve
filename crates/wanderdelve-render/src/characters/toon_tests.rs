@@ -360,3 +360,70 @@ fn an_other_eye_color_shows_in_one_eye_only() {
     assert_eq!(same, one);
     assert_eq!(two.len(), one.len() + 1);
 }
+
+/// A look wearing `kind` in every slot, in `style`.
+fn styled(kind: &str, style: &str) -> serde_json::Value {
+    let mut v = armored(kind, &["head", "shoulders", "chest", "hands", "legs", "feet"]);
+    for piece in v["armor"].as_object_mut().unwrap().values_mut() {
+        piece["style"] = json!(style);
+    }
+    v
+}
+
+#[test]
+fn tattered_armor_is_holed_and_faded_and_savage_armor_dented_and_spiked() {
+    for kind in ["cloth", "leather", "chain", "plate"] {
+        let fine = person_mesh(&look(styled(kind, "fine")));
+        let tattered = person_mesh(&look(styled(kind, "tattered")));
+        let savage = person_mesh(&look(styled(kind, "savage")));
+        assert!(
+            tattered.positions.len() < fine.positions.len(),
+            "{kind}: holes and torn hems"
+        );
+        assert_ne!(
+            tattered.colors,
+            fine.colors[..tattered.colors.len()].to_vec(),
+            "{kind}: faded"
+        );
+        assert!(
+            savage.positions.len() > fine.positions.len(),
+            "{kind}: bone spikes"
+        );
+        let bone = |m: &BodyMesh| {
+            m.colors
+                .chunks(3)
+                .any(|c| (c[0] - 0.86).abs() < 1e-3 && (c[2] - 0.7).abs() < 1e-3)
+        };
+        assert!(bone(&savage) && !bone(&fine), "{kind}");
+    }
+}
+
+#[test]
+fn wear_leaves_the_skin_alone() {
+    // The skin's color is the one most of a bald, bare body is.
+    let plain = person_mesh(&look(json!({"hair": "bald"})));
+    let mut seen: Vec<([u32; 3], usize)> = Vec::new();
+    for c in plain.colors.chunks(3) {
+        let key = [c[0].to_bits(), c[1].to_bits(), c[2].to_bits()];
+        match seen.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, n)) => *n += 1,
+            None => seen.push((key, 1)),
+        }
+    }
+    let skin = seen.iter().max_by_key(|(_, n)| *n).unwrap().0;
+    let count = |m: &BodyMesh| {
+        m.colors
+            .chunks(3)
+            .filter(|c| [c[0].to_bits(), c[1].to_bits(), c[2].to_bits()] == skin)
+            .count()
+    };
+    let mut worn = styled("leather", "tattered");
+    worn["hair"] = json!("bald");
+    let mut fine = worn.clone();
+    for piece in fine["armor"].as_object_mut().unwrap().values_mut() {
+        piece["style"] = json!("fine");
+    }
+    let (worn, fine) = (count(&person_mesh(&look(worn))), count(&person_mesh(&look(fine))));
+    assert!(fine > 0);
+    assert_eq!(worn, fine);
+}

@@ -10,7 +10,7 @@ use glam::{Quat, Vec3};
 
 use super::body::{BodyMesh, Bone};
 use super::look::{Look, armor_colors};
-use super::math::hex;
+use super::math::{hash_at, hex};
 use super::mesh::Paint;
 
 /// A body's proportions, in feet.
@@ -363,10 +363,74 @@ struct Build {
     mail_at: Option<MailAt>,
     /// The bones each of the next tube's corners follows, in place of its ring's.
     skin_at: Option<SkinAt>,
+    /// How each part is worn, by its place in PARTS; a part not listed is fine.
+    styles: Vec<Style>,
+    /// The skin's color, left as it is whatever the part's wear.
+    bare: [f32; 3],
+    /// Whether the next faces are left unworn, as a savage piece's bone spikes are.
+    plain: bool,
+}
+
+/// How a piece of armor is worn: fine, tattered (faded, patched, holed, its hems torn) or savage
+/// (dented, grimy and spiked with bone).
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+enum Style {
+    #[default]
+    Fine,
+    Tattered,
+    Savage,
+}
+
+/// The color of bone spikes.
+const BONE: [f32; 3] = [0.86, 0.82, 0.7];
+
+/// A color worn by `style`, `h` (0 to 1) picking how: tattered fades it, with darker patches;
+/// savage dims it and goes over it with grime and rust.
+fn worn(c: [f32; 3], style: Style, h: f32) -> [f32; 3] {
+    match style {
+        Style::Fine => c,
+        Style::Tattered if h < 0.15 => [c[0] * 0.55 + 0.06, c[1] * 0.55 + 0.05, c[2] * 0.55 + 0.03],
+        Style::Tattered => c.map(|v| v * (0.72 + 0.33 * h)),
+        Style::Savage => {
+            let grime = [0.42, 0.28, 0.18];
+            let dim = 0.7 + 0.3 * h;
+            [0, 1, 2].map(|i| (c[i] * 0.75 + grime[i] * 0.25) * dim)
+        }
+    }
 }
 
 impl Build {
+    /// How the next faces are worn.
+    fn style(&self) -> Style {
+        if self.plain {
+            return Style::Fine;
+        }
+        self.styles.get(self.part as usize).copied().unwrap_or_default()
+    }
+
     fn tri(&mut self, p: [Vec3; 3], c: [f32; 3], b: [Skin; 3]) {
+        let style = self.style();
+        let (mut p, mut c) = (p, c);
+        if style != Style::Fine && c != self.bare {
+            let seed = 7919 * i64::from(self.part) + 17;
+            let at = |v: Vec3| [f64::from(v.x), f64::from(v.y), f64::from(v.z)];
+            let mid = at((p[0] + p[1] + p[2]) / 3.0);
+            // A tattered piece has holes in it.
+            if style == Style::Tattered && hash_at(&mid, seed + 1) < 0.08 {
+                return;
+            }
+            c = worn(c, style, hash_at(&mid, seed) as f32);
+            // Dents: each corner moved the same wherever it's shared.
+            let dent = if style == Style::Savage { 0.015 } else { 0.005 };
+            p = p.map(|v| {
+                let q = at(v);
+                v + Vec3::new(
+                    hash_at(&q, seed + 2) as f32 - 0.5,
+                    hash_at(&q, seed + 3) as f32 - 0.5,
+                    hash_at(&q, seed + 4) as f32 - 0.5,
+                ) * (2.0 * dent)
+            });
+        }
         for k in 0..3 {
             self.corners.push(p[k]);
             self.colors.push(c);
@@ -374,6 +438,28 @@ impl Build {
             self.parts.push(self.part);
             self.mails.push(self.mail);
         }
+    }
+
+    /// A bone spike from `base` out along `dir`, `len` long and `r` round at its root.
+    fn spike(&mut self, base: Vec3, dir: Vec3, len: f32, r: f32, bone: u16) {
+        let dir = dir.normalize();
+        let side = if dir.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+        self.plain = true;
+        self.tube(
+            base - dir * (r * 0.5),
+            base + dir * len,
+            side,
+            6,
+            &[0.0, 0.5, 1.0],
+            move |f| {
+                let w = r * (1.0 - f) + 0.004;
+                (w, w)
+            },
+            |_| BONE,
+            move |_| one(bone),
+            true,
+        );
+        self.plain = false;
     }
 
     /// A face wound the other way round.
@@ -425,12 +511,18 @@ impl Build {
             None => bones(f),
         };
         let mail = |f: f32| was || mail_at.as_ref().is_some_and(|m| m(f));
-        for w in rings.windows(2) {
+        // A tattered piece's open hem is torn into teeth.
+        let torn = !caps && self.style() == Style::Tattered;
+        let last = rings.len().saturating_sub(2);
+        for (i, w) in rings.windows(2).enumerate() {
             let (f0, f1) = (w[0], w[1]);
             let (r0, r1) = (ring(f0), ring(f1));
             let c = color((f0 + f1) / 2.0);
             self.mail = mail((f0 + f1) / 2.0);
             for k in 0..sides {
+                if torn && i == last && k % 2 == 1 {
+                    continue;
+                }
                 let n = (k + 1) % sides;
                 let (b0k, b1k, b0n, b1n) = (skin(f0, k), skin(f1, k), skin(f0, n), skin(f1, n));
                 self.flipped([r0[k], r1[k], r1[n]], c, [b0k, b1k, b1n]);
@@ -538,6 +630,7 @@ enum Kind {
 #[derive(Debug, Clone, Copy)]
 struct Piece {
     kind: Kind,
+    style: Style,
     main: [f32; 3],
     trim: [f32; 3],
     part: u16,
@@ -576,8 +669,14 @@ impl Armor {
                 }
             };
             let part = PARTS.iter().position(|n| *n == format!("armor:{slot}"))? as u16;
+            let style = match p.style.as_str() {
+                "tattered" => Style::Tattered,
+                "savage" => Style::Savage,
+                _ => Style::Fine,
+            };
             Some(Piece {
                 kind,
+                style,
                 main: color(0),
                 trim: color(1),
                 part,
@@ -591,6 +690,18 @@ impl Armor {
             legs: piece("legs"),
             feet: piece("feet"),
         }
+    }
+
+    /// Every slot's piece, worn or not.
+    fn all(&self) -> [Option<Piece>; 6] {
+        [
+            self.head,
+            self.shoulders,
+            self.chest,
+            self.hands,
+            self.legs,
+            self.feet,
+        ]
     }
 }
 
@@ -691,7 +802,14 @@ fn bone(name: &str) -> u16 {
 fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     let j = Joints::of(shape);
     let up = Vec3::Y;
-    let mut b = Build::default();
+    let mut b = Build {
+        styles: vec![Style::Fine; PARTS.len()],
+        bare: c.skin,
+        ..Build::default()
+    };
+    for p in armor.all().into_iter().flatten() {
+        b.styles[p.part as usize] = p.style;
+    }
     torso(
         &mut b,
         shape,
@@ -1079,6 +1197,13 @@ fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
         10,
     );
     b.mail = false;
+    // Savage gloves have bone spikes out of the back of the hand.
+    if hands.is_some_and(|p| p.style == Style::Savage) {
+        for k in [0.2f32, 0.6] {
+            let base = wri + dir * (hr * k) + x * (s * hr * 0.35);
+            b.spike(base, x * s + dir * 0.3, hr * 0.8, hr * 0.17, jh);
+        }
+    }
     b.part = BODY_PART;
     // Shoulder armor: small leather pads, a mail caplet, or a pauldron of two plates.
     let Some(p) = armor.shoulders else {
@@ -1136,6 +1261,13 @@ fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
                 ju,
                 10,
             );
+        }
+    }
+    // Savage shoulders bristle with bone spikes, up and out.
+    if p.style == Style::Savage {
+        for k in [-0.5f32, 0.25, 1.0] {
+            let base = sho + up * (ua * 1.25) + x * (s * ua * k);
+            b.spike(base, up + x * (s * (0.4 + 0.3 * k)), ua * 2.7, ua * 0.4, ju);
         }
     }
     b.part = BODY_PART;
@@ -1668,6 +1800,13 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     if let Some(p) = helm {
         b.part = p.part;
         headwear(b, j, p, hc, h);
+        // A savage helm or hat has a crest of bone spikes.
+        if p.style == Style::Savage {
+            for a in [-0.55f32, 0.0, 0.55] {
+                let out = up * a.cos() - fwd * a.sin();
+                b.spike(hc + out * (h * 0.52), out, h * 0.32, h * 0.08, jh);
+            }
+        }
         b.part = BODY_PART;
     }
 }
