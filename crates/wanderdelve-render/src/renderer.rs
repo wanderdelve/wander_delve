@@ -379,13 +379,15 @@ impl Renderer {
         let seconds = self.seconds();
         let outside = self.ground.as_ref().is_none_or(|g| g.has_outside());
         let murk = self.within.murk().or((!outside).then_some(crate::frame::NOWHERE));
-        let uniforms = FrameUniforms::new(camera, murk, self.fog(), &self.sky, seconds);
+        let nowhere = (!outside).then(|| self.sky.nowhere());
+        let sky = nowhere.as_ref().unwrap_or(&self.sky);
+        let uniforms = FrameUniforms::new(camera, murk, self.fog(), sky, seconds);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         self.lights.write(
             gpu,
             seconds,
-            self.sky.darkness,
+            sky.darkness,
             camera.at,
             self.placed_lights && self.settings.placed_lights,
         );

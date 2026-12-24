@@ -84,3 +84,18 @@ fn the_clouds_noise_tiles_and_covers_about_half_the_sky() {
         / noise.len() as f32;
     assert!((0.1..0.6).contains(&cloudy), "{cloudy}");
 }
+
+#[test]
+fn a_place_with_no_outside_is_lit_the_same_at_every_hour() {
+    let mut day = Sky::day();
+    day.ghost = 0.5;
+    let (noon, midnight) = (day.nowhere(), Sky::at(&sky_at(MIDNIGHT)).nowhere());
+    for sky in [&noon, &midnight] {
+        assert_eq!(sky.sun.1 + sky.moon.1, 0.0, "no sun or moon");
+        assert_eq!(sky.darkness, 1.0, "its lights burn as at night");
+        assert_eq!(sky.grade, 0.0, "its colours hold");
+    }
+    assert_eq!(noon.sky_light, midnight.sky_light);
+    assert!(noon.sky_light.1 > 0.5, "enough light to see by");
+    assert_eq!(noon.ghost, 0.5, "a ghost still sees it grey");
+}

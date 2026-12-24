@@ -11,6 +11,10 @@ pub const BAND_STOPS: [f32; 5] = [0.0, 0.06, 0.25, 0.6, 1.0];
 const DAY: [u32; 5] = [0xc4d8e6, 0xaecbe6, 0x7eaee6, 0x5290dc, 0x3f7bd2];
 const TWILIGHT: [u32; 5] = [0xf2a36b, 0xd9988a, 0x8f86b5, 0x4f5f9e, 0x2f3f7a];
 const NIGHT: [u32; 5] = [0x34466a, 0x2c3d60, 0x223252, 0x1a2844, 0x152138];
+/// The light from above in a place with no outside, sRGB, and how bright it is: a cold blue, as
+/// dark dungeons are lit, a little under the day's sky; and the light from below there.
+const NOWHERE_LIGHT: (Vec3, f32) = (Vec3::new(0.62, 0.69, 0.87), 1.0);
+const NOWHERE_BELOW: u32 = 0x2a3448;
 
 /// The sky's colors at a moment, in sRGB, as the screen shows them: fog is mixed in sRGB, as the
 /// old client mixes it, so far land fades into exactly the sky behind it. And the light it gives,
@@ -52,6 +56,21 @@ impl Sky {
     /// The sky at midday on the first day.
     pub fn day() -> Sky {
         Sky::at(&sky_at(MIDDAY))
+    }
+
+    /// What stands for the sky in a place with no outside, a dungeon, whatever the hour: no sun
+    /// or moon, so its lights burn as at night, and a steady cold light (NOWHERE_LIGHT) where the
+    /// sky's would be, which its spaces keep their share of. It keeps this sky's ghostliness.
+    pub fn nowhere(&self) -> Sky {
+        let mut sky = Sky::at(&sky_at(crate::day_night::MIDNIGHT));
+        sky.sun.1 = 0.0;
+        sky.moon.1 = 0.0;
+        sky.sky_light = NOWHERE_LIGHT;
+        sky.ground_light = rgb(NOWHERE_BELOW);
+        sky.grade = 0.0;
+        sky.darkness = 1.0;
+        sky.ghost = self.ghost;
+        sky
     }
 
     /// The sky at a moment.
