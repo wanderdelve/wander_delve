@@ -239,6 +239,15 @@ impl TileSource for Tiles {
         self.as_drawn(self.terrain.caves_version())
     }
 
+    fn cave_theme_at(&self, at: [f64; 3]) -> Option<wanderdelve_ground::cave_themes::CaveTheme> {
+        let caves = self.terrain.caves();
+        let in_box = wanderdelve_render::ground::tiles::in_box;
+        let cave = caves
+            .iter()
+            .find(|c| in_box(c.air.bounds.map(|v| v as f32), at))?;
+        Some(cave.theme.clone())
+    }
+
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
         let joins = self.terrain.cave_joins();
         if let Some(j) = joins.iter().find(|j| j.piece.join.drawn_name() == slug) {

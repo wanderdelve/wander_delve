@@ -225,11 +225,11 @@ impl Renderer {
     /// Every pass, in the order they draw, and the halos drawn after them.
     fn passes_for(context: &Context<'_>) -> (Vec<Box<dyn Pass>>, Halos) {
         let bake = crate::passes::ground_bake::SharedBake::default();
-        let objects = ObjectPass::new(context, bake.clone());
-        let moving = objects.moving();
-        let marks = objects.marks_pass();
         let paint = PaintTextures::new(context.device);
         let paint = std::sync::Arc::new(std::sync::Mutex::new(paint));
+        let objects = ObjectPass::new(context, bake.clone(), paint.clone());
+        let moving = objects.moving();
+        let marks = objects.marks_pass();
         let passes: Vec<Box<dyn Pass>> = vec![
             Box::new(SkyPass::new(context)),
             Box::new(SkylinePass::new(context)),

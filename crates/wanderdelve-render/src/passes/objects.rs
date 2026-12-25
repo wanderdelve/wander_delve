@@ -32,6 +32,7 @@ use crate::objects::recipe::Recipe;
 use crate::objects::seen::{Extent, Showing, shows};
 use crate::objects::tiled::{TiledSet, tiled_sets};
 use crate::passes::ground_bake::SharedBake;
+use crate::passes::ground_paint::SharedPaint;
 use crate::passes::moving::{Moving, MovingPart, SharedMoving, moving_parts};
 use crate::passes::{Context, Pass, Prepare, halved, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT};
@@ -135,8 +136,12 @@ pub struct Copy {
     /// along it.
     pub slope: [f32; 2],
     /// A floor's picture beneath it: its layer of the pass's floors, -1 for none, the feet it
-    /// spans, and where its floor's picture starts, x and z.
+    /// spans, and where its floor's picture starts, x and z. On a cave's floor, -1 then the look
+    /// whose texture it wears, -1 for none.
     pub floor: [f32; 4],
+    /// How far the surface beneath rises over the plane `slope` lays it along, at most, round the
+    /// foot: how far its marks lie over that plane, so a bumpy floor doesn't poke through them.
+    pub rough: f32,
 }
 
 /// How many floors' pictures the pass keeps for ground pieces; floors past these are drawn in
@@ -150,8 +155,10 @@ pub enum Under {
     Own = 0,
     /// The ground, read from its baked images where it's baked, else in the colour given.
     Ground = 1,
-    /// A floor or a cave's, in the colour given.
+    /// A slab's floor, in the colour given, or its picture where the copy has it.
     Floor = 2,
+    /// A cave's floor: its theme's floor colour as sRGB, wearing the look the copy's floor names.
+    Cave = 3,
 }
 
 /// How many words a copy is, as the ground pieces' shader reads the table of them.
@@ -535,26 +542,31 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
         // Lit in a cave from halfway up it, as far as the cave's air goes.
         let up = (placed.height * placed.scale / 2.0).clamp(0.5, CAVE_LIGHT_UP_FT);
         let in_cave = caves.in_cave(source.as_ref(), [x, y + 0.5, z]);
-        let (under, slope, floor) = if grounded.contains(&kind) {
-            let (under, slope, picture) = under_of(source.as_ref(), placed.at, in_cave);
-            let floor = picture.and_then(|(key, origin, picture)| {
-                let next = floors.len() as u32;
-                let layer = *floors.entry(key).or_insert_with(|| {
-                    if next < FLOOR_LAYERS {
-                        made.floors.push((next, picture.clone()));
-                    }
-                    next
-                });
-                (layer < FLOOR_LAYERS).then(|| [layer as f32, picture.feet as f32, origin[0], origin[1]])
-            });
-            (under, slope, floor.unwrap_or([-1.0, 1.0, 0.0, 0.0]))
+        let (under, slope, floor, rough) = if grounded.contains(&kind) {
+            let (under, slope, floor, rough) = under_of(source.as_ref(), placed.at, in_cave);
+            let floor = match floor {
+                Floor::Picture((key, origin, picture)) => {
+                    let next = floors.len() as u32;
+                    let layer = *floors.entry(key).or_insert_with(|| {
+                        if next < FLOOR_LAYERS {
+                            made.floors.push((next, picture.clone()));
+                        }
+                        next
+                    });
+                    (layer < FLOOR_LAYERS).then(|| [layer as f32, picture.feet as f32, origin[0], origin[1]])
+                }
+                Floor::Cave(look) => Some([-1.0, look, 0.0, 0.0]),
+                Floor::None => None,
+            };
+            (under, slope, floor.unwrap_or([-1.0, 1.0, 0.0, 0.0]), rough)
         } else {
-            ([0.0; 4], [0.0; 2], [-1.0, 1.0, 0.0, 0.0])
+            ([0.0; 4], [0.0; 2], [-1.0, 1.0, 0.0, 0.0], 0.0)
         };
         let copy = Copy {
             under,
             slope,
             floor,
+            rough,
             foot: [x as f32, y as f32, z as f32],
             yaw: placed.yaw as f32,
             lean: [placed.tilt as f32, placed.spin as f32],
@@ -596,19 +608,28 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
 const ON_SURFACE_FT: f64 = 0.75;
 /// How far each way from a copy's foot the surface's slope is taken, feet.
 const SLOPE_SPAN_FT: f64 = 1.5;
+/// How far round a copy's foot the surface's bumps are looked for, feet.
+const ROUGH_FT: f64 = 3.0;
 
 /// A floor's picture as `under_of` finds it: its surface's key, where it starts, x and z, and the
 /// picture.
 type FloorPicture = (String, [f32; 2], crate::slabs::pictures::Picture);
 
-/// What's beneath a copy standing at `at`, as `Copy::under` and `Copy::slope` keep it, and a
-/// floor's picture: a slab's top there, else the ground, else a cave's floor;
-/// or nothing it's standing on, off any surface, and level.
+/// What `under_of` finds of the floor beneath: a slab's picture, a cave's floor look, or neither.
+enum Floor {
+    None,
+    Picture(FloorPicture),
+    Cave(f32),
+}
+
+/// What's beneath a copy standing at `at`, as `Copy::under` and `Copy::slope` keep it, and its
+/// floor: a slab's top there, else the ground, else a cave's floor in its theme; or nothing it's
+/// standing on, off any surface, and level.
 fn under_of(
     source: &dyn crate::ground::TileSource,
     at: [f64; 3],
     in_cave: bool,
-) -> ([f32; 4], [f32; 2], Option<FloorPicture>) {
+) -> ([f32; 4], [f32; 2], Floor, f32) {
     use crate::slabs::surfaces::Surface;
     let [x, y, z] = at;
     let size = wanderdelve_ground::PLATE_FT;
@@ -634,6 +655,24 @@ fn under_of(
             across(height(x, z - d), height(x, z + d)),
         ]
     };
+    // How far the surface rises over the plane along `slope` through the foot, at most, round it.
+    let rough_of = |height: &dyn Fn(f64, f64) -> Option<f64>, slope: [f32; 2]| {
+        let Some(at_foot) = height(x, z) else {
+            return 0.0;
+        };
+        let mut most = 0.0f64;
+        for k in 0..12 {
+            let a = f64::from(k) * std::f64::consts::TAU / 12.0;
+            for r in [ROUGH_FT / 2.0, ROUGH_FT] {
+                let (dx, dz) = (a.cos() * r, a.sin() * r);
+                if let Some(h) = height(x + dx, z + dz) {
+                    let plane = at_foot + f64::from(slope[0]) * dx + f64::from(slope[1]) * dz;
+                    most = most.max(h - plane);
+                }
+            }
+        }
+        most.min(1.0) as f32
+    };
     if let Some((_, k)) = top(x, z) {
         let surface = Surface::read(&slabs[k].surface);
         let picture = surface.picture(&|id| source.object_image(id));
@@ -642,7 +681,12 @@ fn under_of(
         // Unturned, a slab's picture starts at its place, as its top lays it.
         let origin = [slabs[k].at[0] as f32, slabs[k].at[2] as f32];
         let under = [color[0], color[1], color[2], Under::Floor as u8 as f32];
-        return (under, slope, Some((surface.key(), origin, picture)));
+        return (
+            under,
+            slope,
+            Floor::Picture((surface.key(), origin, picture)),
+            0.0,
+        );
     }
     if !in_cave
         && let Some(h) = source.ground_height(x, z)
@@ -650,24 +694,42 @@ fn under_of(
     {
         let color = crate::ground::tiles::ground_color_at(source, x, z).unwrap_or([0.5; 3]);
         let color = color.map(srgb_to_linear);
-        let slope = slope_of(&|x, z| source.ground_height(x, z));
+        let height = |x, z| source.ground_height(x, z);
+        let slope = slope_of(&height);
         return (
             [color[0], color[1], color[2], Under::Ground as u8 as f32],
             slope,
-            None,
+            Floor::None,
+            rough_of(&height, slope),
         );
     }
     if in_cave {
-        // A cave's floor, in the plain theme's colour: which theme's here isn't known.
-        let floor = wanderdelve_ground::cave_themes::CaveTheme::plain(false).floor;
-        let color = floor.map(|v| srgb_to_linear(f32::from(v) / 255.0));
-        return (
-            [color[0], color[1], color[2], Under::Floor as u8 as f32],
-            [0.0; 2],
-            None,
-        );
+        let theme = source
+            .cave_theme_at(at)
+            .unwrap_or_else(|| wanderdelve_ground::cave_themes::CaveTheme::plain(false));
+        let [r, g, b] = theme.floor.map(|v| f32::from(v) / 255.0);
+        let look = crate::ground::caves::looks_of(&theme)[1];
+        // The cave's floor beneath (x, z): the bottom of the stretch of air nearest the foot.
+        let floor = |x: f64, z: f64| {
+            source
+                .cave_air(x, z)
+                .into_iter()
+                .map(|[low, _]| low)
+                .filter(|low| (low - y).abs() <= ON_SURFACE_FT)
+                .min_by(|a, b| (a - y).abs().total_cmp(&(b - y).abs()))
+        };
+        let under = [r, g, b, Under::Cave as u8 as f32];
+        let slope = slope_of(&floor);
+        return (under, slope, Floor::Cave(look), rough_of(&floor, slope));
     }
-    ([0.0, 0.0, 0.0, Under::Own as u8 as f32], [0.0; 2], None)
+    // Structures' floors aren't looked for: what stands on them is put there, and doesn't grow
+    // out of them, so its pieces keep their own colours.
+    (
+        [0.0, 0.0, 0.0, Under::Own as u8 as f32],
+        [0.0; 2],
+        Floor::None,
+        0.0,
+    )
 }
 
 /// The average colour of sRGB pixels, four bytes each, 0 to 1.
@@ -696,6 +758,7 @@ fn srgb_to_linear(c: f32) -> f32 {
 struct MarkDraws {
     pipelines: [[wgpu::RenderPipeline; 2]; 2],
     ground: wgpu::BindGroup,
+    paint: wgpu::BindGroup,
     ranges: wgpu::BindGroup,
     shown: wgpu::Buffer,
     items: Vec<MarkDraw>,
@@ -725,6 +788,7 @@ impl Pass for ObjectMarks {
         };
         pass.set_bind_group(1, &draws.ground, &[]);
         pass.set_bind_group(2, &draws.ranges, &[]);
+        pass.set_bind_group(3, &draws.paint, &[]);
         pass.set_vertex_buffer(1, draws.shown.slice(..));
         for which in 0..2 {
             for fading in 0..2 {
@@ -933,6 +997,9 @@ pub struct ObjectPass {
     ground_layout: wgpu::BindGroupLayout,
     ground_group: Option<wgpu::BindGroup>,
     bake: SharedBake,
+    /// The ground's textures, which ground pieces in a cave wear as its floor does, and those bound.
+    paint: SharedPaint,
+    paint_group: Option<wgpu::BindGroup>,
     /// The floors' pictures ground pieces read, a layer each, as the objects' thread writes them.
     floors: wgpu::Texture,
     picture_layout: wgpu::BindGroupLayout,
@@ -1059,7 +1126,7 @@ fn pipeline(
 }
 
 impl ObjectPass {
-    pub fn new(context: &Context<'_>, bake: SharedBake) -> ObjectPass {
+    pub fn new(context: &Context<'_>, bake: SharedBake, paint: SharedPaint) -> ObjectPass {
         let device = context.device;
         let module = shader(context, "objects", SHADER);
         let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1174,10 +1241,12 @@ impl ObjectPass {
             view_formats: &[],
         });
         let plain = [Some(context.frame_layout), None, Some(&ranges_layout)];
+        let paint_layout = paint.lock().expect("the ground paint's lock").layout.clone();
         let grounded = [
             Some(context.frame_layout),
             Some(&ground_layout),
             Some(&ranges_layout),
+            Some(&paint_layout),
         ];
         let pictured = [
             Some(context.frame_layout),
@@ -1217,6 +1286,8 @@ impl ObjectPass {
             ground_layout,
             ground_group: None,
             bake,
+            paint,
+            paint_group: None,
             floors,
             ranges_group: ranges_group(device, &ranges_layout, &[]),
             ranges: Vec::new(),
@@ -1271,10 +1342,11 @@ impl ObjectPass {
             }
         }
         let mut marks = self.marks.lock().expect("the marks' lock");
-        *marks = match (&self.ground_group, items.is_empty()) {
-            (Some(group), false) => Some(MarkDraws {
+        *marks = match (&self.ground_group, &self.paint_group, items.is_empty()) {
+            (Some(group), Some(paint), false) => Some(MarkDraws {
                 pipelines: layers.map(|l| self.layers[l].clone()),
                 ground: group.clone(),
+                paint: paint.clone(),
                 ranges: self.ranges_group.clone(),
                 shown: self.shown.clone(),
                 items,
@@ -1334,10 +1406,11 @@ impl ObjectPass {
                         pass.set_bind_group(1, group, &[]);
                     }
                     Wears::Ground | Wears::Marks | Wears::Blended => {
-                        let Some(group) = &self.ground_group else {
+                        let (Some(group), Some(paint)) = (&self.ground_group, &self.paint_group) else {
                             continue;
                         };
                         pass.set_bind_group(1, group, &[]);
+                        pass.set_bind_group(3, paint, &[]);
                     }
                     Wears::Plain => {}
                 }
@@ -1607,6 +1680,9 @@ impl Pass for ObjectPass {
         drop(timed);
         let _timed = crate::timing::part("choosing objects");
         self.show(prepare.gpu, prepare.camera, prepare.object_reach_ft);
+        let mut paint = self.paint.lock().expect("the ground paint's lock");
+        self.paint_group = paint.take(prepare.gpu, source.ground_textures(), prepare.behind);
+        drop(paint);
         self.leave_marks();
     }
 

@@ -182,6 +182,9 @@ impl TileSource for WithObjects {
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
         self.inner.cave_mesh(slug)
     }
+    fn cave_theme_at(&self, at: [f64; 3]) -> Option<wanderdelve_ground::cave_themes::CaveTheme> {
+        self.inner.cave_theme_at(at)
+    }
     fn mouth_rock(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::MouthRock> {
         self.inner.mouth_rock(tx, tz)
     }

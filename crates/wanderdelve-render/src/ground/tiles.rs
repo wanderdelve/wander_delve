@@ -108,6 +108,11 @@ pub trait TileSource {
         None
     }
 
+    /// The theme of the cave network whose box holds `at`, or None where none does.
+    fn cave_theme_at(&self, _at: [f64; 3]) -> Option<CaveTheme> {
+        None
+    }
+
     /// What clutter round tile (tx, tz)'s cave mouths grows on, or None where none reach it.
     fn mouth_rock(&self, _tx: i64, _tz: i64) -> Option<MouthRock> {
         None
@@ -279,6 +284,11 @@ impl CaveNetwork {
             version,
         }
     }
+}
+
+/// Whether `at` is in box `bounds`, its lowest x, y and z then its highest.
+pub fn in_box(bounds: [f32; 6], at: [f64; 3]) -> bool {
+    (0..3).all(|k| f64::from(bounds[k]) <= at[k] && at[k] <= f64::from(bounds[k + 3]))
 }
 
 /// Each tile's cells' colours, by tile, None where there's no tile.
@@ -461,6 +471,11 @@ impl TileSource for Ground {
             eprintln!("couldn't read plate {px}, {pz}'s structures: {e}");
             Vec::new()
         })
+    }
+
+    fn cave_theme_at(&self, at: [f64; 3]) -> Option<CaveTheme> {
+        let network = self.caves().into_iter().find(|c| in_box(c.bounds, at))?;
+        Some(self.cave_theme(&network.slug))
     }
 
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {

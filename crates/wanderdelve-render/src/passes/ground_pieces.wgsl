@@ -1,13 +1,13 @@
 // Objects' pieces that lie on the surface beneath each copy (objects/build.rs's ground_mesh). A
 // ground piece is drawn as that surface, which the copy carries (passes/objects.rs's Copy::under),
 // read from the copies shown as a table of words: on the ground its baked images
-// (passes/ground_bake.rs), read at the piece's own place as the ground reads them; on a floor, the
-// floor's picture or colour. It keeps its shape and is lit by its own faces, easing to the
-// surface's slope over its foot so there's no seam where it meets it. A mark lies on the surface,
-// its colour full in its middle and fading out into the surface toward its outline, broken by
-// noise. A blended piece keeps its colour but fades out near its foot, drawn see-through over the
-// surface and any marks on it, so it rises out of whatever's there. All lie along the surface's
-// slope at the copy's foot.
+// (passes/ground_bake.rs), read at the piece's own place as the ground reads them; on a slab, its
+// picture or colour; in a cave, its theme's floor colour. It keeps its shape and is lit by its own
+// faces, easing to the surface's slope over its foot so there's no seam where it meets it. A mark
+// lies on the surface, its colour full in its middle and fading out into the surface toward its
+// outline, broken by noise. In a cave, both are lit and textured as its floor is (caves.wgsl). A blended piece keeps
+// its colour but fades out near its foot, drawn see-through over the surface and any marks on
+// it, so it rises out of whatever's there. All lie along the surface's slope at the copy's foot.
 
 // Baked ground, as ground.wgsl has it.
 const BAKED_LEVELS: u32 = 5u;
@@ -27,17 +27,39 @@ struct Baked {
 @group(1) @binding(3) var<storage, read> copy_words: array<f32>;
 // The floors' pictures, a layer each.
 @group(1) @binding(4) var floors: texture_2d_array<f32>;
+// The ground's textures, as caves.wgsl reads them for a cave's floor (passes/ground_paint.rs):
+// each look's layer, repeats a foot and whether it has one.
+@group(3) @binding(0) var paint_textures: texture_2d_array<f32>;
+@group(3) @binding(1) var paint_looks: texture_2d<f32>;
+@group(3) @binding(2) var paint_repeat: sampler;
 
-const COPY_WORDS: u32 = 36u;
+// A cave floor's light, as caves.wgsl has it: the light on cave rock, linear, and on what faces
+// down and up; walked rock's lightening; the dark it fades into, sRGB, over what feet; and how
+// its floor's texture is laid.
+const CAVE_LIGHT = vec3<f32>(0.0976, 0.1095, 0.1683);
+const CAVE_SHADE = vec2<f32>(0.5, 1.2);
+const CAVE_WORN: f32 = 1.2;
+const CAVE_FOG = vec3<f32>(0.0471, 0.0510, 0.0706);
+const CAVE_FOG_FT = vec2<f32>(20.0, 160.0);
+const CAVE_CLOSER: f32 = 1.6;
+const CAVE_FINER: f32 = 5.3;
+const CAVE_FINE_FT = vec2<f32>(10.0, 45.0);
+const CAVE_FINE_SHARE: f32 = 0.5;
+const CAVE_CONTRAST: f32 = 0.65;
+
+const COPY_WORDS: u32 = 37u;
 // Where a copy's surface beneath starts among its words: its colour, linear, and what it is, then
 // how it rises east and south.
 const UNDER_AT: u32 = 26u;
 const SLOPE_AT: u32 = 30u;
 // Where its floor's picture is: its layer, -1 for none, the feet it spans, and where it starts.
 const FLOOR_AT: u32 = 32u;
+// How far the surface's bumps rise over its plane round the foot, which marks lie over.
+const ROUGH_AT: u32 = 36u;
 // What's beneath, as passes/objects.rs's Under says.
 const UNDER_OWN: f32 = 0.0;
 const UNDER_GROUND: f32 = 1.0;
+const UNDER_CAVE: f32 = 3.0;
 // What a mark's corners carry in edge_on (objects/build.rs's MARK).
 const MARK: f32 = 1.0;
 // How far over the surface a ground piece's faces take to ease from the surface's slope to their
@@ -87,7 +109,7 @@ fn vs_ground(in: ObjectIn, @builtin(instance_index) copy: u32) -> GroundOut {
     let mark = in.edge_on;
     var local = leaned(in.at * in.scale, in.turn);
     if mark >= MARK {
-        local.y = MARK_LIFT_FT * (1.0 + in.edge_dist.y);
+        local.y = MARK_LIFT_FT * (1.0 + in.edge_dist.y) + copy_words[base + ROUGH_AT];
     }
     // Lying along the surface: each corner as high over it as it's over the copy's foot.
     let off = local.xz;
@@ -195,10 +217,53 @@ fn shaded(albedo: vec3<f32>, normal: vec3<f32>, in: GroundOut) -> vec3<f32> {
     return fogged(color, in.at);
 }
 
+// How look `id`'s texture shades a cave's floor at p, laid from above as caves.wgsl's stone_shade
+// lays it, 1 its average; ft from the camera. Plain where its texture isn't there.
+fn cave_floor_shade(id: f32, p: vec2<f32>, ft: f32) -> f32 {
+    if id < -0.5 {
+        return 1.0;
+    }
+    let place = textureLoad(paint_looks, vec2<u32>(u32(id + 0.5), 0u), 0);
+    if place.z < 0.5 {
+        return 1.0;
+    }
+    let layer = i32(place.x + 0.5);
+    let s = place.y * CAVE_CLOSER;
+    let average = max(brightness_of(textureSampleLevel(paint_textures, paint_repeat, vec2<f32>(0.5), layer, 16.0).rgb), 0.01);
+    let q = p * s;
+    let broad = brightness_of(textureSampleGrad(paint_textures, paint_repeat, q, layer, dpdx(q), dpdy(q)).rgb);
+    var shade = broad / average;
+    let near = (1.0 - smoothstep(CAVE_FINE_FT.x, CAVE_FINE_FT.y, ft)) * CAVE_FINE_SHARE;
+    if near > 0.0 {
+        let f = q * CAVE_FINER;
+        let fine = brightness_of(textureSampleGrad(paint_textures, paint_repeat, f, layer, dpdx(f), dpdy(f)).rgb);
+        shade *= mix(1.0, fine / average, near);
+    }
+    return pow(shade, CAVE_CONTRAST);
+}
+
+fn brightness_of(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+// `own`, sRGB, on a cave's floor turned to `normal`, worn and textured as the floor is and lit as
+// caves.wgsl lights it: by the caves' even light and the placed lights, fading into the dark.
+fn cave_shaded(own_srgb: vec3<f32>, normal: vec3<f32>, in: GroundOut) -> vec3<f32> {
+    let ft = distance(in.at, frame.camera.xyz);
+    let texture = cave_floor_shade(in.floor.y, in.at.xz, ft);
+    let own = own_srgb * CAVE_WORN;
+    var color = CAVE_LIGHT * own * texture * mix(CAVE_SHADE.x, CAVE_SHADE.y, normal.y * 0.5 + 0.5);
+    color += in.placed * pow(own, vec3<f32>(2.2)) * texture;
+    return mix(to_srgb(color), CAVE_FOG, smoothstep(CAVE_FOG_FT.x, CAVE_FOG_FT.y, ft));
+}
+
 // A ground piece, the surface's colour lit by its own faces, which ease into the surface's up
 // toward its foot.
 fn drawn_ground(in: GroundOut) -> vec4<f32> {
     let normal = normalize(mix(surface_up(in), normalize(in.normal), smoothstep(0.0, EASE_FT, in.rise)));
+    if in.under.w == UNDER_CAVE {
+        return vec4<f32>(cave_shaded(in.under.rgb, normal, in), 1.0);
+    }
     return vec4<f32>(shaded(surface_color(in), normal, in), 1.0);
 }
 
@@ -207,6 +272,9 @@ fn drawn_ground(in: GroundOut) -> vec4<f32> {
 fn drawn_mark(in: GroundOut) -> vec4<f32> {
     let grain = ground_noise(in.at.xz * 1.7) * 0.6 + ground_noise(in.at.xz * 5.3) * 0.4;
     let strength = smoothstep(0.15, 0.85, in.strength + (grain - 0.5) * 0.7);
+    if in.under.w == UNDER_CAVE {
+        return vec4<f32>(cave_shaded(to_srgb(in.color), surface_up(in), in), strength);
+    }
     return vec4<f32>(shaded(in.color, surface_up(in), in), strength);
 }
 

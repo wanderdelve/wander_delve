@@ -1,7 +1,7 @@
 use serde_json::json;
 use wanderdelve_ground::Slab;
 
-use super::{COPY_WORDS, Copy, Under, under_of};
+use super::{COPY_WORDS, Copy, Floor, Under, under_of};
 use crate::ground::tiles::TileSource;
 use crate::objects::build::{Lying, MARK, ground_mesh, object_mesh};
 use crate::objects::recipe::Recipe;
@@ -16,6 +16,17 @@ impl TileSource for Hill {
 
     fn ground_height(&self, x: f64, _z: f64) -> Option<f64> {
         Some(x * 0.25)
+    }
+
+    fn cave_air(&self, x: f64, _z: f64) -> Vec<[f64; 2]> {
+        // A cave under it whose floor rises a tenth of a foot a foot east, 2 ft up at x 40.
+        vec![[2.0 + (x - 40.0) * 0.1, 20.0]]
+    }
+
+    fn cave_theme_at(&self, at: [f64; 3]) -> Option<wanderdelve_ground::cave_themes::CaveTheme> {
+        let mut theme = wanderdelve_ground::cave_themes::CaveTheme::plain(true);
+        theme.floor = [200, 100, 50];
+        (at[1] < 20.0).then_some(theme)
     }
 
     fn plate_slabs(&self, px: i64, pz: i64) -> Vec<Slab> {
@@ -39,6 +50,7 @@ fn the_shader_reads_the_copies_as_they_are_laid_out() {
         ("UNDER_AT", words(std::mem::offset_of!(Copy, under))),
         ("SLOPE_AT", words(std::mem::offset_of!(Copy, slope))),
         ("FLOOR_AT", words(std::mem::offset_of!(Copy, floor))),
+        ("ROUGH_AT", words(std::mem::offset_of!(Copy, rough))),
     ] {
         let line = format!("const {name}: u32 = {at}u;");
         assert!(source.contains(&line), "the shader has {line}");
@@ -48,21 +60,23 @@ fn the_shader_reads_the_copies_as_they_are_laid_out() {
 
 #[test]
 fn a_copy_finds_the_ground_beneath_and_how_it_slopes() {
-    let (under, slope, floor) = under_of(&Hill, [40.0, 10.0, 40.0], false);
+    let (under, slope, floor, _) = under_of(&Hill, [40.0, 10.0, 40.0], false);
     assert_eq!(under[3], Under::Ground as u8 as f32);
     assert!(
         (slope[0] - 0.25).abs() < 1e-4 && slope[1].abs() < 1e-4,
         "{slope:?}"
     );
-    assert!(floor.is_none());
+    assert!(matches!(floor, Floor::None));
 }
 
 #[test]
 fn a_copy_on_a_slab_takes_its_floor_and_picture() {
-    let (under, slope, floor) = under_of(&Hill, [8.0, 10.0, 8.0], false);
+    let (under, slope, floor, _) = under_of(&Hill, [8.0, 10.0, 8.0], false);
     assert_eq!(under[3], Under::Floor as u8 as f32);
     assert_eq!(slope, [0.0, 0.0]);
-    let (_, origin, picture) = floor.expect("the slab's picture");
+    let Floor::Picture((_, origin, picture)) = floor else {
+        panic!("no picture of the slab");
+    };
     assert_eq!(origin, [0.0, 0.0]);
     assert!(!picture.rgba.is_empty());
     // Reddish, as the slab's surface is.
@@ -70,11 +84,21 @@ fn a_copy_on_a_slab_takes_its_floor_and_picture() {
 }
 
 #[test]
-fn a_copy_off_any_surface_keeps_its_own_colours_and_one_in_a_cave_takes_a_cave_floor() {
+fn a_copy_off_any_surface_keeps_its_own_colours_and_one_in_a_cave_takes_its_themes_floor() {
     let (under, ..) = under_of(&Hill, [40.0, 30.0, 40.0], false);
     assert_eq!(under[3], Under::Own as u8 as f32);
-    let (under, ..) = under_of(&Hill, [40.0, 2.0, 40.0], true);
-    assert_eq!(under[3], Under::Floor as u8 as f32);
+    let (under, slope, floor, _) = under_of(&Hill, [40.0, 2.0, 40.0], true);
+    assert_eq!(under[3], Under::Cave as u8 as f32);
+    assert_eq!(
+        under[..3],
+        [200.0 / 255.0, 100.0 / 255.0, 50.0 / 255.0],
+        "its theme's floor, sRGB"
+    );
+    assert!(
+        (slope[0] - 0.1).abs() < 1e-4 && slope[1].abs() < 1e-4,
+        "{slope:?}"
+    );
+    assert!(matches!(floor, Floor::Cave(_)), "wearing its floor's look");
 }
 
 fn recipe() -> Recipe {
@@ -156,4 +180,27 @@ fn a_blended_piece_keeps_its_shape_and_colour_and_says_how_high_it_fades() {
     assert!(blended.positions.iter().any(|p| p[1] > 0.4), "keeping its shape");
     assert!(ground_mesh(&recipe, &[], Lying::Ground).is_none());
     assert!(ground_mesh(&recipe, &[], Lying::Marks).is_none());
+}
+
+#[test]
+fn marks_lie_over_the_bumps_round_a_copys_foot() {
+    // The hill's a plane, so nothing rises over it; the cave's floor has a 0.4 ft bump 2 ft east.
+    let (.., rough) = under_of(&Hill, [40.0, 10.0, 40.0], false);
+    assert!(rough.abs() < 1e-4, "{rough}");
+    let (.., rough) = under_of(&Bumpy, [0.0, 0.0, 0.0], true);
+    assert!((rough - 0.4).abs() < 0.05, "{rough}");
+}
+
+/// A cave whose flat floor at 0 has a 0.4 ft bump round 2 ft east of the middle.
+struct Bumpy;
+
+impl TileSource for Bumpy {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        let bump = if (x - 2.0).hypot(z) < 1.2 { 0.4 } else { 0.0 };
+        vec![[bump, 20.0]]
+    }
 }
