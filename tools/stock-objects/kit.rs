@@ -150,7 +150,7 @@ impl Paint {
             Leather => ("#8a5530", "leather"),
             Bark => ("#7a5430", "bark"),
             Ore => ("#6e6258", "ore"),
-            Coals => ("#5a1a10", "coals"),
+            Coals => ("#d8461a", "coals"),
             Glow => ("#ffe070", "glow"),
             Water => ("#24414f", "water"),
             Brew => ("#5a8a3a", "brew"),
@@ -214,13 +214,14 @@ impl Paint {
     }
 
     /// How much a piece of it shines by itself, 0 to 1: what the guide says glows does, hot
-    /// coals and slime dimly, and a shining colour by its own share.
+    /// coals bright enough to see by day, slime and ichor dimly, and a shining colour by its own
+    /// share.
     pub fn glow(self) -> f64 {
         use Paint::*;
         match self {
             Glow | Molten => 0.85,
             Lava => 0.8,
-            Coals => 0.3,
+            Coals => 0.95,
             Slime | Ichor => 0.3,
             Shining(_, share) => f64::from(share) / 100.,
             _ => 0.,

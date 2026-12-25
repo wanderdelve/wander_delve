@@ -149,7 +149,7 @@ colour is its lit colour: shading darkens it, so pick it lighter than it looks i
 | leather | `#8a5530` | bellows, straps, saddles, hides |
 | bark | `#7a5430` | log bark; the cut ends are pale wood |
 | ore | `#6e6258` | rock and ore in a cart or heap, with a few lumps of an accent |
-| coals | `#5a1a10` | coals and embers, under a glow |
+| coals | `#d8461a` | hot coals and embers, glowing by themselves so they read as hot even by day |
 | glow | `#ffe070` | what glows: a lantern's pane, hot coals' top |
 | water | `#24414f` | water in a bucket, a trough, a well |
 | brew | `#5a8a3a` | something boiling or strange in a pot |

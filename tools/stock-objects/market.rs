@@ -298,7 +298,7 @@ fn pottery() -> Made {
             post(1.1, 0.1, [-1.6, 2.4, 0.], Paint::RoofRed),
             sphere([1.1, 0.6, 1.1], [0., 2.0, 0.2], Paint::RoofRed),
             post(1.1, 0.25, [0., 2.25, 0.2], Paint::RoofRed).tapered(1.15),
-            post(0.9, 0.1, [0., 2.33, 0.2], Paint::Coals),
+            post(0.9, 0.1, [0., 2.33, 0.2], Paint::Fixed("#5a1a10")),
             sphere([1.3, 1.6, 1.3], [1.5, 2.5, -0.1], Paint::Clay),
             post(0.45, 0.6, [1.5, 3.5, -0.1], Paint::Clay).tapered(0.7),
             post(1.32, 0.12, [1.5, 2.8, -0.1], Paint::Cloth),

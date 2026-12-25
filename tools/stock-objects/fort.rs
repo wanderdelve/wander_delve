@@ -359,6 +359,9 @@ fn brazier() -> Made {
     )
 }
 
+/// An ember all but out, a dull red glowing faintly.
+const DULL_EMBER: Paint = Paint::Shining("#5a1a10", 30);
+
 /// A brazier gone cold: the same bowl on its tripod heaped with grey ash, charred sticks and a
 /// few dull embers in it.
 fn cold_brazier() -> Made {
@@ -373,8 +376,8 @@ fn cold_brazier() -> Made {
             Piece::new("cylinder", [0.25, 1.4, 0.25], [0.3, 4.6, 0.2], CHARCOAL).turned([0., 30., 80.]),
             Piece::new("cylinder", [0.2, 1.1, 0.2], [-0.4, 4.55, -0.2], CHARCOAL).turned([0., 110., 75.]),
             Piece::new("cylinder", [0.18, 0.9, 0.18], [0.1, 4.6, -0.5], CHARCOAL).turned([0., 160., 82.]),
-            sphere([0.2, 0.14, 0.2], [-0.2, 4.68, 0.35], Paint::Coals),
-            sphere([0.16, 0.12, 0.16], [0.45, 4.66, -0.2], Paint::Coals),
+            sphere([0.2, 0.14, 0.2], [-0.2, 4.68, 0.35], DULL_EMBER),
+            sphere([0.16, 0.12, 0.16], [0.45, 4.66, -0.2], DULL_EMBER),
         ],
     )
     .first(&[IRON, ASH, CHARCOAL])
