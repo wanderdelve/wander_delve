@@ -283,7 +283,8 @@
             "type": "number"
           },
           "levels": {
-            "$ref": "common.schema.json#/$defs/levels"
+            "$ref": "common.schema.json#/$defs/levels",
+            "description": "the levels it's put up at, used as they are; without them, the levels its creature suggests"
           },
           "respawn": {
             "type": "number",

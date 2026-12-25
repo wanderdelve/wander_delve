@@ -116,7 +116,7 @@ pub struct Creature {
     pub water: String,
     /// The stealth status it spawns with and takes up again as it resets, if any.
     pub stealthed: String,
-    /// The only levels it's put up at, or None for any.
+    /// The levels it suggests: what a placement of it that sets none is put up at.
     pub levels: Option<Levels>,
     pub attack: Attack,
     pub speed: f64,
@@ -308,7 +308,8 @@ pub struct Placed {
     pub continent: String,
     pub at: Spot,
     pub yaw: f64,
-    pub levels: Levels,
+    /// The levels it's put up at, or None for its creature's.
+    pub levels: Option<Levels>,
     /// Seconds after it dies.
     pub respawn: f64,
     /// How far it strays from where it spawned, or None for the default: 30 ft for a mob, none
@@ -358,14 +359,14 @@ impl Placed {
         }
     }
 
-    /// The lowest and highest level a placed mob of creature c is put up at: its own levels, kept
-    /// to those the creature can be, or the nearest of them.
+    /// The lowest and highest level a placed mob of creature c is put up at: its own levels, or
+    /// else those the creature suggests, or else 1.
     pub fn levels_of(&self, c: Option<&Creature>) -> (i64, i64) {
-        let [mut lo, mut hi] = self.levels.0;
-        if let Some(Levels([clo, chi])) = c.and_then(|c| c.levels) {
-            (lo, hi) = (lo.max(clo).min(chi), hi.min(chi).max(clo));
-        }
-        (lo, hi)
+        let Levels([lo, hi]) = self
+            .levels
+            .or_else(|| c.and_then(|c| c.levels))
+            .unwrap_or(Levels([1, 1]));
+        (lo.max(1), hi.max(1))
     }
 }
 
@@ -729,7 +730,6 @@ pub(crate) fn read_placed(
             continue;
         }
         p.continent = continent.to_string();
-        p.levels.0 = [p.levels.0[0].max(1), p.levels.0[1].max(1)];
         out.push(p);
     }
     out

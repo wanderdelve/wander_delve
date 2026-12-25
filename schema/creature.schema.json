@@ -104,7 +104,7 @@
       "description": "its mobs join a fight one of the same creature within their aggro radius is in"
     },
     "levels": {
-      "description": "the only levels it's put up at, [min, max]; /create refuses spawns wholly outside them and cuts the rest to them, and the game server keeps a placed one inside them. Any level without",
+      "description": "the levels it suggests, [min, max]: what a placement of it that sets no levels of its own is put up at. A placement's own levels are used as they are. Without it, a placement that sets none is level 1.",
       "type": "array",
       "items": { "type": "integer", "minimum": 1 },
       "minItems": 2,

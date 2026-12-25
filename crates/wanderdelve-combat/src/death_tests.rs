@@ -449,7 +449,7 @@ fn mob_world(respawn: f64) -> (Fight, i64, i64) {
         continent: "main".into(),
         at: Spot([100.0, 50.0, 110.0]),
         yaw: 90.0,
-        levels: Levels([3, 3]),
+        levels: Some(Levels([3, 3])),
         respawn,
         ..Placed::default()
     };

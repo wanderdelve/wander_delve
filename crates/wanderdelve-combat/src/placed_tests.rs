@@ -30,7 +30,7 @@ fn placing(id: &str, continent: &str, at: [f64; 3], levels: [i64; 2]) -> Placed 
         creature: "gobl0001".into(),
         continent: continent.into(),
         at: Spot(at),
-        levels: Levels(levels),
+        levels: Some(Levels(levels)),
         ..Placed::default()
     }
 }
@@ -74,29 +74,37 @@ fn placed_creatures_stand_in_the_world() {
 }
 
 #[test]
-fn a_creatures_levels_keep_its_mobs_inside() {
+fn a_placement_sets_its_own_levels_or_takes_those_its_creature_suggests() {
     let mut c = goblin();
     c.levels = Some(Levels([5, 8]));
     let c = Arc::new(c);
-    for (roll, want) in [(0.0, [5, 7, 8]), (0.99, [5, 8, 8])] {
+    for (roll, want) in [(0.0, [1, 7, 58, 5]), (0.99, [2, 30, 58, 8])] {
         let mut f = Fight::new();
         f.set_dice(roll);
         let mut got = Vec::new();
-        for (i, (id, levels)) in [("low", [1, 2]), ("across", [7, 30]), ("high", [58, 58])]
-            .into_iter()
-            .enumerate()
+        for (i, (id, levels)) in [
+            ("low", Some([1, 2])),
+            ("across", Some([7, 30])),
+            ("high", Some([58, 58])),
+            ("unset", None),
+        ]
+        .into_iter()
+        .enumerate()
         {
             let mid = -2 - i as i64;
-            f.cm.add_placed(
-                mid,
-                &placing(id, "main", [100.0, 0.0, 110.0], levels),
-                c.clone(),
-                None,
-            );
+            let mut p = placing(id, "main", [100.0, 0.0, 110.0], [1, 1]);
+            p.levels = levels.map(Levels);
+            f.cm.add_placed(mid, &p, c.clone(), None);
             got.push(f.cm.get(mid).unwrap().body.level);
         }
         assert_eq!(got, want, "rolling {roll}");
     }
+    // With no levels on either, it's level 1.
+    let mut f = Fight::new();
+    let mut p = placing("bare", "main", [100.0, 0.0, 110.0], [1, 1]);
+    p.levels = None;
+    f.cm.add_placed(-9, &p, Arc::new(goblin()), None);
+    assert_eq!(f.cm.get(-9).unwrap().body.level, 1);
 }
 
 #[test]

@@ -148,7 +148,7 @@ impl Setup {
                 at: Spot([MIDDLE[0] + u.at[0], 0.0, MIDDLE[2] + u.at[1]]),
                 pack: u.pack.clone(),
                 yaw: 180.0,
-                levels: Levels([level, level]),
+                levels: Some(Levels([level, level])),
                 respawn: 1e9,
                 wander: Some(0.0),
                 ..Placed::default()

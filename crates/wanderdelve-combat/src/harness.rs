@@ -363,7 +363,7 @@ pub fn placing(id: &str, creature: &str, at: [f64; 3], level: i64) -> Placed {
         creature: creature.into(),
         continent: "main".into(),
         at: Spot(at),
-        levels: Levels([level, level]),
+        levels: Some(Levels([level, level])),
         wander: Some(0.0),
         ..Placed::default()
     }

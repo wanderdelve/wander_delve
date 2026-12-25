@@ -88,17 +88,17 @@ fn reads_placed_mobs() {
             && one.continent == "main"
             && one.at.0 == [10.0, 2.0, 20.0]
             && one.yaw == 90.0
-            && one.levels == Levels([3, 3])
+            && one.levels == Some(Levels([3, 3]))
             && one.respawn == 300.0
             && one.wander.is_none(),
         "first = {one:?}"
     );
     assert!(
-        two.levels == Levels([2, 5]) && two.wander == Some(0.0),
+        two.levels == Some(Levels([2, 5])) && two.wander == Some(0.0),
         "second = {two:?}"
     );
     assert!(
-        isle.continent == "isle" && isle.levels == Levels([1, 1]),
+        isle.continent == "isle" && isle.levels.is_none(),
         "on the isle, with no levels = {isle:?}"
     );
 }
@@ -143,11 +143,11 @@ fn reads_npcs_and_placed_ones() {
             && one.name == "Captain Hollis"
             && one.title == "Captain"
             && one.dialogue == "hols0001"
-            && one.levels == Levels([25, 25]),
+            && one.levels == Some(Levels([25, 25])),
         "Hollis = {one:?}"
     );
     assert!(
-        two.name.is_empty() && two.levels == Levels([5, 10]),
+        two.name.is_empty() && two.levels == Some(Levels([5, 10])),
         "the other guard = {two:?}"
     );
 }

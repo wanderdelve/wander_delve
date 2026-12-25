@@ -101,7 +101,7 @@ pub(crate) fn placing(id: &str, at: [f64; 2]) -> Placed {
         id: id.into(),
         continent: "main".into(),
         at: Spot([at[0], 0.0, at[1]]),
-        levels: Levels([5, 5]),
+        levels: Some(Levels([5, 5])),
         ..Placed::default()
     }
 }
