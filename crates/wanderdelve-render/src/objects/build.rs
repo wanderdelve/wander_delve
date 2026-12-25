@@ -31,6 +31,9 @@ pub struct ObjectMesh {
     /// Each corner's palette colour, where each copy picks it from a range (its colour then only
     /// its shade), or NO_RANGE.
     pub swatches: Vec<u32>,
+    /// How high over its foot each corner's piece fades into the surface, for a blended piece's
+    /// corners, or empty.
+    pub blend: Vec<f32>,
 }
 
 /// A corner whose colour is its own, not picked from a range.
@@ -450,8 +453,8 @@ pub fn copy_tint(x: f64, z: f64, vary: f64) -> DVec3 {
     color * (1.0 + vary * (2.0 * roll(0x7feb352d) - 1.0))
 }
 
-/// What a mark's corners carry in `edge_on`; a ground piece's carry 0.
-pub const MARK: f32 = 1.0;
+/// What a mark's corners carry in `edge_on`, past any edged face's; a ground piece's carry 0.
+pub const MARK: f32 = 2.0;
 
 /// How far in from a mark's outline, as a share of the way to its middle, it's at its full colour.
 const MARK_FULL: f64 = 0.45;
@@ -472,8 +475,9 @@ pub enum Lying {
 /// surface's look and light are worked out where they're drawn. A ground piece keeps its own shape;
 /// a mark is a flat fan over its footprint, lying at its foot, each corner's `edge_dist.x` how
 /// strong its colour is there, full in its middle and none at its outline, and `edge_dist.y` how
-/// many marks come before it. A blended piece keeps its shape and colour, each corner's
-/// `edge_dist.z` how high over its foot it fades into the surface.
+/// many marks come before it. A blended piece keeps its shape, its colour shaded and its faces
+/// edged as a standing piece's are, each corner's `blend` how high over its foot it fades into
+/// the surface.
 pub fn ground_mesh(recipe: &Recipe, params: &[String], lying: Lying) -> Option<ObjectMesh> {
     let palette: Vec<DVec3> = recipe.colors(params).into_iter().map(linear).collect();
     let mut mesh = ObjectMesh::default();
@@ -486,11 +490,18 @@ pub fn ground_mesh(recipe: &Recipe, params: &[String], lying: Lying) -> Option<O
                 Lying::Blended => p.blend.is_some() && !p.ground && !p.mark,
             }
     };
-    for piece in recipe.pieces.iter().filter(wanted) {
+    for (n, piece) in recipe.pieces.iter().enumerate() {
+        if !wanted(&piece) {
+            continue;
+        }
         let color = palette
             .get(piece.color)
             .copied()
             .unwrap_or(DVec3::new(1.0, 0.0, 1.0));
+        if lying == Lying::Blended {
+            blended_corners(&mut mesh, piece, color, n as f64);
+            continue;
+        }
         let corners: Vec<(DVec3, DVec3, f32)> = if piece.mark {
             mark_corners(piece)
         } else {
@@ -515,13 +526,44 @@ pub fn ground_mesh(recipe: &Recipe, params: &[String], lying: Lying) -> Option<O
             mesh.positions.push(at.as_vec3().to_array());
             mesh.colors.push(color.as_vec3().to_array());
             mesh.normals.push(normal.as_vec3().to_array());
-            let blend = piece.blend.unwrap_or(0.0) as f32;
-            mesh.edge_dist.push([strength, order, blend, 0.0]);
+            mesh.edge_dist.push([strength, order, 0.0, 0.0]);
             mesh.edge_on.push(if piece.mark { MARK } else { 0.0 });
             mesh.swatches.push(NO_RANGE);
         }
     }
     (!mesh.positions.is_empty()).then_some(mesh)
+}
+
+/// Blended piece `piece`, the `n`th of its object, of `color`, added to `mesh`: tinted and shaded
+/// up its height and its faces edged, as `object_mesh` has a standing piece.
+fn blended_corners(mesh: &mut ObjectMesh, piece: &Piece, color: DVec3, n: f64) {
+    let Some((points, normals, (dist, on))) = piece_corners(piece) else {
+        return;
+    };
+    let tint = offset_hue(
+        color * (1.0 + PIECE_TINT * (hash(n) - 0.5)),
+        (hash(n + 101.0) - 0.5) * 0.02,
+    );
+    let mut colors = vec![tint; points.len()];
+    shade_by(&points, &mut colors, |y, low, high| {
+        0.84 + 0.2 * up_share(y, low, high)
+    });
+    let blend = piece.blend.unwrap_or(0.0) as f32;
+    for t in 0..points.len() / 3 {
+        let p = &points[t * 3..t * 3 + 3];
+        let face = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+        for k in t * 3..t * 3 + 3 {
+            let own = normals[k];
+            mesh.positions.push(points[k].as_vec3().to_array());
+            mesh.colors.push(colors[k].as_vec3().to_array());
+            mesh.normals
+                .push(if own == DVec3::ZERO { face } else { own }.as_vec3().to_array());
+            mesh.edge_dist.push(dist[k]);
+            mesh.edge_on.push(on[k]);
+            mesh.swatches.push(NO_RANGE);
+            mesh.blend.push(blend);
+        }
+    }
 }
 
 /// A mark's footprint, seen from above, as points round it in the piece's own feet: a polygon's

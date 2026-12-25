@@ -18,6 +18,8 @@ use super::tubes::{Section, tubes_geometry};
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TiledSet {
     pub image: String,
+    /// How high over its foot its pieces fade into the surface beneath, for blended pieces, or 0.
+    pub blend: f64,
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
@@ -146,8 +148,9 @@ fn tiled_triangles(piece: &Piece, every: f64) -> Option<Vec<[Corner; 3]>> {
     )
 }
 
-/// The object's tiled pieces, a set an image in the order they're first met, holes cut;
-/// `has_image` says which images there are, and a piece whose image is gone shows none.
+/// The object's tiled pieces, a set an image in the order they're first met, holes cut, and the
+/// blended pieces' apart, a set an image and height they fade over; `has_image` says which
+/// images there are, and a piece whose image is gone shows none.
 pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<TiledSet> {
     let holes: Vec<Vec<[DVec3; 3]>> = recipe
         .pieces
@@ -163,7 +166,6 @@ pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Tile
         };
         if piece.cut
             || piece.ground
-            || piece.blend.is_some()
             || piece.mark
             || piece.kind == "cards"
             || barked
@@ -179,11 +181,16 @@ pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Tile
                 tris = subtract(&tris, hole);
             }
         }
-        let set = match sets.iter().position(|s| s.image == tile.image) {
+        let blend = piece.blend.unwrap_or(0.0);
+        let set = match sets
+            .iter()
+            .position(|s| s.image == tile.image && s.blend == blend)
+        {
             Some(i) => &mut sets[i],
             None => {
                 sets.push(TiledSet {
                     image: tile.image.clone(),
+                    blend,
                     ..Default::default()
                 });
                 sets.last_mut().expect("just pushed")
@@ -205,6 +212,24 @@ pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Tile
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_blended_pieces_image_is_a_set_of_its_own_saying_how_high_it_fades() {
+        let recipe = Recipe::parse(
+            br##"{"palette": [{"color": "#888888"}], "pieces": [
+                {"type": "box", "at": [0, 1, 0], "size": [4, 2, 2], "color": 0,
+                    "tile": {"image": "biblock0", "every": 2}},
+                {"type": "sphere", "at": [5, 0, 0], "size": [4, 2, 2], "color": 0, "blend": 0.3,
+                    "tile": {"image": "biblock0", "every": 2}},
+                {"type": "sphere", "at": [9, 0, 0], "size": [4, 0.1, 2], "color": 0, "mark": true,
+                    "tile": {"image": "biblock0", "every": 2}}]}"##,
+        )
+        .unwrap();
+        let sets = tiled_sets(&recipe, &|_| true);
+        let blends: Vec<f64> = sets.iter().map(|s| s.blend).collect();
+        assert_eq!(blends, [0.0, 0.3], "the mark wears none");
+        assert!(sets[1].positions.iter().all(|p| p[0] > 2.5));
+    }
 
     #[test]
     fn a_holes_faces_wear_the_image_of_the_piece_it_cuts() {

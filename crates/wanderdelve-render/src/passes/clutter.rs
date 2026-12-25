@@ -478,7 +478,11 @@ impl ClutterPass {
             let picture = match part.wears {
                 Wears::Plain => None,
                 Wears::Picture(key) => Some(key),
-                Wears::Overlay(_) | Wears::Ground | Wears::Marks | Wears::Blended => continue,
+                Wears::Overlay(_)
+                | Wears::Ground
+                | Wears::Marks
+                | Wears::Blended
+                | Wears::BlendedOverlay(_) => continue,
             };
             if let Some(key) = &picture
                 && !self.pictures.contains_key(key)

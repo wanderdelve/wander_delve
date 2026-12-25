@@ -106,6 +106,11 @@ fn picked(swatch: vec3<u32>, own: u32) -> vec3<f32> {
 
 @vertex
 fn vs(in: ObjectIn, @builtin(instance_index) copy: u32) -> ObjectOut {
+    return standing(in, copy);
+}
+
+// Copy `copy`'s corner `in`, standing where it's placed.
+fn standing(in: ObjectIn, copy: u32) -> ObjectOut {
     // Standing along the surface beneath, as its ground pieces lie, each corner as high over it
     // as it's over the copy's foot, so what rests on the surface or on a ground piece follows a
     // slope and stays upright. Level for a copy of a kind with no ground pieces.
@@ -138,21 +143,26 @@ fn lit_object(in: ObjectOut, color: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     return to_srgb(lit(color, normal) + color * in.placed * air_facing(in.way, normal));
 }
 
-fn drawn(in: ObjectOut) -> vec4<f32> {
-    var color = in.color;
-    if in.edge_on > 0.0 {
-        let e = in.edge_dist;
-        let d = min(min(e.x, e.y), min(e.z, e.w));
-        let rim = min(EDGE_FT, 0.3 * min(e.x + e.y, e.z + e.w));
-        let line = 1.0 - smoothstep(0.0, rim * 0.35, d);
-        let band = smoothstep(rim * 0.25, rim * 0.5, d) * (1.0 - smoothstep(rim * 0.6, rim, d));
-        var k = mix(1.0, 0.5, line) * (1.0 + 0.14 * band);
-        // Sides lighter up toward their head, as if lit from above.
-        if in.edge_on > 0.75 {
-            k *= mix(0.8, 1.06, clamp(e.z / max(e.z + e.w, 0.001), 0.0, 1.0));
-        }
-        color *= k;
+// How a face's paint shades it at a point `e` in from its edges, left, right, foot and head, the
+// face edged as `on` says: 1 a side, 0.5 a top or bottom, 0 not.
+fn edge_paint(e: vec4<f32>, on: f32) -> f32 {
+    if on <= 0.0 {
+        return 1.0;
     }
+    let d = min(min(e.x, e.y), min(e.z, e.w));
+    let rim = min(EDGE_FT, 0.3 * min(e.x + e.y, e.z + e.w));
+    let line = 1.0 - smoothstep(0.0, rim * 0.35, d);
+    let band = smoothstep(rim * 0.25, rim * 0.5, d) * (1.0 - smoothstep(rim * 0.6, rim, d));
+    var k = mix(1.0, 0.5, line) * (1.0 + 0.14 * band);
+    // Sides lighter up toward their head, as if lit from above.
+    if on > 0.75 {
+        k *= mix(0.8, 1.06, clamp(e.z / max(e.z + e.w, 0.001), 0.0, 1.0));
+    }
+    return k;
+}
+
+fn drawn(in: ObjectOut) -> vec4<f32> {
+    let color = in.color * edge_paint(in.edge_dist, in.edge_on);
     let normal = normalize(in.normal);
     let shaded = lit_object(in, color, normal);
     return vec4<f32>(fogged(shaded, in.at), 1.0);

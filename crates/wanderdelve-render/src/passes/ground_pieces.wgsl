@@ -7,7 +7,8 @@
 // lies on the surface, its colour full in its middle and fading out into the surface toward its
 // outline, broken by noise. In a cave, both are lit and textured as its floor is (caves.wgsl). A blended piece keeps
 // its colour but fades out near its foot, drawn see-through over the surface and any marks on
-// it, so it rises out of whatever's there. All lie along the surface's slope at the copy's foot.
+// it, so it rises out of whatever's there, its tiled images fading with it. All lie along the
+// surface's slope at the copy's foot.
 
 // Baked ground, as ground.wgsl has it.
 const BAKED_LEVELS: u32 = 5u;
@@ -61,7 +62,7 @@ const UNDER_OWN: f32 = 0.0;
 const UNDER_GROUND: f32 = 1.0;
 const UNDER_CAVE: f32 = 3.0;
 // What a mark's corners carry in edge_on (objects/build.rs's MARK).
-const MARK: f32 = 1.0;
+const MARK: f32 = 2.0;
 // How far over the surface a ground piece's faces take to ease from the surface's slope to their
 // own, feet.
 const EASE_FT: f32 = 0.5;
@@ -88,6 +89,9 @@ struct GroundOut {
     @location(12) @interpolate(flat) floor: vec4<f32>,
     // How high over its foot a blended piece fades into the surface.
     @location(13) @interpolate(flat) blend: f32,
+    // A blended piece's corner's way in from its face's edges, and whether its face is edged.
+    @location(14) edge: vec4<f32>,
+    @location(15) @interpolate(flat) edge_on: f32,
 }
 
 @vertex
@@ -135,7 +139,9 @@ fn vs_ground(in: ObjectIn, @builtin(instance_index) copy: u32) -> GroundOut {
     out.slope = slope;
     out.rise = local.y;
     out.floor = floor;
-    out.blend = in.edge_dist.z;
+    out.blend = in.uv.x;
+    out.edge = in.edge_dist;
+    out.edge_on = select(in.edge_on, 0.0, mark >= MARK);
     return out;
 }
 
@@ -300,15 +306,20 @@ fn fs_mark_fading(in: GroundOut) -> Faded {
     return Faded(drawn_mark(in), left & ~samples_of(in.fades.y, in.clip.xy, in.own));
 }
 
-// A piece fading into the surface near its foot: its own colour, lit by its own faces, which ease
-// into the surface's up toward its foot, and as see-through as it's near, through a ragged line.
+// How much of a piece fading into the surface over `height` feet shows `rise` feet over it, at
+// `p`: none at its foot, all past its height, through a ragged line.
+fn blend_shown(rise: f32, height: f32, p: vec2<f32>) -> f32 {
+    let grain = ground_noise(p * 2.3) * 0.6 + ground_noise(p * 6.1) * 0.4;
+    return smoothstep(0.0, 1.0, rise / max(height, 0.01) + (grain - 0.5) * 0.8);
+}
+
+// A piece fading into the surface near its foot: its own colour, its faces edged, lit by its own
+// faces, which ease into the surface's up toward its foot, and as see-through as it's near.
 fn drawn_blend(in: GroundOut) -> vec4<f32> {
-    let height = max(in.blend, 0.01);
-    let up = smoothstep(0.0, height, in.rise);
+    let up = smoothstep(0.0, max(in.blend, 0.01), in.rise);
     let normal = normalize(mix(surface_up(in), normalize(in.normal), up));
-    let grain = ground_noise(in.at.xz * 2.3) * 0.6 + ground_noise(in.at.xz * 6.1) * 0.4;
-    let shown = smoothstep(0.0, 1.0, in.rise / height + (grain - 0.5) * 0.8);
-    return vec4<f32>(shaded(in.color, normal, in), shown);
+    let color = in.color * edge_paint(in.edge, in.edge_on);
+    return vec4<f32>(shaded(color, normal, in), blend_shown(in.rise, in.blend, in.at.xz));
 }
 
 @fragment
@@ -320,4 +331,29 @@ fn fs_blend(in: GroundOut) -> @location(0) vec4<f32> {
 fn fs_blend_fading(in: GroundOut) -> Faded {
     let left = samples_of(in.fades.x, in.clip.xy, in.own);
     return Faded(drawn_blend(in), left & ~samples_of(in.fades.y, in.clip.xy, in.own));
+}
+
+// An image tiled over a piece fading into the surface, standing as objects.wgsl's overlays do,
+// carrying how far over its foot each corner is and how high its piece fades, in edge_dist.
+@vertex
+fn vs_blended_overlay(in: ObjectIn, @builtin(instance_index) copy: u32) -> ObjectOut {
+    var out = standing(in, copy);
+    out.edge_dist = vec4<f32>(leaned(in.at * in.scale, in.turn).y, in.edge_dist.x, 0.0, 0.0);
+    return out;
+}
+
+// The image, fading with its piece.
+fn drawn_blended_overlay(in: ObjectOut) -> vec4<f32> {
+    let seen = drawn_overlay(in);
+    return vec4<f32>(seen.rgb, seen.a * blend_shown(in.edge_dist.x, in.edge_dist.y, in.at.xz));
+}
+
+@fragment
+fn fs_blended_overlay(in: ObjectOut) -> @location(0) vec4<f32> {
+    return drawn_blended_overlay(in);
+}
+
+@fragment
+fn fs_blended_overlay_fading(in: ObjectOut) -> Faded {
+    return faded(in, drawn_blended_overlay(in));
 }

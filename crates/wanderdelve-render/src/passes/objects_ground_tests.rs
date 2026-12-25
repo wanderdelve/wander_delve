@@ -172,10 +172,16 @@ fn a_blended_piece_keeps_its_shape_and_colour_and_says_how_high_it_fades() {
         "just the box"
     );
     let blended = ground_mesh(&recipe, &[], Lying::Blended).unwrap();
-    assert!(blended.edge_dist.iter().all(|d| (d[2] - 0.4).abs() < 1e-6));
+    assert_eq!(blended.blend.len(), blended.positions.len());
+    assert!(blended.blend.iter().all(|&b| (b - 0.4).abs() < 1e-6));
     assert!(
-        blended.colors.iter().all(|c| c[0] > 0.9 && c[1] < 0.1),
-        "its own colour"
+        blended.colors.iter().all(|c| c[0] > 0.6 && c[1] < 0.1),
+        "its own colour, shaded up its height"
+    );
+    let reds: Vec<f32> = blended.colors.iter().map(|c| c[0]).collect();
+    assert!(
+        reds.iter().any(|&r| r != reds[0]),
+        "shaded as a standing piece is"
     );
     assert!(blended.positions.iter().any(|p| p[1] > 0.4), "keeping its shape");
     assert!(ground_mesh(&recipe, &[], Lying::Ground).is_none());
@@ -203,4 +209,18 @@ impl TileSource for Bumpy {
         let bump = if (x - 2.0).hypot(z) < 1.2 { 0.4 } else { 0.0 };
         vec![[bump, 20.0]]
     }
+}
+
+#[test]
+fn a_blended_box_keeps_its_edges_painted() {
+    let recipe: Recipe = serde_json::from_value(json!({
+        "palette": [{"color": "#808080"}],
+        "pieces": [
+            {"type": "box", "size": [2, 1, 2], "at": [0, 0.3, 0], "turn": [0, 0, 0], "color": 0, "blend": 0.3}
+        ]
+    }))
+    .unwrap();
+    let blended = ground_mesh(&recipe, &[], Lying::Blended).unwrap();
+    assert!(blended.edge_on.iter().any(|&on| on > 0.0 && on < MARK));
+    assert!(blended.edge_dist.iter().any(|d| d.iter().any(|&e| e > 0.0)));
 }
