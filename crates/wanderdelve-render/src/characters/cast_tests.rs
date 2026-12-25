@@ -132,7 +132,7 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
     // A body on a skeleton no frame builds stands as a person; the slime is built on its own.
     assert_eq!(figures.len(), 4);
     assert_eq!(figures[1].matrices.len(), figures[2].matrices.len());
-    assert_eq!(figures[3].matrices.len(), 4, "the slime's bones");
+    assert_eq!(figures[3].matrices.len(), 6, "the slime's bones");
     let again = cast.frame(&kit, &units, 0.1);
     assert_eq!(again[0].mesh.id, figures[0].mesh.id, "made once");
     assert_ne!(again[1].matrices, figures[1].matrices, "the orc runs on");

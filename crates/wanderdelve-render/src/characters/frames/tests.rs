@@ -466,3 +466,51 @@ fn a_chimeras_other_heads_wings_and_tail_move() {
     let stings = turning("chimera", "Swipe", &["sting_01".to_string()])[0];
     assert!(stings > 0.6, "its tail strikes only {stings:.2}");
 }
+
+#[test]
+fn a_slime_glides_on_the_ground_its_front_reaching_and_its_back_following() {
+    let bodies = with_variants(creature_bodies());
+    for body in ["slime", "jelly", "ooze"] {
+        let look = Look {
+            body: body.into(),
+            height: 2.0,
+            ..Look::default()
+        };
+        let mesh = mesh(&look, &bodies).unwrap();
+        let names: Vec<&str> = mesh.bones.iter().map(|b| b.name.as_str()).collect();
+        // Its foot is carried by its two halves, front and back.
+        for half in ["front", "back"] {
+            let i = names.iter().position(|n| *n == half).unwrap() as u16;
+            assert!(mesh.skin_index.contains(&i), "nothing of {body} is on {half}");
+        }
+        let clips = super::posed(&look, &bodies);
+        for name in ["Walk_Loop", "Run_Fwd_Loop"] {
+            let clip = clips.iter().find(|c| c.name == name).unwrap();
+            let (mut reach, mut draw) = ((0.0f64, 0), (0.0f64, 0));
+            for i in 0..40 {
+                let q = (clip.pose)(clip.duration * f64::from(i) / 40.0);
+                assert!(
+                    q.pelvis.unwrap_or([0.0; 3])[1].abs() < 1e-9,
+                    "{body} leaves the ground in {name}"
+                );
+                let z = |b: &str| q.stretch_of(b).map_or(1.0, |s| s[2]);
+                if z("front") > reach.0 {
+                    reach = (z("front"), i);
+                }
+                if 1.0 - z("back") > draw.0 {
+                    draw = (1.0 - z("back"), i);
+                }
+            }
+            assert!(
+                reach.0 > 1.3 && draw.0 > 0.2,
+                "{body} {name}: reach {reach:?}, draw {draw:?}"
+            );
+            // The back draws in most a beat after the front reaches out most.
+            let lag = (draw.1 + 40 - reach.1) % 40;
+            assert!(
+                (4..=16).contains(&lag),
+                "{body} {name}: the back follows {lag}/40 behind"
+            );
+        }
+    }
+}

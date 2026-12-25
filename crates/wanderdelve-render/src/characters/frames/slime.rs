@@ -1,5 +1,8 @@
-//! Slimes: jelly that squashes and stretches as it moves, hopping, built on the new bodies. Its `body` bone sits at the middle of its
-//! base, so stretching it squashes the slime onto the ground; its `top` bone sways the upper half.
+//! Slimes: jelly that squashes and stretches as it moves, gliding along the ground, built on the
+//! new bodies. Its `body` bone sits at the middle of its base, so stretching it squashes the slime
+//! onto the ground; its `top` bone sways the upper half. Under it, `front` and `back`, at the same
+//! place, carry the front and back halves of its foot, so stretching one reaches that half out or
+//! draws it in.
 //!
 //! A wisp is a glowing orb on the same bones, floating, motes of light circling it on an `orbit`
 //! bone. It's drawn glowing.
@@ -43,7 +46,31 @@ fn joints(wisp: bool) -> Vec<Joint> {
         joint("pelvis", Some("root"), [0.0, 0.0, 0.0]),
         joint("body", Some("pelvis"), [0.0, 0.0, 0.0]),
         joint("top", Some("body"), [0.0, 0.45, 0.0]),
+        joint("front", Some("body"), [0.0, 0.0, 0.0]),
+        joint("back", Some("body"), [0.0, 0.0, 0.0]),
     ]
+}
+
+/// The foot's corners moved from `body` onto `front` or `back`, by the half they're in. Both sit
+/// where `body` does, so a corner on the line between moves the same on either.
+fn split_foot(mut mesh: BodyMesh) -> BodyMesh {
+    let bone = |name: &str| mesh.bones.iter().position(|b| b.name == name).map(|i| i as u16);
+    let (Some(body), Some(front), Some(back)) = (bone("body"), bone("front"), bone("back")) else {
+        return mesh;
+    };
+    for c in 0..mesh.positions.len() / 3 {
+        let half = if mesh.positions[c * 3 + 2] >= 0.0 {
+            front
+        } else {
+            back
+        };
+        for w in c * 4..c * 4 + 4 {
+            if mesh.skin_index[w] == body && mesh.skin_weight[w] > 0.0 {
+                mesh.skin_index[w] = half;
+            }
+        }
+    }
+    mesh
 }
 
 /// The mesh of a look, its scale the look's height: a wisp, or one of the slimes the body's
@@ -66,9 +93,9 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         wide: wide as f32,
         s: s / crate::characters::toon::beast::slime::tall(style),
     };
-    Some(crate::characters::toon::beast::slime::mesh(
+    Some(split_foot(crate::characters::toon::beast::slime::mesh(
         &shape, &painter, &canonical,
-    ))
+    )))
 }
 
 /// A ball of light: a pale core inside a shell of the glow color, wisps of it trailing below, and
@@ -125,14 +152,18 @@ fn squash(pose: &mut Pose, k: f64) {
     pose.stretch("body", [across, y, across]);
 }
 
-/// A hop at phase `u`: squashed as it lands and pushes off, stretched in the air.
-fn hop(u: f64, high: f64, forward: f64) -> Pose {
-    let air = (PI * u).sin();
-    let squeeze = 0.25 * (TAU * u).cos().max(0.0) - 0.15 * air;
+/// A glide at phase `u`, never leaving the ground: its front reaches out ahead, its back draws
+/// up after it a beat behind, and its top rolls forward over them, swelling as the front reaches
+/// and settling as the back catches up. `reach` is how far, against its own length.
+fn glide(u: f64, reach: f64) -> Pose {
+    let wave = |lag: f64| 0.5 - 0.5 * (TAU * (u - lag)).cos();
+    let (out, up, over) = (wave(0.0), wave(0.3), wave(0.15));
     let mut q = Pose::default();
-    q.turn("top", [-0.15 * forward * (TAU * u).cos(), 0.0, 0.0]);
-    squash(&mut q, squeeze);
-    q.lift([0.0, high * air * air, 0.0]);
+    q.stretch("front", [1.0 - 0.15 * reach * out, 1.0, 1.0 + reach * out]);
+    q.stretch("back", [1.0, 1.0, 1.0 - 0.6 * reach * up]);
+    q.turn("top", [0.35 * reach * (over - 0.5), 0.0, 0.0]);
+    squash(&mut q, 0.4 * reach * (up - over));
+    q.lift([0.0, 0.0, 0.25 * reach * (over - 0.5)]);
     q
 }
 
@@ -145,8 +176,8 @@ fn slime_poses() -> Vec<Posed> {
             squash(&mut q, 0.06 * (TAU * u).sin());
             q
         }),
-        Posed::new("Walk_Loop", 0.9, 1.4, |t| hop(t / 0.9, 0.35, 1.0)),
-        Posed::new("Run_Fwd_Loop", 0.55, 3.5, |t| hop(t / 0.55, 0.6, 1.6)),
+        Posed::new("Walk_Loop", 1.0, 1.4, |t| glide(t / 1.0, 0.45)),
+        Posed::new("Run_Fwd_Loop", 0.6, 3.5, |t| glide(t / 0.6, 0.7)),
         // Up tall, then over and down onto what's ahead.
         Posed::new("Engulf", 1.2, 0.0, |t| {
             let u = t / 1.2;
