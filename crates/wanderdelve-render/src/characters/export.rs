@@ -546,6 +546,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
             sliders: &SLIDERS,
             shader_marks: frames::rebuilt(body, bodies),
             by_paint: false,
+            covering: None,
         },
     )
 }
@@ -576,6 +577,7 @@ pub fn export_person(body_type: &str, choices: &[Choice], baked: Option<&Baked>)
         sliders: &sliders,
         shader_marks: false,
         by_paint: true,
+        covering: Some(("armor:head", &["hair", "jewelry"])),
     };
     let mut model = export_with("humanoid", &plain_raw, &person, choices, &clips, how);
     model.extras["person"] = json!(body_type);
@@ -591,6 +593,9 @@ struct How<'a> {
     /// Whether an option changes a part only where it paints it otherwise, not where it's
     /// merely shown in another color.
     by_paint: bool,
+    /// The options of one key that can cover others' parts, and the keys of those they can
+    /// cover: a helm, over hair and a crown.
+    covering: Option<(&'a str, &'a [&'a str])>,
 }
 
 /// A model of the look `plain_raw`, as `build` makes it (with its paints by area where asked),
@@ -608,6 +613,7 @@ fn export_with(
         sliders,
         shader_marks,
         by_paint,
+        covering,
     } = how;
     let plain_raw = plain_raw.clone();
     let plain = build(&plain_raw, true);
@@ -630,6 +636,24 @@ fn export_with(
         parts.push(part);
     }
     let mut options = Vec::new();
+    // The parts each option that can be covered adds, by itself.
+    let coverable: Vec<(&Choice, Vec<String>)> = match covering {
+        Some((_, under)) => choices
+            .iter()
+            .filter(|o| under.contains(&o.key.as_str()))
+            .map(|o| {
+                let alone = pieces(&build(&patched(&plain_raw, &o.patch), false));
+                (
+                    o,
+                    alone
+                        .into_keys()
+                        .filter(|n| !plain_pieces.contains_key(n))
+                        .collect(),
+                )
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     for choice in choices {
         let raw = patched(&plain_raw, &choice.patch);
         let with = build(&raw, true);
@@ -677,6 +701,20 @@ fn export_with(
             names.push(variant);
         }
         let mut option = json!({"key": choice.key, "value": choice.value, "parts": names, "hides": hides});
+        // The parts others add that it takes away, worn together.
+        if covering.is_some_and(|(key, _)| key == choice.key) {
+            let mut covers: Vec<String> = Vec::new();
+            for (other, adds) in &coverable {
+                let both = pieces(&build(&patched(&raw, &other.patch), false));
+                for name in adds.iter().filter(|n| !both.contains_key(*n)) {
+                    if !covers.contains(name) {
+                        covers.push(name.clone());
+                    }
+                }
+            }
+            covers.sort();
+            option["covers"] = json!(covers);
+        }
         if flesh {
             let wears: Vec<Value> = with.wear_list.iter().map(wear_value).collect();
             option["wear"] = wears.first().cloned().unwrap_or(Value::Null);

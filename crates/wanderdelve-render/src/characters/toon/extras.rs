@@ -165,6 +165,7 @@ pub(super) fn build(b: &mut Build, look: &Look, j: &Joints, k: f32, c: &Colors, 
         let b = &extra[extra.iter().position(|b| b.name == name).expect("an extra bone")];
         Vec3::new(b.at[0] as f32, b.at[1] as f32, b.at[2] as f32)
     };
+    b.part = super::TAIL_PART;
     if let Some(t) = tail_of(&look.tail) {
         let n = t.points.len() - 1;
         let mut points: Vec<Vec3> = (1..=n).map(|i| at(&format!("tail_0{i}"))).collect();
@@ -216,12 +217,14 @@ pub(super) fn build(b: &mut Build, look: &Look, j: &Joints, k: f32, c: &Colors, 
             cone(b, end, end + way * (0.25 * k), 0.1 * k, 0.025 * k, c.skin, last);
         }
     }
+    b.part = super::WINGS_PART;
     match look.wings.as_str() {
         "bat" => bat(b, j, k, c, extra, 1.0, &at),
         "small" => bat(b, j, k, c, extra, 0.6, &at),
         "feather" => feather(b, k, c, extra, &at),
         _ => {}
     }
+    b.part = super::BODY_PART;
 }
 
 /// A face seen from both sides, each corner on its own bone.

@@ -288,6 +288,9 @@ fn a_person_put_back_together_from_their_model_is_the_person_built() {
         ("armor:hands", "chain-savage"),
         ("armor:legs", "cloth"),
         ("armor:hands", "chain"),
+        ("nose", "broad"),
+        ("jewelry", "crown"),
+        ("armor:head", "chain"),
     ];
     let some: Vec<Choice> = choices()
         .into_iter()
@@ -304,15 +307,18 @@ fn a_person_put_back_together_from_their_model_is_the_person_built() {
             (json!({"build": 0.2, "legs": 0.9, "jaw": 0.0, "head": 0.7}), false),
         ] {
             let mut raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "long", "ears": "pointed",
+                "nose": "broad", "jewelry": ["crown"],
                 "colors": {"skin": "#c08060", "hair": "#402010", "primary": "#8080c0", "secondary": "#604020"},
                 "armor": {"chest": {"type": "plate", "colors": ["#808080", "#404040"]},
                           "feet": {"type": "leather", "colors": ["#808080", "#404040"]},
                           "legs": {"type": "cloth", "style": "tattered", "colors": ["#808080", "#404040"]},
                           "hands": {"type": "chain", "style": "savage", "colors": ["#808080", "#404040"]}}});
+            // A coif, covering the hair and the crown.
             if !worn {
                 for slot in ["legs", "hands"] {
                     raw["armor"][slot]["style"] = json!("fine");
                 }
+                raw["armor"]["head"] = json!({"type": "chain", "colors": ["#808080", "#404040"]});
             }
             for (k, v) in sliders.as_object().unwrap() {
                 raw[k] = v.clone();

@@ -712,9 +712,10 @@ fn shade(c: [f32; 3], f: f32) -> [f32; 3] {
     c.map(|v| (v * f).min(1.0))
 }
 
-/// The parts a body's corners belong to, by their places: its own, its hair, and its armor by
-/// slot.
-const PARTS: [&str; 9] = [
+/// The parts a body's corners belong to, by their places: its own, its hair, its armor by slot,
+/// its beard, and each thing it can have on besides, so a model of it can put any of them on
+/// together.
+const PARTS: [&str; 23] = [
     "body",
     "hair",
     "armor:head",
@@ -724,6 +725,20 @@ const PARTS: [&str; 9] = [
     "armor:legs",
     "armor:feet",
     "beard",
+    "ears",
+    "horns",
+    "nose",
+    "tusks",
+    "tail",
+    "wings",
+    "glasses",
+    "sideburns",
+    "scar",
+    "eyepatch",
+    "warpaint",
+    "earrings",
+    "necklace",
+    "crown",
 ];
 /// The regions a body is built in: what it always has, then a region for each armor slot. A
 /// region's shape comes from its own slot's piece alone, whatever the others wear: chest, hands,
@@ -740,6 +755,20 @@ const SHOULDERS: u8 = 6;
 const BODY_PART: u16 = 0;
 const HAIR_PART: u16 = 1;
 const BEARD_PART: u16 = 8;
+const EARS_PART: u16 = 9;
+const HORNS_PART: u16 = 10;
+const NOSE_PART: u16 = 11;
+const TUSKS_PART: u16 = 12;
+const TAIL_PART: u16 = 13;
+const WINGS_PART: u16 = 14;
+const GLASSES_PART: u16 = 15;
+const SIDEBURNS_PART: u16 = 16;
+const SCAR_PART: u16 = 17;
+const EYEPATCH_PART: u16 = 18;
+const WARPAINT_PART: u16 = 19;
+const EARRINGS_PART: u16 = 20;
+const NECKLACE_PART: u16 = 21;
+const CROWN_PART: u16 = 22;
 
 /// Armor's types, as a body builds them.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1288,6 +1317,7 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
     }
     b.part = BODY_PART;
     // A necklace: beads lying on the torso round the collar, dipping to its pendant on the chest.
+    b.part = NECKLACE_PART;
     if necklace {
         let metal = c.metal;
         let top = j.shoulder.y + 0.1;
@@ -1312,6 +1342,7 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
             6,
         );
     }
+    b.part = BODY_PART;
     // Shoulder armor: a cloth mantle over both shoulders, cut as a circle round the neck: it lies
     // on the chest and back just outside the torso, slopes straight from the neck along the
     // shoulders, then falls over the tops of the arms to a trimmed hem. Otherwise a piece rides on
@@ -1827,13 +1858,19 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                 hair,
             );
         }
+        b.part = EARS_PART;
         ear(b, look, hc, h, s, side(-h * 0.02), shade(skin, 0.92));
+        b.part = BODY_PART;
     }
+    b.part = HORNS_PART;
     horns(b, look, hc, h, c.horn);
+    b.part = BODY_PART;
     if let Some(m) = &snout {
         muzzle_parts(b, m, hc, hr.z, h, skin);
     } else {
+        b.part = NOSE_PART;
         nose(b, look, &feature, h, shade(skin, 0.95));
+        b.part = BODY_PART;
     }
     // A snout has its own mouth.
     let mouth_y = -h * 0.21;
@@ -1890,6 +1927,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         "large" => 0.2,
         _ => 0.0,
     };
+    b.part = TUSKS_PART;
     if tusk > 0.0 {
         let ivory = c.horn;
         for s in [-1.0f32, 1.0] {
@@ -2032,6 +2070,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     // Face markings and wear: glasses, sideburns, a scar, an eyepatch and war paint.
     let wears = |what: &str| look.face.iter().any(|f| f == what);
     let (eye_x, eye_y) = (h * 0.16, h * 0.02);
+    b.part = GLASSES_PART;
     if wears("glasses") {
         let frame = [0.12, 0.1, 0.09];
         for s in [-1.0f32, 1.0] {
@@ -2058,6 +2097,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             6,
         );
     }
+    b.part = SIDEBURNS_PART;
     if wears("sideburns") && look.hair != "bald" {
         for s in [-1.0f32, 1.0] {
             let mid = -h * 0.06;
@@ -2071,6 +2111,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             );
         }
     }
+    b.part = SCAR_PART;
     if wears("scar") {
         let scar = [skin[0] * 0.55, skin[1] * 0.3, skin[2] * 0.3];
         for i in 0..5 {
@@ -2085,6 +2126,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             );
         }
     }
+    b.part = EYEPATCH_PART;
     if wears("eyepatch") {
         let patch = [0.08, 0.07, 0.06];
         feature(
@@ -2108,6 +2150,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             false,
         );
     }
+    b.part = WARPAINT_PART;
     if wears("warpaint") {
         let paint = c.paint;
         for s in [-1.0f32, 1.0] {
@@ -2127,6 +2170,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     // Jewelry: earrings, a necklace, and a crown over the hair unless something's worn there.
     let has = |what: &str| look.jewelry.iter().any(|j| j == what);
     let metal = c.metal;
+    b.part = EARRINGS_PART;
     if has("earrings") {
         for s in [-1.0f32, 1.0] {
             let ear_high = -h * 0.02;
@@ -2140,6 +2184,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             );
         }
     }
+    b.part = CROWN_PART;
     if has("crown") && helm.is_none() {
         let base = hc + up * (h * 0.3);
         b.tube(
@@ -2175,6 +2220,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             );
         }
     }
+    b.part = BODY_PART;
     // A coif or a helm covers the hair; a hat sits over it.
     let covered = is(helm, Kind::Chain) || is(helm, Kind::Plate);
     if !covered {

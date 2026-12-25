@@ -117,6 +117,8 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         .collect();
     let mut bare = false;
     let mut flesh_wear = None;
+    // What a picked option covers, such as hair under a helm, whichever came first.
+    let mut covered: Vec<String> = Vec::new();
     for o in x["options"].as_array().into_iter().flatten() {
         let (Some(key), Some(value)) = (o["key"].as_str(), o["value"].as_str()) else {
             continue;
@@ -146,6 +148,17 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
             bare = o["bare"].as_bool().unwrap_or(false);
             flesh_wear = o.get("wear").filter(|w| !w.is_null()).map(wear_of);
         }
+        covered.extend(
+            o["covers"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string),
+        );
+    }
+    for c in &covered {
+        on.remove(c);
     }
     // Each target's weight: how far the look's slider is from the plain look's, toward that end.
     let weights: Vec<f32> = model
