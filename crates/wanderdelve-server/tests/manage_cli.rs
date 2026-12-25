@@ -476,3 +476,50 @@ fn a_game_in_an_older_format_says_so_and_upgrade_tries_its_format_first() {
     assert!(refused.contains("nothing upgrades"), "{refused}");
     assert!(!root.join("games/mine/before-upgrade").exists());
 }
+
+#[test]
+fn game_upgrade_moves_a_game_in_an_older_format_to_the_newest_world_in_one_run() {
+    use wanderdelve_game::installed::Packages;
+    use wanderdelve_game::testing::{STEPS, newer_small, old_game};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    old_game(root, "mine", "Mine");
+    let folder = root.join("games/mine");
+    let installed = Packages::with_steps(wanderdelve_server::manage::packages_dir(root), STEPS);
+    let version = || {
+        let game = wanderdelve_game::Game::read(&folder).unwrap();
+        game.world_pin().unwrap().version.to_string()
+    };
+
+    // With no newer World, the formats are all there is to it.
+    let said = manage_cli::upgrade(root, &installed, &folder, true).unwrap();
+    assert!(
+        said.starts_with("Upgraded small 1.0 to this app's formats.\n"),
+        "{said}"
+    );
+    assert!(said.contains("\nIt's kept as it was in "), "{said}");
+    assert_eq!(version(), "1.0");
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    old_game(root, "mine", "Mine");
+    let folder = root.join("games/mine");
+    let installed = Packages::with_steps(wanderdelve_server::manage::packages_dir(root), STEPS);
+    newer_small(root, "1.1", &[]);
+    let said = manage_cli::upgrade(root, &installed, &folder, true).unwrap();
+    assert!(
+        said.starts_with("Upgraded small 1.0 to this app's formats.\n"),
+        "{said}"
+    );
+    assert!(
+        said.contains("\nUpgraded it:\n  small 1.0 to 1.1\n"),
+        "and then to the newest World: {said}"
+    );
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    assert_eq!(game.world_pin().unwrap().version.to_string(), "1.1");
+    assert!(
+        wanderdelve_server::manage::row(root, &folder)
+            .format_upgrade
+            .is_none()
+    );
+}

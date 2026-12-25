@@ -73,31 +73,8 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
         },
         GameAction::Upgrade { game, yes } => {
             let folder = game_folder(root, game)?;
-            let kept = folder.join(wanderdelve_game::BEFORE_UPGRADE);
-            if manage::row(root, &folder).format_upgrade.is_some() {
-                let up = manage::upgrade_format(root, &folder)?;
-                let mut said = format!(
-                    "Upgraded {up} to this app's formats.\nIt's kept as it was in {}.",
-                    kept.display()
-                );
-                if let Some(need) = manage::players_need(&up) {
-                    said.push_str(&format!("\n{need}"));
-                }
-                return Ok(said);
-            }
-            if !*yes {
-                let up = manage::upgrade_preview(root, &folder)?;
-                return Ok(format!(
-                    "{}\nRun it again with --yes to upgrade it.",
-                    upgrade_said(&up, "It would move")
-                ));
-            }
-            let up = manage::upgrade(root, &folder)?;
-            Ok(format!(
-                "{}\nIt's kept as it was in {}.",
-                upgrade_said(&up, "Upgraded it"),
-                kept.display()
-            ))
+            let installed = wanderdelve_game::installed::Packages::new(manage::packages_dir(root));
+            upgrade(root, &installed, &folder, *yes)
         }
         GameAction::Supply { game, zip } => {
             let folder = game_folder(root, game)?;
@@ -105,6 +82,48 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
             Ok(format!("Supplied it. {}", manage::row(root, &folder).summary()))
         }
     }
+}
+
+/// Upgrades the Game at `folder` in data folder `root`: to this app's formats first, with the
+/// steps `installed` gives, if it's in an older one, then to the newest World installed, which
+/// only `yes` does and otherwise it says what that would do.
+pub fn upgrade(
+    root: &Path,
+    installed: &wanderdelve_game::installed::Packages,
+    folder: &Path,
+    yes: bool,
+) -> Result<String, String> {
+    let kept = folder.join(wanderdelve_game::BEFORE_UPGRADE);
+    let mut said = Vec::new();
+    if manage::row(root, folder).format_upgrade.is_some() {
+        let up = manage::upgrade_format_with(installed, folder)?;
+        said.push(format!("Upgraded {up} to this app's formats."));
+        if let Some(need) = manage::players_need(&up) {
+            said.push(need);
+        }
+        let game = wanderdelve_game::Game::read(folder).map_err(|e| e.to_string())?;
+        let newer = game
+            .upgrade(installed.dir())
+            .map_err(|e| e.to_string())?
+            .is_some();
+        // A World move keeps a copy of its own, in this one's place.
+        if !yes || !newer {
+            said.push(format!("It's kept as it was in {}.", kept.display()));
+        }
+        if !newer {
+            return Ok(said.join("\n"));
+        }
+    }
+    if !yes {
+        let up = manage::upgrade_preview(root, folder)?;
+        said.push(upgrade_said(&up, "It would move"));
+        said.push("Run it again with --yes to upgrade it.".into());
+        return Ok(said.join("\n"));
+    }
+    let up = manage::upgrade(root, folder)?;
+    said.push(upgrade_said(&up, "Upgraded it"));
+    said.push(format!("It's kept as it was in {}.", kept.display()));
+    Ok(said.join("\n"))
 }
 
 /// What an upgrade moves and does to the characters, after `moves`.
