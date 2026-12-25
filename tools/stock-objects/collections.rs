@@ -154,4 +154,8 @@ pub const ALL: &[Collection] = &[
         name: "hive",
         build: crate::hive::build,
     },
+    Collection {
+        name: "plague",
+        build: crate::plague::build,
+    },
 ];

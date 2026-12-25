@@ -102,6 +102,10 @@ pub enum Paint {
     ChitinRim,
     /// Insect ichor, a glowing yellow-green.
     Ichor,
+    /// Plague slime, a bright sick green that glows.
+    Slime,
+    /// Grime: slime's dark scum, and the filth on a plague cellar's things.
+    Grime,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -187,6 +191,8 @@ impl Paint {
             Chitin => ("#8a5e2c", "chitin"),
             ChitinRim => ("#c49650", "chitin rim"),
             Ichor => ("#c4e050", "ichor"),
+            Slime => ("#8ee03a", "slime"),
+            Grime => ("#4c5432", "grime"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))

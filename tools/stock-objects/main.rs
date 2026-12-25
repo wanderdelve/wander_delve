@@ -79,6 +79,9 @@ mod natural_tests;
 mod paintings;
 #[cfg(test)]
 mod paintings_tests;
+mod plague;
+#[cfg(test)]
+mod plague_tests;
 mod quest;
 #[cfg(test)]
 mod quest_tests;
