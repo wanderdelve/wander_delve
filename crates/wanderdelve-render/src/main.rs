@@ -73,8 +73,8 @@ enum Command {
         out: PathBuf,
     },
     /// Writes every person as model source files, as modular pieces: a body for each body type
-    /// in `people/bodies/`, a piece for each armor slot and type on each in `people/pieces/`, and
-    /// `people/manifest.json` listing them.
+    /// in `bodies/`, a piece for each armor slot and type on each in `pieces/`, each weapon in
+    /// `weapons/`, and `manifest.json` listing them.
     People {
         /// The packages whose clips the bodies carry, folders or zips; later ones win.
         packages: Vec<PathBuf>,
@@ -164,7 +164,7 @@ fn main() -> anyhow::Result<()> {
             records.sort_by(|a: &serde_json::Value, b| a["id"].as_str().cmp(&b["id"].as_str()));
             let origins = people::origins_of(&records);
             let written = people::write(&kit.bodies, kit.baked.as_ref(), &origins, &out)?;
-            println!("{} models in {}", written, out.join("people").display());
+            println!("{} models in {}", written, out.display());
             Ok(())
         }
         Command::Import { from, out } => {

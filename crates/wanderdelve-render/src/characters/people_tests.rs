@@ -233,7 +233,7 @@ fn a_persons_files_read_back_into_a_package_model_put_together_as_their_model_do
         made.push((body_type, model));
     }
     super::people::write_these(written, root.path()).unwrap();
-    let models = super::import::people(&root.path().join("people")).unwrap();
+    let models = super::import::people(root.path()).unwrap();
     let ids: Vec<&str> = models.iter().map(|(id, _)| id.as_str()).collect();
     assert_eq!(ids, ["person-broad", "person-curved"]);
     for ((_, imported), (body_type, model)) in models.iter().zip(&made) {
@@ -295,7 +295,7 @@ fn a_persons_files_read_back_into_a_package_model_put_together_as_their_model_do
             }
         }
     }
-    let weapons = super::import::weapons(&root.path().join("people")).unwrap();
+    let weapons = super::import::weapons(root.path()).unwrap();
     let sword = &weapons.iter().find(|(id, _)| id == "sword-crude").unwrap().1;
     let colors = super::weapons::weapon_mesh_colors(&super::look::Look::default());
     let got = super::weapons::from_model(sword, colors);

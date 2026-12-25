@@ -369,7 +369,7 @@ pub(super) fn person_files(
     out
 }
 
-/// Writes every person's files into folder `out`, under `people/`, with `people/manifest.json`
+/// Writes every person's files into folder `out`, with `manifest.json`
 /// listing them, giving back how many there are.
 pub fn write(
     bodies: &Bodies,
@@ -382,7 +382,7 @@ pub fn write(
 
 /// Writes files `written` into folder `out` as `write` does, giving back how many there are.
 pub fn write_these(written: Vec<Written>, out: &Path) -> anyhow::Result<usize> {
-    let root = out.join("people");
+    let root = out;
     let mut listed = Vec::new();
     for w in written {
         let at = root.join(&w.path);
@@ -396,8 +396,8 @@ pub fn write_these(written: Vec<Written>, out: &Path) -> anyhow::Result<usize> {
         let mut entry = json!({
             "name": w.meta["name"],
             "kind": w.meta["kind"],
-            "model": format!("people/{}.glb", w.path),
-            "meta": format!("people/{}.json", w.path),
+            "model": format!("{}.glb", w.path),
+            "meta": format!("{}.json", w.path),
         });
         for k in ["body", "slot", "type", "hands"] {
             if let Some(v) = w.meta.get(k) {

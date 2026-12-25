@@ -312,12 +312,7 @@ pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
         let Some((_, look_name)) = super::people::BODY_TYPES.iter().find(|(n, _)| *n == name) else {
             return Err(anyhow!("{name} is no body type"));
         };
-        let file = |e: &Value, k: &str| {
-            e[k].as_str()
-                .unwrap_or_default()
-                .trim_start_matches("people/")
-                .to_string()
-        };
+        let file = |e: &Value, k: &str| e[k].as_str().unwrap_or_default().to_string();
         let mut model = import(&read(&file(body, "model"))?, &json(&file(body, "meta"))?)
             .with_context(|| format!("body {name}"))?;
         model.extras["person"] = json!(look_name);
@@ -372,7 +367,7 @@ pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
 /// `<kind>-<style>`: the part the style shows, alone.
 pub fn weapons(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
     let read = |path: &str| -> anyhow::Result<Vec<u8>> {
-        let path = from.join(path.trim_start_matches("people/"));
+        let path = from.join(path);
         std::fs::read(&path).with_context(|| format!("reading {}", path.display()))
     };
     let manifest: Value = serde_json::from_slice(&read("manifest.json")?)?;
@@ -424,26 +419,24 @@ fn put(out: &Path, kind: &str, id: &str, model: &Model) -> anyhow::Result<std::p
 }
 
 /// Makes a package model of each model source folder `from` holds, writing each into folder
-/// `out`, a package's `assets` folder. Each body its `manifest.json` lists becomes
-/// `models/<body>.glb`; with a `people` folder, each person's body with its pieces becomes
+/// `out`, a package's `assets` folder. Each body a creatures' `manifest.json` lists becomes
+/// `models/<body>.glb`. From people's, each body with its pieces becomes
 /// `models/person-<body>.glb` and each weapon's style `weapons/<kind>-<style>.glb`. Each has a
 /// `.json` beside it naming it. Gives back the model files written.
 pub fn write_all(from: &Path, out: &Path) -> anyhow::Result<Vec<std::path::PathBuf>> {
+    let path = from.join("manifest.json");
+    let text = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+    let manifest: Value = serde_json::from_slice(&text)?;
+    if manifest.get("people").is_none() {
+        return write_models(from, out);
+    }
     let mut written = Vec::new();
-    let folk = from.join("people");
-    let has_people = folk.join("manifest.json").exists();
-    if has_people {
-        for (id, model) in people(&folk)? {
-            written.push(put(out, "models", &id, &model)?);
-        }
-        for (id, model) in weapons(&folk)? {
-            written.push(put(out, "weapons", &id, &model)?);
-        }
+    for (id, model) in people(from)? {
+        written.push(put(out, "models", &id, &model)?);
     }
-    if has_people && !from.join("manifest.json").exists() {
-        return Ok(written);
+    for (id, model) in weapons(from)? {
+        written.push(put(out, "weapons", &id, &model)?);
     }
-    written.extend(write_models(from, out)?);
     Ok(written)
 }
 
