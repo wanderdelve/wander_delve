@@ -126,8 +126,13 @@ impl FigureMesh {
     }
 }
 
-/// Each corner's normal, as the average of the faces meeting where it is, weighted by their areas,
-/// corners nearer than a thousandth of a foot being one (characterMesh.js's smoothNormals).
+/// How sharply two faces can meet and still be shaded as one smooth surface, in degrees. Sharper
+/// edges stay hard, as a crease.
+pub const CREASE_DEGREES: f64 = 60.0;
+
+/// Each corner's normal: the average of the faces meeting where it is that turn less than
+/// CREASE_DEGREES from its own face, weighted by their areas, corners nearer than a thousandth of
+/// a foot being one. So gentle curves shade smooth and sharp edges stay hard.
 pub(super) fn smooth_normals(positions: &[f32]) -> Vec<[f32; 3]> {
     let corners = positions.len() / 3;
     let mut places: std::collections::HashMap<[i64; 3], usize> = std::collections::HashMap::new();
@@ -138,33 +143,42 @@ pub(super) fn smooth_normals(positions: &[f32]) -> Vec<[f32; 3]> {
             *places.entry(key).or_insert(next)
         })
         .collect();
-    let mut sums = vec![[0.0f64; 3]; places.len()];
-    let mut faces = vec![[0.0f64; 3]; corners];
-    for f in 0..corners / 3 {
+    let mut faces = vec![[0.0f64; 3]; corners / 3];
+    for (f, n) in faces.iter_mut().enumerate() {
         let p = |c: usize, k: usize| f64::from(positions[(f * 3 + c) * 3 + k]);
         let a = [0, 1, 2].map(|k| p(1, k) - p(0, k));
         let b = [0, 1, 2].map(|k| p(2, k) - p(0, k));
-        let n = cross(a, b);
-        for c in 0..3 {
-            faces[f * 3 + c] = n;
-            let sum = &mut sums[which[f * 3 + c]];
-            for k in 0..3 {
-                sum[k] += n[k];
-            }
-        }
+        *n = cross(a, b);
     }
+    let length = |v: [f64; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    let unit = |v: [f64; 3]| {
+        let l = length(v);
+        if l > 1e-12 { v.map(|x| x / l) } else { [0.0; 3] }
+    };
+    let units: Vec<[f64; 3]> = faces.iter().map(|&n| unit(n)).collect();
+    // The faces with a corner at each place.
+    let mut at_place: Vec<Vec<usize>> = vec![Vec::new(); places.len()];
+    for c in 0..corners {
+        at_place[which[c]].push(c / 3);
+    }
+    let least = CREASE_DEGREES.to_radians().cos();
     (0..corners)
         .map(|c| {
-            let s = sums[which[c]];
-            let length = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt();
-            // Where the faces meeting there cancel out, its own face's, and up for a face with
-            // no size.
-            let f = faces[c];
-            let own = (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
-            let n = if length > 1e-12 {
-                s.map(|v| v / length)
-            } else if own > 1e-12 {
-                f.map(|v| v / own)
+            let own = units[c / 3];
+            let mut s = [0.0f64; 3];
+            for &f in &at_place[which[c]] {
+                let u = units[f];
+                if own[0] * u[0] + own[1] * u[1] + own[2] * u[2] >= least {
+                    for k in 0..3 {
+                        s[k] += faces[f][k];
+                    }
+                }
+            }
+            // A face with no size is turned up.
+            let n = if length(s) > 1e-12 {
+                unit(s)
+            } else if length(own) > 0.5 {
+                own
             } else {
                 [0.0, 1.0, 0.0]
             };

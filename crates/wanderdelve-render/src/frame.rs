@@ -113,7 +113,8 @@ pub struct FrameUniforms {
     pub drift: Vec4,
     /// What's seen in place of the sky, sRGB, w 1 where there's any.
     pub murk: Vec4,
-    /// x how far colors go grey and pale, as a ghost sees them; yzw unused.
+    /// x how far colors go grey and pale, as a ghost sees them, y 1 where characters are drawn
+    /// faceted; zw unused.
     pub look: Vec4,
 }
 

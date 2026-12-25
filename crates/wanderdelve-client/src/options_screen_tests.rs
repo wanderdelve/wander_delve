@@ -55,6 +55,35 @@ fn what_a_quality_draws_can_be_changed_after_picking_it() {
 }
 
 #[test]
+fn characters_drawn_faceted_stay_so_whatever_quality_is_picked() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    assert!(
+        !saved_or_default(&dir).graphics.detail.faceted,
+        "smoothed at first"
+    );
+    click(&mut harness, "Faceted characters");
+    assert!(saved(&dir).graphics.detail.faceted);
+    click(&mut harness, "Low");
+    assert_eq!(
+        saved(&dir).graphics.detail,
+        Settings {
+            faceted: true,
+            ..Settings::LOW
+        }
+    );
+}
+
+/// The options saved, or the defaults where none are yet.
+fn saved_or_default(dir: &tempfile::TempDir) -> Options {
+    if dir.path().join("options.toml").exists() {
+        saved(dir)
+    } else {
+        Options::default()
+    }
+}
+
+#[test]
 fn a_key_is_rebound_by_pressing_it() {
     let dir = tempfile::tempdir().unwrap();
     let mut harness = harness(&dir);

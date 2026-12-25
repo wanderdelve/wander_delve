@@ -33,6 +33,9 @@ pub struct Settings {
     pub smooth_edges: bool,
     /// Objects drawn past the fog's end, where they show faintly through it.
     pub objects_past_fog: bool,
+    /// Characters drawn faceted, every face flat, rather than smoothed where their faces meet at
+    /// a shallow angle. It's a look, not a cost, so a quality keeps whatever it was.
+    pub faceted: bool,
 }
 
 impl Settings {
@@ -50,6 +53,7 @@ impl Settings {
         placed_lights: false,
         smooth_edges: false,
         objects_past_fog: false,
+        faceted: false,
     };
     pub const LOW: Settings = Settings {
         sight_ft: 750.0,
@@ -63,6 +67,7 @@ impl Settings {
         placed_lights: true,
         smooth_edges: true,
         objects_past_fog: true,
+        faceted: false,
     };
     pub const MEDIUM: Settings = Settings {
         sight_ft: 1000.0,
@@ -76,6 +81,7 @@ impl Settings {
         placed_lights: true,
         smooth_edges: true,
         objects_past_fog: true,
+        faceted: false,
     };
     pub const HIGH: Settings = Settings {
         sight_ft: 1500.0,
@@ -89,6 +95,7 @@ impl Settings {
         placed_lights: true,
         smooth_edges: true,
         objects_past_fog: true,
+        faceted: false,
     };
     pub const ULTRA: Settings = Settings {
         sight_ft: 2500.0,
@@ -102,6 +109,7 @@ impl Settings {
         placed_lights: true,
         smooth_edges: true,
         objects_past_fog: true,
+        faceted: false,
     };
 
     /// The sight distances on offer, in feet.

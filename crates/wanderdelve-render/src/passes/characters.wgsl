@@ -345,10 +345,15 @@ fn drawn(in: FigureOut) -> vec4<f32> {
         }
         color *= 0.4 + 1.1 * mail_rings(uv);
     }
-    var normal = normalize(cross(dpdx(in.from_camera), dpdy(in.from_camera)));
+    // Each face flat where the settings ask for it, else smoothed where its faces meet gently.
     let to_eye = normalize(frame.camera.xyz - in.at);
-    if dot(normal, to_eye) < 0.0 {
-        normal = -normal;
+    var normal = normalize(in.smooth_normal);
+    if frame.look.y > 0.5 {
+        // A face's own normal, turned toward the eye, since which way it comes out is a toss-up.
+        normal = normalize(cross(dpdx(in.from_camera), dpdy(in.from_camera)));
+        if dot(normal, to_eye) < 0.0 {
+            normal = -normal;
+        }
     }
     if in.glow > 0.5 {
         // Its own light, whatever falls on it, a little less on its underside so it keeps its shape.

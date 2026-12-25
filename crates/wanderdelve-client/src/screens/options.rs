@@ -177,7 +177,10 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
                 .selectable_value(&mut graphics.quality, quality, quality.label())
                 .clicked()
             {
+                // How characters look isn't a quality's to change.
+                let faceted = graphics.detail.faceted;
                 graphics.detail = quality.settings();
+                graphics.detail.faceted = faceted;
             }
         }
     });
@@ -203,7 +206,7 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
         let scales = Settings::SCALES.map(|scale| (scale, format!("{:.0}%", scale * 100.0)));
         theme::choice(ui, label, &mut detail.render_scale, scales);
     });
-    let switches: [(&str, &mut bool); 7] = [
+    let switches: [(&str, &mut bool); 8] = [
         ("Flat ground", &mut detail.flat_ground),
         ("Baked ground", &mut detail.baked_ground),
         ("Baked ground light", &mut detail.baked_light),
@@ -211,6 +214,7 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
         ("Lamp and fire light", &mut detail.placed_lights),
         ("Smooth edges", &mut detail.smooth_edges),
         ("Objects past the fog", &mut detail.objects_past_fog),
+        ("Faceted characters", &mut detail.faceted),
     ];
     for (name, on) in switches {
         row(ui, name, |ui, label| {

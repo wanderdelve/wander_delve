@@ -61,7 +61,32 @@ fn a_corners_normal_is_a_unit_one_where_faces_cancel_out_or_have_no_size() {
     assert_eq!(
         normals[0],
         [0.0, 0.0, 1.0],
-        "its own face's, cancelled by the face behind it"
+        "its own face's, not the face behind it"
     );
     assert_eq!(normals[6], [0.0, 1.0, 0.0], "up, for a face with no size");
+}
+
+#[test]
+fn faces_meeting_gently_shade_as_one_and_sharp_edges_stay_hard() {
+    // Two faces along the x axis, folded 30 degrees, and a third at a right angle to the first.
+    let (c, s) = (30f32.to_radians().cos(), 30f32.to_radians().sin());
+    let positions: Vec<f32> = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 0.0, -1.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, s, c],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, -1.0],
+        [0.0, -1.0, 0.0],
+    ]
+    .concat();
+    let normals = super::figures::smooth_normals(&positions);
+    let up = |n: [f32; 3]| n[1];
+    // At the fold, the two faces share a normal between theirs.
+    assert!((normals[0][0] - normals[4][0]).abs() < 1e-5 && (normals[0][2] - normals[4][2]).abs() < 1e-5);
+    assert!(up(normals[0]) < 1.0 && up(normals[0]) > 0.9, "{:?}", normals[0]);
+    // The face at a right angle keeps its own.
+    assert_eq!(normals[6], [-1.0, 0.0, 0.0]);
 }

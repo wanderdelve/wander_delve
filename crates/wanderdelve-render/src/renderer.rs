@@ -388,7 +388,8 @@ impl Renderer {
         let murk = self.within.murk().or(dark.then_some(crate::frame::NOWHERE));
         let nowhere = dark.then(|| self.sky.nowhere());
         let sky = nowhere.as_ref().unwrap_or(&self.sky);
-        let uniforms = FrameUniforms::new(camera, murk, self.fog(), sky, seconds);
+        let mut uniforms = FrameUniforms::new(camera, murk, self.fog(), sky, seconds);
+        uniforms.look.y = if self.settings.faceted { 1.0 } else { 0.0 };
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         self.lights.write(
