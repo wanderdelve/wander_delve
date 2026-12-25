@@ -398,7 +398,16 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Dr
         // Only people and creatures on a person's skeleton hold things, and they're all built on
         // the same bodies, held upright as they stand.
         let items = super::weapons::items_from(&look, &kit.weapons);
-        let body = super::toon::person_mesh(&super::toon::colored(&look, &kit.bodies));
+        let colored = super::toon::colored(&look, &kit.bodies);
+        // A person's put together from the model of their body type where the kit has one.
+        let model = super::people::BODY_TYPES
+            .iter()
+            .find(|(_, t)| *t == look.body_type)
+            .and_then(|(name, _)| kit.models.get(&format!("person-{name}")));
+        let body = match model {
+            Some(model) => super::assemble::put_together(model, &colored, &kit.bodies),
+            None => super::toon::person_mesh(&colored),
+        };
         let mut rig = Rig::new(&body.bones, &look);
         if let Some(baked) = &kit.baked {
             rig = rig.upright(baked);

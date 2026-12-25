@@ -187,6 +187,49 @@ fn a_person_has_their_own_body_whatever_model_the_kit_has() {
 }
 
 #[test]
+fn a_person_is_put_together_from_the_model_of_their_body_type_where_the_kit_has_one() {
+    let (_dir, mut kit) = kit();
+    let person = json!({"bodyType": "female", "hair": "bald", "weapon": "sword", "build": 0.8,
+        "armor": {"chest": {"type": "plate", "colors": ["#808080", "#404040"]}}});
+    let units = [unit(1, &person, Stance::default())];
+    let built = Cast::default().frame(&kit, &units, 0.1);
+    let plate: Vec<_> = super::export::armor_choices(&[])
+        .into_iter()
+        .filter(|c| c.key == "armor:chest" && c.value == "plate")
+        .collect();
+    let model = super::export::export_person("female", &plate, None);
+    kit.models.insert(
+        "person-broad".into(),
+        super::gltf::read(&super::gltf::write(&super::export::export_person(
+            "male",
+            &[],
+            None,
+        )))
+        .unwrap(),
+    );
+    let only_broad = Cast::default().frame(&kit, &units, 0.1);
+    assert_eq!(only_broad[0].mesh.vertices, built[0].mesh.vertices);
+    kit.models.insert(
+        "person-curved".into(),
+        super::gltf::read(&super::gltf::write(&model)).unwrap(),
+    );
+    let made = Cast::default().frame(&kit, &units, 0.1);
+    assert_eq!(made[0].mesh.bones, built[0].mesh.bones);
+    let off = made[0]
+        .matrices
+        .iter()
+        .flatten()
+        .zip(built[0].matrices.iter().flatten())
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max);
+    assert!(off < 1e-3, "posed {off} apart");
+    // It's from the model, which has only some of the options the look picks.
+    assert_ne!(made[0].mesh.vertices, built[0].mesh.vertices);
+    let (got, want) = (made[0].mesh.vertices.len(), built[0].mesh.vertices.len());
+    assert!(got * 10 > want * 9 && got <= want, "{got} corners for {want}");
+}
+
+#[test]
 fn a_creature_is_put_together_from_its_model_where_the_kit_has_one() {
     let (_dir, mut kit) = kit();
     let slime = json!({"body": "slime", "build": 0.7});

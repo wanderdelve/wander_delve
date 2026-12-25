@@ -216,26 +216,8 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     // Whether the shader draws the paints' marks, as the new bodies' builders have it.
     let shaded = x["shaderMarks"].as_bool().unwrap_or(false);
     let wears: Vec<Wear> = x["wears"].as_array().into_iter().flatten().map(wear_of).collect();
-    // A person's bones are its look's own skeleton's, in its order, where the model has them
-    // moved: the order its rig poses them in. A creature's rig is made from its mesh's.
-    let skeleton = match frame {
-        Some(_) => moved.clone(),
-        None => super::body::skeleton(look),
-    };
-    let bones: Vec<Bone> = skeleton
-        .iter()
-        .map(|b| {
-            moved
-                .iter()
-                .find(|m| m.name == b.name)
-                .cloned()
-                .unwrap_or_else(|| b.clone())
-        })
-        .collect();
-    let place: Vec<u16> = moved
-        .iter()
-        .map(|m| bones.iter().position(|b| b.name == m.name).unwrap_or(0) as u16)
-        .collect();
+    // Its bones are the model's, in its order, moved: the order its rig poses them in.
+    let bones = moved;
     let painter = match &frame {
         Some(f) => Painter::for_frame_painting(look, bodies, f),
         None => Painter::for_look(look, bodies),
@@ -363,8 +345,7 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
                 }
                 out.positions.extend(q.map(|v| (v * painted_at) as f32));
                 out.colors.extend(rgb.map(|v| v as f32));
-                out.skin_index
-                    .extend(part.joints[c * 4..c * 4 + 4].iter().map(|&j| place[j as usize]));
+                out.skin_index.extend_from_slice(&part.joints[c * 4..c * 4 + 4]);
                 out.skin_weight.extend_from_slice(&part.weights[c * 4..c * 4 + 4]);
                 out.mail.push(part.mail.get(c).copied().unwrap_or(0.0));
                 out.parts.push(label);
