@@ -1012,6 +1012,8 @@ impl Game {
             ClientMessage::Bars(m) => self.set_bars(id, m.bars, m.phone),
             ClientMessage::GridSpots(m) => self.set_grid_spots(id, m.spots),
             ClientMessage::FoundSecrets(_) => self.send_found_secrets(id),
+            ClientMessage::Copies(_) => self.send_copies(id),
+            ClientMessage::ResetCopy(m) => self.reset_copy(id, &m.dungeon),
             ClientMessage::UseObject(m) => {
                 self.combat.use_object(id, &m.key);
             }

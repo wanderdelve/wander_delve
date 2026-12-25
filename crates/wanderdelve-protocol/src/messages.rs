@@ -1136,6 +1136,14 @@ pub struct SecretFoundFromServer {
     pub id: String,
 }
 
+/// `server.copies`: Your copies of dungeons, yours or your party's, as you asked or as one's reset, as play's
+/// Dungeons window shows them
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CopiesFromServer {
+    #[serde(default)]
+    pub copies: Vec<ShownCopy>,
+}
+
 /// `server.foundSecrets`: The secrets you've found in this world, as you asked, by zone: each zone you've
 /// found one in, by name, with how many of its counted secrets you've found
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1387,6 +1395,23 @@ pub struct LibraryEntry {
     /// the set it's gathered into, or left out
     #[serde(default, skip_serializing_if = "is_default")]
     pub set: String,
+}
+
+/// `shownCopy`: A copy of a dungeon that's yours or your party's: the dungeon by id and name, whether
+/// anyone's in it, how many seconds till it expires if no one goes in (0 while someone's in it), and whether
+/// it can be reset
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ShownCopy {
+    #[serde(default)]
+    pub dungeon: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub occupied: bool,
+    #[serde(default)]
+    pub expires: f64,
+    #[serde(default)]
+    pub resettable: bool,
 }
 
 /// `foundZone`: A zone you've found secrets in: its name, or empty for none, how many of its counted secrets
@@ -2708,6 +2733,19 @@ pub struct UseObjectFromClient {
     pub key: String,
 }
 
+/// `client.copies`: You ask for your copies of dungeons, as play's Dungeons window shows them. The server
+/// answers with `copies`
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CopiesFromClient {}
+
+/// `client.resetCopy`: You reset your copy of dungeon `dungeon`, so the next time you go in it's a fresh one.
+/// Refused while anyone's in it, or if the dungeon's copies can't be reset. The server answers with `copies`
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ResetCopyFromClient {
+    #[serde(default)]
+    pub dungeon: String,
+}
+
 /// `client.foundSecrets`: You ask for the secrets you've found, as play's Secrets found window shows them.
 /// The server answers with `foundSecrets`
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -3508,6 +3546,8 @@ pub enum ServerMessage {
     Library(LibraryFromServer),
     #[serde(rename = "foundSecrets")]
     FoundSecrets(FoundSecretsFromServer),
+    #[serde(rename = "copies")]
+    Copies(CopiesFromServer),
     #[serde(rename = "ignores")]
     Ignores(IgnoresFromServer),
     #[serde(rename = "allies")]
@@ -3712,6 +3752,10 @@ pub enum ClientMessage {
     Library(LibraryFromClient),
     #[serde(rename = "foundSecrets")]
     FoundSecrets(FoundSecretsFromClient),
+    #[serde(rename = "copies")]
+    Copies(CopiesFromClient),
+    #[serde(rename = "resetCopy")]
+    ResetCopy(ResetCopyFromClient),
     #[serde(rename = "train")]
     Train(TrainFromClient),
     #[serde(rename = "unlearn")]

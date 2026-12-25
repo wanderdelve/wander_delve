@@ -394,6 +394,12 @@
           "$ref": "#/$defs/client.foundSecrets"
         },
         {
+          "$ref": "#/$defs/client.copies"
+        },
+        {
+          "$ref": "#/$defs/client.resetCopy"
+        },
+        {
           "$ref": "#/$defs/client.train"
         },
         {
@@ -612,6 +618,9 @@
         },
         {
           "$ref": "#/$defs/server.foundSecrets"
+        },
+        {
+          "$ref": "#/$defs/server.copies"
         },
         {
           "$ref": "#/$defs/server.ignores"
@@ -2778,6 +2787,26 @@
       "type": "object",
       "x-go": "secretFoundMessage"
     },
+    "server.copies": {
+      "additionalProperties": false,
+      "description": "Your copies of dungeons, yours or your party's, as you asked or as one's reset, as play's Dungeons window shows them",
+      "properties": {
+        "type": {
+          "const": "copies"
+        },
+        "copies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownCopy"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "copies"
+      ],
+      "type": "object"
+    },
     "server.foundSecrets": {
       "additionalProperties": false,
       "description": "The secrets you've found in this world, as you asked, by zone: each zone you've found one in, by name, with how many of its counted secrets you've found",
@@ -3334,6 +3363,35 @@
       ],
       "type": "object",
       "x-go": "libraryEntry"
+    },
+    "shownCopy": {
+      "additionalProperties": false,
+      "description": "A copy of a dungeon that's yours or your party's: the dungeon by id and name, whether anyone's in it, how many seconds till it expires if no one goes in (0 while someone's in it), and whether it can be reset",
+      "properties": {
+        "dungeon": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "occupied": {
+          "type": "boolean"
+        },
+        "expires": {
+          "type": "number"
+        },
+        "resettable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dungeon",
+        "name",
+        "occupied",
+        "expires",
+        "resettable"
+      ],
+      "type": "object"
     },
     "foundZone": {
       "additionalProperties": false,
@@ -6085,6 +6143,36 @@
       "required": [
         "type",
         "key"
+      ],
+      "type": "object"
+    },
+    "client.copies": {
+      "additionalProperties": false,
+      "description": "You ask for your copies of dungeons, as play's Dungeons window shows them. The server answers with `copies`",
+      "properties": {
+        "type": {
+          "const": "copies"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.resetCopy": {
+      "additionalProperties": false,
+      "description": "You reset your copy of dungeon `dungeon`, so the next time you go in it's a fresh one. Refused while anyone's in it, or if the dungeon's copies can't be reset. The server answers with `copies`",
+      "properties": {
+        "type": {
+          "const": "resetCopy"
+        },
+        "dungeon": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "dungeon"
       ],
       "type": "object"
     },

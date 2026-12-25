@@ -675,3 +675,82 @@ fn a_copys_mobs_are_built_for_the_group_its_dungeon_is_for_unless_placed_for_the
     );
     assert!(class_damage(&c, 5) > class_damage(&c, 1));
 }
+
+/// The copies a player's told of, as `copies` lists them.
+fn copies_told(conn: &mut Conn) -> Vec<serde_json::Value> {
+    let heard = conn.heard();
+    let told: Vec<&serde_json::Value> = heard.iter().filter(|m| m["type"] == "copies").collect();
+    assert_eq!(told.len(), 1, "{heard:?}");
+    told[0]["copies"].as_array().unwrap().clone()
+}
+
+/// What a player's told as an error or a status, last.
+fn said(heard: &[serde_json::Value]) -> String {
+    let mut lines = heard.iter().filter(|m| m["type"] == "log");
+    lines
+        .next_back()
+        .map_or_else(String::new, |m| m["text"].as_str().unwrap().into())
+}
+
+#[test]
+fn a_player_sees_their_copies_with_their_timers_and_resets_one_no_one_is_in() {
+    let (mut cellar, clock) = timed();
+    let game = &mut cellar.game;
+    let mut ada = play(game, 1, "Ada");
+    game.send_copies(1);
+    assert!(copies_told(&mut ada).is_empty());
+    game.reset_copy(1, DUNGEON);
+    assert!(said(&ada.heard()).starts_with("You have no copy of"));
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    ada.heard();
+    game.send_copies(1);
+    let name = game.world.dungeons[DUNGEON].name.clone();
+    assert_eq!(
+        copies_told(&mut ada),
+        [
+            serde_json::json!({"dungeon": DUNGEON, "name": name, "occupied": true, "expires": 0.0,
+            "resettable": true})
+        ]
+    );
+    game.reset_copy(1, DUNGEON);
+    assert!(said(&ada.heard()).starts_with("Someone's in your copy"));
+    assert!(game.copies.list.contains_key(&key));
+
+    game.put(1, "main", OUTSIDE, 0.0);
+    pass(game, &clock, 1);
+    pass(game, &clock, 600);
+    ada.heard();
+    game.send_copies(1);
+    let shown = copies_told(&mut ada);
+    assert_eq!(shown[0]["occupied"], false);
+    assert_eq!(shown[0]["expires"], KEPT_EMPTY - 600.0);
+    game.reset_copy(1, DUNGEON);
+    let heard = ada.heard();
+    assert!(said(&heard).ends_with("has been reset."), "{heard:?}");
+    assert!(!game.copies.list.contains_key(&key));
+    let after: Vec<_> = heard.iter().filter(|m| m["type"] == "copies").collect();
+    assert_eq!(after[0]["copies"], serde_json::json!([]), "told again");
+    go_in(game, 1).unwrap();
+    assert_ne!(place(game, 1), key, "a fresh one");
+}
+
+#[test]
+fn a_copy_isnt_reset_where_its_dungeon_says_so_or_theres_none() {
+    let mut cellar = cellar_changed(None, |package| {
+        let cellar = package.dungeons.get_mut(DUNGEON).unwrap();
+        cellar.settings.insert("resettable".into(), false.into());
+    });
+    let game = &mut cellar.game;
+    let mut ada = play(game, 1, "Ada");
+    go_in(game, 1).unwrap();
+    game.put(1, "main", OUTSIDE, 0.0);
+    let key = game.copy_of(1, DUNGEON).unwrap();
+    game.send_copies(1);
+    assert_eq!(copies_told(&mut ada)[0]["resettable"], false);
+    game.reset_copy(1, DUNGEON);
+    assert!(said(&ada.heard()).ends_with("can't be reset."));
+    assert!(game.copies.list.contains_key(&key));
+    game.reset_copy(1, "nowhere");
+    assert_eq!(said(&ada.heard()), "There's no such dungeon.");
+}

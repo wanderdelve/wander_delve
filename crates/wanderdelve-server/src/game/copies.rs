@@ -14,6 +14,7 @@ use wanderdelve_combat::death::Corpse;
 use wanderdelve_ground::Ground;
 use wanderdelve_ground::lootables::{Readable, Secret, read_lootables, read_texts};
 use wanderdelve_ground::stations::{read_pools, read_stations};
+use wanderdelve_protocol::messages::{CopiesFromServer, ServerMessage, ShownCopy};
 use wanderdelve_protocol::rails::{Character, Kept, Position};
 use wanderdelve_rules::combat::HOMEWARD_ID;
 use wanderdelve_saves::CameIn;
@@ -587,6 +588,59 @@ impl Game {
             u.body.yaw = yaw;
         }
         self.combat.teleport(id, key, at);
+    }
+
+    /// Tells a player its copies of dungeons, its own or its party's, each with how long till it
+    /// expires and whether it can be reset, in the order of their dungeons' names.
+    pub(super) fn send_copies(&mut self, id: i64) {
+        let now = self.seconds();
+        let mut copies: Vec<ShownCopy> = Vec::new();
+        for (key, copy) in &self.copies.list {
+            if !self.has_copy(id, copy) {
+                continue;
+            }
+            let Some(dungeon) = self.world.dungeons.get(&copy.dungeon) else {
+                continue;
+            };
+            let occupied = !self.others_in(key, 0).is_empty();
+            let empty_for = copy.empty_since.map_or(0.0, |since| now - since);
+            copies.push(ShownCopy {
+                dungeon: copy.dungeon.clone(),
+                name: dungeon.name.clone(),
+                occupied,
+                expires: if occupied {
+                    0.0
+                } else {
+                    (KEPT_EMPTY - empty_for).max(0.0).round()
+                },
+                resettable: dungeon.resettable,
+            });
+        }
+        copies.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.dungeon.cmp(&b.dungeon)));
+        self.send(id, &ServerMessage::Copies(CopiesFromServer { copies }));
+    }
+
+    /// Resets a player's copy of a dungeon, so the next time it goes in it's a fresh one, and tells
+    /// it its copies again. Refused while anyone's in it, or its body is, and for a dungeon whose
+    /// copies can't be reset.
+    pub(super) fn reset_copy(&mut self, id: i64, dungeon: &str) {
+        let Some(read) = self.world.dungeons.get(dungeon) else {
+            return self.answer(id, "error", "There's no such dungeon.");
+        };
+        let name = read.name.clone();
+        if !read.resettable {
+            return self.answer(id, "error", &format!("{name} can't be reset."));
+        }
+        let Some(key) = self.copy_of(id, dungeon) else {
+            return self.answer(id, "error", &format!("You have no copy of {name} to reset."));
+        };
+        if !self.others_in(&key, 0).is_empty() {
+            let text = format!("Someone's in your copy of {name}. It can be reset once everyone's out.");
+            return self.answer(id, "error", &text);
+        }
+        self.clear_copy(&key);
+        self.answer(id, "status", &format!("{name} has been reset."));
+        self.send_copies(id);
     }
 
     /// Tells a player that's come to another continent or copy what's there: its graveyards,
