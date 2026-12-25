@@ -94,6 +94,14 @@ pub enum Paint {
     CapBlue,
     /// Molten metal, hotter and yellower than lava.
     Molten,
+    /// An insect hive's resin, honey-gold and glossy.
+    Resin,
+    /// An insect's shell, a dark ochre-brown.
+    Chitin,
+    /// The lighter rims and ridges of an insect's shell.
+    ChitinRim,
+    /// Insect ichor, a glowing yellow-green.
+    Ichor,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -175,6 +183,10 @@ impl Paint {
             CapTeal => ("#3aa39a", "cap teal"),
             CapBlue => ("#6f9fd8", "cap blue"),
             Molten => ("#ffb030", "molten"),
+            Resin => ("#e0a030", "resin"),
+            Chitin => ("#8a5e2c", "chitin"),
+            ChitinRim => ("#c49650", "chitin rim"),
+            Ichor => ("#c4e050", "ichor"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))

@@ -150,4 +150,8 @@ pub const ALL: &[Collection] = &[
         name: "sunken",
         build: crate::sunken::build,
     },
+    Collection {
+        name: "hive",
+        build: crate::hive::build,
+    },
 ];

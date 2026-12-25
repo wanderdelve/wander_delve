@@ -50,6 +50,9 @@ mod goblin_tests;
 mod harbour;
 #[cfg(test)]
 mod harbour_tests;
+mod hive;
+#[cfg(test)]
+mod hive_tests;
 mod household;
 #[cfg(test)]
 mod household_tests;
