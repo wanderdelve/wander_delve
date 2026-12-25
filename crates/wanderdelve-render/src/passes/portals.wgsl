@@ -155,7 +155,7 @@ fn fs_portal(in: ShapeOut) -> @location(0) vec4<f32> {
     let edge = abs(in.uv) * 2.0;
     // A square with rounded corners, 1 at its edge, and circles toward its middle.
     let box = pow(pow(edge.x, 8.0) + pow(edge.y, 8.0), 0.125);
-    if box > 1.28 {
+    if box > 1.0 {
         discard;
     }
     let r = mix(length(p) / 0.5, box, smoothstep(0.2, 1.0, box));
@@ -173,8 +173,8 @@ fn fs_portal(in: ShapeOut) -> @location(0) vec4<f32> {
     let from_rim = (box - 0.955) / (0.022 + 0.03 * uneven);
     let rim = exp(-from_rim * from_rim) * mix(1.0, 0.16, still);
     light += (lit * 0.9 + hot * 0.5 * uneven) * rim * (0.45 + 0.8 * uneven);
-    // A haze just outside it, which only adds light.
-    let haze = lit * exp(-max(box - 0.97, 0.0) * 16.0) * 0.35 * (1.0 - smoothstep(1.1, 1.28, box));
+    // A haze at its rim, which only adds light. The sheet ends at the opening, so it stays inside.
+    let haze = lit * exp(-max(box - 0.97, 0.0) * 16.0) * 0.35;
     let shown = 1.0 - clamp((length(in.view) - frame.fog.x) / (frame.fog.y - frame.fog.x), 0.0, 1.0) * frame.fog.z;
     let color = light * cover + haze * mix(1.0, 0.25, still) * (1.0 - cover);
     return vec4<f32>(color * shown, cover * shown);

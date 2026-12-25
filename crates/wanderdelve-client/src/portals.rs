@@ -36,9 +36,6 @@ const WHY: Color32 = Color32::from_rgb(0xff, 0xb0, 0x9c);
 const DORMANT: Color = Color([40, 44, 58]);
 const DORMANT_LIGHT: f32 = 0.25;
 
-/// How far out a portal's sheet goes past its opening, for the haze round it, as a share of the way.
-const HAZE: f32 = 1.28;
-
 /// An end of a portal where you are, the place it goes, a dungeon or a continent, and that place's
 /// name.
 #[derive(Debug, Clone, PartialEq)]
@@ -204,10 +201,11 @@ pub fn shut(portals: &mut [Portal], shut: &[ShutPortal]) {
     }
 }
 
-/// A sheet standing up from its foot's middle, facing z, its opening a foot wide and a foot high and
-/// the haze past that. Its texture goes from -0.5 to 0.5 across the opening and up it.
+/// A sheet standing up from its foot's middle, facing z, a foot wide and a foot high: its opening and
+/// no further, so its light never spills past the doorway it stands in. Its texture goes from -0.5
+/// to 0.5 across it and up it.
 static SHEET: LazyLock<Arc<Mesh>> = LazyLock::new(|| {
-    let far = HAZE / 2.0;
+    let far = 0.5;
     let corner = |(x, y): (f32, f32)| ShapeVertex {
         place: [x, y + 0.5, 0.0],
         normal: [0.0, 0.0, 1.0],
@@ -426,10 +424,8 @@ mod tests {
         for shape in light {
             let model = Mat4::from_cols_array_2d(&shape.look.model);
             for c in shape.geometry.mesh().0 {
-                // The opening itself, less the haze past it.
-                let [x, y, z] = c.place;
-                let p = Vec3::new(x / HAZE, (y - 0.5) / HAZE + 0.5, z);
-                let p = model.transform_point3(p);
+                // The opening itself, and nothing past it.
+                let p = model.transform_point3(Vec3::from(c.place));
                 (lo, hi) = (lo.min(p), hi.max(p));
             }
         }
