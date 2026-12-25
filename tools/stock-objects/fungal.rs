@@ -124,6 +124,7 @@ pub fn build() -> Vec<Made> {
             .low_blocking()
             .tagged(&["fungal", "log", "cave", "marsh"]),
     );
+    all.extend(small_dressing());
     all
 }
 
@@ -753,4 +754,796 @@ fn rotting_log() -> Made {
         pieces.push(dome([d, d * 0.45, d], [x, r * 1.9 + tall, z], paint));
     }
     made("rotting log", pieces).first(&[Paint::Bark, Paint::Gourd, Paint::CapTeal])
+}
+
+// The small dressing: hand-sized things and scatter that say how long the fungus has been
+// growing here, and who last came through.
+
+/// An old cap, gone dull.
+const OLD_TEAL: Paint = Paint::Fixed("#2c6a64");
+/// An old violet cap.
+const OLD_VIOLET: Paint = Paint::Fixed("#634872");
+/// A cap rotting brown.
+const ROT: Paint = Paint::Fixed("#5c4a34");
+/// Old gills, their glow gone.
+const DEAD_GILLS: Paint = Paint::Fixed("#86aaa0");
+/// A stalk gone yellow with age.
+const OLD_STALK: Paint = Paint::Fixed("#c4b890");
+/// A cut stalk's face, browned where the air got at it.
+const CUT: Paint = Paint::Fixed("#b08a5a");
+/// Bone long in the damp.
+const OLD_BONE: Paint = Paint::Fixed("#c0b494");
+/// Pale mould fuzz.
+const MOULD: Paint = Paint::Fixed("#ccd4c4");
+/// Greener, older mould.
+const MOULD_GREEN: Paint = Paint::Fixed("#8a9e74");
+/// A slime mould's yellow veins, and its brighter front.
+const NET: Paint = Paint::Fixed("#d8b828");
+const NET_FRONT: Paint = Paint::Fixed("#f0dc5a");
+/// Brown spore mass, and the dust of it.
+const SPORE_DUST: Paint = Paint::Fixed("#7a5e38");
+/// Damp, dark ground.
+const DAMP: Paint = Paint::Fixed("#4e3c2a");
+/// Spores settled on the ground in a faint teal film.
+const SETTLED: Paint = Paint::Fixed("#5e8a80");
+/// Wet, rotting wood and leather.
+const WET_WOOD: Paint = Paint::Fixed("#7a5232");
+const WET_LEATHER: Paint = Paint::Fixed("#5a3e28");
+
+fn small_dressing() -> Vec<Made> {
+    let mut all = vec![];
+    for m in set(NAME, "cap litter", 3, cap_litter) {
+        all.push(
+            m.first(&[Paint::CapTeal, OLD_TEAL, ROT])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["mushroom", "fungal", "cave", "scatter", "litter"]),
+        );
+    }
+    for m in set(NAME, "mouldy stones", 2, mouldy_stones) {
+        all.push(
+            m.first(&[Paint::Rock, MOULD, MOULD_GREEN])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["fungal", "cave", "scatter", "rock", "mould"]),
+        );
+    }
+    for m in set(NAME, "slime mould net", 2, slime_mould_net) {
+        all.push(
+            m.first(&[NET, NET_FRONT, Paint::Rock])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["fungal", "cave", "scatter", "slime", "mould"]),
+        );
+    }
+    for m in set(NAME, "spore motes", 2, spore_motes) {
+        all.push(
+            m.first(&[SPORE, SETTLED])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["fungal", "cave", "spores", "air", "glow"]),
+        );
+    }
+    for m in set(NAME, "mycelium threads", 2, mycelium_threads) {
+        all.push(
+            m.first(&[Paint::Silk, MOULD, Paint::CapTeal])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["fungal", "cave", "wall", "mycelium"]),
+        );
+    }
+    for m in set(NAME, "harvested stumps", 2, harvested_stumps) {
+        all.push(
+            m.first(&[OLD_STALK, CUT, Paint::CapTeal])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["mushroom", "fungal", "cave", "scatter", "harvest"]),
+        );
+    }
+    all.push(
+        mushrooms_on_skull()
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["mushroom", "fungal", "cave", "skull", "bones"]),
+    );
+    all.push(
+        split_puffball()
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["mushroom", "fungal", "cave", "spores"]),
+    );
+    all.push(
+        rotten_barrel()
+            .low_blocking()
+            .tagged(&["fungal", "cave", "barrel", "fungus"]),
+    );
+    all.push(
+        rotting_boots()
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["mushroom", "fungal", "cave", "boots"]),
+    );
+    all.push(
+        foragers_basket()
+            .low_blocking()
+            .see_through()
+            .tagged(&["mushroom", "fungal", "cave", "basket", "harvest"]),
+    );
+    all.push(
+        dripping_cap()
+            .with("light", light(COOL, 6., 0.4, [0., 0.8, 0.]))
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["mushroom", "fungal", "cave", "glow", "drip", "light"]),
+    );
+    for m in set(NAME, "ceiling spores", 2, ceiling_spores) {
+        all.push(
+            m.first(&[MOULD, Paint::CapTeal, SPORE])
+                .walk_through()
+                .see_through()
+                .tagged(&["fungal", "cave", "ceiling", "hanging", "spores"]),
+        );
+    }
+    all.push(
+        bone_shelf()
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["fungus", "fungal", "cave", "bones", "scatter"]),
+    );
+    all
+}
+
+/// A spot in a clump `w` by `d`: crowded toward -x when `side`, else toward the middle.
+fn spot(s: &mut Steady, w: f64, d: f64, side: bool) -> [f64; 2] {
+    let u = s.next(0., 1.);
+    if side {
+        let x = -w / 2. + w * u * u;
+        let z = s.next(-0.5, 0.5) * d * (1. - 0.4 * u);
+        [x, z]
+    } else {
+        let a = s.next(0., 360.);
+        let [x, z] = round(u.powf(1.3), a);
+        [x * w / 2., z * d / 2.]
+    }
+}
+
+/// A flat stain on the ground, `w` by `d`.
+fn stain(w: f64, d: f64, at: [f64; 2], paint: Paint) -> Piece {
+    sphere([w, 0.1, d], [at[0], 0., at[1]], paint)
+}
+
+/// Cap litter: fallen caps and broken stalks scattered over damp ground, crowded at one end, a
+/// cap or two fresh fallen, most gone dull or rotting brown, some lying gills up.
+fn cap_litter(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let n = [8, 12, 16][k - 1];
+    let w = [1.6, 2.6, 3.6][k - 1];
+    let d = w * 0.7;
+    let side = k != 2;
+    let mut pieces = vec![stain(
+        w * 0.4,
+        d * 0.45,
+        [if side { -w * 0.3 } else { 0. }, 0.],
+        DAMP,
+    )];
+    for i in 0..n {
+        let [x, z] = spot(s, w, d, side);
+        let c = s.next(0.22, 0.5);
+        let yaw = s.next(0., 360.);
+        let old = if i % 3 == 0 { OLD_VIOLET } else { OLD_TEAL };
+        match i % 5 {
+            0 => {
+                // Lying gills up.
+                let h = (c * 0.38).max(0.1);
+                pieces.push(Piece::new("dome", [c, h, c], [x, h / 2., z], old).turned([yaw, 0., 180.]));
+                if pieces.len() < 30 {
+                    pieces.push(post(c * 0.8, 0.1, [x, h + 0.02, z], DEAD_GILLS));
+                }
+            }
+            1 => {
+                // On its side.
+                let h = (c * 0.4).max(0.1);
+                let paint = if i == 1 { Paint::CapTeal } else { ROT };
+                pieces.push(Piece::new("dome", [c, h, c], [x, c * 0.4, z], paint).turned([
+                    yaw,
+                    0.,
+                    s.next(60., 80.),
+                ]));
+            }
+            2 | 4 => {
+                // A broken stalk.
+                let r = (c * 0.32).max(0.1);
+                pieces.push(rod(
+                    r,
+                    c * s.next(1.0, 1.6),
+                    [x, r / 2., z],
+                    OLD_STALK,
+                    yaw,
+                    s.next(-4., 4.),
+                ));
+            }
+            _ => {
+                // A torn piece of cap.
+                pieces.push(sphere([c * 0.7, 0.1, c * 0.45], [x, 0.04, z], ROT).turned([yaw, 0., 0.]));
+            }
+        }
+    }
+    pieces.truncate(MOST_PIECES);
+    pieces
+}
+
+/// Loose stones furred with mould: a pale fuzz over their tops, greener on the oldest, specks of
+/// it on the ground between them.
+fn mouldy_stones(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let n = [3, 5][k - 1];
+    let w = [1.4, 2.4][k - 1];
+    let mut pieces = vec![];
+    for i in 0..n {
+        let [x, z] = spot(s, w, w * 0.8, k == 2);
+        let r = if i == 0 { 0.6 } else { s.next(0.25, 0.5) };
+        let h = r * s.next(0.55, 0.75);
+        pieces.push(
+            dodecahedron([r, h, r * 0.85], [x, h * 0.4, z], Paint::Rock).turned([
+                s.next(0., 360.),
+                s.next(-8., 8.),
+                0.,
+            ]),
+        );
+        let fuzz = if i % 2 == 0 { MOULD } else { MOULD_GREEN };
+        pieces.push(sphere(
+            [r * 0.75, (h * 0.35).max(0.1), r * 0.6],
+            [x + r * 0.05, h * 0.85, z],
+            fuzz,
+        ));
+        if i == 0 {
+            pieces.push(sphere(
+                [r * 0.35, 0.12, r * 0.3],
+                [x - r * 0.3, h * 0.6, z + r * 0.25],
+                MOULD,
+            ));
+        }
+    }
+    for _ in 0..(n + 2) {
+        let [x, z] = spot(s, w, w * 0.8, k == 2);
+        let r = s.next(0.12, 0.25);
+        pieces.push(sphere([r, 0.1, r * 0.8], [x, 0.02, z], MOULD));
+    }
+    pieces
+}
+
+/// A slime mould spreading as a net of yellow veins, thickest where it started and fanning out
+/// to a brighter front: across the floor, or the second over a stone.
+fn slime_mould_net(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let reach = [2.6, 2.2][k - 1];
+    let mut pieces = vec![];
+    let stone = 1.1;
+    let rise = |x: f64, z: f64| -> f64 {
+        if k == 1 {
+            0.06
+        } else {
+            let d = ((x - reach * 0.45).powi(2) + z * z).sqrt();
+            0.06 + (0.55 * (1. - (d / (stone * 0.55)).powi(2))).max(0.)
+        }
+    };
+    if k == 2 {
+        pieces.push(
+            dodecahedron([stone, 0.75, stone * 0.9], [reach * 0.45, 0.25, 0.], Paint::Rock)
+                .turned([20., 0., 0.]),
+        );
+    }
+    let mut veins = vec![];
+    let mut fronts = vec![];
+    let n = [5, 4][k - 1];
+    for i in 0..n {
+        let a = (i as f64 / (n - 1) as f64 - 0.5) * 80. + s.next(-10., 10.);
+        let long = reach * s.next(0.7, 1.0);
+        let steps = 5;
+        let line: Vec<[f64; 4]> = (0..=steps)
+            .map(|j| {
+                let f = j as f64 / steps as f64;
+                let [x, z] = round(long * f, a + wob(i as f64 * 5. + j as f64) * 12.);
+                [x, rise(x, z), z, 0.08 - 0.03 * f]
+            })
+            .collect();
+        let [ex, _, ez, _] = line[steps];
+        let [mx, _, mz, _] = line[3];
+        let [bx, bz] = round(long * 0.3, a + if i % 2 == 0 { 35. } else { -35. });
+        veins.push(tube(line));
+        veins.push(tube(vec![
+            [mx, rise(mx, mz), mz, 0.06],
+            [
+                mx + bx * 0.5,
+                rise(mx + bx * 0.5, mz + bz * 0.5),
+                mz + bz * 0.5,
+                0.05,
+            ],
+            [mx + bx, rise(mx + bx, mz + bz), mz + bz, 0.05],
+        ]));
+        fronts.push([ex, ez]);
+    }
+    pieces.push(tubes(&veins, NET, Section::POLE));
+    pieces.push(sphere([0.5, 0.14, 0.45], [0., 0.04, 0.], NET));
+    for [x, z] in fronts {
+        let w = s.next(0.4, 0.7);
+        pieces.push(sphere([w * 0.6, 0.1, w], [x, rise(x, z), z], NET_FRONT).turned([
+            s.next(-20., 20.),
+            0.,
+            0.,
+        ]));
+    }
+    pieces.push(stain(reach * 0.55, reach * 0.45, [reach * 0.25, 0.], DAMP));
+    pieces
+}
+
+/// Glowing spores hanging in the air: a low drift wandering over a faint teal film of those
+/// already settled, or a taller fall of them sifting down.
+fn spore_motes(_s: &mut Steady, k: usize) -> Vec<Piece> {
+    if k == 1 {
+        vec![
+            stain(3.2, 2.6, [0., 0.], SETTLED),
+            spores([4., 1.6, 3.4], [0., 1.1, 0.], 14, "wander"),
+        ]
+    } else {
+        vec![
+            stain(2.4, 2.2, [0., 0.], SETTLED),
+            stain(1.2, 1.0, [0.4, 0.3], SETTLED),
+            spores([2.6, 6., 2.6], [0., 3.2, 0.], 18, "fall"),
+        ]
+    }
+}
+
+/// Mycelium threads creeping up a wall: white threads climbing from a fuzzy mat at its foot,
+/// branching as they go and knotting here and there, a couple of small caps at the foot. Its
+/// back is z = 0, against the wall, and it faces +z.
+fn mycelium_threads(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let high = [3., 5.][k - 1];
+    let n = [5, 8][k - 1];
+    let w = [1.6, 2.6][k - 1];
+    let mut threads = vec![];
+    let mut knots = vec![];
+    for i in 0..n {
+        let x0 = (i as f64 / (n - 1) as f64 - 0.5) * w + s.next(-0.15, 0.15);
+        let top = high * s.next(0.5, 1.0) * if i % 3 == 1 { 0.6 } else { 1. };
+        let steps = 5;
+        let line: Vec<[f64; 4]> = (0..=steps)
+            .map(|j| {
+                let f = j as f64 / steps as f64;
+                let x = x0 * (1. - f * 0.3) + wob(i as f64 * 7. + j as f64) * 0.25 * f;
+                [x, 0.1 + f * top, 0.07, 0.06 - 0.01 * f]
+            })
+            .collect();
+        let [mx, my, ..] = line[2];
+        let side = if i % 2 == 0 { 1. } else { -1. };
+        threads.push(tube(line));
+        threads.push(tube(vec![
+            [mx, my, 0.07, 0.05],
+            [mx + side * 0.3, my + top * 0.15, 0.07, 0.05],
+            [mx + side * 0.5, my + top * 0.3, 0.07, 0.05],
+        ]));
+        if i % 2 == 0 {
+            knots.push([mx, my]);
+        }
+    }
+    let mut pieces = vec![
+        tubes(&threads, Paint::Silk, Section::POLE),
+        sphere([w * 1.2, 0.25, 0.9], [0., 0.02, 0.45], MOULD),
+        sphere(
+            [w * 0.7, 0.18, 0.55],
+            [s.next(-0.3, 0.3), 0.06, 0.55],
+            Paint::Silk,
+        ),
+    ];
+    for [x, y] in knots {
+        let r = s.next(0.2, 0.35);
+        pieces.push(sphere([r, r * 0.8, 0.12], [x, y, 0.07], MOULD));
+    }
+    for i in 0..2 {
+        let x = (i as f64 - 0.5) * w * 0.5 + s.next(-0.2, 0.2);
+        pieces.extend(small(
+            x,
+            0.4,
+            s.next(0.25, 0.4),
+            s.next(0.2, 0.3),
+            Paint::CapTeal,
+            Paint::Bone,
+        ));
+    }
+    pieces
+}
+
+/// Where someone harvested a clump: stalks cut off flat a few inches up, their faces browned by
+/// the air, a trimmed sliver of cap dropped beside, one cap too small to take left standing.
+fn harvested_stumps(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let n = [3, 6][k - 1];
+    let w = [0.9, 1.5][k - 1];
+    let mut pieces = vec![sphere([w * 1.5, 0.3, w * 1.2], [0., -0.04, 0.], Paint::Soil)];
+    for i in 0..n {
+        let [x, z] = spot(s, w, w * 0.8, false);
+        let d = s.next(0.22, 0.38);
+        let h = s.next(0.15, 0.36);
+        let cut = s.next(-12., 12.);
+        pieces.push(post(d * 1.25, h, [x, h / 2., z], OLD_STALK).tapered(0.8));
+        pieces.push(post(d, 0.1, [x, h + 0.02, z], CUT).turned([0., 0., cut]));
+        if i == 0 {
+            pieces.push(stain(d * 1.6, d * 1.3, [x + 0.1, z + 0.1], CUT));
+        }
+    }
+    let [x, z] = spot(s, w * 1.6, w, true);
+    pieces.extend(small(x, z, 0.3, 0.25, Paint::CapTeal, Paint::Bone));
+    for _ in 0..k + 1 {
+        let [x, z] = spot(s, w * 2., w * 1.4, true);
+        pieces.push(sphere([0.32, 0.1, 0.18], [x, 0.04, z], OLD_TEAL).turned([s.next(0., 360.), 0., 0.]));
+    }
+    pieces
+}
+
+/// A skull lying in moss, long enough that small caps have sprouted from its crown and out of
+/// an eye socket.
+fn mushrooms_on_skull() -> Made {
+    let mut s = Steady::named("fungal/mushrooms on a skull");
+    let mut pieces = vec![sphere([1.4, 0.16, 1.2], [0.1, 0., 0.05], Paint::Moss)];
+    pieces.extend(
+        crate::remains::skull(0.7, [0., 0.3, 0.], 25.)
+            .into_iter()
+            .map(|mut p| {
+                if p.paint == Paint::Bone {
+                    p.paint = OLD_BONE;
+                }
+                p
+            }),
+    );
+    for (i, [x, z, tall]) in [[0.02, -0.08, 0.3], [-0.14, 0.02, 0.2], [0.14, -0.04, 0.16]]
+        .into_iter()
+        .enumerate()
+    {
+        let d = [0.3, 0.22, 0.18][i] + s.next(-0.02, 0.02);
+        let paint = if i == 0 { Paint::CapTeal } else { GILLS };
+        pieces.push(post(0.1, tall, [x, 0.58 + tall / 2., z], Paint::Bone).tapered(0.8));
+        pieces.push(dome([d, (d * 0.45).max(0.1), d], [x, 0.58 + tall, z], paint));
+    }
+    // Out of the right socket, leaning forward.
+    let [ex, ez] = [0.25 * 0.7 * 0.42 + 0.06, 0.7 * 0.42 * 0.9];
+    pieces.push(post(0.1, 0.18, [ex, 0.4, ez], Paint::Bone).turned([0., 20., 0.]));
+    pieces.push(dome([0.16, 0.1, 0.16], [ex, 0.48, ez + 0.04], GILLS));
+    made("mushrooms on a skull", pieces).first(&[OLD_BONE, Paint::CapTeal, Paint::Moss])
+}
+
+/// A small puffball split open where something trod on it: its lower half still rooted, gaping
+/// with brown spore mass, the top half kicked over beside it, a smear of spore dust across the
+/// ground and a faint puff of it still hanging.
+fn split_puffball() -> Made {
+    let w = 1.1;
+    let pieces = vec![
+        stain(2.4, 1.4, [0.5, 0.1], SPORE_DUST),
+        Piece::new("dome", [w, w * 0.4, w], [0., w * 0.2, 0.], Paint::Shell).turned([0., 0., 180.]),
+        post(w * 0.88, 0.1, [0., w * 0.4 + 0.02, 0.], SPORE_DUST),
+        sphere([w * 0.5, 0.16, w * 0.45], [0.05, w * 0.42, 0.02], SPORE_DUST),
+        Piece::new(
+            "dome",
+            [w * 0.95, w * 0.42, w * 0.95],
+            [0.95, w * 0.42, 0.35],
+            Paint::Shell,
+        )
+        .turned([30., 0., 110.]),
+        sphere([0.3, 0.1, 0.22], [1.6, 0.02, 0.4], SPORE_DUST),
+        sphere([0.2, 0.1, 0.16], [-0.6, 0.02, -0.4], Paint::Shell),
+        sphere([0.22, 0.1, 0.18], [1.2, 0.02, -0.3], Paint::Shell),
+        Piece::new("cloud", [1.8, 1.2, 1.6], [0.4, 0.75, 0.1], SPORE_DUST)
+            .with("puff", json!("soft"))
+            .with("count", json!(6))
+            .with("cycle", json!(5.0))
+            .with("motion", json!("rise"))
+            .with("sizes", json!([0.3, 0.9]))
+            .with("opacity", json!(0.3)),
+    ];
+    made("split puffball", pieces).first(&[Paint::Shell, SPORE_DUST, Paint::Soil])
+}
+
+/// A barrel rotted to its lower half: staves sprung and broken off at different heights, a
+/// rusted hoop still round it and another slipped to the ground, brackets of amber fungus up its
+/// side and small caps sprouting from the black rot inside.
+fn rotten_barrel() -> Made {
+    let mut s = Steady::named("fungal/fungus on a barrel");
+    let d = 2.2;
+    let h = 1.3;
+    let mut pieces = vec![
+        post(d, h, [0., h / 2., 0.], WET_WOOD)
+            .tapered(1.08)
+            .wearing(Material::Boards, 1.5),
+        post(d * 1.04, 0.24, [0., 0.35, 0.], Paint::Rusty),
+        post(d * 0.92, 0.1, [0., h - 0.08, 0.], DAMP),
+    ];
+    for i in 0..6 {
+        let a = i as f64 * 60. + s.next(-10., 10.);
+        let [x, z] = round(d * 0.5, a);
+        let tall = s.next(0.3, 0.9) * if i % 2 == 0 { 1. } else { 0.4 };
+        pieces.push(
+            cuboid([0.36, tall + 0.1, 0.14], [x, h + tall / 2., z], WET_WOOD).turned([
+                -a + 90.,
+                0.,
+                s.next(4., 12.),
+            ]),
+        );
+    }
+    let ring: Vec<[f64; 4]> = (0..=8)
+        .map(|i| {
+            let [x, z] = round(d * 0.58, i as f64 * 45.);
+            [x + 0.9, 0.06, z + 0.5, 0.06]
+        })
+        .collect();
+    pieces.push(tubes(&[tube(ring)], Paint::Rusty, Section::POLE));
+    pieces.push(cuboid([0.36, 0.14, 1.4], [-1.6, 0.07, 0.6], WET_WOOD).turned([25., 0., 0.]));
+    for i in 0..3 {
+        let a = 200. + i as f64 * 35. + s.next(-8., 8.);
+        let [x, z] = round(d * 0.5 + 0.2, a);
+        let y = 0.6 + i as f64 * 0.3;
+        let reach = s.next(0.5, 0.7);
+        let turn = [-a, 0., 0.];
+        pieces.push(bracket(
+            [reach * 1.3, 0.2, reach * 1.6],
+            [x, y, z],
+            Paint::Gourd,
+            turn,
+        ));
+        pieces.push(bracket([reach, 0.1, reach * 1.3], [x, y - 0.14, z], AMBER, turn));
+    }
+    for i in 0..3 {
+        let [x, z] = round(s.next(0.1, 0.6), i as f64 * 120. + s.next(-20., 20.));
+        let tall = s.next(0.25, 0.5);
+        pieces.push(post(0.12, tall, [x, h + tall / 2., z], Paint::Bone).tapered(0.8));
+        pieces.push(dome([0.34, 0.14, 0.34], [x, h + tall, z], Paint::CapTeal));
+    }
+    made("fungus on a barrel", pieces).first(&[WET_WOOD, Paint::Gourd, Paint::CapTeal])
+}
+
+/// A boot standing `at`, its toe to +z: shaft, foot and sole.
+fn boot([x, y, z]: [f64; 3]) -> Vec<Piece> {
+    vec![
+        post(0.36, 0.55, [x, y + 0.42, z], WET_LEATHER).tapered(1.1),
+        cuboid([0.36, 0.24, 0.75], [x, y + 0.17, z + 0.22], WET_LEATHER),
+        cuboid([0.38, 0.1, 0.8], [x, y + 0.05, z + 0.22], Paint::Char),
+    ]
+}
+
+/// A pair of boots left to rot, one standing and one fallen on its side, caps sprouting out of
+/// the standing one's mouth and from the fallen one's split toe.
+fn rotting_boots() -> Made {
+    let mut pieces = vec![stain(1.3, 1.1, [0.3, 0.25], DAMP)];
+    pieces.extend(boot([0., 0., 0.]));
+    pieces.extend(boot([0., 0., 0.]).into_iter().map(|p| {
+        let mut p = p.tipped(-80., [0., 0.]);
+        p.at[0] += 0.75;
+        p.at[1] += 0.19;
+        p.at[2] += 0.25;
+        p
+    }));
+    for (x, z, tall, d, paint) in [
+        (0.02, 0.03, 0.85, 0.3, Paint::CapTeal),
+        (-0.08, -0.06, 0.78, 0.22, Paint::Violet),
+        (0.1, -0.08, 0.74, 0.18, GILLS),
+    ] {
+        pieces.push(post(
+            0.1,
+            tall - 0.6,
+            [x, 0.6 + (tall - 0.6) / 2., z],
+            Paint::Bone,
+        ));
+        pieces.push(dome([d, (d * 0.45).max(0.1), d], [x, tall, z], paint));
+    }
+    pieces.extend(small(0.8, 0.9, 0.42, 0.22, Paint::CapTeal, Paint::Bone));
+    made("rotting boots", pieces).first(&[WET_LEATHER, Paint::CapTeal, Paint::Char])
+}
+
+/// A forager's basket set down and forgotten: a wicker basket with a bent handle, heaped with
+/// picked caps, one glowing, two rolled out across the ground and a little knife beside it.
+fn foragers_basket() -> Made {
+    let mut s = Steady::named("fungal/forager's basket");
+    let d = 1.3;
+    let h = 0.7;
+    let rim: Vec<[f64; 4]> = (0..=8)
+        .map(|i| {
+            let [x, z] = round(d * 0.58, i as f64 * 45.);
+            [x, h, z, 0.07]
+        })
+        .collect();
+    let handle = vec![
+        [-d * 0.55, h, 0., 0.06],
+        [-d * 0.4, h + 0.45, 0.02, 0.06],
+        [0.05, h + 0.62, 0.05, 0.06],
+        [d * 0.45, h + 0.4, -0.02, 0.06],
+        [d * 0.55, h, 0., 0.06],
+    ];
+    let mut pieces = vec![
+        post(d, h, [0., h / 2., 0.], Paint::OldStraw)
+            .tapered(1.18)
+            .wearing(Material::Thatch, 1.),
+        post(d * 0.9, 0.12, [0., 0.06, 0.], Paint::Rope),
+        tubes(&[tube(rim), tube(handle)], Paint::Rope, Section::POLE),
+    ];
+    let heap = [
+        (0., 0., 0.42, Paint::CapTeal),
+        (0.3, 0.2, 0.36, Paint::Violet),
+        (-0.3, 0.15, 0.36, Paint::CapTeal),
+        (0.15, -0.32, 0.34, OLD_TEAL),
+        (-0.22, -0.25, 0.3, GILLS),
+        (0.38, -0.12, 0.3, Paint::CapBlue),
+    ];
+    for (x, z, c, paint) in heap {
+        let y = h - 0.02 + s.next(0., 0.08) + if x == 0. { 0.08 } else { 0. };
+        pieces.push(dome([c, c * 0.45, c], [x, y, z], paint).turned([
+            0.,
+            s.next(-15., 15.),
+            s.next(-20., 20.),
+        ]));
+    }
+    for (x, z, paint) in [(1.05, 0.45, Paint::CapTeal), (1.45, 0.05, Paint::Violet)] {
+        pieces.push(
+            Piece::new("dome", [0.34, 0.15, 0.34], [x, 0.17, z], paint).turned([s.next(0., 360.), 0., 70.]),
+        );
+        pieces.push(rod(
+            0.1,
+            0.3,
+            [x - 0.15, 0.06, z + 0.1],
+            Paint::Bone,
+            s.next(0., 360.),
+            0.,
+        ));
+    }
+    pieces.push(cuboid([0.42, 0.1, 0.12], [-0.85, 0.05, 0.75], Paint::Worn).turned([30., 0., 0.]));
+    pieces.push(cuboid([0.3, 0.12, 0.12], [-1.15, 0.06, 0.58], Paint::DarkWood).turned([30., 0., 0.]));
+    made("forager's basket", pieces).first(&[Paint::OldStraw, Paint::CapTeal, Paint::Violet])
+}
+
+/// A knee-high mushroom dripping: its glowing gills weeping beads of glowing slime from its
+/// rim, drops still falling into a small shining puddle at its foot.
+fn dripping_cap() -> Made {
+    let d = 1.3;
+    let top = 1.35;
+    let mut pieces = vec![
+        Piece::new("flowingSurface", [1.6, 0.1, 1.6], [0.25, 0.06, 0.15], POOL)
+            .with("surface", json!("water"))
+            .with("patch", json!({"radius": 0.8, "out": 0.03, "swirl": 0.05}))
+            .with(
+                "over",
+                json!({"surface": "shimmer", "color": 3, "cover": 0.3, "edges": 0.5, "slow": 0.3}),
+            ),
+    ];
+    pieces.push(tubes(
+        &[tube(stalk(
+            [0., 0., 0.],
+            [0.08, top - d * CAP_RISE, 0.],
+            0.18,
+            0.13,
+            3.,
+        ))],
+        Paint::Bone,
+        Section::POLE,
+    ));
+    pieces.extend(cap(d, [0.08, top, 0.], Paint::CapTeal, GILLS));
+    let mut drips = vec![];
+    for (i, a) in [20., 95., 160., 250., 320.].into_iter().enumerate() {
+        let [x, z] = round(d * 0.42, a);
+        let y = top - d * CAP_RISE - 0.08;
+        let long = [0.35, 0.2, 0.28, 0.15, 0.4][i];
+        drips.push(tube(vec![
+            [x + 0.08, y, z, 0.07],
+            [x + 0.08, y - long * 0.6, z, 0.05],
+            [x + 0.08, y - long, z, 0.06],
+        ]));
+    }
+    pieces.push(tubes(&drips, GILLS, Section::POLE));
+    pieces.push(
+        Piece::new("cloud", [0.9, 0.8, 0.9], [0.25, 0.5, 0.15], GILLS)
+            .with("puff", json!("mote"))
+            .with("count", json!(4))
+            .with("cycle", json!(1.6))
+            .with("motion", json!("fall"))
+            .with("sizes", json!([0.09, 0.07]))
+            .with("opacity", json!(0.9))
+            .with("glow", json!(1.0)),
+    );
+    made("dripping cap", pieces).first(&[Paint::CapTeal, Paint::Bone, POOL, GILLS])
+}
+
+/// Spores sifting from the ceiling: a patch of mould fuzz on the roof with small caps growing
+/// downward out of it, their gills glowing, spores drifting down below. It hangs down from its
+/// origin, which goes at the ceiling.
+fn ceiling_spores(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let w = [1.4, 2.4][k - 1];
+    let n = [3, 6][k - 1];
+    let mut pieces = vec![
+        sphere([w, 0.3, w * 0.85], [0., -0.05, 0.], MOULD),
+        sphere([w * 0.6, 0.22, w * 0.5], [w * 0.15, -0.14, -w * 0.1], Paint::Silk),
+    ];
+    for _ in 0..n {
+        let [x, z] = spot(s, w * 0.8, w * 0.7, false);
+        let long = s.next(0.15, 0.4);
+        let c = s.next(0.2, 0.36);
+        pieces.push(post(0.1, long, [x, -0.15 - long / 2., z], Paint::Bone));
+        pieces.push(
+            Piece::new(
+                "dome",
+                [c, (c * 0.45).max(0.1), c],
+                [x, -0.15 - long - c * 0.2, z],
+                Paint::CapTeal,
+            )
+            .turned([0., 0., 180.]),
+        );
+        pieces.push(post(c * 0.85, 0.1, [x, -0.15 - long + 0.02, z], GILLS));
+    }
+    if k == 2 {
+        let threads: Vec<_> = (0..4)
+            .map(|i| {
+                let [x, z] = spot(s, w, w * 0.8, false);
+                let mut line = wavering(
+                    [x, -0.1, z],
+                    [x * 1.1, -s.next(0.8, 1.6), z * 1.1],
+                    3,
+                    0.1,
+                    0.05,
+                    i as f64 * 4.,
+                );
+                line[0][3] = 0.06;
+                tube(line)
+            })
+            .collect();
+        pieces.push(tubes(&threads, Paint::Silk, Section::POLE));
+    }
+    let fall = [4., 6.][k - 1];
+    pieces.push(spores(
+        [w * 1.2, fall, w * 1.2],
+        [0., -0.4 - fall / 2., 0.],
+        [8, 14][k - 1],
+        "fall",
+    ));
+    pieces
+}
+
+/// A long bone lying on the ground with tiny brackets of amber shelf fungus grown along one
+/// side of it and a pin-sized cap or two at its knuckle.
+fn bone_shelf() -> Made {
+    let mut s = Steady::named("fungal/mushroom shelf on a bone");
+    let long = 1.5;
+    let yaw = 15.;
+    let mut pieces = vec![
+        stain(1.2, 0.5, [0.1, 0.05], DAMP),
+        rod(0.16, long, [0., 0.1, 0.], OLD_BONE, yaw, 0.),
+    ];
+    for f in [-0.5, 0.5] {
+        let [x, z] = round(long * f, -yaw);
+        pieces.push(sphere([0.28, 0.22, 0.24], [x, 0.11, z], OLD_BONE).turned([yaw, 0., 0.]));
+    }
+    for i in 0..4 {
+        let f = -0.3 + i as f64 * 0.2 + s.next(-0.04, 0.04);
+        let [x, z] = round(long * f, -yaw);
+        let [ox, oz] = round(0.12, -yaw + 90.);
+        let r = s.next(0.18, 0.26);
+        let y = 0.12 + s.next(0., 0.06);
+        let turn = [-yaw - 90., 0., 0.];
+        pieces.push(bracket(
+            [r, 0.1, r * 1.4],
+            [x + ox, y, z + oz],
+            Paint::Gourd,
+            turn,
+        ));
+        pieces.push(bracket(
+            [r * 0.8, 0.1, r * 1.1],
+            [x + ox * 1.05, y - 0.08, z + oz * 1.05],
+            AMBER,
+            turn,
+        ));
+    }
+    let [x, z] = round(long * 0.5, -yaw);
+    pieces.extend(small(x, z, 0.36, 0.14, Paint::CapTeal, Paint::Bone));
+    made("mushroom shelf on a bone", pieces).first(&[OLD_BONE, Paint::Gourd, AMBER])
 }
