@@ -8,7 +8,7 @@ use wanderdelve_protocol::rails::Position;
 use wanderdelve_source::testing::DUNGEON;
 use wanderdelve_world::dungeons::place_of;
 
-use super::copies_tests::{Cellar, cellar_with, join, place};
+use super::copies_tests::{Cellar, cellar_changed, join, place};
 use super::tests::{Conn, character, client, enter};
 use super::{Clock, Event};
 
@@ -30,11 +30,16 @@ const IN: [f64; 3] = [116.0, 10.0, 126.0];
 
 impl Walks {
     fn new() -> Walks {
+        Walks::changed(|_| {})
+    }
+
+    /// The same, with the World changed by `change` before it's read.
+    fn changed(change: impl FnOnce(&mut wanderdelve_source::Package)) -> Walks {
         let clock = Arc::new(Mutex::new(1_800_000_000.0));
         let read = clock.clone();
         let now: Clock = Arc::new(move || UNIX_EPOCH + Duration::from_secs_f64(*read.lock().unwrap()));
         Walks {
-            cellar: cellar_with(Some(now)),
+            cellar: cellar_changed(Some(now), change),
             clock,
         }
     }
@@ -165,6 +170,26 @@ fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_tells_your_app_why()
         why.len() == 1 && why[0].contains("Ada is in your party's copy"),
         "{why:?}"
     );
+}
+
+#[test]
+fn an_open_end_nothing_is_joined_to_stops_you_at_its_surface_and_goes_nowhere() {
+    let mut walks = Walks::changed(|package| {
+        let land = package.lands.get_mut("main").unwrap();
+        let door = land.records.get_mut("portals", "door").unwrap();
+        door.insert("name".into(), "slot".into());
+        door.insert("open".into(), true.into());
+    });
+    assert_eq!(walks.cellar.game.world.dormant.len(), 1);
+    let mut ada = walks.play(1, "Ada");
+    walks.step(&ada, 140.0);
+    walks.step(&ada, 138.0);
+    ada.conn.heard();
+    walks.step(&ada, 136.0);
+    assert_eq!(walks.at(&ada), ("main".into(), [116.0, 10.0, 138.0]));
+    let heard = ada.conn.heard();
+    let back = |m: &serde_json::Value| m["type"] == "correct" && m["at"][2] == 138.0;
+    assert!(heard.iter().any(back), "its app is told: {heard:?}");
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Portals: a step into one end brings a player out at the other. The server goes by the steps it
-//! accepts, so no one asks to go through; a portal that won't have a player stops it at its surface.
+//! accepts, so no one asks to go through; a portal that won't have a player stops it at its surface,
+//! and so does an open end nothing's joined to.
 //! Each app's told which portals won't have its player and why, so it says so itself.
 
 use wanderdelve_combat::death::Corpse;
@@ -59,6 +60,11 @@ impl Game {
             return false;
         };
         let Some(into) = self.portal_between(&key, from, to) else {
+            let mut dormant = self.world.dormant.iter().filter(|e| e.is_in(&key));
+            if dormant.any(|e| e.end.touches(from, to)) {
+                self.stop_at_portal(id);
+                return true;
+            }
             return false;
         };
         let through = match &into.out {

@@ -62,7 +62,7 @@ impl super::layer::Layer {
 }
 
 impl Game {
-    /// The Linkstone a key names, where a player is.
+    /// The Linkstone a key names, where a player is, unless it's dormant.
     fn linkstone_at(&self, id: i64, key: &str) -> Option<Linkstone> {
         let name = key.strip_prefix(LINKSTONE_PREFIX)?;
         let here = self.player(id)?.continent.clone();
@@ -75,7 +75,7 @@ impl Game {
             .linkstones
             .iter()
             .filter(at)
-            .find(|s| s.name == name)
+            .find(|s| s.name == name && !s.dormant)
             .cloned()
     }
 

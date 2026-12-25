@@ -1,5 +1,6 @@
 //! Linkstones as you see them: each a glowing sphere, with the portals' patterns and colors running up
-//! or down it. It lights nothing round it.
+//! or down it. It lights nothing round it. One that's dormant, open and connected to nothing, is
+//! unlit.
 
 use std::sync::{Arc, LazyLock};
 
@@ -86,10 +87,10 @@ pub fn here(source: &Source, land: &str, inside: Option<&Dungeon>) -> Vec<Linkst
     all
 }
 
-/// The light in each of `stones`, `clock` seconds in.
+/// The light in each of `stones` but the dormant ones, `clock` seconds in.
 pub fn shapes(stones: &[Linkstone], clock: f64) -> Vec<Shape> {
     let lit = |s: &Linkstone| light(s.middle(), (s.pattern, s.color), s.flow == Flow::Down, clock);
-    stones.iter().map(lit).collect()
+    stones.iter().filter(|s| !s.dormant).map(lit).collect()
 }
 
 #[cfg(test)]
@@ -122,6 +123,31 @@ mod tests {
         }
     }
     use wanderdelve_world::linkstones::{Holder, MIDDLE_FT};
+    #[test]
+    fn an_open_stone_connected_to_nothing_is_unlit_till_one_is() {
+        use wanderdelve_world::linkstones::LINKSTONES;
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let stone = |id: &str, links: &[&str]| {
+            let record = serde_json::json!({"id": id, "name": id, "at": [30.0, 10.0, 110.0], "open": true, "links": links});
+            record.as_object().unwrap().clone()
+        };
+        let land = package.lands.get_mut("main").unwrap();
+        land.records
+            .insert(LINKSTONES, "dark", stone("dark", &[]))
+            .unwrap();
+        land.records
+            .insert(LINKSTONES, "lit", stone("lit", &["other"]))
+            .unwrap();
+        land.records
+            .insert(LINKSTONES, "other", stone("other", &[]))
+            .unwrap();
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = Source::package(set, &package.manifest.slug).unwrap();
+        let here = here(&source, "main", None);
+        let dormant: Vec<(&str, bool)> = here.iter().map(|s| (s.name.as_str(), s.dormant)).collect();
+        assert_eq!(dormant, [("dark", true), ("lit", false), ("other", false)]);
+        assert_eq!(shapes(&here, 0.0).len(), 2);
+    }
 
     #[test]
     fn a_stones_light_is_round_its_middle_and_runs_the_way_its_set() {

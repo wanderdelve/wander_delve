@@ -133,6 +133,8 @@ pub struct Linkstone {
     /// Whether it's a slot, for the World to join to another package's stone: one with nothing
     /// joined is unlit and goes nowhere.
     pub open: bool,
+    /// Whether it's open and connected to nothing, so it's unlit and can't be used.
+    pub dormant: bool,
 }
 
 /// A `linkstones` record.
@@ -160,7 +162,15 @@ struct Kept {
 /// Every Linkstone in the World, on its Lands and then in its dungeons, connected as the World's
 /// joins say too. One that doesn't read is left out, with a warning.
 pub fn linkstones(source: &Source) -> Vec<Linkstone> {
-    crate::joins::join_stones(source, kept_linkstones(source))
+    let mut all = crate::joins::join_stones(source, kept_linkstones(source));
+    let dormant: Vec<bool> = all
+        .iter()
+        .map(|s| s.open && !all.iter().any(|o| s.connects_to(o)))
+        .collect();
+    for (s, dormant) in all.iter_mut().zip(dormant) {
+        s.dormant = dormant;
+    }
+    all
 }
 
 /// Every Linkstone in the World, as its package keeps it, without the World's joins.
@@ -181,6 +191,7 @@ pub fn kept_linkstones(source: &Source) -> Vec<Linkstone> {
         color: kept.color.unwrap_or(USUAL_COLOR),
         flow: kept.flow,
         open: kept.open,
+        dormant: false,
     })
     .collect()
 }

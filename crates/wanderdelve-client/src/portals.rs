@@ -2,6 +2,7 @@
 //! where it goes over it as you get close. The light moves out of its middle at the end in the world
 //! and into it at the other,
 //! and it's nearly still and dim in one that won't have you, with why under its name. The server takes you through as you walk into one.
+//! An open end nothing's joined to is dark and still, with no name, and stops you like a wall.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
@@ -11,7 +12,7 @@ use glam::{Mat4, Vec3};
 use wanderdelve_protocol::messages::ShutPortal;
 use wanderdelve_render::Camera;
 use wanderdelve_render::shapes::{Geometry, Mesh, Shape, ShapeLook, ShapeVertex};
-use wanderdelve_world::dungeons::{Color, Dungeon, End, Pattern, Way};
+use wanderdelve_world::dungeons::{Color, Dungeon, End, Pattern, Place, PortalEnd, Way, dormant_ends};
 use wanderdelve_world::source::Source;
 
 use crate::hud;
@@ -29,6 +30,10 @@ const STILLS: f64 = 2.5;
 const STILLED: f64 = 0.92;
 /// What color why a portal won't have you is in, under its name.
 const WHY: Color32 = Color32::from_rgb(0xff, 0xb0, 0x9c);
+
+/// A dormant end's light, unless it has its own color, and how much of its color shows.
+const DORMANT: Color = Color([40, 44, 58]);
+const DORMANT_LIGHT: f32 = 0.25;
 
 /// How far out a portal's sheet goes past its opening, for the haze round it, as a share of the way.
 const HAZE: f32 = 1.28;
@@ -52,6 +57,8 @@ pub struct Portal {
     pub still: f64,
     /// Why it won't have you now, when it won't.
     pub shut: Option<String>,
+    /// Whether it's an open end nothing's joined to, which goes nowhere.
+    pub dormant: bool,
 }
 
 /// The ends of `dungeons`' portals on continent `land`, or in `inside` for one in a dungeon.
@@ -61,7 +68,7 @@ pub fn here(
     land: &str,
     inside: Option<&Dungeon>,
 ) -> Vec<Portal> {
-    let mut out = Vec::new();
+    let mut out = dormant(source, land, inside);
     if let Some(dungeon) = inside {
         for way in &dungeon.ways {
             let Way::Portal { inside, world, .. } = way;
@@ -90,6 +97,30 @@ pub fn here(
     out
 }
 
+/// The open ends with nothing joined to them on continent `land`, or in `inside`.
+fn dormant(source: &Source, land: &str, inside: Option<&Dungeon>) -> Vec<Portal> {
+    let here = |e: &PortalEnd| match (&e.place, inside) {
+        (Place::Dungeon(id), Some(d)) => *id == d.id,
+        (Place::Land(key), None) => key == land,
+        _ => false,
+    };
+    let ends = dormant_ends(source).into_iter().filter(here);
+    ends.map(|e| Portal {
+        id: e.id,
+        end: e.end,
+        place: String::new(),
+        to: String::new(),
+        pattern: e.pattern.unwrap_or_default(),
+        color: e.color.unwrap_or(DORMANT),
+        inward: false,
+        clock: 0.0,
+        still: 1.0,
+        shut: None,
+        dormant: true,
+    })
+    .collect()
+}
+
 /// An end of `dungeon`'s portal `way`, going to `place`, which is called `to`.
 fn end_of(dungeon: &Dungeon, way: &Way, end: End, place: &str, to: &str, inward: bool) -> Portal {
     let Way::Portal {
@@ -106,13 +137,14 @@ fn end_of(dungeon: &Dungeon, way: &Way, end: End, place: &str, to: &str, inward:
         clock: 0.0,
         still: 0.0,
         shut: None,
+        dormant: false,
     }
 }
 
 /// Moves the light in `portals` on `dt` seconds, stilling it in those that are shut.
 pub fn pass(portals: &mut [Portal], dt: f64) {
     for p in portals {
-        let goal = if p.shut.is_some() { 1.0 } else { 0.0 };
+        let goal = if p.shut.is_some() || p.dormant { 1.0 } else { 0.0 };
         p.still += (goal - p.still) * (1.0 - (-dt * STILLS).exp());
         let moved = dt * (1.0 - STILLED * p.still);
         p.clock += if p.inward { -moved } else { moved };
@@ -168,6 +200,7 @@ pub fn end_light(end: End, (pattern, color): (Pattern, Color), inward: bool, clo
         clock: if inward { -clock } else { clock },
         still: 0.0,
         shut: None,
+        dormant: false,
     })
 }
 
@@ -176,8 +209,14 @@ fn light(p: &Portal) -> Shape {
     let size = Vec3::new(p.end.width as f32, p.end.height as f32, 1.0);
     let model = Mat4::from_translation(at) * Mat4::from_rotation_y(p.end.yaw as f32) * Mat4::from_scale(size);
     let [r, g, b] = p.color.0.map(|c| f32::from(c) / 255.0);
-    // Its brightest parts are nearly white.
-    let [hr, hg, hb] = [r, g, b].map(|c| 0.85 + 0.15 * c);
+    // Its brightest parts are nearly white, or barely lit in a dormant one.
+    let ([r, g, b], [hr, hg, hb]) = match p.dormant {
+        true => (
+            [r, g, b].map(|c| c * DORMANT_LIGHT),
+            [r, g, b].map(|c| c * DORMANT_LIGHT),
+        ),
+        false => ([r, g, b], [r, g, b].map(|c| 0.85 + 0.15 * c)),
+    };
     Shape {
         geometry: Geometry::Mesh(SHEET.clone()),
         look: ShapeLook {
@@ -251,6 +290,30 @@ mod tests {
     }
 
     #[test]
+    fn an_open_end_nothing_is_joined_to_is_here_dark_still_and_nameless() {
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let land = package.lands.get_mut("main").unwrap();
+        let door = land.records.get_mut("portals", "door").unwrap();
+        door.insert("name".into(), "slot".into());
+        door.insert("open".into(), true.into());
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = Source::package(set, &package.manifest.slug).unwrap();
+        let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+        let mut outside = here(&source, &dungeons, "main", None);
+        assert_eq!(outside.len(), 1);
+        let p = &outside[0];
+        assert!(p.dormant && p.to.is_empty() && p.still == 1.0, "{p:?}");
+        assert!(here(&source, &dungeons, "main", dungeons.values().next()).is_empty());
+        pass(&mut outside, 1.0);
+        assert_eq!(outside[0].still, 1.0, "it stays still");
+        let look = shapes(&outside)[0].look;
+        assert!(
+            look.color[..3].iter().chain(&look.hot[..3]).all(|c| *c < 0.1),
+            "{look:?}"
+        );
+    }
+
+    #[test]
     fn a_portals_light_fills_its_opening_and_faces_as_it_does() {
         let mut end = End::new([100.0, 10.0, 50.0], std::f64::consts::FRAC_PI_2);
         end.width = 6.0;
@@ -265,6 +328,7 @@ mod tests {
             clock: 3.0,
             still: 0.0,
             shut: None,
+            dormant: false,
         };
         let light = shapes(&[portal]);
         assert_eq!(light.len(), 1);

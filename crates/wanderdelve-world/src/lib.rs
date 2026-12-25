@@ -105,6 +105,8 @@ pub struct World {
     pub placed: Vec<Placed>,
     /// Its dungeons, its own and the other packages', by id, each with what's placed in it.
     pub dungeons: BTreeMap<String, dungeons::Dungeon>,
+    /// The open ends of portals nothing's joined to: drawn, dark, and walked into like a wall.
+    pub dormant: Vec<dungeons::PortalEnd>,
     /// Where ghosts go, each with a spirit healer, in the settings' order.
     pub graveyards: Vec<Graveyard>,
     /// Its items and templates, its own collections and its professions' before the stock ones.
@@ -607,6 +609,7 @@ impl World {
             npcs,
             placed,
             dungeons,
+            dormant: dungeons::dormant_ends(&source),
             graveyards: land_graveyards(&source),
             items: Arc::new(library),
             loot_tables,

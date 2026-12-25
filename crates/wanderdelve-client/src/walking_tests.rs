@@ -20,6 +20,7 @@ fn walking_by(shut: Option<&str>) -> Walking {
     walking.portals = vec![Portal {
         id: "door".into(),
         shut: shut.map(String::from),
+        dormant: false,
         pattern: Default::default(),
         color: Color([0, 0, 0]),
         inward: false,

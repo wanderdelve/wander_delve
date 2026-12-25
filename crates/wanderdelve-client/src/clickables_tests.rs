@@ -350,3 +350,45 @@ fn a_ladder_is_climbed_by_a_right_click_from_near_either_end() {
     assert_eq!((l.at, l.reach), ([100.0, 99.0], LADDER_REACH_FT + 1.0));
     assert_eq!(l.stands, Stands::Other(10.0, 10.0));
 }
+
+#[test]
+fn a_dormant_stone_has_nothing_to_click() {
+    use wanderdelve_world::dungeons::{Pattern, Place};
+    use wanderdelve_world::linkstones::{Flow, Holder, Linkstone, USUAL_COLOR};
+    let stone = |name: &str, dormant: bool| Linkstone {
+        place: Place::Land("main".into()),
+        slug: "test".into(),
+        id: name.into(),
+        name: name.into(),
+        title: None,
+        at: [10.0, 0.0, 10.0],
+        yaw: 0.0,
+        arrive: None,
+        holder: Holder::default(),
+        pattern: Pattern::default(),
+        color: USUAL_COLOR,
+        flow: Flow::Up,
+        links: Vec::new(),
+        open: true,
+        dormant,
+    };
+    let (objects, crafts, loot, mail) = (
+        Objects::default(),
+        Crafts::default(),
+        Loot::default(),
+        Mail::default(),
+    );
+    let all = clickables(
+        &objects,
+        &crafts,
+        &loot,
+        &mail,
+        &[stone("dark", true), stone("lit", false)],
+    );
+    let travel: Vec<_> = all.iter().filter(|c| c.words == "Travel").collect();
+    assert_eq!(travel.len(), 1);
+    assert_eq!(
+        travel[0].does,
+        Does::Use(crate::travel::key_of(&stone("lit", false)))
+    );
+}

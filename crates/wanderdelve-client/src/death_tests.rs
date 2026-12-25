@@ -121,6 +121,7 @@ fn a_ghost_outside_is_shown_the_portal_to_its_body() {
     let portal = |x: f64, place: &str, to: &str| Portal {
         id: "door".into(),
         shut: None,
+        dormant: false,
         pattern: Default::default(),
         color: wanderdelve_world::dungeons::Color([0, 0, 0]),
         inward: false,

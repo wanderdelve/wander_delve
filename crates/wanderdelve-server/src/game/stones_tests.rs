@@ -153,6 +153,17 @@ fn a_stone_lists_where_it_goes_and_takes_you_there_as_you_stood_by_it() {
 }
 
 #[test]
+fn an_open_stone_connected_to_nothing_cant_be_used() {
+    let mut dark = town(&[]);
+    dark["open"] = true.into();
+    let mut s = stones(&[dark], BY_TOWN, PI);
+    let heard = s.says(json!({"type": "useObject", "key": "linkstone:town"}));
+    assert!(heard.iter().all(|m| m["type"] != "linkstone"), "{heard:?}");
+    let why = heard.iter().find(|m| m["kind"] == "error").unwrap();
+    assert_eq!(why["text"], "You can't use that.");
+}
+
+#[test]
 fn you_cant_travel_from_far_off_or_as_a_ghost() {
     let hill = json!({"id": "hill", "name": "hill", "at": [100, 10, 40]});
     let mut s = stones(&[town(&["hill"]), hill.clone()], [40.0, 10.0, 70.0], PI);

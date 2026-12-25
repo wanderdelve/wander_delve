@@ -505,6 +505,24 @@ pub fn by_name(ends: &[PortalEnd]) -> BTreeMap<&str, Vec<&PortalEnd>> {
     out
 }
 
+/// The open ends of portals with nothing joined to them, slots the World hasn't filled.
+pub fn dormant_ends(source: &Source) -> Vec<PortalEnd> {
+    let ends = portal_ends(source);
+    let shared = by_name(&ends);
+    let alone = |e: &&PortalEnd| e.open && shared[e.name.as_str()].len() == 1;
+    ends.iter().filter(alone).cloned().collect()
+}
+
+impl PortalEnd {
+    /// Whether it stands in the place `key`, a continent or a copy of a dungeon.
+    pub fn is_in(&self, key: &str) -> bool {
+        match &self.place {
+            Place::Land(land) => land == key,
+            Place::Dungeon(id) => key.split_once(COPY_MARK).is_some_and(|(d, _)| d == id),
+        }
+    }
+}
+
 /// The portal two ends make, and the dungeon it goes into: one end has to be on a Land and the other
 /// in a dungeon. An end without a pattern or color of its own takes the other's.
 fn joined(ends: &[&PortalEnd]) -> Option<(String, Way)> {

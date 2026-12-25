@@ -144,7 +144,8 @@ pub fn clickables(
         let does = Does::Use(b.key.clone());
         one(does, Kind::Use, letters.clone(), b.at, MAILBOX_REACH_FT)
     });
-    let stones = stones.iter().map(|s| {
+    // A dormant stone goes nowhere, so there's nothing to click.
+    let stones = stones.iter().filter(|s| !s.dormant).map(|s| {
         let [x, y, z] = s.at;
         let does = Does::Use(crate::travel::key_of(s));
         Clickable {
