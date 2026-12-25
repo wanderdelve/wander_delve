@@ -38,7 +38,7 @@ const EYES: [([f32; 3], f32); 12] = [
 /// An eyeball half sunk in a socket at the ball's surface along `d`: a white, an iris and pupil
 /// turned toward `look`, a catchlight, and a fleshy lid swelling round it.
 #[allow(clippy::too_many_arguments)]
-fn eyeball(b: &mut Build, c: Vec3, r: f32, d: Vec3, look: Vec3, er: f32, bone: u16) {
+pub(super) fn eyeball(b: &mut Build, c: Vec3, r: f32, d: Vec3, look: Vec3, er: f32, bone: u16) {
     let x = if d.x.abs() < 0.9 { Vec3::X } else { Vec3::Y };
     let side = x.cross(d).normalize();
     let ball = c + d * (r + er * 0.3);

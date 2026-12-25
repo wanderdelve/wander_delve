@@ -16,6 +16,7 @@ pub mod eyeshaug;
 pub mod fish;
 pub mod quadruped;
 pub mod serpent;
+pub mod shaug;
 pub mod slime;
 pub mod strider;
 
@@ -50,6 +51,7 @@ pub enum Frame {
     Bird,
     Strider,
     Eyeshaug,
+    Shaug,
 }
 
 /// The frame bodies on a skeleton are built by, or None for a humanoid's, or one not built yet,
@@ -66,6 +68,7 @@ pub fn frame_of(skeleton: &str) -> Option<Frame> {
         "bird" => Frame::Bird,
         "strider" => Frame::Strider,
         "eyeshaug" => Frame::Eyeshaug,
+        "shaug" => Frame::Shaug,
         _ => return None,
     })
 }
@@ -73,7 +76,7 @@ pub fn frame_of(skeleton: &str) -> Option<Frame> {
 /// Whether body `name` is built of the new bodies' parts rather than the old client's: every
 /// animal family and the slimes, but not the wisp or the creatures on a person's skeleton.
 pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
-    const FAMILIES: [&str; 16] = [
+    const FAMILIES: [&str; 17] = [
         "canine",
         "feline",
         "ursine",
@@ -89,6 +92,7 @@ pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
         "dragon",
         "bat",
         "eyeshaug",
+        "shaug",
         "slime",
     ];
     let name = name.strip_prefix("core:").unwrap_or(name);
@@ -118,6 +122,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         Frame::Bird => bird::mesh(look, bodies),
         Frame::Strider => strider::mesh(look, bodies),
         Frame::Eyeshaug => eyeshaug::mesh(look, bodies),
+        Frame::Shaug => shaug::mesh(look, bodies),
     }
 }
 
@@ -134,6 +139,7 @@ pub fn posed(look: &Look, bodies: &Bodies) -> Vec<Posed> {
         Some(Frame::Bird) => bird::clips(look, bodies),
         Some(Frame::Strider) => strider::clips(look, bodies),
         Some(Frame::Eyeshaug) => eyeshaug::clips(look, bodies),
+        Some(Frame::Shaug) => shaug::clips(look, bodies),
         None => Vec::new(),
     }
 }
@@ -168,6 +174,7 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
         Some(Frame::Bird) => bird::roles(look, bodies),
         Some(Frame::Strider) => strider::roles(look, bodies),
         Some(Frame::Eyeshaug) => eyeshaug::roles(look, bodies),
+        Some(Frame::Shaug) => shaug::roles(look, bodies),
         None => Vec::new(),
     }
 }

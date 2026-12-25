@@ -32,7 +32,43 @@ pub(in super::super) fn with_variants(
     }
     hydra.shape.insert("breath".into(), false.into());
     bodies.insert("dragon-hydra", hydra);
+    for (name, body) in shaugs() {
+        bodies.insert(name, body);
+    }
     bodies
+}
+
+/// A body on `skeleton` of shape `shape`, its areas each painted in two colorations.
+fn made(skeleton: &str, shape: Value) -> crate::characters::bodies::BodyDef {
+    crate::characters::bodies::BodyDef::from_value(&serde_json::json!({
+        "skeleton": skeleton,
+        "shape": shape,
+        "look": {"height": [5, 5], "build": [0.5, 0.5]},
+        "patterns": {"standard": {
+            "colors": {"eyeWhites": "#ede6d1", "dark": "#120a10", "teeth": "#ebe6cc"},
+            "areas": {"hide": "hide", "mouth": "mouth", "eyes": "eyes", "eyeWhites": "eyeWhites",
+                "dark": "dark", "teeth": "teeth"},
+        }},
+        "colorations": [
+            {"name": "abyss", "pattern": "standard",
+                "colors": {"hide": "#6a4a78", "mouth": "#a0304a", "eyes": "#ff8a20"}},
+            {"name": "bile", "pattern": "standard",
+                "colors": {"hide": "#5a6a3a", "mouth": "#7a2a4a", "eyes": "#c0ff40"}},
+        ],
+    }))
+}
+
+/// A shaug of every kind.
+pub(in super::super) fn shaugs() -> Vec<(String, crate::characters::bodies::BodyDef)> {
+    super::shaug::KINDS
+        .iter()
+        .map(|kind| {
+            (
+                format!("shaug-{kind}"),
+                made("shaug", serde_json::json!({"kind": kind})),
+            )
+        })
+        .collect()
 }
 
 /// Holds the frames of the fixture's cases on `skeletons` to the old client's, panicking with
