@@ -292,14 +292,19 @@ fn a_serpent_carries_its_body_laid_out_along_its_spine() {
 fn every_creatures_source_is_written_by_its_family_with_a_manifest() {
     let bodies = creature_bodies();
     let out = tempfile::tempdir().unwrap();
-    // A few, and a person, who isn't a monster.
-    let names = ["wolf", "owl", "snake", "humanoid"];
-    let n = write(&bodies, &names, out.path()).unwrap();
+    // A few, one on a person's skeleton, and a person, who isn't a monster.
+    let names = ["wolf", "owl", "snake", "zombie", "humanoid"];
+    let n = write(&bodies, None, &names, out.path()).unwrap();
     let manifest: Value =
         serde_json::from_str(&std::fs::read_to_string(out.path().join("manifest.json")).unwrap()).unwrap();
     let listed = manifest["models"].as_array().unwrap();
-    assert_eq!(n, 3);
+    assert_eq!(n, 4);
     assert_eq!(listed.len(), n);
+    assert!(
+        listed
+            .iter()
+            .any(|m| m["name"] == "zombie" && m["family"] == "humanoid")
+    );
     for m in listed {
         let glb = std::fs::read(out.path().join(m["model"].as_str().unwrap())).unwrap();
         gltf::Gltf::from_slice(&glb).unwrap();
@@ -331,4 +336,17 @@ fn each_creature_stands_at_its_true_size() {
     let native = model.extras["height"].as_f64().unwrap() / model.extras["scale"].as_f64().unwrap();
     let want = native * bodies.get("wolf").unwrap().scale.unwrap() * f64::from(METERS);
     assert!((wolf - want).abs() < 1e-6, "{wolf} m, not {want}");
+}
+
+#[test]
+fn a_creature_on_a_persons_skeleton_is_written_as_the_game_builds_it() {
+    let bodies = creature_bodies();
+    let s = super::source::humanoid_source("zombie", &bodies, None);
+    let doc = gltf::Gltf::from_slice(&s.glb).unwrap();
+    assert!(doc.meshes().count() > 0);
+    assert_eq!(s.meta["family"], "humanoid");
+    assert_eq!(s.meta["colorations"].as_array().map(Vec::len), Some(1));
+    // Its height is its own, in meters.
+    let h = s.meta["height"].as_f64().unwrap();
+    assert!((1.0..4.0).contains(&h), "{h} m");
 }

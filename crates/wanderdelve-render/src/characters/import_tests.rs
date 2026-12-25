@@ -210,9 +210,19 @@ fn every_model_a_source_folder_lists_is_written_as_a_package_model() {
     let bodies = creature_bodies();
     let dir = tempfile::tempdir().unwrap();
     let (from, out) = (dir.path().join("source"), dir.path().join("assets"));
-    source::write(&bodies, &["wolf", "owl", "humanoid"], &from).unwrap();
+    source::write(&bodies, None, &["wolf", "owl", "humanoid", "zombie"], &from).unwrap();
+    let manifest: Value =
+        serde_json::from_str(&std::fs::read_to_string(from.join("manifest.json")).unwrap()).unwrap();
+    let listed: Vec<&str> = manifest["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(listed, ["wolf", "owl", "zombie"], "people aren't monsters");
+    // The game builds a creature on a person's skeleton itself, so its model isn't the package's.
     let written = write_all(&from, &out).unwrap();
-    assert_eq!(written.len(), 2, "people aren't monsters");
+    assert_eq!(written.len(), 2);
     for name in ["wolf", "owl"] {
         let note: Value =
             serde_json::from_str(&std::fs::read_to_string(out.join(format!("models/{name}.json"))).unwrap())

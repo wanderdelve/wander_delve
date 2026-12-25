@@ -448,7 +448,7 @@ fn put(out: &Path, kind: &str, id: &str, model: &Model) -> anyhow::Result<std::p
 
 /// Makes a package model of each model source folder `from` holds, writing each into folder
 /// `out`, a package's `assets` folder. Each body a creatures' `manifest.json` lists becomes
-/// `models/<body>.glb`. From people's, each body with its pieces becomes
+/// `models/<body>.glb`, but those on a person's skeleton, which the game builds itself. From people's, each body with its pieces becomes
 /// `models/person-<body>.glb` and each weapon's style `weapons/<kind>-<style>.glb`. Each has a
 /// `.json` beside it naming it. Gives back the model files written.
 pub fn write_all(from: &Path, out: &Path) -> anyhow::Result<Vec<std::path::PathBuf>> {
@@ -484,6 +484,10 @@ fn write_models(from: &Path, out: &Path) -> anyhow::Result<Vec<std::path::PathBu
         };
         if !seen.insert(name.to_string()) {
             return Err(anyhow!("the manifest lists {name} twice"));
+        }
+        // A creature on a person's skeleton the game builds itself, not from a model.
+        if entry["family"] == "humanoid" {
+            continue;
         }
         let meta: Value = serde_json::from_slice(&read(&from.join(meta))?)?;
         let made = import(&read(&from.join(model))?, &meta).with_context(|| format!("model {name}"))?;

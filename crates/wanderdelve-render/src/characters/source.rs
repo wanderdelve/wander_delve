@@ -27,6 +27,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 
 use super::bodies::Bodies;
+use super::clips::Baked;
 use super::export::export;
 use super::figures::smooth_normals;
 use super::gltf::{Binary, Model, Part};
@@ -615,24 +616,58 @@ fn meta(body: &str, bodies: &Bodies, model: &Model, colorations: &[Coloration]) 
 }
 
 /// Writes every creature's source files into folder `out`, and the manifest listing them, giving
-/// back how many there are. People are left out: they aren't monsters.
-pub fn write_all(bodies: &Bodies, out: &std::path::Path) -> anyhow::Result<usize> {
+/// back how many there are. People are left out: they aren't monsters. Creatures on a person's
+/// skeleton carry the person clips `baked` holds.
+pub fn write_all(bodies: &Bodies, baked: Option<&Baked>, out: &std::path::Path) -> anyhow::Result<usize> {
     let names: Vec<&str> = bodies.iter().map(|(n, _)| n).collect();
-    write(bodies, &names, out)
+    write(bodies, baked, &names, out)
+}
+
+/// The source files of `body`, a creature on a person's skeleton: built as the game builds it, in
+/// its first coloration, at its body's own size, with no sliders or options, carrying the person
+/// clips `baked` holds. The game builds these itself rather than reading the model.
+pub fn humanoid_source(body: &str, bodies: &Bodies, baked: Option<&Baked>) -> Source {
+    // The same look every time: the body's ranges at their middles, its lists' first choices.
+    let mut random = || 0.5;
+    let look = super::recipe::resolve_recipe(&json!({"body": body}), bodies, &mut random);
+    let look = super::toon::colored(&look, bodies);
+    let mesh = super::toon::person_mesh(&look);
+    let model = super::export::export_built(body, &look, mesh, baked);
+    let mut colorations = colorations(body, bodies, None);
+    colorations.truncate(1);
+    Source {
+        glb: gltf(&model, body, &colorations),
+        meta: meta(body, bodies, &model, &colorations),
+    }
+}
+
+/// Whether body `name` is a person's, not a monster's.
+fn is_person(name: &str, body: &super::bodies::BodyDef) -> bool {
+    body.skeleton == "humanoid" && (name == "humanoid" || name.starts_with("person"))
 }
 
 /// Writes the source files of creatures `names` into folder `out`, and the manifest listing them,
 /// giving back how many there are. People are left out.
-pub fn write(bodies: &Bodies, names: &[&str], out: &std::path::Path) -> anyhow::Result<usize> {
+pub fn write(
+    bodies: &Bodies,
+    baked: Option<&Baked>,
+    names: &[&str],
+    out: &std::path::Path,
+) -> anyhow::Result<usize> {
     use anyhow::Context;
     let mut listed = Vec::new();
     for &name in names {
-        let Some(body) = bodies.get(name).filter(|b| b.skeleton != "humanoid") else {
+        // People's bodies are the `people` folder's, not monsters.
+        let Some(body) = bodies.get(name).filter(|b| !is_person(name, b)) else {
             continue;
         };
         let folder = out.join("models").join(&body.skeleton);
         std::fs::create_dir_all(&folder)?;
-        let s = source(name, bodies);
+        let s = if body.skeleton == "humanoid" {
+            humanoid_source(name, bodies, baked)
+        } else {
+            source(name, bodies)
+        };
         let path = folder.join(format!("{name}.glb"));
         std::fs::write(&path, &s.glb).with_context(|| format!("writing {}", path.display()))?;
         std::fs::write(

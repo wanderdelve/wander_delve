@@ -142,7 +142,7 @@ fn main() -> anyhow::Result<()> {
             use wanderdelve_render::characters::{cast::Kit, source};
             let set = wanderdelve_source::PackageSet::open(&packages)?;
             let kit = Kit::read(&set)?;
-            let written = source::write_all(&kit.bodies, &out)?;
+            let written = source::write_all(&kit.bodies, kit.baked.as_ref(), &out)?;
             println!("{} models in {}", written, out.display());
             Ok(())
         }

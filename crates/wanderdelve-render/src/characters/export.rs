@@ -586,6 +586,34 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
     )
 }
 
+/// A creature on a person's skeleton as a model, `mesh` as its look `look` builds it, with no
+/// sliders or variants, and the person clips `baked` holds, the rig held upright as the game holds
+/// it.
+pub fn export_built(body: &str, look: &Look, mesh: BodyMesh, baked: Option<&Baked>) -> Model {
+    let plain_raw = json!({"body": body, "height": look.height});
+    let made = move |_: &Value, _: bool| mesh.clone();
+    let clips = |m: &BodyMesh| {
+        let mut rig = Rig::new(&m.bones, look);
+        let clips = match baked {
+            Some(b) => {
+                rig = rig.upright(b);
+                let mut names: Vec<&String> = b.clips.keys().collect();
+                names.sort();
+                names.iter().filter_map(|n| rig.clip(b, n)).collect()
+            }
+            None => Vec::new(),
+        };
+        (rig, clips)
+    };
+    let how = How {
+        sliders: &[],
+        shader_marks: false,
+        by_paint: false,
+        covering: None,
+    };
+    export_with(body, &plain_raw, &made, &[], &clips, how)
+}
+
 /// A person of body type `body_type` (`male`, `andro` or `female`, as looks name them) on the new
 /// bodies as a model: a part for each region of the body, variants for `choices`, and the
 /// person clips `baked` holds, the rig held upright as the game holds it.
