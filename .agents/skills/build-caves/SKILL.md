@@ -71,7 +71,7 @@ The result gives where the entrance's tube ends, how each passage went, and warn
 
 ## Shape the rooms
 
-- `{"op": "caveStamp", "net": "den", "kind": "pillar", "at": [8620, 16, 3180], "yaw": 90}` puts in one piece. Ledge, alcove, niche, shelf, overhang and pillar break up a wall or floor. Switchback, spiral and cutStair climb. Arch, squeeze, stepDown and sinkhole change how you pass. Most go on the floor at `at`, facing `yaw`, and `size` is width, height and depth.
+- `{"op": "caveStamp", "net": "den", "kind": "pillar", "at": [8620, 16, 3180], "yaw": 90}` puts in one piece. Ledge, alcove, niche, shelf, overhang and pillar break up a wall or floor. Switchback, spiral and cutStair climb. A cutStair has to be at least as deep as it is high, or nobody can climb it. Arch, squeeze, stepDown and sinkhole change how you pass. Most go on the floor at `at`, facing `yaw`, and `size` is width, height and depth.
 - `{"op": "caveBrush", "net": "den", "work": "smooth", "shape": "sphere", "at": [8600, 20, 3180], "radius": 12}` touches up by hand. `work` is carve, fill, smooth or flatten, which takes a `level`. `shape` is sphere, cylinder, box or block.
 - `{"op": "caveHewn", "net": "den", "hewn": true}` and `{"op": "caveTheme", "net": "den", "theme": "stock-grounds:jagged"}` set its rock. `caveScore` sets its music.
 

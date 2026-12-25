@@ -247,3 +247,28 @@ fn filling_closes_the_small_pockets_it_leaves() {
     close_pockets(&mut cols, &rock, |_, _| Some(10.));
     assert_eq!(cols.len(), 2);
 }
+
+#[test]
+fn a_cut_stair_bakes_into_a_climb_a_character_walks_up_and_one_too_steep_isnt_put() {
+    for [w, h, d] in [[16., 16., 36.], [16., 16., 16.], [16., 32., 32.]] {
+        let (_dir, mut e) = den();
+        let [floor, _] = spans(&e, 902., 802.)[0];
+        let mut op = stamp("cutStair", [860., floor, 800.], 90.);
+        op["size"] = json!([w, h, d]);
+        dig(&mut e, op);
+        e.save().unwrap();
+        let stock = [
+            wanderdelve_source::testing::folder(),
+            wanderdelve_source::testing::stock_folder(),
+        ];
+        e.read_biomes(&stock).unwrap();
+        let (g, _) = e.ground_as_edited().unwrap();
+        let (foot, top) = ([854., floor, 800.], [859. + d, floor + h, 800.]);
+        assert!(wanderdelve_nav::reaches(&g, foot, top), "up {h} ft in {d}");
+    }
+    let (_dir, mut e) = den();
+    let mut steep = stamp("cutStair", [860., 8., 800.], 90.);
+    steep["size"] = json!([16, 16, 12]);
+    let err = e.cave_op(&steep).unwrap_err();
+    assert!(err.contains("a depth of 16 ft or more"), "{err}");
+}

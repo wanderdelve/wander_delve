@@ -92,7 +92,7 @@ pub const KINDS: [Kind; 14] = [
     kind(
         "cutStair",
         [16., 16., 36.],
-        "a square-cut flight of steps climbing its height the way it faces, 4 ft each, from its foot where it's put: solid under each step, open over it",
+        "a square-cut flight of steps climbing its height the way it faces, 4 ft each, from its foot where it's put: solid under each step, open over it. It bakes into a ramp, so it has to be at least as deep as it's high for a character to climb it",
     ),
 ];
 
@@ -102,7 +102,7 @@ const SLAB_PAST: f64 = 24.; // how far past a squeeze's gap its wall reaches, ro
 const THROUGH: f64 = 6.;
 const GRADE: f64 = 0.45; // how steeply a ramp climbs
 const LEG: f64 = 14.; // how far apart a switchback's legs are, and how wide each is
-const STEP_UP: f64 = 4.; // a cut stair's step, the most a character steps up
+const STEP_UP: f64 = 4.; // a cut stair's step: a voxel, the least a cave holds, baked into a ramp
 const STAIR_HEAD: f64 = 14.; // the room over each
 const SIDE: f64 = 6.; // how thick an arch's sides and top are
 
@@ -241,6 +241,12 @@ impl Stamp {
                 .filter(|s| s.iter().all(|v| (SIZE_FT[0]..=SIZE_FT[1]).contains(v)))
                 .ok_or("give size, [width, height, depth], each 2 to 200 ft")?,
         };
+        if kind.name == "cutStair" && size[2] < size[1] {
+            return Err(format!(
+                "a cut stair {} ft high has to be at least as deep for a character to climb it: give it a depth of {} ft or more",
+                size[1], size[1]
+            ));
+        }
         let yaw = match op.get("yaw") {
             None => 0.,
             Some(v) => v.as_f64().ok_or("give yaw in degrees")?,
