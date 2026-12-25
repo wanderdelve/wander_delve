@@ -1,5 +1,6 @@
 //! What's wrong with a package's dungeons, for the compactor: settings no one could play, portals
-//! that aren't joined, unless they're open, or come out nowhere, Linkstones that go nowhere, and structures and objects there aren't.
+//! that aren't joined, unless they're open, or come out nowhere, Linkstones that go nowhere, the
+//! World's joins that can't be, and structures and objects there aren't.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,6 +22,14 @@ pub(crate) fn problems(world: &World, package: &Package) -> Vec<String> {
     }
     portals(world, package, &mut out);
     stones(world, package, &mut out);
+    if package.is_world() {
+        let joins = wanderdelve_world::joins::problems(&world.source);
+        out.extend(
+            joins
+                .into_iter()
+                .map(|why| format!("records/world/settings.json: {why}")),
+        );
+    }
     out
 }
 

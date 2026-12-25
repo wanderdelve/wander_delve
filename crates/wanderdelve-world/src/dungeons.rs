@@ -447,9 +447,15 @@ struct KeptEnd {
     open: bool,
 }
 
-/// Every end of a portal in the World, on its Lands and then in its dungeons. One that doesn't read
-/// is left out, with a warning.
+/// Every end of a portal in the World, on its Lands and then in its dungeons, named as the World's
+/// joins join them. One that doesn't read is left out, with a warning.
 pub fn portal_ends(source: &Source) -> Vec<PortalEnd> {
+    let stones = crate::linkstones::kept_linkstones(source);
+    crate::joins::join_ends(source, kept_portal_ends(source), &stones)
+}
+
+/// Every end of a portal in the World, as its package keeps it, without the World's joins.
+pub fn kept_portal_ends(source: &Source) -> Vec<PortalEnd> {
     let ends = records_everywhere::<KeptEnd>(source, PORTALS).into_iter();
     ends.map(|(place, slug, id, kept)| PortalEnd {
         name: source.as_seen(&slug, &kept.name),

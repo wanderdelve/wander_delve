@@ -42,6 +42,18 @@
         }
       }
     },
+    "joins": {
+      "type": "array",
+      "description": "the World's joins: each joins two open ends of portals, or two open Linkstones, by their names, another package's as <package>:<name>. A portal end takes one join",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
     "levelCap": {
       "type": "integer",
       "minimum": 1,

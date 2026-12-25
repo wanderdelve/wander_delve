@@ -21,6 +21,9 @@ pub mod factions;
 pub mod flags;
 pub mod gathering;
 pub mod items;
+pub mod joins;
+#[cfg(test)]
+mod joins_tests;
 pub mod kits;
 pub mod linkstones;
 pub mod loot;

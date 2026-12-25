@@ -157,9 +157,14 @@ struct Kept {
     open: bool,
 }
 
-/// Every Linkstone in the World, on its Lands and then in its dungeons. One that doesn't read is left
-/// out, with a warning.
+/// Every Linkstone in the World, on its Lands and then in its dungeons, connected as the World's
+/// joins say too. One that doesn't read is left out, with a warning.
 pub fn linkstones(source: &Source) -> Vec<Linkstone> {
+    crate::joins::join_stones(source, kept_linkstones(source))
+}
+
+/// Every Linkstone in the World, as its package keeps it, without the World's joins.
+pub fn kept_linkstones(source: &Source) -> Vec<Linkstone> {
     let kept = records_everywhere::<Kept>(source, LINKSTONES).into_iter();
     kept.map(|(place, slug, id, kept)| Linkstone {
         name: source.as_seen(&slug, &kept.name),

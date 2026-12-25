@@ -596,15 +596,31 @@ fn a_package_that_isnt_a_world_or_a_land_has_everything_it_names_checked() {
 /// among the stock packages: its problems.
 fn dungeon_problems(
     settings: serde_json::Value,
+    ends: [serde_json::Value; 2],
+    structures: &[(&str, &str)],
+    objects: &[&str],
+) -> Vec<String> {
+    dungeon_problems_joined(settings, ends, structures, objects, None)
+}
+
+/// As `dungeon_problems`, with the World's `joins`, if it has any.
+fn dungeon_problems_joined(
+    settings: serde_json::Value,
     [outside, inside]: [serde_json::Value; 2],
     structures: &[(&str, &str)],
     objects: &[&str],
+    joins: Option<serde_json::Value>,
 ) -> Vec<String> {
     use serde_json::json;
     use wanderdelve_source::{Chunk, Dungeon, Placement, testing};
     let map = |v: serde_json::Value| v.as_object().unwrap().clone();
     let dir = tempfile::tempdir().unwrap();
     let mut world = testing::bare();
+    if let Some(joins) = joins {
+        let mut kept = world.records.get("world", "settings").unwrap().clone();
+        kept.insert("joins".into(), joins);
+        world.records.insert("world", "settings", kept).unwrap();
+    }
     world.records.insert("structures", "shed", map(shed())).unwrap();
     let land = world.lands.get_mut("main").unwrap();
     land.ground.insert(0, 0, Chunk::flat(40));
@@ -647,7 +663,7 @@ fn dungeon_problems(
     }
     let mut problems = compact(&path, &packages).problems;
     problems.retain(|p| {
-        ["cellar", "portals", "linkstones"]
+        ["cellar", "portals", "linkstones", "joins"]
             .iter()
             .any(|of| p.contains(of))
     });
@@ -788,6 +804,23 @@ fn open_ends_and_stones_with_nothing_joined_compact_and_are_a_dungeons_way_in() 
     let found = problems(json!([shut]));
     let alone = "dungeons/cellar/records/portals/g.json: no other end is named gate, so it goes nowhere";
     assert!(found.iter().any(|p| p == alone), "{found:#?}");
+}
+
+#[test]
+fn a_worlds_joins_make_portals_of_open_ends_and_what_cant_be_joined_is_reported() {
+    use serde_json::json;
+    let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1});
+    let problems = |joins: serde_json::Value| {
+        let ends = [
+            json!([{"id": "d", "name": "cave", "at": [110, 10, 130], "open": true}]),
+            json!([{"id": "g", "name": "gate", "at": [110, 10, 110], "open": true}]),
+        ];
+        dungeon_problems_joined(settings.clone(), ends, &[("cell1", "shed")], &[], Some(joins))
+    };
+    assert_eq!(problems(json!([["cave", "gate"]])), Vec::<String>::new());
+    let found = problems(json!([["cave", "nowhere"]]));
+    let want = "records/world/settings.json: joins[0]: no portal end or Linkstone is named nowhere";
+    assert!(found.iter().any(|p| p == want), "{found:#?}");
 }
 
 #[test]
