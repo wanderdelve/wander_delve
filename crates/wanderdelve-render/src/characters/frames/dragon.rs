@@ -511,7 +511,59 @@ fn dragon_poses(sp: &Shape) -> Vec<Posed> {
 
 /// A look's clips.
 pub fn clips(look: &Look, bodies: &Bodies) -> Vec<Posed> {
-    dragon_of(look, bodies).map_or_else(Vec::new, |sp| dragon_poses(&sp))
+    let Some(sp) = dragon_of(look, bodies) else {
+        return Vec::new();
+    };
+    let heads = (sp.n("heads", 1.0) as usize).max(1);
+    dragon_poses(&sp)
+        .into_iter()
+        .map(|clip| if heads > 1 { with_heads(clip, heads) } else { clip })
+        .collect()
+}
+
+/// A hydra's other necks on top of a clip: each bends as the first does, a beat behind the one
+/// before it, and sways on its own, out of step with the rest. A looping clip's beat comes round
+/// from its end.
+fn with_heads(clip: Posed, heads: usize) -> Posed {
+    let Posed {
+        name,
+        duration,
+        pose,
+        speed,
+        breath,
+    } = clip;
+    let looped = name.ends_with("_Loop");
+    // Sways that come round a whole number of times in the clip, about every 2.5 s.
+    let sways = (duration / 2.5).round().max(1.0);
+    let mut posed = Posed::new(&name, duration, speed, move |t| {
+        let mut q = pose(t);
+        let zero = [0.0; 3];
+        for n in 2..=heads {
+            let back = t - 0.08 * (n - 1) as f64;
+            let lag = pose(if looped {
+                back.rem_euclid(duration)
+            } else {
+                back.max(0.0)
+            });
+            let at = TAU * sways * t / duration + 2.4 * n as f64;
+            let sway = [0.06 * (at + 1.0).cos(), 0.12 * at.sin(), 0.0];
+            for (i, bone) in NECK.iter().enumerate() {
+                let mut v = lag.get(bone).unwrap_or(zero);
+                if i < 3 {
+                    v = [v[0] + sway[0], v[1] + sway[1], v[2]];
+                }
+                let name = if i < 3 {
+                    format!("neck{n}_0{}", i + 1)
+                } else {
+                    format!("{bone}{n}")
+                };
+                q.turn(&name, v);
+            }
+        }
+        q
+    });
+    posed.breath = breath;
+    posed
 }
 
 /// The clip for each creature role.

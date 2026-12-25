@@ -366,3 +366,73 @@ fn every_creature_leaves_a_body_when_it_dies() {
     }
     assert!(small.is_empty(), "hardly anything's left of {small:?}");
 }
+
+/// How far each of `bones` turns over clip `name` of `body`, at its most.
+pub(in super::super) fn turning(body: &str, name: &str, bones: &[String]) -> Vec<f64> {
+    let bodies = with_variants(creature_bodies());
+    let look = Look {
+        body: body.into(),
+        height: 6.0,
+        ..Look::default()
+    };
+    let clips = super::posed(&look, &bodies);
+    let clip = clips
+        .iter()
+        .find(|c| c.name == name)
+        .unwrap_or_else(|| panic!("no {name} for {body}"));
+    let poses: Vec<_> = (0..=40)
+        .map(|i| (clip.pose)(clip.duration * f64::from(i) / 40.0))
+        .collect();
+    bones
+        .iter()
+        .map(|b| {
+            let turns: Vec<_> = poses.iter().map(|q| q.get(b).unwrap_or([0.0; 3])).collect();
+            (0..3)
+                .map(|k| {
+                    let (lo, hi) = turns
+                        .iter()
+                        .fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v[k]), hi.max(v[k])));
+                    hi - lo
+                })
+                .fold(0.0, f64::max)
+        })
+        .collect()
+}
+
+#[test]
+fn a_hydras_other_necks_move_out_of_step_with_the_first() {
+    for clip in ["Idle_Loop", "Walk_Loop", "Bite", "Roar"] {
+        let necks: Vec<String> = (2..=5)
+            .flat_map(|n| {
+                [
+                    format!("neck{n}_01"),
+                    format!("neck{n}_02"),
+                    format!("neck{n}_03"),
+                ]
+            })
+            .collect();
+        for (bone, moved) in necks.iter().zip(turning("dragon-hydra", clip, &necks)) {
+            assert!(moved > 0.05, "{bone} turns only {moved:.3} in {clip}");
+        }
+    }
+    let bodies = with_variants(creature_bodies());
+    let look = Look {
+        body: "dragon-hydra".into(),
+        height: 6.0,
+        ..Look::default()
+    };
+    let clips = super::posed(&look, &bodies);
+    let idle = clips.iter().find(|c| c.name == "Idle_Loop").unwrap();
+    // Each neck sways its own way, and comes round where the loop does.
+    let (start, end) = ((idle.pose)(0.0), (idle.pose)(idle.duration));
+    let at = |q: &super::Pose, b: &str| q.get(b).unwrap();
+    assert!((at(&start, "neck2_01")[1] - at(&start, "neck3_01")[1]).abs() > 0.02);
+    for n in 2..=5 {
+        let b = format!("neck{n}_02");
+        let (a, z) = (at(&start, &b), at(&end, &b));
+        assert!(
+            (0..3).all(|k| (a[k] - z[k]).abs() < 1e-6),
+            "{b}: {a:?} then {z:?}"
+        );
+    }
+}
