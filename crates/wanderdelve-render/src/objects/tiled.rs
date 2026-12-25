@@ -52,17 +52,46 @@ fn tile_uvs(tris: &[[DVec3; 3]], piece: &Piece, every: f64) -> Vec<[[f64; 2]; 3]
                 }
                 return [0, 1, 2].map(|k| [us[k], t[k].y / every]);
             }
-            let (ax, ay, az) = (n.x.abs(), n.y.abs(), n.z.abs());
-            t.map(|q| {
-                let [a, b] = if ax >= ay && ax >= az {
-                    [q.z, q.y]
-                } else if ay >= az {
-                    [q.x, q.z]
-                } else {
-                    [q.x, q.y]
-                };
-                [a / every, b / every]
-            })
+            flat_uvs(t, n, every)
+        })
+        .collect()
+}
+
+/// Where a flat face's corners `t`, facing `n`, fall on a tiled image: on the two axes it faces
+/// least along.
+fn flat_uvs(t: &[DVec3; 3], n: DVec3, every: f64) -> [[f64; 2]; 3] {
+    let (ax, ay, az) = (n.x.abs(), n.y.abs(), n.z.abs());
+    t.map(|q| {
+        let [a, b] = if ax >= ay && ax >= az {
+            [q.z, q.y]
+        } else if ay >= az {
+            [q.x, q.z]
+        } else {
+            [q.x, q.y]
+        };
+        [a / every, b / every]
+    })
+}
+
+/// Holes' triangles in place, for cutting `piece`, each corner carrying where it falls on the
+/// piece's image as the piece's own flat faces lay it, so the faces a hole makes in the piece wear
+/// the image too.
+fn holes_for(holes: &[Vec<[DVec3; 3]>], piece: &Piece, every: f64) -> Vec<Vec<[Corner; 3]>> {
+    let (at, q) = (DVec3::from_array(piece.at), turn_of(piece.turn));
+    let back = q.inverse();
+    holes
+        .iter()
+        .map(|tris| {
+            tris.iter()
+                .map(|t| {
+                    let local = t.map(|p| back * (p - at));
+                    let n = (local[1] - local[0])
+                        .cross(local[2] - local[0])
+                        .normalize_or_zero();
+                    let uv = flat_uvs(&local, n, every);
+                    [0, 1, 2].map(|k| corner(t[k], uv[k]))
+                })
+                .collect()
         })
         .collect()
 }
@@ -120,12 +149,11 @@ fn tiled_triangles(piece: &Piece, every: f64) -> Option<Vec<[Corner; 3]>> {
 /// The object's tiled pieces, a set an image in the order they're first met, holes cut;
 /// `has_image` says which images there are, and a piece whose image is gone shows none.
 pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<TiledSet> {
-    let holes: Vec<Vec<[Corner; 3]>> = recipe
+    let holes: Vec<Vec<[DVec3; 3]>> = recipe
         .pieces
         .iter()
         .filter(|p| p.cut)
         .filter_map(|p| piece_triangles(p, p.crude))
-        .map(|tris| tris.into_iter().map(|t| t.map(|p| corner(p, [0.0; 2]))).collect())
         .collect();
     let mut sets: Vec<TiledSet> = Vec::new();
     for piece in &recipe.pieces {
@@ -139,7 +167,7 @@ pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Tile
         let Some(mut tris) = tiled_triangles(piece, tile.every) else {
             continue;
         };
-        for hole in &holes {
+        for hole in &holes_for(&holes, piece, tile.every) {
             if overlaps(&tris, hole) {
                 tris = subtract(&tris, hole);
             }
@@ -165,4 +193,54 @@ pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Tile
         }
     }
     sets
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_holes_faces_wear_the_image_of_the_piece_it_cuts() {
+        let recipe = Recipe::parse(
+            br##"{"palette": [{"color": "#888888"}], "pieces": [
+                {"type": "box", "at": [0, 3, 0], "size": [12, 6, 2], "color": 0,
+                    "tile": {"image": "biblock0", "every": 2}},
+                {"type": "box", "at": [0, 3, 0], "size": [3, 4, 3], "color": 0, "cut": true}]}"##,
+        )
+        .unwrap();
+        let sets = tiled_sets(&recipe, &|_| true);
+        let set = &sets[0];
+        // The jambs, the sill and the head face along x or y; the wall's own faces along z.
+        let mut cut_uvs = Vec::new();
+        for (k, n) in set.normals.iter().enumerate() {
+            if n[2].abs() < 0.5 {
+                cut_uvs.push(set.uvs[k]);
+            }
+        }
+        assert!(!cut_uvs.is_empty(), "the hole makes faces");
+        let first = cut_uvs[0];
+        assert!(
+            cut_uvs.iter().any(|uv| *uv != first),
+            "they spread over the image rather than taking one spot of it: {cut_uvs:?}"
+        );
+        // A jamb 2 ft deep by 4 ft high, at 2 ft a copy, covers 1 by 2 copies.
+        let jamb: Vec<[f32; 2]> = set
+            .normals
+            .iter()
+            .zip(&set.uvs)
+            .zip(&set.positions)
+            .filter(|((n, _), p)| n[0].abs() > 0.5 && p[0].abs() < 2.0)
+            .map(|((_, uv), _)| *uv)
+            .collect();
+        let span = |i: usize| {
+            let (lo, hi) = jamb.iter().fold((f32::MAX, f32::MIN), |(lo, hi), uv| {
+                (lo.min(uv[i]), hi.max(uv[i]))
+            });
+            hi - lo
+        };
+        assert!(
+            (span(0) - 1.0).abs() < 1e-4 && (span(1) - 2.0).abs() < 1e-4,
+            "{jamb:?}"
+        );
+    }
 }
