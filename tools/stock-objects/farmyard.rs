@@ -10,6 +10,8 @@ const NAME: &str = "farmyard";
 
 /// Wet dung and mud, dark and brown.
 const MUCK: Paint = Paint::Fixed("#4a3a28");
+/// Freshly turned earth, darker than the soil heaped from it.
+const TURNED: Paint = Paint::Fixed("#5a4430");
 
 pub fn build() -> Vec<Made> {
     let mut all = vec![
@@ -495,15 +497,17 @@ fn hay_pile(r: &mut Steady, [w, h, d]: [f64; 3]) -> Vec<Piece> {
         )
         .wearing(Material::Thatch, 1.2),
         sphere(
-            [w * 0.3, 0.7, d * 0.35],
-            [r.next(-1., 1.) * w * 0.3, 0.2, d * 0.42],
+            [w * 0.45, 0.1, d * 0.5],
+            [r.next(-1., 1.) * w * 0.3, 0., d * 0.45],
             Paint::OldStraw,
-        ),
+        )
+        .mark(),
         sphere(
-            [w * 0.25, 0.5, d * 0.28],
-            [w * 0.4, 0.15, r.next(-0.3, 0.3) * d],
+            [w * 0.4, 0.1, d * 0.42],
+            [w * 0.42, 0., r.next(-0.3, 0.3) * d],
             Paint::OldStraw,
-        ),
+        )
+        .mark(),
     ]
 }
 
@@ -996,11 +1000,12 @@ fn scythe() -> Made {
     made("scythe", pieces).first(&[Paint::LightWood, Paint::Steel, Paint::Wood])
 }
 
-/// Furrows of turned earth, shoots coming up along their ridges.
+/// Furrows of turned earth on a dark patch of it, their feet fading into the ground, shoots coming
+/// up along their ridges.
 fn seed_furrows() -> Made {
-    let mut pieces = vec![];
+    let mut pieces = vec![sphere([10.6, 0.1, 5.4], [0., 0., 0.], TURNED).mark()];
     for z in [-1.5, 0., 1.5] {
-        pieces.push(sphere([9., 0.5, 1.1], [0., 0.05, z], Paint::Soil).wearing(Material::Cobbles, 2.));
+        pieces.push(sphere([9., 1.1, 1.1], [0., -0.2, z], Paint::Soil).blend(0.2));
         for x in [-3.6, -1.2, 1.2, 3.6] {
             pieces.push(cone([0.3, 0.4, 0.3], [x + z * 0.2, 0.4, z], Paint::PaleLeaves));
         }

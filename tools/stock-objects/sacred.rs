@@ -11,6 +11,10 @@ const NAME: &str = "sacred";
 
 /// The dark inside a tomb's door or a grave.
 const DARK: Paint = Paint::Fixed("#2a241e");
+/// Earth spilled round a grave, darker than the soil heaped on it.
+const SPILLED: Paint = Paint::Fixed("#5a4430");
+/// Bone crumbled to a pale dust round a heap of it.
+const BONE_DUST: Paint = Paint::Fixed("#bab2a2");
 
 pub fn build() -> Vec<Made> {
     let mut all = vec![
@@ -90,11 +94,7 @@ pub fn build() -> Vec<Made> {
             r.next(-5., 3.),
         );
         if k % 2 == 1 {
-            pieces.push(sphere(
-                [w * 0.7, 0.3, 0.7],
-                [r.next(-0.3, 0.3), 0.05, 0.35],
-                Paint::Moss,
-            ));
+            pieces.push(sphere([w * 0.9, 0.1, 1.], [r.next(-0.3, 0.3), 0., 0.4], Paint::Moss).mark());
         }
         spun(pieces, r.next(-5., 5.))
     }) {
@@ -215,11 +215,13 @@ fn leaning_gravestone() -> Made {
     made("leaning gravestone", pieces).first(&[Paint::Stone, Paint::Moss])
 }
 
-/// A low mound of turned earth over a fresh grave, a few stones on it.
+/// A low mound of turned earth over a fresh grave, a few stones on it. The mound is sunk so its
+/// sides meet the ground shallow, its foot fading into the darker earth spilled round it.
 fn grave_mound() -> Made {
     let pieces = vec![
-        sphere([3., 0.8, 7.], [0., 0., 0.], Paint::Soil),
-        sphere([2.4, 0.7, 6.], [0.1, 0.03, 0.2], Paint::Soil).wearing(Material::Cobbles, 2.),
+        sphere([4., 0.1, 8.4], [0., 0., 0.], SPILLED).mark(),
+        sphere([3., 1.4, 7.], [0., -0.3, 0.], Paint::Soil).blend(0.3),
+        sphere([2.4, 1.2, 6.], [0.1, -0.22, 0.2], Paint::Soil).wearing(Material::Cobbles, 2.),
         dodecahedron([0.4, 0.25, 0.35], [0.5, 0.3, -1.2], Paint::LightStone),
         dodecahedron([0.35, 0.2, 0.3], [-0.6, 0.28, 1.4], Paint::Stone),
     ];
@@ -280,10 +282,14 @@ fn open_coffin() -> Made {
     made("open coffin", pieces).first(&[Paint::DarkWood, Paint::Bone, Paint::Wood])
 }
 
-/// A heap of bones: long bones crossed every way over a low drift of them, two skulls on top.
+/// A heap of bones: long bones crossed every way over a low drift of them, its foot fading into a
+/// dusting of bone meal round it, two skulls on top.
 fn bone_pile() -> Made {
     let r = &mut Steady::named("sacred/bone pile");
-    let mut pieces = vec![sphere([3., 0.9, 2.6], [0., 0.1, 0.], Paint::Ash)];
+    let mut pieces = vec![
+        sphere([3.9, 0.1, 3.5], [0., 0., 0.], BONE_DUST).mark(),
+        sphere([3., 1.3, 2.6], [0., -0.1, 0.], Paint::Ash).blend(0.3),
+    ];
     for k in 0..7 {
         let a = k as f64 * 0.9;
         let [x, z] = [a.cos() * r.next(0.1, 0.6), a.sin() * r.next(0.1, 0.5)];

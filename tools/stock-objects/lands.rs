@@ -31,6 +31,12 @@ const LICHEN: Paint = Paint::Fixed("#8a9468");
 const MUD: Paint = Paint::Fixed("#4a4030");
 /// Mud dried pale where it's soaked into the ground round a mound.
 const DRY_MUD: Paint = Paint::Fixed("#6a5c46");
+/// Ground darkened where water has soaked into it.
+/// Dark, still bog water.
+const BOG_WATER: Paint = Paint::Fixed("#48542a");
+const DAMP: Paint = Paint::Fixed("#5a4632");
+/// How far a cypress knee's foot sinks below the ground, feet.
+const SUNK: f64 = 0.15;
 const ROT: Paint = Paint::Fixed("#3e3224");
 const FUNGUS: Paint = Paint::Fixed("#c8b088");
 const TWIGS: Paint = Paint::Fixed("#7a6a50");
@@ -342,17 +348,13 @@ fn barrel_cactus(rows: &[[f64; 5]]) -> Vec<Piece> {
     pieces
 }
 
-/// Bubbles rising through a patch of bog: a scummed slick of bog water, bubbles breaking its
-/// surface, ripples ringing two of them.
+/// Bubbles rising through a patch of bog: a scummed slick of bog water lying on the ground and
+/// fading into it, bubbles breaking its surface, ripples ringing two of them.
 fn bog_bubbles(r: &mut Steady, h: f64) -> Vec<Piece> {
-    let mut pieces = vec![sphere([4.4, 0.12, 3.9], [0., 0.03, 0.], BOG)];
+    let mut pieces = vec![sphere([4.8, 0.1, 4.3], [0., 0., 0.], BOG_WATER).mark()];
     for _ in 0..3 {
         let [x, z] = round(r.next(0.6, 1.4), r.next(0., 360.));
-        pieces.push(sphere(
-            [r.next(0.9, 1.4), 0.1, r.next(0.6, 1.0)],
-            [x, 0.05, z],
-            SCUM,
-        ));
+        pieces.push(sphere([r.next(0.9, 1.4), 0.1, r.next(0.6, 1.0)], [x, 0., z], SCUM).mark());
     }
     let mut ripples = vec![];
     for k in 0..7 {
@@ -364,8 +366,8 @@ fn bog_bubbles(r: &mut Steady, h: f64) -> Vec<Piece> {
         let [x, z] = round(if k == 0 { 0.2 } else { r.next(0.4, 1.5) }, r.next(0., 360.));
         pieces.push(sphere([s, s * 0.7, s], [x, 0.08, z], Paint::Fixed("#a8b878")));
         if k < 2 {
-            ripples.push(ring([x, 0.08, z], s * 0.85, 0.05, false));
-            ripples.push(ring([x, 0.08, z], s * 1.3, 0.05, false));
+            ripples.push(ring([x, 0.03, z], s * 0.85, 0.05, false));
+            ripples.push(ring([x, 0.03, z], s * 1.3, 0.05, false));
         }
     }
     pieces.push(tubes(&ripples, SCUM, Section::POLE));
@@ -373,9 +375,9 @@ fn bog_bubbles(r: &mut Steady, h: f64) -> Vec<Piece> {
 }
 
 /// Clay water jars: round-bellied jars with a dark band at the shoulder, a necked mouth and a
-/// rolled lip, water showing in each, on a patch of damp ground.
+/// rolled lip, water showing in each, damp darkening the ground round their feet.
 fn clay_jars(rows: &[[f64; 5]]) -> Vec<Piece> {
-    let mut pieces = vec![sphere([3.6, 0.2, 3.2], [0., 0., 0.], Paint::Soil)];
+    let mut pieces = vec![sphere([4., 0.1, 3.6], [0., 0., 0.], DAMP).mark()];
     for (k, &[d, h, x, y, z]) in rows.iter().enumerate() {
         let clay = if k % 2 == 0 {
             Paint::Clay
@@ -398,19 +400,21 @@ fn clay_jars(rows: &[[f64; 5]]) -> Vec<Piece> {
 }
 
 /// Cypress knees: knobbed woody spurs rising from a bog's mud, roots running between them,
-/// still water pooled round their feet.
+/// still water pooled round their feet. The mud and water stain the ground, and each knee's foot
+/// sinks into a little heap of mud fading into it.
 fn cypress_knees(rows: &[[f64; 4]]) -> Vec<Piece> {
     let mut pieces = vec![
-        sphere([4.6, 0.3, 4.], [-0.4, 0., 0.], MUD),
-        post(2.2, 0.1, [0.4, 0.06, -0.6], Paint::Water),
+        sphere([5.2, 0.1, 4.6], [-0.4, 0., 0.], MUD).mark(),
+        post(2.4, 0.1, [0.4, 0., -0.6], Paint::Water).mark(),
     ];
     let mut roots = vec![];
     for (k, &[d, h, x, z]) in rows.iter().enumerate() {
         pieces.push(
-            post(d, h * 0.86, [x, h * 0.43, z], KNEE)
+            post(d, h * 0.86 + SUNK, [x, (h * 0.86 - SUNK) / 2., z], KNEE)
                 .tapered(0.42)
                 .wearing(Material::Grain, 0.8),
         );
+        pieces.push(sphere([d * 1.5, 0.6, d * 1.5], [x, -0.1, z], MUD).blend(0.2));
         pieces.push(sphere([d * 0.4, h * 0.28, d * 0.4], [x, h * 0.86, z], KNEE));
         if let Some(&[_, _, nx, nz]) = rows.get(k + 1) {
             roots.push(tube(vec![
@@ -461,7 +465,7 @@ fn dead_bush(r: &mut Steady, h: f64) -> Vec<Piece> {
 }
 
 /// A bleached cattle skull on the sand: a long face with dark sockets and nostrils, its horns
-/// sweeping out and up, sand drifted against its back.
+/// sweeping out and up, sand drifted against its back and strewn round it.
 fn desert_skull() -> Made {
     let horns: Vec<_> = [-1., 1.]
         .into_iter()
@@ -485,7 +489,8 @@ fn desert_skull() -> Made {
             sphere([0.16, 0.14, 0.2], [-0.12, 0.42, 1.2], SOOT),
             sphere([0.16, 0.14, 0.2], [0.12, 0.42, 1.2], SOOT),
             tubes(&horns, Paint::Antler, Section::POLE),
-            sphere([1.8, 0.35, 1.0], [0.3, 0., -0.8], SAND),
+            sphere([2.8, 0.1, 1.9], [0.2, 0., -0.6], SAND).mark(),
+            sphere([1.8, 0.6, 1.0], [0.3, -0.12, -0.8], SAND).blend(0.15),
         ],
     )
     .first(&[Paint::Bone, SOOT])
@@ -1544,7 +1549,7 @@ fn swamp_mound(r: &mut Steady, [sx, sy, sz]: [f64; 3]) -> Vec<Piece> {
             [side[0], top(side[0], side[1]) - 0.06, side[1]],
             BOG,
         ),
-        post(sx * 0.3, 0.1, [px, 0.04, pz], Paint::Water),
+        post(sx * 0.36, 0.1, [px, 0., pz], Paint::Water).mark(),
         tubes(&tuft, Paint::Moss, Section::POLE),
     ]
 }

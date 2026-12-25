@@ -82,7 +82,7 @@ pub fn build() -> Vec<Made> {
                     .wearing(Material::Grain, 0.6),
             );
         }
-        pieces.push(sphere([3.2, 0.4, 3.2], [0., 0.05, 0.], Paint::Soil));
+        pieces.push(sphere([3.8, 0.1, 3.8], [0., 0., 0.], Paint::Soil).mark());
         pieces
     }) {
         all.push(m.first(&[Paint::Weathered, Paint::Soil]).see_through());
@@ -206,11 +206,12 @@ fn bone_throne() -> Made {
     made("bone throne", pieces).first(&[Paint::Bark, Paint::Bone, Paint::Leather])
 }
 
-/// A ring of stones round a fire's ash, two charred logs across it.
+/// A ring of stones round a fire's ash, two charred logs across it, the ash and char lying on the
+/// ground and fading into it.
 fn burnt_out_campfire() -> Made {
     let mut pieces = vec![
-        post(2.6, 0.1, [0., 0.05, 0.], Paint::Ash),
-        sphere([1.6, 0.2, 1.6], [0., 0.1, 0.], Paint::Char),
+        post(3.2, 0.1, [0., 0., 0.], Paint::Ash).mark(),
+        sphere([2., 0.1, 2.], [0., 0., 0.], Paint::Char).mark(),
     ];
     for k in 0..7 {
         let a = k as f64 * TAU / 7.;
@@ -228,9 +229,13 @@ fn burnt_out_campfire() -> Made {
     made("burnt-out campfire", pieces).first(&[Paint::Ash, Paint::Stone, Paint::Char])
 }
 
-/// A campfire: a ring of stones, logs leaned together over glowing coals, flames and embers.
+/// A campfire: a ring of stones on a sooty patch of ground, logs leaned together over glowing coals
+/// bedded low in it, flames and embers.
 fn campfire() -> Made {
-    let mut pieces = vec![post(1.6, 0.15, [0., 0.08, 0.], Paint::Coals)];
+    let mut pieces = vec![
+        post(3.8, 0.1, [0., 0., 0.], Paint::Char).mark(),
+        post(1.6, 0.15, [0., 0.02, 0.], Paint::Coals),
+    ];
     for k in 0..8 {
         let a = k as f64 * TAU / 8.;
         pieces.push(

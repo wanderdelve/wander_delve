@@ -929,7 +929,7 @@ fn rune_circle() -> Made {
 }
 
 /// A runestone `[w, h, yaw, pitch, roll]`: a leaning slab with a rough cap, three glowing runes
-/// cut in its face, moss at its foot.
+/// cut in its face, moss staining the ground at its foot.
 fn runestone(r: &mut Steady, [w, h, yaw, pitch, roll]: [f64; 5]) -> Vec<Piece> {
     let turn = [yaw, pitch, roll];
     let face = |x: f64, y: f64| {
@@ -943,7 +943,7 @@ fn runestone(r: &mut Steady, [w, h, yaw, pitch, roll]: [f64; 5]) -> Vec<Piece> {
         sphere([w, h * 0.22, 1.2], [0., h * 0.88, 0.], Paint::Stone)
             .turned(turn)
             .wearing(Material::Rock, 1.5),
-        sphere([w * 1.3, 0.4, 1.8], [0.2, 0.1, 0.1], Paint::Moss),
+        sphere([w * 1.5, 0.1, 2.1], [0.2, 0., 0.1], Paint::Moss).mark(),
     ];
     for (k, f) in [0.3, 0.5, 0.7].into_iter().enumerate() {
         let x = r.next(-0.15, 0.15) * w;
