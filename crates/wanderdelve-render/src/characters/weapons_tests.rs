@@ -137,3 +137,22 @@ fn items_made_from_their_models_are_the_items_built() {
         assert!(apart * 50 <= fa.len(), "{apart} of {} faces apart", fa.len());
     }
 }
+
+#[test]
+fn items_are_sized_partly_to_whoever_carries_them() {
+    use super::weapons::item_size;
+    let tallest = |height: f64| {
+        let look = Look::from_value(&serde_json::json!({"height": height, "weapon": "greatsword"}));
+        let held = items(&look).remove(0);
+        let ys = held.positions.iter().skip(1).step_by(3);
+        let (low, high) = ys.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), &y| {
+            (l.min(y), h.max(y))
+        });
+        high - low
+    };
+    let full = tallest(6.0);
+    assert!((tallest(3.4) / full - item_size(3.4)).abs() < 1e-9);
+    // A halfling's greatsword is three quarters of a person's, and so bigger against its body.
+    assert!((item_size(3.4) - 0.75).abs() < 0.01, "{}", item_size(3.4));
+    assert!(item_size(7.0) > 1.0);
+}

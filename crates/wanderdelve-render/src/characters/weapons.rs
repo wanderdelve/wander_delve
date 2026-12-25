@@ -595,10 +595,12 @@ fn hold(
         &look.weapon_style
     };
     let colors = held_colors(look, offhand);
-    let (positions, colors) = match models.get(&format!("{kind}-{style}")) {
+    let (mut positions, colors) = match models.get(&format!("{kind}-{style}")) {
         Some(model) => from_model(model, colors),
         None => weapon_mesh(kind, colors, style)?,
     };
+    let size = item_size(look.height);
+    positions.iter_mut().for_each(|v| *v *= size);
     let s = look.height / 6.0;
     let in_hand = Place {
         bone: held.bone,
@@ -612,6 +614,12 @@ fn hold(
         in_hand,
         away,
     })
+}
+
+/// How big an item is in the hands of someone `height` ft tall, against a 6 ft body's: it shrinks
+/// and grows with them, but only partly, so a short person's greatsword is still a big weapon.
+pub fn item_size(height: f64) -> f64 {
+    (height / 6.0).sqrt()
 }
 
 /// Hangs an item at a hip, its grip just above the belt, or centered across the back, just clear
