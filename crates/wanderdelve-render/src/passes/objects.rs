@@ -62,6 +62,8 @@ const GHOSTS: (i64, i64) = (i64::MIN, i64::MIN);
 pub struct ObjectVertex {
     pub at: [f32; 3],
     pub color: [f32; 3],
+    /// How much it shines by itself, 0 to 1, read with its colour.
+    pub glow: f32,
     pub normal: [f32; 3],
     pub edge_dist: [f32; 4],
     /// How far it's edged; on an overlay, how much lighter or darker each copy of its image may
@@ -268,6 +270,7 @@ pub(crate) fn corners(mesh: &ObjectMesh, slots: &[[u32; 2]]) -> Vec<ObjectVertex
         .map(|i| ObjectVertex {
             at: mesh.positions[i],
             color: mesh.colors[i],
+            glow: mesh.glow.get(i).copied().unwrap_or(0.0),
             normal: mesh.normals[i],
             edge_dist: mesh.edge_dist[i],
             edge_on: mesh.edge_on[i],
@@ -1105,7 +1108,7 @@ fn pipeline(
                     array_stride: std::mem::size_of::<ObjectVertex>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
                     attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 8 => Float32x4, 9 => Float32, 10 => Float32x2,
+                        0 => Float32x3, 1 => Float32x4, 2 => Float32x3, 8 => Float32x4, 9 => Float32, 10 => Float32x2,
                         14 => Uint32x3
                     ],
                 }),

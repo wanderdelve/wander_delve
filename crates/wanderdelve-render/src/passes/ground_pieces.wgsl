@@ -72,7 +72,8 @@ const MARK_LIFT_FT: f32 = 0.02;
 struct GroundOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) at: vec3<f32>,
-    @location(1) color: vec3<f32>,
+    // Its colour, and how much it shines by itself.
+    @location(1) color: vec4<f32>,
     @location(2) normal: vec3<f32>,
     // A mark's strength at the corner, and whether it's a mark.
     @location(3) strength: f32,
@@ -122,7 +123,7 @@ fn vs_ground(in: ObjectIn, @builtin(instance_index) copy: u32) -> GroundOut {
     var out: GroundOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
-    out.color = in.color * in.tint;
+    out.color = vec4<f32>(in.color.rgb * in.tint, in.color.w);
     var normal = leaned(in.normal, in.turn);
     // Leaned with the surface, its up taken along the slope.
     let up = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
@@ -205,7 +206,7 @@ fn surface_color(in: GroundOut) -> vec3<f32> {
     let pictured = textureSampleGrad(floors, baked_wrapped, uv, layer, dx / feet, dy / feet).rgb;
     let from_baked = baked_color(in.under.rgb, in.at.xz, dx, dy);
     if in.under.w == UNDER_OWN {
-        return in.color;
+        return in.color.rgb;
     }
     if in.under.w == UNDER_GROUND {
         return select(in.under.rgb, from_baked, baked.on.x > 0.5);
@@ -218,8 +219,9 @@ fn surface_up(in: GroundOut) -> vec3<f32> {
     return normalize(vec3<f32>(-in.slope.x, 1.0, -in.slope.y));
 }
 
+// `albedo` lit, and shining by the piece's glow, then fogged.
 fn shaded(albedo: vec3<f32>, normal: vec3<f32>, in: GroundOut) -> vec3<f32> {
-    let color = to_srgb(lit(albedo, normal) + albedo * in.placed * air_facing(in.way, normal));
+    let color = to_srgb(glowing(albedo, normal, in.color.w, in.placed, in.way));
     return fogged(color, in.at);
 }
 
@@ -258,8 +260,11 @@ fn cave_shaded(own_srgb: vec3<f32>, normal: vec3<f32>, in: GroundOut) -> vec3<f3
     let ft = distance(in.at, frame.camera.xyz);
     let texture = cave_floor_shade(in.floor.y, in.at.xz, ft);
     let own = own_srgb * CAVE_WORN;
+    let matte = 1.0 - in.color.w;
     var color = CAVE_LIGHT * own * texture * mix(CAVE_SHADE.x, CAVE_SHADE.y, normal.y * 0.5 + 0.5);
     color += in.placed * pow(own, vec3<f32>(2.2)) * texture;
+    // What glows shines by itself, and takes that much less light.
+    color = color * matte + to_linear(own_srgb) * in.color.w;
     return mix(to_srgb(color), CAVE_FOG, smoothstep(CAVE_FOG_FT.x, CAVE_FOG_FT.y, ft));
 }
 
@@ -279,9 +284,9 @@ fn drawn_mark(in: GroundOut) -> vec4<f32> {
     let grain = ground_noise(in.at.xz * 1.7) * 0.6 + ground_noise(in.at.xz * 5.3) * 0.4;
     let strength = smoothstep(0.15, 0.85, in.strength + (grain - 0.5) * 0.7);
     if in.under.w == UNDER_CAVE {
-        return vec4<f32>(cave_shaded(to_srgb(in.color), surface_up(in), in), strength);
+        return vec4<f32>(cave_shaded(to_srgb(in.color.rgb), surface_up(in), in), strength);
     }
-    return vec4<f32>(shaded(in.color, surface_up(in), in), strength);
+    return vec4<f32>(shaded(in.color.rgb, surface_up(in), in), strength);
 }
 
 @fragment
@@ -318,7 +323,7 @@ fn blend_shown(rise: f32, height: f32, p: vec2<f32>) -> f32 {
 fn drawn_blend(in: GroundOut) -> vec4<f32> {
     let up = smoothstep(0.0, max(in.blend, 0.01), in.rise);
     let normal = normalize(mix(surface_up(in), normalize(in.normal), up));
-    let color = in.color * edge_paint(in.edge, in.edge_on);
+    let color = in.color.rgb * edge_paint(in.edge, in.edge_on);
     return vec4<f32>(shaded(color, normal, in), blend_shown(in.rise, in.blend, in.at.xz));
 }
 

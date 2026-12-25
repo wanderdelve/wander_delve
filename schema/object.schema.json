@@ -524,7 +524,7 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1,
-            "description": "how much a cloud's puffs shine by themselves"
+            "description": "how much it shines by itself whatever light it's in, 0 to 1: a cloud's puffs, or a solid piece, mark or blended piece, as coals or a lamp's glass"
           },
           "cut": {
             "type": "boolean",

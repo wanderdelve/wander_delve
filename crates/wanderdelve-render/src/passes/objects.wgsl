@@ -32,7 +32,8 @@ struct Range {
 
 struct ObjectIn {
     @location(0) at: vec3<f32>,
-    @location(1) color: vec3<f32>,
+    // Its colour, and how much it shines by itself, 0 to 1.
+    @location(1) color: vec4<f32>,
     @location(2) normal: vec3<f32>,
     @location(8) edge_dist: vec4<f32>,
     @location(9) edge_on: f32,
@@ -69,6 +70,8 @@ struct ObjectOut {
     // How much is left of its copy, and how much is held back, and the copy's own number.
     @location(8) @interpolate(flat) fades: vec2<f32>,
     @location(9) @interpolate(flat) own: u32,
+    // How much it shines by itself.
+    @location(10) glow: f32,
 }
 
 // A well-mixed hash of a number (PCG's).
@@ -121,11 +124,12 @@ fn standing(in: ObjectIn, copy: u32) -> ObjectOut {
     var out: ObjectOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
-    var color = in.color;
+    var color = in.color.rgb;
     if in.swatch.z > 0u {
         color *= picked(in.swatch, in.own);
     }
     out.color = color * in.tint;
+    out.glow = in.color.w;
     out.normal = leaned(in.normal, in.turn);
     out.edge_dist = in.edge_dist;
     out.edge_on = in.edge_on;
@@ -138,9 +142,17 @@ fn standing(in: ObjectIn, copy: u32) -> ObjectOut {
     return out;
 }
 
-// `color` on a face turned to `normal`, lit by the sun and sky and the placed lights, as sRGB.
+// `color` on a face turned to `normal`, lit by the sun and sky and the placed lights, as sRGB,
+// and shining by its glow, which takes that much less light, as flowing.wgsl has it.
 fn lit_object(in: ObjectOut, color: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
-    return to_srgb(lit(color, normal) + color * in.placed * air_facing(in.way, normal));
+    return to_srgb(glowing(color, normal, in.glow, in.placed, in.way));
+}
+
+// `color`, linear, on a face turned to `normal`, lit by the sun and sky and the placed lights'
+// `placed` from `way`, and shining by `glow` of itself whatever the light.
+fn glowing(color: vec3<f32>, normal: vec3<f32>, glow: f32, placed: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
+    let matte = color * (1.0 - glow);
+    return lit(matte, normal) + matte * placed * air_facing(way, normal) + color * glow;
 }
 
 // How a face's paint shades it at a point `e` in from its edges, left, right, foot and head, the

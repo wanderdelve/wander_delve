@@ -251,6 +251,22 @@ impl Shaping {
                 }
             }
         }
+        if p["cut"] != true && p["ground"] != true && (plain || ["tubes", "cards"].contains(&kind.as_str())) {
+            let held = p["glow"].as_f64().unwrap_or(0.0);
+            let mut glow = held;
+            let slider = egui::Slider::new(&mut glow, 0.0..=1.)
+                .fixed_decimals(2)
+                .text("Glow");
+            ui.add(slider).on_hover_text(
+                "How much it shines by itself, by day, by night or in a cave, as coals or a lamp's glass",
+            );
+            if glow != held {
+                match glow > 0.0 {
+                    true => p["glow"] = number((glow * 100.).round() / 100.),
+                    false => drop(p.as_object_mut().map(|p| p.remove("glow"))),
+                }
+            }
+        }
         if p["cut"] != true && (plain || ["tubes", "cards"].contains(&kind.as_str())) {
             let mut blocks = p["blocks"] != false;
             let r = ui.checkbox(&mut blocks, "In the way");

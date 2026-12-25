@@ -199,12 +199,19 @@ impl Recipe {
 }
 
 impl Recipe {
-    /// It with its light out: no light, and none of its pieces that shine by themselves, such as
-    /// flames and embers.
+    /// It with its light out: no light, none of its pieces that shine by themselves, such as
+    /// flames and embers, and no glow on the rest, such as a lamp's glass.
     pub fn out(&self) -> Recipe {
+        let dark = |p: &Piece| {
+            let mut p = p.clone();
+            if !matches!(p.kind.as_str(), "cloud" | "flowingSurface") {
+                p.cloud.glow = None;
+            }
+            p
+        };
         Recipe {
             light: None,
-            pieces: self.pieces.iter().filter(|p| !p.shines()).cloned().collect(),
+            pieces: self.pieces.iter().filter(|p| !p.shines()).map(dark).collect(),
             ..self.clone()
         }
     }
@@ -242,6 +249,12 @@ impl Piece {
                     .collect()
             })
             .collect()
+    }
+
+    /// How much it shines by itself, 0 to 1, whatever light it's in: its `glow`, read with a
+    /// cloud's fields.
+    pub fn glow(&self) -> f64 {
+        self.cloud.glow.unwrap_or(0.0).clamp(0.0, 1.0)
     }
 
     /// Whether it shines by itself: a flowing surface or a cloud that's mostly glow.

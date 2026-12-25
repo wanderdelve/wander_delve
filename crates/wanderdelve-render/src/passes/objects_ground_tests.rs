@@ -224,3 +224,37 @@ fn a_blended_box_keeps_its_edges_painted() {
     assert!(blended.edge_on.iter().any(|&on| on > 0.0 && on < MARK));
     assert!(blended.edge_dist.iter().any(|d| d.iter().any(|&e| e > 0.0)));
 }
+
+#[test]
+fn pieces_marks_and_blended_pieces_carry_their_glow_but_ground_pieces_dont() {
+    let recipe: Recipe = serde_json::from_value(json!({
+        "palette": [{"color": "#ff8020"}],
+        "pieces": [
+            {"type": "box", "size": [1, 1, 1], "at": [0, 0.5, 0], "color": 0, "glow": 0.7},
+            {"type": "box", "size": [1, 1, 1], "at": [2, 0.5, 0], "color": 0},
+            {"type": "cylinder", "size": [2, 0.1, 2], "at": [0, 0, 0], "color": 0, "mark": true, "glow": 0.4},
+            {"type": "sphere", "size": [2, 1, 2], "at": [0, 0, 3], "color": 0, "blend": 0.2, "glow": 0.9},
+            {"type": "sphere", "size": [2, 1, 2], "at": [3, 0, 3], "color": 0, "ground": true, "glow": 0.9}
+        ]
+    }))
+    .unwrap();
+    assert_eq!(recipe.pieces[0].glow(), 0.7);
+    let solid = object_mesh(&recipe, &[]).unwrap();
+    assert_eq!(solid.glow.len(), solid.positions.len());
+    let glowing = solid.glow.iter().filter(|&&g| (g - 0.7).abs() < 1e-6).count();
+    assert_eq!(glowing, 36, "the first box's corners, and not the second's");
+    assert!(solid.glow.iter().all(|&g| g == 0.0 || (g - 0.7).abs() < 1e-6));
+    let one = |lying| ground_mesh(&recipe, &[], lying).unwrap().glow;
+    assert!(one(Lying::Marks).iter().all(|&g| (g - 0.4).abs() < 1e-6));
+    assert!(one(Lying::Blended).iter().all(|&g| (g - 0.9).abs() < 1e-6));
+    assert!(
+        one(Lying::Ground).iter().all(|&g| g == 0.0),
+        "the surface doesn't shine"
+    );
+    let out = recipe.out();
+    assert!(
+        out.pieces.iter().all(|p| p.glow() == 0.0),
+        "a lamp out doesn't glow"
+    );
+    assert_eq!(out.pieces.len(), recipe.pieces.len());
+}

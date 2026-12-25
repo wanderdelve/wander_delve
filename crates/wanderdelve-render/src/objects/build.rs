@@ -34,6 +34,8 @@ pub struct ObjectMesh {
     /// How high over its foot each corner's piece fades into the surface, for a blended piece's
     /// corners, or empty.
     pub blend: Vec<f32>,
+    /// How much each corner's piece shines by itself, 0 to 1, or empty for none.
+    pub glow: Vec<f32>,
 }
 
 /// A corner whose colour is its own, not picked from a range.
@@ -383,6 +385,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
         .collect();
     let mut all: Vec<Corner> = Vec::new();
     let mut swatches: Vec<u32> = Vec::new();
+    let mut glow: Vec<f32> = Vec::new();
     for (n, piece) in recipe.pieces.iter().enumerate() {
         if piece.cut || !drawn(piece) {
             continue;
@@ -396,6 +399,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
             }
         }
         swatches.extend(std::iter::repeat_n(swatch_of(piece), tris.len() * 3));
+        glow.extend(std::iter::repeat_n(piece.glow() as f32, tris.len() * 3));
         all.extend(tris.into_iter().flatten());
     }
     if all.is_empty() {
@@ -408,6 +412,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     });
     let mut mesh = ObjectMesh {
         swatches,
+        glow,
         ..ObjectMesh::default()
     };
     for (t, c) in all.chunks(3).zip(colors.chunks(3)) {
@@ -529,6 +534,8 @@ pub fn ground_mesh(recipe: &Recipe, params: &[String], lying: Lying) -> Option<O
             mesh.edge_dist.push([strength, order, 0.0, 0.0]);
             mesh.edge_on.push(if piece.mark { MARK } else { 0.0 });
             mesh.swatches.push(NO_RANGE);
+            // A ground piece is the surface, which doesn't shine.
+            mesh.glow.push(if piece.mark { piece.glow() as f32 } else { 0.0 });
         }
     }
     (!mesh.positions.is_empty()).then_some(mesh)
@@ -562,6 +569,7 @@ fn blended_corners(mesh: &mut ObjectMesh, piece: &Piece, color: DVec3, n: f64) {
             mesh.edge_on.push(on[k]);
             mesh.swatches.push(NO_RANGE);
             mesh.blend.push(blend);
+            mesh.glow.push(piece.glow() as f32);
         }
     }
 }
