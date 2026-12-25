@@ -772,6 +772,25 @@ fn a_dungeon_reached_by_a_linkstone_compacts_and_stones_that_go_nowhere_are_repo
 }
 
 #[test]
+fn open_ends_and_stones_with_nothing_joined_compact_and_are_a_dungeons_way_in() {
+    use serde_json::json;
+    let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1});
+    let problems = |inside: serde_json::Value| {
+        dungeon_problems(settings.clone(), [json!([]), inside], &[("cell1", "shed")], &[])
+    };
+    let none: Vec<String> = Vec::new();
+    let gate = json!({"id": "g", "name": "gate", "at": [110, 10, 110], "open": true});
+    let stone = json!({"id": "s", "name": "deep", "at": [110, 10, 110], "links": [], "open": true});
+    assert_eq!(problems(json!([gate])), none, "an open end");
+    assert_eq!(problems(json!([stone])), none, "an open stone");
+    let mut shut = gate.clone();
+    shut["open"] = false.into();
+    let found = problems(json!([shut]));
+    let alone = "dungeons/cellar/records/portals/g.json: no other end is named gate, so it goes nowhere";
+    assert!(found.iter().any(|p| p == alone), "{found:#?}");
+}
+
+#[test]
 fn a_package_naming_an_icon_no_package_has_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let packages = dir.path().join("packages");

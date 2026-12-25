@@ -130,6 +130,9 @@ pub struct Linkstone {
     pub flow: Flow,
     /// The names of the stones it says it's connected to. Either of two saying so joins both.
     pub links: Vec<String>,
+    /// Whether it's a slot, for the World to join to another package's stone: one with nothing
+    /// joined is unlit and goes nowhere.
+    pub open: bool,
 }
 
 /// A `linkstones` record.
@@ -150,6 +153,8 @@ struct Kept {
     flow: Flow,
     #[serde(default)]
     links: Vec<String>,
+    #[serde(default)]
+    open: bool,
 }
 
 /// Every Linkstone in the World, on its Lands and then in its dungeons. One that doesn't read is left
@@ -170,6 +175,7 @@ pub fn linkstones(source: &Source) -> Vec<Linkstone> {
         pattern: kept.pattern,
         color: kept.color.unwrap_or(USUAL_COLOR),
         flow: kept.flow,
+        open: kept.open,
     })
     .collect()
 }

@@ -41,6 +41,10 @@ pub struct Portal {
     /// Its light's color, `#rrggbb`; none for the other end's, or its dungeon's usual.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// Whether it's a slot the World joins to another package's end, so it's fine with nothing
+    /// joined.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub open: bool,
     /// Its notes and anything else, as they are.
     #[serde(flatten)]
     pub rest: Map<String, Value>,
@@ -280,6 +284,7 @@ impl Editing {
             height: USUAL_SIZE[1],
             pattern: None,
             color: None,
+            open: false,
             rest: Map::new(),
         };
         let set = PortalChange {

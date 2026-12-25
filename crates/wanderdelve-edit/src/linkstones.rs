@@ -49,6 +49,10 @@ pub struct Linkstone {
     /// The names of those it says it's connected to, another package's as `<package>:<name>`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<String>,
+    /// Whether it's a slot the World joins to another package's stone, so it's fine with nothing
+    /// connected.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub open: bool,
     /// Its notes and anything else, as they are.
     #[serde(flatten)]
     pub rest: Map<String, Value>,
@@ -314,6 +318,7 @@ impl Editing {
             color: None,
             flow: None,
             links: Vec::new(),
+            open: false,
             rest: Map::new(),
         };
         let set = LinkstoneChange {
@@ -407,12 +412,12 @@ impl Editing {
     }
 
     /// The stones here that bring you in from somewhere else: those connected to one on another Land,
-    /// in another dungeon or in another package.
+    /// in another dungeon or in another package, and those open for a World to join.
     pub(crate) fn linkstones_in(&self) -> Vec<Linkstone> {
         let all = self.package_linkstones();
         let away = |s: &PackageStone| {
             let other = |o: &PackageStone| !self.linkstone_here(o) && s.connected.contains(&o.stone.name);
-            s.stone.links.iter().any(|l| l.contains(':')) || all.iter().any(other)
+            s.stone.open || s.stone.links.iter().any(|l| l.contains(':')) || all.iter().any(other)
         };
         let here = all.iter().filter(|s| self.linkstone_here(s) && away(s));
         here.map(|s| s.stone.clone()).collect()
@@ -454,7 +459,7 @@ impl Editing {
                     "disconnect it, or add one with that name",
                 );
             }
-            if s.connected.is_empty() && s.stone.links.is_empty() {
+            if s.connected.is_empty() && s.stone.links.is_empty() && !s.stone.open {
                 say(
                     "unjoined",
                     "it isn't connected to another".into(),

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use wanderdelve_combat::Patrolling;
 use wanderdelve_ground::Ground;
 use wanderdelve_nav::{find_path, reaches};
-use wanderdelve_world::dungeons::{Dungeon, Way, dungeons_in};
+use wanderdelve_world::dungeons::{Dungeon, End, Way, dungeons_in};
 
 use crate::Editing;
 use crate::arriving::places_round;
@@ -88,9 +88,16 @@ impl Editing {
             .ways
             .iter()
             .map(|Way::Portal { inside, .. }| inside.clear());
+        // An open end is a way in once the World joins it.
+        let slots = self
+            .portals_seen()
+            .into_iter()
+            .filter(|e| e.portal.open && e.joined.is_none());
+        let portals = portals.chain(slots.map(|e| End::new(e.portal.at, e.portal.yaw).clear()));
         // You come out anywhere round a Linkstone.
         let stones = self.linkstones_in();
-        if dungeon.ways.is_empty() && stones.is_empty() {
+        let mut from: Vec<[f64; 3]> = portals.collect();
+        if from.is_empty() && stones.is_empty() {
             return Ok(vec![Found {
                 kind: "dungeon",
                 name: self.place_name().to_string(),
@@ -100,11 +107,11 @@ impl Editing {
                 fixes: vec![
                     "add a portal here, and its other end on a Land with the same name".into(),
                     "add a Linkstone here, and connect it to one somewhere else".into(),
+                    "mark a portal or Linkstone here open, for a World to join".into(),
                 ],
                 ..Found::default()
             }]);
         }
-        let mut from: Vec<[f64; 3]> = portals.collect();
         for at in stones.iter().flat_map(|s| places_round(&ground, s.at)) {
             // One that can be walked to from another says no more than it.
             if !from
@@ -182,7 +189,8 @@ impl Editing {
             let all = self.package_portals();
             all.iter().filter(|e| e.portal.name == name).count() - 1
         };
-        let alone = self.portals_seen().into_iter().filter(|e| e.joined.is_none());
+        let alone = self.portals_seen().into_iter();
+        let alone = alone.filter(|e| e.joined.is_none() && !(e.portal.open && others(&e.portal.name) == 0));
         alone
             .map(|e| {
                 let [x, y, z] = e.portal.at;

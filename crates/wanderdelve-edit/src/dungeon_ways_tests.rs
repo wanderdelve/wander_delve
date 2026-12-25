@@ -234,3 +234,25 @@ fn a_patrol_through_a_wall_isnt_ready() {
     assert_eq!(e.patrol_walked(&u).unwrap().unwrap().blocked, [1]);
     assert_eq!(whys(&e), is(&[("unit", "goblin0", "patrol")]));
 }
+
+#[test]
+fn a_dungeon_whose_only_way_in_is_an_open_end_or_stone_is_ready() {
+    for kind in ["portals", "linkstones"] {
+        let (_dir, e) = cellar(|package| {
+            let inside = package.dungeons.get_mut(DUNGEON).unwrap();
+            let mut gate = inside.records.get("portals", "door").unwrap().clone();
+            inside.records.remove("portals", "door");
+            package
+                .lands
+                .get_mut("main")
+                .unwrap()
+                .records
+                .remove("portals", "door");
+            gate.insert("name".into(), "gate".into());
+            gate.insert("open".into(), true.into());
+            let inside = package.dungeons.get_mut(DUNGEON).unwrap();
+            inside.records.insert(kind, "gate", gate).unwrap();
+        });
+        assert_eq!(whys(&e), [], "an open one of the {kind}");
+    }
+}

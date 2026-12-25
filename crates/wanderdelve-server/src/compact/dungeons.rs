@@ -1,5 +1,5 @@
 //! What's wrong with a package's dungeons, for the compactor: settings no one could play, portals
-//! that aren't joined or come out nowhere, Linkstones that go nowhere, and structures and objects there aren't.
+//! that aren't joined, unless they're open, or come out nowhere, Linkstones that go nowhere, and structures and objects there aren't.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -40,7 +40,7 @@ fn stones(world: &World, package: &Package, out: &mut Vec<String>) {
                 "{file}: it's connected to {name}, and no Linkstone is named that"
             ));
         }
-        if s.links.is_empty() && !all.iter().any(|o| o.links.contains(&s.name)) {
+        if !s.open && s.links.is_empty() && !all.iter().any(|o| o.links.contains(&s.name)) {
             out.push(format!(
                 "{file}: it isn't connected to another, so it goes nowhere"
             ));
@@ -48,13 +48,17 @@ fn stones(world: &World, package: &Package, out: &mut Vec<String>) {
     }
 }
 
-/// Whether a Linkstone brings you into dungeon `id` from somewhere else.
+/// Whether a Linkstone brings you into dungeon `id` from somewhere else, or an open end or stone
+/// in it is a slot another package's can be joined to.
 fn linked(world: &World, id: &str) -> bool {
     let all = linkstones(&world.source);
     let inside = |place: &Place| matches!(place, Place::Dungeon(d) if d == id);
-    all.iter().filter(|s| inside(&s.place)).any(|s| {
+    let slot = portal_ends(&world.source)
+        .iter()
+        .any(|e| e.open && inside(&e.place));
+    slot || all.iter().filter(|s| inside(&s.place)).any(|s| {
         let mut others = all.iter().filter(|o| !inside(&o.place));
-        others.any(|o| s.links.contains(&o.name) || o.links.contains(&s.name))
+        s.open || others.any(|o| s.links.contains(&o.name) || o.links.contains(&s.name))
     })
 }
 
@@ -103,6 +107,7 @@ fn not_joined(end: &PortalEnd, shared: &[&PortalEnd]) -> Option<String> {
         .filter(|e| matches!(e.place, Place::Land(_)))
         .count();
     match (shared.len(), lands) {
+        (1, _) if end.open => None,
         (1, _) => Some(format!("no other end is named {name}, so it goes nowhere")),
         (2, 1) => None,
         (2, 2) => Some(format!(

@@ -430,6 +430,9 @@ pub struct PortalEnd {
     pub end: End,
     pub pattern: Option<Pattern>,
     pub color: Option<Color>,
+    /// Whether it's a slot, for the World to join to another package's end: one with nothing
+    /// joined is drawn but goes nowhere.
+    pub open: bool,
 }
 
 /// A `portals` record.
@@ -440,6 +443,8 @@ struct KeptEnd {
     end: End,
     pattern: Option<Pattern>,
     color: Option<Color>,
+    #[serde(default)]
+    open: bool,
 }
 
 /// Every end of a portal in the World, on its Lands and then in its dungeons. One that doesn't read
@@ -454,6 +459,7 @@ pub fn portal_ends(source: &Source) -> Vec<PortalEnd> {
         end: kept.end,
         pattern: kept.pattern,
         color: kept.color,
+        open: kept.open,
     })
     .collect()
 }
