@@ -88,6 +88,10 @@ pub enum Paint {
     Obsidian,
     /// Sulphur's yellow crust round a vent.
     Sulfur,
+    /// A giant mushroom's cap, a saturated cave teal.
+    CapTeal,
+    /// A giant mushroom's cap, a pale cave blue.
+    CapBlue,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -166,6 +170,8 @@ impl Paint {
             Basalt => ("#6a6466", "basalt"),
             Obsidian => ("#463e52", "obsidian"),
             Sulfur => ("#d8c050", "sulfur"),
+            CapTeal => ("#3aa39a", "cap teal"),
+            CapBlue => ("#6f9fd8", "cap blue"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))

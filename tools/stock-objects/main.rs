@@ -35,6 +35,9 @@ mod farmyard_tests;
 mod fort;
 #[cfg(test)]
 mod fort_tests;
+mod fungal;
+#[cfg(test)]
+mod fungal_tests;
 mod furniture;
 #[cfg(test)]
 mod furniture_tests;
