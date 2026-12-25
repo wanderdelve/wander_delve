@@ -2,7 +2,10 @@
 //! surgeon's laboratory: pools of glowing slime in broken flagstones, a slime vat, a plague
 //! cauldron over green fire, specimen tanks whole and broken, an operating slab, a body cart,
 //! a meat hook rack, an ossuary shelf, a run of burial niches, spirit braziers burning green or
-//! pale blue, marked barrels, a gibbet cage of bones and a shrouded pile of the dead.
+//! pale blue, marked barrels, a gibbet cage of bones and a shrouded pile of the dead. Its small
+//! dressing: spilled vials, dead rats, slime dripping from the ceiling, flies, sealed jars, bloody
+//! bandages, a surgeon's tray, an apron on a hook, a bucket of offal, a ledger of the dead, a
+//! beaked mask, a mortar of herbs, a boarded window marked with a cross and a gravedigger's shovel.
 //!
 //! Every object with slime in it puts slime and grime first, in that order, so a placement can
 //! turn the slime another sickly colour, and its flowing surfaces name grime by its place.
@@ -105,6 +108,7 @@ pub fn build() -> Vec<Made> {
     }
     all.push(bone_cage().tagged(&["cage", "bones", "plague", "hanging", "chain"]));
     all.push(shrouded_pile().tagged(&["corpse", "plague", "cloth"]));
+    all.extend(small());
     all
 }
 
@@ -1039,4 +1043,941 @@ fn shrouded_pile() -> Made {
             .with("opacity", json!(1.0)),
     );
     made("shrouded pile", pieces).first(&[Paint::Cloth, Paint::Blood, Paint::Weathered])
+}
+
+/// The plague's small dressing: scatter, things dropped or left, ceiling drips and wall pieces.
+fn small() -> Vec<Made> {
+    let scatter = |m: Made| m.walk_through().low_blocking().with("lie", json!(true));
+    let mut all = vec![];
+    for m in set(NAME, "spilled vials", 2, spilled_vials) {
+        all.push(
+            scatter(slimy(m.first(&[Paint::Glass])))
+                .tagged(&["vial", "glass", "spill", "slime", "lab", "plague", "scatter"]),
+        );
+    }
+    for m in set(NAME, "dead rats", 2, dead_rats) {
+        all.push(
+            scatter(m.first(&[RAT, Paint::Blood]))
+                .tagged(&["rat", "vermin", "corpse", "rot", "plague", "scatter"]),
+        );
+    }
+    for m in set(NAME, "slime drips", 2, slime_drips) {
+        all.push(
+            slimy(m)
+                .walk_through()
+                .see_through()
+                .tagged(&["slime", "drip", "ceiling", "hanging", "plague"]),
+        );
+    }
+    for m in set(NAME, "fly swarm", 2, fly_swarm) {
+        all.push(
+            m.first(&[Paint::Grime, Paint::Blood])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["flies", "swarm", "rot", "stain", "plague"]),
+        );
+    }
+    for m in set(NAME, "sealed jars", 2, sealed_jars) {
+        all.push(
+            m.first(&[Paint::Glass, Paint::Cloth])
+                .low_blocking()
+                .tagged(&["jar", "glass", "specimen", "lab", "plague"]),
+        );
+    }
+    all.push(
+        scatter(bloody_bandages()).tagged(&["bandage", "cloth", "blood", "surgery", "plague", "scatter"]),
+    );
+    all.push(
+        tray_of_bone_saws()
+            .walk_through()
+            .low_blocking()
+            .tagged(&["tray", "saw", "tools", "surgery", "lab", "blood", "plague"]),
+    );
+    all.push(
+        stained_apron()
+            .walk_through()
+            .tagged(&["apron", "hook", "blood", "butcher", "surgery", "plague", "wall"]),
+    );
+    all.push(
+        bucket_of_offal()
+            .low_blocking()
+            .tagged(&["bucket", "offal", "meat", "blood", "flies", "butcher", "plague"]),
+    );
+    all.push(
+        ledger_and_quill()
+            .walk_through()
+            .low_blocking()
+            .tagged(&["book", "ledger", "quill", "ink", "candle", "plague"]),
+    );
+    all.push(
+        beaked_mask()
+            .low_blocking()
+            .tagged(&["mask", "hat", "stand", "doctor", "plague"]),
+    );
+    all.push(
+        mortar_and_pestle()
+            .walk_through()
+            .low_blocking()
+            .tagged(&["mortar", "pestle", "herbs", "lab", "plague"]),
+    );
+    all.push(boarded_window().tagged(&[
+        "window",
+        "boards",
+        "cross",
+        "sign",
+        "quarantine",
+        "plague",
+        "wall",
+    ]));
+    all.push(
+        scatter(spilled_lime()).tagged(&["lime", "sack", "spill", "powder", "grave", "plague", "scatter"]),
+    );
+    all.push(
+        grave_dirt_shovel()
+            .walk_through()
+            .low_blocking()
+            .with("lie", json!(true))
+            .tagged(&["shovel", "dirt", "grave", "tools", "necropolis", "plague"]),
+    );
+    all
+}
+
+/// Blood gone dark and dry.
+const OLD_BLOOD: Paint = Paint::Fixed("#4a1e1a");
+/// Linen grey and yellow with use.
+const DINGY: Paint = Paint::Fixed("#b8ae88");
+/// Old paper.
+const PAPER: Paint = Paint::Fixed("#d8c8a0");
+const INK: Paint = Paint::Fixed("#1e1e2a");
+/// Ink gone brown on the page.
+const FADED_INK: Paint = Paint::Fixed("#5a4636");
+/// Dirt trodden into spilled lime.
+const TRODDEN: Paint = Paint::Fixed("#8a8070");
+/// A dead rat's fur, and an older one's gone dull.
+const RAT: Paint = Paint::Fixed("#5c524c");
+const OLD_RAT: Paint = Paint::Fixed("#706658");
+/// A rat's bare tail, nose and feet.
+const PINK: Paint = Paint::Fixed("#a8847a");
+/// Murky stuff in a jar, and what floats in another.
+const MURK: Paint = Paint::Fixed("#6e7a3a");
+const ORGAN: Paint = Paint::Fixed("#7a4a3e");
+const SEALING_WAX: Paint = Paint::Fixed("#7a2420");
+/// Guts, and a liver.
+const GUT: Paint = Paint::Fixed("#b07a6a");
+const LIVER: Paint = Paint::Fixed("#5a2a28");
+/// Fresh-turned grave dirt, darker and wet.
+const WET_DIRT: Paint = Paint::Fixed("#4e3a28");
+/// Crushed herbs.
+const HERB: Paint = Paint::Fixed("#5a6a2a");
+/// The dark behind a window's boards.
+const HOLLOW: Paint = Paint::Fixed("#1a1816");
+/// A doctor's black felt hat.
+const FELT: Paint = Paint::Fixed("#2e2a2a");
+/// Quicklime's chalky white.
+const LIME: Paint = Paint::Fixed("#e6e2d4");
+const TALLOW: Paint = Paint::Fixed("#e8dcb8");
+
+/// Where `[x, z]` goes when turned `yaw` degrees about up, as a piece's turn turns it.
+fn yawed([x, z]: [f64; 2], yaw: f64) -> [f64; 2] {
+    let (s, c) = yaw.to_radians().sin_cos();
+    [x * c + z * s, -x * s + z * c]
+}
+
+/// A box's yaw so its length runs along (dx, dz).
+fn along(dx: f64, dz: f64) -> f64 {
+    -dz.atan2(dx).to_degrees()
+}
+
+/// `n` spots within `r` of the middle, thick toward +x and thinning out toward -x.
+fn lopsided(s: &mut Steady, n: usize, r: f64) -> Vec<[f64; 2]> {
+    (0..n)
+        .map(|_| {
+            let t = s.next(0., 1.).powf(0.55);
+            [-r + 2. * r * t, s.next(-1., 1.) * r * (0.3 + 0.5 * t)]
+        })
+        .collect()
+}
+
+/// A glass vial 4 in tall at (x, z), standing, or lying along `yaw` when `down` with its mouth
+/// toward the yaw: the dregs left in its foot and, if `corked`, its cork.
+fn vial([x, z]: [f64; 2], yaw: f64, down: bool, corked: bool, dregs: Paint) -> Vec<Piece> {
+    let (d, h) = (0.14, 0.33);
+    let mut pieces = vec![];
+    if down {
+        let foot = yawed([-h / 2. + 0.06, 0.], yaw);
+        pieces.push(rod(d, h, [x, d / 2., z], Paint::Glass, yaw, 0.));
+        pieces.push(rod(
+            d + 0.01,
+            0.12,
+            [x + foot[0], d / 2., z + foot[1]],
+            dregs,
+            yaw,
+            0.,
+        ));
+        if corked {
+            let [cx, cz] = yawed([h / 2. + 0.03, 0.], yaw);
+            pieces.push(rod(0.1, 0.1, [x + cx, d / 2., z + cz], Paint::Bark, yaw, 0.));
+        }
+    } else {
+        pieces.push(post(d, h, [x, h / 2., z], Paint::Glass));
+        pieces.push(post(d + 0.01, 0.12, [x, 0.07, z], dregs));
+        if corked {
+            pieces.push(post(0.1, 0.1, [x, h + 0.03, z], Paint::Bark));
+        }
+    }
+    pieces
+}
+
+/// A broken bit of glass lying at (x, z).
+fn shard(s: &mut Steady, [x, z]: [f64; 2]) -> Piece {
+    let w = s.next(0.12, 0.22);
+    pyramid([w, 0.1, (w * 0.7).max(0.1)], [x, 0.05, z], Paint::Glass).turned([s.next(0., 360.), 0., 0.])
+}
+
+/// Vials knocked over and spilled, a few still standing with their dregs in their feet, slime
+/// spreading from an open one and broken glass round it. Three vials and a spill; and a whole
+/// tray's worth, thick toward +x where they fell, a bigger spill and more glass.
+fn spilled_vials(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let dregs = [MURK, ORGAN, Paint::Slime, Paint::Brew];
+    let mut pieces = vec![];
+    let (open_at, open_yaw, spill) = if k == 1 {
+        pieces.extend(vial([-0.35, -0.15], 0., false, true, MURK));
+        pieces.extend(vial([-0.1, -0.45], 160., true, true, ORGAN));
+        ([0., 0.1], 20., 0.3)
+    } else {
+        for (i, &at) in [[-0.6, -0.1], [-0.4, 0.2]].iter().enumerate() {
+            pieces.extend(vial(at, 0., false, i == 0, dregs[i]));
+        }
+        for (i, at) in lopsided(s, 4, 0.7).into_iter().enumerate() {
+            let yaw = s.next(-60., 60.) + if i % 2 == 0 { 0. } else { 180. };
+            pieces.extend(vial(at, yaw, true, i == 1, dregs[(i + 1) % 4]));
+        }
+        ([0.1, 0.], -10., 0.45)
+    };
+    pieces.extend(vial(open_at, open_yaw, true, false, Paint::Slime));
+    let mouth = yawed([0.17 + spill, 0.], open_yaw);
+    let at = [open_at[0] + mouth[0], open_at[1] + mouth[1]];
+    pieces.push(slime_patch(spill, [at[0], 0.05, at[1]]));
+    let cork = yawed([0.25, 0.25], open_yaw);
+    pieces.push(rod(
+        0.1,
+        0.1,
+        [open_at[0] + cork[0], 0.05, open_at[1] + cork[1]],
+        Paint::Bark,
+        70.,
+        0.,
+    ));
+    for _ in 0..(2 + 3 * k) {
+        let [dx, dz] = crate::remains::scatter(s, spill + 0.4);
+        pieces.push(shard(s, [at[0] + dx, at[1] + dz]));
+    }
+    pieces
+}
+
+/// A dead rat about 8 in long lying on its side at (x, z), its nose toward `yaw`: body, pointed
+/// head and pink nose, its stiff legs (into `legs`) and tail (into `tails`). When `eaten`, its
+/// back half is picked to a few ribs (into `ribs`) and red meat.
+#[allow(clippy::too_many_arguments)]
+fn rat(
+    [x, z]: [f64; 2],
+    yaw: f64,
+    fur: Paint,
+    eaten: bool,
+    legs: &mut Vec<Tube>,
+    tails: &mut Vec<Tube>,
+    ribs: &mut Vec<Tube>,
+) -> Vec<Piece> {
+    let at = |lx: f64, y: f64, lz: f64| {
+        let [dx, dz] = yawed([lx, lz], yaw);
+        [x + dx, y, z + dz]
+    };
+    let mut pieces = vec![
+        cone([0.18, 0.26, 0.2], at(0.39, 0.12, 0.), fur).turned([yaw, 0., -90.]),
+        sphere([0.1, 0.1, 0.1], at(0.53, 0.11, 0.), PINK),
+    ];
+    if eaten {
+        pieces.push(sphere([0.36, 0.24, 0.28], at(0.12, 0.12, 0.), fur).turned([yaw, 0., 0.]));
+        pieces.push(sphere([0.24, 0.14, 0.2], at(-0.12, 0.08, 0.), Paint::Meat).turned([yaw, 0., 0.]));
+        for lx in [-0.05, -0.14, -0.23] {
+            let a = at(lx, 0.06, -0.11);
+            let b = at(lx, 0.17, 0.);
+            let c = at(lx, 0.06, 0.11);
+            ribs.push(tube(vec![
+                [a[0], a[1], a[2], 0.05],
+                [b[0], b[1], b[2], 0.05],
+                [c[0], c[1], c[2], 0.05],
+            ]));
+        }
+    } else {
+        pieces.push(sphere([0.62, 0.24, 0.3], at(0., 0.12, 0.), fur).turned([yaw, 0., 0.]));
+    }
+    for lx in [0.16, -0.18] {
+        for dz in [0., 0.07] {
+            let a = at(lx + dz, 0.09 + dz, 0.08);
+            let b = at(lx + dz + 0.04, 0.09 + dz, 0.26);
+            legs.push(tube(vec![[a[0], a[1], a[2], 0.05], [b[0], b[1], b[2], 0.05]]));
+        }
+    }
+    let k = x * 7. + z * 3.;
+    tails.push(tube(
+        [(-0.3, 0.), (-0.5, 0.06), (-0.7, -0.02), (-0.92, 0.1)]
+            .iter()
+            .enumerate()
+            .map(|(i, &(lx, lz))| {
+                let p = at(lx, 0.05, lz + wob(k + i as f64) * 0.06);
+                [p[0], p[1], p[2], 0.05]
+            })
+            .collect(),
+    ));
+    pieces
+}
+
+/// Dead rats, the plague's first sign: one stiff on its side, blood at its nose; and three dead
+/// together, one older and gone dull, one eaten to the ribs by the others, droppings about them.
+fn dead_rats(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let (mut legs, mut tails, mut ribs) = (vec![], vec![], vec![]);
+    let mut pieces = vec![];
+    if k == 1 {
+        let yaw = s.next(0., 360.);
+        pieces.extend(rat([0., 0.], yaw, RAT, false, &mut legs, &mut tails, &mut ribs));
+        let [nx, nz] = yawed([0.62, 0.05], yaw);
+        pieces.push(sphere([0.3, 0.1, 0.2], [nx, 0.03, nz], Paint::Blood));
+    } else {
+        for (i, &(at, yaw)) in [([-0.3, -0.2], 20.), ([-0.15, 0.3], -150.), ([0.6, 0.1], 95.)]
+            .iter()
+            .enumerate()
+        {
+            let fur = if i == 1 { OLD_RAT } else { RAT };
+            pieces.extend(rat(
+                at,
+                yaw + s.next(-15., 15.),
+                fur,
+                i == 2,
+                &mut legs,
+                &mut tails,
+                &mut ribs,
+            ));
+        }
+        pieces.push(sphere([0.4, 0.1, 0.3], [0.55, 0.03, -0.1], OLD_BLOOD));
+        let mut droppings = vec![];
+        for _ in 0..7 {
+            let [x, z] = crate::remains::scatter(s, 1.1);
+            let [dx, dz] = yawed([0.07, 0.], s.next(0., 360.));
+            droppings.push(tube(vec![[x, 0.05, z, 0.05], [x + dx, 0.05, z + dz, 0.05]]));
+        }
+        pieces.push(tubes(&droppings, Paint::Stitching, Section::POLE));
+        pieces.push(tubes(&ribs, Paint::Bone, Section::POLE));
+    }
+    pieces.push(tubes(&legs, PINK, Section::POLE));
+    pieces.push(tubes(&tails, PINK, Section::POLE));
+    pieces
+}
+
+/// How far each set of slime drips falls to the floor, in feet.
+const DRIPS_FALL: [f64; 2] = [8., 12.];
+
+/// Slime seeping through the ceiling and dripping down, the ceiling at the origin and everything
+/// hanging below it: grime stained round a smear of slime, runs of it thinning to glistening drops
+/// about to fall, old ones dried dark, and drops falling. One seep with its drops falling 8 ft;
+/// and a line of three along a crack, more runs, falling 12 ft.
+fn slime_drips(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let fall = DRIPS_FALL[k - 1];
+    let seeps: &[f64] = if k == 1 { &[0.] } else { &[-1.2, 0., 1.1] };
+    let mut pieces = vec![];
+    for &x in seeps {
+        let z = wob(x + 3.) * 0.2;
+        pieces.push(
+            Piece::new("dome", [1.7, 0.1, 1.3], [x, -0.05, z], Paint::Grime).turned([
+                s.next(0., 90.),
+                0.,
+                180.,
+            ]),
+        );
+        pieces.push(
+            Piece::new("dome", [1.0, 0.2, 0.75], [x, -0.1, z], Paint::Slime).turned([
+                s.next(0., 90.),
+                0.,
+                180.,
+            ]),
+        );
+    }
+    let mut runs = vec![];
+    let mut dried = vec![];
+    let n = if k == 1 { 4 } else { 9 };
+    for i in 0..n {
+        let x0 = seeps[i % seeps.len()];
+        let [dx, dz] = crate::remains::scatter(s, 0.45);
+        let (x, z) = (x0 + dx, dz + wob(x0 + 3.) * 0.2);
+        let long = if i == 0 { 2.4 } else { s.next(0.4, 1.5) };
+        let points = vec![
+            [x, -0.15, z, 0.1],
+            [x + s.next(-0.04, 0.04), -0.15 - long * 0.55, z, 0.07],
+            [x, -0.15 - long, z, 0.05],
+        ];
+        if i % 4 == 3 {
+            dried.push(tube(points));
+        } else {
+            pieces.push(sphere([0.14, 0.18, 0.14], [x, -0.2 - long, z], Paint::Slime));
+            runs.push(tube(points));
+        }
+    }
+    let (packed, size, at) = wanderdelve_edit::tube_set(&runs, None, None);
+    pieces.push(
+        Piece::new("flowingSurface", size, at, Paint::Slime)
+            .with("surface", json!("slime"))
+            .with("speed", json!(0.4))
+            .with("tubes", json!(packed)),
+    );
+    pieces.push(tubes(&dried, Paint::Grime, Section::POLE));
+    let wide = seeps.len() as f64 * 1.1;
+    pieces.push(
+        Piece::new("cloud", [wide, fall, 0.8], [0., -fall / 2. - 0.3, 0.], BUBBLE)
+            .with("puff", json!("bubble"))
+            .with("count", json!(2 + 2 * k))
+            .with("cycle", json!(1.4))
+            .with("motion", json!("fall"))
+            .with("sizes", json!([0.14, 0.1]))
+            .with("opacity", json!(0.85))
+            .with("glow", json!(0.5)),
+    );
+    pieces
+}
+
+/// Flies over a dark stain where something lay too long: a small cloud of them low over one
+/// stain, and a big one over two stains and a smear of old blood.
+fn fly_swarm(_: &mut Steady, k: usize) -> Vec<Piece> {
+    let (w, h, n) = if k == 1 { (2., 1.4, 12) } else { (4., 2.4, 26) };
+    let mut pieces = vec![
+        sphere([w * 0.6, 0.1, w * 0.45], [0., 0.03, 0.], Paint::Grime),
+        sphere([w * 0.25, 0.1, w * 0.2], [w * 0.15, 0.04, -w * 0.08], OLD_BLOOD),
+    ];
+    if k == 2 {
+        pieces.push(sphere([1.3, 0.1, 0.9], [-1.3, 0.03, 0.7], Paint::Grime).turned([30., 0., 0.]));
+        pieces.push(sphere([1.6, 0.1, 0.25], [1.4, 0.04, 0.6], Paint::Blood).turned([-25., 0., 0.]));
+    }
+    pieces.push(
+        Piece::new("cloud", [w, h, w * 0.8], [0., 0.3 + h / 2., 0.], FLIES)
+            .with("puff", json!("mote"))
+            .with("count", json!(n))
+            .with("cycle", json!(4.))
+            .with("motion", json!("wander"))
+            .with("sizes", json!([0.1, 0.1]))
+            .with("opacity", json!(1.0)),
+    );
+    pieces
+}
+
+/// A sealed jar `d` across and `h` tall at (x, z): murky `contents` filling it to its shoulder,
+/// glass above, a neck, a lid of sealing wax or else a cloth cap tied with string, and a paper
+/// label on its +x face.
+fn jar(d: f64, h: f64, [x, z]: [f64; 2], contents: Paint, wax: bool) -> Vec<Piece> {
+    let fill = h * 0.72;
+    let mut pieces = vec![
+        post(d, fill, [x, fill / 2., z], contents),
+        post(d, h - fill, [x, fill + (h - fill) / 2., z], Paint::Glass),
+        post(d * 0.7, 0.1, [x, h + 0.04, z], Paint::Glass),
+        cuboid([0.1, h * 0.3, d * 0.5], [x + d / 2., fill * 0.55, z], PAPER),
+    ];
+    if wax {
+        pieces.push(post(d * 0.78, 0.12, [x, h + 0.13, z], SEALING_WAX).tapered(0.8));
+    } else {
+        pieces.push(dome([d * 0.95, 0.14, d * 0.95], [x, h + 0.06, z], Paint::Cloth));
+        pieces.push(post(d * 0.75, 0.1, [x, h + 0.1, z], Paint::Rope));
+    }
+    pieces
+}
+
+/// Specimen jars, sealed, murky things kept in them, labels on their fronts. Three together; and
+/// four standing by one knocked over and cracked, what was in it slumped out in a puddle of its
+/// fluid among the glass.
+fn sealed_jars(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let mut pieces = vec![];
+    if k == 1 {
+        pieces.extend(jar(0.6, 0.85, [-0.3, 0.], MURK, true));
+        pieces.extend(jar(0.5, 0.6, [0.25, 0.15], ORGAN, false));
+        pieces.extend(jar(0.4, 0.5, [0.05, -0.42], MURK, true));
+    } else {
+        for (i, &(d, h, at)) in [
+            (0.6, 0.9, [-0.7, -0.1]),
+            (0.45, 0.6, [-0.2, 0.35]),
+            (0.5, 0.7, [-0.15, -0.45]),
+            (0.35, 0.45, [0.3, -0.05]),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let contents = if i % 2 == 0 { MURK } else { ORGAN };
+            pieces.extend(jar(d, h, at, contents, i != 1));
+        }
+        let yaw = 25.;
+        pieces.push(rod(0.5, 0.45, [0.85, 0.25, 0.35], Paint::Glass, yaw, 0.));
+        let [mx, mz] = yawed([0.3, 0.], yaw);
+        pieces.push(rod(
+            0.35,
+            0.1,
+            [0.85 + mx, 0.25, 0.35 + mz],
+            Paint::Glass,
+            yaw,
+            0.,
+        ));
+        let [px, pz] = yawed([0.85, 0.05], yaw);
+        pieces.push(
+            sphere(
+                [1.0, 0.1, 0.7],
+                [0.85 + px, 0.03, 0.35 + pz],
+                Paint::Fixed("#5e6a30"),
+            )
+            .turned([yaw, 0., 0.]),
+        );
+        pieces.push(sphere(
+            [0.3, 0.16, 0.24],
+            [0.85 + px * 0.8, 0.08, 0.35 + pz * 0.8],
+            ORGAN,
+        ));
+        for _ in 0..3 {
+            let [dx, dz] = crate::remains::scatter(s, 0.5);
+            pieces.push(shard(s, [0.85 + px + dx, 0.35 + pz + dz]));
+        }
+    }
+    pieces
+}
+
+/// Bandages thrown down after use: three strips of linen curling across the floor, grey with use
+/// and stained with old blood and fresh, a roll half unwound and a pair of shears.
+fn bloody_bandages() -> Made {
+    let mut pieces = vec![];
+    let strips: [&[[f64; 2]]; 3] = [
+        &[
+            [-1.2, -0.3],
+            [-0.85, -0.2],
+            [-0.5, -0.32],
+            [-0.15, -0.18],
+            [0.2, -0.3],
+            [0.55, -0.15],
+        ],
+        &[[-0.6, 0.4], [-0.25, 0.3], [0.05, 0.45], [0.4, 0.35], [0.7, 0.55]],
+        &[[0.5, -0.7], [0.8, -0.5], [1.0, -0.2], [1.1, 0.1]],
+    ];
+    for (j, strip) in strips.iter().enumerate() {
+        for (i, w) in strip.windows(2).enumerate() {
+            let [a, b] = [w[0], w[1]];
+            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+            let long = (dx * dx + dz * dz).sqrt() + 0.06;
+            let paint = if (i + j) % 3 == 1 { Paint::Cloth } else { DINGY };
+            pieces.push(
+                cuboid(
+                    [long, 0.1, 0.2],
+                    [(a[0] + b[0]) / 2., 0.05, (a[1] + b[1]) / 2.],
+                    paint,
+                )
+                .turned([along(dx, dz), 0., wob((i + j * 7) as f64) * 4.]),
+            );
+        }
+    }
+    for &(x, z, w, paint) in &[
+        (-0.85, -0.22, 0.28, OLD_BLOOD),
+        (0.2, -0.25, 0.22, Paint::Blood),
+        (-0.2, 0.35, 0.3, OLD_BLOOD),
+        (0.95, -0.3, 0.24, Paint::Blood),
+        (0.5, 0.42, 0.16, OLD_BLOOD),
+    ] {
+        pieces.push(sphere([w, 0.1, w * 0.7], [x, 0.07, z], paint));
+    }
+    // The roll, the first strip unwinding from it.
+    pieces.push(zrod(0.3, 0.22, [0.75, 0.15, -0.12], DINGY));
+    pieces.push(sphere([0.15, 0.15, 0.1], [0.82, 0.22, -0.02], OLD_BLOOD));
+    // The shears, open.
+    for yaw in [-12., 18.] {
+        pieces.push(cuboid([0.45, 0.1, 0.1], [-0.4, 0.05, 0.85], Paint::Steel).turned([yaw, 0., 0.]));
+    }
+    pieces.push(tubes(
+        &[
+            ring([-0.7, 0.05, 0.92], 0.08, 0.05),
+            ring([-0.7, 0.05, 0.74], 0.08, 0.05),
+        ],
+        Paint::Iron,
+        Section::POLE,
+    ));
+    made("bloody bandages", pieces).first(&[DINGY, Paint::Blood])
+}
+
+/// A surgeon's tray left as it was after the last cut: a rimmed iron tray smeared with blood, a
+/// bow saw, a cleaver, two probes, a bloodied rag balled up at one end and an offcut of bone.
+fn tray_of_bone_saws() -> Made {
+    let mut pieces = vec![cuboid([1.9, 0.1, 1.1], [0., 0.05, 0.], Paint::Worn)];
+    for z in [-0.5, 0.5] {
+        pieces.push(cuboid([1.9, 0.15, 0.1], [0., 0.1, z], Paint::Worn));
+    }
+    for x in [-0.9, 0.9] {
+        pieces.push(cuboid([0.1, 0.15, 1.1], [x, 0.1, 0.], Paint::Worn));
+    }
+    pieces.push(sphere([0.7, 0.1, 0.35], [-0.1, 0.11, -0.15], OLD_BLOOD).turned([10., 0., 0.]));
+    pieces.push(sphere([0.45, 0.1, 0.3], [0.45, 0.11, 0.2], Paint::Blood));
+    // The bow saw: its blade, its iron bow and its handle.
+    pieces.push(cuboid([1.0, 0.1, 0.1], [-0.05, 0.15, -0.28], Paint::Steel));
+    pieces.push(tubes(
+        &[tube(vec![
+            [-0.55, 0.15, -0.28, 0.05],
+            [-0.45, 0.15, 0.02, 0.05],
+            [0.35, 0.15, 0.02, 0.05],
+            [0.45, 0.15, -0.28, 0.05],
+        ])],
+        Paint::Iron,
+        Section::POLE,
+    ));
+    pieces.push(cuboid([0.3, 0.12, 0.13], [-0.68, 0.16, -0.28], Paint::DarkWood));
+    // The cleaver.
+    pieces.push(cuboid([0.38, 0.1, 0.26], [0.5, 0.15, 0.2], Paint::Steel).turned([15., 0., 0.]));
+    pieces.push(rod(0.1, 0.32, [0.17, 0.16, 0.27], Paint::DarkWood, 15., 0.));
+    // The probes.
+    for (z, yaw) in [(0.36, -4.), (0.42, 6.)] {
+        pieces.push(cuboid([0.45, 0.1, 0.1], [-0.4, 0.15, z], Paint::Steel).turned([yaw, 0., 0.]));
+    }
+    // The rag and the offcut.
+    pieces.push(dome([0.45, 0.15, 0.38], [0.65, 0.1, -0.25], DINGY).turned([30., 0., 0.]));
+    pieces.push(sphere([0.2, 0.1, 0.18], [0.6, 0.24, -0.22], Paint::Blood));
+    pieces.extend(crate::remains::bone(0.3, 0.1, [-0.1, 0.17, 0.25], 70.));
+    made("tray of bone saws", pieces).first(&[Paint::Worn, Paint::Steel, Paint::Blood])
+}
+
+/// A butcher's or surgeon's leather apron hung by its neck strap from an iron peg in a wall, its
+/// back on the wall at x = 0 and its face to +x: stained dark with old blood and grime, a fresh
+/// smear where hands were wiped on it, a pocket, its ties hanging, a drop running off its hem and
+/// another on the floor.
+fn stained_apron() -> Made {
+    let pieces = vec![
+        cuboid([0.1, 0.3, 0.22], [0.05, 5.7, 0.], Paint::Iron),
+        rod(0.12, 0.38, [0.2, 5.72, 0.], Paint::Iron, 0., 8.),
+        sphere([0.14, 0.14, 0.14], [0.38, 5.76, 0.], Paint::Worn),
+        tubes(
+            &[tube(vec![
+                [0.12, 5.4, -0.38, 0.05],
+                [0.3, 5.75, -0.06, 0.05],
+                [0.3, 5.75, 0.06, 0.05],
+                [0.12, 5.4, 0.38, 0.05],
+            ])],
+            Paint::Leather,
+            Section::POLE,
+        ),
+        cuboid([0.1, 1.1, 0.85], [0.12, 4.9, 0.], Paint::Leather),
+        cuboid([0.12, 2.1, 1.6], [0.14, 3.35, 0.], Paint::Leather).turned([0., 0., -1.]),
+        tubes(
+            &[
+                tube(vec![
+                    [0.16, 4.3, -0.8, 0.05],
+                    [0.18, 3.8, -0.86, 0.05],
+                    [0.17, 3.3, -0.83, 0.05],
+                ]),
+                tube(vec![
+                    [0.16, 4.3, 0.8, 0.05],
+                    [0.18, 3.7, 0.84, 0.05],
+                    [0.17, 3.45, 0.88, 0.05],
+                ]),
+            ],
+            Paint::Leather,
+            Section::POLE,
+        ),
+        cuboid([0.1, 0.45, 0.6], [0.21, 3.75, -0.35], Paint::DarkWood),
+        sphere([0.1, 0.9, 0.6], [0.2, 3.5, 0.25], OLD_BLOOD),
+        sphere([0.1, 0.6, 0.75], [0.2, 4.1, -0.15], Paint::Grime),
+        sphere([0.1, 0.7, 0.5], [0.2, 2.8, -0.2], OLD_BLOOD),
+        sphere([0.1, 0.25, 0.45], [0.22, 3.9, 0.5], Paint::Blood).turned([0., 25., 0.]),
+        sphere([0.1, 0.5, 0.25], [0.22, 2.7, 0.35], Paint::Blood),
+        sphere([0.12, 0.25, 0.12], [0.17, 2.2, 0.35], Paint::Blood),
+        sphere([0.45, 0.1, 0.35], [0.4, 0.04, 0.35], Paint::Blood),
+    ];
+    made("stained apron on a hook", pieces).first(&[Paint::Leather, Paint::Blood, Paint::Iron])
+}
+
+/// A wooden bucket heaped with offal: banded red with blood, lumps of meat, a liver and a coil of
+/// gut hanging over its rim, a bone end sticking up, blood run down its side to a puddle over an
+/// older one, and flies over it.
+fn bucket_of_offal() -> Made {
+    let pieces = vec![
+        post(1.1, 1.0, [0., 0.5, 0.], Paint::Wood)
+            .tapered(1.15)
+            .wearing(Material::Grain, 1.),
+        post(1.16, 0.12, [0., 0.2, 0.], Paint::Worn),
+        post(1.27, 0.12, [0., 0.86, 0.], Paint::Worn),
+        tubes(
+            &[tube(vec![
+                [-0.64, 0.9, 0., 0.05],
+                [-0.46, 1.02, 0.45, 0.05],
+                [0., 1.06, 0.66, 0.05],
+                [0.46, 1.02, 0.45, 0.05],
+                [0.64, 0.9, 0., 0.05],
+            ])],
+            Paint::Iron,
+            Section::POLE,
+        ),
+        post(1.2, 0.1, [0., 0.96, 0.], Paint::Blood),
+        sphere([0.42, 0.26, 0.36], [-0.2, 1.06, -0.12], Paint::Meat),
+        sphere([0.36, 0.22, 0.3], [0.18, 1.05, -0.25], Paint::Meat).turned([40., 0., 0.]),
+        sphere([0.4, 0.18, 0.3], [-0.15, 1.08, 0.25], LIVER),
+        tubes(
+            &[tube(vec![
+                [0.05, 1.06, 0.1, 0.07],
+                [0.35, 1.12, 0.25, 0.08],
+                [0.6, 1.02, 0.22, 0.07],
+                [0.68, 0.78, 0.3, 0.07],
+                [0.66, 0.5, 0.26, 0.06],
+            ])],
+            GUT,
+            Section::POLE,
+        ),
+        rod(0.1, 0.4, [0.12, 1.2, 0.05], Paint::Bone, 30., 55.),
+        sphere([0.16, 0.16, 0.16], [0.23, 1.36, -0.02], Paint::Bone),
+        sphere([0.1, 0.4, 0.16], [0.6, 0.7, -0.25], Paint::Blood),
+        sphere([0.9, 0.1, 0.6], [0.95, 0.04, -0.2], Paint::Blood),
+        sphere([1.5, 0.1, 1.0], [0.6, 0.03, 0.1], OLD_BLOOD),
+        Piece::new("cloud", [1.2, 0.8, 1.2], [0., 1.7, 0.], FLIES)
+            .with("puff", json!("mote"))
+            .with("count", json!(8))
+            .with("cycle", json!(3.))
+            .with("motion", json!("wander"))
+            .with("sizes", json!([0.1, 0.1]))
+            .with("opacity", json!(1.0)),
+    ];
+    made("bucket of offal", pieces).first(&[Paint::Wood, Paint::Blood, Paint::Meat])
+}
+
+/// A ledger of the dead left open on the floor: columns of names and a tally down its pages, a
+/// red ribbon, a blot where the pen dripped, an inkpot with its quill in it and more ink spilled
+/// beside it, a burnt-down candle stub in its pool of wax and a torn-out page.
+fn ledger_and_quill() -> Made {
+    let mut lines = vec![];
+    for x0 in [-0.62, 0.08] {
+        for i in 0..4 {
+            let z = -0.3 + i as f64 * 0.17;
+            let long = 0.42 - wob(x0 + i as f64) * 0.08;
+            lines.push(tube(vec![[x0, 0.2, z, 0.05], [x0 + long, 0.2, z, 0.05]]));
+        }
+    }
+    for i in 0..4 {
+        let z = 0.12 + i as f64 * 0.1;
+        lines.push(tube(vec![[0.5, 0.2, z - 0.05, 0.05], [0.5, 0.2, z + 0.03, 0.05]]));
+    }
+    let lean = (0.25_f64).atan2(0.6).to_degrees();
+    let pieces = vec![
+        cuboid([1.4, 0.1, 0.95], [0., 0.05, 0.], Paint::Leather),
+        cuboid([0.66, 0.12, 0.88], [-0.34, 0.14, 0.], PAPER).turned([0., 0., -3.]),
+        cuboid([0.66, 0.12, 0.88], [0.34, 0.14, 0.], PAPER).turned([0., 0., 3.]),
+        tubes(&lines, FADED_INK, Section::POLE),
+        cuboid([0.1, 0.1, 0.45], [0.02, 0.15, 0.55], Paint::Red).turned([8., 0., 0.]),
+        sphere([0.2, 0.1, 0.16], [0.28, 0.19, 0.3], INK),
+        post(0.26, 0.18, [0.95, 0.09, -0.25], Paint::Slate),
+        post(0.14, 0.1, [0.95, 0.16, -0.25], INK),
+        tubes(
+            &[tube(vec![[0.95, 0.15, -0.25, 0.05], [1.2, 0.75, -0.22, 0.05]])],
+            Paint::Shell,
+            Section::POLE,
+        ),
+        sphere([0.16, 0.45, 0.1], [1.14, 0.6, -0.23], Paint::Shell).turned([0., 0., -lean]),
+        sphere([0.45, 0.1, 0.3], [0.9, 0.03, 0.15], INK),
+        post(0.16, 0.18, [-0.95, 0.09, -0.3], TALLOW),
+        sphere([0.45, 0.1, 0.38], [-0.95, 0.04, -0.3], TALLOW),
+        sphere([0.1, 0.1, 0.1], [-0.95, 0.2, -0.3], Paint::Stitching),
+        cuboid([0.6, 0.1, 0.45], [-0.95, 0.05, 0.4], PAPER).turned([25., 0., 0.]),
+    ];
+    made("ledger and quill", pieces).first(&[Paint::Leather, Paint::Red, Paint::Slate])
+}
+
+/// A plague doctor's beaked mask on a wooden head stand, its broad black hat on top: a leather
+/// mask with a long beak curving down, round glass eyes in brass rims, a strap round the back and
+/// stitches down the beak, its tip rubbed pale.
+fn beaked_mask() -> Made {
+    // The beak's cone, tipped from up to point +x and 15 degrees down.
+    let lean = 105_f64;
+    let (s, c) = lean.to_radians().sin_cos();
+    let beak = |f: f64| [0.27 + s * f, 1.2 + c * f];
+    let mid = beak(0.42);
+    let tip = beak(0.8);
+    let pieces = vec![
+        post(0.7, 0.12, [0., 0.06, 0.], Paint::DarkWood).tapered(0.85),
+        post(0.16, 0.85, [0., 0.5, 0.], Paint::DarkWood),
+        sphere([0.55, 0.65, 0.55], [0., 1.25, 0.], Paint::Wood),
+        sphere([0.62, 0.6, 0.62], [0.05, 1.26, 0.], Paint::Leather),
+        cone([0.34, 0.85, 0.3], [mid[0], mid[1], 0.], Paint::Leather).turned([0., 0., -lean]),
+        sphere([0.1, 0.1, 0.1], [tip[0], tip[1], 0.], Paint::Patch),
+        tubes(
+            &[tube(vec![
+                [0.3, 1.32, 0., 0.05],
+                [0.55, 1.18, 0., 0.05],
+                [0.8, 1.06, 0., 0.05],
+            ])],
+            Paint::Stitching,
+            Section::POLE,
+        ),
+        tubes(&[ring([0., 1.2, 0.], 0.32, 0.05)], Paint::Leather, Section::POLE),
+        Piece::new("cylinder", [0.22, 0.1, 0.22], [0.3, 1.38, -0.14], Paint::Bronze).turned([0., 0., 90.]),
+        Piece::new("cylinder", [0.22, 0.1, 0.22], [0.3, 1.38, 0.14], Paint::Bronze).turned([0., 0., 90.]),
+        Piece::new("cylinder", [0.16, 0.1, 0.16], [0.33, 1.38, -0.14], Paint::Glass).turned([0., 0., 90.]),
+        Piece::new("cylinder", [0.16, 0.1, 0.16], [0.33, 1.38, 0.14], Paint::Glass).turned([0., 0., 90.]),
+        post(1.05, 0.1, [0., 1.6, 0.], FELT).turned([0., 0., 4.]),
+        post(0.6, 0.4, [0., 1.82, 0.], FELT).tapered(0.85),
+        post(0.62, 0.1, [0., 1.7, 0.], Paint::Leather),
+    ];
+    made("beaked mask on a stand", pieces).first(&[Paint::Leather, Paint::DarkWood, Paint::Bronze])
+}
+
+/// A stone mortar of crushed herbs, its pestle left leaning in it, green dust spilled round it,
+/// two bundles of herbs tied with string, garlic and dried flower heads.
+fn mortar_and_pestle() -> Made {
+    let mut pieces = vec![
+        post(0.66, 0.1, [0., 0.05, 0.], Paint::LightStone),
+        post(0.56, 0.38, [0., 0.28, 0.], Paint::Stone).tapered(1.2),
+        post(0.44, 0.3, [0., 0.4, 0.], HERB).hole(),
+        post(0.44, 0.1, [0., 0.27, 0.], HERB),
+        rod(0.13, 0.7, [0.22, 0.55, 0.], Paint::LightStone, 0., 50.),
+        sphere([0.6, 0.1, 0.4], [0.45, 0.03, -0.15], HERB),
+    ];
+    let mut stems = vec![];
+    for (x, z, yaw) in [(-0.7, 0.3, 20.), (-0.5, -0.4, -30.)] {
+        for i in 0..3 {
+            let off = (i as f64 - 1.) * 0.06;
+            let [ax, az] = yawed([-0.35, off], yaw);
+            let [bx, bz] = yawed([0.3, off * 2.5], yaw);
+            stems.push(tube(vec![
+                [x + ax, 0.06, z + az, 0.05],
+                [x + bx, 0.07, z + bz, 0.05],
+            ]));
+        }
+        let [lx, lz] = yawed([0.22, 0.], yaw);
+        pieces.push(sphere([0.4, 0.18, 0.32], [x + lx, 0.09, z + lz], Paint::Leaves).turned([yaw, 0., 0.]));
+        let [tx, tz] = yawed([-0.15, 0.], yaw);
+        pieces.push(rod(0.16, 0.1, [x + tx, 0.07, z + tz], Paint::Rope, yaw, 0.));
+    }
+    pieces.push(tubes(&stems, Paint::Moss, Section::POLE));
+    for &(x, z) in &[(0.55, 0.35), (0.72, 0.22)] {
+        pieces.push(sphere([0.18, 0.15, 0.18], [x, 0.075, z], Paint::Fixed("#e8e0c8")));
+    }
+    for &(x, z) in &[(-0.1, 0.55), (0.1, 0.62), (0.75, -0.45)] {
+        pieces.push(sphere([0.12, 0.1, 0.12], [x, 0.05, z], Paint::Violet));
+    }
+    for &(x, z) in &[(0.3, -0.5), (-0.25, 0.65), (0.6, 0.05)] {
+        pieces.push(sphere([0.14, 0.1, 0.1], [x, 0.04, z], Paint::PaleLeaves));
+    }
+    made("mortar and pestle", pieces).first(&[Paint::Stone, Paint::Leaves, Paint::LightStone])
+}
+
+/// A window boarded up for quarantine, its back on the wall at x = 0 and its face to +x, its sill
+/// at 3.4 ft: a stone frame, dark behind the boards, four weathered boards nailed across at odd
+/// angles, a big red cross daubed over them and running, and a torn notice nailed below.
+fn boarded_window() -> Made {
+    let mut pieces = vec![
+        cuboid([0.1, 3.0, 2.6], [0.05, 5.0, 0.], HOLLOW),
+        cuboid([0.5, 0.3, 3.3], [0.25, 3.35, 0.], Paint::LightStone),
+        cuboid([0.4, 0.35, 3.2], [0.2, 6.68, 0.], Paint::LightStone),
+    ];
+    for z in [-1.45, 1.45] {
+        pieces.push(cuboid([0.35, 3.0, 0.3], [0.17, 5.0, z], Paint::Stone));
+    }
+    let mut nails = vec![];
+    for (i, &(y, tilt, w)) in [
+        (3.95, 6., 0.55),
+        (4.75, -9., 0.6),
+        (5.5, 4., 0.5),
+        (6.2, -5., 0.6),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let long = 3.5 + wob(i as f64) * 0.2;
+        pieces.push(
+            cuboid(
+                [0.16, w, long],
+                [0.42, y, wob(i as f64 + 4.) * 0.1],
+                Paint::Weathered,
+            )
+            .turned([0., tilt, 0.])
+            .wearing(Material::Grain, 1.5),
+        );
+        for side in [-1., 1.] {
+            let z = side * 1.45;
+            let ny = y - z * tilt.to_radians().tan();
+            nails.push(tube(vec![[0.5, ny, z, 0.05], [0.56, ny, z, 0.05]]));
+        }
+    }
+    pieces.push(tubes(&nails, Paint::Iron, Section::POLE));
+    pieces.push(cuboid([0.1, 2.9, 0.35], [0.54, 5.05, 0.05], Paint::Red));
+    pieces.push(cuboid([0.1, 0.35, 2.3], [0.55, 5.35, 0.05], Paint::Red));
+    for &(z, long) in &[(-0.08_f64, 0.5), (0.12, 0.3), (-0.8, 0.35), (0.7, 0.45)] {
+        let y = if z.abs() > 0.5 { 5.17 } else { 3.6 };
+        pieces.push(cuboid([0.1, long, 0.1], [0.55, y - long / 2., z], Paint::Red));
+    }
+    pieces.push(cuboid([0.1, 0.7, 0.5], [0.53, 4.25, -0.95], PAPER).turned([0., -6., 0.]));
+    pieces.push(cuboid([0.1, 0.12, 0.12], [0.56, 4.55, -0.95], Paint::Iron));
+    made("boarded window", pieces).first(&[Paint::Weathered, Paint::Red, Paint::Stone])
+}
+
+/// Quicklime, for burying the dead: a burlap sack slumped on its side and split, white powder
+/// spilled from it in a fan that thins out toward +x, a tin scoop left in it and boot prints
+/// trodden through it.
+fn spilled_lime() -> Made {
+    let mut s = Steady::named("plague/spilled lime");
+    let mut pieces = vec![
+        sphere([1.0, 0.42, 0.75], [-0.75, 0.2, 0.], Paint::Canvas)
+            .turned([10., 0., 0.])
+            .wearing(Material::Burlap, 1.),
+        sphere([0.35, 0.3, 0.4], [-1.25, 0.18, 0.05], Paint::Canvas).wearing(Material::Burlap, 1.),
+        post(0.2, 0.12, [-1.35, 0.2, 0.05], Paint::Rope).turned([0., 0., 90.]),
+        sphere([0.5, 0.2, 0.45], [-0.3, 0.1, 0.], LIME),
+        sphere([1.3, 0.1, 0.9], [0.2, 0.04, 0.], LIME),
+    ];
+    for [x, z] in lopsided(&mut s, 9, 0.8) {
+        let w = s.next(0.2, 0.45);
+        pieces.push(sphere([w, 0.1, w * 0.8], [x + 0.6, 0.03, z * 1.2], LIME).turned([
+            s.next(0., 180.),
+            0.,
+            0.,
+        ]));
+    }
+    // Boot prints, dark through the white.
+    for (i, &(x, z)) in [(0.05, -0.25), (0.45, 0.2), (0.85, -0.2)].iter().enumerate() {
+        pieces.push(cuboid([0.36, 0.1, 0.16], [x, 0.06, z], TRODDEN).turned([wob(i as f64) * 10., 0., 0.]));
+    }
+    pieces.push(cuboid([0.35, 0.12, 0.25], [0.55, 0.08, 0.45], Paint::Worn).turned([40., 0., 0.]));
+    pieces.push(rod(0.1, 0.25, [0.4, 0.08, 0.62], Paint::Worn, 40., 0.));
+    made("spilled lime", pieces).first(&[LIME, Paint::Canvas, Paint::Worn])
+}
+
+/// A gravedigger's shovel dropped on a heap of fresh grave dirt, its rusted blade caked and its
+/// haft down on the floor: dark wet clods, a scrap of shroud and bits of old bone turned up.
+fn grave_dirt_shovel() -> Made {
+    let mut pieces = vec![
+        dome([1.8, 0.35, 1.2], [-0.3, 0., 0.], Paint::Soil),
+        dome([1.1, 0.3, 0.7], [-0.4, 0.03, 0.05], WET_DIRT),
+        cuboid([0.7, 0.1, 0.55], [-0.2, 0.33, 0.], Paint::Rusty).turned([0., 0., -6.]),
+        sphere([0.45, 0.1, 0.35], [-0.28, 0.38, 0.03], WET_DIRT),
+        cuboid([0.25, 0.14, 0.18], [0.18, 0.3, 0.], Paint::Rusty),
+        rod(0.14, 2.9, [1.7, 0.18, 0.], Paint::Wood, 0., -4.),
+        tubes(
+            &[tube(vec![
+                [3.15, 0.08, -0.2, 0.05],
+                [3.4, 0.07, -0.2, 0.05],
+                [3.4, 0.07, 0.2, 0.05],
+                [3.15, 0.08, 0.2, 0.05],
+            ])],
+            Paint::Wood,
+            Section::POLE,
+        ),
+        cuboid([0.45, 0.1, 0.35], [-0.9, 0.12, -0.45], DINGY).turned([30., 0., 8.]),
+    ];
+    for &(x, z, w) in &[
+        (0.5, 0.45, 0.2),
+        (0.7, -0.4, 0.16),
+        (-1.2, 0.4, 0.22),
+        (0.35, -0.6, 0.14),
+        (-1.3, -0.2, 0.18),
+    ] {
+        pieces.push(dodecahedron(
+            [w, (w * 0.7).max(0.1), w],
+            [x, w * 0.3, z],
+            WET_DIRT,
+        ));
+    }
+    pieces.extend(crate::remains::bone(0.35, 0.1, [-0.7, 0.2, 0.4], 40.));
+    pieces.push(sphere([0.14, 0.1, 0.12], [0.1, 0.06, 0.6], Paint::Bone));
+    made("grave-dirt shovel", pieces).first(&[Paint::Soil, Paint::Wood, Paint::Rusty])
 }
