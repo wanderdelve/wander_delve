@@ -116,6 +116,9 @@ pub mod spellbook;
 pub mod stage;
 pub mod synth;
 pub mod system_actions;
+pub mod talents_view;
+#[cfg(test)]
+mod talents_view_tests;
 pub mod talk;
 pub mod target_ring;
 #[cfg(test)]

@@ -82,6 +82,8 @@ pub struct Mastery {
 pub struct Specialization {
     pub id: String,
     pub name: String,
+    /// What it's like, a sentence for choosing it.
+    pub description: String,
     pub status: String,
     pub abilities: Vec<String>,
     /// What it can hold in its off hand, in place of the class's. None when it doesn't say, which
@@ -107,9 +109,33 @@ pub struct Specialization {
 #[serde(default)]
 pub struct Talent {
     pub id: String,
+    pub name: String,
+    /// What it does for anyone, before what it does for a specialization.
+    pub description: String,
+    /// What it does for each specialization by id, or for "none" for one with none yet.
+    pub specializations: BTreeMap<String, String>,
     /// A talent in the tier directly above.
     pub requires: String,
     pub grants: Vec<TalentGrant>,
+}
+
+impl Talent {
+    /// What it says to someone of specialization `spec`: its description, then what it says for
+    /// that one, or for "none" where it says nothing for it.
+    pub fn said_for(&self, spec: &str) -> String {
+        let more = self
+            .specializations
+            .get(spec)
+            .filter(|_| !spec.is_empty())
+            .or_else(|| self.specializations.get("none"));
+        [Some(&self.description), more]
+            .into_iter()
+            .flatten()
+            .filter(|s| !s.is_empty())
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 }
 
 /// An ability or status a talent gives, to one specialization if it says.

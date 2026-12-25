@@ -217,6 +217,7 @@ pub(super) struct Session {
     pub(super) stingers: Vec<crate::music::Kind>,
     pub(super) record_windows: crate::records_view::RecordWindows,
     pub(super) copies_window: crate::copies_view::CopiesWindow,
+    pub(super) talents_window: crate::talents_view::TalentsWindow,
 }
 
 impl Session {
@@ -312,6 +313,7 @@ impl Session {
             stingers: Vec::new(),
             record_windows: crate::records_view::RecordWindows::default(),
             copies_window: crate::copies_view::CopiesWindow::default(),
+            talents_window: crate::talents_view::TalentsWindow::default(),
             book,
             origins,
         };

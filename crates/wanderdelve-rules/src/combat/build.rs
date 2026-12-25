@@ -40,10 +40,45 @@ fn atoi(s: &str) -> i64 {
 
 impl Class {
     /// The class's talent tiers, lowest first.
-    fn tiers(&self) -> Vec<&String> {
+    pub fn tiers(&self) -> Vec<&String> {
         let mut out: Vec<&String> = self.talents.keys().collect();
         out.sort_by_key(|tier| atoi(tier));
         out
+    }
+
+    /// The level a tier opens at.
+    pub fn tier_level(tier: &str) -> i64 {
+        atoi(tier)
+    }
+
+    /// The talents in a tier someone of specialization `spec` can pick, with `above` picked in
+    /// the tier above, or "" for none.
+    pub fn offered<'a>(&'a self, tier: &str, spec: &str, above: &str) -> Vec<&'a Talent> {
+        let all = self.talents.get(tier).map_or(&[][..], Vec::as_slice);
+        all.iter()
+            .filter(|t| !granted(t, spec).is_empty() && (t.requires.is_empty() || t.requires == above))
+            .collect()
+    }
+
+    /// How many choices a character of this level and build has yet to make: its specialization
+    /// once it's reached SPEC_LEVEL, and each tier it's reached with a talent it could pick and
+    /// none picked.
+    pub fn picks_left(&self, b: &Build, level: i64) -> usize {
+        let b = self.allowed(b, level);
+        let spec = level >= SPEC_LEVEL && !self.specializations.is_empty() && b.specialization.is_empty();
+        let mut left = usize::from(spec);
+        let mut above = "";
+        for tier in self.tiers() {
+            let picked = b.talent(tier);
+            if atoi(tier) <= level
+                && picked.is_empty()
+                && !self.offered(tier, &b.specialization, above).is_empty()
+            {
+                left += 1;
+            }
+            above = picked;
+        }
+        left
     }
 
     /// A build with what a character of this level can't have left out. The client has the same
@@ -134,6 +169,49 @@ mod tests {
         from: Build,
         to: Build,
         remakes: bool,
+    }
+
+    #[test]
+    fn the_choices_left_are_a_specialization_reached_and_each_tier_reached_with_none_picked() {
+        let data: Data = serde_json::from_str(&testdata("build.json")).unwrap();
+        let class = &data.class;
+        let build = |spec: &str, talents: &[(&str, &str)]| Build {
+            specialization: spec.into(),
+            talents: talents
+                .iter()
+                .map(|(t, p)| (t.to_string(), p.to_string()))
+                .collect(),
+        };
+        assert_eq!(class.picks_left(&build("", &[]), 9), 0);
+        assert_eq!(class.picks_left(&build("", &[]), 10), 1, "the specialization");
+        assert_eq!(class.picks_left(&build("guard", &[]), 15), 1, "tier 15");
+        assert_eq!(class.picks_left(&build("guard", &[("15", "both")]), 15), 0);
+        assert_eq!(class.picks_left(&build("guard", &[("15", "both")]), 20), 1);
+        assert_eq!(
+            class.picks_left(&build("", &[("15", "nothing")]), 20),
+            3,
+            "it isn't one"
+        );
+        let ids = |ts: Vec<&Talent>| ts.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(class.offered("15", "", "")), ["both", "gift"]);
+        assert_eq!(
+            ids(class.offered("15", "guard", "")),
+            ["both", "guardonly", "gift"]
+        );
+        assert_eq!(ids(class.offered("20", "guard", "gift")), ["free"]);
+        assert_eq!(ids(class.offered("20", "guard", "both")), ["after", "free"]);
+    }
+
+    #[test]
+    fn a_talent_says_what_it_does_then_what_it_does_for_your_specialization() {
+        let talent: Talent = serde_json::from_value(serde_json::json!({
+            "id": "t", "name": "T", "description": "Hits harder.",
+            "specializations": {"guard": "And blocks.", "none": "Choose one to see more."}
+        }))
+        .unwrap();
+        assert_eq!(talent.said_for("guard"), "Hits harder. And blocks.");
+        assert_eq!(talent.said_for(""), "Hits harder. Choose one to see more.");
+        assert_eq!(talent.said_for("blade"), "Hits harder. Choose one to see more.");
     }
 
     #[test]

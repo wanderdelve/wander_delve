@@ -138,6 +138,11 @@ impl Session {
         }
         let under_chat = on_phone.then(|| crate::touch::Layout::in_window(ctx).top_right());
         crate::mail_view::unread_note(ctx, screen, self.mail.unread, under_chat);
+        if let Some(text) = crate::talents_view::left_note(&self.scene, &self.book)
+            && crate::talents_view::note(ctx, screen, &text, under_chat)
+        {
+            self.talents_window.open = true;
+        }
         if let Some(class) = crate::menu::pick_a_class(ctx, &self.scene.classes) {
             self.conn.send(ClientMessage::Pick(
                 wanderdelve_protocol::messages::PickFromClient { class },
@@ -168,6 +173,9 @@ impl Session {
             self.conn.send(message);
         }
         for message in self.copies_window.show(ctx, self.scene.now()) {
+            self.conn.send(message);
+        }
+        for message in self.talents_window.show(ctx, &self.scene, &self.book) {
             self.conn.send(message);
         }
         let now = self.scene.now();
@@ -356,6 +364,9 @@ impl Session {
                 wanderdelve_protocol::messages::FoundSecretsFromClient {},
             ));
         }
+        if pressed.contains(&"talents") {
+            self.talents_window.open = !self.talents_window.open;
+        }
         if pressed.contains(&"dungeons")
             && let Some(message) = self.copies_window.toggle()
         {
@@ -454,6 +465,7 @@ impl Session {
             self.record_windows.reputation_open.shut(close),
             self.record_windows.secrets_open.shut(close),
             self.copies_window.open.shut(close),
+            self.talents_window.open.shut(close),
             self.library_windows.library_open.shut(close),
             self.items_windows.bags_open.shut(close),
             self.items_windows.character_open.shut(close),

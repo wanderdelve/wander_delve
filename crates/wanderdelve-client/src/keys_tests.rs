@@ -39,7 +39,7 @@ fn labels_read_as_people_say_them() {
 
 #[test]
 fn the_actions_are_the_browser_clients_and_key_settings() {
-    assert_eq!(ACTIONS.len(), 29 + BAR_COUNT * BAR_SLOTS);
+    assert_eq!(ACTIONS.len(), 30 + BAR_COUNT * BAR_SLOTS);
     let keys = KeyBindings::default();
     assert_eq!(keys.key_of("forward"), "KeyW");
     assert_eq!(keys.key_of("keySettings"), "KeyK");

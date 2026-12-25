@@ -54,6 +54,7 @@ pub static ACTIONS: LazyLock<Vec<Action>> = LazyLock::new(|| {
         ("focus", "Focus your target", "Fighting", ""),
         ("targetFocus", "Target your focus", "Fighting", ""),
         ("spellbook", "Spellbook", "Fighting", "KeyP"),
+        ("talents", "Talents", "Fighting", "KeyT"),
         ("character", "Character", "Gear", "KeyC"),
         ("bags", "Backpack", "Gear", "KeyB"),
         ("map", "Map", "Finding your way", "KeyM"),

@@ -40,6 +40,7 @@ pub const GROUPS: [Group; 3] = [
             ("Character", "character"),
             ("Bags", "bags"),
             ("Spellbook", "spellbook"),
+            ("Talents", "talents"),
             ("Professions", "professions"),
             ("Reputation", "reputation"),
         ],
@@ -79,6 +80,7 @@ pub const PHONE_GROUPS: [Group; 3] = [
         entries: &[
             ("Character", "character"),
             ("Abilities", "spellbook"),
+            ("Talents", "talents"),
             ("Professions", "professions"),
             ("Reputation", "reputation"),
         ],
