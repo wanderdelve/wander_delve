@@ -6,7 +6,7 @@ use std::sync::Arc;
 use wanderdelve_combat::Patrolling;
 use wanderdelve_ground::Ground;
 use wanderdelve_nav::{find_path, reaches};
-use wanderdelve_world::dungeons::{Dungeon, End, Way, dungeons_in};
+use wanderdelve_world::dungeons::{Dungeon, End, Place, PortalEnd, Way, dungeons_in};
 
 use crate::Editing;
 use crate::arriving::places_round;
@@ -183,14 +183,44 @@ impl Editing {
         Ok(out)
     }
 
+    /// The ids of the ends here joined to an end in another package, among the packages read: one
+    /// named for that package's end, or one the World joins to it.
+    fn joined_across(&self) -> Vec<String> {
+        let Ok(source) = self.source_as_edited() else {
+            return Vec::new();
+        };
+        let all = wanderdelve_world::dungeons::portal_ends(&source);
+        let place = match self.dungeon() {
+            Some(id) => Place::Dungeon(id.to_string()),
+            None => Place::Land(self.land().to_string()),
+        };
+        let here = |e: &&PortalEnd| e.slug == self.slug() && e.place == place;
+        let joined = |e: &&PortalEnd| {
+            let shared: Vec<_> = all.iter().filter(|o| o.name == e.name).collect();
+            let lands = shared
+                .iter()
+                .filter(|o| matches!(o.place, Place::Land(_)))
+                .count();
+            let across = shared.iter().any(|o| o.slug != e.slug);
+            shared.len() == 2 && lands == 1 && across
+        };
+        all.iter()
+            .filter(here)
+            .filter(joined)
+            .map(|e| e.id.clone())
+            .collect()
+    }
+
     /// The portals' ends here that aren't joined to one other end.
     pub(crate) fn portals_not_ready(&self) -> Vec<Found> {
         let others = |name: &str| {
             let all = self.package_portals();
             all.iter().filter(|e| e.portal.name == name).count() - 1
         };
+        let across = self.joined_across();
         let alone = self.portals_seen().into_iter();
         let alone = alone.filter(|e| e.joined.is_none() && !(e.portal.open && others(&e.portal.name) == 0));
+        let alone = alone.filter(|e| !across.contains(&e.portal.id));
         alone
             .map(|e| {
                 let [x, y, z] = e.portal.at;

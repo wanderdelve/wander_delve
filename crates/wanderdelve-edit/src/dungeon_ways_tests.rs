@@ -298,3 +298,56 @@ fn a_dungeon_reached_by_a_worlds_join_is_ready_and_a_join_that_cant_be_isnt() {
     );
     assert_eq!(joins[0].name, "the join of door and nowhere");
 }
+
+/// The test World with an end on its Land named `name`, beside a castle package whose keep has an
+/// open gate, opened on its Land among both.
+fn beside_castle(name: &str) -> (tempfile::TempDir, Editing) {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let mut castle = wanderdelve_source::Package::new(wanderdelve_source::Manifest::new("castle", "Castle"));
+    let mut keep = wanderdelve_source::Dungeon::new("keep").unwrap();
+    keep.settings = json!({"name": "The Keep", "levels": [1, 2], "players": 1})
+        .as_object()
+        .unwrap()
+        .clone();
+    let gate = json!({"id": "g", "name": "gate", "at": [0, 0, 0], "open": true});
+    keep.records
+        .insert("portals", "g", gate.as_object().unwrap().clone())
+        .unwrap();
+    castle.dungeons.insert("keep".into(), keep);
+    castle.write(&dir.path().join("castle")).unwrap();
+
+    let mut package = testing::dungeon_world();
+    package
+        .manifest
+        .dependencies
+        .push(wanderdelve_source::Dependency {
+            slug: "castle".into(),
+            version: Some("0.1".parse().unwrap()),
+            hash: None,
+        });
+    let end = json!({"id": "c", "name": name, "at": [20, 0, 20]});
+    let land = package.lands.get_mut("main").unwrap();
+    land.records
+        .insert("portals", "c", end.as_object().unwrap().clone())
+        .unwrap();
+    let path = dir.path().join(&package.manifest.slug);
+    package.write(&path).unwrap();
+    let mut e = Editing::open(&path, Some("main")).unwrap();
+    e.read_biomes(&[testing::folder(), testing::stock_folder(), dir.path().into()])
+        .unwrap();
+    (dir, e)
+}
+
+#[test]
+fn an_end_named_for_another_packages_open_end_is_joined_to_it() {
+    let portals = |e: &Editing| {
+        let found = e.checking().not_ready().unwrap();
+        let ends = found.into_iter().filter(|f| f.kind == "portal");
+        ends.map(|f| (f.id, f.why)).collect::<Vec<_>>()
+    };
+    let (_dir, e) = beside_castle("castle:gate");
+    assert_eq!(portals(&e), []);
+    let (_dir, e) = beside_castle("castle:nowhere");
+    assert_eq!(portals(&e), [("c".to_string(), "unjoined".to_string())]);
+}
