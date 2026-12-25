@@ -996,6 +996,10 @@ pub struct ObjectPass {
     /// again as either's made anew.
     ground_layout: wgpu::BindGroupLayout,
     ground_group: Option<wgpu::BindGroup>,
+    /// What the rest of a copy's pieces read to stand along the surface beneath, as its ground
+    /// pieces lie: the copies shown, bound, made again as they're made anew.
+    slopes_layout: wgpu::BindGroupLayout,
+    slopes_group: Option<wgpu::BindGroup>,
     bake: SharedBake,
     /// The ground's textures, which ground pieces in a cave wear as its floor does, and those bound.
     paint: SharedPaint,
@@ -1240,7 +1244,25 @@ impl ObjectPass {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        let plain = [Some(context.frame_layout), None, Some(&ranges_layout)];
+        let slopes_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("objects' slopes"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let plain = [
+            Some(context.frame_layout),
+            None,
+            Some(&ranges_layout),
+            Some(&slopes_layout),
+        ];
         let paint_layout = paint.lock().expect("the ground paint's lock").layout.clone();
         let grounded = [
             Some(context.frame_layout),
@@ -1252,6 +1274,7 @@ impl ObjectPass {
             Some(context.frame_layout),
             Some(&picture_layout),
             Some(&ranges_layout),
+            Some(&slopes_layout),
         ];
         ObjectPass {
             layers: [
@@ -1285,6 +1308,8 @@ impl ObjectPass {
             ],
             ground_layout,
             ground_group: None,
+            slopes_layout,
+            slopes_group: None,
             bake,
             paint,
             paint_group: None,
@@ -1388,6 +1413,12 @@ impl ObjectPass {
     fn draw_layer(&self, layer: usize, fading: usize, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.layers[layer][fading]);
         pass.set_bind_group(2, &self.ranges_group, &[]);
+        if layer < Wears::Ground.layer() {
+            let Some(slopes) = &self.slopes_group else {
+                return;
+            };
+            pass.set_bind_group(3, slopes, &[]);
+        }
         pass.set_vertex_buffer(1, self.shown.slice(..));
         for (kind, copies) in &self.shown_kinds {
             let copies = &copies[fading];
@@ -1467,6 +1498,17 @@ impl ObjectPass {
         if bytes.len() as u64 > self.shown.size() {
             self.shown = shown_buffer(&gpu.device, shown.len().next_power_of_two());
             self.ground_group = None;
+            self.slopes_group = None;
+        }
+        if self.slopes_group.is_none() {
+            self.slopes_group = Some(gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("objects' slopes"),
+                layout: &self.slopes_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: self.shown.as_entire_binding(),
+                }],
+            }));
         }
         gpu.queue.write_buffer(&self.shown, 0, bytes);
         if self.ground_group.is_none() {

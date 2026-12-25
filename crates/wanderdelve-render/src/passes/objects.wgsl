@@ -17,6 +17,8 @@ const EDGE_FT: f32 = 0.22;
 const CUTOFF: f32 = 0.5;
 
 @group(1) @binding(0) var picture: texture_2d<f32>;
+// The copies shown, as ground_pieces.wgsl reads them, for the slope beneath each.
+@group(3) @binding(3) var<storage, read> lying_words: array<f32>;
 @group(1) @binding(1) var picture_sampler: sampler;
 
 // A range of colours: hue in degrees, wrapping, saturation and lightness 0 to 1.
@@ -103,8 +105,14 @@ fn picked(swatch: vec3<u32>, own: u32) -> vec3<f32> {
 }
 
 @vertex
-fn vs(in: ObjectIn) -> ObjectOut {
-    let at = in.foot + leaned(in.at * in.scale, in.turn);
+fn vs(in: ObjectIn, @builtin(instance_index) copy: u32) -> ObjectOut {
+    // Standing along the surface beneath, as its ground pieces lie, each corner as high over it
+    // as it's over the copy's foot, so what rests on the surface or on a ground piece follows a
+    // slope and stays upright. Level for a copy of a kind with no ground pieces.
+    let base = copy * COPY_WORDS + SLOPE_AT;
+    let slope = vec2<f32>(lying_words[base], lying_words[base + 1u]);
+    let local = leaned(in.at * in.scale, in.turn);
+    let at = in.foot + local + vec3<f32>(0.0, dot(slope, local.xz), 0.0);
     var out: ObjectOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
