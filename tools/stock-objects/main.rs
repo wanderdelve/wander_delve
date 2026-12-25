@@ -97,6 +97,9 @@ mod sacred_tests;
 mod street;
 #[cfg(test)]
 mod street_tests;
+mod sunken;
+#[cfg(test)]
+mod sunken_tests;
 mod tableware;
 #[cfg(test)]
 mod tableware_tests;
