@@ -12,7 +12,7 @@ A creature is a record in a package. Make it in the package that should own it: 
 One at a time, skipping what the request answers:
 
 1. What is it, how does it fight, and where does it live?
-2. What are its levels, lowest to highest?
+2. What levels does it suggest, lowest to highest? A placement that sets none of its own is put up at these, and any placement can set others: its numbers come from the level it spawns at.
 3. How dangerous is it for its level: a weak mob, a normal one, an elite, a rare or a boss?
 4. Melee, archer or caster? Hostile or neutral? Does it hide?
 5. An existing body as it is, or with new colours?

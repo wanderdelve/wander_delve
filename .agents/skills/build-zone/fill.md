@@ -34,7 +34,7 @@ delvedit spawn-area add $W --name "Gull camp" --points '[[900,900],[1100,900],[1
 
 Large spawn areas with a low density, over the open ground between camps.
 
-- Creatures that fit each biome, at the levels of the hubs nearby. A few levels over now and then is fine. `review` lists the ones that aren't.
+- Creatures that fit each biome, at the levels of the hubs nearby. Give a creature its zone's levels when those it suggests don't fit: any creature can be any level. A couple of levels over or under the zone's is fine. `review` and `unit check` warn about the ones that reach further.
 - Sparse enough to cross mostly without a fight, and mostly off the roads, so the roads stay the easier way.
 - [Zone sizes](../../../docs/zones.md) has the mobs per 512 ft square and the total.
 
