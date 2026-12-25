@@ -457,3 +457,26 @@ fn a_person_in_stealth_sneaks_as_they_go_and_stands_as_anyone_does() {
     };
     assert_eq!(pose(still), pose(Stance::default()));
 }
+
+#[test]
+fn a_person_runs_carrying_a_two_handed_weapon_drawn_and_swings_their_arms_with_it_put_away() {
+    let (_dir, kit) = kit();
+    let hand = |look: Value| {
+        let running = Stance {
+            speed: 21.0,
+            way: Way::Ahead,
+            ..Stance::default()
+        };
+        let mut cast = Cast::default();
+        cast.frame(&kit, &[unit(1, &look, running)], 0.3)[0]
+            .matrices
+            .clone()
+    };
+    let bare = hand(json!({"hair": "long"}));
+    assert_ne!(hand(json!({"hair": "long", "weapon": "greatsword"})), bare);
+    assert_eq!(
+        hand(json!({"hair": "long", "weapon": "greatsword", "sheathed": true})),
+        bare
+    );
+    assert_eq!(hand(json!({"hair": "long", "weapon": "sword"})), bare);
+}

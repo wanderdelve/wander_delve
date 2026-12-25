@@ -9,7 +9,7 @@ use serde_json::Value;
 use wanderdelve_source::PackageSet;
 
 use super::bodies::{Bodies, BodyDef};
-use super::clips::{Baked, Clip, Rig, Stood, above_waist, role_clips, stride_rate};
+use super::clips::{Baked, Clip, Rig, Stood, above_waist, attack_group, role_clips, stride_rate};
 use super::figures::{Figure, FigureMesh};
 use super::frames::{self, Roles, role};
 use super::gltf::Model;
@@ -432,8 +432,16 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Dr
     })
 }
 
-/// The clips a person moving each way plays, walking and running.
-fn gait(walking: bool, way: Way) -> &'static str {
+/// The clips a person moving each way plays, walking and running, and running with a two-handed
+/// weapon drawn when `carrying`.
+fn gait(walking: bool, way: Way, carrying: bool) -> &'static str {
+    match (walking, way, carrying) {
+        (false, Way::Ahead, true) => return "Run_Fwd_Carry_Loop",
+        (false, Way::Left, true) => return "Run_Left_Carry_Loop",
+        (false, Way::Right, true) => return "Run_Right_Carry_Loop",
+        (false, Way::Back, true) => return "Run_Back_Carry_Loop",
+        _ => {}
+    }
     match (walking, way) {
         (true, Way::Ahead) => "Walk_Loop",
         (true, Way::Left) => "Walk_Left_Loop",
@@ -599,7 +607,8 @@ impl Drawn {
         } else if stance.speed > 0.0 && stance.sneaking {
             (sneak(stance.way), false)
         } else if stance.speed > 0.0 {
-            (gait(stance.walking, stance.way), false)
+            let carrying = !self.look.sheathed && attack_group(&self.look.weapon) == "twoHanded";
+            (gait(stance.walking, stance.way, carrying), false)
         } else if stance.sitting {
             ("Sit_Ground_Idle_Loop", false)
         } else if stance.using {

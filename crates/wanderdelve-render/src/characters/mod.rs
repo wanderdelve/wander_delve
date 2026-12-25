@@ -55,6 +55,8 @@ mod paint_tests;
 #[cfg(test)]
 mod people_tests;
 #[cfg(test)]
+mod posed_tests;
+#[cfg(test)]
 mod recipe_tests;
 #[cfg(test)]
 mod source_tests;

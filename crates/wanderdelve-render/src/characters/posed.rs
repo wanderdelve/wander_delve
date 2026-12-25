@@ -35,11 +35,15 @@ const UP: V3 = [0.0, 1.0, 0.0];
 const IN_HAND: V3 = [0.0, -0.3, 0.02];
 
 /// The names of every hand-posed clip.
-pub const POSED: [&str; 30] = [
+pub const POSED: [&str; 34] = [
     "Run_Fwd_Loop",
     "Run_Left_Loop",
     "Run_Right_Loop",
     "Run_Back_Loop",
+    "Run_Fwd_Carry_Loop",
+    "Run_Left_Carry_Loop",
+    "Run_Right_Carry_Loop",
+    "Run_Back_Carry_Loop",
     "Walk_Left_Loop",
     "Walk_Right_Loop",
     "Walk_Back_Loop",
@@ -255,7 +259,13 @@ struct Gait {
     width: f64,
     twist: f64,
     turn: f64,
+    /// Whether the hands carry a two-handed weapon across the body, steady, instead of swinging.
+    carry: bool,
 }
+
+/// Where a run carries a two-handed weapon: the right hand by the right hip, low and ahead, the
+/// weapon angled up across the body past the left shoulder, as people carry long things running.
+const CARRIED: (V3, V3, V3) = ([-0.3, 3.3, 1.05], [0.6, 0.78, 0.1], [0.0, 0.0, 1.0]);
 
 impl Gait {
     /// The gait's pose `t` seconds in.
@@ -307,25 +317,37 @@ impl Gait {
         let turn = (2.0 * PI * p).cos();
         let forward = self.heading.cos();
         let (lean, twist, swing) = (self.lean, self.twist, self.swing);
+        let mut bones = vec![
+            ("pelvis", [0.4 * lean * forward, -0.15 * twist * turn, 0.0]),
+            (
+                "spine_01",
+                [0.35 * lean * forward, 0.0, -lean * self.heading.sin() * 0.5],
+            ),
+            ("spine_02", [0.25 * lean * forward, 0.25 * twist * turn, 0.0]),
+            ("neck_01", [-0.5 * lean * forward, 0.0, 0.0]),
+        ];
+        let reach = if self.carry {
+            // The shoulders hold still over the hips, so the weapon doesn't rock.
+            bones[2].1[1] = 0.1 * twist * turn;
+            let (grip, dir, front) = CARRIED;
+            two_handed(Vec::new(), grip, dir, front, ARMS_DOWN, 0.0).reach
+        } else {
+            bones.extend([
+                ("upperarm_l", [swing * turn, 0.0, 0.12]),
+                ("upperarm_r", [-swing * turn, 0.0, -0.12]),
+                ("lowerarm_l", [self.elbow, 0.0, 0.0]),
+                ("lowerarm_r", [self.elbow, 0.0, 0.0]),
+            ]);
+            Vec::new()
+        };
         Pose {
             pelvis: Some([0.0, self.low + dy, 0.0]),
             feet,
             feet_yaw,
             // The lean tips the hips and bends the spine above them, and the head tips back up to
             // look ahead. The legs still reach their feet.
-            bones: vec![
-                ("pelvis", [0.4 * lean * forward, -0.15 * twist * turn, 0.0]),
-                (
-                    "spine_01",
-                    [0.35 * lean * forward, 0.0, -lean * self.heading.sin() * 0.5],
-                ),
-                ("spine_02", [0.25 * lean * forward, 0.25 * twist * turn, 0.0]),
-                ("neck_01", [-0.5 * lean * forward, 0.0, 0.0]),
-                ("upperarm_l", [swing * turn, 0.0, 0.12]),
-                ("upperarm_r", [-swing * turn, 0.0, -0.12]),
-                ("lowerarm_l", [self.elbow, 0.0, 0.0]),
-                ("lowerarm_r", [self.elbow, 0.0, 0.0]),
-            ],
+            bones,
+            reach,
             ..Pose::default()
         }
     }
@@ -346,6 +368,7 @@ const RUN: Gait = Gait {
     width: 0.22,
     twist: 1.0,
     turn: 0.0,
+    carry: false,
 };
 
 /// Walking ahead.
@@ -363,6 +386,7 @@ const WALK: Gait = Gait {
     width: 0.25,
     twist: 1.0,
     turn: 0.0,
+    carry: false,
 };
 
 /// Sneaking ahead in stealth, at a stealthed run's pace: crouched low and leaning in, short
@@ -381,6 +405,7 @@ const SNEAK: Gait = Gait {
     width: 0.3,
     twist: 0.5,
     turn: 0.0,
+    carry: false,
 };
 
 /// Stepping round on the spot, without the hips and shoulders swinging.
@@ -398,6 +423,7 @@ const TURN: Gait = Gait {
     width: 0.3,
     twist: 0.0,
     turn: 0.0,
+    carry: false,
 };
 
 /// Strafing runs half turned toward the side, the feet a little further apart so they pass.
@@ -405,6 +431,13 @@ const STRAFE: f64 = PI / 4.0;
 
 /// The gait clip `name` steps, or None for one that isn't a gait.
 fn gait(name: &str) -> Option<Gait> {
+    if let Some(base) = name.strip_suffix("_Carry_Loop") {
+        let carried = gait(&format!("{base}_Loop")).filter(|_| base.starts_with("Run_"))?;
+        return Some(Gait {
+            carry: true,
+            ..carried
+        });
+    }
     Some(match name {
         "Run_Fwd_Loop" => RUN,
         "Run_Left_Loop" => Gait {
