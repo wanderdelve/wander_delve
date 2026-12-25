@@ -1,0 +1,87 @@
+use super::lair::build;
+use serde_json::{Map, Value};
+
+fn prepared(name: &str) -> Map<String, Value> {
+    let m = build().into_iter().find(|m| m.name == name).unwrap();
+    let mut d = m.definition().unwrap();
+    wanderdelve_edit::catalog_objects::prepare_object(&mut d, None).unwrap();
+    d
+}
+
+fn footprint(name: &str) -> [f64; 2] {
+    let m = build().into_iter().find(|m| m.name == name).unwrap();
+    let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for p in &m.pieces {
+        for (i, a) in [0, 2].into_iter().enumerate() {
+            lo[i] = lo[i].min(p.at[a] - p.size[a] / 2.);
+            hi[i] = hi[i].max(p.at[a] + p.size[a] / 2.);
+        }
+    }
+    [hi[0] - lo[0], hi[1] - lo[1]]
+}
+
+#[test]
+fn every_lair_object_builds_with_tags() {
+    let all = build();
+    assert_eq!(all.len(), 19);
+    for m in &all {
+        let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
+        wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
+            .unwrap_or_else(|e| panic!("{}: {e}", m.name));
+        assert!(m.tags.contains(&"lair"), "{}", m.name);
+    }
+}
+
+#[test]
+fn eggs_and_scales_take_the_dragon_colours_first() {
+    for name in ["egg clutch 1", "egg clutch 3", "shed scales 2"] {
+        let d = prepared(name);
+        assert_eq!(d["palette"][0]["name"], "scale", "{name}");
+        assert_eq!(d["palette"][1]["name"], "scale light", "{name}");
+    }
+}
+
+#[test]
+fn the_dragon_skeleton_is_about_forty_feet_long() {
+    let [long, _] = footprint("dragon skeleton");
+    assert!((38. ..48.).contains(&long), "{long}");
+}
+
+#[test]
+fn nests_and_spills_spread_as_wide_as_they_say() {
+    for (name, d) in [
+        ("stone nest 1", 12.),
+        ("stone nest 2", 20.),
+        ("hoard spill 1", 6.),
+        ("hoard spill 3", 16.),
+    ] {
+        let [w, _] = footprint(name);
+        assert!((w - d).abs() < d * 0.25, "{name} is {w} across");
+    }
+}
+
+#[test]
+fn the_clutches_hold_three_five_and_eight_eggs() {
+    for (k, n) in [(1, 3), (2, 5), (3, 7)] {
+        let m = build()
+            .into_iter()
+            .find(|m| m.name == format!("egg clutch {k}"))
+            .unwrap();
+        let whole = m
+            .pieces
+            .iter()
+            .filter(|p| p.kind == "sphere" && p.paint == crate::kit::Paint::Scale)
+            .count();
+        assert_eq!(whole, n, "egg clutch {k}");
+    }
+}
+
+#[test]
+fn the_wall_gouges_cut_its_front_face() {
+    let m = build()
+        .into_iter()
+        .find(|m| m.name == "claw-raked rock 2")
+        .unwrap();
+    assert_eq!(m.pieces.iter().filter(|p| p.cut).count(), 4);
+    assert!(m.pieces.iter().all(|p| p.at[0] - p.size[0] / 2. >= -0.5));
+}

@@ -64,6 +64,9 @@ mod jungle_tests;
 mod kit;
 #[cfg(test)]
 mod kit_tests;
+mod lair;
+#[cfg(test)]
+mod lair_tests;
 mod lands;
 #[cfg(test)]
 mod lands_tests;

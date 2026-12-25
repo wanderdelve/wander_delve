@@ -110,6 +110,10 @@ pub enum Paint {
     MossyStone,
     /// A jungle flower's red-orange.
     Bloom,
+    /// A dragon's scales and eggs, a deep red.
+    Scale,
+    /// The lighter edges and keels of a dragon's scales.
+    ScaleLight,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -199,6 +203,8 @@ impl Paint {
             Grime => ("#4c5432", "grime"),
             MossyStone => ("#818c7a", "mossy stone"),
             Bloom => ("#e05a2c", "bloom"),
+            Scale => ("#a8402c", "scale"),
+            ScaleLight => ("#d88048", "scale light"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))
