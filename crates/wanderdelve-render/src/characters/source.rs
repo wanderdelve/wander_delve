@@ -4,8 +4,8 @@
 //! - Units are meters, +y up, the body facing +z, as glTF has them. Each body is at its true
 //!   size, as the game stands it before drawing small ones bigger.
 //! - Bone `i` is node `i`, resting unturned at its place against its parent's, as in our own
-//!   models; parts are meshes skinned to them. Each face's corners have its own normal, so tools
-//!   shade it flat, as the game does.
+//!   models; parts are meshes skinned to them. Their normals are the game's: smooth where faces
+//!   meet gently, hard at sharper edges.
 //! - A face's paint is its material: one for each area, and for each mark a body draws of its own
 //!   over an area. A material's color is its area's at its brightest tone there, the tone in its
 //!   extras; the corners' colors hold each face's tone below that, as linear grey. A face built in
@@ -28,6 +28,7 @@ use serde_json::{Map, Value, json};
 
 use super::bodies::Bodies;
 use super::export::export;
+use super::figures::smooth_normals;
 use super::gltf::{Binary, Model, Part};
 use super::look::Look;
 use super::paint::{FramePainting, Painter};
@@ -210,34 +211,11 @@ fn materials(model: &Model, paints: &[Value], wears: &[Value], colorations: &[Co
     Materials { list, by_key, tops }
 }
 
-/// Each corner's normal: its face's, or up for a face with no area.
-fn face_normals(positions: &[f32]) -> Vec<[f32; 3]> {
-    positions
-        .chunks(9)
-        .flat_map(|f| {
-            let d = |a: usize, b: usize| [0, 1, 2].map(|k| f[b * 3 + k] - f[a * 3 + k]);
-            let (u, v) = (d(0, 1), d(0, 2));
-            let n = [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ];
-            let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-            let n = if length > 1e-12 {
-                n.map(|x| x / length)
-            } else {
-                [0.0, 1.0, 0.0]
-            };
-            [n; 3]
-        })
-        .collect()
-}
-
 /// The JSON for a mesh of `part`: one primitive per material, each with its corners' normals,
 /// tones, bones and moves, in meters.
 fn mesh(bin: &mut Binary, model: &Model, part: &Part, paints: &[Value], mats: &Materials) -> Value {
     let corners = part.positions.len() / 3;
-    let normals = face_normals(&part.positions);
+    let normals = smooth_normals(&part.positions);
     let moving: Vec<usize> = (0..part.targets.len())
         .filter(|&t| part.targets[t].iter().any(|v| v.abs() > 1e-6))
         .collect();

@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use super::export::export;
+use super::figures::CREASE_DEGREES;
 use super::source::{METERS, grow, source, true_size, write};
 use crate::testing::creature_bodies;
 
@@ -24,7 +25,7 @@ fn srgb(v: f32) -> f32 {
 }
 
 #[test]
-fn a_creatures_source_is_in_meters_with_flat_unit_normals_and_whole_weights() {
+fn a_creatures_source_is_in_meters_with_the_games_normals_and_whole_weights() {
     let bodies = creature_bodies();
     let s = source("wolf", &bodies);
     let mut model = export("wolf", &bodies, &[], None);
@@ -41,36 +42,42 @@ fn a_creatures_source_is_in_meters_with_flat_unit_normals_and_whole_weights() {
     );
     let mut meters = f32::MIN;
     let mut corners = 0;
+    let mut smoothed = 0;
     for mesh in doc.meshes() {
+        // The game's normals: each within the crease of its own face, smoothed where faces meet
+        // gently.
         for prim in mesh.primitives() {
             let r = prim.reader(data);
-            meters = meters.max(tallest(&mut r.read_positions().unwrap().map(|p| p[1])));
-            // Each face's corners have its own normal, so it's shaded flat.
-            let normals: Vec<[f32; 3]> = r.read_normals().unwrap().collect();
-            for n in &normals {
-                let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-                assert!((length - 1.0).abs() < 1e-4, "{n:?}");
-            }
             let at: Vec<[f32; 3]> = r.read_positions().unwrap().collect();
-            for (f, n) in normals.chunks(3).enumerate() {
-                assert!(n[0] == n[1] && n[1] == n[2], "face {f}: {n:?}");
-                let c = &at[f * 3..f * 3 + 3];
-                let d = |a: usize, b: usize| [0, 1, 2].map(|k| c[b][k] - c[a][k]);
+            for (c, n) in r.read_normals().unwrap().enumerate() {
+                let f = &at[c / 3 * 3..c / 3 * 3 + 3];
+                let d = |a: usize, b: usize| [0, 1, 2].map(|k| f64::from(f[b][k] - f[a][k]));
                 let (u, v) = (d(0, 1), d(0, 2));
-                let area = [
+                let own = [
                     u[1] * v[2] - u[2] * v[1],
                     u[2] * v[0] - u[0] * v[2],
                     u[0] * v[1] - u[1] * v[0],
                 ];
-                // A sliver's normal is anyone's guess, and it never shows.
-                if area.iter().all(|x| x.abs() < 1e-7) {
+                let size = (own[0] * own[0] + own[1] * own[1] + own[2] * own[2]).sqrt();
+                if size < 1e-7 {
                     continue;
                 }
-                let along = |a: usize, b: usize| (0..3).map(|k| (c[b][k] - c[a][k]) * n[0][k]).sum::<f32>();
+                let along: f64 = (0..3).map(|k| f64::from(n[k]) * own[k] / size).sum();
                 assert!(
-                    along(0, 1).abs() < 1e-4 && along(0, 2).abs() < 1e-4,
-                    "face {f} isn't across {n:?}"
+                    along > CREASE_DEGREES.to_radians().cos() - 1e-3,
+                    "corner {c}: {n:?} is past the crease"
                 );
+                if along < 0.999 {
+                    smoothed += 1;
+                }
+            }
+        }
+        for prim in mesh.primitives() {
+            let r = prim.reader(data);
+            meters = meters.max(tallest(&mut r.read_positions().unwrap().map(|p| p[1])));
+            for n in r.read_normals().unwrap() {
+                let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                assert!((length - 1.0).abs() < 1e-4, "{n:?}");
             }
             let joints: Vec<[u16; 4]> = r.read_joints(0).unwrap().into_u16().collect();
             for (w, j) in r.read_weights(0).unwrap().into_f32().zip(joints) {
@@ -89,6 +96,10 @@ fn a_creatures_source_is_in_meters_with_flat_unit_normals_and_whole_weights() {
         model.parts.iter().map(|p| p.positions.len()).sum::<usize>()
     );
     assert!((meters - feet * METERS).abs() < 1e-4, "{meters} m from {feet} ft");
+    assert!(
+        smoothed * 4 > corners,
+        "only {smoothed} of {corners} corners smoothed"
+    );
     assert_eq!(
         json["skins"][0]["joints"].as_array().unwrap().len(),
         model.bones.len()
