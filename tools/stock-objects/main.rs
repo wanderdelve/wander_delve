@@ -67,6 +67,9 @@ mod kit_tests;
 mod lands;
 #[cfg(test)]
 mod lands_tests;
+mod library;
+#[cfg(test)]
+mod library_tests;
 mod market;
 #[cfg(test)]
 mod market_tests;
