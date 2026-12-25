@@ -137,6 +137,7 @@ pub fn build() -> Vec<Made> {
             .see_through()
             .tagged(&["candles", "library", "arcane", "floating", "light"]),
     );
+    all.extend(small());
     all
 }
 
@@ -1238,4 +1239,915 @@ fn floating_candles() -> Made {
     ];
     pieces.push(candle_flames(&fire));
     made("floating candles", pieces)
+}
+
+// The small dressing: pages and stubs on the floor, things left on desks and shelves, and dust.
+
+/// Paper gone cream with age.
+const OLD_PAPER: Paint = Paint::Fixed("#d4c8a0");
+/// Paper browned at its edges, the oldest in the room.
+const BROWN_PAPER: Paint = Paint::Fixed("#b09c70");
+/// Ink, nearly black with a blue cast.
+const INK: Paint = Paint::Fixed("#1e1c2c");
+/// Candle wax yellowed with age.
+const OLD_WAX: Paint = Paint::Fixed("#d8c896");
+/// Sealing wax, a deep red.
+const SEAL_WAX: Paint = Paint::Fixed("#8a1e22");
+/// Chalk on a slate.
+const CHALK: Paint = Paint::Fixed("#dcdad0");
+/// A slate's half-wiped smudge of chalk.
+const SMUDGE: Paint = Paint::Fixed("#6c7178");
+/// Runes worn faint, a dull violet-grey.
+const FADED_RUNE: Paint = Paint::Fixed("#857c9c");
+/// The sand in an hourglass.
+const SAND: Paint = Paint::Fixed("#d4b47a");
+/// Daylight in a dusty beam.
+const SUNLIGHT: Paint = Paint::Fixed("#f6e6b8");
+/// Where a beam of daylight lands on the floor.
+const SUNLIT: Paint = Paint::Fixed("#e4d2a0");
+/// A feather's pale vane.
+const FEATHER: Paint = Paint::Fixed("#e6e0d0");
+
+fn small() -> Vec<Made> {
+    let mut all = vec![];
+    for m in set(NAME, "loose pages", 3, loose_pages) {
+        all.push(
+            m.first(&[OLD_PAPER, Paint::Cloth, BROWN_PAPER])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["pages", "paper", "library", "scatter"]),
+        );
+    }
+    for (m, k) in set(NAME, "candle stubs", 2, candle_stubs).into_iter().zip(1..) {
+        all.push(
+            m.first(&[OLD_WAX, Paint::Cloth])
+                .with("light", candle_light(6. + 2. * k as f64, 0.5, [0., 0.7, 0.]))
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["candle", "wax", "library", "light"]),
+        );
+    }
+    for m in set(NAME, "dropped book", 2, dropped_book) {
+        all.push(
+            m.first(&[Paint::Plum, OLD_PAPER])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["book", "library", "scatter"]),
+        );
+    }
+    for m in set(NAME, "scroll tubes", 2, scroll_tubes) {
+        all.push(
+            m.first(&[Paint::Leather, Paint::Bronze, OLD_PAPER])
+                .walk_through()
+                .see_through()
+                .low_blocking()
+                .tagged(&["scrolls", "case", "library", "scatter"]),
+        );
+    }
+    for (m, k) in set(NAME, "rune slates", 2, rune_slates).into_iter().zip(1..) {
+        let m = m
+            .first(&[Paint::Slate, FADED_RUNE])
+            .walk_through()
+            .see_through()
+            .low_blocking();
+        all.push(if k == 2 {
+            m.with("light", glow_light(5., 0.4, [0.2, 0.8, 0.], "pulse"))
+                .tagged(&["runes", "slate", "library", "arcane", "light"])
+        } else {
+            m.tagged(&["runes", "slate", "library", "arcane"])
+        });
+    }
+    all.push(
+        ink_spill()
+            .first(&[INK, Paint::Clay, FEATHER])
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["ink", "quill", "spill", "library", "desk"]),
+    );
+    all.push(
+        sealed_letters()
+            .first(&[OLD_PAPER, SEAL_WAX, Paint::Red])
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["letters", "paper", "seal", "library", "desk"]),
+    );
+    all.push(
+        magnifier_and_spectacles()
+            .first(&[Paint::Bronze, Paint::Glass, Paint::DarkWood])
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["magnifier", "spectacles", "instrument", "library", "desk"]),
+    );
+    all.push(
+        notebook_stack()
+            .first(&[Paint::Leather, OLD_PAPER, Paint::Moss])
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["books", "notebooks", "library", "desk"]),
+    );
+    all.push(
+        hourglass()
+            .first(&[Paint::RedWood, Paint::Glass, SAND])
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["hourglass", "instrument", "library", "desk"]),
+    );
+    all.push(
+        sealing_wax_kit()
+            .first(&[Paint::DarkWood, SEAL_WAX, Paint::Bronze])
+            .walk_through()
+            .see_through()
+            .low_blocking()
+            .tagged(&["seal", "wax", "library", "desk"]),
+    );
+    for (m, k) in set(NAME, "dust beam", 2, dust_beam).into_iter().zip(1..) {
+        all.push(
+            m.first(&[SUNLIT])
+                .with(
+                    "light",
+                    json!({"color": "#ffe8b0", "motion": "steady", "radius": 8 + 4 * k, "strength": 0.5, "at": [0., 1.5, 0.]}),
+                )
+                .walk_through()
+                .see_through()
+                .tagged(&["dust", "motes", "daylight", "library", "light"]),
+        );
+    }
+    all.push(
+        chalk_slate()
+            .first(&[Paint::Slate, Paint::RedWood, CHALK])
+            .low_blocking()
+            .tagged(&["slate", "chalk", "diagram", "library", "academy", "wall"]),
+    );
+    // Small bits are drawn no thinner than a piece may be.
+    for m in &mut all {
+        for p in &mut m.pieces {
+            p.size = p.size.map(|v| v.max(THINNEST_FT));
+        }
+    }
+    all
+}
+
+/// Where a bit of a clump lies, in a patch `w` by `d`: bunched toward its -x side when `side`,
+/// or toward its middle, thinning out.
+fn spot(s: &mut Steady, [w, d]: [f64; 2], side: bool) -> [f64; 2] {
+    let u = s.next(0., 1.);
+    if side {
+        let x = (u.powf(1.8) - 0.5) * w;
+        let z = s.next(-0.5, 0.5) * d * (1. - 0.5 * u);
+        [x, z]
+    } else {
+        let [x, z] = round(u.powf(1.6) * 0.5, s.next(0., 360.));
+        [x * w, z * d]
+    }
+}
+
+/// A flat ragged patch `w` by `d` at `at`, lying just over the floor.
+fn patch(s: &mut Steady, w: f64, d: f64, at: [f64; 3], paint: Paint) -> Piece {
+    let n = 9;
+    let outline: Vec<[f64; 2]> = (0..n)
+        .map(|i| {
+            let a = (i as f64 / n as f64 * 360. + s.next(-12., 12.)).to_radians();
+            let r = 0.5 * s.next(0.6, 1.0);
+            [r * a.cos(), r * a.sin()]
+        })
+        .collect();
+    Piece::new("polygon", [w, 0.1, d], at, paint)
+        .with("outline", json!(outline))
+        .turned([s.next(0., 360.), 0., 0.])
+}
+
+/// A dome `size`, its flat floor at `foot`.
+fn dome(size: [f64; 3], [x, y, z]: [f64; 3], paint: Paint) -> Piece {
+    Piece::new("dome", size, [x, y + size[1] / 2., z], paint)
+}
+
+/// A sheet of paper lying on the floor at (x, z), its curl a few degrees, `layer` lifting it over
+/// the sheets under it.
+fn sheet(s: &mut Steady, [x, z]: [f64; 2], layer: usize, scale: f64, paint: Paint) -> Piece {
+    cuboid(
+        [0.62 * scale, 0.1, 0.8 * scale],
+        [x, 0.05 + layer as f64 * 0.006, z],
+        paint,
+    )
+    .turned([s.next(0., 360.), s.next(-3., 3.), s.next(-3., 3.)])
+}
+
+/// Loose pages: sheets fallen from a binding or a desk, cream and fresh and browned among each
+/// other, bunched where they slid (the third spread round its middle), a few crumpled into balls
+/// in the larger two, and in the third one sheet singed black at a corner.
+fn loose_pages(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let n = [6, 10, 15][k - 1];
+    let w = [1.8, 2.8, 3.8][k - 1];
+    let papers = [OLD_PAPER, Paint::Cloth, OLD_PAPER, BROWN_PAPER, OLD_PAPER];
+    let mut pieces = vec![];
+    for i in 0..n {
+        let at = spot(s, [w, w * 0.8], k < 3);
+        if k > 1 && i % 5 == 4 {
+            let c = s.next(0.2, 0.28);
+            pieces.push(
+                dodecahedron([c, c * 0.8, c], [at[0], c * 0.35, at[1]], OLD_PAPER).turned([
+                    s.next(0., 360.),
+                    s.next(-20., 20.),
+                    0.,
+                ]),
+            );
+        } else {
+            let scale = s.next(0.85, 1.05);
+            pieces.push(sheet(s, at, i, scale, papers[i % papers.len()]));
+        }
+    }
+    if k == 3 {
+        let at = [w * 0.3, 0., -w * 0.15];
+        pieces.push(cuboid([0.62, 0.1, 0.8], [at[0], 0.06, at[2]], BROWN_PAPER).turned([25., 0., 0.]));
+        pieces.push(patch(
+            s,
+            0.4,
+            0.36,
+            [at[0] + 0.24, 0.075, at[2] - 0.18],
+            Paint::Char,
+        ));
+    }
+    pieces
+}
+
+/// Candle stubs in a wax pool: short candles burned down and run together in a spreading pool of
+/// yellowed wax, each with a melted collar and a drip down its side, all lit but one gone out, its
+/// top black. The second has five, the first three.
+fn candle_stubs(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let n = [3, 5][k - 1];
+    let reach = [0.35, 0.55][k - 1];
+    let mut pieces = vec![
+        patch(s, reach * 3.2, reach * 2.6, [0., 0.02, 0.], OLD_WAX),
+        patch(s, reach * 1.8, reach * 1.5, [0.1, 0.03, 0.05], Paint::Cloth),
+    ];
+    let mut drips = vec![];
+    let mut wicks = vec![];
+    let mut fire = vec![];
+    for i in 0..n {
+        let [x, z] = if i == 0 {
+            [0., 0.]
+        } else {
+            round(
+                reach * s.next(0.6, 1.),
+                i as f64 / (n - 1) as f64 * 360. + s.next(-25., 25.),
+            )
+        };
+        let d = s.next(0.15, 0.22);
+        let h = s.next(0.12, 0.45);
+        let wax = if i % 2 == 0 { Paint::Cloth } else { OLD_WAX };
+        pieces.push(post(d, h, [x, h / 2., z], wax));
+        pieces.push(dome([d * 1.7, 0.1, d * 1.7], [x, 0., z], wax));
+        let [dx, dz] = round(d / 2., s.next(0., 360.));
+        drips.push(tube(vec![
+            [x + dx, h - 0.02, z + dz, 0.05],
+            [x + dx * 1.15, h * 0.4, z + dz * 1.15, 0.05],
+        ]));
+        if i == n - 1 {
+            pieces.push(post(d * 0.85, 0.1, [x, h + 0.01, z], Paint::Char));
+        } else {
+            wicks.push(tube(vec![[x, h - 0.02, z, 0.05], [x, h + 0.08, z, 0.05]]));
+            fire.push([x, h + 0.06, z]);
+        }
+    }
+    pieces.push(tubes(&drips, OLD_WAX, Section::POLE));
+    pieces.push(tubes(&wicks, Paint::Char, Section::POLE));
+    pieces.push(stub_flames(&fire));
+    pieces
+}
+
+/// Small flames for burned-down stubs, a short tongue at each wick in `wicks`.
+fn stub_flames(wicks: &[[f64; 3]]) -> Piece {
+    let tongues: Vec<Tube> = wicks
+        .iter()
+        .enumerate()
+        .map(|(i, &[x, y, z])| {
+            tube(vec![
+                [x, y, z, 0.05],
+                [x, y + 0.08, z, 0.05],
+                [x + wob(i as f64) * 0.02, y + 0.24, z, 0.015],
+            ])
+        })
+        .collect();
+    let (packed, size, at) = wanderdelve_edit::tube_set(&tongues, None, None);
+    Piece::new("flowingSurface", size, at, Paint::Fixed(CANDLE_FIRE))
+        .with("surface", json!("flame"))
+        .with("ramp", json!(3))
+        .with("dissolve", json!({"end": 0.55, "edges": 0.7}))
+        .with("sway", json!({"reach": 0.02}))
+        .with("speed", json!(1.6))
+        .with("tubes", json!(packed))
+}
+
+/// A quill lying from its nib at `nib` to its tip at `tip`: the bare shaft by the nib, its point
+/// stained `ink`, and the pale vane lying flat along the rest.
+fn quill(nib: [f64; 3], tip: [f64; 3], ink: Paint) -> Vec<Piece> {
+    let [dx, dy, dz] = [tip[0] - nib[0], tip[1] - nib[1], tip[2] - nib[2]];
+    let long = (dx * dx + dz * dz).sqrt();
+    let yaw = (-dz).atan2(dx).to_degrees();
+    let tip_up = dy.atan2(long).to_degrees();
+    let at = |f: f64| [nib[0] + dx * f, nib[1] + dy * f, nib[2] + dz * f];
+    let shaft_end = at(0.3);
+    vec![
+        tubes(
+            &[tube(vec![
+                [nib[0], nib[1], nib[2], 0.05],
+                [shaft_end[0], shaft_end[1], shaft_end[2], 0.05],
+            ])],
+            Paint::Bone,
+            Section::POLE,
+        ),
+        sphere([0.12, 0.1, 0.1], nib, ink).turned([yaw, 0., 0.]),
+        sphere([long * 0.72, 0.1, 0.17], at(0.64), FEATHER).turned([yaw, 0., tip_up]),
+    ]
+}
+
+/// A dropped open book. The first fell face down, splayed like a tent over its bent pages, a page
+/// slipped out beside it. The second lies face up with its spine cracked, its pages riffled up
+/// in a fan and a torn-out page under its edge.
+fn dropped_book(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let cover = [Paint::Plum, Paint::Blue][k - 1];
+    let yaw = s.next(-30., 30.);
+    let turn = |t: [f64; 3]| [t[0] + yaw, t[1], t[2]];
+    let at = |p: [f64; 3]| turned_by(p, [yaw, 0., 0.]);
+    let mut pieces = vec![];
+    if k == 1 {
+        let a: f64 = 28.;
+        let (sa, ca) = a.to_radians().sin_cos();
+        for side in [-1., 1.] {
+            let roll = -side * a;
+            let mid = [side * 0.3 * ca, 0.3 * sa + 0.05, 0.];
+            pieces.push(cuboid([0.62, 0.1, 0.9], at(mid), cover).turned(turn([0., 0., roll])));
+            let under = from(mid, [0., -0.1, 0.], [0., 0., roll]);
+            pieces.push(cuboid([0.56, 0.12, 0.84], at(under), OLD_PAPER).turned(turn([0., 0., roll])));
+        }
+        pieces.push(
+            Piece::new(
+                "cylinder",
+                [0.14, 0.9, 0.14],
+                at([0., 0.34, 0.]),
+                Paint::Stitching,
+            )
+            .turned(turn([0., 90., 0.])),
+        );
+        pieces.push(cuboid([0.62, 0.1, 0.8], at([0.95, 0.05, 0.3]), OLD_PAPER).turned(turn([40., 0., 2.])));
+        pieces
+            .push(cuboid([0.3, 0.1, 0.2], at([0.75, 0.05, -0.55]), BROWN_PAPER).turned(turn([70., 0., 0.])));
+    } else {
+        for side in [-1., 1.] {
+            pieces.push(
+                cuboid([0.62, 0.1, 0.9], at([side * 0.31, 0.05, 0.]), cover).turned(turn([
+                    0.,
+                    0.,
+                    side * 4.,
+                ])),
+            );
+            pieces.push(
+                cuboid([0.54, 0.12, 0.84], at([side * 0.29, 0.14, 0.]), OLD_PAPER).turned(turn([
+                    0.,
+                    0.,
+                    side * 7.,
+                ])),
+            );
+        }
+        // Pages fanned up off the right-hand block, turning over toward the left.
+        for (i, a) in [24., 52., 80., 118.].into_iter().enumerate() {
+            let (sa, ca) = f64::to_radians(a).sin_cos();
+            let mid = [0.27 * ca, 0.2 + 0.27 * sa, 0.];
+            let paper = if i == 2 { BROWN_PAPER } else { OLD_PAPER };
+            pieces.push(cuboid([0.54, 0.1, 0.82], at(mid), paper).turned(turn([s.next(-3., 3.), 0., a])));
+        }
+        pieces.push(cuboid([0.1, 0.1, 0.9], at([0., 0.14, 0.]), Paint::Stitching).turned(turn([0., 0., 0.])));
+        pieces.push(cuboid([0.12, 0.1, 0.5], at([-0.1, 0.11, 0.62]), Paint::Red).turned(turn([10., 0., 0.])));
+        pieces
+            .push(cuboid([0.6, 0.1, 0.78], at([-0.9, 0.05, -0.2]), BROWN_PAPER).turned(turn([-35., 0., 1.])));
+        pieces.push(cuboid([0.12, 0.1, 0.5], at([-0.6, 0.05, -0.4]), OLD_PAPER).turned(turn([-50., 0., 0.])));
+    }
+    pieces
+}
+
+/// A scroll case `long` long and `d` across lying at `at` turned `yaw`, its cap on at each end
+/// unless `open`, when a scroll pokes out of its east end, its loose end unrolled on the floor.
+fn scroll_case(at: [f64; 3], yaw: f64, long: f64, d: f64, open: bool, leather: Paint) -> Vec<Piece> {
+    let flat = [yaw, 0., 0.];
+    let end = |x: f64| from(at, [x, 0., 0.], flat);
+    let mut pieces = vec![rod(d, long, at, leather, yaw, 0.)];
+    pieces.push(rod(d * 1.12, 0.14, end(-long / 2.), Paint::Bronze, yaw, 0.));
+    if open {
+        pieces.push(rod(
+            d * 0.12_f64.max(0.7),
+            0.5,
+            end(long / 2. + 0.1),
+            OLD_PAPER,
+            yaw,
+            0.,
+        ));
+        let sheet_at = end(long / 2. + 0.55);
+        pieces.push(
+            cuboid([0.5, 0.1, d * 2.], [sheet_at[0], 0.05, sheet_at[2]], OLD_PAPER).turned([
+                yaw + 4.,
+                0.,
+                0.,
+            ]),
+        );
+    } else {
+        pieces.push(rod(d * 1.12, 0.14, end(long / 2.), Paint::Bronze, yaw, 0.));
+    }
+    pieces
+}
+
+/// Scroll tubes: leather scroll cases dropped on the floor. The first is two, one shut and one
+/// with its cap off lying beside it and its scroll sliding out. The second is four, two side by
+/// side and one lying in the groove on top, two open, and a loose scroll tied with a red ribbon.
+fn scroll_tubes(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let mut pieces = vec![];
+    if k == 1 {
+        pieces.extend(scroll_case(
+            [0., 0.13, -0.3],
+            s.next(-10., 10.),
+            1.3,
+            0.26,
+            false,
+            Paint::Leather,
+        ));
+        let yaw = s.next(15., 35.);
+        pieces.extend(scroll_case(
+            [-0.2, 0.13, 0.25],
+            yaw,
+            1.2,
+            0.24,
+            true,
+            Paint::DarkWood,
+        ));
+        pieces.push(post(0.28, 0.14, [-0.9, 0.07, 0.6], Paint::Bronze));
+    } else {
+        let yaw = s.next(-8., 8.);
+        pieces.extend(scroll_case(
+            [0., 0.13, -0.14],
+            yaw,
+            1.4,
+            0.26,
+            false,
+            Paint::Leather,
+        ));
+        pieces.extend(scroll_case(
+            [0., 0.13, 0.14],
+            yaw + 2.,
+            1.3,
+            0.26,
+            true,
+            Paint::Red,
+        ));
+        pieces.extend(scroll_case(
+            [0.05, 0.36, 0.],
+            yaw - 3.,
+            1.2,
+            0.24,
+            false,
+            Paint::Bark,
+        ));
+        pieces.extend(scroll_case(
+            [0.3, 0.12, 0.9],
+            s.next(50., 70.),
+            1.1,
+            0.24,
+            true,
+            Paint::DarkWood,
+        ));
+        pieces.push(post(0.28, 0.14, [-1.0, 0.07, 0.7], Paint::Bronze));
+        let at = [-0.7, 0.09, -0.75];
+        pieces.push(rod(0.18, 0.9, at, OLD_PAPER, 20., 0.));
+        pieces.push(rod(0.2, 0.1, at, Paint::Red, 20., 0.));
+    }
+    pieces
+}
+
+/// A rune stroked in a cell `c` across at (x, z) on a face at `y`: three or four strokes, as tube
+/// points.
+fn rune(s: &mut Steady, [x, y, z]: [f64; 3], c: f64) -> Tube {
+    let n = if s.next(0., 1.) < 0.5 { 3 } else { 4 };
+    tube(
+        (0..n)
+            .map(|_| [x + s.next(-0.5, 0.5) * c, y, z + s.next(-0.5, 0.5) * c, 0.05])
+            .collect(),
+    )
+}
+
+/// Rune slates: tablets of slate with runes cut in them. The first is one whole, its runes worn
+/// faint, and one cracked in two, a chip broken off beside it. The second is three stacked askew
+/// and a fourth fallen against them, the top one's runes still glowing violet.
+fn rune_slates(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let mut pieces = vec![];
+    let mut faded = vec![];
+    let mut lit = vec![];
+    let slab = [0.9, 0.12, 0.62];
+    if k == 1 {
+        pieces.push(cuboid(slab, [0., 0.06, 0.], Paint::Slate).turned([10., 0., 0.]));
+        for i in 0..4 {
+            let local = [-0.3 + i as f64 * 0.2, 0.13, 0.];
+            faded.push(rune(s, turned_by(local, [10., 0., 0.]), 0.15));
+        }
+        let at = [0.2, 0.06, 0.85];
+        pieces.push(
+            cuboid([0.46, 0.12, 0.6], [at[0] - 0.27, 0.06, at[2]], Paint::Slate).turned([-20., 0., 0.]),
+        );
+        pieces.push(
+            cuboid([0.4, 0.12, 0.6], [at[0] + 0.25, 0.06, at[2] + 0.1], Paint::Slate).turned([-12., 0., 3.]),
+        );
+        faded.push(rune(s, [at[0] - 0.3, 0.13, at[2]], 0.16));
+        faded.push(rune(s, [at[0] + 0.25, 0.14, at[2] + 0.1], 0.16));
+        pieces.push(dodecahedron([0.14, 0.1, 0.12], [0.75, 0.05, 1.2], Paint::Slate));
+        pieces.push(dodecahedron([0.1, 0.1, 0.1], [0.9, 0.05, 0.95], Paint::Slate));
+    } else {
+        for i in 0..3 {
+            let y = 0.06 + i as f64 * 0.12;
+            let yaw = s.next(-15., 15.);
+            pieces.push(
+                cuboid(slab, [s.next(-0.06, 0.06), y, s.next(-0.05, 0.05)], Paint::Slate)
+                    .turned([yaw, 0., 0.]),
+            );
+            if i < 2 {
+                faded.push(rune(
+                    s,
+                    [0.36 * if i == 0 { 1. } else { -1. }, y + 0.01, 0.2],
+                    0.12,
+                ));
+            }
+        }
+        for i in 0..4 {
+            lit.push(rune(s, [-0.3 + i as f64 * 0.2, 0.37, 0.], 0.15));
+        }
+        // The fallen one leans on the stack's east side.
+        pieces.push(cuboid([0.12, 0.9, 0.62], [0.72, 0.4, 0.05], Paint::Slate).turned([0., 0., 30.]));
+        faded.push(tube(vec![
+            [0.84, 0.25, 0.1, 0.05],
+            [0.68, 0.55, 0.0, 0.05],
+            [0.66, 0.5, 0.2, 0.05],
+        ]));
+    }
+    pieces.push(tubes(&faded, FADED_RUNE, Section::POLE));
+    if !lit.is_empty() {
+        pieces.push(tubes(&lit, ARCANE, Section::POLE));
+        pieces.push(motes([0.9, 0.8, 0.7], [0., 0.75, 0.], 4, "rise"));
+    }
+    pieces
+}
+
+/// An ink spill: a clay inkwell knocked on its side, its ink run out over a page and on across the
+/// floor in a glossy black pool with spatters round it, the quill dropped in it, its nib black.
+fn ink_spill() -> Made {
+    let mut s = Steady::named("library/ink spill");
+    let mut pieces = vec![
+        sheet(&mut s, [0.35, 0.05], 0, 1.05, OLD_PAPER),
+        patch(&mut s, 0.9, 0.6, [0.4, 0.11, 0.0], INK),
+        patch(&mut s, 0.7, 0.5, [0.95, 0.025, -0.1], INK),
+        rod(0.32, 0.3, [-0.15, 0.16, 0.], Paint::Clay, 10., 0.),
+        rod(0.16, 0.12, [0.05, 0.12, -0.03], Paint::Clay, 10., 0.),
+    ];
+    for _ in 0..4 {
+        let [x, z] = round(s.next(0.55, 1.0), s.next(-70., 70.));
+        pieces.push(post(s.next(0.1, 0.16), 0.1, [x + 0.4, 0.03, z * 0.8], INK));
+    }
+    pieces.extend(quill([0.25, 0.1, 0.25], [1.3, 0.08, 0.6], INK));
+    made("ink spill with quill", pieces)
+}
+
+/// Sealed letters: a bundle of folded letters tied with a red ribbon, a seal on the top one, and
+/// three more spilled from it, one opened flat, its seal cracked in two.
+fn sealed_letters() -> Made {
+    let mut s = Steady::named("library/sealed letters");
+    let papers = [OLD_PAPER, Paint::Cloth, BROWN_PAPER, OLD_PAPER, OLD_PAPER];
+    let mut pieces = vec![];
+    let yaw = 12.;
+    for (i, &paper) in papers.iter().enumerate() {
+        let y = 0.05 + i as f64 * 0.1;
+        pieces.push(
+            cuboid(
+                [0.55, 0.1, 0.36],
+                [s.next(-0.03, 0.03), y, s.next(-0.03, 0.03)],
+                paper,
+            )
+            .turned([yaw + s.next(-8., 8.), 0., 0.]),
+        );
+    }
+    let top = 0.05 + 4. * 0.1 + 0.05;
+    pieces.push(post(
+        0.14,
+        0.1,
+        turned_by([0.1, top + 0.02, 0.], [yaw, 0., 0.]),
+        SEAL_WAX,
+    ));
+    let flat = [yaw, 0., 0.];
+    pieces.push(cuboid([0.12, 0.1, 0.46], turned_by([-0.12, top, 0.], flat), Paint::Red).turned(flat));
+    for side in [-1., 1.] {
+        let at = turned_by([-0.12, top / 2., side * 0.21], flat);
+        pieces.push(cuboid([0.12, top, 0.1], at, Paint::Red).turned(flat));
+    }
+    for x in [-0.2, -0.04] {
+        pieces.push(sphere(
+            [0.14, 0.1, 0.12],
+            turned_by([x, top + 0.04, 0.], flat),
+            Paint::Red,
+        ));
+    }
+    for (i, (x, z)) in [(0.75, 0.3), (0.55, -0.6), (-0.6, 0.55)].into_iter().enumerate() {
+        let paper = papers[i + 1];
+        let yaw = s.next(0., 360.);
+        pieces.push(cuboid([0.55, 0.1, 0.36], [x, 0.05, z], paper).turned([yaw, 0., 0.]));
+        if i < 2 {
+            pieces.push(post(0.14, 0.1, [x, 0.12, z], SEAL_WAX));
+        }
+    }
+    // The opened letter, unfolded flat with its creases standing a little.
+    let at = [-0.15, 0.04, -0.85];
+    pieces.push(cuboid([0.72, 0.1, 0.36], [at[0], 0.06, at[2] - 0.18], OLD_PAPER).turned([0., 4., 0.]));
+    pieces.push(cuboid([0.72, 0.1, 0.36], [at[0], 0.06, at[2] + 0.18], OLD_PAPER).turned([0., -4., 0.]));
+    pieces.push(post(0.1, 0.1, [at[0] + 0.05, 0.12, at[2] + 0.02], SEAL_WAX));
+    pieces.push(post(0.1, 0.1, [at[0] + 0.2, 0.12, at[2] + 0.1], SEAL_WAX));
+    made("sealed letters", pieces)
+}
+
+/// A magnifier and spectacles left on a page: a brass-rimmed reading glass with a turned dark
+/// handle, and a pair of wire spectacles folded beside it, one lens cracked out and lying by it.
+fn magnifier_and_spectacles() -> Made {
+    let mut s = Steady::named("library/magnifier and spectacles");
+    let lens = [-0.1, 0.07, 0.];
+    let mut pieces = vec![
+        sheet(&mut s, [0., 0.1], 0, 1.15, OLD_PAPER),
+        post(0.48, 0.1, lens, Paint::Bronze),
+        post(0.38, 0.1, [lens[0], lens[1] + 0.02, lens[2]], Paint::Glass),
+        rod(0.1, 0.1, [0.17, 0.07, 0.], Paint::Bronze, 0., 0.),
+        rod(0.11, 0.42, [0.42, 0.07, 0.], Paint::DarkWood, 0., 0.),
+        sphere([0.14, 0.13, 0.14], [0.66, 0.07, 0.], Paint::DarkWood),
+    ];
+    // The spectacles, folded: two rims, a bridge and the arms folded back behind them.
+    let (l, r) = ([-0.12, 0.12, 0.42], [0.12, 0.12, 0.42]);
+    let wire = vec![
+        tube(vec![
+            [-0.03, 0.12, 0.42, 0.05],
+            [0., 0.14, 0.42, 0.05],
+            [0.03, 0.12, 0.42, 0.05],
+        ]),
+        tube(vec![
+            [-0.21, 0.12, 0.42, 0.05],
+            [-0.22, 0.12, 0.52, 0.05],
+            [0.1, 0.12, 0.55, 0.05],
+        ]),
+        tube(vec![
+            [0.21, 0.12, 0.42, 0.05],
+            [0.22, 0.12, 0.5, 0.05],
+            [-0.08, 0.12, 0.53, 0.05],
+        ]),
+    ];
+    pieces.push(tubes(&wire, Paint::Bronze, Section::POLE));
+    pieces.push(post(0.21, 0.1, l, Paint::Bronze));
+    pieces.push(post(0.21, 0.1, r, Paint::Bronze));
+    pieces.push(post(0.16, 0.1, [l[0], l[1] + 0.02, l[2]], Paint::Glass));
+    pieces.push(post(
+        0.16,
+        0.1,
+        [r[0], r[1] + 0.005, r[2]],
+        Paint::Fixed("#2a2622"),
+    ));
+    pieces.push(wedge([0.12, 0.1, 0.1], [0.36, 0.05, 0.62], Paint::Glass).turned([35., 0., 0.]));
+    pieces.push(wedge([0.1, 0.1, 0.1], [0.42, 0.05, 0.52], Paint::Glass).turned([-60., 0., 0.]));
+    made("magnifier and spectacles", pieces)
+}
+
+/// A notebook stack: worn notebooks of a scholar's own, piled askew, slips of paper sticking out
+/// to keep places, a ribbon hanging from one, and a quill laid across the top.
+fn notebook_stack() -> Made {
+    let mut s = Steady::named("library/notebook stack");
+    let covers = [
+        Paint::Leather,
+        Paint::Moss,
+        Paint::DarkWood,
+        Paint::Plum,
+        Paint::Leather,
+        Paint::Teal,
+    ];
+    let mut pieces = vec![];
+    let mut y = 0.;
+    for (i, &cover) in covers.iter().enumerate() {
+        let t = s.next(0.12, 0.2);
+        let w = s.next(0.55, 0.75);
+        let d = w * s.next(0.66, 0.78);
+        let yaw = s.next(-14., 14.);
+        let at = [s.next(-0.05, 0.05), y + t / 2., s.next(-0.04, 0.04)];
+        pieces.push(cuboid([w, t, d], at, cover).turned([yaw, 0., 0.]));
+        pieces.push(
+            cuboid(
+                [w - 0.06, (t - 0.04).max(0.1), d + 0.02],
+                [at[0] + 0.03, at[1], at[2]],
+                OLD_PAPER,
+            )
+            .turned([yaw, 0., 0.]),
+        );
+        if i % 2 == 1 {
+            let slip = turned_by([s.next(-0.15, 0.15), 0., d / 2. + 0.08], [yaw, 0., 0.]);
+            let paper = if i == 3 { BROWN_PAPER } else { Paint::Cloth };
+            pieces.push(
+                cuboid([0.14, 0.1, 0.3], [at[0] + slip[0], at[1], at[2] + slip[2]], paper)
+                    .turned([yaw, 0., 0.]),
+            );
+        }
+        y += t;
+    }
+    pieces.push(tubes(
+        &[tube(vec![
+            [0.2, 0.42, 0.24, 0.05],
+            [0.22, 0.38, 0.32, 0.05],
+            [0.24, 0.1, 0.36, 0.05],
+        ])],
+        Paint::Red,
+        Section::plank(2.),
+    ));
+    pieces.extend(quill([-0.35, y + 0.05, -0.12], [0.45, y + 0.07, 0.2], INK));
+    made("notebook stack", pieces)
+}
+
+/// An hourglass on a desk: red wood ends on three turned brass posts, two glass bulbs, the sand
+/// nearly all run down into the lower bulb and a little left in the top, a chip out of its foot.
+fn hourglass() -> Made {
+    let mut pieces = vec![
+        post(0.5, 0.1, [0., 0.05, 0.], Paint::RedWood),
+        post(0.42, 0.1, [0., 0.13, 0.], Paint::DarkWood),
+        post(0.5, 0.1, [0., 1.0, 0.], Paint::RedWood),
+        post(0.42, 0.1, [0., 0.92, 0.], Paint::DarkWood),
+        sphere([0.36, 0.4, 0.36], [0., 0.36, 0.], Paint::Glass),
+        sphere([0.36, 0.4, 0.36], [0., 0.7, 0.], Paint::Glass),
+        post(0.1, 0.12, [0., 0.53, 0.], Paint::Glass),
+        // The sand fills the lower bulb's bottom and a little of the top bulb's.
+        dome([0.39, 0.17, 0.39], [0., 0.17, 0.], SAND),
+        cone([0.24, 0.12, 0.24], [0., 0.57, 0.], SAND).turned([0., 180., 0.]),
+    ];
+    for i in 0..3 {
+        let [x, z] = round(0.21, i as f64 * 120. + 30.);
+        pieces.push(post(0.1, 0.78, [x, 0.53, z], Paint::Bronze));
+        pieces.push(sphere([0.1, 0.1, 0.1], [x, 0.53, z], Paint::Bronze));
+    }
+    pieces.push(wedge([0.12, 0.1, 0.1], [0.24, 0.05, 0.1], Paint::Fixed("#c47a4a")).turned([30., 0., 0.]));
+    made("hourglass", pieces)
+}
+
+/// A sealing wax kit: a shallow dark wood tray holding sticks of red wax, one burned short with
+/// a melted end, a brass seal stamp standing by, a burned-out candle stub for warming the wax, red
+/// drips on the tray's rim, and a letter beside it with its seal still soft.
+fn sealing_wax_kit() -> Made {
+    let mut pieces = vec![
+        cuboid([1.0, 0.1, 0.6], [0., 0.05, 0.], Paint::DarkWood),
+        cuboid([1.0, 0.16, 0.1], [0., 0.13, -0.25], Paint::DarkWood),
+        cuboid([1.0, 0.16, 0.1], [0., 0.13, 0.25], Paint::DarkWood),
+        cuboid([0.1, 0.16, 0.4], [-0.45, 0.13, 0.], Paint::DarkWood),
+        cuboid([0.1, 0.16, 0.4], [0.45, 0.13, 0.], Paint::DarkWood),
+        cuboid([0.55, 0.1, 0.1], [-0.08, 0.15, -0.12], SEAL_WAX).turned([3., 0., 0.]),
+        cuboid([0.5, 0.1, 0.1], [-0.1, 0.15, 0.], SEAL_WAX).turned([-4., 0., 0.]),
+        cuboid([0.24, 0.1, 0.1], [-0.25, 0.15, 0.12], SEAL_WAX).turned([10., 0., 0.]),
+        sphere([0.13, 0.12, 0.13], [-0.12, 0.15, 0.12], SEAL_WAX),
+        // The seal stamp.
+        post(0.2, 0.1, [0.25, 0.15, 0.06], Paint::Bronze),
+        post(0.1, 0.3, [0.25, 0.33, 0.06], Paint::DarkWood).tapered(0.8),
+        sphere([0.16, 0.14, 0.16], [0.25, 0.5, 0.06], Paint::DarkWood),
+        // The candle stub, burned out, in its pool.
+        dome([0.26, 0.1, 0.26], [0.7, 0., -0.15], OLD_WAX),
+        post(0.16, 0.14, [0.7, 0.07, -0.15], OLD_WAX),
+        post(0.13, 0.1, [0.7, 0.15, -0.15], Paint::Char),
+        // Drips on the rim and the floor.
+        post(0.1, 0.1, [0.1, 0.22, 0.27], SEAL_WAX),
+        post(0.12, 0.1, [0.15, 0.03, 0.42], SEAL_WAX),
+        // The letter with its fresh seal.
+        cuboid([0.55, 0.1, 0.36], [0.35, 0.05, 0.7], OLD_PAPER).turned([-15., 0., 0.]),
+        post(0.16, 0.1, [0.38, 0.12, 0.7], SEAL_WAX),
+    ];
+    pieces.push(cuboid(
+        [0.1, 0.1, 0.1],
+        [0.38, 0.14, 0.7],
+        Paint::Fixed("#b03028"),
+    ));
+    made("sealing wax kit", pieces)
+}
+
+/// Dust motes in a beam: a shaft of daylight falling from a high window, slanting down toward
+/// -x, faint and hazy, motes of dust turning slowly in it, and a pale patch where it lands on the
+/// floor. The second is wider.
+fn dust_beam(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let w = [1.6, 3.][k - 1];
+    let lean = 0.35;
+    let mut pieces = vec![patch(s, w * 1.3, w * 1.1, [0., 0.01, 0.], SUNLIT)];
+    for i in 0..3 {
+        let y = 1.7 + i as f64 * 3.3;
+        pieces.push(
+            Piece::new("cloud", [w, 3.4, w], [y * lean, y, 0.], SUNLIGHT)
+                .with("puff", json!("soft"))
+                .with("count", json!(6 + 2 * k))
+                .with("cycle", json!(14.0))
+                .with("motion", json!("wander"))
+                .with("sizes", json!([w * 0.9, w * 1.1]))
+                .with("opacity", json!(0.14))
+                .with("glow", json!(0.5)),
+        );
+        pieces.push(
+            Piece::new("cloud", [w * 0.9, 3.4, w * 0.9], [y * lean, y, 0.], SUNLIGHT)
+                .with("puff", json!("mote"))
+                .with("count", json!(10 + 8 * k))
+                .with("cycle", json!(10.0))
+                .with("motion", json!("wander"))
+                .with("sizes", json!([0.06, 0.05]))
+                .with("opacity", json!(0.9))
+                .with("glow", json!(0.8)),
+        );
+    }
+    pieces
+}
+
+/// Turned `deg` about z through `pivot` (x, y): a point of an upright slate as it leans.
+fn leaned([x, y, z]: [f64; 3], deg: f64, [px, py]: [f64; 2]) -> [f64; 3] {
+    let (s, c) = deg.to_radians().sin_cos();
+    let [dx, dy] = [x - px, y - py];
+    [px + dx * c - dy * s, py + dx * s + dy * c, z]
+}
+
+/// A chalk slate with diagrams: a framed slate board leaning against a wall, the wall at x = 0
+/// and the board's foot out along +x. On it in chalk: a circle with a figure inside, arrows and
+/// lines of notes, one corner half wiped to a grey smudge. Chalk stubs on its ledge and chalk
+/// dust on the floor under it.
+fn chalk_slate() -> Made {
+    let mut s = Steady::named("library/chalk slate");
+    let lean = 14.;
+    let foot = [0.55, 0.];
+    let face = 0.62;
+    let up = |p: Piece| p.tipped(lean, foot);
+    let mut pieces = vec![
+        up(cuboid([0.1, 1.5, 2.0], [0.55, 1.0, 0.], Paint::Slate)),
+        up(cuboid([0.14, 0.14, 2.24], [0.56, 0.2, 0.], Paint::RedWood)),
+        up(cuboid([0.14, 0.14, 2.24], [0.56, 1.8, 0.], Paint::RedWood)),
+        up(cuboid([0.14, 1.74, 0.14], [0.56, 1.0, -1.07], Paint::RedWood)),
+        up(cuboid([0.14, 1.74, 0.14], [0.56, 1.0, 1.07], Paint::RedWood)),
+        up(cuboid([0.3, 0.1, 2.0], [0.7, 0.3, 0.], Paint::RedWood)),
+        up(cuboid([0.1, 0.5, 0.6], [0.56, 1.45, 0.65], SMUDGE)),
+    ];
+    let on = |y: f64, z: f64| leaned([face, y, z], lean, foot);
+    let mut chalk = vec![];
+    // The circle and a triangle in it.
+    let (cy, cz, r) = (1.1, -0.45, 0.42);
+    chalk.push(tube(
+        (0..=16)
+            .map(|i| {
+                let (sn, cs) = (i as f64 * TAU / 16.).sin_cos();
+                let [x, y, z] = on(cy + sn * r, cz + cs * r);
+                [x, y, z, 0.03]
+            })
+            .collect(),
+    ));
+    chalk.push(tube(
+        [90., 210., 330., 90.]
+            .iter()
+            .map(|a: &f64| {
+                let (sn, cs) = a.to_radians().sin_cos();
+                let [x, y, z] = on(cy + sn * r, cz + cs * r);
+                [x, y, z, 0.03]
+            })
+            .collect(),
+    ));
+    // An arrow out to the notes.
+    for pts in [
+        [(1.1, 0.0), (1.25, 0.3)],
+        [(1.25, 0.3), (1.18, 0.22)],
+        [(1.25, 0.3), (1.29, 0.2)],
+    ] {
+        chalk.push(tube(
+            pts.iter()
+                .map(|&(y, z)| {
+                    let [x, y, z] = on(y, z);
+                    [x, y, z, 0.03]
+                })
+                .collect(),
+        ));
+    }
+    // Lines of notes, short wavering strokes.
+    for row in 0..4 {
+        let y = 1.55 - row as f64 * 0.17;
+        let z0 = if row < 2 { 0.38 } else { 0.05 };
+        let mut z = z0;
+        while z < 0.9 {
+            let long = s.next(0.08, 0.2);
+            let [ax, ay, az] = on(y, z);
+            let [bx, by, bz] = on(y + s.next(-0.02, 0.02), z + long);
+            chalk.push(tube(vec![[ax, ay, az, 0.03], [bx, by, bz, 0.03]]));
+            z += long + 0.06;
+        }
+    }
+    pieces.push(tubes(&chalk, CHALK, Section::POLE));
+    pieces.push(up(cuboid([0.1, 0.1, 0.24], [0.75, 0.38, -0.5], CHALK)));
+    pieces.push(up(cuboid([0.1, 0.1, 0.12], [0.75, 0.38, 0.3], CHALK)));
+    pieces.push(patch(&mut s, 0.8, 1.6, [1.0, 0.02, 0.], Paint::Fixed("#a8a8a2")));
+    pieces.push(cuboid([0.1, 0.1, 0.18], [1.2, 0.05, -0.4], CHALK).turned([30., 0., 0.]));
+    made("chalk slate", pieces)
 }
