@@ -222,7 +222,7 @@ fn surface_up(in: GroundOut) -> vec3<f32> {
 // `albedo` lit, and shining by the piece's glow, then fogged.
 fn shaded(albedo: vec3<f32>, normal: vec3<f32>, in: GroundOut) -> vec3<f32> {
     let color = to_srgb(glowing(albedo, normal, in.color.w, in.placed, in.way));
-    return fogged(color, in.at);
+    return fogged_glowing(color, in.at, in.color.w);
 }
 
 // How look `id`'s texture shades a cave's floor at p, laid from above as caves.wgsl's stone_shade

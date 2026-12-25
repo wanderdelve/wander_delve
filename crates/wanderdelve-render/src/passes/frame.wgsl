@@ -237,10 +237,17 @@ fn ghostly(color: vec3<f32>) -> vec3<f32> {
 
 // `color`, of something at `place` in the world, faded into the sky behind it by the fog.
 fn fogged(color: vec3<f32>, place: vec3<f32>) -> vec3<f32> {
+    return fogged_glowing(color, place, 0.0);
+}
+
+// fogged, for something shining `glow` of itself, 0 to 1, which keeps that much of its colour
+// by night as eyes see a light's.
+fn fogged_glowing(color: vec3<f32>, place: vec3<f32>, glow: f32) -> vec3<f32> {
     let along = place - frame.camera.xyz;
     let ft = length(along);
     let fog = clamp((ft - frame.fog.x) / (frame.fog.y - frame.fog.x), 0.0, 1.0) * frame.fog.z;
-    return mix(graded(color), sky_color(along / max(ft, 0.0001)), fog);
+    let seen = mix(graded(color), ghostly(color), glow);
+    return mix(seen, sky_color(along / max(ft, 0.0001)), fog);
 }
 
 // How a matte surface of `albedo` (linear) facing `normal` looks in the sun and sky's light, as

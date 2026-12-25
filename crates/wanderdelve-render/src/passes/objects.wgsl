@@ -177,7 +177,7 @@ fn drawn(in: ObjectOut) -> vec4<f32> {
     let color = in.color * edge_paint(in.edge_dist, in.edge_on);
     let normal = normalize(in.normal);
     let shaded = lit_object(in, color, normal);
-    return vec4<f32>(fogged(shaded, in.at), 1.0);
+    return vec4<f32>(fogged_glowing(shaded, in.at, in.glow), 1.0);
 }
 
 fn drawn_pictured(in: ObjectOut) -> vec4<f32> {
@@ -187,7 +187,7 @@ fn drawn_pictured(in: ObjectOut) -> vec4<f32> {
     }
     let normal = normalize(in.normal);
     let shaded = lit_object(in, seen.rgb * in.color, normal);
-    return vec4<f32>(fogged(shaded, in.at), 1.0);
+    return vec4<f32>(fogged_glowing(shaded, in.at, in.glow), 1.0);
 }
 
 // An overlay's image, tiled over a piece: its uvs count copies of it, v up as the old client has
@@ -205,7 +205,7 @@ fn drawn_overlay(in: ObjectOut) -> vec4<f32> {
     rgb = (rgb * seen.a + step(0.0, shade) * film) / alpha;
     let normal = normalize(in.normal);
     let shaded = lit_object(in, rgb * in.color, normal);
-    return vec4<f32>(fogged(shaded, in.at), alpha);
+    return vec4<f32>(fogged_glowing(shaded, in.at, in.glow), alpha);
 }
 
 @fragment
