@@ -39,7 +39,11 @@ pub fn picks(look: &Look, key: &str, value: &str) -> bool {
         "face" => look.face.iter().any(|f| is(f)),
         "jewelry" => look.jewelry.iter().any(|j| is(j)),
         _ => match key.strip_prefix("armor:") {
-            Some(slot) => look.armor_in(slot).is_some_and(|p| is(&p.kind)),
+            // A worn piece's type, then its style unless it's fine.
+            Some(slot) => look.armor_in(slot).is_some_and(|p| match p.style.as_str() {
+                "" | "fine" => is(&p.kind),
+                style => is(&format!("{}-{style}", p.kind)),
+            }),
             None => false,
         },
     }

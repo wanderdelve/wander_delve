@@ -233,6 +233,14 @@ impl Painter {
                 colors.insert(format!("armor:{slot}:{end}"), Value::from(color.as_str()));
             }
         }
+        // A person's trousers: worn leg armor's main color, or else their own.
+        let trousers = look
+            .armor_in("legs")
+            .map(|p| Value::from(p.colors[0].as_str()))
+            .or_else(|| colors.get("secondary").cloned());
+        if let Some(t) = trousers {
+            colors.insert("trousers".into(), t);
+        }
         // A left eye of no color of its own is the eyes' color, as a person's builder has it.
         if !colors.contains_key("otherEye")
             && let Some(eyes) = colors.get("eyes").cloned()

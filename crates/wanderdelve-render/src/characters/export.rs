@@ -129,13 +129,28 @@ pub fn choices() -> Vec<Choice> {
             });
         }
     }
+    out.extend(armor_choices(&["fine"]));
+    out
+}
+
+/// Every armor piece in each of `styles`: its type for a fine one, else its type and style,
+/// as `plate-tattered`.
+pub fn armor_choices(styles: &[&str]) -> Vec<Choice> {
+    let mut out = Vec::new();
     for slot in look::ARMOR_SLOTS {
         for kind in look::ARMOR_TYPES {
-            out.push(Choice {
-                key: format!("armor:{slot}"),
-                value: kind.into(),
-                patch: json!({"armor": {slot: {"type": kind, "colors": ["#808080", "#404040"]}}}),
-            });
+            for style in styles {
+                let value = if *style == "fine" {
+                    kind.to_string()
+                } else {
+                    format!("{kind}-{style}")
+                };
+                out.push(Choice {
+                    key: format!("armor:{slot}"),
+                    value,
+                    patch: json!({"armor": {slot: {"type": kind, "style": style, "colors": ["#808080", "#404040"]}}}),
+                });
+            }
         }
     }
     out
@@ -245,9 +260,14 @@ fn ends(raw: &Value, build: &dyn Fn(&Value, bool) -> BodyMesh, sliders: &[&str])
 /// own, named for its region, so an armor piece replaces only its own; and, where `paints`, each
 /// corner painted by the area its color comes from.
 pub(super) fn person(raw: &Value, paints: bool) -> BodyMesh {
+    person_as(raw, paints, true)
+}
+
+/// A person of a raw look as `person` has them, built steady or not.
+pub(super) fn person_as(raw: &Value, paints: bool, steady: bool) -> BodyMesh {
     use super::toon::{REGIONS, person_paints, person_regions};
     let mut look = Look::from_value(raw);
-    look.steady = true;
+    look.steady = steady;
     let (mut mesh, regions) = person_regions(&look);
     let mut names: Vec<String> = Vec::new();
     let parts: Vec<u16> = (0..mesh.parts.len())
@@ -522,8 +542,11 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
         &made,
         choices,
         &clips,
-        &SLIDERS,
-        frames::rebuilt(body, bodies),
+        How {
+            sliders: &SLIDERS,
+            shader_marks: frames::rebuilt(body, bodies),
+            by_paint: false,
+        },
     )
 }
 
@@ -549,23 +572,43 @@ pub fn export_person(body_type: &str, choices: &[Choice], baked: Option<&Baked>)
     // Its height is a slider of its own, as a person's builder doesn't scale evenly with height.
     let mut sliders = SLIDERS.to_vec();
     sliders.push("height");
-    let mut model = export_with("humanoid", &plain_raw, &person, choices, &clips, &sliders, false);
+    let how = How {
+        sliders: &sliders,
+        shader_marks: false,
+        by_paint: true,
+    };
+    let mut model = export_with("humanoid", &plain_raw, &person, choices, &clips, how);
     model.extras["person"] = json!(body_type);
     model
 }
 
+/// How a kind of body is written as a model.
+struct How<'a> {
+    /// Its sliders, each a target at either end.
+    sliders: &'a [&'a str],
+    /// Whether its paints' marks are the shader's.
+    shader_marks: bool,
+    /// Whether an option changes a part only where it paints it otherwise, not where it's
+    /// merely shown in another color.
+    by_paint: bool,
+}
+
 /// A model of the look `plain_raw`, as `build` makes it (with its paints by area where asked),
-/// with variants for `choices`, a target for each end of each slider, and the clips `clips`
-/// makes for its plain mesh; `shader_marks` says whether its paints' marks are the shader's.
+/// with variants for `choices`, targets for `how`'s sliders, and the clips `clips` makes for its
+/// plain mesh.
 fn export_with(
     body: &str,
     plain_raw: &Value,
     build: &dyn Fn(&Value, bool) -> BodyMesh,
     choices: &[Choice],
     clips: &dyn Fn(&BodyMesh) -> (Rig, Vec<Clip>),
-    sliders: &[&str],
-    shader_marks: bool,
+    how: How,
 ) -> Model {
+    let How {
+        sliders,
+        shader_marks,
+        by_paint,
+    } = how;
     let plain_raw = plain_raw.clone();
     let plain = build(&plain_raw, true);
     let plain_ends = ends(&plain_raw, build, sliders);
@@ -593,6 +636,11 @@ fn export_with(
         let with_pieces = pieces(&with);
         let flesh = choice.key == "flesh";
         let differs = |name: &String| match (plain_pieces.get(name), with_pieces.get(name)) {
+            // A person's parts are told apart by their paints, not the colors they're shown in.
+            (Some(a), Some(b)) if by_paint => {
+                (&a.positions, &a.joints, &a.weights, &a.paints, &a.wears, &a.mail)
+                    != (&b.positions, &b.joints, &b.weights, &b.paints, &b.wears, &b.mail)
+            }
             (Some(a), Some(b)) if flesh => {
                 (&a.positions, &a.joints, &a.weights, &a.mail)
                     != (&b.positions, &b.joints, &b.weights, &b.mail)

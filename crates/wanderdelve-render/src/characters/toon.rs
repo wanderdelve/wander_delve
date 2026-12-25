@@ -945,8 +945,13 @@ pub fn person_paints(look: &Look) -> (Vec<Paint>, Vec<usize>) {
     look.steady = true;
     let look = &look;
     let mut areas: Vec<String> = AREAS.iter().map(|a| (*a).to_string()).collect();
+    // A leg piece's main color is the trousers', wherever it's worn: the hips are in its color
+    // too, whatever the chest wears. The trousers are `trousers`, the look's `secondary` but for
+    // that.
     for (slot, _) in &look.armor {
-        areas.push(format!("armor:{slot}:main"));
+        if slot != "legs" {
+            areas.push(format!("armor:{slot}:main"));
+        }
         areas.push(format!("armor:{slot}:trim"));
     }
     let gray = |v: u8| format!("#{v:02x}{v:02x}{v:02x}");
@@ -956,10 +961,12 @@ pub fn person_paints(look: &Look) -> (Vec<Paint>, Vec<usize>) {
         let color = |a: &str| gray(if Some(a) == lit { v } else { 0 });
         l.colors = AREAS.iter().map(|a| ((*a).to_string(), color(a))).collect();
         for (slot, piece) in &mut l.armor {
-            piece.colors = [
-                color(&format!("armor:{slot}:main")),
-                color(&format!("armor:{slot}:trim")),
-            ];
+            let main = if slot == "legs" {
+                "secondary".to_string()
+            } else {
+                format!("armor:{slot}:main")
+            };
+            piece.colors = [color(&main), color(&format!("armor:{slot}:trim"))];
         }
         person_mesh(&l).colors
     };
@@ -995,10 +1002,15 @@ pub fn person_paints(look: &Look) -> (Vec<Paint>, Vec<usize>) {
                 None => Paint::Rgb(rgb),
                 Some((i, share)) => {
                     let share = share.map(f64::from);
-                    if (share[0] - share[1]).abs() < 1e-5 && (share[1] - share[2]).abs() < 1e-5 {
-                        Paint::Area(areas[i].clone(), share[0])
+                    let area = if areas[i] == "secondary" {
+                        "trousers".to_string()
                     } else {
-                        Paint::Tinted(areas[i].clone(), share)
+                        areas[i].clone()
+                    };
+                    if (share[0] - share[1]).abs() < 1e-5 && (share[1] - share[2]).abs() < 1e-5 {
+                        Paint::Area(area, share[0])
+                    } else {
+                        Paint::Tinted(area, share)
                     }
                 }
             }

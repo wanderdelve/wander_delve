@@ -777,6 +777,8 @@ fn a_persons_paints_name_the_area_each_color_comes_from() {
         let area = |name: &str| -> [f64; 3] {
             let hexed = |h: &str| super::math::hex(h);
             match name.rsplit_once(':') {
+                _ if name == "trousers" && kind.is_some() => hexed("#a05030"),
+                _ if name == "trousers" => hexed("#604020"),
                 Some((_, "main")) => hexed("#a05030"),
                 Some((_, "trim")) => hexed("#30a050"),
                 _ => hexed(
