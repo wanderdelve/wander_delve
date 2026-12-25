@@ -121,3 +121,81 @@ fn a_persons_files_are_a_body_for_each_type_and_a_piece_for_each_slot_and_type()
     assert_eq!(body.meta["game"]["sliders"], chest.meta["game"]["sliders"]);
     assert!(p.get("animations").is_none());
 }
+
+#[test]
+fn a_weapons_file_is_its_fine_style_with_the_others_as_options_and_where_it_rides_in_meters() {
+    let written = super::people::weapons(&sample_bodies());
+    let of = |kind: &str| written.iter().find(|w| w.path == format!("weapons/{kind}"));
+    assert!(of("none").is_none());
+    let sword = of("sword").expect("a sword");
+    let doc = json_of(&sword.glb);
+    let nodes: Vec<&str> = doc["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["name"].as_str().unwrap())
+        .collect();
+    for name in ["weapon", "sword", "sword|style=crude", "sword|style=savage"] {
+        assert!(nodes.contains(&name), "{name} in {nodes:?}");
+    }
+    let scene: Vec<&str> = doc["scenes"][0]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| nodes[i.as_u64().unwrap() as usize])
+        .collect();
+    assert_eq!(scene, ["weapon", "sword"]);
+    let options = sword.meta["game"]["options"].as_array().unwrap();
+    assert_eq!(options.len(), 2);
+    assert_eq!(options[0]["hides"], json!(["sword"]));
+    assert_eq!(sword.meta["hands"], json!(["main", "off"]));
+    let feet = super::weapons::items(&super::look::Look::from_value(
+        &json!({"weapon": "sword", "offhand": "none"}),
+    ))[0]
+        .in_hand
+        .at;
+    let meters = sword.meta["game"]["places"]["main"]["inHand"]["at"]
+        .as_array()
+        .unwrap();
+    for i in 0..3 {
+        assert!((meters[i].as_f64().unwrap() - feet[i] * f64::from(METERS)).abs() < 1e-9);
+    }
+    assert_eq!(of("greatsword").unwrap().meta["hands"], json!(["main"]));
+    assert_eq!(of("shield").unwrap().meta["hands"], json!(["off"]));
+    // Its plain coloration is in a plain look's gear colors, the paint its primary color.
+    let colors = super::look::Look::default().colors;
+    let hex_of = |n: &str| colors.iter().find(|(k, _)| k == n).unwrap().1.clone();
+    let shield = json_of(&of("shield").unwrap().glb);
+    for (doc, area, color) in [
+        (&doc, "steel", "steel"),
+        (&doc, "wood", "wood"),
+        (&shield, "paint", "primary"),
+    ] {
+        let mat = doc["materials"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["name"] == area);
+        let base = &mat.unwrap_or_else(|| panic!("{area}"))["pbrMetallicRoughness"]["baseColorFactor"];
+        // The material is the color at the area's top tone, so it's the color's hue.
+        let want = super::math::hex(&hex_of(color));
+        let srgb: Vec<f64> = (0..3)
+            .map(|i| base[i].as_f64().unwrap())
+            .map(|l| {
+                if l <= 0.003_130_8 {
+                    l * 12.92
+                } else {
+                    1.055 * l.powf(1.0 / 2.4) - 0.055
+                }
+            })
+            .collect();
+        let tone = srgb[0] / want[0];
+        assert!(tone > 0.3, "{area}: {base} vs {want:?}");
+        for i in 0..3 {
+            assert!(
+                (srgb[i] / want[i] - tone).abs() < 0.02,
+                "{area}: {base} vs {want:?}"
+            );
+        }
+    }
+}

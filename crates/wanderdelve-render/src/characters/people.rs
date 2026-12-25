@@ -11,6 +11,10 @@
 //!   body it's worn on. A body's `.json` holds the origins as presets: each slider's range for the
 //!   origin, and the options its people have.
 //! - Clips ride in the bodies only. They're the stock person clips, retargeted.
+//! - A file for each weapon and off-hand item, `weapons/<kind>.glb`, on one bone, `weapon`, at its
+//!   grip. It's fine as it stands; crude and savage are options, `style=crude` and `style=savage`.
+//!   Its `.json` says where it rides on a body, in hand and put away, in each hand it can be held
+//!   in.
 
 use std::path::Path;
 
@@ -19,7 +23,7 @@ use serde_json::{Map, Value, json};
 
 use super::bodies::Bodies;
 use super::clips::Baked;
-use super::export::{Choice, armor_choices, choices, export_person};
+use super::export::{Choice, armor_choices, choices, export_person, export_weapon};
 use super::gltf::{Model, Part};
 use super::look::{self, Look};
 use super::paint::Painter;
@@ -191,11 +195,117 @@ fn piece_of(model: &Model, slot: &str, kind: &str) -> Option<(Model, Value, Valu
 }
 
 /// Every person's files: each body type's body, and its pieces, with the stock person clips
-/// `baked` holds and `origins` as the bodies' presets.
+/// `baked` holds and `origins` as the bodies' presets, and every weapon's.
 pub fn people(bodies: &Bodies, baked: Option<&Baked>, origins: &[Origin]) -> Vec<Written> {
     let mut all: Vec<Choice> = choices();
     all.extend(armor_choices(&["tattered", "savage"]));
-    people_with(bodies, baked, origins, &all)
+    let mut out = people_with(bodies, baked, origins, &all);
+    out.extend(weapons(bodies));
+    out
+}
+
+/// A place an item rides, in meters.
+fn place_in_meters(place: &Value) -> Value {
+    let mut place = place.clone();
+    if let Some(at) = place.get_mut("at") {
+        let feet: [f64; 3] = serde_json::from_value(at.clone()).unwrap_or_default();
+        *at = json!(feet.map(|v| v * f64::from(METERS)));
+    }
+    place
+}
+
+/// Every weapon's and off-hand item's file: each kind, fine, with its other styles as options.
+pub fn weapons(bodies: &Bodies) -> Vec<Written> {
+    let mut kinds: Vec<&str> = look::WEAPONS.to_vec();
+    for k in look::OFFHANDS {
+        if !kinds.contains(&k) {
+            kinds.push(k);
+        }
+    }
+    // A plain look's gear colors, with its primary color for the paint.
+    let colors = Look::default().colors;
+    let color = |name: &str| colors.iter().find(|(n, _)| n == name).map(|(_, c)| c.clone());
+    let raw = json!({
+        "body": "humanoid",
+        "colors": {
+            "steel": color("steel"),
+            "wood": color("wood"),
+            "metal": color("metal"),
+            "paint": color("primary"),
+        },
+    });
+    let mut out = Vec::new();
+    for kind in kinds {
+        let Some(mut model) = export_weapon(kind, "fine") else {
+            continue;
+        };
+        let mut options = Vec::new();
+        for style in look::WEAPON_STYLES.iter().filter(|s| **s != "fine") {
+            let Some(other) = export_weapon(kind, style) else {
+                continue;
+            };
+            let mut part = other.parts[0].clone();
+            part.name = format!("{kind}|style={style}");
+            part.shown = false;
+            part.extras = json!({"option": "style", "value": style});
+            // Its paints and wears are listed again in the fine one's lists.
+            let mut g = |list: &str, i: u16| -> u16 {
+                let entry = &other.extras[list][i as usize];
+                let mine = model.extras[list].as_array_mut().expect("a list");
+                let at = mine.iter().position(|e| e == entry).unwrap_or_else(|| {
+                    mine.push(entry.clone());
+                    mine.len() - 1
+                });
+                at as u16
+            };
+            part.paints = part.paints.iter().map(|&p| g("paints", p)).collect();
+            part.wears = part
+                .wears
+                .iter()
+                .map(|&w| if w == 0 { 0 } else { g("wears", w - 1) + 1 })
+                .collect();
+            options.push(json!({"key": "style", "value": style, "parts": [part.name], "hides": [kind]}));
+            model.parts.push(part);
+        }
+        let places: Map<String, Value> = model.extras["places"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(hand, _)| *hand == "off" || look::WEAPONS.contains(&kind))
+            .map(|(hand, p)| {
+                let p = json!({"inHand": place_in_meters(&p["inHand"]), "away": place_in_meters(&p["away"])});
+                (hand.clone(), p)
+            })
+            .collect();
+        let hands: Vec<&String> = places.keys().collect();
+        let mut meta = json!({
+            "name": kind,
+            "family": "weapon",
+            "kind": "weapon",
+            "file": format!("{kind}.glb"),
+            "license": LICENSE,
+            "credits": [{"what": "shape and paint", "by": "WanderDelve's character builder"}],
+            "colorations": ["plain"],
+            "styles": look::WEAPON_STYLES,
+            "hands": hands,
+            "game": {
+                "paints": model.extras["paints"],
+                "wears": model.extras["wears"],
+                "options": options,
+                "places": places,
+            },
+        });
+        meta["type"] = json!(kind);
+        if let Some(o) = model.extras.as_object_mut() {
+            o.insert("options".into(), meta["game"]["options"].clone());
+        }
+        out.push(Written {
+            path: format!("weapons/{kind}"),
+            glb: gltf(&model, kind, &plain(raw.clone(), bodies)),
+            meta,
+        });
+    }
+    out
 }
 
 /// Every person's files as `people` writes them, with only options `all`: pieces only for the
@@ -271,7 +381,7 @@ pub fn write(
             "model": format!("people/{}.glb", w.path),
             "meta": format!("people/{}.json", w.path),
         });
-        for k in ["body", "slot", "type"] {
+        for k in ["body", "slot", "type", "hands"] {
             if let Some(v) = w.meta.get(k) {
                 entry[k] = v.clone();
             }
