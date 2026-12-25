@@ -8,6 +8,8 @@ use std::f64::consts::TAU;
 
 /// A sunk panel in old stone.
 const BROKEN: Paint = Paint::Fixed("#6a665e");
+/// Dug soil dried pale where it's spread round a grave.
+const DUG_SOIL: Paint = Paint::Fixed("#9a7c5a");
 
 pub fn build() -> Vec<Made> {
     vec![
@@ -195,16 +197,18 @@ fn fallen_masonry() -> Made {
     made("fallen masonry", pieces).first(&[Paint::Stone, Paint::LightStone, Paint::Moss])
 }
 
-/// A sunken grave: a long mound of earth and grass, a worn headstone at its head.
+/// A sunken grave: a long mound of earth and grass, its foot fading into the ground through the
+/// dug soil spread round it, a worn headstone at its head, moss staining the ground at its foot.
 fn grave_mound() -> Made {
     let pieces = vec![
-        sphere([3., 1., 6.4], [0., 0.1, 0.4], Paint::Soil),
+        sphere([4.2, 0.1, 7.6], [0., 0., 0.4], DUG_SOIL).mark(),
+        sphere([3., 1.4, 6.4], [0., -0.1, 0.4], Paint::Soil).blend(0.3),
         sphere([2.4, 0.9, 5.2], [0.1, 0.2, 0.7], Paint::Leaves),
         cuboid([1.2, 1.0, 0.3], [0., 0.5, -3.], Paint::Stone)
             .turned([0., -6., 3.])
             .wearing(Material::Stone, 1.),
         zrod(1.2, 0.3, [0.03, 1.0, -3.05], Paint::Stone).turned([0., 84., 3.]),
-        sphere([0.9, 0.3, 0.6], [0.2, 0.1, -2.7], Paint::Moss),
+        sphere([1.3, 0.1, 0.9], [0.2, 0., -2.8], Paint::Moss).mark(),
     ];
     made("grave mound", pieces).first(&[Paint::Soil, Paint::Stone, Paint::Leaves])
 }

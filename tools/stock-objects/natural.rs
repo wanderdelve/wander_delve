@@ -201,11 +201,12 @@ fn cave_rubble() -> Made {
     made("cave rubble", pieces).first(&[Paint::Rock, Paint::LightStone])
 }
 
-/// Flowstone: lobes of stone poured down in terraces, each with a pale wet rim.
+/// Flowstone: lobes of stone poured down in terraces, each with a pale wet rim, the lowest sunk
+/// in the floor with its foot fading into it, a wet film spread round it.
 fn flowstone() -> Made {
-    let mut pieces = vec![];
+    let mut pieces = vec![sphere([6.4, 0.1, 5.6], [0.3, 0., 0.], Paint::WetStone).mark()];
     for (k, [w, h, d, y, x]) in [
-        [5., 1.6, 4.4, 0.4, 0.],
+        [5.3, 2., 4.7, 0.2, 0.],
         [3.9, 1.4, 3.4, 1.3, 0.2],
         [2.7, 1.2, 2.4, 2.1, 0.3],
         [1.5, 1., 1.3, 2.8, 0.4],
@@ -214,6 +215,7 @@ fn flowstone() -> Made {
     .enumerate()
     {
         let lobe = sphere([w, h, d], [x, y, k as f64 * 0.08], Paint::Limestone);
+        let lobe = if k == 0 { lobe.blend(0.4) } else { lobe };
         pieces.push(if k < 2 {
             lobe.wearing(Material::Rock, 3.)
         } else {

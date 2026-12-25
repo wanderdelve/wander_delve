@@ -9,6 +9,9 @@ use wanderdelve_render::objects::tubes::Tube;
 
 const NAME: &str = "remains";
 
+/// Fine ash blown pale round a heap of it.
+const FINE_ASH: Paint = Paint::Fixed("#bdb8ae");
+
 pub fn build() -> Vec<Made> {
     let mut all = vec![
         antler_pile().varying([0.9, 1.1], 0.1).see_through(),
@@ -681,18 +684,19 @@ fn beam(long: f64, d: f64, [x, z]: [f64; 2], yaw: f64) -> Vec<Piece> {
     ]
 }
 
-/// Beams fallen from a burnt building, `n` of them, crossed in ash.
+/// Beams fallen from a burnt building, `n` of them, crossed on ash lying on the ground.
 fn beams(r: &mut Steady, n: usize) -> Vec<Piece> {
     let mut pieces = vec![];
     for _ in 0..n {
         let [x, z] = scatter(r, 1.8);
         pieces.extend(beam(r.next(6., 9.), r.next(1.15, 1.4), [x, z], r.next(0., 180.)));
     }
-    pieces.push(sphere([5., 0.4, 3.5], [0., 0.05, 0.], Paint::Ash));
+    pieces.push(sphere([6.5, 0.1, 5.], [0., 0., 0.], Paint::Ash).mark());
     pieces
 }
 
-/// A post burnt down to a point, a broken brace still on it, ash round its foot.
+/// A post burnt down to a point, a broken brace still on it, ash lying on the ground round its
+/// foot.
 fn charred_post() -> Made {
     let pieces = vec![
         cuboid([1.1, 7.5, 1.1], [0., 3.75, 0.], Paint::Char).wearing(Material::Grain, 2.),
@@ -700,12 +704,13 @@ fn charred_post() -> Made {
         cuboid([0.9, 3.2, 0.9], [1.4, 6.6, 0.], Paint::Char).turned([0., 0., -55.]),
         cuboid([0.8, 0.25, 0.75], [2.7, 7.5, 0.], Paint::Wood).turned([0., 0., -55.]),
         cuboid([0.6, 0.6, 0.15], [0.3, 4.5, 0.56], Paint::Coals),
-        sphere([2.2, 0.5, 1.8], [0., 0.05, 0.], Paint::Ash),
+        sphere([3.2, 0.1, 2.8], [0., 0., 0.], Paint::Ash).mark(),
     ];
     made("charred post", pieces).first(&[Paint::Char, Paint::Ash, Paint::Wood])
 }
 
-/// A roof fallen in and burnt: rafters leant together along a broken ridge, beams down in the ash.
+/// A roof fallen in and burnt: rafters leant together along a broken ridge, beams down in a low
+/// heap of ash, its foot fading into the paler ash dusting the ground round it.
 fn collapsed_rafters() -> Made {
     let pieces = vec![
         rod(0.8, 11., [-2.6, 3.6, 0.], Paint::Char, 0., 42.).wearing(Material::Grain, 2.),
@@ -716,7 +721,8 @@ fn collapsed_rafters() -> Made {
         rod(0.7, 7., [1., 0.35, 5.5], Paint::Char, -25., 0.),
         cuboid([0.3, 0.7, 0.7], [-6.2, 0.35, 0.], Paint::Wood),
         cuboid([0.3, 0.6, 0.6], [-4.6, 0.35, 3.], Paint::Wood),
-        sphere([5., 0.8, 4.], [0., 0.1, 1.], Paint::Ash),
+        sphere([7.5, 0.1, 6.5], [0., 0., 1.], FINE_ASH).mark(),
+        sphere([5., 1.6, 4.], [0., -0.25, 1.], Paint::Ash).blend(0.3),
     ];
     made("collapsed rafters", pieces).first(&[Paint::Char, Paint::DarkWood, Paint::Ash])
 }

@@ -185,12 +185,13 @@ fn rim(s: &mut Steady, r: f64, n: usize, high: f64) -> Vec<Piece> {
 /// The pools: how wide each is across its lava, in feet.
 const POOLS: [f64; 3] = [4., 7., 11.];
 
-/// A pool of lava sunk a little in the floor, ringed with broken basalt, embers rising off it.
+/// A pool of lava sunk a little in the floor, ringed with broken basalt, the floor round it
+/// stained dark with crust, embers rising off it.
 fn lava_pool(s: &mut Steady, r: f64) -> Vec<Piece> {
     let n = (r * 1.4).round() as usize + 5;
     let mut pieces = vec![
-        post(r * 2. + 1.2, 0.3, [0., 0.15, 0.], Paint::Crust),
-        lava_patch(r, [0., 0.32, 0.]),
+        post(r * 2. + 3.5, 0.1, [0., 0., 0.], Paint::Crust).mark(),
+        lava_patch(r, [0., 0.06, 0.]),
     ];
     pieces.extend(rim(s, r + 0.5, n.min(24), 1.4 + r * 0.08));
     pieces.push(embers(
@@ -301,7 +302,7 @@ fn lava_channel() -> Made {
 }
 
 /// A crack across the floor with lava welling in it: a zigzag of glowing run between dark lips of
-/// crust, a few loose chips.
+/// crust stained into the floor, a few loose chips.
 fn lava_crack(s: &mut Steady, k: usize) -> Vec<Piece> {
     let long = [6., 10., 14.][k - 1];
     let n = 4 + k;
@@ -322,16 +323,17 @@ fn lava_crack(s: &mut Steady, k: usize) -> Vec<Piece> {
         let wide = (w0 + w1) / 2. + 0.9;
         pieces.push(
             cuboid(
-                [len + 0.3, 0.14, wide],
-                [(x0 + x1) / 2., 0.07, (z0 + z1) / 2.],
+                [len + 0.6, 0.1, wide + 0.8],
+                [(x0 + x1) / 2., 0., (z0 + z1) / 2.],
                 Paint::Crust,
             )
-            .turned([yaw, 0., 0.]),
+            .turned([yaw, 0., 0.])
+            .mark(),
         );
     }
     pieces.push(lava_run(
         [long + 1., 0.2, 3.],
-        [0., 0.16, 0.],
+        [0., 0.04, 0.],
         points.clone(),
         0.6,
         1.,
@@ -451,15 +453,12 @@ fn basalt_columns(s: &mut Steady, k: usize) -> Vec<Piece> {
 }
 
 /// Obsidian spikes: black glass broken up through the floor in long splinters, their faces
-/// catching the light, a basalt bed at their foot.
+/// catching the light, heaving up a low hump of the floor at their foot. The hump is sunk so its
+/// sides meet the floor shallow, with no rim.
 fn obsidian_spikes(s: &mut Steady, k: usize) -> Vec<Piece> {
     let n = [5, 8][k - 1];
     let tall = [4.5, 8.][k - 1];
-    let mut pieces = vec![dodecahedron(
-        [tall * 1.1, 1.0, tall * 0.9],
-        [0., 0.3, 0.],
-        Paint::Basalt,
-    )];
+    let mut pieces = vec![sphere([tall * 1.2, 1.2, tall * 1.0], [0., -0.35, 0.], Paint::Basalt).ground()];
     for i in 0..n {
         let a = i as f64 / n as f64 * 360. + s.next(-20., 20.);
         let r = if i == 0 { 0. } else { s.next(0.6, tall * 0.35) };
@@ -516,12 +515,15 @@ fn veined_boulder(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// A sulphur vent: a low ring of yellow crust round a steaming hole, stained stones about it.
+/// A sulphur vent: a low cone of basalt round a steaming hole, ringed with yellow crust, its foot
+/// fading into the floor through a sulphur stain, stained stones about it.
 fn sulfur_vent() -> Made {
     let mut s = Steady::named("volcanic/sulfur vent");
     let mut pieces = vec![
-        post(5.6, 0.25, [0., 0.12, 0.], Paint::Sulfur).tapered(0.9),
-        post(3.2, 0.6, [0., 0.3, 0.], Paint::Basalt).tapered(0.7),
+        post(6.4, 0.1, [0., 0., 0.], Paint::Sulfur).mark(),
+        post(3.6, 0.9, [0., 0.15, 0.], Paint::Basalt)
+            .tapered(0.6)
+            .blend(0.35),
         post(1.6, 0.8, [0., 0.4, 0.], Paint::Crust).hole(),
         tubes(
             &[tube(
@@ -603,8 +605,8 @@ fn fire_jet() -> Made {
 const FINE_ASH: Paint = Paint::Fixed("#cdc8be");
 
 /// A heap of cinders: grey ash heaped over clinker, its middle sunk so it meets the ground
-/// shallow and its foot fading into it, with no rim, paler ash dusting the ground round it, coals still red
-/// in its hollow, a few embers.
+/// shallow and its foot fading into it, with no rim, paler ash dusting the ground round it, coals
+/// still red in its hollow, a few embers.
 fn cinder_heap(s: &mut Steady, k: usize) -> Vec<Piece> {
     let w = [3., 5.][k - 1];
     let mut pieces = vec![
@@ -909,7 +911,8 @@ fn ember_chips(s: &mut Steady, k: usize) -> Vec<Piece> {
 
 /// An ash drift against a wall: grey ash heaped up the wall's foot along z, the wall at x = 0
 /// and the drift reaching out along +x with nothing behind the wall, its toe a paler, finer ash,
-/// clinkers and pumice lying in it. The second is longer, with soot streaked up the wall above it.
+/// clinkers and pumice lying in it. Each heap's foot fades into the floor, and the toe lies on it
+/// as a stain. The second is longer, with soot streaked up the wall above it.
 fn ash_drift(s: &mut Steady, k: usize) -> Vec<Piece> {
     let long = [5., 9.][k - 1];
     let heaps = [4, 6][k - 1];
@@ -921,18 +924,27 @@ fn ash_drift(s: &mut Steady, k: usize) -> Vec<Piece> {
         let along = long / heaps as f64 * s.next(1.0, 1.5);
         // A wedge's tall face is its -z; turned a quarter it stands against the wall, and a
         // dome over its slope rounds the heap off.
-        pieces
-            .push(wedge([along * 0.8, h, reach], [reach / 2., h / 2., z], Paint::Ash).turned([90., 0., 0.]));
-        pieces.push(dome(
-            [reach * 1.6, h * 0.75, along],
-            [reach * 0.8, 0., z + s.next(-0.2, 0.2)],
-            Paint::Ash,
-        ));
-        pieces.push(dome(
-            [reach * 0.8, 0.14, along * 0.7],
-            [reach * 1.5, 0., z + s.next(-0.4, 0.4)],
-            Paint::Fixed("#b4aea4"),
-        ));
+        pieces.push(
+            wedge([along * 0.8, h, reach], [reach / 2., h / 2. - 0.1, z], Paint::Ash)
+                .turned([90., 0., 0.])
+                .blend(0.3),
+        );
+        pieces.push(
+            dome(
+                [reach * 1.6, h * 0.75 + 0.15, along],
+                [reach * 0.8, -0.15, z + s.next(-0.2, 0.2)],
+                Paint::Ash,
+            )
+            .blend(0.3),
+        );
+        pieces.push(
+            dome(
+                [reach * 1.4, 0.1, along * 0.9],
+                [reach * 1.6, 0., z + s.next(-0.4, 0.4)],
+                Paint::Fixed("#b4aea4"),
+            )
+            .mark(),
+        );
     }
     for i in 0..(heaps + 2) {
         let x = s.next(1.0, 2.6);
@@ -988,16 +1000,16 @@ fn ropy_lava(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// Sulphur crust: yellow crust dried over the floor in patches, ochre where it's old, a white
-/// bloom at its edges and stubby crystals growing on it. The second has crusted over a few
-/// basalt stones instead.
+/// Sulphur crust: yellow crust dried over the floor in patches lying on it as stains, ochre where
+/// it's old, a white bloom at its edges and stubby crystals growing on it. The second has
+/// crusted over a few basalt stones instead.
 fn sulfur_crust(s: &mut Steady, k: usize) -> Vec<Piece> {
     let mut pieces = vec![];
     if k == 1 {
-        pieces.push(patch(s, 3.2, 2.4, [0., 0.02, 0.], OLD_SULFUR));
-        pieces.push(patch(s, 2.2, 1.6, [0.3, 0.03, 0.1], Paint::Sulfur));
-        pieces.push(patch(s, 1.0, 0.8, [-0.9, 0.035, -0.5], Paint::Sulfur));
-        pieces.push(patch(s, 0.7, 0.5, [1.1, 0.025, 0.7], BLOOM));
+        pieces.push(patch(s, 3.2, 2.4, [0., 0.02, 0.], OLD_SULFUR).mark());
+        pieces.push(patch(s, 2.2, 1.6, [0.3, 0.03, 0.1], Paint::Sulfur).mark());
+        pieces.push(patch(s, 1.0, 0.8, [-0.9, 0.035, -0.5], Paint::Sulfur).mark());
+        pieces.push(patch(s, 0.7, 0.5, [1.1, 0.025, 0.7], BLOOM).mark());
         for _ in 0..7 {
             let [x, z] = spot(s, [2., 1.4], false);
             let h = s.next(0.12, 0.3);
@@ -1010,7 +1022,7 @@ fn sulfur_crust(s: &mut Steady, k: usize) -> Vec<Piece> {
             );
         }
     } else {
-        pieces.push(patch(s, 2.8, 2.2, [0., 0.02, 0.], OLD_SULFUR));
+        pieces.push(patch(s, 2.8, 2.2, [0., 0.02, 0.], OLD_SULFUR).mark());
         for (x, z, w) in [(-0.5, 0.1, 0.7), (0.4, -0.3, 0.55), (0.6, 0.6, 0.4)] {
             let h = w * 0.55;
             pieces.push(lump(s, w, h, [x, z], Paint::Basalt));
@@ -1033,7 +1045,7 @@ fn sulfur_crust(s: &mut Steady, k: usize) -> Vec<Piece> {
                 );
             }
         }
-        pieces.push(patch(s, 0.8, 0.6, [-1., 0.03, -0.6], BLOOM));
+        pieces.push(patch(s, 0.8, 0.6, [-1., 0.03, -0.6], BLOOM).mark());
     }
     pieces
 }
@@ -1080,13 +1092,13 @@ fn ceiling_drip(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// A steaming crack: a dark split in the floor, its lips stained with old sulphur, chips of
-/// basalt broken off along it, steam rising out of it. The second is longer and steams in two
-/// places.
+/// A steaming crack: a dark split in the floor, its lips stained with old sulphur, both lying on
+/// the floor as stains, chips of basalt broken off along it, steam rising out of it. The second
+/// is longer and steams in two places.
 fn steaming_crack(s: &mut Steady, k: usize) -> Vec<Piece> {
     let long = [3., 5.][k - 1];
     let n = 3 + k;
-    let mut pieces = vec![patch(s, long + 0.8, 1.6, [0., 0.02, 0.], OLD_SULFUR)];
+    let mut pieces = vec![patch(s, long + 1.2, 2., [0., 0.02, 0.], OLD_SULFUR).mark()];
     let mut points = vec![];
     for i in 0..=n {
         let f = i as f64 / n as f64;
@@ -1099,11 +1111,12 @@ fn steaming_crack(s: &mut Steady, k: usize) -> Vec<Piece> {
         let len = (dx * dx + dz * dz).sqrt();
         pieces.push(
             cuboid(
-                [len + 0.1, 0.1, s.next(0.2, 0.32)],
-                [(x0 + x1) / 2., 0.05, (z0 + z1) / 2.],
+                [len + 0.2, 0.1, s.next(0.35, 0.5)],
+                [(x0 + x1) / 2., 0., (z0 + z1) / 2.],
                 Paint::Crust,
             )
-            .turned([-dz.atan2(dx).to_degrees(), 0., 0.]),
+            .turned([-dz.atan2(dx).to_degrees(), 0., 0.])
+            .mark(),
         );
     }
     for _ in 0..(3 + k) {
@@ -1112,7 +1125,7 @@ fn steaming_crack(s: &mut Steady, k: usize) -> Vec<Piece> {
         let c = s.next(0.15, 0.3);
         pieces.push(lump(s, c, c * 0.7, [x, z], Paint::Basalt));
     }
-    pieces.push(patch(s, 0.6, 0.4, [long * 0.3, 0.03, 0.4], BLOOM));
+    pieces.push(patch(s, 0.6, 0.4, [long * 0.3, 0.03, 0.4], BLOOM).mark());
     let vents: &[f64] = if k == 1 { &[0.2] } else { &[-1.2, 0.9] };
     for &x in vents {
         pieces.push(plume([1., 4., 1.], [x, 2.2, 0.], STEAM, [0.3, 1.8], 0.35));
