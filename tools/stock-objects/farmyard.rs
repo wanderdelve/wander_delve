@@ -1005,7 +1005,11 @@ fn scythe() -> Made {
 fn seed_furrows() -> Made {
     let mut pieces = vec![sphere([10.6, 0.1, 5.4], [0., 0., 0.], TURNED).mark()];
     for z in [-1.5, 0., 1.5] {
-        pieces.push(sphere([9., 1.1, 1.1], [0., -0.2, z], Paint::Soil).blend(0.2));
+        pieces.push(
+            sphere([9., 1.1, 1.1], [0., -0.2, z], Paint::Soil)
+                .wearing(Material::Cobbles, 2.)
+                .blend(0.2),
+        );
         for x in [-3.6, -1.2, 1.2, 3.6] {
             pieces.push(cone([0.3, 0.4, 0.3], [x + z * 0.2, 0.4, z], Paint::PaleLeaves));
         }
