@@ -100,7 +100,7 @@ Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air
 | Dungeons | `dungeon add`, `change`, `list` and `remove`. Place things in one with `--dungeon <id>` in place of `--land`, each with its `--y` |
 | A dungeon's graph, its first design stage | `graph section`, `graph space`, `graph path` and `graph route`, each `add`, `change` and `remove`, all with `--dungeon`; `graph show` prints it as an outline, and `graph picture --out FILE.png` draws it |
 | Ways into a dungeon | `portal add` once on a Land and once with `--dungeon`, both with the same `--name`; `portal list`, `change` and `remove` |
-| A dungeon in a package of its own | `portal add` or `linkstone add` with `--open true` in the dungeon's package, which then needs no other end; in the World that plays it, `world join add $W <its end> <package>:<the dungeon's end>`, both ends open; `world join list` and `remove` |
+| A dungeon in a package of its own | `portal add` or `linkstone add` with `--open true` in the dungeon's package, which then needs no other end; in the World that plays it, `world join add $W <its end or stone> <package>:<the dungeon's end>`, both open, a portal end joined to a stone bringing you out beside it; `world join list` and `remove` |
 | Linkstones, the glowing spheres you travel between | `linkstone add --name`, on a Land or with `--dungeon`, then `linkstone connect --id --to NAME`; `--title` is what players see it called, and `--arrive` the way they face there; `linkstone list`, `change`, `disconnect` and `remove` |
 | Outlines that quests and inns name | `area`, below |
 | Squares, yards and camp floors | `worn`, below |
