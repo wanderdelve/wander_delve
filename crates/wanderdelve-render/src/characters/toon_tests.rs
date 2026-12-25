@@ -4,7 +4,8 @@ use super::body::BodyMesh;
 use super::look::Look;
 use super::mesh::Paint;
 use super::toon::{
-    MAN, REGIONS, WOMAN, colored, is_person, person_mesh, person_regions, shape_of, skeleton_of,
+    MAN, REGIONS, WOMAN, colored, is_person, person_mesh, person_paints, person_regions, shape_of,
+    skeleton_of,
 };
 
 fn look(v: serde_json::Value) -> Look {
@@ -749,5 +750,68 @@ fn a_steady_body_notes_its_wear_and_keeps_its_corners_at_every_slider_setting() 
                 assert_eq!(m.wears, middle.wears, "{body_type} {slider} at {v}");
             }
         }
+    }
+}
+
+#[test]
+fn a_persons_paints_name_the_area_each_color_comes_from() {
+    let piece = |kind: &str| json!({"type": kind, "colors": ["#a05030", "#30a050"]});
+    let colors = json!({"skin": "#c08060", "hair": "#402010", "eyes": "#2040a0", "primary": "#8080c0",
+        "secondary": "#604020", "metal": "#d0b040", "paint": "#a02020", "horn": "#e0d0b0"});
+    for (body_type, kind) in [
+        ("male", None),
+        ("andro", Some("leather")),
+        ("female", Some("plate")),
+        ("male", Some("cloth")),
+        ("andro", Some("chain")),
+    ] {
+        let mut raw = json!({"bodyType": body_type, "hair": "long", "beard": "full", "colors": colors});
+        if let Some(k) = kind {
+            raw["armor"] = json!({"head": piece(k), "shoulders": piece(k), "chest": piece(k), "hands": piece(k), "legs": piece(k), "feet": piece(k)});
+        }
+        let mut l = look(raw);
+        l.steady = true;
+        let mesh = person_mesh(&l);
+        let (paints, mixed) = person_paints(&l);
+        assert!(mixed.is_empty(), "{body_type} {kind:?}: {} mixed", mixed.len());
+        let area = |name: &str| -> [f64; 3] {
+            let hexed = |h: &str| super::math::hex(h);
+            match name.split_once(':') {
+                Some((_, "main")) => hexed("#a05030"),
+                Some((_, "trim")) => hexed("#30a050"),
+                _ => hexed(
+                    colors
+                        .get(name)
+                        .and_then(|v| v.as_str())
+                        .unwrap_or(colors["eyes"].as_str().unwrap()),
+                ),
+            }
+        };
+        let mut named = 0;
+        for (c, p) in paints.iter().enumerate() {
+            let want = [0, 1, 2].map(|k| f64::from(mesh.colors[c * 3 + k]));
+            let got = match p {
+                Paint::Rgb(rgb) => *rgb,
+                Paint::Area(a, tone) => {
+                    named += 1;
+                    area(a).map(|v| (v * *tone).min(1.0))
+                }
+                Paint::Tinted(a, share) => {
+                    named += 1;
+                    let c = area(a);
+                    [0, 1, 2].map(|k| (c[k] * share[k]).min(1.0))
+                }
+            };
+            assert!(
+                (0..3).all(|k| (got[k] - want[k]).abs() < 1e-4),
+                "{body_type} {kind:?} corner {c}: {p:?} gives {got:?}, built {want:?}"
+            );
+        }
+        // The rest are the builder's own colors: plain boots and gloves, belts, the eyes' whites.
+        assert!(
+            named * 3 > paints.len() * 2,
+            "{body_type} {kind:?}: {named} of {} named",
+            paints.len()
+        );
     }
 }

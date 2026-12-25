@@ -922,6 +922,88 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
     (mesh, regions)
 }
 
+/// The areas a person's colors come from: the look's own, then each worn piece's main and trim
+/// as `<slot>:main` and `<slot>:trim`.
+pub const AREAS: [&str; 9] = [
+    "skin",
+    "hair",
+    "eyes",
+    "otherEye",
+    "primary",
+    "secondary",
+    "metal",
+    "paint",
+    "horn",
+];
+
+/// Each corner's paint for a look: the area its color comes from and its tone, or its own color
+/// where it comes from none. Worked out by building the look again with one area's color
+/// changed at a time, so the builder needn't say. A corner whose color follows two areas, or
+/// follows one but not in proportion, is in `mixed`, painted as it's built. It's built steady.
+pub fn person_paints(look: &Look) -> (Vec<Paint>, Vec<usize>) {
+    let mut look = look.clone();
+    look.steady = true;
+    let look = &look;
+    let mut areas: Vec<String> = AREAS.iter().map(|a| (*a).to_string()).collect();
+    for (slot, _) in &look.armor {
+        areas.push(format!("{slot}:main"));
+        areas.push(format!("{slot}:trim"));
+    }
+    let gray = |v: u8| format!("#{v:02x}{v:02x}{v:02x}");
+    // The look's colors all black but area `lit`'s, at `v` of 255.
+    let built = |lit: Option<&str>, v: u8| -> Vec<f32> {
+        let mut l = look.clone();
+        let color = |a: &str| gray(if Some(a) == lit { v } else { 0 });
+        l.colors = AREAS.iter().map(|a| ((*a).to_string(), color(a))).collect();
+        for (slot, piece) in &mut l.armor {
+            piece.colors = [color(&format!("{slot}:main")), color(&format!("{slot}:trim"))];
+        }
+        person_mesh(&l).colors
+    };
+    let own = person_mesh(look).colors;
+    let dark = built(None, 0);
+    let n = own.len() / 3;
+    let mut found: Vec<Option<(usize, [f32; 3])>> = vec![None; n];
+    let mut mixed = Vec::new();
+    for (i, area) in areas.iter().enumerate() {
+        let (full, half) = (built(Some(area), 128), built(Some(area), 64));
+        for c in 0..n {
+            let at = |m: &[f32]| [m[c * 3], m[c * 3 + 1], m[c * 3 + 2]];
+            let (f, h, d) = (at(&full), at(&half), at(&dark));
+            if f == d {
+                continue;
+            }
+            let share = f.map(|v| v / (128.0 / 255.0));
+            let in_proportion = d.iter().all(|v| v.abs() < 1e-6)
+                && (0..3).all(|k| (h[k] - share[k] * 64.0 / 255.0).abs() < 1e-4);
+            if found[c].is_some() || !in_proportion {
+                mixed.push(c);
+            }
+            found[c] = Some((i, share));
+        }
+    }
+    mixed.sort_unstable();
+    mixed.dedup();
+    let paints = (0..n)
+        .map(|c| {
+            let rgb = [0, 1, 2].map(|k| f64::from(own[c * 3 + k]));
+            match found[c] {
+                Some(_) if mixed.binary_search(&c).is_ok() => Paint::Rgb(rgb),
+                None => Paint::Rgb(rgb),
+                Some((i, share)) => {
+                    let share = share.map(f64::from);
+                    if (share[0] - share[1]).abs() < 1e-5 && (share[1] - share[2]).abs() < 1e-5 {
+                        Paint::Area(areas[i].clone(), share[0])
+                    } else {
+                        Paint::Tinted(areas[i].clone(), share)
+                    }
+                }
+            }
+        })
+        .collect();
+    (paints, mixed)
+}
+
 /// The look's colors a body is built in.
 struct Colors {
     skin: [f32; 3],
