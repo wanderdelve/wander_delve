@@ -105,17 +105,26 @@ fn spider_egg_sacs() -> Made {
     made("spider egg sacs", pieces)
 }
 
-/// A burrow dug into a mound of earth: its dark mouth at +z, stones turned up round it, a root
-/// across its top.
+/// A burrow dug into a hump of the ground: its dark mouth at +z, a heap of the earth dug out of it
+/// fading into the ground over a scatter of it, stones turned up round it, a root across its top.
+/// The hump is sunk so it meets the ground with no rim.
 fn animal_burrow() -> Made {
     let pieces = vec![
-        sphere([6., 2.4, 5.], [0., 0.3, 0.], Paint::Soil),
+        sphere([8.5, 5., 6.8], [0., -1.2, 0.], Paint::Soil).ground(),
         sphere([1.9, 1.4, 0.6], [0.6, 0.62, 2.05], DARK).turned([0., -25., 0.]),
-        sphere([2.4, 0.4, 1.6], [0.6, 0.15, 2.7], Paint::Soil),
-        dodecahedron([0.8, 0.5, 0.6], [-1.2, 0.35, 2.], Paint::Rock).turned([30., 10., 0.]),
-        dodecahedron([0.6, 0.4, 0.5], [2., 0.3, 1.8], Paint::Rock).turned([70., 0., 10.]),
+        sphere([4., 0.1, 3.], [0.6, 0., 3.], Paint::Soil).mark(),
+        sphere([2.6, 0.7, 1.8], [0.6, 0., 2.9], Paint::Soil).blend(0.15),
+        dodecahedron([0.8, 0.5, 0.6], [-1.8, 0.2, 2.9], Paint::Rock).turned([30., 10., 0.]),
+        dodecahedron([0.6, 0.4, 0.5], [2.6, 0.15, 2.5], Paint::Rock).turned([70., 0., 10.]),
         tubes(
-            &[tube(wavering([-1.6, 1.2, 1.4], [2.4, 1.1, 1.], 4, 0.2, 0.12, 5.))],
+            &[tube(wavering(
+                [-1.6, 0.95, 1.4],
+                [2.4, 0.8, 1.],
+                4,
+                0.2,
+                0.12,
+                5.,
+            ))],
             Paint::Bark,
             Section::POLE,
         ),

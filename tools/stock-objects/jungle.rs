@@ -58,7 +58,7 @@ pub fn build() -> Vec<Made> {
     }
     all.push(
         root_arch()
-            .first(&[Paint::Bark, Paint::Moss, Paint::Soil])
+            .first(&[Paint::Bark, Paint::Moss])
             .tagged(&["root", "arch", "tree", "jungle"]),
     );
     all.push(
@@ -648,7 +648,8 @@ fn lianas(s: &mut Steady, k: usize) -> Vec<Piece> {
 }
 
 /// A great tree root arching out of the ground and back in, about 12 ft high and room to walk
-/// under: thinner roots twined round each leg, flares spreading at its feet, moss along its top,
+/// under: thinner roots twined round each leg, flares spreading at its feet over humps of the
+/// ground it heaved up, sunk so they meet the ground with no rim, moss along its top,
 /// fine roots hanging from its crown, ferns at its feet.
 fn root_arch() -> Made {
     let mut s = Steady::named("jungle/root arch");
@@ -727,8 +728,8 @@ fn root_arch() -> Made {
             tubes(&twined, Paint::Bark, Section::POLE),
             tubes(&flares, Paint::Bark, Section::POLE),
             tubes(&hairs, Paint::PaleWood, Section::POLE),
-            sphere([4.4, 1.2, 3.8], [-7.6, 0.1, 0.6], Paint::Soil),
-            sphere([4.4, 1.2, 3.8], [7.8, 0.1, 0.2], Paint::Soil),
+            sphere([5.4, 2., 4.8], [-7.6, -0.35, 0.6], Paint::Soil).ground(),
+            sphere([5.4, 2., 4.8], [7.8, -0.35, 0.2], Paint::Soil).ground(),
             moss([3.0, 0.7, 1.6], [-1.0, 12.9, 0.]),
             moss([2.2, 0.6, 1.4], [2.4, 12.2, -0.1]),
             moss([2.0, 0.6, 1.4], [-3.6, 10.3, 0.]),
@@ -1515,22 +1516,23 @@ fn creepers(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// Moss patches. The first: moss spread over the floor in ragged patches, bright new growth at
-/// its edge and old yellowed moss in its middle, cushions of it humped over stones that still
-/// show through. The second is an edge strip, its wall at x = 0 and the moss climbing the wall's
-/// damp foot and spreading out over the floor into +x.
+/// Moss patches, the flat moss staining the floor and the cushions' feet fading into it. The first:
+/// moss spread over the floor in ragged patches, bright new growth at its edge and old yellowed
+/// moss in its middle, cushions of it humped over stones that still show through. The second is an
+/// edge strip, its wall at x = 0 and the moss climbing the wall's damp foot and spreading out over
+/// the floor into +x.
 fn moss_patch(s: &mut Steady, k: usize) -> Vec<Piece> {
     let mut pieces = vec![];
     if k == 1 {
-        pieces.push(patch(s, 3.4, 2.6, [0., 0.02, 0.], Paint::Moss));
-        pieces.push(patch(s, 1.6, 1.2, [-0.3, 0.03, 0.2], OLD_MOSS));
-        pieces.push(patch(s, 1.0, 0.7, [1.3, 0.025, -0.6], NEW_MOSS));
-        pieces.push(patch(s, 0.9, 0.8, [-1.4, 0.025, 0.7], NEW_MOSS));
+        pieces.push(patch(s, 3.8, 3., [0., 0., 0.], Paint::Moss).mark());
+        pieces.push(patch(s, 1.6, 1.2, [-0.3, 0., 0.2], OLD_MOSS).mark());
+        pieces.push(patch(s, 1.2, 0.9, [1.3, 0., -0.6], NEW_MOSS).mark());
+        pieces.push(patch(s, 1.1, 1., [-1.4, 0., 0.7], NEW_MOSS).mark());
         for i in 0..8 {
             let [x, z] = spot(s, [2.6, 2.], false);
             let w = s.next(0.3, 0.6);
             let paint = if i % 3 == 2 { OLD_MOSS } else { Paint::Moss };
-            pieces.push(dome([w, w * 0.4, w * 0.8], [x, 0., z], paint));
+            pieces.push(dome([w, w * 0.4, w * 0.8], [x, -0.03, z], paint).blend(0.08));
         }
         for _ in 0..3 {
             let at = spot(s, [2.4, 1.8], false);
@@ -1555,18 +1557,21 @@ fn moss_patch(s: &mut Steady, k: usize) -> Vec<Piece> {
                 ));
             }
             let reach = s.next(0.8, 1.6);
-            pieces.push(dome(
-                [reach, s.next(0.15, 0.3), along * 1.1],
-                [reach / 2., 0., z],
-                Paint::Moss,
-            ));
+            pieces.push(
+                dome(
+                    [reach, s.next(0.15, 0.3), along * 1.1],
+                    [reach / 2., -0.03, z],
+                    Paint::Moss,
+                )
+                .blend(0.08),
+            );
         }
         pieces.push(cuboid([0.1, 3.2, 1.6], [0.04, 1.6, 0.6], DAMP));
-        pieces.push(patch(s, 1.6, 4.4, [0.9, 0.02, 0.], OLD_MOSS).turned([0.; 3]));
+        pieces.push(patch(s, 1.8, 4.8, [0.9, 0., 0.], OLD_MOSS).turned([0.; 3]).mark());
         for _ in 0..4 {
             let at = [s.next(1.0, 2.2), s.next(-2.5, 2.5)];
             let w = s.next(0.25, 0.45);
-            pieces.push(dome([w, w * 0.4, w], [at[0], 0., at[1]], NEW_MOSS));
+            pieces.push(dome([w, w * 0.4, w], [at[0], -0.03, at[1]], NEW_MOSS).blend(0.08));
         }
     }
     pieces

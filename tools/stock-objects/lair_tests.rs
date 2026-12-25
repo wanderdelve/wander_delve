@@ -8,10 +8,11 @@ fn prepared(name: &str) -> Map<String, Value> {
     d
 }
 
+/// How wide and deep its pieces spread, leaving out the marks staining the ground round it.
 fn footprint(name: &str) -> [f64; 2] {
     let m = build().into_iter().find(|m| m.name == name).unwrap();
     let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
-    for p in &m.pieces {
+    for p in m.pieces.iter().filter(|p| !p.fields.contains_key("mark")) {
         for (i, a) in [0, 2].into_iter().enumerate() {
             lo[i] = lo[i].min(p.at[a] - p.size[a] / 2.);
             hi[i] = hi[i].max(p.at[a] + p.size[a] / 2.);

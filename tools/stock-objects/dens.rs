@@ -53,13 +53,13 @@ fn candle_cluster() -> Made {
         .with("light", json!({"color": "#ffad5c", "motion": "flicker", "radius": 16, "strength": 0.9, "at": [0.1, 1.1, 0.05]}))
 }
 
-/// A candle stuck on a boulder in a spill of wax, moss at the rock's foot.
+/// A candle stuck on a boulder in a spill of wax, moss staining the floor at the rock's foot.
 fn candle_on_rock() -> Made {
     let mut pieces = vec![
         dodecahedron([2.6, 2., 2.2], [0., 0.8, 0.], Paint::Rock)
             .turned([20., 0., 0.])
             .wearing(Material::Rock, 1.5),
-        sphere([2.2, 0.4, 1.4], [0.3, 0.12, 0.5], Paint::Moss),
+        sphere([2.8, 0.1, 2.], [0.3, 0., 0.5], Paint::Moss).mark(),
         sphere([0.9, 0.2, 0.8], [0., 1.72, 0.], Paint::Bone),
         cuboid([0.14, 0.5, 0.2], [0.42, 1.5, 0.1], Paint::Bone).turned([0., 0., -25.]),
     ];

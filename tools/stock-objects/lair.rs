@@ -133,14 +133,15 @@ fn roll_to(dx: f64, dy: f64) -> f64 {
 const CLUTCHES: [usize; 3] = [3, 5, 8];
 
 /// Dragon eggs in a hollow of scorched stones: each egg a smooth shell with faceted scales
-/// standing out of it, leaning out a little, on a bed of ash in a ring of blackened rock. The
+/// standing out of it, leaning out a little, on ash in a ring of blackened rock, the floor
+/// scorched black round it, the ash and scorch staining whatever the floor is. The
 /// biggest clutch has one egg hatched, its bottom half full of the wet of it, its top lying by.
 fn egg_clutch(s: &mut Steady, k: usize) -> Vec<Piece> {
     let n = CLUTCHES[k - 1];
     let hollow = [1.9, 2.6, 3.4][k - 1];
     let mut pieces = vec![
-        post(hollow * 2. + 3., 0.1, [0., 0.05, 0.], Paint::Char),
-        post(hollow * 2., 0.1, [0., 0.1, 0.], Paint::Ash),
+        post(hollow * 2. + 4., 0.1, [0., 0., 0.], Paint::Char).mark(),
+        post(hollow * 2.2, 0.1, [0., 0., 0.], Paint::Ash).mark(),
     ];
     let stones = [7, 9, 9][k - 1];
     for i in 0..stones {
@@ -169,7 +170,7 @@ fn egg_clutch(s: &mut Steady, k: usize) -> Vec<Piece> {
             pieces.extend(hatched_egg(s, [x, z], w, h, a));
             continue;
         }
-        let at = [x, h * 0.47 + 0.1, z];
+        let at = [x, h * 0.47, z];
         let turn = [-a, 0., -lean];
         pieces.push(sphere([w, h, w], at, Paint::Scale).turned(turn));
         pieces.push(
@@ -188,14 +189,14 @@ fn egg_clutch(s: &mut Steady, k: usize) -> Vec<Piece> {
 fn hatched_egg(s: &mut Steady, [x, z]: [f64; 2], w: f64, h: f64, a: f64) -> Vec<Piece> {
     let low = h * 0.45;
     let mut pieces = vec![
-        dome([w, low, w], [x, low / 2. + 0.1, z], Paint::Scale).turned([0., 0., 180.]),
-        dome([w * 0.8, 0.2, w * 0.8], [x, low + 0.1, z], Paint::Sac),
+        dome([w, low, w], [x, low / 2., z], Paint::Scale).turned([0., 0., 180.]),
+        dome([w * 0.8, 0.2, w * 0.8], [x, low, z], Paint::Sac),
     ];
     for i in 0..3 {
         let b = i as f64 * 120. + s.next(-20., 20.);
         let [dx, dz] = round(w * 0.42, b);
         pieces.push(
-            pyramid([0.5, 0.8, 0.2], [x + dx, low + 0.4, z + dz], Paint::ScaleLight).turned([
+            pyramid([0.5, 0.8, 0.2], [x + dx, low + 0.3, z + dz], Paint::ScaleLight).turned([
                 -b + 90.,
                 0.,
                 s.next(-12., 12.),
@@ -203,7 +204,7 @@ fn hatched_egg(s: &mut Steady, [x, z]: [f64; 2], w: f64, h: f64, a: f64) -> Vec<
         );
     }
     let [ox, oz] = round(w * 0.95, a + 70.);
-    pieces.push(dome([w, h * 0.5, w], [x + ox, w / 2. + 0.1, z + oz], Paint::Scale).turned([-a, 0., 100.]));
+    pieces.push(dome([w, h * 0.5, w], [x + ox, w / 2., z + oz], Paint::Scale).turned([-a, 0., 100.]));
     pieces
 }
 
@@ -346,15 +347,16 @@ fn dragon_skeleton() -> Made {
     made("dragon skeleton", pieces).first(&[Paint::Bone, Paint::Antler])
 }
 
-/// A nest of heaped boulders and charred branches `d` across: blackened ground and ash inside,
+/// A nest of heaped boulders and charred branches `d` across: ground scorched black, and ash
+/// inside, both staining whatever the floor is,
 /// a ring of rocks with more heaped on them, burnt branches laid round it, a few bones left in it.
 fn stone_nest(s: &mut Steady, k: usize) -> Vec<Piece> {
     let d = [12., 20.][k - 1];
     let r = d / 2. - 1.4;
     let big = [2.6, 3.6][k - 1];
     let mut pieces = vec![
-        post(d + 1., 0.1, [0., 0.05, 0.], Paint::Char),
-        post(d * 0.65, 0.1, [0., 0.1, 0.], Paint::Ash),
+        post(d + 2., 0.1, [0., 0., 0.], Paint::Char).mark(),
+        post(d * 0.7, 0.1, [0., 0., 0.], Paint::Ash).mark(),
     ];
     let n = [9, 14][k - 1];
     for i in 0..n {
@@ -450,17 +452,23 @@ fn stuck_sword([x, y, z]: [f64; 3], roll: f64) -> Vec<Piece> {
 /// The spills: how far each spreads.
 const SPILLS: [f64; 3] = [6., 10., 16.];
 
-/// Gold spilled across the floor `d` across: a low drift of coins with lumps heaped on it, coins
-/// lying loose on its slopes and round its edge, a goblet sunk in it, and in the bigger ones a
-/// crown, a painted shield and swords half sunk.
+/// Gold spilled across the floor `d` across: a low drift of coins with lumps heaped on it, its
+/// middle sunk so its edge meets the floor shallow and fades into it over a scatter of dull gold
+/// dust, coins lying loose on its slopes and round its edge, a goblet sunk in it, and in the bigger
+/// ones a crown, a painted shield and swords half sunk.
 fn hoard_spill(s: &mut Steady, k: usize) -> Vec<Piece> {
     let d = SPILLS[k - 1];
     let h = [0.9, 1.4, 2.2][k - 1];
     let depth = d * 0.8;
-    let mut pieces = vec![sphere([d, h, depth], [0., 0., 0.], Paint::Gold)];
+    // The drift: an oval sunk so its top stands h / 2 up. How high its top is over (x, z).
+    let (middle, half) = (-h * 0.3, h * 0.8);
+    let mut pieces = vec![
+        post(d * 1.25, 0.1, [0., 0., 0.], OLD_GOLD).mark(),
+        sphere([d, half * 2., depth], [0., middle, 0.], Paint::Gold).blend(0.15),
+    ];
     let surface = |x: f64, z: f64| {
         let f = (2. * x / d).powi(2) + (2. * z / depth).powi(2);
-        h / 2. * (1. - f).max(0.).sqrt()
+        (middle + half * (1. - f).max(0.).sqrt()).max(0.)
     };
     if k >= 2 {
         pieces.push(sphere(
@@ -888,11 +896,12 @@ fn chain_anchor() -> Made {
     made("chain anchor", pieces).first(&[Paint::Stone, Paint::Rusty, Paint::Worn])
 }
 
-/// Gold melted by fire and run over the floor, cooled again: low pools run together on a
-/// scorched patch, runnels reaching out from them ending in drops, coins and a goblet stuck in it.
+/// Gold melted by fire and run over the floor, cooled again: low pools run together on the floor
+/// scorched black round them, runnels reaching out from them ending in drops, coins and a goblet
+/// stuck in it.
 fn melted_gold() -> Made {
     let s = &mut Steady::named("lair/melted gold");
-    let mut pieces = vec![post(9., 0.1, [0., 0.05, 0.], Paint::Char)];
+    let mut pieces = vec![post(10., 0.1, [0., 0., 0.], Paint::Char).mark()];
     for [x, z, w, d] in [
         [0., 0., 4.2, 3.4],
         [1.6, -0.9, 2.6, 2.],
@@ -900,7 +909,7 @@ fn melted_gold() -> Made {
         [0.6, 1.5, 1.8, 1.4],
         [-0.9, -1.4, 1.6, 1.3],
     ] {
-        pieces.push(dome([w, 0.24, d], [x, 0.12 + 0.04, z], Paint::Gold).turned([s.next(0., 360.), 0., 0.]));
+        pieces.push(dome([w, 0.24, d], [x, 0.12, z], Paint::Gold).turned([s.next(0., 360.), 0., 0.]));
     }
     let mut runs = vec![];
     for i in 0..6usize {
@@ -916,7 +925,7 @@ fn melted_gold() -> Made {
             i as f64 * 5.,
         )));
         if i.is_multiple_of(2) {
-            pieces.push(dome([0.5, 0.16, 0.45], [x1, 0.13, z1], Paint::Gold));
+            pieces.push(dome([0.5, 0.16, 0.45], [x1, 0.08, z1], Paint::Gold));
         }
     }
     pieces.push(tubes(&runs, Paint::Gold, Section::POLE));
@@ -927,7 +936,7 @@ fn melted_gold() -> Made {
         } else {
             Paint::Gold
         };
-        pieces.push(coin([x, 0.26, z], s.next(0., 360.), s.next(20., 50.), paint));
+        pieces.push(coin([x, 0.22, z], s.next(0., 360.), s.next(20., 50.), paint));
     }
     pieces.push(
         post(0.5, 0.7, [-0.8, 0.3, -0.2], Paint::Bronze)
@@ -1451,9 +1460,10 @@ fn jewellery_scatter(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// Egg shell bits: shards of hatched dragon eggshell, some lying scale side up, some showing
-/// their pale insides, a few the lighter shell of a scale's keel, a scrap of dried membrane among them. The second spreads wider, with a big
-/// curved piece rocking on its back and the membrane still wet in places.
+/// Egg shell bits: shards of hatched dragon eggshell, some lying scale side up, some showing their
+/// pale insides, a few the lighter shell of a scale's keel, a scrap of dried membrane among them.
+/// The second spreads wider, with a big curved piece rocking on its back and the membrane still wet
+/// in places.
 fn egg_shell_bits(s: &mut Steady, k: usize) -> Vec<Piece> {
     let n = [7, 11][k - 1];
     let w = [1.8, 2.8][k - 1];
@@ -1595,11 +1605,11 @@ fn dented_helm() -> Made {
 
 /// A half-melted sword: a sword caught in dragonfire and dropped, its grip burned to char, its
 /// guard warped, its blade blued and straw-coloured where the heat reached and slumped toward
-/// its point into a cooled puddle of steel, on a scorched floor.
+/// its point into a cooled puddle of steel, the floor scorched black under it.
 fn half_melted_sword() -> Made {
     let s = &mut Steady::named("lair/half-melted sword");
     let mut pieces = vec![
-        patch(s, 2.2, 1.6, [0.9, 0.02, 0.], Paint::Char),
+        patch(s, 2.6, 1.9, [0.9, 0., 0.], Paint::Char).mark(),
         sphere([0.18, 0.16, 0.18], [-1.25, 0.08, 0.], Paint::Bronze),
         rod(0.12, 0.6, [-0.88, 0.07, 0.], Paint::Char, 0., 0.),
         cuboid([0.12, 0.12, 0.42], [-0.55, 0.07, -0.16], Paint::Worn).turned([12., 0., 0.]),
@@ -1667,18 +1677,18 @@ fn smouldering_bedding() -> Made {
 fn scorch_puddle() -> Made {
     let s = &mut Steady::named("lair/scorch puddle");
     let mut pieces = vec![
-        patch(s, 4.4, 3.6, [0., 0.02, 0.], Paint::Char),
-        patch(s, 2.2, 1.8, [0.1, 0.03, 0.], FUSED),
+        patch(s, 4.4, 3.6, [0., 0., 0.], Paint::Char).mark(),
+        patch(s, 2.2, 1.8, [0.1, 0., 0.], FUSED).mark(),
         dome([1.2, 0.1, 0.9], [-0.2, 0.05, -0.1], FUSED),
     ];
     for i in 0..5usize {
         let a = i as f64 * 72. + s.next(-20., 20.);
         let [x, z] = round(s.next(2.1, 2.5), a);
         let (w, d) = (s.next(0.9, 1.4), s.next(0.4, 0.6));
-        pieces.push(patch(s, w, d, [x, 0.02, z], Paint::Char));
+        pieces.push(patch(s, w, d, [x, 0., z], Paint::Char).mark());
         if i.is_multiple_of(2) {
             let [x, z] = round(1.75, a + 30.);
-            pieces.push(patch(s, 0.8, 0.5, [x, 0.025, z], Paint::Ash));
+            pieces.push(patch(s, 0.8, 0.5, [x, 0., z], Paint::Ash).mark());
         }
     }
     // Fire still licking along its +x edge.

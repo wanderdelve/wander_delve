@@ -24,9 +24,13 @@ pub fn build() -> Vec<Made> {
     ]
 }
 
-/// A ring of `n` stones `r` out round a fire, and its coals.
+/// A ring of `n` stones `r` out round a fire, the ground scorched black round it, and its coals
+/// heaped low in its middle, fading into the ground.
 fn hearth(n: usize, r: f64) -> Vec<Piece> {
-    let mut pieces = vec![post(r * 0.9, 0.15, [0., 0.08, 0.], Paint::Coals)];
+    let mut pieces = vec![
+        post(r * 3.2, 0.1, [0., 0., 0.], Paint::Char).mark(),
+        sphere([r * 1.1, 0.4, r * 1.1], [0., -0.08, 0.], Paint::Coals).blend(0.08),
+    ];
     for k in 0..n {
         let a = k as f64 * TAU / n as f64;
         pieces.push(

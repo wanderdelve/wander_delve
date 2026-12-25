@@ -33,7 +33,7 @@ pub fn build() -> Vec<Made> {
     for (k, m) in set(NAME, "giant mushroom tree", 3, tree).into_iter().enumerate() {
         let tall = TREES[k];
         all.push(
-            m.first(&[CAPS[k], Paint::Bone, Paint::Soil])
+            m.first(&[CAPS[k], Paint::Bone])
                 .with(
                     "light",
                     light(
@@ -52,7 +52,7 @@ pub fn build() -> Vec<Made> {
     {
         let cap = [Paint::Violet, Paint::CapTeal][k];
         all.push(
-            m.first(&[cap, Paint::Bone, Paint::Soil])
+            m.first(&[cap, Paint::Bone])
                 .see_through()
                 .tagged(&["mushroom", "fungal", "cave"]),
         );
@@ -63,7 +63,7 @@ pub fn build() -> Vec<Made> {
     {
         let shine = if k == 2 { WARM } else { COOL };
         all.push(
-            m.first(&[Paint::Bone, Paint::Soil, Paint::Moss])
+            m.first(&[Paint::Bone, Paint::Moss])
                 .with("light", light(shine, 15., 0.7, [0., 1., 0.]))
                 .walk_through()
                 .see_through()
@@ -210,9 +210,10 @@ fn bracket(size: [f64; 3], at: [f64; 3], paint: Paint, turn: [f64; 3]) -> Piece 
 /// The trees' heights, in feet.
 const TREES: [f64; 3] = [10., 18., 30.];
 
-/// A giant mushroom tree: a thick pale stalk leaning out of a mound of dark soil on spreading
-/// roots, a broad domed cap with pale spots, glowing gills under it, one or two smaller caps
-/// branching off the stalk, spores drifting down.
+/// A giant mushroom tree: a thick pale stalk leaning out of a low hump of the floor on spreading
+/// roots, the hump sunk so its sides meet the floor shallow with no rim, a broad domed cap with
+/// pale spots, glowing gills under it, one or two smaller caps branching off the stalk, spores
+/// drifting down.
 fn tree(s: &mut Steady, k: usize) -> Vec<Piece> {
     let tall = TREES[k - 1];
     let paint = CAPS[k - 1];
@@ -221,7 +222,7 @@ fn tree(s: &mut Steady, k: usize) -> Vec<Piece> {
     let r0 = [0.7, 1.1, 1.7][k - 1];
     let lean = tall * 0.1;
     let head = [lean, tall - h * 1.1, 0.];
-    let mut pieces = vec![sphere([r0 * 6., r0 * 1.4, r0 * 5.4], [0., 0., 0.], Paint::Soil)];
+    let mut pieces = vec![sphere([r0 * 7., r0 * 2.4, r0 * 6.4], [0., -r0 * 0.6, 0.], Paint::Soil).ground()];
     pieces.push(tubes(
         &[tube(stalk([0., 0., 0.], head, r0, r0 * 0.7, k as f64 * 11.))],
         Paint::Bone,
@@ -292,12 +293,13 @@ fn tree(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// A cluster of tall thin mushrooms: three or five pale stalks 6 to 12 ft up out of a mound,
-/// leaning apart, each with a small cap glowing underneath.
+/// A cluster of tall thin mushrooms: three or five pale stalks 6 to 12 ft up out of a low hump of
+/// the floor, sunk so it meets the floor with no rim, leaning apart, each with a small cap glowing
+/// underneath.
 fn tall_stalks(s: &mut Steady, k: usize) -> Vec<Piece> {
     let n = [3, 5][k - 1];
     let paint = [Paint::Violet, Paint::CapTeal][k - 1];
-    let mut pieces = vec![sphere([3.6, 1.0, 3.2], [0., 0., 0.], Paint::Soil)];
+    let mut pieces = vec![sphere([4.4, 1.4, 4.], [0., -0.35, 0.], Paint::Soil).ground()];
     let mut stems = vec![];
     for i in 0..n {
         let a = i as f64 / n as f64 * 360. + s.next(-20., 20.);
@@ -319,17 +321,18 @@ fn tall_stalks(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// A clump of small glowing mushrooms on a mound of soil and moss, 1 to 3 ft high, their caps
-/// shining pale teal, or amber for the third.
+/// A clump of small glowing mushrooms on a low hump of the floor capped with moss, the hump sunk so
+/// it meets the floor with no rim, 1 to 3 ft high, their caps shining pale teal, or amber for the
+/// third.
 fn glowing_cluster(s: &mut Steady, k: usize) -> Vec<Piece> {
     let n = [5, 7, 9][k - 1];
     let w = [1.6, 2.4, 3.2][k - 1];
     let glow = if k == 3 { AMBER } else { GILLS };
     let mut pieces = vec![
-        sphere([w * 1.4, w * 0.4, w * 1.2], [0., 0., 0.], Paint::Soil),
+        sphere([w * 1.7, w * 0.7, w * 1.5], [0., -w * 0.15, 0.], Paint::Soil).ground(),
         sphere(
             [w * 0.8, w * 0.3, w * 0.7],
-            [w * 0.2, 0.04, -w * 0.1],
+            [w * 0.2, w * 0.08, -w * 0.1],
             Paint::Moss,
         ),
     ];
@@ -391,8 +394,9 @@ fn shelf_fungus(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// Big round puffballs on a bed of moss: the first three whole, the second burst open at its top,
-/// its torn skin curling back round brown spore mass, a cloud of spores puffing out.
+/// Big round puffballs on a low swell of the floor, moss staining the floor round them: the first
+/// three whole, the second burst open at its top, its torn skin curling back round brown spore
+/// mass, a cloud of spores puffing out.
 fn puffball(s: &mut Steady, k: usize) -> Vec<Piece> {
     let mut pieces = vec![];
     if k == 1 {
@@ -410,12 +414,12 @@ fn puffball(s: &mut Steady, k: usize) -> Vec<Piece> {
                 ));
             }
         }
-        pieces.insert(1, sphere([6., 0.4, 4.5], [0.3, 0., 0.6], Paint::Moss));
-        pieces.insert(1, sphere([2.0, 0.5, 1.6], [0., 0.05, 0.], Paint::Soil));
+        pieces.insert(1, sphere([6.5, 0.1, 5.], [0.3, 0., 0.6], Paint::Moss).mark());
+        pieces.insert(1, sphere([3.2, 0.9, 2.6], [0., -0.25, 0.], Paint::Soil).ground());
     } else {
         let w = 4.;
         pieces.push(sphere([w, w * 0.7, w], [0., w * 0.3, 0.], Paint::Shell));
-        pieces.push(sphere([w * 0.95, 0.5, w * 0.9], [0., 0.05, 0.], Paint::Soil));
+        pieces.push(sphere([w * 1.3, 0.9, w * 1.2], [0., -0.25, 0.], Paint::Soil).ground());
         pieces.push(sphere(
             [w * 0.55, w * 0.25, w * 0.55],
             [0., w * 0.62, 0.],
@@ -430,7 +434,7 @@ fn puffball(s: &mut Steady, k: usize) -> Vec<Piece> {
                 s.next(25., 40.),
             ]));
         }
-        pieces.push(sphere([6., 0.4, 4.5], [0.5, 0., -0.3], Paint::Moss));
+        pieces.push(sphere([6.5, 0.1, 5.], [0.5, 0., -0.3], Paint::Moss).mark());
         pieces.push(sphere([1.4, 1.1, 1.4], [2.6, 0.5, 1.2], Paint::Shell));
         pieces.push(
             Piece::new("cloud", [5., 7., 5.], [0., 5.5, 0.], SPORE)
@@ -447,12 +451,13 @@ fn puffball(s: &mut Steady, k: usize) -> Vec<Piece> {
 }
 
 /// A spore vent: a mound of fungal flesh with a lipped throat glowing at its top, small caps
-/// sprouting round its flanks, a slow cloud of glowing motes rising out of it.
+/// sprouting round its flanks, a slow cloud of glowing motes rising out of it. The mound is sunk
+/// so its foot fades into the floor, over a film of settled spores round it.
 fn spore_vent() -> Made {
     let mut s = Steady::named("fungal/spore vent");
     let mut pieces = vec![
-        sphere([7., 3.2, 6.4], [0., 0.6, 0.], Paint::CapTeal),
-        sphere([5., 2., 4.6], [0., 0., 0.], Paint::Soil),
+        stain(10., 9., [0., 0.], SETTLED),
+        sphere([7., 3.8, 6.4], [0., 0.3, 0.], Paint::CapTeal).blend(0.4),
         post(2.8, 0.7, [0., 2.2, 0.], Paint::CapTeal).tapered(0.75),
         post(1.6, 0.15, [0., 2.6, 0.], GILLS),
     ];
@@ -470,7 +475,7 @@ fn spore_vent() -> Made {
         ));
     }
     pieces.push(spores([3., 14., 3.], [0., 9.5, 0.], 40, "rise").with("cycle", json!(10.0)));
-    made("spore vent", pieces).first(&[Paint::CapTeal, Paint::Soil, Paint::Bone])
+    made("spore vent", pieces).first(&[Paint::CapTeal, Paint::Bone, SETTLED])
 }
 
 /// A mat of mycelium over the floor: white threads branching out across it, a few denser tufts
@@ -918,9 +923,9 @@ fn spot(s: &mut Steady, w: f64, d: f64, side: bool) -> [f64; 2] {
     }
 }
 
-/// A flat stain on the ground, `w` by `d`.
+/// A flat stain on the ground, `w` by `d`, fading out into whatever's beneath.
 fn stain(w: f64, d: f64, at: [f64; 2], paint: Paint) -> Piece {
-    sphere([w, 0.1, d], [at[0], 0., at[1]], paint)
+    sphere([w, 0.1, d], [at[0], 0., at[1]], paint).mark()
 }
 
 /// Cap litter: fallen caps and broken stalks scattered over damp ground, crowded at one end, a
@@ -1166,7 +1171,7 @@ fn mycelium_threads(s: &mut Steady, k: usize) -> Vec<Piece> {
 fn harvested_stumps(s: &mut Steady, k: usize) -> Vec<Piece> {
     let n = [3, 6][k - 1];
     let w = [0.9, 1.5][k - 1];
-    let mut pieces = vec![sphere([w * 1.5, 0.3, w * 1.2], [0., -0.04, 0.], Paint::Soil)];
+    let mut pieces = vec![stain(w * 1.8, w * 1.5, [0., 0.], DAMP)];
     for i in 0..n {
         let [x, z] = spot(s, w, w * 0.8, false);
         let d = s.next(0.22, 0.38);
@@ -1175,7 +1180,7 @@ fn harvested_stumps(s: &mut Steady, k: usize) -> Vec<Piece> {
         pieces.push(post(d * 1.25, h, [x, h / 2., z], OLD_STALK).tapered(0.8));
         pieces.push(post(d, 0.1, [x, h + 0.02, z], CUT).turned([0., 0., cut]));
         if i == 0 {
-            pieces.push(stain(d * 1.6, d * 1.3, [x + 0.1, z + 0.1], CUT));
+            pieces.push(sphere([d * 1.6, 0.1, d * 1.3], [x + 0.1, 0., z + 0.1], CUT));
         }
     }
     let [x, z] = spot(s, w * 1.6, w, true);
@@ -1191,7 +1196,7 @@ fn harvested_stumps(s: &mut Steady, k: usize) -> Vec<Piece> {
 /// an eye socket.
 fn mushrooms_on_skull() -> Made {
     let mut s = Steady::named("fungal/mushrooms on a skull");
-    let mut pieces = vec![sphere([1.4, 0.16, 1.2], [0.1, 0., 0.05], Paint::Moss)];
+    let mut pieces = vec![stain(1.8, 1.5, [0.1, 0.05], Paint::Moss)];
     pieces.extend(
         crate::remains::skull(0.7, [0., 0.3, 0.], 25.)
             .into_iter()
