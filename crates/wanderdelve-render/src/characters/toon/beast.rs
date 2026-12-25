@@ -55,6 +55,7 @@ pub mod crawler;
 pub mod dragon;
 pub mod eyeshaug;
 pub mod fish;
+pub mod giant;
 pub mod ite;
 pub mod revenant;
 pub mod serpent;
