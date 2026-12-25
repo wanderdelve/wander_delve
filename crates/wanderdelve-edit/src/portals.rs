@@ -274,7 +274,8 @@ impl Editing {
     }
 
     /// Places an end of portal `name` at `at`, [x, z], standing on the ground unless `set` gives its
-    /// height, which it has to in a dungeon, with the rest of `set`. Gives it as placed.
+    /// height, which it has to in a dungeon, with the rest of `set`. Dropped near a doorway, unless
+    /// `set` sizes it, it's fitted into it. Gives it as placed.
     pub fn add_portal(&mut self, name: &str, at: [f64; 2], set: &PortalChange) -> Result<Portal, String> {
         if set.y.is_none() {
             self.stands_at(at, None)?;
@@ -297,14 +298,28 @@ impl Editing {
             at: Some(at),
             ..set.clone()
         };
-        let p = self.portal_with(p, &set)?;
+        let mut p = self.portal_with(p, &set)?;
+        self.fit_doorway(&mut p, &set);
         self.put_rows(KIND, std::slice::from_ref(&p), &[])?;
         Ok(p)
     }
 
-    /// Sets what `change` gives of end `id`. Gives it as changed.
+    /// Fits end `p`, put where `change` says, into the doorway it was dropped near, facing the way
+    /// through it nearer its own, if any and if `change` doesn't size it itself.
+    fn fit_doorway(&mut self, p: &mut Portal, change: &PortalChange) {
+        if change.at.is_none() || change.size.is_some() {
+            return;
+        }
+        if let Some(d) = self.doorway_near(p.at) {
+            d.fit(p);
+        }
+    }
+
+    /// Sets what `change` gives of end `id`. Moved near a doorway, unless `change` sizes it, it's
+    /// fitted into it. Gives it as changed.
     pub fn change_portal(&mut self, id: &str, change: &PortalChange) -> Result<Portal, String> {
-        let p = self.portal_with(self.portal(id)?, change)?;
+        let mut p = self.portal_with(self.portal(id)?, change)?;
+        self.fit_doorway(&mut p, change);
         self.put_rows(KIND, std::slice::from_ref(&p), &[])?;
         Ok(p)
     }
