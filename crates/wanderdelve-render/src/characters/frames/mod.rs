@@ -14,6 +14,7 @@ pub mod crawler;
 pub mod dragon;
 pub mod eyeshaug;
 pub mod fish;
+pub mod ite;
 pub mod quadruped;
 pub mod serpent;
 pub mod shaug;
@@ -52,6 +53,7 @@ pub enum Frame {
     Strider,
     Eyeshaug,
     Shaug,
+    Ite,
 }
 
 /// The frame bodies on a skeleton are built by, or None for a humanoid's, or one not built yet,
@@ -69,6 +71,7 @@ pub fn frame_of(skeleton: &str) -> Option<Frame> {
         "strider" => Frame::Strider,
         "eyeshaug" => Frame::Eyeshaug,
         "shaug" => Frame::Shaug,
+        "ite" => Frame::Ite,
         _ => return None,
     })
 }
@@ -76,7 +79,7 @@ pub fn frame_of(skeleton: &str) -> Option<Frame> {
 /// Whether body `name` is built of the new bodies' parts rather than the old client's: every
 /// animal family and the slimes, but not the wisp or the creatures on a person's skeleton.
 pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
-    const FAMILIES: [&str; 17] = [
+    const FAMILIES: [&str; 18] = [
         "canine",
         "feline",
         "ursine",
@@ -93,6 +96,7 @@ pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
         "bat",
         "eyeshaug",
         "shaug",
+        "ite",
         "slime",
     ];
     let name = name.strip_prefix("core:").unwrap_or(name);
@@ -123,6 +127,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         Frame::Strider => strider::mesh(look, bodies),
         Frame::Eyeshaug => eyeshaug::mesh(look, bodies),
         Frame::Shaug => shaug::mesh(look, bodies),
+        Frame::Ite => ite::mesh(look, bodies),
     }
 }
 
@@ -140,6 +145,7 @@ pub fn posed(look: &Look, bodies: &Bodies) -> Vec<Posed> {
         Some(Frame::Strider) => strider::clips(look, bodies),
         Some(Frame::Eyeshaug) => eyeshaug::clips(look, bodies),
         Some(Frame::Shaug) => shaug::clips(look, bodies),
+        Some(Frame::Ite) => ite::clips(look, bodies),
         None => Vec::new(),
     }
 }
@@ -175,6 +181,7 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
         Some(Frame::Strider) => strider::roles(look, bodies),
         Some(Frame::Eyeshaug) => eyeshaug::roles(look, bodies),
         Some(Frame::Shaug) => shaug::roles(look, bodies),
+        Some(Frame::Ite) => ite::roles(look, bodies),
         None => Vec::new(),
     }
 }
@@ -366,6 +373,7 @@ pub fn scaled(out: MeshOut, canonical: &[Bone], s: f64, glow: bool) -> BodyMesh 
         scale: s,
         glow,
         glows: Vec::new(),
+        flows: Vec::new(),
         tinted: out.tinted,
         parts: out.parts,
         part_names: out.part_names,

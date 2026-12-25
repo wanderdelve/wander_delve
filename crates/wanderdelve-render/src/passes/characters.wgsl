@@ -75,12 +75,30 @@ struct FigureOut {
     @location(11) @interpolate(flat) mark_b: vec4<u32>,
 }
 
+// How a flowing tongue bends now, `along` the way to its tip: each way by two speeds out of
+// step, as flowing.wgsl sways objects' flames.
+fn flow_sway(along: f32, seed: f32) -> vec3<f32> {
+    let t = frame.drift.z * 6.2831853;
+    let a = along * 2.5;
+    return vec3<f32>(
+        sin(t * 0.85 + a * 2.1 + seed) * 0.6 + sin(t * 1.4 + a * 3.3 + seed * 1.9) * 0.4,
+        (sin(t * 1.2 + seed * 3.1) * 0.6 + sin(t * 1.95 + seed * 5.7) * 0.4) * 0.7,
+        sin(t * 0.65 + a * 1.7 - seed * 1.3) * 0.6 + sin(t * 1.55 + a * 2.9 + seed * 0.7) * 0.4,
+    );
+}
+
 @vertex
 fn vs(in: FigureIn) -> FigureOut {
     let w = in.weights;
     let skin = bone(in.first + in.bone_ids.x) * w.x + bone(in.first + in.bone_ids.y) * w.y
         + bone(in.first + in.bone_ids.z) * w.z + bone(in.first + in.bone_ids.w) * w.w;
-    let at = (skin * vec4<f32>(in.at, 1.0)).xyz;
+    var at = (skin * vec4<f32>(in.at, 1.0)).xyz;
+    if in.flags.y > 1.5 {
+        // A flowing tongue sways at its tip, each on its own.
+        let share = in.pattern_at.z;
+        let seed = f32(in.mark_b.y) * 1.7;
+        at += flow_sway(share, seed) * bitcast<f32>(in.mark_b.x) * share * share;
+    }
     var out: FigureOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
@@ -330,7 +348,40 @@ fn with_mark(color: vec3<f32>, mark: vec4<u32>, p: vec3<f32>, up: f32) -> vec3<f
     return mix(color, tint, marked(p, scale, vec4<f32>(style, ab.x, ab.y, f32(mark.w)), up));
 }
 
+// A flowing surface's corner (flame 1, lava 2): its pattern rising along it, brighter toward its
+// tip, and a flame eaten away toward its tip and its edges, as flowing.wgsl draws objects'.
+fn flowing(in: FigureOut) -> vec4<f32> {
+    let kind = round(in.glow - 1.0);
+    let round_by = in.rest.x;
+    let along = in.rest.y;
+    let share = in.rest.z;
+    let seed = f32(in.mark_b.y);
+    let lava = kind > 1.5;
+    let speed = select(1.4, 0.25, lava);
+    let grain = select(0.6, 1.6, lava);
+    let p = vec3<f32>(round_by * 4.0, (along - speed * frame.drift.z) / grain, seed * 3.7);
+    let base = fbm(p + 0.5 * vec3<f32>(noise(p * 1.9), 0.0, 0.0));
+    var color = in.color * (1.0 + 0.55 * (base - 0.5) * 2.0);
+    if lava {
+        // Crusting dark where it cools, white-hot where it runs.
+        let hot = smoothstep(0.38, 0.68, base);
+        color = mix(in.color * 0.3, min(in.color * 1.5 + vec3<f32>(0.2, 0.12, 0.0), vec3<f32>(1.0)), hot);
+    } else {
+        color = min(color * mix(0.7, 1.3, share), vec3<f32>(1.0));
+        let to_eye = normalize(frame.camera.xyz - in.at);
+        let facing = abs(dot(normalize(in.smooth_normal), to_eye));
+        let eaten = 0.55 * smoothstep(0.0, 1.0, share) + 0.7 * (1.0 - pow(facing, 0.7));
+        if base * 0.9 + 0.1 < eaten {
+            discard;
+        }
+    }
+    return vec4<f32>(fogged(to_srgb(color), in.at), 1.0);
+}
+
 fn drawn(in: FigureOut) -> vec4<f32> {
+    if in.glow > 1.5 {
+        return flowing(in);
+    }
     var color = in.color;
     let up = normalize(in.smooth_normal).y;
     color = with_mark(color, in.mark_a, in.rest, up);

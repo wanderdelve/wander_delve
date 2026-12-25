@@ -68,6 +68,17 @@ impl FigureMesh {
                         .unwrap_or(body.positions[i * 3 + k])
                 }),
             })
+            .enumerate()
+            .map(|(i, mut v)| {
+                // A flowing corner: its surface past glow's 1, where it is on its pattern where
+                // its marks would be drawn from, and its sway and seed in its second mark.
+                if let Some(f) = body.flows.get(i).filter(|f| f[0] > 0.0) {
+                    v.flags[1] = 1.0 + f[0];
+                    v.pattern_at = [f[1], f[2], f[3]];
+                    v.marks = [[0; 4], [f[4].to_bits(), f[5] as u32, 0, 0]];
+                }
+                v
+            })
             .collect();
         let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
         for p in body.positions.chunks(3) {

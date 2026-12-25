@@ -427,6 +427,8 @@ struct Build {
     /// Each corner's wear, one more than its place in `wear_list`, 0 for none, when steady.
     wears: Vec<u16>,
     wear_list: Vec<Wear>,
+    /// Each corner's flow (`BodyMesh::flows`), kept only once a flowing face is made.
+    flows: Vec<[f32; 6]>,
 }
 
 /// How a piece of armor is worn: fine, tattered (faded, patched, holed, its hems torn) or savage
@@ -509,6 +511,27 @@ impl Build {
             self.wears.push(noted);
             self.mails.push(self.mail);
             self.glows.push(self.glowing);
+            if !self.flows.is_empty() {
+                self.flows.push([0.0; 6]);
+            }
+        }
+    }
+
+    /// A face of a flowing surface, glowing, each corner's flow given.
+    fn flow_tri(&mut self, p: [Vec3; 3], b: [Skin; 3], flows: [[f32; 6]; 3]) {
+        if self.flows.is_empty() {
+            self.flows = vec![[0.0; 6]; self.corners.len()];
+        }
+        for k in 0..3 {
+            self.corners.push(p[k]);
+            self.colors.push([0.5; 3]);
+            self.skins.push(b[k]);
+            self.parts.push(self.part);
+            self.regions.push(self.region);
+            self.wears.push(0);
+            self.mails.push(false);
+            self.glows.push(true);
+            self.flows.push(flows[k]);
         }
     }
 
@@ -945,6 +968,7 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
         scale: look.height / 6.0,
         glow: false,
         glows: b.glows,
+        flows: Vec::new(),
         tinted: Vec::new(),
         parts: b.parts,
         part_names: PARTS.map(String::from).to_vec(),

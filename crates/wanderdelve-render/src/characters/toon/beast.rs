@@ -55,6 +55,7 @@ pub mod crawler;
 pub mod dragon;
 pub mod eyeshaug;
 pub mod fish;
+pub mod ite;
 pub mod serpent;
 pub mod shaug;
 pub mod slime;
@@ -2831,6 +2832,7 @@ fn finish(
         scale: s,
         glow: false,
         glows: Vec::new(),
+        flows: Vec::new(),
         tinted: Vec::new(),
         parts: vec![0; n],
         part_names: vec!["body".into()],

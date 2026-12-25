@@ -32,7 +32,7 @@ pub(in super::super) fn with_variants(
     }
     hydra.shape.insert("breath".into(), false.into());
     bodies.insert("dragon-hydra", hydra);
-    for (name, body) in shaugs() {
+    for (name, body) in shaugs().into_iter().chain(ites()) {
         bodies.insert(name, body);
     }
     bodies
@@ -69,6 +69,31 @@ pub(in super::super) fn shaugs() -> Vec<(String, crate::characters::bodies::Body
             )
         })
         .collect()
+}
+
+/// An elemental of every kind in its own element, and some in others: tinted elements, glowing
+/// or not, so flowing flames and lava are built too.
+pub(in super::super) fn ites() -> Vec<(String, crate::characters::bodies::BodyDef)> {
+    let mut out: Vec<_> = super::ite::KINDS
+        .iter()
+        .map(|kind| {
+            (
+                format!("ite-{kind}"),
+                made("ite", serde_json::json!({"kind": kind})),
+            )
+        })
+        .collect();
+    for (kind, element, glow) in [
+        ("hound", "flame", true),
+        ("ooze", "liquid", true),
+        ("serpent", "liquid", false),
+        ("candle", "flame", false),
+        ("cloud", "vapor", false),
+    ] {
+        let shape = serde_json::json!({"kind": kind, "element": element, "glow": glow});
+        out.push((format!("ite-{kind}-{element}"), made("ite", shape)));
+    }
+    out
 }
 
 /// Holds the frames of the fixture's cases on `skeletons` to the old client's, panicking with

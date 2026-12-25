@@ -90,3 +90,23 @@ fn faces_meeting_gently_shade_as_one_and_sharp_edges_stay_hard() {
     // The face at a right angle keeps its own.
     assert_eq!(normals[6], [-1.0, 0.0, 0.0]);
 }
+
+#[test]
+fn a_flowing_corner_carries_its_surface_and_where_it_is_on_it() {
+    let bodies = super::frames::tests::with_variants(super::frames::tests::creature_bodies());
+    let look = Look::from_value(&serde_json::json!({"body": "ite-hound-flame", "coloration": "abyss"}));
+    let body = super::frames::mesh(&look, &bodies).unwrap();
+    let mesh = FigureMesh::of(&body);
+    let flowing: Vec<usize> = (0..body.flows.len())
+        .filter(|&i| body.flows[i][0] > 0.0)
+        .collect();
+    assert!(!flowing.is_empty(), "its mane and tail are flames");
+    for &i in &flowing {
+        let (f, v) = (body.flows[i], mesh.vertices[i]);
+        assert_eq!(v.flags[1], 1.0 + f[0], "its surface past glow");
+        assert_eq!(v.pattern_at, [f[1], f[2], f[3]]);
+        assert_eq!(v.marks, [[0; 4], [f[4].to_bits(), f[5] as u32, 0, 0]]);
+    }
+    let still = (0..mesh.vertices.len()).find(|i| !flowing.contains(i)).unwrap();
+    assert!(mesh.vertices[still].flags[1] <= 1.0, "the rest isn't flowing");
+}

@@ -139,6 +139,10 @@ pub struct BodyMesh {
     /// The corners that shine by themselves, as a monster's eyes do, by their place; none where
     /// it's empty.
     pub glows: Vec<bool>,
+    /// The corners on a flowing surface, as flames are, by their place; none where it's empty.
+    /// Each is its surface (0 none, 1 flame, 2 lava), how far round its tube (0 to 1), how far
+    /// along in feet, the share of the way to its tip, how far its tip sways in feet, and a seed.
+    pub flows: Vec<[f32; 6]>,
     /// The corners colored from the skin, darkened, for lips and scars, that the old client left
     /// with no color, by their place.
     pub tinted: Vec<usize>,
@@ -1092,6 +1096,7 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
         scale,
         glow: false,
         glows: Vec::new(),
+        flows: Vec::new(),
         tinted: out.tinted,
         parts: out.parts,
         part_names: out.part_names,
