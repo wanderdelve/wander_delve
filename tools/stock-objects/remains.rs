@@ -655,20 +655,17 @@ fn blood(r: &mut Steady, n: usize) -> Vec<Piece> {
         .collect()
 }
 
-/// A blackened ring where a fire burnt, ash in its middle.
+/// A blackened patch where a fire burnt, fading out ragged into the ground, ash in its middle,
+/// all of it lying on whatever the ground is.
 fn scorch_mark() -> Made {
     let r = &mut Steady::named("remains/scorch mark");
     let mut pieces = vec![
-        post(6., 0.1, [0., 0.01, 0.], Paint::Char),
-        post(4.4, 0.1, [0.2, 0.02, 0.1], Paint::Fixed("#3a302a")),
+        post(6.5, 0.1, [0., 0., 0.], Paint::Char).mark(),
+        post(4.4, 0.1, [0.2, 0., 0.1], Paint::Fixed("#3a302a")).mark(),
     ];
     for _ in 0..4 {
         let [x, z] = scatter(r, 1.4);
-        pieces.push(sphere(
-            [r.next(0.6, 1.1), 0.15, r.next(0.6, 1.)],
-            [x, 0.04, z],
-            Paint::Ash,
-        ));
+        pieces.push(sphere([r.next(0.8, 1.4), 0.1, r.next(0.8, 1.3)], [x, 0., z], Paint::Ash).mark());
     }
     made("scorch mark", pieces).first(&[Paint::Char, Paint::Ash])
 }

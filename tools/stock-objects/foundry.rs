@@ -1086,16 +1086,12 @@ fn curl([x, z]: [f64; 2], yaw: f64, rr: f64, long: f64, turns: f64) -> Tube {
 }
 
 /// Slag splattered on the floor where a pour slopped over: dribs and teardrops of it gone hard,
-/// pointing away from where it fell, a few rusting, on a sooty stain; 1 small, 2 and 3 wider
-/// and thicker.
+/// pointing away from where it fell, a few rusting, on a sooty stain fading into the floor; 1
+/// small, 2 and 3 wider and thicker.
 fn slag_splatter(s: &mut Steady, k: usize) -> Vec<Piece> {
     let n = [8, 12, 16][k - 1];
     let reach = [1.2, 1.8, 2.4][k - 1];
-    let mut pieces = vec![sphere(
-        [reach * 0.7, 0.1, reach * 0.45],
-        [-reach * 0.3, 0., 0.],
-        SOOT,
-    )];
+    let mut pieces = vec![sphere([reach * 1.1, 0.1, reach * 0.75], [-reach * 0.3, 0., 0.], SOOT).mark()];
     for i in 0..n {
         let [x, z] = clump(s, [reach, reach * 0.6]);
         let near = (1. - ((x + reach * 0.3).hypot(z) / reach)).max(0.);
@@ -1106,7 +1102,7 @@ fn slag_splatter(s: &mut Steady, k: usize) -> Vec<Piece> {
             _ => Paint::Crust,
         };
         pieces.push(
-            sphere([c * 1.6, s.next(0.1, 0.16), c], [x, 0.03, z], paint).turned([
+            sphere([c * 1.6, s.next(0.1, 0.16), c], [x, 0., z], paint).turned([
                 yaw_to([x + reach * 0.3, z]),
                 0.,
                 0.,

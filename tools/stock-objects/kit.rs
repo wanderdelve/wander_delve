@@ -291,6 +291,17 @@ impl Piece {
         self.with("taper", json!(taper))
     }
 
+    /// Drawn as the ground or floor beneath wherever it's placed, in place of its paint.
+    pub fn ground(self) -> Piece {
+        self.with("ground", json!(true))
+    }
+
+    /// Lying on the ground or floor beneath as a stain, its paint fading into it toward its
+    /// outline.
+    pub fn mark(self) -> Piece {
+        self.with("mark", json!(true))
+    }
+
     /// A hole carved out of every piece it overlaps, its faces taking the hole's paint.
     pub fn hole(mut self) -> Piece {
         self.cut = true;

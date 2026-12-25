@@ -104,8 +104,9 @@ fn hanging(r: &mut Steady, top: f64, spread: [f64; 2], n: usize) -> Made {
     made("stalactites", pieces)
 }
 
-/// Stalagmites rising `high` from a splash of stone: `n` in a spread, the first the tallest in
-/// two or three tiers, each blunt and rounded on top, wet where the drip lands.
+/// Stalagmites rising `high` from a low hump of the floor they grow from: `n` in a spread, the
+/// first the tallest in two or three tiers, each blunt and rounded on top, wet where the drip
+/// lands, their feet sunk into the hump.
 fn standing(r: &mut Steady, high: f64, spread: [f64; 2], n: usize) -> Made {
     let mut pieces = vec![];
     let thick = (spread[0].min(spread[1]) * 0.6).clamp(1.5, 2.6);
@@ -115,8 +116,8 @@ fn standing(r: &mut Steady, high: f64, spread: [f64; 2], n: usize) -> Made {
         let (h, d) = (high * share, thick * share.sqrt());
         let tiers = if k == 0 { 2 + usize::from(h > 7.5) } else { 1 };
         let dome = (d * 0.55).max(0.5);
-        let mut y = 0.;
-        let each = (h - dome * 0.5) / tiers as f64;
+        let mut y = -SUNK;
+        let each = (h + SUNK - dome * 0.5) / tiers as f64;
         for t in 0..tiers {
             let wide = d * (1. - 0.2 * t as f64);
             let body = post(wide, each, [x, y + each / 2., z], Paint::Limestone).tapered(0.72);
@@ -134,10 +135,14 @@ fn standing(r: &mut Steady, high: f64, spread: [f64; 2], n: usize) -> Made {
             Paint::WetStone,
         ));
     }
-    let splash = [spread[0] * 1.05, 0.8, spread[1] * 1.05];
-    pieces.push(sphere(splash, [0., 0.15, 0.], Paint::Limestone).wearing(Material::Rock, 3.));
+    // Sunk so its sides meet the floor low and shallow, with no rim.
+    let hump = [spread[0] * 1.3, 1.2, spread[1] * 1.3];
+    pieces.push(sphere(hump, [0., -0.35, 0.], Paint::Limestone).ground());
     made("stalagmites", pieces)
 }
+
+/// How far a stalagmite's foot sinks below the floor, feet.
+const SUNK: f64 = 0.3;
 
 /// A column where a stalactite met a stalagmite, 30 ft floor to roof: flared at both ends, waisted
 /// between, ringed where it grew in bursts.
