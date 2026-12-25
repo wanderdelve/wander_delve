@@ -116,6 +116,9 @@ pub enum Paint {
     ScaleLight,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
+    /// A colour of its own that shines by itself, by its share in hundredths: ley light, a lit
+    /// lantern's glass, a glowing cap's gills.
+    Shining(&'static str, u8),
 }
 
 impl Paint {
@@ -205,9 +208,23 @@ impl Paint {
             Bloom => ("#e05a2c", "bloom"),
             Scale => ("#a8402c", "scale"),
             ScaleLight => ("#d88048", "scale light"),
-            Fixed(hex) => return (hex, None),
+            Fixed(hex) | Shining(hex, _) => return (hex, None),
         };
         (hex, Some(name))
+    }
+
+    /// How much a piece of it shines by itself, 0 to 1: what the guide says glows does, hot
+    /// coals and slime dimly, and a shining colour by its own share.
+    pub fn glow(self) -> f64 {
+        use Paint::*;
+        match self {
+            Glow | Molten => 0.85,
+            Lava => 0.8,
+            Coals => 0.3,
+            Slime | Ichor => 0.3,
+            Shining(_, share) => f64::from(share) / 100.,
+            _ => 0.,
+        }
     }
 }
 
@@ -656,6 +673,13 @@ impl Made {
                 fields.insert("color".into(), json!(color));
                 if p.cut {
                     fields.insert("cut".into(), json!(true));
+                }
+                // A piece shines as its paint does, unless it says otherwise. Flowing surfaces
+                // and clouds shine by their own fields, and the surface beneath never does.
+                let glow = p.paint.glow();
+                let lit = !matches!(p.kind, "flowingSurface" | "cloud") && !p.fields.contains_key("ground");
+                if glow > 0. && !p.cut && lit {
+                    fields.insert("glow".into(), json!(glow));
                 }
                 fields.extend(p.fields.clone());
                 Ok(Value::Object(fields))

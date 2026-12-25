@@ -213,7 +213,7 @@ fn harbour_lamp() -> Made {
         post(0.7, 0.4, [0., 3.4, 0.], Paint::Iron).tapered(0.6),
         post(0.55, 0.25, [0., 8., 0.], Paint::Worn),
         cuboid([1.6, 0.25, 1.6], [0., 11.6, 0.], Paint::Iron),
-        cuboid([1.2, 1.6, 1.2], [0., 12.55, 0.], Paint::Fixed("#f0d890")),
+        cuboid([1.2, 1.6, 1.2], [0., 12.55, 0.], Paint::Shining("#f0d890", 85)),
         cuboid([1.6, 0.2, 1.6], [0., 13.45, 0.], Paint::Iron),
         pyramid([2., 1., 2.], [0., 14., 0.], Paint::Iron),
         sphere([0.25, 0.25, 0.25], [0., 14.5, 0.], Paint::Worn),
@@ -231,7 +231,7 @@ fn harbour_lamp() -> Made {
         pieces.push(post(0.12, 1.8, [x, 12.6, z], Paint::Iron));
     }
     made("harbour lamp", pieces)
-        .first(&[Paint::Iron, Paint::Fixed("#f0d890"), Paint::Stone])
+        .first(&[Paint::Iron, Paint::Shining("#f0d890", 85), Paint::Stone])
         .with("light", json!({"color": "#ffb86b", "motion": "steady", "night": true, "radius": 45, "strength": 1.2, "at": [0, 12.6, 0]}))
 }
 

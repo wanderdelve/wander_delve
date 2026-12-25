@@ -521,7 +521,7 @@ fn great_lighthouse_lamp() -> Made {
         post(6., 1.2, [0., 0.6, 0.], Paint::Bronze),
         post(6.3, 0.2, [0., 1.25, 0.], Paint::Iron),
         post(4.6, 6., [0., 4.2, 0.], Paint::Glow),
-        post(2., 2.4, [0., 4.2, 0.], Paint::Fixed("#fff4c8")),
+        post(2., 2.4, [0., 4.2, 0.], Paint::Shining("#fff4c8", 90)),
         post(5.6, 0.6, [0., 7.5, 0.], Paint::Bronze),
         cone([5.4, 2.6, 5.4], [0., 9.1, 0.], Paint::Iron),
         sphere([0.8, 0.8, 0.8], [0., 10.6, 0.], Paint::Bronze),
@@ -640,7 +640,7 @@ fn lighthouse_lamp() -> Made {
     let mut pieces = vec![
         post(3., 0.5, [0., 0.25, 0.], Paint::Iron),
         post(2.2, 3.4, [0., 2.2, 0.], Paint::Glow),
-        post(1., 1.4, [0., 2.2, 0.], Paint::Fixed("#fff4c8")),
+        post(1., 1.4, [0., 2.2, 0.], Paint::Shining("#fff4c8", 90)),
         post(2.6, 0.2, [0., 3.95, 0.], Paint::Bronze),
         cone([3., 1.6, 3.], [0., 4.7, 0.], Paint::Iron),
         sphere([0.4, 0.4, 0.4], [0., 5.4, 0.], Paint::Bronze),

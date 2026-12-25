@@ -300,7 +300,7 @@ pub(crate) fn lantern(at: [f64; 3]) -> Vec<Piece> {
     let mut pieces = vec![
         cone([1., 0.45, 1.], [x, y + 0.65, z], Paint::Iron),
         post(0.2, 0.2, [x, y + 0.95, z], Paint::Iron),
-        cuboid([0.55, 0.75, 0.55], [x, y, z], Paint::Fixed("#f0d890")),
+        cuboid([0.55, 0.75, 0.55], [x, y, z], Paint::Shining("#f0d890", 85)),
         cuboid([0.7, 0.12, 0.7], [x, y - 0.42, z], Paint::Iron),
     ];
     for [dx, dz] in [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]] {

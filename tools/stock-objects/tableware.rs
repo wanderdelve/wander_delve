@@ -13,7 +13,7 @@ const NAME: &str = "tableware";
 /// Inside a pot's mouth, unlit.
 const DARK: Paint = Paint::Fixed("#2a2622");
 /// A lantern's lit glass.
-const LIT: Paint = Paint::Fixed("#f0d890");
+const LIT: Paint = Paint::Shining("#f0d890", 85);
 /// Pink petals.
 const PINK: Paint = Paint::Fixed("#c84a70");
 /// Cheese where it's cut.

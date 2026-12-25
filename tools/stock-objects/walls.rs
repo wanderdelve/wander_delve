@@ -963,7 +963,7 @@ fn wall_candle() -> Made {
 /// A wall lamp: a brass backplate and arm holding an oil lamp in an open brass cage, a smoke
 /// bell over it.
 fn wall_lamp() -> Made {
-    let glass = Paint::Fixed("#f0d8a0");
+    let glass = Paint::Shining("#f0d8a0", 80);
     let cage: Vec<_> = [[0.17, 0.5], [-0.17, 0.5], [-0.17, 0.16], [0.17, 0.16]]
         .map(|[x, z]| {
             tube(vec![
