@@ -37,7 +37,7 @@ struct FlowVertex {
     mask: [f32; 4],
     /// Which ribbon or tube it's on, and its look, counted in its part.
     own: [u32; 2],
-    /// 1 where its piece lies flat, so it tilts with the slope beneath its copy, else 0.
+    /// 1 where its piece lies flat, so it faces along the slope beneath its copy, else 0.
     lying: f32,
 }
 

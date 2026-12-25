@@ -213,7 +213,8 @@ pub fn flowing_sets(recipe: &Recipe, params: &[String]) -> Vec<(FlowLook, Vec<Fl
 }
 
 /// Whether a flowing piece of these `corners` lies flat on what's beneath, as a pool or a crack
-/// does, so it tilts with a slope as the ground pieces do. A fall, a curtain or a tube doesn't.
+/// does, so it faces along a slope as the ground pieces do. A fall, a curtain or a tube stands
+/// upright on it, as the rest of its copy does.
 pub fn lies_flat(corners: &[FlowCorner]) -> bool {
     !corners.is_empty() && corners.iter().all(|c| c.normal.y.abs() >= FLAT)
 }

@@ -96,10 +96,11 @@ fn vs(in: FlowIn) -> FlowOut {
         * sin((in.slide.y - in.slide.z * frame.drift.z) * 0.45 + across * 0.3)
         * (0.6 + 0.4 * sin(across * 0.17 + in.slide.y * 0.11));
     let shown = fade(in.foot, in.reach);
-    // A piece lying flat lies along the slope beneath, as the copy's ground pieces do.
+    // Standing along the slope beneath, upright, as the rest of its copy does. A piece lying flat
+    // faces along it too, as the copy's ground pieces do.
     let local = leaned(p * in.scale * select(0.0, 1.0, shown > 0.0), in.turn);
+    let at = in.foot + local + vec3<f32>(0.0, dot(in.slope, local.xz), 0.0);
     let tilt = in.slope * in.lying;
-    let at = in.foot + local + vec3<f32>(0.0, dot(tilt, local.xz), 0.0);
     let normal = leaned(in.normal, in.turn);
     var out: FlowOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
