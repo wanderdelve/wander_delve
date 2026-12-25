@@ -268,6 +268,23 @@ fn mesh(bin: &mut Binary, model: &Model, part: &Part, paints: &[Value], mats: &M
         if mail.iter().any(|&m| m != 0.0) {
             attributes["_MAIL"] = json!(bin.floats(&mail, 1, false));
         }
+        // Where it shines by itself, and its flames' flow, along and sway in meters.
+        if !part.glows.is_empty() {
+            let glows: Vec<f32> = cs.iter().map(|&c| part.glows[c]).collect();
+            attributes["_GLOW"] = json!(bin.floats(&glows, 1, false));
+        }
+        if !part.flows.is_empty() {
+            let flows: Vec<f32> = cs
+                .iter()
+                .flat_map(|&c| {
+                    let f = &part.flows[c * 6..c * 6 + 6];
+                    [f[0], f[1], f[2] * METERS, f[3], f[4] * METERS, f[5]]
+                })
+                .collect();
+            let (flow, tip) = super::gltf::halves(&flows);
+            attributes["_FLOW"] = json!(bin.floats(&flow, 3, false));
+            attributes["_FLOW_TIP"] = json!(bin.floats(&tip, 3, false));
+        }
         if !part.pattern_at.is_empty() {
             let laid = three(&part.pattern_at, METERS);
             let across_along: Vec<f32> = laid.chunks(3).flat_map(|p| [p[0], p[2]]).collect();
@@ -380,6 +397,11 @@ pub(super) fn grow(model: &mut Model, k: f64) {
             .chain(p.targets.iter_mut().flatten())
         {
             *v *= kf;
+        }
+        // A flame's along and sway grow with it.
+        for f in p.flows.chunks_mut(6) {
+            f[2] *= kf;
+            f[4] *= kf;
         }
     }
     for c in &mut model.clips {

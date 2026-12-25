@@ -35,6 +35,18 @@ fn a_model_reads_back_as_it_was_written() {
         } else {
             Vec::new()
         },
+        // One corner glowing, and a flame's corners on the part that has one.
+        glows: vec![0.0, 1.0, 0.0],
+        flows: if shown {
+            Vec::new()
+        } else {
+            [
+                [1.0, 0.25, 0.5, 0.2, 0.3, 4.0],
+                [1.0, 0.5, 1.0, 0.4, 0.3, 4.0],
+                [1.0, 0.75, 1.5, 0.6, 0.3, 4.0],
+            ]
+            .concat()
+        },
         targets: vec![vec![0.1; 9], vec![-0.2; 9]],
     };
     let model = Model {

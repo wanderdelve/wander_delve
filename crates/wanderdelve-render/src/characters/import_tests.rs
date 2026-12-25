@@ -222,3 +222,71 @@ fn every_model_a_source_folder_lists_is_written_as_a_package_model() {
         assert_eq!(model.extras["body"], name);
     }
 }
+
+#[test]
+fn a_bodys_glow_and_flames_come_back_from_its_source_and_its_package_model() {
+    let bodies = super::frames::tests::with_variants(creature_bodies());
+    let name = "ite-hound-flame";
+    let s = source(name, &bodies);
+    let made = import(&s.glb, &s.meta).unwrap();
+    let flowing = |m: &Model| -> Vec<[i64; 4]> {
+        let mut out: Vec<[i64; 4]> = m
+            .parts
+            .iter()
+            .flat_map(|p| p.flows.chunks(6))
+            .filter(|f| f[0] > 0.0)
+            .map(|f| [f[0], f[3] * 100.0, f[5], f[2] * 100.0].map(|v| v.round() as i64))
+            .collect();
+        out.sort();
+        out
+    };
+    let mut built = export(name, &bodies, &[], None);
+    let k = true_size(name, &bodies, &built);
+    grow(&mut built, k);
+    let (a, b) = (flowing(&built), flowing(&made));
+    assert!(!a.is_empty(), "its mane and tail are flames");
+    assert_eq!(a.len(), b.len(), "every flowing corner comes back");
+    let off = a
+        .iter()
+        .zip(&b)
+        .filter(|(x, y)| x[..3] != y[..3] || (x[3] - y[3]).abs() > 1)
+        .count();
+    assert!(
+        off * 100 < a.len(),
+        "{off} of {} flowing corners changed",
+        a.len()
+    );
+    // Its element wears its hide, which a coloration area names, not its builder's part.
+    assert!(
+        built.parts.iter().flat_map(|p| &p.wears).any(|&w| w > 0),
+        "its hide wears its element"
+    );
+    let glowing = |m: &Model| {
+        m.parts
+            .iter()
+            .flat_map(|p| &p.glows)
+            .filter(|&&g| g > 0.5)
+            .count()
+    };
+    assert!(
+        glowing(&built) > 0 && glowing(&built) == glowing(&made),
+        "its glow comes back"
+    );
+    // The package model put together glows and flows where the body built does.
+    let back = read(&write(&made)).unwrap();
+    let look = Look::from_value(&json!({"body": name, "coloration": "abyss"}));
+    let together = put_together(&back, &look, &bodies);
+    let direct = super::frames::mesh(&look, &bodies).unwrap();
+    let count = |m: &BodyMesh| {
+        (
+            m.flows.iter().filter(|f| f[0] > 0.0).count(),
+            m.glows.iter().filter(|&&g| g).count(),
+        )
+    };
+    assert_eq!(count(&together), count(&direct));
+    let longest = |m: &BodyMesh| m.flows.iter().map(|f| f[2]).fold(0.0, f32::max);
+    assert!(
+        (longest(&together) - longest(&direct)).abs() < 0.05 * longest(&direct),
+        "flames as long"
+    );
+}

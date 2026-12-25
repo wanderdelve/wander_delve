@@ -8,7 +8,9 @@
 //! - Each corner carries its paint (`_PAINT`, a place in the model's paint list), its wear
 //!   (`_WEAR`, one more than a place in the model's wear list, 0 for none) and whether it's chain
 //!   mail (`_MAIL`) besides its position, color, bones and weights; on a serpent, where it sits
-//!   with the body laid out straight along its spine (`_PATTERN`), for its marks.
+//!   with the body laid out straight along its spine (`_PATTERN`), for its marks; where it shines
+//!   by itself (`_GLOW`); and on a flowing surface such as a flame, its surface, how far round,
+//!   how far along (`_FLOW`), and the share to its tip, its sway and its seed (`_FLOW_TIP`).
 //! - Colors are linear, as glTF has them.
 //! - Morph targets are 16-bit: normalized shorts, each target's own scale (its largest move) in its
 //!   mesh's extras under `targetScales`, so a mesh's moves are the shorts times its scale. Viewers
@@ -51,6 +53,11 @@ pub struct Part {
     /// Where each corner's marks are drawn from, three numbers a corner, where that isn't where
     /// it rests; empty where it is.
     pub pattern_at: Vec<f32>,
+    /// Whether each corner shines by itself, 1 or 0; empty where none does.
+    pub glows: Vec<f32>,
+    /// Each corner's flow, six numbers a corner as `BodyMesh::flows` has them; empty where none
+    /// flows.
+    pub flows: Vec<f32>,
     /// Each morph target's moves of its corners, in the order of the model's targets.
     pub targets: Vec<Vec<f32>>,
 }
@@ -374,6 +381,14 @@ pub fn write(m: &Model) -> Vec<u8> {
         if !part.pattern_at.is_empty() {
             attributes["_PATTERN"] = json!(bin.floats(&part.pattern_at, 3, false));
         }
+        if !part.glows.is_empty() {
+            attributes["_GLOW"] = json!(bin.floats(&part.glows, 1, false));
+        }
+        if !part.flows.is_empty() {
+            let (flow, tip) = halves(&part.flows);
+            attributes["_FLOW"] = json!(bin.floats(&flow, 3, false));
+            attributes["_FLOW_TIP"] = json!(bin.floats(&tip, 3, false));
+        }
         // Only the targets that move the part, named in its extras.
         let moving: Vec<usize> = (0..part.targets.len())
             .filter(|&t| part.targets[t].iter().any(|v| v.abs() > 1e-6))
@@ -621,6 +636,15 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
             })
         };
         let mail = floats("MAIL")?;
+        let threes = |name: &str| -> anyhow::Result<Vec<f32>> {
+            Ok(match custom(name) {
+                Some(a) => gltf::accessor::Iter::<[f32; 3]>::new(a, data)
+                    .ok_or_else(|| anyhow!("unreadable _{name}"))?
+                    .flatten()
+                    .collect(),
+                None => Vec::new(),
+            })
+        };
         let pattern_at: Vec<f32> = match custom("PATTERN") {
             Some(a) => gltf::accessor::Iter::<[f32; 3]>::new(a, data)
                 .ok_or_else(|| anyhow!("unreadable _PATTERN"))?
@@ -628,6 +652,8 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
                 .collect(),
             None => Vec::new(),
         };
+        let glows = floats("GLOW")?;
+        let flows = joined(&threes("FLOW")?, &threes("FLOW_TIP")?);
         parts.push(Part {
             name: mesh.name().unwrap_or_default().to_string(),
             shown: shown.contains(&mesh.index()),
@@ -649,6 +675,8 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
             wears,
             mail,
             pattern_at,
+            glows,
+            flows,
             targets: Vec::new(),
         });
         let part = parts.last_mut().expect("just pushed");
@@ -678,4 +706,23 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
         clips,
         extras: extras_of(&doc.as_json().extras)?,
     })
+}
+
+/// Six numbers a corner split into its first three and its last three, as `_FLOW` and
+/// `_FLOW_TIP` keep them.
+pub(super) fn halves(flows: &[f32]) -> (Vec<f32>, Vec<f32>) {
+    let flow = flows.chunks(6).flat_map(|f| [f[0], f[1], f[2]]).collect();
+    let tip = flows.chunks(6).flat_map(|f| [f[3], f[4], f[5]]).collect();
+    (flow, tip)
+}
+
+/// `_FLOW` and `_FLOW_TIP` joined back into six numbers a corner; empty unless both are there.
+pub(super) fn joined(flow: &[f32], tip: &[f32]) -> Vec<f32> {
+    if flow.len() != tip.len() {
+        return Vec::new();
+    }
+    flow.chunks(3)
+        .zip(tip.chunks(3))
+        .flat_map(|(a, b)| [a[0], a[1], a[2], b[0], b[1], b[2]])
+        .collect()
 }

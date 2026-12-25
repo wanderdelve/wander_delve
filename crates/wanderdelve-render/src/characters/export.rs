@@ -197,6 +197,8 @@ struct Piece {
     wears: Vec<Option<Wear>>,
     mail: Vec<f32>,
     pattern_at: Vec<f32>,
+    glows: Vec<f32>,
+    flows: Vec<f32>,
 }
 
 fn pieces(m: &BodyMesh) -> BTreeMap<String, Piece> {
@@ -213,6 +215,8 @@ fn pieces(m: &BodyMesh) -> BTreeMap<String, Piece> {
                 wears: Vec::new(),
                 mail: Vec::new(),
                 pattern_at: Vec::new(),
+                glows: Vec::new(),
+                flows: Vec::new(),
             });
         p.positions.extend_from_slice(&m.positions[c * 3..c * 3 + 3]);
         p.colors.extend_from_slice(&m.colors[c * 3..c * 3 + 3]);
@@ -232,6 +236,22 @@ fn pieces(m: &BodyMesh) -> BTreeMap<String, Piece> {
             w => Some(m.wear_list[w as usize - 1].clone()),
         });
         p.mail.push(m.mail[c]);
+        if !m.glows.is_empty() {
+            p.glows
+                .push(f32::from(u8::from(m.glows.get(c).copied().unwrap_or(false))));
+        }
+        if !m.flows.is_empty() {
+            p.flows.extend(m.flows.get(c).copied().unwrap_or([0.0; 6]));
+        }
+    }
+    // A part with no glow or flow of its own keeps none.
+    for p in out.values_mut() {
+        if p.glows.iter().all(|&g| g == 0.0) {
+            p.glows.clear();
+        }
+        if p.flows.chunks(6).all(|f| f[0] == 0.0) {
+            p.flows.clear();
+        }
     }
     out
 }
@@ -453,6 +473,8 @@ impl Gathered {
             wears: piece.wears.iter().map(|w| self.wear(w)).collect(),
             mail: piece.mail.clone(),
             pattern_at: piece.pattern_at.clone(),
+            glows: piece.glows.clone(),
+            flows: piece.flows.clone(),
             targets,
         }
     }
@@ -841,6 +863,8 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
         wears,
         mail: mesh.marks.iter().map(|&v| v as f32).collect(),
         pattern_at: Vec::new(),
+        glows: Vec::new(),
+        flows: Vec::new(),
         targets: Vec::new(),
     };
     let mut places = Map::new();

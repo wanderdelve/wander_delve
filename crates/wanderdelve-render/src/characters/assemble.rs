@@ -233,6 +233,9 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     let painted_at = if frame.is_some() { scale } else { 1.0 };
     // A laid-out spine's places, at the model's own size, grown as the body is.
     let laid_out = model.parts.iter().any(|p| p.shown && !p.pattern_at.is_empty());
+    // Corners that glow or flow, kept a corner each only where some part has any.
+    let glowing = model.parts.iter().any(|p| p.shown && !p.glows.is_empty());
+    let flowing = model.parts.iter().any(|p| p.shown && !p.flows.is_empty());
     let laid_at = scale / x["scale"].as_f64().filter(|v| *v > 0.0).unwrap_or(1.0);
     let mut patterns: Vec<[[u32; 4]; 2]> = Vec::new();
     let mut out = BodyMesh {
@@ -349,6 +352,17 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
                 out.skin_index.extend_from_slice(&part.joints[c * 4..c * 4 + 4]);
                 out.skin_weight.extend_from_slice(&part.weights[c * 4..c * 4 + 4]);
                 out.mail.push(part.mail.get(c).copied().unwrap_or(0.0));
+                if glowing {
+                    out.glows.push(part.glows.get(c).is_some_and(|&g| g > 0.5));
+                }
+                if flowing {
+                    // Along and sway in feet as the body is grown.
+                    let f = part.flows.get(c * 6..c * 6 + 6).map_or([0.0; 6], |f| {
+                        let grow = painted_at as f32;
+                        [f[0], f[1], f[2] * grow, f[3], f[4] * grow, f[5]]
+                    });
+                    out.flows.push(f);
+                }
                 out.parts.push(label);
                 if shaded {
                     patterns.push([0, 1].map(|k| marks.get(k).map_or([0; 4], |m| m.packed(scale))));

@@ -162,6 +162,27 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
                 ),
                 None => part.mail.extend(vec![0.0; corners]),
             }
+            let custom = |name: &str| -> anyhow::Result<Option<Vec<f32>>> {
+                prim.get(&gltf::Semantic::Extras(name.into()))
+                    .map(|a| match name {
+                        "GLOW" => gltf::accessor::Iter::<f32>::new(a, data).map(|i| i.collect()),
+                        _ => gltf::accessor::Iter::<[f32; 3]>::new(a, data).map(|i| i.flatten().collect()),
+                    })
+                    .map(|v| v.ok_or_else(|| anyhow!("unreadable _{name}")))
+                    .transpose()
+            };
+            match custom("GLOW")? {
+                Some(g) => part.glows.extend(g),
+                None => part.glows.extend(vec![0.0; corners]),
+            }
+            match (custom("FLOW")?, custom("FLOW_TIP")?) {
+                (Some(flow), Some(tip)) => part.flows.extend(
+                    super::gltf::joined(&flow, &tip)
+                        .chunks(6)
+                        .flat_map(|f| [f[0], f[1], feet(f[2]), f[3], feet(f[4]), f[5]]),
+                ),
+                _ => part.flows.extend(vec![0.0; corners * 6]),
+            }
             if let (Some(a), Some(b)) = (r.read_tex_coords(0), r.read_tex_coords(1)) {
                 laid = true;
                 for (across_along, up) in a.into_f32().zip(b.into_f32()) {
@@ -191,6 +212,13 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
         }
         if laid && part.pattern_at.len() != part.positions.len() {
             return Err(anyhow!("mesh {} lays out only some of its corners", mesh.index()));
+        }
+        // None glowing or flowing keeps none.
+        if part.glows.iter().all(|&g| g == 0.0) {
+            part.glows.clear();
+        }
+        if part.flows.chunks(6).all(|f| f[0] == 0.0) {
+            part.flows.clear();
         }
         parts.push(part);
     }

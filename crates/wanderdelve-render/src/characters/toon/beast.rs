@@ -2777,16 +2777,19 @@ fn finish(
         Vec::new()
     };
     // A flesh's wear on every face but the eyes, and the teeth and claws kept in their colors.
+    // Reached by the area it's painted from, as `put_on` wears it, or else its part's.
     let wears: Vec<u16> = b
         .parts
         .iter()
-        .map(|&p| {
+        .enumerate()
+        .map(|(i, &p)| {
             let name = AREAS[p as usize];
+            let painted_as = painted.get(i / 3).and_then(|p| p.as_ref()).map_or(name, |p| p.0);
             let kept = matches!(name, "keep" | "eyes" | "pupils");
             let only = wear
                 .as_ref()
                 .and_then(|w| w.only.as_ref())
-                .is_none_or(|o| o.iter().any(|a| a == name));
+                .is_none_or(|o| o.iter().any(|a| a == painted_as));
             u16::from(wear.is_some() && !kept && only)
         })
         .collect();
