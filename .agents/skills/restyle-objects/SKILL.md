@@ -1,6 +1,6 @@
 ---
 name: restyle-objects
-description: Rebuild a stock-objects collection to the style guide with tools/stock-objects, review it on sheets, and release the package when the session's done. Use when asked to restyle stock objects, a collection of them, or to carry on the restyle.
+description: Rebuild or add stock-objects collections with tools/stock-objects, make props blend into the ground and glow, give a place its small dressing, review on sheets, and release the package when the session's done. Use when asked to restyle or add stock objects, a collection of them, or to carry on the restyle.
 ---
 
 # Restyle stock objects
@@ -56,6 +56,73 @@ its set (its name without a variant's number) and the tags its recipe gives with
 ```sh
 cargo run -p wanderdelve-edit --bin stock-objects -- <work> <collection> --add
 ```
+
+## Collections with no recipes
+
+`stones`, `flora`, `trees`, `fallen`, `fires` and `farm` have no module in `tools/stock-objects/`:
+they live only as object files in the package. Change them by editing
+`<work>/assets/objects/<id>.object.json` directly, keep a copy of each original outside the repo,
+and list the ids you changed, since git won't. A rebuild leaves them alone.
+
+## Where an object meets the ground
+
+A prop that carries its own patch of ground (a flat disc, a flattened dome, a pad of soil or ash
+under it) looks like an object standing in a second object on the real ground. Pieces have three
+fields for this instead, and none of them takes a fixed ground colour:
+
+- `ground: true`: drawn as the surface beneath (terrain, a slab, a cave's floor), keeping its own
+  shape and shading. For a swell of floor that something grows out of: a stalagmite's or a crystal
+  cluster's foot, a mushroom's soil, a tree knee's mound.
+- `mark: true`: a stain lying on the surface beneath, its colour fading out into it through a
+  ragged edge. For anything flat: soot, scorch, ash dusting, wet rings, moss, spilled sand, blood.
+- `blend: <feet>`: keeps the piece's own colour and texture but fades its foot into whatever's
+  beneath, marks included, over that height. For a real lump of its own stuff: a mud hump, an ash
+  or slag heap, a sand drift, a coal bed.
+
+The rules:
+
+- A lump that's significantly a lump keeps a real hump: sink it a little, blend 0.3 to 0.5 ft, and
+  put a mark round it, a shade paler or darker than the lump so the two don't merge.
+- Blending is opt-in. A crate, a plinth, a rug, a carved pool rim or a tomb just sits on the
+  ground and stays crisp. Only pieces that stand for ground change.
+- No lip: sink a ground piece so its outline is under the surface, or make it a mark.
+- A ground piece covers any mark beneath it; a blended piece doesn't. A hole doesn't cut a blended
+  piece, so keep a hole's rim a plain piece.
+- An object with any of these pieces follows a slope: those pieces tilt with it, flat pools and
+  puddles tilt too, and the rest stands upright along it, so a moss cap or a coal sits on its
+  hump instead of sinking in.
+- Structure floors take none of this: things stand on them, they don't grow out of them.
+
+Check every reworked object on more than grass: `--ground dirt`, `--ground rock` (any stock ground
+look) and `--slope 18`, on `delvedit picture` or `sheet`.
+
+## Glow
+
+Any piece, pictured parts included, shines by its `glow` share (0 to 1) by day, by night and in
+caves; ground pieces never do, and an object whose light is out loses its glow. Kit paints carry
+a default glow (Glow and Molten 0.85, Lava 0.8, Coals 0.95, Slime and Ichor 0.3), and
+`Paint::Shining(hex, percent)` gives a collection's own glowing colour. Glow only reads if the
+colour is bright: a dark red that shines looks like one that's lit, which is why coals are a hot
+orange. Coals have to read as glowing at midday. Give glow only to what really shines: lamp glass,
+coals and embers, lava, molten metal, glowing fungi and slime, runes, magic crystals.
+
+## Small things
+
+A room's mood comes as much from hand-sized things as from its big pieces. A collection for a place
+needs both: its hero pieces, and about as many small ones that show time and use (cluster
+`research/dungeon-dressing/small-dressing.md`):
+
+- scatter clumps, 1 to 4 ft across and under 0.5 ft tall, shaped by `Steady`: denser at one side or
+  the middle, never a uniform spray;
+- edge strips against a wall or in a corner, their wall at x = 0 or z = 0 and reaching into +x or
+  +z, which the doc comment says;
+- things hanging from a ceiling, every piece at y = 0 or below;
+- worn or just-used hand items: chipped, rusted, wax-pooled, half-eaten, still dripping.
+
+Pieces can't be thinner than 0.1 ft, so the tiniest bits are that size and lean on colour and
+count. Sheets show hanging things only by their top and wall things mostly from the back: check
+those by tests, or on a raised or turned copy. Small things vanish beside a person, so look at
+them close too: `--tilt 35` without `--person`.
 
 ## Usage
 
