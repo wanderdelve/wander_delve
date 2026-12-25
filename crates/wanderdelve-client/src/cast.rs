@@ -37,6 +37,7 @@ pub fn your_stance(w: &Walker) -> Stance {
         sitting: w.sitting,
         turning: m.turn,
         dead: w.dead,
+        ..Stance::default()
     }
 }
 
@@ -51,6 +52,7 @@ pub fn their_stance(mv: &Move, airborne: bool, dead: bool) -> Stance {
         sitting: mv.sit,
         turning: mv.turn,
         dead,
+        ..Stance::default()
     }
 }
 
@@ -69,7 +71,10 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
         variants: you.variants,
         at: w.at,
         yaw: w.yaw,
-        stance: your_stance(w),
+        stance: Stance {
+            using: you.using,
+            ..your_stance(w)
+        },
         act: stage.act(you.id, scene.now()),
         // Seeing from your eyes, you don't see your own body.
         hidden: walking.rig.first_person(),
@@ -84,7 +89,10 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
             variants: c.variants,
             at: d.shown,
             yaw: d.shown_yaw,
-            stance: their_stance(&d.mv, d.vy != 0.0 || d.trip.is_some(), c.dead),
+            stance: Stance {
+                using: c.using,
+                ..their_stance(&d.mv, d.vy != 0.0 || d.trip.is_some(), c.dead)
+            },
             act: stage.act(*id, scene.now()),
             hidden: false,
             stealthed: stealthed(c),

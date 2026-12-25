@@ -87,6 +87,21 @@ fn units_health_level_absorb_and_target_keep_up_with_the_server() {
 }
 
 #[test]
+fn someone_is_shown_using_something_while_the_server_says_they_are() {
+    use wanderdelve_protocol::messages::UsingFromServer;
+    let mut scene = welcomed();
+    scene.hear(&ServerMessage::Appear(AppearFromServer {
+        character: named(2, "Bob"),
+    }));
+    for id in [1, 2] {
+        for using in [true, false] {
+            scene.hear(&ServerMessage::Using(UsingFromServer { id, using }));
+            assert_eq!(scene.unit(id).unwrap().using, using);
+        }
+    }
+}
+
+#[test]
 fn someone_is_stealthed_while_the_server_says_theyre_seen_in_it() {
     use wanderdelve_protocol::messages::StealthFromServer;
     let mut scene = welcomed();

@@ -35,7 +35,7 @@ const UP: V3 = [0.0, 1.0, 0.0];
 const IN_HAND: V3 = [0.0, -0.3, 0.02];
 
 /// The names of every hand-posed clip.
-pub const POSED: [&str; 25] = [
+pub const POSED: [&str; 26] = [
     "Run_Fwd_Loop",
     "Run_Left_Loop",
     "Run_Right_Loop",
@@ -61,6 +61,7 @@ pub const POSED: [&str; 25] = [
     "Pray",
     "Battle_Cry",
     "Bow_Aim_Loop",
+    "Use_Object_Loop",
 ];
 
 /// The walker's turning speed, in radians a second, at which the turning gaits step round.
@@ -1117,6 +1118,26 @@ fn heart(bow: f64) -> Pose {
     }
 }
 
+/// Bent over a bit, fiddling with something held in front at waist height: `turn` of 1 has the
+/// left hand up and in, the right down and out, -1 the other way round.
+fn fiddling(turn: f64) -> Pose {
+    let (l, r) = (0.1 * turn, -0.1 * turn);
+    Pose {
+        pelvis: Some([0.0, -0.2, -0.15]),
+        bones: vec![
+            ("spine_01", [0.3, 0.0, 0.0]),
+            ("spine_02", [0.2, 0.0, 0.0]),
+            ("neck_01", [0.15, 0.0, 0.0]),
+            ("head", [0.35, 0.0, 0.0]),
+        ],
+        reach: vec![
+            ("hand_l", wrist([0.3 - l, 3.4 + l, 1.35], [0.8, -0.5, -0.3])),
+            ("hand_r", wrist([-0.3 + r, 3.4 + r, 1.35], [-0.8, -0.5, -0.3])),
+        ],
+        ..planted()
+    }
+}
+
 /// Reaching for a weapon: the right hand over the right shoulder for one on the back, or across
 /// to the left hip for one there.
 fn reach_for(back: bool) -> Pose {
@@ -1249,6 +1270,14 @@ fn keys(name: &str) -> Option<Vec<(f64, Pose)>> {
             (2.2, standing()),
         ],
         "Bow_Aim_Loop" => vec![(0.0, drawn()), (1.5, aim_sway()), (3.0, drawn())],
+        // Busy at something in front of them, the hands taking turns at it.
+        "Use_Object_Loop" => vec![
+            (0.0, fiddling(0.0)),
+            (0.45, fiddling(1.0)),
+            (0.9, fiddling(-1.0)),
+            (1.3, fiddling(0.5)),
+            (1.8, fiddling(0.0)),
+        ],
         _ => return None,
     })
 }

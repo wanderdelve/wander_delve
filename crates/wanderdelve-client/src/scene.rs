@@ -292,6 +292,11 @@ impl Scene {
                     };
                 }
             }
+            ServerMessage::Using(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.using = m.using;
+                }
+            }
             ServerMessage::StatusOn(m) => {
                 let now = self.now;
                 if let Some(c) = self.character_mut(m.id) {

@@ -85,8 +85,8 @@ pub fn look_seed(id: i64, npc: bool, variants: i64) -> i64 {
 }
 
 /// How a unit's moving: whether it moves and which way (ahead, back, left or right), walking or
-/// running and how fast, swimming, in the air, sitting, turning on the spot (1 left, -1 right),
-/// or dead.
+/// running and how fast, swimming, in the air, sitting, busy using something in front of it,
+/// turning on the spot (1 left, -1 right), or dead.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Stance {
     pub speed: f64,
@@ -95,6 +95,7 @@ pub struct Stance {
     pub swimming: bool,
     pub airborne: bool,
     pub sitting: bool,
+    pub using: bool,
     pub turning: i64,
     pub dead: bool,
 }
@@ -585,6 +586,8 @@ impl Drawn {
             (gait(stance.walking, stance.way), false)
         } else if stance.sitting {
             ("Sit_Ground_Idle_Loop", false)
+        } else if stance.using {
+            ("Use_Object_Loop", false)
         } else if stance.turning != 0 {
             (
                 if stance.turning > 0 {

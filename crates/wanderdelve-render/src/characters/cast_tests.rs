@@ -359,3 +359,29 @@ fn bodies_built_behind_are_drawn_once_made_and_a_new_look_once_its_made_too() {
     );
     assert_ne!(later[0].mesh.id, figures[0].mesh.id);
 }
+
+#[test]
+fn a_person_using_something_bends_to_it_till_they_move() {
+    let (_dir, kit) = kit();
+    let person = json!({"hair": "long"});
+    let pose = |stance: Stance| {
+        let mut cast = Cast::default();
+        cast.frame(&kit, &[unit(1, &person, stance)], 0.5)[0]
+            .matrices
+            .clone()
+    };
+    let using = Stance {
+        using: true,
+        ..Stance::default()
+    };
+    let running = Stance {
+        speed: 21.0,
+        ..Stance::default()
+    };
+    assert_ne!(pose(using.clone()), pose(Stance::default()));
+    assert_eq!(
+        pose(Stance { speed: 21.0, ..using }),
+        pose(running),
+        "moving, they just move"
+    );
+}
