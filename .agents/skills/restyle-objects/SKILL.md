@@ -46,6 +46,17 @@ Keep working in the same folder for the whole session, so each collection's chan
 7. **Commit** the collection's recipes once they approve, with `bin/check` passing, a commit for each
    collection. Then ask before starting the next collection.
 
+## New objects
+
+A new collection, or new objects in one, are built the same way with `--add`: each object the
+package doesn't have yet gets a new id, the same each build, and metadata naming its collection,
+its set (its name without a variant's number) and the tags its recipe gives with `tagged`. Without
+`--add`, an object with nothing to replace stops the build.
+
+```sh
+cargo run -p wanderdelve-edit --bin stock-objects -- <work> <collection> --add
+```
+
 ## Usage
 
 The restyle is long, and pictures cost the most. Look at sheets only to check that something

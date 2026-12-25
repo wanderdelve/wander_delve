@@ -3,11 +3,11 @@
 //! definition of the one there of the same collection and name, keeping its id, name, set and
 //! tags. Its footprint, height and solid are worked out as the editor works them out.
 //!
-//!   cargo run -p wanderdelve-edit --bin stock-objects -- <package folder> [collection...]
+//!   cargo run -p wanderdelve-edit --bin stock-objects -- <package folder> [collection...] [--add]
 //!
 //! With no collections named, it builds every one it has recipes for. It prints what it wrote, and
-//! what of each collection has no recipe yet. Nothing is written if any object has no match, or
-//! fails to build. Only this tool lives in wander_delve: the package is worked on unpacked, as the
+//! what of each collection has no recipe yet. Nothing is written if any object fails to build, or
+//! has no match and `--add` isn't given: with it, a new object gets a new id and its metadata. Only this tool lives in wander_delve: the package is worked on unpacked, as the
 //! cluster's packages are.
 
 mod arcane;
@@ -123,11 +123,14 @@ struct Args {
     folder: std::path::PathBuf,
     /// The collections to build; all those with recipes if none.
     collections: Vec<String>,
+    /// Add the objects the package doesn't have yet, under new ids, rather than refusing.
+    #[arg(long)]
+    add: bool,
 }
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let report = rebuild::rebuild(&args.folder, collections::ALL, &args.collections)?;
+    let report = rebuild::rebuild(&args.folder, collections::ALL, &args.collections, args.add)?;
     println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
 }

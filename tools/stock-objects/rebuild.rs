@@ -10,7 +10,7 @@ use crate::collections::Collection;
 
 const OBJECTS: &str = "assets/objects";
 
-/// An object already in the package: its id, its definition's file, and its collection and name.
+/// An object already in the package: its definition's file, and its collection and name.
 struct There {
     file: String,
     collection: String,
@@ -54,15 +54,22 @@ fn objects_in(dir: &Path, prefix: &str, out: &mut Vec<There>) -> Result<()> {
 }
 
 /// Builds `only` of `collections`, or all of them, over the package in `folder`, and reports
-/// what each wrote and what of each has no recipe yet.
-pub fn rebuild(folder: &Path, collections: &[Collection], only: &[String]) -> Result<Value> {
+/// what each wrote and what of each has no recipe yet. With `add`, an object the package doesn't
+/// have yet is added under a new id, with metadata naming its collection, set and tags; without
+/// it, nothing is written.
+pub fn rebuild(folder: &Path, collections: &[Collection], only: &[String], add: bool) -> Result<Value> {
     for name in only {
         if !collections.iter().any(|c| c.name == name) {
             bail!("there are no recipes for collection {name}");
         }
     }
     let there = objects_there(folder)?;
+    let mut taken: BTreeSet<String> = there
+        .iter()
+        .map(|t| t.file.trim_end_matches(".object.json").to_owned())
+        .collect();
     let mut writes = vec![];
+    let mut metas = vec![];
     let mut report = Map::new();
     for c in collections
         .iter()
@@ -80,27 +87,84 @@ pub fn rebuild(folder: &Path, collections: &[Collection], only: &[String]) -> Re
             .filter(|t| t.collection == c.name)
             .map(|t| (t.name.as_str(), t))
             .collect();
+        let mut added = 0;
         for m in &made {
-            let Some(t) = theirs.get(m.name.as_str()) else {
-                bail!("{} has no {} to replace", c.name, m.name);
+            let file = match theirs.get(m.name.as_str()) {
+                Some(t) => t.file.clone(),
+                None if add => {
+                    let id = new_id(c.name, &m.name, &mut taken);
+                    metas.push((format!("{id}.json"), metadata(c.name, m, &id)));
+                    added += 1;
+                    format!("{id}.object.json")
+                }
+                None => bail!("{} has no {} to replace", c.name, m.name),
             };
             let mut definition = m.definition().map_err(anyhow::Error::msg)?;
             // What it replaces, so a recipe that keeps its shapes keeps their baked geometry.
             let before: Option<Map<String, Value>> =
-                std::fs::read_to_string(folder.join(OBJECTS).join(&t.file))
+                std::fs::read_to_string(folder.join(OBJECTS).join(&file))
                     .ok()
                     .and_then(|text| serde_json::from_str(&text).ok());
             wanderdelve_edit::catalog_objects::prepare_object(&mut definition, before.as_ref())
                 .map_err(|e| anyhow::anyhow!("{}: {e}", m.name))?;
-            writes.push((t.file.clone(), definition));
+            writes.push((file, Value::Object(definition)));
         }
         let left: Vec<&str> = theirs.keys().filter(|n| !names.contains(*n)).copied().collect();
-        report.insert(c.name.into(), json!({"built": made.len(), "left": left}));
+        let mut said = json!({"built": made.len(), "left": left});
+        if add {
+            said["added"] = json!(added);
+        }
+        report.insert(c.name.into(), said);
     }
-    for (file, definition) in writes {
+    writes.extend(metas);
+    for (file, value) in writes {
         let path = folder.join(OBJECTS).join(&file);
-        std::fs::write(&path, wanderdelve_source::pretty(&Value::Object(definition)))
+        std::fs::write(&path, wanderdelve_source::pretty(&value))
             .with_context(|| format!("couldn't write {}", path.display()))?;
     }
     Ok(Value::Object(report))
+}
+
+/// A new object's metadata: its name, tags, set, collection and definition's file. Its set is its
+/// name without the number a variant set's members end in.
+fn metadata(collection: &str, m: &crate::kit::Made, id: &str) -> Value {
+    let set = m
+        .name
+        .rsplit_once(' ')
+        .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .map(|(set, _)| set);
+    let mut meta = Map::new();
+    meta.insert("name".into(), json!(m.name));
+    meta.insert("tags".into(), json!(m.tags));
+    if let Some(set) = set {
+        meta.insert("set".into(), json!(set));
+    }
+    meta.insert("collection".into(), json!(collection));
+    meta.insert("file".into(), json!(format!("{id}.object.json")));
+    Value::Object(meta)
+}
+
+/// A new object id, 8 lowercase letters and digits, the same each time for the same collection
+/// and name, and none the package has.
+fn new_id(collection: &str, name: &str, taken: &mut BTreeSet<String>) -> String {
+    const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    let mut salt = 0u64;
+    loop {
+        let mut h = format!("{collection}/{name}/{salt}")
+            .bytes()
+            .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+                (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+            });
+        let id: String = (0..8)
+            .map(|_| {
+                let d = DIGITS[(h % 36) as usize] as char;
+                h /= 36;
+                d
+            })
+            .collect();
+        if taken.insert(id.clone()) {
+            return id;
+        }
+        salt += 1;
+    }
 }

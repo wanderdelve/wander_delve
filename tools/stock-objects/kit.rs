@@ -451,6 +451,8 @@ pub struct Made {
     /// Paints to put first in the palette, so they're its parameters.
     pub first: Vec<Paint>,
     pub fields: Map<String, Value>,
+    /// Tags for its metadata, written only when it's added as a new object.
+    pub tags: Vec<&'static str>,
 }
 
 /// An object whose pieces name their paints.
@@ -460,6 +462,7 @@ pub fn made(name: &str, pieces: Vec<Piece>) -> Made {
         pieces,
         first: vec![],
         fields: Map::new(),
+        tags: vec![],
     }
 }
 
@@ -472,6 +475,12 @@ impl Made {
 
     pub fn with(mut self, key: &str, value: Value) -> Made {
         self.fields.insert(key.into(), value);
+        self
+    }
+
+    /// The tags a new object's metadata gets, for finding it in the editor.
+    pub fn tagged(mut self, tags: &[&'static str]) -> Made {
+        self.tags = tags.to_vec();
         self
     }
 

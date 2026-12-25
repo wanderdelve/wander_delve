@@ -53,7 +53,7 @@ const YARD: Collection = Collection {
 #[test]
 fn a_collection_replaces_its_objects_by_name_keeping_their_ids_and_metadata() {
     let dir = package();
-    let report = rebuild(dir.path(), &[YARD], &[]).unwrap();
+    let report = rebuild(dir.path(), &[YARD], &[], false).unwrap();
     assert_eq!(report, json!({"yard": {"built": 1, "left": ["barrel"]}}));
     let crate_ = read(dir.path(), "b1.object.json");
     assert_eq!(crate_["height"], json!(2.6));
@@ -71,7 +71,9 @@ fn nothing_is_written_when_an_object_has_nothing_to_replace() {
         name: "yard",
         build: yard_with_a_stranger,
     };
-    let said = rebuild(dir.path(), &[stranger], &[]).unwrap_err().to_string();
+    let said = rebuild(dir.path(), &[stranger], &[], false)
+        .unwrap_err()
+        .to_string();
     assert!(said.contains("no anvil"), "{said}");
     assert_eq!(read(dir.path(), "b1.object.json"), json!({"old": true}));
 }
@@ -83,10 +85,10 @@ fn only_the_collections_named_are_built_and_one_with_no_recipes_is_refused() {
         name: "lane",
         build: yard,
     };
-    let report = rebuild(dir.path(), &[YARD, lane], &["lane".into()]).unwrap();
+    let report = rebuild(dir.path(), &[YARD, lane], &["lane".into()], false).unwrap();
     assert_eq!(report, json!({"lane": {"built": 1, "left": []}}));
     assert_eq!(read(dir.path(), "b1.object.json"), json!({"old": true}));
-    let said = rebuild(dir.path(), &[YARD], &["mill".into()])
+    let said = rebuild(dir.path(), &[YARD], &["mill".into()], false)
         .unwrap_err()
         .to_string();
     assert!(said.contains("no recipes for collection mill"), "{said}");
@@ -99,7 +101,7 @@ fn objects_in_a_folder_are_replaced_in_that_folder() {
         name: "meadow",
         build: yard,
     };
-    let report = rebuild(dir.path(), &[meadow], &[]).unwrap();
+    let report = rebuild(dir.path(), &[meadow], &[], false).unwrap();
     assert_eq!(report, json!({"meadow": {"built": 1, "left": []}}));
     assert_eq!(read(dir.path(), "meadow/m1.object.json")["height"], json!(2.6));
     assert!(!dir.path().join("assets/objects/m1.object.json").exists());
@@ -129,13 +131,57 @@ fn an_object_whose_shapes_are_kept_keeps_its_baked_geometry() {
         name: "yard",
         build: kept,
     };
-    rebuild(dir.path(), &[keeper], &[]).unwrap();
+    rebuild(dir.path(), &[keeper], &[], false).unwrap();
     let now = read(dir.path(), "b1.object.json");
     assert_eq!(
         (now["height"].clone(), now["solid"].clone()),
         (json!(9.0), json!({"kept": true}))
     );
     // A recipe that changes its shapes has them worked out again.
-    rebuild(dir.path(), &[YARD], &[]).unwrap();
+    rebuild(dir.path(), &[YARD], &[], false).unwrap();
+    assert_eq!(read(dir.path(), "b1.object.json")["height"], json!(2.6));
+}
+
+fn yard_with_new_lamps() -> Vec<Made> {
+    let mut all = yard();
+    all.extend(
+        set("yard", "lamp", 2, |_, _| {
+            vec![post(0.5, 6., [0., 3., 0.], Paint::Iron)]
+        })
+        .into_iter()
+        .map(|m| m.tagged(&["lamp", "light"])),
+    );
+    all
+}
+
+#[test]
+fn added_objects_get_new_ids_and_metadata_the_same_each_time() {
+    let dir = package();
+    const LAMPS: Collection = Collection {
+        name: "yard",
+        build: yard_with_new_lamps,
+    };
+    let report = rebuild(dir.path(), &[LAMPS], &[], true).unwrap();
+    assert_eq!(report["yard"]["added"], json!(2));
+    let metas: Vec<Value> = std::fs::read_dir(dir.path().join("assets/objects"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.is_file() && !p.to_string_lossy().ends_with(".object.json"))
+        .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
+        .filter(|m: &Value| m["set"] == json!("lamp"))
+        .collect();
+    assert_eq!(metas.len(), 2);
+    let lamp = metas.iter().find(|m| m["name"] == json!("lamp 1")).unwrap();
+    assert_eq!(
+        (lamp["tags"].clone(), lamp["collection"].clone()),
+        (json!(["lamp", "light"]), json!("yard"))
+    );
+    let file = lamp["file"].as_str().unwrap();
+    assert_eq!(file.len(), "12345678.object.json".len());
+    assert_eq!(read(dir.path(), file)["height"], json!(6.0));
+    // Built again, they're found by name and replaced, not added twice.
+    let again = rebuild(dir.path(), &[LAMPS], &[], true).unwrap();
+    assert_eq!(again["yard"]["added"], json!(0));
+    // The old crate was replaced as before, keeping its id.
     assert_eq!(read(dir.path(), "b1.object.json")["height"], json!(2.6));
 }
