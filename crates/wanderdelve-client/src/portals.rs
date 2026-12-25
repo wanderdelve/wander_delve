@@ -2,7 +2,8 @@
 //! where it goes over it as you get close. The light moves out of its middle at the end in the world
 //! and into it at the other,
 //! and it's nearly still and dim in one that won't have you, with why under its name. The server takes you through as you walk into one.
-//! An open end nothing's joined to is dark and still, with no name, and stops you like a wall.
+//! An open end nothing's joined to is dark and still, with no name, and stops you like a wall. One
+//! joined to a Linkstone is named for where the stone is.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
@@ -69,6 +70,7 @@ pub fn here(
     inside: Option<&Dungeon>,
 ) -> Vec<Portal> {
     let mut out = dormant(source, land, inside);
+    out.extend(to_stones(source, dungeons, land, inside));
     if let Some(dungeon) = inside {
         for way in &dungeon.ways {
             let Way::Portal { inside, world, .. } = way;
@@ -97,14 +99,57 @@ pub fn here(
     out
 }
 
-/// The open ends with nothing joined to them on continent `land`, or in `inside`.
-fn dormant(source: &Source, land: &str, inside: Option<&Dungeon>) -> Vec<Portal> {
-    let here = |e: &PortalEnd| match (&e.place, inside) {
+/// Whether portal end `e` stands on continent `land`, or in `inside`.
+fn stands_here(e: &PortalEnd, land: &str, inside: Option<&Dungeon>) -> bool {
+    match (&e.place, inside) {
         (Place::Dungeon(id), Some(d)) => *id == d.id,
         (Place::Land(key), None) => key == land,
         _ => false,
-    };
-    let ends = dormant_ends(source).into_iter().filter(here);
+    }
+}
+
+/// The ends joined to Linkstones on continent `land`, or in `inside`: each named for where its stone
+/// is, the stone's title or its place's name, and lit as the end says or else as the stone is.
+fn to_stones(
+    source: &Source,
+    dungeons: &BTreeMap<String, Dungeon>,
+    land: &str,
+    inside: Option<&Dungeon>,
+) -> Vec<Portal> {
+    let stones = wanderdelve_world::linkstones::linkstones(source);
+    let joined = wanderdelve_world::joins::stone_portals(source);
+    let here = joined.into_iter().filter(|j| stands_here(&j.end, land, inside));
+    here.filter_map(|j| {
+        let stone = stones.iter().find(|s| s.name == j.stone)?;
+        let (place, name) = match &stone.place {
+            Place::Land(key) => (
+                key,
+                source.land(key).and_then(|l| l.settings.get("name")?.as_str()),
+            ),
+            Place::Dungeon(id) => (id, dungeons.get(id).map(|d| d.name.as_str())),
+        };
+        Some(Portal {
+            id: j.end.id,
+            end: j.end.end,
+            place: place.clone(),
+            to: stone.title.clone().or(name.map(String::from)).unwrap_or_default(),
+            pattern: j.end.pattern.unwrap_or(stone.pattern),
+            color: j.end.color.unwrap_or(stone.color),
+            inward: inside.is_some(),
+            clock: 0.0,
+            still: 0.0,
+            shut: None,
+            dormant: false,
+        })
+    })
+    .collect()
+}
+
+/// The open ends with nothing joined to them on continent `land`, or in `inside`.
+fn dormant(source: &Source, land: &str, inside: Option<&Dungeon>) -> Vec<Portal> {
+    let ends = dormant_ends(source)
+        .into_iter()
+        .filter(|e| stands_here(e, land, inside));
     ends.map(|e| Portal {
         id: e.id,
         end: e.end,
@@ -311,6 +356,47 @@ mod tests {
             look.color[..3].iter().chain(&look.hot[..3]).all(|c| *c < 0.1),
             "{look:?}"
         );
+    }
+
+    #[test]
+    fn an_end_joined_to_a_stone_is_named_for_the_stones_place_and_lit_like_it() {
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let mut world = package
+            .records
+            .get("world", "settings")
+            .cloned()
+            .unwrap_or_default();
+        world.insert("joins".into(), serde_json::json!([["gate", "town"]]));
+        package.records.insert("world", "settings", world).unwrap();
+        let land = package.lands.get_mut("main").unwrap();
+        land.settings.insert("name".into(), "The Glen".into());
+        land.records.remove("portals", "door");
+        let stone = serde_json::json!({"id": "town", "name": "town", "at": [9, 0, 9], "open": true, "color": "#102030"});
+        land.records
+            .insert("linkstones", "town", stone.as_object().unwrap().clone())
+            .unwrap();
+        let cellar = package
+            .dungeons
+            .get_mut(wanderdelve_source::testing::DUNGEON)
+            .unwrap();
+        let door = cellar.records.get_mut("portals", "door").unwrap();
+        door.insert("name".into(), "gate".into());
+        door.insert("open".into(), true.into());
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = Source::package(set, &package.manifest.slug).unwrap();
+        let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+        assert!(
+            here(&source, &dungeons, "main", None).is_empty(),
+            "nothing outside"
+        );
+        let inside = here(&source, &dungeons, "main", dungeons.values().next());
+        assert_eq!(inside.len(), 1);
+        let p = &inside[0];
+        assert_eq!(
+            (p.to.as_str(), p.place.as_str(), p.dormant),
+            ("The Glen", "main", false)
+        );
+        assert_eq!(p.color, Color([0x10, 0x20, 0x30]), "the stone's");
     }
 
     #[test]
