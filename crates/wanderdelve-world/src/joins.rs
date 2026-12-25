@@ -82,20 +82,38 @@ pub(crate) fn join_stones(source: &Source, mut stones: Vec<Linkstone>) -> Vec<Li
     stones
 }
 
-/// What's wrong with the World's joins, each saying which.
-pub fn problems(source: &Source) -> Vec<String> {
+/// Something wrong with the World's joins: with one of them, by its place in the list, or with the
+/// list.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Problem {
+    pub join: Option<usize>,
+    pub why: String,
+}
+
+impl std::fmt::Display for Problem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.join {
+            Some(n) => write!(f, "{JOINS}[{n}]: {}", self.why),
+            None => write!(f, "{JOINS}: {}", self.why),
+        }
+    }
+}
+
+/// What's wrong with the World's joins.
+pub fn problems(source: &Source) -> Vec<Problem> {
     let mut out = Vec::new();
     let Some(listed) = source.settings.get(JOINS) else {
         return out;
     };
     let Some(listed) = listed.as_array() else {
-        return vec![format!("{JOINS} is a list of pairs of names")];
+        let why = "it's a list of pairs of names".into();
+        return vec![Problem { join: None, why }];
     };
     let ends = crate::dungeons::kept_portal_ends(source);
     let stones = crate::linkstones::kept_linkstones(source);
     let mut joined = std::collections::BTreeMap::<String, usize>::new();
     for (n, pair) in listed.iter().enumerate() {
-        let mut say = |why: String| out.push(format!("{JOINS}[{n}]: {why}"));
+        let mut say = |why: String| out.push(Problem { join: Some(n), why });
         let Some([Value::String(a), Value::String(b)]) = pair.as_array().map(Vec::as_slice) else {
             say("a join is two names".into());
             continue;

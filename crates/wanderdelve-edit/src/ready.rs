@@ -11,8 +11,8 @@
 //! - A dungeon's graph has a route that goes between two spaces no path joins.
 //!
 //! And of the package, whatever its Land: a note, a lore entry or something shown to players names
-//! a lore entry there isn't, or shows one changed since it was checked against it, and the World's
-//! origins can't be played as they're offered.
+//! a lore entry there isn't, or shows one changed since it was checked against it, the World's
+//! origins can't be played as they're offered, or one of its joins can't be.
 
 use serde::Serialize;
 
@@ -24,7 +24,7 @@ use crate::roads::Why;
 /// Something wrong, to list, go to and draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Found {
-    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, lore, origin, or in a zone's review also
+    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, lore, origin, join, or in a zone's review also
     /// hub, quest or object.
     pub kind: &'static str,
     pub id: String,
@@ -74,9 +74,35 @@ impl Editing {
         Ok(out)
     }
 
-    /// The package's lore and origins that aren't ready, with the Land's records as they stand.
+    /// The package's lore, origins and World's joins that aren't ready, with the Land's records as
+    /// they stand.
     pub fn package_not_ready(&self, catalog: &mut Catalog) -> Result<Vec<Found>, String> {
-        catalog.with_land_records(self, |c| c.not_ready())
+        let mut out = catalog.with_land_records(self, |c| c.not_ready())?;
+        out.extend(self.world_joins_not_ready(catalog));
+        Ok(out)
+    }
+
+    /// The World's joins that can't be, as the World stands in `catalog`, among the packages read.
+    fn world_joins_not_ready(&self, catalog: &Catalog) -> Vec<Found> {
+        let (Ok(mut source), Some(world)) = (self.source_as_edited(), catalog.world()) else {
+            return Vec::new();
+        };
+        source.settings = world.clone();
+        let problems = wanderdelve_world::joins::problems(&source);
+        let joins = catalog.joins().unwrap_or_default();
+        let found = |p: wanderdelve_world::joins::Problem| Found {
+            kind: "join",
+            id: p.join.map(|n| n.to_string()).unwrap_or_default(),
+            name: match p.join.and_then(|n| joins.get(n)) {
+                Some([a, b]) => format!("the join of {a} and {b}"),
+                None => "the World's joins".into(),
+            },
+            why: "join".into(),
+            say: p.why,
+            fixes: vec!["mark both ends open, or change or remove it with `world join`".into()],
+            ..Found::default()
+        };
+        problems.into_iter().map(found).collect()
     }
 
     /// The roads and trails in trouble, each once, with the stretches that are.

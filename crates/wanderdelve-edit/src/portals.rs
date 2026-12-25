@@ -71,6 +71,8 @@ pub struct PortalChange {
     pub size: Option<[f64; 2]>,
     pub pattern: Option<String>,
     pub color: Option<String>,
+    /// Whether it's a slot the World joins to another package's end.
+    pub open: Option<bool>,
 }
 
 /// An end among all a package's, and where it stands.
@@ -256,6 +258,9 @@ impl Editing {
         }
         if let Some([width, height]) = change.size {
             (p.width, p.height) = (width, height);
+        }
+        if let Some(open) = change.open {
+            p.open = open;
         }
         for (own, new) in [(&mut p.pattern, &change.pattern), (&mut p.color, &change.color)] {
             if let Some(new) = new {

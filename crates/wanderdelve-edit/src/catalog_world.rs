@@ -61,6 +61,7 @@ impl Catalog {
             "name" | "notes" | "classes" | "score" | "sounds" => Ok(()),
             "origins" => Err("origins are set with `origin offer`".into()),
             "professions" => Err("professions are set with `profession`".into()),
+            "joins" => Err("joins are set with `world join`".into()),
             _ => Err(format!(
                 "{key} isn't set here: a World's name, levelCap, dailyReset, notes, classes, score or sounds"
             )),

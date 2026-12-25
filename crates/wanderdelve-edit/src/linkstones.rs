@@ -98,6 +98,8 @@ pub struct LinkstoneChange {
     pub pattern: Option<String>,
     pub color: Option<String>,
     pub flow: Option<String>,
+    /// Whether it's a slot the World joins to another package's stone.
+    pub open: Option<bool>,
 }
 
 /// A stone among all a package's, and where it stands.
@@ -277,6 +279,9 @@ impl Editing {
         }
         if let Some(title) = &change.title {
             s.title = Some(title.trim().to_string()).filter(|t| !t.is_empty());
+        }
+        if let Some(open) = change.open {
+            s.open = open;
         }
         for (own, new) in [
             (&mut s.holder, &change.holder),

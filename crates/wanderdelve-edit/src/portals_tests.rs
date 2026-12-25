@@ -160,3 +160,22 @@ fn an_end_looks_as_its_other_end_says_or_as_its_dungeons_usually_do() {
     );
     assert_eq!(seen.joined.unwrap().place(), "cellar");
 }
+
+#[test]
+fn an_end_is_marked_open_and_back() {
+    let (_dir, portal) = with_cellar();
+    let gate = portal(
+        &[
+            &[
+                "add", "--name", "gate", "--at", "1,2", "--y", "2", "--open", "true",
+            ],
+            &IN[..],
+        ]
+        .concat(),
+    )
+    .unwrap();
+    assert_eq!(gate["open"], true);
+    let id = gate["id"].as_str().unwrap();
+    let shut = portal(&[&["change", "--id", id, "--open", "false"], &IN[..]].concat()).unwrap();
+    assert!(shut.get("open").is_none(), "left out when it isn't: {shut}");
+}

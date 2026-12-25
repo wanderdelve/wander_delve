@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 use wanderdelve_source::{Dungeon, Manifest, Package, PackageSet};
 
 use crate::dungeons::{Way, read_dungeons};
-use crate::joins::problems;
+use crate::joins;
 use crate::linkstones::linkstones;
 use crate::source::Source;
 use crate::testworld::TestWorld;
@@ -53,6 +53,11 @@ fn joined(open: bool, joins: Value) -> (tempfile::TempDir, Source) {
     let set = Arc::new(PackageSet::in_folder(dir.path()).unwrap());
     let source = Source::package(set, "town").unwrap();
     (dir, source)
+}
+
+/// What's wrong with the World's joins, as compact says it.
+fn problems(source: &Source) -> Vec<String> {
+    joins::problems(source).iter().map(ToString::to_string).collect()
 }
 
 fn ways(source: &Source) -> Vec<String> {
@@ -139,5 +144,5 @@ fn an_end_already_joined_by_its_name_cant_be_joined_again() {
     );
     let w = TestWorld::new(r#"{"joins": 3}"#, &["main"]);
     let (_dir, source) = w.source();
-    assert_eq!(problems(&source), ["joins is a list of pairs of names"]);
+    assert_eq!(problems(&source), ["joins: it's a list of pairs of names"]);
 }

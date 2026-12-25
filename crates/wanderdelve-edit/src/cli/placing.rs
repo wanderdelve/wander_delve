@@ -590,6 +590,10 @@ pub struct LinkstoneSettings {
     /// Which way its fog runs, up or down. Left out or empty, it's up.
     #[arg(long)]
     flow: Option<String>,
+    /// Whether it's a slot, for a World's joins to connect to another package's: true or false.
+    /// One that's open is fine connected to nothing, and is unlit in play till it's joined.
+    #[arg(long)]
+    open: Option<bool>,
 }
 
 impl LinkstoneSettings {
@@ -605,6 +609,7 @@ impl LinkstoneSettings {
             pattern: self.pattern,
             color: self.color,
             flow: self.flow,
+            open: self.open,
         }
     }
 }
@@ -713,6 +718,10 @@ pub struct PortalSettings {
     /// a dungeon for one, blue for up to 5 and red for more.
     #[arg(long)]
     color: Option<String>,
+    /// Whether it's a slot, for a World's joins to connect to another package's end: true or false.
+    /// One that's open is fine joined to nothing, and is dark in play till it's joined.
+    #[arg(long)]
+    open: Option<bool>,
 }
 
 impl PortalSettings {
@@ -725,6 +734,7 @@ impl PortalSettings {
             size: self.size,
             pattern: self.pattern,
             color: self.color,
+            open: self.open,
         }
     }
 }

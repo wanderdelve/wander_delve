@@ -33,6 +33,35 @@ pub enum WorldCommand {
         #[arg(long)]
         fields: String,
     },
+    /// Joins the World's slots: open portal ends, or open Linkstones, of the packages it plays.
+    #[command(subcommand)]
+    Join(JoinCommand),
+}
+
+/// What `world join` does. Each join is two names, of open portal ends or open Linkstones, another
+/// package's as `<package>:<name>`, such as `cavern-door castle:gate`. A portal end takes one join,
+/// and a Linkstone can take several. `check ready` says which can't be.
+#[derive(Subcommand, Debug)]
+pub enum JoinCommand {
+    /// Lists the World's joins. Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Joins two ends, and saves the package. Prints the joins.
+    Add {
+        #[command(flatten)]
+        on: OnPackage,
+        a: String,
+        b: String,
+    },
+    /// Takes a join away, and saves the package. Prints the joins.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
+        a: String,
+        b: String,
+    },
 }
 
 pub(super) fn world(command: WorldCommand) -> Result<Printed> {
@@ -49,6 +78,19 @@ pub(super) fn world(command: WorldCommand) -> Result<Printed> {
             let fields = json_object(&fields, "fields")?;
             let mut c = catalog(&on)?;
             let out = json!(c.change_world_settings(&fields).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        WorldCommand::Join(JoinCommand::List { on }) => {
+            Printed::json(&json!(catalog(&on)?.joins().map_err(msg)?))
+        }
+        WorldCommand::Join(JoinCommand::Add { on, a, b }) => {
+            let mut c = catalog(&on)?;
+            let out = json!(c.add_join(&a, &b).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        WorldCommand::Join(JoinCommand::Remove { on, a, b }) => {
+            let mut c = catalog(&on)?;
+            let out = json!(c.remove_join(&a, &b).map_err(msg)?);
             catalog_saved(c, out)
         }
     }

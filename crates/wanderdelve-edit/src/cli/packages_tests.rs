@@ -196,3 +196,51 @@ fn a_worlds_classes_have_to_be_there_among_the_installed_packages() {
         "{none}"
     );
 }
+
+#[test]
+fn world_join_adds_lists_and_removes_the_worlds_joins() {
+    let dir = tempfile::tempdir().unwrap();
+    let keep = new_package(dir.path(), "keep", "The Keep").unwrap();
+    let at = keep.to_str().unwrap();
+    let join = |args: &[&str]| {
+        let mut all = vec!["world", "join"];
+        all.extend(args);
+        delvedit(&all)
+    };
+    assert!(
+        join(&["list", at])
+            .unwrap_err()
+            .to_string()
+            .contains("isn't a World")
+    );
+    delvedit(&["world", "make", at]).unwrap();
+    assert_eq!(join(&["list", at]).unwrap(), json!([]));
+    assert_eq!(
+        join(&["add", at, "cavern-door", "castle:gate"]).unwrap(),
+        json!([["cavern-door", "castle:gate"]])
+    );
+    for (a, b, why) in [
+        ("castle:gate", "cavern-door", "already"),
+        ("door", "door", "itself"),
+        (" ", "door", "two names"),
+    ] {
+        let refused = join(&["add", at, a, b]).unwrap_err().to_string();
+        assert!(refused.contains(why), "{a} {b}: {refused}");
+    }
+    join(&["add", at, "square", "castle:hall"]).unwrap();
+    assert_eq!(join(&["list", at]).unwrap().as_array().unwrap().len(), 2);
+    assert_eq!(
+        join(&["remove", at, "castle:gate", "cavern-door"]).unwrap(),
+        json!([["square", "castle:hall"]]),
+        "either way round"
+    );
+    assert!(
+        join(&["remove", at, "a", "b"])
+            .unwrap_err()
+            .to_string()
+            .contains("isn't joined")
+    );
+    join(&["remove", at, "square", "castle:hall"]).unwrap();
+    let settings = delvedit(&["world", "show", at]).unwrap();
+    assert!(settings.get("joins").is_none(), "no empty list kept: {settings}");
+}

@@ -157,3 +157,13 @@ fn a_connection_to_a_stone_that_isnt_there_is_seen() {
     assert_eq!(seen.missing, ["b"], "another package's can't be looked up");
     assert!(seen.connected.is_empty());
 }
+
+#[test]
+fn a_stone_is_marked_open_and_back() {
+    let (_dir, stone) = with_cellar();
+    let hall = stone(&["add", "--name", "hall", "--at", "4,6", "--open", "true"]).unwrap();
+    assert_eq!(hall["open"], true);
+    let id = hall["id"].as_str().unwrap();
+    let shut = stone(&["change", "--id", id, "--open", "false"]).unwrap();
+    assert!(shut.get("open").is_none(), "left out when it isn't: {shut}");
+}

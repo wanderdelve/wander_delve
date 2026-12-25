@@ -256,3 +256,45 @@ fn a_dungeon_whose_only_way_in_is_an_open_end_or_stone_is_ready() {
         assert_eq!(whys(&e), [], "an open one of the {kind}");
     }
 }
+
+/// The cellar with its door's ends named `outside` and `inside`, both open, and the World's `joins`.
+fn joined(outside: &str, inside: &str, joins: serde_json::Value) -> (tempfile::TempDir, Editing) {
+    let (outside, inside) = (outside.to_string(), inside.to_string());
+    cellar(move |package| {
+        let mut world = package
+            .records
+            .get("world", "settings")
+            .cloned()
+            .unwrap_or_default();
+        world.insert("joins".into(), joins);
+        package.records.insert("world", "settings", world).unwrap();
+        let land = package.lands.get_mut("main").unwrap();
+        let ends = [
+            (&mut land.records, outside),
+            (&mut package.dungeons.get_mut(DUNGEON).unwrap().records, inside),
+        ];
+        for (records, name) in ends {
+            let door = records.get_mut("portals", "door").unwrap();
+            door.insert("name".into(), name.into());
+            door.insert("open".into(), true.into());
+        }
+    })
+}
+
+#[test]
+fn a_dungeon_reached_by_a_worlds_join_is_ready_and_a_join_that_cant_be_isnt() {
+    let (_dir, e) = joined("slot", "gate", serde_json::json!([["slot", "gate"]]));
+    assert_eq!(whys(&e), []);
+    let (_dir, e) = joined("door", "door", serde_json::json!([["door", "nowhere"]]));
+    let found = e.checking().not_ready().unwrap();
+    let joins: Vec<_> = found.iter().filter(|f| f.kind == "join").collect();
+    let says: Vec<&str> = joins.iter().map(|f| f.say.as_str()).collect();
+    assert_eq!(
+        says,
+        [
+            "door is already joined, by its name",
+            "no portal end or Linkstone is named nowhere"
+        ]
+    );
+    assert_eq!(joins[0].name, "the join of door and nowhere");
+}
