@@ -23,6 +23,8 @@ pub(crate) struct DungeonAt {
     slug: String,
     folder: Folder,
     key: String,
+    /// Its placements as they stand in an editor, in place of those saved.
+    placed: Option<Arc<Placements>>,
 }
 
 impl DungeonAt {
@@ -34,6 +36,7 @@ impl DungeonAt {
             slug: of.slug.clone(),
             folder: of.folder.clone(),
             key: of.key.clone(),
+            placed: None,
         })
     }
 
@@ -52,6 +55,12 @@ impl DungeonAt {
 
     /// The chunks it has placements in, in order.
     pub(crate) fn chunks(&self) -> Vec<(i64, i64)> {
+        if let Some(placed) = &self.placed {
+            return placed
+                .chunks()
+                .map(|(x, z)| (i64::from(x), i64::from(z)))
+                .collect();
+        }
         let mut out: Vec<(i64, i64)> = self
             .folder
             .files(&self.dir())
@@ -66,7 +75,10 @@ impl DungeonAt {
 
     /// Its placements in chunk (cx, cz), their kinds named with their package.
     pub(crate) fn placements(&self, cx: i32, cz: i32) -> Result<Vec<wanderdelve_source::Placement>> {
-        let mut placed = Placements::read_chunk_in(&self.folder, &self.dir(), cx, cz)?;
+        let mut placed = match &self.placed {
+            Some(placed) => placed.chunk(cx, cz).to_vec(),
+            None => Placements::read_chunk_in(&self.folder, &self.dir(), cx, cz)?,
+        };
         for p in &mut placed {
             if wanderdelve_source::names::package_of(&p.kind).is_none() {
                 p.kind = wanderdelve_source::names::qualify(&self.slug, &p.kind);
@@ -80,6 +92,14 @@ impl Ground {
     /// The ground of `dungeon`, one of the World's; None where the World hasn't got it.
     pub fn of_dungeon(source: Arc<Source>, dungeon: &Dungeon) -> Option<Ground> {
         let at = DungeonAt::of(&source, dungeon)?;
+        Some(Ground::made(source, &ground_name(&dungeon.id), Some(at)))
+    }
+
+    /// The ground of `dungeon` with `placed` as its placements, such as an editor's that aren't
+    /// saved yet, in place of those saved.
+    pub fn of_dungeon_placed(source: Arc<Source>, dungeon: &Dungeon, placed: Placements) -> Option<Ground> {
+        let mut at = DungeonAt::of(&source, dungeon)?;
+        at.placed = Some(Arc::new(placed));
         Some(Ground::made(source, &ground_name(&dungeon.id), Some(at)))
     }
 

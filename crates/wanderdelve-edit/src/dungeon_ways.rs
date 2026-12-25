@@ -22,15 +22,18 @@ const FAR_FT: f64 = 4096.0;
 const ROUND_FT: f64 = 64.0;
 
 impl Editing {
-    /// The dungeon that's open as the game reads it, its records as they stand and what's placed in
-    /// it as it's saved, and its ground.
+    /// The dungeon that's open as the game reads it, its records and what's placed in it as they
+    /// stand, and its ground.
     fn dungeon_as_edited(&self, id: &str) -> Result<(Dungeon, Ground), String> {
         let source = Arc::new(self.source_as_edited()?);
         let dungeon = dungeons_in(&source)
             .remove(id)
             .ok_or_else(|| format!("dungeon {id} doesn't read"))?;
-        let ground =
-            Ground::of_dungeon(source, &dungeon).ok_or_else(|| format!("there's no dungeon {id}"))?;
+        let placed = self
+            .terrain()
+            .read_placed(wanderdelve_source::placements::Placements::clone);
+        let ground = Ground::of_dungeon_placed(source, &dungeon, placed)
+            .ok_or_else(|| format!("there's no dungeon {id}"))?;
         Ok((dungeon, ground))
     }
 

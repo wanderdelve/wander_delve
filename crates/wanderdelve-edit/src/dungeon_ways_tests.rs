@@ -173,3 +173,25 @@ fn a_room_up_a_flight_of_stairs_is_walked_to() {
     });
     assert_eq!(whys(&e), []);
 }
+
+#[test]
+fn an_object_placed_across_the_inner_wall_shuts_off_the_room_past_it_before_its_saved() {
+    let (_dir, mut e) = cellar(|package| {
+        let solid =
+            serde_json::json!([{"type": "box", "size": [4, 12, 32], "at": [0, 6, 0], "turn": [0, 0, 0]}]);
+        let block = serde_json::json!({"footprint": {"rect": [4, 32]}, "height": 12, "sink": 0,
+            "solid": {"pieces": solid}});
+        testing::own_kind(package, "block001", block);
+    });
+    let mut block = wanderdelve_source::Placement::new("block001", 132.0, 116.0);
+    block.at = vec![132.0, 10.0, 116.0];
+    let placed = e.place_object(block).unwrap();
+    let unit = |id| ("unit", id, "unreached");
+    let room = ("room", "rooms", "unreached");
+    assert_eq!(
+        whys(&e),
+        is(&[room, unit("goblin0"), unit("goblin1"), unit("goblin2")])
+    );
+    e.remove_objects(&[placed]).unwrap();
+    assert_eq!(whys(&e), []);
+}

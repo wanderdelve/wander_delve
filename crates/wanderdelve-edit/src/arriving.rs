@@ -108,7 +108,12 @@ impl Editing {
             None => None,
         };
         let ground = match &dungeon {
-            Some(d) => Ground::of_dungeon(source, d).ok_or("the dungeon has no ground")?,
+            Some(d) => {
+                let placed = self
+                    .terrain()
+                    .read_placed(wanderdelve_source::placements::Placements::clone);
+                Ground::of_dungeon_placed(source, d, placed).ok_or("the dungeon has no ground")?
+            }
             None => Ground::of(source, self.land()),
         };
         Ok((ground, dungeon))

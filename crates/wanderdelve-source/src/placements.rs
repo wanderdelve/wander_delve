@@ -311,6 +311,11 @@ impl Placements {
         Ok(())
     }
 
+    /// The chunks that have placements, in order.
+    pub fn chunks(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.chunks.iter().filter(|(_, v)| !v.is_empty()).map(|(k, _)| *k)
+    }
+
     /// Every placement, chunk by chunk.
     pub fn all(&self) -> impl Iterator<Item = &Placement> {
         self.chunks.values().flatten()
