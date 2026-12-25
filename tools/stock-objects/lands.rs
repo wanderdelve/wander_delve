@@ -245,7 +245,9 @@ fn adobe_oven() -> Made {
             sphere([5., 4., 5.], [0., 1.4, 0.], ADOBE),
             cuboid([1.6, 0.85, 1.4], [0., 1.25, 2.1], ADOBE).hole(),
             zrod(1.6, 1.4, [0., 1.67, 2.1], ADOBE).hole(),
-            cuboid([1.6, 1.8, 0.1], [0., 1.6, 1.35], SOOT),
+            cuboid([1.6, 1.2, 0.1], [0., 1.9, 1.35], SOOT),
+            // The coals glowing at the back of its mouth.
+            cuboid([1.6, 0.6, 0.1], [0., 1.0, 1.35], Paint::Coals),
             tubes(&[tube(lip)], Paint::Fixed("#a8845a"), Section::POLE),
             sphere(
                 [1.1, 0.6, 0.3],

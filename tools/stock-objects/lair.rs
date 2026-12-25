@@ -1655,7 +1655,10 @@ fn smouldering_bedding() -> Made {
     pieces.push(dome([1.1, 0.12, 0.9], [0.25, 0.08, 0.15], Paint::Char));
     for (x, z) in [(0.1, 0.1), (0.45, 0.3), (0.3, -0.15), (-0.1, 0.35)] {
         let c = s.next(0.12, 0.2);
-        pieces.push(lump(s, c, 0.12, [x, z], Paint::Coals));
+        // Lying on the charred patch, not under it.
+        let mut coal = lump(s, c, 0.12, [x, z], Paint::Coals);
+        coal.at[1] += 0.1;
+        pieces.push(coal);
     }
     pieces.push(sphere([0.14, 0.1, 0.12], [0.45, 0.15, 0.3], Paint::Glow));
     pieces.push(sphere([0.12, 0.1, 0.1], [0.1, 0.15, 0.1], Paint::Lava));

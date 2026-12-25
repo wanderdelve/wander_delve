@@ -620,14 +620,16 @@ fn cinder_heap(s: &mut Steady, k: usize) -> Vec<Piece> {
             dodecahedron([c, c * 0.7, c], [x, w * 0.2, z], Paint::Crust).turned([s.next(0., 360.), 0., 0.]),
         );
     }
+    // Its coals bed into the heap's crown, standing just out of the ash.
+    let crown = 0.1 + w * 0.225;
     pieces.push(sphere(
         [w * 0.5, 0.25, w * 0.4],
-        [w * 0.1, w * 0.2, 0.],
+        [w * 0.1, crown - 0.04, 0.],
         Paint::Coals,
     ));
     pieces.push(sphere(
         [w * 0.3, 0.14, w * 0.25],
-        [w * 0.1, w * 0.24, 0.],
+        [w * 0.1, crown + 0.06, 0.],
         Paint::Glow,
     ));
     pieces.push(embers([w, 2.5, w], [0., 1.6, 0.], 5));
