@@ -14,7 +14,7 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
     assert_eq!(
         made,
         json!({"id": id, "name": "The Old Cellar", "levels": [1, 1], "players": 1,
-            "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}})
+            "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}, "resettable": true})
     );
     let again = delvedit(&["dungeon", "add", f, "--name", "The old cellar"]);
     assert!(again.is_err(), "there's one already");
@@ -39,7 +39,7 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
         "300",
     ]);
     let want = json!({"id": id, "name": "Cellar", "levels": [10, 12], "players": 5, "sight": 300.0,
-        "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}});
+        "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}, "resettable": true});
     assert_eq!(changed.unwrap(), want);
     for bad in [
         ["--levels", "0,2"],
@@ -50,6 +50,7 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
         ["--sky", "astral"],
         ["--time", "teatime"],
         ["--scenery", "volcano"],
+        ["--resettable", "maybe"],
     ] {
         assert!(change(&bad).is_err(), "{bad:?}");
     }
@@ -69,6 +70,11 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
         read().get("sky").is_none(),
         "as it is unless it says, it's left unsaid"
     );
+
+    assert_eq!(change(&["--resettable", "false"]).unwrap()["resettable"], false);
+    assert_eq!(read()["resettable"], false);
+    change(&["--resettable", "true"]).unwrap();
+    assert!(read().get("resettable").is_none(), "left unsaid too");
 
     delvedit(&["dungeon", "remove", f, "--id", id]).unwrap();
     assert_eq!(delvedit(&["dungeon", "list", f]).unwrap(), json!([]));

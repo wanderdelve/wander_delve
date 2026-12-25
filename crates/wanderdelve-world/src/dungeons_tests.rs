@@ -313,3 +313,23 @@ fn a_dungeons_sky_is_plain_in_the_afternoon_over_a_plain_unless_it_says_and_a_na
         assert_eq!(time.name(), name);
     }
 }
+
+#[test]
+fn a_dungeons_copies_can_be_reset_unless_it_says() {
+    let resettable = |said: Option<bool>| {
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let dungeon = package.dungeons.values_mut().next().unwrap();
+        if let Some(said) = said {
+            dungeon.settings.insert("resettable".into(), said.into());
+        }
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = Source::package(set, &package.manifest.slug).unwrap();
+        crate::dungeons::dungeons_in(&source)
+            .into_values()
+            .next()
+            .unwrap()
+            .resettable
+    };
+    assert!(resettable(None) && resettable(Some(true)));
+    assert!(!resettable(Some(false)));
+}

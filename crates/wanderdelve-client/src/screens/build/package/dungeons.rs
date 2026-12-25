@@ -1,5 +1,6 @@
 //! A package's dungeons on its page: each opens in the editor, and its name, levels, players, how
-//! far you see and what's seen over it and round it are set here, as a new one's are.
+//! far you see, what's seen over it and round it and whether its copies can be reset are set here, as a
+//! new one's are.
 
 use wanderdelve_edit::dungeons::{DungeonChange, DungeonRow, change_dungeon, new_dungeon, remove_dungeon};
 use wanderdelve_world::dungeons::{DungeonSky, Scenery, SkyKind, SkyTime};
@@ -24,6 +25,7 @@ pub(super) struct DungeonForm {
     players: i64,
     sight: Option<f64>,
     sky: DungeonSky,
+    resettable: bool,
     /// Taking it away has been asked for once.
     removing: bool,
 }
@@ -37,6 +39,7 @@ impl Default for DungeonForm {
             players: 1,
             sight: None,
             sky: DungeonSky::default(),
+            resettable: true,
             removing: false,
         }
     }
@@ -82,6 +85,7 @@ impl DungeonForm {
             players: row.players,
             sight: row.sight,
             sky: row.sky,
+            resettable: row.resettable,
             removing: false,
         }
     }
@@ -95,6 +99,7 @@ impl DungeonForm {
             sky_kind: Some(self.sky.kind),
             time: Some(self.sky.time),
             scenery: Some(self.sky.scenery),
+            resettable: Some(self.resettable),
         }
     }
 
@@ -130,6 +135,10 @@ impl DungeonForm {
                 let drag = egui::DragValue::new(ft).range(SIGHT_RANGE_FT).suffix(" ft");
                 ui.add(drag).labelled_by(limit.id);
             }
+            ui.checkbox(&mut self.resettable, "Copies can be reset")
+                .on_hover_text(
+                    "Players can clear their copy of it, for a fresh one the next time they go in",
+                );
         });
         ui.horizontal_wrapped(|ui| {
             let sky = &mut self.sky;

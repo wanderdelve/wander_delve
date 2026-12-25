@@ -41,6 +41,8 @@ pub struct DungeonRow {
     pub sight: Option<f64>,
     /// What's seen over it and round it.
     pub sky: DungeonSky,
+    /// Whether players can reset their copies of it.
+    pub resettable: bool,
 }
 
 /// What to set of a dungeon: each part given.
@@ -55,6 +57,7 @@ pub struct DungeonChange {
     pub sky_kind: Option<SkyKind>,
     pub time: Option<SkyTime>,
     pub scenery: Option<Scenery>,
+    pub resettable: Option<bool>,
 }
 
 impl DungeonChange {
@@ -100,6 +103,16 @@ impl DungeonChange {
                 settings.insert("sky".into(), json!(sky));
             }
         }
+        match self.resettable {
+            None => {}
+            // As it is unless it says is left unsaid.
+            Some(true) => {
+                settings.remove("resettable");
+            }
+            Some(false) => {
+                settings.insert("resettable".into(), false.into());
+            }
+        }
         Ok(())
     }
 }
@@ -118,6 +131,10 @@ impl DungeonRow {
             players: settings.get("players").and_then(Value::as_i64).unwrap_or(1),
             sight: settings.get("sight").and_then(Value::as_f64),
             sky: sky_of(settings),
+            resettable: settings
+                .get("resettable")
+                .and_then(Value::as_bool)
+                .unwrap_or(true),
         }
     }
 }

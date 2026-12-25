@@ -202,6 +202,9 @@ pub struct DungeonSettings {
     /// or space-rock.
     #[arg(long, value_parser = named(&Scenery::ALL))]
     scenery: Option<Scenery>,
+    /// Whether players can reset their copies of it, true or false.
+    #[arg(long)]
+    resettable: Option<bool>,
 }
 
 /// Reads one of `all` by its name, refusing any other.
@@ -226,6 +229,7 @@ impl DungeonSettings {
             sky_kind: self.sky,
             time: self.time,
             scenery: self.scenery,
+            resettable: self.resettable,
         }
     }
 }

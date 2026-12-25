@@ -130,6 +130,12 @@ fn a_dungeon_is_added_set_up_opened_and_removed() {
         (&sky["time"], &sky["scenery"]),
         (&"dusk".into(), &"tiny-island".into())
     );
+    assert!(read()["the-old-cellar"].settings.get("resettable").is_none());
+    press(&mut h, "Settings");
+    h.get_by_label("Copies can be reset").click();
+    press(&mut h, "Save settings");
+    wait_for(&mut h, "Levels 1 to 4 · for up to 5");
+    assert_eq!(read()["the-old-cellar"].settings["resettable"], false);
 
     h.get_by_role_and_label(Role::Button, "The Old Cellar").click();
     testing::wait_until(&mut h, "Level", "went as the editor opened", |h| {

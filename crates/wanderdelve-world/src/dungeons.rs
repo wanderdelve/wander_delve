@@ -22,6 +22,8 @@ pub struct Dungeon {
     pub sight_ft: Option<f64>,
     /// What's seen over it and round it.
     pub sky: DungeonSky,
+    /// Whether a player can reset their copy of it, to have a fresh one the next time they go in.
+    pub resettable: bool,
     /// The ways in and out of it.
     pub ways: Vec<Way>,
     /// The mobs and NPCs placed in it, each one's continent the dungeon's id.
@@ -395,6 +397,13 @@ struct Kept {
     sight: Option<f64>,
     #[serde(default)]
     sky: DungeonSky,
+    #[serde(default = "resettable")]
+    resettable: bool,
+}
+
+/// A dungeon's copies can be reset unless it says.
+fn resettable() -> bool {
+    true
 }
 
 /// The kind of records a Land's and a dungeon's portals are, each one end.
@@ -554,6 +563,7 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 players: kept.players,
                 sight_ft: kept.sight,
                 sky: kept.sky,
+                resettable: kept.resettable,
                 ways: Vec::new(),
                 placed: Vec::new(),
             },
