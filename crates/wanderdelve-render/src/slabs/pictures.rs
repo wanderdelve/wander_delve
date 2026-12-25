@@ -40,6 +40,7 @@ const PRESET_CONTRAST: f64 = 0.55;
 
 /// A preset's picture: its side in pixels, its pixels as sRGB bytes, four a pixel, and the feet it
 /// spans.
+#[derive(Clone)]
 pub struct Picture {
     pub size: usize,
     pub rgba: Vec<u8>,

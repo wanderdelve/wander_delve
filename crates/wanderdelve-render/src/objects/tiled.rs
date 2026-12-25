@@ -161,7 +161,7 @@ pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Tile
         let Some(tile) = piece.tile.as_ref() else {
             continue;
         };
-        if piece.cut || piece.kind == "cards" || barked || !has_image(&tile.image) {
+        if piece.cut || piece.ground || piece.kind == "cards" || barked || !has_image(&tile.image) {
             continue;
         }
         let Some(mut tris) = tiled_triangles(piece, tile.every) else {

@@ -156,6 +156,18 @@ struct Uniforms {
     on: [f32; 4],
 }
 
+/// What other passes read of the images: the images as one array, a level a layer, the sampler
+/// that wraps round them, and which blocks each has, as `Uniforms`.
+#[derive(Clone)]
+pub struct BakeShare {
+    pub images: wgpu::TextureView,
+    pub sampler: wgpu::Sampler,
+    pub uniforms: wgpu::Buffer,
+}
+
+/// The images shared once the ground's pass has made them.
+pub type SharedBake = std::sync::Arc<std::sync::Mutex<Option<BakeShare>>>;
+
 /// What draws the images, and the ground from them.
 pub struct Bake {
     /// What draws the ground from the images, and broken cliff faces.
@@ -174,6 +186,8 @@ pub struct Bake {
     waiting: bool,
     /// Whether the placed light's baked this frame.
     lit: bool,
+    /// What other passes read of it.
+    pub share: BakeShare,
 }
 
 /// What it's made of the ground's: the layouts of the frame's group, and the ground's three.
@@ -371,6 +385,11 @@ impl Bake {
             light_pipeline,
             images,
             light,
+            share: BakeShare {
+                images: whole.clone(),
+                sampler: sampler.clone(),
+                uniforms: uniforms.clone(),
+            },
             uniforms,
             held: Held::default(),
             paint: None,

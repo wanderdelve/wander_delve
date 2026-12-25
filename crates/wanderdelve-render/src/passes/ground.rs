@@ -139,7 +139,11 @@ pub struct GroundPass {
 }
 
 impl GroundPass {
-    pub fn new(context: &Context<'_>, paint: super::ground_paint::SharedPaint) -> GroundPass {
+    pub fn new(
+        context: &Context<'_>,
+        paint: super::ground_paint::SharedPaint,
+        shared_bake: super::ground_bake::SharedBake,
+    ) -> GroundPass {
         let device = context.device;
         let capacity = capacity();
         let array = |label, (width, height), format| {
@@ -445,6 +449,7 @@ impl GroundPass {
         let bake = Bake::new(device, context.cache, &module, &layouts, |layout| {
             both(layout, "fs_baked")
         });
+        *shared_bake.lock().expect("the baked ground's lock") = Some(bake.share.clone());
         let water_module = shader(context, "water", include_str!("water.wgsl"));
         let water_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("water"),
@@ -734,15 +739,15 @@ impl Pass for GroundPass {
         let ranges = Ranges::new(prepare.settings.detail);
         let bits = prepare.ground_left_out;
         let flat = bits & FLAT != 0;
-        let color = prepare.settings.baked_ground && !flat;
-        let light = prepare.settings.baked_light && prepare.settings.placed_lights && (color || flat);
-        self.baked = color || light;
+        // The ground's colour is always baked where it has detail, for objects' ground pieces to
+        // read, and drawn from the images where the settings say.
+        let color = !flat;
+        let drawn_baked = prepare.settings.baked_ground && color;
+        let light = prepare.settings.baked_light && prepare.settings.placed_lights && (drawn_baked || flat);
+        self.baked = drawn_baked || light;
         self.baked_cliffs = self.baked && bits & FULL_CLIFFS == 0;
-        let near_ft = if color {
-            ranges.range[1].min(ground_bake::REACH_FT)
-        } else {
-            ranges.range[1]
-        };
+        let baked_ft = ranges.range[1].min(ground_bake::REACH_FT);
+        let near_ft = if drawn_baked { baked_ft } else { ranges.range[1] };
         let cuts = &*noise::CUTS;
         let dirt = LOOKS.id("dirt").expect("the stock looks have dirt");
         let uniforms = GroundUniforms {
@@ -782,7 +787,7 @@ impl Pass for GroundPass {
             color,
             light,
             camera: at,
-            near_ft,
+            near_ft: baked_ft,
             ground: &self.group,
             paint: self.paint_group.as_ref(),
             ways: &self.near_ways.group,

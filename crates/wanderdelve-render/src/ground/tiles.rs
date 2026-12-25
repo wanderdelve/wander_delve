@@ -284,6 +284,20 @@ impl CaveNetwork {
 /// Each tile's cells' colours, by tile, None where there's no tile.
 type TileColors = HashMap<(i64, i64), Option<Vec<[u8; 3]>>>;
 
+/// The ground's colour at (x, z), sRGB 0 to 1, as its cell's drawn from afar, or None where
+/// there's no ground.
+pub fn ground_color_at(ground: &dyn TileSource, x: f64, z: f64) -> Option<[f32; 3]> {
+    let (tx, tz) = ((x / TILE_FT).floor() as i64, (z / TILE_FT).floor() as i64);
+    let tile = ground.tile(tx, tz)?;
+    let cells = match &tile.paint {
+        Some(paint) => colors::painted_over(paint, colors::unpainted(&tile.terrain, &tile.biomes)),
+        None => colors::unpainted(&tile.terrain, &tile.biomes),
+    };
+    let i = (((x - tx as f64 * TILE_FT) / CELL_FT) as usize).min(TILE_CELLS - 1);
+    let j = (((z - tz as f64 * TILE_FT) / CELL_FT) as usize).min(TILE_CELLS - 1);
+    Some(cells.get(j * TILE_CELLS + i)?.map(|v| f32::from(v) / 255.0))
+}
+
 /// The ground round a cave, for its mesh, keeping each tile's colours it reads.
 struct GroundRound<'a> {
     ground: &'a dyn TileSource,

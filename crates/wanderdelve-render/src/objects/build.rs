@@ -368,6 +368,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     let drawn = |p: &Piece| {
         (TYPES.contains(&p.kind.as_str()) || matches!(p.kind.as_str(), "tubes" | "polygon" | "leafset"))
             && !p.pictured()
+            && !p.ground
     };
     let holes: Vec<Vec<[Corner; 3]>> = recipe
         .pieces
@@ -445,4 +446,36 @@ pub fn copy_tint(x: f64, z: f64, vary: f64) -> DVec3 {
     let lean = offset_hue(DVec3::new(1.0, 0.0, 0.0), roll(0x1b873593));
     let color = DVec3::ONE.lerp(lean, vary / 2.0 * roll(0x68e31da4));
     color * (1.0 + vary * (2.0 * roll(0x7feb352d) - 1.0))
+}
+
+/// The pieces drawn as the surface beneath, `ground`, as one mesh, or None when it has none. Their
+/// colours are the palette's alone, with no shading: the surface's look and light are worked out
+/// where they're drawn. Each keeps its own shape.
+pub fn ground_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
+    let palette: Vec<DVec3> = recipe.colors(params).into_iter().map(linear).collect();
+    let mut mesh = ObjectMesh::default();
+    for piece in recipe.pieces.iter().filter(|p| !p.cut && p.ground) {
+        let color = palette
+            .get(piece.color)
+            .copied()
+            .unwrap_or(DVec3::new(1.0, 0.0, 1.0));
+        let Some((points, normals, _)) = piece_corners(piece) else {
+            continue;
+        };
+        for t in 0..points.len() / 3 {
+            let p = &points[t * 3..t * 3 + 3];
+            let face = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+            for k in 0..3 {
+                let own = normals[t * 3 + k];
+                let normal = if own == DVec3::ZERO { face } else { own };
+                mesh.positions.push(p[k].as_vec3().to_array());
+                mesh.colors.push(color.as_vec3().to_array());
+                mesh.normals.push(normal.as_vec3().to_array());
+                mesh.edge_dist.push([0.0; 4]);
+                mesh.edge_on.push(0.0);
+                mesh.swatches.push(NO_RANGE);
+            }
+        }
+    }
+    (!mesh.positions.is_empty()).then_some(mesh)
 }

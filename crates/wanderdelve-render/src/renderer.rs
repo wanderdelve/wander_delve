@@ -224,7 +224,8 @@ impl Renderer {
 
     /// Every pass, in the order they draw, and the halos drawn after them.
     fn passes_for(context: &Context<'_>) -> (Vec<Box<dyn Pass>>, Halos) {
-        let objects = ObjectPass::new(context);
+        let bake = crate::passes::ground_bake::SharedBake::default();
+        let objects = ObjectPass::new(context, bake.clone());
         let moving = objects.moving();
         let paint = PaintTextures::new(context.device);
         let paint = std::sync::Arc::new(std::sync::Mutex::new(paint));
@@ -241,7 +242,7 @@ impl Renderer {
             // After the slabs' lids, which hide it inside boats.
             Box::new(SeaPass::new(context)),
             Box::new(crate::passes::scenery::SceneryPass::new(context)),
-            Box::new(GroundPass::new(context, paint)),
+            Box::new(GroundPass::new(context, paint, bake)),
             // After the water, which waterfalls and foam show over.
             Box::new(MovingPass::new(context, moving)),
             // Over everything, writing no depth.
