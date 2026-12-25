@@ -27,12 +27,24 @@ use crate::scene::{Scene, framing};
 use crate::slab_shapes::SlabShape;
 use crate::template_parts::Part;
 
-/// The lawn's only biome, all grass.
+/// The lawn's usual biome, all grass.
 static GRASS: LazyLock<Arc<Biomes>> = LazyLock::new(|| {
     let ground = serde_json::json!({ "flat": { "look": "grass", "patch": "meadow", "share": 0.3 } });
     let grass = serde_json::json!({ "name": "lawn", "ground": ground });
     Arc::new(Biomes::of(vec![(0, grass)]).expect("the lawn's biome"))
 });
+
+/// A biome all of one stock ground look, such as `rock` or `ash`, to stand things on in place of
+/// grass. Refuses a look the stock grounds don't have.
+pub fn bare(look: &str) -> Result<Arc<Biomes>, String> {
+    if wanderdelve_render::looks::LOOKS.id(look).is_none() {
+        let names = wanderdelve_render::looks::LOOKS.names.join(", ");
+        return Err(format!("there's no ground look {look}: give one of {names}"));
+    }
+    let ground = serde_json::json!({ "flat": { "look": look } });
+    let biome = serde_json::json!({ "name": "lawn", "ground": ground });
+    Biomes::of(vec![(0, biome)]).map(Arc::new)
+}
 
 /// How many tiles the lawn reaches each way from the middle.
 const TILES: std::ops::Range<i64> = -2..2;
@@ -41,6 +53,8 @@ const TILES: std::ops::Range<i64> = -2..2;
 /// on it, as something about to be put down is.
 pub struct Lawn {
     stands: Scene,
+    /// What the ground's made of, grass unless `on` says otherwise.
+    biomes: Arc<Biomes>,
     ghosts: Mutex<Option<Scene>>,
     /// Whether the ghost objects, structures and slabs are to be drawn again.
     changed: [AtomicBool; 3],
@@ -50,9 +64,15 @@ impl Lawn {
     pub fn new(stands: Scene) -> Self {
         Self {
             stands,
+            biomes: GRASS.clone(),
             ghosts: Mutex::default(),
             changed: Default::default(),
         }
+    }
+
+    /// The lawn with its ground made of `biomes` in place of grass.
+    pub fn on(self, biomes: Arc<Biomes>) -> Self {
+        Self { biomes, ..self }
     }
 
     /// Shows what's in `scene`, in place of what was shown before.
@@ -76,7 +96,7 @@ fn within([x, z]: [f64; 2], (i, j): (i64, i64), side: f64) -> bool {
 impl TileSource for Lawn {
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
         (TILES.contains(&tx) && TILES.contains(&tz)).then(|| DrawnTile {
-            biomes: GRASS.clone(),
+            biomes: self.biomes.clone(),
             heights: vec![0.; CELL_CORNERS * CELL_CORNERS],
             terrain: vec![0; TILE_CELLS * TILE_CELLS],
             level: None,
@@ -449,5 +469,24 @@ mod tests {
                     .all(|l| [id("grass"), id("meadow")].contains(l))
             );
         }
+    }
+
+    #[test]
+    fn a_lawn_can_be_all_of_another_look() {
+        let rock = super::bare("rock").unwrap();
+        let tile = super::Lawn::new(Default::default()).on(rock).tile(0, 0).unwrap();
+        let paint = wanderdelve_render::ground::features::paint_of(&tile, |_, _| None);
+        let rock = wanderdelve_render::looks::LOOKS.id("rock").unwrap();
+        assert!(
+            paint.chunks.iter().all(|c| c.looks[0] == rock),
+            "{:?}",
+            paint.chunks[0].looks
+        );
+    }
+
+    #[test]
+    fn a_lawn_refuses_a_look_the_stock_grounds_lack() {
+        let err = super::bare("custard").unwrap_err();
+        assert!(err.contains("no ground look custard"), "{err}");
     }
 }

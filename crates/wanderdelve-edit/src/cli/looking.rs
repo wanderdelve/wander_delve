@@ -439,6 +439,13 @@ pub struct PictureArgs {
     /// Puts this picture on the right of the sheet, at its height, to compare with.
     #[arg(long = "ref", value_name = "IMAGE")]
     reference: Option<std::path::PathBuf>,
+    /// Stands them on this stock ground look, such as rock, dirt or ash, in place of grass.
+    #[arg(long, value_parser = ground)]
+    ground: Option<std::sync::Arc<wanderdelve_ground::Biomes>>,
+}
+
+fn ground(look: &str) -> Result<std::sync::Arc<wanderdelve_ground::Biomes>, String> {
+    crate::lawn::bare(look)
 }
 
 fn tilt(text: &str) -> Result<f32, String> {
@@ -482,6 +489,7 @@ pub(super) fn picture(
         person: args.person,
         far: args.far,
         pose: args.pose,
+        ground: args.ground.clone(),
     };
     let read = |file: &std::path::PathBuf| {
         let picture = image::open(file).with_context(|| format!("couldn't read {}", file.display()))?;
@@ -529,6 +537,9 @@ pub struct SheetArgs {
     /// Draws them as they are from afar.
     #[arg(long)]
     far: bool,
+    /// Stands them on this stock ground look, such as rock, dirt or ash, in place of grass.
+    #[arg(long, value_parser = ground)]
+    ground: Option<std::sync::Arc<wanderdelve_ground::Biomes>>,
 }
 
 pub(super) struct Sheet<'a> {
@@ -568,6 +579,7 @@ pub(super) fn sheet(s: Sheet) -> Result<Printed> {
         person: s.args.person,
         far: s.args.far,
         time,
+        ground: s.args.ground.clone(),
         ..How::default()
     };
     let (midday, sunset) = (how(Time::Midday), how(Time::Sunset));

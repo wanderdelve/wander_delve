@@ -216,6 +216,8 @@ pub struct How {
     /// Whether objects are as they're drawn from afar.
     pub far: bool,
     pub pose: Pose,
+    /// What the ground's made of, grass when it's `None`.
+    pub ground: Option<Arc<wanderdelve_ground::Biomes>>,
 }
 
 impl Default for How {
@@ -230,6 +232,7 @@ impl Default for How {
             person: false,
             far: false,
             pose: Pose::Idle,
+            ground: None,
         }
     }
 }
@@ -597,8 +600,12 @@ pub fn stand(c: &mut Catalog, subjects: &[Subject], how: &How) -> Result<Shown, 
             What::Unit(mut posed) => figures.extend(posed.figure(&stock.kit, east, 0.0)),
         }
     }
+    let lawn = made.lawn(0).0;
     Ok(Shown {
-        lawn: made.lawn(0).0,
+        lawn: match &how.ground {
+            Some(biomes) => lawn.on(biomes.clone()),
+            None => lawn,
+        },
         figures,
         points,
         feet,
