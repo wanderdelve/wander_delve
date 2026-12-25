@@ -123,6 +123,8 @@ pub enum Pose {
     Idle,
     Walk,
     Run,
+    /// Sneaking along in stealth.
+    Sneak,
     Dead,
     /// Sitting down.
     Sit,
@@ -176,6 +178,13 @@ impl Pose {
             }
             Pose::Walk => (moving(7.5, true), 0.3),
             Pose::Run => (moving(21.0, false), 0.3),
+            Pose::Sneak => {
+                let sneaking = Stance {
+                    sneaking: true,
+                    ..moving(12.6, false)
+                };
+                (sneaking, 0.3)
+            }
             Pose::Dead => {
                 let dead = Stance {
                     dead: true,

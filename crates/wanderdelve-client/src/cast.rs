@@ -73,6 +73,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
         yaw: w.yaw,
         stance: Stance {
             using: you.using,
+            sneaking: stealthed(you),
             ..your_stance(w)
         },
         act: stage.act(you.id, scene.now()),
@@ -91,6 +92,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
             yaw: d.shown_yaw,
             stance: Stance {
                 using: c.using,
+                sneaking: stealthed(c),
                 ..their_stance(&d.mv, d.vy != 0.0 || d.trip.is_some(), c.dead)
             },
             act: stage.act(*id, scene.now()),

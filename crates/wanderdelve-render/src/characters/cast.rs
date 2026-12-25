@@ -83,13 +83,14 @@ pub fn look_seed(id: i64, npc: bool, variants: i64) -> i64 {
 }
 
 /// How a unit's moving: whether it moves and which way (ahead, back, left or right), walking or
-/// running and how fast, swimming, in the air, sitting, busy using something in front of it,
-/// turning on the spot (1 left, -1 right), or dead.
+/// running and how fast, sneaking in stealth, swimming, in the air, sitting, busy using something
+/// in front of it, turning on the spot (1 left, -1 right), or dead.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Stance {
     pub speed: f64,
     pub way: Way,
     pub walking: bool,
+    pub sneaking: bool,
     pub swimming: bool,
     pub airborne: bool,
     pub sitting: bool,
@@ -434,6 +435,16 @@ fn gait(walking: bool, way: Way) -> &'static str {
     }
 }
 
+/// The clip a person sneaks with, walking or running, going `way`.
+fn sneak(way: Way) -> &'static str {
+    match way {
+        Way::Ahead => "Sneak_Fwd_Loop",
+        Way::Left => "Sneak_Left_Loop",
+        Way::Right => "Sneak_Right_Loop",
+        Way::Back => "Sneak_Back_Loop",
+    }
+}
+
 /// The clip a creature plays for `stance`, by its roles, and whether it plays once: its death's,
 /// its walk's or run's on the move, its flight's in the air, else its idle's.
 fn creature_clip(roles: &Roles, stance: &Stance) -> (&'static str, bool) {
@@ -574,6 +585,8 @@ impl Drawn {
             )
         } else if stance.airborne {
             ("Jump_Loop", false)
+        } else if stance.speed > 0.0 && stance.sneaking {
+            (sneak(stance.way), false)
         } else if stance.speed > 0.0 {
             (gait(stance.walking, stance.way), false)
         } else if stance.sitting {

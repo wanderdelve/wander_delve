@@ -385,3 +385,32 @@ fn a_person_using_something_bends_to_it_till_they_move() {
         "moving, they just move"
     );
 }
+
+#[test]
+fn a_person_in_stealth_sneaks_as_they_go_and_stands_as_anyone_does() {
+    let (_dir, kit) = kit();
+    let person = json!({"hair": "long"});
+    let pose = |stance: Stance| {
+        let mut cast = Cast::default();
+        cast.frame(&kit, &[unit(1, &person, stance)], 0.3)[0]
+            .matrices
+            .clone()
+    };
+    for way in [Way::Ahead, Way::Left, Way::Right, Way::Back] {
+        let running = Stance {
+            speed: 12.6,
+            way,
+            ..Stance::default()
+        };
+        let sneaking = Stance {
+            sneaking: true,
+            ..running.clone()
+        };
+        assert_ne!(pose(sneaking), pose(running), "{way:?}");
+    }
+    let still = Stance {
+        sneaking: true,
+        ..Stance::default()
+    };
+    assert_eq!(pose(still), pose(Stance::default()));
+}

@@ -35,7 +35,7 @@ const UP: V3 = [0.0, 1.0, 0.0];
 const IN_HAND: V3 = [0.0, -0.3, 0.02];
 
 /// The names of every hand-posed clip.
-pub const POSED: [&str; 26] = [
+pub const POSED: [&str; 30] = [
     "Run_Fwd_Loop",
     "Run_Left_Loop",
     "Run_Right_Loop",
@@ -62,6 +62,10 @@ pub const POSED: [&str; 26] = [
     "Battle_Cry",
     "Bow_Aim_Loop",
     "Use_Object_Loop",
+    "Sneak_Fwd_Loop",
+    "Sneak_Left_Loop",
+    "Sneak_Right_Loop",
+    "Sneak_Back_Loop",
 ];
 
 /// The walker's turning speed, in radians a second, at which the turning gaits step round.
@@ -361,6 +365,24 @@ const WALK: Gait = Gait {
     turn: 0.0,
 };
 
+/// Sneaking ahead in stealth, at a stealthed run's pace: crouched low and leaning in, short
+/// soft steps, the arms held bent and barely swinging.
+const SNEAK: Gait = Gait {
+    speed: 12.6,
+    cycle: 0.75,
+    planted: 0.45,
+    lift: 0.3,
+    heading: 0.0,
+    bob: 0.04,
+    low: -0.8,
+    lean: 1.0,
+    swing: 0.2,
+    elbow: -1.2,
+    width: 0.3,
+    twist: 0.5,
+    turn: 0.0,
+};
+
 /// Stepping round on the spot, without the hips and shoulders swinging.
 const TURN: Gait = Gait {
     speed: 0.0,
@@ -423,6 +445,22 @@ fn gait(name: &str) -> Option<Gait> {
         "Turn_Left_Loop" => Gait {
             turn: TURN_RATE,
             ..TURN
+        },
+        "Sneak_Fwd_Loop" => SNEAK,
+        "Sneak_Left_Loop" => Gait {
+            heading: STRAFE,
+            width: 0.35,
+            ..SNEAK
+        },
+        "Sneak_Right_Loop" => Gait {
+            heading: -STRAFE,
+            width: 0.35,
+            ..SNEAK
+        },
+        "Sneak_Back_Loop" => Gait {
+            heading: PI,
+            lean: 0.2,
+            ..SNEAK
         },
         "Turn_Right_Loop" => Gait {
             turn: -TURN_RATE,
