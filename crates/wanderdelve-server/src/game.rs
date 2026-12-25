@@ -177,6 +177,8 @@ pub struct Player {
     path_asks: PathAsks,
     /// How it's been shown each stealthed unit near it, by id.
     shades: HashMap<i64, &'static str>,
+    /// Whether those near it were last told it's busy using something.
+    using: bool,
     /// Its action bars as it set them, and its phone's.
     pub bars: Option<Vec<Vec<String>>>,
     pub phone_bars: Option<Vec<Vec<String>>>,
@@ -449,6 +451,7 @@ impl Game {
         self.combat.tick(time);
         self.tick_log(time);
         self.reshade();
+        self.show_using();
         self.combat.release_due(time);
         self.wake_due();
         self.settle();
@@ -820,6 +823,7 @@ impl Game {
             out,
             path_asks: PathAsks::default(),
             shades: HashMap::new(),
+            using: false,
             bars: c.bars,
             phone_bars: c.phone_bars,
             grid_spots: c.grid_spots,

@@ -147,6 +147,10 @@
           ],
           "description": "seen, while it's stealthed. You don't get one you can't see at all."
         },
+        "using": {
+          "type": "boolean",
+          "description": "true while it's busy using an object, gathering or making something, which it's shown doing"
+        },
         "owner": {
           "type": "integer",
           "description": "a summon's: the character who summoned it"
@@ -550,6 +554,9 @@
         },
         {
           "$ref": "#/$defs/server.stealth"
+        },
+        {
+          "$ref": "#/$defs/server.using"
         },
         {
           "$ref": "#/$defs/server.controls"
@@ -4104,6 +4111,27 @@
       ],
       "type": "object",
       "x-go": "stealthMessage"
+    },
+    "server.using": {
+      "additionalProperties": false,
+      "description": "Someone near you started or stopped using an object, gathering or making something, for as long as it takes, which they're shown doing. You get it about yourself too.",
+      "properties": {
+        "type": {
+          "const": "using"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "using": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "using"
+      ],
+      "type": "object"
     },
     "server.teleport": {
       "additionalProperties": false,

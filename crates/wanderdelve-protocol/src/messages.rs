@@ -97,6 +97,9 @@ pub struct Character {
     /// seen, while it's stealthed. You don't get one you can't see at all.
     #[serde(default, skip_serializing_if = "is_default")]
     pub stealth: String,
+    /// true while it's busy using an object, gathering or making something, which it's shown doing
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub using: bool,
     /// a summon's: the character who summoned it
     #[serde(default, skip_serializing_if = "is_default")]
     pub owner: i64,
@@ -1730,6 +1733,16 @@ pub struct StealthFromServer {
     pub id: i64,
     #[serde(default)]
     pub shown: String,
+}
+
+/// `server.using`: Someone near you started or stopped using an object, gathering or making something, for as
+/// long as it takes, which they're shown doing. You get it about yourself too.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UsingFromServer {
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub using: bool,
 }
 
 /// `server.teleport`: The server moved you there. On another continent, the client loads it
@@ -3457,6 +3470,8 @@ pub enum ServerMessage {
     Targetable(TargetableFromServer),
     #[serde(rename = "stealth")]
     Stealth(StealthFromServer),
+    #[serde(rename = "using")]
+    Using(UsingFromServer),
     #[serde(rename = "controls")]
     Controls(ControlsFromServer),
     #[serde(rename = "speed")]

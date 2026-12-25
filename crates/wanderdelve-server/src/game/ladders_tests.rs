@@ -137,3 +137,31 @@ fn a_ladder_can_t_be_climbed_from_far_off() {
         "{heard:?}"
     );
 }
+
+#[test]
+fn those_near_see_a_player_climbing_for_as_long_as_it_takes() {
+    let mut c = climbing();
+    let mut bob = play(&mut c.cellar.game, 2, "Bob");
+    c.cellar.game.player_mut(2).unwrap().at = [305.0, 10.0, 300.0];
+    c.pass(0);
+    bob.heard();
+    let using = |heard: &[Value]| -> Vec<Value> { of(heard, "using").into_iter().cloned().collect() };
+    let started = c.says(json!({"type": "useObject", "key": "ladder:300.00,10.00,297.00"}));
+    assert!(using(&started).is_empty(), "told as the game ticks");
+    c.pass(0);
+    let on = json!({"type": "using", "id": 1, "using": true});
+    assert_eq!(using(&c.ada.heard()), std::slice::from_ref(&on), "she's told too");
+    assert_eq!(using(&bob.heard()), [on]);
+    c.pass(1);
+    assert!(using(&bob.heard()).is_empty(), "told once");
+    let shown = c
+        .cellar
+        .game
+        .seen(super::shown(&c.cellar.game.player(1).unwrap()));
+    assert!(shown.using, "one coming into view sees her at it");
+    c.pass(4);
+    assert_eq!(
+        using(&bob.heard()),
+        [json!({"type": "using", "id": 1, "using": false})]
+    );
+}

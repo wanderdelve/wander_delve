@@ -25,6 +25,7 @@ Messages the native client uses that the Go server doesn't have:
 - `shownItem`'s `following`, `followsAs` and `otherPrimaries`: how much of an item's stats follows the wearer's specialization, as which stat now, and the stats it would be for the class's other specializations.
 - `pushedBack`, a hit pushing back someone's cast or cutting their channel short. Go had no pushback.
 - `ladders`, where the ladders on your continent are. Go had no ladders.
+- `using`, and a character's `using`, someone near you busy using an object, gathering or making something, so they're shown at it. Go told only the user.
 - `POST /reports`, an HTTP route for filing problem reports with a screenshot, which the save file keeps. The old client filed them through Rails.
 
 ## Ported differently

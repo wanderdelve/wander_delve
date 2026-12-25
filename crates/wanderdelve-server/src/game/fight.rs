@@ -8,7 +8,7 @@ use wanderdelve_combat::{Held, SHADE_HIDDEN, SHADE_SEEN, StatusKey, Use, time::s
 use wanderdelve_protocol::messages::{
     AppearFromServer, BarsFromServer, BuildFromServer, Character as Shown, CooldownFromServer, GridSpot,
     GridSpotsFromServer, LogFromServer, RefusedFromServer, ServerMessage, ShownStatus, StealthFromServer,
-    TargetedFromServer, VanishFromServer,
+    TargetedFromServer, UsingFromServer, VanishFromServer,
 };
 use wanderdelve_rules::combat::{Build, PLAYER_REACH, SITTING_ID, from_item, remakes};
 
@@ -41,6 +41,7 @@ impl Game {
             c.look = look.clone();
         }
         c.statuses = v.statuses.iter().map(|(k, h)| shown_status(k, h, now)).collect();
+        c.using = self.combat.is_using(c.id);
         c
     }
 
@@ -166,6 +167,34 @@ impl Game {
                             shown: stealth.to_string(),
                         }),
                     );
+                }
+            }
+        }
+    }
+
+    /// Tells each player who's started or stopped using something, and those near who see them,
+    /// so they're shown at it for as long as it lasts.
+    pub(super) fn show_using(&mut self) {
+        let mut players: Vec<i64> = self.combat.state.by_id.keys().copied().collect();
+        players.sort_unstable();
+        for id in players {
+            let now = self.combat.is_using(id);
+            let Some(mut p) = self.player_mut(id) else {
+                continue;
+            };
+            if p.using == now {
+                continue;
+            }
+            p.using = now;
+            drop(p);
+            let m = ServerMessage::Using(UsingFromServer { id, using: now });
+            self.send(id, &m);
+            for o in self.near(id) {
+                let hidden = self
+                    .player(o)
+                    .is_some_and(|p| p.shades.get(&id).copied() == Some(SHADE_HIDDEN));
+                if !hidden {
+                    self.send(o, &m);
                 }
             }
         }

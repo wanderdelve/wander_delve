@@ -275,6 +275,11 @@ impl<S: CombatState> Combat<S> {
         self.lore.players.get(&id).cloned().unwrap_or_default()
     }
 
+    /// Whether a player's busy using an object, gathering or making something.
+    pub fn is_using(&self, id: i64) -> bool {
+        self.lore.players.get(&id).is_some_and(|l| l.using.is_some())
+    }
+
     pub(crate) fn lore_mut(&mut self, id: i64) -> &mut Lore {
         self.lore.players.entry(id).or_default()
     }
