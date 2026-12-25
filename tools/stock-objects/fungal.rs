@@ -14,9 +14,9 @@ use std::f64::consts::TAU;
 const NAME: &str = "fungal";
 
 /// The pale glow under a cap and on a glowing cap's top.
-const GILLS: Paint = Paint::Fixed("#b8f4ea");
+const GILLS: Paint = Paint::Shining("#b8f4ea", 70);
 /// The warm glow of an amber clump and a shelf fungus's underside.
-const AMBER: Paint = Paint::Fixed("#ffd27a");
+const AMBER: Paint = Paint::Shining("#ffd27a", 70);
 /// Drifting spores.
 const SPORE: Paint = Paint::Fixed("#a8f0dc");
 /// Still glowing water.
