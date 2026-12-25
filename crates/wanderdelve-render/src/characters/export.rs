@@ -453,7 +453,9 @@ pub const FPS: f64 = 30.0;
 /// `clip` sampled from `rig` at FPS, for `bones` (the rig's first, in its order): each bone's
 /// place, turn and size against its parent's, left out where it rests throughout.
 pub fn sample(rig: &Rig, clip: &Clip, bones: &[Bone]) -> Sampled {
-    let frames = (clip.duration * FPS).ceil().max(1.0) as usize;
+    // A clip a hair over a whole number of frames long ends on its last frame, not on another at
+    // the same time.
+    let frames = (clip.duration * FPS - 1e-3).ceil().max(1.0) as usize;
     let times: Vec<f32> = (0..=frames)
         .map(|f| (f as f64 / FPS).min(clip.duration) as f32)
         .collect();
