@@ -56,6 +56,9 @@ mod hive_tests;
 mod household;
 #[cfg(test)]
 mod household_tests;
+mod jungle;
+#[cfg(test)]
+mod jungle_tests;
 // A kit: each collection uses the parts it needs, and some none uses yet.
 #[allow(dead_code)]
 mod kit;

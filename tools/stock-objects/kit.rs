@@ -106,6 +106,10 @@ pub enum Paint {
     Slime,
     /// Grime: slime's dark scum, and the filth on a plague cellar's things.
     Grime,
+    /// Jungle temple stone, weathered a green-grey.
+    MossyStone,
+    /// A jungle flower's red-orange.
+    Bloom,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -193,6 +197,8 @@ impl Paint {
             Ichor => ("#c4e050", "ichor"),
             Slime => ("#8ee03a", "slime"),
             Grime => ("#4c5432", "grime"),
+            MossyStone => ("#818c7a", "mossy stone"),
+            Bloom => ("#e05a2c", "bloom"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))
