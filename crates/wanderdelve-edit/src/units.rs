@@ -100,6 +100,18 @@ impl Unit {
             .unwrap_or_default()
     }
 
+    /// How many legs its patrol has: a looped one of 3 points or more runs back to its first.
+    pub fn patrol_legs(&self) -> usize {
+        let n = self.patrol_points().len();
+        let looped = self
+            .settings
+            .get("patrol")
+            .and_then(|p| p.get("loop"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if looped && n >= 3 { n } else { n.saturating_sub(1) }
+    }
+
     /// Where it may fight, or None when it has no leash or one that isn't an outline and
     /// heights.
     pub fn leash(&self) -> Option<wanderdelve_world::Leash> {
@@ -539,23 +551,13 @@ impl Editing {
 
     /// The legs of unit `u`'s patrol too steep or off the ground for a mob to walk, by the place
     /// of the point each starts from. A looped patrol's last leg runs back to its first point.
-    /// A dungeon has no ground to tell by.
+    /// A dungeon has no ground to tell by: `patrol_walked` says for one.
     pub fn blocked_legs(&self, u: &Unit) -> Vec<usize> {
         if self.dungeon().is_some() {
             return Vec::new();
         }
         let points = u.patrol_points();
-        let looped = u
-            .settings
-            .get("patrol")
-            .and_then(|p| p.get("loop"))
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        let legs = if looped && points.len() >= 3 {
-            points.len()
-        } else {
-            points.len().saturating_sub(1)
-        };
+        let legs = u.patrol_legs();
         let steepest = MOB_WALK_DEG.to_radians().tan();
         (0..legs)
             .filter(|&k| {

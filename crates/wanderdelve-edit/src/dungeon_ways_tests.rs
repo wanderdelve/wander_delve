@@ -195,3 +195,42 @@ fn an_object_placed_across_the_inner_wall_shuts_off_the_room_past_it_before_its_
     e.remove_objects(&[placed]).unwrap();
     assert_eq!(whys(&e), []);
 }
+
+/// The cellar with a loft up stairs over its west room, and goblin `goblin0` patrolling `points`.
+fn patrolled(points: serde_json::Value) -> (tempfile::TempDir, Editing) {
+    cellar(|package| {
+        let mut plan = package.records.get("structures", "cellar").unwrap().clone();
+        plan["floors"].as_array_mut().unwrap().push(serde_json::json!({
+            "id": "loft", "y": 13, "height": 10, "areas": [[[0, 0], [32, 0], [32, 32], [0, 32]]],
+            "walls": [{"from": [0, 0], "to": [32, 0]}, {"from": [32, 0], "to": [32, 32]},
+                {"from": [32, 32], "to": [0, 32]}, {"from": [0, 32], "to": [0, 0]}]}));
+        let stairs = serde_json::json!([{"kind": "stairs", "lower": "ground", "upper": "loft",
+            "foot": [12, 26], "head": [12, 8], "width": 5, "rail": true}]);
+        plan.insert("connections".into(), stairs);
+        package.records.insert("structures", "cellar", plan).unwrap();
+        let records = &mut package.dungeons.get_mut(DUNGEON).unwrap().records;
+        let mut goblin = records.get("spawns", "goblin0").unwrap().clone();
+        goblin.insert("at".into(), serde_json::json!([112, 10, 130]));
+        goblin.insert("patrol".into(), serde_json::json!({ "points": points }));
+        records.insert("spawns", "goblin0", goblin).unwrap();
+    })
+}
+
+#[test]
+fn a_patrol_up_the_stairs_is_walked_on_the_floors_it_goes_by() {
+    let (_dir, e) = patrolled(serde_json::json!([[112, 130], [112, 104], [104, 104]]));
+    let u = e.units().into_iter().find(|u| u.id == "goblin0").unwrap();
+    let walked = e.patrol_walked(&u).unwrap().unwrap();
+    let heights: Vec<f64> = walked.points.iter().map(|p| p[1].round()).collect();
+    assert_eq!(heights, [10.0, 23.0, 23.0]);
+    assert_eq!(walked.blocked, Vec::<usize>::new());
+    assert_eq!(whys(&e), []);
+}
+
+#[test]
+fn a_patrol_through_a_wall_isnt_ready() {
+    let (_dir, e) = patrolled(serde_json::json!([[112, 130], [124, 130], [124, 90]]));
+    let u = e.units().into_iter().find(|u| u.id == "goblin0").unwrap();
+    assert_eq!(e.patrol_walked(&u).unwrap().unwrap().blocked, [1]);
+    assert_eq!(whys(&e), is(&[("unit", "goblin0", "patrol")]));
+}

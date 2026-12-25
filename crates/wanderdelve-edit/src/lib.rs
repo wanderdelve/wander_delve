@@ -175,6 +175,7 @@ pub mod object_parts;
 #[cfg(test)]
 mod object_parts_tests;
 mod object_scaling;
+pub use dungeon_ways::Walked;
 pub use object_scaling::tube_set;
 pub mod ops;
 #[cfg(test)]

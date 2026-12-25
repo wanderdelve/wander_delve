@@ -3,13 +3,15 @@
 
 use std::sync::Arc;
 
+use wanderdelve_combat::Patrolling;
 use wanderdelve_ground::Ground;
-use wanderdelve_nav::find_path;
+use wanderdelve_nav::{find_path, reaches};
 use wanderdelve_world::dungeons::{Dungeon, Way, dungeons_in};
 
 use crate::Editing;
 use crate::arriving::places_round;
 use crate::ready::Found;
+use crate::units::Unit;
 
 /// The least floor a room has to be one someone should get to, square feet: not a shelf or the top
 /// of a wall.
@@ -21,7 +23,45 @@ const SPOTS: usize = 4;
 const FAR_FT: f64 = 4096.0;
 const ROUND_FT: f64 = 64.0;
 
+/// A mob's patrol as it walks it in a dungeon: its points on the floors it goes by, and the legs it
+/// can't walk in a straight line, by the place of the point each starts from.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Walked {
+    pub points: Vec<[f64; 3]>,
+    pub blocked: Vec<usize>,
+}
+
+/// Unit `u`'s patrol walked over `ground`, from the height it stands at, floor by floor as the game
+/// walks it.
+fn walked_on(ground: &Ground, u: &Unit) -> Walked {
+    let points = u.patrol_points();
+    if points.is_empty() {
+        return Walked::default();
+    }
+    let (x, y, z) = u.at;
+    let y = y.unwrap_or(0.0);
+    let mut patrol = Patrolling {
+        points: points.iter().map(|&[px, pz]| [px, y, pz]).collect(),
+        ..Patrolling::default()
+    };
+    patrol.find_floors(ground, [x, y, z]);
+    let points = patrol.points;
+    let blocked = (0..u.patrol_legs())
+        .filter(|&k| !reaches(ground, points[k], points[(k + 1) % points.len()]))
+        .collect();
+    Walked { points, blocked }
+}
+
 impl Editing {
+    /// Unit `u`'s patrol as it's walked in the dungeon that's open, as it's edited; None on a Land.
+    pub fn patrol_walked(&self, u: &Unit) -> Result<Option<Walked>, String> {
+        if self.dungeon().is_none() {
+            return Ok(None);
+        }
+        let (ground, _) = self.ground_as_edited()?;
+        Ok(Some(walked_on(&ground, u)))
+    }
+
     /// The dungeon that's open as the game reads it, its records and what's placed in it as they
     /// stand, and its ground.
     fn dungeon_as_edited(&self, id: &str) -> Result<(Dungeon, Ground), String> {
@@ -104,6 +144,20 @@ impl Editing {
         }
         for u in self.units() {
             let (x, Some(y), z) = u.at else { continue };
+            let blocked = walked_on(&ground, &u).blocked;
+            if !blocked.is_empty() {
+                out.push(Found {
+                    kind: "unit",
+                    id: u.id.clone(),
+                    name: self.unit_name(&u),
+                    why: "patrol".into(),
+                    say: format!("its patrol can't walk legs from points {blocked:?}"),
+                    fixes: vec!["move its points so a mob walks straight from each to the next".into()],
+                    at: Some([x, z]),
+                    spots: vec![[x, y, z]],
+                    ..Found::default()
+                });
+            }
             if gets_to([x, y, z]) {
                 continue;
             }
