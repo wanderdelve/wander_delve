@@ -3,7 +3,9 @@ use serde_json::json;
 use super::body::BodyMesh;
 use super::look::Look;
 use super::mesh::Paint;
-use super::toon::{MAN, WOMAN, colored, is_person, person_mesh, shape_of, skeleton_of};
+use super::toon::{
+    MAN, REGIONS, WOMAN, colored, is_person, person_mesh, person_regions, shape_of, skeleton_of,
+};
 
 fn look(v: serde_json::Value) -> Look {
     Look::from_value(&v)
@@ -582,4 +584,100 @@ fn a_tail_and_wings_hang_on_bones_of_their_own() {
             .len()
             > plain.positions.len()
     );
+}
+
+/// A region's corners as they're built: where each is and the bones it follows.
+fn region_of(look: &Look, region: &str) -> Vec<([f32; 3], [u16; 4], [f32; 4])> {
+    let (mesh, regions) = person_regions(look);
+    let r = REGIONS.iter().position(|n| *n == region).unwrap() as u8;
+    (0..regions.len())
+        .filter(|&c| regions[c] == r)
+        .map(|c| {
+            (
+                [0, 1, 2].map(|k| mesh.positions[c * 3 + k]),
+                [0, 1, 2, 3].map(|k| mesh.skin_index[c * 4 + k]),
+                [0, 1, 2, 3].map(|k| mesh.skin_weight[c * 4 + k]),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_regions_shape_comes_from_its_own_slots_piece_alone() {
+    // What the other slots wear: nothing, one type throughout, or a mix.
+    let others: [[Option<&str>; 6]; 4] = [
+        [None; 6],
+        [Some("plate"); 6],
+        [Some("cloth"); 6],
+        [
+            Some("leather"),
+            Some("chain"),
+            Some("cloth"),
+            Some("plate"),
+            Some("chain"),
+            Some("leather"),
+        ],
+    ];
+    let piece =
+        |kind: &str, style: &str| json!({"type": kind, "style": style, "colors": ["#102030", "#405060"]});
+    for body_type in ["male", "andro", "female"] {
+        for (i, slot) in SLOTS.iter().enumerate() {
+            let mut own = vec![None];
+            for kind in ["cloth", "leather", "chain", "plate"] {
+                for style in ["fine", "tattered", "savage"] {
+                    own.push(Some(piece(kind, style)));
+                }
+            }
+            for worn in &own {
+                let mut want = None;
+                for other in &others {
+                    let mut armor = serde_json::Map::new();
+                    for (j, s) in SLOTS.iter().enumerate() {
+                        let p = if j == i {
+                            worn.clone()
+                        } else {
+                            other[j].map(|k| piece(k, "fine"))
+                        };
+                        if let Some(p) = p {
+                            armor.insert((*s).to_string(), p);
+                        }
+                    }
+                    let l = look(json!({"bodyType": body_type, "hair": "long", "armor": armor}));
+                    let got = region_of(&l, slot);
+                    match &want {
+                        None => want = Some(got),
+                        Some(w) => assert!(*w == got, "{body_type} {slot} in {worn:?} under {other:?}"),
+                    }
+                }
+                let built = want.unwrap();
+                let shown = worn.is_some() || !["head", "shoulders"].contains(slot);
+                assert_eq!(!built.is_empty(), shown, "{body_type} {slot} in {worn:?}");
+            }
+        }
+        // The body's own region changes only with the head's piece, which hides hair.
+        for helm in [None, Some("cloth"), Some("plate")] {
+            let mut want = None;
+            for other in &others {
+                let mut armor = serde_json::Map::new();
+                for (j, s) in SLOTS.iter().enumerate() {
+                    let p = if *s == "head" {
+                        helm.map(|k| piece(k, "fine"))
+                    } else {
+                        other[j].map(|k| piece(k, "fine"))
+                    };
+                    if let Some(p) = p {
+                        armor.insert((*s).to_string(), p);
+                    }
+                }
+                let got = region_of(
+                    &look(json!({"bodyType": body_type, "hair": "long", "armor": armor})),
+                    "body",
+                );
+                match &want {
+                    None => want = Some(got),
+                    Some(w) => assert!(*w == got, "{body_type} body under {helm:?} and {other:?}"),
+                }
+            }
+        }
+    }
 }

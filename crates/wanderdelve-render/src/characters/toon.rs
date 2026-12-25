@@ -397,6 +397,10 @@ struct Build {
     skins: Vec<Skin>,
     parts: Vec<u16>,
     mails: Vec<bool>,
+    /// Each corner's region, as its place in REGIONS.
+    regions: Vec<u8>,
+    /// The region the next faces belong to.
+    region: u8,
     /// The part the next faces belong to.
     part: u16,
     /// Whether the next faces are mail.
@@ -484,6 +488,7 @@ impl Build {
             self.colors.push(c);
             self.skins.push(b[k]);
             self.parts.push(self.part);
+            self.regions.push(self.region);
             self.mails.push(self.mail);
             self.glows.push(self.glowing);
         }
@@ -598,6 +603,50 @@ impl Build {
         self.mail = was;
     }
 
+    /// The span `from` to `to` of the tube `tube` would build from `a` to `b`, the same rings in the
+    /// same places, as its own tube: so a tube can be split between regions at one of its rings.
+    #[allow(clippy::too_many_arguments)]
+    fn tube_span(
+        &mut self,
+        a: Vec3,
+        b: Vec3,
+        side: Vec3,
+        sides: usize,
+        rings: &[f32],
+        (from, to): (f32, f32),
+        radius: impl Fn(f32) -> (f32, f32),
+        color: impl Fn(f32) -> [f32; 3],
+        bones: impl Fn(f32) -> Skin,
+        caps: bool,
+    ) {
+        let whole = move |t: f32| from + t * (to - from);
+        let spanned: Vec<f32> = rings
+            .iter()
+            .filter(|&&f| f >= from - 1e-6 && f <= to + 1e-6)
+            .map(|&f| (f - from) / (to - from))
+            .collect();
+        if let Some(push) = self.push.take() {
+            self.push = Some(Box::new(move |t, dir| push(whole(t), dir)));
+        }
+        if let Some(mail_at) = self.mail_at.take() {
+            self.mail_at = Some(Box::new(move |t| mail_at(whole(t))));
+        }
+        if let Some(skin_at) = self.skin_at.take() {
+            self.skin_at = Some(Box::new(move |t, dir| skin_at(whole(t), dir)));
+        }
+        self.tube(
+            a + (b - a) * from,
+            a + (b - a) * to,
+            side,
+            sides,
+            &spanned,
+            move |t| radius(whole(t)),
+            move |t| color(whole(t)),
+            move |t| bones(whole(t)),
+            caps,
+        );
+    }
+
     /// An egg round `c`, with half-sizes `r` along `x`, `up` and `x × up`, narrower toward the
     /// bottom by `taper`, all on `bone`.
     #[allow(clippy::too_many_arguments)]
@@ -658,6 +707,18 @@ const PARTS: [&str; 9] = [
     "armor:feet",
     "beard",
 ];
+/// The regions a body is built in: what it always has, then a region for each armor slot. A
+/// region's shape comes from its own slot's piece alone, whatever the others wear: chest, hands,
+/// legs and feet are plain clothes or the piece in their place; head and shoulders are only a
+/// piece, worn over the body. The body's own region loses its hair and crown under a helm.
+pub const REGIONS: [&str; 7] = ["body", "chest", "hands", "legs", "feet", "head", "shoulders"];
+const BODY: u8 = 0;
+const CHEST: u8 = 1;
+const HANDS: u8 = 2;
+const LEGS: u8 = 3;
+const FEET: u8 = 4;
+const HEAD: u8 = 5;
+const SHOULDERS: u8 = 6;
 const BODY_PART: u16 = 0;
 const HAIR_PART: u16 = 1;
 const BEARD_PART: u16 = 8;
@@ -771,6 +832,11 @@ fn is(piece: Option<Piece>, kind: Kind) -> bool {
 
 /// A person's body for a look.
 pub fn person_mesh(look: &Look) -> BodyMesh {
+    person_regions(look).0
+}
+
+/// A person's body for a look, with each corner's region, as its place in REGIONS.
+pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
     let shape = shape_of(look);
     let mut bones = skeleton_of(&shape);
     let k = look.height as f32 / 6.0;
@@ -799,6 +865,7 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
     let mut b = parts(&shape, look, &Armor::of(look), &colors);
     extras::build(&mut b, look, &Joints::of(&shape), k, &colors, &extra);
     let n = b.corners.len();
+    let regions = std::mem::take(&mut b.regions);
     let mut paint_list: Vec<Paint> = Vec::new();
     let mut paints = Vec::with_capacity(n);
     for c in &b.colors {
@@ -812,7 +879,7 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
             });
         paints.push(i as u16);
     }
-    BodyMesh {
+    let mesh = BodyMesh {
         bones,
         positions: b.corners.iter().flat_map(|v| v.to_array()).collect(),
         colors: b.colors.iter().flatten().copied().collect(),
@@ -833,7 +900,8 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
         wears: vec![0; n],
         wear_list: Vec::new(),
         frame_painting: None,
-    }
+    };
+    (mesh, regions)
 }
 
 /// The look's colors a body is built in.
@@ -869,6 +937,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     for p in armor.all().into_iter().flatten() {
         b.styles[p.part as usize] = p.style;
     }
+    b.region = CHEST;
     torso(
         &mut b,
         shape,
@@ -877,6 +946,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
         c,
         look.jewelry.iter().any(|w| w == "necklace"),
     );
+    b.region = BODY;
     // The neck.
     let (neck, head) = (bone("neck_01"), bone("head"));
     let skin = c.skin;
@@ -913,9 +983,9 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
     let [hp, wa, ch] = shape.torso;
     // A chest piece stands out from the belt up, and a robe all the way down.
     let k = bulk(chest);
-    let torso_r = move |f: f32| -> (f32, f32) {
+    let torso_plain = move |f: f32| -> [f32; 2] {
         let lerp = |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        let r = if f < fs {
+        if f < fs {
             lerp([hp[0] * 0.85, hp[1] * 0.9], hp, (f / fs).min(1.0).sqrt())
         } else if f < fc {
             lerp(hp, wa, (f - fs) / (fc - fs))
@@ -923,7 +993,10 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
             lerp(wa, ch, ((f - fc) / (0.9 - fc)).sqrt())
         } else {
             lerp(ch, [ch[0] * 0.35, ch[1] * 0.45], (f - 0.9) / 0.1)
-        };
+        }
+    };
+    let torso_r = move |f: f32| -> (f32, f32) {
+        let r = torso_plain(f);
         let k = if f >= fs || robe { k } else { 1.0 };
         (r[0] * k, r[1] * k)
     };
@@ -1136,14 +1209,20 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
         let tip_f = (tip - hem) / (neck_y - hem);
         let (neck_w, neck_d) = (0.24, 0.22);
         let span = neck_y - hem;
-        // Just outside the torso, chest swell and all, at each height.
+        // Just outside the torso, chest swell and all, at each height, in the bulkiest chest
+        // piece, so it lies the same whatever the chest wears.
+        let plate = bulk(Some(Piece {
+            kind: Kind::Plate,
+            ..p
+        }));
         let lie = move |f: f32| {
-            let (_, d) = torso_r(f_of(hem + span * f).min(0.9));
-            d + swell + 0.03 + 0.03 * (f / tip_f).min(1.0)
+            let d = torso_plain(f_of(hem + span * f).min(0.9))[1];
+            d * plate + swell + 0.03 + 0.03 * (f / tip_f).min(1.0)
         };
         // Below the shoulders it comes back in to just outside the upper arms.
         let snug = sw + ua + 0.04;
         b.part = p.part;
+        b.region = SHOULDERS;
         b.tube(
             Vec3::new(0.0, hem, 0.0),
             Vec3::new(0.0, neck_y, 0.0),
@@ -1168,6 +1247,7 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
             false,
         );
         b.part = BODY_PART;
+        b.region = CHEST;
     }
 }
 
@@ -1190,21 +1270,43 @@ fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
             b.mail_at = Some(Box::new(|f| f < 0.55));
         }
     }
-    b.tube(
-        sho - (elb - sho).normalize() * 0.1,
-        elb,
+    // The sleeve is the chest's, the bare arm below it the body's.
+    let upper = (sho - (elb - sho).normalize() * 0.1, elb);
+    let rings = [0.0, 0.2, 0.5, 0.55, 0.8, 1.0];
+    let radius = move |f: f32| {
+        let r = ua * (1.0 - 0.1 * f) * if f < 0.55 { k } else { 1.0 };
+        (r, r)
+    };
+    let color = move |f: f32| if f < 0.55 { sleeve } else { skin };
+    let bones = move |f: f32| if f > 0.85 { two(ju, jl, 0.5) } else { one(ju) };
+    b.region = CHEST;
+    b.tube_span(
+        upper.0,
+        upper.1,
         up,
         8,
-        &[0.0, 0.2, 0.5, 0.55, 0.8, 1.0],
-        move |f| {
-            let r = ua * (1.0 - 0.1 * f) * if f < 0.55 { k } else { 1.0 };
-            (r, r)
-        },
-        move |f| if f < 0.55 { sleeve } else { skin },
-        move |f| if f > 0.85 { two(ju, jl, 0.5) } else { one(ju) },
+        &rings,
+        (0.0, 0.55),
+        radius,
+        color,
+        bones,
         true,
     );
     b.part = BODY_PART;
+    b.region = BODY;
+    b.tube_span(
+        upper.0,
+        upper.1,
+        up,
+        8,
+        &rings,
+        (0.55, 1.0),
+        radius,
+        color,
+        bones,
+        true,
+    );
+    b.region = HANDS;
     // The glove: wraps, a leather glove, mail, or a gauntlet flaring to the forearm.
     let (glove, cuff) = match hands {
         None => (LEATHER, LEATHER),
@@ -1264,11 +1366,13 @@ fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
         }
     }
     b.part = BODY_PART;
+    b.region = BODY;
     // Shoulder armor: small leather pads, a mail caplet, or a pauldron of two plates.
     let Some(p) = armor.shoulders else {
         return;
     };
     b.part = p.part;
+    b.region = SHOULDERS;
     let out = x * (s * ua * 0.2);
     match p.kind {
         Kind::Cloth => {}
@@ -1330,6 +1434,7 @@ fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
         }
     }
     b.part = BODY_PART;
+    b.region = BODY;
 }
 
 /// A leg: trousers or leg armor to a boot top at mid-shin, then the boot and its foot.
@@ -1348,6 +1453,7 @@ fn leg(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
         b.part = p.part;
         b.mail = p.kind == Kind::Chain;
     }
+    b.region = LEGS;
     b.tube(
         hip + up * 0.1,
         kne,
@@ -1393,34 +1499,43 @@ fn leg(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
     let feet_part = feet.map_or(BODY_PART, |p| p.part);
     let legs_mail = is(legs, Kind::Chain);
     let feet_mail = is(feet, Kind::Chain);
-    b.mail_at = Some(Box::new(move |f| if f < 0.42 { legs_mail } else { feet_mail }));
-    b.part = feet_part;
-    b.tube(
+    // The shin: the legs' trousers or armor down to the boot top, then the feet's boot, whose
+    // top stands out round the trousers' end.
+    let rings = [0.0, 0.15, 0.4, 0.45, 0.5, 1.0];
+    let bones = move |f: f32| if f < 0.1 { two(jt, jc, 0.5) } else { one(jc) };
+    b.mail = legs_mail;
+    b.part = legs.map_or(BODY_PART, |p| p.part);
+    b.tube_span(
         kne,
         ank,
         x,
         8,
-        &[0.0, 0.15, 0.4, 0.45, 0.5, 1.0],
+        &rings,
+        (0.0, 0.4),
         move |f| {
-            let r = if f < 0.4 {
-                sh * (1.0 - 0.1 * f) * k
-            } else if f < 0.5 {
-                sh * top
-            } else {
-                sh * shaft
-            };
+            let r = sh * (1.0 - 0.1 * f) * k;
             (r, r)
         },
+        move |_| trousers,
+        bones,
+        true,
+    );
+    b.mail = feet_mail;
+    b.part = feet_part;
+    b.region = FEET;
+    b.tube_span(
+        kne,
+        ank,
+        x,
+        8,
+        &rings,
+        (0.4, 1.0),
         move |f| {
-            if f < 0.42 {
-                trousers
-            } else if f < 0.5 {
-                cuff
-            } else {
-                boot
-            }
+            let r = if f < 0.5 { sh * top } else { sh * shaft };
+            (r, r)
         },
-        move |f| if f < 0.1 { two(jt, jc, 0.5) } else { one(jc) },
+        move |f| if f < 0.5 { cuff } else { boot },
+        bones,
         true,
     );
     // The foot, heel to toe, on the ground.
@@ -1447,6 +1562,7 @@ fn leg(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
     );
     b.mail = false;
     b.part = BODY_PART;
+    b.region = BODY;
 }
 
 /// The head: an egg on the neck, wider at the cheeks, with its eyes, brows, nose and ears set into
@@ -1947,6 +2063,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     }
     if let Some(p) = helm {
         b.part = p.part;
+        b.region = HEAD;
         headwear(b, j, p, hc, h);
         // A savage helm or hat has a crest of bone spikes.
         if p.style == Style::Savage {
@@ -1956,6 +2073,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             }
         }
         b.part = BODY_PART;
+        b.region = BODY;
     }
 }
 
