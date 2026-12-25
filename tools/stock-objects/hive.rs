@@ -101,7 +101,767 @@ pub fn build() -> Vec<Made> {
                 .tagged(&["cocoon", "body", "silk", "remains", "spider", "hive"]),
         );
     }
+    all.extend(small());
     all
+}
+
+/// The hive's small dressing: scatter, edge strips, ceiling drips and things dropped.
+fn small() -> Vec<Made> {
+    let scatter = |m: Made| m.walk_through().low_blocking().with("lie", json!(true));
+    let mut all = vec![];
+    for m in set(NAME, "chitin shards", 3, chitin_shards) {
+        all.push(
+            scatter(m.first(&[Paint::Chitin, Paint::ChitinRim]))
+                .tagged(&["chitin", "shards", "shell", "scatter", "hive", "insect"]),
+        );
+    }
+    for m in set(NAME, "shed wings", 2, shed_wings) {
+        all.push(
+            scatter(m.first(&[Paint::Shell, Paint::Chitin]))
+                .tagged(&["wing", "chitin", "scatter", "remains", "hive", "insect"]),
+        );
+    }
+    for m in set(NAME, "ceiling resin drips", 2, ceiling_drips) {
+        all.push(
+            m.first(&[Paint::Resin, Paint::Gold])
+                .walk_through()
+                .see_through()
+                .tagged(&["resin", "drip", "ceiling", "hanging", "hive", "insect"]),
+        );
+    }
+    for m in set(NAME, "corner web strands", 2, |_, k| corner_web(k)) {
+        all.push(
+            m.first(&[Paint::Silk, Paint::Cloth])
+                .walk_through()
+                .see_through()
+                .tagged(&["web", "silk", "corner", "spider", "hive"]),
+        );
+    }
+    for m in set(NAME, "grubs", 2, grubs) {
+        all.push(
+            scatter(m.first(&[Paint::Shell, Paint::Sac, Paint::ChitinRim]))
+                .tagged(&["grub", "larva", "scatter", "hive", "insect"]),
+        );
+    }
+    for m in set(NAME, "ichor splatter", 2, ichor_splatter) {
+        all.push(
+            scatter(m.first(&[Paint::Ichor]))
+                .see_through()
+                .tagged(&["ichor", "splatter", "slime", "scatter", "hive", "insect"]),
+        );
+    }
+    for m in set(NAME, "wax cell fragments", 2, wax_fragments) {
+        all.push(
+            scatter(m.first(&[Paint::Resin, Paint::Shell]))
+                .tagged(&["comb", "wax", "resin", "scatter", "hive", "insect"]),
+        );
+    }
+    for m in set(NAME, "broken egg shells", 2, egg_shells) {
+        all.push(
+            scatter(m.first(&[Paint::Sac, Paint::Shell]))
+                .tagged(&["egg", "shell", "scatter", "remains", "hive", "insect"]),
+        );
+    }
+    all.push(
+        scatter(husk_legs().first(&[Paint::Chitin, Paint::ChitinRim]))
+            .tagged(&["leg", "chitin", "husk", "scatter", "remains", "hive", "insect"]),
+    );
+    all.push(
+        glued_armour()
+            .first(&[Paint::Resin, Paint::Worn, Paint::Rusty])
+            .low_blocking()
+            .tagged(&["armour", "resin", "remains", "hive", "insect"]),
+    );
+    all.push(
+        scatter(fallen_mandible().first(&[Paint::Chitin, Paint::ChitinRim]))
+            .tagged(&["mandible", "chitin", "remains", "hive", "insect"]),
+    );
+    all
+}
+
+/// Chitin gone dull and grey with age.
+const OLD_CHITIN: Paint = Paint::Fixed("#5e4a30");
+/// Resin long set, dark and dusty.
+const OLD_RESIN: Paint = Paint::Fixed("#9a6826");
+/// Ichor dried to a crust.
+const DRIED: Paint = Paint::Fixed("#6e7232");
+
+/// Where `n` bits of a trail lie: thick round a core near -x, thinning out in a tail toward +x,
+/// `long` from end to end and `wide` across its core.
+fn trail(s: &mut Steady, n: usize, long: f64, wide: f64) -> Vec<[f64; 2]> {
+    (0..n)
+        .map(|_| {
+            let t = s.next(0., 1.).powf(1.8);
+            let x = -long * 0.3 + t * long;
+            let z = s.next(-0.5, 0.5) * wide * (1. - t * 0.6);
+            [x, z]
+        })
+        .collect()
+}
+
+/// Where `n` bits of a heap lie: thick in its middle, thinning out to `r` from it.
+fn heap(s: &mut Steady, n: usize, r: f64) -> Vec<[f64; 2]> {
+    (0..n)
+        .map(|_| {
+            let d = r * s.next(0., 1.).powf(1.4);
+            round(d, s.next(0., 360.))
+        })
+        .collect()
+}
+
+/// A loose clump of broken chitin plates where something was torn apart or trodden: curved bits
+/// lying back up and angular flakes, a few with their pale rim, a few gone dull with age. A small
+/// heap, a trail thinning away from a heavy spill, and a wide heap with two big plates in it.
+fn chitin_shards(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let spots = match k {
+        1 => heap(s, 8, 0.8),
+        2 => trail(s, 14, 3.0, 1.2),
+        _ => heap(s, 18, 1.7),
+    };
+    let mut pieces = vec![];
+    if k == 3 {
+        for (x, z, yaw) in [(0.2, -0.1, 30.), (-0.5, 0.4, 110.)] {
+            pieces.push(dome([0.9, 0.2, 0.6], [x, 0.1, z], Paint::Chitin).turned([yaw, 6., 0.]));
+        }
+    }
+    for (i, [x, z]) in spots.into_iter().enumerate() {
+        let paint = match i % 7 {
+            2 | 5 => Paint::ChitinRim,
+            4 => OLD_CHITIN,
+            _ => Paint::Chitin,
+        };
+        let w = s.next(0.18, 0.45);
+        let d = (w * s.next(0.45, 0.8)).max(0.12);
+        let turn = [s.next(0., 360.), s.next(-14., 14.), s.next(-14., 14.)];
+        let bit = if i % 3 == 0 {
+            wedge([w, 0.1, d], [x, 0.06, z], paint)
+        } else {
+            dome([w, s.next(0.1, 0.14), d], [x, 0.06, z], paint)
+        };
+        pieces.push(bit.turned(turn));
+    }
+    pieces
+}
+
+/// One insect wing, about `long` feet, its root at `root` and lying out along `yaw` degrees: a
+/// long membrane, a dark vein up its leading edge and one down its middle.
+fn wing(root: [f64; 3], long: f64, yaw: f64, tilt: f64) -> (Piece, [Tube; 2]) {
+    let (c, s) = (yaw.to_radians().cos(), yaw.to_radians().sin());
+    let at = |f: f64, side: f64| {
+        let w = long * 0.3 * side;
+        [
+            root[0] + c * long * f - s * w,
+            root[1] + 0.06 + f * tilt,
+            root[2] + s * long * f + c * w,
+        ]
+    };
+    let mid = at(0.5, 0.);
+    let membrane = sphere([long, 0.1, long * 0.34], mid, Paint::Shell).turned([-yaw, 0., tilt * 50.]);
+    let vein = |side: f64| {
+        tube(
+            [0.02, 0.35, 0.7, 0.95]
+                .iter()
+                .map(|&f| {
+                    let bow = (f * PI).sin() * 0.5;
+                    let p = at(f, side * bow);
+                    [p[0], p[1] + 0.04, p[2], 0.032 - f * 0.012]
+                })
+                .collect(),
+        )
+    };
+    (membrane, [vein(0.45), vein(-0.1)])
+}
+
+/// Wings shed or torn off and left on the floor, pale membranes with dark veins. A pair of pairs
+/// still joined at a scrap of thorax, one wing bitten ragged; and a drift of loose wings lying over
+/// each other, two of them torn.
+fn shed_wings(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let mut pieces = vec![];
+    let mut veins = vec![];
+    let mut tears = vec![];
+    if k == 1 {
+        pieces.push(sphere([0.3, 0.2, 0.26], [0., 0.1, 0.], OLD_CHITIN));
+        for (yaw, long, tilt) in [
+            (20., 1.3, 0.1),
+            (60., 1.0, 0.05),
+            (160., 1.3, 0.12),
+            (120., 1.0, 0.04),
+        ] {
+            let (m, v) = wing([0., 0.05, 0.], long, yaw + s.next(-8., 8.), tilt);
+            pieces.push(m);
+            veins.extend(v);
+        }
+        let a = (160_f64).to_radians();
+        tears.push([a.cos() * 1.15, a.sin() * 1.15 + 0.15]);
+    } else {
+        for i in 0..5 {
+            let [x, z] = round(s.next(0., 0.9), i as f64 * 72. + s.next(-20., 20.));
+            let long = s.next(0.9, 1.4);
+            let (m, v) = wing([x, i as f64 * 0.02, z], long, s.next(0., 360.), s.next(0., 0.08));
+            if i == 1 || i == 3 {
+                let at = m.at;
+                tears.push([at[0] + 0.25, at[2] + 0.12]);
+            }
+            pieces.push(m);
+            veins.extend(v);
+        }
+    }
+    pieces.push(tubes(&veins, Paint::Chitin, Section::POLE));
+    for [x, z] in tears {
+        pieces.push(sphere([0.35, 0.6, 0.3], [x, 0.1, z], Paint::Shell).hole());
+    }
+    pieces
+}
+
+/// Resin seeping through a crack in the ceiling and dripping down, the ceiling at the origin and
+/// everything hanging below it: a smear of resin, runs thinning down to bright drops just about to
+/// fall, the oldest set dark. One long drip and its neighbours, and a line of them along a crack.
+fn ceiling_drips(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let mut pieces = vec![];
+    let spots: Vec<[f64; 2]> = if k == 1 {
+        pieces.push(dome([1.6, 0.35, 1.3], [0., -0.17, 0.], Paint::Resin).turned([0., 0., 180.]));
+        vec![[0.1, 0.05], [-0.45, 0.2], [0.35, -0.35], [-0.1, -0.4]]
+    } else {
+        for x in [-1.2, 0., 1.2] {
+            pieces.push(
+                dome([1.5, 0.28, 0.7], [x, -0.14, wob(x) * 0.2], Paint::Resin).turned([
+                    s.next(-12., 12.),
+                    0.,
+                    180.,
+                ]),
+            );
+        }
+        (0..7)
+            .map(|i| [-1.6 + i as f64 * 0.53 + s.next(-0.1, 0.1), s.next(-0.2, 0.2)])
+            .collect()
+    };
+    let mut runs = vec![];
+    let mut old = vec![];
+    for (i, [x, z]) in spots.into_iter().enumerate() {
+        let long = if i == 0 { 2.6 } else { s.next(0.4, 1.6) };
+        let points = vec![
+            [x, -0.2, z, 0.12],
+            [x + s.next(-0.04, 0.04), -0.2 - long * 0.5, z, 0.08],
+            [x, -0.2 - long, z, 0.05],
+        ];
+        if i % 3 == 2 {
+            old.push(tube(points));
+            continue;
+        }
+        runs.push(tube(points));
+        let d = 0.16 + long * 0.03;
+        pieces.push(sphere([d, d * 1.4, d], [x, -0.25 - long, z], Paint::Gold));
+    }
+    pieces.push(tubes(&runs, Paint::Resin, Section::POLE));
+    if !old.is_empty() {
+        pieces.push(tubes(&old, OLD_RESIN, Section::POLE));
+    }
+    pieces
+}
+
+/// Webbing in a corner, its two walls at x = 0 and z = 0 and the web standing out into +x and +z.
+/// A low funnel web at the floor, its spokes and rings drawn into a dark retreat in the corner,
+/// a fly wrapped in it; and loose old strands strung across the corner from knee height to about
+/// 6 ft, sagging and broken, grey tufts of dust caught at their anchors.
+fn corner_web(k: usize) -> Vec<Piece> {
+    let thread = |p: Vec<[f64; 3]>, r: f64| tube(p.into_iter().map(|[x, y, z]| [x, y, z, r]).collect());
+    let mut pieces = vec![];
+    if k == 1 {
+        let hub = [0.55, 0.5, 0.55];
+        let anchors = [
+            [0.04, 1.6, 1.2],
+            [0.04, 0.9, 1.7],
+            [0.04, 0.25, 1.5],
+            [0.8, 0.04, 1.8],
+            [1.5, 0.04, 1.5],
+            [1.8, 0.04, 0.8],
+            [1.5, 0.25, 0.04],
+            [1.7, 0.9, 0.04],
+            [1.2, 1.6, 0.04],
+            [0.04, 1.9, 0.04],
+        ];
+        let mut spokes: Vec<Tube> = anchors
+            .iter()
+            .map(|&a| thread(vec![hub, lerp(hub, a, 0.5), a], 0.035))
+            .collect();
+        for f in [0.35, 0.65, 0.92] {
+            let ring: Vec<[f64; 3]> = anchors
+                .iter()
+                .take(9)
+                .map(|&a| {
+                    let p = lerp(hub, a, f);
+                    [p[0], p[1] - 0.04, p[2]]
+                })
+                .collect();
+            spokes.push(thread(ring, 0.03));
+        }
+        pieces.push(tubes(&spokes, Paint::Silk, Section::POLE));
+        pieces.push(tubes(
+            &[tube(vec![
+                [hub[0], hub[1], hub[2], 0.14],
+                [0.3, 0.45, 0.3, 0.12],
+                [0.08, 0.4, 0.08, 0.08],
+            ])],
+            Paint::Silk,
+            Section::POLE,
+        ));
+        pieces.push(sphere([0.22, 0.22, 0.22], [0.26, 0.44, 0.26], DARK));
+        pieces.push(sphere([0.13, 0.22, 0.13], [0.95, 0.72, 1.0], Paint::Cloth));
+        pieces.push(sphere([0.1, 0.1, 0.1], [0.95, 0.86, 1.0], OLD_CHITIN));
+        for [x, y, z] in [anchors[0], anchors[5], anchors[8]] {
+            pieces.push(sphere(
+                [0.22, 0.16, 0.22],
+                [x.max(0.1), y.max(0.08), z.max(0.1)],
+                Paint::Cloth,
+            ));
+        }
+    } else {
+        let lines = [
+            ([0.04, 5.8, 0.6], [1.9, 5.2, 0.04], 0.5),
+            ([0.04, 4.6, 1.6], [1.4, 5.6, 0.04], 0.6),
+            ([0.04, 3.4, 1.1], [2.0, 4.0, 0.04], 0.7),
+            ([0.04, 2.2, 2.2], [1.6, 2.6, 0.04], 0.5),
+            ([0.04, 5.0, 0.4], [0.3, 1.4, 0.04], 0.2),
+            ([0.04, 1.6, 0.9], [0.9, 3.0, 0.04], 0.3),
+        ];
+        let mut fresh = vec![];
+        let mut dusty = vec![];
+        for (i, &(a, b, sag)) in lines.iter().enumerate() {
+            let mid = lerp(a, b, 0.5);
+            let line = vec![
+                a,
+                lerp(a, b, 0.25),
+                [mid[0] + 0.1, mid[1] - sag, mid[2] + 0.1],
+                lerp(a, b, 0.75),
+                b,
+            ];
+            let line: Vec<[f64; 3]> = line
+                .into_iter()
+                .enumerate()
+                .map(|(j, p)| {
+                    let dip = if j == 1 || j == 3 { sag * 0.7 } else { 0. };
+                    [p[0], p[1] - dip, p[2]]
+                })
+                .collect();
+            if i % 2 == 0 {
+                fresh.push(thread(line.clone(), 0.035));
+            } else {
+                dusty.push(thread(line.clone(), 0.045));
+            }
+            // A broken strand hanging from near its middle.
+            if i < 4 {
+                let p = line[2 + i % 2];
+                let long = 0.6 + wob(i as f64 * 3.).abs() * 1.4;
+                dusty.push(thread(
+                    vec![
+                        p,
+                        [p[0] + 0.05, p[1] - long * 0.5, p[2] + 0.04],
+                        [p[0] + 0.02, p[1] - long, p[2] + 0.08],
+                    ],
+                    0.03,
+                ));
+            }
+        }
+        pieces.push(tubes(&fresh, Paint::Silk, Section::POLE));
+        pieces.push(tubes(&dusty, Paint::Cloth, Section::POLE));
+        pieces.push(sphere([0.3, 1.4, 0.3], [0.12, 4.8, 0.12], Paint::Cloth));
+        for (a, b, _) in [lines[0], lines[2], lines[3]] {
+            for [x, y, z] in [a, b] {
+                pieces.push(sphere(
+                    [0.2, 0.16, 0.2],
+                    [x.max(0.1), y, z.max(0.1)],
+                    Paint::Cloth,
+                ));
+            }
+        }
+        pieces.push(sphere([0.14, 0.26, 0.14], [1.0, 3.25, 0.6], Paint::Silk));
+    }
+    pieces
+}
+
+fn lerp(a: [f64; 3], b: [f64; 3], f: f64) -> [f64; 3] {
+    [
+        a[0] + (b[0] - a[0]) * f,
+        a[1] + (b[1] - a[1]) * f,
+        a[2] + (b[2] - a[2]) * f,
+    ]
+}
+
+/// One grub's body, about a foot long, from its tail at `[x, z]` curling `curl` degrees as it goes
+/// along `yaw`, lying on `y0`.
+fn grub_body(at: [f64; 2], y0: f64, yaw: f64, curl: f64) -> Vec<[f64; 4]> {
+    let n = 6;
+    let (mut x, mut z, mut a) = (at[0], at[1], yaw.to_radians());
+    let step = 0.17;
+    (0..=n)
+        .map(|i| {
+            let f = i as f64 / n as f64;
+            let r = 0.09 + 0.08 * (f * PI * 0.9).sin();
+            let p = [x, y0 + r, z, r];
+            x += a.cos() * step;
+            z += a.sin() * step;
+            a += (curl / n as f64).to_radians();
+            p
+        })
+        .collect()
+}
+
+/// Fat pale grubs, about a foot long, their bodies ringed in folds and their heads dark. One alone,
+/// curled on itself in a glistening smear of ichor; and a squirm of them heaped by a broken shell,
+/// one crawling off on its own.
+fn grubs(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let lay: Vec<([f64; 2], f64, f64, f64)> = if k == 1 {
+        vec![([0., 0.], 0., 0., 150.)]
+    } else {
+        vec![
+            ([-0.4, -0.2], 0., 10., 80.),
+            ([-0.2, 0.25], 0., 200., -90.),
+            ([-0.6, 0.15], 0.08, 300., 60.),
+            ([0.0, -0.3], 0.06, 140., -70.),
+            ([0.7, 0.3], 0., 20. + s.next(-10., 10.), 30.),
+        ]
+    };
+    let mut bodies = vec![];
+    let mut folds = vec![];
+    let mut pieces = vec![];
+    for (at, y0, yaw, curl) in lay {
+        let body = grub_body(at, y0, yaw, curl);
+        for f in [0.25, 0.45, 0.65] {
+            let (p, d, r) = along(&body, f);
+            folds.push(ring(p, d, r + 0.01, 0.03));
+        }
+        let head = body[body.len() - 1];
+        let (_, d, _) = along(&body, 0.99);
+        pieces.push(sphere(
+            [0.14, 0.13, 0.14],
+            [head[0] + d[0] * 0.08, head[1], head[2] + d[2] * 0.08],
+            Paint::ChitinRim,
+        ));
+        bodies.push(tube(body));
+    }
+    pieces.insert(0, tubes(&bodies, Paint::Shell, Section::POLE));
+    pieces.insert(1, tubes(&folds, Paint::Sac, Section::POLE));
+    if k == 1 {
+        pieces.push(slime_smear(0.5, [0.1, 0.03, 0.15]));
+    } else {
+        pieces.push(dome([0.7, 0.3, 0.6], [-0.1, 0.15, 0.0], Paint::Sac).turned([30., 0., 165.]));
+        pieces.push(post(0.5, 0.1, [-0.11, 0.29, 0.01], DARK).turned([30., 0., 165.]));
+        pieces.push(slime_smear(0.7, [-0.2, 0.03, 0.]));
+        pieces.push(slime_smear(0.25, [0.45, 0.03, 0.2]));
+    }
+    pieces
+}
+
+/// A thin wet smear of ichor `r` across, still glistening.
+fn slime_smear(r: f64, at: [f64; 3]) -> Piece {
+    Piece::new("flowingSurface", [r * 2., 0.1, r * 2.], at, Paint::Ichor)
+        .with("surface", json!("slime"))
+        .with("patch", json!({"radius": r, "out": 0.02, "swirl": 0.01}))
+}
+
+/// Ichor spilt on the floor. A splash that's still wet, its droplets thrown out one way and older
+/// stains dried dark beside it; and a trail of drops leading off where something hurt dragged
+/// itself away, the drops smaller as it goes.
+fn ichor_splatter(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let mut pieces = vec![];
+    if k == 1 {
+        pieces.push(slime_smear(0.7, [0., 0.03, 0.]));
+        pieces.push(slime_smear(0.3, [0.75, 0.03, 0.25]));
+        for [x, z] in trail(s, 10, 2.6, 1.2) {
+            let w = s.next(0.1, 0.24);
+            pieces.push(
+                sphere([w * 1.4, 0.1, w], [x + 0.6, 0.03, z], Paint::Ichor).turned([
+                    s.next(-30., 30.),
+                    0.,
+                    0.,
+                ]),
+            );
+        }
+        for i in 0..3 {
+            let [x, z] = round(s.next(1.0, 1.4), 150. + i as f64 * 40.);
+            let w = s.next(0.4, 0.7);
+            pieces.push(sphere([w, 0.1, w * 0.7], [x, 0.02, z], DRIED).turned([s.next(0., 360.), 0., 0.]));
+        }
+    } else {
+        let (mut x, mut z) = (-1.8, 0.);
+        for i in 0..14 {
+            let f = i as f64 / 14.;
+            let w = 0.34 - f * 0.22;
+            if i % 4 == 0 {
+                pieces.push(slime_smear((w * 1.2).max(0.12), [x, 0.03, z]));
+            } else {
+                pieces.push(sphere([w * 1.3, 0.1, w], [x, 0.03, z], Paint::Ichor).turned([
+                    s.next(-20., 20.),
+                    0.,
+                    0.,
+                ]));
+            }
+            x += s.next(0.2, 0.35);
+            z += s.next(-0.18, 0.18);
+        }
+        for [dx, dz] in [[-1.9, 0.5], [-1.2, -0.6]] {
+            pieces.push(sphere([0.6, 0.1, 0.4], [dx, 0.02, dz], DRIED).turned([s.next(0., 360.), 0., 0.]));
+        }
+    }
+    pieces
+}
+
+/// A six-sided cell section, for comb.
+const HEX: Section = Section {
+    sides: Some(6),
+    aspect: None,
+};
+
+/// Broken pieces of wax comb dropped from above: slabs of six-sided cells lying flat, open and
+/// dark inside or capped in pale wax, their broken edges ragged, crumbs of old wax round them. One
+/// slab and a loose cell, and three slabs thrown out one way.
+fn wax_fragments(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let r = 0.13;
+    let gap = r * 1.75;
+    let chunks: Vec<([f64; 2], usize)> = if k == 1 {
+        vec![([0., 0.], 7)]
+    } else {
+        vec![([-0.5, 0.], 6), ([0.5, 0.35], 4), ([1.1, -0.3], 3)]
+    };
+    let (mut cells, mut open, mut caps) = (vec![], vec![], vec![]);
+    let hexes = [
+        [0., 0.],
+        [1., 0.],
+        [0.5, 0.87],
+        [-0.5, 0.87],
+        [-1., 0.],
+        [-0.5, -0.87],
+        [0.5, -0.87],
+    ];
+    for ([cx, cz], n) in chunks {
+        for &[hx, hz] in hexes.iter().take(n) {
+            let (x, z) = (cx + hx * gap, cz + hz * gap);
+            let h = s.next(0.16, 0.34);
+            cells.push(tube(vec![[x, 0., z, r], [x, h, z, r]]));
+            if s.next(0., 1.) < 0.3 {
+                caps.push(tube(vec![[x, h - 0.02, z, r * 0.82], [x, h + 0.06, z, r * 0.82]]));
+            } else {
+                open.push(tube(vec![[x, h - 0.02, z, r * 0.72], [x, h + 0.03, z, r * 0.72]]));
+            }
+        }
+    }
+    let mut pieces = vec![tubes(&cells, Paint::Resin, HEX), tubes(&open, DARK, HEX)];
+    if !caps.is_empty() {
+        pieces.push(tubes(&caps, Paint::Shell, HEX));
+    }
+    if k == 1 {
+        pieces.push(tubes(
+            &[tube(vec![[0.7, r, 0.4, r], [0.95, r, 0.55, r]])],
+            OLD_RESIN,
+            HEX,
+        ));
+    }
+    let spots = if k == 1 {
+        heap(s, 7, 1.0)
+    } else {
+        trail(s, 12, 2.6, 1.0)
+    };
+    for (i, [x, z]) in spots.into_iter().enumerate() {
+        let w = s.next(0.15, 0.24);
+        let paint = if i % 3 == 0 { Paint::Resin } else { OLD_RESIN };
+        pieces.push(dodecahedron([w, w * 0.7, w], [x, w * 0.3, z], paint).turned([s.next(0., 360.), 0., 0.]));
+    }
+    pieces
+}
+
+/// A curl of broken egg-pod shell `w` across lying back up at `[x, z]`, turned `yaw`.
+fn shell_bit(w: f64, [x, z]: [f64; 2], yaw: f64, paint: Paint) -> Piece {
+    dome([w, (w * 0.35).max(0.1), (w * 0.7).max(0.12)], [x, 0.05, z], paint).turned([yaw, 0., 0.])
+}
+
+/// What's left of egg pods once they hatch. The bottom of a pod still standing as a dark-inside
+/// bowl, its top lying broken beside it, curls of shell and a stain of dried
+/// ichor; and a scatter of shell bits round a stain, thickest in its middle.
+fn egg_shells(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let mut pieces = vec![];
+    if k == 1 {
+        let bowl = 0.28;
+        pieces.push(dome([0.8, bowl, 0.8], [0., bowl / 2., 0.], Paint::Sac).turned([0., 0., 180.]));
+        pieces.push(post(0.64, 0.1, [0., bowl + 0.02, 0.], DARK));
+        for i in 0..3 {
+            let a = i as f64 * 120. + 20.;
+            let [dx, dz] = round(0.34, a);
+            pieces.push(pyramid([0.26, 0.2, 0.1], [dx, bowl + 0.06, dz], Paint::Sac).turned([-a, 0., -24.]));
+        }
+        pieces.push(dome([0.6, 0.22, 0.5], [0.85, 0.16, 0.3], Paint::Sac).turned([40., 0., 60.]));
+        pieces.push(sphere([0.22, 0.16, 0.22], [1.0, 0.3, 0.32], Paint::Shell));
+        pieces.push(sphere([1.3, 0.1, 0.9], [0.4, 0.02, 0.1], DRIED));
+        for [x, z] in heap(s, 6, 1.1) {
+            let paint = if s.next(0., 1.) < 0.3 {
+                Paint::Shell
+            } else {
+                Paint::Sac
+            };
+            pieces.push(shell_bit(
+                s.next(0.2, 0.4),
+                [x - 0.3, z - 0.3],
+                s.next(0., 360.),
+                paint,
+            ));
+        }
+    } else {
+        pieces.push(sphere([1.6, 0.1, 1.2], [0., 0.02, 0.], DRIED));
+        for [x, z] in heap(s, 16, 1.5) {
+            let paint = if s.next(0., 1.) < 0.3 {
+                Paint::Shell
+            } else {
+                Paint::Sac
+            };
+            pieces.push(shell_bit(s.next(0.18, 0.42), [x, z], s.next(0., 360.), paint));
+        }
+    }
+    pieces
+}
+
+/// Legs fallen off a husk and dried, three of them about 1.5 ft long, each bent at its knee with
+/// pale knobbed joints, spines down its shin and its torn end dark.
+fn husk_legs() -> Made {
+    let mut s = Steady::named("hive/dried husk legs");
+    let mut legs = vec![];
+    let mut spines = vec![];
+    let mut pieces = vec![];
+    for (i, (x, z, yaw)) in [(0., 0., 10.), (0.3, 0.5, 150.), (-0.4, 0.4, 260.)]
+        .into_iter()
+        .enumerate()
+    {
+        let a = (yaw + s.next(-10., 10.)).to_radians();
+        let b = a + s.next(0.5, 0.9) * if i % 2 == 0 { 1. } else { -1. };
+        let knee = [x + a.cos() * 0.7, 0.2, z + a.sin() * 0.7];
+        let foot = [knee[0] + b.cos() * 0.8, 0.06, knee[2] + b.sin() * 0.8];
+        legs.push(tube(vec![
+            [x, 0.08, z, 0.08],
+            [knee[0], knee[1], knee[2], 0.065],
+            [foot[0], foot[1], foot[2], 0.04],
+        ]));
+        pieces.push(sphere([0.16, 0.16, 0.16], knee, Paint::ChitinRim));
+        pieces.push(sphere([0.15, 0.15, 0.15], [x, 0.08, z], DARK));
+        for f in [0.3, 0.55, 0.8] {
+            let p = lerp(knee, foot, f);
+            let y = p[1] + 0.05;
+            spines.push(tube(vec![
+                [p[0], y, p[2], 0.03],
+                [p[0] - b.sin() * 0.04, y + 0.12, p[2] + b.cos() * 0.04, 0.012],
+            ]));
+        }
+    }
+    pieces.insert(0, tubes(&legs, Paint::Chitin, Section::POLE));
+    pieces.insert(1, tubes(&spines, Paint::ChitinRim, Section::POLE));
+    made("dried husk legs", pieces)
+}
+
+/// Armour left by someone the hive caught, stuck fast in a puddle of resin long set hard: a helm
+/// sunk to its eyes, a breastplate tipped on its side, a gauntlet's fingers clawing up out of it,
+/// strings of resin pulled up onto them and a lumpy dark rim round its edge.
+fn glued_armour() -> Made {
+    let mut s = Steady::named("hive/resin-glued armour");
+    let mut pieces = vec![
+        dome([2.6, 0.3, 2.1], [0., 0.15, 0.], Paint::Resin),
+        // The helm, sunk to its eye slit, its brim ring and a rusted crest.
+        sphere([0.8, 0.75, 0.85], [-0.5, 0.3, 0.2], Paint::Worn),
+        cuboid([0.5, 0.1, 0.12], [-0.5, 0.42, 0.62], DARK),
+        tubes(
+            &[ring([-0.5, 0.32, 0.2], [0., 1., 0.], 0.44, 0.06)],
+            Paint::Rusty,
+            Section::POLE,
+        ),
+        cuboid([0.1, 0.12, 0.6], [-0.5, 0.66, 0.18], Paint::Rusty),
+        // The breastplate, on its side.
+        sphere([1.1, 0.45, 0.9], [0.5, 0.3, -0.3], Paint::Rusty).turned([25., 0., 70.]),
+        cuboid([0.12, 0.1, 0.7], [0.62, 0.62, -0.32], Paint::Worn).turned([25., 0., 0.]),
+    ];
+    // The gauntlet, its back of the hand in the resin and its fingers up.
+    let fingers: Vec<Tube> = (0..4)
+        .map(|i| {
+            let z = 0.45 + i as f64 * 0.09;
+            let bend = s.next(0.05, 0.12);
+            tube(vec![
+                [0.4, 0.28, z, 0.045],
+                [0.48, 0.42, z + 0.02, 0.04],
+                [0.48 + bend, 0.52, z + 0.03, 0.035],
+            ])
+        })
+        .collect();
+    pieces.push(cuboid([0.3, 0.12, 0.42], [0.3, 0.28, 0.58], Paint::Worn).turned([0., 0., 25.]));
+    pieces.push(tubes(&fingers, Paint::Worn, Section::POLE));
+    // Strings of resin up onto them.
+    let strings = vec![
+        tube(vec![
+            [-0.1, 0.28, 0.3, 0.05],
+            [-0.2, 0.45, 0.25, 0.03],
+            [-0.15, 0.55, 0.22, 0.03],
+        ]),
+        tube(vec![
+            [0.2, 0.28, -0.1, 0.05],
+            [0.35, 0.45, -0.2, 0.03],
+            [0.4, 0.58, -0.25, 0.03],
+        ]),
+        tube(vec![[0.55, 0.28, 0.4, 0.04], [0.5, 0.4, 0.5, 0.03]]),
+    ];
+    pieces.push(tubes(&strings, Paint::Gold, Section::POLE));
+    for i in 0..7 {
+        let a = i as f64 / 7. * 360. + s.next(-15., 15.);
+        let [x, z] = round(1.0, a);
+        let w = s.next(0.4, 0.7);
+        pieces.push(dome([w, s.next(0.18, 0.3), w * 0.7], [x * 1.2, 0.1, z], OLD_RESIN).turned([-a, 0., 0.]));
+    }
+    made("resin-glued armour", pieces)
+}
+
+/// One of a great insect's mandibles, broken off and lying on its side, about 2 ft long: a
+/// curved blade tapering to its point, teeth down its inner edge, its socket end torn and dark,
+/// a stain of dried ichor under it.
+fn fallen_mandible() -> Made {
+    let blade: Vec<[f64; 4]> = (0..=6)
+        .map(|i| {
+            let f = i as f64 / 6.;
+            let a = f * 1.6;
+            [
+                -0.9 + a.sin() * 1.3,
+                0.2 - f * 0.08,
+                (1. - a.cos()) * 1.0 - 0.4,
+                0.2 - f * 0.16,
+            ]
+        })
+        .collect();
+    let mut pieces = vec![
+        sphere([1.2, 0.1, 0.8], [-0.5, 0.02, -0.2], DRIED),
+        tubes(&[tube(blade.clone())], Paint::Chitin, Section::POLE),
+        sphere([0.34, 0.34, 0.3], [-0.92, 0.2, -0.4], DARK),
+    ];
+    for i in 0..3 {
+        let a = i as f64 * 120.;
+        pieces.push(
+            pyramid(
+                [0.14, 0.2, 0.1],
+                [
+                    -1.0,
+                    0.2 + a.to_radians().sin() * 0.14,
+                    -0.4 + a.to_radians().cos() * 0.14,
+                ],
+                Paint::ChitinRim,
+            )
+            .turned([90., a, 90.]),
+        );
+    }
+    for f in [0.25, 0.45, 0.65, 0.82] {
+        let (p, d, r) = along(&blade, f);
+        // The inner edge is the side the blade curls toward.
+        let inner = [-d[2], 0., d[0]];
+        pieces.push(
+            pyramid(
+                [0.12, 0.18, 0.1],
+                [p[0] + inner[0] * (r + 0.05), p[1], p[2] + inner[2] * (r + 0.05)],
+                Paint::ChitinRim,
+            )
+            .turned([-(inner[2].atan2(inner[0])).to_degrees(), 0., -90.]),
+        );
+    }
+    made("fallen mandible", pieces)
 }
 
 /// A steady yellow-green glow of ichor.

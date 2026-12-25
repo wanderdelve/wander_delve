@@ -15,7 +15,7 @@ fn height(name: &str) -> f64 {
 #[test]
 fn every_hive_object_builds_with_tags() {
     let all = build();
-    assert_eq!(all.len(), 20);
+    assert_eq!(all.len(), 40);
     for m in &all {
         let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
         wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
@@ -81,4 +81,88 @@ fn ichor_pools_glow_steady() {
         assert_eq!(d["light"]["motion"], "steady");
         assert_eq!(d["palette"][0]["name"], "ichor");
     }
+}
+
+fn small_names() -> Vec<String> {
+    build().into_iter().skip(20).map(|m| m.name).collect()
+}
+
+#[test]
+fn small_dressing_keeps_built_in_off() {
+    for m in build().into_iter().skip(20) {
+        assert!(!m.tags.contains(&"built-in"), "{}", m.name);
+    }
+}
+
+#[test]
+fn scatter_lies_low_and_walks_through() {
+    for m in build().into_iter().filter(|m| m.tags.contains(&"scatter")) {
+        let d = prepared(&m.name);
+        let h = d["height"].as_f64().unwrap();
+        assert!(h < 0.5, "{} stands {h} ft", m.name);
+        assert_eq!(d["walkThrough"], true, "{}", m.name);
+        assert_eq!(d["lowBlocking"], true, "{}", m.name);
+    }
+    assert!(small_names().len() == 20);
+}
+
+#[test]
+fn the_mandible_lies_low_and_the_armour_is_knee_high() {
+    assert!(height("fallen mandible") < 0.5);
+    let armour = height("resin-glued armour");
+    assert!(armour > 0.5 && armour < 1.5, "{armour}");
+}
+
+#[test]
+fn ceiling_drips_hang_down_from_their_origin() {
+    for k in 1..=2 {
+        let m = build()
+            .into_iter()
+            .find(|m| m.name == format!("ceiling resin drips {k}"))
+            .unwrap();
+        let top = m
+            .pieces
+            .iter()
+            .map(|p| p.at[1] + p.size[1] / 2.)
+            .fold(f64::MIN, f64::max);
+        let low = m
+            .pieces
+            .iter()
+            .map(|p| p.at[1] - p.size[1] / 2.)
+            .fold(f64::MAX, f64::min);
+        assert!(top <= 0.01, "drips {k} reach {top} above the ceiling");
+        assert!(low < -1., "drips {k} hang only to {low}");
+    }
+}
+
+#[test]
+fn corner_webs_keep_behind_their_two_walls() {
+    for k in 1..=2 {
+        let m = build()
+            .into_iter()
+            .find(|m| m.name == format!("corner web strands {k}"))
+            .unwrap();
+        for p in &m.pieces {
+            assert!(p.at[0] - p.size[0] / 2. > -0.05, "{} pokes through x = 0", m.name);
+            assert!(p.at[2] - p.size[2] / 2. > -0.05, "{} pokes through z = 0", m.name);
+        }
+    }
+    assert!(height("corner web strands 2") > height("corner web strands 1") * 2.);
+}
+
+#[test]
+fn chitin_shard_clumps_grow_and_a_grub_is_about_a_foot() {
+    let count = |k: usize| {
+        build()
+            .into_iter()
+            .find(|m| m.name == format!("chitin shards {k}"))
+            .unwrap()
+            .pieces
+            .len()
+    };
+    assert!(count(1) < count(2) && count(2) < count(3));
+    let grub = build().into_iter().find(|m| m.name == "grubs 1").unwrap();
+    let body = &grub.pieces[0];
+    let long = body.size[0].max(body.size[2]);
+    assert!((0.6..1.4).contains(&long), "{long}");
 }
