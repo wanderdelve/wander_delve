@@ -105,15 +105,18 @@ impl PlayingScreen {
     }
 
     /// Plays on the app's own server, once it's started.
-    fn started(&self, ctx: &egui::Context, host: Result<(Host, Readings), String>) -> Stage {
+    pub(super) fn started(&self, ctx: &egui::Context, host: Result<(Host, Readings), String>) -> Stage {
         let (host, readings) = match host {
             Ok(host) => host,
             Err(why) => return Stage::Ended(why),
         };
+        // The world waits from before you enter till play's on screen.
+        host.pause();
         let repaint = ctx.clone();
         let conn = host.connect(&self.login, move || repaint.request_repaint());
         let _timed = wanderdelve_render::timing::part("starting the session");
         let mut session = Session::new(String::new(), conn, readings, Some(host));
+        session.hold_till_shown();
         session.keys = crate::character_keys::Keys::new(crate::character_keys::Store::Alone, &self.login);
         session.keys.read(ctx, session.host.as_ref());
         Stage::Playing(Box::new(session))

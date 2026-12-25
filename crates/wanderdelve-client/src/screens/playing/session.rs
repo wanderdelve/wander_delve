@@ -92,8 +92,12 @@ pub(super) struct Session {
     pub(super) lan_problem: Option<String>,
     /// When the session began, the scene's clock's start.
     pub(super) began: Instant,
-    /// Since when the app's own server's been paused, the menu or the full map being open.
+    /// Since when the app's own server's been paused, the menu or the full map being open, or
+    /// play not on screen yet.
     pub(super) paused: Option<Instant>,
+    /// Whether the app's own game waits paused till play's first frame, so the world doesn't
+    /// go on while you can't see it.
+    pub(super) held_till_shown: bool,
     /// Whether the window's the one you're using.
     pub(super) in_front: bool,
     /// The names of the world's abilities and statuses, for the HUD.
@@ -247,6 +251,7 @@ impl Session {
             began: Instant::now(),
             dungeons,
             paused: None,
+            held_till_shown: false,
             in_front: true,
             party_frames: hud::Shown::default(),
             notice: Default::default(),
@@ -445,10 +450,17 @@ impl Session {
         self.host.is_some() && self.lan.is_none()
     }
 
+    /// Holds the app's own game paused till play's first frame has been drawn.
+    pub(super) fn hold_till_shown(&mut self) {
+        self.held_till_shown = true;
+        self.pause_if_open();
+    }
+
     /// Pauses the app's own game as the menu or the full map opens, and goes on as they close, or as
     /// it's opened to the network or you log off, with the clocks here as far behind as its own.
+    /// Held till shown, it waits for that too.
     pub(super) fn pause_if_open(&mut self) {
-        let open = self.menu.open || self.maps.open;
+        let open = self.menu.open || self.maps.open || self.held_till_shown;
         let pause = open && self.can_pause() && self.menu.logging_off.is_none();
         let Some(host) = &self.host else { return };
         match self.paused {

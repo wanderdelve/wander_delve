@@ -161,6 +161,8 @@ impl Session {
         }
         self.in_front = in_front;
         self.pause_if_open();
+        // This frame shows play, so the next one lets the world go on.
+        self.held_till_shown = false;
         let timed = wanderdelve_render::timing::part("windows");
         self.show_windows(ui.ctx(), shared);
         drop(timed);

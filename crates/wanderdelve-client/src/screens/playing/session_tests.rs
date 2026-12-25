@@ -72,3 +72,52 @@ fn leaving_the_window_pauses_at_once_unless_youve_chosen_not_to_or_are_logging_o
     session.left_window(true);
     assert!(session.menu.open && session.paused.is_some());
 }
+
+#[test]
+fn alone_the_world_waits_paused_till_plays_on_screen_unless_its_open_to_the_network() {
+    let (_dir, mut session) = alone();
+    session.hold_till_shown();
+    assert!(session.paused.is_some());
+    session.pause_if_open();
+    assert!(session.paused.is_some(), "loading still");
+    session.held_till_shown = false;
+    session.pause_if_open();
+    assert!(session.paused.is_none(), "shown, it goes on");
+    let (_dir, mut session) = alone();
+    session.lan = Some(Lan::unheard());
+    session.hold_till_shown();
+    assert!(session.paused.is_none());
+}
+
+#[test]
+fn alone_you_enter_while_the_world_waits_paused_for_play_to_show() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut world = wanderdelve_source::testing::fixture();
+    let game = crate::testing::game_of(dir.path(), "fixture", "Fixture", &mut world);
+    let world = Host::start(&game, &game.join(wanderdelve_game::SAVE_FILE))
+        .unwrap()
+        .world()
+        .as_ref()
+        .clone();
+    let land = world.continents[0].key.clone();
+    let host = Host::play_test(world, &land, [10.0, 0.0, 10.0]).unwrap();
+    let screen = super::super::PlayingScreen::solo("fixture", Host::tester());
+    let ctx = egui::Context::default();
+    let super::super::Stage::Playing(mut session) = screen.started(&ctx, Ok((host, Readings::of(None))))
+    else {
+        panic!("it didn't start");
+    };
+    assert!(session.paused.is_some() && session.held_till_shown);
+    let until = Instant::now() + crate::testing::WAIT;
+    'welcomed: loop {
+        for heard in session.conn.heard() {
+            match heard {
+                crate::net::Heard::Message(m) if matches!(*m, ServerMessage::Welcome(_)) => break 'welcomed,
+                crate::net::Heard::Closed(why) => panic!("{why}"),
+                _ => {}
+            }
+        }
+        assert!(Instant::now() < until, "no welcome while it's paused");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
