@@ -400,10 +400,12 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Dr
         let items = super::weapons::items_from(&look, &kit.weapons);
         let colored = super::toon::colored(&look, &kit.bodies);
         // A person's put together from the model of their body type where the kit has one; the
-        // undead's bones, wrappings and the like aren't in it, so they're built.
+        // undead's bones, a troll's moss and the like aren't in it, so they're built.
         let model = super::people::BODY_TYPES
             .iter()
-            .filter(|_| !super::toon::undead::built_apart(&colored))
+            .filter(|_| {
+                !super::toon::undead::built_apart(&colored) && !super::toon::troll::built_apart(&colored)
+            })
             .find(|(_, t)| *t == look.body_type)
             .and_then(|(name, _)| kit.models.get(&format!("person-{name}")));
         let body = match model {

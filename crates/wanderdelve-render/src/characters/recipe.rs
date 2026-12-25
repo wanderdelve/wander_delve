@@ -22,7 +22,7 @@ use super::frames::native_height;
 use super::look::{
     ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, EARS, EXPRESSIONS, FACE, FLESH, GAIT,
     HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE, OFFHANDS, PERSON_HAIR, TAIL,
-    TUSKS, UNARMED, WEAPON_STYLES, WEAPONS, WINGS, armor_colors, held,
+    TRAPPINGS, TUSKS, UNARMED, WEAPON_STYLES, WEAPONS, WINGS, armor_colors, held,
 };
 use super::math::is_hex;
 
@@ -302,6 +302,21 @@ pub fn resolve_recipe_value(
     // A headless body is only so when it's asked for, as an other eye is.
     if recipe.get("headless").and_then(Value::as_bool) == Some(true) {
         look.insert("headless".into(), true.into());
+    }
+    // So is a young one, and what a troll grows or carries is only there when it's listed.
+    if recipe.get("young").and_then(Value::as_bool) == Some(true) {
+        look.insert("young".into(), true.into());
+    }
+    let trappings: Vec<Value> = recipe
+        .get("trappings")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|t| t.as_str().is_some_and(|t| TRAPPINGS.contains(&t)))
+        .cloned()
+        .collect();
+    if !trappings.is_empty() {
+        look.insert("trappings".into(), Value::Array(trappings));
     }
     let list = |v: Option<&Value>| v.and_then(Value::as_array).cloned().unwrap_or_default();
     for (key, value) in &recipe {

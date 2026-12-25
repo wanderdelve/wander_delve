@@ -40,11 +40,11 @@ pub const JEWELRY: [&str; 3] = ["earrings", "necklace", "crown"];
 /// Face markings and wear.
 pub const FACE: [&str; 5] = ["glasses", "sideburns", "scar", "eyepatch", "warpaint"];
 /// Ears' shapes.
-pub const EARS: [&str; 10] = [
-    "round", "peaked", "pointed", "long", "tipped", "swept", "leaf", "lofty", "trailing", "bear",
+pub const EARS: [&str; 11] = [
+    "round", "peaked", "pointed", "long", "tipped", "swept", "leaf", "lofty", "trailing", "bear", "bat",
 ];
 /// Noses' shapes.
-pub const NOSE: [&str; 5] = ["human", "long", "broad", "bulbous", "large"];
+pub const NOSE: [&str; 6] = ["human", "long", "broad", "bulbous", "large", "troll"];
 /// Tusks' sizes.
 pub const TUSKS: [&str; 3] = ["none", "small", "large"];
 /// Snouts over the nose and mouth; a dragon's is a whole head.
@@ -66,8 +66,34 @@ pub const FLESH: [&str; 20] = [
     "living", "bone", "rotting", "stitched", "stone", "fire", "water", "air", "fur", "shell", "scaled",
     "chitin", "wrapped", "spirit", "shadow", "bark", "fungal", "molten", "drowned", "bog",
 ];
-/// Hands, or a crab's pincers.
-pub const HANDS: [&str; 3] = ["hands", "pincers", "claws"];
+/// Hands, a crab's pincers, claws, a frog's webbed hands or a troll's great ones.
+pub const HANDS: [&str; 5] = ["hands", "pincers", "claws", "webbed", "great"];
+/// What a troll grows or carries on a person's body (toon/troll.rs).
+pub const TRAPPINGS: [&str; 23] = [
+    "moss",
+    "trees",
+    "rockface",
+    "reeds",
+    "shag",
+    "icicles",
+    "worms",
+    "hollow",
+    "cauldron",
+    "sack",
+    "pot",
+    "pouch",
+    "plank",
+    "ladle",
+    "crook",
+    "rock",
+    "stone-shoulder",
+    "stone-back",
+    "stone-arm",
+    "stone-hip",
+    "stone-crown",
+    "stone-knee",
+    "stone-leg",
+];
 /// A second pair of arms, or none.
 pub const LOWER_ARMS: [&str; 2] = ["none", "pair"];
 /// What stands below the waist.
@@ -215,6 +241,10 @@ pub struct Look {
     pub sheathed: bool,
     /// Whether it carries its head in its hand rather than on its neck.
     pub headless: bool,
+    /// Whether it's built as a child of its kind: a big head on a round, short body.
+    pub young: bool,
+    /// What it grows or carries, from TRAPPINGS.
+    pub trappings: Vec<String>,
     /// Armor by slot, in ARMOR_SLOTS' order.
     pub armor: Vec<(String, ArmorPiece)>,
     /// `#rrggbb` colors by slot: skin, hair, eyes, primary, secondary, metal, steel, wood, paint,
@@ -353,6 +383,8 @@ impl Look {
             offhand_style: text("offhandStyle", "fine"),
             sheathed: value.get("sheathed").and_then(Value::as_bool).unwrap_or(false),
             headless: value.get("headless").and_then(Value::as_bool).unwrap_or(false),
+            young: value.get("young").and_then(Value::as_bool).unwrap_or(false),
+            trappings: texts("trappings"),
             armor,
             colors,
             weapon_colors: two("weaponColors"),

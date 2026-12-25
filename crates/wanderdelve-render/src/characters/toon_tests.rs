@@ -889,3 +889,82 @@ fn only_the_undead_are_built_apart_from_a_persons_model() {
         assert!(!built_apart(&look(v.clone())), "{v}");
     }
 }
+
+#[test]
+fn every_trolls_trapping_is_built_on_a_persons_bones() {
+    use super::look::TRAPPINGS;
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let plain = mesh(json!({"body": "troll"}));
+    for t in TRAPPINGS {
+        let m = mesh(json!({"body": "troll", "trappings": [t]}));
+        let n = m.positions.len() / 3;
+        assert!(n > plain.positions.len() / 3, "{t} adds nothing");
+        assert!(n.is_multiple_of(3), "{t}: {n} corners");
+        assert!(m.positions.iter().all(|v| v.is_finite()), "{t}: not finite");
+        assert!(
+            m.skin_index.iter().all(|&b| (b as usize) < m.bones.len()),
+            "{t}: a corner off its bones"
+        );
+    }
+    // The cave troll's worms glow.
+    let worms = mesh(json!({"body": "troll", "trappings": ["worms"]}));
+    assert!(worms.glows.iter().any(|g| *g));
+    // A crook stands taller than the head, and a stone crown sits on it.
+    for t in ["crook", "stone-crown"] {
+        assert!(
+            top(&mesh(json!({"body": "troll", "trappings": [t]}))) > top(&plain),
+            "{t}"
+        );
+    }
+}
+
+#[test]
+fn a_trolls_nose_ears_hands_and_youth_change_its_shape() {
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let reach = |m: &BodyMesh, axis: usize| {
+        m.positions
+            .chunks(3)
+            .map(|p| p[axis].abs())
+            .fold(0.0f32, f32::max)
+    };
+    let plain = mesh(json!({"body": "troll"}));
+    assert!(reach(&mesh(json!({"body": "troll", "nose": "troll"})), 2) > reach(&plain, 2));
+    assert!(reach(&mesh(json!({"body": "troll", "ears": "bat"})), 1) > reach(&plain, 1) - 0.01);
+    assert_ne!(
+        mesh(json!({"body": "troll", "ears": "bat"})).positions,
+        plain.positions
+    );
+    let great = mesh(json!({"body": "troll", "hands": "great"}));
+    assert!(great.positions.len() == plain.positions.len() && great.positions != plain.positions);
+    assert!(mesh(json!({"body": "troll", "hands": "webbed"})).positions.len() > plain.positions.len());
+    // A young one's head is a bigger share of its height.
+    let head_share = |m: &BodyMesh| {
+        let ys: Vec<f32> = m.positions.chunks(3).map(|p| p[1]).collect();
+        let neck = m
+            .bones
+            .iter()
+            .find(|b| b.name == "head")
+            .map(|b| b.at[1] as f32)
+            .unwrap();
+        (top(m) - neck) / ys.iter().cloned().fold(f32::MIN, f32::max)
+    };
+    assert!(head_share(&mesh(json!({"body": "troll", "young": true}))) > head_share(&plain) * 1.3);
+}
+
+#[test]
+fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
+    use super::toon::troll::built_apart;
+    for v in [
+        json!({"trappings": ["moss"]}),
+        json!({"young": true}),
+        json!({"ears": "bat"}),
+        json!({"nose": "troll"}),
+        json!({"hands": "webbed"}),
+        json!({"hands": "great"}),
+    ] {
+        assert!(built_apart(&look(v.clone())), "{v}");
+    }
+    for v in [json!({}), json!({"nose": "long"}), json!({"ears": "pointed"})] {
+        assert!(!built_apart(&look(v.clone())), "{v}");
+    }
+}

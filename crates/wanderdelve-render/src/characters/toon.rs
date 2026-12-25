@@ -15,6 +15,7 @@ use super::mesh::{Paint, Wear, dent, worn};
 
 pub mod beast;
 mod extras;
+pub mod troll;
 pub mod undead;
 
 /// A body's proportions, in feet.
@@ -237,6 +238,21 @@ pub fn shape_of(look: &Look) -> Shape {
         s.head *= 0.84;
     }
     s.foot *= slide(look.feet, 0.85, 1.15);
+    // A troll's great hands, and a young one's big head on a round, short body.
+    if look.hands == "great" {
+        s.hand *= 1.7;
+    }
+    if look.young {
+        s.head *= 2.0;
+        s.thigh *= 0.6;
+        s.shin *= 0.6;
+        s.upper_arm *= 0.8;
+        s.forearm *= 0.8;
+        s.spine *= 0.8;
+        s.chest *= 0.85;
+        s.torso = s.torso.map(|t| t.map(|r| r * 1.12));
+        s.torso[1] = s.torso[1].map(|r| r * 1.15);
+    }
     let crown = s.crown;
     s.scaled(look.height as f32 / crown)
 }
@@ -1172,7 +1188,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     }
     b.part = BODY_PART;
     for side in ["l", "r"] {
-        arm(&mut b, shape, &j, armor, c, side);
+        arm(&mut b, shape, &j, armor, c, side, troll::bare_handed(look));
         if !undead::trails(look) {
             leg(&mut b, shape, &j, armor, c, side);
         }
@@ -1182,6 +1198,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
         undead::trail(&mut b, shape, &j, c, robe);
     }
     undead::dress(&mut b, shape, look, &j, c);
+    troll::dress(&mut b, shape, look, &j, c);
     b
 }
 
@@ -1473,7 +1490,7 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
 }
 
 /// An arm: its sleeve and shoulder armor, a bare forearm, its glove's cuff and its hand.
-fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side: &str) {
+fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side: &str, bare: bool) {
     let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
     let s = if side == "l" { 1.0 } else { -1.0 };
     let m = |v: Vec3| Vec3::new(v.x * s, v.y, v.z);
@@ -1530,6 +1547,7 @@ fn arm(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
     b.region = HANDS;
     // The glove: wraps, a leather glove, mail, or a gauntlet flaring to the forearm.
     let (glove, cuff) = match hands {
+        None if bare => (c.skin, c.skin),
         None => (LEATHER, LEATHER),
         Some(p) => match p.kind {
             Kind::Chain => (p.main, p.main),
@@ -2476,6 +2494,33 @@ fn ear(b: &mut Build, look: &Look, hc: Vec3, h: f32, s: f32, out: f32, color: [f
     let (base, tip) = match look.ears.as_str() {
         "pointed" | "peaked" | "tipped" => point(0.3, x * s * 0.6 + up * 1.0 - fwd * 0.5),
         "long" | "swept" | "leaf" | "lofty" | "trailing" => point(0.55, x * s * 1.0 + up * 0.35 - fwd * 0.45),
+        // A bat's: broad, standing up and out, dark inside.
+        "bat" => {
+            let way = (x * s * 0.8 + up * 0.9 - fwd * 0.2).normalize();
+            let at = root + way * (h * 0.32);
+            let flat = way.cross(fwd).normalize();
+            b.egg(
+                at,
+                Vec3::new(h * 0.24, h * 0.34, h * 0.035),
+                flat,
+                way,
+                0.5,
+                color,
+                jh,
+                10,
+            );
+            b.egg(
+                at + fwd * (h * 0.02),
+                Vec3::new(h * 0.15, h * 0.24, h * 0.03),
+                flat,
+                way,
+                0.5,
+                shade(color, 0.55),
+                jh,
+                8,
+            );
+            return;
+        }
         "bear" => {
             let at = hc + x * (s * h * 0.3) + up * (h * 0.42) - fwd * (h * 0.05);
             b.ball(at, Vec3::new(h * 0.12, h * 0.12, h * 0.06), 0.0, color, jh, 8);
@@ -2499,6 +2544,34 @@ fn nose(b: &mut Build, look: &Look, feature: &Feature, h: f32, color: [f32; 3]) 
         "long" => Vec3::new(h * 0.05, h * 0.07, h * 0.06),
         _ => Vec3::new(h * 0.055, h * 0.08, h * 0.05),
     };
+    // A troll's hangs from between the eyes to past the mouth, a great lump at its end.
+    if look.nose == "troll" {
+        feature(
+            b,
+            0.0,
+            -h * 0.04,
+            Vec3::new(h * 0.09, h * 0.12, h * 0.1),
+            0.1,
+            color,
+        );
+        feature(
+            b,
+            0.0,
+            -h * 0.17,
+            Vec3::new(h * 0.11, h * 0.13, h * 0.16),
+            -0.9,
+            color,
+        );
+        feature(
+            b,
+            0.0,
+            -h * 0.3,
+            Vec3::new(h * 0.16, h * 0.15, h * 0.15),
+            -1.8,
+            color,
+        );
+        return;
+    }
     feature(b, 0.0, -h * 0.09, r, 0.5, color);
     // A long nose reaches on out and down to a hooked tip.
     if look.nose == "long" {
