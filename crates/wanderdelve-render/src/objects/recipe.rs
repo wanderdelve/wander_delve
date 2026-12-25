@@ -53,6 +53,10 @@ pub struct Piece {
     /// its outline.
     #[serde(default)]
     pub mark: bool,
+    /// How high above where it meets the surface beneath it fades into it, feet, keeping its own
+    /// colour above.
+    #[serde(default)]
+    pub blend: Option<f64>,
     /// A tube set's bark picture.
     pub bark: Option<String>,
     /// A tube set's tubes, packed, as `objects/tubes.rs` reads them.

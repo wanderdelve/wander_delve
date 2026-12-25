@@ -1,11 +1,13 @@
-// Objects' ground pieces and marks (objects/build.rs's ground_mesh): drawn as the surface beneath
-// each copy, which the copy carries (passes/objects.rs's Copy::under), read from the copies shown as
-// a table of words. On the ground that's its baked images (passes/ground_bake.rs), read at the
-// piece's own place as the ground reads them, so the piece carries on the ground's look; on a
-// floor, the floor's colour. A ground piece keeps its shape and is lit by its own faces, easing to
-// the surface's slope over its foot so there's no seam where it meets it; a mark lies on the
-// surface, its colour full in its middle and fading out into the surface toward its outline,
-// broken by noise. Both lie along the surface's slope at the copy's foot.
+// Objects' pieces that lie on the surface beneath each copy (objects/build.rs's ground_mesh). A
+// ground piece is drawn as that surface, which the copy carries (passes/objects.rs's Copy::under),
+// read from the copies shown as a table of words: on the ground its baked images
+// (passes/ground_bake.rs), read at the piece's own place as the ground reads them; on a floor, the
+// floor's picture or colour. It keeps its shape and is lit by its own faces, easing to the
+// surface's slope over its foot so there's no seam where it meets it. A mark lies on the surface,
+// its colour full in its middle and fading out into the surface toward its outline, broken by
+// noise. A blended piece keeps its colour but fades out near its foot, drawn see-through over the
+// surface and any marks on it, so it rises out of whatever's there. All lie along the surface's
+// slope at the copy's foot.
 
 // Baked ground, as ground.wgsl has it.
 const BAKED_LEVELS: u32 = 5u;
@@ -62,6 +64,8 @@ struct GroundOut {
     // How far over the surface the corner is.
     @location(11) rise: f32,
     @location(12) @interpolate(flat) floor: vec4<f32>,
+    // How high over its foot a blended piece fades into the surface.
+    @location(13) @interpolate(flat) blend: f32,
 }
 
 @vertex
@@ -109,6 +113,7 @@ fn vs_ground(in: ObjectIn, @builtin(instance_index) copy: u32) -> GroundOut {
     out.slope = slope;
     out.rise = local.y;
     out.floor = floor;
+    out.blend = in.edge_dist.z;
     return out;
 }
 
@@ -225,4 +230,26 @@ fn fs_mark(in: GroundOut) -> @location(0) vec4<f32> {
 fn fs_mark_fading(in: GroundOut) -> Faded {
     let left = samples_of(in.fades.x, in.clip.xy, in.own);
     return Faded(drawn_mark(in), left & ~samples_of(in.fades.y, in.clip.xy, in.own));
+}
+
+// A piece fading into the surface near its foot: its own colour, lit by its own faces, which ease
+// into the surface's up toward its foot, and as see-through as it's near, through a ragged line.
+fn drawn_blend(in: GroundOut) -> vec4<f32> {
+    let height = max(in.blend, 0.01);
+    let up = smoothstep(0.0, height, in.rise);
+    let normal = normalize(mix(surface_up(in), normalize(in.normal), up));
+    let grain = ground_noise(in.at.xz * 2.3) * 0.6 + ground_noise(in.at.xz * 6.1) * 0.4;
+    let shown = smoothstep(0.0, 1.0, in.rise / height + (grain - 0.5) * 0.8);
+    return vec4<f32>(shaded(in.color, normal, in), shown);
+}
+
+@fragment
+fn fs_blend(in: GroundOut) -> @location(0) vec4<f32> {
+    return drawn_blend(in);
+}
+
+@fragment
+fn fs_blend_fading(in: GroundOut) -> Faded {
+    let left = samples_of(in.fades.x, in.clip.xy, in.own);
+    return Faded(drawn_blend(in), left & ~samples_of(in.fades.y, in.clip.xy, in.own));
 }

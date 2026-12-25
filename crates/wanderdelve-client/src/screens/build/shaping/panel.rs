@@ -228,6 +228,28 @@ impl Shaping {
                     }
                 }
             }
+            if p["ground"] != true && p["mark"] != true {
+                let held = p["blend"].as_f64();
+                let mut on = held.is_some();
+                let hover = "Keeps its colour but fades into the ground or floor beneath near its foot, as a heap rising out of it";
+                if ui.checkbox(&mut on, "Blend in").on_hover_text(hover).changed() {
+                    match on {
+                        true => p["blend"] = json!(0.5),
+                        false => drop(p.as_object_mut().map(|p| p.remove("blend"))),
+                    }
+                }
+                if let Some(held) = held.filter(|_| on) {
+                    let mut feet = held;
+                    let slider = egui::Slider::new(&mut feet, 0.1..=3.)
+                        .fixed_decimals(1)
+                        .text("Blend height");
+                    ui.add(slider)
+                        .on_hover_text("Feet above where it meets the surface");
+                    if feet != held {
+                        p["blend"] = number((feet * 10.).round() / 10.);
+                    }
+                }
+            }
         }
         if p["cut"] != true && (plain || ["tubes", "cards"].contains(&kind.as_str())) {
             let mut blocks = p["blocks"] != false;

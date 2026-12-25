@@ -24,7 +24,7 @@ use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::lighting::caves::{CaveAir, CaveLit};
 use crate::lighting::window::CaveShine;
-use crate::objects::build::{NO_RANGE, ObjectMesh, copy_tint, ground_mesh, object_mesh};
+use crate::objects::build::{Lying, NO_RANGE, ObjectMesh, copy_tint, ground_mesh, object_mesh};
 use crate::objects::decals::{DecalSet, decal_sets, sign_sets};
 use crate::objects::lofi::lofi_recipe;
 use crate::objects::pictures::{Picture, PictureSet, bare_where_missing, picture_sets};
@@ -192,6 +192,8 @@ pub enum Wears {
     Ground,
     /// Its marks, see-through over the surface beneath.
     Marks,
+    /// Its pieces fading into the surface beneath near their foot, see-through there.
+    Blended,
 }
 
 impl Wears {
@@ -203,6 +205,7 @@ impl Wears {
             Wears::Overlay(_) => 2,
             Wears::Ground => 3,
             Wears::Marks => 4,
+            Wears::Blended => 5,
         }
     }
 }
@@ -335,10 +338,15 @@ pub(crate) fn parts(
             corners,
         }
     });
-    let ground = [(false, Wears::Ground), (true, Wears::Marks)]
+    let lying = [
+        (Lying::Ground, Wears::Ground),
+        (Lying::Marks, Wears::Marks),
+        (Lying::Blended, Wears::Blended),
+    ];
+    let ground = lying
         .into_iter()
-        .filter_map(|(marks, wears)| {
-            ground_mesh(recipe, params, marks).map(|mesh| Part {
+        .filter_map(|(lying, wears)| {
+            ground_mesh(recipe, params, lying).map(|mesh| Part {
                 wears,
                 corners: corners(&mesh, &slots),
                 ranges: Vec::new(),
@@ -503,7 +511,7 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
                 let moving = recipe.map(|r| moving_parts(r, params)).unwrap_or_default();
                 if parts
                     .iter()
-                    .any(|p| matches!(p.wears, Wears::Ground | Wears::Marks))
+                    .any(|p| matches!(p.wears, Wears::Ground | Wears::Marks | Wears::Blended))
                 {
                     grounded.insert(kind.clone());
                 }
@@ -682,19 +690,25 @@ fn srgb_to_linear(c: f32) -> f32 {
     }
 }
 
-/// What the marks' pass draws: their pipelines, steady and fading, what they read, and each kind's
-/// marks with the copies they're drawn for, steady or fading.
+/// What the marks' pass draws: the pipelines of the marks and of the pieces fading into the
+/// surface, steady and fading, what they read, and each kind's of either, with the copies they're
+/// drawn for, steady or fading.
 struct MarkDraws {
-    pipelines: [wgpu::RenderPipeline; 2],
+    pipelines: [[wgpu::RenderPipeline; 2]; 2],
     ground: wgpu::BindGroup,
     ranges: wgpu::BindGroup,
     shown: wgpu::Buffer,
-    items: Vec<(usize, wgpu::Buffer, u32, std::ops::Range<u32>)>,
+    items: Vec<MarkDraw>,
 }
+
+/// One kind's marks, or its pieces fading into the surface, drawn for some copies: which of the
+/// two and whether they're fading, its mesh, how many corners, and the copies.
+type MarkDraw = ((usize, usize), wgpu::Buffer, u32, std::ops::Range<u32>);
 
 type SharedMarks = std::sync::Arc<std::sync::Mutex<Option<MarkDraws>>>;
 
-/// Draws objects' marks, see-through, after the ground they're laid over.
+/// Draws objects' marks, see-through, after the ground they're laid over, then their pieces fading
+/// into the surface near their foot, over both.
 pub struct ObjectMarks {
     draws: SharedMarks,
 }
@@ -712,11 +726,14 @@ impl Pass for ObjectMarks {
         pass.set_bind_group(1, &draws.ground, &[]);
         pass.set_bind_group(2, &draws.ranges, &[]);
         pass.set_vertex_buffer(1, draws.shown.slice(..));
-        for fading in 0..2 {
-            pass.set_pipeline(&draws.pipelines[fading]);
-            for (_, mesh, corners, copies) in draws.items.iter().filter(|item| item.0 == fading) {
-                pass.set_vertex_buffer(0, mesh.slice(..));
-                pass.draw(0..*corners, copies.clone());
+        for which in 0..2 {
+            for fading in 0..2 {
+                pass.set_pipeline(&draws.pipelines[which][fading]);
+                for (_, mesh, corners, copies) in draws.items.iter().filter(|item| item.0 == (which, fading))
+                {
+                    pass.set_vertex_buffer(0, mesh.slice(..));
+                    pass.draw(0..*corners, copies.clone());
+                }
             }
         }
     }
@@ -908,7 +925,7 @@ type GpuPart = (Wears, wgpu::Buffer, u32);
 
 pub struct ObjectPass {
     /// What draws each layer (`Wears::layer`): the copies that are steady, and those fading.
-    layers: [[wgpu::RenderPipeline; 2]; 5],
+    layers: [[wgpu::RenderPipeline; 2]; 6],
     /// What the marks' pass draws, as this one leaves it each frame.
     marks: SharedMarks,
     /// What ground pieces read: the baked ground and the copies shown, and those bound, made
@@ -1186,6 +1203,16 @@ impl ObjectPass {
                     .map(|fs| pipeline(context, &module, &grounded, ["vs_ground", fs], false, None)),
                 ["fs_mark", "fs_mark_fading"]
                     .map(|fs| pipeline(context, &module, &grounded, ["vs_ground", fs], true, None)),
+                ["fs_blend", "fs_blend_fading"].map(|fs| {
+                    pipeline(
+                        context,
+                        &module,
+                        &grounded,
+                        ["vs_ground", fs],
+                        true,
+                        Some(wgpu::Face::Back),
+                    )
+                }),
             ],
             ground_layout,
             ground_group: None,
@@ -1229,7 +1256,7 @@ impl ObjectPass {
 
     /// Leaves what the marks' pass is to draw this frame.
     fn leave_marks(&self) {
-        let layer = Wears::Marks.layer();
+        let layers = [Wears::Marks.layer(), Wears::Blended.layer()];
         let mut items = Vec::new();
         for (kind, copies) in &self.shown_kinds {
             for (fading, copies) in copies.iter().enumerate() {
@@ -1237,8 +1264,8 @@ impl ObjectPass {
                     continue;
                 }
                 for (wears, mesh, corners) in &self.kinds[kind].parts {
-                    if wears.layer() == layer {
-                        items.push((fading, mesh.clone(), *corners, copies.clone()));
+                    if let Some(which) = layers.iter().position(|&l| l == wears.layer()) {
+                        items.push(((which, fading), mesh.clone(), *corners, copies.clone()));
                     }
                 }
             }
@@ -1246,7 +1273,7 @@ impl ObjectPass {
         let mut marks = self.marks.lock().expect("the marks' lock");
         *marks = match (&self.ground_group, items.is_empty()) {
             (Some(group), false) => Some(MarkDraws {
-                pipelines: self.layers[layer].clone(),
+                pipelines: layers.map(|l| self.layers[l].clone()),
                 ground: group.clone(),
                 ranges: self.ranges_group.clone(),
                 shown: self.shown.clone(),
@@ -1306,7 +1333,7 @@ impl ObjectPass {
                         };
                         pass.set_bind_group(1, group, &[]);
                     }
-                    Wears::Ground | Wears::Marks => {
+                    Wears::Ground | Wears::Marks | Wears::Blended => {
                         let Some(group) = &self.ground_group else {
                             continue;
                         };

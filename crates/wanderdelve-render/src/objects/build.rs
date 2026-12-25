@@ -369,6 +369,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
         (TYPES.contains(&p.kind.as_str()) || matches!(p.kind.as_str(), "tubes" | "polygon" | "leafset"))
             && !p.pictured()
             && !p.ground
+            && p.blend.is_none()
             && !p.mark
     };
     let holes: Vec<Vec<[Corner; 3]>> = recipe
@@ -455,17 +456,36 @@ pub const MARK: f32 = 1.0;
 /// How far in from a mark's outline, as a share of the way to its middle, it's at its full colour.
 const MARK_FULL: f64 = 0.45;
 
-/// The pieces drawn as the surface beneath, `ground`, or the marks on it, `mark` when `marks`, as
-/// one mesh, or None when it has none. Their colours are the palette's alone, with no shading: the
+/// Which of an object's pieces lie on the surface beneath, for `ground_mesh`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lying {
+    /// Those drawn as the surface, `ground`.
+    Ground,
+    /// The marks on it, `mark`.
+    Marks,
+    /// Those fading into it near their foot, `blend`.
+    Blended,
+}
+
+/// The pieces drawn as the surface beneath, the marks on it, or those fading into it, as `lying`
+/// says, as one mesh, or None when it has none. Their colours are the palette's alone, with no shading: the
 /// surface's look and light are worked out where they're drawn. A ground piece keeps its own shape;
 /// a mark is a flat fan over its footprint, lying at its foot, each corner's `edge_dist.x` how
 /// strong its colour is there, full in its middle and none at its outline, and `edge_dist.y` how
-/// many marks come before it.
-pub fn ground_mesh(recipe: &Recipe, params: &[String], marks: bool) -> Option<ObjectMesh> {
+/// many marks come before it. A blended piece keeps its shape and colour, each corner's
+/// `edge_dist.z` how high over its foot it fades into the surface.
+pub fn ground_mesh(recipe: &Recipe, params: &[String], lying: Lying) -> Option<ObjectMesh> {
     let palette: Vec<DVec3> = recipe.colors(params).into_iter().map(linear).collect();
     let mut mesh = ObjectMesh::default();
     let mut before = 0.0;
-    let wanted = |p: &&Piece| !p.cut && if marks { p.mark } else { p.ground && !p.mark };
+    let wanted = |p: &&Piece| {
+        !p.cut
+            && match lying {
+                Lying::Marks => p.mark,
+                Lying::Ground => p.ground && !p.mark,
+                Lying::Blended => p.blend.is_some() && !p.ground && !p.mark,
+            }
+    };
     for piece in recipe.pieces.iter().filter(wanted) {
         let color = palette
             .get(piece.color)
@@ -495,7 +515,8 @@ pub fn ground_mesh(recipe: &Recipe, params: &[String], marks: bool) -> Option<Ob
             mesh.positions.push(at.as_vec3().to_array());
             mesh.colors.push(color.as_vec3().to_array());
             mesh.normals.push(normal.as_vec3().to_array());
-            mesh.edge_dist.push([strength, order, 0.0, 0.0]);
+            let blend = piece.blend.unwrap_or(0.0) as f32;
+            mesh.edge_dist.push([strength, order, blend, 0.0]);
             mesh.edge_on.push(if piece.mark { MARK } else { 0.0 });
             mesh.swatches.push(NO_RANGE);
         }

@@ -163,6 +163,7 @@ pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Tile
         };
         if piece.cut
             || piece.ground
+            || piece.blend.is_some()
             || piece.mark
             || piece.kind == "cards"
             || barked

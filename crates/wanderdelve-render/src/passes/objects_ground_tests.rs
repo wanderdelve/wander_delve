@@ -3,7 +3,7 @@ use wanderdelve_ground::Slab;
 
 use super::{COPY_WORDS, Copy, Under, under_of};
 use crate::ground::tiles::TileSource;
-use crate::objects::build::{MARK, ground_mesh, object_mesh};
+use crate::objects::build::{Lying, MARK, ground_mesh, object_mesh};
 use crate::objects::recipe::Recipe;
 
 /// Ground rising a quarter foot a foot east, with a 16 ft slab 10 ft up at x and z 0 to 16.
@@ -96,10 +96,10 @@ fn ground_pieces_and_marks_are_left_out_of_the_mesh_and_drawn_apart() {
     let plain = object_mesh(&recipe, &[]).unwrap();
     // Just the box: its 12 triangles.
     assert_eq!(plain.positions.len(), 36);
-    let ground = ground_mesh(&recipe, &[], false).unwrap();
+    let ground = ground_mesh(&recipe, &[], Lying::Ground).unwrap();
     assert!(ground.edge_on.iter().all(|&on| on == 0.0), "no edge lines");
     assert!(ground.positions.iter().any(|p| p[1] > 0.4), "keeping its shape");
-    let marks = ground_mesh(&recipe, &[], true).unwrap();
+    let marks = ground_mesh(&recipe, &[], Lying::Marks).unwrap();
     assert!(marks.edge_on.iter().all(|&on| on == MARK));
     assert!(marks.normals.iter().all(|n| *n == [0.0, 1.0, 0.0]), "facing up");
     assert!(
@@ -110,7 +110,7 @@ fn ground_pieces_and_marks_are_left_out_of_the_mesh_and_drawn_apart() {
 
 #[test]
 fn a_mark_is_full_in_its_middle_and_fades_out_at_its_outline() {
-    let marks = ground_mesh(&recipe(), &[], true).unwrap();
+    let marks = ground_mesh(&recipe(), &[], Lying::Marks).unwrap();
     for (p, d) in marks.positions.iter().zip(&marks.edge_dist) {
         let from_middle = p[0].hypot(p[2]);
         if d[1] == 0.0 && from_middle > 0.99 {
@@ -125,7 +125,35 @@ fn a_mark_is_full_in_its_middle_and_fades_out_at_its_outline() {
     let none = ground_mesh(
         &serde_json::from_value(json!({"palette": [], "pieces": []})).unwrap(),
         &[],
-        true,
+        Lying::Marks,
     );
     assert!(none.is_none());
+}
+
+#[test]
+fn a_blended_piece_keeps_its_shape_and_colour_and_says_how_high_it_fades() {
+    let recipe: Recipe = serde_json::from_value(json!({
+        "palette": [{"color": "#ff0000"}],
+        "pieces": [
+            {"type": "dome", "size": [4, 1, 4], "at": [0, 0, 0], "turn": [0, 0, 0], "color": 0, "blend": 0.4},
+            {"type": "box", "size": [1, 1, 1], "at": [0, 0.5, 0], "turn": [0, 0, 0], "color": 0}
+        ]
+    }))
+    .unwrap();
+    assert_eq!(recipe.pieces[0].blend, Some(0.4));
+    assert_eq!(recipe.pieces[1].blend, None);
+    assert_eq!(
+        object_mesh(&recipe, &[]).unwrap().positions.len(),
+        36,
+        "just the box"
+    );
+    let blended = ground_mesh(&recipe, &[], Lying::Blended).unwrap();
+    assert!(blended.edge_dist.iter().all(|d| (d[2] - 0.4).abs() < 1e-6));
+    assert!(
+        blended.colors.iter().all(|c| c[0] > 0.9 && c[1] < 0.1),
+        "its own colour"
+    );
+    assert!(blended.positions.iter().any(|p| p[1] > 0.4), "keeping its shape");
+    assert!(ground_mesh(&recipe, &[], Lying::Ground).is_none());
+    assert!(ground_mesh(&recipe, &[], Lying::Marks).is_none());
 }
