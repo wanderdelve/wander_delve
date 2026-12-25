@@ -233,6 +233,12 @@ impl Painter {
                 colors.insert(format!("armor:{slot}:{end}"), Value::from(color.as_str()));
             }
         }
+        // A left eye of no color of its own is the eyes' color, as a person's builder has it.
+        if !colors.contains_key("otherEye")
+            && let Some(eyes) = colors.get("eyes").cloned()
+        {
+            colors.insert("otherEye".into(), eyes);
+        }
         for (k, v) in body.map(|b| b.groups.clone()).unwrap_or_default() {
             groups.insert(k, v);
         }

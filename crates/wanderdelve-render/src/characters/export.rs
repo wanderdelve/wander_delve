@@ -55,9 +55,13 @@ pub const SLIDERS: [&str; 18] = [
     "rear",
 ];
 
-/// A look's setting of slider `name`, one of SLIDERS.
+/// The heights a person's model reaches at either end of its `height` slider, in feet.
+pub const HEIGHTS: [f64; 2] = [2.5, 7.5];
+
+/// A look's setting of slider `name`, one of SLIDERS or a person's `height`, 0 to 1.
 pub fn slider(look: &Look, name: &str) -> f64 {
     match name {
+        "height" => (look.height - HEIGHTS[0]) / (HEIGHTS[1] - HEIGHTS[0]),
         "build" => look.build,
         "limbs" => look.limbs,
         "shoulders" => look.shoulders,
@@ -206,12 +210,81 @@ fn pieces(m: &BodyMesh) -> BTreeMap<String, Piece> {
     out
 }
 
-/// The slider builds of a look: each slider at 0, then at 1, by target.
-fn ends(raw: &Value, bodies: &Bodies) -> Vec<BodyMesh> {
-    SLIDERS
+/// The slider builds of a look: each of `sliders` at 0, then at 1, by target. `height` goes from
+/// the least of HEIGHTS to the most, and its builds are kept as what scaling the plain build to
+/// their height leaves out, put on the plain build: a reader scales the body to its height, then
+/// puts on the height's moves.
+fn ends(raw: &Value, build: &dyn Fn(&Value, bool) -> BodyMesh, sliders: &[&str]) -> Vec<BodyMesh> {
+    let plain = sliders.contains(&"height").then(|| build(raw, false));
+    let own = Look::from_value(raw).height;
+    sliders
         .iter()
-        .flat_map(|s| [0.0, 1.0].map(|v| build(&patched(raw, &json!({*s: v})), bodies)))
+        .flat_map(|s| {
+            [0.0, 1.0].map(|v| {
+                if *s != "height" {
+                    return build(&patched(raw, &json!({*s: v})), false);
+                }
+                let tall = HEIGHTS[0] + v * (HEIGHTS[1] - HEIGHTS[0]);
+                let mut end = build(&patched(raw, &json!({"height": tall})), false);
+                let plain = plain.as_ref().expect("built");
+                let k = (tall / own) as f32;
+                for (e, p) in end.positions.iter_mut().zip(&plain.positions) {
+                    *e = *e - p * k + p;
+                }
+                for (e, p) in end.bones.iter_mut().zip(&plain.bones) {
+                    e.at = [0, 1, 2].map(|i| e.at[i] - p.at[i] * f64::from(k) + p.at[i]);
+                }
+                end.scale = plain.scale;
+                end
+            })
+        })
         .collect()
+}
+
+/// A person of a raw look, built steady on the new bodies: each region of the body a part of its
+/// own, named for its region, so an armor piece replaces only its own; and, where `paints`, each
+/// corner painted by the area its color comes from.
+pub(super) fn person(raw: &Value, paints: bool) -> BodyMesh {
+    use super::toon::{REGIONS, person_paints, person_regions};
+    let mut look = Look::from_value(raw);
+    look.steady = true;
+    let (mut mesh, regions) = person_regions(&look);
+    let mut names: Vec<String> = Vec::new();
+    let parts: Vec<u16> = (0..mesh.parts.len())
+        .map(|c| {
+            let own = &mesh.part_names[mesh.parts[c] as usize];
+            let name = if own == "body" {
+                REGIONS[regions[c] as usize].to_string()
+            } else {
+                own.clone()
+            };
+            match names.iter().position(|n| *n == name) {
+                Some(i) => i as u16,
+                None => {
+                    names.push(name);
+                    (names.len() - 1) as u16
+                }
+            }
+        })
+        .collect();
+    mesh.parts = parts;
+    mesh.part_names = names;
+    if paints {
+        let (list, _) = person_paints(&look);
+        let mut paint_list: Vec<Paint> = Vec::new();
+        mesh.paints = list
+            .into_iter()
+            .map(|p| match paint_list.iter().position(|q| *q == p) {
+                Some(i) => i as u16,
+                None => {
+                    paint_list.push(p);
+                    (paint_list.len() - 1) as u16
+                }
+            })
+            .collect();
+        mesh.paint_list = paint_list;
+    }
+    mesh
 }
 
 /// A color as glTF has it: linear, not sRGB.
@@ -258,6 +331,8 @@ struct Gathered {
     wears: Vec<Wear>,
     /// The parts some slider build gave other corners, with the slider: it doesn't move them.
     uneven: Vec<String>,
+    /// The sliders, by target pair.
+    sliders: Vec<String>,
 }
 
 impl Gathered {
@@ -327,7 +402,7 @@ impl Gathered {
                     );
                 }
                 _ => {
-                    let what = format!("{name} {}", SLIDERS[t / 2]);
+                    let what = format!("{name} {}", self.sliders[t / 2]);
                     if !self.uneven.contains(&what) {
                         self.uneven.push(what);
                     }
@@ -439,8 +514,61 @@ fn clips_of(raw: &Value, mesh: &BodyMesh, bodies: &Bodies, baked: Option<&Baked>
 /// poses.
 pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Baked>) -> Model {
     let plain_raw = json!({"body": body, "hair": "bald"});
-    let plain = build(&plain_raw, bodies);
-    let plain_ends = ends(&plain_raw, bodies);
+    let made = |raw: &Value, _: bool| build(raw, bodies);
+    let clips = |mesh: &BodyMesh| clips_of(&plain_raw, mesh, bodies, baked);
+    export_with(
+        body,
+        &plain_raw,
+        &made,
+        choices,
+        &clips,
+        &SLIDERS,
+        frames::rebuilt(body, bodies),
+    )
+}
+
+/// A person of body type `body_type` (`male`, `andro` or `female`, as looks name them) on the new
+/// bodies as a model: a part for each region of the body, variants for `choices`, and the
+/// person clips `baked` holds, the rig held upright as the game holds it.
+pub fn export_person(body_type: &str, choices: &[Choice], baked: Option<&Baked>) -> Model {
+    let plain_raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "bald"});
+    let clips = |mesh: &BodyMesh| {
+        let look = Look::from_value(&plain_raw);
+        let mut rig = Rig::new(&mesh.bones, &look);
+        let clips = match baked {
+            Some(b) => {
+                rig = rig.upright(b);
+                let mut names: Vec<&String> = b.clips.keys().collect();
+                names.sort();
+                names.iter().filter_map(|n| rig.clip(b, n)).collect()
+            }
+            None => Vec::new(),
+        };
+        (rig, clips)
+    };
+    // Its height is a slider of its own, as a person's builder doesn't scale evenly with height.
+    let mut sliders = SLIDERS.to_vec();
+    sliders.push("height");
+    let mut model = export_with("humanoid", &plain_raw, &person, choices, &clips, &sliders, false);
+    model.extras["person"] = json!(body_type);
+    model
+}
+
+/// A model of the look `plain_raw`, as `build` makes it (with its paints by area where asked),
+/// with variants for `choices`, a target for each end of each slider, and the clips `clips`
+/// makes for its plain mesh; `shader_marks` says whether its paints' marks are the shader's.
+fn export_with(
+    body: &str,
+    plain_raw: &Value,
+    build: &dyn Fn(&Value, bool) -> BodyMesh,
+    choices: &[Choice],
+    clips: &dyn Fn(&BodyMesh) -> (Rig, Vec<Clip>),
+    sliders: &[&str],
+    shader_marks: bool,
+) -> Model {
+    let plain_raw = plain_raw.clone();
+    let plain = build(&plain_raw, true);
+    let plain_ends = ends(&plain_raw, build, sliders);
     let mut g = Gathered {
         bones: Vec::new(),
         bone_at: HashMap::new(),
@@ -448,6 +576,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
         paints: Vec::new(),
         wears: Vec::new(),
         uneven: Vec::new(),
+        sliders: sliders.iter().map(|s| s.to_string()).collect(),
     };
     g.bones_of(&plain, &plain_ends);
     let plain_pieces = pieces(&plain);
@@ -460,7 +589,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
     let mut options = Vec::new();
     for choice in choices {
         let raw = patched(&plain_raw, &choice.patch);
-        let with = build(&raw, bodies);
+        let with = build(&raw, true);
         let with_pieces = pieces(&with);
         let flesh = choice.key == "flesh";
         let differs = |name: &String| match (plain_pieces.get(name), with_pieces.get(name)) {
@@ -478,7 +607,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
         let with_ends = if changed.is_empty() {
             Vec::new()
         } else {
-            ends(&raw, bodies)
+            ends(&raw, build, sliders)
         };
         if !with_ends.is_empty() {
             g.bones_of(&with, &with_ends);
@@ -507,7 +636,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
         }
         options.push(option);
     }
-    let targets: Vec<String> = SLIDERS
+    let targets: Vec<String> = sliders
         .iter()
         .flat_map(|s| [format!("{s}_lo"), format!("{s}_hi")])
         .collect();
@@ -516,7 +645,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
         let moves: Vec<[f64; 3]> = g.joints.iter().map(|m| m[t]).collect();
         joints.insert(name.clone(), json!(moves));
     }
-    let (rig, clips) = clips_of(&plain_raw, &plain, bodies, baked);
+    let (rig, clips) = clips(&plain);
     let sampled = clips.iter().map(|c| sample(&rig, c, &g.bones)).collect();
     let mut clip_notes = Map::new();
     for c in &clips {
@@ -530,14 +659,14 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
         extras: json!({
             "body": body,
             "height": Look::from_value(&plain_raw).height,
-            "sliders": SLIDERS
+            "sliders": sliders
                 .iter()
                 .map(|s| (s.to_string(), json!(slider(&Look::from_value(&plain_raw), s))))
                 .collect::<Map<String, Value>>(),
             "scale": plain.scale,
             "scaleMoves": plain_ends.iter().map(|e| e.scale - plain.scale).collect::<Vec<_>>(),
             "glow": plain.glow,
-            "shaderMarks": frames::rebuilt(body, bodies),
+            "shaderMarks": shader_marks,
             "painter": plain.frame_painting.as_ref().map(|(groups, unit)| json!({"groups": groups, "unit": unit})),
             "paints": g.paints.iter().map(paint_value).collect::<Vec<_>>(),
             "wears": g.wears.iter().map(wear_value).collect::<Vec<_>>(),
@@ -576,6 +705,7 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
         paints: Vec::new(),
         wears: Vec::new(),
         uneven: Vec::new(),
+        sliders: Vec::new(),
     };
     let corners = mesh.positions.len() / 3;
     let colors: Vec<f32> = (0..corners)

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use super::body::body_mesh;
-use super::export::{Choice, choices, export};
+use super::export::{Choice, choices, export, export_person};
 use super::gltf::{Model, read, write};
 use super::look::Look;
 use super::recipe_tests::sample_bodies;
@@ -275,4 +275,121 @@ fn a_models_paints_carry_the_marks_a_body_draws_and_the_area_it_goes_plain_in() 
             .iter()
             .all(|p| p["marks"].is_null() && p["plain"].is_null())
     );
+}
+
+#[test]
+fn a_person_put_back_together_from_their_model_is_the_person_built() {
+    let picked = [
+        ("hair", "long"),
+        ("ears", "pointed"),
+        ("armor:chest", "plate"),
+        ("armor:feet", "leather"),
+    ];
+    let some: Vec<Choice> = choices()
+        .into_iter()
+        .filter(|c| picked.contains(&(c.key.as_str(), c.value.as_str())))
+        .collect();
+    let bodies = sample_bodies();
+    for body_type in ["male", "andro", "female"] {
+        let model = read(&write(&export_person(body_type, &some, None))).unwrap();
+        for sliders in [
+            json!({}),
+            json!({"build": 0.2, "legs": 0.9, "jaw": 0.0, "head": 0.7}),
+        ] {
+            let mut raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "long", "ears": "pointed",
+                "colors": {"skin": "#c08060", "hair": "#402010", "primary": "#8080c0", "secondary": "#604020"},
+                "armor": {"chest": {"type": "plate", "colors": ["#808080", "#404040"]},
+                          "feet": {"type": "leather", "colors": ["#808080", "#404040"]}}});
+            for (k, v) in sliders.as_object().unwrap() {
+                raw[k] = v.clone();
+            }
+            let look = Look::from_value(&raw);
+            let got = super::assemble::put_together(&model, &look, &bodies);
+            let mut steady = raw.clone();
+            steady["steady"] = json!(false);
+            let want = super::export::person(&raw, false);
+            // Each part's corners, where they are and their colors, by the part's name.
+            let by_part = |m: &super::body::BodyMesh| {
+                let mut out: BTreeMap<String, (Vec<f32>, Vec<f32>)> = BTreeMap::new();
+                for c in 0..m.parts.len() {
+                    let e = out.entry(m.part_names[m.parts[c] as usize].clone()).or_default();
+                    e.0.extend_from_slice(&m.positions[c * 3..c * 3 + 3]);
+                    e.1.extend_from_slice(&m.colors[c * 3..c * 3 + 3]);
+                }
+                out
+            };
+            let (got, want) = (by_part(&got), by_part(&want));
+            assert_eq!(
+                got.keys().collect::<Vec<_>>(),
+                want.keys().collect::<Vec<_>>(),
+                "{body_type} {sliders}"
+            );
+            for (name, (at, colors)) in &want {
+                let (got_at, got_colors) = &got[name];
+                assert_eq!(got_at.len(), at.len(), "{body_type} {sliders} {name}");
+                let off = crate::testing::off_by(got_at, at);
+                assert!(off < 0.05, "{body_type} {sliders} {name}: off by {off} ft");
+                let colored = got_colors
+                    .iter()
+                    .zip(colors)
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f32::max);
+                assert!(
+                    colored < 1e-3,
+                    "{body_type} {sliders} {name}: colored off by {colored}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_person_put_together_at_any_slider_or_origin_fits_the_person_built() {
+    let bodies = sample_bodies();
+    // Each slider at either end, and the far corners of the origins' ranges: a dwarf, a gnome, an
+    // elf (past its sliders' ends) and a halfling, and heights from a gnome's to an elf's.
+    let mut cases: Vec<Value> = Vec::new();
+    for s in super::export::SLIDERS {
+        for v in [0.0, 1.0] {
+            cases.push(json!({s: v}));
+        }
+    }
+    for h in [2.8, 4.3, 7.0] {
+        cases.push(json!({"height": h}));
+    }
+    cases.push(json!({"height": 4.3, "build": 1.0, "limbs": 1.0, "shoulders": 1.0, "jaw": 1.0, "legs": 0.15, "head": 0.7, "faceLength": 0.0}));
+    cases.push(json!({"height": 2.8, "legs": 0.25, "head": 0.95, "faceLength": 0.4, "eyeSize": 1.0}));
+    cases.push(
+        json!({"height": 7.0, "build": -0.2, "limbs": -0.2, "shoulders": -0.2, "waist": -0.2, "hips": -0.2}),
+    );
+    cases.push(json!({"height": 3.2, "legs": 0.3, "head": 0.75, "eyeSize": 0.85, "feet": 1.0}));
+    let by_part = |m: &super::body::BodyMesh| {
+        let mut out: BTreeMap<String, Vec<f32>> = BTreeMap::new();
+        for c in 0..m.parts.len() {
+            out.entry(m.part_names[m.parts[c] as usize].clone())
+                .or_default()
+                .extend_from_slice(&m.positions[c * 3..c * 3 + 3]);
+        }
+        out
+    };
+    for body_type in ["male", "andro", "female"] {
+        let model = read(&write(&export_person(body_type, &[], None))).unwrap();
+        for case in &cases {
+            let mut raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "bald"});
+            for (k, v) in case.as_object().unwrap() {
+                raw[k] = v.clone();
+            }
+            let got = by_part(&super::assemble::put_together(
+                &model,
+                &Look::from_value(&raw),
+                &bodies,
+            ));
+            let want = by_part(&super::export::person(&raw, false));
+            for (name, at) in &want {
+                let off = crate::testing::off_by(&got[name], at);
+                // One slider at a time fits exactly; sliders together a little less.
+                assert!(off < 0.075, "{body_type} {case} {name}: off by {off} ft");
+            }
+        }
+    }
 }

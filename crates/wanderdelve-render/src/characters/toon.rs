@@ -923,7 +923,7 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
 }
 
 /// The areas a person's colors come from: the look's own, then each worn piece's main and trim
-/// as `<slot>:main` and `<slot>:trim`.
+/// as `armor:<slot>:main` and `armor:<slot>:trim`, as the painter names them.
 pub const AREAS: [&str; 9] = [
     "skin",
     "hair",
@@ -946,8 +946,8 @@ pub fn person_paints(look: &Look) -> (Vec<Paint>, Vec<usize>) {
     let look = &look;
     let mut areas: Vec<String> = AREAS.iter().map(|a| (*a).to_string()).collect();
     for (slot, _) in &look.armor {
-        areas.push(format!("{slot}:main"));
-        areas.push(format!("{slot}:trim"));
+        areas.push(format!("armor:{slot}:main"));
+        areas.push(format!("armor:{slot}:trim"));
     }
     let gray = |v: u8| format!("#{v:02x}{v:02x}{v:02x}");
     // The look's colors all black but area `lit`'s, at `v` of 255.
@@ -956,7 +956,10 @@ pub fn person_paints(look: &Look) -> (Vec<Paint>, Vec<usize>) {
         let color = |a: &str| gray(if Some(a) == lit { v } else { 0 });
         l.colors = AREAS.iter().map(|a| ((*a).to_string(), color(a))).collect();
         for (slot, piece) in &mut l.armor {
-            piece.colors = [color(&format!("{slot}:main")), color(&format!("{slot}:trim"))];
+            piece.colors = [
+                color(&format!("armor:{slot}:main")),
+                color(&format!("armor:{slot}:trim")),
+            ];
         }
         person_mesh(&l).colors
     };
@@ -1151,11 +1154,13 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
         let middle = j.spine_03.y - low.y + 0.3;
         let collar = j.shoulder.y - low.y + 0.02;
         let (below, over) = (0.5f32, 0.18f32);
+        // Between the hem's trim and the collar's, so the same faces are trim whatever the shape.
+        let within = |f: f32| f.clamp(fs + 0.06 + 1e-3, 0.93 - 1e-3);
         for d in [-0.45f32, -0.3, -0.15, 0.0] {
-            rings.push(((middle + d) / len).clamp(0.0, 1.0));
+            rings.push(within((middle + d) / len));
         }
         for d in [0.0f32, 0.09, 0.18] {
-            rings.push(((collar + d) / len).clamp(0.0, 1.0));
+            rings.push(within((collar + d) / len));
         }
         let bell = |t: f32| 0.5 * (1.0 + (PI * t.clamp(0.0, 1.0)).cos());
         b.push = Some(Box::new(move |f: f32, dir: Vec3| -> f32 {

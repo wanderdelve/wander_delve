@@ -150,7 +150,12 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         .map(|t| {
             let (name, end) = t.rsplit_once('_').unwrap_or((t, ""));
             let plain = x["sliders"][name].as_f64().unwrap_or(0.5);
-            let v = slider(look, name);
+            // Sliders past their ends build as at their ends; height goes on in proportion.
+            let v = if name == "height" {
+                slider(look, name)
+            } else {
+                slider(look, name).clamp(0.0, 1.0)
+            };
             let w = match end {
                 "lo" if v < plain && plain > 0.0 => (plain - v) / plain,
                 "hi" if v > plain && plain < 1.0 => (v - plain) / (1.0 - plain),
@@ -160,24 +165,27 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         })
         .collect();
     let s = look.height / x["height"].as_f64().unwrap_or(6.0);
+    // A person's height targets are what scaling leaves out, put on after it.
+    let after: Vec<bool> = model.targets.iter().map(|t| t.starts_with("height_")).collect();
     let moved: Vec<Bone> = model
         .bones
         .iter()
         .enumerate()
         .map(|(i, b)| {
-            let mut at = b.at;
+            let (mut at, mut then) = (b.at, [0.0; 3]);
             for (t, name) in model.targets.iter().enumerate() {
                 if weights[t] == 0.0 {
                     continue;
                 }
                 if let Some(m) = x["joints"][name].get(i) {
+                    let to = if after[t] { &mut then } else { &mut at };
                     for k in 0..3 {
-                        at[k] += f64::from(weights[t]) * m[k].as_f64().unwrap_or(0.0);
+                        to[k] += f64::from(weights[t]) * m[k].as_f64().unwrap_or(0.0);
                     }
                 }
             }
             Bone {
-                at: at.map(|v| v * s),
+                at: [0, 1, 2].map(|k| at[k] * s + then[k]),
                 ..b.clone()
             }
         })
@@ -249,11 +257,13 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     for (name, &i) in &on {
         let part = &model.parts[i];
         let mut at = part.positions.clone();
+        let mut then = vec![0.0f32; if after.contains(&true) { at.len() } else { 0 }];
         for (t, w) in weights.iter().enumerate() {
             if *w != 0.0
                 && let Some(moves) = part.targets.get(t)
             {
-                for (a, d) in at.iter_mut().zip(moves) {
+                let to = if after[t] { &mut then } else { &mut at };
+                for (a, d) in to.iter_mut().zip(moves) {
                     *a += w * d;
                 }
             }
@@ -263,7 +273,11 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         for face in 0..at.len() / 9 {
             // Snapped back to the builder's numbers, so wear hashes as it did.
             let corner = |k: usize| {
-                [0, 1, 2].map(|j| super::mesh::unfloat(at[(face * 3 + k) * 3 + j]) * s / painted_at)
+                [0, 1, 2].map(|j| {
+                    let i = (face * 3 + k) * 3 + j;
+                    let then = then.get(i).map_or(0.0, |v| f64::from(*v));
+                    (super::mesh::unfloat(at[i]) * s + then) / painted_at
+                })
             };
             let mut corners = [corner(0), corner(1), corner(2)];
             let c0 = face * 3;

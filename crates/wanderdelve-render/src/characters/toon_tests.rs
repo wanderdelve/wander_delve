@@ -776,7 +776,7 @@ fn a_persons_paints_name_the_area_each_color_comes_from() {
         assert!(mixed.is_empty(), "{body_type} {kind:?}: {} mixed", mixed.len());
         let area = |name: &str| -> [f64; 3] {
             let hexed = |h: &str| super::math::hex(h);
-            match name.split_once(':') {
+            match name.rsplit_once(':') {
                 Some((_, "main")) => hexed("#a05030"),
                 Some((_, "trim")) => hexed("#30a050"),
                 _ => hexed(
