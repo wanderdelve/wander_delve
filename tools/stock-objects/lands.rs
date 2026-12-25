@@ -29,6 +29,8 @@ const BOG: Paint = Paint::Fixed("#6a7a38");
 const SCUM: Paint = Paint::Fixed("#8a9a58");
 const LICHEN: Paint = Paint::Fixed("#8a9468");
 const MUD: Paint = Paint::Fixed("#4a4030");
+/// Mud dried pale where it's soaked into the ground round a mound.
+const DRY_MUD: Paint = Paint::Fixed("#6a5c46");
 const ROT: Paint = Paint::Fixed("#3e3224");
 const FUNGUS: Paint = Paint::Fixed("#c8b088");
 const TWIGS: Paint = Paint::Fixed("#7a6a50");
@@ -1503,9 +1505,9 @@ fn swamp_lantern() -> Made {
     )
 }
 
-/// A swamp mound: a low hump of the ground capped with bog moss, moss creeping down its sides, wet
-/// mud soaking the ground round it, a puddle at its foot and a tuft of sedge. The hump's middle is
-/// sunk so its sides meet the ground shallow, with no rim.
+/// A swamp mound: a low hump of wet mud capped with bog moss, moss creeping down its sides, paler
+/// dried mud soaking the ground round it, a puddle at its foot and a tuft of sedge. The hump's middle is sunk
+/// so its sides meet the ground shallow, and its foot fades into the ground, with no rim.
 fn swamp_mound(r: &mut Steady, [sx, sy, sz]: [f64; 3]) -> Vec<Piece> {
     let a = r.next(0., 360.);
     let [px, pz] = round(sx * 0.62, a);
@@ -1524,8 +1526,8 @@ fn swamp_mound(r: &mut Steady, [sx, sy, sz]: [f64; 3]) -> Vec<Piece> {
         })
         .collect();
     vec![
-        post(sx * 1.6, 0.1, [0., 0., 0.], MUD).mark(),
-        sphere([sx, sy * 1.6, sz], [0., -sy * 0.3, 0.], MUD).ground(),
+        post(sx * 1.6, 0.1, [0., 0., 0.], DRY_MUD).mark(),
+        sphere([sx, sy * 1.6, sz], [0., -sy * 0.3, 0.], MUD).blend(0.4),
         sphere([sx * 0.6, 0.3, sz * 0.55], [0., sy / 2. - 0.08, 0.], BOG),
         sphere([sx * 0.35, 0.3, sz * 0.25], [sx * 0.2, sy * 0.25, sz * 0.25], BOG),
         post(sx * 0.3, 0.1, [px, 0.04, pz], Paint::Water),

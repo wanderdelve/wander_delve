@@ -302,6 +302,12 @@ impl Piece {
         self.with("mark", json!(true))
     }
 
+    /// Keeping its paint but fading into the ground or floor beneath over `feet` above where it
+    /// meets it.
+    pub fn blend(self, feet: f64) -> Piece {
+        self.with("blend", json!(feet))
+    }
+
     /// A hole carved out of every piece it overlaps, its faces taking the hole's paint.
     pub fn hole(mut self) -> Piece {
         self.cut = true;
