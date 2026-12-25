@@ -320,37 +320,50 @@ pub fn people_with(
     let mut out = Vec::new();
     for (name, body_type) in BODY_TYPES {
         let model = export_person(body_type, all, baked);
-        let raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "bald"});
-        let body = body_of(&model);
-        let file = format!("{name}.glb");
-        out.push(Written {
-            path: format!("bodies/{name}"),
-            glb: gltf(&body, name, &plain(raw.clone(), bodies)),
-            meta: meta(name, &file, &body, json!({"kind": "body", "origins": presets})),
-        });
-        for slot in look::ARMOR_SLOTS {
-            for (kind, colors) in PIECE_COLORS {
-                let Some((piece, replaces, covers)) = piece_of(&model, slot, kind) else {
-                    continue;
-                };
-                let mut worn = raw.clone();
-                worn["armor"] = json!({slot: {"type": kind, "colors": colors}});
-                let piece_name = format!("{slot}-{kind}");
-                let what = json!({
-                    "kind": "piece",
-                    "body": name,
-                    "slot": slot,
-                    "type": kind,
-                    "styles": ["fine", "tattered", "savage"],
-                    "replaces": replaces,
-                    "covers": covers,
-                });
-                out.push(Written {
-                    path: format!("pieces/{name}/{piece_name}"),
-                    glb: gltf(&piece, &piece_name, &plain(worn, bodies)),
-                    meta: meta(&piece_name, &format!("{piece_name}.glb"), &piece, what),
-                });
-            }
+        out.extend(person_files(bodies, &model, name, &presets));
+    }
+    out
+}
+
+/// Person model `model`'s files, as body type `name`: its body, with `presets` its origins, and
+/// its pieces.
+pub(super) fn person_files(
+    bodies: &Bodies,
+    model: &Model,
+    name: &str,
+    presets: &Map<String, Value>,
+) -> Vec<Written> {
+    let mut out = Vec::new();
+    let raw = json!({"body": "humanoid", "bodyType": model.extras["person"], "hair": "bald"});
+    let body = body_of(model);
+    let file = format!("{name}.glb");
+    out.push(Written {
+        path: format!("bodies/{name}"),
+        glb: gltf(&body, name, &plain(raw.clone(), bodies)),
+        meta: meta(name, &file, &body, json!({"kind": "body", "origins": presets})),
+    });
+    for slot in look::ARMOR_SLOTS {
+        for (kind, colors) in PIECE_COLORS {
+            let Some((piece, replaces, covers)) = piece_of(model, slot, kind) else {
+                continue;
+            };
+            let mut worn = raw.clone();
+            worn["armor"] = json!({slot: {"type": kind, "colors": colors}});
+            let piece_name = format!("{slot}-{kind}");
+            let what = json!({
+                "kind": "piece",
+                "body": name,
+                "slot": slot,
+                "type": kind,
+                "styles": ["fine", "tattered", "savage"],
+                "replaces": replaces,
+                "covers": covers,
+            });
+            out.push(Written {
+                path: format!("pieces/{name}/{piece_name}"),
+                glb: gltf(&piece, &piece_name, &plain(worn, bodies)),
+                meta: meta(&piece_name, &format!("{piece_name}.glb"), &piece, what),
+            });
         }
     }
     out
@@ -364,9 +377,14 @@ pub fn write(
     origins: &[Origin],
     out: &Path,
 ) -> anyhow::Result<usize> {
+    write_these(people(bodies, baked, origins), out)
+}
+
+/// Writes files `written` into folder `out` as `write` does, giving back how many there are.
+pub fn write_these(written: Vec<Written>, out: &Path) -> anyhow::Result<usize> {
     let root = out.join("people");
     let mut listed = Vec::new();
-    for w in people(bodies, baked, origins) {
+    for w in written {
         let at = root.join(&w.path);
         std::fs::create_dir_all(at.parent().expect("a folder"))?;
         let glb = at.with_extension("glb");

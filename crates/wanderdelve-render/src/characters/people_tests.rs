@@ -199,3 +199,130 @@ fn a_weapons_file_is_its_fine_style_with_the_others_as_options_and_where_it_ride
         }
     }
 }
+
+#[test]
+fn a_persons_files_read_back_into_a_package_model_put_together_as_their_model_does() {
+    let picked = [
+        ("hair", "long"),
+        ("ears", "pointed"),
+        ("jewelry", "crown"),
+        ("armor:chest", "plate"),
+        ("armor:legs", "cloth"),
+        ("armor:legs", "cloth-tattered"),
+        ("armor:hands", "chain"),
+        ("armor:hands", "chain-savage"),
+        ("armor:head", "chain"),
+    ];
+    let some: Vec<Choice> = choices()
+        .into_iter()
+        .chain(armor_choices(&["tattered", "savage"]))
+        .filter(|c| picked.contains(&(c.key.as_str(), c.value.as_str())))
+        .collect();
+    let bodies = sample_bodies();
+    let root = tempfile::tempdir().unwrap();
+    let mut written = super::people::weapons(&bodies);
+    let mut made = Vec::new();
+    for (name, body_type) in [("broad", "male"), ("curved", "female")] {
+        let model = super::export::export_person(body_type, &some, None);
+        written.extend(super::people::person_files(
+            &bodies,
+            &model,
+            name,
+            &Default::default(),
+        ));
+        made.push((body_type, model));
+    }
+    super::people::write_these(written, root.path()).unwrap();
+    let models = super::import::people(&root.path().join("people")).unwrap();
+    let ids: Vec<&str> = models.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(ids, ["person-broad", "person-curved"]);
+    for ((_, imported), (body_type, model)) in models.iter().zip(&made) {
+        assert_eq!(imported.extras["person"], *body_type);
+        for (sliders, head) in [
+            (json!({}), false),
+            (json!({"build": 0.2, "legs": 0.9, "height": 6.6}), true),
+        ] {
+            let mut raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "long", "ears": "pointed",
+                "jewelry": ["crown"], "colors": {"skin": "#c08060", "primary": "#8080c0"},
+                "armor": {"chest": {"type": "plate", "colors": ["#808080", "#404040"]},
+                          "legs": {"type": "cloth", "style": "tattered", "colors": ["#a08060", "#404040"]},
+                          "hands": {"type": "chain", "style": "savage", "colors": ["#808080", "#404040"]}}});
+            if head {
+                raw["armor"]["head"] = json!({"type": "chain", "colors": ["#808080", "#404040"]});
+            }
+            for (k, v) in sliders.as_object().unwrap() {
+                raw[k] = v.clone();
+            }
+            let look = super::look::Look::from_value(&raw);
+            let got = super::assemble::put_together(imported, &look, &bodies);
+            let want = super::assemble::put_together(model, &look, &bodies);
+            // Each part's faces, where their corners are and their colors, in order, by the
+            // part's name: a file groups a part's faces by material.
+            let by_part = |m: &super::body::BodyMesh| {
+                let mut out: std::collections::BTreeMap<String, Vec<Vec<i64>>> = Default::default();
+                for f in 0..m.parts.len() / 3 {
+                    let c = f * 3;
+                    let face = m.positions[c * 3..c * 3 + 9]
+                        .iter()
+                        .chain(&m.colors[c * 3..c * 3 + 9]);
+                    let face = face.map(|v| (v * 1e3).round() as i64).collect();
+                    out.entry(m.part_names[m.parts[c] as usize].clone())
+                        .or_default()
+                        .push(face);
+                }
+                out.values_mut().for_each(|faces| faces.sort());
+                out
+            };
+            let (got, want) = (by_part(&got), by_part(&want));
+            assert_eq!(
+                got.keys().collect::<Vec<_>>(),
+                want.keys().collect::<Vec<_>>(),
+                "{body_type} {sliders}"
+            );
+            for (name, faces) in &want {
+                let got_faces = &got[name];
+                assert_eq!(got_faces.len(), faces.len(), "{body_type} {sliders} {name}");
+                let off = got_faces
+                    .iter()
+                    .zip(faces)
+                    .flat_map(|(a, b)| a.iter().zip(b).map(|(x, y)| (x - y).abs()))
+                    .max();
+                assert!(
+                    off.unwrap_or(0) <= 2,
+                    "{body_type} {sliders} {name}: off by {off:?} thousandths"
+                );
+            }
+        }
+    }
+    let weapons = super::import::weapons(&root.path().join("people")).unwrap();
+    let sword = &weapons.iter().find(|(id, _)| id == "sword-crude").unwrap().1;
+    let colors = super::weapons::weapon_mesh_colors(&super::look::Look::default());
+    let got = super::weapons::from_model(sword, colors);
+    let want = super::weapons::from_model(&super::export::export_weapon("sword", "crude").unwrap(), colors);
+    // Its faces, in order: a file groups faces by material.
+    let faces = |(at, rgb): &(Vec<f64>, Vec<f64>)| {
+        let mut out: Vec<Vec<i64>> = (0..at.len() / 9)
+            .map(|f| {
+                at[f * 9..f * 9 + 9]
+                    .iter()
+                    .chain(&rgb[f * 9..f * 9 + 9])
+                    .map(|v| (v * 1e3).round() as i64)
+                    .collect()
+            })
+            .collect();
+        out.sort();
+        out
+    };
+    let (got, want) = (faces(&got), faces(&want));
+    assert_eq!(got.len(), want.len());
+    let off = got
+        .iter()
+        .zip(&want)
+        .flat_map(|(a, b)| a.iter().zip(b).map(|(x, y)| (x - y).abs()))
+        .max();
+    assert!(off.unwrap() <= 2, "off by {off:?} thousandths");
+    assert_eq!(
+        weapons.iter().filter(|(id, _)| id.starts_with("sword-")).count(),
+        3
+    );
+}

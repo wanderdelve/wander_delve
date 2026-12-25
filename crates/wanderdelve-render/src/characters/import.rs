@@ -87,8 +87,12 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             }
         }
     }
+    // The sliders the model has, in the order a model's sliders go: a person's height last.
+    let has = |s: &str| meta["game"]["sliders"].get(s).is_some();
     let targets: Vec<String> = SLIDERS
         .iter()
+        .chain(&["height"])
+        .filter(|s| has(s))
         .flat_map(|s| [format!("{s}_lo"), format!("{s}_hi")])
         .collect();
     let shown: Vec<usize> = doc
@@ -257,13 +261,191 @@ fn linear(v: f64) -> f32 {
     v as f32
 }
 
-/// Makes a package model of each body model source folder `from` lists in its manifest, writing
-/// each into folder `out`, a package's `assets` folder, as `models/<body>.glb` and the `.json`
-/// beside it naming it. Gives back the model files written.
+/// Part `part` of a model whose paints and wears are `from`'s, with them listed in `into`'s.
+fn moved_into(mut part: Part, from: &Model, into: &mut Model) -> Part {
+    let mut find = |list: &str, entry: &Value| -> u16 {
+        let mine = into.extras[list].as_array_mut().expect("a list");
+        let at = mine.iter().position(|e| e == entry).unwrap_or_else(|| {
+            mine.push(entry.clone());
+            mine.len() - 1
+        });
+        at as u16
+    };
+    part.paints = part
+        .paints
+        .iter()
+        .map(|&p| find("paints", &from.extras["paints"][p as usize]))
+        .collect();
+    part.wears = part
+        .wears
+        .iter()
+        .map(|&w| match w {
+            0 => 0,
+            w => find("wears", &from.extras["wears"][w as usize - 1]) + 1,
+        })
+        .collect();
+    part
+}
+
+/// The package person model for each body in people source folder `from`, as `people` writes
+/// it, by its id: `person-<body>`, the body with each of its pieces as options of its slot, as
+/// `armor:<slot>` `<type>` or `<type>-<style>`. The model's `person` is the body type as looks
+/// name it.
+pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
+    let read = |path: &str| -> anyhow::Result<Vec<u8>> {
+        let path = from.join(path);
+        std::fs::read(&path).with_context(|| format!("reading {}", path.display()))
+    };
+    let json = |path: &str| -> anyhow::Result<Value> { Ok(serde_json::from_slice(&read(path)?)?) };
+    let manifest = json("manifest.json")?;
+    let listed: Vec<&Value> = manifest["people"].as_array().into_iter().flatten().collect();
+    let mut out = Vec::new();
+    for body in listed.iter().filter(|e| e["kind"] == "body") {
+        let name = body["name"]
+            .as_str()
+            .ok_or_else(|| anyhow!("a body with no name"))?;
+        let Some((_, look_name)) = super::people::BODY_TYPES.iter().find(|(n, _)| *n == name) else {
+            return Err(anyhow!("{name} is no body type"));
+        };
+        let file = |e: &Value, k: &str| {
+            e[k].as_str()
+                .unwrap_or_default()
+                .trim_start_matches("people/")
+                .to_string()
+        };
+        let mut model = import(&read(&file(body, "model"))?, &json(&file(body, "meta"))?)
+            .with_context(|| format!("body {name}"))?;
+        model.extras["person"] = json!(look_name);
+        let mut options: Vec<Value> = model.extras["options"].as_array().cloned().unwrap_or_default();
+        for entry in listed
+            .iter()
+            .filter(|e| e["kind"] == "piece" && e["body"] == name)
+        {
+            let meta = json(&file(entry, "meta"))?;
+            let (Some(slot), Some(kind)) = (meta["slot"].as_str(), meta["type"].as_str()) else {
+                return Err(anyhow!("a piece of {name} with no slot or type"));
+            };
+            let piece = import(&read(&file(entry, "model"))?, &meta)
+                .with_context(|| format!("piece {slot}-{kind} of {name}"))?;
+            if piece
+                .bones
+                .iter()
+                .map(|b| &b.name)
+                .ne(model.bones.iter().map(|b| &b.name))
+            {
+                return Err(anyhow!("{slot}-{kind} isn't on {name}'s skeleton"));
+            }
+            let key = format!("armor:{slot}");
+            let shown = format!("{slot}-{kind}");
+            for part in &piece.parts {
+                let value = match part.name.split_once("|style=") {
+                    Some((_, style)) => format!("{kind}-{style}"),
+                    None if part.name == shown => kind.to_string(),
+                    None => continue,
+                };
+                let mut part = moved_into(part.clone(), &piece, &mut model);
+                part.name = format!("{key}|{key}={value}");
+                part.shown = false;
+                part.extras = json!({"option": key, "value": value});
+                options.push(json!({
+                    "key": key,
+                    "value": value,
+                    "parts": [part.name],
+                    "hides": meta["replaces"],
+                    "covers": meta["covers"],
+                }));
+                model.parts.push(part);
+            }
+        }
+        model.extras["options"] = json!(options);
+        out.push((format!("person-{name}"), model));
+    }
+    Ok(out)
+}
+
+/// The package weapon model for each weapon and style in people source folder `from`, by its id,
+/// `<kind>-<style>`: the part the style shows, alone.
+pub fn weapons(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
+    let read = |path: &str| -> anyhow::Result<Vec<u8>> {
+        let path = from.join(path.trim_start_matches("people/"));
+        std::fs::read(&path).with_context(|| format!("reading {}", path.display()))
+    };
+    let manifest: Value = serde_json::from_slice(&read("manifest.json")?)?;
+    let mut out = Vec::new();
+    for entry in manifest["people"].as_array().into_iter().flatten() {
+        if entry["kind"] != "weapon" {
+            continue;
+        }
+        let meta: Value = serde_json::from_slice(&read(entry["meta"].as_str().unwrap_or_default())?)?;
+        let kind = meta["type"]
+            .as_str()
+            .ok_or_else(|| anyhow!("a weapon with no type"))?;
+        let model = import(&read(entry["model"].as_str().unwrap_or_default())?, &meta)
+            .with_context(|| format!("weapon {kind}"))?;
+        for part in &model.parts {
+            let style = match part.name.split_once("|style=") {
+                Some((_, style)) => style,
+                None if part.name == kind => "fine",
+                None => continue,
+            };
+            let mut one = model.clone();
+            let mut part = part.clone();
+            part.name = kind.to_string();
+            part.shown = true;
+            part.extras = Value::Null;
+            one.parts = vec![part];
+            one.extras = json!({
+                "kind": kind,
+                "style": style,
+                "paints": model.extras["paints"],
+                "wears": model.extras["wears"],
+            });
+            out.push((format!("{kind}-{style}"), one));
+        }
+    }
+    Ok(out)
+}
+
+/// Writes package model `model`, of kind `kind` (`models` or `weapons`), into a package's
+/// `assets` folder `out` as `<kind>/<id>.glb`, with the `.json` beside it naming it.
+fn put(out: &Path, kind: &str, id: &str, model: &Model) -> anyhow::Result<std::path::PathBuf> {
+    std::fs::create_dir_all(out.join(kind))?;
+    let path = out.join(kind).join(format!("{id}.glb"));
+    std::fs::write(&path, super::gltf::write(model))
+        .with_context(|| format!("writing {}", path.display()))?;
+    let note = serde_json::to_string_pretty(&json!({"name": id, "file": format!("{id}.glb")}))?;
+    std::fs::write(out.join(kind).join(format!("{id}.json")), note + "\n")?;
+    Ok(path)
+}
+
+/// Makes a package model of each model source folder `from` holds, writing each into folder
+/// `out`, a package's `assets` folder. Each body its `manifest.json` lists becomes
+/// `models/<body>.glb`; with a `people` folder, each person's body with its pieces becomes
+/// `models/person-<body>.glb` and each weapon's style `weapons/<kind>-<style>.glb`. Each has a
+/// `.json` beside it naming it. Gives back the model files written.
 pub fn write_all(from: &Path, out: &Path) -> anyhow::Result<Vec<std::path::PathBuf>> {
+    let mut written = Vec::new();
+    let folk = from.join("people");
+    let has_people = folk.join("manifest.json").exists();
+    if has_people {
+        for (id, model) in people(&folk)? {
+            written.push(put(out, "models", &id, &model)?);
+        }
+        for (id, model) in weapons(&folk)? {
+            written.push(put(out, "weapons", &id, &model)?);
+        }
+    }
+    if has_people && !from.join("manifest.json").exists() {
+        return Ok(written);
+    }
+    written.extend(write_models(from, out)?);
+    Ok(written)
+}
+
+/// The bodies `write_all` makes from the `manifest.json` in `from`.
+fn write_models(from: &Path, out: &Path) -> anyhow::Result<Vec<std::path::PathBuf>> {
     let read = |path: &Path| std::fs::read(path).with_context(|| format!("reading {}", path.display()));
     let manifest: Value = serde_json::from_slice(&read(&from.join("manifest.json"))?)?;
-    std::fs::create_dir_all(out.join("models"))?;
     let mut written = Vec::new();
     let mut seen = HashSet::new();
     for entry in manifest["models"].as_array().into_iter().flatten() {
@@ -279,12 +461,7 @@ pub fn write_all(from: &Path, out: &Path) -> anyhow::Result<Vec<std::path::PathB
         }
         let meta: Value = serde_json::from_slice(&read(&from.join(meta))?)?;
         let made = import(&read(&from.join(model))?, &meta).with_context(|| format!("model {name}"))?;
-        let path = out.join("models").join(format!("{name}.glb"));
-        std::fs::write(&path, super::gltf::write(&made))
-            .with_context(|| format!("writing {}", path.display()))?;
-        let note = serde_json::to_string_pretty(&json!({"name": name, "file": format!("{name}.glb")}))?;
-        std::fs::write(out.join("models").join(format!("{name}.json")), note + "\n")?;
-        written.push(path);
+        written.push(put(out, "models", name, &made)?);
     }
     Ok(written)
 }
