@@ -27,9 +27,13 @@ pub struct DragonShape {
     pub fingers: [Vec3; 3],
     pub flank: Vec3,
     pub four: bool,
+    /// Whether it has wings: a hydra hasn't.
+    pub wings: bool,
     pub horns: String,
     pub tip: String,
     pub neck: f32,
+    /// How thick its neck is against a dragon's: a hydra's are thinner.
+    pub neck_girth: f32,
     pub build: f32,
     pub limb: f32,
     pub big: f32,
@@ -90,7 +94,7 @@ pub fn mesh(sp: &DragonShape, painter: &Painter, bones: &[Bone]) -> BodyMesh {
         .enumerate()
         .map(|(i, n)| {
             let p = if i > 0 { at(n) } else { at(n) - dir * 0.3 };
-            let r = [0.85, 0.66, 0.52, 0.42, 0.36][i] * bd * thick;
+            let r = [0.85, 0.66, 0.52, 0.42, 0.36][i] * bd * thick * if i > 0 { sp.neck_girth } else { 1.0 };
             (p, r, r * 1.05, ix(n))
         })
         .collect();
@@ -422,6 +426,9 @@ pub fn mesh(sp: &DragonShape, painter: &Painter, bones: &[Bone]) -> BodyMesh {
         );
         claws(&mut b, pb + Vec3::new(0.0, -0.08, 0.05), ix(&ba));
 
+        if !sp.wings {
+            continue;
+        }
         // The wing.
         let (sh, el, wr) = (at(&n("wing_01")), at(&n("wing_02")), at(&n("wing_03")));
         let (ws, we, ww, wf) = (

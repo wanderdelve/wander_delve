@@ -56,6 +56,7 @@ pub mod dragon;
 pub mod eyeshaug;
 pub mod fish;
 pub mod serpent;
+pub mod slime;
 pub mod strider;
 
 /// The areas faces are tagged with, the frame's own; KEEP keeps the color it was built in.

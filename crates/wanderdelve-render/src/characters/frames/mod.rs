@@ -71,10 +71,9 @@ pub fn frame_of(skeleton: &str) -> Option<Frame> {
 }
 
 /// Whether body `name` is built of the new bodies' parts rather than the old client's: every
-/// animal family, but not the many-headed hydra or the chimera, the slimes or the creatures on a
-/// person's skeleton.
+/// animal family and the slimes, but not the wisp or the creatures on a person's skeleton.
 pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
-    const FAMILIES: [&str; 15] = [
+    const FAMILIES: [&str; 16] = [
         "canine",
         "feline",
         "ursine",
@@ -90,12 +89,14 @@ pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
         "dragon",
         "bat",
         "eyeshaug",
+        "slime",
     ];
     let name = name.strip_prefix("core:").unwrap_or(name);
+    // A wisp is on a slime's bones, but keeps the old client's glowing orb.
+    let wisp = |b: &super::bodies::BodyDef| b.shape.get("wisp").is_some_and(|w| w.as_bool() == Some(true));
     bodies
         .get(name)
-        .is_some_and(|b| FAMILIES.contains(&b.skeleton.as_str()))
-        && !["hydra", "chimera"].contains(&name)
+        .is_some_and(|b| FAMILIES.contains(&b.skeleton.as_str()) && !wisp(b))
 }
 
 /// The frame a look's body is built by, if it isn't a humanoid's.

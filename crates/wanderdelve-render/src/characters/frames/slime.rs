@@ -1,5 +1,4 @@
-//! Slimes, a port of the old client's `character/slime.js`: a dome of jelly that squashes and
-//! stretches as it moves, hopping, eyes on its front. Its `body` bone sits at the middle of its
+//! Slimes: jelly that squashes and stretches as it moves, hopping, built on the new bodies. Its `body` bone sits at the middle of its
 //! base, so stretching it squashes the slime onto the ground; its `top` bone sways the upper half.
 //!
 //! A wisp is a glowing orb on the same bones, floating, motes of light circling it on an `orbit`
@@ -14,7 +13,6 @@ use std::f64::consts::PI;
 use super::super::bodies::Bodies;
 use super::super::body::BodyMesh;
 use super::super::look::Look;
-use super::super::math::js_round;
 use super::super::mesh::{MeshOut, PathOpts, Ring, TubeOpts, bone};
 use super::super::paint::Painter;
 use super::{Joint, Pose, Posed, Roles, TAU, ease, hump, index_of, joint, mirrored, scaled, shape_of, tag};
@@ -48,96 +46,29 @@ fn joints(wisp: bool) -> Vec<Joint> {
     ]
 }
 
-/// The mesh of a look, its scale the look's height.
+/// The mesh of a look, its scale the look's height: a wisp, or one of the slimes the body's
+/// `style` names (`jelly`, `ooze`, or else a `slime`).
 pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let sp = shape_of(bodies, &look.body, &["slime"], "slime")?;
     let wisp = sp.truthy("wisp");
     let s = look.height;
     let canonical = mirrored(&joints(wisp), 1.0);
     let wide = 0.8 + 0.4 * look.build;
-    let mut out = MeshOut::painted(
-        index_of(&canonical),
-        Painter::for_frame(look, bodies, AREA_GROUPS, 1.0),
-    );
+    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
     if wisp {
+        let mut out = MeshOut::painted(index_of(&canonical), painter);
         wisp_body(&mut out, wide);
         return Some(scaled(out, &canonical, s, true));
     }
-    let jelly = tag("jelly");
-    // The dome, flat underneath, base to crown: [height, radius]; the upper rings sway with the top.
-    let rows = [
-        [0.0, 0.02],
-        [0.0, 0.85],
-        [0.12, 1.0],
-        [0.35, 0.98],
-        [0.6, 0.82],
-        [0.82, 0.55],
-        [0.95, 0.25],
-        [1.0, 0.04],
-    ];
-    let bones_at = |y: f64| {
-        if y < 0.3 {
-            bone("body")
-        } else if y < 0.6 {
-            vec![("body".into(), (0.6 - y) / 0.3), ("top".into(), (y - 0.3) / 0.3)]
-        } else {
-            bone("top")
-        }
+    let style = sp.text("style").unwrap_or("slime");
+    let shape = crate::characters::toon::beast::slime::SlimeShape {
+        style: style.to_string(),
+        wide: wide as f32,
+        s: s / crate::characters::toon::beast::slime::tall(style),
     };
-    let rings: Vec<Ring> = rows
-        .iter()
-        .map(|&[y, r]| {
-            Ring::new(
-                [0.0, y, 0.0],
-                [0.0, 1.0, 0.0],
-                r * 0.6 * wide,
-                r * 0.6 * wide,
-                bones_at(y),
-            )
-        })
-        .collect();
-    out.tube(
-        &rings,
-        12,
-        &|band, angle| {
-            if band < 2 {
-                jelly.shade_clamped(0.7)
-            } else if (band as f64 + js_round(angle * 2.0)) % 5.0 == 0.0 {
-                jelly.shade_clamped(1.15)
-            } else {
-                jelly.clone()
-            }
-        },
-        &TubeOpts::default(),
-    );
-    // Eyes and a mouth.
-    for x in [-1.0, 1.0] {
-        out.gem(
-            [x * 0.16, 0.6, 0.46 * wide],
-            0.07,
-            &tag("eyeWhites"),
-            &bone("top"),
-        );
-        out.gem(
-            [x * 0.16, 0.6, 0.46 * wide + 0.05],
-            0.035,
-            &tag("eyes"),
-            &bone("top"),
-        );
-    }
-    out.path(
-        &[
-            [-0.12, 0.42, 0.53 * wide],
-            [0.0, 0.39, 0.56 * wide],
-            [0.12, 0.42, 0.53 * wide],
-        ],
-        &[0.025, 0.03, 0.025],
-        4,
-        &|_, _| tag("dark"),
-        &|_| vec![("body".into(), 0.5), ("top".into(), 0.5)],
-        &PathOpts::capped(),
-    );
-    Some(scaled(out, &canonical, s, false))
+    Some(crate::characters::toon::beast::slime::mesh(
+        &shape, &painter, &canonical,
+    ))
 }
 
 /// A ball of light: a pale core inside a shell of the glow color, wisps of it trailing below, and
@@ -399,4 +330,10 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
 #[test]
 fn slimes_are_built_and_posed_as_the_old_client_did() {
     super::tests::check(&["slime"]);
+}
+
+#[cfg(test)]
+#[test]
+fn every_slimes_body_is_sound_in_every_coloration() {
+    super::tests::check_rebuilt(&["slime"]);
 }

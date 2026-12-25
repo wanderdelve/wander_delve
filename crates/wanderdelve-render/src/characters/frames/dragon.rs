@@ -93,7 +93,7 @@ fn joints(sp: &Shape) -> Vec<Joint> {
     out.push(joint("tail_end", Some("tail_06"), at));
     // The wing: shoulder on the back behind the front legs, the elbow up and out, the wrist out
     // and a little forward.
-    let k = sp.n("span", f64::NAN);
+    let k = sp.n("span", 0.0);
     let shoulder = [0.55, h + 0.55, cz - 0.45];
     let elbow = add(shoulder, mul([2.3, 1.2, -0.9], k));
     out.push(joint("wing_01_l", Some("spine_03"), shoulder));
@@ -152,7 +152,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let build = 0.85 + 0.3 * look.build;
     let limb = 0.85 + 0.3 * look.limbs;
     let big = sp.n("head", f64::NAN) * (0.8 + 0.4 * look.head);
-    let (h, l, span) = (sp.n("H", f64::NAN), sp.n("L", f64::NAN), sp.n("span", f64::NAN));
+    let (h, l, span) = (sp.n("H", f64::NAN), sp.n("L", f64::NAN), sp.n("span", 0.0));
     let hz = -l / 2.0;
 
     // The trunk, rump to chest: each ring's place along the body, how far it drops, its half
@@ -195,18 +195,57 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         fingers: FINGERS.map(|f| g(mul(tipped_dir(&tip, f), span))),
         flank: g(tip([0.85, h + 0.1, hz - 0.05 * l])),
         four: four(&sp),
+        wings: span > 0.0,
         horns: sp.text("horns").unwrap_or("").to_string(),
         tip: sp.text("tip").unwrap_or("").to_string(),
         neck: sp.n("neck", 1.0) as f32,
+        neck_girth: sp.n("neckGirth", 1.0) as f32,
         build: build as f32,
         limb: limb as f32,
         big: big as f32,
         s,
     };
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    Some(crate::characters::toon::beast::dragon::mesh(
-        &shape, &painter, &canonical,
-    ))
+    let whole = crate::characters::toon::beast::dragon::mesh(&shape, &painter, &canonical);
+    Some(heads(&sp, whole))
+}
+
+/// The bones of a hydra's neck and head the copies of it are grafted from.
+const NECK: [&str; 5] = ["neck_01", "neck_02", "neck_03", "head", "jaw"];
+
+/// A hydra's extra necks, each a copy of the first and its head, fanned out about the chest:
+/// `neck<i>_01` to `_03`, `head<i>` and `jaw<i>` from 2 up. A body with one head is left as it is.
+fn heads(sp: &Shape, mesh: BodyMesh) -> BodyMesh {
+    let base = mesh
+        .bones
+        .iter()
+        .find(|b| b.name == "spine_03")
+        .map_or([0.0; 3], |b| b.at);
+    let source = mesh.clone();
+    super::quadruped::fan(sp.n("heads", 1.0))
+        .into_iter()
+        .enumerate()
+        .fold(mesh, |out, (i, angle)| {
+            let n = i + 2;
+            let map = vec![
+                ("spine_03", "spine_03".to_string()),
+                ("neck_01", format!("neck{n}_01")),
+                ("neck_02", format!("neck{n}_02")),
+                ("neck_03", format!("neck{n}_03")),
+                ("head", format!("head{n}")),
+                ("jaw", format!("jaw{n}")),
+            ];
+            // Leaned out to the side about the chest, and turned a little out too.
+            let (lc, ls) = ((angle * 0.85).cos(), (angle * 0.85).sin());
+            let (tc, ts) = ((angle * 0.45).cos(), (angle * 0.45).sin());
+            let turn = |p: V3| {
+                let [x, y, z] = [p[0] - base[0], p[1] - base[1], p[2] - base[2]];
+                let (x, y) = (x * lc - y * ls, x * ls + y * lc);
+                let (x, z) = (x * tc - z * ts, x * ts + z * tc);
+                [base[0] + x, base[1] + y, base[2] + z]
+            };
+            super::quadruped::graft(out, &source, &map, &NECK, false, &turn)
+        })
 }
 
 /// The wings: folded along the body by `fold` (0 spread, 1 folded), raised by `lift` (radians, up

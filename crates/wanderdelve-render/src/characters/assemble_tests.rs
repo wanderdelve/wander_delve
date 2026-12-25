@@ -8,7 +8,7 @@ use super::export::{choices, export};
 use super::gltf::{Model, read, write};
 use super::look::Look;
 use super::recipe_tests::sample_bodies;
-use crate::testing::{by_part, off_by, put_together_as_built};
+use crate::testing::{by_part, off_by};
 
 /// A person exported with a few options, read back from its file.
 fn model() -> &'static Model {
@@ -142,20 +142,11 @@ fn at_the_plain_sliders_a_worn_person_is_worn_as_built() {
 }
 
 #[test]
-fn a_creature_put_together_from_its_model_is_shaped_and_painted_as_built() {
-    // The chimera's extra heads, the hydra's many, and a slime; every creature still on the old
-    // client's bodies is the integration test's.
-    let bodies = super::frames::tests::creature_bodies();
-    put_together_as_built(&["chimera", "hydra", "slime"], &bodies);
-}
-
-#[test]
 fn a_new_body_put_together_from_its_model_is_painted_and_marked_as_built_in_every_coloration() {
     // A canine, a striped cat, an owl with its face disc, a serpent laid out along its spine and
     // banded or plain by coloration, a barred fish, a turtle's plates, a bird's lifted iris, a bat
     // and the eyeshaug.
-    let bodies = super::frames::tests::creature_bodies();
-    for body in [
+    painted_and_marked_as_built(&[
         "wolf",
         "tiger",
         "owl",
@@ -165,7 +156,21 @@ fn a_new_body_put_together_from_its_model_is_painted_and_marked_as_built_in_ever
         "crow",
         "bat",
         "eyeshaug",
-    ] {
+    ]);
+}
+
+#[test]
+fn a_creature_of_grafted_parts_or_jelly_put_together_from_its_model_is_painted_as_built() {
+    // The chimera's heads, wings and tail, the hydra's many heads on four legs or a dragon's, and
+    // slimes of every style.
+    painted_and_marked_as_built(&["chimera", "hydra", "dragon-hydra", "slime", "jelly", "ooze"]);
+}
+
+/// Each of `bodies`, exported and put back together in every coloration at two heights, held to
+/// what the builder makes of it: shape, colors and the shader's marks.
+fn painted_and_marked_as_built(names: &[&str]) {
+    let bodies = super::frames::tests::with_variants(super::frames::tests::creature_bodies());
+    for &body in names {
         let model = read(&write(&export(body, &bodies, &[], None))).unwrap();
         assert_eq!(model.extras["shaderMarks"], true, "{body}");
         let colorations: Vec<String> = bodies

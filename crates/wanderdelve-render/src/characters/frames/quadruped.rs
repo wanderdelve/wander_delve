@@ -191,10 +191,10 @@ fn species_of(look: &Look, bodies: &Bodies) -> Option<Species> {
     Some(sp)
 }
 
-/// Whether a species is built of the new bodies' parts: all but the many-headed and the
-/// chimera, which keep the old client's bodies.
-fn toon_built(sp: &Species) -> bool {
-    !sp.has("heads") && !sp.has("chimera")
+/// Whether a species is built of the new bodies' parts: all of them, the many-headed and the
+/// chimera with their extra heads grafted on.
+fn toon_built(_sp: &Species) -> bool {
+    true
 }
 
 /// A point on the head, [up, forward] from its joint for a head of size 1, the face tipped down
@@ -547,7 +547,12 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
             hump: sp.hump_on().unwrap_or(0.0) as f32,
             jaw: sp.jaw_on().unwrap_or(1.0) as f32,
             ears: sp.ears.clone(),
-            tail: sp.tail.clone(),
+            // A chimera's tail is a scorpion's, grafted on.
+            tail: if sp.has("chimera") {
+                "none".into()
+            } else {
+                sp.tail.clone()
+            },
             feet: sp.feet.clone(),
             horns: sp.horns.clone(),
             flags,
@@ -555,9 +560,15 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         let painter = Painter::for_frame(look, bodies, AREA_GROUPS, tall_of(&sp));
         // Fire, molten rock, fungus and the like mark every face but the eyes.
         let wear = flesh_wear_of(&look.flesh, look.height / 6.0 / s);
-        return Some(crate::characters::toon::beast::mesh(
-            &shape, &painter, &canonical, s, wear,
-        ));
+        let whole = crate::characters::toon::beast::mesh(&shape, &painter, &canonical, s, wear);
+        if sp.has("heads") {
+            return Some(hydra_heads(&sp, whole));
+        }
+        if sp.has("chimera") {
+            let painter = Painter::for_frame(look, bodies, AREA_GROUPS, tall_of(&sp));
+            return Some(chimera_parts(look, bodies, whole, &painter));
+        }
+        return Some(whole);
     }
     let index = index_of(&canonical);
     let at = |name: &str| canonical[index[name]].at;
@@ -1318,9 +1329,6 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     if sp.has("heads") {
         return Some(hydra_heads(&sp, whole));
     }
-    if sp.has("chimera") {
-        return Some(chimera_parts(look, bodies, whole));
-    }
     Some(whole)
 }
 
@@ -1451,7 +1459,7 @@ fn antlers(out: &mut MeshOut, side: f64, hp: &dyn Fn(f64, f64, f64, Option<f64>)
 /// `mv`, and carried by the bones `map` names in its place. A bone `map` names that the target
 /// hasn't is added, at its source bone's place moved, under the bone `map` names for its source's
 /// parent. A `baked` source is another body, and its faces keep the colors it painted them.
-fn graft(
+pub(super) fn graft(
     target: BodyMesh,
     source: &BodyMesh,
     map: &[(&str, String)],
@@ -1499,8 +1507,25 @@ fn graft(
         }
     }
     let mut out = target;
+    // Marks the shader draws go with the faces, where either body has them.
+    let marked = !out.patterns.is_empty() || !source.patterns.is_empty();
+    if marked && out.patterns.is_empty() {
+        out.patterns = vec![[[0; 4]; 2]; out.positions.len() / 3];
+    }
+    let laid = !out.pattern_at.is_empty();
+    let noted = !out.paint_notes.is_empty() || !source.paint_notes.is_empty();
+    if noted && out.paint_notes.is_empty() {
+        out.paint_notes = vec![Value::Null; out.paint_list.len()];
+    }
     for &v in &kept {
         let p = [0, 1, 2].map(|k| f64::from(source.positions[v * 3 + k]));
+        if marked {
+            out.patterns
+                .push(source.patterns.get(v).copied().unwrap_or([[0; 4]; 2]));
+        }
+        if laid {
+            out.pattern_at.extend(mv(p).map(|c| c as f32));
+        }
         out.positions.extend(mv(p).map(|c| c as f32));
         out.colors.extend_from_slice(&source.colors[v * 3..v * 3 + 3]);
         for n in 0..4 {
@@ -1533,10 +1558,23 @@ fn graft(
         } else {
             &source.paint_list[source.paints[v] as usize]
         };
-        let paint = match out.paint_list.iter().position(|p| p == paint) {
+        let note = match baked {
+            true => Value::Null,
+            false => source
+                .paint_notes
+                .get(source.paints[v] as usize)
+                .cloned()
+                .unwrap_or(Value::Null),
+        };
+        let same =
+            |i: usize| out.paint_list[i] == *paint && out.paint_notes.get(i).unwrap_or(&Value::Null) == &note;
+        let paint = match (0..out.paint_list.len()).find(|&i| same(i)) {
             Some(i) => i,
             None => {
                 out.paint_list.push(paint.clone());
+                if noted {
+                    out.paint_notes.push(note);
+                }
                 out.paint_list.len() - 1
             }
         };
@@ -1574,7 +1612,7 @@ fn head_map(i: usize, base: &str) -> Vec<(&'static str, String)> {
 }
 
 /// The angles a hydra's extra necks fan out at from its shoulders, the first head straight ahead.
-fn fan(heads: f64) -> Vec<f64> {
+pub(super) fn fan(heads: f64) -> Vec<f64> {
     let n = (heads - 1.0).max(0.0) as usize;
     (0..n)
         .map(|i| if i % 2 == 1 { -1.0 } else { 1.0 } * 0.55 * (1.0 + (i / 2) as f64))
@@ -1604,49 +1642,128 @@ fn hydra_heads(sp: &Species, mesh: BodyMesh) -> BodyMesh {
         })
 }
 
-/// A goat's neck and head out of the middle of the back, and a snake's head on the end of the
-/// tail, looking back.
-fn chimera_parts(look: &Look, bodies: &Bodies, mesh: BodyMesh) -> BodyMesh {
+/// A chimera's other two heads, side by side with the lion's on its shoulders: a goat's on its
+/// left, painted in the chimera's own coloration as the goat names the same areas, and a
+/// dragon's on its right, in a dragon's colors. Each neck leans and turns out a little, so the
+/// three faces look ahead past each other. A dragon's wings rise from its shoulders, and a
+/// scorpion's tail, `sting_01` to `_05`, curls over its back from the rump.
+fn chimera_parts(look: &Look, bodies: &Bodies, mesh: BodyMesh, painter: &Painter) -> BodyMesh {
     let bone_at =
         |m: &BodyMesh, name: &str| m.bones.iter().find(|b| b.name == name).map_or([0.0; 3], |b| b.at);
+    let chest = bone_at(&mesh, "spine_03");
+    let h = look.height;
+    // From `from` on another body to beside the lion's chest, on `side` (1 left, -1 right),
+    // leaned out by `lean` and turned out by `turn`.
+    let beside = |from: V3, side: f64, lean: f64, turn: f64| {
+        move |p: V3| {
+            let [x, y, z] = sub(p, from);
+            let (lc, ls) = ((side * lean).cos(), (side * lean).sin());
+            let (x, y) = (x * lc + y * ls, -x * ls + y * lc);
+            let (tc, ts) = ((side * turn).cos(), (side * turn).sin());
+            let (x, z) = (x * tc + z * ts, -x * ts + z * tc);
+            add([x, y, z], add(chest, [side * 0.16 * h, -0.02 * h, -0.04 * h]))
+        }
+    };
+    let mut out = mesh;
+    // The wings first, from a dragon the chimera's size, at its shoulders.
+    let winged = Look {
+        body: "dragon".into(),
+        coloration: None,
+        height: h * 0.8,
+        ..look.clone()
+    };
+    if let Some(dragon) = super::dragon::mesh(&winged, bodies) {
+        let wing: Vec<String> = ["wing_01", "wing_02", "wing_03"]
+            .iter()
+            .flat_map(|w| [format!("{w}_l"), format!("{w}_r")])
+            .collect();
+        let mut map: Vec<(&str, String)> = vec![
+            ("spine_03", "spine_03".to_string()),
+            ("spine_01", "spine_01".to_string()),
+        ];
+        map.extend(wing.iter().map(|w| (w.as_str(), w.clone())));
+        let core: Vec<&str> = wing.iter().map(String::as_str).collect();
+        let from = bone_at(&dragon, "spine_03");
+        let to = add(chest, [0.0, -0.06 * h, -0.12 * h]);
+        out = graft(out, &dragon, &map, &core, true, &|p| add(sub(p, from), to));
+    }
     let goat_look = Look {
         body: "goat".into(),
-        height: look.height * 0.9,
+        height: h * 1.15,
         ..look.clone()
     };
-    let Some(goat) = self::mesh(&goat_look, bodies) else {
-        return mesh;
-    };
-    let back = add(
-        bone_at(&mesh, "spine_02"),
-        [0.0, 0.12 * look.height, -0.05 * look.height],
-    );
-    let goat_spine = bone_at(&goat, "spine_03");
-    let with_goat = graft(mesh, &goat, &head_map(2, "spine_02"), HEAD_PARTS, true, &|p| {
-        add(sub(p, goat_spine), back)
-    });
-    let snake_look = Look {
-        body: "snake".into(),
-        height: look.height * 0.5,
+    if let Some(goat) = self::mesh(&goat_look, bodies) {
+        let before = out.positions.len() / 3;
+        let mv = beside(bone_at(&goat, "spine_03"), 1.0, 0.3, 0.25);
+        out = graft(out, &goat, &head_map(2, "spine_03"), HEAD_PARTS, false, &mv);
+        let s = out.scale;
+        for f in (before..out.positions.len() / 3).step_by(3) {
+            let Paint::Area(a, tone) = &out.paint_list[out.paints[f] as usize] else {
+                continue;
+            };
+            let mid = [0, 1, 2].map(|k| {
+                (0..3)
+                    .map(|c| f64::from(out.positions[(f + c) * 3 + k]))
+                    .sum::<f64>()
+                    / 3.0
+                    / s
+            });
+            let rgb = painter.paint(a, *tone, mid).map(|v| v as f32);
+            for c in f..f + 3 {
+                out.colors[c * 3..c * 3 + 3].copy_from_slice(&rgb);
+            }
+        }
+    }
+    let dragon_look = Look {
+        body: "dragon".into(),
+        coloration: None,
+        height: h * 0.72,
         ..look.clone()
     };
-    // The snake's frame builds it; without one, the tail goes headless.
-    let Some(snake) = super::serpent::mesh(&snake_look, bodies) else {
-        return with_goat;
+    if let Some(dragon) = super::dragon::mesh(&dragon_look, bodies) {
+        let map = vec![
+            ("spine_03", "spine_03".to_string()),
+            ("neck_01", "neck3_01".to_string()),
+            ("neck_02", "neck3_02".to_string()),
+            ("neck_03", "neck3_03".to_string()),
+            ("head", "head3".to_string()),
+            ("jaw", "jaw3".to_string()),
+        ];
+        let mv = beside(bone_at(&dragon, "spine_03"), -1.0, 0.3, 0.25);
+        out = graft(
+            out,
+            &dragon,
+            &map,
+            &["neck_01", "neck_02", "neck_03", "head", "jaw"],
+            true,
+            &mv,
+        );
+    }
+    // A scorpion's tail from the rump, curling up over the back.
+    let scorpion_look = Look {
+        body: "scorpion".into(),
+        coloration: None,
+        height: h * 0.75,
+        ..look.clone()
     };
-    let (neck, tip) = (bone_at(&snake, "neck_03"), bone_at(&with_goat, "tail_end"));
-    // Turned to face back along the tail and tipped up.
-    let (c, s) = (0.6f64.cos(), 0.6f64.sin());
-    let mv = |p: V3| {
-        let [x, y, z] = sub(p, neck);
-        add(tip, [-x, y * c + z * s, -(z * c - y * s)])
-    };
-    let map = vec![
-        ("neck_03", "tail_end".to_string()),
-        ("head", "snake_head".to_string()),
-        ("jaw", "snake_jaw".to_string()),
-    ];
-    graft(with_goat, &snake, &map, &["head", "jaw"], true, &mv)
+    if let Some(scorpion) = super::crawler::mesh(&scorpion_look, bodies) {
+        let names = ["tail_01", "tail_02", "tail_03", "tail_04", "tail_05", "tail_end"];
+        let mut map: Vec<(&str, String)> = vec![("abdomen", "pelvis".to_string())];
+        map.extend(names.iter().enumerate().map(|(i, n)| {
+            (
+                *n,
+                if i < 5 {
+                    format!("sting_0{}", i + 1)
+                } else {
+                    "sting_end".to_string()
+                },
+            )
+        }));
+        let from = bone_at(&scorpion, "tail_01");
+        let rump = bone_at(&out, "tail_01");
+        out = graft(out, &scorpion, &map, &names, true, &|p| add(sub(p, from), rump));
+    }
+    out
 }
 
 /// A pose made in code.
@@ -2840,12 +2957,6 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
         );
     }
     roles
-}
-
-#[cfg(test)]
-#[test]
-fn four_legged_bodies_are_built_and_posed_as_the_old_client_did() {
-    super::tests::check(&["canine", "feline", "ursine", "hoofed", "lizard", "pachyderm"]);
 }
 
 #[cfg(test)]

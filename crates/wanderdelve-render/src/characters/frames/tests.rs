@@ -14,6 +14,27 @@ use super::{clip, clip_names, mesh, native_height, rig_of, roles};
 
 pub(in super::super) use crate::testing::creature_bodies;
 
+/// The creature bodies with the new bodies' variants the shipped data doesn't have yet: a jelly
+/// and an ooze, slimes of the other styles, and a hydra on a dragon's bones.
+pub(in super::super) fn with_variants(
+    mut bodies: crate::characters::bodies::Bodies,
+) -> crate::characters::bodies::Bodies {
+    let slime = bodies.get("slime").unwrap().clone();
+    for style in ["jelly", "ooze"] {
+        let mut b = slime.clone();
+        b.shape.insert("style".into(), style.into());
+        bodies.insert(style, b);
+    }
+    let mut hydra = bodies.get("dragon").unwrap().clone();
+    hydra.shape.remove("span");
+    for (k, v) in [("heads", 5.0), ("neck", 1.25), ("neckGirth", 0.6)] {
+        hydra.shape.insert(k.into(), v.into());
+    }
+    hydra.shape.insert("breath".into(), false.into());
+    bodies.insert("dragon-hydra", hydra);
+    bodies
+}
+
 /// Holds the frames of the fixture's cases on `skeletons` to the old client's, panicking with
 /// every difference.
 pub(in super::super) fn check(skeletons: &[&str]) {
@@ -25,9 +46,8 @@ pub(in super::super) fn check(skeletons: &[&str]) {
         if !skeletons.contains(&case["skeleton"].as_str().unwrap()) {
             continue;
         }
-        // A chimera keeps the old client's body, but its goat and snake heads are the new ones'.
         let body = case["look"]["body"].as_str().unwrap_or("");
-        if super::rebuilt(body, &bodies) || body.ends_with("chimera") {
+        if super::rebuilt(body, &bodies) {
             continue;
         }
         checked += 1;
@@ -220,7 +240,7 @@ pub(in super::super) fn check(skeletons: &[&str]) {
 /// painted from an area its coloration names, nothing of it is under the ground, and every
 /// role's clip poses it.
 pub(in super::super) fn check_rebuilt(skeletons: &[&str]) {
-    let bodies = creature_bodies();
+    let bodies = with_variants(creature_bodies());
     let mut failures = Vec::new();
     let mut checked = 0;
     for (name, body) in bodies.iter() {
