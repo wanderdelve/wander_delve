@@ -161,9 +161,15 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
     assert!(!testing::disabled(&harness, "Export…"), "a stopped Game exports");
     click(&mut harness, "Users and characters");
     testing::wait_until_shows(&mut harness, "Trusted");
-    assert!(harness.query_by_label_contains("admin · 1 character").is_some());
+    assert!(
+        harness
+            .query_by_label_contains("admin on this machine · 1 character")
+            .is_some(),
+        "Ada has no password to manage it from elsewhere with"
+    );
     harness.get_by_label_contains("Ada").click();
     testing::wait_until_shows(&mut harness, "Warrior · level 1");
+    assert!(harness.query_by_label_contains("needs a password").is_some());
     click(&mut harness, "Ban");
     testing::wait_for(&mut harness, "Unban");
     testing::wait_for(&mut harness, "Delete character");
@@ -172,10 +178,8 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
 
     click(&mut harness, "Unadmin");
     testing::wait_for(&mut harness, "Make admin");
-    assert!(
-        testing::disabled(&harness, "Make admin"),
-        "Ada has no password to log in as an admin with"
-    );
+    click(&mut harness, "Make admin");
+    testing::wait_for(&mut harness, "Unadmin");
 
     click(&mut harness, "Open it…");
     click(&mut harness, "Open with it");

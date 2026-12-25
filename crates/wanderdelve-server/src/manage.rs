@@ -582,9 +582,6 @@ pub enum Change {
 /// Why a claimed invite can't be taken back.
 pub const CLAIMED: &str = "that invite's been claimed: ban its player to keep them out";
 
-/// Why a player without a password can't be made an admin.
-pub const NEEDS_PASSWORD: &str = "an admin logs in with a password, and they haven't set one yet";
-
 /// Held while a call here holds a Game's lock, so calls from threads of the same app or server
 /// take turns, rather than one finding the Game locked by another and taking it as running.
 static MANAGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -682,13 +679,9 @@ pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
             Change::Ban(id) => saves.set_player_banned(*id, Some(&now)),
             Change::Unban(id) => saves.set_player_banned(*id, None),
             Change::ResetPassword(id) => saves.clear_password(*id),
-            Change::MakeAdmin(id) => {
-                let players = saves.players().map_err(|e| e.to_string())?;
-                if !players.iter().any(|p| p.id == *id && p.has_password) {
-                    return Err(NEEDS_PASSWORD.into());
-                }
-                saves.set_admin(*id, true)
-            }
+            // One with no password uses the admin commands in play, but manages the Game from
+            // another machine only once they set one.
+            Change::MakeAdmin(id) => saves.set_admin(*id, true),
             Change::Unadmin(id) => saves.set_admin(*id, false),
             Change::DeleteCharacter(id) => saves.set_character_deleted(*id, Some(&now)),
             Change::RestoreCharacter(id) => saves.set_character_deleted(*id, None),

@@ -792,7 +792,9 @@ impl ManageScreen {
                             1 => "1 character".to_string(),
                             n => format!("{n} characters"),
                         };
-                        if player.admin {
+                        if player.admin && !player.has_password {
+                            format!("admin on this machine · {characters}")
+                        } else if player.admin {
                             format!("admin · {characters}")
                         } else {
                             characters
@@ -979,14 +981,15 @@ impl ManageScreen {
                 }
                 unadmin
                     .on_disabled_hover_text("You can't stop being an admin while you're managing the Game.");
-            } else {
-                let make = ui.add_enabled(player.has_password, egui::Button::new("Make admin"));
-                if make.clicked() {
-                    self.make(ui.ctx(), target, Change::MakeAdmin(player.id));
-                }
-                make.on_disabled_hover_text("Admins log in with a password, and they haven't set one yet.");
+            } else if ui.button("Make admin").clicked() {
+                self.make(ui.ctx(), target, Change::MakeAdmin(player.id));
             }
         });
+        if player.admin && !player.has_password {
+            ui.label(theme::muted(
+                "They use the admin commands in play. Managing this Game from another machine needs a password, which they haven't set.",
+            ));
+        }
         ui.add_space(8.0);
         ui.label(theme::section("Characters"));
         let (reading, id) = (target.clone(), player.id);

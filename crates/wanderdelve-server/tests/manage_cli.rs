@@ -307,24 +307,31 @@ fn manage_calls_on_many_threads_take_turns_with_the_games_lock() {
 }
 
 #[test]
-fn only_a_player_with_a_password_is_made_an_admin() {
+fn a_player_with_no_password_is_made_an_admin_but_manages_remotely_only_with_one() {
+    use wanderdelve_protocol::login::Credentials;
+    use wanderdelve_server::auth::{admin_log_in, set_password};
     use wanderdelve_server::manage::{self, Change};
     let dir = tempfile::tempdir().unwrap();
     game_in(dir.path(), "mine", "Mine");
     let folder = dir.path().join("games/mine");
     players_in(&folder, &[("Ada", "stock-gameplay:warrior")]);
     let ada = manage::users(&folder).unwrap().players[0].id;
-    assert_eq!(
-        manage::change(&folder, &Change::MakeAdmin(ada)).unwrap_err(),
-        manage::NEEDS_PASSWORD
-    );
-    {
-        let game = wanderdelve_game::Game::read(&folder).unwrap();
-        let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
-        wanderdelve_server::auth::set_password(&saves, "Ada", "secret1").unwrap();
-    }
     manage::change(&folder, &Change::MakeAdmin(ada)).unwrap();
-    assert!(manage::users(&folder).unwrap().players[0].admin);
+    let player = manage::users(&folder).unwrap().players[0].clone();
+    assert!(player.admin && !player.has_password);
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
+    let login = |password: &str| Credentials {
+        name: "Ada".into(),
+        password: password.into(),
+        ..Default::default()
+    };
+    assert!(
+        admin_log_in(&saves, &login("")).is_err(),
+        "no password, no remote login"
+    );
+    set_password(&saves, "Ada", "secret1").unwrap();
+    assert_eq!(admin_log_in(&saves, &login("secret1")).unwrap(), ada);
 }
 
 #[test]
