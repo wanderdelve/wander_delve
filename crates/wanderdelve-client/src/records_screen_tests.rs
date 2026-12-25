@@ -1176,3 +1176,26 @@ fn a_creature_ability_of_its_own_is_added_set_played_and_removed() {
     assert!(saved(&mut harness, &dir, "abilities").is_empty());
     assert!(harness.query_by_label("Play").is_none());
 }
+
+#[test]
+fn a_class_takes_a_heal_curve_beside_its_level_curve() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Classes");
+    retype(&mut harness, "New class", "Cleric");
+    click(&mut harness, "Add class");
+    press(&mut harness, "More");
+    // Its curves in order: the level curve, the heal curve, then the auto-attack's.
+    assert!(harness.query_by_label_contains("Heal level curve").is_some());
+    harness
+        .get_all_by_label("Add point")
+        .nth(1)
+        .unwrap()
+        .scroll_to_me();
+    testing::settle(&mut harness);
+    harness.get_all_by_label("Add point").nth(1).unwrap().click();
+    testing::settle(&mut harness);
+    let class = saved(&mut harness, &dir, "classes")[0].clone();
+    assert_eq!(class["healCurve"], json!([[10, 1]]));
+    assert!(class.get("levelCurve").is_none(), "the level curve is its own");
+}

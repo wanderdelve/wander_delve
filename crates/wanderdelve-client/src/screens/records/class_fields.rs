@@ -258,6 +258,7 @@ pub(super) fn spec_fields(m: &Rc<Made>) -> Vec<Field> {
             })
             .adv(""),
         level_curve("levelCurve").adv(""),
+        level_curve("healCurve").label("heal level curve").adv(""),
         group("mastery", {
             let statuses = m.statuses.clone();
             move || {
@@ -462,6 +463,7 @@ pub(super) fn class_fields(m: &Rc<Made>) -> Vec<Field> {
         )
         .adv("overlays"),
         level_curve("levelCurve").adv("scaling"),
+        level_curve("healCurve").label("heal level curve").adv("scaling"),
         level_curve("autoAttackCurve")
             .label("auto-attack level curve")
             .adv("scaling"),
