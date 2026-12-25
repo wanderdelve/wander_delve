@@ -142,12 +142,27 @@ impl Copies {
 const NO_WAY: &str = "That doesn't lead anywhere.";
 
 impl super::layer::Layer {
-    /// Outside the way into a dungeon a character came by: its portal's end in the world, or its return
-    /// stone for one that came by a Linkstone.
+    /// The portal end joined to a stone that a character came into a dungeon by, when it came in by
+    /// one.
+    fn stone_portal(&self, came_in: &CameIn) -> Option<&wanderdelve_world::joins::StonePortal> {
+        let inside = |p: &In| matches!(p, In::Dungeon(d) if *d == came_in.dungeon);
+        let mut all = self.world.stone_portals.iter();
+        all.find(|j| !came_in.stone && j.end.name == came_in.way && inside(&j.end.place))
+    }
+
+    /// Outside the way into a dungeon a character came by: its portal's end in the world, the stone a
+    /// portal's joined to, or its return stone for one that came by a Linkstone.
     pub(super) fn door_of(&self, id: i64) -> Option<Position> {
         let came_in = self.came_in.get(&id)?;
         if came_in.stone {
             return self.by_return_stone(id);
+        }
+        if let Some(j) = self.stone_portal(came_in) {
+            let s = self.linkstones.iter().find(|s| s.name == j.stone)?;
+            return match &s.place {
+                In::Land(land) if self.world.has_continent(land) => Some(self.beside(s, land)),
+                _ => self.by_return_stone(id),
+            };
         }
         let dungeon = self.world.dungeons.get(&came_in.dungeon)?;
         let Way::Portal { world: out, .. } = dungeon.ways.iter().find(|w| w.id() == came_in.way)?;
@@ -168,6 +183,13 @@ impl super::layer::Layer {
             let mut stones = self.linkstones.iter().filter(inside);
             let s = stones.find(|s| s.name == came_in.way)?;
             return Some(self.beside(s, key));
+        }
+        if let Some(j) = self.stone_portal(came_in) {
+            return Some(Position {
+                continent: key.into(),
+                at: j.end.end.clear(),
+                yaw: j.end.end.yaw,
+            });
         }
         let dungeon = self.world.dungeons.get(&came_in.dungeon)?;
         let Way::Portal { inside, .. } = dungeon.ways.iter().find(|w| w.id() == came_in.way)?;

@@ -81,6 +81,16 @@ impl Walks {
         self.cellar.game.settle();
     }
 
+    /// A player's app sending message `m`.
+    fn says(&mut self, w: &Walker, m: serde_json::Value) {
+        self.cellar.game.handle(Event::Message {
+            id: w.id,
+            session: w.session,
+            message: client(&m.to_string()),
+        });
+        self.cellar.game.settle();
+    }
+
     fn at(&self, w: &Walker) -> (String, [f64; 3]) {
         let key = place(&self.cellar.game, w.id);
         (
@@ -367,5 +377,70 @@ fn a_ghost_walking_into_the_dungeon_its_body_lies_in_comes_back_to_life_at_the_d
     assert!(
         game.player(1).unwrap().corpse.is_none(),
         "with no body left lying"
+    );
+}
+
+#[test]
+fn a_stone_goes_to_the_portal_end_its_joined_to_and_walking_out_by_it_brings_you_to_the_stone() {
+    let town = [116.0, 10.0, 150.0];
+    let mut walks = Walks::changed(|package| {
+        let mut world = package
+            .records
+            .get("world", "settings")
+            .cloned()
+            .unwrap_or_default();
+        world.insert("joins".into(), serde_json::json!([["gate", "town"]]));
+        package.records.insert("world", "settings", world).unwrap();
+        let stone = serde_json::json!({"id": "town", "name": "town", "at": town, "open": true});
+        let land = package.lands.get_mut("main").unwrap();
+        land.records.remove("portals", "door");
+        land.records
+            .insert("linkstones", "town", stone.as_object().unwrap().clone())
+            .unwrap();
+        let inside = package.dungeons.get_mut(DUNGEON).unwrap();
+        let door = inside.records.get_mut("portals", "door").unwrap();
+        door.insert("name".into(), "gate".into());
+        door.insert("open".into(), true.into());
+    });
+    let cellar = walks.cellar.game.world.dungeons[DUNGEON].name.clone();
+    let mut ada = walks.play(1, "Ada");
+    walks.cellar.game.player_mut(1).unwrap().level = 3;
+    ada.conn.heard();
+    walks.says(
+        &ada,
+        serde_json::json!({"type": "useObject", "key": "linkstone:town"}),
+    );
+    let heard = ada.conn.heard();
+    let list = heard
+        .iter()
+        .find(|m| m["type"] == "linkstone")
+        .unwrap_or_else(|| panic!("no list: {heard:?}"));
+    assert_eq!(list["places"][0]["key"], "portal:gate");
+    assert_eq!(list["places"][0]["name"], cellar.as_str());
+    walks.says(
+        &ada,
+        serde_json::json!({"type": "travel", "from": "linkstone:town", "to": "portal:gate"}),
+    );
+    assert_eq!(errors(&ada.conn.heard()), Vec::<String>::new());
+    assert_eq!(
+        walks.at(&ada),
+        (DUNGEON.into(), IN),
+        "in front of the end, as if walked through"
+    );
+
+    for z in [126.0, 128.0, 130.5] {
+        walks.step(&ada, z);
+    }
+    let (place, at) = walks.at(&ada);
+    assert_eq!(place, "main", "out by the stone");
+    assert!(
+        (at[0] - town[0]).hypot(at[2] - town[2]) < 6.0,
+        "beside it: {at:?}"
+    );
+    let door = walks.cellar.game.combat.state.door_of(1).expect("a way out");
+    assert_eq!(door.continent, "main");
+    assert!(
+        (door.at[0] - town[0]).hypot(door.at[2] - town[2]) < 6.0,
+        "the copy's door is the stone"
     );
 }

@@ -1,6 +1,7 @@
 //! Portals: a step into one end brings a player out at the other. The server goes by the steps it
 //! accepts, so no one asks to go through; a portal that won't have a player stops it at its surface,
-//! and so does an open end nothing's joined to.
+//! and so does an open end nothing's joined to. An end the World joins to a Linkstone brings a
+//! player out beside the stone.
 //! Each app's told which portals won't have its player and why, so it says so itself.
 
 use wanderdelve_combat::death::Corpse;
@@ -60,6 +61,15 @@ impl Game {
             return false;
         };
         let Some(into) = self.portal_between(&key, from, to) else {
+            let world = self.world.clone();
+            let mut to_stones = world.stone_portals.iter().filter(|j| j.end.is_in(&key));
+            if let Some(j) = to_stones.find(|j| j.end.end.touches(from, to)) {
+                if let Err(why) = self.out_by_stone(id, j) {
+                    self.stop_at_portal(id);
+                    self.answer(id, "error", &why);
+                }
+                return true;
+            }
             let mut dormant = self.world.dormant.iter().filter(|e| e.is_in(&key));
             if dormant.any(|e| e.end.touches(from, to)) {
                 self.stop_at_portal(id);

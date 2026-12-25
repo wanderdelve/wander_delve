@@ -30,13 +30,12 @@ pub(super) fn cellar_with(clock: Option<Clock>) -> Cellar {
     cellar_changed(clock, |_| {})
 }
 
-/// The cellar, its World changed by `change` before it's read.
+/// The cellar, its World changed by `change`, after the test's settings and classes, before it's read.
 pub(super) fn cellar_changed(
     clock: Option<Clock>,
     change: impl FnOnce(&mut wanderdelve_source::Package),
 ) -> Cellar {
     let mut package = testing::dungeon_world();
-    change(&mut package);
     let cellar = package.dungeons.get_mut(DUNGEON).unwrap();
     cellar.settings.insert("levels".into(), serde_json::json!([2, 3]));
     put_records(
@@ -56,6 +55,7 @@ pub(super) fn cellar_changed(
             ),
         ],
     );
+    change(&mut package);
     let (dir, _, set) = testing::set_with(&mut package);
     let world = World::read_package(set, &package.manifest.slug).unwrap();
     let mut game = Game::new(Arc::new(world), None);

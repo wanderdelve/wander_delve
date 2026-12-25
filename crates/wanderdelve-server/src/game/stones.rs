@@ -7,12 +7,15 @@ use wanderdelve_protocol::messages::{LinkPlace, LinkstoneFromServer, ServerMessa
 use wanderdelve_protocol::rails::Position;
 use wanderdelve_saves::CameIn;
 use wanderdelve_world::dungeons::{Dungeon, Place, place_of};
+use wanderdelve_world::joins::StonePortal;
 use wanderdelve_world::linkstones::Linkstone;
 
 use super::Game;
 
 /// What a Linkstone's key starts with, before its name.
 pub const LINKSTONE_PREFIX: &str = "linkstone:";
+/// What a portal end's key in a stone's list starts with, before its name.
+pub const PORTAL_PREFIX: &str = "portal:";
 /// How near a Linkstone's middle a player has to stand to use it, in feet: a little farther than
 /// its app has it.
 pub const LINKSTONE_REACH_FT: f64 = 18.0;
@@ -79,20 +82,47 @@ impl Game {
             .cloned()
     }
 
-    /// The Linkstones `s` is connected to that the World has, as its list shows them to a player.
+    /// The Linkstones `s` is connected to that the World has, and the portal ends joined to it, as its
+    /// list shows them to a player.
     fn places_from(&self, id: i64, s: &Linkstone) -> Vec<LinkPlace> {
         let to = self.combat.state.linkstones.iter().filter(|o| s.connects_to(o));
         let mut all: Vec<LinkPlace> = to.filter_map(|o| self.link_place(id, o)).collect();
+        let ends = self.world.stone_portals.iter().filter(|j| j.stone == s.name);
+        all.extend(ends.filter_map(|j| self.portal_place(id, j)));
         all.sort_by(|a, b| (&a.name, &a.key).cmp(&(&b.name, &b.key)));
         all
     }
 
     /// A Linkstone as a place for a player to go, or None for one on a Land the World hasn't got.
     fn link_place(&self, id: i64, s: &Linkstone) -> Option<LinkPlace> {
-        let (place, about, why) = match &s.place {
+        let (place, about, why) = self.place_shown(id, &s.place)?;
+        Some(LinkPlace {
+            key: format!("{LINKSTONE_PREFIX}{}", s.name),
+            name: s.title.clone().unwrap_or(place),
+            about,
+            why: why.unwrap_or_default(),
+        })
+    }
+
+    /// A portal end joined to a stone as a place for a player to go, or None for one on a Land the
+    /// World hasn't got.
+    fn portal_place(&self, id: i64, j: &StonePortal) -> Option<LinkPlace> {
+        let (name, about, why) = self.place_shown(id, &j.end.place)?;
+        Some(LinkPlace {
+            key: format!("{PORTAL_PREFIX}{}", j.end.name),
+            name,
+            about,
+            why: why.unwrap_or_default(),
+        })
+    }
+
+    /// A place's name, what more's said of it and why a player can't go there now, or None for a
+    /// Land the World hasn't got.
+    fn place_shown(&self, id: i64, place: &Place) -> Option<(String, String, Option<String>)> {
+        match place {
             Place::Land(land) => {
                 let land = self.world.continents.iter().find(|c| c.key == *land)?;
-                (&land.name, String::new(), None)
+                Some((land.name.clone(), String::new(), None))
             }
             Place::Dungeon(dungeon) => {
                 let d = self.world.dungeons.get(dungeon)?;
@@ -100,15 +130,9 @@ impl Game {
                     Some(_) => None,
                     None => self.kept_from(id, dungeon),
                 };
-                (&d.name, about(d), why)
+                Some((d.name.clone(), about(d), why))
             }
-        };
-        Some(LinkPlace {
-            key: format!("{LINKSTONE_PREFIX}{}", s.name),
-            name: s.title.clone().unwrap_or_else(|| place.clone()),
-            about,
-            why: why.unwrap_or_default(),
-        })
+        }
     }
 
     /// The copy of `dungeon` a player's in, when it's in one.
@@ -165,6 +189,19 @@ impl Game {
             return;
         }
         let there = self.places_from(id, &s).into_iter().any(|p| p.key == to);
+        if let Some(name) = to.strip_prefix(PORTAL_PREFIX) {
+            let joined = self
+                .world
+                .stone_portals
+                .iter()
+                .find(|j| j.stone == s.name && j.end.name == name);
+            let Some(j) = joined.filter(|_| there).cloned() else {
+                self.answer(id, "error", "That Linkstone doesn't go there.");
+                return;
+            };
+            let went = self.travel_to_portal(id, &j);
+            return self.went_by(id, &s, went);
+        }
         let named = |o: &&Linkstone| to.strip_prefix(LINKSTONE_PREFIX) == Some(&o.name);
         let Some(to) = self
             .combat
@@ -199,10 +236,78 @@ impl Game {
                 }
             },
         };
+        self.went_by(id, &s, went);
+    }
+
+    /// Keeps stone `s` as a player's return stone once it's gone by it from out in the world, or says
+    /// why it couldn't go.
+    fn went_by(&mut self, id: i64, s: &Linkstone, went: Result<(), String>) {
         match went {
             Ok(()) if matches!(s.place, Place::Land(_)) => self.keep_return_stone(id, &s.name),
             Ok(()) => {}
             Err(why) => self.answer(id, "error", &why),
+        }
+    }
+
+    /// Puts a player in front of portal end `j`, in its copy of the dungeon it's in, as if it had
+    /// walked through it; or says why it can't go.
+    fn travel_to_portal(&mut self, id: i64, j: &StonePortal) -> Result<(), String> {
+        let end = j.end.end;
+        match &j.end.place {
+            Place::Land(land) => {
+                self.come_out(id, land, &end);
+                Ok(())
+            }
+            Place::Dungeon(dungeon) => match self.copy_in(id, dungeon) {
+                Some(key) => {
+                    self.come_out(id, &key, &end);
+                    Ok(())
+                }
+                None => {
+                    let came_in = CameIn {
+                        dungeon: dungeon.clone(),
+                        way: j.end.name.clone(),
+                        stone: false,
+                    };
+                    self.come_into(id, came_in, |game, key| game.come_out(id, key, &end))
+                }
+            },
+        }
+    }
+
+    /// Brings a player who's walked into portal end `j` out beside the stone it's joined to, in its
+    /// copy of the dungeon the stone's in; or says why it can't go.
+    pub(super) fn out_by_stone(&mut self, id: i64, j: &StonePortal) -> Result<(), String> {
+        let stones = &self.combat.state.linkstones;
+        let s = stones
+            .iter()
+            .find(|s| s.name == j.stone)
+            .cloned()
+            .ok_or("That doesn't lead anywhere.")?;
+        let beside = |game: &mut Game, key: &str| {
+            let p = game.combat.state.beside(&s, key);
+            game.arrive(id, key, p.at, p.yaw);
+        };
+        match &s.place {
+            Place::Land(land) if self.world.has_continent(land) => {
+                beside(self, land);
+                Ok(())
+            }
+            Place::Land(_) => Err("That doesn't lead anywhere.".into()),
+            Place::Dungeon(dungeon) => match self.copy_in(id, dungeon) {
+                Some(key) => {
+                    beside(self, &key);
+                    Ok(())
+                }
+                None => {
+                    let came_in = CameIn {
+                        dungeon: dungeon.clone(),
+                        way: s.name.clone(),
+                        stone: true,
+                    };
+                    self.come_into(id, came_in, beside)
+                }
+            },
         }
     }
 
