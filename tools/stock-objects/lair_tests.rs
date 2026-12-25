@@ -23,7 +23,7 @@ fn footprint(name: &str) -> [f64; 2] {
 #[test]
 fn every_lair_object_builds_with_tags() {
     let all = build();
-    assert_eq!(all.len(), 19);
+    assert_eq!(all.len(), 39);
     for m in &all {
         let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
         wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
@@ -84,4 +84,75 @@ fn the_wall_gouges_cut_its_front_face() {
         .unwrap();
     assert_eq!(m.pieces.iter().filter(|p| p.cut).count(), 4);
     assert!(m.pieces.iter().all(|p| p.at[0] - p.size[0] / 2. >= -0.5));
+}
+
+fn height(name: &str) -> f64 {
+    prepared(name)["height"].as_f64().unwrap()
+}
+
+#[test]
+fn scatter_lies_low_and_hand_things_are_hand_sized() {
+    for name in [
+        "scattered coins 1",
+        "scattered coins 2",
+        "scattered coins 3",
+        "loose gems 1",
+        "loose gems 2",
+        "gnawed bones 1",
+        "gnawed bones 2",
+        "broken spear tips 1",
+        "broken spear tips 2",
+        "jewellery scatter 1",
+        "jewellery scatter 2",
+        "egg shell bits 1",
+        "egg shell bits 2",
+        "shed claw",
+        "broken fang",
+        "half-melted sword",
+    ] {
+        let h = height(name);
+        assert!(h < 0.5, "{name} is {h} ft tall");
+    }
+    for name in ["spilled adventurer's pack", "dented helm"] {
+        let h = height(name);
+        assert!(h > 0.2 && h < 1.5, "{name} is {h} ft tall");
+    }
+}
+
+#[test]
+fn coins_and_gems_are_small_and_lie_in_clumps() {
+    for name in [
+        "scattered coins 1",
+        "scattered coins 2",
+        "scattered coins 3",
+        "loose gems 1",
+        "loose gems 2",
+    ] {
+        let m = build().into_iter().find(|m| m.name == name).unwrap();
+        let n = m.pieces.len();
+        assert!((6..=20).contains(&n), "{name} has {n} bits");
+        for p in &m.pieces {
+            assert!(p.size[0] < 0.5, "{name} has a bit {} across", p.size[0]);
+        }
+    }
+    let [w1, _] = footprint("scattered coins 1");
+    let [w3, _] = footprint("scattered coins 3");
+    assert!(w3 > w1 * 1.5, "{w1} then {w3}");
+}
+
+#[test]
+fn shell_bits_take_the_dragon_colours_first() {
+    for name in ["egg shell bits 1", "egg shell bits 2"] {
+        let d = prepared(name);
+        assert_eq!(d["palette"][0]["name"], "scale", "{name}");
+    }
+}
+
+#[test]
+fn the_burning_things_give_a_flickering_light() {
+    for name in ["smouldering bedding", "scorch puddle"] {
+        let m = build().into_iter().find(|m| m.name == name).unwrap();
+        assert_eq!(m.fields["light"]["motion"], "flicker", "{name}");
+        assert!(m.tags.contains(&"light"), "{name}");
+    }
 }

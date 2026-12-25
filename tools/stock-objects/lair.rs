@@ -10,6 +10,8 @@
 
 use crate::kit::*;
 use crate::remains::{bone, skull};
+use crate::volcanic::{embers, plume};
+use serde_json::json;
 use std::f64::consts::{PI, TAU};
 use wanderdelve_render::objects::tubes::Tube;
 
@@ -94,6 +96,7 @@ pub fn build() -> Vec<Made> {
             .see_through()
             .tagged(&["gold", "treasure", "burnt", "floor", "dragon", "lair"]),
     );
+    all.extend(small());
     all
 }
 
@@ -932,4 +935,841 @@ fn melted_gold() -> Made {
             .turned([40., 0., 75.]),
     );
     made("melted gold", pieces).first(&[Paint::Gold, Paint::Bronze, Paint::Char])
+}
+
+// The small dressing: what's left lying about a lair, coin-sized to helm-sized.
+
+/// Gold gone dull with grime.
+const OLD_GOLD: Paint = Paint::Fixed("#a8862e");
+/// Silver tarnished grey.
+const SILVER: Paint = Paint::Fixed("#8e9496");
+const SAPPHIRE: Paint = Paint::Fixed("#3a5ac8");
+const EMERALD: Paint = Paint::Fixed("#2a9a5e");
+const AMETHYST: Paint = Paint::Fixed("#8a4ab8");
+const TOPAZ: Paint = Paint::Fixed("#e2a83a");
+const GEMS: [Paint; 5] = [RUBY, SAPPHIRE, EMERALD, AMETHYST, TOPAZ];
+const PEARL: Paint = Paint::Fixed("#ece4d2");
+/// Bone left lying long enough to yellow.
+const OLD_BONE: Paint = Paint::Fixed("#c2b592");
+/// The dark of marrow, tooth pits and gnawed ends.
+const MARROW: Paint = Paint::Fixed("#6e4a3c");
+/// Blood dried brown.
+const OLD_BLOOD: Paint = Paint::Fixed("#4e2a24");
+/// The inside of a dragon's eggshell, pale and dull.
+const SHELL_INSIDE: Paint = Paint::Fixed("#d8b8a0");
+/// An egg's membrane dried to a crackled film.
+const DRY_MEMBRANE: Paint = Paint::Fixed("#9a9a6a");
+/// Smoke off smouldering straw.
+const SMOKE: Paint = Paint::Fixed("#6e6660");
+/// Straw singed brown.
+const SINGED: Paint = Paint::Fixed("#6e5634");
+/// Stone fused glassy black by dragonfire.
+const FUSED: Paint = Paint::Fixed("#2e2a30");
+/// A dragon's claw, dark horn.
+const CLAW: Paint = Paint::Fixed("#4a3e38");
+/// Steel's heat colours, straw and blue, where fire nearly reached.
+const TEMPER_STRAW: Paint = Paint::Fixed("#b89a5a");
+const TEMPER_BLUE: Paint = Paint::Fixed("#5a5a8e");
+/// Fire still licking at a scorch.
+const FIRE: &str = "#ff8a2a";
+
+fn small() -> Vec<Made> {
+    let mut all = vec![];
+    let scatter = |m: Made| m.walk_through().see_through().low_blocking();
+    for m in set(NAME, "scattered coins", 3, scattered_coins) {
+        all.push(
+            scatter(m.first(&[Paint::Gold, Paint::Bronze]))
+                .tagged(&["coins", "gold", "treasure", "scatter", "lair"]),
+        );
+    }
+    for m in set(NAME, "loose gems", 2, loose_gems) {
+        all.push(scatter(m.first(&[Paint::Gold])).tagged(&["gems", "jewels", "treasure", "scatter", "lair"]));
+    }
+    for m in set(NAME, "gnawed bones", 2, gnawed_bones) {
+        all.push(
+            scatter(m.first(&[OLD_BONE, Paint::Bone]))
+                .tagged(&["bones", "gnawed", "remains", "scatter", "lair"]),
+        );
+    }
+    for m in set(NAME, "broken spear tips", 2, spear_tips) {
+        all.push(
+            scatter(m.first(&[Paint::Worn, Paint::Rusty, Paint::DarkWood]))
+                .tagged(&["spear", "weapon", "broken", "scatter", "lair"]),
+        );
+    }
+    for m in set(NAME, "jewellery scatter", 2, jewellery_scatter) {
+        all.push(scatter(m.first(&[Paint::Gold, SILVER])).tagged(&[
+            "jewellery",
+            "rings",
+            "gold",
+            "treasure",
+            "scatter",
+            "lair",
+        ]));
+    }
+    for m in set(NAME, "egg shell bits", 2, egg_shell_bits) {
+        all.push(
+            scatter(m.first(&[Paint::Scale, Paint::ScaleLight]))
+                .tagged(&["egg", "shell", "dragon", "hatched", "scatter", "lair"]),
+        );
+    }
+    all.push(scatter(spilled_pack()).tagged(&["pack", "adventurer", "remains", "loot", "lair"]));
+    all.push(scatter(dented_helm()).tagged(&["helm", "armour", "bitten", "remains", "lair"]));
+    all.push(scatter(half_melted_sword()).tagged(&["sword", "weapon", "melted", "burnt", "dragon", "lair"]));
+    all.push(
+        scatter(smouldering_bedding())
+            .with(
+                "light",
+                json!({"color": "#ff8a40", "motion": "flicker", "radius": 7, "strength": 0.45, "at": [0.3, 0.5, 0.2]}),
+            )
+            .tagged(&["bedding", "straw", "fur", "nest", "smoke", "fire", "light", "lair"]),
+    );
+    all.push(
+        scatter(scorch_puddle())
+            .with(
+                "light",
+                json!({"color": FIRE, "motion": "flicker", "radius": 8, "strength": 0.55, "at": [1.0, 0.6, 0.3]}),
+            )
+            .tagged(&["scorch", "burnt", "fire", "dragon", "floor", "light", "lair"]),
+    );
+    all.push(scatter(shed_claw()).tagged(&["claw", "dragon", "remains", "lair"]));
+    all.push(scatter(broken_fang()).tagged(&["fang", "tooth", "dragon", "remains", "lair"]));
+    // Small bits are drawn no thinner than a piece may be.
+    for m in &mut all {
+        for p in &mut m.pieces {
+            p.size = p.size.map(|v| v.max(THINNEST_FT));
+        }
+    }
+    all
+}
+
+/// Where `[x, z]` goes when turned `yaw` degrees about up, as a piece's turn turns it.
+fn yawed([x, z]: [f64; 2], yaw: f64) -> [f64; 2] {
+    let (s, c) = yaw.to_radians().sin_cos();
+    [x * c + z * s, -x * s + z * c]
+}
+
+/// A point `[x, y, z]` along a thing lying at `at` turned `yaw`, its length along x.
+fn along(at: [f64; 3], yaw: f64, [x, y, z]: [f64; 3]) -> [f64; 3] {
+    let [dx, dz] = yawed([x, z], yaw);
+    [at[0] + dx, at[1] + y, at[2] + dz]
+}
+
+/// Where a bit of a clump lies, in a patch `w` by `d`: bunched toward its -x side when `side`,
+/// or toward its middle, thinning out.
+fn spot(s: &mut Steady, [w, d]: [f64; 2], side: bool) -> [f64; 2] {
+    let u = s.next(0., 1.);
+    if side {
+        let x = (u.powf(1.8) - 0.5) * w;
+        let z = s.next(-0.5, 0.5) * d * (1. - 0.5 * u);
+        [x, z]
+    } else {
+        let [x, z] = round(u.powf(1.6) * 0.5, s.next(0., 360.));
+        [x * w, z * d]
+    }
+}
+
+/// A flat ragged patch `w` by `d` at `at`, lying just over the floor.
+fn patch(s: &mut Steady, w: f64, d: f64, at: [f64; 3], paint: Paint) -> Piece {
+    let n = 9;
+    let outline: Vec<[f64; 2]> = (0..n)
+        .map(|i| {
+            let a = (i as f64 / n as f64 * 360. + s.next(-12., 12.)).to_radians();
+            let r = 0.5 * s.next(0.55, 1.0);
+            [r * a.cos(), r * a.sin()]
+        })
+        .collect();
+    Piece::new("polygon", [w, 0.1, d], at, paint)
+        .with("outline", json!(outline))
+        .turned([s.next(0., 360.), 0., 0.])
+}
+
+/// A lump `w` across and `h` high sitting at (x, z), a little sunk in the floor.
+fn lump(s: &mut Steady, w: f64, h: f64, [x, z]: [f64; 2], paint: Paint) -> Piece {
+    let (w, h) = (w.max(0.1), h.max(0.1));
+    let d = (w * s.next(0.7, 1.0)).max(0.1);
+    dodecahedron([w, h, d], [x, h * 0.38, z], paint).turned([
+        s.next(0., 360.),
+        s.next(-15., 15.),
+        s.next(-15., 15.),
+    ])
+}
+
+/// A coin two or three inches across lying at (x, z), tipped `tilt` degrees off flat.
+fn small_coin(s: &mut Steady, [x, z]: [f64; 2], tilt: f64, paint: Paint) -> Piece {
+    let y = 0.05 + tilt.to_radians().sin() * 0.07;
+    post(0.2, 0.1, [x, y, z], paint).turned([s.next(0., 360.), 0., tilt])
+}
+
+/// A hoop `r` across its middle line, its band `t` round, from angle `from` to `to` degrees: lying
+/// flat at `at`, tipped `tilt` degrees about its x axis, then turned `yaw`.
+fn hoop(at: [f64; 3], r: f64, t: f64, tilt: f64, yaw: f64, [from, to]: [f64; 2]) -> Tube {
+    let n = (((to - from) / 30.).ceil() as usize).max(2);
+    let (ts, tc) = tilt.to_radians().sin_cos();
+    tube(
+        (0..=n)
+            .map(|i| {
+                let a = (from + (to - from) * i as f64 / n as f64).to_radians();
+                let (x, z) = (r * a.cos(), r * a.sin());
+                let [px, py, pz] = along(at, yaw, [x, z * ts, z * tc]);
+                [px, py, pz, t]
+            })
+            .collect(),
+    )
+}
+
+/// Scattered coins: gold coins with some bronze and dull old gold among them, most lying flat,
+/// one rolled onto its edge. They bunch to one side, spilling out of a purse slit open in the
+/// second; the third lies round its middle, with a short stack still standing in it.
+fn scattered_coins(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let n = [8, 12, 16][k - 1];
+    let w = [1.2, 2.2, 3.2][k - 1];
+    let mut pieces = vec![];
+    if k == 2 {
+        let at = [-w * 0.5, 0.11, 0.];
+        pieces.push(sphere([0.42, 0.26, 0.34], at, Paint::Leather).turned([20., 0., 8.]));
+        pieces
+            .push(cuboid([0.1, 0.1, 0.2], [at[0] + 0.08, 0.2, 0.02], Paint::Stitching).turned([20., 0., 0.]));
+    }
+    for i in 0..n {
+        let at = spot(s, [w, w * 0.7], k < 3);
+        let paint = match i % 6 {
+            1 => OLD_GOLD,
+            3 => Paint::Bronze,
+            5 if k > 1 => SILVER,
+            _ => Paint::Gold,
+        };
+        let tilt = if i == 3 { 82. } else { s.next(0., 12.) };
+        pieces.push(small_coin(s, at, tilt, paint));
+    }
+    if k == 3 {
+        let [x, z] = [w * 0.12, -0.15];
+        for j in 0..4 {
+            let paint = if j == 1 { OLD_GOLD } else { Paint::Gold };
+            pieces.push(post(
+                0.2,
+                0.1,
+                [
+                    x + s.next(-0.02, 0.02),
+                    0.05 + j as f64 * 0.1,
+                    z + s.next(-0.02, 0.02),
+                ],
+                paint,
+            ));
+        }
+    }
+    pieces
+}
+
+/// Loose gems: rubies, sapphires, emeralds, amethysts and topaz, rough, cut and tumbled, one
+/// bigger than the rest. In the second, the gold setting they were prised out of lies empty
+/// among them, with a few coins.
+fn loose_gems(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let n = [7, 11][k - 1];
+    let w = [0.9, 1.6][k - 1];
+    let mut pieces = vec![];
+    for i in 0..n {
+        let [x, z] = spot(s, [w, w * 0.7], k == 1);
+        let c = s.next(0.1, 0.18) * if i == 0 { 1.5 } else { 1. };
+        let paint = GEMS[(i + k) % 5];
+        let yaw = s.next(0., 360.);
+        pieces.push(match i % 3 {
+            0 => dodecahedron([c, c * 0.75, c], [x, c * 0.32, z], paint).turned([yaw, 0., 0.]),
+            1 => pyramid([c, c * 1.2, c], [x, c * 0.42, z], paint).turned([yaw, 0., 95.]),
+            _ => cuboid([c, c * 0.6, c], [x, c * 0.28, z], paint).turned([yaw + 45., 0., s.next(-20., 20.)]),
+        });
+    }
+    if k == 2 {
+        let at = [w * 0.3, 0.05, 0.1];
+        pieces.push(tubes(
+            &[hoop(at, 0.14, 0.04, 0., 0., [0., 360.])],
+            OLD_GOLD,
+            Section::POLE,
+        ));
+        pieces.push(post(0.18, 0.1, [at[0], 0.04, at[2]], Paint::Stitching));
+        for i in 0..3 {
+            let [x, z] = spot(s, [w, w * 0.6], false);
+            let paint = if i == 1 { Paint::Bronze } else { Paint::Gold };
+            let tilt = s.next(0., 10.);
+            pieces.push(small_coin(s, [x, z], tilt, paint));
+        }
+    }
+    pieces
+}
+
+/// A long bone `long` and `d` across lying at (x, z) turned `yaw`, cracked open for its marrow:
+/// a knob at one end, the shaft splintered to a point at the other with the dark of the marrow
+/// showing, tooth pits in the knob.
+fn split_bone(long: f64, d: f64, [x, z]: [f64; 2], yaw: f64) -> Vec<Piece> {
+    let at = [x, d / 2., z];
+    vec![
+        rod(d, long, at, OLD_BONE, yaw, 0.),
+        sphere(
+            [d * 2., d * 1.6, d * 2.],
+            along(at, yaw, [-long / 2., 0.03, 0.]),
+            OLD_BONE,
+        ),
+        pyramid(
+            [d, d * 2.4, d * 0.8],
+            along(at, yaw, [long / 2. + d * 1.1, -0.01, d * 0.2]),
+            OLD_BONE,
+        )
+        .turned([yaw, 0., -90.]),
+        sphere(
+            [d * 0.7, d * 0.7, d * 0.9],
+            along(at, yaw, [long / 2., 0.02, -d * 0.15]),
+            MARROW,
+        ),
+    ]
+}
+
+/// Splintered, gnawed bones: long bones cracked open for their marrow, splinters and chips of
+/// bone round them, a smaller bone left whole, all yellowed. The second has a third cracked bone,
+/// tooth pits in a knob, and a stain of old blood under them.
+fn gnawed_bones(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let w = [1.8, 2.6][k - 1];
+    let mut pieces = vec![];
+    if k == 2 {
+        pieces.push(patch(s, 1.6, 1.2, [-0.3, 0.02, 0.], OLD_BLOOD));
+    }
+    let cracked = [2, 3][k - 1];
+    for i in 0..cracked {
+        let [x, z] = spot(s, [w * 0.7, w * 0.5], true);
+        let long = s.next(0.8, 1.2);
+        pieces.extend(split_bone(
+            long,
+            s.next(0.11, 0.14),
+            [x, z],
+            s.next(0., 360.) + i as f64 * 70.,
+        ));
+    }
+    if k == 2 {
+        let [x, z] = [pieces[2].at[0], pieces[2].at[2]];
+        for (dx, dz) in [(0.04, 0.06), (-0.05, -0.04)] {
+            pieces.push(sphere([0.1, 0.1, 0.1], [x + dx, 0.2, z + dz], MARROW));
+        }
+    }
+    let [x, z] = spot(s, [w, w * 0.6], true);
+    pieces.extend(bone(0.6, 0.1, [x, 0.06, z], s.next(0., 180.)));
+    for i in 0..[6, 8][k - 1] {
+        let [x, z] = spot(s, [w, w * 0.7], true);
+        if i % 3 == 2 {
+            pieces.push(lump(s, 0.12, 0.1, [x, z], OLD_BONE));
+        } else {
+            let long = s.next(0.22, 0.45);
+            pieces.push(pyramid([0.1, long, 0.1], [x, 0.05, z], OLD_BONE).turned([
+                s.next(0., 360.),
+                0.,
+                -90.,
+            ]));
+        }
+    }
+    pieces
+}
+
+/// A spear's head broken off at (x, z), pointing `yaw`: its leaf-shaped iron blade lying flat,
+/// the socket, a stub of shaft splintered at its end. When `bent`, its point is bent up.
+fn spear_tip(s: &mut Steady, [x, z]: [f64; 2], yaw: f64, shaft: f64, bent: bool, blade: Paint) -> Vec<Piece> {
+    let at = [x, 0.06, z];
+    let long = s.next(0.5, 0.7);
+    let mut pieces = vec![
+        rod(0.12, 0.26, at, Paint::Rusty, yaw, 0.),
+        rod(
+            0.1,
+            shaft,
+            along(at, yaw, [-0.12 - shaft / 2., 0., 0.]),
+            Paint::DarkWood,
+            yaw,
+            0.,
+        ),
+        pyramid(
+            [0.1, 0.2, 0.1],
+            along(at, yaw, [-0.12 - shaft - 0.08, 0., 0.02]),
+            Paint::Weathered,
+        )
+        .turned([yaw, 0., 90.]),
+    ];
+    if bent {
+        let half = long * 0.4;
+        pieces.push(
+            cone(
+                [0.1, half * 2., 0.24],
+                along(at, yaw, [0.13 + half * 0.5, 0., 0.]),
+                blade,
+            )
+            .turned([yaw, 0., -90.]),
+        );
+        pieces.push(
+            cone(
+                [0.1, long * 0.5, 0.14],
+                along(at, yaw, [0.13 + half * 1.3, 0.1, 0.]),
+                blade,
+            )
+            .turned([yaw, 0., -55.]),
+        );
+    } else {
+        pieces.push(
+            cone(
+                [0.1, long, 0.24],
+                along(at, yaw, [0.13 + long / 2., 0., 0.]),
+                blade,
+            )
+            .turned([yaw, 0., -90.]),
+        );
+    }
+    pieces
+}
+
+/// Broken spear tips: iron heads snapped off their shafts, one rusted through, a few splinters
+/// of shaft lying by. The second has three heads, one bent where it struck something hard.
+fn spear_tips(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let mut pieces = vec![];
+    let heads: &[([f64; 2], f64, f64, bool, Paint)] = if k == 1 {
+        &[
+            ([-0.3, -0.2], 20., 0.55, false, Paint::Worn),
+            ([0.4, 0.35], 150., 0.25, false, Paint::Rusty),
+        ]
+    } else {
+        &[
+            ([-0.6, -0.3], 35., 0.7, false, Paint::Worn),
+            ([0.5, 0.4], 200., 0.3, true, Paint::Worn),
+            ([0.2, -0.7], 290., 0.2, false, Paint::Rusty),
+        ]
+    };
+    for &(at, yaw, shaft, bent, blade) in heads {
+        pieces.extend(spear_tip(s, at, yaw, shaft, bent, blade));
+    }
+    for _ in 0..[3, 4][k - 1] {
+        let [x, z] = spot(s, [2., 1.4], false);
+        pieces.push(rod(
+            0.1,
+            s.next(0.25, 0.5),
+            [x, 0.05, z],
+            Paint::Weathered,
+            s.next(0., 360.),
+            0.,
+        ));
+    }
+    if k == 2 {
+        pieces.push(rod(0.1, 0.9, [-0.2, 0.05, 0.6], Paint::DarkWood, 75., 0.));
+    }
+    pieces
+}
+
+/// Jewellery scattered where a hoard was pawed through: rings of gold and tarnished silver, one
+/// set with a stone, a string of pearls broken with its pearls rolled away, a tangle of gold
+/// chain and a brooch. The second has a circlet snapped in two, a bracelet, an earring and a
+/// torn chain with its pendant still on.
+fn jewellery_scatter(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let mut pieces = vec![];
+    let mut gold = vec![];
+    let mut silver = vec![];
+    for i in 0..[3, 4][k - 1] {
+        let [x, z] = spot(s, [1.6, 1.0], false);
+        let ring = hoop(
+            [x, 0.05, z],
+            0.06,
+            0.03,
+            s.next(0., 15.),
+            s.next(0., 360.),
+            [0., 360.],
+        );
+        if i % 2 == 1 {
+            silver.push(ring);
+        } else {
+            gold.push(ring);
+        }
+        if i == 0 {
+            pieces.push(sphere([0.1, 0.1, 0.1], [x + 0.06, 0.08, z], GEMS[k]));
+        }
+    }
+    // The broken pearl string, and the pearls rolled off its end.
+    let from = [-0.7, 0.05, -0.15];
+    let to = [0.1, 0.05, 0.25];
+    pieces.push(tubes(
+        &[tube(wavering(from, to, 4, 0.1, 0.05, k as f64 * 9.))],
+        PEARL,
+        Section::POLE,
+    ));
+    for i in 0..[3, 5][k - 1] {
+        let f = i as f64 + 1.;
+        pieces.push(sphere(
+            [0.1, 0.1, 0.1],
+            [
+                to[0] + f * 0.12 + s.next(0., 0.08),
+                0.05,
+                to[2] + s.next(-0.1, 0.1) + f * 0.04,
+            ],
+            PEARL,
+        ));
+    }
+    // A tangle of fine gold chain.
+    let c = [0.5, 0.05, -0.35];
+    gold.push(tube(
+        (0..=14)
+            .map(|i| {
+                let a = i as f64 * 40f64.to_radians();
+                let r = 0.08 + i as f64 * 0.014;
+                [c[0] + r * a.cos(), 0.05, c[2] + r * a.sin(), 0.03]
+            })
+            .collect(),
+    ));
+    if k == 1 {
+        pieces.push(post(0.26, 0.1, [-0.25, 0.05, 0.45], OLD_GOLD));
+        pieces.push(sphere([0.12, 0.1, 0.12], [-0.25, 0.1, 0.45], RUBY));
+    } else {
+        // The circlet, snapped: the long piece with its stone, and the short piece apart.
+        let at = [-0.4, 0.05, 0.6];
+        gold.push(hoop(at, 0.34, 0.05, 0., 20., [0., 220.]));
+        let [gx, gz] = yawed(
+            [0.34 * 110f64.to_radians().cos(), 0.34 * 110f64.to_radians().sin()],
+            20.,
+        );
+        pieces.push(dodecahedron(
+            [0.14, 0.1, 0.12],
+            [at[0] + gx, 0.1, at[2] + gz],
+            SAPPHIRE,
+        ));
+        gold.push(hoop([0.35, 0.05, 0.75], 0.34, 0.05, 0., 140., [0., 100.]));
+        silver.push(hoop([0.75, 0.06, 0.1], 0.15, 0.05, 25., 60., [0., 360.]));
+        silver.push(hoop([-0.9, 0.05, -0.55], 0.05, 0.03, 70., 10., [0., 300.]));
+        pieces.push(sphere([0.1, 0.12, 0.1], [-0.9, 0.06, -0.48], EMERALD));
+        // The torn chain and its pendant.
+        gold.push(tube(wavering(
+            [-1.1, 0.05, 0.1],
+            [-0.5, 0.05, -0.1],
+            3,
+            0.08,
+            0.03,
+            4.,
+        )));
+        pieces.push(post(0.24, 0.1, [-0.44, 0.05, -0.12], Paint::Gold));
+        pieces.push(dodecahedron([0.14, 0.1, 0.14], [-0.44, 0.1, -0.12], EMERALD));
+    }
+    pieces.insert(0, tubes(&gold, Paint::Gold, Section::POLE));
+    pieces.insert(1, tubes(&silver, SILVER, Section::POLE));
+    pieces
+}
+
+/// Egg shell bits: shards of hatched dragon eggshell, some lying scale side up, some showing
+/// their pale insides, a few the lighter shell of a scale's keel, a scrap of dried membrane among them. The second spreads wider, with a big
+/// curved piece rocking on its back and the membrane still wet in places.
+fn egg_shell_bits(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let n = [7, 11][k - 1];
+    let w = [1.8, 2.8][k - 1];
+    let mut pieces = vec![patch(s, 0.8, 0.6, [w * 0.15, 0.02, 0.2], DRY_MEMBRANE)];
+    if k == 2 {
+        pieces.push(patch(s, 0.6, 0.5, [-w * 0.25, 0.025, -0.3], Paint::Sac));
+        let at = [-w * 0.2, 0.2, 0.1];
+        pieces.push(dome([0.9, 0.4, 0.8], at, Paint::Scale).turned([30., 0., 180.]));
+        pieces.push(post(0.76, 0.1, [at[0], 0.4, at[2]], SHELL_INSIDE).turned([30., 0., 0.]));
+    }
+    for i in 0..n {
+        let [x, z] = spot(s, [w, w * 0.7], k == 1);
+        let c = s.next(0.25, 0.55);
+        let yaw = s.next(0., 360.);
+        let h = (c * 0.25).max(0.1);
+        if i % 3 == 1 {
+            pieces.push(dome([c, h, c * 0.7], [x, h / 2., z], SHELL_INSIDE).turned([yaw, 0., 180.]));
+        } else {
+            let paint = if i % 4 == 3 {
+                Paint::ScaleLight
+            } else {
+                Paint::Scale
+            };
+            pieces.push(dome([c, h, c * 0.7], [x, h / 2., z], paint).turned([yaw, 0., s.next(-8., 8.)]));
+        }
+    }
+    pieces
+}
+
+/// A spilled adventurer's pack: a leather pack lying on its side, raked open by claws, its flap
+/// thrown back and what was in it strewn out: a bedroll half unrolled and singed, a waterskin
+/// emptied in a dark stain, a coil of rope, a tin cup knocked over, a loaf with a bite out of it,
+/// a few coins and a torch burned out.
+fn spilled_pack() -> Made {
+    let s = &mut Steady::named("lair/spilled adventurer's pack");
+    let mut pieces = vec![
+        cuboid([1.1, 0.6, 0.85], [-0.9, 0.3, 0.], Paint::Leather).turned([15., 0., 0.]),
+        cuboid([0.5, 0.1, 0.8], [-0.18, 0.05, 0.1], Paint::Fixed("#6a4028")).turned([15., 0., 0.]),
+        tubes(
+            &[
+                tube(vec![
+                    [-1.2, 0.6, -0.25, 0.05],
+                    [-1.45, 0.4, -0.45, 0.05],
+                    [-1.6, 0.05, -0.55, 0.05],
+                ]),
+                tube(vec![
+                    [-0.7, 0.6, -0.3, 0.05],
+                    [-0.8, 0.3, -0.62, 0.05],
+                    [-0.7, 0.05, -0.85, 0.05],
+                ]),
+            ],
+            Paint::Leather,
+            Section::POLE,
+        ),
+    ];
+    for dz in [-0.22, 0., 0.22] {
+        pieces.push(cuboid([0.75, 0.1, 0.06], [-0.95, 0.57, dz], Paint::Stitching).turned([45., 0., 0.]));
+    }
+    // The bedroll, half unrolled, singed at its end.
+    pieces.extend([
+        rod(0.42, 1.0, [-0.9, 0.21, 0.85], Paint::Canvas, 0., 0.),
+        rod(0.45, 0.1, [-1.2, 0.21, 0.85], Paint::Rope, 0., 0.),
+        rod(0.45, 0.1, [-0.6, 0.21, 0.85], Paint::Rope, 0., 0.),
+        cuboid([0.95, 0.1, 0.8], [-0.85, 0.05, 1.45], Paint::Fixed("#8a7a5c")).turned([4., 0., 0.]),
+        patch(s, 0.5, 0.4, [-0.55, 0.11, 1.6], Paint::Char),
+    ]);
+    // The waterskin and its stain.
+    pieces.push(patch(s, 1.0, 0.7, [0.6, 0.02, -0.6], Paint::Fixed("#3e3a38")));
+    pieces.push(sphere([0.5, 0.2, 0.38], [0.25, 0.1, -0.55], Paint::Leather).turned([30., 0., 0.]));
+    pieces.push(rod(0.1, 0.14, [0.52, 0.08, -0.42], Paint::DarkWood, 30., 0.));
+    // The coil of rope.
+    let c = [0.55, 0.05, 0.5];
+    pieces.push(tubes(
+        &[tube(
+            (0..=20)
+                .map(|i| {
+                    let a = i as f64 * 50f64.to_radians();
+                    let r = 0.1 + i as f64 * 0.011;
+                    [
+                        c[0] + r * a.cos(),
+                        0.05 + (i % 2) as f64 * 0.01,
+                        c[2] + r * a.sin(),
+                        0.04,
+                    ]
+                })
+                .collect(),
+        )],
+        Paint::Rope,
+        Section::POLE,
+    ));
+    // The cup, the loaf with its bite, the coins, the torch.
+    pieces.push(rod(0.22, 0.28, [1.0, 0.11, 0.05], Paint::Worn, 30., 0.));
+    pieces.push(sphere([0.42, 0.24, 0.3], [0.1, 0.11, 0.1], Paint::Food).turned([70., 0., 0.]));
+    pieces.push(sphere([0.18, 0.2, 0.18], [0.26, 0.15, 0.05], Paint::Fixed("#e8d8a8")).hole());
+    for i in 0..4 {
+        let [x, z] = spot(s, [0.9, 0.6], true);
+        let paint = if i == 2 { Paint::Bronze } else { Paint::Gold };
+        let tilt = s.next(0., 10.);
+        pieces.push(small_coin(s, [x + 0.1, z - 0.15], tilt, paint));
+    }
+    pieces.push(rod(0.12, 1.0, [0.9, 0.06, 0.95], Paint::DarkWood, -20., 0.));
+    pieces.push(sphere(
+        [0.2, 0.18, 0.2],
+        along([0.9, 0.08, 0.95], -20., [0.52, 0., 0.]),
+        Paint::Char,
+    ));
+    made("spilled adventurer's pack", pieces).first(&[Paint::Leather, Paint::Canvas, Paint::Rope])
+}
+
+/// A dented helm: an iron helm lying on its side where it was spat out, its crown caved in by a
+/// blow, two tooth holes punched through its side, its nasal bent, rust spotting it and old blood
+/// dried on the floor by it.
+fn dented_helm() -> Made {
+    let s = &mut Steady::named("lair/dented helm");
+    // Built upright, its brow at the floor and its face to +z, then tipped onto its side.
+    let upright = vec![
+        post(0.82, 0.3, [0., 0.15, 0.], Paint::Worn),
+        dome([0.8, 0.55, 0.84], [0., 0.575, 0.], Paint::Iron),
+        cuboid([0.12, 0.42, 0.1], [0.03, 0.06, 0.43], Paint::Worn).turned([0., 14., 8.]),
+        post(0.68, 0.7, [0., 0.2, 0.], Paint::Stitching).hole(),
+        sphere([0.44, 0.34, 0.44], [-0.12, 0.92, 0.12], Paint::Worn).hole(),
+        cuboid([0.12, 0.12, 0.4], [0.1, 0.55, -0.34], Paint::Stitching).hole(),
+        cuboid([0.12, 0.12, 0.4], [-0.15, 0.4, -0.36], Paint::Stitching).hole(),
+        sphere([0.16, 0.1, 0.14], [0.3, 0.6, 0.18], Paint::Rusty),
+        sphere([0.2, 0.12, 0.16], [-0.3, 0.3, -0.2], Paint::Rusty),
+        sphere([0.14, 0.1, 0.12], [0.36, 0.2, -0.1], Paint::Rusty),
+    ];
+    let mut pieces: Vec<Piece> = upright
+        .into_iter()
+        .map(|p| p.tipped(80., [-0.41, 0.]))
+        .map(|mut p| {
+            p.at[0] += 0.7;
+            p
+        })
+        .collect();
+    pieces.insert(0, patch(s, 1.1, 0.8, [0.6, 0.02, -0.5], OLD_BLOOD));
+    made("dented helm", pieces).first(&[Paint::Iron, Paint::Worn, Paint::Rusty])
+}
+
+/// A half-melted sword: a sword caught in dragonfire and dropped, its grip burned to char, its
+/// guard warped, its blade blued and straw-coloured where the heat reached and slumped toward
+/// its point into a cooled puddle of steel, on a scorched floor.
+fn half_melted_sword() -> Made {
+    let s = &mut Steady::named("lair/half-melted sword");
+    let mut pieces = vec![
+        patch(s, 2.2, 1.6, [0.9, 0.02, 0.], Paint::Char),
+        sphere([0.18, 0.16, 0.18], [-1.25, 0.08, 0.], Paint::Bronze),
+        rod(0.12, 0.6, [-0.88, 0.07, 0.], Paint::Char, 0., 0.),
+        cuboid([0.12, 0.12, 0.42], [-0.55, 0.07, -0.16], Paint::Worn).turned([12., 0., 0.]),
+        cuboid([0.12, 0.12, 0.38], [-0.53, 0.07, 0.17], Paint::Worn).turned([-28., 0., 0.]),
+        cuboid([1.0, 0.1, 0.2], [0.0, 0.06, 0.], Paint::Steel),
+        cuboid([0.25, 0.1, 0.21], [0.55, 0.06, 0.], TEMPER_STRAW),
+        cuboid([0.3, 0.1, 0.22], [0.82, 0.055, 0.02], TEMPER_BLUE).turned([-4., 0., 0.]),
+        cuboid([0.5, 0.1, 0.26], [1.2, 0.05, 0.07], Paint::Worn).turned([-14., 0., 0.]),
+        dome([0.9, 0.12, 0.7], [1.6, 0.06, 0.15], Paint::Worn),
+        patch(s, 1.2, 0.9, [1.65, 0.03, 0.15], Paint::Worn),
+    ];
+    for (x, z) in [(2.25, 0.35), (2.1, -0.25), (1.3, 0.55)] {
+        pieces.push(dome([0.16, 0.1, 0.14], [x, 0.05, z], Paint::Worn));
+    }
+    made("half-melted sword", pieces).first(&[Paint::Steel, Paint::Worn, Paint::Char])
+}
+
+/// Smouldering bedding: the straw and torn fur a beast had dragged into a sleeping hollow, burned
+/// black in the middle where it caught, a few coals still glowing in it, smoke and a spark or two
+/// rising, stalks and tufts strewn round it.
+fn smouldering_bedding() -> Made {
+    let s = &mut Steady::named("lair/smouldering bedding");
+    let mut pieces = vec![patch(s, 4.2, 3.6, [0., 0.02, 0.], Paint::Char)];
+    for i in 0..7 {
+        let a = i as f64 / 7. * 360. + s.next(-15., 15.);
+        let [x, z] = round(s.next(1.1, 1.6), a);
+        let paint = [Paint::OldStraw, Paint::Straw, SINGED][i % 3];
+        pieces.push(
+            dome(
+                [s.next(1.0, 1.5), s.next(0.3, 0.5), s.next(0.7, 1.0)],
+                [x, 0.2, z],
+                paint,
+            )
+            .turned([-a, 0., 0.]),
+        );
+    }
+    for i in 0..3 {
+        let a = i as f64 * 120. + 40.;
+        let [x, z] = round(s.next(0.9, 1.4), a);
+        pieces.push(dome([0.8, 0.26, 0.5], [x, 0.18, z], Paint::Fur).turned([-a + 30., 0., 0.]));
+    }
+    pieces.push(dome([1.6, 0.12, 1.3], [0.2, 0.06, 0.1], SINGED));
+    pieces.push(dome([1.1, 0.12, 0.9], [0.25, 0.08, 0.15], Paint::Char));
+    for (x, z) in [(0.1, 0.1), (0.45, 0.3), (0.3, -0.15), (-0.1, 0.35)] {
+        let c = s.next(0.12, 0.2);
+        pieces.push(lump(s, c, 0.12, [x, z], Paint::Coals));
+    }
+    pieces.push(sphere([0.14, 0.1, 0.12], [0.45, 0.15, 0.3], Paint::Glow));
+    pieces.push(sphere([0.12, 0.1, 0.1], [0.1, 0.15, 0.1], Paint::Lava));
+    let mut stalks = vec![];
+    for i in 0..8 {
+        let [x, z] = round(s.next(1.9, 2.6), i as f64 * 45. + s.next(-15., 15.));
+        let [dx, dz] = round(s.next(0.3, 0.5), s.next(0., 360.));
+        stalks.push(tube(vec![[x, 0.04, z, 0.025], [x + dx, 0.04, z + dz, 0.02]]));
+    }
+    pieces.push(tubes(&stalks, Paint::Straw, Section::POLE));
+    pieces.push(embers([0.8, 1.6, 0.8], [0.3, 1.0, 0.2], 3));
+    pieces.push(plume([1.2, 4., 1.2], [0.25, 2.2, 0.15], SMOKE, [0.3, 1.4], 0.25));
+    made("smouldering bedding", pieces).first(&[Paint::Straw, Paint::OldStraw, Paint::Fur])
+}
+
+/// A scorch puddle: where a gout of dragonfire splashed and pooled, the floor burned black in a
+/// splash with fingers thrown out from it, fused glassy black at its heart, pale ash round its
+/// rim, fire still licking along one edge, a coin melted half into it and a bone charred black.
+fn scorch_puddle() -> Made {
+    let s = &mut Steady::named("lair/scorch puddle");
+    let mut pieces = vec![
+        patch(s, 4.4, 3.6, [0., 0.02, 0.], Paint::Char),
+        patch(s, 2.2, 1.8, [0.1, 0.03, 0.], FUSED),
+        dome([1.2, 0.1, 0.9], [-0.2, 0.05, -0.1], FUSED),
+    ];
+    for i in 0..5usize {
+        let a = i as f64 * 72. + s.next(-20., 20.);
+        let [x, z] = round(s.next(2.1, 2.5), a);
+        let (w, d) = (s.next(0.9, 1.4), s.next(0.4, 0.6));
+        pieces.push(patch(s, w, d, [x, 0.02, z], Paint::Char));
+        if i.is_multiple_of(2) {
+            let [x, z] = round(1.75, a + 30.);
+            pieces.push(patch(s, 0.8, 0.5, [x, 0.025, z], Paint::Ash));
+        }
+    }
+    // Fire still licking along its +x edge.
+    let tongues: Vec<_> = (0..4)
+        .map(|i| {
+            let z = -0.4 + i as f64 * 0.3;
+            let x = 1.0 + wob(i as f64) * 0.1;
+            tube(vec![
+                [x, 0.05, z, 0.12],
+                [x + 0.02, 0.3, z, 0.08],
+                [x, 0.5 + wob(i as f64 + 3.) * 0.12, z, 0.03],
+            ])
+        })
+        .collect();
+    let (packed, size, mid) = wanderdelve_edit::tube_set(&tongues, None, None);
+    pieces.push(
+        Piece::new("flowingSurface", size, mid, Paint::Fixed(FIRE))
+            .with("surface", json!("flame"))
+            .with("dissolve", json!({"end": 0.5, "edges": 0.7}))
+            .with("sway", json!({"reach": 0.05, "speed": 1.5}))
+            .with("speed", json!(1.6))
+            .with("tubes", json!(packed)),
+    );
+    pieces.push(plume([1., 3., 1.], [1.0, 1.8, 0.], SMOKE, [0.2, 1.0], 0.25));
+    pieces.push(post(0.16, 0.1, [-0.5, 0.06, 0.4], Paint::Gold).turned([20., 0., 18.]));
+    pieces.push(dome([0.3, 0.1, 0.22], [-0.42, 0.05, 0.42], Paint::Gold));
+    pieces.extend(bone(0.7, 0.1, [0.4, 0.06, -0.8], 35.).into_iter().map(|mut p| {
+        p.paint = Paint::Char;
+        p
+    }));
+    made("scorch puddle", pieces).first(&[Paint::Char, Paint::Ash])
+}
+
+/// A shed claw: one of a dragon's claws, as long as a forearm, torn out at its root and left
+/// lying on its side, dark horn paling to its point, its root ragged with dried blood, a chip
+/// flaked off beside it and fresh pale scratches it raked in the floor before it tore.
+fn shed_claw() -> Made {
+    let s = &mut Steady::named("lair/shed claw");
+    let line: Vec<[f64; 4]> = (0..=6)
+        .map(|i| {
+            let t = i as f64 / 6.;
+            let a = t * 75f64.to_radians();
+            let r = 0.15 * (1. - t * 0.85);
+            [-0.6 + 0.9 * a.sin(), r, 0.9 * (1. - a.cos()) - 0.2, r]
+        })
+        .collect();
+    let tip = line[4..].to_vec();
+    let mut pieces = vec![
+        patch(s, 0.6, 0.5, [-0.68, 0.02, -0.25], OLD_BLOOD),
+        tubes(&[tube(line[..=4].to_vec())], CLAW, Section::POLE),
+        tubes(&[tube(tip)], Paint::Antler, Section::POLE),
+        dodecahedron([0.3, 0.28, 0.3], [-0.62, 0.14, -0.2], MARROW),
+        lump(s, 0.12, 0.1, [-0.2, 0.35], CLAW),
+    ];
+    for i in 0..3 {
+        let z = -0.7 - i as f64 * 0.14;
+        pieces.push(
+            Piece::new(
+                "polygon",
+                [1.3 - i as f64 * 0.2, 0.1, 0.1],
+                [0.1 + i as f64 * 0.05, 0.01, z],
+                Paint::LightStone,
+            )
+            .with("outline", json!([[-0.5, 0.], [0., -0.5], [0.5, 0.], [0., 0.5]]))
+            .turned([8., 0., 0.]),
+        );
+    }
+    made("shed claw", pieces).first(&[CLAW, Paint::Antler])
+}
+
+/// A broken fang: a dragon's tooth a foot long, snapped off near its root and lying on its side,
+/// its curve tapering to a worn point, a crack down it, the root end lying apart with old blood
+/// on it and chips of enamel between.
+fn broken_fang() -> Made {
+    let s = &mut Steady::named("lair/broken fang");
+    let fang = vec![
+        [-0.45, 0.14, 0., 0.14],
+        [-0.1, 0.13, 0.03, 0.12],
+        [0.25, 0.1, 0.1, 0.08],
+        [0.5, 0.07, 0.2, 0.03],
+    ];
+    let mut pieces = vec![
+        tubes(&[tube(fang)], Paint::Bone, Section::POLE),
+        rod(0.27, 0.1, [-0.47, 0.14, 0.], Paint::Fixed("#ece2c8"), 0., 0.),
+        cuboid([0.45, 0.1, 0.1], [-0.12, 0.225, 0.02], Paint::Fixed("#8a7a60")).turned([-6., 0., -4.]),
+        dodecahedron([0.34, 0.26, 0.28], [-0.95, 0.12, -0.18], OLD_BONE).turned([30., 0., 70.]),
+        sphere([0.14, 0.12, 0.12], [-0.82, 0.18, -0.15], MARROW),
+        patch(s, 0.6, 0.45, [-1.0, 0.02, -0.15], OLD_BLOOD),
+    ];
+    for (x, z) in [(-0.7, 0.1), (-0.62, -0.3), (-0.78, 0.25)] {
+        pieces.push(lump(s, 0.1, 0.1, [x, z], Paint::Bone));
+    }
+    made("broken fang", pieces).first(&[Paint::Bone, OLD_BONE])
 }
