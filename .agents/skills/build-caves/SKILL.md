@@ -35,7 +35,7 @@ A mouth needs a slope to open into. An entrance doesn't reshape the hill, so sha
 delvedit check entrance $W --at 8600,3400 --width 20
 ```
 
-It tries every 15°, level and down, and lists the fits. No fits usually means the slope's too gentle or the rock too thin: go further up the hill, or steepen the face. Copy the fit you want into a `caveEntrance`. An entrance is 16 to 24 ft wide and 16, 32, 48 or 64 ft long, in the `natural` or `mine` style. Its id is its own on the whole Land.
+It tries every 15°, level and down, and lists the fits. No fits usually means the slope's too gentle or the rock too thin: go further up the hill, or steepen the face. Copy the fit you want into a `caveEntrance`. Every `yaw` the cave operations take or print is in degrees, clockwise from above, with 0 facing south (+z) and 90 facing west, as delvedit counts every turn. An entrance is 16 to 24 ft wide and 16, 32, 48 or 64 ft long, in the `natural` or `mine` style. Its id is its own on the whole Land.
 
 ## Carve it
 

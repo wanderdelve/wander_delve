@@ -252,7 +252,11 @@ pub(super) fn details(
     circle.check().map_err(anyhow::Error::msg)?;
     let world = wanderdelve_world::World::open_among(path, packages)
         .with_context(|| format!("couldn't read {}", path.display()))?;
-    Printed::json(&crate::details::details(&world, &key, circle).map_err(anyhow::Error::msg)?)
+    let mut found = crate::details::details(&world, &key, circle).map_err(anyhow::Error::msg)?;
+    if let Some(entrances) = found.get_mut("cave_entrances") {
+        *entrances = super::clockwise::entrances(entrances.take());
+    }
+    Printed::json(&found)
 }
 
 pub(super) fn lights(
@@ -621,9 +625,12 @@ pub(super) fn check(command: Check) -> Result<Printed> {
             style,
         } => {
             let e = editing(&land)?;
-            Printed::json(
-                &crate::cave_ops::entrances(e.terrain(), at, width, &style).map_err(anyhow::Error::msg)?,
-            )
+            let mut tried =
+                crate::cave_ops::entrances(e.terrain(), at, width, &style).map_err(anyhow::Error::msg)?;
+            if let Some(fits) = tried.get_mut("fits") {
+                *fits = super::clockwise::entrances(fits.take());
+            }
+            Printed::json(&tried)
         }
         Check::Hubs { land, zone } => {
             let report = editing(&land)?.hub_sight(&zone).map_err(anyhow::Error::msg)?;

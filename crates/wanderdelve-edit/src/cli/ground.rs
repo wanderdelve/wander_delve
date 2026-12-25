@@ -251,7 +251,10 @@ pub(super) fn run_ops(land: &OnLand, among: &Among, list: Vec<Value>) -> Result<
                 return Ok(json!({"location":batch.apply(&mut e,&v).map_err(anyhow::Error::msg)?}));
             }
             if crate::cave_ops::OPS.contains(&action) {
-                return e.cave_op(&v).map_err(anyhow::Error::msg);
+                let done = e
+                    .cave_op(&super::clockwise::cave_op(v))
+                    .map_err(anyhow::Error::msg)?;
+                return Ok(super::clockwise::caves(done));
             }
             let op: Op = serde_json::from_value(v)?;
             op.check().map_err(anyhow::Error::msg)?;

@@ -1,7 +1,7 @@
 //! Which way the commands count turns: clockwise from above, for everything they place or face.
-//! Structures keep their turns that way. Objects, slabs, units, arrivals, Linkstones and portals
-//! keep theirs the other way round, as the game turns them, so the commands count those the other
-//! way as they read and print them.
+//! Structures keep their turns that way. Objects, slabs, units, arrivals, Linkstones, portals and
+//! caves' headings keep theirs the other way round, as the game turns them, so the commands count
+//! those the other way as they read and print them.
 
 use std::f64::consts::TAU;
 
@@ -100,4 +100,44 @@ pub(super) fn drawn(mut shape: Value) -> Value {
         number(o, "yaw", |yaw| if yaw == 0.0 { 0.0 } else { -yaw });
     }
     shape
+}
+
+/// A cave operation as it's given: the headings it takes clockwise. An entrance, a stamp and a
+/// join's way take `yaw`, changing an entrance takes it among its `fields`, and roughing out takes
+/// each cavern's.
+pub(super) fn cave_op(mut op: Value) -> Value {
+    let Some(o) = op.as_object_mut() else {
+        return op;
+    };
+    match o.get("op").and_then(Value::as_str) {
+        Some("caveEntrance" | "caveStamp" | "caveJoin") => number(o, "yaw", degrees),
+        Some("caveSet") => {
+            if let Some(fields) = o.get_mut("fields").and_then(Value::as_object_mut) {
+                number(fields, "yaw", degrees);
+            }
+        }
+        Some("caveRoughOut") => {
+            if let Some(caverns) = o.get_mut("caverns") {
+                each(caverns, &|c| number(c, "yaw", degrees));
+            }
+        }
+        _ => {}
+    }
+    op
+}
+
+/// What a cave operation says, as it's printed: the networks' entrances' headings clockwise.
+pub(super) fn caves(mut v: Value) -> Value {
+    each(&mut v, &|net| {
+        if let Some(entrances) = net.get_mut("entrances") {
+            each(entrances, &|e| number(e, "yaw", degrees));
+        }
+    });
+    v
+}
+
+/// Entrances as they're printed: their headings clockwise.
+pub(super) fn entrances(mut v: Value) -> Value {
+    each(&mut v, &|e| number(e, "yaw", degrees));
+    v
 }

@@ -391,9 +391,10 @@ fn run_joins_two_named_cave_points_and_reports_what_remains() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|v| v["yaw"] == 90. && v["length"] == 48)
+            .any(|v| v["yaw"] == 270. && v["length"] == 48),
+        "facing east, a quarter turn anticlockwise from south"
     );
-    let start = json!({"op":"caveEntrance","net":"den","id":"e1","at":[800,800],"yaw":90,"width":16});
+    let start = json!({"op":"caveEntrance","net":"den","id":"e1","at":[800,800],"yaw":270,"width":16});
     batch(
         dir.path(),
         json!([start,
@@ -425,8 +426,33 @@ fn run_joins_two_named_cave_points_and_reports_what_remains() {
     };
     assert!(air(880., 848.));
     assert!(air(816., 800.));
+    let stored = &Package::read(dir.path()).unwrap().lands["main"].records;
+    assert_eq!(
+        stored.get("cave-entrances", "e1").unwrap()["yaw"],
+        90.0,
+        "kept as the game turns it"
+    );
+    let listed = batch(dir.path(), json!([{"op":"caveNetworks"}])).unwrap();
+    assert_eq!(listed["changed"][0]["entrances"][0]["yaw"], 270.0);
     let remove = batch(dir.path(), json!([{"op":"caveRemove","id":"e1"}])).unwrap();
     assert!(remove["changed"]["warning"].as_str().unwrap().contains("remain"));
     assert!(air(880., 848.));
     assert!(!air(816., 800.));
+}
+
+#[test]
+fn cave_operations_take_their_headings_clockwise() {
+    use crate::cli::clockwise::cave_op;
+    let stamp = cave_op(json!({"op": "caveStamp", "kind": "pillar", "yaw": 90}));
+    assert_eq!(stamp["yaw"], 270.0);
+    let set = cave_op(json!({"op": "caveSet", "id": "e1", "fields": {"yaw": 45, "width": 20}}));
+    assert_eq!(set["fields"], json!({"yaw": 315.0, "width": 20}));
+    let rough =
+        cave_op(json!({"op": "caveRoughOut", "caverns": [{"id": "hall", "yaw": 30}, {"id": "nook"}]}));
+    assert_eq!(
+        rough["caverns"],
+        json!([{"id": "hall", "yaw": 330.0}, {"id": "nook"}])
+    );
+    let brush = json!({"op": "caveBrush", "yaw": 90});
+    assert_eq!(cave_op(brush.clone()), brush, "a brush has no heading");
 }
