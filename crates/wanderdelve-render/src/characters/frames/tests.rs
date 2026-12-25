@@ -32,7 +32,7 @@ pub(in super::super) fn with_variants(
     }
     hydra.shape.insert("breath".into(), false.into());
     bodies.insert("dragon-hydra", hydra);
-    for (name, body) in shaugs().into_iter().chain(ites()) {
+    for (name, body) in shaugs().into_iter().chain(ites()).chain(revenants()) {
         bodies.insert(name, body);
     }
     bodies
@@ -94,6 +94,19 @@ pub(in super::super) fn ites() -> Vec<(String, crate::characters::bodies::BodyDe
         out.push((format!("ite-{kind}-{element}"), made("ite", shape)));
     }
     out
+}
+
+/// A revenant of every kind.
+pub(in super::super) fn revenants() -> Vec<(String, crate::characters::bodies::BodyDef)> {
+    super::revenant::KINDS
+        .iter()
+        .map(|kind| {
+            (
+                format!("revenant-{kind}"),
+                made("revenant", serde_json::json!({"kind": kind})),
+            )
+        })
+        .collect()
 }
 
 /// Holds the frames of the fixture's cases on `skeletons` to the old client's, panicking with

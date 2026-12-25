@@ -56,6 +56,7 @@ pub mod dragon;
 pub mod eyeshaug;
 pub mod fish;
 pub mod ite;
+pub mod revenant;
 pub mod serpent;
 pub mod shaug;
 pub mod slime;

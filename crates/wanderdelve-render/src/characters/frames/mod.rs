@@ -16,6 +16,7 @@ pub mod eyeshaug;
 pub mod fish;
 pub mod ite;
 pub mod quadruped;
+pub mod revenant;
 pub mod serpent;
 pub mod shaug;
 pub mod slime;
@@ -54,6 +55,7 @@ pub enum Frame {
     Eyeshaug,
     Shaug,
     Ite,
+    Revenant,
 }
 
 /// The frame bodies on a skeleton are built by, or None for a humanoid's, or one not built yet,
@@ -72,6 +74,7 @@ pub fn frame_of(skeleton: &str) -> Option<Frame> {
         "eyeshaug" => Frame::Eyeshaug,
         "shaug" => Frame::Shaug,
         "ite" => Frame::Ite,
+        "revenant" => Frame::Revenant,
         _ => return None,
     })
 }
@@ -79,7 +82,7 @@ pub fn frame_of(skeleton: &str) -> Option<Frame> {
 /// Whether body `name` is built of the new bodies' parts rather than the old client's: every
 /// animal family and the slimes, but not the wisp or the creatures on a person's skeleton.
 pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
-    const FAMILIES: [&str; 18] = [
+    const FAMILIES: [&str; 19] = [
         "canine",
         "feline",
         "ursine",
@@ -97,6 +100,7 @@ pub fn rebuilt(name: &str, bodies: &Bodies) -> bool {
         "eyeshaug",
         "shaug",
         "ite",
+        "revenant",
         "slime",
     ];
     let name = name.strip_prefix("core:").unwrap_or(name);
@@ -128,6 +132,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         Frame::Eyeshaug => eyeshaug::mesh(look, bodies),
         Frame::Shaug => shaug::mesh(look, bodies),
         Frame::Ite => ite::mesh(look, bodies),
+        Frame::Revenant => revenant::mesh(look, bodies),
     }
 }
 
@@ -146,6 +151,7 @@ pub fn posed(look: &Look, bodies: &Bodies) -> Vec<Posed> {
         Some(Frame::Eyeshaug) => eyeshaug::clips(look, bodies),
         Some(Frame::Shaug) => shaug::clips(look, bodies),
         Some(Frame::Ite) => ite::clips(look, bodies),
+        Some(Frame::Revenant) => revenant::clips(look, bodies),
         None => Vec::new(),
     }
 }
@@ -182,6 +188,7 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
         Some(Frame::Eyeshaug) => eyeshaug::roles(look, bodies),
         Some(Frame::Shaug) => shaug::roles(look, bodies),
         Some(Frame::Ite) => ite::roles(look, bodies),
+        Some(Frame::Revenant) => revenant::roles(look, bodies),
         None => Vec::new(),
     }
 }
