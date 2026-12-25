@@ -232,12 +232,12 @@ fn dome(size: [f64; 3], [x, y, z]: [f64; 3], paint: Paint) -> Piece {
 const POOLS: [f64; 3] = [4., 8., 12.];
 
 /// A pool of slime sunk in a floor of flagstones, the slabs round it cracked, tipped and some
-/// gone, bubbles rising off it.
+/// gone, grime staining the floor between them, bubbles rising off it.
 fn slime_pool(s: &mut Steady, d: f64) -> Vec<Piece> {
     let r = d / 2.;
     let mut pieces = vec![
-        post(d + 1.6, 0.2, [0., 0.1, 0.], Paint::Grime),
-        slime_patch(r + 0.3, [0., 0.24, 0.]),
+        post(d + 3., 0.1, [0., 0., 0.], Paint::Grime).mark(),
+        slime_patch(r + 0.3, [0., 0.06, 0.]),
     ];
     let ring_r = r + 0.9;
     let n = ((TAU * ring_r / 1.9).round() as usize).min(24);
@@ -255,7 +255,7 @@ fn slime_pool(s: &mut Steady, d: f64) -> Vec<Piece> {
             s.next(-3., 3.)
         };
         pieces.push(
-            cuboid([s.next(1.3, 1.7), 0.32, long], [x, 0.2, z], Paint::Stone)
+            cuboid([s.next(1.3, 1.7), 0.32, long], [x, 0.08, z], Paint::Stone)
                 .turned([-a, s.next(-3., 3.), tip])
                 .wearing(Material::Blocks, 2.),
         );
@@ -1444,17 +1444,25 @@ fn slime_drips(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// Flies over a dark stain where something lay too long: a small cloud of them low over one
+/// Flies over a dark stain on the floor where something lay too long: a small cloud of them low over one
 /// stain, and a big one over two stains and a smear of old blood.
 fn fly_swarm(_: &mut Steady, k: usize) -> Vec<Piece> {
     let (w, h, n) = if k == 1 { (2., 1.4, 12) } else { (4., 2.4, 26) };
     let mut pieces = vec![
-        sphere([w * 0.6, 0.1, w * 0.45], [0., 0.03, 0.], Paint::Grime),
-        sphere([w * 0.25, 0.1, w * 0.2], [w * 0.15, 0.04, -w * 0.08], OLD_BLOOD),
+        sphere([w * 0.8, 0.1, w * 0.6], [0., 0., 0.], Paint::Grime).mark(),
+        sphere([w * 0.35, 0.1, w * 0.28], [w * 0.15, 0., -w * 0.08], OLD_BLOOD).mark(),
     ];
     if k == 2 {
-        pieces.push(sphere([1.3, 0.1, 0.9], [-1.3, 0.03, 0.7], Paint::Grime).turned([30., 0., 0.]));
-        pieces.push(sphere([1.6, 0.1, 0.25], [1.4, 0.04, 0.6], Paint::Blood).turned([-25., 0., 0.]));
+        pieces.push(
+            sphere([1.7, 0.1, 1.2], [-1.3, 0., 0.7], Paint::Grime)
+                .turned([30., 0., 0.])
+                .mark(),
+        );
+        pieces.push(
+            sphere([2., 0.1, 0.4], [1.4, 0., 0.6], Paint::Blood)
+                .turned([-25., 0., 0.])
+                .mark(),
+        );
     }
     pieces.push(
         Piece::new("cloud", [w, h, w * 0.8], [0., 0.3 + h / 2., 0.], FLIES)

@@ -1410,13 +1410,13 @@ fn husk(s: &mut Steady, k: usize) -> Vec<Piece> {
 /// The ichor pools' widths across their rims, in feet.
 const POOLS: [f64; 2] = [4., 8.];
 
-/// A pool of glowing yellow-green ichor `d` across, shading to amber at its edge, in a rim of
-/// resin lumps, bubbles rising off it.
+/// A pool of glowing yellow-green ichor `d` across, shading to amber at its edge, lying on the
+/// floor in a rim of resin lumps, resin staining the floor round it, bubbles rising off it.
 fn ichor_pool(s: &mut Steady, d: f64) -> Vec<Piece> {
     let r = d / 2.;
     let mut pieces = vec![
-        post(d + 0.4, 0.3, [0., 0.15, 0.], Paint::Resin).tapered(0.92),
-        Piece::new("flowingSurface", [d, 0.1, d], [0., 0.34, 0.], Paint::Ichor)
+        post(d + 1.6, 0.1, [0., 0., 0.], Paint::Resin).mark(),
+        Piece::new("flowingSurface", [d, 0.1, d], [0., 0.06, 0.], Paint::Ichor)
             .with("surface", json!("slime"))
             .with("ramp", json!(1))
             .with("patch", json!({"radius": r - 0.4, "out": 0.05, "swirl": 0.04})),
@@ -1442,13 +1442,21 @@ fn ichor_pool(s: &mut Steady, d: f64) -> Vec<Piece> {
     pieces
 }
 
+/// Dug earth dried pale where it's spread thin round a burrow.
+const DUG: Paint = Paint::Fixed("#8e7254");
+
 /// A burrow: a ringed mound of dug earth with a dark hole going down into its middle, its lip
-/// rimmed in resin, earth scraped out round it in fans and a few stones.
+/// rimmed in resin, earth scraped out round it in fans and a few stones. The mound's skirt and
+/// the fans fade into the ground at their feet, over paler earth spread thin round them.
 fn burrow_hole() -> Made {
     let mut s = Steady::named("hive/burrow hole");
     let mut pieces = vec![
-        dome([11., 2.4, 10.4], [0., 1.2, 0.], Paint::Soil),
-        post(4.0, 3., [0., 1.7, 0.], DARK).hole(),
+        post(16., 0.1, [0., 0., 0.], DUG).mark(),
+        // The mound stands on a low skirt of the same earth, which fades into the ground; the
+        // hole is cut from the mound alone, so it stops above the skirt.
+        sphere([15., 1.6, 14.], [0., -0.1, 0.], Paint::Soil).blend(0.45),
+        sphere([11., 5.2, 10.4], [0., -0.2, 0.], Paint::Soil),
+        post(4.0, 2.4, [0., 2., 0.], DARK).hole(),
         tubes(
             &[ring([0., 2.25, 0.], [0., 1., 0.], 2.15, 0.36)],
             Paint::Resin,
@@ -1459,7 +1467,11 @@ fn burrow_hole() -> Made {
         let a = i as f64 / 7. * 360. + s.next(-18., 18.);
         let [x, z] = round(s.next(5.6, 7.), a);
         let long = s.next(2.4, 3.4);
-        pieces.push(sphere([long, 0.45, long * 0.45], [x, 0.08, z], Paint::Soil).turned([-a, 0., 0.]));
+        pieces.push(
+            sphere([long, 0.5, long * 0.45], [x, 0., z], Paint::Soil)
+                .turned([-a, 0., 0.])
+                .blend(0.2),
+        );
     }
     for _ in 0..4 {
         let [x, z] = round(s.next(4.5, 7.5), s.next(0., 360.));

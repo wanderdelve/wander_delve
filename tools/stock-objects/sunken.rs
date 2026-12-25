@@ -364,7 +364,8 @@ fn streamers(
 /// The kelp's heights, in feet.
 const KELPS: [f64; 3] = [4., 8., 14.];
 
-/// A clump of kelp: tall blades waving from a holdfast on a stone, each swaying on its own.
+/// A clump of kelp: tall blades waving from a holdfast on a low hump of the floor, each swaying on
+/// its own.
 fn kelp(s: &mut Steady, k: usize) -> Vec<Piece> {
     let tall = KELPS[k - 1];
     let n = [5, 7, 9][k - 1];
@@ -393,9 +394,8 @@ fn kelp(s: &mut Steady, k: usize) -> Vec<Piece> {
     let (packed, size, at) = wanderdelve_edit::tube_set(&blades, None, None);
     let w = 1.0 + tall * 0.08;
     vec![
-        dodecahedron([w * 1.4, w * 0.6, w * 1.2], [0., w * 0.2, 0.], Paint::Rock)
-            .turned([s.next(0., 360.), 0., 0.])
-            .wearing(Material::Rock, 2.),
+        // Sunk so its sides meet the floor low and shallow, with no rim.
+        sphere([w * 1.6, w * 0.8, w * 1.4], [0., -w * 0.2, 0.], Paint::Rock).ground(),
         Piece::new("flowingSurface", size, at, Paint::Moss)
             .with("surface", json!("slime"))
             .with("speed", json!(0.3))
@@ -405,17 +405,18 @@ fn kelp(s: &mut Steady, k: usize) -> Vec<Piece> {
 }
 
 /// A coral head: a rounded brain coral ridged over its dome, plate coral in tiers beside it, a
-/// few smaller knobs, all on a stone.
+/// few smaller knobs, all on a low hump of the floor.
 fn coral_head(s: &mut Steady, k: usize) -> Vec<Piece> {
     let big = [2., 3.5, 5.][k - 1];
     let r = big * 0.45;
     let mut pieces = vec![
-        dodecahedron(
+        // Sunk so its sides meet the floor low and shallow, with no rim.
+        sphere(
             [big * 1.3, big * 0.3, big * 1.1],
-            [0., big * 0.08, 0.],
+            [0., -big * 0.07, 0.],
             Paint::Rock,
         )
-        .wearing(Material::Rock, 2.),
+        .ground(),
         sphere([r * 2., r * 1.5, r * 2.], [0., r * 0.7, 0.], Paint::Coral),
     ];
     // Ridges wandering over the dome.
@@ -470,14 +471,15 @@ fn coral_head(s: &mut Steady, k: usize) -> Vec<Piece> {
 /// The branching corals' heights, in feet.
 const BRANCHING: [f64; 2] = [5., 9.];
 
-/// A coral tree: a short trunk forking and forking again into knobbed tips, on a stone.
+/// A coral tree: a short trunk forking and forking again into knobbed tips, from a low hump of
+/// the floor.
 fn branching_coral(s: &mut Steady, k: usize) -> Vec<Piece> {
     let tall = BRANCHING[k - 1];
     let mut all = vec![];
     let mut tips = vec![];
     fork(
         s,
-        [0., 0.3, 0.],
+        [0., tall * 0.03, 0.],
         [0., 1., 0.],
         tall * 0.35,
         tall * 0.045,
@@ -487,12 +489,13 @@ fn branching_coral(s: &mut Steady, k: usize) -> Vec<Piece> {
     );
     let paint = if k == 1 { Paint::Plum } else { Paint::Gold };
     let mut pieces = vec![
-        dodecahedron(
-            [tall * 0.4, tall * 0.12, tall * 0.35],
-            [0., tall * 0.03, 0.],
+        // Sunk so its sides meet the floor low and shallow, with no rim.
+        sphere(
+            [tall * 0.5, tall * 0.2, tall * 0.45],
+            [0., -tall * 0.05, 0.],
             Paint::Rock,
         )
-        .wearing(Material::Rock, 2.),
+        .ground(),
         tubes(&all, paint, Section::POLE),
     ];
     for t in tips.iter().take(10) {
@@ -805,8 +808,8 @@ fn drain_outflow() -> Made {
     made("drain outflow", pieces).first(&[Paint::Stone, Paint::Teal])
 }
 
-/// Bubbles rising out of a crack in the floor: a dark split between lifted lips of stone, a few
-/// loose chips, a slow stream of bubbles.
+/// Bubbles rising out of a crack in the floor: a dark split between lips of the floor lifted
+/// along it, their outer edges sunk, a few loose chips, a moss stain, a slow stream of bubbles.
 fn bubble_vent() -> Made {
     let mut s = Steady::named("sunken/bubble vent");
     let long = 6.;
@@ -826,10 +829,11 @@ fn bubble_vent() -> Made {
             pieces.push(
                 cuboid(
                     [len + 0.1, 0.3, 0.7],
-                    [mid[0] + ox, 0.12, mid[1] + oz],
+                    [mid[0] + ox, 0.02, mid[1] + oz],
                     Paint::Rock,
                 )
-                .turned([yaw, 0., side * -6.]),
+                .turned([yaw, 0., side * -20.])
+                .ground(),
             );
         }
         last = [x, z];
@@ -844,7 +848,7 @@ fn bubble_vent() -> Made {
             dodecahedron([w, w * 0.6, w], [x, w * 0.2, z], Paint::Rock).turned([s.next(0., 360.), 0., 0.]),
         );
     }
-    pieces.push(sphere([1.2, 0.2, 0.8], [0.6, 0.12, 0.4], Paint::Moss));
+    pieces.push(sphere([1.6, 0.1, 1.1], [0.6, 0., 0.4], Paint::Moss).mark());
     for (x, count) in [(-1.2, 10), (1.3, 14)] {
         pieces.push(
             Piece::new("cloud", [1.6, 9., 1.6], [x, 4.6, 0.], BUBBLE)
@@ -958,14 +962,14 @@ fn crusted_urn(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// A tide pool: a basin of wet rock round still water, starfish on its stones and in the water,
-/// a few shells about it.
+/// A tide pool: a basin of wet rock round still water lying low on a dark wet stain, starfish on
+/// its stones and in the water, a few shells about it.
 fn tide_pool() -> Made {
     let mut s = Steady::named("sunken/tide pool");
     let r = 2.4;
     let mut pieces = vec![
-        post(r * 2. + 0.4, 0.2, [0., 0.1, 0.], DEEP),
-        still_water(r + 0.1, [0., 0.5, 0.]),
+        post(r * 2. + 1.4, 0.1, [0., 0., 0.], DEEP).mark(),
+        still_water(r + 0.1, [0., 0.06, 0.]),
     ];
     let n = 11;
     let mut rocks = vec![];
@@ -984,7 +988,7 @@ fn tide_pool() -> Made {
     for (i, (at, paint)) in [
         (rocks[1], Paint::Coral),
         (rocks[6], Paint::Gold),
-        ([0.6, 0.62, -0.4], Paint::Plum),
+        ([0.6, 0.14, -0.4], Paint::Plum),
     ]
     .into_iter()
     .enumerate()
@@ -1129,6 +1133,8 @@ fn sluice_gate() -> Made {
     made("sluice gate", pieces).first(&[Paint::Stone, Paint::Weathered, Paint::Worn])
 }
 
+/// Sand blown thin and pale round a drift.
+const DRY_SAND: Paint = Paint::Fixed("#e4d6b0");
 /// Sand gone dark with wet, along a drift's toe.
 const WET_SAND: Paint = Paint::Fixed("#b0995e");
 /// A shell bleached and broken, older than the rest.
@@ -1210,14 +1216,22 @@ fn shell(s: &mut Steady, i: usize, w: f64, at: [f64; 3]) -> Piece {
 const DRIFTS: [f64; 3] = [3., 5., 8.];
 
 /// Sand drifted against the foot of a wall: mounds banked highest at the wall and spreading low
-/// in front, a darker wet line along their toe, winkles and clams half sunk in it, thickest by the
+/// in front, their feet fading into paler sand blown thin round them, a darker wet line staining
+/// the floor along their toe, winkles and clams half sunk in it, thickest by the
 /// wall, and a strand of dried weed left at the tide line. Its back is on the wall at x = 0; it
 /// reaches out along +x and runs along z, 3, 5 or 8 ft.
 fn sand_drift(s: &mut Steady, k: usize) -> Vec<Piece> {
     let long = DRIFTS[k - 1];
     let n = 1 + k;
     let reach = 1.2 + 0.3 * k as f64;
-    let mut pieces = vec![];
+    let mut pieces = vec![
+        cuboid(
+            [reach + 0.6, 0.1, long + 0.3],
+            [(reach + 0.6) / 2., 0., 0.],
+            DRY_SAND,
+        )
+        .mark(),
+    ];
     for i in 0..n {
         let jog = if i == 0 || i == n - 1 {
             0.
@@ -1227,15 +1241,18 @@ fn sand_drift(s: &mut Steady, k: usize) -> Vec<Piece> {
         let z = -long / 2. + long * (i as f64 + 0.5) / n as f64 + jog;
         let seg = long / n as f64 * s.next(1.1, 1.25);
         let high = s.next(0.26, 0.36);
-        pieces.push(sphere([1.0, high * 2., seg], [0.5, 0., z], SAND));
+        pieces.push(sphere([1.0, high * 2., seg], [0.5, 0., z], SAND).blend(0.2));
         let front = reach * s.next(0.85, 1.05);
-        pieces.push(sphere(
-            [front - 0.2, high * 1.1, seg],
-            [(front + 0.2) / 2., 0., z + jog],
-            SAND,
-        ));
+        pieces.push(
+            sphere(
+                [front - 0.2, high * 1.1, seg],
+                [(front + 0.2) / 2., 0., z + jog],
+                SAND,
+            )
+            .blend(0.12),
+        );
     }
-    pieces.push(sphere([0.6, 0.12, long * 0.95], [reach * 0.95, 0., 0.], WET_SAND));
+    pieces.push(sphere([0.8, 0.1, long * 0.95], [reach * 0.95, 0., 0.], WET_SAND).mark());
     for i in 0..(4 + 3 * k) {
         let x = 0.25 + (reach - 0.3) * s.next(0., 1.).powf(1.4);
         let z = s.next(-0.46, 0.46) * long;
@@ -1255,19 +1272,21 @@ fn sand_drift(s: &mut Steady, k: usize) -> Vec<Piece> {
     pieces
 }
 
-/// One puddle `r` across its water at `[x, z]`: a dark wet patch, a ring of silt, the water.
+/// One puddle `r` across its water at `[x, z]`: a dark wet patch and a ring of silt staining the
+/// floor, the water lying on them.
 fn puddle(s: &mut Steady, [x, z]: [f64; 2], r: f64) -> Vec<Piece> {
     let stretch = s.next(0.9, 1.25);
     vec![
         Piece::new(
             "cylinder",
-            [r * 2. * stretch + 0.5, 0.1, r * 2. + 0.4],
+            [r * 2. * stretch + 1.4, 0.1, r * 2. + 1.2],
             [x, 0., z],
             WET_FLOOR,
         )
-        .turned([s.next(0., 360.), 0., 0.]),
-        post(r * 2. + 0.16, 0.1, [x, 0.01, z], SILT),
-        still_water(r, [x, 0.07, z]),
+        .turned([s.next(0., 360.), 0., 0.])
+        .mark(),
+        post(r * 2. + 0.6, 0.1, [x, 0., z], SILT).mark(),
+        still_water(r, [x, 0.04, z]),
     ]
 }
 
@@ -1610,7 +1629,7 @@ fn algae_streak(s: &mut Steady, k: usize) -> Vec<Piece> {
         }
         core.push([0.13, 0.1, zf, 0.04]);
         trickles.push(tube(core));
-        pieces.push(sphere([1.2, 0.1, 1.4], [0.6, 0.03, zf], Paint::Moss));
+        pieces.push(sphere([1.5, 0.1, 1.7], [0.75, 0., zf], Paint::Moss).mark());
     }
     let (packed, size, at) = wanderdelve_edit::tube_set(&trickles, None, None);
     pieces.push(
@@ -1623,8 +1642,8 @@ fn algae_streak(s: &mut Steady, k: usize) -> Vec<Piece> {
 }
 
 /// Sea anemones on a stone: squat columns opening into crowns of tentacles that sway in the
-/// water, in coral and plum, one shut tight into a knob, the stone stained green and crusted with
-/// a few barnacles. The first is three on a stone; the second six on two.
+/// water, in coral and plum, one shut tight into a knob, the stone crusted with a few barnacles
+/// and the floor round it stained green. The first is three on a stone; the second six on two.
 fn anemones(s: &mut Steady, k: usize) -> Vec<Piece> {
     let rocks: &[([f64; 2], f64, usize)] = if k == 1 {
         &[([0., 0.], 1.4, 3)]
@@ -1642,11 +1661,7 @@ fn anemones(s: &mut Steady, k: usize) -> Vec<Piece> {
                 s.next(-6., 6.),
             ]),
         );
-        pieces.push(sphere(
-            [w * 1.05, w * 0.2, w * 0.9],
-            [rx, w * 0.03, rz],
-            Paint::Teal,
-        ));
+        pieces.push(sphere([w * 1.5, 0.1, w * 1.3], [rx, 0., rz], Paint::Teal).mark());
         let top = w * 0.31;
         for i in 0..count {
             let [dx, dz] = round(
@@ -1794,8 +1809,9 @@ fn rusted_chain() -> Made {
     let mut pieces = puddle(&mut s, middle, 1.3);
     pieces.push(tubes(&links, Paint::Rusty, Section::POLE));
     pieces.push(
-        Piece::new("cylinder", [1.4, 0.1, 0.7], [at[0] - 0.2, 0., at[1] + 0.1], RUST)
-            .turned([-heading, 0., 0.]),
+        Piece::new("cylinder", [1.6, 0.1, 0.9], [at[0] - 0.2, 0., at[1] + 0.1], RUST)
+            .turned([-heading, 0., 0.])
+            .mark(),
     );
     for _ in 0..4 {
         let [x, z] = spot(&mut s, [1.2, 0.8], false);

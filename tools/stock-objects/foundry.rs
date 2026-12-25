@@ -552,12 +552,16 @@ fn molten_channel() -> Made {
     made("molten channel", pieces)
 }
 
-/// A slag heap: dark clinker dumped in a low mound, lumps of it tumbled about, a few still
-/// glowing; 1 is 4 ft across, 2 is 8 ft.
+/// A slag heap: dark clinker dumped in a low mound, sunk a little so its foot fades into the
+/// floor over a sooty stain of grit round it, lumps of it tumbled about, a few still glowing; 1
+/// is 4 ft across, 2 is 8 ft.
 fn slag_heap(s: &mut Steady, k: usize) -> Vec<Piece> {
     let w = [4., 8.][k - 1];
     let mut pieces = vec![
-        sphere([w, w * 0.4, w * 0.85], [0., 0., 0.], Paint::Basalt).wearing(Material::Rock, 2.),
+        sphere([w * 1.5, 0.1, w * 1.3], [0., 0., 0.], SOOT).mark(),
+        sphere([w, w * 0.5, w * 0.85], [0., -w * 0.05, 0.], Paint::Basalt)
+            .wearing(Material::Rock, 2.)
+            .blend(0.35),
         sphere(
             [w * 0.6, w * 0.3, w * 0.5],
             [w * 0.15, w * 0.12, -w * 0.05],
@@ -1211,17 +1215,17 @@ fn iron_filings(s: &mut Steady, k: usize) -> Vec<Piece> {
 }
 
 /// Coal spilt off a shovel: lumps thick at one end and thinning out, small ones and big, on a
-/// smear of black dust; 2 is wider, with a second smear where it was trodden.
+/// smear of black dust staining the floor; 2 is wider, with a second smear where it was trodden.
 fn coal_scatter(s: &mut Steady, k: usize) -> Vec<Piece> {
     let n = [10, 16][k - 1];
     let reach = [1., 1.6][k - 1];
-    let mut pieces = vec![sphere(
-        [reach * 0.9, 0.1, reach * 0.55],
-        [-reach * 0.3, 0., 0.],
-        SOOT,
-    )];
+    let mut pieces = vec![sphere([reach * 1.3, 0.1, reach * 0.8], [-reach * 0.3, 0., 0.], SOOT).mark()];
     if k == 2 {
-        pieces.push(sphere([0.8, 0.1, 0.3], [1.3, 0., 0.45], SOOT).turned([-30., 0., 0.]));
+        pieces.push(
+            sphere([1.2, 0.1, 0.5], [1.3, 0., 0.45], SOOT)
+                .turned([-30., 0., 0.])
+                .mark(),
+        );
     }
     for i in 0..n {
         let [x, z] = clump(s, [reach, reach * 0.6]);
@@ -1787,10 +1791,10 @@ fn lunch_pail() -> Made {
 }
 
 /// Lumps of slag still glowing from the last tap, their dark crust split so the hot metal shows
-/// through, a few gone cold among them, on a scorch, embers lifting off them.
+/// through, a few gone cold among them, on a scorch staining the floor, embers lifting off them.
 fn glowing_slag() -> Made {
     let mut s = Steady::named("foundry/glowing slag lumps");
-    let mut pieces = vec![sphere([1.8, 0.1, 1.1], [-0.3, 0., 0.], Paint::Char)];
+    let mut pieces = vec![sphere([2.4, 0.1, 1.5], [-0.3, 0., 0.], Paint::Char).mark()];
     for i in 0..10 {
         // Spread on a sunflower spiral so no two lumps sit in one another, longer to +x.
         let r = 0.3 * (i as f64 + 0.5).sqrt();
