@@ -4,8 +4,8 @@
   "family": "spiders",
   "creatureType": "beast",
   "look": {
-    "body": "spider",
-    "coloration": "tarantula",
+    "body": "tarantula",
+    "coloration": "brown",
     "scale": 1.2
   },
   "variants": 1,

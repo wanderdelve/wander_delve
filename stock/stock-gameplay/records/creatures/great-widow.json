@@ -4,8 +4,8 @@
   "family": "spiders",
   "creatureType": "beast",
   "look": {
-    "body": "spider",
-    "coloration": "widow",
+    "body": "widow",
+    "coloration": "black",
     "scale": 1.4
   },
   "variants": 1,

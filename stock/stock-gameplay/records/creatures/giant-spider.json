@@ -4,7 +4,7 @@
   "family": "spiders",
   "creatureType": "beast",
   "look": {
-    "body": "spider"
+    "body": "wolf-spider"
   },
   "variants": 1,
   "reaction": "hostile",
