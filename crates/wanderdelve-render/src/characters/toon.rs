@@ -11,7 +11,7 @@ use glam::{Quat, Vec3};
 use super::body::{BodyMesh, Bone};
 use super::look::{Look, armor_colors};
 use super::math::{hash_at, hex};
-use super::mesh::Paint;
+use super::mesh::{Paint, Wear, dent, worn};
 
 pub mod beast;
 mod extras;
@@ -421,6 +421,12 @@ struct Build {
     glows: Vec<bool>,
     /// Whether the next faces shine by themselves, as a monster's eyes do.
     glowing: bool,
+    /// Whether wear is noted for each corner, to be put on as the body is read, rather than put
+    /// on here: so a body has the same corners at every slider setting.
+    steady: bool,
+    /// Each corner's wear, one more than its place in `wear_list`, 0 for none, when steady.
+    wears: Vec<u16>,
+    wear_list: Vec<Wear>,
 }
 
 /// How a piece of armor is worn: fine, tattered (faded, patched, holed, its hems torn) or savage
@@ -436,18 +442,23 @@ enum Style {
 /// The color of bone spikes.
 const BONE: [f32; 3] = [0.86, 0.82, 0.7];
 
-/// A color worn by `style`, `h` (0 to 1) picking how: tattered fades it, with darker patches;
-/// savage dims it and goes over it with grime and rust.
-fn worn(c: [f32; 3], style: Style, h: f32) -> [f32; 3] {
-    match style {
-        Style::Fine => c,
-        Style::Tattered if h < 0.15 => [c[0] * 0.55 + 0.06, c[1] * 0.55 + 0.05, c[2] * 0.55 + 0.03],
-        Style::Tattered => c.map(|v| v * (0.72 + 0.33 * h)),
-        Style::Savage => {
-            let grime = [0.42, 0.28, 0.18];
-            let dim = 0.7 + 0.3 * h;
-            [0, 1, 2].map(|i| (c[i] * 0.75 + grime[i] * 0.25) * dim)
-        }
+impl Style {
+    /// The wear a style puts on a piece's faces, the part's seed picking where: tattered pieces
+    /// faded, patched and holed, savage ones dented and grimy.
+    fn wear(self, seed: i64) -> Option<Wear> {
+        let (style, jitter, holes) = match self {
+            Style::Fine => return None,
+            Style::Tattered => ("tattered", 0.005, 0.08),
+            Style::Savage => ("savage", 0.015, 0.0),
+        };
+        Some(Wear {
+            style: style.into(),
+            seed,
+            jitter,
+            holes,
+            spikes: 0.0,
+            only: None,
+        })
     }
 }
 
@@ -461,27 +472,33 @@ impl Build {
     }
 
     fn tri(&mut self, p: [Vec3; 3], c: [f32; 3], b: [Skin; 3]) {
-        let style = self.style();
         let (mut p, mut c) = (p, c);
-        if style != Style::Fine && c != self.bare {
-            let seed = 7919 * i64::from(self.part) + 17;
-            let at = |v: Vec3| [f64::from(v.x), f64::from(v.y), f64::from(v.z)];
-            let mid = at((p[0] + p[1] + p[2]) / 3.0);
-            // A tattered piece has holes in it.
-            if style == Style::Tattered && hash_at(&mid, seed + 1) < 0.08 {
-                return;
+        // Wear as a body read from a file has it put on: holes, faded and grimy faces, and dents,
+        // each picked by where the face is.
+        let wear = (c != self.bare)
+            .then(|| self.style().wear(7919 * i64::from(self.part) + 17))
+            .flatten();
+        let mut noted = 0;
+        if let Some(wear) = wear {
+            if self.steady {
+                noted = match self.wear_list.iter().position(|w| *w == wear) {
+                    Some(i) => i + 1,
+                    None => {
+                        self.wear_list.push(wear);
+                        self.wear_list.len()
+                    }
+                } as u16;
+            } else {
+                let at = |v: Vec3| [f64::from(v.x), f64::from(v.y), f64::from(v.z)];
+                let corners = p.map(at);
+                let mid = [0, 1, 2].map(|k| (corners[0][k] + corners[1][k] + corners[2][k]) / 3.0);
+                if wear.holes != 0.0 && hash_at(&mid, wear.seed) < wear.holes {
+                    return;
+                }
+                let rgb = worn(c.map(f64::from), &wear.style, hash_at(&mid, wear.seed + 1));
+                c = rgb.map(|v| v as f32);
+                p = dent(corners, &wear).map(|q| Vec3::new(q[0] as f32, q[1] as f32, q[2] as f32));
             }
-            c = worn(c, style, hash_at(&mid, seed) as f32);
-            // Dents: each corner moved the same wherever it's shared.
-            let dent = if style == Style::Savage { 0.015 } else { 0.005 };
-            p = p.map(|v| {
-                let q = at(v);
-                v + Vec3::new(
-                    hash_at(&q, seed + 2) as f32 - 0.5,
-                    hash_at(&q, seed + 3) as f32 - 0.5,
-                    hash_at(&q, seed + 4) as f32 - 0.5,
-                ) * (2.0 * dent)
-            });
         }
         for k in 0..3 {
             self.corners.push(p[k]);
@@ -489,6 +506,7 @@ impl Build {
             self.skins.push(b[k]);
             self.parts.push(self.part);
             self.regions.push(self.region);
+            self.wears.push(noted);
             self.mails.push(self.mail);
             self.glows.push(self.glowing);
         }
@@ -897,8 +915,8 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
         paints,
         paint_list,
         paint_notes: Vec::new(),
-        wears: vec![0; n],
-        wear_list: Vec::new(),
+        wears: if b.steady { b.wears } else { vec![0; n] },
+        wear_list: b.wear_list,
         frame_painting: None,
     };
     (mesh, regions)
@@ -932,6 +950,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     let mut b = Build {
         styles: vec![Style::Fine; PARTS.len()],
         bare: c.skin,
+        steady: look.steady,
         ..Build::default()
     };
     for p in armor.all().into_iter().flatten() {
@@ -1070,8 +1089,9 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
             depth * high * across
         }));
     }
+    // Every ring kept, even where two meet, so the torso has the same corners whatever its
+    // shape.
     rings.sort_by(f32::total_cmp);
-    rings.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
     let below = if robe {
         chest.map_or(c.trousers, |p| p.main)
     } else {

@@ -681,3 +681,73 @@ fn a_regions_shape_comes_from_its_own_slots_piece_alone() {
         }
     }
 }
+
+#[test]
+fn a_steady_body_notes_its_wear_and_keeps_its_corners_at_every_slider_setting() {
+    let worn = |style: &str| {
+        let piece = json!({"type": "leather", "style": style, "colors": ["#604020", "#a08040"]});
+        json!({"bodyType": "andro", "hair": "long", "armor": {"chest": piece, "legs": piece, "feet": piece}})
+    };
+    let steady = |mut v: serde_json::Value| {
+        let mut l = look(v.take());
+        l.steady = true;
+        person_mesh(&l)
+    };
+    let fine = person_mesh(&look(worn("fine")));
+    let torn = person_mesh(&look(worn("tattered")));
+    assert!(
+        torn.positions.len() < fine.positions.len(),
+        "holes in a tattered piece"
+    );
+    let noted = steady(worn("tattered"));
+    // Its hems are torn either way, but holes only go in as it's read.
+    assert!(
+        noted.positions.len() > torn.positions.len(),
+        "no holes when steady"
+    );
+    assert!(noted.positions.len() < fine.positions.len(), "torn hems");
+    assert!(noted.wears.iter().any(|&w| w > 0));
+    // A wear for each piece, each its own seed.
+    assert_eq!(noted.wear_list.len(), 3);
+    assert!(
+        noted
+            .wear_list
+            .iter()
+            .all(|w| w.style == "tattered" && w.holes > 0.0)
+    );
+    let sliders = [
+        "build",
+        "limbs",
+        "shoulders",
+        "waist",
+        "hips",
+        "jaw",
+        "arms",
+        "legs",
+        "head",
+        "faceLength",
+        "chin",
+        "eyeSize",
+        "feet",
+        "bust",
+        "rear",
+    ];
+    for body_type in ["male", "andro", "female"] {
+        let mut raw = worn("tattered");
+        raw["bodyType"] = json!(body_type);
+        let middle = steady(raw.clone());
+        for slider in sliders {
+            for v in [0.0, 1.0] {
+                let mut raw = raw.clone();
+                raw[slider] = json!(v);
+                let m = steady(raw);
+                assert_eq!(
+                    m.positions.len(),
+                    middle.positions.len(),
+                    "{body_type} {slider} at {v}"
+                );
+                assert_eq!(m.wears, middle.wears, "{body_type} {slider} at {v}");
+            }
+        }
+    }
+}
