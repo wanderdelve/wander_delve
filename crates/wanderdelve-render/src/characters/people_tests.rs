@@ -79,10 +79,8 @@ fn a_persons_files_are_a_body_for_each_type_and_a_piece_for_each_slot_and_type()
     let preset = &body.meta["origins"]["elf"];
     assert_eq!(preset["name"], "Elf");
     let tall = preset["look"]["height"][1].as_f64().unwrap();
-    assert!(
-        (tall - 6.6 * f64::from(METERS)).abs() < 1e-6,
-        "heights in meters: {tall}"
-    );
+    assert_eq!(tall, 2.0117, "heights in meters, to a tenth of a millimeter");
+    assert_eq!(body.meta["game"]["heights"], json!([0.762, 2.286]));
     assert_eq!(preset["look"]["ears"], "pointed");
 
     let chest = &written[2];

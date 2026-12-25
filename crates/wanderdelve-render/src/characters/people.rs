@@ -23,7 +23,7 @@ use serde_json::{Map, Value, json};
 
 use super::bodies::Bodies;
 use super::clips::Baked;
-use super::export::{Choice, armor_choices, choices, export_person, export_weapon};
+use super::export::{Choice, HEIGHTS, armor_choices, choices, export_person, export_weapon};
 use super::gltf::{Model, Part};
 use super::look::{self, Look};
 use super::paint::Painter;
@@ -72,7 +72,7 @@ pub fn origins_of(records: &[Value]) -> Vec<Origin> {
 fn preset(o: &Origin) -> Value {
     let mut look = o.look.clone();
     if let Some(h) = look.get_mut("height") {
-        let meters = |v: &Value| v.as_f64().map(|f| f * f64::from(METERS));
+        let meters = |v: &Value| v.as_f64().map(|f| (f * f64::from(METERS) * 1e4).round() / 1e4);
         let inmeters = match &*h {
             Value::Array(range) => json!(range.iter().map(meters).collect::<Vec<_>>()),
             one => json!(meters(one)),
@@ -128,6 +128,10 @@ fn meta(name: &str, file: &str, model: &Model, what: Value) -> Value {
             "clips": e["clips"],
         },
     });
+    // The heights a person's `height` slider spans, from 0 to 1.
+    if e["sliders"].get("height").is_some() {
+        out["game"]["heights"] = json!(HEIGHTS.map(|h| (h * f64::from(METERS) * 1e4).round() / 1e4));
+    }
     if let (Some(o), Some(w)) = (out.as_object_mut(), what.as_object()) {
         o.extend(w.clone());
     }
