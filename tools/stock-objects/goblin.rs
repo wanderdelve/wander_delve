@@ -10,7 +10,7 @@ use serde_json::json;
 use std::f64::consts::TAU;
 
 /// The green glow of goblin lamps.
-const GREEN: Paint = Paint::Fixed("#9aff6a");
+const GREEN: Paint = Paint::Shining("#9aff6a", 85);
 
 pub fn build() -> Vec<Made> {
     vec![

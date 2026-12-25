@@ -11,17 +11,17 @@ use wanderdelve_render::objects::tubes::Tube;
 
 const NAME: &str = "arcane";
 /// The cold blue of ley light.
-const FROST: Paint = Paint::Fixed("#70c8f0");
+const FROST: Paint = Paint::Shining("#70c8f0", 70);
 /// The violet of arcane light.
-const ARCANE: Paint = Paint::Fixed("#9060d8");
+const ARCANE: Paint = Paint::Shining("#9060d8", 60);
 /// A crystal's pale heart.
-const LILAC: Paint = Paint::Fixed("#e8d8ff");
+const LILAC: Paint = Paint::Shining("#e8d8ff", 70);
 /// A rift's bright edge.
-const RIFT_EDGE: Paint = Paint::Fixed("#c080ff");
+const RIFT_EDGE: Paint = Paint::Shining("#c080ff", 85);
 /// The dark beyond a rift.
 const VOID: Paint = Paint::Fixed("#30145a");
 /// Witchfire's green.
-const WITCHFIRE: Paint = Paint::Fixed("#40e0a0");
+const WITCHFIRE: Paint = Paint::Shining("#40e0a0", 85);
 const EMERALD: Paint = Paint::Fixed("#3ab880");
 const RUBY: Paint = Paint::Fixed("#c83a50");
 const SAPPHIRE: Paint = Paint::Fixed("#4a70d8");
@@ -656,10 +656,10 @@ fn jailers_desk() -> Made {
         cuboid([1.2, 0.2, 0.9], [0.2, 2.9, -0.4], Paint::Leather).turned([-10., 0., 0.]),
         cuboid([1.1, 0.16, 0.8], [0.22, 2.92, -0.4], Paint::Cloth).turned([-10., 0., 0.]),
         post(0.7, 0.12, [1.3, 2.86, 0.], Paint::Iron),
-        post(0.5, 0.6, [1.3, 3.2, 0.], Paint::Fixed("#ffd27a")),
+        post(0.5, 0.6, [1.3, 3.2, 0.], Paint::Shining("#ffd27a", 85)),
         cone([0.6, 0.3, 0.6], [1.3, 3.45, 0.], Paint::Iron),
     ]);
-    made("jailer's desk", pieces).first(&[Paint::DarkWood, Paint::Iron, Paint::Fixed("#ffd27a")])
+    made("jailer's desk", pieces).first(&[Paint::DarkWood, Paint::Iron, Paint::Shining("#ffd27a", 85)])
 }
 
 /// A jewelled crown: a gold band rimmed top and bottom, six points each tipped with a ball, a

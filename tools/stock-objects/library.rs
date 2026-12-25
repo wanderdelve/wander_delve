@@ -15,11 +15,11 @@ use wanderdelve_render::objects::tubes::Tube;
 const NAME: &str = "library";
 
 /// The violet of arcane light.
-const ARCANE: Paint = Paint::Fixed("#9060d8");
+const ARCANE: Paint = Paint::Shining("#9060d8", 60);
 /// A crystal's pale heart.
-const LILAC: Paint = Paint::Fixed("#e8d8ff");
+const LILAC: Paint = Paint::Shining("#e8d8ff", 70);
 /// Pages glowing faintly.
-const PAGES: Paint = Paint::Fixed("#efe4ff");
+const PAGES: Paint = Paint::Shining("#efe4ff", 30);
 /// Drifting arcane motes.
 const MOTE: Paint = Paint::Fixed("#c8a8ff");
 /// Amber liquid in a specimen jar.
