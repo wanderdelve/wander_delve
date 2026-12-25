@@ -216,6 +216,7 @@ pub(super) struct Session {
     /// The stingers heard since the last frame.
     pub(super) stingers: Vec<crate::music::Kind>,
     pub(super) record_windows: crate::records_view::RecordWindows,
+    pub(super) copies_window: crate::copies_view::CopiesWindow,
 }
 
 impl Session {
@@ -310,6 +311,7 @@ impl Session {
             music: crate::music_places::Music::default(),
             stingers: Vec::new(),
             record_windows: crate::records_view::RecordWindows::default(),
+            copies_window: crate::copies_view::CopiesWindow::default(),
             book,
             origins,
         };
@@ -348,6 +350,7 @@ impl Session {
         self.crafts.hear(message, self.scene.now());
         self.maps.hear(message);
         self.records.hear(message, self.scene.now());
+        self.copies_window.hear(message, self.scene.now());
         self.objects.hear(message);
         self.secrets.hear(message);
         self.library.hear(message);

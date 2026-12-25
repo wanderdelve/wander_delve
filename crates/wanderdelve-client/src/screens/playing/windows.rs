@@ -167,6 +167,9 @@ impl Session {
         for message in self.record_windows.show(ctx, &self.records) {
             self.conn.send(message);
         }
+        for message in self.copies_window.show(ctx, self.scene.now()) {
+            self.conn.send(message);
+        }
         let now = self.scene.now();
         crate::records_view::toast(
             ctx,
@@ -353,6 +356,11 @@ impl Session {
                 wanderdelve_protocol::messages::FoundSecretsFromClient {},
             ));
         }
+        if pressed.contains(&"dungeons")
+            && let Some(message) = self.copies_window.toggle()
+        {
+            self.conn.send(message);
+        }
     }
 
     /// Sounds a window opening or closing since last frame, and the server's errors, and takes
@@ -445,6 +453,7 @@ impl Session {
             self.record_windows.achievements_open.shut(close),
             self.record_windows.reputation_open.shut(close),
             self.record_windows.secrets_open.shut(close),
+            self.copies_window.open.shut(close),
             self.library_windows.library_open.shut(close),
             self.items_windows.bags_open.shut(close),
             self.items_windows.character_open.shut(close),

@@ -63,6 +63,7 @@ pub static ACTIONS: LazyLock<Vec<Action>> = LazyLock::new(|| {
         ("achievements", "Achievements", "Finding your way", "KeyY"),
         ("library", "Library", "Finding your way", "KeyJ"),
         ("secretsFound", "Secrets found", "Finding your way", ""),
+        ("dungeons", "Dungeons", "Finding your way", ""),
         ("chat", "Open chat", "Chat", "Enter"),
         ("command", "Type a command", "Chat", "Slash"),
         ("social", "Social", "Chat", "KeyO"),

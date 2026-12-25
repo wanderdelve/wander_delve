@@ -19,6 +19,7 @@ pub mod character_keys;
 pub mod chat_filter;
 pub mod clickables;
 pub mod combat_text;
+pub mod copies_view;
 pub mod cursors;
 pub mod cutouts;
 pub mod death;
@@ -158,6 +159,8 @@ mod character_keys_tests;
 mod clickables_tests;
 #[cfg(test)]
 mod combat_text_tests;
+#[cfg(test)]
+mod copies_view_tests;
 #[cfg(test)]
 mod credits_tests;
 #[cfg(test)]
