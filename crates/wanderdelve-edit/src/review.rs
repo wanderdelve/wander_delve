@@ -121,6 +121,9 @@ pub struct MobReview {
     /// How many levels over its zone's highest it can be; less than 0 for under. None in a zone
     /// with no levels.
     pub over: Option<i64>,
+    /// How many levels under its zone's lowest it can be; less than 0 for over. None in a zone
+    /// with no levels.
+    pub under: Option<i64>,
 }
 
 /// A pin's own field `key`, if it's a number over 0.
@@ -232,13 +235,14 @@ fn names(words: &str, name: &str) -> bool {
     each(name).iter().any(|w| w != "the" && said.contains(w))
 }
 
-/// The mobs more than MOB_OVER over a zone of `levels`, one for each creature at each levels, or
+/// The mobs whose highest level is more than MOB_OVER over a zone of `levels`' highest, or whose
+/// lowest is more than MOB_OVER under its lowest, one for each creature at each levels and way, or
 /// one for a zone with no levels.
 fn mob_problems(mobs: &[MobReview], levels: Option<[i64; 2]>) -> Vec<Found> {
     if mobs.is_empty() {
         return Vec::new();
     }
-    let Some([_, high]) = levels else {
+    let Some([low, high]) = levels else {
         return vec![Found {
             kind: "zone",
             name: "the zone".into(),
@@ -251,15 +255,41 @@ fn mob_problems(mobs: &[MobReview], levels: Option<[i64; 2]>) -> Vec<Found> {
             ..Found::default()
         }];
     };
-    let mut groups: BTreeMap<(&str, [i64; 2]), Vec<&MobReview>> = BTreeMap::new();
-    for m in mobs.iter().filter(|m| m.over.is_some_and(|o| o > MOB_OVER)) {
-        groups.entry((&m.name, m.levels)).or_default().push(m);
+    let mut groups: BTreeMap<(bool, &str, [i64; 2]), Vec<&MobReview>> = BTreeMap::new();
+    for m in mobs {
+        if m.over.is_some_and(|o| o > MOB_OVER) {
+            groups.entry((true, &m.name, m.levels)).or_default().push(m);
+        }
+        if m.under.is_some_and(|u| u > MOB_OVER) {
+            groups.entry((false, &m.name, m.levels)).or_default().push(m);
+        }
     }
     groups
         .into_iter()
-        .map(|((name, [a, b]), mobs)| {
-            let (count, top) = (mobs.len(), high + MOB_OVER);
+        .map(|((high_up, name, [a, b]), mobs)| {
+            let (count, top, bottom) = (mobs.len(), high + MOB_OVER, low - MOB_OVER);
             let it = if count > 1 { "them" } else { "it" };
+            let (why, say, fix) = if high_up {
+                (
+                    "high",
+                    format!(
+                        "{}: {} over the zone's highest, {high}",
+                        levels_text([a, b]),
+                        b - high
+                    ),
+                    levels_text([a.min(top), top]),
+                )
+            } else {
+                (
+                    "low",
+                    format!(
+                        "{}: {} under the zone's lowest, {low}",
+                        levels_text([a, b]),
+                        low - a
+                    ),
+                    levels_text([bottom, b.max(bottom)]),
+                )
+            };
             Found {
                 kind: "unit",
                 id: mobs[0].id.clone(),
@@ -267,16 +297,9 @@ fn mob_problems(mobs: &[MobReview], levels: Option<[i64; 2]>) -> Vec<Found> {
                     1 => name.to_string(),
                     n => format!("{n} × {name}"),
                 },
-                why: "high".into(),
-                say: format!(
-                    "{}: {} over the zone's highest, {high}",
-                    levels_text([a, b]),
-                    b - high
-                ),
-                fixes: vec![format!(
-                    "make {it} {}, or move {it} to a zone that fits",
-                    levels_text([a.min(top), top])
-                )],
+                why: why.into(),
+                say,
+                fixes: vec![format!("make {it} {fix}, or move {it} to a zone that fits")],
                 at: Some(mobs[0].at),
                 spots: Vec::new(),
                 lines: Vec::new(),
@@ -546,17 +569,23 @@ impl Editing {
     pub fn zone_mobs(&mut self, id: &str) -> Result<Vec<MobReview>, String> {
         let zone = self.zone(id)?;
         let levels = self.zone_levels(&zone);
-        let mobs = self
+        let mobs: Vec<Unit> = self
             .units()
             .into_iter()
-            .filter(|u| !u.is_npc() && inside(&zone.points, [u.at.0, u.at.2]));
+            .filter(|u| !u.is_npc() && inside(&zone.points, [u.at.0, u.at.2]))
+            .collect();
         Ok(mobs
-            .map(|u| MobReview {
-                name: self.unit_name(&u),
-                levels: u.levels(),
-                at: [u.at.0, u.at.2],
-                over: levels.map(|l| u.levels()[1] - l[1]),
-                id: u.id,
+            .into_iter()
+            .map(|u| {
+                let [lo, hi] = self.unit_levels(&u);
+                MobReview {
+                    name: self.unit_name(&u),
+                    levels: [lo, hi],
+                    at: [u.at.0, u.at.2],
+                    over: levels.map(|l| hi - l[1]),
+                    under: levels.map(|l| l[0] - lo),
+                    id: u.id,
+                }
             })
             .collect())
     }

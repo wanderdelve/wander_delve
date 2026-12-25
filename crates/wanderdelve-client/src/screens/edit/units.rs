@@ -20,6 +20,14 @@ use crate::editor::view::View;
 const MOB: egui::Color32 = egui::Color32::from_rgb(240, 150, 90);
 const PATROL: egui::Color32 = egui::Color32::from_rgb(200, 200, 255);
 const LEASH: egui::Color32 = egui::Color32::from_rgb(255, 210, 80);
+/// A warning's colour: something to look at, which doesn't stop a zone being ready.
+const WARN: egui::Color32 = egui::Color32::from_rgb(230, 200, 60);
+
+/// Whether a unit's problem is only a warning: its levels against its zone's, which the zone's
+/// review judges.
+fn warns(code: &str) -> bool {
+    code.starts_with("zone-")
+}
 /// The most kinds suggested under what's typed.
 const MOST_KINDS: usize = 8;
 
@@ -290,16 +298,20 @@ impl EditScreen {
             kind.as_ref().map_or(u.kind(), |k| k.name.as_str())
         ));
         for p in &problems {
-            ui.label(egui::RichText::new(&p.say).color(RED));
+            ui.label(egui::RichText::new(&p.say).color(if warns(p.code) { WARN } else { RED }));
         }
         let mut changes = Map::new();
         let id = |key: &str| egui::Id::unique(("unit", key.to_string()));
         egui::Grid::new("unit fields").num_columns(2).show(ui, |ui| {
-            let now = super::zones::span(u.levels());
+            let now = super::zones::span(u.levels_with(kind.as_ref()));
             if let Some(t) = self.zone_field(ui, id("levels"), "Levels", &now, "") {
                 match super::zones::parse_levels(&t) {
                     Ok(Some(l)) => {
                         changes.insert("levels".into(), json!(l));
+                    }
+                    // Left empty, it takes those its creature suggests.
+                    Ok(None) => {
+                        changes.insert("levels".into(), Value::Null);
                     }
                     _ => self.problem = Some("levels are a number or two, such as 3-7".into()),
                 }
@@ -926,7 +938,7 @@ impl EditScreen {
         let units = editing.units();
         let troubled: Vec<bool> = units
             .iter()
-            .map(|u| !editing.unit_problems(u).is_empty())
+            .map(|u| editing.unit_problems(u).iter().any(|p| !warns(p.code)))
             .collect();
         let blocked = picked
             .as_ref()

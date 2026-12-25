@@ -42,8 +42,9 @@ const UNDER_FT: f64 = 1.0;
 const MOB_WALK_DEG: f64 = 70.0;
 /// How far apart a patrol's legs are looked at, ft.
 const LEG_STEP_FT: f64 = 2.0;
-/// How many levels under or over its zone's a unit can be before it's pointed out.
-const ZONE_SLACK: i64 = 5;
+/// How many levels its lowest can be under its zone's lowest, or its highest over its zone's
+/// highest, before it's pointed out.
+pub const ZONE_SLACK: i64 = 2;
 
 /// A mob or NPC placed, as a spawns record holds it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -76,19 +77,26 @@ impl Unit {
         if self.is_npc() { &self.npc } else { &self.creature }
     }
 
-    /// Its lowest and highest levels.
-    pub fn levels(&self) -> [i64; 2] {
+    /// Its own lowest and highest levels, or None where it sets none and takes its kind's.
+    pub fn own_levels(&self) -> Option<[i64; 2]> {
         match self.settings.get("levels") {
+            None | Some(Value::Null) => None,
             Some(Value::Array(l)) => {
                 let n: Vec<i64> = l.iter().filter_map(Value::as_i64).collect();
-                [n.first().copied().unwrap_or(1), n.get(1).copied().unwrap_or(1)]
+                Some([n.first().copied().unwrap_or(1), n.get(1).copied().unwrap_or(1)])
             }
             Some(v) => {
                 let n = v.as_i64().unwrap_or(1);
-                [n, n]
+                Some([n, n])
             }
-            None => [1, 1],
         }
+    }
+
+    /// The levels it's put up at: its own, or else those `kind` suggests, or else 1.
+    pub fn levels_with(&self, kind: Option<&UnitKind>) -> [i64; 2] {
+        self.own_levels()
+            .or_else(|| kind.and_then(|k| k.levels))
+            .unwrap_or([1, 1])
     }
 
     /// Its patrol's points, or none.
@@ -134,7 +142,7 @@ pub struct UnitKind {
     pub id: String,
     pub name: String,
     pub npc: bool,
-    /// The only levels it's put up at, if it says.
+    /// The levels it suggests, if it says: those a unit of it that sets none is put up at.
     pub levels: Option<[i64; 2]>,
     /// aquatic, amphibious or hydrophobic, if it says.
     pub water: Option<String>,
@@ -274,6 +282,12 @@ impl Editing {
         Some(UnitKind::read(id.to_string(), npc, r))
     }
 
+    /// The levels `u` is put up at: its own, or else those its kind suggests, or else 1.
+    pub fn unit_levels(&mut self, u: &Unit) -> [i64; 2] {
+        let kind = self.unit_kind(u.is_npc(), u.kind());
+        u.levels_with(kind.as_ref())
+    }
+
     /// Every creature and NPC kind that can be placed: the package's own, then those of the
     /// packages read among, by name.
     pub fn unit_kinds(&mut self) -> Vec<UnitKind> {
@@ -287,7 +301,7 @@ impl Editing {
     }
 
     /// Places `who` at `at`, [x, z] on the ground wherever that is or [x, y, z], facing `yaw`
-    /// degrees: a creature at the lowest of its levels, an NPC at level 1, coming back
+    /// degrees: at the levels its kind suggests, with none of its own, coming back
     /// DEFAULT_RESPAWN seconds after it dies. Gives it as placed.
     pub fn place_unit(&mut self, who: &Who, at: &[f64], yaw: f64) -> Result<Unit, String> {
         self.place_unit_as(None, who, at, yaw)
@@ -314,8 +328,6 @@ impl Editing {
         let kind =
             kind.ok_or_else(|| format!("there's no {}", if npc.is_empty() { &creature } else { &npc }))?;
         let mut settings = Map::new();
-        let low = kind.levels.map_or(1, |l| l[0]).max(1);
-        settings.insert("levels".into(), Value::from(low));
         settings.insert("respawn".into(), Value::from(DEFAULT_RESPAWN));
         let mut taken = self.taken(KIND);
         let id = match planned {
@@ -356,7 +368,7 @@ impl Editing {
         if u.creature.is_empty() == u.npc.is_empty() {
             return Some(format!("{} needs a creature or an NPC, not both", u.id));
         }
-        let Some(kind) = self.unit_kind(u.is_npc(), u.kind()) else {
+        let Some(_) = self.unit_kind(u.is_npc(), u.kind()) else {
             return Some(format!("{} places {}, which there isn't", u.id, u.kind()));
         };
         if !u.is_npc()
@@ -364,17 +376,10 @@ impl Editing {
         {
             return Some(format!("{} is a creature, so has no {own}", u.id));
         }
-        let [lo, hi] = u.levels();
-        if lo < 1 || hi < lo {
-            return Some(format!("{} needs levels from 1 up, lowest first", u.id));
-        }
-        if let Some([a, b]) = kind.levels
-            && (lo < a || hi > b)
+        if let Some([lo, hi]) = u.own_levels()
+            && (lo < 1 || hi < lo)
         {
-            return Some(format!(
-                "{} has levels {lo}-{hi}, outside {}'s {a}-{b}",
-                u.id, kind.name
-            ));
+            return Some(format!("{} needs levels from 1 up, lowest first", u.id));
         }
         if u.settings
             .get("respawn")
@@ -645,16 +650,17 @@ impl Editing {
             out.push(problem("outside", "it's an innkeeper outside its rest area"));
         }
         if let Some([zlo, zhi]) = self.zone_levels_at(x, z) {
-            let [lo, hi] = u.levels();
-            if hi < zlo - ZONE_SLACK {
+            let [lo, hi] = u.levels_with(kind.as_ref());
+            if lo < zlo - ZONE_SLACK {
                 out.push(problem(
                     "zone-low",
-                    format!("its levels {lo}-{hi} are far under its zone's {zlo}-{zhi}"),
+                    format!("its lowest level, {lo}, is under its zone's {zlo}-{zhi}"),
                 ));
-            } else if lo > zhi + ZONE_SLACK {
+            }
+            if hi > zhi + ZONE_SLACK {
                 out.push(problem(
                     "zone-high",
-                    format!("its levels {lo}-{hi} are far over its zone's {zlo}-{zhi}"),
+                    format!("its highest level, {hi}, is over its zone's {zlo}-{zhi}"),
                 ));
             }
         }
@@ -713,7 +719,7 @@ impl Editing {
                 label,
                 kind: u.kind().to_string(),
                 npc: u.is_npc(),
-                levels: u.levels(),
+                levels: self.unit_levels(&u),
                 roles,
                 at: [u.at.0, u.at.2],
             };

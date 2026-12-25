@@ -220,10 +220,10 @@ impl Editing {
         if !own.is_empty() || !c.faction.is_empty() || !matches!(&*c.reaction, "" | "hostile") {
             return None;
         }
-        let mut level = u.levels()[1];
-        if let Some(Levels([low, high])) = c.levels {
-            level = level.clamp(low, high.max(low));
-        }
+        let level = u
+            .own_levels()
+            .or_else(|| c.levels.map(|Levels(l)| l))
+            .unwrap_or([1, 1])[1];
         let over = level - lowest.unwrap_or(level);
         let share = (1.0 + 0.1 * over as f64).clamp(0.25, 2.0);
         Some((creature_aggro(&c) * share).min(AGGRO_MOST_FT))

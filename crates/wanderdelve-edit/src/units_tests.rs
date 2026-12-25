@@ -13,7 +13,7 @@ fn open() -> (tempfile::TempDir, Editing) {
     r.insert(
         "creatures",
         "wolf",
-        fields(json!({"id": "wolf", "name": "Wolf", "levels": [2, 6]})),
+        fields(json!({"id": "wolf", "name": "Wolf", "levels": [2, 4]})),
     )
     .unwrap();
     r.insert(
@@ -39,11 +39,12 @@ fn wolf() -> Who {
 }
 
 #[test]
-fn a_mob_stands_on_the_ground_at_its_creatures_lowest_level_and_undoes() {
+fn a_mob_stands_on_the_ground_at_its_creatures_suggested_levels_and_undoes() {
     let (dir, mut editing) = open();
     let placed = editing.place_unit(&wolf(), &[100.0, 200.0], 90.0).unwrap();
     assert_eq!(placed.at, (100.0, None, 200.0));
-    assert_eq!(placed.levels(), [2, 2]);
+    assert_eq!(placed.own_levels(), None);
+    assert_eq!(editing.unit_levels(&placed), [2, 4]);
     assert_eq!(placed.settings["respawn"], 300.0);
     assert_eq!(placed.yaw, 90.0);
     let npc = editing
@@ -78,9 +79,22 @@ fn changes_that_cant_be_are_refused_saying_why() {
     let ids = vec![u.id.clone()];
     let set = fields;
     let why = editing
-        .change_units(&ids, &set(json!({"levels": [1, 9]})))
+        .change_units(&ids, &set(json!({"levels": [0, 3]})))
         .unwrap_err();
-    assert!(why.contains("outside Wolf's 2-6"), "{why}");
+    assert!(why.contains("needs levels from 1 up"), "{why}");
+    // Levels outside those its creature suggests are its own to set.
+    let [own] = editing
+        .change_units(&ids, &set(json!({"levels": [1, 9]})))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!(editing.unit_levels(&own), [1, 9]);
+    let [back] = editing
+        .change_units(&ids, &set(json!({"levels": null})))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!((back.own_levels(), editing.unit_levels(&back)), (None, [2, 4]));
     let why = editing
         .change_units(&ids, &set(json!({"name": "Fang"})))
         .unwrap_err();
@@ -95,7 +109,7 @@ fn changes_that_cant_be_are_refused_saying_why() {
         .unwrap()
         .try_into()
         .unwrap();
-    assert_eq!(changed.levels(), [3, 5]);
+    assert_eq!(changed.own_levels(), Some([3, 5]));
     let [cleared] = editing
         .change_units(&ids, &set(json!({"wander": null})))
         .unwrap()

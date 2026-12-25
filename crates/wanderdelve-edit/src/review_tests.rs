@@ -14,6 +14,11 @@ fn open(units: &[Value], quests: &[Value]) -> (tempfile::TempDir, Editing, Catal
         package.records.insert(kind, id, fields(r)).unwrap();
     };
     put("creatures", "wolf", json!({"name": "Wolf"}));
+    put(
+        "creatures",
+        "dire",
+        json!({"name": "Dire Wolf", "levels": [40, 50]}),
+    );
     put("npcs", "miller", json!({"name": "Miller"}));
     let sword = json!({"name": "Sword", "slot": "mainHand", "weaponType": "sword"});
     put("items", "gear/sword", sword);
@@ -273,4 +278,59 @@ fn a_quest_that_opens_anothers_says_who_to_see() {
     let mut found = e.review("vale", &mut c).unwrap().hubs;
     found.retain(|f| f.kind == "quest");
     assert_eq!(whys(&found), [("roots", "sends")]);
+}
+
+#[test]
+fn mobs_reaching_under_or_over_the_zone_are_pointed_out_each_way() {
+    let mob = |id: &str, levels: [i64; 2]| MobReview {
+        id: id.into(),
+        name: "Wolf".into(),
+        levels,
+        at: [0.0, 0.0],
+        over: Some(levels[1] - 20),
+        under: Some(10 - levels[0]),
+    };
+    let mobs = [
+        mob("fits", [8, 22]),
+        mob("low", [5, 12]),
+        mob("high", [15, 25]),
+        mob("both", [4, 30]),
+    ];
+    let found = mob_problems(&mobs, Some([10, 20]));
+    assert_eq!(
+        whys(&found),
+        [
+            ("both", "low"),
+            ("low", "low"),
+            ("both", "high"),
+            ("high", "high")
+        ]
+    );
+    let low = found.iter().find(|f| f.id == "low").unwrap();
+    assert_eq!(low.say, "levels 5 to 12: 5 under the zone's lowest, 10");
+    assert_eq!(
+        low.fixes[0],
+        "make it levels 8 to 12, or move it to a zone that fits"
+    );
+}
+
+#[test]
+fn a_mob_with_no_levels_is_judged_at_those_its_creature_suggests() {
+    let units = [
+        json!({"id": "plain", "creature": "wolf", "at": [600, null, 500]}),
+        json!({"id": "dire", "creature": "dire", "at": [700, null, 500]}),
+        json!({"id": "tamed", "creature": "dire", "at": [800, null, 500], "levels": [4, 5]}),
+    ];
+    let (_dir, mut e, mut c) = open(&units, &[]);
+    let levels: Vec<_> = e
+        .zone_mobs("vale")
+        .unwrap()
+        .into_iter()
+        .map(|m| (m.id, m.levels))
+        .collect();
+    assert!(levels.contains(&("plain".into(), [1, 1])), "{levels:?}");
+    assert!(levels.contains(&("dire".into(), [40, 50])), "{levels:?}");
+    assert!(levels.contains(&("tamed".into(), [4, 5])), "{levels:?}");
+    let found = e.review("vale", &mut c).unwrap().mobs;
+    assert_eq!(whys(&found), [("dire", "high")]);
 }
