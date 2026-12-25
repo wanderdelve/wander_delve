@@ -156,7 +156,12 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
                     .map(|w| w.into_f32().flatten().collect::<Vec<_>>())
                     .unwrap_or_else(|| [1.0, 0.0, 0.0, 0.0].repeat(corners)),
             );
-            part.mail.extend(vec![0.0; corners]);
+            match prim.get(&gltf::Semantic::Extras("MAIL".into())) {
+                Some(a) => part.mail.extend(
+                    gltf::accessor::Iter::<f32>::new(a, data).ok_or_else(|| anyhow!("unreadable _MAIL"))?,
+                ),
+                None => part.mail.extend(vec![0.0; corners]),
+            }
             if let (Some(a), Some(b)) = (r.read_tex_coords(0), r.read_tex_coords(1)) {
                 laid = true;
                 for (across_along, up) in a.into_f32().zip(b.into_f32()) {

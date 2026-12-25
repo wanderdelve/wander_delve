@@ -14,6 +14,7 @@
 //! - Sliders are morph targets, `<slider>_lo` and `<slider>_hi`, named in each mesh's extras
 //!   under `targetNames`, as tools read them; one moving few corners is sparse. Options are
 //!   meshes named `part|key=value`, left out of the scene.
+//! - Mail's corners carry how much its rings show, in `_MAIL`.
 //! - A serpent's corners carry where they'd sit were it laid out straight along its spine, for its
 //!   marks: across and along in `TEXCOORD_0`, up in `TEXCOORD_1`.
 //! - Each body carries its own clips.
@@ -258,6 +259,14 @@ fn mesh(bin: &mut Binary, model: &Model, part: &Part, paints: &[Value], mats: &M
             "JOINTS_0": bin.joints(&joints),
             "WEIGHTS_0": bin.floats(&weights, 4, false),
         });
+        // Where mail's rings show, by how much, for faces that have any.
+        let mail: Vec<f32> = cs
+            .iter()
+            .map(|&c| part.mail.get(c).copied().unwrap_or(0.0))
+            .collect();
+        if mail.iter().any(|&m| m != 0.0) {
+            attributes["_MAIL"] = json!(bin.floats(&mail, 1, false));
+        }
         if !part.pattern_at.is_empty() {
             let laid = three(&part.pattern_at, METERS);
             let across_along: Vec<f32> = laid.chunks(3).flat_map(|p| [p[0], p[2]]).collect();

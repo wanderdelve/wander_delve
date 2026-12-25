@@ -256,7 +256,7 @@ fn a_persons_files_read_back_into_a_package_model_put_together_as_their_model_do
             let look = super::look::Look::from_value(&raw);
             let got = super::assemble::put_together(imported, &look, &bodies);
             let want = super::assemble::put_together(model, &look, &bodies);
-            // Each part's faces, where their corners are and their colors, in order, by the
+            // Each part's faces, where their corners are, their colors and mail, in order, by the
             // part's name: a file groups a part's faces by material.
             let by_part = |m: &super::body::BodyMesh| {
                 let mut out: std::collections::BTreeMap<String, Vec<Vec<i64>>> = Default::default();
@@ -264,7 +264,8 @@ fn a_persons_files_read_back_into_a_package_model_put_together_as_their_model_do
                     let c = f * 3;
                     let face = m.positions[c * 3..c * 3 + 9]
                         .iter()
-                        .chain(&m.colors[c * 3..c * 3 + 9]);
+                        .chain(&m.colors[c * 3..c * 3 + 9])
+                        .chain(&m.mail[c..c + 3]);
                     let face = face.map(|v| (v * 1e3).round() as i64).collect();
                     out.entry(m.part_names[m.parts[c] as usize].clone())
                         .or_default()
