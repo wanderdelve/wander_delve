@@ -3,7 +3,7 @@ use wanderdelve_ground::Slab;
 
 use super::{COPY_WORDS, Copy, Under, under_of};
 use crate::ground::tiles::TileSource;
-use crate::objects::build::{ground_mesh, object_mesh};
+use crate::objects::build::{MARK, ground_mesh, object_mesh};
 use crate::objects::recipe::Recipe;
 
 /// Ground rising a quarter foot a foot east, with a 16 ft slab 10 ft up at x and z 0 to 16.
@@ -82,6 +82,8 @@ fn recipe() -> Recipe {
         "palette": [{"color": "#808080"}, {"color": "#302010"}],
         "pieces": [
             {"type": "dome", "size": [4, 1, 4], "at": [0, 0, 0], "turn": [0, 0, 0], "color": 0, "ground": true},
+            {"type": "cylinder", "size": [2, 0.1, 2], "at": [0, 0, 0], "turn": [0, 0, 0], "color": 1, "mark": true},
+            {"type": "box", "size": [3, 0.1, 1], "at": [1, 0, 0], "turn": [0, 0, 0], "color": 1, "mark": true},
             {"type": "box", "size": [1, 1, 1], "at": [0, 0.5, 0], "turn": [0, 0, 0], "color": 0}
         ]
     }))
@@ -89,12 +91,41 @@ fn recipe() -> Recipe {
 }
 
 #[test]
-fn ground_pieces_are_left_out_of_the_mesh_and_drawn_apart() {
+fn ground_pieces_and_marks_are_left_out_of_the_mesh_and_drawn_apart() {
     let recipe = recipe();
     let plain = object_mesh(&recipe, &[]).unwrap();
     // Just the box: its 12 triangles.
     assert_eq!(plain.positions.len(), 36);
-    let ground = ground_mesh(&recipe, &[]).unwrap();
+    let ground = ground_mesh(&recipe, &[], false).unwrap();
     assert!(ground.edge_on.iter().all(|&on| on == 0.0), "no edge lines");
     assert!(ground.positions.iter().any(|p| p[1] > 0.4), "keeping its shape");
+    let marks = ground_mesh(&recipe, &[], true).unwrap();
+    assert!(marks.edge_on.iter().all(|&on| on == MARK));
+    assert!(marks.normals.iter().all(|n| *n == [0.0, 1.0, 0.0]), "facing up");
+    assert!(
+        marks.positions.iter().all(|p| p[1].abs() < 0.1),
+        "lying at its foot"
+    );
+}
+
+#[test]
+fn a_mark_is_full_in_its_middle_and_fades_out_at_its_outline() {
+    let marks = ground_mesh(&recipe(), &[], true).unwrap();
+    for (p, d) in marks.positions.iter().zip(&marks.edge_dist) {
+        let from_middle = p[0].hypot(p[2]);
+        if d[1] == 0.0 && from_middle > 0.99 {
+            assert_eq!(d[0], 0.0, "none at the round mark's outline, at {p:?}");
+        }
+        if from_middle < 0.01 {
+            assert_eq!(d[0], 1.0, "full in its middle");
+        }
+    }
+    // The second lies over the first.
+    assert!(marks.edge_dist.iter().any(|d| d[1] == 1.0));
+    let none = ground_mesh(
+        &serde_json::from_value(json!({"palette": [], "pieces": []})).unwrap(),
+        &[],
+        true,
+    );
+    assert!(none.is_none());
 }

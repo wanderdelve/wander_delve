@@ -128,10 +128,10 @@ pub struct Copy {
     pub cave: CaveLit,
     /// Its own number, which picks its colours from their ranges.
     pub own: u32,
-    /// What's beneath it, for its ground pieces, which read it from the copies as a
+    /// What's beneath it, for its ground pieces and marks, which read it from the copies as a
     /// table, not as attributes: the surface's colour, linear, and what it is (`Under`).
     pub under: [f32; 4],
-    /// How the surface beneath rises, feet a foot east and south, so ground pieces lie
+    /// How the surface beneath rises, feet a foot east and south, so ground pieces and marks lie
     /// along it.
     pub slope: [f32; 2],
     /// A floor's picture beneath it: its layer of the pass's floors, -1 for none, the feet it
@@ -190,6 +190,8 @@ pub enum Wears {
     Overlay(String),
     /// Its ground pieces, drawn as the surface beneath.
     Ground,
+    /// Its marks, see-through over the surface beneath.
+    Marks,
 }
 
 impl Wears {
@@ -200,6 +202,7 @@ impl Wears {
             Wears::Picture(_) => 1,
             Wears::Overlay(_) => 2,
             Wears::Ground => 3,
+            Wears::Marks => 4,
         }
     }
 }
@@ -238,7 +241,7 @@ pub struct Made {
 #[derive(Default)]
 pub struct Kept {
     built: HashMap<String, bool>,
-    /// The kinds met that have ground pieces, whose copies find what's beneath them.
+    /// The kinds met that have ground pieces or marks, whose copies find what's beneath them.
     grounded: HashSet<String>,
     /// The floors' pictures given layers so far, by their surface's key.
     floors: HashMap<String, u32>,
@@ -332,11 +335,16 @@ pub(crate) fn parts(
             corners,
         }
     });
-    let ground = ground_mesh(recipe, params).map(|mesh| Part {
-        wears: Wears::Ground,
-        corners: corners(&mesh, &slots),
-        ranges: Vec::new(),
-    });
+    let ground = [(false, Wears::Ground), (true, Wears::Marks)]
+        .into_iter()
+        .filter_map(|(marks, wears)| {
+            ground_mesh(recipe, params, marks).map(|mesh| Part {
+                wears,
+                corners: corners(&mesh, &slots),
+                ranges: Vec::new(),
+            })
+        })
+        .collect::<Vec<_>>();
     let pictured = picture_sets(recipe, params, &uses).into_iter().map(|set| {
         let corners = set_corners(&set, &slots);
         Part {
@@ -493,7 +501,10 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
                 }
                 let params = looks.map_or(&[][..], |l| &l.colors);
                 let moving = recipe.map(|r| moving_parts(r, params)).unwrap_or_default();
-                if parts.iter().any(|p| p.wears == Wears::Ground) {
+                if parts
+                    .iter()
+                    .any(|p| matches!(p.wears, Wears::Ground | Wears::Marks))
+                {
                     grounded.insert(kind.clone());
                 }
                 let any = !parts.is_empty() || !moving.is_empty();
@@ -668,6 +679,46 @@ fn srgb_to_linear(c: f32) -> f32 {
         c / 12.92
     } else {
         ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// What the marks' pass draws: their pipelines, steady and fading, what they read, and each kind's
+/// marks with the copies they're drawn for, steady or fading.
+struct MarkDraws {
+    pipelines: [wgpu::RenderPipeline; 2],
+    ground: wgpu::BindGroup,
+    ranges: wgpu::BindGroup,
+    shown: wgpu::Buffer,
+    items: Vec<(usize, wgpu::Buffer, u32, std::ops::Range<u32>)>,
+}
+
+type SharedMarks = std::sync::Arc<std::sync::Mutex<Option<MarkDraws>>>;
+
+/// Draws objects' marks, see-through, after the ground they're laid over.
+pub struct ObjectMarks {
+    draws: SharedMarks,
+}
+
+impl Pass for ObjectMarks {
+    fn name(&self) -> &'static str {
+        "object marks"
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        let draws = self.draws.lock().expect("the marks' lock");
+        let Some(draws) = draws.as_ref() else {
+            return;
+        };
+        pass.set_bind_group(1, &draws.ground, &[]);
+        pass.set_bind_group(2, &draws.ranges, &[]);
+        pass.set_vertex_buffer(1, draws.shown.slice(..));
+        for fading in 0..2 {
+            pass.set_pipeline(&draws.pipelines[fading]);
+            for (_, mesh, corners, copies) in draws.items.iter().filter(|item| item.0 == fading) {
+                pass.set_vertex_buffer(0, mesh.slice(..));
+                pass.draw(0..*corners, copies.clone());
+            }
+        }
     }
 }
 
@@ -857,7 +908,9 @@ type GpuPart = (Wears, wgpu::Buffer, u32);
 
 pub struct ObjectPass {
     /// What draws each layer (`Wears::layer`): the copies that are steady, and those fading.
-    layers: [[wgpu::RenderPipeline; 2]; 4],
+    layers: [[wgpu::RenderPipeline; 2]; 5],
+    /// What the marks' pass draws, as this one leaves it each frame.
+    marks: SharedMarks,
     /// What ground pieces read: the baked ground and the copies shown, and those bound, made
     /// again as either's made anew.
     ground_layout: wgpu::BindGroupLayout,
@@ -917,7 +970,7 @@ fn pipeline(
     overlay: bool,
     cull: Option<wgpu::Face>,
 ) -> wgpu::RenderPipeline {
-    // Ground pieces lie on the surface beneath, or just in it, and win where they meet.
+    // Ground pieces and marks lie on the surface beneath, or just in it, and win where they meet.
     let on_surface = vs == "vs_ground";
     let device = context.device;
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -1131,6 +1184,8 @@ impl ObjectPass {
                     .map(|fs| pipeline(context, &module, &pictured, ["vs", fs], true, None)),
                 ["fs_ground", "fs_ground_fading"]
                     .map(|fs| pipeline(context, &module, &grounded, ["vs_ground", fs], false, None)),
+                ["fs_mark", "fs_mark_fading"]
+                    .map(|fs| pipeline(context, &module, &grounded, ["vs_ground", fs], true, None)),
             ],
             ground_layout,
             ground_group: None,
@@ -1160,10 +1215,47 @@ impl ObjectPass {
             coming: 0,
             caves_key: 0,
             moving: SharedMoving::default(),
+            marks: SharedMarks::default(),
         }
     }
 
     /// What it shares with the moving pass.
+    /// The pass drawing its copies' marks, which goes after the ground's so they're laid over it.
+    pub fn marks_pass(&self) -> ObjectMarks {
+        ObjectMarks {
+            draws: self.marks.clone(),
+        }
+    }
+
+    /// Leaves what the marks' pass is to draw this frame.
+    fn leave_marks(&self) {
+        let layer = Wears::Marks.layer();
+        let mut items = Vec::new();
+        for (kind, copies) in &self.shown_kinds {
+            for (fading, copies) in copies.iter().enumerate() {
+                if copies.is_empty() {
+                    continue;
+                }
+                for (wears, mesh, corners) in &self.kinds[kind].parts {
+                    if wears.layer() == layer {
+                        items.push((fading, mesh.clone(), *corners, copies.clone()));
+                    }
+                }
+            }
+        }
+        let mut marks = self.marks.lock().expect("the marks' lock");
+        *marks = match (&self.ground_group, items.is_empty()) {
+            (Some(group), false) => Some(MarkDraws {
+                pipelines: self.layers[layer].clone(),
+                ground: group.clone(),
+                ranges: self.ranges_group.clone(),
+                shown: self.shown.clone(),
+                items,
+            }),
+            _ => None,
+        };
+    }
+
     pub fn moving(&self) -> SharedMoving {
         self.moving.clone()
     }
@@ -1214,7 +1306,7 @@ impl ObjectPass {
                         };
                         pass.set_bind_group(1, group, &[]);
                     }
-                    Wears::Ground => {
+                    Wears::Ground | Wears::Marks => {
                         let Some(group) = &self.ground_group else {
                             continue;
                         };
@@ -1488,6 +1580,7 @@ impl Pass for ObjectPass {
         drop(timed);
         let _timed = crate::timing::part("choosing objects");
         self.show(prepare.gpu, prepare.camera, prepare.object_reach_ft);
+        self.leave_marks();
     }
 
     fn busy(&self) -> bool {
@@ -1500,6 +1593,7 @@ impl Pass for ObjectPass {
         for part in 0..self.parts().len() {
             self.draw_part(part, pass);
         }
+        // The marks are drawn by their own pass, over the ground.
     }
 
     fn parts(&self) -> Vec<&'static str> {

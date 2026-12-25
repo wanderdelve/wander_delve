@@ -1,9 +1,11 @@
-// Objects' ground pieces (objects/build.rs's ground_mesh): drawn as the surface beneath each copy, which the copy carries (passes/objects.rs's Copy::under), read from the copies shown as
+// Objects' ground pieces and marks (objects/build.rs's ground_mesh): drawn as the surface beneath
+// each copy, which the copy carries (passes/objects.rs's Copy::under), read from the copies shown as
 // a table of words. On the ground that's its baked images (passes/ground_bake.rs), read at the
 // piece's own place as the ground reads them, so the piece carries on the ground's look; on a
 // floor, the floor's colour. A ground piece keeps its shape and is lit by its own faces, easing to
-// the surface's slope over its foot so there's no seam where it meets it. It lies along the
-// surface's slope at the copy's foot.
+// the surface's slope over its foot so there's no seam where it meets it; a mark lies on the
+// surface, its colour full in its middle and fading out into the surface toward its outline,
+// broken by noise. Both lie along the surface's slope at the copy's foot.
 
 // Baked ground, as ground.wgsl has it.
 const BAKED_LEVELS: u32 = 5u;
@@ -34,15 +36,22 @@ const FLOOR_AT: u32 = 32u;
 // What's beneath, as passes/objects.rs's Under says.
 const UNDER_OWN: f32 = 0.0;
 const UNDER_GROUND: f32 = 1.0;
+// What a mark's corners carry in edge_on (objects/build.rs's MARK).
+const MARK: f32 = 1.0;
 // How far over the surface a ground piece's faces take to ease from the surface's slope to their
 // own, feet.
 const EASE_FT: f32 = 0.5;
+// How far a mark lies over the surface, feet.
+const MARK_LIFT_FT: f32 = 0.02;
 
 struct GroundOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) at: vec3<f32>,
     @location(1) color: vec3<f32>,
     @location(2) normal: vec3<f32>,
+    // A mark's strength at the corner, and whether it's a mark.
+    @location(3) strength: f32,
+    @location(4) @interpolate(flat) mark: f32,
     @location(5) placed: vec3<f32>,
     @location(6) way: vec3<f32>,
     @location(7) @interpolate(flat) fades: vec2<f32>,
@@ -71,7 +80,11 @@ fn vs_ground(in: ObjectIn, @builtin(instance_index) copy: u32) -> GroundOut {
         copy_words[base + FLOOR_AT + 2u],
         copy_words[base + FLOOR_AT + 3u],
     );
-    let local = leaned(in.at * in.scale, in.turn);
+    let mark = in.edge_on;
+    var local = leaned(in.at * in.scale, in.turn);
+    if mark >= MARK {
+        local.y = MARK_LIFT_FT * (1.0 + in.edge_dist.y);
+    }
     // Lying along the surface: each corner as high over it as it's over the copy's foot.
     let off = local.xz;
     let surface = dot(slope, off);
@@ -85,6 +98,8 @@ fn vs_ground(in: ObjectIn, @builtin(instance_index) copy: u32) -> GroundOut {
     let up = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
     normal = normalize(normal + vec3<f32>(up.x, 0.0, up.z) * normal.y);
     out.normal = normal;
+    out.strength = in.edge_dist.x;
+    out.mark = mark;
     let light = thing_light(in.cave_a, in.cave_b, in.cave_way, at, in.foot, 1.0);
     out.placed = light.light;
     out.way = light.way;
@@ -134,6 +149,18 @@ fn baked_color(far: vec3<f32>, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> ve
     return mix(color, baked_level(min(low + 1u, BAKED_LEVELS - 1u), p), t);
 }
 
+// Value noise over feet, 0 to 1.
+fn ground_noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = fract(sin(dot(i, vec2<f32>(127.1, 311.7))) * 43758.5453);
+    let b = fract(sin(dot(i + vec2<f32>(1.0, 0.0), vec2<f32>(127.1, 311.7))) * 43758.5453);
+    let c = fract(sin(dot(i + vec2<f32>(0.0, 1.0), vec2<f32>(127.1, 311.7))) * 43758.5453);
+    let d = fract(sin(dot(i + vec2<f32>(1.0, 1.0), vec2<f32>(127.1, 311.7))) * 43758.5453);
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
 // The surface's own colour, linear, where a ground piece is: the baked ground, or a floor's
 // picture laid as its top lays it, or else the colour its copy carries.
 fn surface_color(in: GroundOut) -> vec3<f32> {
@@ -170,6 +197,14 @@ fn drawn_ground(in: GroundOut) -> vec4<f32> {
     return vec4<f32>(shaded(surface_color(in), normal, in), 1.0);
 }
 
+// A mark, its own colour lit as the surface is, as see-through as it's weak, broken up by noise
+// toward its outline.
+fn drawn_mark(in: GroundOut) -> vec4<f32> {
+    let grain = ground_noise(in.at.xz * 1.7) * 0.6 + ground_noise(in.at.xz * 5.3) * 0.4;
+    let strength = smoothstep(0.15, 0.85, in.strength + (grain - 0.5) * 0.7);
+    return vec4<f32>(shaded(in.color, surface_up(in), in), strength);
+}
+
 @fragment
 fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
     return drawn_ground(in);
@@ -179,4 +214,15 @@ fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
 fn fs_ground_fading(in: GroundOut) -> Faded {
     let left = samples_of(in.fades.x, in.clip.xy, in.own);
     return Faded(drawn_ground(in), left & ~samples_of(in.fades.y, in.clip.xy, in.own));
+}
+
+@fragment
+fn fs_mark(in: GroundOut) -> @location(0) vec4<f32> {
+    return drawn_mark(in);
+}
+
+@fragment
+fn fs_mark_fading(in: GroundOut) -> Faded {
+    let left = samples_of(in.fades.x, in.clip.xy, in.own);
+    return Faded(drawn_mark(in), left & ~samples_of(in.fades.y, in.clip.xy, in.own));
 }

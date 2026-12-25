@@ -227,6 +227,7 @@ impl Renderer {
         let bake = crate::passes::ground_bake::SharedBake::default();
         let objects = ObjectPass::new(context, bake.clone());
         let moving = objects.moving();
+        let marks = objects.marks_pass();
         let paint = PaintTextures::new(context.device);
         let paint = std::sync::Arc::new(std::sync::Mutex::new(paint));
         let passes: Vec<Box<dyn Pass>> = vec![
@@ -243,6 +244,8 @@ impl Renderer {
             Box::new(SeaPass::new(context)),
             Box::new(crate::passes::scenery::SceneryPass::new(context)),
             Box::new(GroundPass::new(context, paint, bake)),
+            // Laid over the ground, see-through.
+            Box::new(marks),
             // After the water, which waterfalls and foam show over.
             Box::new(MovingPass::new(context, moving)),
             // Over everything, writing no depth.

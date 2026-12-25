@@ -369,6 +369,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
         (TYPES.contains(&p.kind.as_str()) || matches!(p.kind.as_str(), "tubes" | "polygon" | "leafset"))
             && !p.pictured()
             && !p.ground
+            && !p.mark
     };
     let holes: Vec<Vec<[Corner; 3]>> = recipe
         .pieces
@@ -448,34 +449,110 @@ pub fn copy_tint(x: f64, z: f64, vary: f64) -> DVec3 {
     color * (1.0 + vary * (2.0 * roll(0x7feb352d) - 1.0))
 }
 
-/// The pieces drawn as the surface beneath, `ground`, as one mesh, or None when it has none. Their
-/// colours are the palette's alone, with no shading: the surface's look and light are worked out
-/// where they're drawn. Each keeps its own shape.
-pub fn ground_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
+/// What a mark's corners carry in `edge_on`; a ground piece's carry 0.
+pub const MARK: f32 = 1.0;
+
+/// How far in from a mark's outline, as a share of the way to its middle, it's at its full colour.
+const MARK_FULL: f64 = 0.45;
+
+/// The pieces drawn as the surface beneath, `ground`, or the marks on it, `mark` when `marks`, as
+/// one mesh, or None when it has none. Their colours are the palette's alone, with no shading: the
+/// surface's look and light are worked out where they're drawn. A ground piece keeps its own shape;
+/// a mark is a flat fan over its footprint, lying at its foot, each corner's `edge_dist.x` how
+/// strong its colour is there, full in its middle and none at its outline, and `edge_dist.y` how
+/// many marks come before it.
+pub fn ground_mesh(recipe: &Recipe, params: &[String], marks: bool) -> Option<ObjectMesh> {
     let palette: Vec<DVec3> = recipe.colors(params).into_iter().map(linear).collect();
     let mut mesh = ObjectMesh::default();
-    for piece in recipe.pieces.iter().filter(|p| !p.cut && p.ground) {
+    let mut before = 0.0;
+    let wanted = |p: &&Piece| !p.cut && if marks { p.mark } else { p.ground && !p.mark };
+    for piece in recipe.pieces.iter().filter(wanted) {
         let color = palette
             .get(piece.color)
             .copied()
             .unwrap_or(DVec3::new(1.0, 0.0, 1.0));
-        let Some((points, normals, _)) = piece_corners(piece) else {
-            continue;
-        };
-        for t in 0..points.len() / 3 {
-            let p = &points[t * 3..t * 3 + 3];
-            let face = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-            for k in 0..3 {
-                let own = normals[t * 3 + k];
-                let normal = if own == DVec3::ZERO { face } else { own };
-                mesh.positions.push(p[k].as_vec3().to_array());
-                mesh.colors.push(color.as_vec3().to_array());
-                mesh.normals.push(normal.as_vec3().to_array());
-                mesh.edge_dist.push([0.0; 4]);
-                mesh.edge_on.push(0.0);
-                mesh.swatches.push(NO_RANGE);
+        let corners: Vec<(DVec3, DVec3, f32)> = if piece.mark {
+            mark_corners(piece)
+        } else {
+            let Some((points, normals, _)) = piece_corners(piece) else {
+                continue;
+            };
+            let mut out = Vec::with_capacity(points.len());
+            for t in 0..points.len() / 3 {
+                let p = &points[t * 3..t * 3 + 3];
+                let face = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+                for k in 0..3 {
+                    let own = normals[t * 3 + k];
+                    out.push((p[k], if own == DVec3::ZERO { face } else { own }, 0.0));
+                }
             }
+            out
+        };
+        // Each mark lies a little over those before it, so the later ones show where they overlap.
+        let order = before;
+        before += 1.0;
+        for (at, normal, strength) in corners {
+            mesh.positions.push(at.as_vec3().to_array());
+            mesh.colors.push(color.as_vec3().to_array());
+            mesh.normals.push(normal.as_vec3().to_array());
+            mesh.edge_dist.push([strength, order, 0.0, 0.0]);
+            mesh.edge_on.push(if piece.mark { MARK } else { 0.0 });
+            mesh.swatches.push(NO_RANGE);
         }
     }
     (!mesh.positions.is_empty()).then_some(mesh)
+}
+
+/// A mark's footprint, seen from above, as points round it in the piece's own feet: a polygon's
+/// outline, a box's corners, or an oval round anything else, turned by its yaw.
+fn footprint(piece: &Piece) -> Vec<glam::DVec2> {
+    let [w, _, d] = piece.size;
+    let round: Vec<[f64; 2]> = match (piece.kind.as_str(), &piece.outline) {
+        ("polygon", Some(outline)) if outline.len() >= 3 => outline.clone(),
+        ("box" | "wedge", _) => vec![[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]],
+        _ => (0..20)
+            .map(|k| {
+                let a = std::f64::consts::TAU * f64::from(k) / 20.0;
+                [0.5 * a.cos(), 0.5 * a.sin()]
+            })
+            .collect(),
+    };
+    let yaw = turn_of([piece.turn[0], 0.0, 0.0]);
+    round
+        .into_iter()
+        .map(|[x, z]| {
+            let p = yaw * DVec3::new(x * w, 0.0, z * d);
+            glam::DVec2::new(p.x + piece.at[0], p.z + piece.at[2])
+        })
+        .collect()
+}
+
+/// A mark's corners: a fan from its middle out to its footprint, through a ring where it starts to
+/// fade, all facing up at its foot.
+fn mark_corners(piece: &Piece) -> Vec<(DVec3, DVec3, f32)> {
+    let outline = footprint(piece);
+    let n = outline.len();
+    let middle = outline.iter().copied().sum::<glam::DVec2>() / n as f64;
+    let y = piece.at[1] - piece.size[1] / 2.0;
+    let at = |p: glam::DVec2| DVec3::new(p.x, y, p.y);
+    let inner = |p: glam::DVec2| middle + (p - middle) * (1.0 - MARK_FULL);
+    let mut out = Vec::with_capacity(n * 9);
+    let mut tri = |a: (glam::DVec2, f32), b: (glam::DVec2, f32), c: (glam::DVec2, f32)| {
+        // Wound to face up whichever way round the outline goes.
+        let (b, c) = if (b.0 - a.0).perp_dot(c.0 - a.0) > 0.0 {
+            (c, b)
+        } else {
+            (b, c)
+        };
+        for (p, s) in [a, b, c] {
+            out.push((at(p), DVec3::Y, s));
+        }
+    };
+    for k in 0..n {
+        let (p, q) = (outline[k], outline[(k + 1) % n]);
+        tri((middle, 1.0), (inner(p), 1.0), (inner(q), 1.0));
+        tri((inner(p), 1.0), (p, 0.0), (q, 0.0));
+        tri((inner(p), 1.0), (q, 0.0), (inner(q), 1.0));
+    }
+    out
 }
