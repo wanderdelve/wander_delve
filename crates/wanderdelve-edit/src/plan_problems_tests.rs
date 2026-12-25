@@ -338,3 +338,12 @@ fn a_fireplace_set_into_a_wall_its_hole_cuts_away_is_fine() {
     let found = problems(&p, None, &|_| Some(firebox.clone()));
     assert!(found.is_empty(), "{:?}", found[0].text);
 }
+
+#[test]
+fn stairs_join_the_floor_above_wherever_their_head_sits_between_whole_feet() {
+    for head in [-29., -29.25, -29.5, -29.75, -30.] {
+        let mut p = house();
+        p["connections"][0]["head"] = json!([0, head]);
+        assert_eq!(texts(&p), Vec::<String>::new(), "head at {head}");
+    }
+}

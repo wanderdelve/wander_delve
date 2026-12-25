@@ -634,6 +634,23 @@ impl<'a> Grid<'a> {
         self.cell(p).filter(|n| self.on[*n])
     }
 
+    /// The cell stood on at `p`, or else the nearest one beside it, so a point by an edge that
+    /// falls in a cell judged off still finds the floor it's on.
+    fn stood_near(&self, p: Point) -> Option<usize> {
+        if let Some(n) = self.stood(p) {
+            return Some(n);
+        }
+        let near = [-1., 0., 1.]
+            .into_iter()
+            .flat_map(|dz| [-1., 0., 1.].map(|dx| [p[0] + dx, p[1] + dz]));
+        let gap = |n: usize| {
+            let m = self.middle(n);
+            (m[0] - p[0]).hypot(m[1] - p[1])
+        };
+        near.filter_map(|q| self.stood(q))
+            .min_by(|a, b| gap(*a).total_cmp(&gap(*b)))
+    }
+
     fn middle(&self, n: usize) -> Point {
         let (i, j) = (n % self.w, n / self.w);
         [self.x0 + i as f64 + 0.5, self.z0 + j as f64 + 0.5]
@@ -719,10 +736,10 @@ fn unreached<'a>(plan: &'a Value, broken: &[usize]) -> Vec<Unreached<'a>> {
             continue;
         };
         let ends = ends_of(&parts, grids[lower].floor);
-        let Some(foot) = grids[lower].cell(ends.foot) else {
+        let Some(foot) = grids[lower].stood_near(ends.foot) else {
             continue;
         };
-        for top in ends.exits.iter().filter_map(|p| grids[upper].cell(*p)) {
+        for top in ends.exits.iter().filter_map(|p| grids[upper].stood_near(*p)) {
             links.entry((lower, foot)).or_default().push((upper, top));
             links.entry((upper, top)).or_default().push((lower, foot));
         }
