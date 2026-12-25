@@ -442,6 +442,9 @@ pub struct PictureArgs {
     /// Stands them on this stock ground look, such as rock, dirt or ash, in place of grass.
     #[arg(long, value_parser = ground)]
     ground: Option<std::sync::Arc<wanderdelve_ground::Biomes>>,
+    /// Slopes the ground up toward the east this many degrees, level under the middle.
+    #[arg(long, default_value_t = 0.0)]
+    slope: f64,
 }
 
 fn ground(look: &str) -> Result<std::sync::Arc<wanderdelve_ground::Biomes>, String> {
@@ -490,6 +493,7 @@ pub(super) fn picture(
         far: args.far,
         pose: args.pose,
         ground: args.ground.clone(),
+        slope: args.slope,
     };
     let read = |file: &std::path::PathBuf| {
         let picture = image::open(file).with_context(|| format!("couldn't read {}", file.display()))?;
@@ -540,6 +544,9 @@ pub struct SheetArgs {
     /// Stands them on this stock ground look, such as rock, dirt or ash, in place of grass.
     #[arg(long, value_parser = ground)]
     ground: Option<std::sync::Arc<wanderdelve_ground::Biomes>>,
+    /// Slopes the ground up toward the east this many degrees, level under the middle.
+    #[arg(long, default_value_t = 0.0)]
+    slope: f64,
 }
 
 pub(super) struct Sheet<'a> {
@@ -580,6 +587,7 @@ pub(super) fn sheet(s: Sheet) -> Result<Printed> {
         far: s.args.far,
         time,
         ground: s.args.ground.clone(),
+        slope: s.args.slope,
         ..How::default()
     };
     let (midday, sunset) = (how(Time::Midday), how(Time::Sunset));

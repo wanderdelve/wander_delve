@@ -7,8 +7,8 @@ use std::sync::{
 
 use serde_json::{Value, json};
 use wanderdelve_ground::{
-    Biomes, CELL_CORNERS, DrawnTile, PLATE_FT, PlacedStructure, Placement, Slab, Structure, StructureLooks,
-    TILE_CELLS, TILE_FT,
+    Biomes, CELL_CORNERS, CELL_FT, DrawnTile, PLATE_FT, PlacedStructure, Placement, Slab, Structure,
+    StructureLooks, TILE_CELLS, TILE_FT,
 };
 use wanderdelve_render::{
     ground::{
@@ -55,6 +55,9 @@ pub struct Lawn {
     stands: Scene,
     /// What the ground's made of, grass unless `on` says otherwise.
     biomes: Arc<Biomes>,
+    /// How far the ground rises a foot east, and the x it's at 0 at.
+    slope: f64,
+    level_x: f64,
     ghosts: Mutex<Option<Scene>>,
     /// Whether the ghost objects, structures and slabs are to be drawn again.
     changed: [AtomicBool; 3],
@@ -65,6 +68,8 @@ impl Lawn {
         Self {
             stands,
             biomes: GRASS.clone(),
+            slope: 0.0,
+            level_x: 0.0,
             ghosts: Mutex::default(),
             changed: Default::default(),
         }
@@ -73,6 +78,15 @@ impl Lawn {
     /// The lawn with its ground made of `biomes` in place of grass.
     pub fn on(self, biomes: Arc<Biomes>) -> Self {
         Self { biomes, ..self }
+    }
+
+    /// The lawn sloping up `degrees` toward the east, at its usual height where x is `level_x`.
+    pub fn sloped(self, degrees: f64, level_x: f64) -> Self {
+        Self {
+            slope: degrees.to_radians().tan(),
+            level_x,
+            ..self
+        }
     }
 
     /// Shows what's in `scene`, in place of what was shown before.
@@ -97,7 +111,12 @@ impl TileSource for Lawn {
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
         (TILES.contains(&tx) && TILES.contains(&tz)).then(|| DrawnTile {
             biomes: self.biomes.clone(),
-            heights: vec![0.; CELL_CORNERS * CELL_CORNERS],
+            heights: (0..CELL_CORNERS * CELL_CORNERS)
+                .map(|k| {
+                    let x = tx as f64 * TILE_FT + (k % CELL_CORNERS) as f64 * CELL_FT;
+                    (self.slope * (x - self.level_x)) as f32
+                })
+                .collect(),
             terrain: vec![0; TILE_CELLS * TILE_CELLS],
             level: None,
             kind: vec![],
@@ -109,8 +128,8 @@ impl TileSource for Lawn {
         })
     }
 
-    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
-        Some(0.)
+    fn ground_height(&self, x: f64, _z: f64) -> Option<f64> {
+        Some(self.slope * (x - self.level_x))
     }
 
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
@@ -482,6 +501,19 @@ mod tests {
             "{:?}",
             paint.chunks[0].looks
         );
+    }
+
+    #[test]
+    fn a_lawn_can_slope_up_to_the_east_level_where_its_told() {
+        let lawn = super::Lawn::new(Default::default()).sloped(45.0, 2.0);
+        let at = |x: f64| lawn.ground_height(x, 3.0).unwrap();
+        assert!(at(2.0).abs() < 1e-9);
+        assert!((at(12.0) - 10.0).abs() < 1e-6 && (at(-2.0) + 4.0).abs() < 1e-6);
+        let tile = lawn.tile(1, 0).unwrap();
+        let x = |k: usize| super::TILE_FT + (k % super::CELL_CORNERS) as f64 * super::CELL_FT - 2.0;
+        for k in [0, 5, super::CELL_CORNERS * 3 + 7] {
+            assert!((f64::from(tile.heights[k]) - x(k)).abs() < 1e-3, "corner {k}");
+        }
     }
 
     #[test]
