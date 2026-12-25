@@ -116,11 +116,18 @@ impl EditScreen {
                     .text(label),
             );
         }
-        ui.add(
-            Slider::new(&mut stamp.turn, 0.0..=345.0)
+        let mut shown = crate::editor::placing::turn_shown(stamp.turn);
+        let turned = ui.add(
+            Slider::new(&mut shown, 0.0..=345.0)
                 .step_by(TURN_DEG)
                 .text("Turn (°)"),
         );
+        if turned
+            .on_hover_text("Clockwise from above; 0 faces south")
+            .changed()
+        {
+            stamp.turn = crate::editor::placing::turn_shown(shown);
+        }
         ui.checkbox(&mut stamp.mirror, "Mirror it");
     }
 

@@ -632,4 +632,32 @@ mod tests {
         assert!(!can_precede(&qs, "a", "a"));
         assert!(can_precede(&qs, "a", "c"));
     }
+
+    #[test]
+    fn a_spawn_spot_faces_clockwise_in_degrees_and_keeps_its_radians_the_other_way() {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::{NodeT, Queryable};
+        let spot = json!({"yaw": -std::f64::consts::FRAC_PI_2})
+            .as_object()
+            .unwrap()
+            .clone();
+        let mut h = Harness::new_ui_state(
+            |ui, spot: &mut serde_json::Map<String, Value>| {
+                crate::theme::install(ui.ctx());
+                world::faces(ui, spot);
+            },
+            spot,
+        );
+        h.run();
+        let shown = h.get_by_label("Faces").accesskit_node().numeric_value();
+        assert_eq!(shown, Some(90.0), "a quarter turn clockwise from south");
+        let field = h.get_by_label("Faces");
+        field.focus();
+        field.type_text("180");
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run();
+        let yaw = h.state()["yaw"].as_f64().unwrap();
+        assert!((yaw + std::f64::consts::PI).abs() < 1e-9, "{yaw}");
+    }
 }

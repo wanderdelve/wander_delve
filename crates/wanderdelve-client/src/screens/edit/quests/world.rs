@@ -172,13 +172,10 @@ impl Questing {
                             form::draw(
                                 ui,
                                 key.with((i, j)),
-                                &[
-                                    form::number("y").label("Height"),
-                                    form::number("yaw"),
-                                    form::number("scale").min(0.01),
-                                ],
+                                &[form::number("y").label("Height"), form::number("scale").min(0.01)],
                                 s,
                             );
+                            faces(ui, s);
                         }
                     }
                     if let Some(j) = gone {
@@ -396,4 +393,21 @@ impl EditScreen {
             }
         }
     }
+}
+
+/// A spawn spot's facing, kept in radians counterclockwise from above, shown and taken in degrees
+/// clockwise, as every other facing is.
+pub(super) fn faces(ui: &mut egui::Ui, spot: &mut serde_json::Map<String, Value>) {
+    ui.horizontal(|ui| {
+        let label = ui
+            .label("Faces")
+            .on_hover_text("The way what's spawned faces, clockwise from above; 0 is south");
+        let yaw = spot.get("yaw").and_then(Value::as_f64).unwrap_or(0.);
+        let mut deg = crate::editor::placing::facing_shown(yaw);
+        let drag = egui::DragValue::new(&mut deg).max_decimals(0).suffix("°");
+        if ui.add(drag).labelled_by(label.id).changed() {
+            let yaw = if deg == 0. { 0. } else { -deg.to_radians() };
+            spot.insert("yaw".into(), Value::from(yaw));
+        }
+    });
 }

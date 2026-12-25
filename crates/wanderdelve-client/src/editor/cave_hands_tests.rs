@@ -132,3 +132,15 @@ fn outlines_go_round_blocks_together() {
         assert!(tip_lines(tip, [0.0; 3], 8.0).len() >= 3);
     }
 }
+
+#[test]
+fn a_turn_is_shown_clockwise_and_kept_the_other_way() {
+    use crate::editor::placing::turn_shown;
+    assert_eq!(
+        [0.0, 90.0, 270.0, 345.0].map(turn_shown),
+        [0.0, 270.0, 90.0, 15.0]
+    );
+    for kept in [0.0, 15.0, 180.0, 330.0] {
+        assert_eq!(turn_shown(turn_shown(kept)), kept, "{kept}");
+    }
+}

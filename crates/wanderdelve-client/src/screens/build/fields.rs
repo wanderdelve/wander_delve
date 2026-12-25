@@ -707,6 +707,8 @@ impl Tree<'_> {
                 });
                 if remove {
                     v.as_object_mut().unwrap().remove(k);
+                } else if k == "turn" && is_slab(fields) {
+                    slab_turn(ui, &mut v[k]);
                 } else {
                     self.value(ui, k, &mut v[k], field);
                 }
@@ -920,6 +922,36 @@ fn singular(k: &str) -> &str {
         _ => k.strip_suffix('s').unwrap_or(k),
     }
 }
+/// Whether `fields` are a slab's.
+fn is_slab(fields: &serde_json::Map<String, Value>) -> bool {
+    ["outline", "thickness", "surface"]
+        .iter()
+        .all(|k| fields.contains_key(*k))
+}
+
+/// A slab's turn: its yaw shown clockwise from above, as delvedit and the editor count it, and kept
+/// the other way round; its pitch and roll as they are.
+fn slab_turn(ui: &mut egui::Ui, turn: &mut Value) {
+    let Some(a) = turn.as_array_mut() else { return };
+    ui.horizontal_wrapped(|ui| {
+        for (i, x) in a.iter_mut().enumerate() {
+            match i {
+                0 => {
+                    let turned = |n: f64| if n == 0. { 0. } else { -n };
+                    let mut shown = turned(x.as_f64().unwrap_or_default());
+                    let l = ui.label("Yaw");
+                    let drag = egui::DragValue::new(&mut shown).speed(0.1);
+                    if ui.add(drag).labelled_by(l.id).changed() {
+                        *x = form::number_value(turned(shown));
+                    }
+                }
+                1 => scalar(ui, "Pitch", x, false),
+                _ => scalar(ui, "Roll", x, false),
+            }
+        }
+    });
+}
+
 fn scalar(ui: &mut egui::Ui, label: &str, x: &mut Value, integer: bool) {
     let mut n = x.as_f64().unwrap_or_default();
     let l = ui.label(label);
@@ -1134,5 +1166,38 @@ mod tests {
             h.run();
             assert!(h.state().get(key).is_none(), "{label}");
         }
+    }
+
+    #[test]
+    fn a_slabs_yaw_shows_clockwise_and_keeps_the_other_way() {
+        use egui_kittest::{
+            Harness,
+            kittest::{NodeT, Queryable},
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let (mut c, _, mut v) = starter(dir.path(), Kind::Template);
+        v["slabs"] = json!([{"at": [0, 1, 0], "turn": [-30, 5, 0],
+            "outline": [[-4, -4], [4, -4], [4, 4], [-4, 4]], "thickness": 1, "surface": "stone"}]);
+        let choices = Choices::read(&mut c, Kind::Template).unwrap();
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(700., 2400.))
+            .build_ui_state(
+                |ui, v: &mut Value| {
+                    crate::theme::install(ui.ctx());
+                    draw(ui, v, Kind::Template, &choices);
+                },
+                v,
+            );
+        h.run();
+        let shown = |h: &Harness<Value>, label| h.get_by_label(label).accesskit_node().numeric_value();
+        assert_eq!(shown(&h, "Yaw"), Some(30.0), "as slab near prints it");
+        assert_eq!(shown(&h, "Pitch"), Some(5.0));
+        let yaw = h.get_by_label("Yaw");
+        yaw.focus();
+        yaw.type_text("45");
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run();
+        assert_eq!(h.state()["slabs"][0]["turn"], json!([-45, 5, 0]));
     }
 }

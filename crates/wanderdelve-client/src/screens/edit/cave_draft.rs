@@ -145,11 +145,14 @@ impl EditScreen {
                 .step_by(4.0)
                 .text("Rock over it (ft)"),
         );
-        ui.add(
-            Slider::new(&mut now.cavern.yaw, 0.0..=355.0)
-                .step_by(5.0)
-                .text("Turn (°)"),
-        );
+        let mut shown = crate::editor::placing::turn_shown(now.cavern.yaw);
+        let turned = ui.add(Slider::new(&mut shown, 0.0..=355.0).step_by(5.0).text("Turn (°)"));
+        if turned
+            .on_hover_text("Clockwise from above; 0 faces south")
+            .changed()
+        {
+            now.cavern.yaw = crate::editor::placing::turn_shown(shown);
+        }
         ui.checkbox(&mut now.cavern.mirror, "Mirror it");
         if now != *was {
             match picked.as_ref().and_then(|id| draft.cavern_mut(id)) {

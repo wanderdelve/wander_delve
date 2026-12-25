@@ -16,6 +16,12 @@ pub fn turned(turn: f64, by: f64) -> f64 {
     (turn + by).rem_euclid(360.0)
 }
 
+/// Turn `deg`, kept counterclockwise from above, as panels show it: clockwise, from 0 up to 360.
+/// It's its own way back.
+pub fn turn_shown(deg: f64) -> f64 {
+    (-deg).rem_euclid(360.) % 360.
+}
+
 /// Facing `yaw` in radians as panels show it: degrees clockwise from above, from 0 up to 360.
 pub fn facing_shown(yaw: f64) -> f64 {
     (-yaw.to_degrees()).rem_euclid(360.).round() % 360.
