@@ -230,11 +230,11 @@ fn burnt_out_campfire() -> Made {
 }
 
 /// A campfire: a ring of stones on a sooty patch of ground, logs leaned together over glowing coals
-/// bedded low in it, flames and embers.
+/// heaped low in it and fading into the ground, flames and embers.
 fn campfire() -> Made {
     let mut pieces = vec![
         post(3.8, 0.1, [0., 0., 0.], Paint::Char).mark(),
-        post(1.6, 0.15, [0., 0.02, 0.], Paint::Coals),
+        sphere([1.8, 0.4, 1.8], [0., -0.08, 0.], Paint::Coals).blend(0.08),
     ];
     for k in 0..8 {
         let a = k as f64 * TAU / 8.;
