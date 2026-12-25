@@ -15,10 +15,10 @@ fn cellar(edit: impl FnOnce(&mut wanderdelve_source::Package)) -> (tempfile::Tem
 }
 
 /// What isn't ready in the place that's open, but for mobs near where you arrive; the test World has no
-/// origins.
+/// origins. Its way out stands 2 ft off its doorway, which portal_doorways_tests judge.
 fn whys(e: &Editing) -> Vec<(&'static str, String, String)> {
     let found = e.checking().not_ready().unwrap();
-    let other = |f: &crate::ready::Found| f.kind == "origin" || f.why == "arrival";
+    let other = |f: &crate::ready::Found| f.kind == "origin" || f.why == "arrival" || f.why == "offdoor";
     let here = found.into_iter().filter(|f| !other(f));
     let mut out: Vec<_> = here.map(|f| (f.kind, f.id, f.why)).collect();
     out.sort();

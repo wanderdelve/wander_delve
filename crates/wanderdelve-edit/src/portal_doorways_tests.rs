@@ -92,3 +92,46 @@ fn an_end_dropped_near_a_doorway_is_fitted_into_it_facing_the_nearer_way_through
     let p = e.change_portal(&p.id, &sized).unwrap();
     assert_eq!(([p.at[0], p.at[2]], p.width), ([115.0, 230.0], 6.0));
 }
+
+#[test]
+fn an_end_off_its_doorway_or_through_a_wall_isnt_ready() {
+    let (_dir, mut e) = rooms();
+    e.place_structure("rooms", &[100.0, 200.0], 0.0).unwrap();
+    let whys = |e: &mut Editing| {
+        let found = e.portal_places_not_ready();
+        found.into_iter().map(|f| f.why).collect::<Vec<_>>()
+    };
+    // Sized as it's put, so it isn't fitted: 2 ft into the room from the doorway, as The Two
+    // Rooms' was.
+    let off = PortalChange {
+        at: Some([116.0, 230.0]),
+        size: Some([8.0, 10.0]),
+        yaw: Some(PI),
+        ..PortalChange::default()
+    };
+    let p = e.add_portal("cellar", [116.0, 230.0], &off).unwrap();
+    assert_eq!(whys(&mut e), ["offdoor"]);
+    // Fitted into it, it's ready.
+    let fit = PortalChange {
+        at: Some([116.0, 231.0]),
+        ..PortalChange::default()
+    };
+    e.change_portal(&p.id, &fit).unwrap();
+    assert!(whys(&mut e).is_empty());
+    // Standing across the west wall, far from a doorway, it cuts through it.
+    let across = PortalChange {
+        at: Some([100.0, 210.0]),
+        size: Some([8.0, 10.0]),
+        yaw: Some(0.0),
+        ..PortalChange::default()
+    };
+    e.change_portal(&p.id, &across).unwrap();
+    assert_eq!(whys(&mut e), ["inwall"]);
+    // Out on the lawn, it's nothing to do with the rooms.
+    let lawn = PortalChange {
+        at: Some([300.0, 300.0]),
+        ..PortalChange::default()
+    };
+    e.change_portal(&p.id, &lawn).unwrap();
+    assert!(whys(&mut e).is_empty());
+}

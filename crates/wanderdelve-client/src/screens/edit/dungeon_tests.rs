@@ -202,11 +202,12 @@ fn the_button_lists_a_portal_joined_to_nothing_and_goes_there() {
     let goblins: Vec<String> = editing.units().into_iter().map(|u| u.id).collect();
     editing.remove_units(&goblins).unwrap();
     ready(&mut h);
-    h.get_by_label("1 not ready"); // the World's origins
+    // The World's origins, and its way out standing 2 ft off its doorway.
+    h.get_by_label("2 not ready");
     press(&mut h, "Portals");
     click_at(&mut h, [145.0, 10.0, 118.0]);
     ready(&mut h);
-    press(&mut h, "2 not ready");
+    press(&mut h, "3 not ready");
     let before = h.state().0.fly.unwrap().at;
     press(&mut h, "portal portal-1: it isn't joined to another end");
     assert_ne!(h.state().0.fly.unwrap().at, before);

@@ -6,7 +6,8 @@
 //!   ground or in the wrong place for a creature of water, or has a patrol it can't walk.
 //! - A cave network has spots you can't get out of, or to.
 //! - A zone has no locations, so play's map fogs it whole.
-//! - A portal's end isn't joined to one other.
+//! - A portal's end isn't joined to one other, cuts through a wall, or stands near a doorway but
+//!   not in it.
 //! - A dungeon has no way in, or has a room, mob or NPC you can't walk to from any.
 //! - A dungeon's graph has a route that goes between two spaces no path joins.
 //!
@@ -55,6 +56,7 @@ impl Editing {
         if self.dungeon().is_some() {
             let mut out = self.units_not_ready();
             out.extend(self.portals_not_ready());
+            out.extend(self.portal_places_not_ready());
             out.extend(self.linkstones_not_ready());
             out.extend(self.ladders_not_ready()?);
             out.extend(self.dungeon_not_ready()?);
@@ -68,6 +70,7 @@ impl Editing {
         out.extend(self.joins_not_ready());
         out.extend(self.zones_not_ready());
         out.extend(self.portals_not_ready());
+        out.extend(self.portal_places_not_ready());
         out.extend(self.linkstones_not_ready());
         out.extend(self.ladders_not_ready()?);
         out.extend(self.arrivals_not_ready()?);
