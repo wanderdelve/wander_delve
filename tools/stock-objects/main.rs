@@ -73,6 +73,9 @@ mod lands_tests;
 mod library;
 #[cfg(test)]
 mod library_tests;
+mod manor;
+#[cfg(test)]
+mod manor_tests;
 mod market;
 #[cfg(test)]
 mod market_tests;

@@ -297,7 +297,7 @@ fn cushion() -> Made {
 
 /// A chair, its back at -z: a thick seat on square legs, back posts carrying a top rail and a
 /// middle one. A rocking chair's legs stand on rockers.
-fn chair(name: &str, high: f64, rocks: bool) -> Made {
+pub(crate) fn chair(name: &str, high: f64, rocks: bool) -> Made {
     let seat = 1.55;
     let lift = if rocks { 0.25 } else { 0. };
     let mut pieces =
