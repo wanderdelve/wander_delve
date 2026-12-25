@@ -303,3 +303,27 @@ fn built_steady_armor_is_painted_by_its_pieces_colors() {
         assert!(worst < 2e-3, "{kind}: {worst}");
     }
 }
+
+#[test]
+fn a_tinted_element_wears_its_colorations_own_color() {
+    let green = [0.3, 0.8, 0.2];
+    for style in ["flame", "liquid", "vapor"] {
+        assert!(
+            super::body::flesh_wear_of(style, 1.0).is_some(),
+            "{style} is a flesh"
+        );
+        let mut shades = Vec::new();
+        for i in 0..20 {
+            let c = super::mesh::worn(green, style, f64::from(i) / 20.0);
+            assert!(c[1] >= c[0] && c[1] >= c[2], "{style} keeps green: {c:?}");
+            shades.push(c);
+        }
+        shades.dedup();
+        assert!(shades.len() > 2, "{style} varies its faces: {shades:?}");
+    }
+    // The fixed elements stay as they were, whatever the coloration.
+    assert_eq!(
+        super::mesh::worn(green, "fire", 0.5),
+        super::mesh::worn([0.1; 3], "fire", 0.5)
+    );
+}

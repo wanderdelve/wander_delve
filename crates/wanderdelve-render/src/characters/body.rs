@@ -457,6 +457,9 @@ fn flesh_wear(flesh: &str) -> Option<(&'static str, f64, Option<[&'static str; 2
         "bark" => ("bark", 0.03, None),
         "fungal" => ("fungal", 0.01, None),
         "molten" => ("molten", 0.03, None),
+        "flame" => ("flame", 0.035, None),
+        "liquid" => ("liquid", 0.012, None),
+        "vapor" => ("vapor", 0.02, None),
         _ => return None,
     })
 }

@@ -150,7 +150,13 @@ pub fn worn(color: V3, style: &str, h: f64) -> V3 {
     // Elements: each face a color of its own from the element's palette.
     let pick = |palette: &[V3]| palette[((h * palette.len() as f64).floor() as usize).min(palette.len() - 1)];
     let shade = |f: f64| color.map(|v| v * f);
+    // Elements of any color: the palette made from the coloration's own color, so acid, ice,
+    // blue fire or poison are just colorations.
+    let white = |t: f64| super::math::lerp(color, [1.0, 1.0, 1.0], t);
     match style {
+        "flame" => pick(&[white(0.6), white(0.3), color, shade(0.8), shade(0.6)]),
+        "liquid" => pick(&[white(0.35), shade(1.1).map(|v| js_min(v, 1.0)), color, shade(0.8)]),
+        "vapor" => pick(&[white(0.7), white(0.5), white(0.3), color]),
         "stone" => {
             if h < 0.08 {
                 [0.3, 0.38, 0.2]
