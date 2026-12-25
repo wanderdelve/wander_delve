@@ -530,6 +530,14 @@
             "type": "boolean",
             "description": "a hole, taken out of the other pieces"
           },
+          "ground": {
+            "const": true,
+            "description": "drawn as the surface beneath wherever it's placed (the ground, a floor or a cave's floor) in place of its own colour, as a mound or a rock's foot that rises out of it; it keeps its own shape and shading"
+          },
+          "mark": {
+            "const": true,
+            "description": "a mark on the surface beneath, as a stain, scorch or soot: lies on it, its own colour in its middle fading out into the surface toward its outline"
+          },
           "repeat": {
             "enum": ["each", "end"],
             "description": "in a repeating object, each for a piece put once a segment, a step further each time, as a rung with its stretch of rails; end for one put once past the last segment, as an end post. It stays where it is when absent"

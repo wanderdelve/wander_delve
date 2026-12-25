@@ -1146,3 +1146,18 @@ fn a_piece_whose_picture_is_missing_is_drawn_in_its_own_colour() {
         std::borrow::Cow::Borrowed(_)
     ));
 }
+
+#[test]
+fn a_piece_can_be_ground_or_a_mark_and_is_neither_unless_it_says() {
+    let recipe: super::recipe::Recipe = serde_json::from_value(serde_json::json!({
+        "palette": [{"color": "#808080"}],
+        "pieces": [
+            {"type": "dome", "size": [4, 1, 4], "at": [0, 0, 0], "turn": [0, 0, 0], "color": 0, "ground": true},
+            {"type": "polygon", "size": [2, 0.1, 2], "at": [0, 0, 0], "turn": [0, 0, 0], "color": 0, "mark": true},
+            {"type": "box", "size": [1, 1, 1], "at": [0, 0.5, 0], "turn": [0, 0, 0], "color": 0}
+        ]
+    }))
+    .unwrap();
+    let flags: Vec<(bool, bool)> = recipe.pieces.iter().map(|p| (p.ground, p.mark)).collect();
+    assert_eq!(flags, [(true, false), (false, true), (false, false)]);
+}

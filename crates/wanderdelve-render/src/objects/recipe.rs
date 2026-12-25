@@ -46,6 +46,13 @@ pub struct Piece {
     /// A hole taken out of the other pieces.
     #[serde(default)]
     pub cut: bool,
+    /// Drawn as the surface beneath wherever it's placed, in place of its own colour.
+    #[serde(default)]
+    pub ground: bool,
+    /// A mark on the surface beneath: its colour in its middle, fading into the surface toward
+    /// its outline.
+    #[serde(default)]
+    pub mark: bool,
     /// A tube set's bark picture.
     pub bark: Option<String>,
     /// A tube set's tubes, packed, as `objects/tubes.rs` reads them.

@@ -207,6 +207,28 @@ impl Shaping {
                 }
             }
         }
+        if plain && p["cut"] != true {
+            for (field, label, hover) in [
+                (
+                    "ground",
+                    "Ground",
+                    "Drawn as the ground or floor beneath wherever it's put, as a mound or a rock's foot",
+                ),
+                (
+                    "mark",
+                    "Mark",
+                    "Lies on the ground or floor beneath, its colour fading out into it toward its edge, as a stain",
+                ),
+            ] {
+                let mut on = p[field] == true;
+                if ui.checkbox(&mut on, label).on_hover_text(hover).changed() {
+                    match on {
+                        true => p[field] = json!(true),
+                        false => drop(p.as_object_mut().map(|p| p.remove(field))),
+                    }
+                }
+            }
+        }
         if p["cut"] != true && (plain || ["tubes", "cards"].contains(&kind.as_str())) {
             let mut blocks = p["blocks"] != false;
             let r = ui.checkbox(&mut blocks, "In the way");
