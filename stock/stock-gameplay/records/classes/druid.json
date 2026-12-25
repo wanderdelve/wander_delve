@@ -358,7 +358,7 @@
    "creatureType": "beast",
    "look": {
     "body": "wolf",
-    "coloration": "brown"
+    "coloration": "timber"
    },
    "notes": "Only a look for Wolf Form. The plan's humanoid wolf has no body yet."
   },
