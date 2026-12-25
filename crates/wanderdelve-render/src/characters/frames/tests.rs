@@ -436,3 +436,33 @@ fn a_hydras_other_necks_move_out_of_step_with_the_first() {
         );
     }
 }
+
+#[test]
+fn a_chimeras_other_heads_wings_and_tail_move() {
+    let mut parts: Vec<String> = [
+        "neck2_01",
+        "neck3_01",
+        "neck3_02",
+        "neck3_03",
+        "wing_01_l",
+        "wing_02_r",
+    ]
+    .map(String::from)
+    .to_vec();
+    parts.extend((1..=5).map(|i| format!("sting_0{i}")));
+    for clip in ["Idle_Loop", "Swipe", "Roar"] {
+        for (bone, moved) in parts.iter().zip(turning("chimera", clip, &parts)) {
+            let least = if clip == "Idle_Loop" && bone.starts_with("wing") {
+                0.02
+            } else {
+                0.05
+            };
+            assert!(moved > least, "{bone} turns only {moved:.3} in {clip}");
+        }
+    }
+    // Its wings spread to fight, from folded.
+    let spread = turning("chimera", "Swipe", &["wing_02_l".to_string()])[0];
+    assert!(spread > 1.5, "its wings open only {spread:.2}");
+    let stings = turning("chimera", "Swipe", &["sting_01".to_string()])[0];
+    assert!(stings > 0.6, "its tail strikes only {stings:.2}");
+}

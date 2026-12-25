@@ -22,7 +22,7 @@
 //! noseHorn; wide, how much wider the muzzle is; shaggy, a coat of long hair over the body; shell,
 //! a turtle's; beak and feathered, a beaked head; knuckles, walking on its fists; cap, a mushroom's
 //! cap over its back; heads, how many necks and heads it has, fanned out from its shoulders;
-//! chimera, a goat's neck and head rising from the back and a snake's head at the end of the tail;
+//! chimera, a goat's head and a dragon's beside its own, a dragon's wings and a scorpion's tail;
 //! hop, it hops to walk and run.
 
 use std::collections::HashMap;
@@ -2739,29 +2739,89 @@ fn family_clips(sp: &Rc<Species>) -> Clips {
 }
 
 /// The extra heads' turns on top of a pose: each moves as the first does, a little behind it,
-/// swaying on its own; a chimera's snake head sways and opens its jaws with the first.
-fn with_heads(sp: &Species, pose: PoseFn) -> PoseFn {
+/// swaying on its own. A chimera's are its goat's and its dragon's, whose neck bends in three.
+fn with_heads(sp: &Species, name: &str, duration: f64, pose: PoseFn) -> PoseFn {
     let heads = if sp.has("heads") {
         (sp.heads.unwrap_or(1.0) - 1.0) as usize
     } else {
-        1
+        2
     };
     let chimera = sp.has("chimera");
+    // A looping clip's beat comes round from its end, and its sways come round with it, about
+    // every 2.5 s.
+    let looped = name.ends_with("_Loop");
+    let sways = (duration / 2.5).round().max(1.0);
     Rc::new(move |t| {
         let mut q = pose(t);
         let zero = [0.0; 3];
         for i in 0..heads {
-            let lag = pose((t - 0.06 * (i + 1) as f64).max(0.0));
-            let sway = 0.15 * ((TAU * t) / 2.5 + 1.7 * i as f64).sin();
+            let back = t - 0.06 * (i + 1) as f64;
+            let lag = pose(if looped {
+                back.rem_euclid(duration)
+            } else {
+                back.max(0.0)
+            });
+            let sway = 0.15 * (TAU * sways * t / duration + 2.4 * i as f64).sin();
             let neck = lag.get("neck_01").unwrap_or(zero);
             q.turn(&format!("neck{}_01", i + 2), [neck[0], neck[1] + sway, neck[2]]);
             q.turn(&format!("head{}", i + 2), lag.get("head").unwrap_or(zero));
             q.turn(&format!("jaw{}", i + 2), lag.get("jaw").unwrap_or(zero));
+            if chimera && i == 1 {
+                // The dragon's long neck takes the bend in three, swaying more toward the head.
+                let bend = [neck[0] / 3.0, (neck[1] + sway) / 3.0, neck[2] / 3.0];
+                for k in 1..=3 {
+                    let more = 0.08 * f64::from(k) * (TAU * sways * t / duration + 0.9 * f64::from(k)).sin();
+                    q.turn(&format!("neck3_0{k}"), [bend[0], bend[1] + more, bend[2]]);
+                }
+            }
         }
-        if chimera {
-            let jaw = q.get("jaw").unwrap_or(zero);
-            q.turn("snake_head", [0.0, 0.3 * ((TAU * t) / 1.7).sin(), 0.0]);
-            q.turn("snake_jaw", jaw);
+        q
+    })
+}
+
+/// The bones of a chimera's scorpion tail, root to sting.
+const STING: [&str; 5] = ["sting_01", "sting_02", "sting_03", "sting_04", "sting_05"];
+
+/// A chimera's wings and tail on top of clip `name`: its wings folded along its back, spread
+/// and beating as it fights or roars, flung open as it's hit and dropping as it dies; its tail
+/// swaying over its back, drawn back and driven forward over its heads as it attacks.
+fn with_chimera(name: &'static str, duration: f64, pose: PoseFn) -> PoseFn {
+    Rc::new(move |t| {
+        let mut q = pose(t);
+        let u = t / duration;
+        // How far the wings are spread, 0 folded to 1 wide, and how high they beat.
+        let (spread, beat) = match name {
+            "Swipe" | "Pounce" | "Roar" => {
+                let open = hump(u, 0.0, 0.2, 0.8, 1.0);
+                (open, open * (0.5 + 0.3 * (TAU * 2.0 * u).sin()))
+            }
+            "Hit" => (0.6 * hump(u, 0.0, 0.15, 0.3, 1.0), 0.0),
+            "Death" => (0.7 * ease(u / 0.6), -0.5 * ease(u / 0.8)),
+            _ => (0.0, 0.04 * (TAU * u).sin()),
+        };
+        let fold = 1.0 - spread;
+        q.both("wing_01", [0.0, 1.4 * fold, 0.4 * fold + beat]);
+        q.both("wing_02", [0.0, -2.2 * fold, 0.4 * fold + 0.7 * beat]);
+        q.both("wing_03", [0.0, 2.4 * fold, 0.4 * beat]);
+        // The tail: back, then over and down at what's ahead.
+        let (draw, stab) = match name {
+            "Swipe" | "Pounce" => (hump(u, 0.0, 0.25, 0.3, 0.45), hump(u, 0.3, 0.45, 0.6, 1.0)),
+            _ => (0.0, 0.0),
+        };
+        let limp = if name == "Death" { ease(u / 0.7) } else { 0.0 };
+        let back = [-0.3, -0.1, 0.0, 0.2, 0.2];
+        let ahead = [0.7, 0.45, 0.1, -0.3, -0.35];
+        for (i, bone) in STING.iter().enumerate() {
+            let fi = i as f64;
+            let sway = 0.1 * (TAU * u - 0.6 * fi).sin() * (1.0 - stab) * (1.0 - limp);
+            q.turn(
+                bone,
+                [
+                    back[i] * draw + ahead[i] * stab - 0.35 * limp * (1.0 - 0.2 * fi),
+                    sway,
+                    0.0,
+                ],
+            );
         }
         q
     })
@@ -2829,8 +2889,10 @@ pub fn clips(look: &Look, bodies: &Bodies) -> Vec<Posed> {
             }
             let moved = if sp.has("trunk") {
                 with_trunk(name, duration, pose)
-            } else if sp.has("heads") || sp.has("chimera") {
-                with_heads(&sp, pose)
+            } else if sp.has("chimera") {
+                with_chimera(name, duration, with_heads(&sp, name, duration, pose))
+            } else if sp.has("heads") {
+                with_heads(&sp, name, duration, pose)
             } else {
                 pose
             };
