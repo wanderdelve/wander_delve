@@ -459,7 +459,8 @@ fn a_person_in_stealth_sneaks_as_they_go_and_stands_as_anyone_does() {
 }
 
 #[test]
-fn a_person_runs_carrying_a_two_handed_weapon_drawn_and_swings_their_arms_with_it_put_away() {
+fn a_person_runs_carrying_a_two_handed_weapon_or_holding_a_one_handed_one_drawn_and_swings_their_arms_with_it_put_away()
+ {
     let (_dir, kit) = kit();
     let hand = |look: Value| {
         let running = Stance {
@@ -478,5 +479,6 @@ fn a_person_runs_carrying_a_two_handed_weapon_drawn_and_swings_their_arms_with_i
         hand(json!({"hair": "long", "weapon": "greatsword", "sheathed": true})),
         bare
     );
-    assert_eq!(hand(json!({"hair": "long", "weapon": "sword"})), bare);
+    let sword = hand(json!({"hair": "long", "weapon": "sword"}));
+    assert!(sword != bare && sword != hand(json!({"hair": "long", "weapon": "greatsword"})));
 }

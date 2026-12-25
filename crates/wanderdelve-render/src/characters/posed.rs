@@ -35,7 +35,7 @@ const UP: V3 = [0.0, 1.0, 0.0];
 const IN_HAND: V3 = [0.0, -0.3, 0.02];
 
 /// The names of every hand-posed clip.
-pub const POSED: [&str; 34] = [
+pub const POSED: [&str; 38] = [
     "Run_Fwd_Loop",
     "Run_Left_Loop",
     "Run_Right_Loop",
@@ -44,6 +44,10 @@ pub const POSED: [&str; 34] = [
     "Run_Left_Carry_Loop",
     "Run_Right_Carry_Loop",
     "Run_Back_Carry_Loop",
+    "Run_Fwd_Armed_Loop",
+    "Run_Left_Armed_Loop",
+    "Run_Right_Armed_Loop",
+    "Run_Back_Armed_Loop",
     "Walk_Left_Loop",
     "Walk_Right_Loop",
     "Walk_Back_Loop",
@@ -261,6 +265,9 @@ struct Gait {
     turn: f64,
     /// Whether the hands carry a two-handed weapon across the body, steady, instead of swinging.
     carry: bool,
+    /// Whether the right hand holds a one-handed weapon, its arm swinging less and less bent so
+    /// the blade stays low and ahead.
+    armed: bool,
 }
 
 /// Where a run carries a two-handed weapon: the right hand by the right hip, low and ahead, the
@@ -332,11 +339,16 @@ impl Gait {
             let (grip, dir, front) = CARRIED;
             two_handed(Vec::new(), grip, dir, front, ARMS_DOWN, 0.0).reach
         } else {
+            let (right, elbow) = if self.armed {
+                (0.35 * swing, 0.6 * self.elbow)
+            } else {
+                (swing, self.elbow)
+            };
             bones.extend([
                 ("upperarm_l", [swing * turn, 0.0, 0.12]),
-                ("upperarm_r", [-swing * turn, 0.0, -0.12]),
+                ("upperarm_r", [-right * turn, 0.0, -0.12]),
                 ("lowerarm_l", [self.elbow, 0.0, 0.0]),
-                ("lowerarm_r", [self.elbow, 0.0, 0.0]),
+                ("lowerarm_r", [elbow, 0.0, 0.0]),
             ]);
             Vec::new()
         };
@@ -369,6 +381,7 @@ const RUN: Gait = Gait {
     twist: 1.0,
     turn: 0.0,
     carry: false,
+    armed: false,
 };
 
 /// Walking ahead.
@@ -387,6 +400,7 @@ const WALK: Gait = Gait {
     twist: 1.0,
     turn: 0.0,
     carry: false,
+    armed: false,
 };
 
 /// Sneaking ahead in stealth, at a stealthed run's pace: crouched low and leaning in, short
@@ -406,6 +420,7 @@ const SNEAK: Gait = Gait {
     twist: 0.5,
     turn: 0.0,
     carry: false,
+    armed: false,
 };
 
 /// Stepping round on the spot, without the hips and shoulders swinging.
@@ -424,6 +439,7 @@ const TURN: Gait = Gait {
     twist: 0.0,
     turn: 0.0,
     carry: false,
+    armed: false,
 };
 
 /// Strafing runs half turned toward the side, the feet a little further apart so they pass.
@@ -437,6 +453,10 @@ fn gait(name: &str) -> Option<Gait> {
             carry: true,
             ..carried
         });
+    }
+    if let Some(base) = name.strip_suffix("_Armed_Loop") {
+        let armed = gait(&format!("{base}_Loop")).filter(|_| base.starts_with("Run_"))?;
+        return Some(Gait { armed: true, ..armed });
     }
     Some(match name {
         "Run_Fwd_Loop" => RUN,

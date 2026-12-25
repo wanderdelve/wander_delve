@@ -432,14 +432,18 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Dr
     })
 }
 
-/// The clips a person moving each way plays, walking and running, and running with a two-handed
-/// weapon drawn when `carrying`.
-fn gait(walking: bool, way: Way, carrying: bool) -> &'static str {
-    match (walking, way, carrying) {
-        (false, Way::Ahead, true) => return "Run_Fwd_Carry_Loop",
-        (false, Way::Left, true) => return "Run_Left_Carry_Loop",
-        (false, Way::Right, true) => return "Run_Right_Carry_Loop",
-        (false, Way::Back, true) => return "Run_Back_Carry_Loop",
+/// The clips a person moving each way plays, walking and running, and running with the weapon
+/// `drawn`, if any: a two-handed one's carried, a one-handed one held low.
+fn gait(walking: bool, way: Way, drawn: &str) -> &'static str {
+    match (walking, way, drawn) {
+        (false, Way::Ahead, "twoHanded") => return "Run_Fwd_Carry_Loop",
+        (false, Way::Left, "twoHanded") => return "Run_Left_Carry_Loop",
+        (false, Way::Right, "twoHanded") => return "Run_Right_Carry_Loop",
+        (false, Way::Back, "twoHanded") => return "Run_Back_Carry_Loop",
+        (false, Way::Ahead, "oneHanded") => return "Run_Fwd_Armed_Loop",
+        (false, Way::Left, "oneHanded") => return "Run_Left_Armed_Loop",
+        (false, Way::Right, "oneHanded") => return "Run_Right_Armed_Loop",
+        (false, Way::Back, "oneHanded") => return "Run_Back_Armed_Loop",
         _ => {}
     }
     match (walking, way) {
@@ -607,8 +611,12 @@ impl Drawn {
         } else if stance.speed > 0.0 && stance.sneaking {
             (sneak(stance.way), false)
         } else if stance.speed > 0.0 {
-            let carrying = !self.look.sheathed && attack_group(&self.look.weapon) == "twoHanded";
-            (gait(stance.walking, stance.way, carrying), false)
+            let drawn = if self.look.sheathed {
+                "unarmed"
+            } else {
+                attack_group(&self.look.weapon)
+            };
+            (gait(stance.walking, stance.way, drawn), false)
         } else if stance.sitting {
             ("Sit_Ground_Idle_Loop", false)
         } else if stance.using {

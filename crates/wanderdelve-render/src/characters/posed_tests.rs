@@ -40,3 +40,10 @@ fn running_with_a_two_handed_weapon_carries_it_steady_where_a_bare_run_swings_th
         );
     }
 }
+
+#[test]
+fn running_with_a_one_handed_weapon_swings_its_arm_less() {
+    let (bare, armed) = (hand_wander("Run_Fwd_Loop"), hand_wander("Run_Fwd_Armed_Loop"));
+    assert!(armed < bare * 0.6, "{armed} against {bare}");
+    assert!(hand_wander("Run_Back_Armed_Loop") < hand_wander("Run_Back_Loop"));
+}
