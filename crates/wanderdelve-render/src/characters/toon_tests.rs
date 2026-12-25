@@ -297,14 +297,20 @@ fn the_face_sliders_shape_the_head() {
             .positions
             .chunks(3)
             .enumerate()
-            .filter(|(i, _)| mesh.skin_index[i * 4] == head && mesh.parts[*i] == 0)
+            .filter(|(i, _)| {
+                mesh.skin_index[i * 4] == head && mesh.part_names[mesh.parts[*i] as usize] == "head"
+            })
             .map(|(_, p)| p[1])
             .fold(f32::MAX, f32::min);
         let wide = mesh
             .positions
             .chunks(3)
             .enumerate()
-            .filter(|(i, p)| mesh.skin_index[i * 4] == head && mesh.parts[*i] == 0 && p[1] < bottom + 0.2)
+            .filter(|(i, p)| {
+                mesh.skin_index[i * 4] == head
+                    && mesh.part_names[mesh.parts[*i] as usize] == "head"
+                    && p[1] < bottom + 0.2
+            })
             .map(|(_, p)| p[0].abs())
             .fold(0.0f32, f32::max);
         (bottom, wide)

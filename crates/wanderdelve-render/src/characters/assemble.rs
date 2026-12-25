@@ -18,6 +18,10 @@ use super::paint::{Painter, ShaderMark, lifted};
 
 /// Whether `look` picks option `key` `value`.
 pub fn picks(look: &Look, key: &str, value: &str) -> bool {
+    // A pair of options, as `expression+lips` `smile+full`, is picked where both are.
+    if let (Some((k1, k2)), Some((v1, v2))) = (key.split_once('+'), value.split_once('+')) {
+        return picks(look, k1, v1) && picks(look, k2, v2);
+    }
     let is = |v: &str| v == value;
     match key {
         "hair" => is(&look.hair),

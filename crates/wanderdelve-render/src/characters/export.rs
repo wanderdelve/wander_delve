@@ -95,7 +95,7 @@ pub struct Choice {
 /// Every option a person's look has, each but its plain value.
 pub fn choices() -> Vec<Choice> {
     let mut out = Vec::new();
-    let mut one = |key: &str, values: &[&str], plain: &str| {
+    fn one(out: &mut Vec<Choice>, key: &str, values: &[&str], plain: &str) {
         for v in values.iter().filter(|v| **v != plain) {
             out.push(Choice {
                 key: key.into(),
@@ -103,23 +103,34 @@ pub fn choices() -> Vec<Choice> {
                 patch: json!({key: v}),
             });
         }
-    };
-    one("hair", &look::HAIR, "bald");
-    one("beard", &look::BEARD, "none");
-    one("expression", &look::EXPRESSIONS, "neutral");
-    one("lips", &look::LIPS, "default");
-    one("ears", &look::EARS, "round");
-    one("nose", &look::NOSE, "human");
-    one("tusks", &look::TUSKS, "none");
-    one("muzzle", &look::MUZZLE, "none");
-    one("horns", &look::HORNS, "none");
-    one("crest", &look::CREST, "none");
-    one("tail", &look::TAIL, "none");
-    one("wings", &look::WINGS, "none");
-    one("flesh", &look::FLESH, "living");
-    one("hands", &look::HANDS, "hands");
-    one("lowerArms", &look::LOWER_ARMS, "none");
-    one("lower", &look::LOWER, "legs");
+    }
+    one(&mut out, "hair", &look::HAIR, "bald");
+    one(&mut out, "beard", &look::BEARD, "none");
+    one(&mut out, "expression", &look::EXPRESSIONS, "neutral");
+    one(&mut out, "lips", &look::LIPS, "default");
+    // Both shape the mouth, so each pair is an option of its own, after either alone: a model
+    // puts on its options in order, a later one winning.
+    for e in look::EXPRESSIONS.iter().filter(|e| **e != "neutral") {
+        for l in look::LIPS.iter().filter(|l| **l != "default") {
+            out.push(Choice {
+                key: "expression+lips".into(),
+                value: format!("{e}+{l}"),
+                patch: json!({"expression": e, "lips": l}),
+            });
+        }
+    }
+    one(&mut out, "ears", &look::EARS, "round");
+    one(&mut out, "nose", &look::NOSE, "human");
+    one(&mut out, "tusks", &look::TUSKS, "none");
+    one(&mut out, "muzzle", &look::MUZZLE, "none");
+    one(&mut out, "horns", &look::HORNS, "none");
+    one(&mut out, "crest", &look::CREST, "none");
+    one(&mut out, "tail", &look::TAIL, "none");
+    one(&mut out, "wings", &look::WINGS, "none");
+    one(&mut out, "flesh", &look::FLESH, "living");
+    one(&mut out, "hands", &look::HANDS, "hands");
+    one(&mut out, "lowerArms", &look::LOWER_ARMS, "none");
+    one(&mut out, "lower", &look::LOWER, "legs");
     for (key, values) in [("face", &look::FACE[..]), ("jewelry", &look::JEWELRY[..])] {
         for v in values {
             out.push(Choice {
