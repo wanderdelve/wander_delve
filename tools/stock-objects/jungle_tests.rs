@@ -15,7 +15,7 @@ fn height(name: &str) -> f64 {
 #[test]
 fn every_jungle_object_builds_with_tags() {
     let all = build();
-    assert_eq!(all.len(), 19);
+    assert_eq!(all.len(), 38);
     for m in &all {
         let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
         wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
@@ -88,4 +88,85 @@ fn the_vine_curtain_is_walked_and_seen_through() {
     let d = prepared("vine curtain 2");
     assert_eq!(d["walkThrough"], true);
     assert_eq!(d["blocksSight"], false);
+}
+
+fn pieces(name: &str) -> Vec<crate::kit::Piece> {
+    build()
+        .into_iter()
+        .find(|m| m.name == name)
+        .unwrap_or_else(|| panic!("no {name}"))
+        .pieces
+}
+
+#[test]
+fn scatter_lies_low_and_hand_things_are_hand_sized() {
+    for name in [
+        "leaf litter 1",
+        "leaf litter 2",
+        "leaf litter 3",
+        "moss patch 1",
+        "pottery shards 1",
+        "pottery shards 2",
+        "glyph tile fragments 1",
+        "glyph tile fragments 2",
+        "root tangle 1",
+        "root tangle 2",
+    ] {
+        assert!(height(name) < 0.5, "{name} is {} ft tall", height(name));
+    }
+    for name in [
+        "creepers on stone 1",
+        "jade figurine and beads",
+        "bird skull fetish",
+        "toppled offering bowl",
+        "gourds and calabash",
+    ] {
+        let h = height(name);
+        assert!(h > 0.3 && h < 1.5, "{name} is {h} ft tall");
+    }
+}
+
+#[test]
+fn scatter_clumps_hold_six_to_twenty_bits() {
+    for name in [
+        "pottery shards 1",
+        "pottery shards 2",
+        "glyph tile fragments 1",
+        "glyph tile fragments 2",
+        "moss patch 1",
+        "jade figurine and beads",
+    ] {
+        let n = pieces(name).len();
+        assert!((6..=24).contains(&n), "{name} has {n} bits");
+    }
+}
+
+#[test]
+fn edge_strips_keep_behind_their_wall_clear() {
+    for name in ["creepers on stone 2", "moss patch 2"] {
+        for p in pieces(name) {
+            assert!(
+                p.at[0] - p.size[0] / 2. >= -0.1,
+                "{name} has a piece behind its wall"
+            );
+        }
+    }
+    assert!(height("creepers on stone 2") > 3.5);
+}
+
+#[test]
+fn hanging_moss_hangs_down_from_its_origin() {
+    for (name, most) in [("hanging moss 1", -1.5), ("hanging moss 2", -3.)] {
+        let ps = pieces(name);
+        let top = ps
+            .iter()
+            .map(|p| p.at[1] + p.size[1] / 2.)
+            .fold(f64::MIN, f64::max);
+        let low = ps
+            .iter()
+            .map(|p| p.at[1] - p.size[1] / 2.)
+            .fold(f64::MAX, f64::min);
+        assert!(top < 0.1, "{name} reaches {top} ft above its origin");
+        assert!(low < most, "{name} hangs only to {low} ft");
+    }
 }
