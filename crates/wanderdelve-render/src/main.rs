@@ -72,6 +72,19 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Writes every person as model source files, as modular pieces: a body for each body type
+    /// in `people/bodies/`, a piece for each armor slot and type on each in `people/pieces/`, and
+    /// `people/manifest.json` listing them.
+    People {
+        /// The packages whose clips the bodies carry, folders or zips; later ones win.
+        packages: Vec<PathBuf>,
+        /// A folder of origin records, whose looks are the bodies' presets.
+        #[arg(long)]
+        origins: PathBuf,
+        /// Where the files go, such as the model source repository.
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Makes package models from model source files, as `sources` writes them: each body the
     /// source folder's `manifest.json` lists becomes `models/<body>.glb` in folder `out`, with a
     /// `.json` beside it.
@@ -130,6 +143,27 @@ fn main() -> anyhow::Result<()> {
             let kit = Kit::read(&set)?;
             let written = source::write_all(&kit.bodies, &out)?;
             println!("{} models in {}", written, out.display());
+            Ok(())
+        }
+        Command::People {
+            packages,
+            origins,
+            out,
+        } => {
+            use wanderdelve_render::characters::{cast::Kit, people};
+            let set = wanderdelve_source::PackageSet::open(&packages)?;
+            let kit = Kit::read(&set)?;
+            let mut records = Vec::new();
+            for entry in std::fs::read_dir(&origins)? {
+                let path = entry?.path();
+                if path.extension().is_some_and(|e| e == "json") {
+                    records.push(serde_json::from_slice(&std::fs::read(&path)?)?);
+                }
+            }
+            records.sort_by(|a: &serde_json::Value, b| a["id"].as_str().cmp(&b["id"].as_str()));
+            let origins = people::origins_of(&records);
+            let written = people::write(&kit.bodies, kit.baked.as_ref(), &origins, &out)?;
+            println!("{} models in {}", written, out.join("people").display());
             Ok(())
         }
         Command::Import { from, out } => {

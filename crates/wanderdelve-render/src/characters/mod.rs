@@ -21,6 +21,7 @@ pub mod look;
 pub mod math;
 pub mod mesh;
 pub mod paint;
+pub mod people;
 pub mod posed;
 mod quat;
 pub mod recipe;
@@ -51,6 +52,8 @@ mod gltf_tests;
 mod import_tests;
 #[cfg(test)]
 mod paint_tests;
+#[cfg(test)]
+mod people_tests;
 #[cfg(test)]
 mod recipe_tests;
 #[cfg(test)]

@@ -130,6 +130,54 @@ impl Binary {
         self.accessors.len() - 1
     }
 
+    /// Three-number moves as floats, with their bounds. Only the corners that move are written,
+    /// as a sparse accessor, where that's smaller, and none where none move.
+    pub(super) fn sparse_floats(&mut self, values: &[f32]) -> usize {
+        let corners = values.len() / 3;
+        let moving: Vec<usize> = (0..corners)
+            .filter(|&c| values[c * 3..c * 3 + 3].iter().any(|v| *v != 0.0))
+            .collect();
+        let wide = corners > usize::from(u16::MAX);
+        if moving.len() * (if wide { 16 } else { 14 }) >= corners * 12 {
+            return self.floats(values, 3, true);
+        }
+        // Where none move, one is written as moving nowhere: glTF wants a sparse accessor to
+        // have one, and some readers want an accessor to have a buffer.
+        let moving = if moving.is_empty() { vec![0] } else { moving };
+        let (mut lo, mut hi) = ([0.0f32; 3], [0.0f32; 3]);
+        for e in values.chunks(3) {
+            for i in 0..3 {
+                lo[i] = lo[i].min(e[i]);
+                hi[i] = hi[i].max(e[i]);
+            }
+        }
+        let indices: Vec<u8> = if wide {
+            moving.iter().flat_map(|&c| (c as u32).to_le_bytes()).collect()
+        } else {
+            moving.iter().flat_map(|&c| (c as u16).to_le_bytes()).collect()
+        };
+        let indices = self.view(&indices);
+        let bytes: Vec<u8> = moving
+            .iter()
+            .flat_map(|&c| &values[c * 3..c * 3 + 3])
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let at = self.view(&bytes);
+        self.accessors.push(json!({
+            "componentType": FLOAT,
+            "count": corners,
+            "type": "VEC3",
+            "min": lo,
+            "max": hi,
+            "sparse": {
+                "count": moving.len(),
+                "indices": {"bufferView": indices, "componentType": if wide { 5125 } else { UNSIGNED_SHORT }},
+                "values": {"bufferView": at},
+            },
+        }));
+        self.accessors.len() - 1
+    }
+
     /// Three-number moves as normalized shorts, giving the accessor and the scale to multiply
     /// them by. Only the corners that move are written, as a sparse accessor, where that's
     /// smaller; otherwise each is padded to eight bytes, as glTF wants vertex data.

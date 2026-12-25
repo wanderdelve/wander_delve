@@ -12,8 +12,8 @@
 //! - Each coloration is a material variant (`KHR_materials_variants`), its record and its
 //!   pattern's rules in the variant's extras. The first is the materials' own.
 //! - Sliders are morph targets, `<slider>_lo` and `<slider>_hi`, named in each mesh's extras
-//!   under `targetNames`, as tools read them. Options are meshes named `part|key=value`, left out
-//!   of the scene.
+//!   under `targetNames`, as tools read them; one moving few corners is sparse. Options are
+//!   meshes named `part|key=value`, left out of the scene.
 //! - A serpent's corners carry where they'd sit were it laid out straight along its spine, for its
 //!   marks: across and along in `TEXCOORD_0`, up in `TEXCOORD_1`.
 //! - Each body carries its own clips.
@@ -43,11 +43,11 @@ pub struct Source {
     pub meta: Value,
 }
 
-/// A coloration's name and the painter for it.
-struct Coloration {
-    name: String,
-    record: Value,
-    painter: Painter,
+/// A coloration's name, its record and the painter for it.
+pub(super) struct Coloration {
+    pub name: String,
+    pub record: Value,
+    pub painter: Painter,
 }
 
 /// The colorations of `body`, each with its painter, or one plain one where it has none.
@@ -267,7 +267,7 @@ fn mesh(bin: &mut Binary, model: &Model, part: &Part, paints: &[Value], mats: &M
         }
         let targets: Vec<Value> = moving
             .iter()
-            .map(|&t| json!({"POSITION": bin.floats(&three(&part.targets[t], METERS), 3, true)}))
+            .map(|&t| json!({"POSITION": bin.sparse_floats(&three(&part.targets[t], METERS))}))
             .collect();
         let chosen = &mats.by_key[key];
         let mut by_material: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -423,9 +423,19 @@ pub fn source(body: &str, bodies: &Bodies) -> Source {
         )
     });
     let colorations = colorations(body, bodies, frame.as_ref());
+    Source {
+        glb: gltf(&model, body, &colorations),
+        meta: meta(body, bodies, &model, &colorations),
+    }
+}
+
+/// `model` as a `.glb` in meters, its scene named `scene`, with a material variant for each of
+/// `colorations`.
+pub(super) fn gltf(model: &Model, scene: &str, colorations: &[Coloration]) -> Vec<u8> {
+    let extras = &model.extras;
     let paints: Vec<Value> = extras["paints"].as_array().cloned().unwrap_or_default();
     let wears: Vec<Value> = extras["wears"].as_array().cloned().unwrap_or_default();
-    let mats = materials(&model, &paints, &wears, &colorations);
+    let mats = materials(model, &paints, &wears, colorations);
     let mut bin = Binary::default();
     let index: BTreeMap<&str, usize> = model
         .bones
@@ -472,13 +482,13 @@ pub fn source(body: &str, bodies: &Bodies) -> Source {
         })
         .collect();
     let unbind = bin.floats(&unbind, 16, false);
-    let mut scene: Vec<usize> = (0..model.bones.len()).filter(|&i| parent(i).is_none()).collect();
+    let mut shown: Vec<usize> = (0..model.bones.len()).filter(|&i| parent(i).is_none()).collect();
     let mut meshes = Vec::new();
     for part in &model.parts {
-        meshes.push(mesh(&mut bin, &model, part, &paints, &mats));
+        meshes.push(mesh(&mut bin, model, part, &paints, &mats));
         nodes.push(json!({"name": part.name, "mesh": meshes.len() - 1, "skin": 0}));
         if part.shown {
-            scene.push(nodes.len() - 1);
+            shown.push(nodes.len() - 1);
         }
     }
     let mut animations = Vec::new();
@@ -518,7 +528,7 @@ pub fn source(body: &str, bodies: &Bodies) -> Source {
         "extensionsUsed": ["KHR_materials_variants"],
         "extensions": {"KHR_materials_variants": {"variants": variants}},
         "scene": 0,
-        "scenes": [{"name": body, "nodes": scene}],
+        "scenes": [{"name": scene, "nodes": shown}],
         "nodes": nodes,
         "meshes": meshes,
         "materials": mats.list,
@@ -530,10 +540,7 @@ pub fn source(body: &str, bodies: &Bodies) -> Source {
     doc["buffers"] = json!([{"byteLength": bin.bytes.len()}]);
     doc["bufferViews"] = json!(bin.views);
     doc["accessors"] = json!(bin.accessors);
-    Source {
-        glb: glb(&doc, bin.bytes),
-        meta: meta(body, bodies, &model, &colorations),
-    }
+    glb(&doc, bin.bytes)
 }
 
 /// The `.json` beside a body's `.glb`.
