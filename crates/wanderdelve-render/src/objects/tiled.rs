@@ -24,6 +24,8 @@ pub struct TiledSet {
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
     pub jitter: Vec<f32>,
+    /// How much each corner's piece shines by itself, 0 to 1.
+    pub glow: Vec<f32>,
 }
 
 /// Where on a tiled image each corner of a sized piece's triangles falls, in copies of the image:
@@ -203,6 +205,7 @@ pub fn tiled_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Tile
                 set.normals.push(normal.as_vec3().to_array());
                 set.uvs.push([c.color.x as f32, c.color.y as f32]);
                 set.jitter.push(tile.jitter as f32);
+                set.glow.push(piece.glow() as f32);
             }
         }
     }

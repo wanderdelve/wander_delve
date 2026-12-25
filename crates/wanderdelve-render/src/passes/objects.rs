@@ -290,6 +290,7 @@ pub(crate) fn set_corners(set: &PictureSet, slots: &[[u32; 2]]) -> Vec<ObjectVer
             normal: set.normals[i],
             uv: set.uvs[i],
             swatch: swatch(set.swatches[i], slots),
+            glow: set.glow.get(i).copied().unwrap_or(0.0),
             ..Default::default()
         })
         .collect()
@@ -305,6 +306,7 @@ fn tiled_corners(set: &TiledSet) -> Vec<ObjectVertex> {
             normal: set.normals[i],
             edge_dist: [set.blend as f32, 0.0, 0.0, 0.0],
             edge_on: set.jitter[i],
+            glow: set.glow.get(i).copied().unwrap_or(0.0),
             uv: set.uvs[i],
             ..Default::default()
         })

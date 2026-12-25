@@ -88,6 +88,8 @@ pub struct PictureSet {
     /// Each corner's palette colour where it's picked from a range, its colour then its shade
     /// alone, or NO_RANGE.
     pub swatches: Vec<u32>,
+    /// How much each corner's piece shines by itself, 0 to 1.
+    pub glow: Vec<f32>,
 }
 
 /// The key of the picture a piece says it wears.
@@ -204,6 +206,7 @@ pub fn picture_sets(
             set.uvs.push([uv[0] as f32, 1.0 - uv[1] as f32]);
             set.colors.push((shade * tint).as_vec3().to_array());
             set.swatches.push(swatch);
+            set.glow.push(piece.glow() as f32);
         }
     }
     sets

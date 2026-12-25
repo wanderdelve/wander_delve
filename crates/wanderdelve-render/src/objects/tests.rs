@@ -1161,3 +1161,44 @@ fn a_piece_can_be_ground_or_a_mark_and_is_neither_unless_it_says() {
     let flags: Vec<(bool, bool)> = recipe.pieces.iter().map(|p| (p.ground, p.mark)).collect();
     assert_eq!(flags, [(true, false), (false, true), (false, false)]);
 }
+
+#[test]
+fn pictured_pieces_and_tiled_images_carry_their_pieces_glow() {
+    use super::pictures::{Use, picture_sets};
+    let tube = super::tubes::pack_tube(&super::tubes::Tube {
+        parent: None,
+        points: vec![[0.0, 0.0, 0.0, 0.5], [0.0, 2.0, 0.0, 0.5]],
+    });
+    let recipe = super::recipe::Recipe::parse(
+        format!(
+            r##"{{"palette": [{{"color": "#806040"}}], "pieces": [
+                {{"type": "tubes", "size": [1, 2, 1], "at": [0, 1, 0], "bark": "ridged", "tubes": ["{tube}"], "glow": 0.6}},
+                {{"type": "leafset", "size": [1, 1, 1], "at": [0, 0, 0], "sheet": "fir", "cell": 0,
+                  "strips": [[[0, 0, 0, 1, 0], [0, 1, 0, 1, 0]]]}},
+                {{"type": "box", "size": [2, 2, 2], "at": [4, 1, 0], "glow": 0.4,
+                  "tile": {{"image": "biblock0", "every": 1}}}}]}}"##
+        )
+        .as_bytes(),
+    )
+    .unwrap();
+    let uses = |key: &str| {
+        Some(if key.starts_with("bark:") {
+            Use::Bark { size: [1.0, 1.0] }
+        } else {
+            Use::Sheet { columns: 1, rows: 1 }
+        })
+    };
+    let sets = picture_sets(&recipe, &[], &uses);
+    let bark = sets.iter().find(|s| s.picture.starts_with("bark:")).unwrap();
+    assert!(!bark.glow.is_empty() && bark.glow.iter().all(|&g| (g - 0.6).abs() < 1e-6));
+    let leaves = sets.iter().find(|s| s.picture.starts_with("sheet:")).unwrap();
+    assert_eq!(leaves.glow.len(), leaves.positions.len());
+    assert!(leaves.glow.iter().all(|&g| g == 0.0));
+    let tiled = super::tiled::tiled_sets(&recipe, &|_| true);
+    assert!(!tiled[0].glow.is_empty() && tiled[0].glow.iter().all(|&g| (g - 0.4).abs() < 1e-6));
+    let out = picture_sets(&recipe.out(), &[], &uses);
+    assert!(
+        out.iter().all(|s| s.glow.iter().all(|&g| g == 0.0)),
+        "with its light out"
+    );
+}
