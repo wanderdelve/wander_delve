@@ -145,7 +145,8 @@ pub enum Command {
     },
     /// Draws views of a Land into PNGs, from a views file: a JSON list of cameras, each with `at`
     /// ([x, z] on the ground or [x, y, z], feet), and `above`, `heading`, `tilt`, `fov` and
-    /// `name` if wanted. Prints the files written.
+    /// `name` if wanted. The people and creatures placed on it stand idle where they spawn, facing
+    /// their way. Prints the files written.
     Render {
         /// The package's source folder.
         folder: PathBuf,
@@ -166,6 +167,9 @@ pub enum Command {
         /// Draws the views at midnight, not midday.
         #[arg(long)]
         night: bool,
+        /// Leaves out the people and creatures placed on it.
+        #[arg(long)]
+        no_units: bool,
         /// The installed packages it's drawn among: the newest of each it depends on.
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
@@ -876,6 +880,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
             size,
             no_fog,
             night,
+            no_units,
             packages,
         } => {
             let how = wanderdelve_render::views::Drawing {
@@ -884,7 +889,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 night,
                 settings: Default::default(),
             };
-            render(&folder, &views, &out, land.as_deref(), how, &packages)
+            render(&folder, &views, &out, land.as_deref(), how, !no_units, &packages)
         }
         Command::Picture {
             folder,

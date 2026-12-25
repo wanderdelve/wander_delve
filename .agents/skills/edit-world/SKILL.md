@@ -65,7 +65,7 @@ delvedit run $W ops.json --packages $P
 delvedit map $W --plan --zone vale --out plan.png                     # hubs, camps, locations and forces, named
 delvedit map $W --from 0,0 --to 8000,8000 --ft-per-px 16 --flow --out flow.png
 delvedit details $W --at 800,800 --radius 200 --packages $P           # everything there
-delvedit render $W views.json --out renders --packages $P
+delvedit render $W views.json --out renders --packages $P           # with its people and creatures; --no-units leaves them out
 delvedit picture $W object:ID creature:ID --person --out row.png --packages $P   # by themselves, on a lawn
 ```
 

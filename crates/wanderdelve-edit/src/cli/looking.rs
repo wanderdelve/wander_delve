@@ -338,12 +338,53 @@ pub(super) fn map(
     Printed::json(&said)
 }
 
+/// The people and creatures placed on `world`'s continent `continent`, standing idle where they
+/// spawn and facing their way, as the game puts them there. Those with no model aren't drawn.
+pub(super) fn placed_figures(
+    world: &wanderdelve_world::World,
+    continent: &str,
+) -> Result<Vec<wanderdelve_render::characters::figures::Figure>> {
+    use wanderdelve_render::characters::cast::{Cast, Kit, Unit};
+    let kit = Kit::read(&world.source.set).context("the packages' models")?;
+    let ground = wanderdelve_ground::Ground::of_place(world.source.clone(), &world.dungeons, continent);
+    let here = world.placed.iter().filter(|p| p.continent == continent);
+    let mut looks = Vec::new();
+    for p in here {
+        let kind = if p.npc.is_empty() {
+            world.creature(&p.creature)
+        } else {
+            world.npc(&p.npc)
+        };
+        let Some(c) = kind else { continue };
+        let at = wanderdelve_combat::placed_at(Some(&ground), p.at.0);
+        let look = wanderdelve_combat::leaning(&c.look, &p.lean);
+        looks.push((p, c, at, look));
+    }
+    let units: Vec<Unit> = looks
+        .iter()
+        .map(|(p, c, at, look)| Unit {
+            id: i64::from(wanderdelve_combat::seed_of(&p.id)),
+            look,
+            npc: c.npc,
+            variants: c.variants,
+            at: *at,
+            yaw: p.yaw.to_radians(),
+            stance: Default::default(),
+            act: None,
+            hidden: false,
+            stealthed: false,
+        })
+        .collect();
+    Ok(Cast::default().frame(&kit, &units, 0.0))
+}
+
 pub(super) fn render(
     path: &std::path::Path,
     views: &std::path::Path,
     out: &std::path::Path,
     land: Option<&str>,
     how: wanderdelve_render::views::Drawing,
+    units: bool,
     packages: &std::path::Path,
 ) -> Result<Printed> {
     let key = land_key(&open(path)?, land)?;
@@ -353,7 +394,12 @@ pub(super) fn render(
     let world = wanderdelve_world::World::open_among(path, packages)
         .with_context(|| format!("couldn't read {}", path.display()))?;
     let gpu = wanderdelve_render::Gpu::headless()?;
-    let written = wanderdelve_render::views::draw(&gpu, &world, &key, &list, out, how)?;
+    let figures = if units {
+        placed_figures(&world, &key)?
+    } else {
+        Vec::new()
+    };
+    let written = wanderdelve_render::views::draw_with(&gpu, &world, &key, &list, out, how, figures)?;
     Printed::json(&json!(written))
 }
 

@@ -165,6 +165,35 @@ fn render_draws_each_view_of_the_land_into_a_picture() {
 }
 
 #[test]
+#[cfg(unix)]
+fn render_stands_the_lands_people_and_creatures_where_they_spawn() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = test_packages(dir.path());
+    let fixture = wanderdelve_source::testing::fixture_path();
+    let world = wanderdelve_world::World::open_among(&fixture, &packages).unwrap();
+    let figures = super::looking::placed_figures(&world, "main").unwrap();
+    let mut feet: Vec<[i64; 2]> = figures
+        .iter()
+        .map(|f| [f.foot[0].round() as i64, f.foot[2].round() as i64])
+        .collect();
+    feet.sort();
+    let mut spawned: Vec<[i64; 2]> = world
+        .placed
+        .iter()
+        .filter(|p| p.continent == "main")
+        .map(|p| [p.at.0[0].round() as i64, p.at.0[2].round() as i64])
+        .collect();
+    spawned.sort();
+    assert_eq!(spawned.len(), 4, "the fixture's goblins and wolf");
+    assert_eq!(feet, spawned);
+    assert!(
+        super::looking::placed_figures(&world, "nowhere")
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
 fn picture_refuses_what_it_cant_draw() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

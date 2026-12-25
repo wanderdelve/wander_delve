@@ -161,8 +161,24 @@ pub fn draw(
     out: &std::path::Path,
     how: Drawing,
 ) -> anyhow::Result<Vec<std::path::PathBuf>> {
+    draw_with(gpu, world, continent, list, out, how, Vec::new())
+}
+
+/// The same, with `figures` standing in it, such as the people and creatures placed there.
+pub fn draw_with(
+    gpu: &crate::Gpu,
+    world: &wanderdelve_world::World,
+    continent: &str,
+    list: &[View],
+    out: &std::path::Path,
+    how: Drawing,
+    figures: Vec<crate::characters::figures::Figure>,
+) -> anyhow::Result<Vec<std::path::PathBuf>> {
     std::fs::create_dir_all(out)?;
     let mut scene = Scene::new(gpu, world, continent, how)?;
+    if !figures.is_empty() {
+        scene.renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(figures)));
+    }
     let mut written = Vec::new();
     for (n, view) in list.iter().enumerate() {
         let camera = scene.look(gpu, view, how.size);
