@@ -6,6 +6,7 @@
 
 use super::tool_panel::next_row;
 use serde_json::{Map, Value, json};
+use wanderdelve_edit::Walked;
 use wanderdelve_edit::units::{Unit, UnitFilter, UnitKind, Who};
 use wanderdelve_render::camera::Camera;
 
@@ -62,6 +63,9 @@ pub(super) struct Uniting {
     pub(super) listing: bool,
     filter: String,
     npcs: Option<bool>,
+    /// The picked mob's patrol as it's walked in a dungeon, for the unit and the edits it was
+    /// worked out for.
+    pub(super) walked: Option<((Unit, [u64; 2]), Walked)>,
 }
 
 /// A unit's settings key as words, or "".
@@ -929,6 +933,26 @@ impl EditScreen {
             .and_then(|id| units.iter().find(|u| &u.id == id))
             .map(|u| editing.blocked_legs(u))
             .unwrap_or_default();
+        let picked_unit = picked.as_ref().and_then(|id| units.iter().find(|u| &u.id == id));
+        let key = picked_unit.map(|u| (u.clone(), editing.edits()));
+        let stale = self.uniting.walked.as_ref().map(|(k, _)| k) != key.as_ref();
+        if let (true, Some(key)) = (stale, key) {
+            // Worked out again once a change settles, as it builds the dungeon's ground.
+            if !self.stroking
+                && let Ok(Some(walked)) = editing.patrol_walked(&key.0)
+            {
+                self.uniting.walked = Some((key, walked));
+            } else if self
+                .uniting
+                .walked
+                .as_ref()
+                .is_some_and(|((u, _), _)| u.id != key.0.id)
+            {
+                self.uniting.walked = None;
+            }
+        }
+        let walked = self.uniting.walked.as_ref().map(|(_, w)| w);
+        let blocked = walked.map_or(blocked, |w| w.blocked.clone());
         let editing = &*editing;
         let view = Seen::of(camera, rect, editing);
         for (u, bad) in units.iter().zip(troubled) {
@@ -975,26 +999,20 @@ impl EditScreen {
                 continue;
             }
             let points = u.patrol_points();
-            let looped = u
-                .settings
-                .get("patrol")
-                .and_then(|p| p.get("loop"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            let legs = if looped && points.len() >= 3 {
-                points.len()
-            } else {
-                points.len().saturating_sub(1)
+            // In a dungeon each is on the floor the mob walks there; on a Land, on the ground.
+            let heights = walked.map(|w| &w.points).filter(|w| w.len() == points.len());
+            let spot = |k: usize| match heights {
+                Some(h) => view.spot_at(points[k], h[k][1]),
+                None => view.spot(points[k]),
             };
-            for k in 0..legs {
-                if let (Some(a), Some(b)) = (view.spot(points[k]), view.spot(points[(k + 1) % points.len()]))
-                {
+            for k in 0..u.patrol_legs() {
+                if let (Some(a), Some(b)) = (spot(k), spot((k + 1) % points.len())) {
                     let c = if blocked.contains(&k) { RED } else { PATROL };
                     painter.line_segment([a, b], egui::Stroke::new(2.0, c));
                 }
             }
-            for &p in &points {
-                if let Some(s) = view.spot(p) {
+            for k in 0..points.len() {
+                if let Some(s) = spot(k) {
                     painter.circle_filled(s, 3.5, PATROL);
                 }
             }

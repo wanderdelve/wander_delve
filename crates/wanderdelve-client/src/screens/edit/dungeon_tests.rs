@@ -73,6 +73,22 @@ fn a_dungeons_tools_place_things_on_the_floor_pointed_at_or_at_the_level() {
 }
 
 #[test]
+fn a_mobs_patrol_is_drawn_on_the_floor_it_walks() {
+    let (_dir, mut h) = cellar(Harness::builder());
+    let patrol = serde_json::json!({"points": [[144, 108], [152, 108], [152, 124]]});
+    let changes = serde_json::Map::from_iter([("patrol".to_string(), patrol)]);
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.change_units(&["goblin0".into()], &changes).unwrap();
+    h.state_mut().0.brush.tool = Tool::Unit;
+    h.state_mut().0.uniting.markers.picked = Some("goblin0".into());
+    h.run_ok();
+    let walked = &h.state().0.uniting.walked.as_ref().expect("worked out").1;
+    let heights: Vec<f64> = walked.points.iter().map(|p| p[1]).collect();
+    assert_eq!(heights, [10.0, 10.0, 10.0], "on the floor, not at 0");
+    assert_eq!(walked.blocked, Vec::<usize>::new());
+}
+
+#[test]
 fn a_portals_end_is_placed_joined_sized_colored_moved_and_removed() {
     let (_dir, mut h) = cellar(Harness::builder());
     press(&mut h, "Portals");
