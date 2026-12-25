@@ -133,7 +133,8 @@ pub struct Linkstone {
     /// Whether it's a slot, for the World to join to another package's stone: one with nothing
     /// joined is unlit and goes nowhere.
     pub open: bool,
-    /// Whether it's open and connected to nothing, so it's unlit and can't be used.
+    /// Whether it's open and connected to nothing, no stone or portal end, so it's unlit and can't
+    /// be used.
     pub dormant: bool,
 }
 
@@ -163,9 +164,11 @@ struct Kept {
 /// joins say too. One that doesn't read is left out, with a warning.
 pub fn linkstones(source: &Source) -> Vec<Linkstone> {
     let mut all = crate::joins::join_stones(source, kept_linkstones(source));
+    let to_portals = crate::joins::stone_portals(source);
+    let to_portal = |s: &Linkstone| to_portals.iter().any(|j| j.stone == s.name);
     let dormant: Vec<bool> = all
         .iter()
-        .map(|s| s.open && !all.iter().any(|o| s.connects_to(o)))
+        .map(|s| s.open && !all.iter().any(|o| s.connects_to(o)) && !to_portal(s))
         .collect();
     for (s, dormant) in all.iter_mut().zip(dormant) {
         s.dormant = dormant;

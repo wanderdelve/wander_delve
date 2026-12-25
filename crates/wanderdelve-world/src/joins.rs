@@ -1,7 +1,8 @@
-//! The World's joins: each joins two ends, of portals or Linkstones, by their names as the World
+//! The World's joins: each joins two ends, portal ends or Linkstones, by their names as the World
 //! names things, another package's as `<package>:<name>`. Both have to be open, slots their packages
 //! offer, so a package never names where it's reached from. A portal end takes one join, and a
-//! Linkstone can take several.
+//! Linkstone can take several. A portal end joined to a stone brings you out beside it, and the
+//! stone's list goes to the end.
 
 use serde_json::Value;
 
@@ -45,23 +46,65 @@ fn named<'a>(name: &str, ends: &'a [PortalEnd], stones: &'a [Linkstone]) -> Name
     }
 }
 
-/// `ends`, as they're kept, with the World's joins: the second end of each join takes the first's
-/// name, so the two make a portal. A join with a problem is left out.
-pub(crate) fn join_ends(source: &Source, mut ends: Vec<PortalEnd>, stones: &[Linkstone]) -> Vec<PortalEnd> {
+/// The portal end a stone's joined to: walking into the end brings you out beside the stone, and
+/// the stone's list goes to the end.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StonePortal {
+    pub end: PortalEnd,
+    /// The stone's name, as the World names things.
+    pub stone: String,
+}
+
+/// The joins that hold of those with a portal end, in the World's order: pairs of ends, and ends
+/// joined to stones. An end takes only the first join it's in, and a join with a problem is left out.
+fn portal_joins(
+    source: &Source,
+    ends: &[PortalEnd],
+    stones: &[Linkstone],
+) -> (Vec<[String; 2]>, Vec<StonePortal>) {
+    let (mut pairs, mut to_stones) = (Vec::new(), Vec::new());
+    let mut taken = std::collections::BTreeSet::new();
+    let alone = |e: &[&PortalEnd]| e.len() == 1 && e[0].open;
     for [a, b] in joins(source) {
-        let (Named::Ends(of_a), Named::Ends(of_b)) = (named(&a, &ends, stones), named(&b, &ends, stones))
-        else {
-            continue;
-        };
-        let alone = |e: &[&PortalEnd]| e.len() == 1 && e[0].open;
-        if a == b || !alone(&of_a) || !alone(&of_b) {
+        if a == b || taken.contains(&a) || taken.contains(&b) {
             continue;
         }
+        match (named(&a, ends, stones), named(&b, ends, stones)) {
+            (Named::Ends(of_a), Named::Ends(of_b)) if alone(&of_a) && alone(&of_b) => {
+                taken.extend([a.clone(), b.clone()]);
+                pairs.push([a, b]);
+            }
+            (Named::Ends(end), Named::Stones(stone)) | (Named::Stones(stone), Named::Ends(end))
+                if alone(&end) && stone.iter().all(|s| s.open) =>
+            {
+                taken.insert(end[0].name.clone());
+                to_stones.push(StonePortal {
+                    end: end[0].clone(),
+                    stone: stone[0].name.clone(),
+                });
+            }
+            _ => {}
+        }
+    }
+    (pairs, to_stones)
+}
+
+/// `ends`, as they're kept, with the World's joins: the second end of each join of two takes the
+/// first's name, so the two make a portal.
+pub(crate) fn join_ends(source: &Source, mut ends: Vec<PortalEnd>, stones: &[Linkstone]) -> Vec<PortalEnd> {
+    for [a, b] in portal_joins(source, &ends, stones).0 {
         if let Some(end) = ends.iter_mut().find(|e| e.name == b) {
             end.name = a;
         }
     }
     ends
+}
+
+/// The portal ends the World joins to stones.
+pub fn stone_portals(source: &Source) -> Vec<StonePortal> {
+    let ends = crate::dungeons::kept_portal_ends(source);
+    let stones = crate::linkstones::kept_linkstones(source);
+    portal_joins(source, &ends, &stones).1
 }
 
 /// `stones`, as they're kept, with the World's joins: the first stone of each join is connected to
@@ -142,23 +185,16 @@ pub fn problems(source: &Source) -> Vec<Problem> {
         if !fine {
             continue;
         }
-        match (&of_a, &of_b) {
-            (Named::Ends(_), Named::Stones(_)) | (Named::Stones(_), Named::Ends(_)) => {
+        let ends_in = [(&a, &of_a), (&b, &of_b)]
+            .into_iter()
+            .filter(|(_, of)| matches!(of, Named::Ends(_)));
+        for (name, _) in ends_in {
+            *joined.entry(name.clone()).or_default() += 1;
+            if joined[name] >= 2 {
                 say(format!(
-                    "{a} and {b} are a portal end and a Linkstone, which can't be joined yet"
+                    "the portal end {name} is in another join, and an end takes one"
                 ));
             }
-            (Named::Ends(_), Named::Ends(_)) => {
-                for name in [&a, &b] {
-                    *joined.entry(name.clone()).or_default() += 1;
-                    if joined[name] == 2 {
-                        say(format!(
-                            "the portal end {name} is in another join, and an end takes one"
-                        ));
-                    }
-                }
-            }
-            _ => {}
         }
     }
     out

@@ -119,7 +119,7 @@ fn whats_wrong_with_a_join_says_which() {
             "joins[1]: the portal end cave is in another join, and an end takes one",
             "joins[2]: it joins cave to itself",
             "joins[3]: no portal end or Linkstone is named nowhere",
-            "joins[4]: cave and castle:hall are a portal end and a Linkstone, which can't be joined yet",
+            "joins[4]: the portal end cave is in another join, and an end takes one",
             "joins[5]: a join is two names",
             "joins[6]: a join is two names",
         ]
@@ -145,4 +145,37 @@ fn an_end_already_joined_by_its_name_cant_be_joined_again() {
     let w = TestWorld::new(r#"{"joins": 3}"#, &["main"]);
     let (_dir, source) = w.source();
     assert_eq!(problems(&source), ["joins: it's a list of pairs of names"]);
+}
+
+#[test]
+fn the_world_joins_an_open_end_to_another_packages_open_stone() {
+    let (_dir, source) = joined(true, json!([["cave", "castle:hall"]]));
+    assert_eq!(problems(&source), Vec::<String>::new());
+    let to_stones = joins::stone_portals(&source);
+    let pairs: Vec<(&str, &str)> = to_stones
+        .iter()
+        .map(|j| (j.end.name.as_str(), j.stone.as_str()))
+        .collect();
+    assert_eq!(pairs, [("cave", "castle:hall")]);
+    assert!(ways(&source).is_empty(), "no portal into the keep by its gate");
+    let dormant = crate::dungeons::dormant_ends(&source);
+    let names: Vec<&str> = dormant.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["castle:gate"],
+        "the cave's end isn't, joined to the stone"
+    );
+    let hall = linkstones(&source)
+        .into_iter()
+        .find(|s| s.name == "castle:hall")
+        .unwrap();
+    assert!(!hall.dormant, "joined to the cave's end");
+
+    let (_dir, source) = joined(true, json!([["cave", "castle:hall"], ["cave", "castle:gate"]]));
+    assert_eq!(joins::stone_portals(&source).len(), 1, "the first join holds");
+    assert!(ways(&source).is_empty());
+    assert_eq!(
+        problems(&source),
+        ["joins[1]: the portal end cave is in another join, and an end takes one"]
+    );
 }

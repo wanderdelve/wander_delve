@@ -505,11 +505,14 @@ pub fn by_name(ends: &[PortalEnd]) -> BTreeMap<&str, Vec<&PortalEnd>> {
     out
 }
 
-/// The open ends of portals with nothing joined to them, slots the World hasn't filled.
+/// The open ends of portals with nothing joined to them, neither another end nor a stone: slots the
+/// World hasn't filled.
 pub fn dormant_ends(source: &Source) -> Vec<PortalEnd> {
     let ends = portal_ends(source);
     let shared = by_name(&ends);
-    let alone = |e: &&PortalEnd| e.open && shared[e.name.as_str()].len() == 1;
+    let to_stones = crate::joins::stone_portals(source);
+    let to_stone = |e: &PortalEnd| to_stones.iter().any(|j| j.end.name == e.name);
+    let alone = |e: &&PortalEnd| e.open && shared[e.name.as_str()].len() == 1 && !to_stone(e);
     ends.iter().filter(alone).cloned().collect()
 }
 

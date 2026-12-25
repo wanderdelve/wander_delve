@@ -821,6 +821,17 @@ fn a_worlds_joins_make_portals_of_open_ends_and_what_cant_be_joined_is_reported(
     let found = problems(json!([["cave", "nowhere"]]));
     let want = "records/world/settings.json: joins[0]: no portal end or Linkstone is named nowhere";
     assert!(found.iter().any(|p| p == want), "{found:#?}");
+    let to_stone = dungeon_problems_joined(
+        settings.clone(),
+        [
+            json!([{"id": "d", "name": "cave", "at": [110, 10, 130], "open": true}]),
+            json!([{"id": "s", "name": "hall", "at": [110, 10, 110], "links": [], "open": true}]),
+        ],
+        &[("cell1", "shed")],
+        &[],
+        Some(json!([["cave", "hall"]])),
+    );
+    assert_eq!(to_stone, Vec::<String>::new(), "a portal end joined to a stone");
 }
 
 #[test]
