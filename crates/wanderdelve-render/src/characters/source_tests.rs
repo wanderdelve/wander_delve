@@ -24,7 +24,7 @@ fn srgb(v: f32) -> f32 {
 }
 
 #[test]
-fn a_creatures_source_is_in_meters_with_unit_normals_and_whole_weights() {
+fn a_creatures_source_is_in_meters_with_flat_unit_normals_and_whole_weights() {
     let bodies = creature_bodies();
     let s = source("wolf", &bodies);
     let mut model = export("wolf", &bodies, &[], None);
@@ -45,9 +45,32 @@ fn a_creatures_source_is_in_meters_with_unit_normals_and_whole_weights() {
         for prim in mesh.primitives() {
             let r = prim.reader(data);
             meters = meters.max(tallest(&mut r.read_positions().unwrap().map(|p| p[1])));
-            for n in r.read_normals().unwrap() {
+            // Each face's corners have its own normal, so it's shaded flat.
+            let normals: Vec<[f32; 3]> = r.read_normals().unwrap().collect();
+            for n in &normals {
                 let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
                 assert!((length - 1.0).abs() < 1e-4, "{n:?}");
+            }
+            let at: Vec<[f32; 3]> = r.read_positions().unwrap().collect();
+            for (f, n) in normals.chunks(3).enumerate() {
+                assert!(n[0] == n[1] && n[1] == n[2], "face {f}: {n:?}");
+                let c = &at[f * 3..f * 3 + 3];
+                let d = |a: usize, b: usize| [0, 1, 2].map(|k| c[b][k] - c[a][k]);
+                let (u, v) = (d(0, 1), d(0, 2));
+                let area = [
+                    u[1] * v[2] - u[2] * v[1],
+                    u[2] * v[0] - u[0] * v[2],
+                    u[0] * v[1] - u[1] * v[0],
+                ];
+                // A sliver's normal is anyone's guess, and it never shows.
+                if area.iter().all(|x| x.abs() < 1e-7) {
+                    continue;
+                }
+                let along = |a: usize, b: usize| (0..3).map(|k| (c[b][k] - c[a][k]) * n[0][k]).sum::<f32>();
+                assert!(
+                    along(0, 1).abs() < 1e-4 && along(0, 2).abs() < 1e-4,
+                    "face {f} isn't across {n:?}"
+                );
             }
             let joints: Vec<[u16; 4]> = r.read_joints(0).unwrap().into_u16().collect();
             for (w, j) in r.read_weights(0).unwrap().into_f32().zip(joints) {
