@@ -1511,25 +1511,39 @@ fn swamp_lantern() -> Made {
 fn swamp_mound(r: &mut Steady, [sx, sy, sz]: [f64; 3]) -> Vec<Piece> {
     let a = r.next(0., 360.);
     let [px, pz] = round(sx * 0.62, a);
+    // The hump: an oval sunk a little, so it stands about as high as its size says and its steep
+    // foot fades into the ground. How high its top is over (x, z).
+    let (middle, half) = (-sy * 0.17, sy * 0.7);
+    let top = |x: f64, z: f64| {
+        let r = (x / (sx / 2.)).powi(2) + (z / (sz / 2.)).powi(2);
+        middle + half * (1. - r).max(0.).sqrt()
+    };
+    let foot = [-px * 0.6, -pz * 0.6];
+    let tuft_y = top(foot[0], foot[1]) - 0.05;
     let tuft: Vec<_> = (0..5)
         .map(|k| {
             let b = (k as f64 * 72.).to_radians();
             tube(vec![
-                [-px * 0.6, sy * 0.25, -pz * 0.6, 0.04],
+                [foot[0], tuft_y, foot[1], 0.04],
                 [
-                    -px * 0.6 + b.cos() * 0.3,
-                    sy * 0.25 + 0.5,
-                    -pz * 0.6 + b.sin() * 0.3,
+                    foot[0] + b.cos() * 0.3,
+                    tuft_y + 0.5,
+                    foot[1] + b.sin() * 0.3,
                     0.015,
                 ],
             ])
         })
         .collect();
+    let side = [sx * 0.2, sz * 0.25];
     vec![
         post(sx * 1.6, 0.1, [0., 0., 0.], DRY_MUD).mark(),
-        sphere([sx, sy * 1.6, sz], [0., -sy * 0.3, 0.], MUD).blend(0.4),
-        sphere([sx * 0.6, 0.3, sz * 0.55], [0., sy / 2. - 0.08, 0.], BOG),
-        sphere([sx * 0.35, 0.3, sz * 0.25], [sx * 0.2, sy * 0.25, sz * 0.25], BOG),
+        sphere([sx, half * 2., sz], [0., middle, 0.], MUD).blend(0.35),
+        sphere([sx * 0.6, 0.3, sz * 0.55], [0., top(0., 0.) - 0.08, 0.], BOG),
+        sphere(
+            [sx * 0.35, 0.3, sz * 0.25],
+            [side[0], top(side[0], side[1]) - 0.06, side[1]],
+            BOG,
+        ),
         post(sx * 0.3, 0.1, [px, 0.04, pz], Paint::Water),
         tubes(&tuft, Paint::Moss, Section::POLE),
     ]

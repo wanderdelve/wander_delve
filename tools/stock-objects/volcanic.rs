@@ -599,13 +599,16 @@ fn fire_jet() -> Made {
         )
 }
 
+/// Fine ash blown pale round a heap.
+const FINE_ASH: Paint = Paint::Fixed("#cdc8be");
+
 /// A heap of cinders: grey ash heaped over clinker, its middle sunk so it meets the ground
-/// shallow and its foot fading into it, with no rim, dusting the ground round it, coals still red
+/// shallow and its foot fading into it, with no rim, paler ash dusting the ground round it, coals still red
 /// in its hollow, a few embers.
 fn cinder_heap(s: &mut Steady, k: usize) -> Vec<Piece> {
     let w = [3., 5.][k - 1];
     let mut pieces = vec![
-        post(w * 1.9, 0.1, [0., 0., 0.], Paint::Ash).mark(),
+        post(w * 1.9, 0.1, [0., 0., 0.], FINE_ASH).mark(),
         sphere([w * 1.4, w * 0.8, w * 1.2], [0., 0.1 - w * 0.175, 0.], Paint::Ash).blend(0.3),
     ];
     for _ in 0..(4 + k * 2) {
