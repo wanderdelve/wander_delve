@@ -320,7 +320,8 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
             let (Some(footprint), Some(height)) = (&o.footprint, o.height) else {
                 continue;
             };
-            // Its footprint and height are its kind's, and its solid is scaled where it stands.
+            // Its footprint and height are its kind's, unscaled: it stands in the way at its
+            // scale, as one placed on a Land does, and a tilted one's solid is scaled where it stands.
             let solid = crate::fill::tilted_footprint(o.tilt, footprint, height);
             p.objects.push(
                 Thing {
@@ -332,8 +333,8 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
                     spin: o.spin,
                     scale: o.scale,
                     y: f.y + o.up,
-                    footprint: footprint.clone(),
-                    height,
+                    footprint: footprint.scaled(o.scale),
+                    height: height * o.scale,
                     solid,
                     ..Default::default()
                 }

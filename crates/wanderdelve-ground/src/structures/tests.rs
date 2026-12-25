@@ -306,6 +306,27 @@ fn a_tilted_object_in_a_structure_stands_in_the_way_where_it_leans() {
 }
 
 #[test]
+fn an_object_in_a_structure_stands_in_the_way_at_its_scale() {
+    let file = testdata();
+    let with_bed = |scale: f64| {
+        let mut s = file["structures"]["cottage"].clone();
+        let bed = serde_json::json!({"type": "bed", "at": [8, 12], "yaw": 0, "scale": scale,
+            "footprint": {"rect": [2, 2]}, "height": 2});
+        s["floors"][0]["objects"] = serde_json::json!([bed]);
+        placed(&structure(&s), [0.0, 0.0, 0.0], 0.0)
+    };
+    let bed = |p: &PlacedStructure| p.objects().next().expect("the bed");
+    // Walking along x past it, 1.5 ft off its middle: inside a 4 ft bed, outside a 2 ft one.
+    let crosses = |p: &PlacedStructure| {
+        let t = bed(p);
+        t.stops(t.y, [3.0, t.y, 13.5], [13.0, t.y, 13.5])
+    };
+    let (small, big) = (with_bed(1.0), with_bed(2.0));
+    assert!(!crosses(&small) && crosses(&big));
+    assert_eq!(bed(&big).height, 4.0);
+}
+
+#[test]
 fn a_floor_is_walked_on_where_it_s_clear() {
     let s = structure(&serde_json::json!({
         "theme": "brick",
