@@ -295,7 +295,7 @@ fn mine_lantern() -> Made {
 
 /// A crate `s` on a side with its middle's foot at `[x, y, z]`, turned `yaw`: a body of boards in a
 /// frame of dark boards round its top, its foot and its upright corners.
-fn crate_of(s: f64, [x, y, z]: [f64; 3], yaw: f64, body: Paint) -> Vec<Piece> {
+pub fn crate_of(s: f64, [x, y, z]: [f64; 3], yaw: f64, body: Paint) -> Vec<Piece> {
     let band = s * 0.12;
     let mut pieces = vec![
         cuboid([s, s, s], [x, y + s / 2., z], body)

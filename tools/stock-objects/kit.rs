@@ -92,6 +92,8 @@ pub enum Paint {
     CapTeal,
     /// A giant mushroom's cap, a pale cave blue.
     CapBlue,
+    /// Molten metal, hotter and yellower than lava.
+    Molten,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -172,6 +174,7 @@ impl Paint {
             Sulfur => ("#d8c050", "sulfur"),
             CapTeal => ("#3aa39a", "cap teal"),
             CapBlue => ("#6f9fd8", "cap blue"),
+            Molten => ("#ffb030", "molten"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))
