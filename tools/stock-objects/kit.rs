@@ -78,6 +78,16 @@ pub enum Paint {
     Plum,
     Teal,
     Coral,
+    /// Molten rock, bright where it flows.
+    Lava,
+    /// Lava's cooling skin, and rock still dark from the heat.
+    Crust,
+    /// Dark volcanic rock, lit.
+    Basalt,
+    /// Volcanic glass.
+    Obsidian,
+    /// Sulphur's yellow crust round a vent.
+    Sulfur,
     /// A colour of its own, never a parameter: fire's, or one the guide doesn't name.
     Fixed(&'static str),
 }
@@ -151,6 +161,11 @@ impl Paint {
             Plum => ("#7a2e52", "plum"),
             Teal => ("#3e6a5c", "teal"),
             Coral => ("#d4846e", "coral"),
+            Lava => ("#ff7a1e", "lava"),
+            Crust => ("#4a3430", "crust"),
+            Basalt => ("#6a6466", "basalt"),
+            Obsidian => ("#463e52", "obsidian"),
+            Sulfur => ("#d8c050", "sulfur"),
             Fixed(hex) => return (hex, None),
         };
         (hex, Some(name))

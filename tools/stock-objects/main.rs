@@ -100,6 +100,9 @@ mod trades_tests;
 mod village;
 #[cfg(test)]
 mod village_tests;
+mod volcanic;
+#[cfg(test)]
+mod volcanic_tests;
 mod walls;
 #[cfg(test)]
 mod walls_tests;
