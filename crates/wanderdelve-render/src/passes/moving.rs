@@ -13,7 +13,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ground::noise;
 use crate::objects::clouds::{CloudLook, Path, cloud_sets};
-use crate::objects::flowing::{FlowCorner, FlowLook, Noise, Surface, flowing_sets};
+use crate::objects::flowing::{FlowCorner, FlowLook, Noise, Surface, flowing_sets, lies_flat};
 use crate::objects::recipe::Recipe;
 use crate::passes::objects::{Batch, Copy};
 use crate::passes::{Context, Pass, Prepare, shader};
@@ -37,6 +37,8 @@ struct FlowVertex {
     mask: [f32; 4],
     /// Which ribbon or tube it's on, and its look, counted in its part.
     own: [u32; 2],
+    /// 1 where its piece lies flat, so it tilts with the slope beneath its copy, else 0.
+    lying: f32,
 }
 
 /// A puff, once for each corner of its square.
@@ -162,12 +164,14 @@ fn flow_part<'a>(
     for (look, set) in sets {
         let own = looks.len() as u32;
         looks.push(GpuFlow::new(look));
+        let lying = f32::from(u8::from(lies_flat(set)));
         corners.extend(set.iter().map(|c| FlowVertex {
             at: c.at.as_vec3().to_array(),
             normal: c.normal.as_vec3().to_array(),
             slide: four([c.uv[0], c.uv[1], c.speed[0], c.speed[1]]),
             mask: four([c.mask[0], c.mask[1], c.mask[2], c.around]),
             own: [c.seed as u32, own],
+            lying,
         }));
     }
     part(layer, &corners, &looks)
@@ -236,6 +240,23 @@ pub struct MovingPass {
     batches: Vec<Batch>,
 }
 
+/// Where the moving pieces' shaders read each copy's fields: those the objects' shaders read, and
+/// the slope beneath it.
+const COPY_ATTRIBUTES: [wgpu::VertexAttribute; 10] = {
+    let mut out = [Copy::ATTRIBUTES[0]; 10];
+    let mut i = 0;
+    while i < 9 {
+        out[i] = Copy::ATTRIBUTES[i];
+        i += 1;
+    }
+    out[9] = wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x2,
+        offset: std::mem::offset_of!(Copy, slope) as u64,
+        shader_location: 14,
+    };
+    out
+};
+
 /// A pipeline drawing corners of `stride` bytes and `attributes` with `module`, writing depth where
 /// it's `solid` and see-through where it isn't.
 fn pipeline(
@@ -267,7 +288,7 @@ fn pipeline(
                 Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<Copy>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &Copy::ATTRIBUTES,
+                    attributes: &COPY_ATTRIBUTES,
                 }),
             ],
         },
@@ -357,7 +378,8 @@ impl MovingPass {
         let module = shader(context, "flowing", FLOWING);
         let flow = |solid| {
             let attributes = wgpu::vertex_attr_array![
-                0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 8 => Float32x4, 9 => Uint32x2
+                0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 8 => Float32x4, 9 => Uint32x2,
+                10 => Float32
             ];
             let corner = (std::mem::size_of::<FlowVertex>(), &attributes[..]);
             pipeline(context, &module, &layout, corner, solid)

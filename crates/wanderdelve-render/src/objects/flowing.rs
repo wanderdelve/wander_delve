@@ -26,6 +26,9 @@ const ROUND: usize = 36;
 /// A tube's steps round: this many a foot round at its widest, within these.
 const TUBE_ROUND_PER_FT: f64 = 2.0;
 const TUBE_ROUND: [f64; 2] = [6.0, 16.0];
+/// A flowing piece lies flat, as a pool or a crack does, when every corner faces within this of
+/// straight up or down: its cosine.
+const FLAT: f64 = 0.866;
 /// How crisp an over's patches are where it doesn't say.
 const SHARP: f64 = 0.5;
 
@@ -207,6 +210,12 @@ pub fn flowing_sets(recipe: &Recipe, params: &[String]) -> Vec<(FlowLook, Vec<Fl
         })
         .filter(|(_, corners)| !corners.is_empty())
         .collect()
+}
+
+/// Whether a flowing piece of these `corners` lies flat on what's beneath, as a pool or a crack
+/// does, so it tilts with a slope as the ground pieces do. A fall, a curtain or a tube doesn't.
+pub fn lies_flat(corners: &[FlowCorner]) -> bool {
+    !corners.is_empty() && corners.iter().all(|c| c.normal.y.abs() >= FLAT)
 }
 
 /// Piece `piece`'s look, its colours from `palette`.

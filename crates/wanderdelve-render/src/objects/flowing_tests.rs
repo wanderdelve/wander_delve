@@ -144,3 +144,18 @@ fn every_stock_flame_and_fall_has_its_moving_pieces() {
     }
     assert!(seen > 0);
 }
+
+#[test]
+fn pools_and_level_ribbons_lie_flat_but_falls_do_not() {
+    let flat = |piece: &str| lies_flat(&flowing_sets(&recipe(piece), &[])[0].1);
+    assert!(flat(
+        r#""surface": "foam", "patch": {"radius": 3, "out": 1, "swirl": 1}"#
+    ));
+    assert!(flat(
+        r#""surface": "lava", "strips": [[[0, 0, 0, 2], [3, 0.5, 6, 1]]]"#
+    ));
+    assert!(!flat(
+        r#""surface": "water", "strips": [[[0, 9, 0, 4], [0, 0, 0, 4]]]"#
+    ));
+    assert!(!lies_flat(&[]));
+}

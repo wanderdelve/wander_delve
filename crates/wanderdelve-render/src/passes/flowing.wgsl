@@ -41,6 +41,8 @@ struct FlowIn {
     @location(8) mask: vec4<f32>,
     // Which ribbon or tube it's on, and its look.
     @location(9) own: vec2<u32>,
+    // 1 where its piece lies flat, as a pool or a crack does, else 0.
+    @location(10) lying: f32,
     // Each copy's, as objects.wgsl has them.
     @location(3) foot: vec3<f32>,
     @location(4) turn: vec3<f32>,
@@ -50,6 +52,8 @@ struct FlowIn {
     @location(11) cave_a: vec4<f32>,
     @location(12) cave_b: vec4<f32>,
     @location(13) cave_way: vec4<f32>,
+    // How the surface beneath it rises, feet a foot east and south.
+    @location(14) slope: vec2<f32>,
 }
 
 struct FlowOut {
@@ -92,11 +96,15 @@ fn vs(in: FlowIn) -> FlowOut {
         * sin((in.slide.y - in.slide.z * frame.drift.z) * 0.45 + across * 0.3)
         * (0.6 + 0.4 * sin(across * 0.17 + in.slide.y * 0.11));
     let shown = fade(in.foot, in.reach);
-    let at = in.foot + leaned(p * in.scale * select(0.0, 1.0, shown > 0.0), in.turn);
+    // A piece lying flat lies along the slope beneath, as the copy's ground pieces do.
+    let local = leaned(p * in.scale * select(0.0, 1.0, shown > 0.0), in.turn);
+    let tilt = in.slope * in.lying;
+    let at = in.foot + local + vec3<f32>(0.0, dot(tilt, local.xz), 0.0);
+    let normal = leaned(in.normal, in.turn);
     var out: FlowOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
-    out.normal = leaned(in.normal, in.turn);
+    out.normal = normalize(normal - vec3<f32>(tilt.x, 0.0, tilt.y) * normal.y);
     out.color = mix(look.color.rgb, look.ramp.rgb, along) * in.tint;
     out.over_color = look.over_color.rgb * in.tint;
     out.slide = in.slide;
