@@ -15,6 +15,7 @@ use super::mesh::{Paint, Wear, dent, worn};
 
 pub mod beast;
 mod extras;
+pub mod undead;
 
 /// A body's proportions, in feet.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -939,6 +940,15 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
         paint: color("paint", [0.16, 0.29, 0.6]),
         horn: color("horn", [0.85, 0.8, 0.69]),
     };
+    // A wraith shows no flesh: what would be bare is the dark of its robe.
+    let colors = if undead::hooded(look) {
+        Colors {
+            skin: shade(colors.shirt, 0.45),
+            ..colors
+        }
+    } else {
+        colors
+    };
     let mut b = parts(&shape, look, &Armor::of(look), &colors);
     extras::build(&mut b, look, &Joints::of(&shape), k, &colors, &extra);
     let n = b.corners.len();
@@ -1113,6 +1123,14 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     for p in armor.all().into_iter().flatten() {
         b.styles[p.part as usize] = p.style;
     }
+    if undead::is_skeleton(look) {
+        undead::skeleton(&mut b, shape, &j, armor, c);
+        return b;
+    }
+    // The dead wear their clothes torn.
+    if undead::is_dead(look) {
+        b.styles[BODY_PART as usize] = Style::Tattered;
+    }
     b.region = CHEST;
     torso(
         &mut b,
@@ -1138,12 +1156,32 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
         false,
     );
     b.part = HEAD_PART;
-    head_parts(&mut b, shape, look, &j, armor.head, c);
+    if undead::hooded(look) {
+        undead::hood(&mut b, shape, &j, c);
+    } else if look.headless {
+        let mut head = Build {
+            styles: b.styles.clone(),
+            bare: b.bare,
+            ..Build::default()
+        };
+        head.part = HEAD_PART;
+        head_parts(&mut head, shape, look, &j, armor.head, c);
+        undead::carried(&mut b, head, &j, shape);
+    } else {
+        head_parts(&mut b, shape, look, &j, armor.head, c);
+    }
     b.part = BODY_PART;
     for side in ["l", "r"] {
         arm(&mut b, shape, &j, armor, c, side);
-        leg(&mut b, shape, &j, armor, c, side);
+        if !undead::trails(look) {
+            leg(&mut b, shape, &j, armor, c, side);
+        }
     }
+    if undead::trails(look) {
+        let robe = is(armor.chest, Kind::Cloth) || undead::hooded(look);
+        undead::trail(&mut b, shape, &j, c, robe);
+    }
+    undead::dress(&mut b, shape, look, &j, c);
     b
 }
 

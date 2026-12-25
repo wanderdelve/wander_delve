@@ -62,12 +62,12 @@ pub const TAIL: [&str; 9] = [
 /// Wings.
 pub const WINGS: [&str; 4] = ["none", "bat", "small", "feather"];
 /// Flesh: living, bone, and each that wears every face (body.rs's FLESH_WEAR).
-pub const FLESH: [&str; 18] = [
+pub const FLESH: [&str; 20] = [
     "living", "bone", "rotting", "stitched", "stone", "fire", "water", "air", "fur", "shell", "scaled",
-    "chitin", "wrapped", "spirit", "shadow", "bark", "fungal", "molten",
+    "chitin", "wrapped", "spirit", "shadow", "bark", "fungal", "molten", "drowned", "bog",
 ];
 /// Hands, or a crab's pincers.
-pub const HANDS: [&str; 2] = ["hands", "pincers"];
+pub const HANDS: [&str; 3] = ["hands", "pincers", "claws"];
 /// A second pair of arms, or none.
 pub const LOWER_ARMS: [&str; 2] = ["none", "pair"];
 /// What stands below the waist.
@@ -213,6 +213,8 @@ pub struct Look {
     pub weapon_style: String,
     pub offhand_style: String,
     pub sheathed: bool,
+    /// Whether it carries its head in its hand rather than on its neck.
+    pub headless: bool,
     /// Armor by slot, in ARMOR_SLOTS' order.
     pub armor: Vec<(String, ArmorPiece)>,
     /// `#rrggbb` colors by slot: skin, hair, eyes, primary, secondary, metal, steel, wood, paint,
@@ -350,6 +352,7 @@ impl Look {
             weapon_style: text("weaponStyle", "fine"),
             offhand_style: text("offhandStyle", "fine"),
             sheathed: value.get("sheathed").and_then(Value::as_bool).unwrap_or(false),
+            headless: value.get("headless").and_then(Value::as_bool).unwrap_or(false),
             armor,
             colors,
             weapon_colors: two("weaponColors"),

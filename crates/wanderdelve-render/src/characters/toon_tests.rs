@@ -823,3 +823,69 @@ fn a_persons_paints_name_the_area_each_color_comes_from() {
         );
     }
 }
+
+#[test]
+fn the_undead_are_built_on_a_persons_bones_each_its_own_way() {
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let sound = |name: &str, m: &BodyMesh| {
+        let n = m.positions.len() / 3;
+        assert!(n > 0 && n.is_multiple_of(3), "{name}: {n} corners");
+        assert!(m.positions.iter().all(|v| v.is_finite()), "{name}: not finite");
+        assert!(
+            m.skin_index.iter().all(|&b| (b as usize) < m.bones.len()),
+            "{name}: a corner off its bones"
+        );
+    };
+    let living = mesh(json!({"body": "zombie"}));
+    let lowest = |m: &BodyMesh| m.positions.chunks(3).map(|p| p[1]).fold(f32::MAX, f32::min);
+    let glowing = |m: &BodyMesh| m.glows.iter().filter(|g| **g).count();
+    for flesh in ["bone", "rotting", "drowned", "bog", "wrapped", "shadow", "spirit"] {
+        let m = mesh(json!({"body": "zombie", "flesh": flesh}));
+        sound(flesh, &m);
+        assert_ne!(
+            m.positions, living.positions,
+            "{flesh} is built as the living are"
+        );
+    }
+    // A skeleton has eyes glowing in its skull, and stands on its feet.
+    let bones = mesh(json!({"body": "zombie", "flesh": "bone"}));
+    assert!(glowing(&bones) > 0);
+    assert!(lowest(&bones) < 0.1);
+    // A spirit trailing away floats clear of the ground.
+    let trailing = mesh(json!({"body": "zombie", "flesh": "spirit", "lower": "vortex"}));
+    sound("vortex", &trailing);
+    assert!(lowest(&trailing) > 0.5, "it trails to {}", lowest(&trailing));
+    // A headless body carries its head below its shoulders.
+    let headless = mesh(json!({"body": "zombie", "headless": true}));
+    sound("headless", &headless);
+    assert!(top(&headless) < top(&living) - 0.6);
+    assert!(headless.positions.len() > living.positions.len());
+    // Claws reach past the hands.
+    let clawed = mesh(json!({"body": "zombie", "hands": "claws"}));
+    assert!(lowest(&clawed) <= lowest(&living));
+    assert!(clawed.positions.len() > living.positions.len());
+    // A wraith's face is dark but for its eyes.
+    let wraith = mesh(json!({"body": "zombie", "flesh": "shadow"}));
+    assert!(glowing(&wraith) > 0);
+}
+
+#[test]
+fn only_the_undead_are_built_apart_from_a_persons_model() {
+    use super::toon::undead::built_apart;
+    for v in [
+        json!({"flesh": "bone"}),
+        json!({"flesh": "drowned"}),
+        json!({"lower": "vortex"}),
+        json!({"headless": true}),
+        json!({"hands": "claws"}),
+    ] {
+        assert!(built_apart(&look(v.clone())), "{v}");
+    }
+    for v in [
+        json!({}),
+        json!({"flesh": "stone"}),
+        json!({"bodyType": "female"}),
+    ] {
+        assert!(!built_apart(&look(v.clone())), "{v}");
+    }
+}

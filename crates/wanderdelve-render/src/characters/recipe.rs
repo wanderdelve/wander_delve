@@ -299,6 +299,10 @@ pub fn resolve_recipe_value(
     };
 
     let mut look = DEFAULT_LOOK.clone();
+    // A headless body is only so when it's asked for, as an other eye is.
+    if recipe.get("headless").and_then(Value::as_bool) == Some(true) {
+        look.insert("headless".into(), true.into());
+    }
     let list = |v: Option<&Value>| v.and_then(Value::as_array).cloned().unwrap_or_default();
     for (key, value) in &recipe {
         if !DEFAULT_LOOK.contains_key(key) {
