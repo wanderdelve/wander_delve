@@ -941,6 +941,19 @@ fn every_orcs_trapping_is_built_on_a_persons_bones() {
     assert!(strong.forearm > lean.forearm * 1.2);
     assert!(wide(&mesh(json!({"trappings": ["muscle"]}))) > wide(&plain));
     assert!(low(&plain).is_finite());
+    // Coal, slag, embers and burning tar glow.
+    for t in [
+        "coal",
+        "tongs",
+        "slag-ladle",
+        "furnace",
+        "tar-buckets",
+        "canisters",
+        "javelins",
+        "censer",
+    ] {
+        assert!(mesh(json!({"trappings": [t]})).glows.iter().any(|g| *g), "{t}");
+    }
 }
 
 #[test]

@@ -73,7 +73,36 @@ pub const HANDS: [&str; 5] = ["hands", "pincers", "claws", "webbed", "great"];
 /// What a troll grows or carries on a person's body (toon/troll.rs).
 /// The goblins' trappings, which the look's `trappings` lists beside TRAPPINGS.
 /// The orcs' trappings, which the look's `trappings` lists beside TRAPPINGS.
-pub const ORC_TRAPPINGS: [&str; 4] = ["bare", "muscle", "piercings", "bones"];
+pub const ORC_TRAPPINGS: [&str; 28] = [
+    "bare",
+    "muscle",
+    "piercings",
+    "bones",
+    "apron",
+    "goggles-up",
+    "coal",
+    "tongs",
+    "respirator",
+    "furnace",
+    "bellows",
+    "rivets",
+    "keys",
+    "tokens",
+    "chains",
+    "hood",
+    "tar-buckets",
+    "canisters",
+    "ironjaw",
+    "iron-bulk",
+    "javelins",
+    "shovel",
+    "slag-ladle",
+    "cleaver",
+    "maul",
+    "chain-whip",
+    "anchor",
+    "censer",
+];
 
 pub const GOBLIN_TRAPPINGS: [&str; 25] = [
     "gut",
