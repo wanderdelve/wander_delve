@@ -22,6 +22,8 @@ pub const DUNGEON_EDGE: &str = "the dungeon's edge";
 pub enum Layer {
     /// Its masses' floors, and nothing else: no structures, slabs or objects.
     Masses,
+    /// Nothing at all, for a view drawn wholly over it, as the floor plan view is.
+    Bare,
     /// Everything that's played in, and no masses.
     #[default]
     Play,
@@ -88,7 +90,7 @@ impl DungeonAt {
 
     /// Its placements in chunk (cx, cz), their kinds named with their package.
     pub(crate) fn placements(&self, cx: i32, cz: i32) -> Result<Vec<wanderdelve_source::Placement>> {
-        if self.layer == Layer::Masses {
+        if matches!(self.layer, Layer::Masses | Layer::Bare) {
             return Ok(Vec::new());
         }
         let mut placed = match &self.placed {

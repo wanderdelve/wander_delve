@@ -630,10 +630,8 @@ impl Ground {
                 Some(d) => self.source.dungeon_records(&d.id, kind),
                 None => Vec::new(),
             };
-            let masses_only = self
-                .dungeon
-                .as_ref()
-                .is_some_and(|d| d.layer == dungeon::Layer::Masses);
+            let layer = self.dungeon.as_ref().map_or(dungeon::Layer::Play, |d| d.layer);
+            let masses_only = layer == dungeon::Layer::Masses;
             let mut slabs = self.source.land_records(&self.continent, "slabs");
             slabs.extend(of_dungeon("slabs"));
             if masses_only {
@@ -646,6 +644,9 @@ impl Ground {
                     })
                     .collect();
             }
+            if layer == dungeon::Layer::Bare {
+                slabs.clear();
+            }
             for (id, v) in slabs {
                 let slab = Slab::read(v).map_err(|e| Error::new(format!("slab {id}: {e}")))?;
                 let home = (
@@ -656,7 +657,7 @@ impl Ground {
             }
             let mut lands = self.source.land_records(&self.continent, "placed-structures");
             lands.extend(of_dungeon("placed-structures"));
-            if masses_only {
+            if layer != dungeon::Layer::Play {
                 lands.clear();
             }
             for (id, v) in lands {

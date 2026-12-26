@@ -151,7 +151,7 @@ fn add_mass(walls: &mut Mesh, edges: &mut Mesh, m: &Mass, others: &[&Mass]) {
     }
 }
 
-fn vertex(place: [f32; 3], normal: [f32; 3]) -> ShapeVertex {
+pub(crate) fn vertex(place: [f32; 3], normal: [f32; 3]) -> ShapeVertex {
     ShapeVertex {
         place,
         normal,
@@ -160,7 +160,7 @@ fn vertex(place: [f32; 3], normal: [f32; 3]) -> ShapeVertex {
 }
 
 /// A four-cornered piece into `mesh`, its corners going round.
-fn quad(mesh: &mut Mesh, corners: [Vec3; 4], normal: [f32; 3]) {
+pub(crate) fn quad(mesh: &mut Mesh, corners: [Vec3; 4], normal: [f32; 3]) {
     let first = mesh.corners.len() as u32;
     for c in corners {
         mesh.corners.push(vertex(c.to_array(), normal));
@@ -171,7 +171,7 @@ fn quad(mesh: &mut Mesh, corners: [Vec3; 4], normal: [f32; 3]) {
 
 /// A line from `a` to `b`, `wide` feet across, into `mesh`: two strips crossed along it, so it's
 /// seen from any side.
-fn add_line(mesh: &mut Mesh, a: Vec3, b: Vec3, wide: f32) {
+pub(crate) fn add_line(mesh: &mut Mesh, a: Vec3, b: Vec3, wide: f32) {
     let along = b - a;
     if along.length_squared() <= 0.0 {
         return;

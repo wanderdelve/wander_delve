@@ -9,6 +9,9 @@ mod definitions_tests;
 mod finds;
 #[cfg(test)]
 mod finds_tests;
+mod floor_plans;
+#[cfg(test)]
+mod floor_plans_tests;
 mod flow;
 #[cfg(test)]
 mod flow_tests;
@@ -44,6 +47,7 @@ mod surface;
 mod surface_tests;
 
 use definitions::DefinitionCommand;
+use floor_plans::FloorPlanCommand;
 use graph::GraphCommand;
 use ground::{WaterCommand, apply_op, erode, run_ops, water};
 use layout::{
@@ -522,6 +526,11 @@ pub enum Command {
     /// command needs --dungeon.
     #[command(subcommand)]
     Mass(MassCommand),
+    /// Shows a dungeon's floor plans whole, its third stage: every structure placed in it, each floor
+    /// at its height with its rooms labelled, as pictures or a page to turn round. Each command needs
+    /// --dungeon.
+    #[command(subcommand)]
+    FloorPlan(FloorPlanCommand),
     /// Places Linkstones, the glowing spheres you travel between, on a Land or in a dungeon, connects
     /// them to each other, and lists, changes and removes them.
     #[command(subcommand)]
@@ -1154,6 +1163,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Portal(c) => portal(c),
         Command::Graph(c) => graph::graph(c),
         Command::Mass(c) => masses::mass(c),
+        Command::FloorPlan(c) => floor_plans::floor_plan(c),
         Command::Linkstone(c) => linkstone(c),
         Command::Loot(c) => loot(c),
         Command::SpawnArea(c) => spawn_area(c),

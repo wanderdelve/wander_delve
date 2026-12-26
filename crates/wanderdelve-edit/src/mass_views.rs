@@ -40,9 +40,30 @@ pub fn bounds(masses: &[Mass]) -> Option<[[f64; 3]; 2]> {
 /// from straight over them, north at the top. Each is as near as sees every corner of every mass,
 /// `aspect` wide, with a little room.
 pub fn overview(masses: &[Mass], aspect: f32) -> Vec<View> {
-    let Some([lo, hi]) = bounds(masses) else {
+    let corners: Vec<[f64; 3]> = masses
+        .iter()
+        .flat_map(|m| {
+            let ys = [m.at[1], m.at[1] + m.height];
+            m.outline()
+                .into_iter()
+                .flat_map(move |[x, z]| ys.map(|y| [x, y, z]))
+        })
+        .collect();
+    overview_of(&corners, aspect)
+}
+
+/// The same views, of `points`: each as near as sees every one.
+pub fn overview_of(points: &[[f64; 3]], aspect: f32) -> Vec<View> {
+    let Some(&first) = points.first() else {
         return Vec::new();
     };
+    let (mut lo, mut hi) = (first, first);
+    for p in points {
+        for i in 0..3 {
+            lo[i] = lo[i].min(p[i]);
+            hi[i] = hi[i].max(p[i]);
+        }
+    }
     let middle = Vec3::new(
         ((lo[0] + hi[0]) / 2.0) as f32,
         ((lo[1] + hi[1]) / 2.0) as f32,
@@ -60,14 +81,9 @@ pub fn overview(masses: &[Mass], aspect: f32) -> Vec<View> {
         ("from-the-north-east", 315.0, -DOWN_DEG),
         ("from-above", 180.0, -89.9),
     ];
-    let box_corners: Vec<Vec3> = masses
+    let box_corners: Vec<Vec3> = points
         .iter()
-        .flat_map(|m| {
-            let ys = [m.at[1], m.at[1] + m.height];
-            m.outline()
-                .into_iter()
-                .flat_map(move |[x, z]| ys.map(|y| Vec3::new(x as f32, y as f32, z as f32)))
-        })
+        .map(|&[x, y, z]| Vec3::new(x as f32, y as f32, z as f32))
         .collect();
     views
         .iter()
@@ -116,14 +132,29 @@ fn looking_at(name: &str, middle: Vec3, heading: f32, tilt: f32, away: f32) -> V
 
 /// Where each of `masses`' labels goes on a picture `size` pixels from `camera`: over the middle
 /// of its ceiling. Those behind the camera or off the picture are left out.
-pub fn label_spots(masses: &[Mass], camera: &Camera, (w, h): (u32, u32)) -> Vec<(String, [f32; 2])> {
+pub fn label_spots(masses: &[Mass], camera: &Camera, size: (u32, u32)) -> Vec<(String, [f32; 2])> {
+    let spots: Vec<(String, [f64; 3])> = masses
+        .iter()
+        .map(|m| (m.name.clone(), [m.at[0], m.at[1] + m.height, m.at[2]]))
+        .collect();
+    spots_on(&spots, camera, size)
+}
+
+/// Where each of `spots`, a name at a point, goes on a picture `size` pixels from `camera`. Those
+/// behind the camera or off the picture are left out.
+pub fn spots_on(
+    spots: &[(String, [f64; 3])],
+    camera: &Camera,
+    (w, h): (u32, u32),
+) -> Vec<(String, [f32; 2])> {
     let mut out = Vec::new();
-    for m in masses {
-        let top = Vec3::new(m.at[0] as f32, (m.at[1] + m.height) as f32, m.at[2] as f32);
-        let Some(p) = camera.to_screen(top) else { continue };
+    for (name, [x, y, z]) in spots {
+        let Some(p) = camera.to_screen(Vec3::new(*x as f32, *y as f32, *z as f32)) else {
+            continue;
+        };
         let [x, y] = [(p.x + 1.0) / 2.0 * w as f32, (1.0 - p.y) / 2.0 * h as f32];
         if (0.0..w as f32).contains(&x) && (0.0..h as f32).contains(&y) {
-            out.push((m.name.clone(), [x, y]));
+            out.push((name.clone(), [x, y]));
         }
     }
     out

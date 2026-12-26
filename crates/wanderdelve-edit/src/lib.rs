@@ -214,6 +214,7 @@ pub mod plan_shapes;
 mod plan_shapes_tests;
 pub mod plan_stories;
 pub mod plan_tools;
+pub mod plan_views;
 pub mod plan_walls;
 pub mod pools;
 #[cfg(test)]

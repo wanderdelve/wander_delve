@@ -183,6 +183,14 @@ fn a_dungeons_masses_are_stood_on_by_their_floors_in_their_layer_alone() {
         stands(500.0, 500.0).is_empty(),
         "the masses' layer has nothing else"
     );
+    let bare = wanderdelve_ground::Layer::Bare;
+    let none = Ground::of_dungeon_layer(world.source.clone(), &world.dungeons["keep"], bare).unwrap();
+    for at in [(0.0, 25.0), (500.0, 500.0)] {
+        assert!(
+            none.at(at.0, at.1).unwrap().footholds.is_empty(),
+            "a bare layer has nothing"
+        );
+    }
     assert!(
         stands(0.0, 25.0).iter().any(|y| (y - 20.0).abs() < 0.01),
         "the hall turned runs along z"
