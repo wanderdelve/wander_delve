@@ -730,7 +730,8 @@
             "volume": 0.25,
             "pitchVariation": 0.1
           }
-        ]
+        ],
+        "notes": "Placeholder: a shadow strike until creatures can summon (#685 mob-summons). Then it should summon a knuckleshaug beside the summoner."
       }
     },
     {
