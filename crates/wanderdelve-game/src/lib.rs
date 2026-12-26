@@ -20,6 +20,7 @@ pub mod matching;
 #[cfg(test)]
 mod matching_tests;
 mod pinning;
+pub mod registry;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 #[cfg(test)]

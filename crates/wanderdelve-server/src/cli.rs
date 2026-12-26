@@ -39,6 +39,9 @@ pub enum Command {
     /// Unpacks a release zip into a package source folder, which building again gives the same
     /// release.
     Unpack(Unpack),
+    /// Releases a package kept in a `TYPE/NAME` folder of its repo: checks and builds it as
+    /// compact does, publishes it, and lists it in the repo's `registry.json`, which it commits.
+    Release(Release),
     /// Lays release zips out to be published for the app to download: a folder to put on a web
     /// server, with the index of them.
     Publish(Publish),
@@ -250,6 +253,30 @@ pub struct Compact {
     /// The package's source folder.
     pub package: PathBuf,
     /// The folder to put the release in.
+    pub out: PathBuf,
+    /// The installed packages it's checked among: the newest of each it depends on.
+    #[arg(long, default_value = "packages")]
+    pub packages: PathBuf,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Release {
+    /// The package's source folder, such as `worlds/fragment` in its repo.
+    pub package: PathBuf,
+    /// The repo, if it isn't the nearest folder over the package with a registry or `.git`.
+    #[arg(long)]
+    pub repo: Option<PathBuf>,
+    /// Where releases are served, with `{tag}` and `{file}` in it, such as
+    /// `https://github.com/OWNER/REPO/releases/download/{tag}/{file}`. Needed for the repo's first
+    /// release, and given again to move them.
+    #[arg(long)]
+    pub address: Option<String>,
+    /// Publishes it as a GitHub release with `gh`, tagged `TYPE/NAME-VERSION` at the repo's
+    /// commit, which has to be pushed. Without it, put the zip where the address says yourself.
+    #[arg(long)]
+    pub github: bool,
+    /// Where its zip's kept here too.
+    #[arg(long, default_value = "packages")]
     pub out: PathBuf,
     /// The installed packages it's checked among: the newest of each it depends on.
     #[arg(long, default_value = "packages")]

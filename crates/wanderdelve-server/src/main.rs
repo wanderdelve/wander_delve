@@ -24,6 +24,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Password(password) => set_password(&password),
         Command::Compact(compact) => build_release(&compact),
         Command::Unpack(unpack) => unpack_release(&unpack),
+        Command::Release(args) => release_package(&args),
         Command::Publish(publish) => {
             let index = wanderdelve_game::index::publish(&publish.releases, &publish.out)
                 .map_err(anyhow::Error::msg)?;
@@ -79,6 +80,30 @@ fn build_release(args: &Compact) -> anyhow::Result<()> {
         wanderdelve_server::manage::megabytes(release.bytes.len() as u64),
         release.hash
     );
+    Ok(())
+}
+
+fn release_package(args: &wanderdelve_server::cli::Release) -> anyhow::Result<()> {
+    use wanderdelve_server::release::{Releasing, by_hand, on_github, release};
+    let how = Releasing {
+        package: &args.package,
+        repo: args.repo.as_deref(),
+        out: &args.out,
+        packages: &args.packages,
+        address: args.address.as_deref(),
+    };
+    let publish = if args.github { on_github } else { by_hand };
+    let done = release(&how, &publish).map_err(anyhow::Error::msg)?;
+    println!(
+        "{}: {}, SHA-256 {}\n  listed at {}",
+        done.tag,
+        wanderdelve_server::manage::megabytes(done.size),
+        done.hash,
+        done.url
+    );
+    if !args.github {
+        println!("  put {} there", done.zip.display());
+    }
     Ok(())
 }
 

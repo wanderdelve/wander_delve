@@ -16,6 +16,7 @@ pub mod load_test;
 pub mod manage;
 pub mod manage_cli;
 pub mod motion;
+pub mod release;
 pub mod reports;
 pub mod saver;
 pub mod server;
