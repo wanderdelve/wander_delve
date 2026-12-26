@@ -448,11 +448,17 @@ impl ShaderMark {
             _ => {
                 let width = num("width").unwrap_or(0.05);
                 let gap = num("gap").or(num("width")).unwrap_or(0.05);
+                // A tattoo's `often`: the share of units that wear it all over; the rest wear
+                // only a few patches of it. Carried as tenths left out, two to a step.
+                let seldom = match style {
+                    14 => 10.0 - (num("often").unwrap_or(1.0).clamp(0.0, 1.0) * 10.0).round(),
+                    _ => 0.0,
+                };
                 ShaderMark {
                     style,
                     color,
                     scale: (width + gap) * unit,
-                    a: width / (width + gap),
+                    a: width / (width + gap) + seldom * 2.0,
                     // How much breaks off, and which way it runs.
                     b: num("break").unwrap_or(0.0).min(0.9) + across * 10.0,
                     seed,
@@ -476,6 +482,8 @@ const MARK_RANGE: f64 = 32.0;
 /// - stripes: `width` wide with `gap` between, `across` the body ("vertical", up and down it;
 ///   "horizontal", along it, which rings the legs; or "diagonal"), wavering by `wave` and with
 ///   `break` of each broken off.
+/// - tattoos also take `often`, the share of units that wear one all over (the rest wear a few
+///   patches).
 pub fn marked(mark: &Value, at: V3, unit: f64, seed: i64) -> bool {
     let [x, y, z] = at;
     let num = |key: &str| mark.get(key).and_then(Value::as_f64);

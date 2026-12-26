@@ -971,7 +971,7 @@ fn an_orcs_face_has_solid_glowing_eyes_a_flat_nose_and_tusks_from_its_cheeks() {
 #[test]
 fn a_built_bodys_skin_carries_its_colorations_shader_marks_and_nothing_else_does() {
     use super::bodies::{Bodies, BodyDef};
-    use super::toon::marked_person_mesh;
+    use super::toon::{marked_person_mesh, skin_marked};
     let mut bodies = Bodies::new();
     bodies.insert(
         "orc",
@@ -1002,6 +1002,9 @@ fn a_built_bodys_skin_carries_its_colorations_shader_marks_and_nothing_else_does
     );
     let plain = colored(&look(creature(json!({"body": "plain"}))), &bodies);
     assert!(marked_person_mesh(&plain, &bodies).patterns.is_empty());
+    // Only the marked body is built apart for its marks.
+    assert!(skin_marked(&orc, &bodies));
+    assert!(!skin_marked(&plain, &bodies));
 }
 
 #[test]

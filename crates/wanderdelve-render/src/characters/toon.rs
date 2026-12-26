@@ -943,6 +943,14 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
     person_regions(look).0
 }
 
+/// Whether a look's body marks its skin in the shader, as only a body built apart from a person's
+/// model can show.
+pub fn skin_marked(look: &Look, bodies: &super::bodies::Bodies) -> bool {
+    !super::paint::Painter::for_look(look, bodies)
+        .shader_marks_of("skin")
+        .is_empty()
+}
+
 /// A person's body for a look, its skin carrying the marks its body's coloration has the shader
 /// draw over skin, such as an orc's mottling and tattoos. `look` is colored, as cast colors it.
 pub fn marked_person_mesh(look: &Look, bodies: &super::bodies::Bodies) -> BodyMesh {

@@ -266,7 +266,20 @@ fn line_at(u: f32, width: f32) -> f32 {
 // wear different ones (with the look's width and breaks as where they start): 0 chevrons,
 // 1 whorls, 2 ruled lines, 3 little shapes, 4 waves, 5 solid blocks, 6 a grid, 7 rows of dots.
 // The mark's share, and its average.
-fn tattoo(q: vec3<f32>, by: vec4<f32>) -> vec2<f32> {
+fn tattoo(q: vec3<f32>, b: vec4<f32>) -> vec2<f32> {
+    // The share of units left with only a few patches, in tenths, two to a step over the width.
+    let seldom = floor(b.y / 2.0);
+    let by = vec4<f32>(b.x, b.y - seldom * 2.0, b.z, b.w);
+    let lucky = cell_hash(vec3<i32>(i32(by.w), 47, 3)).x * 10.0 >= seldom;
+    let t = motif(q, by);
+    if lucky {
+        return t;
+    }
+    let spot = smoothstep(0.66, 0.7, noise(q * 0.35 + vec3<f32>(by.w * 0.37, 0.0, 0.0)));
+    return vec2<f32>(t.x * spot, t.y * 0.15);
+}
+
+fn motif(q: vec3<f32>, by: vec4<f32>) -> vec2<f32> {
     let pick = cell_hash(vec3<i32>(i32(by.w), 41, 5));
     let more = cell_hash(vec3<i32>(i32(by.w), 43, 9));
     let motif = min(u32(pick.x * 8.0), 7u);

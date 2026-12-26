@@ -56,6 +56,26 @@ fn tattoos_and_angular_bands_are_the_last_stripe_styles() {
 }
 
 #[test]
+fn a_tattoos_often_says_how_many_units_wear_it_all_over() {
+    let a = |mark: serde_json::Value| {
+        let p = painter(json!({"skin": {"color": "skin", "marks": [mark]}}), json!({}));
+        p.shader_marks_of("skin")[0].a
+    };
+    let all = a(json!({"kind": "stripes", "style": "tattoo", "color": "ink", "width": 0.02, "gap": 0.08}));
+    assert!((all - 0.2).abs() < 1e-9, "{all}");
+    // A third wear it all over: seven tenths left out, two to a step past the width.
+    let third = a(
+        json!({"kind": "stripes", "style": "tattoo", "color": "ink", "width": 0.02, "gap": 0.08, "often": 0.33}),
+    );
+    assert!((third - 14.2).abs() < 1e-9, "{third}");
+    // Other stripes take no often.
+    let bands = a(
+        json!({"kind": "stripes", "style": "bands", "color": "ink", "width": 0.02, "gap": 0.08, "often": 0.33}),
+    );
+    assert!((bands - 0.2).abs() < 1e-9, "{bands}");
+}
+
+#[test]
 fn a_mark_left_to_the_shader_isnt_painted_in() {
     let p = painter(
         json!({"coat": {"color": "coat", "marks": [{"kind": "patches", "color": "ink", "amount": 1.0, "size": 5.0}]}}),
