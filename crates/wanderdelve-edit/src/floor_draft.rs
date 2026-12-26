@@ -19,6 +19,8 @@ pub const STAIRS_DEG: f64 = 40.0;
 /// A drafted doorway's and gap's width, and the most of their height, ft.
 pub const DOOR_FT: f64 = 12.0;
 pub const GAP_FT: f64 = 16.0;
+/// The longest door or gap marking drafted as a floor across, where its masses share no wall, ft.
+const BRIDGE_FT: f64 = 10.0;
 pub const OPENING_HIGH_FT: f64 = 14.0;
 /// A drafted stair's width, and a hole's sides, ft.
 pub const STAIRS_FT: f64 = 8.0;
@@ -399,6 +401,26 @@ fn floor_plan(
 ) -> Result<Value, String> {
     let half = wall / 2.0;
     let mut pieces: Vec<Value> = f.masses.iter().map(|m| piece(m, half)).collect();
+    // A door or gap between masses that share no wall, as a round beside a box, is a short floor
+    // across from one to the other, with no wall to open.
+    let mass = |id: &str| f.masses.iter().find(|m| m.id == id);
+    let mut bridged = Vec::new();
+    for k in marks {
+        let width = match k.kind {
+            MarkKind::Door => DOOR_FT,
+            MarkKind::Gap => GAP_FT,
+            _ => continue,
+        };
+        let (Some(a), Some(b)) = (mass(&k.from.mass), mass(&k.to.mass)) else {
+            continue;
+        };
+        let span = (k.to.at[0] - k.from.at[0]).hypot(k.to.at[2] - k.from.at[2]);
+        if span > BRIDGE_FT || !matches!(seam(a, b, wall), Seam::Apart) || overlap(a, b) {
+            continue;
+        }
+        pieces.push(bridge(k, width, wall));
+        bridged.push(k.id.clone());
+    }
     pieces.extend(holes.iter().cloned());
     let mut floor = json!({
         "id": f.id,
@@ -448,7 +470,7 @@ fn floor_plan(
             MarkKind::Gap => GAP_FT,
             _ => continue,
         };
-        if !(here(&k.from.mass) && here(&k.to.mass)) {
+        if !(here(&k.from.mass) && here(&k.to.mass)) || bridged.contains(&k.id) {
             continue;
         }
         let middle = [
@@ -514,6 +536,30 @@ fn floor_plan(
             .collect::<Vec<_>>()
     );
     Ok(floor)
+}
+
+/// The floor across marking `k` between two masses that share no wall: `width` wide, reaching a
+/// `wall` into each.
+fn bridge(k: &Mark, width: f64, wall: f64) -> Value {
+    let (a, b) = ([k.from.at[0], k.from.at[2]], [k.to.at[0], k.to.at[2]]);
+    let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+    let long = dx.hypot(dz);
+    let (ux, uz) = if long > NEAR {
+        (dx / long, dz / long)
+    } else {
+        (0.0, 1.0)
+    };
+    let (px, pz) = (-uz * width / 2.0, ux * width / 2.0);
+    let (sx, sz) = (a[0] - ux * wall, a[1] - uz * wall);
+    let (ex, ez) = (b[0] + ux * wall, b[1] + uz * wall);
+    let outline = [
+        [sx + px, sz + pz],
+        [ex + px, ez + pz],
+        [ex - px, ez - pz],
+        [sx - px, sz - pz],
+    ];
+    let outline: Vec<[f64; 2]> = outline.iter().map(|&[x, z]| [round(x), round(z)]).collect();
+    json!({"op": "add", "outline": outline})
 }
 
 /// Mass `m`'s floor piece, reaching `half` out past it.

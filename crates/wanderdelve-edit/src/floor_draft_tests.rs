@@ -260,3 +260,36 @@ fn a_round_cut_in_two_drafts_two_rooms_with_a_straight_wall_between() {
     let rooms = plan["floors"][0]["rooms"].as_array().unwrap();
     assert_eq!(rooms.len(), 2);
 }
+
+#[test]
+fn a_door_from_a_round_to_a_box_beside_it_drafts_a_floor_across_the_gap() {
+    let round: Mass = serde_json::from_value(json!({"id": "round", "name": "Round",
+        "space": "round", "shape": "round", "at": [0.0, 0.0, 0.0], "radius": 50.0, "height": 16.0}))
+    .unwrap();
+    // A passage off the round's north side, a wall-width off it.
+    let passage = mass("passage", "passage", [0.0, 0.0, 63.0], [12.0, 22.0], 16.0);
+    let door = mark("gap", "round", [0.0, 0.0, 49.0], "passage", [0.0, 0.0, 52.0]);
+    let (drafts, unsettled) = draft(&[round, passage], &[door], 2.0, "Tower");
+    assert_eq!(whys(&unsettled), []);
+    let plan = &drafts[0].plan;
+    let pieces = plan["floors"][0]["pieces"].as_array().unwrap();
+    assert_eq!(pieces.len(), 3, "the round, the passage and the floor between");
+    // No wall stands across the way from one to the other.
+    let [x0, _, z0] = drafts[0].at;
+    let across = walls(plan, 0)
+        .into_iter()
+        .filter(|w| w.get("arc").is_none())
+        .find(|w| {
+            let (fx, fz) = (
+                w["from"][0].as_f64().unwrap() + x0,
+                w["from"][1].as_f64().unwrap() + z0,
+            );
+            let (tx, tz) = (
+                w["to"][0].as_f64().unwrap() + x0,
+                w["to"][1].as_f64().unwrap() + z0,
+            );
+            let (mx, mz) = ((fx + tx) / 2.0, (fz + tz) / 2.0);
+            mx.abs() < 6.0 && (48.0..=53.0).contains(&mz)
+        });
+    assert_eq!(across, None);
+}
