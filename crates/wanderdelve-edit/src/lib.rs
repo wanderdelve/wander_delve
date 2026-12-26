@@ -131,6 +131,9 @@ mod graph_tests;
 pub mod graveyards;
 #[cfg(test)]
 mod graveyards_tests;
+pub mod groups;
+#[cfg(test)]
+mod groups_tests;
 pub mod growing;
 #[cfg(test)]
 mod growing_tests;

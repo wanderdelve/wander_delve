@@ -15,7 +15,7 @@ use crate::Editing;
 use crate::packages::slug_for;
 
 /// The kinds of records a dungeon keeps.
-const KINDS: [&str; 11] = [
+const KINDS: [&str; 12] = [
     crate::building::KIND,
     crate::templates::SLABS,
     crate::units::KIND,
@@ -27,6 +27,7 @@ const KINDS: [&str; 11] = [
     crate::graph::ROUTES,
     crate::masses::MASSES,
     crate::masses::MARKS,
+    crate::groups::GROUPS,
 ];
 
 /// A dungeon's settings, and its id.

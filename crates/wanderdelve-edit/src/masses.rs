@@ -161,6 +161,7 @@ impl Editing {
             return Err(why);
         }
         self.put_rows(MASSES, std::slice::from_ref(&m), &[])?;
+        self.rehome_groups()?;
         Ok(m)
     }
 
@@ -170,7 +171,8 @@ impl Editing {
         let mut marks = self.marks()?;
         marks.retain(|k| k.from.mass == id || k.to.mass == id);
         self.put_rows(MARKS, &[], &marks)?;
-        self.put_rows(MASSES, &[], std::slice::from_ref(&m))
+        self.put_rows(MASSES, &[], std::slice::from_ref(&m))?;
+        self.rehome_groups()
     }
 
     /// Refuses `end` of a marking where its mass isn't there or doesn't hold its point.

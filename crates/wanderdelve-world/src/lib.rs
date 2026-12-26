@@ -20,6 +20,9 @@ mod dungeons_tests;
 pub mod factions;
 pub mod flags;
 pub mod gathering;
+pub mod groups;
+#[cfg(test)]
+mod groups_tests;
 pub mod items;
 pub mod joins;
 #[cfg(test)]

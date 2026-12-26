@@ -40,6 +40,7 @@ identified!(
     crate::graph::Section,
     crate::graph::Space,
     crate::graveyards::Graveyard,
+    crate::groups::Group,
     crate::masses::Mark,
     crate::masses::Mass,
     crate::linkstones::Linkstone,
