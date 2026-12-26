@@ -1,0 +1,28 @@
+{
+  "id": "stormite",
+  "name": "Stormite",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "stormite"
+  },
+  "reaction": "hostile",
+  "levels": [40, 56],
+  "attack": {
+    "speed": 2.5,
+    "range": 90,
+    "school": "nature"
+  },
+  "abilities": ["ranged/lightningBolt", "elemental/downpour"],
+  "tags": ["caster"],
+  "health": 0.85,
+  "damage": 0.73,
+  "armor": 0.85,
+  "resists": {
+    "nature": 50
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:25Z"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "metal-cairnite",
+  "name": "Metal Cairnite",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "cairnite-metal"
+  },
+  "reaction": "hostile",
+  "levels": [40, 56],
+  "attack": {
+    "speed": 2.2
+  },
+  "abilities": ["elemental/topple", "elemental/harden"],
+  "tags": ["melee"],
+  "health": 0.9,
+  "damage": 0.95,
+  "armor": 2.0,
+  "resists": {
+    "nature": 25,
+    "physical": 10
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:22Z"
+  }
+}

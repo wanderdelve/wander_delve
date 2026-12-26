@@ -1,0 +1,27 @@
+{
+  "id": "surger",
+  "name": "Surger",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "surger"
+  },
+  "reaction": "hostile",
+  "levels": [30, 46],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["elemental/crash"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "resists": {
+    "frost": 50,
+    "fire": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:25Z"
+  }
+}

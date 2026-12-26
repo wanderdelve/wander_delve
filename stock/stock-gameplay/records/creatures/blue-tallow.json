@@ -1,0 +1,29 @@
+{
+  "id": "blue-tallow",
+  "name": "Blue Tallow",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "tallow-blue"
+  },
+  "reaction": "hostile",
+  "levels": [40, 56],
+  "attack": {
+    "speed": 2.5,
+    "range": 90,
+    "school": "frost"
+  },
+  "abilities": ["elemental/coldFlame"],
+  "tags": ["caster"],
+  "health": 0.85,
+  "damage": 0.73,
+  "armor": 0.85,
+  "resists": {
+    "frost": 50,
+    "fire": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:23Z"
+  }
+}

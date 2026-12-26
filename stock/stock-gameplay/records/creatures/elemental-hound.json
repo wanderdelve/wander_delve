@@ -1,0 +1,27 @@
+{
+  "id": "elemental-hound",
+  "name": "Elemental Hound",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "elemental-hound"
+  },
+  "reaction": "hostile",
+  "levels": [28, 44],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["elemental/emberBite"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "resists": {
+    "fire": 50,
+    "frost": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:24Z"
+  }
+}

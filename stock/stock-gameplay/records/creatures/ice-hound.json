@@ -1,0 +1,27 @@
+{
+  "id": "ice-hound",
+  "name": "Ice Hound",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "elemental-hound-ice"
+  },
+  "reaction": "hostile",
+  "levels": [36, 52],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["elemental/iceBite"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "resists": {
+    "frost": 50,
+    "fire": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:25Z"
+  }
+}

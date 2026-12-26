@@ -1,0 +1,33 @@
+{
+  "id": "frothite",
+  "name": "Frothite",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "frothite"
+  },
+  "reaction": "hostile",
+  "levels": [26, 42],
+  "attack": {
+    "speed": 2.5,
+    "range": 90,
+    "school": "frost"
+  },
+  "abilities": ["elemental/bubble", "ranged/frostBolt"],
+  "tactics": {
+    "type": "priority",
+    "abilities": ["elemental/bubble", "ranged/frostBolt"]
+  },
+  "tags": ["caster", "healer"],
+  "health": 0.85,
+  "damage": 0.73,
+  "armor": 0.85,
+  "resists": {
+    "frost": 50,
+    "fire": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:25Z"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "acid-hound",
+  "name": "Acid Hound",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "elemental-hound-acid"
+  },
+  "reaction": "hostile",
+  "levels": [36, 52],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["elemental/acidBite"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "resists": {
+    "nature": 50
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:24Z"
+  }
+}

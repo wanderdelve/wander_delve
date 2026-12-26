@@ -1,0 +1,27 @@
+{
+  "id": "wyrmite",
+  "name": "Wyrmite",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "wyrmite"
+  },
+  "reaction": "hostile",
+  "levels": [36, 52],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["elemental/magmaCoil"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "resists": {
+    "fire": 50,
+    "frost": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:22Z"
+  }
+}

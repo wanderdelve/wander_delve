@@ -1,0 +1,28 @@
+{
+  "id": "acid-corite",
+  "name": "Acid Corite",
+  "family": "elementals",
+  "creatureType": "elemental",
+  "look": {
+    "body": "corite-acid"
+  },
+  "reaction": "hostile",
+  "levels": [36, 52],
+  "attack": {
+    "speed": 2.5,
+    "range": 90,
+    "school": "nature"
+  },
+  "abilities": ["elemental/acidOrbit", "ranged/thornBolt"],
+  "tags": ["caster"],
+  "health": 0.85,
+  "damage": 0.73,
+  "armor": 0.85,
+  "resists": {
+    "nature": 50
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:29:21Z"
+  }
+}
