@@ -33,6 +33,10 @@ pub enum FloorPlanCommand {
         #[arg(long)]
         out: std::path::PathBuf,
     },
+    /// Draws the dungeon's structures empty, from behind a person standing at a pin: their floors,
+    /// walls, stairs and roofs, and nothing in them, neither objects nor masses. Prints the file.
+    /// Changes nothing.
+    Picture(super::masses::PinArgs),
 }
 
 /// The open dungeon's floor plans, its id, and the plans it couldn't read.
@@ -51,6 +55,14 @@ fn read(land: &OnLand) -> Result<(wanderdelve_render::plans::Plans, String, Vec<
 
 pub fn floor_plan(command: FloorPlanCommand) -> Result<Printed> {
     match command {
+        FloorPlanCommand::Picture(pin) => {
+            let (plans, id, unread) = read(&pin.land)?;
+            let world = wanderdelve_world::World::open_among(&pin.land.folder, &pin.packages)
+                .map_err(|e| anyhow::anyhow!("couldn't read {}: {e}", pin.land.folder.display()))?;
+            let layer = wanderdelve_ground::Layer::Structures;
+            let drawn = super::masses::from_behind(&pin, &world, &id, Vec::new(), layer)?;
+            Printed::json(&json!({ "out": drawn, "floors": plans.floors.len(), "unread": unread }))
+        }
         FloorPlanCommand::Viewer { land, out } => {
             let (plans, id, unread) = read(&land)?;
             let title = crate::dungeons::dungeons(&land.folder)

@@ -200,3 +200,58 @@ fn a_dungeons_masses_are_stood_on_by_their_floors_in_their_layer_alone() {
     assert!(both.iter().any(|y| (y - 20.0).abs() < 0.01) && both.iter().any(|y| (y - 44.0).abs() < 0.01));
     assert!(stands(300.0, 0.0).is_empty(), "a mass with no size has no floor");
 }
+
+/// The structures' layer stands on the dungeon's structures and draws none of what's in them: no
+/// object placed in the dungeon, and none of the structures' own.
+#[test]
+fn a_dungeons_structures_layer_is_its_structures_empty() {
+    let mut world = testing::bare();
+    let mut furnished = cottage();
+    furnished["floors"][0]["objects"] = json!([{"type": "crate", "at": [8, 12], "yaw": 0, "scale": 1,
+        "footprint": {"circle": 2}, "height": 4}]);
+    world
+        .records
+        .insert("structures", "stru0001", map(furnished))
+        .unwrap();
+    testing::own_kind(
+        &mut world,
+        "crate",
+        json!({"footprint": {"circle": 2}, "height": 4}),
+    );
+    let mut dungeon = Dungeon::new("cellar").unwrap();
+    dungeon.settings = map(json!({"name": "Cellar", "levels": [10, 12], "players": 1}));
+    let at = json!({"id": "cell0001", "structure": "stru0001", "at": [100, 10, 100], "turn": 0});
+    dungeon
+        .records
+        .insert("placed-structures", "cell0001", map(at))
+        .unwrap();
+    let mut own = Placement::new("crate", 112.0, 112.0);
+    own.at = vec![112.0, 10.0, 112.0];
+    own.by_hand = true;
+    dungeon.placements.add(own).unwrap();
+    world.dungeons.insert("cellar".into(), dungeon);
+    let (_dir, _, set) = testing::set_with(&mut world);
+    let world = World::read_package(set, "bare").unwrap();
+    let cellar = &world.dungeons["cellar"];
+    let play = Ground::of_dungeon(world.source.clone(), cellar).unwrap();
+    let layer = wanderdelve_ground::Layer::Structures;
+    let empty = Ground::of_dungeon_layer(world.source.clone(), cellar, layer).unwrap();
+    // The structure's crate is at (108, 112), and the one placed in the dungeon at (112, 112).
+    let things = |g: &Ground| {
+        let at = [(108.0, 112.0), (112.0, 112.0)];
+        at.iter()
+            .filter(|(x, z)| g.placed_at(*x, *z).unwrap().is_some())
+            .count()
+    };
+    assert_eq!(
+        things(&play),
+        2,
+        "play has the structure's crate and the one placed"
+    );
+    assert_eq!(things(&empty), 0, "the structures' layer has neither");
+    let floor = empty.at(116.0, 120.0).unwrap().footholds;
+    assert!(
+        floor.iter().any(|y| (y - 10.0).abs() < 2.0),
+        "but stands on its floor: {floor:?}"
+    );
+}

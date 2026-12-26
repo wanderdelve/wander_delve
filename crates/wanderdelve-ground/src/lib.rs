@@ -607,13 +607,18 @@ impl Ground {
             }
         }
         let mut objects = Vec::new();
-        for pl in &structures {
+        for pl in structures.iter().filter(|_| self.layer() == dungeon::Layer::Play) {
             objects.extend(self.placed_objects(pl, px, pz)?);
         }
         p.objects = ThingBins::new(objects);
         p.slabs = slabs;
         p.structures = structures;
         Ok(Some(Arc::new(p)))
+    }
+
+    /// What of its dungeon the ground holds: all of it, outside one.
+    pub(crate) fn layer(&self) -> dungeon::Layer {
+        self.dungeon.as_ref().map_or(dungeon::Layer::Play, |d| d.layer)
     }
 
     /// A package Land's slabs and placed structures, read once.
@@ -630,7 +635,7 @@ impl Ground {
                 Some(d) => self.source.dungeon_records(&d.id, kind),
                 None => Vec::new(),
             };
-            let layer = self.dungeon.as_ref().map_or(dungeon::Layer::Play, |d| d.layer);
+            let layer = self.layer();
             let masses_only = layer == dungeon::Layer::Masses;
             let mut slabs = self.source.land_records(&self.continent, "slabs");
             slabs.extend(of_dungeon("slabs"));
@@ -657,7 +662,7 @@ impl Ground {
             }
             let mut lands = self.source.land_records(&self.continent, "placed-structures");
             lands.extend(of_dungeon("placed-structures"));
-            if layer != dungeon::Layer::Play {
+            if matches!(layer, dungeon::Layer::Masses | dungeon::Layer::Bare) {
                 lands.clear();
             }
             for (id, v) in lands {

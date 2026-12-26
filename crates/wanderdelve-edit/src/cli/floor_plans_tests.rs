@@ -74,3 +74,39 @@ fn an_overview_draws_each_view_of_the_floor_plans_labelled() {
         assert!(labelled > 20, "{file} has its labels: {labelled}");
     }
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_picture_is_drawn_from_behind_a_person_in_the_empty_structures() {
+    let dir = drafted();
+    let f = dir.path().to_str().unwrap();
+    let out = dir.path().join("inside.png");
+    let none = dir.path().join("none");
+    let args = [
+        "floor-plan",
+        "picture",
+        f,
+        "--at",
+        "0,0,0",
+        "--yaw",
+        "90",
+        "--out",
+        out.to_str().unwrap(),
+    ];
+    let more = [
+        "--size",
+        "320x200",
+        "--dungeon",
+        "cellar",
+        "--packages",
+        none.to_str().unwrap(),
+    ];
+    let drawn = delvedit(&[&args[..], &more[..]].concat()).unwrap();
+    assert_eq!(drawn["floors"], json!(1), "{drawn}");
+    let image = image::open(&out).unwrap().to_rgba8();
+    let lit = image
+        .pixels()
+        .filter(|p| p.0[0] > 40 || p.0[1] > 40 || p.0[2] > 40)
+        .count();
+    assert!(lit > 320 * 200 / 4, "the walls and floor fill much of it: {lit}");
+}

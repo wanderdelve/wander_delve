@@ -24,6 +24,9 @@ pub enum Layer {
     Masses,
     /// Nothing at all, for a view drawn wholly over it, as the floor plan view is.
     Bare,
+    /// Its structures and slabs, empty: no objects, neither those placed nor those the structures
+    /// bring, and no Linkstones.
+    Structures,
     /// Everything that's played in, and no masses.
     #[default]
     Play,
@@ -90,7 +93,7 @@ impl DungeonAt {
 
     /// Its placements in chunk (cx, cz), their kinds named with their package.
     pub(crate) fn placements(&self, cx: i32, cz: i32) -> Result<Vec<wanderdelve_source::Placement>> {
-        if matches!(self.layer, Layer::Masses | Layer::Bare) {
+        if self.layer != Layer::Play {
             return Ok(Vec::new());
         }
         let mut placed = match &self.placed {

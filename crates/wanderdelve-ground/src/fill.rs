@@ -203,6 +203,9 @@ impl Ground {
             Some(dungeon) => Place::Dungeon(dungeon.id.clone()),
             None => Place::Land(self.continent.clone()),
         };
+        if self.layer() != crate::Layer::Play {
+            return Ok(Vec::new());
+        }
         let all = wanderdelve_world::linkstones::linkstones(&self.source);
         let stones = all.into_iter().filter(|s| s.place == here);
         let mut out = Vec::new();

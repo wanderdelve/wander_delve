@@ -81,28 +81,32 @@ pub enum MassCommand {
     Overview(OverviewArgs),
     /// Draws the dungeon as play does, from behind a person standing at a pin, to see the masses'
     /// size round someone. Prints the file. Changes nothing.
-    Picture {
-        #[command(flatten)]
-        land: OnLand,
-        /// Where the person stands, X,Y,Z in feet.
-        #[arg(long, value_parser = point, allow_hyphen_values = true)]
-        at: [f64; 3],
-        /// Which way they and the camera face, degrees: 0 looks toward +z, 90 toward +x.
-        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
-        yaw: f64,
-        /// How far behind them the camera stands, feet.
-        #[arg(long, default_value_t = BACK_FT)]
-        back: f64,
-        /// The PNG to write.
-        #[arg(long)]
-        out: std::path::PathBuf,
-        /// The picture's size, WIDTHxHEIGHT.
-        #[arg(long, default_value = "1280x720", value_parser = super::size)]
-        size: (u32, u32),
-        /// The installed packages it's drawn among: the newest of each it depends on.
-        #[arg(long, default_value = "packages")]
-        packages: std::path::PathBuf,
-    },
+    Picture(PinArgs),
+}
+
+/// Where a picture from behind a person is drawn from, and what it's drawn among.
+#[derive(clap::Args, Debug)]
+pub struct PinArgs {
+    #[command(flatten)]
+    pub land: OnLand,
+    /// Where the person stands, X,Y,Z in feet.
+    #[arg(long, value_parser = point, allow_hyphen_values = true)]
+    pub at: [f64; 3],
+    /// Which way they and the camera face, degrees: 0 looks toward +z, 90 toward +x.
+    #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+    pub yaw: f64,
+    /// How far behind them the camera stands, feet.
+    #[arg(long, default_value_t = BACK_FT)]
+    pub back: f64,
+    /// The PNG to write.
+    #[arg(long)]
+    pub out: std::path::PathBuf,
+    /// The picture's size, WIDTHxHEIGHT.
+    #[arg(long, default_value = "1280x720", value_parser = super::size)]
+    pub size: (u32, u32),
+    /// The installed packages it's drawn among: the newest of each it depends on.
+    #[arg(long, default_value = "packages")]
+    pub packages: std::path::PathBuf,
 }
 
 /// What `mass overview` draws: views of the masses whole.
@@ -290,15 +294,12 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
             saved(editing, json!({ "removed": id }))
         }
         MassCommand::Mark(c) => mark(c),
-        MassCommand::Picture {
-            land,
-            at,
-            yaw,
-            back,
-            out,
-            size,
-            packages,
-        } => picture(&land, at, yaw, back, &out, size, &packages),
+        MassCommand::Picture(pin) => {
+            let (world, id, masses, marks) = read_masses(&pin.land, &pin.packages)?;
+            let shapes = wanderdelve_render::masses::shapes(&masses, &marks);
+            let drawn = from_behind(&pin, &world, &id, shapes, wanderdelve_ground::Layer::Masses)?;
+            Printed::json(&json!({ "out": drawn, "masses": masses.len(), "marks": marks.len() }))
+        }
         MassCommand::Overview(args) => overview(&args),
         MassCommand::Draft { land, replace } => draft(&land, replace),
         MassCommand::Settled { land, id } => settled(&land, &id),
@@ -379,19 +380,22 @@ fn overview(args: &OverviewArgs) -> Result<Printed> {
 
 /// The view from `back` feet behind a person standing at `at`, facing `yaw` degrees, in the
 /// dungeon `land` opens, drawn into `out`.
-fn picture(
-    land: &OnLand,
-    at: [f64; 3],
-    yaw: f64,
-    back: f64,
-    out: &std::path::Path,
-    size: (u32, u32),
-    packages: &std::path::Path,
-) -> Result<Printed> {
+/// The picture `pin` asks for, drawn from behind a person in dungeon `id` of `world`, showing
+/// `layer` of it and `shapes`. Gives the file written.
+pub(super) fn from_behind(
+    pin: &PinArgs,
+    world: &wanderdelve_world::World,
+    id: &str,
+    shapes: Vec<wanderdelve_render::shapes::Shape>,
+    layer: wanderdelve_ground::Layer,
+) -> Result<std::path::PathBuf> {
     use anyhow::Context;
     use wanderdelve_render::characters::cast::{Cast, Kit, Unit};
     use wanderdelve_render::views::{Drawing, Shown, View};
-    let (world, id, masses, marks) = read_masses(land, packages)?;
+    let PinArgs {
+        at, yaw, back, size, ..
+    } = *pin;
+    let out = &pin.out;
     let kit = Kit::read(&world.source.set).context("the packages' models")?;
     let look = json!({});
     let person = Unit {
@@ -424,14 +428,14 @@ fn picture(
     };
     let shown = Shown {
         figures,
-        shapes: wanderdelve_render::masses::shapes(&masses, &marks),
-        layer: wanderdelve_ground::Layer::Masses,
+        shapes,
+        layer,
     };
     let gpu = wanderdelve_render::Gpu::headless()?;
     let dir = out.parent().filter(|d| !d.as_os_str().is_empty());
     let dir = dir.unwrap_or(std::path::Path::new("."));
-    let drawn = wanderdelve_render::views::draw_shown(&gpu, &world, &id, &[view], dir, how, shown)?;
-    Printed::json(&json!({ "out": drawn[0], "masses": masses.len(), "marks": marks.len() }))
+    let drawn = wanderdelve_render::views::draw_shown(&gpu, world, id, &[view], dir, how, shown)?;
+    drawn.into_iter().next().context("nothing was drawn")
 }
 
 fn mark(command: MarkCommand) -> Result<Printed> {
