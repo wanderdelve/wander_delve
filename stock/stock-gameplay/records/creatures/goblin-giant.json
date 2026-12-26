@@ -1,0 +1,24 @@
+{
+  "id": "goblin-giant",
+  "name": "Goblin Giant",
+  "family": "goblins",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "goblin-giant"
+  },
+  "classification": "elite",
+  "reaction": "hostile",
+  "levels": [14, 18],
+  "attack": {
+    "speed": 2.6
+  },
+  "abilities": ["giant/smash", "humanoid/sheepToss"],
+  "tags": ["melee"],
+  "health": 1.3,
+  "damage": 0.85,
+  "armor": 0.6,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:08:20Z"
+  }
+}

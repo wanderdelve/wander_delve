@@ -4,41 +4,7 @@
   "family": "goblins",
   "creatureType": "humanoid",
   "look": {
-    "body": "goblin",
-    "loadouts": [
-      {
-        "weapon": "sword",
-        "weaponStyle": "crude",
-        "offhand": "shield",
-        "offhandStyle": "crude",
-        "armor": {
-          "chest": {
-            "type": "leather",
-            "style": "tattered"
-          },
-          "shoulders": {
-            "type": "leather",
-            "style": "tattered"
-          }
-        }
-      },
-      {
-        "weapon": "mace",
-        "weaponStyle": "crude",
-        "offhand": "shield",
-        "offhandStyle": "crude",
-        "armor": {
-          "chest": {
-            "type": "leather",
-            "style": "tattered"
-          },
-          "shoulders": {
-            "type": "leather",
-            "style": "tattered"
-          }
-        }
-      }
-    ]
+    "body": "goblin-brute"
   },
   "reaction": "hostile",
   "levels": [3, 14],
@@ -49,6 +15,6 @@
   "tags": ["melee"],
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:08:17Z"
   }
 }

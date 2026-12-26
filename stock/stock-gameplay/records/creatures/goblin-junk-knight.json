@@ -1,0 +1,23 @@
+{
+  "id": "goblin-junk-knight",
+  "name": "Goblin Junk Knight",
+  "family": "goblins",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "junk-knight"
+  },
+  "reaction": "hostile",
+  "levels": [4, 14],
+  "attack": {
+    "speed": 2.2
+  },
+  "abilities": ["humanoid/strike", "humanoid/doorBash"],
+  "tags": ["melee"],
+  "health": 0.9,
+  "damage": 0.95,
+  "armor": 1.7,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:08:18Z"
+  }
+}

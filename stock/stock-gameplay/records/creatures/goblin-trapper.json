@@ -1,0 +1,22 @@
+{
+  "id": "goblin-trapper",
+  "name": "Goblin Trapper",
+  "family": "goblins",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "goblin-trapper"
+  },
+  "reaction": "hostile",
+  "levels": [5, 15],
+  "attack": {
+    "speed": 2.5,
+    "range": 90
+  },
+  "abilities": ["humanoid/net", "ranged/throw"],
+  "tags": ["archer"],
+  "armor": 0.92,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:08:19Z"
+  }
+}

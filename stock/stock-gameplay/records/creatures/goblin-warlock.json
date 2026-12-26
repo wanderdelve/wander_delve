@@ -1,0 +1,25 @@
+{
+  "id": "goblin-warlock",
+  "name": "Goblin Warlock",
+  "family": "goblins",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "goblin-warlock"
+  },
+  "reaction": "hostile",
+  "levels": [8, 18],
+  "attack": {
+    "speed": 2.5,
+    "range": 90,
+    "school": "shadow"
+  },
+  "abilities": ["humanoid/witchfire"],
+  "tags": ["caster"],
+  "health": 0.85,
+  "damage": 0.73,
+  "armor": 0.85,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:08:19Z"
+  }
+}

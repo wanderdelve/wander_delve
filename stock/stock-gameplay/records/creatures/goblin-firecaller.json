@@ -4,39 +4,7 @@
   "family": "goblins",
   "creatureType": "humanoid",
   "look": {
-    "body": "goblin",
-    "loadouts": [
-      {
-        "weapon": "staff",
-        "weaponStyle": "crude",
-        "armor": {
-          "chest": {
-            "type": "cloth",
-            "style": "tattered"
-          },
-          "head": {
-            "type": "cloth",
-            "style": "tattered"
-          }
-        }
-      },
-      {
-        "weapon": "wand",
-        "weaponStyle": "crude",
-        "offhand": "orb",
-        "offhandStyle": "crude",
-        "armor": {
-          "chest": {
-            "type": "cloth",
-            "style": "tattered"
-          },
-          "head": {
-            "type": "cloth",
-            "style": "tattered"
-          }
-        }
-      }
-    ]
+    "body": "goblin-alchemist"
   },
   "reaction": "hostile",
   "levels": [5, 16],
@@ -45,13 +13,13 @@
     "range": 90,
     "school": "fire"
   },
-  "abilities": ["ranged/fireBolt"],
+  "abilities": ["humanoid/firebomb", "ranged/fireBolt"],
   "tags": ["caster"],
   "health": 0.85,
   "armor": 0.85,
   "damage": 0.73,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:08:17Z"
   }
 }

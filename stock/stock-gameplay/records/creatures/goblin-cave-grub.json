@@ -1,0 +1,24 @@
+{
+  "id": "goblin-cave-grub",
+  "name": "Cave Grub Goblin",
+  "family": "goblins",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "cave-grub"
+  },
+  "reaction": "hostile",
+  "levels": [1, 10],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["humanoid/sporePuff"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.8,
+  "notes": "Lives in: caves and mines.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:08:19Z"
+  }
+}

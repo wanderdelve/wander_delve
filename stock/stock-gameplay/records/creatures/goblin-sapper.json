@@ -1,0 +1,23 @@
+{
+  "id": "goblin-sapper",
+  "name": "Goblin Sapper",
+  "family": "goblins",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "goblin-sapper"
+  },
+  "reaction": "hostile",
+  "levels": [6, 16],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["humanoid/litKeg"],
+  "tags": ["melee"],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:08:18Z"
+  }
+}

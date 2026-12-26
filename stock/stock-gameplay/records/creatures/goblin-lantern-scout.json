@@ -1,0 +1,23 @@
+{
+  "id": "goblin-lantern-scout",
+  "name": "Goblin Lantern Scout",
+  "family": "goblins",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "lantern-scout"
+  },
+  "reaction": "hostile",
+  "levels": [2, 12],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["humanoid/flare"],
+  "tags": ["melee"],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:08:19Z"
+  }
+}
