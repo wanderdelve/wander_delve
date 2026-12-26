@@ -1366,13 +1366,16 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
         if !cult::lost_arm(look, side) {
             arm(&mut b, shape, &j, armor, c, side, troll::bare_handed(look));
         }
-        if !undead::trails(look) && !cult::lost_leg(look, side) {
+        if !undead::trails(look) && !scaled::slithers(look) && !cult::lost_leg(look, side) {
             leg(&mut b, shape, &j, armor, c, side);
         }
     }
     if undead::trails(look) {
         let robe = is(armor.chest, Kind::Cloth) || undead::hooded(look);
         undead::trail(&mut b, shape, &j, c, robe);
+    }
+    if scaled::slithers(look) {
+        scaled::serpent(&mut b, shape, &j, c);
     }
     undead::dress(&mut b, shape, look, &j, c);
     troll::dress(&mut b, shape, look, &j, c);

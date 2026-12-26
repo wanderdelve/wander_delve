@@ -1274,3 +1274,23 @@ fn the_scaled_folk_go_barefoot_on_clawed_feet() {
         skin(&person)
     );
 }
+
+#[test]
+fn a_naga_slithers_on_a_serpents_body() {
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let on = |m: &BodyMesh, name: &str| {
+        let b = m.bones.iter().position(|b| b.name == name).unwrap();
+        (0..m.skin_index.len())
+            .filter(|&i| m.skin_index[i] as usize == b && m.skin_weight[i] > 0.0)
+            .count()
+    };
+    let (person, naga) = (mesh(json!({})), mesh(json!({"lower": "serpent"})));
+    // No legs: nothing on the shins or feet.
+    assert!(on(&person, "calf_l") > 0);
+    assert_eq!(on(&naga, "calf_l") + on(&naga, "foot_r"), 0);
+    // Its body lies along the ground behind it, held by the root.
+    assert!(on(&naga, "root") > on(&person, "root"));
+    let behind = |m: &BodyMesh| m.positions.chunks(3).map(|p| p[2]).fold(f32::MAX, f32::min);
+    assert!(behind(&naga) < behind(&person) - 2.0);
+    assert!(naga.positions.iter().all(|v| v.is_finite()));
+}

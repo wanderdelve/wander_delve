@@ -2,11 +2,13 @@
 //! toon.rs runs out into a reptile's snout. Their hands are bare, three long clawed fingers and a
 //! clawed thumb each. They go barefoot on a reptile's legs: heavy thighs, slim shins and feet of
 //! three long clawed toes splayed on the ground, a dewclaw behind. Their scales are the shader's
-//! reticulated marks, their tails toon/extras.rs.
+//! reticulated marks, their tails toon/extras.rs. A naga has no legs: its body below the hips is
+//! a serpent's, falling to the ground and curving away behind it.
 
 use glam::Vec3;
 
 use super::super::look::Look;
+use super::troll::unit;
 use super::{BODY, Build, Colors, FEET, Joints, LEGS, Shape, bone, cone, one, shade, two};
 
 const FWD: Vec3 = Vec3::Z;
@@ -14,6 +16,87 @@ const FWD: Vec3 = Vec3::Z;
 /// Whether a look is one of the scaled folk with a reptile's head.
 pub(super) fn is_scaled(look: &Look) -> bool {
     ["reptile", "dragon", "snub"].contains(&look.muzzle.as_str())
+}
+
+/// Whether a look's body below the hips is a serpent's, with no legs.
+pub(super) fn slithers(look: &Look) -> bool {
+    look.lower == "serpent"
+}
+
+/// A serpent's body below the hips: as thick as the hips where it leaves them, falling forward
+/// to the ground and curving away behind in an S, tapering to its tip. Near the hips it moves
+/// with them; along the ground it stays with the body's root, so it lies there as the hips sway.
+pub(super) fn serpent(b: &mut Build, shape: &Shape, j: &Joints, c: &Colors) {
+    let u = unit(shape);
+    let (pelvis, root) = (bone("pelvis"), bone("root"));
+    let hips = shape.torso[0];
+    let r0 = hips[0].max(hips[1]) * 0.95;
+    let p = |x: f32, y: f32, z: f32| Vec3::new(x * u, y, z * u);
+    let top = j.pelvis - Vec3::Y * (r0 * 0.3);
+    let pts = [
+        top,
+        Vec3::new(0.0, top.y * 0.55, 0.18 * u),
+        p(0.0, r0 * 0.85, 0.15),
+        p(0.35, r0 * 0.7, -0.7),
+        p(-0.3, r0 * 0.55, -1.6),
+        p(0.3, r0 * 0.4, -2.5),
+        p(0.05, r0 * 0.2, -3.3),
+        p(-0.2, 0.06, -3.9),
+    ];
+    let radii = [1.0f32, 0.97, 0.9, 0.78, 0.62, 0.45, 0.25, 0.06];
+    let skin = c.skin;
+    b.region = LEGS;
+    for i in 0..pts.len() - 1 {
+        let (ra, rz) = (r0 * radii[i], r0 * radii[i + 1]);
+        // How much of it hangs on the hips rather than the root, from all at the top to none
+        // once it's down on the ground.
+        let hold = |k: usize| (1.0 - k as f32 / 2.0).clamp(0.0, 1.0);
+        let (ha, hz) = (hold(i), hold(i + 1));
+        b.tube(
+            pts[i],
+            pts[i + 1],
+            Vec3::X,
+            12,
+            &[0.0, 1.0],
+            move |f| {
+                let r = ra + (rz - ra) * f;
+                (r, r * 0.9)
+            },
+            move |_| skin,
+            move |f| two(pelvis, root, ha + (hz - ha) * f),
+            i == pts.len() - 2,
+        );
+        if i > 0 {
+            b.ball(
+                pts[i],
+                Vec3::new(ra, ra * 0.9, ra),
+                0.0,
+                skin,
+                if i < 2 { pelvis } else { root },
+                10,
+            );
+        }
+    }
+    // Its pale belly, down the front where it falls from the hips.
+    let pale = [0, 1, 2].map(|k| skin[k] * 0.65 + [0.9, 0.85, 0.7][k] * 0.35);
+    for i in 0..2 {
+        let (a, z) = (pts[i], pts[i + 1]);
+        let along = (z - a).normalize();
+        let out = Vec3::X.cross(along).normalize();
+        let out = if out.z < 0.0 { -out } else { out };
+        let r = r0 * (radii[i] + radii[i + 1]) * 0.5;
+        b.egg(
+            (a + z) * 0.5 + out * (r * 0.86),
+            Vec3::new(r * 0.55, (z - a).length() * 0.6, r * 0.18),
+            Vec3::X,
+            along,
+            0.0,
+            pale,
+            if i == 0 { pelvis } else { root },
+            10,
+        );
+    }
+    b.region = BODY;
 }
 
 /// What a scaled body puts on a person's: clawed hands.
