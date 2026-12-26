@@ -155,10 +155,10 @@ pub enum Command {
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
     },
-    /// Draws views of a Land into PNGs, from a views file: a JSON list of cameras, each with `at`
-    /// ([x, z] on the ground or [x, y, z], feet), and `above`, `heading`, `tilt`, `fov` and
-    /// `name` if wanted. The people and creatures placed on it stand idle where they spawn, facing
-    /// their way. Prints the files written.
+    /// Draws views of a Land, or a dungeon with --dungeon, into PNGs, from a views file: a JSON
+    /// list of cameras, each with `at` ([x, z] on the ground or [x, y, z], feet), and `above`,
+    /// `heading`, `tilt`, `fov` and `name` if wanted. The people and creatures placed in it stand
+    /// idle where they spawn, facing their way. Prints the files written.
     Render {
         /// The package's source folder.
         folder: PathBuf,
@@ -170,6 +170,10 @@ pub enum Command {
         /// The Land, by its key, when the package has more than one.
         #[arg(long, value_name = "KEY")]
         land: Option<String>,
+        /// A dungeon, by its id, in place of a Land: one of the package's or of a package it's
+        /// drawn among.
+        #[arg(long, value_name = "ID", conflicts_with = "land")]
+        dungeon: Option<String>,
         /// The pictures' size, WIDTHxHEIGHT.
         #[arg(long, default_value = "1280x720", value_parser = size)]
         size: (u32, u32),
@@ -903,6 +907,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
             views,
             out,
             land,
+            dungeon,
             size,
             no_fog,
             night,
@@ -915,7 +920,11 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 night,
                 settings: Default::default(),
             };
-            render(&folder, &views, &out, land.as_deref(), how, !no_units, &packages)
+            let place = match dungeon {
+                Some(id) => looking::Place::Dungeon(id),
+                None => looking::Place::Land(land),
+            };
+            render(&folder, &views, &out, place, how, !no_units, &packages)
         }
         Command::Picture {
             folder,

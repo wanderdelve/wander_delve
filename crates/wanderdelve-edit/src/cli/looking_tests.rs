@@ -194,6 +194,45 @@ fn render_stands_the_lands_people_and_creatures_where_they_spawn() {
 }
 
 #[test]
+#[cfg(unix)]
+fn render_stands_a_dungeons_creatures_in_it_and_refuses_a_dungeon_there_isnt() {
+    use crate::dungeons::{DungeonChange, new_dungeon};
+    let dir = hills();
+    let mut package = Package::read(dir.path()).unwrap();
+    let Value::Object(goblin) = json!({"id": "goblin", "name": "Goblin"}) else {
+        unreachable!()
+    };
+    package.records.insert("creatures", "goblin", goblin).unwrap();
+    package.write(dir.path()).unwrap();
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    let place = ["unit", "place", f, "--dungeon", "cellar", "--creature", "goblin"];
+    delvedit(&[&place[..], &["--at", "10,20", "--y", "0"]].concat()).unwrap();
+    let packages = test_packages(dir.path());
+    let world = wanderdelve_world::World::open_among(dir.path(), &packages).unwrap();
+    let figures = super::looking::placed_figures(&world, "cellar").unwrap();
+    let feet: Vec<[i64; 2]> = figures
+        .iter()
+        .map(|f| [f.foot[0].round() as i64, f.foot[2].round() as i64])
+        .collect();
+    assert_eq!(feet, [[10, 20]]);
+
+    let views = dir.path().join("views.json");
+    std::fs::write(&views, r#"[{"at": [0, 0, 0]}]"#).unwrap();
+    let out = dir.path().join("out");
+    let (views, out, packages) = (
+        views.to_str().unwrap(),
+        out.to_str().unwrap(),
+        packages.to_str().unwrap(),
+    );
+    let render = ["render", f, views, "--out", out, "--packages", packages];
+    let nope = delvedit(&[&render[..], &["--dungeon", "attic"]].concat()).unwrap_err();
+    assert!(nope.to_string().contains("no dungeon attic"), "{nope}");
+    let both = delvedit(&[&render[..], &["--dungeon", "cellar", "--land", "main"]].concat());
+    assert!(both.is_err(), "a Land or a dungeon, not both");
+}
+
+#[test]
 fn picture_refuses_what_it_cant_draw() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

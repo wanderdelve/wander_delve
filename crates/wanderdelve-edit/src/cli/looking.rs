@@ -349,7 +349,12 @@ pub(super) fn placed_figures(
     use wanderdelve_render::characters::cast::{Cast, Kit, Unit};
     let kit = Kit::read(&world.source.set).context("the packages' models")?;
     let ground = wanderdelve_ground::Ground::of_place(world.source.clone(), &world.dungeons, continent);
-    let here = world.placed.iter().filter(|p| p.continent == continent);
+    // A dungeon keeps its own.
+    let placed = match world.dungeons.get(continent) {
+        Some(d) => &d.placed,
+        None => &world.placed,
+    };
+    let here = placed.iter().filter(|p| p.continent == continent);
     let mut looks = Vec::new();
     for p in here {
         let kind = if p.npc.is_empty() {
@@ -380,21 +385,33 @@ pub(super) fn placed_figures(
     Ok(Cast::default().frame(&kit, &units, 0.0))
 }
 
+/// Where `render` draws: a Land, by its key if the package has more than one, or a dungeon.
+pub(super) enum Place {
+    Land(Option<String>),
+    Dungeon(String),
+}
+
 pub(super) fn render(
     path: &std::path::Path,
     views: &std::path::Path,
     out: &std::path::Path,
-    land: Option<&str>,
+    place: Place,
     how: wanderdelve_render::views::Drawing,
     units: bool,
     packages: &std::path::Path,
 ) -> Result<Printed> {
-    let key = land_key(&open(path)?, land)?;
+    let (key, dungeon) = match place {
+        Place::Land(land) => (land_key(&open(path)?, land.as_deref())?, false),
+        Place::Dungeon(id) => (id, true),
+    };
     let text =
         std::fs::read_to_string(views).with_context(|| format!("couldn't read {}", views.display()))?;
     let list = wanderdelve_render::views::read(&text).map_err(anyhow::Error::msg)?;
     let world = wanderdelve_world::World::open_among(path, packages)
         .with_context(|| format!("couldn't read {}", path.display()))?;
+    if dungeon && !world.dungeons.contains_key(&key) {
+        anyhow::bail!("there's no dungeon {key}");
+    }
     let gpu = wanderdelve_render::Gpu::headless()?;
     let figures = if units {
         placed_figures(&world, &key)?
