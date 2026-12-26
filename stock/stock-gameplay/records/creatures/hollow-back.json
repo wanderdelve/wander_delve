@@ -1,0 +1,23 @@
+{
+  "id": "hollow-back",
+  "name": "Hollow-back Troll",
+  "family": "trolls",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "hollow-back"
+  },
+  "reaction": "hostile",
+  "levels": [24, 38],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["humanoid/strike", "humanoid/startle"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:16:11Z"
+  }
+}

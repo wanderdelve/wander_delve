@@ -1,0 +1,25 @@
+{
+  "id": "mountain-elder",
+  "name": "Mountain Troll Elder",
+  "family": "trolls",
+  "creatureType": "giant",
+  "look": {
+    "body": "mountain-elder"
+  },
+  "classification": "boss",
+  "reaction": "hostile",
+  "levels": [48, 52],
+  "attack": {
+    "speed": 2.6
+  },
+  "abilities": ["giant/stomp", "giant/smash"],
+  "tags": ["melee"],
+  "health": 1.3,
+  "damage": 0.85,
+  "armor": 0.6,
+  "notes": "Lives in: mountains, taken for a ridge.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:16:11Z"
+  }
+}

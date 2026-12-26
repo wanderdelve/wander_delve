@@ -1,0 +1,23 @@
+{
+  "id": "troll-whelp",
+  "name": "Troll Whelp",
+  "family": "trolls",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "troll-whelp"
+  },
+  "reaction": "hostile",
+  "levels": [8, 16],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["humanoid/strike"],
+  "tags": ["melee"],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:16:09Z"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "sheep-thief",
+  "name": "Sheep-Thief Troll",
+  "family": "trolls",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "sheep-thief"
+  },
+  "reaction": "hostile",
+  "levels": [18, 30],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["humanoid/sackSwing"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "notes": "Lives in: hills near farms.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:16:11Z"
+  }
+}

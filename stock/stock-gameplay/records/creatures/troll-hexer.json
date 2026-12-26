@@ -4,24 +4,8 @@
   "family": "trolls",
   "creatureType": "humanoid",
   "look": {
-    "body": "troll",
-    "loadouts": [
-      {
-        "weapon": "staff",
-        "weaponStyle": "savage",
-        "armor": {
-          "chest": {
-            "type": "cloth",
-            "style": "savage"
-          },
-          "head": {
-            "type": "cloth",
-            "style": "savage"
-          }
-        }
-      }
-    ],
-    "coloration": "troll 6",
+    "body": "troll-crone",
+    "coloration": "withy",
     "scale": 1.1
   },
   "reaction": "hostile",
@@ -31,10 +15,10 @@
     "range": 90,
     "school": "shadow"
   },
-  "abilities": ["ranged/shadowBolt", "humanoid/mend"],
+  "abilities": ["humanoid/cauldronBrew", "ranged/shadowBolt"],
   "tactics": {
     "type": "priority",
-    "abilities": ["humanoid/mend", "ranged/shadowBolt"]
+    "abilities": ["humanoid/cauldronBrew", "ranged/shadowBolt"]
   },
   "tags": ["caster", "healer"],
   "health": 0.85,
@@ -43,6 +27,6 @@
   "notes": "Lives in: Jungle temples and troll cities.",
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:16:09Z"
   }
 }

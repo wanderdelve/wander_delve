@@ -1,0 +1,24 @@
+{
+  "id": "bog-troll",
+  "name": "Bog Troll",
+  "family": "trolls",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "bog-troll"
+  },
+  "reaction": "hostile",
+  "levels": [16, 30],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["humanoid/mire"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "notes": "Lives in: marshes.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:16:10Z"
+  }
+}

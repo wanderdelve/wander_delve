@@ -4,38 +4,8 @@
   "family": "trolls",
   "creatureType": "humanoid",
   "look": {
-    "body": "troll",
-    "loadouts": [
-      {
-        "weapon": "mace",
-        "weaponStyle": "savage",
-        "armor": {
-          "chest": {
-            "type": "leather",
-            "style": "savage"
-          },
-          "shoulders": {
-            "type": "leather",
-            "style": "savage"
-          }
-        }
-      },
-      {
-        "weapon": "maul",
-        "weaponStyle": "savage",
-        "armor": {
-          "chest": {
-            "type": "leather",
-            "style": "savage"
-          },
-          "shoulders": {
-            "type": "leather",
-            "style": "savage"
-          }
-        }
-      }
-    ],
-    "coloration": "troll 6",
+    "body": "boulder-troll",
+    "coloration": "basalt",
     "scale": 1.1
   },
   "reaction": "hostile",
@@ -43,7 +13,7 @@
   "attack": {
     "speed": 2.8
   },
-  "abilities": ["humanoid/strike"],
+  "abilities": ["humanoid/strike", "elemental/harden"],
   "tags": ["melee"],
   "health": 1.25,
   "damage": 0.9,
@@ -51,6 +21,6 @@
   "notes": "Lives in: Jungle temples and troll cities.",
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:16:09Z"
   }
 }
