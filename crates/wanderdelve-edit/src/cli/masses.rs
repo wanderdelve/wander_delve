@@ -58,6 +58,15 @@ pub enum MassCommand {
         #[arg(long)]
         replace: bool,
     },
+    /// Takes what the draft couldn't settle about a mass, marking or structure off the not-ready
+    /// list, once it's been seen to by hand in the plan.
+    Settled {
+        #[command(flatten)]
+        land: OnLand,
+        /// The mass, marking or structure it's about.
+        #[arg(long)]
+        id: String,
+    },
     /// Writes a page that shows the dungeon's masses whole, labelled, to turn, pan and zoom round in a
     /// browser: one file that downloads nothing. Prints the file.
     Viewer {
@@ -292,6 +301,7 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
         } => picture(&land, at, yaw, back, &out, size, &packages),
         MassCommand::Overview(args) => overview(&args),
         MassCommand::Draft { land, replace } => draft(&land, replace),
+        MassCommand::Settled { land, id } => settled(&land, &id),
         MassCommand::Viewer { land, out } => {
             let editing = editing(&land)?;
             let id = editing
@@ -487,10 +497,22 @@ fn draft(land: &OnLand, replace: bool) -> Result<Printed> {
     let (drafts, unsettled) = crate::floor_draft::draft(&masses, &marks, row.wall_width, &row.name);
     let mut catalog = crate::catalog::Catalog::open(&land.folder).map_err(msg)?;
     let mut written = Vec::new();
+    let all_unsettled: Vec<Value> = unsettled
+        .iter()
+        .map(|u| json!({"kind": u.kind, "id": u.id, "why": u.why, "say": u.say}))
+        .collect();
     for d in &drafts {
         let mark = json!({"dungeon": id, "structure": d.structure});
         let mut fields = d.plan.as_object().cloned().unwrap_or_default();
-        fields.insert(DRAFT.into(), mark.clone());
+        let mut kept = mark.clone();
+        // Each draft keeps what wasn't settled in it, till it's settled.
+        let own: Vec<Value> = unsettled
+            .iter()
+            .filter(|u| u.structure == d.structure)
+            .map(|u| json!({"kind": u.kind, "id": u.id, "why": u.why, "say": u.say}))
+            .collect();
+        kept["unsettled"] = json!(own);
+        fields.insert(DRAFT.into(), kept);
         let before = catalog
             .definitions(Definition::Structure)
             .map_err(msg)?
@@ -498,7 +520,7 @@ fn draft(land: &OnLand, replace: bool) -> Result<Printed> {
             .find(|n| {
                 catalog
                     .definition(Definition::Structure, &n.id)
-                    .is_ok_and(|f| f.get(DRAFT) == Some(&mark))
+                    .is_ok_and(|f| drafted_for(&f, &mark))
             });
         let plan = match before {
             Some(n) if !replace => anyhow::bail!(
@@ -529,9 +551,48 @@ fn draft(land: &OnLand, replace: bool) -> Result<Printed> {
         let placed = editing.place_structure(plan, &d.at, 0.0).map_err(msg)?;
         out.push(json!({"structure": d.structure, "plan": plan, "placed": placed.id, "at": placed.at}));
     }
-    let unsettled: Vec<Value> = unsettled
-        .iter()
-        .map(|u| json!({"kind": u.kind, "id": u.id, "why": u.why, "say": u.say}))
-        .collect();
-    saved(editing, json!({"drafted": out, "unsettled": unsettled}))
+    saved(editing, json!({"drafted": out, "unsettled": all_unsettled}))
+}
+
+/// Whether plan `fields` was drafted for the dungeon and structure `mark` names.
+fn drafted_for(fields: &serde_json::Map<String, serde_json::Value>, mark: &serde_json::Value) -> bool {
+    fields
+        .get(DRAFT)
+        .is_some_and(|d| d["dungeon"] == mark["dungeon"] && d["structure"] == mark["structure"])
+}
+
+/// Takes what the draft couldn't settle about `id` off the dungeon's drafted plans, once it's been
+/// seen to by hand.
+fn settled(land: &OnLand, id: &str) -> Result<Printed> {
+    use crate::catalog_definitions::Definition;
+    let msg = anyhow::Error::msg;
+    let dungeon = editing(land)?
+        .dungeon()
+        .ok_or_else(|| anyhow::anyhow!("only a dungeon has masses: open one with --dungeon"))?
+        .to_string();
+    let mut catalog = crate::catalog::Catalog::open(&land.folder).map_err(msg)?;
+    let mut taken = 0;
+    for n in catalog.definitions(Definition::Structure).map_err(msg)? {
+        let fields = catalog.definition(Definition::Structure, &n.id).map_err(msg)?;
+        let Some(draft) = fields.get(DRAFT).filter(|d| d["dungeon"] == json!(dungeon)) else {
+            continue;
+        };
+        let list = draft["unsettled"].as_array().cloned().unwrap_or_default();
+        let kept: Vec<serde_json::Value> = list.iter().filter(|u| u["id"] != json!(id)).cloned().collect();
+        if kept.len() == list.len() {
+            continue;
+        }
+        taken += list.len() - kept.len();
+        let mut draft = draft.clone();
+        draft["unsettled"] = json!(kept);
+        let change = serde_json::Map::from_iter([(DRAFT.to_string(), draft)]);
+        catalog
+            .change_definition(Definition::Structure, &n.id, &change)
+            .map_err(msg)?;
+    }
+    if taken == 0 {
+        anyhow::bail!("nothing unsettled is about {id}");
+    }
+    catalog.save().map_err(msg)?;
+    Printed::json(&json!({ "settled": id, "taken": taken }))
 }

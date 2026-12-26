@@ -268,3 +268,79 @@ fn a_draft_writes_and_places_a_plan_for_the_masses_and_redrafts_only_when_told()
     let placed = std::fs::read_dir(dir.path().join("dungeons/cellar/records/placed-structures")).unwrap();
     assert_eq!(placed.count(), 1, "placed once, where its anchor now is");
 }
+
+#[test]
+fn drafted_rooms_out_of_step_with_their_masses_and_what_wasnt_settled_arent_ready() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let on = ["--dungeon", "cellar"];
+    let run = |words: &[&str], rest: &[&str]| delvedit(&[words, &[f], rest, &on[..]].concat());
+    let whys = || -> Vec<(String, String)> {
+        let none = dir.path().join("none");
+        let found = run(&["check", "ready"], &["--packages", none.to_str().unwrap()]).unwrap();
+        found["notReady"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|n| ["mass", "room", "mark", "structure"].contains(&n["kind"].as_str().unwrap()))
+            .map(|n| {
+                (
+                    n["id"].as_str().unwrap().to_string(),
+                    n["why"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect()
+    };
+    run(
+        &["mass", "add"],
+        &[
+            "--name", "Hall", "--at", "0,0,0", "--size", "40,20", "--height", "16",
+        ],
+    )
+    .unwrap();
+    run(
+        &["mass", "add"],
+        &[
+            "--name", "Loft", "--at", "0,20,0", "--size", "40,20", "--height", "12",
+        ],
+    )
+    .unwrap();
+    run(
+        &["mass", "mark", "add"],
+        &[
+            "--from",
+            "hall:-19,0,0",
+            "--to",
+            "loft:19,20,0",
+            "--kind",
+            "stairs",
+        ],
+    )
+    .unwrap();
+    assert_eq!(whys(), [], "nothing's asked of a dungeon before it's drafted");
+    let drafted = run(&["mass", "draft"], &[]).unwrap();
+    let plan = drafted["drafted"][0]["plan"].as_str().unwrap().to_string();
+    assert_eq!(whys(), [("hall-loft".to_string(), "stairs-slope".to_string())]);
+    let why = run(&["mass", "settled"], &["--id", "nothing"]).unwrap_err();
+    assert!(why.to_string().contains("nothing unsettled"), "{why}");
+    run(&["mass", "settled"], &["--id", "hall-loft"]).unwrap();
+    assert_eq!(whys(), []);
+    run(&["mass", "change"], &["--id", "hall", "--height", "18"]).unwrap();
+    run(
+        &["mass", "add"],
+        &[
+            "--name", "Shed", "--at", "100,0,0", "--size", "10,10", "--height", "8",
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        whys(),
+        [
+            (format!("{plan}/Hall"), "out-of-step".to_string()),
+            ("shed".to_string(), "undrafted".to_string()),
+        ]
+    );
+    run(&["mass", "remove"], &["--id", "loft"]).unwrap();
+    assert!(whys().contains(&(format!("{plan}/Loft"), "massless".to_string())));
+}

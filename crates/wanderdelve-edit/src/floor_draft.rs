@@ -34,9 +34,11 @@ pub struct Draft {
     pub at: [f64; 3],
 }
 
-/// Something the draft couldn't settle: what it's about, and why, in a word and in a sentence.
+/// Something the draft couldn't settle: what it's about, and why, in a word and in a sentence, and
+/// the structure it was drafting.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Unsettled {
+    pub structure: String,
     pub kind: &'static str,
     pub id: String,
     pub why: &'static str,
@@ -50,6 +52,7 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
     let mut unsettled = Vec::new();
     let usable: Vec<&Mass> = masses.iter().filter(|m| m.refusal().is_none()).collect();
     let structure_of = |m: &Mass| m.structure.clone().unwrap_or_else(|| usual.to_string());
+    let prints: BTreeMap<String, String> = usable.iter().map(|m| (m.id.clone(), fingerprint(m))).collect();
     let mut by_structure: BTreeMap<String, Vec<&Mass>> = BTreeMap::new();
     for m in &usable {
         by_structure.entry(structure_of(m)).or_default().push(m);
@@ -62,6 +65,7 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
         let marks = &marks[..];
         let here: Vec<&Mass> = moved.iter().collect();
         let here = &here;
+        let before = unsettled.len();
         let floors = floors_of(here, &mut unsettled);
         let floor_of = |id: &str| floors.iter().position(|f| f.masses.iter().any(|m| m.id == id));
         let mut plan_floors: Vec<Value> = Vec::new();
@@ -89,6 +93,7 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
                     if !(STAIRS_DEG[0]..=STAIRS_DEG[1]).contains(&deg) {
                         let what = if deg > STAIRS_DEG[1] { "steep" } else { "shallow" };
                         unsettled.push(Unsettled {
+ structure: String::new(),
                             kind: "mark",
                             id: k.id.clone(),
                             why: "stairs-slope",
@@ -119,9 +124,10 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
             }
         }
         for (n, f) in floors.iter().enumerate() {
-            match floor_plan(f, &holes[n], marks, wall, &mut unsettled) {
+            match floor_plan(f, &holes[n], marks, wall, &prints, &mut unsettled) {
                 Ok(floor) => plan_floors.push(floor),
                 Err(why) => unsettled.push(Unsettled {
+                    structure: String::new(),
                     kind: "structure",
                     id: structure.clone(),
                     why: "unshaped",
@@ -134,6 +140,9 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
             .min_by(|a, b| a.y.abs().total_cmp(&b.y.abs()))
             .map(|f| f.id.clone())
             .unwrap_or_default();
+        for u in &mut unsettled[before..] {
+            u.structure = structure.clone();
+        }
         out.push(Draft {
             at,
             structure: structure.clone(),
@@ -220,6 +229,7 @@ fn floors_of<'m>(masses: &[&'m Mass], unsettled: &mut Vec<Unsettled>) -> Vec<Dra
             None => {
                 if let Some(other) = floors.iter().find(|f| level(f)) {
                     unsettled.push(Unsettled {
+ structure: String::new(),
                         kind: "mass",
                         id: m.id.clone(),
                         why: "ceiling",
@@ -251,6 +261,7 @@ fn floor_plan(
     holes: &[Value],
     marks: &[Mark],
     wall: f64,
+    prints: &BTreeMap<String, String>,
     unsettled: &mut Vec<Unsettled>,
 ) -> Result<Value, String> {
     let half = wall / 2.0;
@@ -277,6 +288,7 @@ fn floor_plan(
                 Seam::Apart => {}
                 Seam::Line(from, to) => seams.push(json!({"from": from, "to": to})),
                 Seam::Unknown => unsettled.push(Unsettled {
+                    structure: String::new(),
                     kind: "mass",
                     id: a.id.clone(),
                     why: "unwalled",
@@ -326,6 +338,7 @@ fn floor_plan(
                 let width = width.min(length - 2.0);
                 if width < 3.0 {
                     unsettled.push(Unsettled {
+                        structure: String::new(),
                         kind: "mark",
                         id: k.id.clone(),
                         why: "no-room",
@@ -347,6 +360,7 @@ fn floor_plan(
                 }
             }
             _ => unsettled.push(Unsettled {
+                structure: String::new(),
                 kind: "mark",
                 id: k.id.clone(),
                 why: "no-wall",
@@ -360,7 +374,7 @@ fn floor_plan(
     floor["rooms"] = json!(
         groups
             .iter()
-            .filter_map(|g| room(&f.masses, g))
+            .filter_map(|g| room(&f.masses, g, prints))
             .collect::<Vec<_>>()
     );
     Ok(floor)
@@ -463,6 +477,7 @@ fn rooms_of(masses: &[&Mass], unsettled: &mut Vec<Unsettled>) -> Vec<Vec<String>
             }
             if a.space != b.space || a.space.is_none() {
                 unsettled.push(Unsettled {
+                    structure: String::new(),
                     kind: "mass",
                     id: a.id.clone(),
                     why: "overlap",
@@ -497,8 +512,8 @@ fn overlap(a: &Mass, b: &Mass) -> bool {
 }
 
 /// The room a run `ids` of `masses` makes: named for the largest, its outline theirs together, and
-/// recording each.
-fn room(masses: &[&Mass], ids: &[String]) -> Option<Value> {
+/// recording each, and what each was like, by `prints`.
+fn room(masses: &[&Mass], ids: &[String], prints: &BTreeMap<String, String>) -> Option<Value> {
     let run: Vec<&&Mass> = masses.iter().filter(|m| ids.contains(&m.id)).collect();
     let largest = run
         .iter()
@@ -507,16 +522,143 @@ fn room(masses: &[&Mass], ids: &[String]) -> Option<Value> {
     let (areas, _) = crate::plan_shapes::shaped(&pieces, None).ok()?;
     let outline = areas.into_iter().next()?;
     let outline: Vec<Value> = outline.into_iter().map(|c| json!(c)).collect();
-    let mut room = json!({"name": largest.name, "outline": outline, "mass": largest.id});
+    let ids: Vec<String> = run.iter().map(|m| m.id.clone()).collect();
+    let drafted = drafted_from(&ids, |id| prints.get(id).cloned());
+    let mut room = json!({"name": largest.name, "outline": outline, "mass": largest.id, "drafted": drafted});
     if run.len() > 1 {
-        room["masses"] = json!(run.iter().map(|m| m.id.clone()).collect::<Vec<_>>());
+        room["masses"] = json!(ids);
     }
     Some(room)
+}
+
+/// What a mass's shape and place are, in a word that changes when they do.
+pub fn fingerprint(m: &Mass) -> String {
+    let shape = json!([m.shape == Shape::Round, m.at, m.size, m.radius, m.height, m.turn]).to_string();
+    // FNV-1a, which stays the same from build to build.
+    let hash = shape.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{hash:016x}")
+}
+
+/// The fingerprints of the masses `ids`, by `print`, in one word; a missing one counts as none.
+pub fn drafted_from(ids: &[String], print: impl Fn(&str) -> Option<String>) -> String {
+    let mut sorted = ids.to_vec();
+    sorted.sort();
+    sorted
+        .iter()
+        .map(|id| print(id).unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 /// `n` to the nearest tenth of a foot.
 fn round(n: f64) -> f64 {
     (n * 10.0).round() / 10.0
+}
+
+impl crate::Editing {
+    /// What isn't ready in the open dungeon's drafted plans: rooms whose masses have changed or gone
+    /// since they were drafted, what the draft couldn't settle, and masses no room records. Nothing
+    /// before a plan's drafted.
+    pub fn floor_plans_not_ready(&self) -> Vec<crate::ready::Found> {
+        use crate::ready::Found;
+        let Some(dungeon) = self.dungeon().map(str::to_string) else {
+            return Vec::new();
+        };
+        let plans: Vec<(String, serde_json::Map<String, Value>)> = self
+            .package
+            .records
+            .of("structures")
+            .filter(|(_, p)| p.get("draft").is_some_and(|d| d["dungeon"] == json!(dungeon)))
+            .map(|(id, p)| (id.to_string(), p.clone()))
+            .collect();
+        if plans.is_empty() {
+            return Vec::new();
+        }
+        let masses = self.masses().unwrap_or_default();
+        let print = |id: &str| masses.iter().find(|m| m.id == id).map(fingerprint);
+        let mut out = Vec::new();
+        let mut recorded = std::collections::BTreeSet::new();
+        for (plan, p) in &plans {
+            for floor in p.get("floors").and_then(Value::as_array).into_iter().flatten() {
+                for r in floor["rooms"].as_array().into_iter().flatten() {
+                    let Some(first) = r["mass"].as_str() else { continue };
+                    let ids: Vec<String> = match r["masses"].as_array() {
+                        Some(all) => all
+                            .iter()
+                            .filter_map(|v| v.as_str().map(str::to_string))
+                            .collect(),
+                        None => vec![first.to_string()],
+                    };
+                    recorded.extend(ids.iter().cloned());
+                    let name = r["name"].as_str().unwrap_or(first);
+                    let room = |why: &str, say: String, fix: &str| Found {
+                        kind: "room",
+                        id: format!("{plan}/{name}"),
+                        name: format!("Room {name}"),
+                        why: why.into(),
+                        say,
+                        fixes: vec![fix.into()],
+                        ..Found::default()
+                    };
+                    if let Some(gone) = ids.iter().find(|id| print(id).is_none()) {
+                        out.push(room(
+                            "massless",
+                            format!("its mass {gone} is gone"),
+                            "take the room out of the plan, or draft again with --replace",
+                        ));
+                    } else if r
+                        .get("drafted")
+                        .is_some_and(|d| d != &json!(drafted_from(&ids, print)))
+                    {
+                        out.push(room(
+                            "out-of-step",
+                            "its mass has changed since it was drafted".into(),
+                            "change the room to match, or draft again with --replace",
+                        ));
+                    }
+                }
+            }
+            let unsettled = p.get("draft").and_then(|d| d["unsettled"].as_array().cloned());
+            for u in unsettled.into_iter().flatten() {
+                let id = u["id"].as_str().unwrap_or_default().to_string();
+                out.push(Found {
+                    kind: match u["kind"].as_str() {
+                        Some("mark") => "mark",
+                        Some("mass") => "mass",
+                        _ => "structure",
+                    },
+                    name: format!(
+                        "Draft of {}",
+                        p.get("name").and_then(Value::as_str).unwrap_or(plan)
+                    ),
+                    why: u["why"].as_str().unwrap_or("unsettled").into(),
+                    say: u["say"].as_str().unwrap_or_default().into(),
+                    fixes: vec![
+                        "change the masses or markings and draft again with --replace".into(),
+                        format!("or see to it in the plan by hand, then: mass settled --id {id}"),
+                    ],
+                    id,
+                    ..Found::default()
+                });
+            }
+        }
+        for m in masses.iter().filter(|m| !recorded.contains(&m.id)) {
+            out.push(Found {
+                kind: "mass",
+                id: m.id.clone(),
+                name: format!("Mass {}", m.name),
+                why: "undrafted".into(),
+                say: "no room in a drafted plan records it".into(),
+                fixes: vec!["draft again with --replace, or add its room by hand".into()],
+                at: Some([m.at[0], m.at[2]]),
+                spots: vec![m.at],
+                ..Found::default()
+            });
+        }
+        out
+    }
 }
 
 #[cfg(test)]
