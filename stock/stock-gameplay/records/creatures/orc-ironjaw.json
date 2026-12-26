@@ -1,0 +1,25 @@
+{
+  "id": "orc-ironjaw",
+  "name": "Orc Ironjaw",
+  "family": "orcs",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "orc-ironjaw"
+  },
+  "classification": "elite",
+  "reaction": "hostile",
+  "levels": [44, 58],
+  "attack": {
+    "speed": 2.2
+  },
+  "abilities": ["humanoid/ironBite"],
+  "tags": ["melee"],
+  "health": 0.9,
+  "damage": 0.95,
+  "armor": 1.7,
+  "notes": "Lives in: Orc strongholds.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:13:49Z"
+  }
+}

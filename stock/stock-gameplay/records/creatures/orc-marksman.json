@@ -4,24 +4,8 @@
   "family": "orcs",
   "creatureType": "humanoid",
   "look": {
-    "body": "orc",
-    "loadouts": [
-      {
-        "weapon": "bow",
-        "weaponStyle": "savage",
-        "armor": {
-          "chest": {
-            "type": "leather",
-            "style": "savage"
-          },
-          "hands": {
-            "type": "leather",
-            "style": "savage"
-          }
-        }
-      }
-    ],
-    "coloration": "orc 7",
+    "body": "orc-ash-scout",
+    "coloration": "clay",
     "scale": 1.1
   },
   "reaction": "hostile",
@@ -30,12 +14,12 @@
     "speed": 2.5,
     "range": 90
   },
-  "abilities": ["humanoid/shoot"],
+  "abilities": ["ranged/throw"],
   "tags": ["archer"],
   "armor": 0.92,
   "notes": "Lives in: Orc strongholds.",
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:13:47Z"
   }
 }

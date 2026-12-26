@@ -1,0 +1,23 @@
+{
+  "id": "orc-stoker",
+  "name": "Orc Stoker",
+  "family": "orcs",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "orc-stoker"
+  },
+  "reaction": "hostile",
+  "levels": [16, 30],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["humanoid/shovelOfCoals"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.8,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:13:49Z"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "orc-blast-runner",
+  "name": "Orc Blast-Runner",
+  "family": "orcs",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "orc-blast-runner"
+  },
+  "reaction": "hostile",
+  "levels": [18, 32],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["humanoid/canister"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:13:48Z"
+  }
+}

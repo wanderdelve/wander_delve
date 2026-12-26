@@ -39,7 +39,7 @@
         }
       }
     ],
-    "coloration": "orc 7",
+    "coloration": "clay",
     "scale": 1.1
   },
   "reaction": "hostile",
@@ -55,6 +55,6 @@
   "notes": "Lives in: Orc strongholds.",
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:13:47Z"
   }
 }

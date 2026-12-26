@@ -4,40 +4,8 @@
   "family": "orcs",
   "creatureType": "humanoid",
   "look": {
-    "body": "orc",
-    "loadouts": [
-      {
-        "weapon": "greataxe",
-        "weaponStyle": "savage",
-        "armor": {
-          "chest": {
-            "type": "plate",
-            "style": "savage"
-          },
-          "shoulders": {
-            "type": "plate",
-            "style": "savage"
-          }
-        }
-      },
-      {
-        "weapon": "axe",
-        "weaponStyle": "savage",
-        "offhand": "axe",
-        "offhandStyle": "savage",
-        "armor": {
-          "chest": {
-            "type": "plate",
-            "style": "savage"
-          },
-          "shoulders": {
-            "type": "plate",
-            "style": "savage"
-          }
-        }
-      }
-    ],
-    "coloration": "orc 7",
+    "body": "orc-ashmask",
+    "coloration": "clay",
     "scale": 1.1
   },
   "reaction": "hostile",
@@ -53,6 +21,6 @@
   "notes": "Lives in: Orc strongholds.",
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:13:47Z"
   }
 }

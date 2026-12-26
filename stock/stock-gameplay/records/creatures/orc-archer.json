@@ -4,23 +4,7 @@
   "family": "orcs",
   "creatureType": "humanoid",
   "look": {
-    "body": "orc",
-    "loadouts": [
-      {
-        "weapon": "bow",
-        "weaponStyle": "savage",
-        "armor": {
-          "chest": {
-            "type": "leather",
-            "style": "savage"
-          },
-          "hands": {
-            "type": "leather",
-            "style": "savage"
-          }
-        }
-      }
-    ]
+    "body": "orc-ash-scout"
   },
   "reaction": "hostile",
   "levels": [15, 30],
@@ -28,11 +12,11 @@
     "speed": 2.5,
     "range": 90
   },
-  "abilities": ["humanoid/shoot"],
+  "abilities": ["ranged/throw"],
   "tags": ["archer"],
   "armor": 0.92,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:13:45Z"
   }
 }

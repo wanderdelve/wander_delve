@@ -1,0 +1,22 @@
+{
+  "id": "orc-tar-slinger",
+  "name": "Orc Tar-Slinger",
+  "family": "orcs",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "orc-tar-slinger"
+  },
+  "reaction": "hostile",
+  "levels": [16, 30],
+  "attack": {
+    "speed": 2.5,
+    "range": 60
+  },
+  "abilities": ["humanoid/tar", "ranged/throw"],
+  "tags": ["archer"],
+  "armor": 0.92,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:13:48Z"
+  }
+}

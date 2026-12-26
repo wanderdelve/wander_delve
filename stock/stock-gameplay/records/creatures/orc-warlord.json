@@ -4,41 +4,7 @@
   "family": "orcs",
   "creatureType": "humanoid",
   "look": {
-    "body": "orc",
-    "loadouts": [
-      {
-        "weapon": "axe",
-        "weaponStyle": "savage",
-        "offhand": "shield",
-        "offhandStyle": "savage",
-        "armor": {
-          "chest": {
-            "type": "plate",
-            "style": "savage"
-          },
-          "shoulders": {
-            "type": "plate",
-            "style": "savage"
-          }
-        }
-      },
-      {
-        "weapon": "sword",
-        "weaponStyle": "savage",
-        "offhand": "shield",
-        "offhandStyle": "savage",
-        "armor": {
-          "chest": {
-            "type": "plate",
-            "style": "savage"
-          },
-          "shoulders": {
-            "type": "plate",
-            "style": "savage"
-          }
-        }
-      }
-    ],
+    "body": "orc-foreman",
     "scale": 1.2
   },
   "classification": "elite",
@@ -47,7 +13,7 @@
   "attack": {
     "speed": 2.2
   },
-  "abilities": ["humanoid/strike"],
+  "abilities": ["humanoid/chainWhip", "humanoid/driveThem"],
   "tags": ["melee"],
   "health": 1.0,
   "damage": 0.95,
@@ -55,6 +21,6 @@
   "notes": "Lives in: Leading an orc warband.",
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:13:46Z"
   }
 }
