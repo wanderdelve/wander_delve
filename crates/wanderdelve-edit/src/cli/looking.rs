@@ -31,9 +31,11 @@ pub enum Check {
     /// Lists what on the Land isn't ready: roads in trouble, units that can't be or stand where they
     /// can't, caves with spots you can't get out of or to, zones with no locations, and portals
     /// and Linkstones joined to nothing. In a dungeon, also having no way in, and the rooms, mobs and NPCs you
-    /// can't walk to, its graph's routes that go between spaces no path joins, and once it has masses, its spaces with no mass, paths with no marking and markings out of their masses; give `--packages` there. And the
-    /// package's lore that names entries there aren't or has changed since it was checked, and its
-    /// origins that can't be played. Exits 1 for any.
+    /// can't walk to, its graph's routes that go between spaces no path joins, and once it has masses, its spaces with no mass, paths with no marking and markings out of their masses, and once it has groups, groups out of
+    /// their masses, spaces holding more or fewer groups than their encounters, and units naming no
+    /// group; give `--packages` there. And the package's lore that names entries there aren't or has
+    /// changed since it was checked, and its origins that can't be played. Exits 1 for any. Lists
+    /// as `noted`, without exiting 1, creatures their group's tags leave out.
     Ready {
         #[command(flatten)]
         land: OnLand,
@@ -710,7 +712,12 @@ pub(super) fn check(command: Check) -> Result<Printed> {
             let mut c = among_catalog(&land, &among)?;
             let mut found = e.not_ready().map_err(anyhow::Error::msg)?;
             found.extend(e.package_not_ready(&mut c).map_err(anyhow::Error::msg)?);
-            Printed::checked(&json!({ "land": e.land(), "notReady": found }), !found.is_empty())
+            let noted = e.noted();
+            let mut out = json!({ "land": e.land(), "notReady": found });
+            if !noted.is_empty() {
+                out["noted"] = json!(noted);
+            }
+            Printed::checked(&out, !found.is_empty())
         }
         Check::Traps {
             land,

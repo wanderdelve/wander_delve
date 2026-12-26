@@ -1,0 +1,190 @@
+//! What isn't ready of a dungeon's groups and patrols, and the units placed in them that don't
+//! match their group's tags, which are listed without keeping it from being ready.
+
+use std::collections::BTreeSet;
+
+use serde_json::Value;
+
+use crate::Editing;
+use crate::groups::{FIGHTS, Group, MIXED, ROLES, masses_under};
+use crate::ready::Found;
+
+/// Where `g` is gone to and ringed.
+fn spot(g: &Group) -> Found {
+    Found {
+        kind: "group",
+        id: g.id.clone(),
+        name: g.name.clone(),
+        at: Some([g.at[0], g.at[2]]),
+        spots: g.points(),
+        ..Found::default()
+    }
+}
+
+impl Editing {
+    /// What isn't ready of the open dungeon's groups and patrols, once it has any: groups whose
+    /// kept masses aren't where they stand, groups in no mass, patrols walking out of every mass,
+    /// tags that aren't group tags, graph spaces holding more or fewer groups than their encounters,
+    /// and units naming a group there isn't.
+    pub(crate) fn groups_not_ready(&mut self) -> Vec<Found> {
+        let (Ok(groups), Ok(masses), Ok(graph)) = (self.groups(), self.masses(), self.graph()) else {
+            return Vec::new();
+        };
+        if groups.is_empty() {
+            return Vec::new();
+        }
+        let known = self.group_tags();
+        let mut out = Vec::new();
+        for g in &groups {
+            if masses_under(&g.points(), &masses) != g.masses {
+                out.push(Found {
+                    why: "stale".into(),
+                    say: "the masses it keeps aren't the ones it stands in".into(),
+                    fixes: vec!["change it, or the mass, with delvedit to set them again".into()],
+                    ..spot(g)
+                });
+            }
+            let outside = g
+                .points()
+                .into_iter()
+                .filter(|&p| !masses.iter().any(|m| m.holds(p)));
+            let outside: Vec<[f64; 3]> = outside.collect();
+            if !outside.is_empty() {
+                let say = match g.is_patrol() {
+                    true => "its path goes out of every mass",
+                    false => "it stands in no mass",
+                };
+                out.push(Found {
+                    why: "massless".into(),
+                    say: say.into(),
+                    fixes: vec!["move it into a mass".into()],
+                    spots: outside,
+                    ..spot(g)
+                });
+            }
+            let unknown: Vec<&str> = g
+                .tags
+                .iter()
+                .filter(|t| !known.contains(t))
+                .map(String::as_str)
+                .collect();
+            if !unknown.is_empty() {
+                out.push(Found {
+                    why: "unknown-tag".into(),
+                    say: format!("{} isn't a group tag", unknown.join(", ")),
+                    fixes: vec!["take it away, or use one `group tags` lists".into()],
+                    ..spot(g)
+                });
+            }
+        }
+        for space in &graph.spaces {
+            let held = groups.iter().filter(|g| {
+                let first = g.masses.first();
+                let m = first.and_then(|id| masses.iter().find(|m| &m.id == id));
+                !g.is_patrol() && m.is_some_and(|m| m.space.as_deref() == Some(space.id.as_str()))
+            });
+            let held = held.count() as u32;
+            if held != space.encounters {
+                out.push(Found {
+                    kind: "space",
+                    id: space.id.clone(),
+                    name: format!("Space {}", space.name),
+                    why: "encounters".into(),
+                    say: format!(
+                        "it's to hold {} group{} and its masses hold {held}",
+                        space.encounters,
+                        if space.encounters == 1 { "" } else { "s" }
+                    ),
+                    fixes: vec!["add or take away groups in its masses, or change its encounters".into()],
+                    ..Found::default()
+                });
+            }
+        }
+        let ids: BTreeSet<&str> = groups.iter().map(|g| g.id.as_str()).collect();
+        for u in self.units() {
+            let Some(group) = u.settings.get("group").and_then(Value::as_str) else {
+                continue;
+            };
+            if !ids.contains(group) {
+                out.push(Found {
+                    kind: "unit",
+                    id: u.id.clone(),
+                    name: format!("Unit {}", u.kind()),
+                    why: "no-group".into(),
+                    say: format!("its group {group} isn't there"),
+                    fixes: vec!["set its group to one there is, or take it away".into()],
+                    at: Some([u.at.0, u.at.2]),
+                    ..Found::default()
+                });
+            }
+        }
+        out
+    }
+
+    /// The open dungeon's creatures whose family or roles their group's tags leave out, where the
+    /// group names any families or roles and isn't tagged mixed. Listed, but they don't keep it from
+    /// being ready.
+    pub(crate) fn groups_noted(&mut self) -> Vec<Found> {
+        let Ok(groups) = self.groups() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for u in self.units() {
+            let Some(group) = u.settings.get("group").and_then(Value::as_str) else {
+                continue;
+            };
+            let Some(g) = groups.iter().find(|g| g.id == group) else {
+                continue;
+            };
+            if u.is_npc() || g.tags.iter().any(|t| t == MIXED) {
+                continue;
+            }
+            let roles: Vec<&str> = g
+                .tags
+                .iter()
+                .map(String::as_str)
+                .filter(|t| ROLES.contains(t))
+                .collect();
+            let families: Vec<&str> = g
+                .tags
+                .iter()
+                .map(String::as_str)
+                .filter(|t| !ROLES.contains(t) && !FIGHTS.contains(t))
+                .collect();
+            let Some(c) = self.among().named("creatures", &u.creature).cloned() else {
+                continue;
+            };
+            let family = c.get("family").and_then(Value::as_str).unwrap_or("");
+            let tags: Vec<&str> = match c.get("tags").and_then(Value::as_array) {
+                Some(tags) => tags.iter().filter_map(Value::as_str).collect(),
+                None => Vec::new(),
+            };
+            let mut say = Vec::new();
+            if !families.is_empty() && !families.contains(&family) {
+                say.push(format!(
+                    "its family {family:?} isn't one of {}",
+                    families.join(", ")
+                ));
+            }
+            if !roles.is_empty() && !tags.iter().any(|t| roles.contains(t)) {
+                say.push(format!("it isn't a {}", roles.join(" or ")));
+            }
+            if !say.is_empty() {
+                out.push(Found {
+                    kind: "unit",
+                    id: u.id.clone(),
+                    name: format!("Unit {} in {}", u.kind(), g.name),
+                    why: "off-tags".into(),
+                    say: say.join("; "),
+                    fixes: vec![
+                        "place a creature its tags name, add its family or role to them, or tag it mixed"
+                            .into(),
+                    ],
+                    at: Some([u.at.0, u.at.2]),
+                    ..Found::default()
+                });
+            }
+        }
+        out
+    }
+}

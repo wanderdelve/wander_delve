@@ -9,13 +9,15 @@ use crate::groups::{Difficulty, GroupChange, masses_under};
 use crate::masses::MassChange;
 use crate::testing::fields;
 
-/// The hills with a wolf and a dungeon, open, whose chapel, hall and barracks are masses in a row
+/// The hills with a wolf, a lich and a dungeon, open, whose chapel, hall and barracks are masses in a row
 /// along x, each 40 ft square with 2 ft between them, and a tower on its own.
-fn keep() -> (tempfile::TempDir, Editing) {
+pub(crate) fn keep() -> (tempfile::TempDir, Editing) {
     let dir = hills();
     let mut package = Package::read(dir.path()).unwrap();
     let wolf = fields(json!({"name": "Wolf", "family": "wolves", "tags": ["melee"]}));
     package.records.insert("creatures", "wolf", wolf).unwrap();
+    let lich = fields(json!({"name": "Lich", "family": "skeletons", "tags": ["caster"]}));
+    package.records.insert("creatures", "lich", lich).unwrap();
     package.write(dir.path()).unwrap();
     new_dungeon(dir.path(), "Keep", &DungeonChange::default()).unwrap();
     let mut e = Editing::open_dungeon(dir.path(), "keep").unwrap();

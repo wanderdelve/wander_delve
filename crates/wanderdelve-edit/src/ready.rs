@@ -25,7 +25,7 @@ use crate::roads::Why;
 /// Something wrong, to list, go to and draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Found {
-    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, route, space, mass, path, mark, structure, lore, origin, join, or in a zone's review also
+    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, route, space, mass, path, mark, structure, group, lore, origin, join, or in a zone's review also
     /// hub, quest or object.
     pub kind: &'static str,
     pub id: String,
@@ -63,6 +63,7 @@ impl Editing {
             out.extend(self.graph_not_ready());
             out.extend(self.masses_not_ready());
             out.extend(self.floor_plans_not_ready());
+            out.extend(self.groups_not_ready());
             out.extend(self.arrivals_not_ready()?);
             return Ok(out);
         }
@@ -77,6 +78,15 @@ impl Editing {
         out.extend(self.ladders_not_ready()?);
         out.extend(self.arrivals_not_ready()?);
         Ok(out)
+    }
+
+    /// What on the Land is worth a look but doesn't keep it from being ready: of a dungeon, the
+    /// creatures whose group's tags leave them out.
+    pub fn noted(&mut self) -> Vec<Found> {
+        match self.dungeon() {
+            Some(_) => self.groups_noted(),
+            None => Vec::new(),
+        }
     }
 
     /// The package's lore, origins and World's joins that aren't ready, with the Land's records as
