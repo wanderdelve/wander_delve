@@ -19,7 +19,7 @@ pub fn built_apart(look: &Look) -> bool {
         || look.ears == "bat"
         || look.nose == "troll"
         || ["webbed", "great"].contains(&look.hands.as_str())
-        || look.eye_style == "solid"
+        || ["solid", "beady", "one"].contains(&look.eye_style.as_str())
         || look.nose == "flat"
         || look.tusks == "cheek"
 }

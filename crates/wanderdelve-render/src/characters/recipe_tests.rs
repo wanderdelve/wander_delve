@@ -175,3 +175,14 @@ fn an_orcs_eyes_and_trappings_are_kept_only_when_given() {
     assert!(resolved(json!({"eyeStyle": "ring"})).get("eyeStyle").is_none());
     assert!(resolved(json!({"eyeStyle": "starry"})).get("eyeStyle").is_none());
 }
+
+#[test]
+fn an_ogres_eyes_and_trappings_are_kept() {
+    let bodies = sample_bodies();
+    let mut random = lcg(3);
+    let mut resolved = |v: Value| resolve_recipe_value(&v, &bodies, &mut random);
+    let ettin = resolved(json!({"eyeStyle": "one", "trappings": ["ettin", "fat", "log-club"]}));
+    assert_eq!(ettin["eyeStyle"], "one");
+    assert_eq!(ettin["trappings"], json!(["ettin", "fat", "log-club"]));
+    assert_eq!(resolved(json!({"eyeStyle": "beady"}))["eyeStyle"], "beady");
+}

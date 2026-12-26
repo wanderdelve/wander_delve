@@ -957,6 +957,64 @@ fn every_orcs_trapping_is_built_on_a_persons_bones() {
 }
 
 #[test]
+fn every_ogres_trapping_is_built_on_a_persons_bones() {
+    use super::look::OGRE_TRAPPINGS;
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let plain = mesh(json!({}));
+    for t in OGRE_TRAPPINGS.iter().filter(|t| **t != "fat") {
+        let m = mesh(json!({"trappings": [t]}));
+        assert!(m.positions.len() > plain.positions.len(), "{t} adds nothing");
+        assert!(m.positions.iter().all(|v| v.is_finite()), "{t}: not finite");
+        assert!(
+            m.skin_index.iter().all(|&b| (b as usize) < m.bones.len()),
+            "{t}: off its bones"
+        );
+    }
+    // Fat thickens the limbs and widens the waist.
+    let fat = super::toon::shape_of(&look(json!({"trappings": ["fat"]})));
+    let lean = super::toon::shape_of(&look(json!({})));
+    assert!(fat.limbs[2] > lean.limbs[2] * 1.3 && fat.torso[1][0] > lean.torso[1][0] * 1.4);
+    // A loincloth shows skin where trousers and boots would be.
+    let n = |m: &BodyMesh| m.colors.len();
+    assert_ne!(
+        mesh(json!({"trappings": ["loincloth"]})).colors[..n(&plain)],
+        plain.colors[..]
+    );
+    // An ettin has a second head, and a brute's face goes on each.
+    let more = |v: serde_json::Value| mesh(v).positions.len() - plain.positions.len();
+    let ettin = more(json!({"trappings": ["ettin"]}));
+    let one_face = more(json!({"trappings": ["brute-head"]}));
+    let both = more(json!({"trappings": ["ettin", "brute-head"]}));
+    assert!(ettin > 0 && both - ettin > one_face, "{ettin} {one_face} {both}");
+    // Embers, spirits and the pacts' marks glow.
+    for t in [
+        "ember-club",
+        "fire-spirit",
+        "pebble-spirit",
+        "bog-spirit",
+        "wisp",
+        "ember-skin",
+        "stone-skin",
+        "bog-touch",
+        "grave-touch",
+    ] {
+        assert!(mesh(json!({"trappings": [t]})).glows.iter().any(|g| *g), "{t}");
+    }
+}
+
+#[test]
+fn an_ogres_eyes_are_beady_or_one_in_the_middle_of_its_brow() {
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let plain = mesh(json!({}));
+    let beady = mesh(json!({"eyeStyle": "beady"}));
+    let one = mesh(json!({"eyeStyle": "one"}));
+    assert_ne!(beady.positions, plain.positions);
+    // One eye is half of two.
+    assert!(one.positions.len() < beady.positions.len());
+    assert!(!beady.glows.iter().any(|g| *g));
+}
+
+#[test]
 fn an_orcs_face_has_solid_glowing_eyes_a_flat_nose_and_tusks_from_its_cheeks() {
     let mesh = |v: serde_json::Value| person_mesh(&look(v));
     let plain = mesh(json!({}));
@@ -1091,6 +1149,8 @@ fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
         json!({"hands": "webbed"}),
         json!({"hands": "great"}),
         json!({"eyeStyle": "solid"}),
+        json!({"eyeStyle": "beady"}),
+        json!({"eyeStyle": "one"}),
         json!({"nose": "flat"}),
         json!({"tusks": "cheek"}),
     ] {

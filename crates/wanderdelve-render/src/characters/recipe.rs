@@ -22,8 +22,8 @@ use super::frames::native_height;
 use super::look::{
     ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, EARS, EXPRESSIONS, EYE_STYLES, FACE,
     FLESH, GAIT, GOBLIN_TRAPPINGS, HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE,
-    OFFHANDS, ORC_TRAPPINGS, PERSON_HAIR, TAIL, TRAPPINGS, TUSKS, UNARMED, WEAPON_STYLES, WEAPONS, WINGS,
-    armor_colors, held,
+    OFFHANDS, OGRE_TRAPPINGS, ORC_TRAPPINGS, PERSON_HAIR, TAIL, TRAPPINGS, TUSKS, UNARMED, WEAPON_STYLES,
+    WEAPONS, WINGS, armor_colors, held,
 };
 use super::math::is_hex;
 
@@ -323,7 +323,10 @@ pub fn resolve_recipe_value(
         .flatten()
         .filter(|t| {
             t.as_str().is_some_and(|t| {
-                TRAPPINGS.contains(&t) || GOBLIN_TRAPPINGS.contains(&t) || ORC_TRAPPINGS.contains(&t)
+                TRAPPINGS.contains(&t)
+                    || GOBLIN_TRAPPINGS.contains(&t)
+                    || ORC_TRAPPINGS.contains(&t)
+                    || OGRE_TRAPPINGS.contains(&t)
             })
         })
         .cloned()

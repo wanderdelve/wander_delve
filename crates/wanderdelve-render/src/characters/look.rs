@@ -47,8 +47,9 @@ pub const EARS: [&str; 11] = [
 pub const NOSE: [&str; 7] = ["human", "long", "broad", "bulbous", "large", "troll", "flat"];
 /// Tusks' sizes.
 pub const TUSKS: [&str; 4] = ["none", "small", "large", "cheek"];
-/// How eyes are drawn: a ring round a dark pupil, or one solid color, glowing.
-pub const EYE_STYLES: [&str; 2] = ["ring", "solid"];
+/// How eyes are drawn: a ring round a dark pupil, one solid color glowing, small and beady, or
+/// one beady eye in the middle of the brow.
+pub const EYE_STYLES: [&str; 4] = ["ring", "solid", "beady", "one"];
 /// Snouts over the nose and mouth; a dragon's is a whole head.
 pub const MUZZLE: [&str; 9] = [
     "none", "canine", "dragon", "reptile", "bovine", "frog", "boar", "bear", "insect",
@@ -70,8 +71,6 @@ pub const FLESH: [&str; 20] = [
 ];
 /// Hands, a crab's pincers, claws, a frog's webbed hands or a troll's great ones.
 pub const HANDS: [&str; 5] = ["hands", "pincers", "claws", "webbed", "great"];
-/// What a troll grows or carries on a person's body (toon/troll.rs).
-/// The goblins' trappings, which the look's `trappings` lists beside TRAPPINGS.
 /// The orcs' trappings, which the look's `trappings` lists beside TRAPPINGS.
 pub const ORC_TRAPPINGS: [&str; 28] = [
     "bare",
@@ -104,6 +103,7 @@ pub const ORC_TRAPPINGS: [&str; 28] = [
     "censer",
 ];
 
+/// The goblins' trappings, which the look's `trappings` lists beside TRAPPINGS.
 pub const GOBLIN_TRAPPINGS: [&str; 25] = [
     "gut",
     "brawn",
@@ -132,6 +132,41 @@ pub const GOBLIN_TRAPPINGS: [&str; 25] = [
     "wrench",
 ];
 
+/// The ogres' trappings, which the look's `trappings` lists beside TRAPPINGS.
+pub const OGRE_TRAPPINGS: [&str; 30] = [
+    "brute-head",
+    "ember-skin",
+    "stone-skin",
+    "bog-touch",
+    "grave-touch",
+    "loincloth",
+    "fat",
+    "ettin",
+    "burlap",
+    "hide",
+    "sewn-bones",
+    "skulls",
+    "scars",
+    "fist-rocks",
+    "rock-net",
+    "rock-sack",
+    "boulder",
+    "fire-spirit",
+    "stone-growth",
+    "pebble-spirit",
+    "weeds",
+    "bog-spirit",
+    "skull-helm",
+    "wisp",
+    "log-club",
+    "tree-club",
+    "femur",
+    "stone-axe",
+    "ember-club",
+    "mud-club",
+];
+
+/// What a troll grows or carries on a person's body (toon/troll.rs).
 pub const TRAPPINGS: [&str; 23] = [
     "moss",
     "trees",

@@ -16,6 +16,7 @@ use super::mesh::{Paint, Wear, dent, worn};
 pub mod beast;
 mod extras;
 pub mod goblin;
+pub mod ogre;
 pub mod orc;
 pub mod troll;
 pub mod undead;
@@ -266,6 +267,22 @@ pub fn shape_of(look: &Look) -> Shape {
         s.torso[2] = s.torso[2].map(|r| r * 1.25);
         s.torso[1] = s.torso[1].map(|r| r * 1.15);
         s.torso[0][1] *= 1.1;
+    }
+    // An ogre's fat: thick everywhere, widest at the waist and hips.
+    if look.trappings.iter().any(|t| t == "fat") {
+        s.limbs = [
+            s.limbs[0] * 1.35,
+            s.limbs[1] * 1.3,
+            s.limbs[2] * 1.4,
+            s.limbs[3] * 1.3,
+        ];
+        s.torso[0] = s.torso[0].map(|r| r * 1.3);
+        s.torso[1] = s.torso[1].map(|r| r * 1.5);
+        // Shoulders out wide, and the arms hang clear of the gut.
+        s.shoulder_width *= 1.3;
+        s.arms_in -= 14.0;
+        s.torso[2] = s.torso[2].map(|r| r * 1.15);
+        s.hand *= 1.15;
     }
     let crown = s.crown;
     s.scaled(look.height as f32 / crown)
@@ -1010,6 +1027,7 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
         metal: color("metal", [0.83, 0.69, 0.31]),
         paint: color("paint", [0.16, 0.29, 0.6]),
         horn: color("horn", [0.85, 0.8, 0.69]),
+        bare_feet: false,
     };
     // A wraith shows no flesh: what would be bare is the dark of its robe.
     let colors = if undead::hooded(look) {
@@ -1024,6 +1042,16 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
     let colors = if look.trappings.iter().any(|t| t == "bare") {
         Colors {
             shirt: colors.skin,
+            ..colors
+        }
+    } else {
+        colors
+    };
+    // One in a loincloth shows it on its legs and feet too.
+    let colors = if look.trappings.iter().any(|t| t == "loincloth") {
+        Colors {
+            trousers: colors.skin,
+            bare_feet: true,
             ..colors
         }
     } else {
@@ -1180,6 +1208,8 @@ struct Colors {
     metal: [f32; 3],
     paint: [f32; 3],
     horn: [f32; 3],
+    /// Bare feet, their skin where boots would be.
+    bare_feet: bool,
 }
 
 /// A bone's place in BONES.
@@ -1247,6 +1277,27 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
         head.part = HEAD_PART;
         head_parts(&mut head, shape, look, &j, armor.head, c);
         undead::carried(&mut b, head, &j, shape);
+    } else if look.trappings.iter().any(|t| t == "ettin") {
+        // Two heads side by side on the shoulders, the right one smaller.
+        for (s, k) in [(1.0f32, 1.0f32), (-1.0, 0.82)] {
+            let mut shape = *shape;
+            shape.head *= k;
+            let mut j = Joints::of(&shape);
+            j.head += Vec3::X * (s * shape.head * 0.48) - up * (shape.head * 0.3);
+            let (base, skin, r) = (j.head, c.skin, shape.head * 0.3);
+            b.tube(
+                base - up * (shape.head * 0.4) - Vec3::X * (s * shape.head * 0.25),
+                base + up * (shape.head * 0.3),
+                Vec3::X,
+                8,
+                &[0.0, 1.0],
+                move |_| (r, r * 0.9),
+                move |_| skin,
+                move |f| if f < 0.5 { one(neck) } else { one(head) },
+                false,
+            );
+            head_parts(&mut b, &shape, look, &j, armor.head, c);
+        }
     } else {
         head_parts(&mut b, shape, look, &j, armor.head, c);
     }
@@ -1265,6 +1316,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     troll::dress(&mut b, shape, look, &j, c);
     goblin::dress(&mut b, shape, look, &j, c);
     orc::dress(&mut b, shape, look, &j, c);
+    ogre::dress(&mut b, shape, look, &j, c);
     b
 }
 
@@ -1790,6 +1842,7 @@ fn leg(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
     b.part = BODY_PART;
     // The boot: soft shoes, leather boots, mail over boots, or greaves and sabatons.
     let (boot, cuff) = match feet {
+        None if c.bare_feet => (c.skin, c.skin),
         None => (BOOTS, BOOTS),
         Some(p) => match p.kind {
             Kind::Chain => (p.main, p.main),
@@ -1799,6 +1852,7 @@ fn leg(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
     let (shaft, top) = match feet.map(|p| p.kind) {
         Some(Kind::Plate) => (1.35, 1.5),
         Some(Kind::Cloth) => (1.12, 1.22),
+        None if c.bare_feet => (0.95, 0.95),
         _ => (1.2, 1.4),
     };
     let feet_part = feet.map_or(BODY_PART, |p| p.part);
@@ -1868,6 +1922,55 @@ fn leg(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
     b.mail = false;
     b.part = BODY_PART;
     b.region = BODY;
+}
+
+/// A small dark eye with a glint, deep in its socket under a heavy brow, `s` its side and `size`
+/// its scale. `slanted` sets an egg into the face, as head_parts does.
+#[allow(clippy::too_many_arguments)]
+fn beady(
+    b: &mut Build,
+    slanted: &impl Fn(&mut Build, f32, f32, f32, Vec3, f32, f32, [f32; 3]),
+    s: f32,
+    ex: f32,
+    ey: f32,
+    h: f32,
+    size: f32,
+    iris: [f32; 3],
+    skin: [f32; 3],
+) {
+    let r = h * 0.032 * size;
+    slanted(
+        b,
+        s,
+        ex,
+        ey,
+        Vec3::new(r * 1.7, r * 1.4, r),
+        0.0,
+        0.6,
+        shade(skin, 0.3),
+    );
+    slanted(b, s, ex, ey, Vec3::splat(r), 0.0, 0.35, shade(iris, 0.35));
+    slanted(
+        b,
+        s,
+        ex + r * 0.3,
+        ey + r * 0.35,
+        Vec3::splat(r * 0.3),
+        0.0,
+        -1.6,
+        [0.95, 0.95, 0.9],
+    );
+    // The brow, a ridge jutting over it.
+    slanted(
+        b,
+        s,
+        ex,
+        ey + r * 1.7,
+        Vec3::new(r * 2.6, r * 0.9, r * 1.3),
+        0.1,
+        0.1,
+        shade(skin, 0.9),
+    );
 }
 
 /// The head: an egg on the neck, wider at the cheeks, with its eyes, brows, nose and ears set into
@@ -1963,6 +2066,10 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                 8,
             );
             b.glowing = false;
+        } else if look.eye_style == "one" {
+            // One eye only, in the middle of the brow, drawn after both sides.
+        } else if look.eye_style == "beady" {
+            beady(b, &slanted, s, ex, ey + h * 0.01, h, eye, iris, skin);
         } else if look.eye_style == "solid" {
             // One solid color glowing almost the whole eye, no white and no pupil, in a dark
             // socket under a heavy brow.
@@ -2044,6 +2151,9 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         b.part = EARS_PART;
         ear(b, look, hc, h, s, side(-h * 0.02), shade(skin, 0.92));
         b.part = HEAD_PART;
+    }
+    if look.eye_style == "one" {
+        beady(b, &slanted, 1.0, 0.0, h * 0.05, h, eye * 1.6, eyes, skin);
     }
     b.part = HORNS_PART;
     horns(b, look, hc, h, c.horn);
