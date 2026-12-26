@@ -44,9 +44,11 @@ pub const EARS: [&str; 11] = [
     "round", "peaked", "pointed", "long", "tipped", "swept", "leaf", "lofty", "trailing", "bear", "bat",
 ];
 /// Noses' shapes.
-pub const NOSE: [&str; 6] = ["human", "long", "broad", "bulbous", "large", "troll"];
+pub const NOSE: [&str; 7] = ["human", "long", "broad", "bulbous", "large", "troll", "flat"];
 /// Tusks' sizes.
-pub const TUSKS: [&str; 3] = ["none", "small", "large"];
+pub const TUSKS: [&str; 4] = ["none", "small", "large", "cheek"];
+/// How eyes are drawn: a ring round a dark pupil, or one solid color, glowing.
+pub const EYE_STYLES: [&str; 2] = ["ring", "solid"];
 /// Snouts over the nose and mouth; a dragon's is a whole head.
 pub const MUZZLE: [&str; 9] = [
     "none", "canine", "dragon", "reptile", "bovine", "frog", "boar", "bear", "insect",
@@ -70,6 +72,9 @@ pub const FLESH: [&str; 20] = [
 pub const HANDS: [&str; 5] = ["hands", "pincers", "claws", "webbed", "great"];
 /// What a troll grows or carries on a person's body (toon/troll.rs).
 /// The goblins' trappings, which the look's `trappings` lists beside TRAPPINGS.
+/// The orcs' trappings, which the look's `trappings` lists beside TRAPPINGS.
+pub const ORC_TRAPPINGS: [&str; 4] = ["bare", "muscle", "piercings", "bones"];
+
 pub const GOBLIN_TRAPPINGS: [&str; 25] = [
     "gut",
     "brawn",
@@ -272,6 +277,8 @@ pub struct Look {
     pub headless: bool,
     /// Whether it's built as a child of its kind: a big head on a round, short body.
     pub young: bool,
+    /// How its eyes are drawn, from EYE_STYLES.
+    pub eye_style: String,
     /// What it grows or carries, from TRAPPINGS.
     pub trappings: Vec<String>,
     /// Armor by slot, in ARMOR_SLOTS' order.
@@ -413,6 +420,7 @@ impl Look {
             sheathed: value.get("sheathed").and_then(Value::as_bool).unwrap_or(false),
             headless: value.get("headless").and_then(Value::as_bool).unwrap_or(false),
             young: value.get("young").and_then(Value::as_bool).unwrap_or(false),
+            eye_style: text("eyeStyle", "ring"),
             trappings: texts("trappings"),
             armor,
             colors,

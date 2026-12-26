@@ -16,6 +16,7 @@ use super::mesh::{Paint, Wear, dent, worn};
 pub mod beast;
 mod extras;
 pub mod goblin;
+pub mod orc;
 pub mod troll;
 pub mod undead;
 
@@ -253,6 +254,18 @@ pub fn shape_of(look: &Look) -> Shape {
         s.chest *= 0.85;
         s.torso = s.torso.map(|t| t.map(|r| r * 1.12));
         s.torso[1] = s.torso[1].map(|r| r * 1.15);
+    }
+    // An orc's arms hang long and thick, its hands near its knees.
+    if look.trappings.iter().any(|t| t == "muscle") {
+        s.upper_arm *= 1.2;
+        s.forearm *= 1.3;
+        s.hand *= 1.2;
+        s.limbs[0] *= 1.45;
+        s.limbs[1] *= 1.5;
+        // And its torso is bulked out, broadest at the chest.
+        s.torso[2] = s.torso[2].map(|r| r * 1.25);
+        s.torso[1] = s.torso[1].map(|r| r * 1.15);
+        s.torso[0][1] *= 1.1;
     }
     let crown = s.crown;
     s.scaled(look.height as f32 / crown)
@@ -930,6 +943,39 @@ pub fn person_mesh(look: &Look) -> BodyMesh {
     person_regions(look).0
 }
 
+/// A person's body for a look, its skin carrying the marks its body's coloration has the shader
+/// draw over skin, such as an orc's mottling and tattoos. `look` is colored, as cast colors it.
+pub fn marked_person_mesh(look: &Look, bodies: &super::bodies::Bodies) -> BodyMesh {
+    let mut mesh = person_mesh(look);
+    let painter = super::paint::Painter::for_look(look, bodies);
+    let marks = painter.shader_marks_of("skin");
+    if marks.is_empty() {
+        return mesh;
+    }
+    let skin = look
+        .colors
+        .iter()
+        .find(|(k, _)| k == "skin")
+        .map(|(_, h)| hex(h).map(|v| v as f32))
+        .unwrap_or([0.92, 0.74, 0.6]);
+    let packed = [0, 1].map(|k| marks.get(k).map_or([0; 4], |m| m.packed(mesh.scale)));
+    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // Skin is the skin color shaded: a share of it, a little either way.
+    let is_skin = |c: [f32; 3]| {
+        let k = dot(c, skin) / dot(skin, skin).max(1e-6);
+        (0.25..=1.25).contains(&k) && (0..3).all(|i| (c[i] - (skin[i] * k).min(1.0)).abs() < 0.004)
+    };
+    let n = mesh.colors.len() / 3;
+    mesh.patterns = (0..n)
+        .map(|i| {
+            let c = [mesh.colors[i * 3], mesh.colors[i * 3 + 1], mesh.colors[i * 3 + 2]];
+            let glows = mesh.glows.get(i).copied().unwrap_or(false);
+            if !glows && is_skin(c) { packed } else { [[0; 4]; 2] }
+        })
+        .collect();
+    mesh
+}
+
 /// A person's body for a look, with each corner's region, as its place in REGIONS.
 pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
     let shape = shape_of(look);
@@ -961,6 +1007,15 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
     let colors = if undead::hooded(look) {
         Colors {
             skin: shade(colors.shirt, 0.45),
+            ..colors
+        }
+    } else {
+        colors
+    };
+    // A bare body shows its skin where a shirt would be.
+    let colors = if look.trappings.iter().any(|t| t == "bare") {
+        Colors {
+            shirt: colors.skin,
             ..colors
         }
     } else {
@@ -1201,6 +1256,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     undead::dress(&mut b, shape, look, &j, c);
     troll::dress(&mut b, shape, look, &j, c);
     goblin::dress(&mut b, shape, look, &j, c);
+    orc::dress(&mut b, shape, look, &j, c);
     b
 }
 
@@ -1899,6 +1955,34 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                 8,
             );
             b.glowing = false;
+        } else if look.eye_style == "solid" {
+            // One solid color glowing almost the whole eye, no white and no pupil, in a dark
+            // socket under a heavy brow.
+            let er = Vec3::new(h * 0.07, h * 0.042, h * 0.03) * eye;
+            slanted(
+                b,
+                s,
+                ex,
+                ey,
+                er * Vec3::new(1.25, 1.45, 1.0),
+                0.22,
+                0.55,
+                shade(skin, 0.3),
+            );
+            // Its own color, glowing: brightened, a red would wash to pink.
+            b.glowing = true;
+            slanted(b, s, ex, ey, er, 0.22, 0.3, iris);
+            b.glowing = false;
+            slanted(
+                b,
+                s,
+                s * h * 0.15,
+                h * 0.1,
+                Vec3::new(h * 0.13, h * 0.045, h * 0.06),
+                0.3,
+                0.3,
+                shade(skin, 0.88),
+            );
         } else if monster {
             // A narrow slit glowing in a dark socket, slanting up and out under a heavy brow.
             let er = Vec3::new(h * 0.075, h * 0.024, h * 0.03) * eye;
@@ -2019,10 +2103,23 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     let tusk = match look.tusks.as_str() {
         "small" => 0.11,
         "large" => 0.2,
+        "cheek" => 0.12,
         _ => 0.0,
     };
     b.part = TUSKS_PART;
-    if tusk > 0.0 {
+    if look.tusks == "cheek" && snout.is_none() {
+        // Small tusks curving out from the cheekbones.
+        for s in [-1.0f32, 1.0] {
+            let (across, high) = (s * h * 0.29, -h * 0.07);
+            let base = hc + x * across + up * high + fwd * (front(across, high) - h * 0.015);
+            let pts = [
+                base,
+                base + (x * (s * 0.9) + fwd * 0.4 + up * 0.05) * (h * 0.06),
+                base + (x * (s * 1.1) + fwd * 0.35 + up * 0.55) * (h * 0.11),
+            ];
+            chain(b, &pts, h * 0.024, h * 0.006, c.horn, jh);
+        }
+    } else if tusk > 0.0 {
         let ivory = c.horn;
         for s in [-1.0f32, 1.0] {
             let (across, high) = (s * h * 0.12, mouth_y - h * 0.03);
@@ -2572,6 +2669,28 @@ fn nose(b: &mut Build, look: &Look, feature: &Feature, h: f32, color: [f32; 3]) 
             -1.8,
             color,
         );
+        return;
+    }
+    // A flat one barely rises from the face, two slits for nostrils.
+    if look.nose == "flat" {
+        feature(
+            b,
+            0.0,
+            -h * 0.08,
+            Vec3::new(h * 0.075, h * 0.04, h * 0.02),
+            0.55,
+            color,
+        );
+        for s in [-1.0f32, 1.0] {
+            feature(
+                b,
+                s * h * 0.028,
+                -h * 0.1,
+                Vec3::new(h * 0.011, h * 0.026, h * 0.012),
+                0.2,
+                [0.08, 0.04, 0.04],
+            );
+        }
         return;
     }
     feature(b, 0.0, -h * 0.09, r, 0.5, color);

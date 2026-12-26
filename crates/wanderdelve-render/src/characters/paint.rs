@@ -378,9 +378,11 @@ pub fn lifted(c: [f32; 3], lift: Option<&str>) -> [f32; 3] {
 /// The shader's styles of mark, by kind, the first of each its default.
 pub const SPOT_STYLES: [&str; 4] = ["round", "rosette", "dapple", "reticulated"];
 pub const PATCH_STYLES: [&str; 3] = ["piebald", "mottled", "splash"];
-pub const STRIPE_STYLES: [&str; 5] = ["tiger", "mackerel", "bands", "brindle", "dorsal"];
+pub const STRIPE_STYLES: [&str; 7] = [
+    "tiger", "mackerel", "bands", "brindle", "dorsal", "angular", "tattoo",
+];
 
-/// A mark's style's number for the shader: spots 1-4, patches 5-7, stripes 8-12. None for a
+/// A mark's style's number for the shader: spots 1-4, patches 5-7, stripes 8-14. None for a
 /// mark the shader doesn't draw.
 fn shader_kind(mark: &Value) -> Option<u32> {
     let (styles, first): (&[&str], u32) = match mark.get("kind").and_then(Value::as_str)? {

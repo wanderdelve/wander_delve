@@ -19,6 +19,9 @@ pub fn built_apart(look: &Look) -> bool {
         || look.ears == "bat"
         || look.nose == "troll"
         || ["webbed", "great"].contains(&look.hands.as_str())
+        || look.eye_style == "solid"
+        || look.nose == "flat"
+        || look.tusks == "cheek"
 }
 
 /// Whether a look's hands are its own bare skin rather than wrapped, when it wears no gloves.

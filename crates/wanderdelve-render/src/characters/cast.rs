@@ -410,7 +410,7 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Dr
             .and_then(|(name, _)| kit.models.get(&format!("person-{name}")));
         let body = match model {
             Some(model) => super::assemble::put_together(model, &colored, &kit.bodies),
-            None => super::toon::person_mesh(&colored),
+            None => super::toon::marked_person_mesh(&colored, &kit.bodies),
         };
         let mut rig = Rig::new(&body.bones, &look);
         if let Some(baked) = &kit.baked {

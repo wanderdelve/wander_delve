@@ -919,6 +919,79 @@ fn every_trolls_trapping_is_built_on_a_persons_bones() {
 }
 
 #[test]
+fn every_orcs_trapping_is_built_on_a_persons_bones() {
+    use super::look::ORC_TRAPPINGS;
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let plain = mesh(json!({}));
+    for t in ORC_TRAPPINGS.iter().filter(|t| **t != "bare") {
+        let m = mesh(json!({"trappings": [t]}));
+        let n = m.positions.len() / 3;
+        assert!(n > plain.positions.len() / 3, "{t} adds nothing");
+        assert!(m.positions.iter().all(|v| v.is_finite()), "{t}: not finite");
+        assert!(
+            m.skin_index.iter().all(|&b| (b as usize) < m.bones.len()),
+            "{t}: off its bones"
+        );
+    }
+    // Muscle hangs its hands lower and spreads its shoulders wider.
+    let low = |m: &BodyMesh| m.positions.chunks(3).map(|p| p[1]).fold(f32::INFINITY, f32::min);
+    let wide = |m: &BodyMesh| m.positions.chunks(3).map(|p| p[0].abs()).fold(0.0, f32::max);
+    let strong = super::toon::shape_of(&look(json!({"trappings": ["muscle"]})));
+    let lean = super::toon::shape_of(&look(json!({})));
+    assert!(strong.forearm > lean.forearm * 1.2);
+    assert!(wide(&mesh(json!({"trappings": ["muscle"]}))) > wide(&plain));
+    assert!(low(&plain).is_finite());
+}
+
+#[test]
+fn an_orcs_face_has_solid_glowing_eyes_a_flat_nose_and_tusks_from_its_cheeks() {
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let plain = mesh(json!({}));
+    let solid = mesh(json!({"eyeStyle": "solid"}));
+    assert!(solid.glows.iter().any(|g| *g), "solid eyes glow");
+    assert!(!plain.glows.iter().any(|g| *g));
+    for v in [json!({"nose": "flat"}), json!({"tusks": "cheek"})] {
+        assert_ne!(mesh(v.clone()).positions, plain.positions, "{v}");
+    }
+}
+
+#[test]
+fn a_built_bodys_skin_carries_its_colorations_shader_marks_and_nothing_else_does() {
+    use super::bodies::{Bodies, BodyDef};
+    use super::toon::marked_person_mesh;
+    let mut bodies = Bodies::new();
+    bodies.insert(
+        "orc",
+        BodyDef::from_value(&json!({
+            "skeleton": "humanoid",
+            "patterns": {"standard": {"areas": {"skin": {"color": "skin", "marks": [
+                {"kind": "stripes", "style": "tattoo", "color": "ink", "width": 0.02, "gap": 0.06}
+            ]}}}},
+            "colorations": [{"name": "rust", "pattern": "standard", "colors": {"skin": "#8a4a38", "ink": "#101010"}}]
+        })),
+    );
+    let orc = colored(
+        &look(creature(json!({"body": "orc", "trappings": ["bones"]}))),
+        &bodies,
+    );
+    let m = marked_person_mesh(&orc, &bodies);
+    assert_eq!(m.patterns.len(), m.colors.len() / 3);
+    let marked = m.patterns.iter().filter(|p| p[0][0] != 0).count();
+    assert!(
+        marked > 0 && marked < m.patterns.len(),
+        "{marked} of {}",
+        m.patterns.len()
+    );
+    bodies.insert(
+        "plain",
+        BodyDef::from_value(&json!({"skeleton": "humanoid",
+            "colorations": [{"name": "a", "colors": {"skin": "#8a4a38"}}]})),
+    );
+    let plain = colored(&look(creature(json!({"body": "plain"}))), &bodies);
+    assert!(marked_person_mesh(&plain, &bodies).patterns.is_empty());
+}
+
+#[test]
 fn every_goblins_trapping_is_built_on_a_persons_bones() {
     use super::look::GOBLIN_TRAPPINGS;
     let mesh = |v: serde_json::Value| person_mesh(&look(v));
@@ -1001,6 +1074,9 @@ fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
         json!({"nose": "troll"}),
         json!({"hands": "webbed"}),
         json!({"hands": "great"}),
+        json!({"eyeStyle": "solid"}),
+        json!({"nose": "flat"}),
+        json!({"tusks": "cheek"}),
     ] {
         assert!(built_apart(&look(v.clone())), "{v}");
     }

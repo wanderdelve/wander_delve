@@ -163,3 +163,15 @@ fn a_trolls_trappings_and_youth_are_kept_only_when_given() {
     assert!(plain.get("trappings").is_none());
     assert!(plain.get("young").is_none());
 }
+
+#[test]
+fn an_orcs_eyes_and_trappings_are_kept_only_when_given() {
+    let bodies = sample_bodies();
+    let mut random = lcg(3);
+    let mut resolved = |v: Value| resolve_recipe_value(&v, &bodies, &mut random);
+    let orc = resolved(json!({"eyeStyle": "solid", "trappings": ["muscle", "bones"]}));
+    assert_eq!(orc["eyeStyle"], "solid");
+    assert_eq!(orc["trappings"], json!(["muscle", "bones"]));
+    assert!(resolved(json!({"eyeStyle": "ring"})).get("eyeStyle").is_none());
+    assert!(resolved(json!({"eyeStyle": "starry"})).get("eyeStyle").is_none());
+}

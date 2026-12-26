@@ -43,6 +43,19 @@ fn the_shader_draws_an_areas_spots_patches_and_stripes_and_the_rest_are_painted(
 }
 
 #[test]
+fn tattoos_and_angular_bands_are_the_last_stripe_styles() {
+    let p = painter(
+        json!({"skin": {"color": "skin", "marks": [
+            {"kind": "stripes", "style": "angular", "color": "ink"},
+            {"kind": "stripes", "style": "tattoo", "color": "ink"},
+        ]}}),
+        json!({}),
+    );
+    let marks = p.shader_marks_of("skin");
+    assert_eq!((marks[0].style, marks[1].style), (13, 14));
+}
+
+#[test]
 fn a_mark_left_to_the_shader_isnt_painted_in() {
     let p = painter(
         json!({"coat": {"color": "coat", "marks": [{"kind": "patches", "color": "ink", "amount": 1.0, "size": 5.0}]}}),

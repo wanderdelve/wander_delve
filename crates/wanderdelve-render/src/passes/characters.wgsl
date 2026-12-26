@@ -227,10 +227,119 @@ fn cells(q: vec3<f32>, cover: f32) -> Cells {
     return out;
 }
 
+// The ways a stripe runs at `q`: along it and across it, by its `across` (0 lengthwise, 1 up
+// the body, 2 slanting).
+fn axes(q: vec3<f32>, across: f32) -> vec2<f32> {
+    if across == 1.0 {
+        return vec2<f32>(q.y, q.z);
+    } else if across == 2.0 {
+        return vec2<f32>(q.z + q.y, q.x);
+    }
+    return vec2<f32>(q.z, q.y);
+}
+
+// Angular: tattoo-like bands of sharp chevrons, broken into straight-edged pieces, some pieces
+// doubled by a thin line beside them.
+fn angular(q: vec3<f32>, along: f32, other: f32, width: f32, broken: f32) -> f32 {
+    let zig = abs(fract(other * 0.6 + q.x * 0.35) - 0.5) * 2.0;
+    let u = along + zig * 0.9;
+    let band = floor(u);
+    let into = u - band;
+    let piece = floor(other * 0.6 + q.x * 0.35);
+    let h = cell_hash(vec3<i32>(i32(band), i32(piece), 3));
+    var on = inside(abs(into - 0.5) - width * 0.5);
+    on = max(on, inside(abs(into - 0.5 - width * 0.9) - width * 0.12) * step(0.5, h.y));
+    return on * step(broken, h.x);
+}
+
+// A band `width` wide at the middle of each whole step of `u`.
+fn line_at(u: f32, width: f32) -> f32 {
+    return inside(abs(fract(u) - 0.5) - width * 0.5);
+}
+
+// Tattoos: one of eight motifs, and its width, density and way, picked by the seed, so units
+// wear different ones (with the look's width and breaks as where they start): 0 chevrons,
+// 1 whorls, 2 ruled lines, 3 little shapes, 4 waves, 5 solid blocks, 6 a grid, 7 rows of dots.
+// The mark's share, and its average.
+fn tattoo(q: vec3<f32>, by: vec4<f32>) -> vec2<f32> {
+    let pick = cell_hash(vec3<i32>(i32(by.w), 41, 5));
+    let more = cell_hash(vec3<i32>(i32(by.w), 43, 9));
+    let motif = min(u32(pick.x * 8.0), 7u);
+    let across = floor(by.z / 10.0);
+    let width = clamp(by.y * (0.7 + 0.7 * pick.y), 0.04, 0.6);
+    let broken = clamp((by.z - across * 10.0) * (0.5 + pick.z), 0.0, 0.85);
+    let ax = axes(q, floor(more.x * 3.0));
+    let along = ax.x;
+    let other = ax.y;
+    switch motif {
+        case 0u: {
+            return vec2<f32>(angular(q, along, other, width, broken), width * 0.6);
+        }
+        case 1u: {
+            // Whorls: spirals coiling in from a ring, some places bare.
+            let c = cells(q * 0.6, 0.75);
+            let turn = atan2(c.toward.y, c.toward.z + c.toward.x * 0.5) / 6.2832;
+            let coil = select(1.0, -1.0, c.h.y < 0.5);
+            let on = line_at(c.f1 * 3.2 + turn * coil, width * 1.2) * inside(c.f1 - 0.5);
+            return vec2<f32>(on, width * 0.35);
+        }
+        case 2u: {
+            // Ruled lines: thin straight lines in threes, gaps between the sets, some cut short.
+            let u = along * 2.0;
+            let group = floor(u / 4.0);
+            let on = line_at(u, width * 0.7) * step(fract(u / 4.0), 0.74);
+            let cut = noise(vec3<f32>(group * 2.3, other * 0.7, q.x * 0.7)) < broken;
+            return vec2<f32>(select(on, 0.0, cut), width * 0.4);
+        }
+        case 3u: {
+            // Little shapes: diamonds, triangles and squares, each alone, scattered in rows.
+            let c = cells(q * 1.1, 0.85 - broken * 0.3);
+            let d = c.toward;
+            let r = 0.2 + width * 0.3;
+            var f = abs(d.x) + abs(d.y) + abs(d.z) - r * 1.3;
+            if c.h.z > 0.66 {
+                f = max(max(abs(d.x), abs(d.y)), abs(d.z)) - r;
+            } else if c.h.z > 0.33 {
+                f = max(abs(d.z + d.x) * 0.87 + d.y * 0.5, -d.y) - r * 0.6;
+            }
+            return vec2<f32>(inside(f), 0.15);
+        }
+        case 4u: {
+            // Waves: smooth wavy lines, side by side.
+            let u = along * 1.3 + 0.35 * sin(other * 3.0 + q.x * 1.7);
+            let cut = noise(vec3<f32>(floor(u) * 3.1, other * 0.5, q.x * 0.5)) < broken * 0.8;
+            return vec2<f32>(select(line_at(u, width), 0.0, cut), width * 0.6);
+        }
+        case 5u: {
+            // Solid blocks: great straight-edged areas filled, with a thin bare seam between.
+            let c = cells(q * 0.9, 1.0);
+            let filled = select(0.0, 1.0, c.h.y < 0.12 + 0.2 * (1.0 - broken));
+            return vec2<f32>(filled * (1.0 - inside(c.f2 - c.f1 - 0.05)), 0.4);
+        }
+        case 6u: {
+            // A grid: squares of lines, some squares left out.
+            let a = along * 1.2;
+            let b = (other + q.x * 0.5) * 1.2;
+            let on = max(line_at(a, width * 0.6), line_at(b, width * 0.6));
+            let h = cell_hash(vec3<i32>(i32(floor(a)), i32(floor(b)), 17));
+            return vec2<f32>(on * step(broken * 1.2, h.x), width * 0.6);
+        }
+        default: {
+            // Rows of dots, each row a little along from the last, some rows left out.
+            let u = along * 1.6;
+            let row = floor(u);
+            let v = (other + q.x * 0.5) * 2.4 + row * 0.5;
+            let d = length(vec2<f32>(fract(u) - 0.5, (fract(v) - 0.5) * 0.66));
+            let h = cell_hash(vec3<i32>(i32(row), 23, 5));
+            return vec2<f32>(inside(d - 0.08 - width * 0.3) * step(broken, h.x), 0.2);
+        }
+    }
+}
+
 // How much of the mark's color goes on at rest point `p` (0 to 1), and how far it is blurred
 // to its average where it's smaller than pixels. Styles: spots 1 round, 2 rosette, 3 dapple,
 // 4 reticulated; patches 5 piebald, 6 mottled, 7 splash; stripes 8 tiger, 9 mackerel,
-// 10 bands, 11 brindle, 12 dorsal.
+// 10 bands, 11 brindle, 12 dorsal, 13 angular, 14 tattoo.
 fn marked(p_in: vec3<f32>, scale: f32, by: vec4<f32>, up: f32) -> f32 {
     let style = u32(by.x + 0.5);
     let p = p_in + cell_hash(vec3<i32>(i32(by.w), 7, 13)) * 97.0;
@@ -323,6 +432,17 @@ fn marked(p_in: vec3<f32>, scale: f32, by: vec4<f32>, up: f32) -> f32 {
             }
             m = on;
             average = width * select(0.8, 0.45, style == 11u);
+        }
+        case 13u: {
+            let across = floor(by.z / 10.0);
+            let ax = axes(q, across);
+            m = angular(q, ax.x, ax.y, by.y, by.z - across * 10.0);
+            average = by.y * (1.0 - by.z + across * 10.0) * 0.8;
+        }
+        case 14u: {
+            let t = tattoo(q, by);
+            m = t.x;
+            average = t.y;
         }
         case 12u: {
             // One stripe down the middle of the back.

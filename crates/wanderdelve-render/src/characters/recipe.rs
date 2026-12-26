@@ -20,9 +20,10 @@ use serde_json::{Map, Value, json};
 use super::bodies::Bodies;
 use super::frames::native_height;
 use super::look::{
-    ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, EARS, EXPRESSIONS, FACE, FLESH, GAIT,
-    GOBLIN_TRAPPINGS, HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE, OFFHANDS,
-    PERSON_HAIR, TAIL, TRAPPINGS, TUSKS, UNARMED, WEAPON_STYLES, WEAPONS, WINGS, armor_colors, held,
+    ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, EARS, EXPRESSIONS, EYE_STYLES, FACE,
+    FLESH, GAIT, GOBLIN_TRAPPINGS, HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE,
+    OFFHANDS, ORC_TRAPPINGS, PERSON_HAIR, TAIL, TRAPPINGS, TUSKS, UNARMED, WEAPON_STYLES, WEAPONS, WINGS,
+    armor_colors, held,
 };
 use super::math::is_hex;
 
@@ -307,14 +308,23 @@ pub fn resolve_recipe_value(
     if recipe.get("young").and_then(Value::as_bool) == Some(true) {
         look.insert("young".into(), true.into());
     }
+    // Solid eyes too.
+    if let Some(e) = recipe
+        .get("eyeStyle")
+        .and_then(Value::as_str)
+        .filter(|e| *e != "ring" && EYE_STYLES.contains(e))
+    {
+        look.insert("eyeStyle".into(), e.into());
+    }
     let trappings: Vec<Value> = recipe
         .get("trappings")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter(|t| {
-            t.as_str()
-                .is_some_and(|t| TRAPPINGS.contains(&t) || GOBLIN_TRAPPINGS.contains(&t))
+            t.as_str().is_some_and(|t| {
+                TRAPPINGS.contains(&t) || GOBLIN_TRAPPINGS.contains(&t) || ORC_TRAPPINGS.contains(&t)
+            })
         })
         .cloned()
         .collect();
