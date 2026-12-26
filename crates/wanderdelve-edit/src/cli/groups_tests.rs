@@ -81,6 +81,11 @@ fn units_are_placed_in_a_group_listed_by_it_and_taken_out_of_it() {
     let place = ["unit", "place", "--creature", "goblin", "--at", "2,2", "--y", "0"];
     let a = run(&[&place[..], &["--group", "hall-1"]].concat()).unwrap();
     assert_eq!(a["group"], "hall-1");
+    assert_eq!(
+        a.get("respawn"),
+        None,
+        "it stays dead as long as the dungeon's copies say"
+    );
     assert!(
         run(&[&place[..], &["--group", "attic-1"]].concat()).is_err(),
         "a group the dungeon doesn't have"

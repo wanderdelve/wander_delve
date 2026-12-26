@@ -334,7 +334,10 @@ impl Editing {
         let kind =
             kind.ok_or_else(|| format!("there's no {}", if npc.is_empty() { &creature } else { &npc }))?;
         let mut settings = Map::new();
-        settings.insert("respawn".into(), Value::from(DEFAULT_RESPAWN));
+        // A dungeon's mobs stay dead as long as its copies say, unless given their own.
+        if self.dungeon().is_none() {
+            settings.insert("respawn".into(), Value::from(DEFAULT_RESPAWN));
+        }
         let mut taken = self.taken(KIND);
         let id = match planned {
             Some((id, _)) if taken.contains(id) => return Err(format!("unit {id} is placed already")),
