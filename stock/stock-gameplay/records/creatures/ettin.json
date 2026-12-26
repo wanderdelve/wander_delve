@@ -1,0 +1,24 @@
+{
+  "id": "ettin",
+  "name": "Ettin",
+  "family": "ogres",
+  "creatureType": "giant",
+  "look": {
+    "body": "ettin"
+  },
+  "classification": "elite",
+  "reaction": "hostile",
+  "levels": [34, 44],
+  "attack": {
+    "speed": 2.6
+  },
+  "abilities": ["giant/doubleSwing", "giant/stomp"],
+  "tags": ["melee"],
+  "health": 1.3,
+  "damage": 0.85,
+  "armor": 0.6,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:18:40Z"
+  }
+}

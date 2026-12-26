@@ -4,37 +4,7 @@
   "family": "ogres",
   "creatureType": "humanoid",
   "look": {
-    "body": "ogre",
-    "loadouts": [
-      {
-        "weapon": "maul",
-        "weaponStyle": "crude",
-        "armor": {
-          "chest": {
-            "type": "leather",
-            "style": "tattered"
-          },
-          "shoulders": {
-            "type": "leather",
-            "style": "tattered"
-          }
-        }
-      },
-      {
-        "weapon": "mace",
-        "weaponStyle": "crude",
-        "armor": {
-          "chest": {
-            "type": "leather",
-            "style": "tattered"
-          },
-          "shoulders": {
-            "type": "leather",
-            "style": "tattered"
-          }
-        }
-      }
-    ],
+    "body": "ogre-colossus",
     "scale": 1.2
   },
   "classification": "elite",
@@ -43,7 +13,7 @@
   "attack": {
     "speed": 2.8
   },
-  "abilities": ["humanoid/strike"],
+  "abilities": ["giant/smash", "giant/stomp"],
   "tags": ["melee"],
   "health": 1.25,
   "damage": 0.9,
@@ -51,6 +21,6 @@
   "notes": "Lives in: Ogre mounds, in charge.",
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:18:38Z"
   }
 }

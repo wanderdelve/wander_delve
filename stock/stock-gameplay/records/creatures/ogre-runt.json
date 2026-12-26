@@ -1,0 +1,23 @@
+{
+  "id": "ogre-runt",
+  "name": "Ogre Runt",
+  "family": "ogres",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "ogre-runt"
+  },
+  "reaction": "hostile",
+  "levels": [22, 34],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["humanoid/strike"],
+  "tags": ["melee"],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:18:38Z"
+  }
+}

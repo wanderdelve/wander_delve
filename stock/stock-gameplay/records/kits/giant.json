@@ -223,9 +223,468 @@
           }
         ]
       }
+    },
+    {
+      "id": "spiritsFire",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 20,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 5,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        },
+        "castTime": {
+          "name": "Cast time",
+          "default": 2,
+          "min": 0,
+          "max": 10,
+          "at": ["castTime"]
+        },
+        "range": {
+          "name": "Range",
+          "default": 120,
+          "min": 5,
+          "max": 150,
+          "at": ["range"]
+        }
+      },
+      "ability": {
+        "name": "Spirit's Fire",
+        "description": "Its fire spirit spits flame at the target.",
+        "target": "enemy",
+        "range": 120,
+        "school": "fire",
+        "gcd": 1,
+        "cooldown": 5,
+        "castTime": 2,
+        "speed": 120,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 20
+          }
+        ],
+        "animation": "cast",
+        "visuals": [
+          {
+            "effect": "glow",
+            "when": "cast",
+            "colors": ["#ff6a10", "#ffc040"],
+            "on": "caster",
+            "scale": 0.6,
+            "opacity": 0.5,
+            "duration": "cast"
+          },
+          {
+            "effect": "bolt",
+            "when": "flight",
+            "colors": ["#ff6a10", "#ffc040"],
+            "scale": 0.6
+          },
+          {
+            "effect": "sparks",
+            "when": "impact",
+            "colors": ["#ff6a10", "#ffc040"],
+            "count": 10,
+            "scale": 0.4
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:cast",
+            "when": "cast",
+            "volume": 0.15,
+            "pitchVariation": 0.1
+          },
+          {
+            "sound": "stock-audio:fire",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "spiritsStone",
+      "params": {
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 30,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Spirit's Stone",
+        "description": "Its stone spirit covers it in rock.",
+        "target": "self",
+        "gcd": 1,
+        "cooldown": 30,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "giant/stoneSkin"
+          }
+        ],
+        "animation": "shout",
+        "visuals": [
+          {
+            "effect": "shield",
+            "when": "cast",
+            "colors": ["#6a6a60", "#c0b8a0"],
+            "on": "caster",
+            "scale": 1.1,
+            "opacity": 0.4,
+            "duration": 1
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:impact",
+            "when": "cast",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "spiritsMire",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 6,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 18,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        },
+        "castTime": {
+          "name": "Cast time",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "at": ["castTime"]
+        },
+        "range": {
+          "name": "Range",
+          "default": 120,
+          "min": 5,
+          "max": 150,
+          "at": ["range"]
+        }
+      },
+      "ability": {
+        "name": "Spirit's Mire",
+        "description": "Its bog spirit drags the target into the mud.",
+        "target": "enemy",
+        "range": 120,
+        "school": "nature",
+        "gcd": 1,
+        "cooldown": 18,
+        "castTime": 1,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 6
+          },
+          {
+            "type": "status",
+            "affects": "target",
+            "status": "giant/mudbound"
+          }
+        ],
+        "animation": "cast",
+        "visuals": [
+          {
+            "effect": "swirl",
+            "when": "impact",
+            "colors": ["#3a4a20", "#8a9a50"],
+            "scale": 0.8,
+            "opacity": 0.6,
+            "duration": 0.8
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:shadow",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "spiritsChill",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 10,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 15,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        },
+        "castTime": {
+          "name": "Cast time",
+          "default": 1.5,
+          "min": 0,
+          "max": 10,
+          "at": ["castTime"]
+        },
+        "range": {
+          "name": "Range",
+          "default": 120,
+          "min": 5,
+          "max": 150,
+          "at": ["range"]
+        }
+      },
+      "ability": {
+        "name": "Spirit's Chill",
+        "description": "Its death spirit draws the target's life into it.",
+        "target": "enemy",
+        "range": 120,
+        "school": "shadow",
+        "gcd": 1,
+        "cooldown": 15,
+        "castTime": 1.5,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 10
+          },
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": 10
+          }
+        ],
+        "animation": "cast",
+        "visuals": [
+          {
+            "effect": "beam",
+            "when": "impact",
+            "colors": ["#2a3a4a", "#a0d0e0"],
+            "scale": 0.6,
+            "duration": 0.6,
+            "opacity": 0.6
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:shadow",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "boneRattle",
+      "params": {
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 25,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Bone Rattle",
+        "description": "Shakes its sewn-on bones, scattering those near it.",
+        "target": "none",
+        "school": "shadow",
+        "gcd": 1,
+        "cooldown": 25,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "enemies",
+            "status": "giant/rattled",
+            "radius": 12
+          }
+        ],
+        "animation": "shout",
+        "visuals": [
+          {
+            "effect": "shockwave",
+            "when": "impact",
+            "colors": ["#8a8070", "#e8e0c8"],
+            "on": "caster",
+            "at": "feet",
+            "facing": "ground",
+            "sizeEnd": 24,
+            "lifetime": 0.4,
+            "opacity": 0.6
+          },
+          {
+            "effect": "decal",
+            "when": "impact",
+            "colors": ["#8a8070", "#e8e0c8"],
+            "on": "caster",
+            "radius": 12,
+            "duration": 0.8,
+            "opacity": 0.4
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:impact",
+            "when": "impact",
+            "volume": 0.25,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "doubleSwing",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 10,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 10,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Double Swing",
+        "description": "Both heads swing at once: two blows.",
+        "target": "enemy",
+        "range": "melee",
+        "school": "physical",
+        "gcd": 1,
+        "cooldown": 10,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 10
+          },
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 10
+          }
+        ],
+        "animation": "bigAttack",
+        "visuals": [
+          {
+            "effect": "flare",
+            "when": "impact",
+            "colors": ["#e0c080", "#ffffff"],
+            "scale": 0.4,
+            "opacity": 0.5
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:whoosh",
+            "when": "cast",
+            "volume": 0.2,
+            "pitchVariation": 0.1,
+            "pitch": 0.7
+          },
+          {
+            "sound": "stock-audio:impact",
+            "when": "impact",
+            "volume": 0.3,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
     }
   ],
-  "statuses": [],
+  "statuses": [
+    {
+      "id": "giant/stoneSkin",
+      "name": "Stone Skin",
+      "kind": "buff",
+      "description": "Its spirit's stone covers it: taking 40% less damage.",
+      "duration": 10,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.6
+        }
+      ]
+    },
+    {
+      "id": "giant/mudbound",
+      "name": "Mudbound",
+      "kind": "debuff",
+      "description": "Held fast in bog mud.",
+      "duration": 5,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "control",
+          "control": "root"
+        },
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "damage",
+          "school": "nature",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "giant/rattled",
+      "name": "Rattled",
+      "kind": "debuff",
+      "description": "Fleeing the rattle of bones.",
+      "duration": 3,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "control",
+          "control": "fear"
+        }
+      ]
+    }
+  ],
   "$written": {
     "build": "unknown",
     "at": "2026-12-11T16:41:48Z"

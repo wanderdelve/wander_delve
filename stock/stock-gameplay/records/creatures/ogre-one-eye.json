@@ -1,0 +1,23 @@
+{
+  "id": "ogre-one-eye",
+  "name": "One-Eyed Ogre",
+  "family": "ogres",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "ogre-one-eye"
+  },
+  "reaction": "hostile",
+  "levels": [28, 42],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["giant/smash"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:18:39Z"
+  }
+}

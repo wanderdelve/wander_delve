@@ -1,0 +1,24 @@
+{
+  "id": "ogre-stone-pact",
+  "name": "Stone-Pact Ogre",
+  "family": "ogres",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "ogre-stone-pact"
+  },
+  "reaction": "hostile",
+  "levels": [30, 44],
+  "attack": {
+    "speed": 2.2
+  },
+  "abilities": ["giant/smash", "giant/spiritsStone"],
+  "tags": ["melee"],
+  "health": 0.9,
+  "damage": 0.95,
+  "armor": 1.7,
+  "notes": "Can't do real magic: a stone spirit fights for it, for a share of the kill.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:18:39Z"
+  }
+}

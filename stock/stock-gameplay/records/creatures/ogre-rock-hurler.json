@@ -1,0 +1,22 @@
+{
+  "id": "ogre-rock-hurler",
+  "name": "Ogre Rock-Hurler",
+  "family": "ogres",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "ogre-rock-hurler"
+  },
+  "reaction": "hostile",
+  "levels": [26, 40],
+  "attack": {
+    "speed": 3.0,
+    "range": 90
+  },
+  "abilities": ["giant/boulder"],
+  "tags": ["archer"],
+  "armor": 0.92,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:18:38Z"
+  }
+}
