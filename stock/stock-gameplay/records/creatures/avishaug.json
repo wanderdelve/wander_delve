@@ -1,0 +1,27 @@
+{
+  "id": "avishaug",
+  "name": "Avishaug",
+  "family": "avishaug",
+  "creatureType": "demon",
+  "look": {
+    "body": "avishaug"
+  },
+  "reaction": "hostile",
+  "levels": [32, 46],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["demon/mockingLaugh", "humanoid/strike"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "resists": {
+    "shadow": 25,
+    "holy": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:26:45Z"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "knuckleshaug",
+  "name": "Knuckleshaug",
+  "family": "knuckleshaug",
+  "creatureType": "demon",
+  "look": {
+    "body": "knuckleshaug"
+  },
+  "reaction": "hostile",
+  "levels": [30, 44],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["demon/crush"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "resists": {
+    "shadow": 25,
+    "holy": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:26:45Z"
+  }
+}

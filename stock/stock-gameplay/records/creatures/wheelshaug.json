@@ -1,0 +1,27 @@
+{
+  "id": "wheelshaug",
+  "name": "Wheelshaug",
+  "family": "wheelshaug",
+  "creatureType": "demon",
+  "look": {
+    "body": "wheelshaug"
+  },
+  "reaction": "hostile",
+  "levels": [40, 54],
+  "attack": {
+    "speed": 2.6
+  },
+  "abilities": ["demon/rollOver"],
+  "tags": ["melee"],
+  "health": 1.3,
+  "damage": 0.85,
+  "armor": 0.6,
+  "resists": {
+    "shadow": 25,
+    "holy": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:26:46Z"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "lobeshaug",
+  "name": "Lobeshaug",
+  "family": "lobeshaug",
+  "creatureType": "demon",
+  "look": {
+    "body": "lobeshaug"
+  },
+  "reaction": "hostile",
+  "levels": [34, 48],
+  "attack": {
+    "speed": 2.5,
+    "range": 90,
+    "school": "shadow"
+  },
+  "abilities": ["demon/shriek", "demon/bolt"],
+  "tags": ["caster"],
+  "health": 0.85,
+  "damage": 0.73,
+  "armor": 0.85,
+  "resists": {
+    "shadow": 25,
+    "holy": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:26:47Z"
+  }
+}

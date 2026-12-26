@@ -1,0 +1,27 @@
+{
+  "id": "invershaug",
+  "name": "Invershaug",
+  "family": "invershaug",
+  "creatureType": "demon",
+  "look": {
+    "body": "invershaug"
+  },
+  "reaction": "hostile",
+  "levels": [36, 50],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["demon/kick"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "resists": {
+    "shadow": 25,
+    "holy": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:26:46Z"
+  }
+}
