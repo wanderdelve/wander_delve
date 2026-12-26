@@ -195,3 +195,11 @@ fn a_cultists_trappings_are_kept() {
     let cultist = resolve_recipe_value(&json!({"trappings": kept}), &bodies, &mut random);
     assert_eq!(cultist["trappings"], kept);
 }
+
+#[test]
+fn a_reptiles_eyes_are_kept() {
+    let bodies = sample_bodies();
+    let mut random = lcg(3);
+    let lizard = resolve_recipe_value(&json!({"eyeStyle": "slit"}), &bodies, &mut random);
+    assert_eq!(lizard["eyeStyle"], "slit");
+}

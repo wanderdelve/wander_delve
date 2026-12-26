@@ -19,6 +19,7 @@ mod extras;
 pub mod goblin;
 pub mod ogre;
 pub mod orc;
+pub mod scaled;
 pub mod troll;
 pub mod undead;
 
@@ -1030,6 +1031,7 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
         horn: color("horn", [0.85, 0.8, 0.69]),
         bare_feet: false,
         long_robe: false,
+        reptile: false,
     };
     // A wraith shows no flesh: what would be bare is the dark of its robe.
     let colors = if undead::hooded(look) {
@@ -1056,6 +1058,17 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
             trousers: [0.13, 0.11, 0.1],
             long_robe: true,
             bare_feet: true,
+            ..colors
+        }
+    } else {
+        colors
+    };
+    // The scaled folk go barefoot on a reptile's clawed feet, their legs bare and scaled.
+    let colors = if scaled::is_scaled(look) {
+        Colors {
+            trousers: colors.skin,
+            bare_feet: true,
+            reptile: true,
             ..colors
         }
     } else {
@@ -1227,6 +1240,8 @@ struct Colors {
     /// A cultist's habit: a straight sack of a robe to mid-shin, grimed toward its hem and torn
     /// to strips there, over bare arms and legs bound in rags.
     long_robe: bool,
+    /// A reptile's legs: heavy thighs, slim shins and clawed feet, never in boots.
+    reptile: bool,
 }
 
 /// A bone's place in BONES.
@@ -1271,17 +1286,45 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     // The neck.
     let (neck, head) = (bone("neck_01"), bone("head"));
     let skin = c.skin;
-    b.tube(
-        j.head - up * 0.15,
-        j.head + up * 0.25,
-        Vec3::X,
-        8,
-        &[0.0, 1.0],
-        |_| (0.17, 0.16),
-        |_| skin,
-        move |f| if f < 0.5 { one(neck) } else { one(head) },
-        false,
-    );
+    if scaled::is_scaled(look) {
+        // A reptile's: thick, swelling up into its jaw, its throat pale as its belly.
+        let h = shape.head;
+        let (a, z) = (j.head - up * 0.3, j.head + up * (h * 0.32) + Vec3::Z * (h * 0.06));
+        b.tube(
+            a,
+            z,
+            Vec3::X,
+            10,
+            &[0.0, 0.4, 0.75, 1.0],
+            move |f: f32| (0.22 + (h * 0.3 - 0.22) * f * f, 0.21 + (h * 0.3 - 0.21) * f * f),
+            move |_| skin,
+            move |f: f32| two(neck, head, (1.0 - f).clamp(0.0, 1.0)),
+            false,
+        );
+        let pale = belly(skin);
+        b.egg(
+            (a + z) * 0.5 + up * (h * 0.08) + Vec3::Z * (0.19 + h * 0.08),
+            Vec3::new(h * 0.11, h * 0.26, 0.05),
+            Vec3::X,
+            (up * 0.95 + Vec3::Z * 0.3).normalize(),
+            0.0,
+            pale,
+            head,
+            10,
+        );
+    } else {
+        b.tube(
+            j.head - up * 0.15,
+            j.head + up * 0.25,
+            Vec3::X,
+            8,
+            &[0.0, 1.0],
+            |_| (0.17, 0.16),
+            |_| skin,
+            move |f| if f < 0.5 { one(neck) } else { one(head) },
+            false,
+        );
+    }
     b.part = HEAD_PART;
     if undead::hooded(look) {
         undead::hood(&mut b, shape, &j, c);
@@ -1337,6 +1380,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     orc::dress(&mut b, shape, look, &j, c);
     ogre::dress(&mut b, shape, look, &j, c);
     cult::dress(&mut b, shape, look, &j, c);
+    scaled::dress(&mut b, shape, look, &j, c);
     b
 }
 
@@ -1859,6 +1903,11 @@ fn leg(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
     let (jt, jc, jf, jb) = (n("thigh"), n("calf"), n("foot"), n("ball"));
     let (legs, feet) = (armor.legs, armor.feet);
     let trousers = legs.map_or(c.trousers, |p| p.main);
+    if c.reptile && legs.is_none() {
+        scaled::leg(b, shape, j, c, side);
+        return;
+    }
+    let feet = if c.reptile { None } else { feet };
     let k = bulk(legs);
     if let Some(p) = legs {
         b.part = p.part;
@@ -1951,6 +2000,13 @@ fn leg(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, side
         bones,
         true,
     );
+    if c.reptile {
+        b.mail = false;
+        b.region = BODY;
+        b.part = BODY_PART;
+        scaled::foot(b, shape, j, c, side);
+        return;
+    }
     // The foot, heel to toe, on the ground.
     let ahead = Vec3::new(ball.x - ank.x, 0.0, ball.z - ank.z).normalize_or(fwd);
     let fl = shape.foot;
@@ -2039,9 +2095,16 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     // and a pointed chin taper it in.
     let long = slide(look.face_length, 0.9, 1.1);
     let taper = (0.25 + 0.3 * (0.5 - look.jaw as f32) + 0.15 * look.chin as f32).clamp(0.0, 0.6);
-    let hr = Vec3::new(h * 0.44, h * 0.5 * long, h * 0.46);
+    // A reptile's head runs out into its snout, its eyes on the sides of it, under a low flat
+    // skull.
+    let lizard = reptile_snout(&look.muzzle);
+    let (hr, crown) = if lizard.is_some() {
+        (Vec3::new(h * 0.42, h * 0.42 * long, h * 0.46), h * 0.4)
+    } else {
+        (Vec3::new(h * 0.44, h * 0.5 * long, h * 0.46), h * 0.5)
+    };
     // It grows down from the crown, so the top of the head stays under the hair.
-    let drop = hr.y - h * 0.5;
+    let drop = hr.y - crown;
     b.egg(hc - up * drop, hr, x, up, taper, skin, jh, 14);
     // How far forward the head's surface is at `across` and `high` from its middle.
     let front = |across: f32, high: f32| -> f32 {
@@ -2090,7 +2153,11 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         };
     for s in [-1.0f32, 1.0] {
         let iris = if s > 0.0 { c.other_eye } else { eyes };
-        let (ex, ey) = (s * h * 0.16, h * 0.02);
+        let (ex, ey) = if lizard.is_some() {
+            (s * h * 0.3, h * 0.12)
+        } else {
+            (s * h * 0.16, h * 0.02)
+        };
         if compound {
             // Great glowing compound eyes on the sides of the head.
             b.glowing = true;
@@ -2240,6 +2307,47 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                 0.3,
                 shade(skin, 0.88),
             );
+        } else if look.eye_style == "slit" {
+            // A reptile's: a round iris in a dark lid, a tall slit pupil and a glint, under a
+            // ridge of brow.
+            let er = Vec3::new(h * 0.07, h * 0.055, h * 0.035) * eye;
+            slanted(
+                b,
+                s,
+                ex,
+                ey,
+                er * Vec3::new(1.25, 1.3, 1.0),
+                0.15,
+                0.55,
+                shade(skin, 0.45),
+            );
+            slanted(b, s, ex, ey, er, 0.15, 0.4, iris);
+            feature(
+                b,
+                ex,
+                ey,
+                Vec3::new(er.x * 0.17, er.y * 0.85, er.z),
+                0.25,
+                [0.03, 0.02, 0.02],
+            );
+            feature(
+                b,
+                ex + s * er.x * 0.35,
+                ey + er.y * 0.4,
+                Vec3::splat(er.y * 0.22),
+                -1.9,
+                [0.97, 0.97, 0.95],
+            );
+            slanted(
+                b,
+                s,
+                ex - s * h * 0.01,
+                ey + er.y * 1.25,
+                Vec3::new(h * 0.1, h * 0.035, h * 0.05),
+                0.25,
+                0.3,
+                shade(skin, 0.88),
+            );
         } else if monster {
             // A narrow slit glowing in a dark socket, slanting up and out under a heavy brow.
             let er = Vec3::new(h * 0.075, h * 0.024, h * 0.03) * eye;
@@ -2293,7 +2401,19 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         b.part = EARS_PART;
         let cut = look.trappings.iter().any(|t| t == "no-ears")
             || (s > 0.0 && look.trappings.iter().any(|t| t == "one-ear"));
-        if cut {
+        if lizard.is_some() {
+            // No ear, only its hole behind the eye.
+            b.egg(
+                hc + x * (s * side(h * 0.04) * 0.99) + up * (h * 0.04) - fwd * (h * 0.08),
+                Vec3::new(h * 0.045, h * 0.035, h * 0.02),
+                fwd,
+                up,
+                0.0,
+                shade(skin, 0.35),
+                jh,
+                8,
+            );
+        } else if cut {
             // Cut away: a stump, healed over and sewn round in dark red.
             let at = hc + x * (s * side(-h * 0.02)) - up * (h * 0.02);
             b.ball(
@@ -2462,7 +2582,11 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
     b.part = HORNS_PART;
     horns(b, look, hc, h, c.horn);
     b.part = HEAD_PART;
-    if let Some(m) = &snout {
+    if let Some(len) = lizard {
+        b.part = MUZZLE_PART;
+        reptile_head(b, hc, hr, h, len, skin);
+        b.part = HEAD_PART;
+    } else if let Some(m) = &snout {
         b.part = MUZZLE_PART;
         muzzle_parts(b, m, hc, hr.z, h, skin);
         b.part = HEAD_PART;
@@ -3092,8 +3216,30 @@ fn ear(b: &mut Build, look: &Look, hc: Vec3, h: f32, s: f32, out: f32, color: [f
 }
 
 /// The nose, between the eyes and the mouth: a person's, a broad flat one, a long hooked one, a
-/// bulbous one or a large one.
+/// bulbous one, a large one or a snake's.
 fn nose(b: &mut Build, look: &Look, feature: &Feature, h: f32, color: [f32; 3]) {
+    // A snake's: hardly a bump, two slits for nostrils.
+    if look.nose == "snake" {
+        feature(
+            b,
+            0.0,
+            -h * 0.08,
+            Vec3::new(h * 0.05, h * 0.045, h * 0.02),
+            0.2,
+            color,
+        );
+        for s in [-1.0f32, 1.0] {
+            feature(
+                b,
+                s * h * 0.022,
+                -h * 0.09,
+                Vec3::new(h * 0.01, h * 0.025, h * 0.02),
+                -0.4,
+                shade(color, 0.25),
+            );
+        }
+        return;
+    }
     let r = match look.nose.as_str() {
         "broad" => Vec3::new(h * 0.1, h * 0.065, h * 0.045),
         "bulbous" => Vec3::new(h * 0.08, h * 0.08, h * 0.075),
@@ -3215,7 +3361,7 @@ fn muzzle_of(kind: &str) -> Option<Muzzle> {
                 &[[0.25, 0.05, 0.2, 0.08], [0.75, 0.06, 0.1, 0.05]],
             )
         },
-        "reptile" | "dragon" => Muzzle {
+        "reptile" | "dragon" | "snub" => Muzzle {
             teeth: true,
             ..snout(
                 &[
@@ -3284,6 +3430,129 @@ fn muzzle_of(kind: &str) -> Option<Muzzle> {
         },
         _ => return None,
     })
+}
+
+/// How far a reptile's snout runs out past its face, in its head's heights, for a muzzle that is a
+/// reptile's whole head.
+fn reptile_snout(kind: &str) -> Option<f32> {
+    match kind {
+        "reptile" | "dragon" => Some(0.5),
+        "snub" => Some(0.3),
+        _ => None,
+    }
+}
+
+/// A reptile's belly and throat: its skin, paler and yellower.
+fn belly(skin: [f32; 3]) -> [f32; 3] {
+    [0, 1, 2].map(|k| skin[k] * 0.72 + [0.9, 0.85, 0.7][k] * 0.28)
+}
+
+/// A reptile's snout, run out of the front of a head `h` tall round `hc`, `hr` its egg's radii, `len`
+/// heights past its face: one long wedge from the brow, flat on top and narrowing to the nostrils,
+/// over a lower jaw paler as a belly is, the mouth a dark line along each side with small teeth
+/// under it.
+fn reptile_head(b: &mut Build, hc: Vec3, hr: Vec3, h: f32, len: f32, skin: [f32; 3]) {
+    let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
+    let jh = bone("head");
+    let pale = belly(skin);
+    let ease = |f: f32| 1.0 - (1.0 - f) * (1.0 - f);
+    // The upper snout, from inside the head to its tip.
+    let (a, z) = (
+        hc + fwd * (h * 0.06),
+        hc + fwd * (hr.z + len * h) - up * (h * 0.12),
+    );
+    let upper = move |f: f32| {
+        let t = ease(f);
+        (h * (0.37 - 0.22 * t), h * (0.3 - 0.19 * t))
+    };
+    // The brow between the eyes, running the skull's line down onto the snout.
+    b.egg(
+        hc + fwd * (h * 0.22) + up * (h * 0.17),
+        Vec3::new(h * 0.26, h * 0.2, h * 0.3),
+        x,
+        (up * 0.8 + fwd * 0.6).normalize(),
+        0.0,
+        skin,
+        jh,
+        12,
+    );
+    let along = |f: f32| a + (z - a) * f;
+    b.tube(
+        a,
+        z,
+        x,
+        12,
+        &[0.0, 0.2, 0.4, 0.6, 0.8, 0.92, 1.0],
+        upper,
+        move |_| skin,
+        move |_| one(jh),
+        true,
+    );
+    // The lower jaw, under it from the throat.
+    let (la, lz) = (
+        hc - up * (h * 0.24) + fwd * (h * 0.02),
+        z - up * (h * 0.07) - fwd * (h * 0.03),
+    );
+    b.tube(
+        la,
+        lz,
+        x,
+        12,
+        &[0.0, 0.3, 0.6, 0.85, 1.0],
+        move |f: f32| {
+            let t = ease(f);
+            (h * (0.31 - 0.18 * t), h * (0.16 - 0.09 * t))
+        },
+        move |_| pale,
+        move |_| one(jh),
+        true,
+    );
+    // Its tip rounded off, a little blunt above the nostrils.
+    let (rx, ry) = upper(1.0);
+    b.egg(
+        z - fwd * (ry * 0.2),
+        Vec3::new(rx * 1.02, ry * 1.05, ry * 1.1),
+        x,
+        up,
+        0.0,
+        skin,
+        jh,
+        10,
+    );
+    let dark = shade(skin, 0.3);
+    for s in [-1.0f32, 1.0] {
+        // The mouth's line along the side, from the hinge behind the eye nearly to the tip.
+        let mouth: Vec<Vec3> = (0..=6)
+            .map(|i| {
+                let f = 0.15 + 0.8 * i as f32 / 6.0;
+                let (rx, ry) = upper(f);
+                along(f) + x * (s * rx * 0.86) - up * (ry * 0.55)
+            })
+            .collect();
+        chain(b, &mouth, h * 0.016, h * 0.01, dark, jh);
+        // Small teeth along it.
+        for p in mouth.iter().skip(2).step_by(1).take(4) {
+            cone(
+                b,
+                *p,
+                *p - up * (h * 0.045) + fwd * (h * 0.005),
+                h * 0.018,
+                h * 0.018,
+                [0.92, 0.9, 0.82],
+                jh,
+            );
+        }
+        // A nostril on top near the tip.
+        let (rx, ry) = upper(0.93);
+        b.ball(
+            along(0.93) + x * (s * rx * 0.45) + up * (ry * 0.75),
+            Vec3::new(h * 0.022, h * 0.014, h * 0.03),
+            0.0,
+            dark,
+            jh,
+            6,
+        );
+    }
 }
 
 /// A muzzle on a head `h` tall round `hc`, `depth` from its middle to the face: its snout and

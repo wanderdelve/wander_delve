@@ -1222,3 +1222,55 @@ fn a_habit_is_a_ragged_sack_over_bare_arms() {
         skin(&robe)
     );
 }
+
+#[test]
+fn a_reptiles_head_runs_out_into_its_snout() {
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    // How far forward a mesh reaches.
+    let ahead = |m: &BodyMesh| m.positions.chunks(3).map(|p| p[2]).fold(f32::MIN, f32::max);
+    let plain = mesh(json!({}));
+    let long = mesh(json!({"muzzle": "reptile"}));
+    let snub = mesh(json!({"muzzle": "snub"}));
+    assert!(ahead(&long) > ahead(&snub) && ahead(&snub) > ahead(&plain));
+    for m in [&long, &snub] {
+        assert!(m.positions.iter().all(|v| v.is_finite()));
+        assert!(m.skin_index.iter().all(|&b| (b as usize) < m.bones.len()));
+    }
+    // Slit eyes and a snake's nose are drawn their own way on any face.
+    assert_ne!(mesh(json!({"eyeStyle": "slit"})).positions, plain.positions);
+    assert_ne!(mesh(json!({"nose": "snake"})).positions, plain.positions);
+}
+
+#[test]
+fn the_scaled_folk_go_barefoot_on_clawed_feet() {
+    let shod = |muzzle: &str| {
+        let mut v = armored("leather", &["feet", "hands"]);
+        v["muzzle"] = json!(muzzle);
+        v["colors"] = json!({"skin": "#00ff00"});
+        person_mesh(&look(v))
+    };
+    let (person, lizard) = (shod("none"), shod("reptile"));
+    // How much of a mesh hangs on a bone.
+    let on = |m: &BodyMesh, name: &str| {
+        let b = m.bones.iter().position(|b| b.name == name).unwrap();
+        (0..m.skin_index.len())
+            .filter(|&i| m.skin_index[i] as usize == b && m.skin_weight[i] > 0.0)
+            .count()
+    };
+    // Its toes and claws, and its fingers.
+    assert!(on(&lizard, "ball_l") > on(&person, "ball_l"));
+    assert!(on(&lizard, "hand_l") > on(&person, "hand_l"));
+    // No boots or gloves: its legs, feet and hands are its green skin.
+    let skin = |m: &BodyMesh| {
+        m.colors
+            .chunks(3)
+            .filter(|c| c[1] > c[0] + 0.4 && c[1] > c[2] + 0.4)
+            .count()
+    };
+    assert!(
+        skin(&lizard) > skin(&person) + 500,
+        "{} {}",
+        skin(&lizard),
+        skin(&person)
+    );
+}

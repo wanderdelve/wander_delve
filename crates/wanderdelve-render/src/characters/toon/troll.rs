@@ -19,14 +19,19 @@ pub fn built_apart(look: &Look) -> bool {
         || look.ears == "bat"
         || look.nose == "troll"
         || ["webbed", "great"].contains(&look.hands.as_str())
-        || ["solid", "beady", "one"].contains(&look.eye_style.as_str())
+        || ["solid", "beady", "one", "slit"].contains(&look.eye_style.as_str())
         || look.nose == "flat"
+        || look.nose == "snake"
+        || ["reptile", "dragon", "snub"].contains(&look.muzzle.as_str())
         || look.tusks == "cheek"
 }
 
 /// Whether a look's hands are its own bare skin rather than wrapped, when it wears no gloves.
 pub(super) fn bare_handed(look: &Look) -> bool {
-    ["webbed", "great"].contains(&look.hands.as_str()) || !look.trappings.is_empty() || look.young
+    ["webbed", "great"].contains(&look.hands.as_str())
+        || !look.trappings.is_empty()
+        || look.young
+        || super::scaled::is_scaled(look)
 }
 
 /// How long a person's bones are against a man's.

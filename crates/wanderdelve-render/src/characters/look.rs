@@ -44,15 +44,17 @@ pub const EARS: [&str; 11] = [
     "round", "peaked", "pointed", "long", "tipped", "swept", "leaf", "lofty", "trailing", "bear", "bat",
 ];
 /// Noses' shapes.
-pub const NOSE: [&str; 7] = ["human", "long", "broad", "bulbous", "large", "troll", "flat"];
+pub const NOSE: [&str; 8] = [
+    "human", "long", "broad", "bulbous", "large", "troll", "flat", "snake",
+];
 /// Tusks' sizes.
 pub const TUSKS: [&str; 4] = ["none", "small", "large", "cheek"];
-/// How eyes are drawn: a ring round a dark pupil, one solid color glowing, small and beady, or
-/// one beady eye in the middle of the brow.
-pub const EYE_STYLES: [&str; 4] = ["ring", "solid", "beady", "one"];
-/// Snouts over the nose and mouth; a dragon's is a whole head.
-pub const MUZZLE: [&str; 9] = [
-    "none", "canine", "dragon", "reptile", "bovine", "frog", "boar", "bear", "insect",
+/// How eyes are drawn: a ring round a dark pupil, one solid color glowing, small and beady, one
+/// beady eye in the middle of the brow, or a reptile's with a slit pupil.
+pub const EYE_STYLES: [&str; 5] = ["ring", "solid", "beady", "one", "slit"];
+/// Snouts over the nose and mouth; a dragon's, a reptile's and a short snub one are the whole head.
+pub const MUZZLE: [&str; 10] = [
+    "none", "canine", "dragon", "reptile", "snub", "bovine", "frog", "boar", "bear", "insect",
 ];
 /// Horns.
 pub const HORNS: [&str; 7] = ["none", "small", "bull", "ram", "swept", "antennae", "antlers"];
