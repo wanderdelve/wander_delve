@@ -1,0 +1,104 @@
+//! Tests of the commands for a dungeon's masses.
+
+use clap::Parser;
+use serde_json::json;
+
+use crate::cli::{Cli, run as run_cli};
+
+use crate::cli_tests::{delvedit, hills};
+use crate::dungeons::{DungeonChange, new_dungeon};
+
+#[test]
+fn masses_and_markings_are_added_changed_listed_and_taken_away() {
+    let dir = hills();
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--dungeon", "cellar"]].concat());
+    run(&["graph", "section", "add", "--name", "Floor"]).unwrap();
+    for name in ["Hall", "Tower"] {
+        run(&["graph", "space", "add", "--section", "floor", "--name", name]).unwrap();
+    }
+    run(&["graph", "path", "add", "--between", "hall,tower"]).unwrap();
+
+    let hall = run(&[
+        "mass", "add", "--name", "Hall", "--space", "hall", "--at", "0,0,0", "--size", "40,20", "--height",
+        "16",
+    ])
+    .unwrap();
+    assert_eq!(
+        hall,
+        json!({"id": "hall", "name": "Hall", "space": "hall", "shape": "box", "at": [0.0, 0.0, 0.0],
+               "size": [40.0, 20.0], "height": 16.0})
+    );
+    let tower = run(&[
+        "mass", "add", "--name", "Tower", "--space", "tower", "--at", "40,12,0", "--radius", "10",
+        "--height", "20", "--turn", "15",
+    ])
+    .unwrap();
+    assert_eq!((&tower["shape"], &tower["turn"]), (&json!("round"), &json!(15.0)));
+    let bad = run(&[
+        "mass", "add", "--name", "Shed", "--at", "0,0", "--size", "4,4", "--height", "8",
+    ]);
+    assert!(bad.is_err());
+
+    let mark = run(&[
+        "mass",
+        "mark",
+        "add",
+        "--from",
+        "hall:20,0,0",
+        "--to",
+        "tower:30,12,0",
+        "--kind",
+        "stairs",
+        "--path",
+        "hall-tower",
+    ])
+    .unwrap();
+    assert_eq!(
+        mark,
+        json!({"id": "hall-tower", "kind": "stairs", "path": "hall-tower",
+               "from": {"mass": "hall", "at": [20.0, 0.0, 0.0]},
+               "to": {"mass": "tower", "at": [30.0, 12.0, 0.0]}})
+    );
+    let changed = run(&[
+        "mass",
+        "mark",
+        "change",
+        "--id",
+        "hall-tower",
+        "--kind",
+        "door",
+        "--note",
+        "low",
+    ])
+    .unwrap();
+    assert_eq!(
+        (&changed["kind"], &changed["note"]),
+        (&json!("door"), &json!("low"))
+    );
+    let moved = run(&[
+        "mass",
+        "change",
+        "--id",
+        "hall",
+        "--size",
+        "30,20",
+        "--note",
+        "the squat",
+    ])
+    .unwrap();
+    assert_eq!(moved["size"], json!([30.0, 20.0]));
+
+    let listed = run(&["mass", "list"]).unwrap();
+    assert_eq!(listed["masses"].as_array().unwrap().len(), 2);
+    assert_eq!(listed["marks"].as_array().unwrap().len(), 1);
+    let args = ["delvedit", "graph", "show", f, "--dungeon", "cellar"];
+    let shown = run_cli(Cli::try_parse_from(args).unwrap()).unwrap().text;
+    assert!(shown.contains("masses: Hall (hall)"), "{shown}");
+
+    run(&["mass", "mark", "remove", "--id", "hall-tower"]).unwrap();
+    run(&["mass", "remove", "--id", "tower"]).unwrap();
+    let listed = run(&["mass", "list"]).unwrap();
+    assert_eq!(listed, json!({"masses": [moved], "marks": []}));
+}

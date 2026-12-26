@@ -99,6 +99,7 @@ Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air
 | Where characters start, and ghosts go | `arrival`, `graveyard` |
 | Dungeons | `dungeon add`, `change`, `list` and `remove`. Place things in one with `--dungeon <id>` in place of `--land`, each with its `--y` |
 | A dungeon's graph, its first design stage | `graph section`, `graph space`, `graph path` and `graph route`, each `add`, `change` and `remove`, all with `--dungeon`; `graph show` prints it as an outline, and `graph picture --out FILE.png` draws it |
+| A dungeon's masses, its second design stage | `mass add`, `change`, `remove` and `list`, a box with `--size W,D` or a round with `--radius`, each from a graph `--space`; `mass mark add --from MASS:X,Y,Z --to MASS:X,Y,Z --kind door\|stairs\|hole\|gap --path ID` marks where a way between two goes. All with `--dungeon`; `dungeon change --wall-width` sets how far apart masses go by default |
 | Ways into a dungeon | `portal add` once on a Land and once with `--dungeon`, both with the same `--name`; `portal list`, `change` and `remove` |
 | A dungeon in a package of its own | `portal add` or `linkstone add` with `--open true` in the dungeon's package, which then needs no other end; in the World that plays it, `world join add $W <its end or stone> <package>:<the dungeon's end>`, both open, a portal end joined to a stone bringing you out beside it; `world join list` and `remove` |
 | Linkstones, the glowing spheres you travel between | `linkstone add --name`, on a Land or with `--dungeon`, then `linkstone connect --id --to NAME`; `--title` is what players see it called, and `--arrive` the way they face there; `linkstone list`, `change`, `disconnect` and `remove` |
@@ -174,7 +175,7 @@ delvedit worn add $W --point 820,600 --point 900,600 --point 900,680 --point 820
 | Command | What it finds |
 |---|---|
 | `validate $W --packages $P` | Anything that would stop the package being built |
-| `check ready $W --packages $P` | What can't work as it is: roads, units, caves you can't leave, joins you can't walk through, portals and Linkstones joined to nothing that aren't open, a dungeon's rooms and mobs you can't walk to and its graph's broken routes (`--dungeon ID`), mobs that could attack you where a portal or Linkstone brings you, broken lore links, origins that can't be played, World joins that can't be |
+| `check ready $W --packages $P` | What can't work as it is: roads, units, caves you can't leave, joins you can't walk through, portals and Linkstones joined to nothing that aren't open, a dungeon's rooms and mobs you can't walk to its graph's broken routes, and its spaces with no mass and paths with no marking (`--dungeon ID`), mobs that could attack you where a portal or Linkstone brings you, broken lore links, origins that can't be played, World joins that can't be |
 | `review $W --zone ID --packages $P` | What's wrong in a zone, each with what to do about it. With `--show` it lists its hubs and mobs as they're judged, and with `--professions` whether each profession can level there |
 | `zone check $W --id ID` | A zone's size, hubs and camps against [zone sizes](../../../docs/zones.md), and its neighbours |
 | `check hubs $W --zone ID` | Hubs that can see each other over the ground |

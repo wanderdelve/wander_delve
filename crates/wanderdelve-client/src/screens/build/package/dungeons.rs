@@ -100,6 +100,7 @@ impl DungeonForm {
             time: Some(self.sky.time),
             scenery: Some(self.sky.scenery),
             resettable: Some(self.resettable),
+            wall_width: None,
         }
     }
 

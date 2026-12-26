@@ -24,6 +24,9 @@ mod layout_tests;
 mod looking;
 #[cfg(test)]
 mod looking_tests;
+mod masses;
+#[cfg(test)]
+mod masses_tests;
 mod packages;
 #[cfg(test)]
 mod packages_tests;
@@ -48,6 +51,7 @@ use layout::{
     ZoneCommand, area, location, pin, region, road, route, worn, zone,
 };
 use looking::{Check, Sheet, check, details, get, lights, map, picture, render, sheet, skilling, validate};
+use masses::MassCommand;
 use packages::{DependCommand, DungeonCommand, LandCommand, WorldCommand, depend, dungeon, land, new, world};
 use placing::{
     ArrivalCommand, GraveyardCommand, LinkstoneCommand, LootCommand, ObjectCommand, PortalCommand,
@@ -513,6 +517,11 @@ pub enum Command {
     /// --dungeon.
     #[command(subcommand)]
     Graph(GraphCommand),
+    /// Roughs out a dungeon's masses, its second stage: boxes and rounds at true scale made from its
+    /// graph's spaces, and markings where doors, stairs, holes and gaps between them will go. Each
+    /// command needs --dungeon.
+    #[command(subcommand)]
+    Mass(MassCommand),
     /// Places Linkstones, the glowing spheres you travel between, on a Land or in a dungeon, connects
     /// them to each other, and lists, changes and removes them.
     #[command(subcommand)]
@@ -1144,6 +1153,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Dungeon(c) => dungeon(c),
         Command::Portal(c) => portal(c),
         Command::Graph(c) => graph::graph(c),
+        Command::Mass(c) => masses::mass(c),
         Command::Linkstone(c) => linkstone(c),
         Command::Loot(c) => loot(c),
         Command::SpawnArea(c) => spawn_area(c),

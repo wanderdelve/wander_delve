@@ -624,8 +624,8 @@ fn counted(n: usize, one: &str) -> String {
 
 /// `graph` as an outline to read, for the dungeon called `name`: its sections in order, each space
 /// with the paths that start from it, which are listed once, under the first of their two spaces,
-/// and then its routes, with where each is broken.
-pub fn outline(graph: &Graph, name: &str) -> String {
+/// and then its routes, with where each is broken. A space made into any of `masses` names them.
+pub fn outline(graph: &Graph, name: &str, masses: &[crate::masses::Mass]) -> String {
     let mut out = format!(
         "{name}: {}, {}, {}, {}\n",
         counted(graph.sections.len(), "section"),
@@ -659,6 +659,14 @@ pub fn outline(graph: &Graph, name: &str) -> String {
         }
         out.push_str(&line);
         out.push('\n');
+        let made: Vec<String> = masses
+            .iter()
+            .filter(|m| m.space.as_deref() == Some(id))
+            .map(|m| format!("{} ({})", m.name, m.id))
+            .collect();
+        if !made.is_empty() {
+            out.push_str(&format!("       masses: {}\n", made.join(", ")));
+        }
         let home = graph.section_of(id).map(|s| s.id.as_str());
         for p in &graph.paths {
             let Some(other) = p.other(id) else { continue };

@@ -247,6 +247,9 @@ pub struct DungeonSettings {
     /// Whether players can reset their copies of it, true or false.
     #[arg(long)]
     resettable: Option<bool>,
+    /// How far apart its masses are put by default, feet. Nothing has to keep to it.
+    #[arg(long)]
+    wall_width: Option<f64>,
 }
 
 /// Reads one of `all` by its name, refusing any other.
@@ -272,6 +275,7 @@ impl DungeonSettings {
             time: self.time,
             scenery: self.scenery,
             resettable: self.resettable,
+            wall_width: self.wall_width,
         }
     }
 }

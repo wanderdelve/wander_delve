@@ -45,6 +45,9 @@ pub struct DungeonRow {
     pub sky: DungeonSky,
     /// Whether players can reset their copies of it.
     pub resettable: bool,
+    /// How far apart its masses are put by default, ft. Nothing has to keep to it.
+    #[serde(rename = "wallWidth")]
+    pub wall_width: f64,
 }
 
 /// What to set of a dungeon: each part given.
@@ -60,6 +63,8 @@ pub struct DungeonChange {
     pub time: Option<SkyTime>,
     pub scenery: Option<Scenery>,
     pub resettable: Option<bool>,
+    /// How far apart its masses are put by default, ft.
+    pub wall_width: Option<f64>,
 }
 
 impl DungeonChange {
@@ -105,6 +110,16 @@ impl DungeonChange {
                 settings.insert("sky".into(), json!(sky));
             }
         }
+        if let Some(ft) = self.wall_width {
+            if !(ft.is_finite() && ft > 0.0) {
+                return Err("A dungeon's wall width is over 0 ft.".into());
+            }
+            // As it is unless it says is left unsaid.
+            match ft == wanderdelve_world::masses::WALL_WIDTH_FT {
+                true => settings.remove("wallWidth"),
+                false => settings.insert("wallWidth".into(), ft.into()),
+            };
+        }
         match self.resettable {
             None => {}
             // As it is unless it says is left unsaid.
@@ -137,6 +152,10 @@ impl DungeonRow {
                 .get("resettable")
                 .and_then(Value::as_bool)
                 .unwrap_or(true),
+            wall_width: settings
+                .get("wallWidth")
+                .and_then(Value::as_f64)
+                .unwrap_or(wanderdelve_world::masses::WALL_WIDTH_FT),
         }
     }
 }

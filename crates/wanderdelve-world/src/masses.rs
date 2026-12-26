@@ -13,6 +13,8 @@ pub const MARKS: &str = "mass-marks";
 /// How far outside a mass a point can be and still be in it, ft: a door's mark on its wall, or a
 /// hole's on its ceiling.
 pub const TOUCHING_FT: f64 = 0.5;
+/// A dungeon's wall width, ft, unless its settings say: how far apart masses are put by default.
+pub const WALL_WIDTH_FT: f64 = 2.0;
 /// How many sides a round's outline has when it's drawn or walked.
 pub const ROUND_SIDES: usize = 32;
 

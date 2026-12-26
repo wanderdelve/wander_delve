@@ -241,10 +241,11 @@ pub(super) fn graph(command: GraphCommand) -> Result<Printed> {
         GraphCommand::Show { land, json } => {
             let editing = editing(&land)?;
             let graph = editing.graph().map_err(msg)?;
+            let masses = editing.masses().map_err(msg)?;
             match json {
                 true => Printed::json(&serde_json::to_value(&graph)?),
                 false => Ok(Printed {
-                    text: crate::graph::outline(&graph, editing.place_name()),
+                    text: crate::graph::outline(&graph, editing.place_name(), &masses),
                     wanting: false,
                 }),
             }
