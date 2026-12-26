@@ -102,7 +102,7 @@ fn a_spaces_overlapping_masses_make_one_room_and_two_spaces_masses_are_said() {
 }
 
 #[test]
-fn stairs_climb_at_one_slope_centred_on_their_marking_and_holes_open_the_floor_above() {
+fn stairs_climb_at_one_slope_up_to_their_markings_upper_end_and_holes_open_the_floor_above() {
     let hall = mass("hall", "hall", [0.0, 0.0, 0.0], [60.0, 40.0], 16.0);
     let loft = mass("loft", "loft", [0.0, 20.0, 0.0], [60.0, 40.0], 12.0);
     let stairs = mark("stairs", "hall", [-20.0, 0.0, 0.0], "loft", [0.0, 20.0, 0.0]);
@@ -112,7 +112,7 @@ fn stairs_climb_at_one_slope_centred_on_their_marking_and_holes_open_the_floor_a
     let plan = &drafts[0].plan;
     assert_eq!(
         plan["connections"],
-        json!([{"kind": "stairs", "lower": "f1", "upper": "f2", "foot": [-21.9, -21.0], "head": [1.9, -21.0],
+        json!([{"kind": "stairs", "lower": "f1", "upper": "f2", "foot": [-23.8, -21.0], "head": [0.0, -21.0],
                 "width": super::STAIRS_FT, "rail": true}])
     );
     let pieces = plan["floors"][1]["pieces"].as_array().unwrap();
@@ -127,8 +127,23 @@ fn stairs_climb_at_one_slope_centred_on_their_marking_and_holes_open_the_floor_a
     let stairs = &drafts[0].plan["connections"][0];
     assert_eq!(
         (stairs["foot"][0].clone(), stairs["head"][0].clone()),
-        (json!(-11.9), json!(11.9))
+        (json!(5.2), json!(29.0))
     );
+    // Up into a loft reaching past the hall's east end, 60 ft along, they'd start past the hall,
+    // so they climb from the marking's lower end instead.
+    let over = mass("loft", "loft", [50.0, 20.0, 0.0], [40.0, 40.0], 12.0);
+    let off = mark("stairs", "hall", [29.0, 0.0, 0.0], "loft", [60.0, 20.0, 0.0]);
+    let (drafts, unsettled) = draft(&[hall.clone(), over], std::slice::from_ref(&off), 2.0, "Keep");
+    assert_eq!(whys(&unsettled), []);
+    let stairs = &drafts[0].plan["connections"][0];
+    assert_eq!(
+        (stairs["foot"][0].clone(), stairs["head"][0].clone()),
+        (json!(29.0), json!(52.8))
+    );
+    // A loft too far off for either.
+    let far = mass("loft", "loft", [80.0, 20.0, 0.0], [20.0, 20.0], 12.0);
+    let (_, unsettled) = draft(&[hall.clone(), far], &[off], 2.0, "Keep");
+    assert_eq!(whys(&unsettled), [("hall-loft", "stairs-room")]);
     let up = mark("stairs", "hall", [0.0, 0.0, 0.0], "loft", [0.0, 20.0, 0.0]);
     let (drafts, unsettled) = draft(&[hall, loft], &[up], 2.0, "Keep");
     assert_eq!(whys(&unsettled), [("hall-loft", "stairs-way")]);

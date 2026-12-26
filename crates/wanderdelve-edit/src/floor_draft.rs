@@ -1,12 +1,13 @@
 //! A dungeon's structure plans drafted from its masses, the floor-plan stage's start: a plan for each
-//! structure the masses name, a floor for each height they stand at, its walls as tall as the masses beside them, and a room for each mass or
+//! structure the masses name, a floor for each height they stand at, and a room for each mass or
 //! run of overlapping masses of one space.
 //!
 //! Each mass's floor reaches half a wall-width out past it, so masses a wall-width apart meet, and
 //! a wall runs down the middle of where they meet. A bare edge gets a wall on its outline, half a
-//! wall out. Door and gap markings become openings in the wall between their masses, stairs
-//! markings stairs climbing at 40° across their middles, and hole markings walkable holes in the floor above. What it can't settle it
-//! leaves out and says, never guessing.
+//! wall out, and each wall stands as tall as the tallest mass beside it. Door and gap markings
+//! become openings in the wall between their masses, stairs markings stairs climbing at 40° along
+//! them, and hole markings walkable holes in the floor above. What it can't settle it leaves out and
+//! says, never guessing.
 
 use std::collections::BTreeMap;
 
@@ -87,7 +88,8 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
             };
             match k.kind {
                 MarkKind::Stairs => {
-                    // At STAIRS_DEG always, centred on the marking's middle, running its way.
+                    // At STAIRS_DEG always, along the marking's line: up to its upper end, or else up
+                    // from its lower end, whichever stands on both floors.
                     let (dx, dz) = (high.1[0] - low.1[0], high.1[2] - low.1[2]);
                     let run = dx.hypot(dz);
                     if run < NEAR {
@@ -103,14 +105,35 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
                         continue;
                     }
                     let climb = floors[high.0].y - floors[low.0].y;
-                    let half = climb / STAIRS_DEG.to_radians().tan() / 2.0 / run;
-                    let middle = [(low.1[0] + high.1[0]) / 2.0, (low.1[2] + high.1[2]) / 2.0];
+                    let long = climb / STAIRS_DEG.to_radians().tan();
+                    let (ux, uz) = (dx / run, dz / run);
+                    let on =
+                        |n: usize, p: [f64; 2]| floors[n].masses.iter().any(|m| off_mass(m, p) <= wall / 2.0);
+                    let up_to = [high.1[0], high.1[2]];
+                    let up_from = [low.1[0], low.1[2]];
+                    let ways = [
+                        ([up_to[0] - ux * long, up_to[1] - uz * long], up_to),
+                        (up_from, [up_from[0] + ux * long, up_from[1] + uz * long]),
+                    ];
+                    let Some((foot, head)) = ways.into_iter().find(|&(f, h)| on(low.0, f) && on(high.0, h))
+                    else {
+                        unsettled.push(Unsettled {
+                            structure: String::new(),
+                            kind: "mark",
+                            id: k.id.clone(),
+                            why: "stairs-room",
+                            say: format!(
+                                "its stairs climb {climb:.0} ft, so at {STAIRS_DEG}° they run {long:.0} ft, and neither up to its upper end nor up from its lower end do they start on the floor below and end on the floor above"
+                            ),
+                        });
+                        continue;
+                    };
                     connections.push(json!({
                         "kind": "stairs",
                         "lower": floors[low.0].id,
                         "upper": floors[high.0].id,
-                        "foot": [round(middle[0] - dx * half), round(middle[1] - dz * half)],
-                        "head": [round(middle[0] + dx * half), round(middle[1] + dz * half)],
+                        "foot": [round(foot[0]), round(foot[1])],
+                        "head": [round(head[0]), round(head[1])],
                         "width": STAIRS_FT,
                         "rail": true,
                     }));
