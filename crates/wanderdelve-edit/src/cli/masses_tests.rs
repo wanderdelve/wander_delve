@@ -36,6 +36,16 @@ fn masses_and_markings_are_added_changed_listed_and_taken_away() {
     ])
     .unwrap();
     assert_eq!((&tower["shape"], &tower["turn"]), (&json!("round"), &json!(15.0)));
+    let apart = run(&["mass", "change", "--id", "tower", "--structure", "The tower"]).unwrap();
+    assert_eq!(
+        apart["structure"], "The tower",
+        "it names the structure its plan goes in"
+    );
+    let back = run(&["mass", "change", "--id", "tower", "--structure", ""]).unwrap();
+    assert!(
+        back.get("structure").is_none(),
+        "empty puts it back in the usual one"
+    );
     let bad = run(&[
         "mass", "add", "--name", "Shed", "--at", "0,0", "--size", "4,4", "--height", "8",
     ]);

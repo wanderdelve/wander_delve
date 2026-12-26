@@ -9,6 +9,7 @@ fn mass(shape: Shape, turn: f64) -> Mass {
         id: "hall".into(),
         name: "Hall".into(),
         space: Some("great-hall".into()),
+        structure: None,
         shape,
         at: [10.0, 4.0, 20.0],
         size: Some([40.0, 20.0]),

@@ -114,6 +114,10 @@ pub struct MassSettings {
     /// The graph space it's made from; empty takes it away.
     #[arg(long)]
     space: Option<String>,
+    /// The name of the structure its draft floor plan goes in; empty puts it back in the dungeon's
+    /// usual one.
+    #[arg(long)]
+    structure: Option<String>,
     /// The middle of its floor, X,Y,Z in feet.
     #[arg(long, value_parser = point)]
     at: Option<[f64; 3]>,
@@ -139,6 +143,7 @@ impl MassSettings {
         MassChange {
             name,
             space: self.space,
+            structure: self.structure,
             at: self.at,
             size: self.size,
             radius: self.radius,

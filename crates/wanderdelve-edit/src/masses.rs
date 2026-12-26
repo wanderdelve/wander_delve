@@ -16,6 +16,7 @@ use crate::ready::Found;
 pub struct MassChange {
     pub name: Option<String>,
     pub space: Option<String>,
+    pub structure: Option<String>,
     pub at: Option<[f64; 3]>,
     pub size: Option<[f64; 2]>,
     pub radius: Option<f64>,
@@ -92,6 +93,7 @@ impl Editing {
             id: self.masses_id(MASSES, name, "mass"),
             name: name.trim().to_string(),
             space: None,
+            structure: None,
             shape: Shape::Box,
             at,
             size: None,
@@ -125,6 +127,9 @@ impl Editing {
             {
                 return Err(format!("there's no space {space} in the graph"));
             }
+        }
+        if let Some(structure) = &change.structure {
+            m.structure = given(structure);
         }
         if let Some(at) = change.at {
             m.at = at;

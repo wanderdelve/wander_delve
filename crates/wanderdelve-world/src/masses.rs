@@ -40,6 +40,9 @@ pub struct Mass {
     /// The graph space it's made from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub space: Option<String>,
+    /// The name of the structure its draft floor plan goes in; None for the dungeon's usual one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure: Option<String>,
     #[serde(default)]
     pub shape: Shape,
     /// The middle of its floor, [x, y, z] in feet.
