@@ -1,0 +1,33 @@
+{
+  "id": "cult-seer",
+  "name": "Cult Seer",
+  "family": "cultists",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "cult-seer"
+  },
+  "reaction": "hostile",
+  "levels": [32, 44],
+  "attack": {
+    "speed": 2.5,
+    "range": 90,
+    "school": "shadow"
+  },
+  "abilities": ["cult/foresight", "humanoid/mend"],
+  "tactics": {
+    "type": "priority",
+    "abilities": ["humanoid/mend", "cult/foresight"]
+  },
+  "tags": ["caster", "healer"],
+  "health": 0.85,
+  "damage": 0.73,
+  "armor": 0.85,
+  "resists": {
+    "shadow": 15
+  },
+  "notes": "Worships the void between the stars.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:24:21Z"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "cult-cutter",
+  "name": "Cult Cutter",
+  "family": "cultists",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "cult-cutter"
+  },
+  "reaction": "hostile",
+  "levels": [30, 42],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["cult/boneSaw"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "resists": {
+    "shadow": 15
+  },
+  "notes": "Worships the void between the stars.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:24:20Z"
+  }
+}

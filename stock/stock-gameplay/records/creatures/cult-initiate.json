@@ -1,0 +1,27 @@
+{
+  "id": "cult-initiate",
+  "name": "Cult Initiate",
+  "family": "cultists",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "cult-initiate"
+  },
+  "reaction": "hostile",
+  "levels": [25, 34],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["humanoid/strike"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.8,
+  "resists": {
+    "shadow": 15
+  },
+  "notes": "Worships the void between the stars.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:24:20Z"
+  }
+}

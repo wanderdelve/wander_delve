@@ -1,0 +1,27 @@
+{
+  "id": "cult-tongue-armed",
+  "name": "Tongue-Armed Cultist",
+  "family": "cultists",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "cult-tongue-armed"
+  },
+  "reaction": "hostile",
+  "levels": [34, 46],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["cult/lash"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.8,
+  "resists": {
+    "shadow": 15
+  },
+  "notes": "Worships the void between the stars.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:24:22Z"
+  }
+}

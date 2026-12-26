@@ -1,0 +1,33 @@
+{
+  "id": "cult-reliquary",
+  "name": "Cult Reliquary",
+  "family": "cultists",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "cult-reliquary"
+  },
+  "reaction": "hostile",
+  "levels": [34, 46],
+  "attack": {
+    "speed": 2.5,
+    "range": 90,
+    "school": "shadow"
+  },
+  "abilities": ["cult/relicsMercy", "cult/voidBolt"],
+  "tactics": {
+    "type": "priority",
+    "abilities": ["cult/relicsMercy", "cult/voidBolt"]
+  },
+  "tags": ["caster", "healer"],
+  "health": 0.85,
+  "damage": 0.73,
+  "armor": 0.85,
+  "resists": {
+    "shadow": 15
+  },
+  "notes": "Worships the void between the stars.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:24:21Z"
+  }
+}

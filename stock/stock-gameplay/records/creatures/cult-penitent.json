@@ -1,0 +1,27 @@
+{
+  "id": "cult-penitent",
+  "name": "Cult Penitent",
+  "family": "cultists",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "cult-penitent"
+  },
+  "reaction": "hostile",
+  "levels": [28, 40],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["cult/scourge", "cult/bloodOffering"],
+  "tags": ["melee"],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6,
+  "resists": {
+    "shadow": 15
+  },
+  "notes": "Worships the void between the stars.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:24:20Z"
+  }
+}
