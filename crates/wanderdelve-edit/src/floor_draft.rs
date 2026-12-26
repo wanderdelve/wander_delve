@@ -88,8 +88,9 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
             };
             match k.kind {
                 MarkKind::Stairs => {
-                    // At STAIRS_DEG always, along the marking's line: up to its upper end, or else up
-                    // from its lower end, whichever stands on both floors.
+                    // At STAIRS_DEG always, along the marking's line: a straight flight up to its upper
+                    // end, or up from its lower end, or else a switchback from either, whichever
+                    // stands wholly on the mass below and under the mass above, whose floor it opens.
                     let (dx, dz) = (high.1[0] - low.1[0], high.1[2] - low.1[2]);
                     let run = dx.hypot(dz);
                     if run < NEAR {
@@ -104,39 +105,58 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
                         });
                         continue;
                     }
+                    let (below, above) = match k.from.at[1] <= k.to.at[1] {
+                        true => (a, b),
+                        false => (b, a),
+                    };
                     let climb = floors[high.0].y - floors[low.0].y;
-                    let long = climb / STAIRS_DEG.to_radians().tan();
-                    let (ux, uz) = (dx / run, dz / run);
-                    let on =
-                        |n: usize, p: [f64; 2]| floors[n].masses.iter().any(|m| off_mass(m, p) <= wall / 2.0);
-                    let up_to = [high.1[0], high.1[2]];
-                    let up_from = [low.1[0], low.1[2]];
-                    let ways = [
-                        ([up_to[0] - ux * long, up_to[1] - uz * long], up_to),
-                        (up_from, [up_from[0] + ux * long, up_from[1] + uz * long]),
+                    let stairs = Stairs {
+                        way: [dx / run, dz / run],
+                        long: climb / STAIRS_DEG.to_radians().tan(),
+                        width: STAIRS_FT,
+                    };
+                    let fits = |l: &Laid| {
+                        let on = |m: &Mass, p: &[f64; 2]| off_mass(m, *p) <= wall / 2.0;
+                        l.corners.iter().all(|p| on(below, p) && on(above, p))
+                    };
+                    let (top, bottom) = ([high.1[0], high.1[2]], [low.1[0], low.1[2]]);
+                    let laid = [
+                        stairs.straight_to(top),
+                        stairs.straight_from(bottom),
+                        stairs.switchback(bottom, 1.0),
+                        stairs.switchback(top, -1.0),
                     ];
-                    let Some((foot, head)) = ways.into_iter().find(|&(f, h)| on(low.0, f) && on(high.0, h))
-                    else {
+                    let Some(l) = laid.iter().find(|l| fits(l)) else {
                         unsettled.push(Unsettled {
                             structure: String::new(),
                             kind: "mark",
                             id: k.id.clone(),
                             why: "stairs-room",
                             say: format!(
-                                "its stairs climb {climb:.0} ft, so at {STAIRS_DEG}° they run {long:.0} ft, and neither up to its upper end nor up from its lower end do they start on the floor below and end on the floor above"
+                                "its stairs climb {climb:.0} ft, so at {STAIRS_DEG}° they run {:.0} ft, or {:.0} ft as a switchback, and neither fits in {} under {}",
+                                stairs.long,
+                                stairs.long / 2.0 + stairs.width,
+                                below.name,
+                                above.name
                             ),
                         });
                         continue;
                     };
-                    connections.push(json!({
+                    let point = |p: [f64; 2]| json!([round(p[0]), round(p[1])]);
+                    let mut c = json!({
                         "kind": "stairs",
                         "lower": floors[low.0].id,
                         "upper": floors[high.0].id,
-                        "foot": [round(foot[0]), round(foot[1])],
-                        "head": [round(head[0]), round(head[1])],
+                        "foot": point(l.foot),
+                        "head": point(l.head),
                         "width": STAIRS_FT,
                         "rail": true,
-                    }));
+                    });
+                    if let Some(landing) = l.landing {
+                        c["shape"] = json!("switchback");
+                        c["landing"] = point(landing);
+                    }
+                    connections.push(c);
                 }
                 MarkKind::Hole => {
                     let [x, _, z] = *high.1;
@@ -227,6 +247,75 @@ fn shifted_mark(k: &Mark, at: [f64; 3]) -> Mark {
         end.at = [end.at[0] - at[0], end.at[1] - at[1], end.at[2] - at[2]];
     }
     k
+}
+
+/// Stairs to be laid: the way they climb, how far a straight flight runs, and how wide a flight is.
+struct Stairs {
+    way: [f64; 2],
+    long: f64,
+    width: f64,
+}
+
+/// Stairs laid: their foot, head and a switchback's landing, and the corners of all they cover.
+struct Laid {
+    foot: [f64; 2],
+    head: [f64; 2],
+    landing: Option<[f64; 2]>,
+    corners: Vec<[f64; 2]>,
+}
+
+impl Stairs {
+    fn at(&self, from: [f64; 2], along: f64, across: f64) -> [f64; 2] {
+        let [ux, uz] = self.way;
+        [
+            from[0] + ux * along - uz * across,
+            from[1] + uz * along + ux * across,
+        ]
+    }
+
+    fn straight(&self, foot: [f64; 2]) -> Laid {
+        let head = self.at(foot, self.long, 0.0);
+        let half = self.width / 2.0;
+        Laid {
+            foot,
+            head,
+            landing: None,
+            corners: vec![
+                self.at(foot, 0.0, -half),
+                self.at(foot, 0.0, half),
+                self.at(head, 0.0, half),
+                self.at(head, 0.0, -half),
+            ],
+        }
+    }
+
+    /// A straight flight whose head is at `head`.
+    fn straight_to(&self, head: [f64; 2]) -> Laid {
+        self.straight(self.at(head, -self.long, 0.0))
+    }
+
+    /// A straight flight whose foot is at `foot`.
+    fn straight_from(&self, foot: [f64; 2]) -> Laid {
+        self.straight(foot)
+    }
+
+    /// A switchback whose foot and head are either side of `end`, its flights running from there the
+    /// way it climbs, or back the other way for `ahead` -1, to a landing as deep as a flight's wide.
+    fn switchback(&self, end: [f64; 2], ahead: f64) -> Laid {
+        let w = self.width;
+        let reach = ahead * (self.long / 2.0 + w);
+        Laid {
+            foot: self.at(end, 0.0, -w / 2.0),
+            head: self.at(end, 0.0, w / 2.0),
+            landing: Some(self.at(end, reach, 0.0)),
+            corners: vec![
+                self.at(end, 0.0, -w),
+                self.at(end, 0.0, w),
+                self.at(end, reach, w),
+                self.at(end, reach, -w),
+            ],
+        }
+    }
 }
 
 /// A floor of the draft: the masses at one floor height, and how tall its walls stand, the

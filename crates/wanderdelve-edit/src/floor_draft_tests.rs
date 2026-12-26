@@ -129,18 +129,47 @@ fn stairs_climb_at_one_slope_up_to_their_markings_upper_end_and_holes_open_the_f
         (stairs["foot"][0].clone(), stairs["head"][0].clone()),
         (json!(5.2), json!(29.0))
     );
-    // Up into a loft reaching past the hall's east end, 60 ft along, they'd start past the hall,
-    // so they climb from the marking's lower end instead.
+    // Up into a loft reaching past the hall's east end, from the hall's east wall, they'd stand past
+    // the hall, either way.
     let over = mass("loft", "loft", [50.0, 20.0, 0.0], [40.0, 40.0], 12.0);
-    let off = mark("stairs", "hall", [29.0, 0.0, 0.0], "loft", [60.0, 20.0, 0.0]);
-    let (drafts, unsettled) = draft(&[hall.clone(), over], std::slice::from_ref(&off), 2.0, "Keep");
+    let off = mark("stairs", "hall", [29.0, 0.0, 0.0], "loft", [40.0, 20.0, 0.0]);
+    let (_, unsettled) = draft(&[hall.clone(), over], std::slice::from_ref(&off), 2.0, "Keep");
+    assert_eq!(whys(&unsettled), [("hall-loft", "stairs-room")]);
+    assert!(
+        unsettled[0].say.contains("neither fits in HALL under LOFT"),
+        "{}",
+        unsettled[0].say
+    );
+    // 40 ft up runs 47.7 ft, longer than a 40 ft room, so they turn back on a landing.
+    let room = mass("room", "room", [0.0, 0.0, 0.0], [40.0, 40.0], 40.0);
+    let top = mass("top", "top", [0.0, 40.0, 0.0], [40.0, 40.0], 12.0);
+    let up = mark("stairs", "room", [-15.0, 0.0, 0.0], "top", [-10.0, 40.0, 0.0]);
+    let (drafts, unsettled) = draft(&[room, top], &[up], 2.0, "Keep");
     assert_eq!(whys(&unsettled), []);
     let stairs = &drafts[0].plan["connections"][0];
+    let x0 = drafts[0].at[0];
+    let x = |v: &Value| v[0].as_f64().unwrap() + x0;
+    assert_eq!(stairs["shape"], "switchback");
     assert_eq!(
-        (stairs["foot"][0].clone(), stairs["head"][0].clone()),
-        (json!(29.0), json!(52.8))
+        (x(&stairs["foot"]), x(&stairs["head"])),
+        (-15.0, -15.0),
+        "side by side"
     );
-    // A loft too far off for either.
+    assert_eq!(
+        x(&stairs["landing"]),
+        16.8,
+        "half the run and a flight's width on"
+    );
+    assert_eq!(
+        stairs["head"][1].as_f64().unwrap() - stairs["foot"][1].as_f64().unwrap(),
+        super::STAIRS_FT
+    );
+    // Nor do they run out under the walls of a room above too small to hold them.
+    let room = mass("room", "room", [0.0, 0.0, 0.0], [40.0, 40.0], 40.0);
+    let nook = mass("top", "top", [-15.0, 40.0, 0.0], [10.0, 40.0], 12.0);
+    let up = mark("stairs", "room", [-15.0, 0.0, 0.0], "top", [-12.0, 40.0, 0.0]);
+    let (_, unsettled) = draft(&[room, nook], &[up], 2.0, "Keep");
+    assert_eq!(whys(&unsettled), [("room-top", "stairs-room")]);
     let far = mass("loft", "loft", [80.0, 20.0, 0.0], [20.0, 20.0], 12.0);
     let (_, unsettled) = draft(&[hall.clone(), far], &[off], 2.0, "Keep");
     assert_eq!(whys(&unsettled), [("hall-loft", "stairs-room")]);
