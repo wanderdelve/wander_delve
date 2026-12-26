@@ -21,6 +21,9 @@ mod graph_tests;
 mod ground;
 #[cfg(test)]
 mod ground_tests;
+mod groups;
+#[cfg(test)]
+mod groups_tests;
 mod layout;
 #[cfg(test)]
 mod layout_tests;
@@ -50,6 +53,7 @@ use definitions::DefinitionCommand;
 use floor_plans::FloorPlanCommand;
 use graph::GraphCommand;
 use ground::{WaterCommand, apply_op, erode, run_ops, water};
+use groups::GroupCommand;
 use layout::{
     AreaCommand, LocationCommand, PinCommand, RegionCommand, RoadCommand, RouteCommand, WornCommand,
     ZoneCommand, area, location, pin, region, road, route, worn, zone,
@@ -531,6 +535,10 @@ pub enum Command {
     /// --dungeon.
     #[command(subcommand)]
     FloorPlan(FloorPlanCommand),
+    /// Sets out a dungeon's groups and patrols, its fourth stage: where each fight will be, with an
+    /// aggro radius, a difficulty and tags, before any unit is placed. Each command needs --dungeon.
+    #[command(subcommand)]
+    Group(GroupCommand),
     /// Places Linkstones, the glowing spheres you travel between, on a Land or in a dungeon, connects
     /// them to each other, and lists, changes and removes them.
     #[command(subcommand)]
@@ -1164,6 +1172,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graph(c) => graph::graph(c),
         Command::Mass(c) => masses::mass(c),
         Command::FloorPlan(c) => floor_plans::floor_plan(c),
+        Command::Group(c) => groups::group(c),
         Command::Linkstone(c) => linkstone(c),
         Command::Loot(c) => loot(c),
         Command::SpawnArea(c) => spawn_area(c),
