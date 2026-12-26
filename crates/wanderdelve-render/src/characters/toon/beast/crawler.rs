@@ -117,7 +117,7 @@ pub fn mesh(sp: &CrawlerShape, painter: &Painter, bones: &[Bone]) -> BodyMesh {
             let crab_k = match kind {
                 "crab" => 1.2,
                 // A beetle's legs are slight beside its shell.
-                "beetle" => 0.6,
+                "beetle" => 0.38,
                 _ => 1.0,
             };
             let r = [0.17, 0.14, 0.11, 0.07, 0.02].map(|r| r * limb * crab_k);
@@ -536,20 +536,20 @@ pub fn mesh(sp: &CrawlerShape, painter: &Painter, bones: &[Bone]) -> BodyMesh {
         "beetle" => {
             blob(
                 &mut b,
-                Vec3::new(0.0, y + 0.12, 0.55),
+                Vec3::new(0.0, y + 0.06, 0.55),
                 fwd,
                 0.9,
-                0.68 * bd,
-                0.46 * bd,
+                0.72 * bd,
+                0.38 * bd,
                 0.5,
                 move |_| one(pelvis),
                 "carapace",
             );
             blob(
                 &mut b,
-                Vec3::new(0.0, y + 0.06, 1.15),
+                Vec3::new(0.0, y + 0.0, 1.12),
                 fwd,
-                0.62,
+                0.6,
                 0.42 * body_k,
                 0.32 * body_k,
                 0.5,
@@ -558,11 +558,11 @@ pub fn mesh(sp: &CrawlerShape, painter: &Painter, bones: &[Bone]) -> BodyMesh {
             );
             blob(
                 &mut b,
-                Vec3::new(0.0, y - 0.05, -0.85),
+                Vec3::new(0.0, y - 0.08, -0.8),
                 fwd,
-                1.9,
-                0.74 * bd,
-                0.46 * bd,
+                2.1,
+                0.76 * bd,
+                0.36 * bd,
                 0.45,
                 move |_| one(abdomen),
                 "dark",
@@ -570,15 +570,19 @@ pub fn mesh(sp: &CrawlerShape, painter: &Painter, bones: &[Bone]) -> BodyMesh {
             // The wing cases: one smooth dome, broadest at the shoulders, split down the middle so
             // each half lifts on its own bone.
             let (kl, kr) = (ix("shell_l"), ix("shell_r"));
+            // A long low oval from the shield to the tail, broadest just behind its middle.
+            let (shell_at, shell_dir, shell_len) =
+                (Vec3::new(0.0, y + 0.04, -0.75), Vec3::new(0.0, -0.03, 1.0), 2.6);
+            let (shell_wide, shell_high, shell_broadest) = (0.9 * bd, 0.5 * bd, 0.42);
             let first = b.corners.len();
             blob(
                 &mut b,
-                Vec3::new(0.0, y + 0.16, -0.8),
-                Vec3::new(0.0, -0.06, 1.0),
-                2.15,
-                0.84 * bd,
-                0.66 * bd,
-                0.38,
+                shell_at,
+                shell_dir,
+                shell_len,
+                shell_wide,
+                shell_high,
+                shell_broadest,
                 move |_| one(kl),
                 "elytra",
             );
@@ -592,14 +596,13 @@ pub fn mesh(sp: &CrawlerShape, painter: &Painter, bones: &[Bone]) -> BodyMesh {
             let seam: Vec<Vec3> = (1..12)
                 .map(|i| {
                     let f = i as f32 / 12.0;
-                    let g = if f < 0.38 {
-                        0.5 * f / 0.38
+                    let g = if f < shell_broadest {
+                        0.5 * f / shell_broadest
                     } else {
-                        0.5 + 0.5 * (f - 0.38) / 0.62
+                        0.5 + 0.5 * (f - shell_broadest) / (1.0 - shell_broadest)
                     };
-                    let r = (PI * g).sin().max(0.0).powf(0.7) * 0.66 * bd;
-                    let along = Vec3::new(0.0, -0.06, 1.0).normalize();
-                    let c = Vec3::new(0.0, y + 0.16, -0.8) + along * (2.15 * (f - 0.5));
+                    let r = (PI * g).sin().max(0.0).powf(0.7) * shell_high;
+                    let c = shell_at + shell_dir.normalize() * (shell_len * (f - 0.5));
                     c + up * (r + 0.005)
                 })
                 .collect();
