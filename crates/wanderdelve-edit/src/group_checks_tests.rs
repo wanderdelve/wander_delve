@@ -179,3 +179,20 @@ fn check_ready_lists_the_noted_without_failing_for_them() {
     let out = crate::cli_tests::delvedit(&args).unwrap();
     assert_eq!(out["noted"][0]["why"], json!("off-tags"));
 }
+
+#[test]
+fn a_dungeons_not_ready_items_each_carry_their_stage_in_stage_order() {
+    let (dir, mut e) = keep();
+    e.read_biomes(&[dir.path().join("none")]).unwrap();
+    e.add_group([0.0, 0.0, 100.0], &GroupChange::default()).unwrap();
+    let found = e.not_ready().unwrap();
+    let stages: Vec<&str> = found.iter().map(|f| f.stage).collect();
+    let order = |s: &str| crate::ready::STAGES.iter().position(|t| *t == s).unwrap();
+    assert!(
+        stages.windows(2).all(|w| order(w[0]) <= order(w[1])),
+        "{stages:?}"
+    );
+    for stage in ["masses", "groups"] {
+        assert!(stages.contains(&stage), "{stages:?}");
+    }
+}

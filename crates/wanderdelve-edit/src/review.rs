@@ -292,6 +292,7 @@ fn mob_problems(mobs: &[MobReview], levels: Option<[i64; 2]>) -> Vec<Found> {
             };
             Found {
                 kind: "unit",
+                stage: "",
                 id: mobs[0].id.clone(),
                 name: match count {
                     1 => name.to_string(),
@@ -342,6 +343,7 @@ fn pack_problems(units: &[Unit]) -> Vec<Found> {
             let (a, b) = nearest.expect("a group has someone in it");
             out.push(Found {
                 kind: "unit",
+                stage: "",
                 id: a.id.clone(),
                 name: format!("pack {pack}"),
                 why: "spread".into(),

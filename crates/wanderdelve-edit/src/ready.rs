@@ -22,12 +22,23 @@ use crate::catalog::Catalog;
 use crate::outlines::inside;
 use crate::roads::Why;
 
+/// A dungeon's design stages, in order, then play: the ways through it, portals and the like.
+pub const STAGES: [&str; 6] = ["graph", "masses", "floor-plans", "groups", "units", "play"];
+
+/// `found`, each put in `stage`.
+fn staged(stage: &'static str, found: Vec<Found>) -> impl Iterator<Item = Found> {
+    found.into_iter().map(move |f| Found { stage, ..f })
+}
+
 /// Something wrong, to list, go to and draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Found {
     /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, route, space, mass, path, mark, structure, group, lore, origin, join, or in a zone's review also
     /// hub, quest or object.
     pub kind: &'static str,
+    /// Of a dungeon, the design stage it belongs to: one of STAGES.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub stage: &'static str,
     pub id: String,
     pub name: String,
     /// What's wrong, in a word.
@@ -50,21 +61,28 @@ pub struct Found {
 
 impl Editing {
     /// What on the Land isn't ready: its roads, units, caves, their joins, zones, portals and
-    /// Linkstones, in that order. Of a dungeon, its units, portals and Linkstones, the ways
-    /// through it and its graph's broken routes. Last come the mobs that could attack players where they arrive.
+    /// Linkstones, in that order. Last come the mobs that could attack players where they arrive.
+    /// Of a dungeon, each in its stage, in STAGES order: its graph, masses, floor plans, groups,
+    /// units, and in play its portals, Linkstones, ladders, the ways through it and where players
+    /// arrive.
     pub fn not_ready(&mut self) -> Result<Vec<Found>, String> {
         if self.dungeon().is_some() {
-            let mut out = self.units_not_ready();
-            out.extend(self.portals_not_ready());
-            out.extend(self.portal_places_not_ready());
-            out.extend(self.linkstones_not_ready());
-            out.extend(self.ladders_not_ready()?);
-            out.extend(self.dungeon_not_ready()?);
-            out.extend(self.graph_not_ready());
-            out.extend(self.masses_not_ready());
-            out.extend(self.floor_plans_not_ready());
-            out.extend(self.groups_not_ready());
-            out.extend(self.arrivals_not_ready()?);
+            let mut out: Vec<Found> = staged("graph", self.graph_not_ready()).collect();
+            out.extend(staged("masses", self.masses_not_ready()));
+            out.extend(staged("floor-plans", self.floor_plans_not_ready()));
+            let (units, groups): (Vec<Found>, Vec<Found>) = self
+                .groups_not_ready()
+                .into_iter()
+                .partition(|f| f.kind == "unit");
+            out.extend(staged("groups", groups));
+            out.extend(staged("units", self.units_not_ready()));
+            out.extend(staged("units", units));
+            out.extend(staged("play", self.portals_not_ready()));
+            out.extend(staged("play", self.portal_places_not_ready()));
+            out.extend(staged("play", self.linkstones_not_ready()));
+            out.extend(staged("play", self.ladders_not_ready()?));
+            out.extend(staged("play", self.dungeon_not_ready()?));
+            out.extend(staged("play", self.arrivals_not_ready()?));
             return Ok(out);
         }
         let mut out = self.roads_not_ready()?;
@@ -84,7 +102,7 @@ impl Editing {
     /// creatures whose group's tags leave them out.
     pub fn noted(&mut self) -> Vec<Found> {
         match self.dungeon() {
-            Some(_) => self.groups_noted(),
+            Some(_) => staged("units", self.groups_noted()).collect(),
             None => Vec::new(),
         }
     }
@@ -147,6 +165,7 @@ impl Editing {
                 let road = self.road(&c.id).ok()?;
                 Some(Found {
                     kind: "road",
+                    stage: "",
                     name: format!("a {}", c.kind),
                     why: why.into(),
                     say: say.into(),
@@ -199,6 +218,7 @@ impl Editing {
                 };
                 out.push(Found {
                     kind: "cave",
+                    stage: "",
                     id: net.to_string(),
                     name: net.to_string(),
                     why: why.into(),
@@ -236,6 +256,7 @@ impl Editing {
             .filter(|z| z.points.len() >= 3 && !spots.iter().any(|&at| inside(&z.points, at)))
             .map(|z| Found {
                 kind: "zone",
+                stage: "",
                 name: if z.name.is_empty() {
                     "a zone".into()
                 } else {
