@@ -36,8 +36,9 @@ pub struct Line {
     pub width: f64,
 }
 
-/// A name shown at `at`, listed by `order`, highest first, beside its `note`, with `info` shown
-/// when it's picked. Going to it fits `focus` in the view.
+/// A name set out beside the drawing and joined to `at` by a line, listed by `order`, highest
+/// first, beside its `note`, with `info` shown when it's picked. Going to it fits `focus` in the
+/// view.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Label {
     pub name: String,
@@ -48,6 +49,8 @@ pub struct Label {
     pub focus: Vec<[f64; 3]>,
     pub note: String,
     pub order: f64,
+    /// Shown at its spot only while it's pointed at or picked, not set out beside the drawing.
+    pub hover: bool,
 }
 
 /// One of the legend's colours and what it means.

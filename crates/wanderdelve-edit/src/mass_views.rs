@@ -273,6 +273,7 @@ pub fn scene(masses: &[Mass], marks: &[Mark]) -> Scene {
             focus,
             note: format!("{floor} ft"),
             order: floor,
+            hover: false,
         });
     }
     for k in marks {

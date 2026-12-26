@@ -113,6 +113,7 @@ pub fn add_groups(scene: &mut Scene, groups: &[Group], mass_name: impl Fn(&str) 
                 false => g.difficulty.name().to_string(),
             },
             order: g.at[1],
+            hover: true,
         });
     }
     for d in Difficulty::ALL {

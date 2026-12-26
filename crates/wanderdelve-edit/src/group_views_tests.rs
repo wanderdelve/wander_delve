@@ -37,6 +37,7 @@ fn a_group_is_a_disc_as_wide_as_its_radius_labelled_with_what_it_is() {
     );
     let label = &scene.labels[0];
     assert_eq!((label.name.as_str(), label.note.as_str()), ("Hall 1", "deadly"));
+    assert!(label.hover, "named only while it's pointed at");
     assert_eq!(
         label.info,
         [

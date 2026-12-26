@@ -234,6 +234,7 @@ pub fn scene(plans: &Plans) -> Scene {
                 focus: r.outline.iter().map(|&[x, z]| [x, f.y, z]).collect(),
                 note: format!("{} ft", f.y),
                 order: f.y,
+                hover: false,
             });
         }
     }
