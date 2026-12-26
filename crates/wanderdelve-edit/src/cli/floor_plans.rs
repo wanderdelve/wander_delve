@@ -69,7 +69,12 @@ pub fn floor_plan(command: FloorPlanCommand) -> Result<Printed> {
                 .ok()
                 .and_then(|all| all.into_iter().find(|d| d.id == id))
                 .map_or(id, |d| d.name);
-            let scene = crate::plan_views::scene(&plans);
+            let mut scene = crate::plan_views::scene(&plans);
+            let editing = editing(&land)?;
+            let masses = editing.masses().map_err(anyhow::Error::msg)?;
+            let groups = editing.groups().map_err(anyhow::Error::msg)?;
+            let name = |id: &str| crate::mass_views::mass_name(&masses, id);
+            crate::group_views::add_groups(&mut scene, &groups, name);
             std::fs::write(
                 &out,
                 crate::scene_page::page(&format!("{title}: floor plans"), &scene),

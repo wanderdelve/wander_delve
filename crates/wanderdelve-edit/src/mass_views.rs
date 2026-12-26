@@ -8,6 +8,7 @@ use wanderdelve_render::views::View;
 use wanderdelve_world::masses::{Mark, MarkKind, Mass, Shape};
 
 use crate::graph_picture::Canvas;
+use crate::groups::Group;
 use crate::scene_page::{Face, Key, Label, Line, Scene, hex};
 
 /// How wide the overview's camera sees top to bottom, degrees, and how far it looks down from the
@@ -187,10 +188,18 @@ fn overlap(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
-/// The viewer page: `masses` and `marks` drawn whole, to turn, pan and zoom round, each mass
-/// labelled and coloured by its space, under the title `title`.
-pub fn viewer(title: &str, masses: &[Mass], marks: &[Mark]) -> String {
-    crate::scene_page::page(title, &scene(masses, marks))
+/// The viewer page: `masses` and `marks` drawn whole with `groups` on them, to turn, pan and zoom
+/// round, each mass labelled and coloured by its space, under the title `title`.
+pub fn viewer(title: &str, masses: &[Mass], marks: &[Mark], groups: &[Group]) -> String {
+    let mut scene = scene(masses, marks);
+    crate::group_views::add_groups(&mut scene, groups, |id| mass_name(masses, id));
+    crate::scene_page::page(title, &scene)
+}
+
+/// The name of mass `id` among `masses`, or its id where it isn't there.
+pub fn mass_name(masses: &[Mass], id: &str) -> String {
+    let m = masses.iter().find(|m| m.id == id);
+    m.map_or(id, |m| m.name.as_str()).to_string()
 }
 
 /// The scene of `masses` and `marks`: each mass's floor, ceiling and walls, its label over its

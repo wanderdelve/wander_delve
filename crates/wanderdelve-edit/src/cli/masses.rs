@@ -318,7 +318,9 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
                 .ok()
                 .and_then(|all| all.into_iter().find(|d| d.id == id))
                 .map_or(id, |d| d.name);
-            std::fs::write(&out, crate::mass_views::viewer(&title, &masses, &marks))?;
+            let groups = editing.groups().map_err(msg)?;
+            let page = crate::mass_views::viewer(&title, &masses, &marks, &groups);
+            std::fs::write(&out, page)?;
             Printed::json(&json!(out))
         }
     }

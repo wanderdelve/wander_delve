@@ -119,7 +119,7 @@ fn the_viewer_page_holds_every_mass_and_marking_and_nothing_to_download() {
         "kind": "stairs", "from": {"mass": "Hall", "at": [40.0, 0.0, 0.0]},
         "to": {"mass": "Tower", "at": [190.0, 30.0, -100.0]}}))
         .unwrap();
-    let page = viewer("The <Keep>", &masses, std::slice::from_ref(&mark));
+    let page = viewer("The <Keep>", &masses, std::slice::from_ref(&mark), &[]);
     assert!(page.starts_with("<!DOCTYPE html>"));
     assert!(
         page.contains("<title>The &lt;Keep&gt;</title>"),
