@@ -145,3 +145,32 @@ fn a_dungeons_extent_is_the_box_round_its_structures_from_the_lowest_foot() {
     assert!(x1 - x0 < 100.0 && z1 - z0 < 100.0, "a cottage's size");
     assert!((foot - 10.0).abs() <= 2.0, "at the cottage's foot: {foot}");
 }
+
+/// A dungeon of masses alone: a turned hall at y 20 and a round tower over it at y 44.
+#[test]
+fn a_dungeons_masses_are_stood_on_by_their_floors() {
+    let mut world = testing::bare();
+    let mut dungeon = Dungeon::new("keep").unwrap();
+    dungeon.settings = map(json!({"name": "Keep", "levels": [1, 2], "players": 1}));
+    let hall = json!({"id": "hall", "name": "Hall", "at": [0, 20, 0], "size": [60, 20], "height": 20,
+                      "turn": 90});
+    let tower = json!({"id": "tower", "name": "Tower", "shape": "round", "at": [0, 44, 0], "radius": 12,
+                       "height": 30});
+    let broken = json!({"id": "broken", "name": "Broken", "at": [300, 0, 0], "height": 10});
+    for (id, m) in [("hall", hall), ("tower", tower), ("broken", broken)] {
+        dungeon.records.insert("masses", id, map(m)).unwrap();
+    }
+    world.dungeons.insert("keep".into(), dungeon);
+    let (_dir, _, set) = testing::set_with(&mut world);
+    let world = World::read_package(set, "bare").unwrap();
+    let keep = Ground::of_dungeon(world.source.clone(), &world.dungeons["keep"]).unwrap();
+    let stands = |x: f64, z: f64| keep.at(x, z).unwrap().footholds;
+    assert!(
+        stands(0.0, 25.0).iter().any(|y| (y - 20.0).abs() < 0.01),
+        "the hall turned runs along z"
+    );
+    assert!(stands(25.0, 0.0).is_empty(), "nor across x, once turned");
+    let both = stands(0.0, 5.0);
+    assert!(both.iter().any(|y| (y - 20.0).abs() < 0.01) && both.iter().any(|y| (y - 44.0).abs() < 0.01));
+    assert!(stands(300.0, 0.0).is_empty(), "a mass with no size has no floor");
+}

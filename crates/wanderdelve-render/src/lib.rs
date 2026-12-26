@@ -16,6 +16,7 @@ pub mod gpu_times;
 pub mod ground;
 pub mod lighting;
 pub mod looks;
+pub mod masses;
 pub mod objects;
 pub mod offscreen;
 pub mod particles;

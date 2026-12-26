@@ -463,7 +463,8 @@ impl Session {
             .chain(bobber.into_iter().flatten())
             .chain(ring)
             .chain(crate::portals::shapes(&walking.portals))
-            .chain(crate::linkstones::shapes(&walking.linkstones, self.scene.now()));
+            .chain(crate::linkstones::shapes(&walking.linkstones, self.scene.now()))
+            .chain(walking.masses.iter().cloned());
         self.stage.shapes.lock().expect("shapes").extend(shapes);
         let marks = crate::quest_view::marks(rect.height(), &self.scene, &self.quests, &standing, &camera);
         self.picture(shared, walking, dt, size, camera, sky, marks);

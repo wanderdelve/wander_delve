@@ -524,6 +524,10 @@ impl Session {
             let inside = walking.dungeon.as_ref();
             walking.portals = crate::portals::here(source, &self.dungeons, &walking.continent, inside);
             walking.linkstones = crate::linkstones::here(source, &walking.continent, inside);
+            if let Some(dungeon) = inside {
+                let (masses, marks) = wanderdelve_world::masses::masses_in(source, &dungeon.id);
+                walking.masses = wanderdelve_render::masses::shapes(&masses, &marks);
+            }
         }
         for message in &arrived.heard {
             walking.hear(message);

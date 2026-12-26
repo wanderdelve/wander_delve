@@ -631,7 +631,13 @@ impl Ground {
                 None => Vec::new(),
             };
             let slabs = self.source.land_records(&self.continent, "slabs");
-            for (id, v) in slabs.into_iter().chain(of_dungeon("slabs")) {
+            // A dungeon's masses are stood on by their floors.
+            let floors = of_dungeon(wanderdelve_world::masses::MASSES).into_iter();
+            let floors = floors.filter_map(|(id, v)| {
+                let mass: wanderdelve_world::masses::Mass = serde_json::from_value(v).ok()?;
+                mass.refusal().is_none().then(|| (id, mass.floor_slab()))
+            });
+            for (id, v) in slabs.into_iter().chain(of_dungeon("slabs")).chain(floors) {
                 let slab = Slab::read(v).map_err(|e| Error::new(format!("slab {id}: {e}")))?;
                 let home = (
                     (slab.at[0] / PLATE_FT).floor() as i64,

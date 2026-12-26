@@ -4,7 +4,9 @@
 //! Each is a record of the dungeon's own, kept as `masses` and `mass-marks`.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
+
+use crate::source::Source;
 
 /// The records a dungeon's masses are.
 pub const MASSES: &str = "masses";
@@ -15,6 +17,9 @@ pub const MARKS: &str = "mass-marks";
 pub const TOUCHING_FT: f64 = 0.5;
 /// A dungeon's wall width, ft, unless its settings say: how far apart masses are put by default.
 pub const WALL_WIDTH_FT: f64 = 2.0;
+/// How thick a mass's floor is, ft, and its colour.
+pub const FLOOR_FT: f64 = 1.0;
+pub const FLOOR_COLOR: &str = "#b8b1a2";
 /// How many sides a round's outline has when it's drawn or walked.
 pub const ROUND_SIDES: usize = 32;
 
@@ -112,6 +117,20 @@ impl Mass {
                 u.abs() <= w / 2.0 + TOUCHING_FT && v.abs() <= d / 2.0 + TOUCHING_FT
             }
         }
+    }
+
+    /// Its floor as a slab's record, a foot thick, its top face at its floor: what's stood on in
+    /// it.
+    pub fn floor_slab(&self) -> Value {
+        let [x, _, z] = self.at;
+        let outline: Vec<[f64; 2]> = self.outline().iter().map(|[u, v]| [u - x, v - z]).collect();
+        json!({
+            "at": self.at,
+            "outline": outline,
+            "turn": [0.0, 0.0, 0.0],
+            "thickness": FLOOR_FT,
+            "surface": {"preset": "flagstones", "color": FLOOR_COLOR},
+        })
     }
 
     /// How much floor it has, sq ft, on its own.
@@ -218,4 +237,19 @@ impl Mark {
         let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         ((d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt(), d[1])
     }
+}
+
+/// The masses and markings of dungeon `id`, one of the World's, as its package keeps them; those
+/// that can't be read or can't be are left out.
+pub fn masses_in(source: &Source, id: &str) -> (Vec<Mass>, Vec<Mark>) {
+    let masses = source.dungeon_records(id, MASSES).into_iter();
+    let masses: Vec<Mass> = masses
+        .filter_map(|(_, v)| serde_json::from_value::<Mass>(v).ok())
+        .filter(|m| m.refusal().is_none())
+        .collect();
+    let marks = source.dungeon_records(id, MARKS).into_iter();
+    let marks = marks
+        .filter_map(|(_, v)| serde_json::from_value(v).ok())
+        .collect();
+    (masses, marks)
 }

@@ -250,3 +250,52 @@ fn pictures_of_a_portal_in_every_pattern() {
         picture.read(&gpu).save(file).unwrap();
     }
 }
+
+/// Play-tests a dungeon from a spot over `masses`, and gives where the camera is after a while.
+fn camera_after_standing(masses: &[serde_json::Value]) -> glam::Vec3 {
+    let (data, shared) = testing::fresh();
+    let mut package = wanderdelve_source::testing::dungeon_world();
+    let cellar = package
+        .dungeons
+        .get_mut(wanderdelve_source::testing::DUNGEON)
+        .unwrap();
+    for m in masses {
+        let id = m["id"].as_str().unwrap();
+        cellar
+            .records
+            .insert("masses", id, m.as_object().unwrap().clone())
+            .unwrap();
+    }
+    let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+    let world = World::read_package(set, &package.manifest.slug).unwrap();
+    let place = wanderdelve_world::dungeons::ground_name(wanderdelve_source::testing::DUNGEON);
+    let start = Box::new(move || Host::play_test(world, &place, [400.0, 30.0, 400.0]));
+    let mut app = App::new(Start::default(), shared);
+    app.open(PlayingScreen::hosted("Bare", Host::tester(), start));
+    let mut harness = testing::harness(app);
+    let began = Instant::now();
+    while harness.state().shared().view.is_none() {
+        assert!(began.elapsed() < testing::WAIT, "never entered the dungeon");
+        harness.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let standing = Instant::now();
+    while standing.elapsed() < Duration::from_secs(2) {
+        harness.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let at = harness.state().shared().view.as_ref().unwrap().camera.at;
+    drop(data);
+    at
+}
+
+#[test]
+fn a_dungeons_mass_is_stood_on_far_from_its_structures() {
+    let hall = serde_json::json!({"id": "hall", "name": "Hall", "at": [400, 30, 400], "size": [60, 40],
+        "height": 20});
+    let on_it = camera_after_standing(&[hall]);
+    assert!(
+        on_it.y > 30.0 && on_it.y < 60.0,
+        "over the hall's floor: {on_it:?}"
+    );
+}
