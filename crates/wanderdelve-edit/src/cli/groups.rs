@@ -2,7 +2,7 @@
 //! fight will be, how hard and what kind, before any unit is placed.
 
 use super::placing::point;
-use super::{OnLand, Printed, editing, saved};
+use super::{Among, OnLand, Printed, editing, opened_among, saved};
 use crate::groups::{Difficulty, GroupChange};
 use anyhow::Result;
 use clap::Subcommand;
@@ -21,12 +21,18 @@ pub enum GroupCommand {
     Tags {
         #[command(flatten)]
         land: OnLand,
+        /// The installed packages, whose creatures' families are tags too.
+        #[command(flatten)]
+        among: Among,
     },
     /// Adds a group standing at --at, or with --path a patrol, and saves the dungeon. It's named
     /// for the masses it stands in unless --name is given. Prints it.
     Add {
         #[command(flatten)]
         land: OnLand,
+        /// The installed packages, whose creatures' families are tags too.
+        #[command(flatten)]
+        among: Among,
         /// Where it stands, X,Y,Z in feet: a group's middle, or where a patrol starts.
         #[arg(long, value_parser = point, allow_hyphen_values = true)]
         at: [f64; 3],
@@ -40,6 +46,9 @@ pub enum GroupCommand {
     Change {
         #[command(flatten)]
         land: OnLand,
+        /// The installed packages, whose creatures' families are tags too.
+        #[command(flatten)]
+        among: Among,
         #[arg(long)]
         id: String,
         /// Where it stands, X,Y,Z in feet.
@@ -120,29 +129,31 @@ pub(super) fn group(command: GroupCommand) -> Result<Printed> {
             let editing = editing(&land)?;
             Printed::json(&json!(editing.groups().map_err(msg)?))
         }
-        GroupCommand::Tags { land } => {
-            let mut editing = editing(&land)?;
+        GroupCommand::Tags { land, among } => {
+            let mut editing = opened_among(&land, &among)?;
             Printed::json(&json!(editing.group_tags()))
         }
         GroupCommand::Add {
             land,
+            among,
             at,
             name,
             settings,
         } => {
-            let mut editing = editing(&land)?;
+            let mut editing = opened_among(&land, &among)?;
             let change = settings.change(name, None).map_err(msg)?;
             let g = editing.add_group(at, &change).map_err(msg)?;
             saved(editing, serde_json::to_value(g)?)
         }
         GroupCommand::Change {
             land,
+            among,
             id,
             at,
             name,
             settings,
         } => {
-            let mut editing = editing(&land)?;
+            let mut editing = opened_among(&land, &among)?;
             let change = settings.change(name, at).map_err(msg)?;
             let g = editing.change_group(&id, &change).map_err(msg)?;
             saved(editing, serde_json::to_value(g)?)

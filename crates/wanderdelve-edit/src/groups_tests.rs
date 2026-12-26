@@ -171,6 +171,22 @@ fn a_paths_masses_are_listed_once_each_time_it_enters_one() {
 }
 
 #[test]
+fn a_group_on_a_floor_stands_in_the_mass_over_the_one_whose_ceiling_it_touches() {
+    let (_dir, mut e) = keep();
+    let loft = MassChange {
+        space: Some("hall".into()),
+        at: Some([42.0, 16.0, 0.0]),
+        size: Some([40.0, 40.0]),
+        height: Some(10.0),
+        ..MassChange::default()
+    };
+    e.add_mass("Loft", &loft).unwrap();
+    let masses = e.masses().unwrap();
+    assert_eq!(masses_under(&[[42.0, 16.0, 0.0]], &masses), ["loft"]);
+    assert_eq!(masses_under(&[[42.0, 15.0, 0.0]], &masses), ["hall"]);
+}
+
+#[test]
 fn a_groups_tags_are_roles_families_and_kinds_of_fight() {
     let (_dir, mut e) = keep();
     let tags = e.group_tags();

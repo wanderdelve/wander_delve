@@ -30,10 +30,20 @@ pub struct GroupChange {
     pub note: Option<String>,
 }
 
-/// The masses of `masses` that points `points` stand in: the first holding the first point for a
-/// group of one, or every one a path through them crosses, in the order it crosses them.
+/// The masses of `masses` that points `points` stand in: the one holding the first point for a
+/// group, or every one a path through them crosses, in the order it crosses them. Where a point is
+/// held by several, it stands in the one with the highest floor.
 pub fn masses_under(points: &[[f64; 3]], masses: &[Mass]) -> Vec<String> {
-    let holding = |p: [f64; 3]| masses.iter().find(|m| m.holds(p)).map(|m| m.id.clone());
+    // A point on a floor touches the ceiling under it too: the mass it stands on is the highest
+    // holding it.
+    let holding = |p: [f64; 3]| {
+        let holders = masses.iter().filter(|m| m.holds(p));
+        let top = holders.fold(None::<&Mass>, |best, m| match best {
+            Some(b) if b.at[1] >= m.at[1] => Some(b),
+            _ => Some(m),
+        });
+        top.map(|m| m.id.clone())
+    };
     let mut out: Vec<String> = Vec::new();
     let mut add = |p: [f64; 3]| {
         if let Some(id) = holding(p)
