@@ -130,15 +130,44 @@ fn stairs_are_drafted_only_as_steep_as_stairs_go_and_holes_open_the_floor_above(
 #[test]
 fn masses_split_by_structure_and_floor_and_what_cant_be_settled_is_said() {
     let (mut masses, mut marks) = hall_and_tower();
-    let mut high = mass("high", "high", [-60.0, 0.0, 0.0], [20.0, 20.0], 40.0);
+    // A court open over the hall's west end, a wall-width off it, twice as tall.
+    let mut high = mass("high", "high", [-32.0, 0.0, 0.0], [20.0, 20.0], 40.0);
     masses.push(high.clone());
+    marks.push(mark("door", "high", [-23.0, 0.0, 0.0], "hall", [-19.0, 0.0, 0.0]));
     let (drafts, unsettled) = draft(&masses, &marks, 2.0, "Keep");
-    assert_eq!(whys(&unsettled), [("high", "ceiling")]);
+    assert_eq!(whys(&unsettled), []);
+    let plan = &drafts[0].plan;
     assert_eq!(
-        drafts[0].plan["floors"].as_array().unwrap().len(),
-        2,
-        "it gets a floor of its own"
+        plan["floors"].as_array().unwrap().len(),
+        1,
+        "one floor, for all its heights"
     );
+    assert_eq!(plan["floors"][0]["height"], 16.0, "the lowest mass's");
+    // In plan feet, x is the dungeon's less the anchor's.
+    let x0 = drafts[0].at[0];
+    let tall = |w: &Value, x: f64| {
+        let middle = (w["from"][0].as_f64().unwrap() + w["to"][0].as_f64().unwrap()) / 2.0 + x0;
+        (middle - x).abs() < 0.5 && w["height"] == 40.0
+    };
+    let all = walls(plan, 0);
+    assert!(
+        all.iter().any(|w| tall(w, -21.0)),
+        "the wall it shares with the hall: {all:?}"
+    );
+    assert!(all.iter().any(|w| tall(w, -43.0)), "its own far wall");
+    let east = all
+        .iter()
+        .find(|w| w["from"][0] == w["to"][0] && w["from"][0].as_f64().unwrap() + x0 > 40.0);
+    assert!(
+        east.is_some_and(|w| w.get("height").is_none()),
+        "the tower's far wall stands as the floor does"
+    );
+    let door = all.iter().find(|w| tall(w, -21.0)).unwrap();
+    assert_eq!(
+        door["openings"][0]["kind"], "doorway",
+        "and the door between them"
+    );
+    marks.pop();
     high.structure = Some("Gatehouse".into());
     masses[2] = high;
     let (drafts, unsettled) = draft(&masses, &marks, 2.0, "Keep");

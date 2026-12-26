@@ -1,5 +1,5 @@
 //! A dungeon's structure plans drafted from its masses, the floor-plan stage's start: a plan for each
-//! structure the masses name, a floor for each height they stand at, and a room for each mass or
+//! structure the masses name, a floor for each height they stand at, its walls as tall as the masses beside them, and a room for each mass or
 //! run of overlapping masses of one space.
 //!
 //! Each mass's floor reaches half a wall-width out past it, so masses a wall-width apart meet, and
@@ -66,7 +66,7 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
         let here: Vec<&Mass> = moved.iter().collect();
         let here = &here;
         let before = unsettled.len();
-        let floors = floors_of(here, &mut unsettled);
+        let floors = floors_of(here);
         let floor_of = |id: &str| floors.iter().position(|f| f.masses.iter().any(|m| m.id == id));
         let mut plan_floors: Vec<Value> = Vec::new();
         let mut holes: Vec<Vec<Value>> = vec![Vec::new(); floors.len()];
@@ -205,7 +205,8 @@ fn shifted_mark(k: &Mark, at: [f64; 3]) -> Mark {
     k
 }
 
-/// A floor of the draft: the masses at one floor height, and its own ceiling's.
+/// A floor of the draft: the masses at one floor height, and how tall its walls stand, the
+/// lowest of its masses' ceilings. A wall beside a taller mass stands as tall as it.
 struct DraftFloor<'m> {
     id: String,
     y: f64,
@@ -213,45 +214,64 @@ struct DraftFloor<'m> {
     masses: Vec<&'m Mass>,
 }
 
-/// `masses` grouped into floors by the height of their floors, lowest first. Those at one height
-/// with another ceiling stand on a floor of their own, and that's said.
-fn floors_of<'m>(masses: &[&'m Mass], unsettled: &mut Vec<Unsettled>) -> Vec<DraftFloor<'m>> {
+/// `masses` grouped into floors by the height of their floors, lowest first.
+fn floors_of<'m>(masses: &[&'m Mass]) -> Vec<DraftFloor<'m>> {
     let mut floors: Vec<DraftFloor> = Vec::new();
     let mut sorted = masses.to_vec();
     sorted.sort_by(|a, b| a.at[1].total_cmp(&b.at[1]).then(a.height.total_cmp(&b.height)));
     for m in sorted {
-        let level = |f: &DraftFloor| (f.y - m.at[1]).abs() < NEAR;
-        match floors
-            .iter_mut()
-            .find(|f| level(f) && (f.height - m.height).abs() < NEAR)
-        {
+        match floors.iter_mut().find(|f| (f.y - m.at[1]).abs() < NEAR) {
             Some(f) => f.masses.push(m),
-            None => {
-                if let Some(other) = floors.iter().find(|f| level(f)) {
-                    unsettled.push(Unsettled {
- structure: String::new(),
-                        kind: "mass",
-                        id: m.id.clone(),
-                        why: "ceiling",
-                        say: format!(
-                            "its floor is at {} ft, as {} is, but its ceiling is {} ft up and theirs {} ft: it's drafted on a floor of its own",
-                            m.at[1], other.masses[0].name, m.height, other.height
-                        ),
-                    });
-                }
-                floors.push(DraftFloor {
-                    id: String::new(),
-                    y: m.at[1],
-                    height: m.height,
-                    masses: vec![m],
-                });
-            }
+            None => floors.push(DraftFloor {
+                id: String::new(),
+                y: m.at[1],
+                height: m.height,
+                masses: vec![m],
+            }),
         }
     }
     for (n, f) in floors.iter_mut().enumerate() {
         f.id = format!("f{}", n + 1);
     }
     floors
+}
+
+/// How far `p` is from the floor of `m`: none inside it.
+fn off_mass(m: &Mass, p: [f64; 2]) -> f64 {
+    if m.shape == Shape::Round {
+        let r = m.radius.unwrap_or(0.0);
+        return ((p[0] - m.at[0]).hypot(p[1] - m.at[2]) - r).max(0.0);
+    }
+    let ring = m.outline();
+    let n = ring.len();
+    let mut inside = false;
+    let mut nearest = f64::MAX;
+    for i in 0..n {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
+            inside = !inside;
+        }
+        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+        let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz).max(1e-9)).clamp(0.0, 1.0);
+        nearest = nearest.min((p[0] - a[0] - dx * t).hypot(p[1] - a[1] - dz * t));
+    }
+    if inside { 0.0 } else { nearest }
+}
+
+/// Each of `walls` beside a mass taller than `floor` ft, within `wall` ft of its middle, made as
+/// tall as the tallest such, and its openings no taller than it allows.
+fn wall_heights(walls: &mut [Value], masses: &[&Mass], floor: f64, wall: f64) {
+    for w in walls {
+        let middle = crate::plan_walls::wall_point(w, 0.5);
+        let tallest = masses
+            .iter()
+            .filter(|m| off_mass(m, middle) <= wall)
+            .map(|m| m.height)
+            .fold(floor, f64::max);
+        if tallest > floor + NEAR {
+            w["height"] = json!(tallest);
+        }
+    }
 }
 
 /// Floor `f` drafted: its pieces, walls round them and between its masses, openings for the door
@@ -370,6 +390,9 @@ fn floor_plan(
                 ),
             }),
         }
+    }
+    if let Some(walls) = floor["walls"].as_array_mut() {
+        wall_heights(walls, &f.masses, f.height, wall);
     }
     floor["rooms"] = json!(
         groups
