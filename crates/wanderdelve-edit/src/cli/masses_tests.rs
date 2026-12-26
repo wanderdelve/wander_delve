@@ -308,20 +308,13 @@ fn drafted_rooms_out_of_step_with_their_masses_and_what_wasnt_settled_arent_read
     .unwrap();
     run(
         &["mass", "mark", "add"],
-        &[
-            "--from",
-            "hall:-19,0,0",
-            "--to",
-            "loft:19,20,0",
-            "--kind",
-            "stairs",
-        ],
+        &["--from", "hall:0,0,0", "--to", "loft:0,20,0", "--kind", "stairs"],
     )
     .unwrap();
     assert_eq!(whys(), [], "nothing's asked of a dungeon before it's drafted");
     let drafted = run(&["mass", "draft"], &[]).unwrap();
     let plan = drafted["drafted"][0]["plan"].as_str().unwrap().to_string();
-    assert_eq!(whys(), [("hall-loft".to_string(), "stairs-slope".to_string())]);
+    assert_eq!(whys(), [("hall-loft".to_string(), "stairs-way".to_string())]);
     let why = run(&["mass", "settled"], &["--id", "nothing"]).unwrap_err();
     assert!(why.to_string().contains("nothing unsettled"), "{why}");
     run(&["mass", "settled"], &["--id", "hall-loft"]).unwrap();

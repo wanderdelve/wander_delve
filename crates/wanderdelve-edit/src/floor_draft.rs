@@ -5,7 +5,7 @@
 //! Each mass's floor reaches half a wall-width out past it, so masses a wall-width apart meet, and
 //! a wall runs down the middle of where they meet. A bare edge gets a wall on its outline, half a
 //! wall out. Door and gap markings become openings in the wall between their masses, stairs
-//! markings stairs, and hole markings walkable holes in the floor above. What it can't settle it
+//! markings stairs climbing at 40° across their middles, and hole markings walkable holes in the floor above. What it can't settle it
 //! leaves out and says, never guessing.
 
 use std::collections::BTreeMap;
@@ -13,8 +13,8 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 use wanderdelve_world::masses::{Mark, MarkKind, Mass, Shape};
 
-/// The steepest and shallowest stairs a marking may stand for, degrees.
-pub const STAIRS_DEG: [f64; 2] = [30.0, 50.0];
+/// How steeply drafted stairs climb, degrees.
+pub const STAIRS_DEG: f64 = 40.0;
 /// A drafted doorway's and gap's width, and the most of their height, ft.
 pub const DOOR_FT: f64 = 12.0;
 pub const GAP_FT: f64 = 16.0;
@@ -87,29 +87,30 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
             };
             match k.kind {
                 MarkKind::Stairs => {
-                    let run = (high.1[0] - low.1[0]).hypot(high.1[2] - low.1[2]);
-                    let climb = floors[high.0].y - floors[low.0].y;
-                    let deg = climb.atan2(run).to_degrees();
-                    if !(STAIRS_DEG[0]..=STAIRS_DEG[1]).contains(&deg) {
-                        let what = if deg > STAIRS_DEG[1] { "steep" } else { "shallow" };
+                    // At STAIRS_DEG always, centred on the marking's middle, running its way.
+                    let (dx, dz) = (high.1[0] - low.1[0], high.1[2] - low.1[2]);
+                    let run = dx.hypot(dz);
+                    if run < NEAR {
                         unsettled.push(Unsettled {
- structure: String::new(),
+                            structure: String::new(),
                             kind: "mark",
                             id: k.id.clone(),
-                            why: "stairs-slope",
-                            say: format!(
-                                "its stairs would climb {climb:.0} ft in {run:.0} ft, {deg:.0}°, too {what}: stairs go {:.0}° to {:.0}°",
-                                STAIRS_DEG[0], STAIRS_DEG[1]
-                            ),
+                            why: "stairs-way",
+                            say:
+                                "its ends are one over the other, so it doesn't say which way its stairs run"
+                                    .into(),
                         });
                         continue;
                     }
+                    let climb = floors[high.0].y - floors[low.0].y;
+                    let half = climb / STAIRS_DEG.to_radians().tan() / 2.0 / run;
+                    let middle = [(low.1[0] + high.1[0]) / 2.0, (low.1[2] + high.1[2]) / 2.0];
                     connections.push(json!({
                         "kind": "stairs",
                         "lower": floors[low.0].id,
                         "upper": floors[high.0].id,
-                        "foot": [round(low.1[0]), round(low.1[2])],
-                        "head": [round(high.1[0]), round(high.1[2])],
+                        "foot": [round(middle[0] - dx * half), round(middle[1] - dz * half)],
+                        "head": [round(middle[0] + dx * half), round(middle[1] + dz * half)],
                         "width": STAIRS_FT,
                         "rail": true,
                     }));
