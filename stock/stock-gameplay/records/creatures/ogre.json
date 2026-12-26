@@ -1,0 +1,23 @@
+{
+  "id": "ogre",
+  "name": "Ogre",
+  "family": "ogres",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "ogre"
+  },
+  "reaction": "hostile",
+  "levels": [24, 38],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["humanoid/strike"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T19:54:17Z"
+  }
+}

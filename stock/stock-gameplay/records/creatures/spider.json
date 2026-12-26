@@ -1,0 +1,25 @@
+{
+  "id": "spider",
+  "name": "Spider",
+  "family": "spiders",
+  "creatureType": "beast",
+  "look": {
+    "body": "spider"
+  },
+  "reaction": "hostile",
+  "levels": [4, 14],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["beast/bite"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.8,
+  "notes": "Lives in: woods, caves and ruins. Comes in the widow's, wolf spider's, tarantula's and cave spider's colours.",
+  "variants": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T19:54:24Z"
+  }
+}
