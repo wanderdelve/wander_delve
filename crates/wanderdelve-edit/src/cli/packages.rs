@@ -1,7 +1,9 @@
 //! The commands on packages as a whole: starting one, saying what it builds on, and giving it
 //! Lands and dungeons.
 
-use super::{OnPackage, Printed, catalog, catalog_saved, json_object, levels_of};
+use super::{
+    Among, OnLand, OnPackage, Printed, catalog, catalog_saved, json_object, levels_of, opened_among,
+};
 use crate::dungeons::{DungeonChange, change_dungeon, dungeons, new_dungeon, remove_dungeon};
 use crate::packages::{SQUARE_FT, change_manifest, depend_on, installed, new_land, new_package, slug_for};
 use anyhow::{Result, anyhow, bail};
@@ -317,6 +319,15 @@ pub enum DungeonCommand {
         #[arg(long)]
         id: String,
     },
+    /// Sums up the dungeon `--dungeon` names, a row for each design stage in order: graph, masses,
+    /// floor plans, groups and units, then play. Each says whether it's started, how many things it
+    /// holds, and how many aren't ready or are noted, as `check ready` lists them. Changes nothing.
+    Stages {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+    },
 }
 
 pub(super) fn dungeon(command: DungeonCommand) -> Result<Printed> {
@@ -339,6 +350,21 @@ pub(super) fn dungeon(command: DungeonCommand) -> Result<Printed> {
         DungeonCommand::Remove { folder, id } => {
             remove_dungeon(&folder, &id).map_err(msg)?;
             return Printed::json(&json!({ "removed": id }));
+        }
+        DungeonCommand::Stages { land, among } => {
+            let mut e = opened_among(&land, &among)?;
+            let found = e.not_ready().map_err(msg)?;
+            let noted = e.noted();
+            let rows = e.dungeon_stages(&found, &noted).map_err(msg)?;
+            let rows: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| {
+                    let mut v = serde_json::to_value(r).expect("a row is JSON");
+                    v["line"] = json!(r.line());
+                    v
+                })
+                .collect();
+            return Printed::json(&json!(rows));
         }
     };
     Printed::json(&serde_json::to_value(row)?)
