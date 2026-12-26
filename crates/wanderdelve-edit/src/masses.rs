@@ -1,0 +1,341 @@
+//! Making and changing a dungeon's masses and the markings between them, and what isn't ready of
+//! them: the second stage of designing a dungeon, after its graph. Each change is one in the stroke.
+
+use std::collections::BTreeSet;
+
+use serde_json::Map;
+pub use wanderdelve_world::masses::{MARKS, MASSES, Mark, MarkEnd, MarkKind, Mass, Shape};
+
+use crate::Editing;
+use crate::ids::from_name;
+use crate::ready::Found;
+
+/// What to set of a mass: each part given. An empty space or note takes it away. A radius makes it
+/// a round, and a size a box.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MassChange {
+    pub name: Option<String>,
+    pub space: Option<String>,
+    pub at: Option<[f64; 3]>,
+    pub size: Option<[f64; 2]>,
+    pub radius: Option<f64>,
+    pub height: Option<f64>,
+    pub turn: Option<f64>,
+    pub note: Option<String>,
+}
+
+/// What to set of a marking: each part given. An empty path or note takes it away.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MarkChange {
+    pub kind: Option<MarkKind>,
+    pub path: Option<String>,
+    pub from: Option<MarkEnd>,
+    pub to: Option<MarkEnd>,
+    pub note: Option<String>,
+}
+
+/// `text` trimmed, or None where it's empty.
+fn given(text: &str) -> Option<String> {
+    Some(text.trim().to_string()).filter(|n| !n.is_empty())
+}
+
+impl Editing {
+    /// Refuses masses anywhere but in a dungeon.
+    fn masses_here(&self) -> Result<(), String> {
+        match self.dungeon() {
+            Some(_) => Ok(()),
+            None => Err("only a dungeon has masses: open one with --dungeon".into()),
+        }
+    }
+
+    /// The open dungeon's masses, in id order.
+    pub fn masses(&self) -> Result<Vec<Mass>, String> {
+        self.masses_here()?;
+        Ok(self.rows(MASSES))
+    }
+
+    /// The open dungeon's markings, in id order.
+    pub fn marks(&self) -> Result<Vec<Mark>, String> {
+        self.masses_here()?;
+        Ok(self.rows(MARKS))
+    }
+
+    fn mass(&self, id: &str) -> Result<Mass, String> {
+        self.masses_here()?;
+        self.row(MASSES, id)
+            .ok_or_else(|| format!("there's no mass {id}"))
+    }
+
+    fn mark(&self, id: &str) -> Result<Mark, String> {
+        self.masses_here()?;
+        self.row(MARKS, id)
+            .ok_or_else(|| format!("there's no marking {id}"))
+    }
+
+    fn masses_id(&self, kind: &str, name: &str, nameless: &str) -> String {
+        let taken = self.taken(kind);
+        let taken: BTreeSet<&str> = taken.iter().map(String::as_str).collect();
+        from_name(name, nameless, &taken)
+    }
+
+    /// Adds a mass named `name` with what `change` gives, which needs its place, its height, and a
+    /// size for a box or a radius for a round. Gives it as added.
+    pub fn add_mass(&mut self, name: &str, change: &MassChange) -> Result<Mass, String> {
+        self.masses_here()?;
+        let at = change
+            .at
+            .ok_or("give a mass's place, X,Y,Z: the middle of its floor")?;
+        let height = change
+            .height
+            .ok_or("give a mass's height, from its floor to its ceiling")?;
+        let m = Mass {
+            id: self.masses_id(MASSES, name, "mass"),
+            name: name.trim().to_string(),
+            space: None,
+            shape: Shape::Box,
+            at,
+            size: None,
+            radius: None,
+            height,
+            turn: 0.0,
+            note: None,
+            rest: Map::new(),
+        };
+        let change = MassChange {
+            name: None,
+            ..change.clone()
+        };
+        self.set_mass(m, &change)
+    }
+
+    /// Sets what `change` gives of mass `id`. Gives it as changed.
+    pub fn change_mass(&mut self, id: &str, change: &MassChange) -> Result<Mass, String> {
+        let m = self.mass(id)?;
+        self.set_mass(m, change)
+    }
+
+    fn set_mass(&mut self, mut m: Mass, change: &MassChange) -> Result<Mass, String> {
+        if let Some(name) = &change.name {
+            m.name = name.trim().to_string();
+        }
+        if let Some(space) = &change.space {
+            m.space = given(space);
+            if let Some(space) = &m.space
+                && self.graph()?.space(space).is_none()
+            {
+                return Err(format!("there's no space {space} in the graph"));
+            }
+        }
+        if let Some(at) = change.at {
+            m.at = at;
+        }
+        match (change.size, change.radius) {
+            (Some(_), Some(_)) => return Err("give a box's size or a round's radius, not both".into()),
+            (Some(size), None) => {
+                m.shape = Shape::Box;
+                m.size = Some(size);
+                m.radius = None;
+            }
+            (None, Some(radius)) => {
+                m.shape = Shape::Round;
+                m.radius = Some(radius);
+                m.size = None;
+            }
+            (None, None) => {}
+        }
+        if let Some(height) = change.height {
+            m.height = height;
+        }
+        if let Some(turn) = change.turn {
+            m.turn = turn;
+        }
+        if let Some(note) = &change.note {
+            m.note = given(note);
+        }
+        if let Some(why) = m.refusal() {
+            return Err(why);
+        }
+        self.put_rows(MASSES, std::slice::from_ref(&m), &[])?;
+        Ok(m)
+    }
+
+    /// Takes mass `id` away, with the markings to or from it.
+    pub fn remove_mass(&mut self, id: &str) -> Result<(), String> {
+        let m = self.mass(id)?;
+        let mut marks = self.marks()?;
+        marks.retain(|k| k.from.mass == id || k.to.mass == id);
+        self.put_rows(MARKS, &[], &marks)?;
+        self.put_rows(MASSES, &[], std::slice::from_ref(&m))
+    }
+
+    /// Refuses `end` of a marking where its mass isn't there or doesn't hold its point.
+    fn mark_end_refusal(&self, end: &MarkEnd) -> Result<(), String> {
+        let m = self.mass(end.mass.trim())?;
+        if !end.at.iter().all(|n| n.is_finite()) {
+            return Err("A marking's ends are at numbers.".into());
+        }
+        match m.holds(end.at) {
+            true => Ok(()),
+            false => Err(format!(
+                "{:?} isn't in {}: put the end inside it, or on its wall, floor or ceiling",
+                end.at, m.name
+            )),
+        }
+    }
+
+    /// Adds a marking from `from` to `to`, each a point in a mass, with what `change` gives. Gives
+    /// it as added.
+    pub fn add_mark(&mut self, from: MarkEnd, to: MarkEnd, change: &MarkChange) -> Result<Mark, String> {
+        self.masses_here()?;
+        let k = Mark {
+            id: self.masses_id(MARKS, &format!("{} {}", from.mass, to.mass), "mark"),
+            kind: MarkKind::Door,
+            path: None,
+            from,
+            to,
+            note: None,
+            rest: Map::new(),
+        };
+        self.set_mark(k, change)
+    }
+
+    /// Sets what `change` gives of marking `id`. Gives it as changed.
+    pub fn change_mark(&mut self, id: &str, change: &MarkChange) -> Result<Mark, String> {
+        let k = self.mark(id)?;
+        self.set_mark(k, change)
+    }
+
+    fn set_mark(&mut self, mut k: Mark, change: &MarkChange) -> Result<Mark, String> {
+        if let Some(kind) = change.kind {
+            k.kind = kind;
+        }
+        if let Some(path) = &change.path {
+            k.path = given(path);
+            if let Some(path) = &k.path
+                && !self.graph()?.paths.iter().any(|p| &p.id == path)
+            {
+                return Err(format!("there's no path {path} in the graph"));
+            }
+        }
+        if let Some(from) = &change.from {
+            k.from = from.clone();
+        }
+        if let Some(to) = &change.to {
+            k.to = to.clone();
+        }
+        if let Some(note) = &change.note {
+            k.note = given(note);
+        }
+        k.from.mass = k.from.mass.trim().to_string();
+        k.to.mass = k.to.mass.trim().to_string();
+        if k.from.mass == k.to.mass {
+            return Err("A marking goes between two different masses.".into());
+        }
+        self.mark_end_refusal(&k.from)?;
+        self.mark_end_refusal(&k.to)?;
+        self.put_rows(MARKS, std::slice::from_ref(&k), &[])?;
+        Ok(k)
+    }
+
+    /// Takes marking `id` away.
+    pub fn remove_mark(&mut self, id: &str) -> Result<(), String> {
+        let k = self.mark(id)?;
+        self.put_rows(MARKS, &[], std::slice::from_ref(&k))
+    }
+
+    /// What isn't ready of the open dungeon's masses, once it has any: graph spaces with no mass,
+    /// masses with no space, graph paths with no marking, and markings whose ends aren't in their
+    /// masses or whose path isn't there.
+    pub(crate) fn masses_not_ready(&self) -> Vec<Found> {
+        let (Ok(masses), Ok(marks), Ok(graph)) = (self.masses(), self.marks(), self.graph()) else {
+            return Vec::new();
+        };
+        if masses.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for space in &graph.spaces {
+            if !masses.iter().any(|m| m.space.as_deref() == Some(&space.id)) {
+                out.push(Found {
+                    kind: "space",
+                    id: space.id.clone(),
+                    name: format!("Space {}", space.name),
+                    why: "unmassed".into(),
+                    say: "no mass is made from it".into(),
+                    fixes: vec!["add a mass with --space, or set one's space to it".into()],
+                    ..Found::default()
+                });
+            }
+        }
+        for m in &masses {
+            let spot = |m: &Mass| Found {
+                kind: "mass",
+                id: m.id.clone(),
+                name: format!("Mass {}", m.name),
+                at: Some([m.at[0], m.at[2]]),
+                spots: vec![m.at],
+                ..Found::default()
+            };
+            match &m.space {
+                None => out.push(Found {
+                    why: "spaceless".into(),
+                    say: "it isn't made from a graph space".into(),
+                    fixes: vec!["set its space".into()],
+                    ..spot(m)
+                }),
+                Some(space) if graph.space(space).is_none() => out.push(Found {
+                    why: "spaceless".into(),
+                    say: format!("its space {space} isn't in the graph"),
+                    fixes: vec!["set its space to one in the graph".into()],
+                    ..spot(m)
+                }),
+                Some(_) => {}
+            }
+        }
+        for path in &graph.paths {
+            if !marks.iter().any(|k| k.path.as_deref() == Some(&path.id)) {
+                let [a, b] = &path.between;
+                out.push(Found {
+                    kind: "path",
+                    id: path.id.clone(),
+                    name: format!("The path from {a} to {b}"),
+                    why: "unmarked".into(),
+                    say: "no marking shows where it goes between masses".into(),
+                    fixes: vec!["add a marking with --path".into()],
+                    ..Found::default()
+                });
+            }
+        }
+        for k in &marks {
+            let name = format!("Marking {}", k.id);
+            let mut say = Vec::new();
+            for end in [&k.from, &k.to] {
+                match masses.iter().find(|m| m.id == end.mass) {
+                    None => say.push(format!("its mass {} isn't there", end.mass)),
+                    Some(m) if !m.holds(end.at) => say.push(format!("{:?} isn't in {}", end.at, m.name)),
+                    Some(_) => {}
+                }
+            }
+            if let Some(path) = &k.path
+                && !graph.paths.iter().any(|p| &p.id == path)
+            {
+                say.push(format!("its path {path} isn't in the graph"));
+            }
+            if !say.is_empty() {
+                let [x, y, z] = k.from.at;
+                out.push(Found {
+                    kind: "mark",
+                    id: k.id.clone(),
+                    name,
+                    why: "loose".into(),
+                    say: say.join("; "),
+                    fixes: vec!["move its ends into its masses, or set its path".into()],
+                    at: Some([x, z]),
+                    spots: vec![[x, y, z]],
+                    ..Found::default()
+                });
+            }
+        }
+        out
+    }
+}

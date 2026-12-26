@@ -27,6 +27,9 @@ mod joins_tests;
 pub mod kits;
 pub mod linkstones;
 pub mod loot;
+pub mod masses;
+#[cfg(test)]
+mod masses_tests;
 mod objectkinds;
 pub mod professions;
 pub mod quests;
