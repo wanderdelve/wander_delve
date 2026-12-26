@@ -30,14 +30,21 @@ fn tagged(tags: &[&str]) -> GroupChange {
     }
 }
 
-/// Places creature `creature` in group `group` at `at`.
+/// Places creature `creature` in group `group`.
 fn unit(e: &mut Editing, id: &str, creature: &str, group: &str) {
+    placed(e, id, creature, "", Some(group));
+}
+
+/// Places creature `creature`, or NPC kind `npc`, in `group` if it's given.
+fn placed(e: &mut Editing, id: &str, creature: &str, npc: &str, group: Option<&str>) {
     let mut settings = Map::new();
-    settings.insert("group".into(), Value::from(group));
+    if let Some(group) = group {
+        settings.insert("group".into(), Value::from(group));
+    }
     let u = Unit {
         id: id.into(),
         creature: creature.into(),
-        npc: String::new(),
+        npc: npc.into(),
         at: (0.0, Some(0.0), 0.0),
         yaw: 0.0,
         settings,
@@ -119,6 +126,22 @@ fn a_unit_naming_a_group_there_isnt_isnt_ready() {
     unit(&mut e, "w1", "wolf", "chapel-1");
     unit(&mut e, "w2", "wolf", "gone");
     assert_eq!(whys(e.groups_not_ready()), is(&[("unit", "w2", "no-group")]));
+}
+
+#[test]
+fn once_a_unit_is_in_a_group_empty_groups_and_ungrouped_creatures_arent_ready() {
+    let (_dir, mut e) = keep();
+    encounters(&mut e, "chapel", 2);
+    e.add_group([0.0, 0.0, 0.0], &GroupChange::default()).unwrap();
+    e.add_group([5.0, 0.0, 0.0], &GroupChange::default()).unwrap();
+    placed(&mut e, "w1", "wolf", "", None);
+    placed(&mut e, "n1", "", "guard", None);
+    assert!(e.groups_not_ready().is_empty(), "units aren't started");
+    unit(&mut e, "w2", "wolf", "chapel-1");
+    assert_eq!(
+        whys(e.groups_not_ready()),
+        is(&[("unit", "w1", "ungrouped"), ("group", "chapel-2", "empty")])
+    );
 }
 
 #[test]

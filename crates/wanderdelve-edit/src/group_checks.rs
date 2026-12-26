@@ -25,7 +25,8 @@ impl Editing {
     /// What isn't ready of the open dungeon's groups and patrols, once it has any: groups whose
     /// kept masses aren't where they stand, groups in no mass, patrols walking out of every mass,
     /// tags that aren't group tags, graph spaces holding more or fewer groups than their encounters,
-    /// and units naming a group there isn't.
+    /// and units naming a group there isn't. Once a unit is in a group, groups with no units and
+    /// creatures in no group too; NPCs need none.
     pub(crate) fn groups_not_ready(&mut self) -> Vec<Found> {
         let (Ok(groups), Ok(masses), Ok(graph)) = (self.groups(), self.masses(), self.graph()) else {
             return Vec::new();
@@ -101,21 +102,51 @@ impl Editing {
             }
         }
         let ids: BTreeSet<&str> = groups.iter().map(|g| g.id.as_str()).collect();
-        for u in self.units() {
-            let Some(group) = u.settings.get("group").and_then(Value::as_str) else {
-                continue;
+        let units = self.units();
+        let group_of =
+            |u: &crate::units::Unit| u.settings.get("group").and_then(Value::as_str).map(String::from);
+        // Units are the last stage: till one is put in a group, none is looked for.
+        let started = units
+            .iter()
+            .any(|u| group_of(u).is_some_and(|g| ids.contains(g.as_str())));
+        for u in &units {
+            let unit = |why: &str, say: String, fix: &str| Found {
+                kind: "unit",
+                id: u.id.clone(),
+                name: format!("Unit {}", u.kind()),
+                why: why.into(),
+                say,
+                fixes: vec![fix.into()],
+                at: Some([u.at.0, u.at.2]),
+                ..Found::default()
             };
-            if !ids.contains(group) {
-                out.push(Found {
-                    kind: "unit",
-                    id: u.id.clone(),
-                    name: format!("Unit {}", u.kind()),
-                    why: "no-group".into(),
-                    say: format!("its group {group} isn't there"),
-                    fixes: vec!["set its group to one there is, or take it away".into()],
-                    at: Some([u.at.0, u.at.2]),
-                    ..Found::default()
-                });
+            match group_of(u) {
+                Some(group) if !ids.contains(group.as_str()) => out.push(unit(
+                    "no-group",
+                    format!("its group {group} isn't there"),
+                    "set its group to one there is, or take it away",
+                )),
+                None if started && !u.is_npc() => out.push(unit(
+                    "ungrouped",
+                    "it's in no group".into(),
+                    "set its group with unit change --set '{\"group\": ID}'",
+                )),
+                _ => {}
+            }
+        }
+        if started {
+            for g in &groups {
+                if !units
+                    .iter()
+                    .any(|u| group_of(u).as_deref() == Some(g.id.as_str()))
+                {
+                    out.push(Found {
+                        why: "empty".into(),
+                        say: "no unit is in it".into(),
+                        fixes: vec!["place units in it, or take it away".into()],
+                        ..spot(g)
+                    });
+                }
             }
         }
         out
