@@ -114,6 +114,7 @@ pub mod falls;
 #[cfg(test)]
 mod falls_tests;
 pub mod finds;
+pub mod floor_draft;
 pub mod forces;
 pub mod gather_fill;
 #[cfg(test)]

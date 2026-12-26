@@ -1,0 +1,524 @@
+//! A dungeon's structure plans drafted from its masses, the floor-plan stage's start: a plan for each
+//! structure the masses name, a floor for each height they stand at, and a room for each mass or
+//! run of overlapping masses of one space.
+//!
+//! Each mass's floor reaches half a wall-width out past it, so masses a wall-width apart meet, and
+//! a wall runs down the middle of where they meet. A bare edge gets a wall on its outline, half a
+//! wall out. Door and gap markings become openings in the wall between their masses, stairs
+//! markings stairs, and hole markings walkable holes in the floor above. What it can't settle it
+//! leaves out and says, never guessing.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Value, json};
+use wanderdelve_world::masses::{Mark, MarkKind, Mass, Shape};
+
+/// The steepest and shallowest stairs a marking may stand for, degrees.
+pub const STAIRS_DEG: [f64; 2] = [30.0, 50.0];
+/// A drafted doorway's and gap's width, and the most of their height, ft.
+pub const DOOR_FT: f64 = 12.0;
+pub const GAP_FT: f64 = 16.0;
+pub const OPENING_HIGH_FT: f64 = 14.0;
+/// A drafted stair's width, and a hole's sides, ft.
+pub const STAIRS_FT: f64 = 8.0;
+pub const HOLE_FT: f64 = 6.0;
+/// How near a level counts as the same, ft.
+const NEAR: f64 = 0.01;
+
+/// One structure's draft plan, under the name the masses give it, and where it's placed: its
+/// anchor, the middle of its ground floor's south wall, as a structure's main entrance is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Draft {
+    pub structure: String,
+    pub plan: Value,
+    pub at: [f64; 3],
+}
+
+/// Something the draft couldn't settle: what it's about, and why, in a word and in a sentence.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Unsettled {
+    pub kind: &'static str,
+    pub id: String,
+    pub why: &'static str,
+    pub say: String,
+}
+
+/// `masses` and `marks` drafted as structure plans, each mass a wall-width `wall` from the next,
+/// those that name no structure going in one called `usual`; and what it couldn't settle.
+pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Draft>, Vec<Unsettled>) {
+    let mut out = Vec::new();
+    let mut unsettled = Vec::new();
+    let usable: Vec<&Mass> = masses.iter().filter(|m| m.refusal().is_none()).collect();
+    let structure_of = |m: &Mass| m.structure.clone().unwrap_or_else(|| usual.to_string());
+    let mut by_structure: BTreeMap<String, Vec<&Mass>> = BTreeMap::new();
+    for m in &usable {
+        by_structure.entry(structure_of(m)).or_default().push(m);
+    }
+    for (structure, here) in &by_structure {
+        // Drafted in feet from its anchor.
+        let at = anchor(here, wall / 2.0);
+        let moved: Vec<Mass> = here.iter().map(|m| shifted(m, at)).collect();
+        let marks: Vec<Mark> = marks.iter().map(|k| shifted_mark(k, at)).collect();
+        let marks = &marks[..];
+        let here: Vec<&Mass> = moved.iter().collect();
+        let here = &here;
+        let floors = floors_of(here, &mut unsettled);
+        let floor_of = |id: &str| floors.iter().position(|f| f.masses.iter().any(|m| m.id == id));
+        let mut plan_floors: Vec<Value> = Vec::new();
+        let mut holes: Vec<Vec<Value>> = vec![Vec::new(); floors.len()];
+        let mut connections = Vec::new();
+        for k in marks {
+            let (Some(a), Some(b)) = (
+                here.iter().find(|m| m.id == k.from.mass),
+                here.iter().find(|m| m.id == k.to.mass),
+            ) else {
+                continue;
+            };
+            let (Some(fa), Some(fb)) = (floor_of(&a.id), floor_of(&b.id)) else {
+                continue;
+            };
+            let (low, high) = match k.from.at[1] <= k.to.at[1] {
+                true => ((fa, &k.from.at), (fb, &k.to.at)),
+                false => ((fb, &k.to.at), (fa, &k.from.at)),
+            };
+            match k.kind {
+                MarkKind::Stairs => {
+                    let run = (high.1[0] - low.1[0]).hypot(high.1[2] - low.1[2]);
+                    let climb = floors[high.0].y - floors[low.0].y;
+                    let deg = climb.atan2(run).to_degrees();
+                    if !(STAIRS_DEG[0]..=STAIRS_DEG[1]).contains(&deg) {
+                        let what = if deg > STAIRS_DEG[1] { "steep" } else { "shallow" };
+                        unsettled.push(Unsettled {
+                            kind: "mark",
+                            id: k.id.clone(),
+                            why: "stairs-slope",
+                            say: format!(
+                                "its stairs would climb {climb:.0} ft in {run:.0} ft, {deg:.0}°, too {what}: stairs go {:.0}° to {:.0}°",
+                                STAIRS_DEG[0], STAIRS_DEG[1]
+                            ),
+                        });
+                        continue;
+                    }
+                    connections.push(json!({
+                        "kind": "stairs",
+                        "lower": floors[low.0].id,
+                        "upper": floors[high.0].id,
+                        "foot": [round(low.1[0]), round(low.1[2])],
+                        "head": [round(high.1[0]), round(high.1[2])],
+                        "width": STAIRS_FT,
+                        "rail": true,
+                    }));
+                }
+                MarkKind::Hole => {
+                    let [x, _, z] = *high.1;
+                    let h = HOLE_FT / 2.0;
+                    holes[high.0].push(json!({"op": "hole", "walkable": true,
+                        "rect": [round(x - h), round(z - h), round(x + h), round(z + h)]}));
+                }
+                MarkKind::Door | MarkKind::Gap => {}
+            }
+        }
+        for (n, f) in floors.iter().enumerate() {
+            match floor_plan(f, &holes[n], marks, wall, &mut unsettled) {
+                Ok(floor) => plan_floors.push(floor),
+                Err(why) => unsettled.push(Unsettled {
+                    kind: "structure",
+                    id: structure.clone(),
+                    why: "unshaped",
+                    say: format!("its floor {} couldn't be shaped: {why}", f.id),
+                }),
+            }
+        }
+        let ground = floors
+            .iter()
+            .min_by(|a, b| a.y.abs().total_cmp(&b.y.abs()))
+            .map(|f| f.id.clone())
+            .unwrap_or_default();
+        out.push(Draft {
+            at,
+            structure: structure.clone(),
+            plan: json!({
+                "version": 1,
+                "ground": ground,
+                "floors": plan_floors,
+                "connections": connections,
+                "roofs": [],
+            }),
+        });
+    }
+    (out, unsettled)
+}
+
+/// Where `masses`' structure is anchored: the middle of the south side of the southmost mass on
+/// the floor nearest 0 ft, `half` a wall out from it.
+fn anchor(masses: &[&Mass], half: f64) -> [f64; 3] {
+    let Some(y) = masses
+        .iter()
+        .map(|m| m.at[1])
+        .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+    else {
+        return [0.0, 0.0, 0.0];
+    };
+    let south = |m: &Mass| m.outline().iter().map(|p| p[1]).fold(f64::MIN, f64::max);
+    let Some(m) = masses
+        .iter()
+        .filter(|m| (m.at[1] - y).abs() < NEAR)
+        .max_by(|a, b| south(a).total_cmp(&south(b)))
+    else {
+        return [0.0, y, 0.0];
+    };
+    let x = match square(m) || m.shape == Shape::Round {
+        true => m.at[0],
+        // A turned box's southmost corner.
+        false => m
+            .outline()
+            .into_iter()
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .map_or(m.at[0], |p| p[0]),
+    };
+    [round(x), y, round(south(m) + half)]
+}
+
+/// `m` moved so `at` is the origin.
+fn shifted(m: &Mass, at: [f64; 3]) -> Mass {
+    Mass {
+        at: [m.at[0] - at[0], m.at[1] - at[1], m.at[2] - at[2]],
+        ..m.clone()
+    }
+}
+
+/// `k` moved so `at` is the origin.
+fn shifted_mark(k: &Mark, at: [f64; 3]) -> Mark {
+    let mut k = k.clone();
+    for end in [&mut k.from, &mut k.to] {
+        end.at = [end.at[0] - at[0], end.at[1] - at[1], end.at[2] - at[2]];
+    }
+    k
+}
+
+/// A floor of the draft: the masses at one floor height, and its own ceiling's.
+struct DraftFloor<'m> {
+    id: String,
+    y: f64,
+    height: f64,
+    masses: Vec<&'m Mass>,
+}
+
+/// `masses` grouped into floors by the height of their floors, lowest first. Those at one height
+/// with another ceiling stand on a floor of their own, and that's said.
+fn floors_of<'m>(masses: &[&'m Mass], unsettled: &mut Vec<Unsettled>) -> Vec<DraftFloor<'m>> {
+    let mut floors: Vec<DraftFloor> = Vec::new();
+    let mut sorted = masses.to_vec();
+    sorted.sort_by(|a, b| a.at[1].total_cmp(&b.at[1]).then(a.height.total_cmp(&b.height)));
+    for m in sorted {
+        let level = |f: &DraftFloor| (f.y - m.at[1]).abs() < NEAR;
+        match floors
+            .iter_mut()
+            .find(|f| level(f) && (f.height - m.height).abs() < NEAR)
+        {
+            Some(f) => f.masses.push(m),
+            None => {
+                if let Some(other) = floors.iter().find(|f| level(f)) {
+                    unsettled.push(Unsettled {
+                        kind: "mass",
+                        id: m.id.clone(),
+                        why: "ceiling",
+                        say: format!(
+                            "its floor is at {} ft, as {} is, but its ceiling is {} ft up and theirs {} ft: it's drafted on a floor of its own",
+                            m.at[1], other.masses[0].name, m.height, other.height
+                        ),
+                    });
+                }
+                floors.push(DraftFloor {
+                    id: String::new(),
+                    y: m.at[1],
+                    height: m.height,
+                    masses: vec![m],
+                });
+            }
+        }
+    }
+    for (n, f) in floors.iter_mut().enumerate() {
+        f.id = format!("f{}", n + 1);
+    }
+    floors
+}
+
+/// Floor `f` drafted: its pieces, walls round them and between its masses, openings for the door
+/// and gap markings on it, `holes` cut for the hole markings over it, and its rooms.
+fn floor_plan(
+    f: &DraftFloor,
+    holes: &[Value],
+    marks: &[Mark],
+    wall: f64,
+    unsettled: &mut Vec<Unsettled>,
+) -> Result<Value, String> {
+    let half = wall / 2.0;
+    let mut pieces: Vec<Value> = f.masses.iter().map(|m| piece(m, half)).collect();
+    pieces.extend(holes.iter().cloned());
+    let mut floor = json!({
+        "id": f.id,
+        "name": format!("Floor at {} ft", f.y),
+        "y": f.y,
+        "height": f.height,
+        "lines": [],
+    });
+    crate::plan_shapes::reshape(&mut floor, |fl| fl["pieces"] = json!(pieces))?;
+    // Walls between masses: none inside one space's overlapping masses, and one down the middle of
+    // where the others meet.
+    let groups = rooms_of(&f.masses, unsettled);
+    let mut seams = Vec::new();
+    for (i, a) in f.masses.iter().enumerate() {
+        for b in &f.masses[i + 1..] {
+            if groups.iter().any(|g| g.contains(&a.id) && g.contains(&b.id)) {
+                continue;
+            }
+            match seam(a, b, wall) {
+                Seam::Apart => {}
+                Seam::Line(from, to) => seams.push(json!({"from": from, "to": to})),
+                Seam::Unknown => unsettled.push(Unsettled {
+                    kind: "mass",
+                    id: a.id.clone(),
+                    why: "unwalled",
+                    say: format!(
+                        "it meets {}, but not square, so no wall is drafted between them",
+                        b.name
+                    ),
+                }),
+            }
+        }
+    }
+    if !seams.is_empty() {
+        crate::plan_shapes::reshape(&mut floor, |fl| {
+            let mut lines = fl["lines"].as_array().cloned().unwrap_or_default();
+            lines.extend(seams);
+            fl["lines"] = json!(lines);
+        })?;
+    }
+    // Openings, each in the wall nearest the middle of its marking.
+    let here = |id: &str| f.masses.iter().any(|m| m.id == id);
+    for k in marks {
+        let width = match k.kind {
+            MarkKind::Door => DOOR_FT,
+            MarkKind::Gap => GAP_FT,
+            _ => continue,
+        };
+        if !(here(&k.from.mass) && here(&k.to.mass)) {
+            continue;
+        }
+        let middle = [
+            (k.from.at[0] + k.to.at[0]) / 2.0,
+            (k.from.at[2] + k.to.at[2]) / 2.0,
+        ];
+        let walls = floor["walls"].as_array_mut().ok_or("no walls")?;
+        let nearest = walls
+            .iter_mut()
+            .map(|w| {
+                let d = crate::plan_walls::Wall::read(w).map(|wl| wl.near(middle));
+                (d, w)
+            })
+            .filter_map(|(d, w)| Some((d.ok()?, w)))
+            .min_by(|a, b| a.0.0.total_cmp(&b.0.0));
+        match nearest {
+            Some(((off, share), w)) if off <= wall => {
+                let length = crate::plan_walls::wall_length(w);
+                let along = share * length;
+                let width = width.min(length - 2.0);
+                if width < 3.0 {
+                    unsettled.push(Unsettled {
+                        kind: "mark",
+                        id: k.id.clone(),
+                        why: "no-room",
+                        say: "the wall it's in is too short for an opening".into(),
+                    });
+                    continue;
+                }
+                let start = (along - width / 2.0).clamp(1.0, length - width - 1.0);
+                let opening = json!({
+                    "kind": if k.kind == MarkKind::Door { "doorway" } else { "gap" },
+                    "along": round(start),
+                    "width": width,
+                    "height": OPENING_HIGH_FT.min(f.height - 2.0),
+                });
+                let list = w.as_object_mut().ok_or("a wall")?;
+                let openings = list.entry("openings").or_insert(json!([]));
+                if let Some(o) = openings.as_array_mut() {
+                    o.push(opening);
+                }
+            }
+            _ => unsettled.push(Unsettled {
+                kind: "mark",
+                id: k.id.clone(),
+                why: "no-wall",
+                say: format!(
+                    "no wall runs within {wall} ft of its middle, so its {} isn't drafted",
+                    k.kind.name()
+                ),
+            }),
+        }
+    }
+    floor["rooms"] = json!(
+        groups
+            .iter()
+            .filter_map(|g| room(&f.masses, g))
+            .collect::<Vec<_>>()
+    );
+    Ok(floor)
+}
+
+/// Mass `m`'s floor piece, reaching `half` out past it.
+fn piece(m: &Mass, half: f64) -> Value {
+    match m.shape {
+        Shape::Round => json!({"op": "add",
+            "circle": [round(m.at[0]), round(m.at[2]), round(m.radius.unwrap_or(0.0) + half)]}),
+        Shape::Box if square(m) => {
+            let [x0, z0, x1, z1] = rect(m, half);
+            json!({"op": "add", "rect": [x0, z0, x1, z1]})
+        }
+        Shape::Box => {
+            let grown = Mass {
+                size: m.size.map(|[w, d]| [w + 2.0 * half, d + 2.0 * half]),
+                ..m.clone()
+            };
+            let outline: Vec<[f64; 2]> = grown
+                .outline()
+                .into_iter()
+                .map(|[x, z]| [round(x), round(z)])
+                .collect();
+            json!({"op": "add", "outline": outline})
+        }
+    }
+}
+
+/// Whether `m` is a box square to the axes.
+fn square(m: &Mass) -> bool {
+    m.shape == Shape::Box && (m.turn.rem_euclid(90.0)).abs() < NEAR
+}
+
+/// A square box's floor, [x0, z0, x1, z1], reaching `half` out past it.
+fn rect(m: &Mass, half: f64) -> [f64; 4] {
+    let [w, d] = m.size.unwrap_or([0.0, 0.0]);
+    let [w, d] = match (m.turn.rem_euclid(180.0) - 90.0).abs() < NEAR {
+        true => [d, w],
+        false => [w, d],
+    };
+    [
+        round(m.at[0] - w / 2.0 - half),
+        round(m.at[2] - d / 2.0 - half),
+        round(m.at[0] + w / 2.0 + half),
+        round(m.at[2] + d / 2.0 + half),
+    ]
+}
+
+/// How two masses on one floor meet.
+enum Seam {
+    Apart,
+    Line([f64; 2], [f64; 2]),
+    Unknown,
+}
+
+/// Where a wall goes between `a` and `b`, a wall-width `wall` apart or less.
+fn seam(a: &Mass, b: &Mass, wall: f64) -> Seam {
+    let half = wall / 2.0;
+    if square(a) && square(b) {
+        let ([ax0, az0, ax1, az1], [bx0, bz0, bx1, bz1]) = (rect(a, half), rect(b, half));
+        let (x0, x1, z0, z1) = (ax0.max(bx0), ax1.min(bx1), az0.max(bz0), az1.min(bz1));
+        let (across, deep) = (x1 - x0, z1 - z0);
+        // Apart, or touching only at a corner.
+        if across < -NEAR || deep < -NEAR || across.max(deep) <= NEAR {
+            return Seam::Apart;
+        }
+        // The thin way across where they meet is where the wall runs.
+        return match across <= deep {
+            true => Seam::Line([round((x0 + x1) / 2.0), z0], [round((x0 + x1) / 2.0), z1]),
+            false => Seam::Line([x0, round((z0 + z1) / 2.0)], [x1, round((z0 + z1) / 2.0)]),
+        };
+    }
+    let reach = |m: &Mass| {
+        let o = m.outline();
+        let xs = o.iter().map(|p| p[0]);
+        let zs = o.iter().map(|p| p[1]);
+        [
+            xs.clone().fold(f64::MAX, f64::min) - half,
+            zs.clone().fold(f64::MAX, f64::min) - half,
+            xs.fold(f64::MIN, f64::max) + half,
+            zs.fold(f64::MIN, f64::max) + half,
+        ]
+    };
+    let (ra, rb) = (reach(a), reach(b));
+    match ra[0] < rb[2] && rb[0] < ra[2] && ra[1] < rb[3] && rb[1] < ra[3] {
+        true => Seam::Unknown,
+        false => Seam::Apart,
+    }
+}
+
+/// The rooms `masses` make, each the ids of a run of one space's masses that overlap, or a mass
+/// alone. Masses of two spaces that overlap are said, and kept apart.
+fn rooms_of(masses: &[&Mass], unsettled: &mut Vec<Unsettled>) -> Vec<Vec<String>> {
+    let mut groups: Vec<Vec<String>> = masses.iter().map(|m| vec![m.id.clone()]).collect();
+    for (i, a) in masses.iter().enumerate() {
+        for b in &masses[i + 1..] {
+            if !overlap(a, b) {
+                continue;
+            }
+            if a.space != b.space || a.space.is_none() {
+                unsettled.push(Unsettled {
+                    kind: "mass",
+                    id: a.id.clone(),
+                    why: "overlap",
+                    say: format!(
+                        "it overlaps {}, of another space, so they're drafted as two rooms",
+                        b.name
+                    ),
+                });
+                continue;
+            }
+            let ga = groups.iter().position(|g| g.contains(&a.id));
+            let gb = groups.iter().position(|g| g.contains(&b.id));
+            if let (Some(ga), Some(gb)) = (ga, gb)
+                && ga != gb
+            {
+                let moved = groups.remove(gb.max(ga));
+                groups[gb.min(ga)].extend(moved);
+            }
+        }
+    }
+    groups
+}
+
+/// Whether `a` and `b` overlap, by their floors.
+fn overlap(a: &Mass, b: &Mass) -> bool {
+    if square(a) && square(b) {
+        let ([ax0, az0, ax1, az1], [bx0, bz0, bx1, bz1]) = (rect(a, 0.0), rect(b, 0.0));
+        return ax0.max(bx0) < ax1.min(bx1) - NEAR && az0.max(bz0) < az1.min(bz1) - NEAR;
+    }
+    a.outline().iter().any(|&[x, z]| b.holds([x, b.at[1], z]))
+        || b.outline().iter().any(|&[x, z]| a.holds([x, a.at[1], z]))
+}
+
+/// The room a run `ids` of `masses` makes: named for the largest, its outline theirs together, and
+/// recording each.
+fn room(masses: &[&Mass], ids: &[String]) -> Option<Value> {
+    let run: Vec<&&Mass> = masses.iter().filter(|m| ids.contains(&m.id)).collect();
+    let largest = run
+        .iter()
+        .max_by(|a, b| a.floor_area().total_cmp(&b.floor_area()))?;
+    let pieces: Vec<Value> = run.iter().map(|m| piece(m, 0.0)).collect();
+    let (areas, _) = crate::plan_shapes::shaped(&pieces, None).ok()?;
+    let outline = areas.into_iter().next()?;
+    let outline: Vec<Value> = outline.into_iter().map(|c| json!(c)).collect();
+    let mut room = json!({"name": largest.name, "outline": outline, "mass": largest.id});
+    if run.len() > 1 {
+        room["masses"] = json!(run.iter().map(|m| m.id.clone()).collect::<Vec<_>>());
+    }
+    Some(room)
+}
+
+/// `n` to the nearest tenth of a foot.
+fn round(n: f64) -> f64 {
+    (n * 10.0).round() / 10.0
+}
+
+#[cfg(test)]
+#[path = "floor_draft_tests.rs"]
+mod tests;

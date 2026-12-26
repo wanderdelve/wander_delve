@@ -214,3 +214,57 @@ fn a_viewer_page_is_written_for_a_dungeons_masses() {
     );
     assert!(page.contains("Wine store"));
 }
+
+#[test]
+fn a_draft_writes_and_places_a_plan_for_the_masses_and_redrafts_only_when_told() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let why = delvedit(&["mass", "draft", f]).unwrap_err();
+    assert!(why.to_string().contains("only a dungeon"), "{why}");
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let on = ["--dungeon", "cellar"];
+    let run = |words: &[&str], rest: &[&str]| delvedit(&[words, &[f], rest, &on[..]].concat());
+    let why = run(&["mass", "draft"], &[]).unwrap_err();
+    assert!(why.to_string().contains("no masses"), "{why}");
+    run(
+        &["mass", "add"],
+        &[
+            "--name", "Hall", "--at", "0,0,0", "--size", "40,20", "--height", "16",
+        ],
+    )
+    .unwrap();
+    run(
+        &["mass", "add"],
+        &[
+            "--name", "Store", "--at", "32,0,0", "--size", "20,20", "--height", "16",
+        ],
+    )
+    .unwrap();
+    run(
+        &["mass", "mark", "add"],
+        &["--from", "hall:19,0,0", "--to", "store:23,0,0", "--kind", "door"],
+    )
+    .unwrap();
+    let drafted = run(&["mass", "draft"], &[]).unwrap();
+    assert_eq!(drafted["unsettled"], json!([]));
+    let one = &drafted["drafted"][0];
+    assert_eq!(
+        (one["structure"].clone(), one["at"].clone()),
+        (json!("Cellar"), json!([32.0, 0.0, 11.0]))
+    );
+    let plan = one["plan"].as_str().unwrap();
+    let shown = delvedit(&["structure-plan", "show", f, "--id", plan]).unwrap();
+    let rooms = &shown["definition"]["floors"][0]["rooms"];
+    assert_eq!(rooms.as_array().map(Vec::len), Some(2), "{shown}");
+    let again = run(&["mass", "draft"], &[]).unwrap_err();
+    assert!(again.to_string().contains("drafted already"), "{again}");
+    run(&["mass", "change"], &["--id", "hall", "--at=-10,0,0"]).unwrap();
+    let redrafted = run(&["mass", "draft"], &["--replace"]).unwrap();
+    assert_eq!(
+        redrafted["drafted"][0]["plan"],
+        json!(plan),
+        "the same plan, drafted again"
+    );
+    let placed = std::fs::read_dir(dir.path().join("dungeons/cellar/records/placed-structures")).unwrap();
+    assert_eq!(placed.count(), 1, "placed once, where its anchor now is");
+}
