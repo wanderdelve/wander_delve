@@ -182,13 +182,9 @@ fn masses_are_ready_when_each_space_has_one_and_each_path_a_marking() {
     e.add_mass("Shed", &loose).unwrap();
     assert_eq!(
         whys(&e),
-        is(&[
-            ("space", "tower", "unmassed"),
-            ("mass", "shed", "spaceless"),
-            ("path", "hall-tower", "unmarked"),
-        ])
+        is(&[("space", "tower", "unmassed"), ("path", "hall-tower", "unmarked"),]),
+        "a mass with no space is a spare room"
     );
-    e.remove_mass("shed").unwrap();
     e.add_mass("Tower", &boxed("tower", [40.0, 0.0, 0.0], [20.0, 20.0]))
         .unwrap();
     let door = MarkChange {
@@ -214,5 +210,8 @@ fn masses_are_ready_when_each_space_has_one_and_each_path_a_marking() {
         found[0].say,
         "[30.0, 0.0, 0.0] isn't in Tower; its path hall-tower isn't in the graph"
     );
+    e.remove_mark("hall-tower").unwrap();
+    e.remove_graph_space("tower").unwrap();
+    assert_eq!(whys(&e), is(&[("mass", "tower", "unknown-space")]));
     e.save().unwrap();
 }

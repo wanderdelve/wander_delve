@@ -3,7 +3,8 @@
 //! route. Spaces are laid out the layered way: rows by how many paths they are from the dungeon's
 //! first space, so a path into the next section steps down across the gap between them, and each
 //! row ordered to cross as few paths as it can, by moving each space toward the middle of those
-//! it's joined to.
+//! it's joined to. Spare rooms, masses made from no space, float in grey just under the first space
+//! their markings reach, with a faint line to each, or under the sections if they reach none.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -27,6 +28,45 @@ const ROUTES: [Color; 6] = [
     [180, 40, 70],
     [20, 140, 150],
 ];
+
+/// Spare rooms' boxes and their colours.
+const SPARE_W: f32 = 150.0;
+const SPARE_H: f32 = 30.0;
+const SPARE_FILL: Color = [214, 214, 214];
+const SPARE_INK: Color = [120, 120, 120];
+
+/// A spare room: a mass made from no space, found while massing. It's drawn in grey, joined to the
+/// spaces of the masses its markings reach.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Spare {
+    pub name: String,
+    pub joins: Vec<String>,
+}
+
+/// The spare rooms among `masses`, each joined to the spaces its markings in `marks` reach.
+pub fn spares(masses: &[crate::masses::Mass], marks: &[crate::masses::Mark]) -> Vec<Spare> {
+    let space_of = |id: &str| masses.iter().find(|m| m.id == id).and_then(|m| m.space.clone());
+    masses
+        .iter()
+        .filter(|m| m.space.is_none())
+        .map(|m| {
+            let mut joins: Vec<String> = marks
+                .iter()
+                .filter_map(|k| match (k.from.mass == m.id, k.to.mass == m.id) {
+                    (true, false) => space_of(&k.to.mass),
+                    (false, true) => space_of(&k.from.mass),
+                    _ => None,
+                })
+                .collect();
+            joins.sort();
+            joins.dedup();
+            Spare {
+                name: m.name.clone(),
+                joins,
+            }
+        })
+        .collect()
+}
 
 /// A space's box, in pixels.
 pub const BOX_W: f32 = 184.0;
@@ -317,9 +357,38 @@ impl Canvas<'_> {
 }
 
 /// `graph` drawn, for the dungeon called `name`.
-pub fn picture(graph: &Graph, name: &str) -> RgbaImage {
+pub fn picture(graph: &Graph, name: &str, spare: &[Spare]) -> RgbaImage {
     let legend = 36.0 + 22.0 * graph.routes.len() as f32;
-    let laid = lay_out(graph, legend);
+    let sized = lay_out(graph, 0.0);
+    let anchor = |s: &Spare| s.joins.iter().find_map(|id| sized.space_box(id));
+    let loose = spare.iter().filter(|s| anchor(s).is_none()).count();
+    let across = (((sized.width as f32 - MARGIN * 2.0 + GAP_X) / (SPARE_W + GAP_X)).floor() as usize).max(1);
+    let strip = match loose.div_ceil(across) {
+        0 => 0.0,
+        n => GAP_Y + n as f32 * (SPARE_H + GAP_X),
+    };
+    let laid = lay_out(graph, legend + strip);
+    let spare_top = laid.height as f32 - legend - strip + GAP_Y;
+    let (mut under, mut strayed) = (BTreeMap::<String, usize>::new(), 0);
+    let spare_boxes: Vec<[f32; 4]> = spare
+        .iter()
+        .map(|s| match anchor(s) {
+            // In the gap under its space, side by side with others there.
+            Some([l, _, r, b]) => {
+                let n = under.entry(format!("{l},{b}")).or_default();
+                let left = (l + r) / 2.0 - SPARE_W / 2.0 + *n as f32 * (SPARE_W + 8.0);
+                *n += 1;
+                [left, b + 8.0, left + SPARE_W, b + 8.0 + SPARE_H]
+            }
+            None => {
+                let (row, col) = (strayed / across, strayed % across);
+                strayed += 1;
+                let l = MARGIN + col as f32 * (SPARE_W + GAP_X);
+                let t = spare_top + row as f32 * (SPARE_H + GAP_X);
+                [l, t, l + SPARE_W, t + SPARE_H]
+            }
+        })
+        .collect();
     let font = font();
     let mut c = Canvas {
         image: RgbaImage::from_pixel(laid.width, laid.height, Rgba([PAPER[0], PAPER[1], PAPER[2], 255])),
@@ -338,6 +407,14 @@ pub fn picture(graph: &Graph, name: &str) -> RgbaImage {
             continue;
         };
         c.line(*a, *b, INK, 2.0, p.gate);
+    }
+    for (s, rect) in spare.iter().zip(&spare_boxes) {
+        let middle = [(rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0];
+        for space in &s.joins {
+            if let Some(at) = laid.spaces.get(space) {
+                c.line(middle, *at, SPARE_INK, 1.0, true);
+            }
+        }
     }
     let count = graph.routes.len() as f32;
     for (i, route) in graph.routes.iter().enumerate() {
@@ -368,8 +445,17 @@ pub fn picture(graph: &Graph, name: &str) -> RgbaImage {
         }
         c.text(&under, [rect[0] + 8.0, rect[1] + 40.0], 12.0, FAINT);
     }
+    for (s, rect) in spare.iter().zip(&spare_boxes) {
+        c.rect(*rect, SPARE_FILL);
+        c.frame(*rect, SPARE_INK, 1.0);
+        let name = c.fitted(&s.name, 13.0, SPARE_W - 14.0);
+        c.text(&name, [rect[0] + 7.0, rect[1] + 20.0], 13.0, SPARE_INK);
+    }
     let top = laid.height as f32 - legend + 6.0;
-    let key = format!("{name}. Dashed paths are gated.");
+    let key = match spare.is_empty() {
+        true => format!("{name}. Dashed paths are gated."),
+        false => format!("{name}. Dashed paths are gated. Spare rooms are grey."),
+    };
     c.text(&key, [MARGIN, top + 16.0], 14.0, INK);
     for (i, route) in graph.routes.iter().enumerate() {
         let y = top + 38.0 + 22.0 * i as f32;

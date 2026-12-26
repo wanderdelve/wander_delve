@@ -70,8 +70,6 @@ pub struct Walking {
     pub portals: Vec<crate::portals::Portal>,
     /// The Linkstones here.
     pub linkstones: Vec<wanderdelve_world::linkstones::Linkstone>,
-    /// The walls and markings of the dungeon's masses here, its rough, as they're drawn.
-    pub masses: Vec<wanderdelve_render::shapes::Shape>,
     /// When you last walked into one that's shut, by the clock, and why it won't have you, till it's
     /// been said.
     stopped: (f64, Option<String>),
@@ -119,7 +117,6 @@ impl Walking {
             dungeon: None,
             portals: Vec::new(),
             linkstones: Vec::new(),
-            masses: Vec::new(),
             stopped: (f64::NEG_INFINITY, None),
             ahead: crate::ground_ahead::Ahead::of(ground.clone()),
             yours: Arc::new(wanderdelve_render::objects::yours::Yours::on(ground.clone())),

@@ -17,6 +17,16 @@ use crate::{Ground, LandAt, Result};
 /// What a move out of a dungeon's walls runs into (`Ground::enters`).
 pub const DUNGEON_EDGE: &str = "the dungeon's edge";
 
+/// What of a dungeon its ground holds: what an editor's tool for one stage shows, or all of it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Layer {
+    /// Its masses' floors, and nothing else: no structures, slabs or objects.
+    Masses,
+    /// Everything that's played in, and no masses.
+    #[default]
+    Play,
+}
+
 /// The dungeon a ground is of, and where its files are.
 pub(crate) struct DungeonAt {
     pub(crate) id: String,
@@ -25,6 +35,8 @@ pub(crate) struct DungeonAt {
     key: String,
     /// Its placements as they stand in an editor, in place of those saved.
     placed: Option<Arc<Placements>>,
+    /// What of it the ground holds.
+    pub(crate) layer: Layer,
 }
 
 impl DungeonAt {
@@ -37,6 +49,7 @@ impl DungeonAt {
             folder: of.folder.clone(),
             key: of.key.clone(),
             placed: None,
+            layer: Layer::Play,
         })
     }
 
@@ -75,6 +88,9 @@ impl DungeonAt {
 
     /// Its placements in chunk (cx, cz), their kinds named with their package.
     pub(crate) fn placements(&self, cx: i32, cz: i32) -> Result<Vec<wanderdelve_source::Placement>> {
+        if self.layer == Layer::Masses {
+            return Ok(Vec::new());
+        }
         let mut placed = match &self.placed {
             Some(placed) => placed.chunk(cx, cz).to_vec(),
             None => Placements::read_chunk_in(&self.folder, &self.dir(), cx, cz)?,
@@ -92,6 +108,13 @@ impl Ground {
     /// The ground of `dungeon`, one of the World's; None where the World hasn't got it.
     pub fn of_dungeon(source: Arc<Source>, dungeon: &Dungeon) -> Option<Ground> {
         let at = DungeonAt::of(&source, dungeon)?;
+        Some(Ground::made(source, &ground_name(&dungeon.id), Some(at)))
+    }
+
+    /// Only `layer` of `dungeon`'s ground, such as its masses for the masses tool.
+    pub fn of_dungeon_layer(source: Arc<Source>, dungeon: &Dungeon, layer: Layer) -> Option<Ground> {
+        let mut at = DungeonAt::of(&source, dungeon)?;
+        at.layer = layer;
         Some(Ground::made(source, &ground_name(&dungeon.id), Some(at)))
     }
 

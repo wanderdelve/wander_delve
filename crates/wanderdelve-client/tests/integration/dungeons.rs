@@ -290,12 +290,9 @@ fn camera_after_standing(masses: &[serde_json::Value]) -> glam::Vec3 {
 }
 
 #[test]
-fn a_dungeons_mass_is_stood_on_far_from_its_structures() {
+fn a_dungeons_masses_arent_in_play() {
     let hall = serde_json::json!({"id": "hall", "name": "Hall", "at": [400, 30, 400], "size": [60, 40],
         "height": 20});
-    let on_it = camera_after_standing(&[hall]);
-    assert!(
-        on_it.y > 30.0 && on_it.y < 60.0,
-        "over the hall's floor: {on_it:?}"
-    );
+    let at = camera_after_standing(&[hall]);
+    assert!(at.y < 30.0, "no floor where the hall is: {at:?}");
 }

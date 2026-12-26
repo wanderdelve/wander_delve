@@ -253,7 +253,14 @@ pub(super) fn graph(command: GraphCommand) -> Result<Printed> {
         GraphCommand::Picture { land, out } => {
             let editing = editing(&land)?;
             let graph = editing.graph().map_err(msg)?;
-            let image = crate::graph_picture::picture(&graph, editing.place_name());
+            let spare = match editing.dungeon() {
+                Some(_) => crate::graph_picture::spares(
+                    &editing.masses().map_err(msg)?,
+                    &editing.marks().map_err(msg)?,
+                ),
+                None => Vec::new(),
+            };
+            let image = crate::graph_picture::picture(&graph, editing.place_name(), &spare);
             image.save(&out)?;
             let (width, height) = image.dimensions();
             Printed::json(&json!({ "out": out, "width": width, "height": height }))

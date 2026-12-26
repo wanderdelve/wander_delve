@@ -1,7 +1,7 @@
 use serde_json::Map;
 
 use crate::graph::{Graph, Path, Route, Section, Space, SpaceKind};
-use crate::graph_picture::{layers, layout, picture};
+use crate::graph_picture::{Spare, layers, layout, picture, spares};
 
 fn space(id: &str, kind: SpaceKind) -> Space {
     Space {
@@ -113,7 +113,7 @@ fn a_space_joined_to_nothing_starts_from_its_sections_first_row() {
 #[test]
 fn the_picture_has_a_box_for_each_space_coloured_by_its_kind() {
     let g = castle();
-    let image = picture(&g, "The castle");
+    let image = picture(&g, "The castle", &[]);
     assert!(
         image.width() > 600 && image.height() > 300,
         "{}x{}",
@@ -129,7 +129,7 @@ fn the_picture_has_a_box_for_each_space_coloured_by_its_kind() {
         );
     }
     assert!(!colours.contains(&[243, 223, 162]), "no event spaces");
-    let empty = picture(&Graph::default(), "Nothing yet");
+    let empty = picture(&Graph::default(), "Nothing yet", &[]);
     assert!(empty.width() >= 320);
 }
 
@@ -152,4 +152,54 @@ fn the_layout_keeps_each_space_in_its_sections_box_and_none_overlap() {
     }
     assert!(laid.space_box("attic").is_none());
     assert!(laid.width > 0 && laid.height > 0);
+}
+
+#[test]
+fn spare_rooms_float_in_grey_joined_to_the_spaces_their_markings_reach() {
+    let mass = |id: &str, space: Option<&str>| -> crate::masses::Mass {
+        serde_json::from_value(
+            serde_json::json!({"id": id, "name": id.to_uppercase(), "space": space,
+            "at": [0, 0, 0], "size": [10, 10], "height": 10}),
+        )
+        .unwrap()
+    };
+    let mark = |a: &str, b: &str| -> crate::masses::Mark {
+        serde_json::from_value(serde_json::json!({"id": format!("{a}-{b}"), "kind": "door",
+            "from": {"mass": a, "at": [0, 0, 0]}, "to": {"mass": b, "at": [0, 0, 0]}}))
+        .unwrap()
+    };
+    let masses = [
+        mass("hall", Some("yard")),
+        mass("pantry", None),
+        mass("closet", None),
+    ];
+    let marks = [mark("hall", "pantry"), mark("pantry", "closet")];
+    assert_eq!(
+        spares(&masses, &marks),
+        [
+            Spare {
+                name: "PANTRY".into(),
+                joins: vec!["yard".into()]
+            },
+            Spare {
+                name: "CLOSET".into(),
+                joins: vec![]
+            },
+        ],
+        "a spare room joins only spaces, not other spare rooms"
+    );
+    let g = castle();
+    let bare = picture(&g, "The castle", &[]);
+    let with = picture(&g, "The castle", &spares(&masses, &marks));
+    assert!(
+        with.height() > bare.height(),
+        "room is made for the one that reaches no space"
+    );
+    let joined = picture(&g, "The castle", &spares(&masses, &marks)[..1]);
+    assert_eq!(
+        joined.height(),
+        bare.height(),
+        "one that reaches a space floats by it"
+    );
+    assert!(with.pixels().any(|p| p.0[..3] == [214, 214, 214]), "they're grey");
 }

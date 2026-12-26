@@ -338,6 +338,7 @@ fn overview(args: &OverviewArgs) -> Result<Printed> {
     let shown = Shown {
         figures: Vec::new(),
         shapes: wanderdelve_render::masses::shapes(&masses, &marks),
+        layer: wanderdelve_ground::Layer::Masses,
     };
     let gpu = wanderdelve_render::Gpu::headless()?;
     let drawn = wanderdelve_render::views::draw_shown(&gpu, &world, &id, &views, &args.out, how, shown)?;
@@ -398,6 +399,7 @@ fn picture(
     let shown = Shown {
         figures,
         shapes: wanderdelve_render::masses::shapes(&masses, &marks),
+        layer: wanderdelve_ground::Layer::Masses,
     };
     let gpu = wanderdelve_render::Gpu::headless()?;
     let dir = out.parent().filter(|d| !d.as_os_str().is_empty());

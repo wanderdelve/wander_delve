@@ -276,20 +276,15 @@ impl Editing {
                 spots: vec![m.at],
                 ..Found::default()
             };
+            // A mass with no space is a spare room, found while massing.
             match &m.space {
-                None => out.push(Found {
-                    why: "spaceless".into(),
-                    say: "it isn't made from a graph space".into(),
-                    fixes: vec!["set its space".into()],
-                    ..spot(m)
-                }),
                 Some(space) if graph.space(space).is_none() => out.push(Found {
-                    why: "spaceless".into(),
+                    why: "unknown-space".into(),
                     say: format!("its space {space} isn't in the graph"),
                     fixes: vec!["set its space to one in the graph".into()],
                     ..spot(m)
                 }),
-                Some(_) => {}
+                _ => {}
             }
         }
         for path in &graph.paths {

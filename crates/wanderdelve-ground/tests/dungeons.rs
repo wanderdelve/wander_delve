@@ -146,9 +146,10 @@ fn a_dungeons_extent_is_the_box_round_its_structures_from_the_lowest_foot() {
     assert!((foot - 10.0).abs() <= 2.0, "at the cottage's foot: {foot}");
 }
 
-/// A dungeon of masses alone: a turned hall at y 20 and a round tower over it at y 44.
+/// A dungeon of masses alone: a turned hall at y 20 and a round tower over it at y 44, and a cottage
+/// far off.
 #[test]
-fn a_dungeons_masses_are_stood_on_by_their_floors() {
+fn a_dungeons_masses_are_stood_on_by_their_floors_in_their_layer_alone() {
     let mut world = testing::bare();
     let mut dungeon = Dungeon::new("keep").unwrap();
     dungeon.settings = map(json!({"name": "Keep", "levels": [1, 2], "players": 1}));
@@ -160,11 +161,28 @@ fn a_dungeons_masses_are_stood_on_by_their_floors() {
     for (id, m) in [("hall", hall), ("tower", tower), ("broken", broken)] {
         dungeon.records.insert("masses", id, map(m)).unwrap();
     }
+    let slab = json!({"at": [500, 5, 500], "outline": [[-10, -10], [10, -10], [10, 10], [-10, 10]],
+                      "turn": [0, 0, 0], "thickness": 1});
+    dungeon.records.insert("slabs", "step", map(slab)).unwrap();
     world.dungeons.insert("keep".into(), dungeon);
     let (_dir, _, set) = testing::set_with(&mut world);
     let world = World::read_package(set, "bare").unwrap();
-    let keep = Ground::of_dungeon(world.source.clone(), &world.dungeons["keep"]).unwrap();
+    let play = Ground::of_dungeon(world.source.clone(), &world.dungeons["keep"]).unwrap();
+    assert!(
+        play.at(0.0, 25.0).unwrap().footholds.is_empty(),
+        "play has no masses"
+    );
+    assert!(
+        !play.at(500.0, 500.0).unwrap().footholds.is_empty(),
+        "but has its slabs"
+    );
+    let layer = wanderdelve_ground::Layer::Masses;
+    let keep = Ground::of_dungeon_layer(world.source.clone(), &world.dungeons["keep"], layer).unwrap();
     let stands = |x: f64, z: f64| keep.at(x, z).unwrap().footholds;
+    assert!(
+        stands(500.0, 500.0).is_empty(),
+        "the masses' layer has nothing else"
+    );
     assert!(
         stands(0.0, 25.0).iter().any(|y| (y - 20.0).abs() < 0.01),
         "the hall turned runs along z"

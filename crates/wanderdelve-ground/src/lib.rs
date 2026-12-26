@@ -112,7 +112,7 @@ pub use biomes::{BIOME_TERRAINS, Biome, BiomeWater, Biomes, Terrain, WATER_TYPES
 pub use caves::{
     BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, MOUTH_ROCK_FT, MouthRock, NetSpan,
 };
-pub use dungeon::DUNGEON_EDGE;
+pub use dungeon::{DUNGEON_EDGE, Layer};
 pub use error::{Error, Result};
 pub use faces::{face_height, face_slope, splits_down};
 pub use fill::{Standing, lowest_round};
@@ -630,14 +630,23 @@ impl Ground {
                 Some(d) => self.source.dungeon_records(&d.id, kind),
                 None => Vec::new(),
             };
-            let slabs = self.source.land_records(&self.continent, "slabs");
-            // A dungeon's masses are stood on by their floors.
-            let floors = of_dungeon(wanderdelve_world::masses::MASSES).into_iter();
-            let floors = floors.filter_map(|(id, v)| {
-                let mass: wanderdelve_world::masses::Mass = serde_json::from_value(v).ok()?;
-                mass.refusal().is_none().then(|| (id, mass.floor_slab()))
-            });
-            for (id, v) in slabs.into_iter().chain(of_dungeon("slabs")).chain(floors) {
+            let masses_only = self
+                .dungeon
+                .as_ref()
+                .is_some_and(|d| d.layer == dungeon::Layer::Masses);
+            let mut slabs = self.source.land_records(&self.continent, "slabs");
+            slabs.extend(of_dungeon("slabs"));
+            if masses_only {
+                // The masses tool stands on their floors, and on nothing else.
+                let floors = of_dungeon(wanderdelve_world::masses::MASSES).into_iter();
+                slabs = floors
+                    .filter_map(|(id, v)| {
+                        let mass: wanderdelve_world::masses::Mass = serde_json::from_value(v).ok()?;
+                        mass.refusal().is_none().then(|| (id, mass.floor_slab()))
+                    })
+                    .collect();
+            }
+            for (id, v) in slabs {
                 let slab = Slab::read(v).map_err(|e| Error::new(format!("slab {id}: {e}")))?;
                 let home = (
                     (slab.at[0] / PLATE_FT).floor() as i64,
@@ -645,8 +654,12 @@ impl Ground {
                 );
                 out.slabs.entry(home).or_default().push(slab);
             }
-            let lands = self.source.land_records(&self.continent, "placed-structures");
-            for (id, v) in lands.into_iter().chain(of_dungeon("placed-structures")) {
+            let mut lands = self.source.land_records(&self.continent, "placed-structures");
+            lands.extend(of_dungeon("placed-structures"));
+            if masses_only {
+                lands.clear();
+            }
+            for (id, v) in lands {
                 let mut pl: Placement = serde_json::from_value(v)
                     .map_err(|e| Error::new(format!("placed structure {id}: {e}")))?;
                 if let Some(prepared) = self.structure(&pl.structure)? {
