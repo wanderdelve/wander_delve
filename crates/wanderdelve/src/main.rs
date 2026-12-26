@@ -31,9 +31,10 @@ struct Args {
     #[arg(long, env = "WANDERDELVE_SHARED_PASSWORD", hide_env_values = true)]
     shared_password: Option<String>,
 
-    /// Where the index of packages to download is, in place of the usual one.
-    #[arg(long, env = "DELVE_PUBLISHED", value_name = "URL")]
-    published: Option<String>,
+    /// Where packages to download come from, in place of the usual: a JSON file like the repo's
+    /// `registries.json`, giving each package's registry address.
+    #[arg(long, env = "DELVE_SOURCES", value_name = "FILE")]
+    sources: Option<PathBuf>,
 
     /// Opens the editor on the package source in this folder, at its only Land or the one
     /// `--land` names.
@@ -67,8 +68,11 @@ fn main() -> anyhow::Result<()> {
     let mut shared = wanderdelve::shared(folders);
     wanderdelve::hear_packages(&mut shared);
     shared.server = args.server;
-    if let Some(address) = args.published {
-        shared.published = address;
+    if let Some(file) = args.sources {
+        let shown = file.display();
+        let bytes = std::fs::read(&file).map_err(|e| anyhow!("{shown}: {e}"))?;
+        shared.published =
+            wanderdelve_game::sources::Sources::read(&bytes).map_err(|e| anyhow!("{shown}: {e}"))?;
     }
     shared.password = args.password.unwrap_or_default();
     shared.shared_password = args.shared_password.unwrap_or_default();

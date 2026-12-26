@@ -1,6 +1,7 @@
 //! The packages published for anyone to download: releases at a public address, and an index of
-//! them, `index.json`, that says what each is and where. The app knows only the index's address,
-//! so the releases can be kept anywhere.
+//! them that says what each is and where. A repo's registry (`registry.rs`) is one, and the app
+//! reads the registries it knows of (`sources.rs`) into one. `publish` lays a folder of releases out
+//! with an `index.json`, for a plain web server.
 
 use std::path::{Path, PathBuf};
 

@@ -5860,6 +5860,7 @@ dependencies = [
  "tracing-appender",
  "tracing-subscriber",
  "wanderdelve-client",
+ "wanderdelve-game",
  "wanderdelve-render",
  "wanderdelve-source",
  "wgpu",

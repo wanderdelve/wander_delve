@@ -1,0 +1,19 @@
+{
+  "packages": {
+    "emberwake": "https://raw.githubusercontent.com/wanderdelve/emberwake/main/registry.json",
+    "fragment": "https://raw.githubusercontent.com/wanderdelve/fragment/main/registry.json",
+    "ithelmar": "https://raw.githubusercontent.com/wanderdelve/emberwake/main/registry.json",
+    "south": "https://raw.githubusercontent.com/wanderdelve/emberwake/main/registry.json",
+    "stock-audio": "https://raw.githubusercontent.com/wanderdelve/stock-media/main/registry.json",
+    "stock-gameplay": "https://raw.githubusercontent.com/wanderdelve/stock-content/main/registry.json",
+    "stock-grounds": "https://raw.githubusercontent.com/wanderdelve/stock-content/main/registry.json",
+    "stock-models": "https://raw.githubusercontent.com/wanderdelve/stock-media/main/registry.json",
+    "stock-objects": "https://raw.githubusercontent.com/wanderdelve/stock-content/main/registry.json",
+    "stock-soundfonts": "https://raw.githubusercontent.com/wanderdelve/stock-media/main/registry.json",
+    "testbed": "https://raw.githubusercontent.com/wanderdelve/testbed/main/registry.json",
+    "testbed-classes": "https://raw.githubusercontent.com/wanderdelve/testbed/main/registry.json",
+    "testbed-main": "https://raw.githubusercontent.com/wanderdelve/testbed/main/registry.json",
+    "testbed-verdant": "https://raw.githubusercontent.com/wanderdelve/testbed/main/registry.json",
+    "wizards-castle": "https://raw.githubusercontent.com/wanderdelve/fragment/main/registry.json"
+  }
+}

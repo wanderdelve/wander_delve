@@ -21,6 +21,7 @@ pub mod matching;
 mod matching_tests;
 mod pinning;
 pub mod registry;
+pub mod sources;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 #[cfg(test)]

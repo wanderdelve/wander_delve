@@ -1,5 +1,5 @@
-//! Getting Worlds that are published for anyone (`wanderdelve_game::index`): the index of them,
-//! and downloading one with the packages it needs. Each release is checked by its hash as it's
+//! Getting Worlds that are published for anyone: what the registries the app knows of list
+//! (`wanderdelve_game::sources`), and downloading one with the packages it needs. Each release is checked by its hash as it's
 //! installed. A download that's cut off keeps what came, and carries on from there the next time.
 
 use std::io::{Read, Write};
@@ -11,18 +11,16 @@ use std::time::Duration;
 use wanderdelve_game::Game;
 use wanderdelve_game::index::{Index, Published};
 use wanderdelve_game::installed::{Packages, read_games};
+use wanderdelve_game::sources::Sources;
 
 use crate::Folders;
 use crate::loading::Loading;
 
-/// Where the index of published packages is.
-pub const PUBLISHED: &str = "https://wanderdelve.net/packages/index.json";
-
 /// How long to wait on the network before giving up.
 const PATIENCE: Duration = Duration::from_secs(20);
 
-/// The most an index may hold.
-const MAX_INDEX: u64 = 16 << 20;
+/// The most a registry may hold.
+const MAX_REGISTRY: u64 = 16 << 20;
 
 /// The folder in the app's that downloads go in till they're installed.
 const DOWNLOADS: &str = "downloads";
@@ -42,25 +40,18 @@ pub struct Getting {
 }
 
 impl Getting {
-    /// Starts getting `world`, with what it needs, from the `index` that was at `address`.
-    pub fn start(
-        ctx: &egui::Context,
-        folders: &Folders,
-        index: &Index,
-        address: &str,
-        world: &Published,
-    ) -> Getting {
+    /// Starts getting `world`, with what it needs, as `index` lists them.
+    pub fn start(ctx: &egui::Context, folders: &Folders, index: &Index, world: &Published) -> Getting {
         let parts = missing(index, world, &Packages::new(folders.packages()));
         let got = Arc::new(AtomicU64::new(0));
-        let (folders, address, world_, counter) =
-            (folders.clone(), address.to_owned(), world.clone(), got.clone());
+        let (folders, world_, counter) = (folders.clone(), world.clone(), got.clone());
         let size = parts.iter().map(|p| p.size).sum();
         Getting {
             slug: world.manifest.slug.clone(),
             name: world.manifest.name.clone(),
             size,
             got,
-            done: Loading::start(ctx, move || get(&folders, &address, &parts, &world_, &counter)),
+            done: Loading::start(ctx, move || get(&folders, &parts, &world_, &counter)),
             ended: None,
         }
     }
@@ -105,27 +96,24 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
-/// The index at `address`.
-pub fn index(address: &str) -> Result<Index, String> {
-    let mut reply = agent().get(address).call().map_err(|e| e.to_string())?;
-    let bytes = reply
-        .body_mut()
-        .with_config()
-        .limit(MAX_INDEX)
-        .read_to_vec()
-        .map_err(|e| e.to_string())?;
-    Index::read(&bytes).map_err(|e| format!("what's at {address} doesn't read: {e}"))
+/// Every release the registries in `sources` list, as one index, each with its whole address.
+pub fn index(sources: &Sources) -> Result<Index, String> {
+    let agent = agent();
+    let fetch = |address: &str| -> Result<Vec<u8>, String> {
+        let mut reply = agent.get(address).call().map_err(|e| e.to_string())?;
+        reply
+            .body_mut()
+            .with_config()
+            .limit(MAX_REGISTRY)
+            .read_to_vec()
+            .map_err(|e| e.to_string())
+    };
+    sources.gather(&fetch)
 }
 
-/// Downloads and installs `parts`, published by the index at `address`, then makes `world` a first
-/// Game if it has none. `got` counts the bytes.
-fn get(
-    folders: &Folders,
-    address: &str,
-    parts: &[Published],
-    world: &Published,
-    got: &AtomicU64,
-) -> Result<(), String> {
+/// Downloads and installs `parts`, then makes `world` a first Game if it has none. `got` counts the
+/// bytes.
+fn get(folders: &Folders, parts: &[Published], world: &Published, got: &AtomicU64) -> Result<(), String> {
     let packages = Packages::new(folders.packages());
     let downloads = folders.root().join(DOWNLOADS);
     std::fs::create_dir_all(&downloads).map_err(|e| format!("couldn't make {}: {e}", downloads.display()))?;
@@ -134,7 +122,7 @@ fn get(
     for part in parts {
         let name = format!("{} {}", part.manifest.name, part.manifest.version);
         let file = downloads.join(format!("{}.part", part.hash));
-        download(&agent, &part.address(address), part.size, &file, &|n| {
+        download(&agent, &part.url, part.size, &file, &|n| {
             got.store(before + n, Ordering::Relaxed);
         })
         .map_err(|why| format!("{name}: {why}"))?;

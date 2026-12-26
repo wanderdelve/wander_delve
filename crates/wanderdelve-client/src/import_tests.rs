@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use wanderdelve_game::sources::Sources;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -146,7 +147,7 @@ impl crate::pick::Files for Picked {
 }
 
 fn get_worlds(mut shared: Shared, picked: Result<Vec<PathBuf>, String>) -> Harness<'static, App> {
-    shared.published = "http://127.0.0.1:1/index.json".into();
+    shared.published = Sources::at("http://127.0.0.1:1/index.json", &["ember"]);
     shared.files = Some(Arc::new(Picked(picked)));
     testing::on_a_phone(Harness::builder(), GetWorlds::default(), shared)
 }
@@ -173,7 +174,7 @@ fn picture_of_importing() {
     let (_data, mut shared) = fresh();
     let ember = zip(dir.path(), "ember", "0.1", true, &[]);
     let ash = zip(dir.path(), "ash", "0.1", true, &["moss"]);
-    shared.published = "http://127.0.0.1:1/index.json".into();
+    shared.published = Sources::at("http://127.0.0.1:1/index.json", &["ember"]);
     shared.files = Some(Arc::new(Picked(Ok(vec![ember, ash]))));
     let mut harness = testing::on_a_phone(Harness::builder().wgpu(), GetWorlds::default(), shared);
     click(&mut harness, "Import packages…");

@@ -21,6 +21,9 @@ struct Offer {
     world: Published,
     /// How many bytes it'd download, what's installed left out.
     size: u64,
+    /// How many packages it'd download, and how many a Game of it is made of.
+    getting: usize,
+    parts: usize,
     /// Whether there's a Game of it, of any version, and whether this one's installed.
     played: bool,
     installed: bool,
@@ -201,9 +204,8 @@ impl GetWorlds {
 
     /// The Worlds there are to get.
     fn offered(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
-        let address = shared.published.clone();
-        let asked = address.clone();
-        let found = match self.index.get(ui.ctx(), move || index(&asked)) {
+        let sources = shared.published.clone();
+        let found = match self.index.get(ui.ctx(), move || index(&sources)) {
             None => {
                 ui.horizontal(|ui| {
                     ui.spinner();
@@ -246,7 +248,13 @@ impl GetWorlds {
                             } else {
                                 "Get"
                             };
-                            let label = format!("{what} {} ({})", manifest.name, megabytes(offer.size));
+                            let label = format!(
+                                "{what} {} ({} of {} packages, {})",
+                                manifest.name,
+                                offer.getting,
+                                offer.parts,
+                                megabytes(offer.size)
+                            );
                             if ui.add_enabled(!busy, egui::Button::new(label)).clicked() {
                                 pick = Some(offer.world.clone());
                             }
@@ -256,7 +264,7 @@ impl GetWorlds {
             }
         });
         if let Some(world) = pick {
-            shared.getting = Some(Getting::start(ui.ctx(), &shared.folders, found, &address, &world));
+            shared.getting = Some(Getting::start(ui.ctx(), &shared.folders, found, &world));
         }
     }
 }
@@ -268,11 +276,16 @@ fn offers(index: &Index, shared: &Shared) -> Vec<Offer> {
     index
         .worlds()
         .into_iter()
-        .map(|world| Offer {
-            world: world.clone(),
-            size: missing(index, world, &packages).iter().map(|p| p.size).sum(),
-            played: games.iter().any(|g| g.file.world == world.manifest.slug),
-            installed: packages.dir().join(world.file_name()).is_file(),
+        .map(|world| {
+            let getting = missing(index, world, &packages);
+            Offer {
+                world: world.clone(),
+                size: getting.iter().map(|p| p.size).sum(),
+                getting: getting.len(),
+                parts: index.parts_of(world).len(),
+                played: games.iter().any(|g| g.file.world == world.manifest.slug),
+                installed: packages.dir().join(world.file_name()).is_file(),
+            }
         })
         .collect()
 }

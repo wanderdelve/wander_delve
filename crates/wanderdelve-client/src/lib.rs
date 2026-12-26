@@ -391,8 +391,8 @@ pub struct Shared {
     pub thumbnails: thumbnails::Thumbnails,
     /// The game's sound: the device's in the app, silent in tests.
     pub audio: audio::Audio,
-    /// Where the index of the packages published for anyone is, and the World being got from there.
-    pub published: String,
+    /// Where packages are published for anyone: each one's registry. And the World being got.
+    pub published: wanderdelve_game::sources::Sources,
     pub getting: Option<get_worlds::Getting>,
 }
 
@@ -457,7 +457,7 @@ impl Shared {
             written: BTreeSet::new(),
             thumbnails: thumbnails::Thumbnails::default(),
             audio: audio::Audio::silent(),
-            published: get_worlds::PUBLISHED.to_owned(),
+            published: wanderdelve_game::sources::Sources::built_in(),
             getting: None,
         }
     }

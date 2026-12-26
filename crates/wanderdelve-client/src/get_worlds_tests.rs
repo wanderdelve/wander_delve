@@ -2,6 +2,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use wanderdelve_game::sources::Sources;
 
 use egui_kittest::kittest::Queryable;
 
@@ -95,10 +96,10 @@ fn with_nothing_to_play_the_start_screen_gets_a_world_to_play() {
     let dir = tempfile::tempdir().unwrap();
     let site = published(dir.path());
     let (data, mut shared) = fresh();
-    shared.published = site.address.clone();
+    shared.published = Sources::at(&site.address, &["ember", "stray"]);
     let mut harness = testing::harness(App::new(Start::default(), shared));
     click(&mut harness, "Get a World");
-    wait_until_shows(&mut harness, "Get ember");
+    wait_until_shows(&mut harness, "Get ember (1 of 1 packages");
     harness.get_by_label_contains("Get ember").click();
     wait_until_shows(&mut harness, "ember is ready.");
     assert!(harness.query_by_label("You have it.").is_some());
@@ -117,7 +118,7 @@ fn a_download_cut_off_goes_on_from_where_it_stopped() {
     let site = published(dir.path());
     *site.cuts_at.lock().unwrap() = Some(100);
     let (data, mut shared) = fresh();
-    shared.published = site.address.clone();
+    shared.published = Sources::at(&site.address, &["ember", "stray"]);
     let mut harness = testing::harness(App::new(GetWorlds::default(), shared));
     wait_until_shows(&mut harness, "Get ember");
     harness.get_by_label_contains("Get ember").click();
@@ -132,9 +133,9 @@ fn a_download_that_fails_keeps_what_came_for_the_next_time() {
     let dir = tempfile::tempdir().unwrap();
     let site = published(dir.path());
     let (data, mut shared) = fresh();
-    shared.published = site.address.clone();
+    shared.published = Sources::at(&site.address, &["ember", "stray"]);
     // Some of it's here from a time before, and now nothing comes.
-    let index = crate::get_worlds::index(&site.address).unwrap();
+    let index = crate::get_worlds::index(&Sources::at(&site.address, &["ember", "stray"])).unwrap();
     let zip = std::fs::read(dir.path().join("site/ember/0.1.zip")).unwrap();
     let part = data
         .path()
@@ -167,7 +168,7 @@ fn what_isnt_the_release_published_isnt_installed() {
     std::fs::remove_file(&zip).unwrap();
     std::fs::write(&zip, bytes).unwrap();
     let (data, mut shared) = fresh();
-    shared.published = site.address.clone();
+    shared.published = Sources::at(&site.address, &["ember", "stray"]);
     let mut harness = testing::harness(App::new(GetWorlds::default(), shared));
     wait_until_shows(&mut harness, "Get ember");
     harness.get_by_label_contains("Get ember").click();
@@ -181,7 +182,7 @@ fn what_isnt_the_release_published_isnt_installed() {
 #[test]
 fn with_no_answer_it_says_so_and_tries_again() {
     let (_data, mut shared): (_, Shared) = fresh();
-    shared.published = "http://127.0.0.1:1/index.json".into();
+    shared.published = Sources::at("http://127.0.0.1:1/index.json", &["ember"]);
     let mut harness = testing::harness(App::new(GetWorlds::default(), shared));
     wait_until_shows(&mut harness, "Couldn't find what Worlds there are.");
     assert!(harness.query_by_label("Try again").is_some());

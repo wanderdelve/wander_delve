@@ -1,4 +1,5 @@
 use egui_kittest::kittest::Queryable;
+use wanderdelve_game::sources::Sources;
 
 use crate::App;
 use crate::screens::manage::ManageScreen;
@@ -693,7 +694,7 @@ fn a_phone_supplies_a_missing_package_from_a_picked_zip() {
 #[test]
 fn with_no_world_to_make_a_game_of_it_goes_to_get_one() {
     let (data, mut shared) = fresh();
-    shared.published = "http://127.0.0.1:1/index.json".into();
+    shared.published = Sources::at("http://127.0.0.1:1/index.json", &["ember"]);
     let mut harness = on_a_phone(shared, &Default::default());
     click(&mut harness, "+ New Game");
     click(&mut harness, "Get a World…");
