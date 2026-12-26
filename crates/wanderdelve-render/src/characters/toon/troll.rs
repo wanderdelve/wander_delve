@@ -23,7 +23,7 @@ pub fn built_apart(look: &Look) -> bool {
         || look.nose == "flat"
         || look.nose == "snake"
         || ["reptile", "dragon", "snub"].contains(&look.muzzle.as_str())
-        || look.lower == "serpent"
+        || ["serpent", "horse", "drake"].contains(&look.lower.as_str())
         || look.tusks == "cheek"
 }
 

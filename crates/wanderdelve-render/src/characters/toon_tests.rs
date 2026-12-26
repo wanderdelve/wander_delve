@@ -1294,3 +1294,28 @@ fn a_naga_slithers_on_a_serpents_body() {
     assert!(behind(&naga) < behind(&person) - 2.0);
     assert!(naga.positions.iter().all(|v| v.is_finite()));
 }
+
+#[test]
+fn a_taur_stands_on_a_beasts_four_legs() {
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let on = |m: &BodyMesh, name: &str| {
+        let b = m.bones.iter().position(|b| b.name == name).unwrap();
+        (0..m.skin_index.len())
+            .filter(|&i| m.skin_index[i] as usize == b && m.skin_weight[i] > 0.0)
+            .count()
+    };
+    let behind = |m: &BodyMesh| m.positions.chunks(3).map(|p| p[2]).fold(f32::MAX, f32::min);
+    let person = mesh(json!({}));
+    for lower in ["horse", "drake"] {
+        let taur = mesh(json!({"lower": lower}));
+        // A person's legs give way to four of its own, walked by their own bones, and a tail.
+        assert_eq!(on(&taur, "calf_l") + on(&taur, "foot_r"), 0, "{lower}");
+        for leg in ["fore_01_l", "fore_03_r", "hind_02_l", "hind_03_r", "horsetail_01"] {
+            assert!(on(&taur, leg) > 0, "{lower} {leg}");
+        }
+        assert!(behind(&taur) < behind(&person) - 2.0, "{lower}");
+        assert!(taur.positions.iter().all(|v| v.is_finite()));
+    }
+    // A drake's tail lies out along the ground, past a horse's.
+    assert!(behind(&mesh(json!({"lower": "drake"}))) < behind(&mesh(json!({"lower": "horse"}))));
+}

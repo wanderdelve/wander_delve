@@ -110,7 +110,7 @@ fn place(p: [f32; 3], j: &Joints, k: f32) -> Vec3 {
     Vec3::new(p[0] * k, a2 + (y - a) * (b2 - a2) / (b - a), p[2] * k)
 }
 
-/// The extra bones a look's tail and wings need, after a person's 23.
+/// The extra bones a look's tail, wings and four legs need, after a person's 23.
 pub(super) fn bones(look: &Look, j: &Joints, k: f32) -> Vec<Bone> {
     let mut out = Vec::new();
     let mut put = |name: String, parent: &str, at: Vec3| {
@@ -130,6 +130,9 @@ pub(super) fn bones(look: &Look, j: &Joints, k: f32) -> Vec<Bone> {
             put(format!("tail_0{}", i + 1), &parent, place(*p, j, k));
         }
     }
+    super::taur::bones(look, &|p| place(p, j, k), &mut |name, parent, at| {
+        put(name, &parent, at)
+    });
     if winged(look) {
         for side in ["l", "r"] {
             let s = if side == "l" { 1.0 } else { -1.0 };
@@ -217,6 +220,9 @@ pub(super) fn build(b: &mut Build, look: &Look, j: &Joints, k: f32, c: &Colors, 
             cone(b, end, end + way * (0.25 * k), 0.1 * k, 0.025 * k, c.skin, last);
         }
     }
+    b.part = super::BODY_PART;
+    let bone_of = |name: &str| index(extra, name);
+    super::taur::build(b, look, k, c, (&|p| place(p, j, k), &bone_of, &at));
     b.part = super::WINGS_PART;
     match look.wings.as_str() {
         "bat" => bat(b, j, k, c, extra, 1.0, &at),

@@ -20,6 +20,7 @@ pub mod goblin;
 pub mod ogre;
 pub mod orc;
 pub mod scaled;
+mod taur;
 pub mod troll;
 pub mod undead;
 
@@ -1366,7 +1367,11 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
         if !cult::lost_arm(look, side) {
             arm(&mut b, shape, &j, armor, c, side, troll::bare_handed(look));
         }
-        if !undead::trails(look) && !scaled::slithers(look) && !cult::lost_leg(look, side) {
+        if !undead::trails(look)
+            && !scaled::slithers(look)
+            && !taur::four_legged(look)
+            && !cult::lost_leg(look, side)
+        {
             leg(&mut b, shape, &j, armor, c, side);
         }
     }
