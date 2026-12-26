@@ -8,7 +8,7 @@ use glam::Vec3;
 use image::RgbaImage;
 use image::imageops::{FilterType, replace, resize};
 use serde_json::{Map, Value, json};
-use wanderdelve_render::characters::cast::{Act, Cast, Kit, Stance, Unit};
+use wanderdelve_render::characters::cast::{Act, Cast, Kit, Stance, Unit, mark_seed};
 use wanderdelve_render::characters::figures::Figure;
 use wanderdelve_render::day_night::{CYCLE_MINUTES, MIDDAY, MIDNIGHT, sky_at};
 use wanderdelve_render::objects::{Catalogue, build::piece_surface, lofi::lofi_recipe};
@@ -578,7 +578,9 @@ pub fn stand(c: &mut Catalog, subjects: &[Subject], how: &How) -> Result<Shown, 
     let places = row(&all.iter().map(|r| r.bounds).collect::<Vec<_>>());
     let mut made = Made::new(c, &stock.catalogue, stock.far);
     let (mut figures, mut points) = (vec![], vec![]);
-    for (Ready { what, bounds }, east) in all.into_iter().zip(places) {
+    // Each unit in the row wears its own shades and marks, as units do in the game; the first
+    // as its look has them.
+    for (i, (Ready { what, bounds }, east)) in all.into_iter().zip(places).enumerate() {
         points.extend(bounds.corners(east));
         let at = [east, 0.0, 0.0];
         match what {
@@ -600,7 +602,12 @@ pub fn stand(c: &mut Catalog, subjects: &[Subject], how: &How) -> Result<Shown, 
                 }
                 made.template(c, &t);
             }
-            What::Unit(mut posed) => figures.extend(posed.figure(&stock.kit, east, 0.0)),
+            What::Unit(mut posed) => {
+                if i > 0 {
+                    posed.cast = Cast::seeded(mark_seed(i as i64));
+                }
+                figures.extend(posed.figure(&stock.kit, east, 0.0));
+            }
         }
     }
     let (lawn, aim, _) = made.lawn(0);

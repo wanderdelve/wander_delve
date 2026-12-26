@@ -30,7 +30,10 @@ struct Mesh {
     count: u32,
 }
 
-/// A figure as an instance: its first bone, the day reaching it, where it's lit from and where it
+/// Bits of an instance's `first` that hold its first bone; those above hold its marks' seed.
+const FIRST_BITS: u32 = 20;
+
+/// A figure as an instance: its first bone and its marks' seed (Figure's), the day reaching it, where it's lit from and where it
 /// stands, and in a cave the light through the air at its middle by channel, and the way it comes
 /// from with w 1 (0 out of caves).
 #[repr(C)]
@@ -532,8 +535,9 @@ impl Pass for CharacterPass {
                     probe.cave = cave_light(in_cave, probe.at, shine);
                 }
             }
+            debug_assert!(first < 1 << FIRST_BITS);
             firsts.push(Instance {
-                first,
+                first: first | figure.seed << FIRST_BITS,
                 day: probe.day,
                 middle: figure.middle,
                 foot: figure.foot,

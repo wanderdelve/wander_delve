@@ -27,6 +27,7 @@ mod quat;
 pub mod recipe;
 pub mod source;
 pub mod toon;
+pub mod vary;
 pub mod weapons;
 
 pub use bodies::{Bodies, BodyDef};
@@ -62,5 +63,7 @@ mod recipe_tests;
 mod source_tests;
 #[cfg(test)]
 mod toon_tests;
+#[cfg(test)]
+mod vary_tests;
 #[cfg(test)]
 mod weapons_tests;

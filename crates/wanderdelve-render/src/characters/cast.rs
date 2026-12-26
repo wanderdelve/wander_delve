@@ -71,6 +71,13 @@ fn seeded(seed: i64) -> impl FnMut() -> f64 {
     }
 }
 
+/// Where a unit's marks fall (Figure's seed): from its id, a player's body by its player's, so
+/// the ghost's body wears the marks it wore alive.
+pub fn mark_seed(id: i64) -> u32 {
+    let id = if id <= CORPSE_IDS { CORPSE_IDS - id } else { id };
+    ((id as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) as u32 % super::figures::MARK_SEEDS
+}
+
 /// The seed a unit's look fills in from: its id for one with its own look (a player, a corpse or
 /// an NPC), or else its variant's, one of `variants`.
 pub fn look_seed(id: i64, npc: bool, variants: i64) -> i64 {
@@ -149,6 +156,8 @@ pub struct Unit<'a> {
 /// clips (None for a person), its clips made so far, and the clip playing, how far through and
 /// whether it plays once.
 struct Drawn {
+    /// Its shades' and marks' seed.
+    seed: u32,
     from: Value,
     mesh: Arc<FigureMesh>,
     rig: Rig,
@@ -188,6 +197,9 @@ pub struct Cast {
     behind: Option<Behind>,
     /// Those whose look made no body, by that look, so it's not tried again.
     failed: HashMap<i64, Value>,
+    /// The seed every unit's shades and marks take (Figure's seed) in place of its own, for a
+    /// picture of one body among others.
+    seed: Option<u32>,
 }
 
 /// A body to build: whose, from what look, with what.
@@ -235,7 +247,15 @@ impl Behind {
                         queue.building = Some((wanted.id, wanted.look.clone()));
                         wanted
                     };
-                    let drawn = made(&wanted.kit, wanted.id, &wanted.look, wanted.npc, wanted.variants);
+                    let seed = mark_seed(wanted.id);
+                    let drawn = made(
+                        &wanted.kit,
+                        wanted.id,
+                        &wanted.look,
+                        wanted.npc,
+                        wanted.variants,
+                        seed,
+                    );
                     if tell.send((wanted.id, wanted.look, drawn)).is_err() {
                         return;
                     }
@@ -256,6 +276,14 @@ impl Drop for Behind {
 }
 
 impl Cast {
+    /// A cast that draws every unit with `seed`'s shades and marks.
+    pub fn seeded(seed: u32) -> Cast {
+        Cast {
+            seed: Some(seed),
+            ..Cast::default()
+        }
+    }
+
     /// A cast whose bodies are built on a thread of its own, so a frame never waits on one: each
     /// is drawn from when its body's ready, in the order the units are given.
     pub fn behind() -> Cast {
@@ -295,7 +323,8 @@ impl Cast {
             None => {
                 for unit in units {
                     if needs(&self.drawn, &self.failed, unit) {
-                        match made(kit, unit.id, unit.look, unit.npc, unit.variants) {
+                        let seed = self.seed.unwrap_or_else(|| mark_seed(unit.id));
+                        match made(kit, unit.id, unit.look, unit.npc, unit.variants, seed) {
                             Some(drawn) => {
                                 self.drawn.insert(unit.id, drawn);
                             }
@@ -357,6 +386,7 @@ impl Cast {
             }
             out.push(Figure {
                 stealthed: unit.stealthed,
+                seed: drawn.seed,
                 ..Figure::placed(
                     drawn.mesh.clone(),
                     &pose,
@@ -379,10 +409,11 @@ impl Cast {
 
 /// The figure of unit `id`'s look `from`: a person's body, or a creature's on its frame, each from
 /// the kit's models where it has them. None for a creature whose frame can't build it.
-fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Drawn> {
+/// `seed` picks its own shades of its eyes and skin, and where its marks fall.
+fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -> Option<Drawn> {
     let mut random = seeded(look_seed(id, npc, variants));
     let look = resolve_recipe(from, &kit.bodies, &mut random);
-    let (body, rig, roles, items) = if frames::frame_of_look(&look, &kit.bodies).is_some() {
+    let (mut body, rig, roles, items) = if frames::frame_of_look(&look, &kit.bodies).is_some() {
         let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
         // A rebuilt animal is built here unless its package carries a model of its new body,
         // whose marks the shader draws; older packages' models of it are the old client's.
@@ -418,7 +449,9 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64) -> Option<Dr
         }
         (body, rig, None, items)
     };
+    super::vary::vary(&mut body, &look, &kit.bodies, seed);
     Some(Drawn {
+        seed,
         from: from.clone(),
         mesh: Arc::new(FigureMesh::holding(&body, &items, !look.sheathed)),
         rig,

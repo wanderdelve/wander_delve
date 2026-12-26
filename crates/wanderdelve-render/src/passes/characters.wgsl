@@ -73,6 +73,8 @@ struct FigureOut {
     @location(9) from_camera: vec3<f32>,
     @location(10) @interpolate(flat) mark_a: vec4<u32>,
     @location(11) @interpolate(flat) mark_b: vec4<u32>,
+    // Where this unit's marks fall, added to each mark's own seed.
+    @location(12) @interpolate(flat) mark_seed: u32,
 }
 
 // How a flowing tongue bends now, `along` the way to its tip: each way by two speeds out of
@@ -90,8 +92,10 @@ fn flow_sway(along: f32, seed: f32) -> vec3<f32> {
 @vertex
 fn vs(in: FigureIn) -> FigureOut {
     let w = in.weights;
-    let skin = bone(in.first + in.bone_ids.x) * w.x + bone(in.first + in.bone_ids.y) * w.y
-        + bone(in.first + in.bone_ids.z) * w.z + bone(in.first + in.bone_ids.w) * w.w;
+    // Its first bone below FIRST_BITS (characters.rs), its marks' seed above.
+    let first = in.first & 0xFFFFFu;
+    let skin = bone(first + in.bone_ids.x) * w.x + bone(first + in.bone_ids.y) * w.y
+        + bone(first + in.bone_ids.z) * w.z + bone(first + in.bone_ids.w) * w.w;
     var at = (skin * vec4<f32>(in.at, 1.0)).xyz;
     if in.flags.y > 1.5 {
         // A flowing tongue sways at its tip, each on its own.
@@ -109,6 +113,7 @@ fn vs(in: FigureIn) -> FigureOut {
     out.rest = in.pattern_at;
     out.mark_a = in.mark_a;
     out.mark_b = in.mark_b;
+    out.mark_seed = in.first >> 20u;
     out.smooth_normal = (skin * vec4<f32>(in.normal, 0.0)).xyz;
     out.day = in.day;
     let light = thing_light(in.cave_a, in.cave_b, in.cave_way, in.middle, in.foot, in.day);
@@ -455,7 +460,8 @@ fn marked(p_in: vec3<f32>, scale: f32, by: vec4<f32>, up: f32) -> f32 {
 }
 
 // `color` with a packed mark drawn over it at rest point `p`.
-fn with_mark(color: vec3<f32>, mark: vec4<u32>, p: vec3<f32>, up: f32) -> vec3<f32> {
+// `unit` moves the mark's seed, so each unit wears it differently.
+fn with_mark(color: vec3<f32>, mark: vec4<u32>, unit: u32, p: vec3<f32>, up: f32) -> vec3<f32> {
     let bytes = unpack4x8unorm(mark.x);
     let style = round(bytes.w * 255.0);
     let scale = bitcast<f32>(mark.y);
@@ -465,7 +471,7 @@ fn with_mark(color: vec3<f32>, mark: vec4<u32>, p: vec3<f32>, up: f32) -> vec3<f
     // Two sixteen-bit fractions of 32, as the client packs them.
     let ab = unpack2x16unorm(mark.z) * 32.0;
     let tint = pow(bytes.rgb, vec3<f32>(2.2));
-    return mix(color, tint, marked(p, scale, vec4<f32>(style, ab.x, ab.y, f32(mark.w)), up));
+    return mix(color, tint, marked(p, scale, vec4<f32>(style, ab.x, ab.y, f32((mark.w + unit) % 997u)), up));
 }
 
 // A flowing surface's corner (flame 1, lava 2): its pattern rising along it, brighter toward its
@@ -504,8 +510,8 @@ fn drawn(in: FigureOut) -> vec4<f32> {
     }
     var color = in.color;
     let up = normalize(in.smooth_normal).y;
-    color = with_mark(color, in.mark_a, in.rest, up);
-    color = with_mark(color, in.mark_b, in.rest, up);
+    color = with_mark(color, in.mark_a, in.mark_seed, in.rest, up);
+    color = with_mark(color, in.mark_b, in.mark_seed, in.rest, up);
     if in.mail > 0.5 {
         let facing = abs(normalize(cross(dpdx(in.rest), dpdy(in.rest))));
         var uv = in.rest.xy;

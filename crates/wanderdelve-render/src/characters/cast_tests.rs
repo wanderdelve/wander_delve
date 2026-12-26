@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::cast::{Act, Cast, Kit, Stance, Unit, Way, look_seed};
+use super::cast::{Act, Cast, Kit, Stance, Unit, Way, look_seed, mark_seed};
 
 /// A package holding the test bodies' orc, a slime, a body on a skeleton no frame builds, and the
 /// sample clips, read as a kit.
@@ -88,6 +88,16 @@ fn the_kit_holds_the_packages_bodies_and_clips() {
             .as_ref()
             .is_some_and(|b| b.clips.contains_key("Walk_Loop"))
     );
+}
+
+#[test]
+fn each_unit_wears_its_marks_its_own_way_and_a_ghosts_body_as_it_did_alive() {
+    let seeds: std::collections::HashSet<u32> = (1..=100).map(|i| mark_seed(-i)).collect();
+    assert!(seeds.len() > 90, "{} of 100", seeds.len());
+    assert!(seeds.iter().all(|&s| s < super::figures::MARK_SEEDS));
+    // A ghost's body is drawn as unit -(1 << 40) less its player's id (death.rs's corpse_id).
+    let corpse = -(1i64 << 40) - 42;
+    assert_eq!(mark_seed(corpse), mark_seed(42));
 }
 
 #[test]

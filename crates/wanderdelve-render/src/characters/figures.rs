@@ -218,7 +218,13 @@ pub struct Figure {
     pub middle: [f32; 3],
     /// Drawn see-through.
     pub stealthed: bool,
+    /// Where the shader's marks fall on it, under MARK_SEEDS: its own for each unit, so two mobs
+    /// of a look wear their spots, stripes and tattoos differently. 0 draws them as the look does.
+    pub seed: u32,
 }
+
+/// How many places a figure's marks may fall.
+pub const MARK_SEEDS: u32 = 997;
 
 impl Figure {
     /// A figure of `mesh` posed by `pose` (clips.rs's Rig::pose), standing at `at` turned `yaw`
@@ -238,6 +244,7 @@ impl Figure {
             foot: at,
             middle,
             stealthed: false,
+            seed: 0,
         }
     }
 }
