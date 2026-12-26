@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>__TITLE__</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14171f; color: #e6e8ee; font: 13px system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  #bar { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #bar h1 { font-size: 15px; margin: 0 10px 0 0; }
+  button, label.toggle { background: #262b38; color: #e6e8ee; border: 1px solid #3a4152; border-radius: 4px; padding: 4px 9px; font: inherit; cursor: pointer; }
+  button.on { background: #4a5878; border-color: #7088b8; }
+  #side { position: absolute; top: 48px; left: 10px; bottom: 10px; width: 220px; overflow-y: auto; background: #1c202bcc; border: 1px solid #2c3242; border-radius: 6px; padding: 6px 0; }
+  #side div { padding: 3px 10px; cursor: pointer; display: flex; gap: 7px; align-items: center; }
+  #side div:hover, #side div.on { background: #2e3546; }
+  #side i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  #side small { color: #8d95a8; margin-left: auto; }
+  #info { position: absolute; right: 10px; top: 10px; background: #1c202bee; border: 1px solid #2c3242; border-radius: 6px; padding: 8px 11px; min-width: 180px; display: none; line-height: 1.5; }
+  #legend { position: absolute; right: 10px; bottom: 10px; background: #1c202bcc; border: 1px solid #2c3242; border-radius: 6px; padding: 6px 10px; }
+  #legend span { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; }
+  #legend b { width: 16px; height: 3px; display: inline-block; }
+  #hint { position: absolute; left: 240px; bottom: 10px; color: #8d95a8; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="bar">
+  <h1>__TITLE__</h1>
+  <button id="pan" title="Dragging pans instead of turning">Pan</button>
+  <button id="labels" class="on">Labels</button>
+  <button id="top">From above</button>
+  <button id="reset">Whole</button>
+</div>
+<div id="side"></div>
+<div id="info"></div>
+<div id="legend"></div>
+<div id="hint">Drag to turn, right-drag or Pan to pan, wheel to zoom. Click a mass to see it, or a name to go to it.</div>
+<script>
+const DATA = __DATA__;
+const canvas = document.getElementById("view");
+const ctx = canvas.getContext("2d");
+const FOV = 45 * Math.PI / 180;
+
+// Each space keeps one colour, so a space's masses read as one.
+const spaces = [...new Set(DATA.masses.map(m => m.space || m.name))];
+const hue = s => (spaces.indexOf(s) * 137.508) % 360;
+for (const m of DATA.masses) {
+  m.hue = hue(m.space || m.name);
+  const xs = m.outline.map(p => p[0]), zs = m.outline.map(p => p[1]);
+  m.middle = [(Math.min(...xs) + Math.max(...xs)) / 2, m.y + m.height / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+  m.reach = Math.hypot(Math.max(...xs) - Math.min(...xs), m.height, Math.max(...zs) - Math.min(...zs)) / 2;
+}
+
+const all = DATA.masses.flatMap(m => m.outline.flatMap(([x, z]) => [[x, m.y, z], [x, m.y + m.height, z]]));
+const lo = [0, 1, 2].map(i => Math.min(...all.map(p => p[i])));
+const hi = [0, 1, 2].map(i => Math.max(...all.map(p => p[i])));
+const whole = { target: lo.map((v, i) => (v + hi[i]) / 2), reach: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 };
+
+let cam = { target: [...whole.target], yaw: Math.PI / 4 * 3, pitch: 35 * Math.PI / 180, dist: 1 };
+let showLabels = true, panning = false, chosen = null;
+const corners = m => m.outline.flatMap(([x, z]) => [[x, m.y, z], [x, m.y + m.height, z]]);
+// As near as sees every one of `points`: from the sphere round them, in till the farthest is near
+// the edge, a few times over.
+function fit(points, reach) {
+  cam.dist = reach * 1.15 / Math.sin(FOV / 2 * Math.min(1, canvas.width / canvas.height));
+  for (let i = 0; i < 4; i++) {
+    const project = projector();
+    const out = points.map(project).filter(p => p)
+      .map(p => Math.max(Math.abs(p[0] / canvas.width * 2 - 1), Math.abs(p[1] / canvas.height * 2 - 1)));
+    if (out.length) cam.dist *= Math.max(...out) / 0.85;
+  }
+}
+
+function size() {
+  const r = devicePixelRatio || 1;
+  canvas.width = innerWidth * r; canvas.height = innerHeight * r;
+  draw();
+}
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
+
+// The camera's place and its right, up and forward ways. Yaw 0 looks north (toward -z).
+function basis() {
+  const c = Math.cos(cam.pitch);
+  const eye = [cam.target[0] + cam.dist * c * Math.sin(cam.yaw), cam.target[1] + cam.dist * Math.sin(cam.pitch),
+               cam.target[2] + cam.dist * c * Math.cos(cam.yaw)];
+  const f = unit(sub(cam.target, eye));
+  const r = unit(cross(f, [0, 1, 0]));
+  return { eye, f, r, u: cross(r, f) };
+}
+
+function projector() {
+  const b = basis();
+  const focal = canvas.height / 2 / Math.tan(FOV / 2);
+  const near = cam.dist * 0.01;
+  return p => {
+    const d = sub(p, b.eye);
+    const z = dot(d, b.f);
+    if (z < near) return null;
+    return [canvas.width / 2 + dot(d, b.r) / z * focal, canvas.height / 2 - dot(d, b.u) / z * focal, z];
+  };
+}
+
+// Every face of every mass, and every marking, drawn back to front.
+function draw() {
+  const px = devicePixelRatio || 1;
+  const project = projector();
+  ctx.fillStyle = "#14171f";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const items = [];
+  for (const m of DATA.masses) {
+    const on = chosen === m;
+    const floor = m.outline.map(([x, z]) => [x, m.y, z]);
+    const ceiling = m.outline.map(([x, z]) => [x, m.y + m.height, z]);
+    items.push({ pts: floor, fill: `hsla(${m.hue},45%,55%,${on ? 0.7 : 0.45})`, edge: `hsla(${m.hue},60%,80%,0.9)` });
+    items.push({ pts: ceiling, fill: `hsla(${m.hue},45%,65%,${on ? 0.2 : 0.06})`, edge: `hsla(${m.hue},60%,85%,${on ? 0.9 : 0.5})` });
+    const n = m.outline.length, round = m.shape === "round";
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      items.push({ pts: [floor[i], floor[j], ceiling[j], ceiling[i]],
+                   fill: `hsla(${m.hue},45%,65%,${on ? 0.22 : 0.08})`,
+                   edge: round ? null : `hsla(${m.hue},60%,85%,${on ? 0.9 : 0.45})` });
+    }
+  }
+  for (const k of DATA.marks) items.push({ line: [k.from, k.to], color: k.color });
+  const drawn = [];
+  for (const it of items) {
+    const pts = (it.pts || it.line).map(project);
+    if (pts.some(p => !p)) continue;
+    drawn.push({ it, pts, depth: pts.reduce((s, p) => s + p[2], 0) / pts.length });
+  }
+  drawn.sort((a, b) => b.depth - a.depth);
+  for (const { it, pts } of drawn) {
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    if (it.line) {
+      ctx.strokeStyle = it.color; ctx.lineWidth = 3 * px; ctx.stroke();
+      continue;
+    }
+    ctx.closePath();
+    ctx.fillStyle = it.fill; ctx.fill();
+    if (it.edge) { ctx.strokeStyle = it.edge; ctx.lineWidth = px; ctx.stroke(); }
+  }
+  if (showLabels) labels(project, px);
+}
+
+// A label over each mass's ceiling, moved down clear of those above it.
+function labels(project, px) {
+  ctx.font = `600 ${12 * px}px system-ui, sans-serif`;
+  const spots = [];
+  for (const m of DATA.masses) {
+    const c = m.middle, p = project([c[0], m.y + m.height, c[2]]);
+    if (p) spots.push({ m, x: p[0], y: p[1] });
+  }
+  spots.sort((a, b) => a.y - b.y);
+  const taken = [], h = 17 * px;
+  for (const s of spots) {
+    const w = ctx.measureText(s.m.name).width + 10 * px;
+    const box = y => [s.x - w / 2, y - h + 4 * px, s.x + w / 2, y + 4 * px];
+    let y = s.y, clash;
+    while ((clash = taken.find(o => o[0] < box(y)[2] && box(y)[0] < o[2] && o[1] < box(y)[3] && box(y)[1] < o[3]))) y = clash[3] + h - 3 * px;
+    const b = box(y);
+    taken.push(b);
+    s.m.label = b;
+    ctx.fillStyle = chosen === s.m ? "#4a5878" : "#1c202bdd";
+    ctx.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+    ctx.fillStyle = `hsl(${s.m.hue},70%,82%)`;
+    ctx.fillText(s.m.name, b[0] + 5 * px, y);
+  }
+}
+
+function choose(m) {
+  chosen = m;
+  for (const row of document.querySelectorAll("#side div")) row.classList.toggle("on", row.mass === m);
+  const info = document.getElementById("info");
+  if (!m) { info.style.display = "none"; draw(); return; }
+  const shape = m.shape === "round" ? `round, ${m.radius} ft across the middle` : `${m.size[0]} × ${m.size[1]} ft`;
+  const marks = DATA.marks.filter(k => k.from_mass === m.id || k.to_mass === m.id).map(k => k.kind + (k.path ? ` (${k.path})` : ""));
+  info.innerHTML = `<b>${esc(m.name)}</b><br>space: ${esc(m.space || "none")}<br>${shape}, ${m.height} ft high` +
+    `<br>floor at ${m.y} ft<br>floor ${Math.round(m.area).toLocaleString()} sq ft` + (marks.length ? `<br>markings: ${esc(marks.join(", "))}` : "");
+  info.style.display = "block";
+  draw();
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+function goTo(m) {
+  cam.target = [...m.middle];
+  fit(corners(m), Math.max(m.reach, 30));
+  choose(m);
+}
+
+const side = document.getElementById("side");
+for (const m of [...DATA.masses].sort((a, b) => b.y - a.y || a.name.localeCompare(b.name))) {
+  const row = document.createElement("div");
+  row.mass = m;
+  row.innerHTML = `<i style="background:hsl(${m.hue},45%,55%)"></i>${esc(m.name)}<small>${m.y} ft</small>`;
+  row.onclick = () => goTo(m);
+  side.appendChild(row);
+}
+document.getElementById("legend").innerHTML = DATA.kinds.map(k => `<span><b style="background:${k.color}"></b>${k.name}</span>`).join("");
+
+let drag = null, moved = false;
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("pointerdown", e => {
+  drag = { x: e.clientX, y: e.clientY, pan: panning || e.button === 2 };
+  moved = false;
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add("dragging");
+});
+canvas.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.pan) {
+    const b = basis(), per = cam.dist * 2 * Math.tan(FOV / 2) / innerHeight;
+    cam.target = cam.target.map((v, i) => v - b.r[i] * dx * per + b.u[i] * dy * per);
+  } else {
+    cam.yaw -= dx * 0.006;
+    cam.pitch = Math.max(-1.55, Math.min(1.5707, cam.pitch + dy * 0.006));
+  }
+  draw();
+});
+canvas.addEventListener("pointerup", e => {
+  canvas.classList.remove("dragging");
+  const was = drag; drag = null;
+  if (!was || moved) return;
+  const px = devicePixelRatio || 1, x = e.clientX * px, y = e.clientY * px;
+  const hit = DATA.masses.find(m => showLabels && m.label && x >= m.label[0] && x <= m.label[2] && y >= m.label[1] && y <= m.label[3]);
+  choose(hit || null);
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  cam.dist = Math.max(5, cam.dist * Math.exp(e.deltaY * 0.0015));
+  draw();
+}, { passive: false });
+
+const button = (id, act) => document.getElementById(id).onclick = act;
+button("pan", () => { panning = !panning; document.getElementById("pan").classList.toggle("on", panning); });
+button("labels", () => { showLabels = !showLabels; document.getElementById("labels").classList.toggle("on", showLabels); draw(); });
+button("top", () => { cam.target = [...whole.target]; cam.yaw = 0; cam.pitch = 1.5707; fit(all, whole.reach); draw(); });
+function showWhole() {
+  cam = { target: [...whole.target], yaw: Math.PI / 4 * 3, pitch: 35 * Math.PI / 180, dist: 1 };
+  fit(all, whole.reach);
+  choose(null);
+}
+button("reset", showWhole);
+
+addEventListener("resize", size);
+size();
+showWhole();
+</script>
+</body>
+</html>

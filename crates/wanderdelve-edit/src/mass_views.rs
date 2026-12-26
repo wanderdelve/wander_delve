@@ -3,9 +3,10 @@
 
 use glam::Vec3;
 use image::RgbaImage;
+use serde_json::{Value, json};
 use wanderdelve_render::Camera;
 use wanderdelve_render::views::View;
-use wanderdelve_world::masses::Mass;
+use wanderdelve_world::masses::{Mark, MarkKind, Mass, Shape};
 
 use crate::graph_picture::Canvas;
 
@@ -153,6 +154,57 @@ pub fn labelled(image: RgbaImage, labels: &[(String, [f32; 2])]) -> RgbaImage {
 /// Whether two boxes, [left, top, right, bottom], overlap.
 fn overlap(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+}
+
+/// The viewer page: one file with no downloads, `masses` and `marks` drawn whole in it, to turn,
+/// pan and zoom round, with each mass labelled, under the title `title`.
+pub fn viewer(title: &str, masses: &[Mass], marks: &[Mark]) -> String {
+    let data = json!({
+        "masses": masses.iter().map(viewer_mass).collect::<Vec<_>>(),
+        "marks": marks.iter().map(|k| json!({
+            "kind": k.kind.name(),
+            "color": hex(wanderdelve_render::masses::mark_color(k.kind)),
+            "path": k.path,
+            "from": k.from.at,
+            "to": k.to.at,
+            "from_mass": k.from.mass,
+            "to_mass": k.to.mass,
+        })).collect::<Vec<_>>(),
+        "kinds": MarkKind::ALL.iter().map(|&(kind, name)| json!({
+            "name": name,
+            "color": hex(wanderdelve_render::masses::mark_color(kind)),
+        })).collect::<Vec<_>>(),
+    });
+    // Nothing in the data may close the page's script.
+    let data = data.to_string().replace("</", "<\\/");
+    let title = title
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    include_str!("mass_viewer.html")
+        .replace("__TITLE__", &title)
+        .replace("__DATA__", &data)
+}
+
+fn viewer_mass(m: &Mass) -> Value {
+    json!({
+        "id": m.id,
+        "name": m.name,
+        "space": m.space,
+        "shape": if m.shape == Shape::Round { "round" } else { "box" },
+        "size": m.size,
+        "radius": m.radius,
+        "y": m.at[1],
+        "height": m.height,
+        "area": m.floor_area(),
+        "outline": m.outline(),
+    })
+}
+
+/// A colour, each part 0 to 1, as #rrggbb.
+fn hex(c: [f32; 3]) -> String {
+    let part = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    format!("#{:02x}{:02x}{:02x}", part(c[0]), part(c[1]), part(c[2]))
 }
 
 #[cfg(test)]

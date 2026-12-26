@@ -168,3 +168,39 @@ fn an_overview_draws_each_view_of_the_masses_labelled() {
         assert!(labelled > 20, "{file} has its label: {labelled}");
     }
 }
+
+#[test]
+fn a_viewer_page_is_written_for_a_dungeons_masses() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let out = dir.path().join("cellar.html");
+    let out_s = out.to_str().unwrap();
+    let why = delvedit(&["mass", "viewer", f, "--out", out_s]).unwrap_err();
+    assert!(why.to_string().contains("only a dungeon"), "{why}");
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let on = ["--dungeon", "cellar"];
+    let why = delvedit(&[&["mass", "viewer", f, "--out", out_s][..], &on[..]].concat()).unwrap_err();
+    assert!(why.to_string().contains("no masses"), "{why}");
+    let add = [
+        "mass",
+        "add",
+        f,
+        "--name",
+        "Wine store",
+        "--at",
+        "0,0,0",
+        "--size",
+        "60,30",
+        "--height",
+        "20",
+    ];
+    delvedit(&[&add[..], &on[..]].concat()).unwrap();
+    let wrote = delvedit(&[&["mass", "viewer", f, "--out", out_s][..], &on[..]].concat()).unwrap();
+    assert_eq!(wrote, json!(out_s));
+    let page = std::fs::read_to_string(&out).unwrap();
+    assert!(
+        page.contains("<title>Cellar</title>"),
+        "titled with the dungeon's name"
+    );
+    assert!(page.contains("Wine store"));
+}

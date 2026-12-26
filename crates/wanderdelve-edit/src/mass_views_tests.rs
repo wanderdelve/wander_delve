@@ -4,7 +4,7 @@ use image::{Rgba, RgbaImage};
 use wanderdelve_render::Camera;
 use wanderdelve_world::masses::Mass;
 
-use super::{bounds, label_spots, labelled, overview};
+use super::{bounds, label_spots, labelled, overview, viewer};
 
 fn mass(name: &str, at: [f64; 3], size: [f64; 2], height: f64) -> Mass {
     serde_json::from_value(
@@ -108,4 +108,39 @@ fn labels_that_would_overlap_are_moved_apart() {
         dark_rows(&two) > dark_rows(&one) * 3 / 2,
         "the second is put below the first"
     );
+}
+
+#[test]
+fn the_viewer_page_holds_every_mass_and_marking_and_nothing_to_download() {
+    let mut masses = castle();
+    masses[1].name = "Tower </script><b>".into();
+    let mark: wanderdelve_world::masses::Mark =
+        serde_json::from_value(serde_json::json!({"id": "hall-tower",
+        "kind": "stairs", "from": {"mass": "Hall", "at": [40.0, 0.0, 0.0]},
+        "to": {"mass": "Tower", "at": [190.0, 30.0, -100.0]}}))
+        .unwrap();
+    let page = viewer("The <Keep>", &masses, &[mark]);
+    assert!(page.starts_with("<!DOCTYPE html>"));
+    assert!(
+        page.contains("<title>The &lt;Keep&gt;</title>"),
+        "the title is escaped"
+    );
+    assert_eq!(
+        page.matches("</script>").count(),
+        1,
+        "a name can't close the script"
+    );
+    assert!(!page.contains("__DATA__") && !page.contains("__TITLE__"));
+    assert!(
+        !page.contains("src=") && !page.contains("href="),
+        "it downloads nothing"
+    );
+    let start = page.find("const DATA = ").unwrap() + "const DATA = ".len();
+    let line = &page[start..page[start..].find(";\n").unwrap() + start];
+    let data: serde_json::Value = serde_json::from_str(&line.replace("<\\/", "</")).unwrap();
+    assert_eq!(data["masses"].as_array().unwrap().len(), 2);
+    assert_eq!(data["masses"][0]["outline"].as_array().unwrap().len(), 4);
+    assert_eq!(data["marks"][0]["kind"], "stairs");
+    assert_eq!(data["marks"][0]["color"], "#f58029");
+    assert_eq!(data["kinds"].as_array().unwrap().len(), 4);
 }

@@ -48,6 +48,15 @@ pub enum MassCommand {
     /// Markings, each where a door, stairs, a hole or a gap between two masses will go.
     #[command(subcommand)]
     Mark(MarkCommand),
+    /// Writes a page that shows the dungeon's masses whole, labelled, to turn, pan and zoom round in a
+    /// browser: one file that downloads nothing. Prints the file.
+    Viewer {
+        #[command(flatten)]
+        land: OnLand,
+        /// The page's file, such as castle.html.
+        #[arg(long)]
+        out: std::path::PathBuf,
+    },
     /// Draws the dungeon's masses whole, from above at each corner and from straight over them, each
     /// mass labelled with its name. Prints the files. Changes nothing.
     Overview(OverviewArgs),
@@ -267,6 +276,24 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
             packages,
         } => picture(&land, at, yaw, back, &out, size, &packages),
         MassCommand::Overview(args) => overview(&args),
+        MassCommand::Viewer { land, out } => {
+            let editing = editing(&land)?;
+            let id = editing
+                .dungeon()
+                .ok_or_else(|| anyhow::anyhow!("only a dungeon has masses: open one with --dungeon"))?
+                .to_string();
+            let masses = editing.masses().map_err(msg)?;
+            if masses.is_empty() {
+                anyhow::bail!("the dungeon has no masses to show");
+            }
+            let marks = editing.marks().map_err(msg)?;
+            let title = crate::dungeons::dungeons(&land.folder)
+                .ok()
+                .and_then(|all| all.into_iter().find(|d| d.id == id))
+                .map_or(id, |d| d.name);
+            std::fs::write(&out, crate::mass_views::viewer(&title, &masses, &marks))?;
+            Printed::json(&json!(out))
+        }
     }
 }
 
