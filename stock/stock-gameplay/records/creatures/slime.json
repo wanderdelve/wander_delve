@@ -4,7 +4,7 @@
   "family": "slimes",
   "creatureType": "aberration",
   "look": {
-    "body": "slime"
+    "body": "jelly"
   },
   "variants": 1,
   "reaction": "hostile",
@@ -19,6 +19,6 @@
   "armor": 0.6,
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T19:08:53Z"
   }
 }

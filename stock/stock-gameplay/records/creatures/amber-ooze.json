@@ -4,7 +4,7 @@
   "family": "slimes",
   "creatureType": "aberration",
   "look": {
-    "body": "slime",
+    "body": "ooze",
     "coloration": "amber",
     "scale": 0.6
   },
@@ -22,6 +22,6 @@
   "notes": "Lives in: Caves and ruins, in numbers.",
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T19:08:53Z"
   }
 }
