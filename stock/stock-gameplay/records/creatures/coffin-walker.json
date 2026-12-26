@@ -1,0 +1,28 @@
+{
+  "id": "coffin-walker",
+  "name": "Coffin Walker",
+  "family": "coffin-walkers",
+  "creatureType": "undead",
+  "look": {
+    "body": "coffin-walker"
+  },
+  "reaction": "hostile",
+  "levels": [28, 44],
+  "attack": {
+    "speed": 2.2
+  },
+  "abilities": ["undead/lidSlam"],
+  "tags": ["melee"],
+  "health": 0.9,
+  "damage": 0.95,
+  "armor": 1.7,
+  "resists": {
+    "shadow": 25,
+    "holy": -25
+  },
+  "notes": "Lives in: graveyards and crypts.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:21:46Z"
+  }
+}

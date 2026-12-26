@@ -229,6 +229,389 @@
           }
         ]
       }
+    },
+    {
+      "id": "burst",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 10,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        }
+      },
+      "ability": {
+        "name": "Burst",
+        "description": "Bursts, spreading grave gas around it.",
+        "target": "none",
+        "school": "nature",
+        "gcd": 1,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "enemies",
+            "amount": 10,
+            "radius": 10
+          },
+          {
+            "type": "status",
+            "affects": "enemies",
+            "status": "undead/gassed",
+            "radius": 10
+          }
+        ],
+        "animation": "bigAttack",
+        "visuals": [
+          {
+            "effect": "shockwave",
+            "when": "impact",
+            "colors": ["#6a7a2a", "#c0d060"],
+            "on": "caster",
+            "at": "feet",
+            "facing": "ground",
+            "sizeEnd": 24,
+            "lifetime": 0.4,
+            "opacity": 0.6
+          },
+          {
+            "effect": "decal",
+            "when": "impact",
+            "colors": ["#6a7a2a", "#c0d060"],
+            "on": "caster",
+            "radius": 12,
+            "duration": 0.8,
+            "opacity": 0.4
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:impact",
+            "when": "impact",
+            "volume": 0.25,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "brineGrasp",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 6,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 10,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Brine Grasp",
+        "description": "Clutches with cold, wet hands that drag at the target.",
+        "target": "enemy",
+        "range": "melee",
+        "school": "frost",
+        "gcd": 1,
+        "cooldown": 10,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 6
+          },
+          {
+            "type": "status",
+            "affects": "target",
+            "status": "undead/brineGrasp"
+          }
+        ],
+        "animation": "attack",
+        "visuals": [
+          {
+            "effect": "smoke",
+            "when": "impact",
+            "colors": ["#1a4a5a", "#70c0c0"],
+            "count": 8,
+            "scale": 0.5,
+            "opacity": 0.5
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:whoosh",
+            "when": "cast",
+            "volume": 0.15,
+            "pitchVariation": 0.1
+          },
+          {
+            "sound": "stock-audio:hit-soft",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "wail",
+      "params": {
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 25,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Wail",
+        "description": "A wail that sends those near it fleeing.",
+        "target": "none",
+        "school": "shadow",
+        "gcd": 1,
+        "cooldown": 25,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "enemies",
+            "status": "undead/terrified",
+            "radius": 12
+          }
+        ],
+        "animation": "shout",
+        "visuals": [
+          {
+            "effect": "shockwave",
+            "when": "impact",
+            "colors": ["#3a4a6a", "#c0d8ff"],
+            "on": "caster",
+            "at": "feet",
+            "facing": "ground",
+            "sizeEnd": 24,
+            "lifetime": 0.4,
+            "opacity": 0.6
+          },
+          {
+            "effect": "decal",
+            "when": "impact",
+            "colors": ["#3a4a6a", "#c0d8ff"],
+            "on": "caster",
+            "radius": 12,
+            "duration": 0.8,
+            "opacity": 0.4
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:impact",
+            "when": "impact",
+            "volume": 0.25,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "grabAnkle",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 4,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 15,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Grab Ankle",
+        "description": "Grabs the target by the ankle and holds on.",
+        "target": "enemy",
+        "range": "melee",
+        "school": "shadow",
+        "gcd": 1,
+        "cooldown": 15,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 4
+          },
+          {
+            "type": "status",
+            "affects": "target",
+            "status": "undead/grabbed"
+          }
+        ],
+        "animation": "attack",
+        "visuals": [
+          {
+            "effect": "smoke",
+            "when": "impact",
+            "colors": ["#4a5a2a", "#a0b060"],
+            "count": 8,
+            "scale": 0.5,
+            "opacity": 0.5
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:whoosh",
+            "when": "cast",
+            "volume": 0.15,
+            "pitchVariation": 0.1
+          },
+          {
+            "sound": "stock-audio:hit-soft",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "boneHail",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 12,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 15,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Bone Hail",
+        "description": "Flings bones in a storm around it.",
+        "target": "none",
+        "school": "physical",
+        "gcd": 1,
+        "cooldown": 15,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "enemies",
+            "amount": 12,
+            "radius": 14
+          }
+        ],
+        "animation": "bigAttack",
+        "visuals": [
+          {
+            "effect": "shockwave",
+            "when": "impact",
+            "colors": ["#8a8070", "#e8e0c8"],
+            "on": "caster",
+            "at": "feet",
+            "facing": "ground",
+            "sizeEnd": 24,
+            "lifetime": 0.4,
+            "opacity": 0.6
+          },
+          {
+            "effect": "decal",
+            "when": "impact",
+            "colors": ["#8a8070", "#e8e0c8"],
+            "on": "caster",
+            "radius": 12,
+            "duration": 0.8,
+            "opacity": 0.4
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:impact",
+            "when": "impact",
+            "volume": 0.25,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "lidSlam",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 10,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 18,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Lid Slam",
+        "description": "Slams its coffin lid on the target.",
+        "target": "enemy",
+        "range": "melee",
+        "school": "physical",
+        "gcd": 1,
+        "cooldown": 18,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 10
+          },
+          {
+            "type": "status",
+            "affects": "target",
+            "status": "undead/slammed"
+          }
+        ],
+        "animation": "bigAttack",
+        "visuals": [
+          {
+            "effect": "flare",
+            "when": "impact",
+            "colors": ["#e0c080", "#ffffff"],
+            "scale": 0.4,
+            "opacity": 0.5
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "stock-audio:whoosh",
+            "when": "cast",
+            "volume": 0.15,
+            "pitchVariation": 0.1
+          },
+          {
+            "sound": "stock-audio:hit-metal",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
     }
   ],
   "statuses": [
@@ -247,6 +630,81 @@
           "school": "shadow",
           "category": "disease",
           "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "undead/gassed",
+      "name": "Grave Gas",
+      "kind": "debuff",
+      "dispel": "disease",
+      "description": "Choking on grave gas.",
+      "duration": 8,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "damage",
+          "school": "nature",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "undead/brineGrasp",
+      "name": "Brine Grasp",
+      "kind": "debuff",
+      "description": "Dragged at by cold, wet hands.",
+      "duration": 6,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.65
+        }
+      ]
+    },
+    {
+      "id": "undead/terrified",
+      "name": "Terrified",
+      "kind": "debuff",
+      "description": "Fleeing a wail.",
+      "duration": 2.5,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "control",
+          "control": "fear"
+        }
+      ]
+    },
+    {
+      "id": "undead/grabbed",
+      "name": "Grabbed",
+      "kind": "debuff",
+      "description": "Held by the ankle.",
+      "duration": 3,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "control",
+          "control": "root"
+        }
+      ]
+    },
+    {
+      "id": "undead/slammed",
+      "name": "Slammed",
+      "kind": "debuff",
+      "description": "Stunned by a coffin lid.",
+      "duration": 2,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "control",
+          "control": "stun"
         }
       ]
     }

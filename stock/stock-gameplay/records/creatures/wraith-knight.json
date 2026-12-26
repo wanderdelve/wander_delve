@@ -1,26 +1,10 @@
 {
   "id": "wraith-knight",
-  "name": "Wraith Knight",
+  "name": "Headless Knight",
   "family": "ghosts",
   "creatureType": "undead",
   "look": {
-    "body": "ghost",
-    "loadouts": [
-      {
-        "weapon": "sword",
-        "weaponStyle": "fine",
-        "armor": {
-          "chest": {
-            "type": "chain",
-            "style": "tattered"
-          },
-          "shoulders": {
-            "type": "chain",
-            "style": "tattered"
-          }
-        }
-      }
-    ]
+    "body": "headless-knight"
   },
   "reaction": "hostile",
   "levels": [40, 55],
@@ -39,6 +23,6 @@
   },
   "$written": {
     "build": "unknown",
-    "at": "2026-12-11T16:41:48Z"
+    "at": "2026-12-26T18:21:44Z"
   }
 }

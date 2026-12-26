@@ -1,0 +1,27 @@
+{
+  "id": "crawler",
+  "name": "Crawler",
+  "family": "zombies",
+  "creatureType": "undead",
+  "look": {
+    "body": "crawler"
+  },
+  "reaction": "hostile",
+  "levels": [8, 22],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["undead/grabAnkle"],
+  "tags": ["melee"],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6,
+  "resists": {
+    "shadow": 25,
+    "holy": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-26T18:21:45Z"
+  }
+}
