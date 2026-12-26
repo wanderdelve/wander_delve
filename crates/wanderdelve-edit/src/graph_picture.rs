@@ -205,9 +205,25 @@ fn lay_out(graph: &Graph, legend: f32) -> Laid {
     laid
 }
 
-struct Canvas<'f> {
-    image: RgbaImage,
+/// An image to draw boxes, lines and text on.
+pub(crate) struct Canvas<'f> {
+    pub(crate) image: RgbaImage,
     font: FontRef<'f>,
+}
+
+/// The font pictures' text is in.
+pub(crate) fn font() -> FontRef<'static> {
+    FontRef::try_from_slice(include_bytes!(
+        "../../wanderdelve-client/fonts/Inter-SemiBold.ttf"
+    ))
+    .expect("bundled font")
+}
+
+impl Canvas<'static> {
+    /// A canvas over `image`.
+    pub(crate) fn on(image: RgbaImage) -> Canvas<'static> {
+        Canvas { image, font: font() }
+    }
 }
 
 impl Canvas<'_> {
@@ -218,7 +234,7 @@ impl Canvas<'_> {
         }
     }
 
-    fn rect(&mut self, [l, t, r, b]: [f32; 4], c: Color) {
+    pub(crate) fn rect(&mut self, [l, t, r, b]: [f32; 4], c: Color) {
         for x in l.round() as i32..r.round() as i32 {
             for y in t.round() as i32..b.round() as i32 {
                 self.dot(x, y, c);
@@ -256,7 +272,7 @@ impl Canvas<'_> {
         }
     }
 
-    fn text_width(&self, text: &str, size: f32) -> f32 {
+    pub(crate) fn text_width(&self, text: &str, size: f32) -> f32 {
         let scaled = self.font.as_scaled(PxScale::from(size));
         text.chars()
             .map(|ch| scaled.h_advance(self.font.glyph_id(ch)))
@@ -276,7 +292,7 @@ impl Canvas<'_> {
     }
 
     /// `text` with its baseline's left end at `at`.
-    fn text(&mut self, text: &str, at: [f32; 2], size: f32, c: Color) {
+    pub(crate) fn text(&mut self, text: &str, at: [f32; 2], size: f32, c: Color) {
         let font = self.font.clone();
         let scaled = font.as_scaled(PxScale::from(size));
         let mut cursor = at[0];
@@ -304,10 +320,7 @@ impl Canvas<'_> {
 pub fn picture(graph: &Graph, name: &str) -> RgbaImage {
     let legend = 36.0 + 22.0 * graph.routes.len() as f32;
     let laid = lay_out(graph, legend);
-    let font = FontRef::try_from_slice(include_bytes!(
-        "../../wanderdelve-client/fonts/Inter-SemiBold.ttf"
-    ))
-    .expect("bundled font");
+    let font = font();
     let mut c = Canvas {
         image: RgbaImage::from_pixel(laid.width, laid.height, Rgba([PAPER[0], PAPER[1], PAPER[2], 255])),
         font,

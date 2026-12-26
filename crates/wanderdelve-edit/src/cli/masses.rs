@@ -48,6 +48,9 @@ pub enum MassCommand {
     /// Markings, each where a door, stairs, a hole or a gap between two masses will go.
     #[command(subcommand)]
     Mark(MarkCommand),
+    /// Draws the dungeon's masses whole, from above at each corner and from straight over them, each
+    /// mass labelled with its name. Prints the files. Changes nothing.
+    Overview(OverviewArgs),
     /// Draws the dungeon as play does, from behind a person standing at a pin, to see the masses'
     /// size round someone. Prints the file. Changes nothing.
     Picture {
@@ -72,6 +75,22 @@ pub enum MassCommand {
         #[arg(long, default_value = "packages")]
         packages: std::path::PathBuf,
     },
+}
+
+/// What `mass overview` draws: views of the masses whole.
+#[derive(clap::Args, Debug)]
+pub struct OverviewArgs {
+    #[command(flatten)]
+    land: OnLand,
+    /// The folder the pictures go in, one for each view.
+    #[arg(long)]
+    out: std::path::PathBuf,
+    /// The pictures' size, WIDTHxHEIGHT.
+    #[arg(long, default_value = "1600x1000", value_parser = super::size)]
+    size: (u32, u32),
+    /// The installed packages it's drawn among: the newest of each it depends on.
+    #[arg(long, default_value = "packages")]
+    packages: std::path::PathBuf,
 }
 
 /// How far behind the person a picture's camera stands, and how far over their feet, ft, and how
@@ -247,7 +266,61 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
             size,
             packages,
         } => picture(&land, at, yaw, back, &out, size, &packages),
+        MassCommand::Overview(args) => overview(&args),
     }
+}
+
+/// The dungeon `land` opens, as a World among `packages` sees it, with its id and its masses and
+/// markings.
+type Masses = (
+    wanderdelve_world::World,
+    String,
+    Vec<crate::masses::Mass>,
+    Vec<crate::masses::Mark>,
+);
+
+fn read_masses(land: &OnLand, packages: &std::path::Path) -> Result<Masses> {
+    use anyhow::Context;
+    let editing = editing(land)?;
+    let id = editing
+        .dungeon()
+        .ok_or_else(|| anyhow::anyhow!("only a dungeon has masses: open one with --dungeon"))?
+        .to_string();
+    let world = wanderdelve_world::World::open_among(&land.folder, packages)
+        .with_context(|| format!("couldn't read {}", land.folder.display()))?;
+    let (masses, marks) = wanderdelve_world::masses::masses_in(&world.source, &id);
+    Ok((world, id, masses, marks))
+}
+
+/// Views of the masses whole, labelled, into `args.out`.
+fn overview(args: &OverviewArgs) -> Result<Printed> {
+    use wanderdelve_render::views::{Drawing, Shown};
+    let (world, id, masses, marks) = read_masses(&args.land, &args.packages)?;
+    if masses.is_empty() {
+        anyhow::bail!("the dungeon has no masses to draw");
+    }
+    let (w, h) = args.size;
+    let aspect = w as f32 / h as f32;
+    let views = crate::mass_views::overview(&masses, aspect);
+    let how = Drawing {
+        size: args.size,
+        fogged: false,
+        night: false,
+        settings: Default::default(),
+    };
+    let shown = Shown {
+        figures: Vec::new(),
+        shapes: wanderdelve_render::masses::shapes(&masses, &marks),
+    };
+    let gpu = wanderdelve_render::Gpu::headless()?;
+    let drawn = wanderdelve_render::views::draw_shown(&gpu, &world, &id, &views, &args.out, how, shown)?;
+    for (file, view) in drawn.iter().zip(&views) {
+        let camera = view.camera(aspect, |_, _| 0.0);
+        let spots = crate::mass_views::label_spots(&masses, &camera, args.size);
+        let image = image::open(file)?.to_rgba8();
+        crate::mass_views::labelled(image, &spots).save(file)?;
+    }
+    Printed::json(&json!(drawn))
 }
 
 /// The view from `back` feet behind a person standing at `at`, facing `yaw` degrees, in the
@@ -264,14 +337,7 @@ fn picture(
     use anyhow::Context;
     use wanderdelve_render::characters::cast::{Cast, Kit, Unit};
     use wanderdelve_render::views::{Drawing, Shown, View};
-    let editing = editing(land)?;
-    let id = editing
-        .dungeon()
-        .ok_or_else(|| anyhow::anyhow!("only a dungeon has masses: open one with --dungeon"))?
-        .to_string();
-    let world = wanderdelve_world::World::open_among(&land.folder, packages)
-        .with_context(|| format!("couldn't read {}", land.folder.display()))?;
-    let (masses, marks) = wanderdelve_world::masses::masses_in(&world.source, &id);
+    let (world, id, masses, marks) = read_masses(land, packages)?;
     let kit = Kit::read(&world.source.set).context("the packages' models")?;
     let look = json!({});
     let person = Unit {

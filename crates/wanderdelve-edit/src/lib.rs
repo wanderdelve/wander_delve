@@ -166,6 +166,7 @@ mod loot_tests;
 pub mod map;
 #[cfg(test)]
 mod map_tests;
+pub mod mass_views;
 pub mod masses;
 #[cfg(test)]
 mod masses_tests;

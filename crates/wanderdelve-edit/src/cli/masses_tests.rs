@@ -120,3 +120,51 @@ fn a_picture_of_masses_is_of_a_dungeon() {
     .unwrap_err();
     assert!(why.to_string().contains("only a dungeon"), "{why}");
 }
+
+#[test]
+fn an_overview_needs_a_dungeon_with_masses() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let out = dir.path().join("overview");
+    let out = out.to_str().unwrap();
+    let why = delvedit(&["mass", "overview", f, "--out", out]).unwrap_err();
+    assert!(why.to_string().contains("only a dungeon"), "{why}");
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let packages = dir.path().join("none");
+    let args = ["mass", "overview", f, "--dungeon", "cellar", "--out", out];
+    let why = delvedit(&[&args[..], &["--packages", packages.to_str().unwrap()]].concat()).unwrap_err();
+    assert!(why.to_string().contains("no masses"), "{why}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn an_overview_draws_each_view_of_the_masses_labelled() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let on = ["--dungeon", "cellar"];
+    let add = [
+        "mass", "add", f, "--name", "Hall", "--at", "0,0,0", "--size", "60,30", "--height", "20",
+    ];
+    delvedit(&[&add[..], &on[..]].concat()).unwrap();
+    let out = dir.path().join("overview");
+    let packages = dir.path().join("none");
+    let args = [
+        "mass",
+        "overview",
+        f,
+        "--out",
+        out.to_str().unwrap(),
+        "--size",
+        "320x200",
+    ];
+    let drawn =
+        delvedit(&[&args[..], &on[..], &["--packages", packages.to_str().unwrap()]].concat()).unwrap();
+    let files = drawn.as_array().unwrap();
+    assert_eq!(files.len(), 5, "{drawn}");
+    for file in files {
+        let image = image::open(file.as_str().unwrap()).unwrap().to_rgba8();
+        let labelled = image.pixels().filter(|p| p.0[0] > 235 && p.0[1] > 235).count();
+        assert!(labelled > 20, "{file} has its label: {labelled}");
+    }
+}
