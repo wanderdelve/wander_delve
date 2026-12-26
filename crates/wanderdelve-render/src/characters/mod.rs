@@ -61,6 +61,9 @@ mod posed_tests;
 mod recipe_tests;
 #[cfg(test)]
 mod source_tests;
+pub mod swing_check;
+#[cfg(test)]
+mod swing_check_tests;
 #[cfg(test)]
 mod toon_tests;
 #[cfg(test)]
