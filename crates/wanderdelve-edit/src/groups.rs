@@ -13,6 +13,7 @@ pub use wanderdelve_world::groups::{
 use crate::Editing;
 use crate::ids::from_name;
 use crate::masses::Mass;
+use crate::units::Unit;
 
 /// How far apart a patrol's path is looked at for the masses it crosses, ft.
 const CROSSING_STEP_FT: f64 = 1.0;
@@ -81,6 +82,17 @@ impl Editing {
     pub fn groups(&self) -> Result<Vec<Group>, String> {
         self.groups_here()?;
         Ok(self.rows(GROUPS))
+    }
+
+    /// Puts units `ids` in group `group`, or in none for an empty one, saying what's changed.
+    /// Refuses a group the dungeon doesn't have.
+    pub fn group_units(&mut self, ids: &[String], group: &str) -> Result<Vec<Unit>, String> {
+        let value = match group {
+            "" => serde_json::Value::Null,
+            id => serde_json::Value::from(self.group(id)?.id),
+        };
+        let changes = Map::from_iter([("group".to_string(), value)]);
+        self.change_units(ids, &changes)
     }
 
     fn group(&self, id: &str) -> Result<Group, String> {

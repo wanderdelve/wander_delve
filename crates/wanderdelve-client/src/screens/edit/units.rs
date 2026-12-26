@@ -244,6 +244,7 @@ impl EditScreen {
                     text: Some(self.uniting.filter.trim().to_string()).filter(|t| !t.is_empty()),
                     npc: self.uniting.npcs,
                     role: None,
+                    group: None,
                 };
                 let Some(editing) = &mut self.editing else {
                     return;

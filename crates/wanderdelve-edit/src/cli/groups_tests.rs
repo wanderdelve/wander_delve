@@ -1,6 +1,7 @@
 //! Tests of the commands for a dungeon's groups and patrols.
 
 use serde_json::json;
+use wanderdelve_source::Package;
 
 use crate::cli_tests::{delvedit, hills};
 use crate::dungeons::{DungeonChange, new_dungeon};
@@ -57,4 +58,44 @@ fn groups_and_patrols_are_added_changed_listed_and_taken_away() {
     run(&["group", "remove", "--id", "hall-1"]).unwrap();
     let all = run(&["group", "list"]).unwrap();
     assert_eq!(all.as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn units_are_placed_in_a_group_listed_by_it_and_taken_out_of_it() {
+    let dir = hills();
+    let mut package = Package::read(dir.path()).unwrap();
+    let goblin = json!({"id": "goblin", "name": "Goblin"});
+    let serde_json::Value::Object(goblin) = goblin else {
+        unreachable!()
+    };
+    package.records.insert("creatures", "goblin", goblin).unwrap();
+    package.write(dir.path()).unwrap();
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--dungeon", "cellar"]].concat());
+    let mass = [
+        "mass", "add", "--name", "Hall", "--at", "0,0,0", "--size", "40,40",
+    ];
+    run(&[&mass[..], &["--height", "16"]].concat()).unwrap();
+    run(&["group", "add", "--at", "0,0,0"]).unwrap();
+    let place = ["unit", "place", "--creature", "goblin", "--at", "2,2", "--y", "0"];
+    let a = run(&[&place[..], &["--group", "hall-1"]].concat()).unwrap();
+    assert_eq!(a["group"], "hall-1");
+    assert!(
+        run(&[&place[..], &["--group", "attic-1"]].concat()).is_err(),
+        "a group the dungeon doesn't have"
+    );
+    let b = run(&place).unwrap();
+    let (a, b) = (a["id"].as_str().unwrap(), b["id"].as_str().unwrap());
+    let ids = |list: serde_json::Value| -> Vec<String> {
+        let list = list.as_array().unwrap().iter();
+        list.map(|u| u["id"].as_str().unwrap().to_string()).collect()
+    };
+    assert_eq!(ids(run(&["unit", "list", "--group", "hall-1"]).unwrap()), [a]);
+    run(&["unit", "change", "--id", b, "--group", "hall-1"]).unwrap();
+    assert_eq!(ids(run(&["unit", "list", "--group", "hall-1"]).unwrap()).len(), 2);
+    let out = run(&["unit", "change", "--id", a, "--group", ""]).unwrap();
+    assert_eq!(out[0].get("group"), None);
+    assert_eq!(ids(run(&["unit", "list", "--group", "hall-1"]).unwrap()), [b]);
+    assert!(run(&["unit", "change", "--id", a]).is_err(), "nothing to change");
 }

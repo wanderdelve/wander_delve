@@ -329,6 +329,9 @@ pub enum UnitCommand {
         /// The way it faces, degrees clockwise from above; 0 faces +z.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         yaw: f64,
+        /// The dungeon group it's in, by id.
+        #[arg(long)]
+        group: Option<String>,
     },
     /// Lists the creatures and NPC kinds that can be placed. Changes nothing.
     Kinds {
@@ -356,6 +359,9 @@ pub enum UnitCommand {
         /// vendor, trainer, innkeeper, mail, "gives quests" or "takes quests".
         #[arg(long)]
         role: Option<String>,
+        /// Those in this dungeon group, by id.
+        #[arg(long)]
+        group: Option<String>,
     },
     /// Lists the units within a radius of a point, nearest first. Changes nothing.
     Near {
@@ -410,8 +416,11 @@ pub enum UnitCommand {
         ids: Vec<String>,
         /// The settings to change, as a JSON object of the spawns schema's fields: {"levels": [3,
         /// 5], "wander": null, ...}. null takes one away.
+        #[arg(long, required_unless_present = "group")]
+        set: Option<String>,
+        /// The dungeon group they're in, by id; empty takes them out of theirs.
         #[arg(long)]
-        set: String,
+        group: Option<String>,
     },
     /// Takes units away, and saves the Land. Prints how many.
     Remove {
@@ -1358,6 +1367,7 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             at,
             y,
             yaw,
+            group,
         } => {
             let who = match (creature, npc) {
                 (Some(c), _) => Who::Creature(c),
@@ -1369,9 +1379,14 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
                 None => vec![at[0], at[1]],
             };
             let mut editing = opened_among(&land, &among)?;
-            let placed = editing
+            let mut placed = editing
                 .place_unit(&who, &at, clockwise::degrees(yaw))
                 .map_err(msg)?;
+            // Nothing's saved if the group's refused.
+            if let Some(group) = group {
+                let ids = [placed.id.clone()];
+                placed = editing.group_units(&ids, &group).map_err(msg)?.remove(0);
+            }
             saved(editing, clockwise::units(serde_json::to_value(placed)?))
         }
         UnitCommand::Kinds { land, among } => {
@@ -1385,12 +1400,14 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             npcs,
             creatures,
             role,
+            group,
         } => {
             let mut editing = opened_among(&land, &among)?;
             let filter = UnitFilter {
                 text,
                 npc: (npcs || creatures).then_some(npcs),
                 role,
+                group,
             };
             Printed::json(&clockwise::units(serde_json::to_value(
                 editing.unit_list(&filter),
@@ -1436,14 +1453,21 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             among,
             ids,
             set,
+            group,
         } => {
-            let Value::Object(changes) = serde_json::from_str(&set).context("--set")? else {
-                anyhow::bail!("--set is a JSON object");
-            };
             let mut editing = opened_among(&land, &among)?;
-            let changed = editing
-                .change_units(&ids, &clockwise::unit_changes(changes))
-                .map_err(msg)?;
+            let mut changed = Vec::new();
+            if let Some(set) = set {
+                let Value::Object(changes) = serde_json::from_str(&set).context("--set")? else {
+                    anyhow::bail!("--set is a JSON object");
+                };
+                changed = editing
+                    .change_units(&ids, &clockwise::unit_changes(changes))
+                    .map_err(msg)?;
+            }
+            if let Some(group) = group {
+                changed = editing.group_units(&ids, &group).map_err(msg)?;
+            }
             saved(editing, clockwise::units(serde_json::to_value(changed)?))
         }
         UnitCommand::Remove { land, ids } => {

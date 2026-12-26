@@ -185,6 +185,9 @@ pub struct UnitEntry {
     /// What it does: vendor, trainer, innkeeper, mail, gives quests, takes quests.
     pub roles: Vec<String>,
     pub at: [f64; 2],
+    /// The dungeon group it's in, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
 }
 
 /// Which units the list shows: those matching every part given.
@@ -199,6 +202,9 @@ pub struct UnitFilter {
     /// One of its roles.
     #[serde(default)]
     pub role: Option<String>,
+    /// The dungeon group it's in.
+    #[serde(default)]
+    pub group: Option<String>,
 }
 
 /// What's wrong with a unit, a code and what to say.
@@ -722,6 +728,7 @@ impl Editing {
                 levels: self.unit_levels(&u),
                 roles,
                 at: [u.at.0, u.at.2],
+                group: u.settings.get("group").and_then(Value::as_str).map(String::from),
             };
             let text = filter.text.as_deref().map(str::to_lowercase);
             let matches = text.is_none_or(|t| {
@@ -732,6 +739,10 @@ impl Editing {
             if matches
                 && filter.npc.is_none_or(|n| n == entry.npc)
                 && filter.role.as_ref().is_none_or(|r| entry.roles.contains(r))
+                && filter
+                    .group
+                    .as_ref()
+                    .is_none_or(|g| entry.group.as_ref() == Some(g))
             {
                 out.push(entry);
             }
