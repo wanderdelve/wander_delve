@@ -616,7 +616,7 @@ pub fn export_built(body: &str, look: &Look, mesh: BodyMesh, baked: Option<&Bake
 
 /// A person of body type `body_type` (`male`, `andro` or `female`, as looks name them) on the new
 /// bodies as a model: a part for each region of the body, variants for `choices`, and the
-/// person clips `baked` holds, the rig held upright as the game holds it.
+/// person clips `baked` holds with those posed by hand, the rig held upright as the game holds it.
 pub fn export_person(body_type: &str, choices: &[Choice], baked: Option<&Baked>) -> Model {
     let plain_raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "bald"});
     let clips = |mesh: &BodyMesh| {
@@ -625,8 +625,10 @@ pub fn export_person(body_type: &str, choices: &[Choice], baked: Option<&Baked>)
         let clips = match baked {
             Some(b) => {
                 rig = rig.upright(b);
-                let mut names: Vec<&String> = b.clips.keys().collect();
+                let mut names: Vec<&str> = b.clips.keys().map(String::as_str).collect();
+                names.extend(super::posed::POSED);
                 names.sort();
+                names.dedup();
                 names.iter().filter_map(|n| rig.clip(b, n)).collect()
             }
             None => Vec::new(),
