@@ -133,6 +133,51 @@ pub const GOBLIN_TRAPPINGS: [&str; 25] = [
 ];
 
 /// The ogres' trappings, which the look's `trappings` lists beside TRAPPINGS.
+/// What a cultist of the void wears, carries and has given up (toon/cult.rs); toon.rs sews shut
+/// the eyes and mouth and opens an eye in the brow.
+pub const CULT_TRAPPINGS: [&str; 40] = [
+    "void-eye",
+    "lidless",
+    "no-ears",
+    "one-ear",
+    "no-nose",
+    "face-eyes",
+    "face-cracks",
+    "face-seams",
+    "carved-eye",
+    "habit",
+    "cowl",
+    "tall-hood",
+    "slit-mask",
+    "eye-mask",
+    "eyes-mask",
+    "void-mask",
+    "cracked-mask",
+    "sewn-eyes",
+    "brow-eye",
+    "sewn-mouth",
+    "cut-scars",
+    "eye-sigil",
+    "bandage",
+    "stained-hands",
+    "stole",
+    "finger-chain",
+    "cutter-apron",
+    "jars",
+    "reliquary",
+    "void-orb",
+    "palm-eye",
+    "palm-mouth",
+    "finger-hand",
+    "tongue-arm",
+    "wrong-arm",
+    "stilt-leg",
+    "eye-staff",
+    "scourge",
+    "bone-saw",
+    "ritual-knife",
+];
+
 pub const OGRE_TRAPPINGS: [&str; 30] = [
     "brute-head",
     "ember-skin",

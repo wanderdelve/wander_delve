@@ -20,10 +20,10 @@ use serde_json::{Map, Value, json};
 use super::bodies::Bodies;
 use super::frames::native_height;
 use super::look::{
-    ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, EARS, EXPRESSIONS, EYE_STYLES, FACE,
-    FLESH, GAIT, GOBLIN_TRAPPINGS, HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE,
-    OFFHANDS, OGRE_TRAPPINGS, ORC_TRAPPINGS, PERSON_HAIR, TAIL, TRAPPINGS, TUSKS, UNARMED, WEAPON_STYLES,
-    WEAPONS, WINGS, armor_colors, held,
+    ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, CULT_TRAPPINGS, EARS, EXPRESSIONS,
+    EYE_STYLES, FACE, FLESH, GAIT, GOBLIN_TRAPPINGS, HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS,
+    Look, MUZZLE, NOSE, OFFHANDS, OGRE_TRAPPINGS, ORC_TRAPPINGS, PERSON_HAIR, TAIL, TRAPPINGS, TUSKS,
+    UNARMED, WEAPON_STYLES, WEAPONS, WINGS, armor_colors, held,
 };
 use super::math::is_hex;
 
@@ -327,6 +327,7 @@ pub fn resolve_recipe_value(
                     || GOBLIN_TRAPPINGS.contains(&t)
                     || ORC_TRAPPINGS.contains(&t)
                     || OGRE_TRAPPINGS.contains(&t)
+                    || CULT_TRAPPINGS.contains(&t)
             })
         })
         .cloned()

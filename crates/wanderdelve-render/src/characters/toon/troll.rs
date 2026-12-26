@@ -30,7 +30,7 @@ pub(super) fn bare_handed(look: &Look) -> bool {
 }
 
 /// How long a person's bones are against a man's.
-fn unit(shape: &Shape) -> f32 {
+pub(super) fn unit(shape: &Shape) -> f32 {
     shape.thigh / 1.42
 }
 

@@ -186,3 +186,12 @@ fn an_ogres_eyes_and_trappings_are_kept() {
     assert_eq!(ettin["trappings"], json!(["ettin", "fat", "log-club"]));
     assert_eq!(resolved(json!({"eyeStyle": "beady"}))["eyeStyle"], "beady");
 }
+
+#[test]
+fn a_cultists_trappings_are_kept() {
+    let bodies = sample_bodies();
+    let mut random = lcg(3);
+    let kept = json!(["habit", "cowl", "sewn-mouth", "tongue-arm", "no-ears"]);
+    let cultist = resolve_recipe_value(&json!({"trappings": kept}), &bodies, &mut random);
+    assert_eq!(cultist["trappings"], kept);
+}

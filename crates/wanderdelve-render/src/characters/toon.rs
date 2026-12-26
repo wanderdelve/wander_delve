@@ -14,6 +14,7 @@ use super::math::{hash_at, hex};
 use super::mesh::{Paint, Wear, dent, worn};
 
 pub mod beast;
+pub mod cult;
 mod extras;
 pub mod goblin;
 pub mod ogre;
@@ -419,7 +420,7 @@ pub fn skeleton_of(s: &Shape) -> Vec<Bone> {
 }
 
 /// A corner's bones and how much each carries.
-type Skin = ([u16; 4], [f32; 4]);
+pub(super) type Skin = ([u16; 4], [f32; 4]);
 
 fn one(b: u16) -> Skin {
     ([b, 0, 0, 0], [1.0, 0.0, 0.0, 0.0])
@@ -1028,6 +1029,7 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
         paint: color("paint", [0.16, 0.29, 0.6]),
         horn: color("horn", [0.85, 0.8, 0.69]),
         bare_feet: false,
+        long_robe: false,
     };
     // A wraith shows no flesh: what would be bare is the dark of its robe.
     let colors = if undead::hooded(look) {
@@ -1042,6 +1044,18 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
     let colors = if look.trappings.iter().any(|t| t == "bare") {
         Colors {
             shirt: colors.skin,
+            ..colors
+        }
+    } else {
+        colors
+    };
+    // A cultist's habit goes over bare arms, legs bound in dark rags and bare feet.
+    let colors = if look.trappings.iter().any(|t| t == "habit") {
+        Colors {
+            shirt: colors.skin,
+            trousers: [0.13, 0.11, 0.1],
+            long_robe: true,
+            bare_feet: true,
             ..colors
         }
     } else {
@@ -1210,6 +1224,9 @@ struct Colors {
     horn: [f32; 3],
     /// Bare feet, their skin where boots would be.
     bare_feet: bool,
+    /// A cultist's habit: a straight sack of a robe to mid-shin, grimed toward its hem and torn
+    /// to strips there, over bare arms and legs bound in rags.
+    long_robe: bool,
 }
 
 /// A bone's place in BONES.
@@ -1303,8 +1320,10 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     }
     b.part = BODY_PART;
     for side in ["l", "r"] {
-        arm(&mut b, shape, &j, armor, c, side, troll::bare_handed(look));
-        if !undead::trails(look) {
+        if !cult::lost_arm(look, side) {
+            arm(&mut b, shape, &j, armor, c, side, troll::bare_handed(look));
+        }
+        if !undead::trails(look) && !cult::lost_leg(look, side) {
             leg(&mut b, shape, &j, armor, c, side);
         }
     }
@@ -1317,6 +1336,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     goblin::dress(&mut b, shape, look, &j, c);
     orc::dress(&mut b, shape, look, &j, c);
     ogre::dress(&mut b, shape, look, &j, c);
+    cult::dress(&mut b, shape, look, &j, c);
     b
 }
 
@@ -1459,6 +1479,24 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
         torso_bones,
         true,
     );
+    // A habit worn to rags.
+    if robe && c.long_robe {
+        let (lx, lz) = (low.x, low.z);
+        let s = shape.swell * 0.26;
+        cult::ragged_torso(
+            b,
+            move |a: f32, y: f32| {
+                let (rx, rz) = torso_r(f_of(y));
+                let rz = rz + s * a.cos().max(0.0);
+                let out = Vec3::new(a.sin() * rz, 0.0, a.cos() * rx).normalize();
+                (Vec3::new(lx + a.sin() * rx, y, lz + a.cos() * rz), out)
+            },
+            move |y: f32| torso_bones(f_of(y)).0[0],
+            (low.y + len * (fs + 0.04), j.shoulder.y - 0.08),
+            troll::unit(shape),
+            chest.map_or(c.shirt, |p| p.main),
+        );
+    }
     // The belt, or a robe's sash.
     let belt_f = fs + 0.02;
     let belt = low + up * (len * belt_f);
@@ -1466,7 +1504,11 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
         Some(p) if p.kind == Kind::Cloth || p.kind == Kind::Plate => p.trim,
         _ => LEATHER,
     };
-    let sash = if robe { 1.4 } else { 1.0 };
+    let sash = match () {
+        _ if c.long_robe => 0.45,
+        _ if robe => 1.4,
+        _ => 1.0,
+    };
     b.tube(
         belt - up * (0.09 * sash),
         belt + up * (0.09 * sash),
@@ -1485,13 +1527,16 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
     // plate over the hips, or a jerkin's short skirt.
     if let Some(p) = chest {
         let (to, flare, hem) = match p.kind {
+            Kind::Cloth if c.long_robe => (j.knee.y - shape.shin * 0.45, 0.15, 0.0),
             Kind::Cloth => (j.knee.y - shape.shin * 0.5, 0.5, 0.08),
             Kind::Chain => (j.hip.y - shape.thigh * 0.45, 0.18, 0.0),
             Kind::Plate => (j.hip.y - shape.thigh * 0.25, 0.25, 0.3),
             Kind::Leather => (j.hip.y - shape.thigh * 0.15, 0.12, 0.3),
         };
         let (rx, rz) = torso_r(belt_f);
-        let (rx, rz) = (rx * 1.12, rz * 1.15);
+        // A habit hangs loose as a sack, wide of the legs.
+        let loose = if c.long_robe { 1.1 } else { 1.0 };
+        let (rx, rz) = (rx * 1.12 * loose, rz * 1.15 * loose);
         let start = belt - up * 0.05;
         b.mail = p.kind == Kind::Chain;
         // Each side follows its leg more toward the hem, as a skirt is weighted to the thighs, so
@@ -1506,6 +1551,7 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
                 [1.0 - leg, leg * left, leg * (1.0 - left), 0.0],
             )
         }));
+        let ragged = p.kind == Kind::Cloth && c.long_robe;
         let mut rings: Vec<f32> = vec![0.0, 0.25, 0.5, 0.75, 1.0 - hem, 1.0];
         rings.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
         b.tube(
@@ -1515,11 +1561,19 @@ fn torso(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, ne
             16,
             &rings,
             move |f| (rx * (1.0 + flare * f), rz * (1.0 + flare * f)),
-            move |f| if f > 1.0 - hem { p.trim } else { p.main },
+            move |f| match () {
+                _ if f > 1.0 - hem => p.trim,
+                _ if ragged => shade(p.main, 1.0 - 0.4 * f * f),
+                _ => p.main,
+            },
             move |_| one(pelvis),
             false,
         );
         b.mail = false;
+        if ragged {
+            let low = Vec3::new(start.x, to, start.z);
+            cult::ragged_skirt(b, start, low, (rx, rz), flare, p.main, [pelvis, tl, tr]);
+        }
     }
     b.part = BODY_PART;
     // A necklace: beads lying on the torso round the collar, dipping to its pendant on the chest.
@@ -2066,6 +2120,94 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                 8,
             );
             b.glowing = false;
+        } else if s > 0.0 && look.trappings.iter().any(|t| t == "void-eye") {
+            // Given up: an empty socket, the starless dark in it ringed with dark red light.
+            let r = h * 0.065 * eye;
+            feature(b, ex, ey, Vec3::new(r * 1.2, r, r * 0.5), 0.55, shade(skin, 0.5));
+            feature(
+                b,
+                ex,
+                ey,
+                Vec3::new(r, r * 0.85, r * 0.5),
+                0.4,
+                [0.01, 0.01, 0.015],
+            );
+            b.glowing = true;
+            for k in 0..10 {
+                let a = TAU * k as f32 / 10.0;
+                feature(
+                    b,
+                    ex + a.cos() * r * 0.95,
+                    ey + a.sin() * r * 0.8,
+                    Vec3::splat(r * 0.14),
+                    0.0,
+                    cult::GLOW,
+                );
+            }
+            b.glowing = false;
+        } else if look.trappings.iter().any(|t| t == "lidless") {
+            // Given up: the lids cut away, the eye staring round and wide, rimmed raw dark red.
+            let r = h * 0.06 * eye;
+            feature(
+                b,
+                ex,
+                ey,
+                Vec3::new(r * 1.25, r * 1.2, r * 0.6),
+                0.5,
+                cult::THREAD,
+            );
+            feature(
+                b,
+                ex,
+                ey,
+                Vec3::new(r * 1.05, r, r * 0.6),
+                0.35,
+                [0.93, 0.9, 0.86],
+            );
+            feature(
+                b,
+                ex,
+                ey,
+                Vec3::new(r * 0.3, r * 0.3, r * 0.5),
+                -0.1,
+                [0.02, 0.02, 0.02],
+            );
+        } else if look.trappings.iter().any(|t| t == "sewn-eyes") {
+            // Given up: the lids sunk shut and sewn across with dark red thread.
+            let r = h * 0.05 * eye;
+            slanted(
+                b,
+                s,
+                ex,
+                ey,
+                Vec3::new(r * 1.3, r * 0.7, r * 0.5),
+                0.0,
+                0.5,
+                shade(skin, 0.6),
+            );
+            slanted(
+                b,
+                s,
+                ex,
+                ey,
+                Vec3::new(r * 1.2, r * 0.12, r * 0.3),
+                0.0,
+                -0.2,
+                shade(skin, 0.3),
+            );
+            for k in 0..3 {
+                let across = ex + s * (k as f32 - 1.0) * r * 0.75;
+                slanted(
+                    b,
+                    s,
+                    across,
+                    ey,
+                    Vec3::new(r * 0.08, r * 0.5, r * 0.12),
+                    0.0,
+                    -0.9,
+                    cult::THREAD,
+                );
+            }
         } else if look.eye_style == "one" {
             // One eye only, in the middle of the brow, drawn after both sides.
         } else if look.eye_style == "beady" {
@@ -2149,11 +2291,173 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             );
         }
         b.part = EARS_PART;
-        ear(b, look, hc, h, s, side(-h * 0.02), shade(skin, 0.92));
+        let cut = look.trappings.iter().any(|t| t == "no-ears")
+            || (s > 0.0 && look.trappings.iter().any(|t| t == "one-ear"));
+        if cut {
+            // Cut away: a stump, healed over and sewn round in dark red.
+            let at = hc + x * (s * side(-h * 0.02)) - up * (h * 0.02);
+            b.ball(
+                at,
+                Vec3::new(h * 0.03, h * 0.08, h * 0.06),
+                0.0,
+                shade(skin, 0.8),
+                jh,
+                8,
+            );
+            for k in 0..4 {
+                let y = (k as f32 / 3.0 - 0.5) * h * 0.14;
+                b.ball(
+                    at + x * (s * h * 0.03) + up * y,
+                    Vec3::new(h * 0.012, h * 0.008, h * 0.03),
+                    0.0,
+                    cult::THREAD,
+                    jh,
+                    4,
+                );
+            }
+        } else {
+            ear(b, look, hc, h, s, side(-h * 0.02), shade(skin, 0.92));
+        }
         b.part = HEAD_PART;
     }
     if look.eye_style == "one" {
         beady(b, &slanted, 1.0, 0.0, h * 0.05, h, eye * 1.6, eyes, skin);
+    }
+    // A wrong eye opened in the face at `across` and `high`, `r` big, its dark red glowing.
+    let wrong_eye = |b: &mut Build, across: f32, high: f32, r: f32| {
+        feature(
+            b,
+            across,
+            high,
+            Vec3::new(r * 0.75, r * 1.25, r * 0.5),
+            0.4,
+            shade(skin, 0.4),
+        );
+        feature(
+            b,
+            across,
+            high,
+            Vec3::new(r * 0.6, r * 1.05, r * 0.5),
+            0.2,
+            [0.92, 0.9, 0.86],
+        );
+        b.glowing = true;
+        feature(
+            b,
+            across,
+            high,
+            Vec3::new(r * 0.4, r * 0.45, r * 0.5),
+            0.05,
+            cult::GLOW,
+        );
+        b.glowing = false;
+        feature(
+            b,
+            across,
+            high,
+            Vec3::new(r * 0.12, r * 0.35, r * 0.5),
+            -0.15,
+            [0.02, 0.02, 0.02],
+        );
+    };
+    // A line of dots across the face from `a` to `b`, `r` thick.
+    let line = |b: &mut Build, a: (f32, f32), z: (f32, f32), r: f32, color: [f32; 3], glow: bool| {
+        b.glowing = glow;
+        let n = ((z.0 - a.0).hypot(z.1 - a.1) / (r * 1.2)).ceil().max(2.0) as usize;
+        for k in 0..=n {
+            let f = k as f32 / n as f32;
+            feature(
+                b,
+                a.0 + (z.0 - a.0) * f,
+                a.1 + (z.1 - a.1) * f,
+                Vec3::new(r, r, r * 0.8),
+                -0.2,
+                color,
+            );
+        }
+        b.glowing = false;
+    };
+    let marked = |t: &str| look.trappings.iter().any(|w| w == t);
+    if marked("brow-eye") {
+        wrong_eye(b, 0.0, h * 0.2, h * 0.07);
+    }
+    if marked("face-eyes") {
+        for (a, y, r) in [
+            (0.0f32, 0.24f32, 0.06f32),
+            (-0.24, -0.1, 0.045),
+            (0.22, -0.14, 0.04),
+            (0.12, 0.3, 0.035),
+        ] {
+            wrong_eye(b, a * h, y * h, r * h);
+        }
+    }
+    if marked("face-cracks") {
+        // The skin split, dark red light in the cracks.
+        for (a, z) in [
+            ((0.05f32, 0.42f32), (0.12, 0.1)),
+            ((0.12, 0.1), (0.3, -0.12)),
+            ((0.12, 0.1), (-0.06, -0.08)),
+            ((-0.3, 0.25), (-0.18, -0.02)),
+            ((-0.06, -0.08), (-0.02, -0.38)),
+        ] {
+            line(
+                b,
+                (a.0 * h, a.1 * h),
+                (z.0 * h, z.1 * h),
+                h * 0.014,
+                cult::GLOW,
+                true,
+            );
+        }
+    }
+    if marked("face-seams") {
+        // Sewn back together from pieces, seams stitched across in dark red thread.
+        for (a, z) in [
+            ((-0.36f32, 0.12f32), (0.36, 0.16)),
+            ((0.08, 0.42), (-0.06, -0.42)),
+        ] {
+            line(
+                b,
+                (a.0 * h, a.1 * h),
+                (z.0 * h, z.1 * h),
+                h * 0.01,
+                shade(skin, 0.55),
+                false,
+            );
+            let n = 7;
+            for k in 0..=n {
+                let f = k as f32 / n as f32;
+                let (px, py) = (a.0 + (z.0 - a.0) * f, a.1 + (z.1 - a.1) * f);
+                let (dx, dy) = (-(z.1 - a.1), z.0 - a.0);
+                let l = dx.hypot(dy) / 0.035;
+                line(
+                    b,
+                    ((px - dx / l) * h, (py - dy / l) * h),
+                    ((px + dx / l) * h, (py + dy / l) * h),
+                    h * 0.008,
+                    cult::THREAD,
+                    false,
+                );
+            }
+        }
+    }
+    if marked("carved-eye") {
+        // An open eye cut into the brow, glowing in the cuts.
+        let (cy, r) = (h * 0.27, h * 0.12);
+        for e in [1.0f32, -1.0] {
+            let pts: Vec<(f32, f32)> = (0..=6)
+                .map(|k| {
+                    let a = PI * k as f32 / 6.0;
+                    (a.cos() * r, cy + e * a.sin() * r * 0.45)
+                })
+                .collect();
+            for w in pts.windows(2) {
+                line(b, w[0], w[1], h * 0.012, cult::GLOW, true);
+            }
+        }
+        b.glowing = true;
+        feature(b, 0.0, cy, Vec3::splat(h * 0.035), 0.0, cult::GLOW);
+        b.glowing = false;
     }
     b.part = HORNS_PART;
     horns(b, look, hc, h, c.horn);
@@ -2164,7 +2468,29 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         b.part = HEAD_PART;
     } else {
         b.part = NOSE_PART;
-        nose(b, look, &feature, h, shade(skin, 0.95));
+        if look.trappings.iter().any(|t| t == "no-nose") {
+            // Cut away: two slits where it was, healed flat.
+            feature(
+                b,
+                0.0,
+                -h * 0.08,
+                Vec3::new(h * 0.06, h * 0.05, h * 0.02),
+                0.3,
+                shade(skin, 0.85),
+            );
+            for s in [-1.0f32, 1.0] {
+                feature(
+                    b,
+                    s * h * 0.025,
+                    -h * 0.09,
+                    Vec3::new(h * 0.012, h * 0.03, h * 0.02),
+                    -0.3,
+                    [0.05, 0.03, 0.04],
+                );
+            }
+        } else {
+            nose(b, look, &feature, h, shade(skin, 0.95));
+        }
         b.part = HEAD_PART;
     }
     b.part = MOUTH_PART;
@@ -2214,6 +2540,20 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                 Vec3::new(h * 0.07, h * 0.016, h * 0.022),
                 0.25,
                 [0.95, 0.93, 0.88],
+            );
+        }
+    }
+    if look.trappings.iter().any(|t| t == "sewn-mouth") {
+        // Given up: the mouth sewn shut with dark red thread.
+        for k in 0..6 {
+            let across = (k as f32 / 5.0 - 0.5) * h * 0.22;
+            feature(
+                b,
+                across,
+                mouth_y,
+                Vec3::new(h * 0.008, h * 0.035, h * 0.012),
+                -0.6,
+                cult::THREAD,
             );
         }
     }

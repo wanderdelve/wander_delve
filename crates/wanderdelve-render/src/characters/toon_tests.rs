@@ -1160,3 +1160,65 @@ fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
         assert!(!built_apart(&look(v.clone())), "{v}");
     }
 }
+
+#[test]
+fn every_cult_trapping_is_built_on_a_persons_bones() {
+    use super::look::CULT_TRAPPINGS;
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let plain = mesh(json!({}));
+    for t in CULT_TRAPPINGS {
+        let m = mesh(json!({"trappings": [t]}));
+        assert_ne!(m.positions, plain.positions, "{t} changes nothing");
+        assert!(m.positions.iter().all(|v| v.is_finite()), "{t}: not finite");
+        assert!(
+            m.skin_index.iter().all(|&b| (b as usize) < m.bones.len()),
+            "{t}: off its bones"
+        );
+    }
+}
+
+#[test]
+fn a_cultist_gives_up_the_limbs_it_replaces() {
+    let mesh = |t: &[&str]| person_mesh(&look(json!({"trappings": t})));
+    // How much of a mesh hangs on a bone.
+    let on = |m: &BodyMesh, name: &str| {
+        let b = m.bones.iter().position(|b| b.name == name).unwrap();
+        (0..m.skin_index.len())
+            .filter(|&i| m.skin_index[i] as usize == b && m.skin_weight[i] > 0.0)
+            .count()
+    };
+    let plain = mesh(&[]);
+    assert!(on(&plain, "hand_l") > 0 && on(&plain, "foot_r") > 0);
+    // A bundle of tongues has no hand; a stilt has no foot.
+    assert_eq!(on(&mesh(&["tongue-arm"]), "hand_l"), 0);
+    assert_eq!(on(&mesh(&["stilt-leg"]), "foot_r"), 0);
+    assert!(on(&mesh(&["tongue-arm"]), "hand_r") > 0);
+}
+
+#[test]
+fn a_habit_is_a_ragged_sack_over_bare_arms() {
+    let robed = |trappings: &[&str]| {
+        let mut v = armored("cloth", &["chest"]);
+        v["trappings"] = json!(trappings);
+        v["colors"] = json!({"skin": "#00ff00"});
+        person_mesh(&look(v))
+    };
+    let robe = robed(&[]);
+    let habit = robed(&["habit"]);
+    // Rags, patches and creases besides the sleeves.
+    assert!(habit.positions.len() > robe.positions.len() + 1000);
+    // The arms are bare, so more of it is skin.
+    let skin = |m: &BodyMesh| {
+        m.colors
+            .chunks(3)
+            .filter(|c| c[1] > c[0] + 0.4 && c[1] > c[2] + 0.4)
+            .count()
+    };
+    assert!(skin(&robe) > 0);
+    assert!(
+        skin(&habit) > skin(&robe) + 200,
+        "{} {}",
+        skin(&habit),
+        skin(&robe)
+    );
+}
