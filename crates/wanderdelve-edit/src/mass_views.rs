@@ -3,12 +3,12 @@
 
 use glam::Vec3;
 use image::RgbaImage;
-use serde_json::{Value, json};
 use wanderdelve_render::Camera;
 use wanderdelve_render::views::View;
 use wanderdelve_world::masses::{Mark, MarkKind, Mass, Shape};
 
 use crate::graph_picture::Canvas;
+use crate::scene_page::{Face, Key, Label, Line, Scene, hex};
 
 /// How wide the overview's camera sees top to bottom, degrees, and how far it looks down from the
 /// corners, degrees.
@@ -156,55 +156,101 @@ fn overlap(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
-/// The viewer page: one file with no downloads, `masses` and `marks` drawn whole in it, to turn,
-/// pan and zoom round, with each mass labelled, under the title `title`.
+/// The viewer page: `masses` and `marks` drawn whole, to turn, pan and zoom round, each mass
+/// labelled and coloured by its space, under the title `title`.
 pub fn viewer(title: &str, masses: &[Mass], marks: &[Mark]) -> String {
-    let data = json!({
-        "masses": masses.iter().map(viewer_mass).collect::<Vec<_>>(),
-        "marks": marks.iter().map(|k| json!({
-            "kind": k.kind.name(),
-            "color": hex(wanderdelve_render::masses::mark_color(k.kind)),
-            "path": k.path,
-            "from": k.from.at,
-            "to": k.to.at,
-            "from_mass": k.from.mass,
-            "to_mass": k.to.mass,
-        })).collect::<Vec<_>>(),
-        "kinds": MarkKind::ALL.iter().map(|&(kind, name)| json!({
-            "name": name,
-            "color": hex(wanderdelve_render::masses::mark_color(kind)),
-        })).collect::<Vec<_>>(),
-    });
-    // Nothing in the data may close the page's script.
-    let data = data.to_string().replace("</", "<\\/");
-    let title = title
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
-    include_str!("mass_viewer.html")
-        .replace("__TITLE__", &title)
-        .replace("__DATA__", &data)
+    crate::scene_page::page(title, &scene(masses, marks))
 }
 
-fn viewer_mass(m: &Mass) -> Value {
-    json!({
-        "id": m.id,
-        "name": m.name,
-        "space": m.space,
-        "shape": if m.shape == Shape::Round { "round" } else { "box" },
-        "size": m.size,
-        "radius": m.radius,
-        "y": m.at[1],
-        "height": m.height,
-        "area": m.floor_area(),
-        "outline": m.outline(),
-    })
-}
-
-/// A colour, each part 0 to 1, as #rrggbb.
-fn hex(c: [f32; 3]) -> String {
-    let part = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{:02x}{:02x}{:02x}", part(c[0]), part(c[1]), part(c[2]))
+/// The scene of `masses` and `marks`: each mass's floor, ceiling and walls, its label over its
+/// ceiling, and a line for each marking.
+pub fn scene(masses: &[Mass], marks: &[Mark]) -> Scene {
+    let mut spaces: Vec<String> = Vec::new();
+    let mut scene = Scene::default();
+    for m in masses {
+        let space = m.space.clone().unwrap_or_else(|| m.name.clone());
+        if !spaces.contains(&space) {
+            spaces.push(space.clone());
+        }
+        let h = crate::scene_page::hue(spaces.iter().position(|s| *s == space).unwrap_or(0));
+        let n = scene.labels.len();
+        let hsla = |s: u32, l: u32, a: f64| format!("hsla({h:.0},{s}%,{l}%,{a})");
+        let outline = m.outline();
+        let (floor, top) = (m.at[1], m.at[1] + m.height);
+        let ring = |y: f64| outline.iter().map(|&[x, z]| [x, y, z]).collect::<Vec<_>>();
+        let face = |pts: Vec<[f64; 3]>, a: f64, on: f64, edged: Option<(f64, f64)>| Face {
+            pts,
+            fill: Some(hsla(45, 60, a)),
+            fill_on: Some(hsla(45, 60, on)),
+            edge: edged.map(|(e, _)| hsla(60, 85, e)),
+            edge_on: edged.map(|(_, e)| hsla(60, 85, e)),
+            label: Some(n),
+        };
+        scene.faces.push(face(ring(floor), 0.45, 0.7, Some((0.9, 0.9))));
+        scene.faces.push(face(ring(top), 0.06, 0.2, Some((0.5, 0.9))));
+        let edged = (m.shape != Shape::Round).then_some((0.45, 0.9));
+        for (i, &[ax, az]) in outline.iter().enumerate() {
+            let [bx, bz] = outline[(i + 1) % outline.len()];
+            let side = vec![[ax, floor, az], [bx, floor, bz], [bx, top, bz], [ax, top, az]];
+            scene.faces.push(face(side, 0.08, 0.22, edged));
+        }
+        let xs = outline.iter().map(|p| p[0]);
+        let zs = outline.iter().map(|p| p[1]);
+        let middle = [
+            (xs.clone().fold(f64::MAX, f64::min) + xs.fold(f64::MIN, f64::max)) / 2.0,
+            (zs.clone().fold(f64::MAX, f64::min) + zs.fold(f64::MIN, f64::max)) / 2.0,
+        ];
+        let shape = match (m.shape, m.size) {
+            (Shape::Round, _) => format!("round, {} ft across the middle", m.radius.unwrap_or(0.0)),
+            (_, Some([w, d])) => format!("{w} × {d} ft"),
+            _ => "box".into(),
+        };
+        let mut info = vec![
+            format!("space: {}", m.space.as_deref().unwrap_or("none, a spare room")),
+            format!("{shape}, {} ft high", m.height),
+            format!("floor at {} ft", floor),
+            format!("floor {} sq ft", crate::scene_page::thousands(m.floor_area())),
+        ];
+        let touching: Vec<String> = marks
+            .iter()
+            .filter(|k| k.from.mass == m.id || k.to.mass == m.id)
+            .map(|k| match &k.path {
+                Some(path) => format!("{} ({path})", k.kind.name()),
+                None => k.kind.name().to_string(),
+            })
+            .collect();
+        if !touching.is_empty() {
+            info.push(format!("markings: {}", touching.join(", ")));
+        }
+        let mut focus = ring(floor);
+        focus.extend(ring(top));
+        scene.labels.push(Label {
+            name: m.name.clone(),
+            at: [middle[0], top, middle[1]],
+            color: format!("hsl({h:.0},70%,82%)"),
+            swatch: format!("hsl({h:.0},45%,55%)"),
+            info,
+            focus,
+            note: format!("{floor} ft"),
+            order: floor,
+        });
+    }
+    for k in marks {
+        scene.lines.push(Line {
+            a: k.from.at,
+            b: k.to.at,
+            color: hex(wanderdelve_render::masses::mark_color(k.kind)),
+            width: 3.0,
+        });
+    }
+    scene.legend = MarkKind::ALL
+        .iter()
+        .map(|&(kind, name)| Key {
+            name: name.into(),
+            color: hex(wanderdelve_render::masses::mark_color(kind)),
+        })
+        .collect();
+    scene
 }
 
 #[cfg(test)]

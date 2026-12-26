@@ -119,7 +119,7 @@ fn the_viewer_page_holds_every_mass_and_marking_and_nothing_to_download() {
         "kind": "stairs", "from": {"mass": "Hall", "at": [40.0, 0.0, 0.0]},
         "to": {"mass": "Tower", "at": [190.0, 30.0, -100.0]}}))
         .unwrap();
-    let page = viewer("The <Keep>", &masses, &[mark]);
+    let page = viewer("The <Keep>", &masses, std::slice::from_ref(&mark));
     assert!(page.starts_with("<!DOCTYPE html>"));
     assert!(
         page.contains("<title>The &lt;Keep&gt;</title>"),
@@ -137,10 +137,25 @@ fn the_viewer_page_holds_every_mass_and_marking_and_nothing_to_download() {
     );
     let start = page.find("const DATA = ").unwrap() + "const DATA = ".len();
     let line = &page[start..page[start..].find(";\n").unwrap() + start];
-    let data: serde_json::Value = serde_json::from_str(&line.replace("<\\/", "</")).unwrap();
-    assert_eq!(data["masses"].as_array().unwrap().len(), 2);
-    assert_eq!(data["masses"][0]["outline"].as_array().unwrap().len(), 4);
-    assert_eq!(data["marks"][0]["kind"], "stairs");
-    assert_eq!(data["marks"][0]["color"], "#f58029");
-    assert_eq!(data["kinds"].as_array().unwrap().len(), 4);
+    let data: serde_json::Value = serde_json::from_str(line).unwrap();
+    assert_eq!(data["labels"].as_array().unwrap().len(), 2);
+    assert_eq!(data["labels"][1]["name"], "Tower </script><b>");
+    assert_eq!(
+        data["faces"].as_array().unwrap().len(),
+        12,
+        "a floor, a ceiling and four walls each"
+    );
+    assert_eq!(data["lines"][0]["color"], "#f58029");
+    assert_eq!(data["legend"].as_array().unwrap().len(), 4);
+    let scene = super::scene(&masses, &[mark]);
+    assert_eq!(scene.labels[0].at, [0.0, 20.0, 0.0], "over its ceiling's middle");
+    assert!(
+        scene.labels[0].info.iter().any(|l| l == "markings: stairs"),
+        "{:?}",
+        scene.labels[0].info
+    );
+    assert_eq!(
+        [1234567.4, 999.0, -4000.0].map(crate::scene_page::thousands),
+        ["1,234,567", "999", "-4,000"]
+    );
 }
